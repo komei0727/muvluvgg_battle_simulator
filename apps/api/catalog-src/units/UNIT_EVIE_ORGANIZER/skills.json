@@ -1,0 +1,287 @@
+[
+  {
+    "skillDefinitionId": "SKL_EVIE_ORGANIZER_EX",
+    "skillType": "EX",
+    "cost": { "resource": "EX_GAUGE", "amount": 7 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_EX_DAMAGE" }]
+        },
+        {
+          "kind": "REPEAT",
+          "count": 3,
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_CHUMOKU_MARKER",
+                  "hitCondition": { "effectActionDefinitionIds": ["ACT_EVIE_ORGANIZER_EX_DAMAGE"] }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "アノマリー・アタック", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_EVIE_ORGANIZER_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": [
+              {
+                "kind": "MARKER_COUNT",
+                "markerId": "MARKER_EVIE_ORGANIZER_CHUMOKU",
+                "direction": "ASC"
+              },
+              "DEFAULT"
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": { "kind": "SELF" },
+            "markerId": "MARKER_EVIE_ORGANIZER_TEISATSU"
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_AS1_REMOVE_BUFFS" }]
+            },
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "targetCondition": {
+                "kind": "NOT",
+                "condition": {
+                  "kind": "TARGET_HAS_EFFECT",
+                  "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+                  "categories": ["DAMAGE_MOD"],
+                  "effectActionDefinitionIds": ["ACT_EVIE_ORGANIZER_AS1_DMG_DOWN"]
+                }
+              },
+              "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_AS1_DMG_DOWN" }]
+            },
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_CHUMOKU_MARKER" }]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_AS1_DAMAGE" }]
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "ボール・インジェクション", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_EVIE_ORGANIZER_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "triggers": [
+      {
+        "eventType": "DamageApplied",
+        "category": "FACT",
+        "sourceSelector": "OTHER_ALLY",
+        "targetSelector": "ENEMY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "OR",
+              "conditions": [
+                { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" },
+                { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "EX" },
+                { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "PS" }
+              ]
+            },
+            {
+              "kind": "TARGET_HAS_MARKER",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "markerId": "MARKER_EVIE_ORGANIZER_CHUMOKU"
+            }
+          ]
+        }
+      }
+    ],
+    "activationCondition": {
+      "kind": "NOT",
+      "condition": {
+        "kind": "TARGET_HAS_MARKER",
+        "target": { "kind": "SELF" },
+        "markerId": "MARKER_EVIE_ORGANIZER_TEISATSU"
+      }
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS1_EX_UP" },
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS1_CRIT_UP" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_TARGET" },
+          "targetCondition": {
+            "kind": "NOT",
+            "condition": {
+              "kind": "TARGET_HAS_EFFECT",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "categories": ["DAMAGE_MOD"],
+              "effectActionDefinitionIds": ["ACT_EVIE_ORGANIZER_PS1_VULN"]
+            }
+          },
+          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS1_VULN" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "サイドチャネル・リード", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_EVIE_ORGANIZER_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "triggers": [
+      {
+        "eventType": "SkillUseCompleted",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" },
+            {
+              "kind": "TARGET_HAS_MARKER",
+              "target": { "kind": "TRIGGER_SOURCE" },
+              "markerId": "MARKER_EVIE_ORGANIZER_CHUMOKU"
+            }
+          ]
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS2_DAMAGE" },
+            {
+              "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS2_ATK_DOWN",
+              "hitCondition": { "effectActionDefinitionIds": ["ACT_EVIE_ORGANIZER_PS2_DAMAGE"] }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "テイクオーバー・フィールド", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_EVIE_ORGANIZER_PS3",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "RUNTIME_COUNTER",
+          "counter": "SKL_EVIE_ORGANIZER_PS3_ACTIVATIONS",
+          "op": "LT",
+          "value": 1
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_EVIE_ORGANIZER_PS3_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_EVIE_ORGANIZER_PS3"
+          }
+        },
+        "amount": 1
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "SELF" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS3_HP_COST" },
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS3_SHIELD" },
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS3_STEALTH" },
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS3_TEISATSU_MARKER" },
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS3_DMG_DOWN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "プレイコール", "tags": [] }
+  }
+]

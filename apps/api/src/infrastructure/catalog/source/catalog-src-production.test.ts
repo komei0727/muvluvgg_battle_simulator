@@ -82,6 +82,7 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_CHIYURU_SKYWING",
         "UNIT_FEE_BATH",
         "UNIT_FEE_ORGANIZER",
+        "UNIT_EVIE_ORGANIZER",
         "UNIT_MAIA_SALON",
         "UNIT_MAIA_LAZY",
         // Issue #59 Batch B（複数バージョン整合性8件）

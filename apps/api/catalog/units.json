@@ -530,6 +530,38 @@
     }
   },
   {
+    "unitDefinitionId": "UNIT_EVIE_ORGANIZER",
+    "attribute": "CUTE",
+    "unitType": "AGILE",
+    "role": "CONTROL",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 32064,
+      "attack": 18242,
+      "defense": 14181,
+      "criticalRate": 0.15,
+      "actionSpeed": 645,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "levelGrowth": { "hp": 300, "attack": 165, "defense": 129, "actionSpeed": 2 },
+    "extraGaugeMaximum": 7,
+    "activeSkillDefinitionIds": ["SKL_EVIE_ORGANIZER_AS1"],
+    "passiveSkillDefinitionIds": [
+      "SKL_EVIE_ORGANIZER_PS1",
+      "SKL_EVIE_ORGANIZER_PS2",
+      "SKL_EVIE_ORGANIZER_PS3"
+    ],
+    "extraSkillDefinitionId": "SKL_EVIE_ORGANIZER_EX",
+    "metadata": {
+      "affiliations": ["AFF_TREBLE_QUINTET"],
+      "tags": [],
+      "displayName": "【理想求める運営委員】エヴィ・レーナルト",
+      "characterName": "エヴィ・レーナルト",
+      "characterId": "CHAR_EVIE_RENALT"
+    }
+  },
+  {
     "unitDefinitionId": "UNIT_FEE_ACTOR",
     "attribute": "SHY",
     "unitType": "ENERGY",
