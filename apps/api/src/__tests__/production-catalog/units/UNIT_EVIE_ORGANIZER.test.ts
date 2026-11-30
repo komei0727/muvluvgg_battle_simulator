@@ -1,10 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
+  createEffectActionDefinitionId,
   createRuntimeCounterId,
   createSkillDefinitionId,
+  createTargetBindingId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
+import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
+import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
+import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
+import type { EffectActionDefinition } from "../../../domain/catalog/definitions/effect-action-definition.js";
+import type { SkillDefinition } from "../../../domain/catalog/definitions/skill-definition.js";
+import { createActionId } from "../../../domain/shared/event-ids.js";
+import { createBattleId, createBattleUnitId } from "../../../domain/shared/ids.js";
+import {
+  openPassiveChain,
+  type PassiveTriggerEvent,
+} from "../../../testing/production-unit/passive-activation.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
+import {
+  definitionsWith,
+  loadProductionSnapshot,
+  noMissNoCrit,
+  unitFrom,
+} from "../../../testing/fixtures/index.js";
 import { observeLifecycleDamageProbe } from "../../../testing/production-unit/damage-probe.js";
 import {
   unexecutedEffectActionIds,
@@ -36,6 +54,8 @@ import { observeActivationCounters } from "../../../testing/production-unit/runt
  * 「注目」は敵へ積む解除可能なMarker（付与のたびに1スタック、上限なし、戦闘終了まで）、
  * 「偵察」はPS3が自身へ付ける解除不可のMarkerで表す。偵察・ステルス・被ダメージ減少は
  * PS3のシールドを親とする連動グループの子であり、シールドの消滅と同時に消える。
+ * 「解除不可」は解除スキルで消えないという意味で、ステルスは通常どおり第一優先対象に
+ * 選ばれた1回で消費される（R-TGT-08）。子だけの消費は親のシールドと偵察を残す。
  */
 
 const UNIT_DEFINITION_ID = "UNIT_EVIE_ORGANIZER";
@@ -84,6 +104,41 @@ const ENEMY_HAS_SEVEN_BUFFS: readonly PrecedingAction[] = Array.from({ length: 7
   effectActionDefinitionId: "ACT_EVIE_ORGANIZER_PS1_CRIT_UP",
   target: "ENEMY" as const,
 }));
+
+/**
+ * 反射・リンクの `DamageApplied` を合成する。どちらも元の攻撃の `skillType` を引き継ぎ、
+ * 実pipelineは `isReflectedDamage`／`isLinkedDamage` だけで通常ヒットと区別する。
+ * フラグ以外は通常ヒットと同じ欄なので、フラグを外した同じイベントが発動することを
+ * 対照行で確かめる。
+ */
+function propagatedDamageApplied(
+  flag: "isReflectedDamage" | "isLinkedDamage" | null,
+): PassiveTriggerEvent<"DamageApplied"> {
+  const targetUnitId = createBattleUnitId("enemy:front");
+  return {
+    eventType: "DamageApplied",
+    category: "FACT",
+    sourceUnitId: createBattleUnitId("ally:front"),
+    targetUnitIds: [targetUnitId],
+    payload: {
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_PROPAGATED_DAMAGE"),
+      hitIndex: 0,
+      targetUnitId,
+      skillType: "AS",
+      calculatedDamage: 500,
+      hpDirectDamage: 0,
+      typedShieldAbsorbed: 0,
+      untypedShieldAbsorbed: 0,
+      subUnitAbsorbed: 0,
+      discardedDamage: 0,
+      hitPointDamage: 500,
+      hpBefore: 10000,
+      hpAfter: 9500,
+      defeated: false,
+      ...(flag === null ? {} : { [flag]: true as const }),
+    },
+  };
+}
 
 const PS1_TRIGGER = realDamage({ from: "ally:front", to: "enemy:front", skillType: "AS" });
 
@@ -318,6 +373,39 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
   },
   {
     skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
+    intent: "(対照): 反射・リンクのフラグを持たない同じ形のダメージでは発動する",
+    use: {
+      kind: "PASSIVE",
+      skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
+      trigger: propagatedDamageApplied(null),
+    },
+    board: FRONT_HAS_CHUMOKU,
+    expected: PS1_ACTIVATED,
+  },
+  {
+    skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
+    intent: "(不成立: 反射): 味方の反射ダメージが「注目」状態の敵に届いても発動しない",
+    use: {
+      kind: "PASSIVE",
+      skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
+      trigger: propagatedDamageApplied("isReflectedDamage"),
+    },
+    board: FRONT_HAS_CHUMOKU,
+    expected: { activated: false },
+  },
+  {
+    skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
+    intent: "(不成立: リンク): 味方からのリンクダメージが「注目」状態の敵に届いても発動しない",
+    use: {
+      kind: "PASSIVE",
+      skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
+      trigger: propagatedDamageApplied("isLinkedDamage"),
+    },
+    board: FRONT_HAS_CHUMOKU,
+    expected: { activated: false },
+  },
+  {
+    skillDefinitionId: "SKL_EVIE_ORGANIZER_PS1",
     intent: "(不成立: 他の味方): 自身の攻撃では発動しない",
     use: {
       kind: "PASSIVE",
@@ -388,8 +476,8 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         },
         { effectActionDefinitionId: "ACT_EVIE_ORGANIZER_PS3_DMG_DOWN", targets: ["ally:subject"] },
       ],
-      // 最大HP 10000の60% = 6000のシールド。ステルス・被ダメージ減少と「偵察」は戦闘終了まで残り、
-      // シールドの消滅でだけ消える（-005）。
+      // 最大HP 10000の60% = 6000のシールド。ステルス・被ダメージ減少と「偵察」はシールドの
+      // 消滅と同時に消える（-005）。ステルスはそれより前に対象選択で消費され得る（-006）。
       effectsApplied: [
         {
           unitId: "ally:subject",
@@ -441,6 +529,76 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     expected: { activated: false },
   },
 ];
+
+/** 敵役が撃つ最小の単体攻撃AS（実Catalogとは無関係）。実対象選択を通すために使う。 */
+const ENEMY_ATTACK_SKILL_ID = "SKL_TEST_STEALTH_PROBE";
+const ENEMY_ATTACK_ACTION_ID = "ACT_TEST_STEALTH_PROBE";
+
+function enemyAttackAction(): EffectActionDefinition {
+  return {
+    kind: "DAMAGE",
+    effectActionDefinitionId: createEffectActionDefinitionId(ENEMY_ATTACK_ACTION_ID),
+    metadata: { tags: [] },
+    payload: {
+      damageType: "PHYSICAL",
+      formula: { kind: "SKILL_POWER", power: 1 },
+      hitCount: 1,
+      critical: { mode: "PREVENTED" },
+      accuracy: { mode: "GUARANTEED" },
+      piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
+      damageModifiers: [],
+      link: { enabled: false },
+    },
+  };
+}
+
+function enemyAttackSkill(): SkillDefinition {
+  const binding = createTargetBindingId("TGT_TEST_STEALTH_PROBE");
+  return {
+    skillDefinitionId: createSkillDefinitionId(ENEMY_ATTACK_SKILL_ID),
+    skillType: "AS",
+    cost: { resource: "AP", amount: 0 },
+    activationCondition: { kind: "TRUE" },
+    triggers: [],
+    counterUpdates: [],
+    resolution: {
+      kind: "IMMEDIATE",
+      targetBindings: [
+        {
+          targetBindingId: binding,
+          selector: {
+            kind: "SELECT",
+            side: "ENEMY",
+            count: 1,
+            filters: [],
+            order: ["DEFAULT"],
+            includeDefeated: false,
+          },
+        },
+      ],
+      steps: [
+        {
+          kind: "ACTION",
+          stepCondition: { kind: "TRUE" },
+          targetCondition: { kind: "TRUE" },
+          target: { kind: "BINDING", targetBindingId: binding },
+          actions: [
+            { effectActionDefinitionId: createEffectActionDefinitionId(ENEMY_ATTACK_ACTION_ID) },
+          ],
+        },
+      ],
+    },
+    cooldown: { unit: "ACTION", count: 0 },
+    traits: {
+      priorityAttack: false,
+      simultaneousActivationLimited: false,
+      exclusiveActivationGroupId: null,
+      accuracy: { guaranteedHit: true },
+      piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
+    },
+    metadata: { displayName: ENEMY_ATTACK_SKILL_ID, tags: [] },
+  };
+}
 
 const subjectIn = (units: readonly BattleUnit[]) =>
   units.find((unit) => unit.battleUnitId === "ally:subject")!;
@@ -569,5 +727,62 @@ describe("production Catalog UNIT_EVIE_ORGANIZER (【理想求める運営委員
     ]);
     expect(subjectIn(broken.units).appliedEffects).toEqual([]);
     expect(subjectIn(broken.units).markerStates).toEqual([]);
+  });
+
+  it("IT-UNIT-EVIE-ORGANIZER-006 [R-TGT-08] (R-TGT-08): PS3のステルスは敵の対象選択を他の味方へ逸らした1回で消費される。消費は子だけの失効なので、シールド・「偵察」・被ダメージ減少は残る", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
+    const chain = openPassiveChain({
+      definitions: board.definitions,
+      actorUnitId: "ally:subject",
+      battleId: "B_EVIE_ORGANIZER_STEALTH",
+    });
+    const afterPlayCall = chain.fire(PS3_TRIGGER, board.units);
+    expect(
+      subjectIn(afterPlayCall).appliedEffects.filter((effect) => effect.statusKind === "STEALTH"),
+    ).toHaveLength(1);
+
+    // 敵の単体攻撃を実対象選択（`SELECT`+`DEFAULT`）ごと通す。ステルスが無ければ
+    // 定義順の先頭である ally:subject が選ばれる位置関係にしてある。
+    const attackSkill = enemyAttackSkill();
+    const attackAction = enemyAttackAction();
+    const effectActions = new Map(board.definitions.effectActions);
+    effectActions.set(attackAction.effectActionDefinitionId, attackAction);
+    const definitions = definitionsWith(snapshot, {
+      units: [...board.definitions.unitDefinitions.values()],
+      skills: [attackSkill],
+      overrides: { effectActions },
+    });
+    const attacker = afterPlayCall.find((unit) => unit.battleUnitId === "enemy:front")!;
+    const recorder = new EventRecorder(createBattleId("B_EVIE_ORGANIZER_STEALTH_ATTACK"));
+    const attacked = resolveSkillUse(
+      attacker,
+      attackSkill,
+      "AS",
+      "AS",
+      afterPlayCall,
+      definitions,
+      noMissNoCrit(),
+      recorder,
+      1,
+      0,
+      createActionId("B_EVIE_ORGANIZER_STEALTH_ATTACK:action:1"),
+      recorder.nextResolutionScopeId(),
+    );
+
+    const damaged = recorder
+      .getEvents()
+      .filter(
+        (event): event is Extract<BattleDomainEvent, { eventType: "DamageApplied" }> =>
+          event.eventType === "DamageApplied",
+      )
+      .map((event) => event.payload.targetUnitId);
+    expect(damaged).toEqual(["ally:front"]);
+
+    const afterAttack = subjectIn(attacked.units);
+    expect(afterAttack.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
+      "ACT_EVIE_ORGANIZER_PS3_SHIELD",
+      "ACT_EVIE_ORGANIZER_PS3_DMG_DOWN",
+    ]);
+    expect(afterAttack.markerStates.map((marker) => marker.markerId)).toEqual([TEISATSU]);
   });
 });

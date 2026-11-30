@@ -4439,6 +4439,24 @@
               ]
             },
             {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isReflectedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isLinkedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
               "kind": "TARGET_HAS_MARKER",
               "target": { "kind": "TRIGGER_TARGET" },
               "markerId": "MARKER_EVIE_ORGANIZER_CHUMOKU"
