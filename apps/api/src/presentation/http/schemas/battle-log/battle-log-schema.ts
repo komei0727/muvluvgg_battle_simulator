@@ -314,6 +314,7 @@ export const EFFECT_ACTION_KIND_ENUM = [
   "APPLY_RESOURCE_GAIN_MOD",
   "APPLY_SKILL_POWER_MOD",
   "APPLY_SKILL_POWER_BONUS",
+  "APPLY_SHIELD_DAMAGE_MOD",
   "APPLY_DAMAGE_LINK",
 ] as const;
 /**
@@ -662,6 +663,8 @@ const shieldConsumedDetailsSchema = {
     before: { type: "integer", minimum: 0 },
     after: { type: "integer", minimum: 0 },
     absorbed: { type: "integer", minimum: 0 },
+    // R-SHD-04: 倍率が1でない場合だけ載る任意プロパティ（後方互換な追加）。
+    shieldDamageMultiplier: { type: "number", minimum: 0 },
   },
 } as const;
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   absorbFromShieldPool,
+  composeShieldDamageMultiplier,
   decayActionShields,
   functioningShare,
   shieldDecayHolders,
@@ -15,6 +16,7 @@ import { createBattleUnitId } from "../../shared/ids.js";
 import { createActionId, createEffectInstanceId } from "../../shared/event-ids.js";
 import {
   createEffectActionDefinitionId,
+  createEffectKindKey,
   createUnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import { toGlobalCoordinate } from "../model/global-coordinate.js";
@@ -183,6 +185,159 @@ describe("shield-policy (R-SHD-01/02/03)", () => {
       expect(change.absorbed).toBe(result.absorbed);
       expect(result.absorbed).toBe(Math.min(amount, 48));
     }
+  });
+});
+
+function shieldDamageModEffect(
+  magnitude: number,
+  options: { readonly duplicate?: boolean; readonly kindKey?: string } = {},
+): AppliedEffect {
+  counter += 1;
+  const definitionId = createEffectActionDefinitionId(`ACT_SHIELD_DAMAGE_MOD_${counter}`);
+  return {
+    effectInstanceId: createEffectInstanceId(`EFFECT_INSTANCE_${counter}`),
+    effectActionDefinitionId: definitionId,
+    kindKey:
+      options.kindKey === undefined
+        ? effectKindKeyFromDefinitionId(definitionId)
+        : createEffectKindKey(options.kindKey),
+    duplicate: options.duplicate ?? false,
+    targetUnitId: createBattleUnitId("ally:1"),
+    magnitude,
+    isShieldDamageModifier: true,
+    categories: [magnitude > 0 ? "DEBUFF" : "BUFF"],
+    duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+    appliedTurnNumber: 1,
+  };
+}
+
+describe("shield damage modifier (R-SHD-04)", () => {
+  it("UT-R-SHD-04-001: a +20% modifier makes a 1000-damage hit drain 1200 from a 2000 pool, fully absorbing the hit", () => {
+    const unit = unitWithShields([
+      shieldEffect(2000, { shieldType: null }),
+      shieldDamageModEffect(0.2),
+    ]);
+    const result = absorbFromShieldPool(unit, 1000, null);
+    expect(result.absorbed).toBe(1000);
+    expect(result.change).toMatchObject({
+      poolBefore: 2000,
+      poolAfter: 800,
+      absorbed: 1000,
+      shieldDamageMultiplier: 1.2,
+    });
+  });
+
+  it("UT-R-SHD-04-002: when the scaled damage exceeds the pool, the pool breaks and absorbs floor(remaining / multiplier) of the hit", () => {
+    const shield = shieldEffect(500, { shieldType: null });
+    const unit = unitWithShields([shield, shieldDamageModEffect(0.2)]);
+    const result = absorbFromShieldPool(unit, 1000, null);
+    // 500 ÷ 1.2 = 416.66… → 416。残り584が次の吸収先・HPへ進む。
+    expect(result.absorbed).toBe(416);
+    expect(result.change).toMatchObject({ poolBefore: 500, poolAfter: 0, absorbed: 416 });
+    expect(result.change?.depletedEffectInstanceIds).toEqual([shield.effectInstanceId]);
+  });
+
+  it("UT-R-SHD-04-003: a -20% modifier drains 400 from a 500 pool for a 500-damage hit, truncating the scaled drain", () => {
+    const unit = unitWithShields([
+      shieldEffect(500, { shieldType: "PHYSICAL" }),
+      shieldDamageModEffect(-0.2),
+    ]);
+    const result = absorbFromShieldPool(unit, 500, "PHYSICAL");
+    expect(result.absorbed).toBe(500);
+    expect(result.change).toMatchObject({ poolBefore: 500, poolAfter: 100 });
+    // 7 × 0.8 = 5.6 → 5
+    const small = absorbFromShieldPool(unit, 7, "PHYSICAL");
+    expect(small.change).toMatchObject({ poolBefore: 500, poolAfter: 495, absorbed: 7 });
+  });
+
+  it("UT-R-SHD-04-004: modifiers of different kinds add up (+20% and -20% cancel out to the plain absorption)", () => {
+    const unit = unitWithShields([
+      shieldEffect(500, { shieldType: null }),
+      shieldDamageModEffect(0.2),
+      shieldDamageModEffect(-0.2),
+    ]);
+    expect(composeShieldDamageMultiplier(unit)).toBe(1);
+    const result = absorbFromShieldPool(unit, 300, null);
+    expect(result.change).toMatchObject({
+      poolAfter: 200,
+      absorbed: 300,
+      shieldDamageMultiplier: 1,
+    });
+  });
+
+  it("UT-R-SHD-04-005 (R-EFF-05): only the strongest non-stackable modifier of a kind applies; stackable ones all add up", () => {
+    const nonStackable = unitWithShields([
+      shieldDamageModEffect(0.2, { kindKey: "KIND_SHIELD_VULN" }),
+      shieldDamageModEffect(0.7, { kindKey: "KIND_SHIELD_VULN" }),
+      shieldDamageModEffect(0.45, { kindKey: "KIND_SHIELD_VULN" }),
+    ]);
+    expect(composeShieldDamageMultiplier(nonStackable)).toBeCloseTo(1.7, 10);
+    const stackable = unitWithShields([
+      shieldDamageModEffect(0.2, { duplicate: true, kindKey: "KIND_SHIELD_VULN" }),
+      shieldDamageModEffect(0.2, { duplicate: true, kindKey: "KIND_SHIELD_VULN" }),
+    ]);
+    expect(composeShieldDamageMultiplier(stackable)).toBeCloseTo(1.4, 10);
+  });
+
+  it("UT-R-SHD-04-006: the multiplier never drops below 0, and a 0 multiplier absorbs the whole hit without draining the pool", () => {
+    const unit = unitWithShields([
+      shieldEffect(100, { shieldType: null }),
+      shieldDamageModEffect(-0.6, { duplicate: true }),
+      shieldDamageModEffect(-0.6, { duplicate: true }),
+    ]);
+    expect(composeShieldDamageMultiplier(unit)).toBe(0);
+    const result = absorbFromShieldPool(unit, 5000, null);
+    expect(result.absorbed).toBe(5000);
+    expect(result.change).toMatchObject({ poolBefore: 100, poolAfter: 100, absorbed: 5000 });
+    expect(result.change?.depletedEffectInstanceIds).toEqual([]);
+  });
+
+  it("UT-R-SHD-04-007 (R-DMG-03): with shield ignore, the multiplier scales the drain within the functioning share only", () => {
+    const unit = unitWithShields([
+      shieldEffect(1000, { shieldType: null }),
+      shieldDamageModEffect(0.2),
+    ]);
+    // 機能分 = 1000 × 0.5 = 500。2000 × 1.2 = 2400 > 500 なので機能分500を失い、
+    // 受け止めは 500 ÷ 1.2 → 416。無視された500はシールドに残る。
+    const broken = absorbFromShieldPool(unit, 2000, null, new Set(), 0.5);
+    expect(broken.absorbed).toBe(416);
+    expect(broken.change).toMatchObject({ poolBefore: 1000, poolAfter: 500 });
+    expect(broken.change?.depletedEffectInstanceIds).toEqual([]);
+    // 300 × 1.2 = 360 ≤ 500 なら全量を受け止めて360だけ減る。
+    const within = absorbFromShieldPool(unit, 300, null, new Set(), 0.5);
+    expect(within.absorbed).toBe(300);
+    expect(within.change).toMatchObject({ poolAfter: 640 });
+  });
+
+  it("UT-R-SHD-04-008: remainingAfter reports the damage the leftover shield could still take, in damage units", () => {
+    const unit = unitWithShields([
+      shieldEffect(2000, { shieldType: null }),
+      shieldDamageModEffect(0.25),
+    ]);
+    // 1000 × 1.25 = 1250 減って残量750。残りで受け止められるダメージは 750 ÷ 1.25 = 600。
+    expect(absorbFromShieldPool(unit, 1000, null).remainingAfter).toBe(600);
+  });
+
+  it("UT-R-SHD-04-014: a remainder too small to absorb even 1 damage under the multiplier still breaks instead of lingering forever", () => {
+    const shield = shieldEffect(1, { shieldType: null });
+    const unit = unitWithShields([shield, shieldDamageModEffect(0.2)]);
+    // 1 ÷ 1.2 → 0。受け止めは0でも、1 × 1.2 > 1 なので残量1は失われる。
+    const result = absorbFromShieldPool(unit, 100, null);
+    expect(result.absorbed).toBe(0);
+    expect(result.change).toMatchObject({ poolBefore: 1, poolAfter: 0, absorbed: 0 });
+    expect(result.change?.depletedEffectInstanceIds).toEqual([shield.effectInstanceId]);
+  });
+
+  it("UT-R-SHD-04-009: holders without a modifier keep the plain 1:1 absorption", () => {
+    const unit = unitWithShields([shieldEffect(500, { shieldType: null })]);
+    expect(composeShieldDamageMultiplier(unit)).toBe(1);
+    const result = absorbFromShieldPool(unit, 1000, null);
+    expect(result.absorbed).toBe(500);
+    expect(result.change).toMatchObject({
+      poolAfter: 0,
+      absorbed: 500,
+      shieldDamageMultiplier: 1,
+    });
   });
 });
 

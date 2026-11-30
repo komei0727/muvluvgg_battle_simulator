@@ -502,9 +502,19 @@ export interface BattleDomainEventPayloadMap {
     readonly reason: ShieldConsumptionReason;
     /** `null`はタイプなしシールドプール。 */
     readonly shieldType: DamageType | null;
+    /** プール残量の前後値（シールドの単位）。 */
     readonly before: number;
     readonly after: number;
+    /**
+     * 受け止めたダメージ量（ダメージの単位）。シールド被ダメージ補正（R-SHD-04）が
+     * 無ければ`before - after`と一致する。
+     */
     readonly absorbed: number;
+    /**
+     * R-SHD-04: このプールの減少に掛けた倍率。補正が効いた（倍率が1でない）場合だけ載せる。
+     * 載っていなければ倍率1（`before - after === absorbed`）。
+     */
+    readonly shieldDamageMultiplier?: number;
   };
   /**
    * `08_ドメインイベント.md`「ダメージイベント」SubUnitDamaged（DMG-005、

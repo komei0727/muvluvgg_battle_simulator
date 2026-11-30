@@ -155,6 +155,8 @@ export interface EffectSnapshot {
   readonly isFollowUpAttack?: true;
   /** R-DMG-08: `APPLY_SKILL_POWER_MOD`由来の効果だけが持つ。 */
   readonly isSkillPowerModifier?: true;
+  /** R-SHD-04: `APPLY_SHIELD_DAMAGE_MOD`由来の効果だけが持つ。 */
+  readonly isShieldDamageModifier?: true;
   /** R-DMG-08: `APPLY_SKILL_POWER_BONUS`由来の効果だけが持つ。 */
   readonly isSkillPowerBonus?: true;
   /**
@@ -292,6 +294,9 @@ export function toEffectSnapshot(effect: AppliedEffect, isEffective: boolean): E
     ...(effect.isFollowUpAttack !== undefined ? { isFollowUpAttack: effect.isFollowUpAttack } : {}),
     ...(effect.isSkillPowerModifier !== undefined
       ? { isSkillPowerModifier: effect.isSkillPowerModifier }
+      : {}),
+    ...(effect.isShieldDamageModifier !== undefined
+      ? { isShieldDamageModifier: effect.isShieldDamageModifier }
       : {}),
     ...(effect.isSkillPowerBonus !== undefined
       ? { isSkillPowerBonus: effect.isSkillPowerBonus }

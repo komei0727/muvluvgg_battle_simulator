@@ -188,6 +188,7 @@ const PAYLOAD_ALLOWED_KEYS: Record<EffectActionKind, readonly string[]> = {
   APPLY_FOLLOW_UP_ATTACK: ["damage", "onHitEffect", "onHitEffects", "duration"],
   APPLY_RESOURCE_GAIN_MOD: ["resource", "gainSources", "rateDelta", "stacking", "duration"],
   APPLY_SKILL_POWER_MOD: ["rateDelta", "stacking", "duration"],
+  APPLY_SHIELD_DAMAGE_MOD: ["formula", "stacking", "duration"],
   APPLY_SKILL_POWER_BONUS: ["powerDelta", "stacking", "duration"],
 };
 
@@ -516,6 +517,25 @@ function requireStackingMode(payload: Record<string, unknown>, path: string): "S
   assertKnownKeys(stacking, STACKING_ALLOWED_KEYS, `${path}.stacking`);
   const mode = requireField(stacking.mode, `${path}.stacking.mode`);
   assertEnumValue(mode, STACKING_MODES, `${path}.stacking.mode`);
+  return mode;
+}
+
+/**
+ * R-SHD-04: `APPLY_SHIELD_DAMAGE_MOD`の`stacking`。合成（`composeShieldDamageMultiplier`）が
+ * R-EFF-05の最強選択を通すため、重複なし（`NON_STACKABLE`）も受理する。重複上限（`max`）は
+ * 持たない。
+ */
+function requireShieldDamageModStacking(
+  payload: Record<string, unknown>,
+  path: string,
+): StatModStackingMode {
+  const stacking = requireField(
+    payload["stacking"] as { mode?: string } | undefined,
+    `${path}.stacking`,
+  );
+  assertKnownKeys(stacking, STACKING_ALLOWED_KEYS, `${path}.stacking`);
+  const mode = requireField(stacking.mode, `${path}.stacking.mode`);
+  assertEnumValue(mode, STAT_MOD_STACKING_MODES, `${path}.stacking.mode`);
   return mode;
 }
 
@@ -1682,6 +1702,17 @@ function createPayload(
         kind: "APPLY_SKILL_POWER_MOD",
         payload: {
           rateDelta: createFormulaField(payload, "rateDelta", path),
+          stacking: { mode: stackingMode },
+          duration: createDurationField(payload, path),
+        },
+      };
+    }
+    case "APPLY_SHIELD_DAMAGE_MOD": {
+      const stackingMode = requireShieldDamageModStacking(payload, path);
+      return {
+        kind: "APPLY_SHIELD_DAMAGE_MOD",
+        payload: {
+          formula: createFormulaField(payload, "formula", path),
           stacking: { mode: stackingMode },
           duration: createDurationField(payload, path),
         },

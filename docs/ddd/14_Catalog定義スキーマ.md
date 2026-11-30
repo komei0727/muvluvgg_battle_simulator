@@ -878,6 +878,7 @@ metadata:
 | `APPLY_ATTACK_DAMAGE_BONUS` | 攻撃のあとに発生する追加攻撃バフ         |
 | `APPLY_FOLLOW_UP_ATTACK`    | 攻撃に相乗りする追撃バフ                 |
 | `APPLY_SKILL_POWER_MOD`     | スキル威力の増減（乗算で合成）           |
+| `APPLY_SHIELD_DAMAGE_MOD`   | シールドで受けるダメージの増減           |
 | `APPLY_SKILL_POWER_BONUS`   | スキル威力の数値への加算                 |
 | `COOLDOWN_MANIPULATION`     | 他スキルのクールタイム短縮・リセット     |
 
@@ -1054,7 +1055,7 @@ payload:
 
 - `STACKABLE`（重複あり）は保持している全インスタンスを合成する。
 - `NON_STACKABLE`（重複なし）は同じ `EffectKindKey` のグループ内で最も強い1件だけを合成する。グループの単位は下記の `kindKey` が決める。
-- `NON_STACKABLE` は `APPLY_STAT_MOD` だけが宣言できる。他の `stacking` 保持kind（`APPLY_DAMAGE_MOD`・`APPLY_HEALING_MOD`・`APPLY_RESOURCE_GAIN_MOD`・`APPLY_SKILL_POWER_MOD`・`APPLY_SKILL_POWER_BONUS`）は合成経路が全インスタンスの合算（`APPLY_SKILL_POWER_MOD`は乗算）だけを実装しており、受理しても何も変わらない「受理されるが効かない定義」になるため、Mapperは引き続き `STACKABLE` のみを許可する。
+- `NON_STACKABLE` は `APPLY_STAT_MOD` と `APPLY_SHIELD_DAMAGE_MOD` だけが宣言できる。他の `stacking` 保持kind（`APPLY_DAMAGE_MOD`・`APPLY_HEALING_MOD`・`APPLY_RESOURCE_GAIN_MOD`・`APPLY_SKILL_POWER_MOD`・`APPLY_SKILL_POWER_BONUS`）は合成経路が全インスタンスの合算（`APPLY_SKILL_POWER_MOD`は乗算）だけを実装しており、受理しても何も変わらない「受理されるが効かない定義」になるため、Mapperは引き続き `STACKABLE` のみを許可する。
 
 `stacking.max`（重複上限、`APPLY_MARKER` の `stack.max` に対応、`APPLY_STAT_MOD` 専用）:
 
@@ -1369,6 +1370,33 @@ payload:
 | `duration`  | DurationDefinition | 「この行動内」は`timeLimit { unit: ACTION, count: 1, owner: BATTLE, countGrantAction: true }`で表す（付与した行動の完了で失効する） |
 
 適用は`formula.kind: SKILL_POWER`のダメージ（追撃を含む）に限り、HP割合などそれ以外のFormula・サブユニット追加ダメージ・反射・継続ダメージ・回復には掛からない。効果分類は`rateDelta`の符号で決まり（負ならデバフ）、`DAMAGE_MOD`には含まれない。
+
+### APPLY_SHIELD_DAMAGE_MOD
+
+`07_戦闘ルール詳細.md` R-SHD-04（Issue #914）。保持者のシールドが受けるダメージを割合で増減させる継続効果。`formula`を付与時点に一度だけ評価し、結果を符号付き割合として`AppliedEffect.magnitude`へ保持する。保持者（防御側）だけが持ち、攻撃側に付与しても効果はない。
+
+```yaml
+kind: APPLY_SHIELD_DAMAGE_MOD
+payload:
+  formula:
+    kind: CONSTANT
+    value: 0.2
+  stacking:
+    mode: NON_STACKABLE
+  duration:
+    dispellable: true
+    timeLimit:
+      unit: BATTLE
+      count: 1
+```
+
+| フィールド | 型                 | 制約                                                                                                                                            |
+| ---------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `formula`  | FormulaDefinition  | 符号付き割合（正で増加・負で減少）。付与時点で一度だけ評価する                                                                                  |
+| `stacking` | object             | `mode`は`STACKABLE` / `NON_STACKABLE`。`NON_STACKABLE`は同じ`EffectKindKey`の最強1件だけを合算に含める（R-EFF-05）。重複上限（`max`）は持たない |
+| `duration` | DurationDefinition | —                                                                                                                                               |
+
+倍率は有効な補正の合算 `max(0, 1 + Σ formula)` で、HP・サブユニットへのダメージには掛からない。効果分類は正ならデバフ・負ならバフで、`DAMAGE_MOD`には含まれない。
 
 ### APPLY_SKILL_POWER_BONUS
 

@@ -614,6 +614,32 @@ describe("shield and sub unit absorption events (R-SHD-01〜03, R-SUB-01)", () =
     expect(presentation.summary).toContain("DAMAGE_ABSORPTION");
   });
 
+  // UI-UT-DMG-031 (R-SHD-04): シールド被ダメージ補正が掛かった吸収は倍率を併記する。
+  it("shows the shield damage multiplier when the absorbed amount differs from the pool drain", () => {
+    const presentation = formatEvent(
+      event({
+        type: "SHIELD_CONSUMED",
+        targetUnitIds: ["enemy:1"],
+        details: {
+          effectActionDefinitionId: "ACT_ATTACK",
+          hitIndex: 0,
+          battleUnitId: "enemy:1",
+          reason: "DAMAGE_ABSORPTION",
+          shieldType: null,
+          before: 2000,
+          after: 800,
+          absorbed: 1000,
+          shieldDamageMultiplier: 1.2,
+        },
+      }),
+      rosterIndex,
+    );
+
+    expect(presentation.summary).toContain("1000吸収");
+    expect(presentation.summary).toContain("2000 → 800");
+    expect(presentation.summary).toContain("シールド被ダメージ倍率 ×1.2");
+  });
+
   // UI-UT-DMG-011: `shieldType: null`はタイプなしプール。
   it("names the untyped shield pool instead of printing null", () => {
     const presentation = formatEvent(

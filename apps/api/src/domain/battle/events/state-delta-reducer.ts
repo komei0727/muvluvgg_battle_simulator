@@ -348,6 +348,7 @@ export function sameEffectSnapshot(
     a.isAttackDamageBonus === b.isAttackDamageBonus &&
     a.isFollowUpAttack === b.isFollowUpAttack &&
     a.isSkillPowerModifier === b.isSkillPowerModifier &&
+    a.isShieldDamageModifier === b.isShieldDamageModifier &&
     a.isSkillPowerBonus === b.isSkillPowerBonus &&
     sameHealingLinkState(a.healingLink, b.healingLink) &&
     sameDamageModifierState(a.damageModifier, b.damageModifier) &&

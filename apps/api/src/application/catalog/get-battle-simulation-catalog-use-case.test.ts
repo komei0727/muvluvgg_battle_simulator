@@ -546,6 +546,36 @@ describe("GetBattleSimulationCatalogUseCase", () => {
     });
   });
 
+  it("UT-CATALOG-LABEL-013 [R-SHD-04]: publishes a CONSTANT shield damage modifier formula as constantMagnitude", () => {
+    const effects = [
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_SHIELD_VULN",
+          kind: "APPLY_SHIELD_DAMAGE_MOD",
+          payload: {
+            formula: { kind: "CONSTANT", value: 0.2 },
+            stacking: { mode: "NON_STACKABLE" },
+            duration: BUFF_DURATION,
+          },
+        },
+        "effectAction",
+      ),
+    ];
+    const useCase = new GetBattleSimulationCatalogUseCase({
+      battleCatalogDirectory: new FakeBattleCatalogDirectory(
+        snapshotOf({ effectActions: toMap(effects, (e) => e.effectActionDefinitionId) }),
+      ),
+    });
+
+    const [summary] = useCase.execute().effects;
+
+    expect(summary).toEqual({
+      effectActionDefinitionId: "ACT_SHIELD_VULN",
+      kind: "APPLY_SHIELD_DAMAGE_MOD",
+      constantMagnitude: 0.2,
+    });
+  });
+
   it("UT-CATALOG-LABEL-005: does not expose Skill or EffectAction resolution shapes (cost, steps, formula, duration) in the summaries", () => {
     const unit = unitDefinition("UNIT_A", { activeSkillDefinitionIds: ["SKL_A"] });
     const snapshot = snapshotOf({

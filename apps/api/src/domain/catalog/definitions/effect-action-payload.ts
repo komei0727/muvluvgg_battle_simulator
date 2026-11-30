@@ -495,6 +495,18 @@ export interface ApplyResourceGainModPayload {
  * ×1.2×0.25であり、加算合成の×0.45ではない）。`rateDelta`は付与時に一度だけ評価する
  * 符号付き割合で、保持している全インスタンスを乗算する。
  */
+/**
+ * R-SHD-04: 保持者のシールドが受けるダメージを`1 + formula`倍にする（正で増加・負で減少）。
+ * 保持者（防御側）だけが持ち、HP・サブユニットへのダメージには影響しない。`formula`は
+ * 付与時に一度だけ評価する符号付き割合。重複なし（`NON_STACKABLE`）は同じ
+ * `EffectKindKey`のうち最も強い1件だけを合算に含める（R-EFF-05）。
+ */
+export interface ApplyShieldDamageModPayload {
+  readonly formula: FormulaDefinition;
+  readonly stacking: { readonly mode: "STACKABLE" | "NON_STACKABLE" };
+  readonly duration: DurationDefinition;
+}
+
 export interface ApplySkillPowerModPayload {
   readonly rateDelta: FormulaDefinition;
   readonly stacking: { readonly mode: "STACKABLE" };

@@ -513,6 +513,107 @@ describe("applyDamageAction shield absorption (DMG-004 R-SHD-01/02/03)", () => {
     });
   });
 
+  function shieldDamageModEffect(id: string, holderId: string, magnitude: number): AppliedEffect {
+    const definitionId = createEffectActionDefinitionId(`ACT_SHIELD_DAMAGE_MOD_${id}`);
+    return {
+      effectInstanceId: createEffectInstanceId(id),
+      effectActionDefinitionId: definitionId,
+      kindKey: effectKindKeyFromDefinitionId(definitionId),
+      duplicate: false,
+      targetUnitId: createBattleUnitId(holderId),
+      magnitude,
+      isShieldDamageModifier: true,
+      categories: [magnitude > 0 ? "DEBUFF" : "BUFF"],
+      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+      appliedTurnNumber: 1,
+    };
+  }
+
+  it("UT-R-SHD-04-011: a +20% shield damage modifier breaks the shield early, sends the rest to HP, and keeps the absorption balance", () => {
+    const context = damageEventContext();
+    const attacker = unit("ATTACKER", "ALLY", { attack: 110 });
+    // finalDamage = 110 - 10 = 100。100 × 1.2 = 120 > 50 なので割れ、受け止めは 50 ÷ 1.2 → 41。
+    const target = shieldedTarget([
+      shieldEffect("SHIELD_UNTYPED", "TARGET", 50, null),
+      shieldDamageModEffect("SHIELD_VULN", "TARGET", 0.2),
+    ]);
+
+    const result = applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    const updated = result.units.find((u) => u.battleUnitId === createBattleUnitId("TARGET"))!;
+    expect(updated.currentHp).toBe(41);
+    expect(shieldPoolsOf(updated.appliedEffects).untyped).toBe(0);
+    const consumed = context.recorder.getEvents().find((e) => e.eventType === "ShieldConsumed")!;
+    expect(consumed.payload).toMatchObject({
+      shieldType: null,
+      before: 50,
+      after: 0,
+      absorbed: 41,
+      shieldDamageMultiplier: 1.2,
+    });
+    const applied = context.recorder.getEvents().find((e) => e.eventType === "DamageApplied")!;
+    expect(applied.payload).toMatchObject({
+      calculatedDamage: 100,
+      untypedShieldAbsorbed: 41,
+      hitPointDamage: 59,
+      discardedDamage: 0,
+    });
+  });
+
+  it("UT-R-SHD-04-012: a -20% shield damage modifier absorbs the whole hit with a smaller drain; ShieldConsumed reports before/after in shield units and absorbed in damage units", () => {
+    const context = damageEventContext();
+    const attacker = unit("ATTACKER", "ALLY", { attack: 110 });
+    const target = shieldedTarget([
+      shieldEffect("SHIELD_UNTYPED", "TARGET", 100, null),
+      shieldDamageModEffect("SHIELD_GUARD", "TARGET", -0.2),
+    ]);
+
+    const result = applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    const updated = result.units.find((u) => u.battleUnitId === createBattleUnitId("TARGET"))!;
+    expect(updated.currentHp).toBe(100);
+    expect(shieldPoolsOf(updated.appliedEffects).untyped).toBe(20);
+    const consumed = context.recorder.getEvents().find((e) => e.eventType === "ShieldConsumed")!;
+    expect(consumed.payload).toMatchObject({
+      before: 100,
+      after: 20,
+      absorbed: 100,
+      shieldDamageMultiplier: 0.8,
+    });
+    const applied = context.recorder.getEvents().find((e) => e.eventType === "DamageApplied")!;
+    expect(applied.payload).toMatchObject({ untypedShieldAbsorbed: 100, hitPointDamage: 0 });
+  });
+
+  it("UT-R-SHD-04-013: ShieldConsumed omits shieldDamageMultiplier when no modifier applies", () => {
+    const context = damageEventContext();
+    const attacker = unit("ATTACKER", "ALLY", { attack: 40 });
+    const target = shieldedTarget([shieldEffect("SHIELD_UNTYPED", "TARGET", 100, null)]);
+    applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+    const consumed = context.recorder.getEvents().find((e) => e.eventType === "ShieldConsumed")!;
+    expect(consumed.payload).not.toHaveProperty("shieldDamageMultiplier");
+  });
+
   it("UT-R-SHD-01-006: keeps events and state unchanged for a target that holds no shield", () => {
     const context = damageEventContext();
     const attacker = unit("ATTACKER", "ALLY", { attack: 40 });

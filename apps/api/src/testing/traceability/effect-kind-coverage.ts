@@ -391,4 +391,20 @@ export const EFFECT_KIND_COVERAGE: Readonly<Record<EffectActionKind, EffectKindC
       "SCN-BTL-041",
     ],
   },
+  // 倍率の合成（加算・0下限・R-EFF-05の最強選択）・割れたときの換算・シールド無視との組み合わせを
+  // shield-policy、ダメージ適用での保存則とShieldConsumedの単位をdamage-application-service.shield、
+  // Catalog定義からの付与・採用対象の入れ替わり・状態差分の復元までをSCN-BTL-042が検証する。
+  APPLY_SHIELD_DAMAGE_MOD: {
+    ruleIds: ["R-SHD-04"],
+    testCaseIds: [
+      "UT-R-SHD-04-001",
+      "UT-R-SHD-04-002",
+      "UT-R-SHD-04-004",
+      "UT-R-SHD-04-005",
+      "UT-R-SHD-04-006",
+      "UT-R-SHD-04-007",
+      "UT-R-SHD-04-011",
+      "SCN-BTL-042",
+    ],
+  },
 };

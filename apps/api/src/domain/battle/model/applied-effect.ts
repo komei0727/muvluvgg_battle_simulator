@@ -499,6 +499,14 @@ export interface AppliedEffect {
    */
   readonly isSkillPowerBonus?: true;
   /**
+   * R-SHD-04: `APPLY_SHIELD_DAMAGE_MOD`由来の付与だけが`true`を持つkind判別子。
+   * `magnitude`（付与時に評価した符号付き割合）を、保持者のシールドが受けるダメージの
+   * 倍率へ加算する（`combat/shield-policy.ts`の`composeShieldDamageMultiplier`）。
+   * シールド吸収はCatalogを引けないため、`isSkillPowerModifier`と同じくインスタンス
+   * 自身に判別子を持たせる。
+   */
+  readonly isShieldDamageModifier?: true;
+  /**
    * R-HEAL-04（`M7-005-HEAL-LINK`、Issue #229）: `APPLY_HEALING_LINK`由来の付与
    * だけが持つkind判別子。保持者が得る回復量のうち`transferRate`の割合を
    * `transferToUnitId`へ移し替える（`heal-application-service.ts`）。転送先は

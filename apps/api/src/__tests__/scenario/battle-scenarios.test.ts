@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   createEffectActionDefinitionId,
+  createEffectKindKey,
   createSkillDefinitionId,
   createTargetBindingId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
@@ -2249,6 +2250,111 @@ describe("skill power bonus (R-DMG-08)", () => {
     );
     expect(expired).toHaveLength(2);
     expect(result.finalState.units[createBattleUnitId("ally:1")]?.effects ?? []).toHaveLength(0);
+
+    const restored = reduceStateDeltas(
+      result.initialState,
+      result.stateTransitions.map((transition) => transition.stateDelta),
+    );
+    expect(restored).toEqual(result.finalState);
+  });
+});
+
+describe("shield damage modifier (R-SHD-04)", () => {
+  it("SCN-BTL-042 [R-SHD-04, R-EFF-05]: a non-stackable shield damage increase keeps only its strongest instance, breaks the shield early and sends the rest to HP", () => {
+    const shieldVuln = (id: string, value: number): EffectActionDefinition => ({
+      kind: "APPLY_SHIELD_DAMAGE_MOD",
+      effectActionDefinitionId: createEffectActionDefinitionId(id),
+      kindKey: createEffectKindKey("KIND_SHIELD_VULN"),
+      metadata: { tags: [] },
+      payload: {
+        formula: { kind: "CONSTANT", value },
+        stacking: { mode: "NON_STACKABLE" },
+        duration: {
+          timeLimit: { unit: "BATTLE", count: 1 },
+          dispellable: true,
+          linkedEffectGroupId: null,
+        },
+      },
+    });
+    // 前提づくりのシールド。攻撃スキル自身が対象へ先に張る（シナリオの盤面を短く保つため）。
+    const setupShield: EffectActionDefinition = {
+      kind: "APPLY_SHIELD",
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_SETUP_SHIELD"),
+      metadata: { tags: [] },
+      payload: {
+        formula: { kind: "CONSTANT", value: 100 },
+        duration: { dispellable: true, linkedEffectGroupId: null },
+      },
+    };
+    const strike = attackSkill("SKL_SHIELD_BREAK", "ACT_STRIKE", { guaranteedHit: true });
+    const skill: SkillDefinition =
+      strike.resolution.kind === "IMMEDIATE"
+        ? {
+            ...strike,
+            resolution: {
+              ...strike.resolution,
+              steps: strike.resolution.steps.map((step) =>
+                step.kind === "ACTION"
+                  ? {
+                      ...step,
+                      actions: [
+                        "ACT_SETUP_SHIELD",
+                        "ACT_SHIELD_VULN_LOW",
+                        "ACT_SHIELD_VULN_HIGH",
+                        "ACT_STRIKE",
+                      ].map((id) => ({
+                        effectActionDefinitionId: createEffectActionDefinitionId(id),
+                      })),
+                    }
+                  : step,
+              ),
+            },
+          }
+        : strike;
+
+    const catalog = new CatalogBuilder()
+      .withUnit(
+        unitDefinition("UNIT_BREAKER", {
+          baseStats: { maximumAp: 1, attack: 110, actionSpeed: 50 },
+          activeSkillDefinitionIds: [createSkillDefinitionId("SKL_SHIELD_BREAK")],
+        }),
+        unitDefinition("UNIT_DUMMY", { baseStats: { maximumHp: 100000, defense: 10 } }),
+      )
+      .withSkill(skill)
+      .withEffectAction(
+        setupShield,
+        shieldVuln("ACT_SHIELD_VULN_LOW", 0.2),
+        shieldVuln("ACT_SHIELD_VULN_HIGH", 0.7),
+        damageEffectAction("ACT_STRIKE", 1, "PREVENTED"),
+      )
+      .build();
+
+    const result = runScenario({
+      catalog,
+      command: battleCommand({
+        allyFormation: { slots: [formationSlot("UNIT_BREAKER", 0)], memoryDefinitionIds: [] },
+        enemyFormation: { slots: [formationSlot("UNIT_DUMMY", 0)], memoryDefinitionIds: [] },
+        turnLimit: 1,
+      }),
+    });
+
+    // 計算ダメージ (110 - 10) = 100。同種の重複なしは強い+70%だけが効き、倍率1.7
+    // （合算すれば1.9）。100 × 1.7 = 170 > 100 なのでシールドは割れ、受け止めは
+    // 100 ÷ 1.7 → 58。残り42がHPへ通る。
+    const consumed = result.events.find((event) => event.type === "SHIELD_CONSUMED");
+    expect(consumed?.details).toMatchObject({
+      before: 100,
+      after: 0,
+      absorbed: 58,
+      shieldDamageMultiplier: 1.7,
+    });
+    const applied = result.events.find((event) => event.type === "DAMAGE_APPLIED");
+    expect(applied?.details).toMatchObject({
+      calculatedDamage: 100,
+      untypedShieldAbsorbed: 58,
+      hitPointDamage: 42,
+    });
+    expect(result.finalState.units[createBattleUnitId("enemy:1")]?.hp).toBe(100000 - 42);
 
     const restored = reduceStateDeltas(
       result.initialState,

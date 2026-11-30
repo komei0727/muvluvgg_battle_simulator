@@ -248,6 +248,7 @@ export const effectActionDefinitionSchema = {
         "APPLY_RESOURCE_GAIN_MOD",
         "APPLY_SKILL_POWER_MOD",
         "APPLY_SKILL_POWER_BONUS",
+        "APPLY_SHIELD_DAMAGE_MOD",
       ],
     },
     payload: looseObject,
