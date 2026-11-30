@@ -4823,8 +4823,21 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU" }]
+            },
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "targetCondition": {
+                "kind": "NOT",
+                "condition": {
+                  "kind": "TARGET_HAS_EFFECT",
+                  "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+                  "categories": ["DAMAGE_MOD"],
+                  "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_EX_DMG_DOWN"]
+                }
+              },
               "actions": [
-                { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU" },
                 {
                   "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DMG_DOWN",
                   "hitCondition": {

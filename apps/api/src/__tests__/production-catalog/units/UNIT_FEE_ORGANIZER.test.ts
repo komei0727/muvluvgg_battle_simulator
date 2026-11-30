@@ -245,6 +245,25 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     },
   },
   {
+    skillDefinitionId: "SKL_FEE_ORGANIZER_EX",
+    intent:
+      "(重複なし): 「勝負」状態のEXの与ダメージ65%減少は重複せず、既に同じデバフを持つ敵には付け直さない（5ヒット攻撃は入る）",
+    use: { kind: "ACTIVE", skillDefinitionId: "SKL_FEE_ORGANIZER_EX", actionType: "EX" },
+    board: IN_SHOUBU,
+    precedingActions: [
+      { effectActionDefinitionId: "ACT_FEE_ORGANIZER_EX_DMG_DOWN", target: "ENEMY" },
+    ],
+    expected: {
+      actions: [
+        {
+          effectActionDefinitionId: "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU",
+          targets: ["enemy:front"],
+        },
+      ],
+      hpDeltas: { "enemy:front": -1365 },
+    },
+  },
+  {
     skillDefinitionId: "SKL_FEE_ORGANIZER_AS1",
     intent:
       "最も攻撃力の高い敵単体に威力94.8で攻撃し、所持しているシールドを全て解除する。さらに対象と同じ縦一列の他の敵単体に威力113.76で攻撃し、行動速度を50低下させ、次の攻撃での与ダメージを10%減少させる",
