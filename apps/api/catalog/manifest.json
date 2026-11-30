@@ -1,10 +1,10 @@
 {
   "schemaVersion": 3,
-  "catalogRevision": "2026-11-28.3",
+  "catalogRevision": "2026-11-30.1",
   "files": {
-    "units.json": "sha256:c69d90583312b3bd76f2ab9bc9e03525cb45c6377cbb460467506b55e6f41a87",
-    "skills.json": "sha256:7bc79ae1c5f44ccfa6822f5d287deb584766e307122348939ad84dcb70fc0dab",
-    "effects.json": "sha256:bc707b0435843b6d5f4a9468d111826e03d3acba63fbaa24cdabf0389bd3930b",
+    "units.json": "sha256:76564966053c40798fe1064ab41c7ec39c4d759a54eb6f4062e3789687d91fcc",
+    "skills.json": "sha256:442af76cc63fa83f3f49f44bfee83573e512be3bd519c0ad24d5abefb7ddc0af",
+    "effects.json": "sha256:c54a3b52391120a0074af21d793375e0c24b3216326375bbbd77c8b70fcdeab2",
     "memories.json": "sha256:0140b47e86ca5eff865bb859a9b3e62e1c04b7009eb8a7de15540a9f5e86ce68"
   }
 }

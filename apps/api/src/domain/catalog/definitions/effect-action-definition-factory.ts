@@ -41,6 +41,7 @@ import {
   HP_RATIO_COMPARISON_EVALUATIONS,
   REFLECT_TIMINGS,
   RESOURCE_CAPACITY_OPERATIONS,
+  RESOURCE_GAIN_SOURCES,
   STAT_MOD_STACKING_MODES,
   STATUS_AILMENT_KINDS,
   STATUS_KINDS,
@@ -52,6 +53,7 @@ import {
   type DamageThreshold,
   type DamageToHealDefinition,
   type MarkerStackDecayDefinition,
+  type ResourceGainSource,
   type ShieldDecayDefinition,
   type StatModStackingMode,
 } from "./effect-action-payload.js";
@@ -184,7 +186,7 @@ const PAYLOAD_ALLOWED_KEYS: Record<EffectActionKind, readonly string[]> = {
   COOLDOWN_MANIPULATION: ["targetSkillDefinitionId", "operation", "amount"],
   APPLY_ATTACK_DAMAGE_BONUS: ["formula", "duration"],
   APPLY_FOLLOW_UP_ATTACK: ["damage", "onHitEffect", "onHitEffects", "duration"],
-  APPLY_RESOURCE_GAIN_MOD: ["resource", "rateDelta", "stacking", "duration"],
+  APPLY_RESOURCE_GAIN_MOD: ["resource", "gainSources", "rateDelta", "stacking", "duration"],
   APPLY_SKILL_POWER_MOD: ["rateDelta", "stacking", "duration"],
   APPLY_SKILL_POWER_BONUS: ["powerDelta", "stacking", "duration"],
 };
@@ -1662,10 +1664,12 @@ function createPayload(
       const resource = requireField(payload["resource"] as string | undefined, `${path}.resource`);
       assertEnumValue(resource, RESOURCE_GAIN_MOD_RESOURCE_KINDS, `${path}.resource`);
       const stackingMode = requireStackingMode(payload, path);
+      const gainSources = createResourceGainSources(payload["gainSources"], `${path}.gainSources`);
       return {
         kind: "APPLY_RESOURCE_GAIN_MOD",
         payload: {
           resource,
+          ...(gainSources === undefined ? {} : { gainSources }),
           rateDelta: createFormulaField(payload, "rateDelta", path),
           stacking: { mode: stackingMode },
           duration: createDurationField(payload, path),
@@ -1695,4 +1699,27 @@ function createPayload(
       };
     }
   }
+}
+
+/**
+ * `APPLY_RESOURCE_GAIN_MOD.gainSources`。省略は全経路を意味するため、空配列（どの経路にも
+ * 掛からない＝受理されるが何もしない定義）と重複は拒否する。
+ */
+function createResourceGainSources(
+  raw: unknown,
+  path: string,
+): readonly ResourceGainSource[] | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  assertArray(raw, path);
+  const values = raw;
+  assertNonEmptyArray(values, path);
+  for (const [i, value] of values.entries()) {
+    assertEnumValue(value as string, RESOURCE_GAIN_SOURCES, `${path}[${i}]`);
+  }
+  if (new Set(values).size !== values.length) {
+    throw new DomainValidationError(path, "gainSources must not contain duplicates");
+  }
+  return values as readonly ResourceGainSource[];
 }

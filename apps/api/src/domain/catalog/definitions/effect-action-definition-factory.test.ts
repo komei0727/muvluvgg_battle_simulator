@@ -320,7 +320,55 @@ describe("EffectActionDefinition", () => {
     ).toThrow(DomainValidationError);
   });
 
-  it("UT-CAT-ACT-007: maps APPLY_TARGET_REDIRECT with a SELF redirect", () => {
+  it("UT-CAT-ACT-159 [R-ACT-04]: maps APPLY_RESOURCE_GAIN_MOD gainSources, and omits the key when not declared", () => {
+    const create = (extra: Record<string, unknown>) =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_EX_GAIN_UP",
+          kind: "APPLY_RESOURCE_GAIN_MOD",
+          payload: {
+            resource: "EX_GAUGE",
+            rateDelta: { kind: "CONSTANT", value: 1 },
+            stacking: { mode: "STACKABLE" },
+            duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+            ...extra,
+          },
+        },
+        "effectAction",
+      );
+    const limited = create({ gainSources: ["AS"] });
+    expect(limited.kind === "APPLY_RESOURCE_GAIN_MOD" && limited.payload.gainSources).toEqual([
+      "AS",
+    ]);
+    const unlimited = create({});
+    expect(unlimited.kind === "APPLY_RESOURCE_GAIN_MOD" && "gainSources" in unlimited.payload).toBe(
+      false,
+    );
+  });
+
+  it("UT-CAT-ACT-160 [R-ACT-04]: rejects APPLY_RESOURCE_GAIN_MOD gainSources that are empty, unknown, or duplicated", () => {
+    const create = (gainSources: unknown) => () =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_EX_GAIN_UP",
+          kind: "APPLY_RESOURCE_GAIN_MOD",
+          payload: {
+            resource: "EX_GAUGE",
+            gainSources,
+            rateDelta: { kind: "CONSTANT", value: 1 },
+            stacking: { mode: "STACKABLE" },
+            duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+          },
+        },
+        "effectAction",
+      );
+    expect(create([])).toThrow(DomainValidationError);
+    expect(create(["EX"])).toThrow(DomainValidationError);
+    expect(create(["AS", "AS"])).toThrow(DomainValidationError);
+    expect(create("AS")).toThrow(DomainValidationError);
+  });
+
+  it("UT-CAT-ACT-007:maps APPLY_TARGET_REDIRECT with a SELF redirect", () => {
     const result = createEffectActionDefinition(
       {
         effectActionDefinitionId: "ACT_REDIRECT_SELF",

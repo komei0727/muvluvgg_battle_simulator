@@ -93,7 +93,7 @@ export function resolveWait(
           working,
           actorUnitId,
           consumedAmount,
-          composeResourceGainRate(actorAfterCost, "EX_GAUGE", definitions.effectActions),
+          composeResourceGainRate(actorAfterCost, "EX_GAUGE", "WAIT", definitions.effectActions),
         )
       : undefined;
   if (exGain !== undefined) {

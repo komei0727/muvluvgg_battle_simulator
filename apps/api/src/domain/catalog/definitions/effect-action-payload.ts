@@ -470,8 +470,19 @@ export interface ModifyResourceCapacityPayload {
  * `ResourceKind`（AP/PP/EX_GAUGE/HP）ではなく`EX_GAUGE`単一値に絞り、
  * 「受理されるが何もしない」定義をCatalogレベルで防ぐ。
  */
+/**
+ * `APPLY_RESOURCE_GAIN_MOD.gainSources`: 補正を掛ける獲得経路（R-ACT-03の表の行）。
+ * `AS`はAS使用、`PS`はPS発動、`WAIT`はAP消費を伴う待機（通常・気絶中・凍結中）。
+ * 「アクティブスキルの使用で獲得するEXゲージ」のように原文が経路を限る補正を、
+ * 待機やPSの獲得へ漏らさずに表すために使う。
+ */
+export const RESOURCE_GAIN_SOURCES = ["AS", "PS", "WAIT"] as const;
+export type ResourceGainSource = (typeof RESOURCE_GAIN_SOURCES)[number];
+
 export interface ApplyResourceGainModPayload {
   readonly resource: "EX_GAUGE";
+  /** 省略時はすべての獲得経路に掛かる。 */
+  readonly gainSources?: readonly ResourceGainSource[];
   readonly rateDelta: FormulaDefinition;
   readonly stacking: { readonly mode: "STACKABLE" };
   readonly duration: DurationDefinition;

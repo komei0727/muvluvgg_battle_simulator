@@ -1550,6 +1550,7 @@ export class PassiveActivationRuntime {
     const resourceGainRate = composeResourceGainRate(
       requireUnit(this.units, ownerId),
       "EX_GAUGE",
+      "PS",
       this.context.definitions.effectActions,
     );
     const exGain = increaseExGauge(this.units, ownerId, skill.cost.amount, resourceGainRate);

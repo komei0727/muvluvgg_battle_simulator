@@ -109,7 +109,7 @@ export function resolveSkillUse(
           working,
           actorUnitId,
           skill.cost.amount,
-          composeResourceGainRate(actorAfterCost, "EX_GAUGE", definitions.effectActions),
+          composeResourceGainRate(actorAfterCost, "EX_GAUGE", "AS", definitions.effectActions),
         )
       : undefined;
   if (exGain !== undefined) {
