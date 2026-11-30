@@ -387,3 +387,44 @@ export function hitPointReduced(options: {
     },
   };
 }
+
+/**
+ * 継続ダメージ（毒・炎上・固定）の発火。`HitPointReduced` と同じく `hpBefore`／`hpAfter`
+ * を持ち、HP割合の閾値を跨いだことを条件に読むPSの契機になる。吸収・切り捨ての欄は
+ * 素通し（全量がHPへ通った）で埋める。
+ */
+export function continuousDamageApplied(options: {
+  readonly source: string;
+  readonly target: string;
+  readonly damage: number;
+  readonly hpBefore: number;
+  readonly kind?: "FIXED" | "BURN" | "POISON";
+}): PassiveTriggerEvent<"ContinuousDamageApplied"> {
+  const targetUnitId = createBattleUnitId(options.target);
+  return {
+    eventType: "ContinuousDamageApplied",
+    category: "FACT",
+    sourceUnitId: createBattleUnitId(options.source),
+    targetUnitIds: [targetUnitId],
+    payload: {
+      effectInstanceId: createEffectInstanceId("EFFECT_INSTANCE_TEST_CONTINUOUS_DAMAGE"),
+      effectActionDefinitionId: SYNTHETIC_ACTION_ID,
+      continuousDamageKind: options.kind ?? "POISON",
+      damageType: "PHYSICAL",
+      targetUnitId,
+      snapshotAttack: options.damage,
+      formulaResult: options.damage,
+      burnStackMultiplier: 1,
+      cappedBySnapshotAttack: false,
+      calculatedDamage: options.damage,
+      typedShieldAbsorbed: 0,
+      untypedShieldAbsorbed: 0,
+      subUnitAbsorbed: 0,
+      discardedDamage: 0,
+      hitPointDamage: options.damage,
+      hpBefore: options.hpBefore,
+      hpAfter: options.hpBefore - options.damage,
+      defeated: options.hpBefore - options.damage <= 0,
+    },
+  };
+}

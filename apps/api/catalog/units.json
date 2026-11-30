@@ -600,7 +600,7 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 259, "attack": 188, "defense": 100, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 257, "attack": 183, "defense": 101, "actionSpeed": 2 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_FEE_ORGANIZER_AS1", "SKL_FEE_ORGANIZER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_FEE_ORGANIZER_PS1", "SKL_FEE_ORGANIZER_PS2"],

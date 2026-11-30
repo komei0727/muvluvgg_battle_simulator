@@ -1321,6 +1321,7 @@ G-05（Issue #44、実装: M7-002/Issue #185）。リソース「獲得量」自
 kind: APPLY_RESOURCE_GAIN_MOD
 payload:
   resource: EX_GAUGE
+  gainSources: [AS] # 省略時は全経路
   rateDelta:
     kind: CONSTANT
     value: -0.5
@@ -1330,12 +1331,13 @@ payload:
     dispellable: true
 ```
 
-| フィールド  | 型                 | 制約                                                                                                                                                                                         |
-| ----------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resource`  | enum               | `EX_GAUGE`固定。合成経路（`composeResourceGainRate`／`increaseExGauge`呼び出し側）がEXゲージ増加だけを対象にするため、AP/PP/HPは受理しない（獲得イベント自体が存在せず合成先を持たないため） |
-| `rateDelta` | FormulaDefinition  | 符号付き倍率（例: `+0.5`＝+50%）。付与時点で一度だけ評価する                                                                                                                                 |
-| `stacking`  | object             | `STACKABLE`のみ許可。保持している全インスタンスの`rateDelta`を合算する（重複なしグループの最強選択は不要）                                                                                   |
-| `duration`  | DurationDefinition | —                                                                                                                                                                                            |
+| フィールド    | 型                 | 制約                                                                                                                                                                                                                                                                                                     |
+| ------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resource`    | enum               | `EX_GAUGE`固定。合成経路（`composeResourceGainRate`／`increaseExGauge`呼び出し側）がEXゲージ増加だけを対象にするため、AP/PP/HPは受理しない（獲得イベント自体が存在せず合成先を持たないため）                                                                                                             |
+| `rateDelta`   | FormulaDefinition  | 符号付き倍率（例: `+0.5`＝+50%）。付与時点で一度だけ評価する                                                                                                                                                                                                                                             |
+| `gainSources` | enum[]（省略可）   | 補正を掛ける獲得経路。`AS`（AS使用）・`PS`（PS発動）・`WAIT`（AP消費を伴う待機。通常・気絶中・凍結中を含む）の部分集合。省略時は全経路。空配列・重複・未知の値は拒否する。原文が「アクティブスキルの使用で獲得するEXゲージ」のように経路を限る補正を `[AS]` で表す（`ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP`） |
+| `stacking`    | object             | `STACKABLE`のみ許可。保持している全インスタンスの`rateDelta`を合算する（重複なしグループの最強選択は不要）                                                                                                                                                                                               |
+| `duration`    | DurationDefinition | —                                                                                                                                                                                                                                                                                                        |
 
 `MODIFY_RESOURCE`の一回限りの加減算には適用しない。合成後の倍率は下限を持たない（`-50%`のModifierを3個以上重ねると`-150%`のように`-100%`を下回りうる。R-FRM-03は同一UnitDefinitionの複数編成を許可するためproduction Catalogでも到達可能）が、`increaseExGauge`（`action-resolution-shared.ts`）は`amount * (1 + rate)`の結果を0で floor してから適用するため、既存のEXゲージを減少させることはない（獲得量が0になるだけ）。
 

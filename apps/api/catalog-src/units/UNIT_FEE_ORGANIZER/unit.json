@@ -14,9 +14,9 @@
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 259,
-    "attack": 188,
-    "defense": 100,
+    "hp": 257,
+    "attack": 183,
+    "defense": 101,
     "actionSpeed": 2
   },
   "extraGaugeMaximum": 8,

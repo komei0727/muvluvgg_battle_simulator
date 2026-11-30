@@ -4,7 +4,10 @@ import {
   createSkillDefinitionId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
 import { loadProductionSnapshot, skillFrom } from "../../../testing/fixtures/index.js";
-import { unitFrom } from "../../../testing/fixtures/index.js";
+import { noMissNoCrit, unitFrom } from "../../../testing/fixtures/index.js";
+import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
+import { resolveWait } from "../../../domain/battle/resolution/action-wait-resolver.js";
+import { createBattleId } from "../../../domain/shared/ids.js";
 import {
   unexecutedEffectActionIds,
   unitEffectActionClosure,
@@ -22,6 +25,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import {
+  continuousDamageApplied,
   hitPointReduced,
   skillUseCompleted,
 } from "../../../testing/production-unit/trigger-events.js";
@@ -76,6 +80,23 @@ const LEFT_TOP_ATTACKER_ALONE: BoardOverrides = {
     { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
     { id: "enemy:left", position: { column: "LEFT", row: "FRONT" }, combatStats: { attack: 2000 } },
     { id: "enemy:back", position: { column: "CENTER", row: "BACK" } },
+  ],
+};
+
+/**
+ * AS1: 後列の敵が最も攻撃力が高く、縦一列の「他の敵」が前列の敵になる盤面。前提アクションは
+ * 既定順の敵（前列）へ付くため、縦一列側が既にデバフを持つ状態を作れる。
+ */
+const BACK_TOP_ATTACKER: BoardOverrides = {
+  subject: { state: NO_PP },
+  enemies: [
+    { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
+    { id: "enemy:left", position: { column: "LEFT", row: "FRONT" } },
+    {
+      id: "enemy:back",
+      position: { column: "CENTER", row: "BACK" },
+      combatStats: { attack: 2000 },
+    },
   ],
 };
 
@@ -149,6 +170,37 @@ const PS2_TRIGGER = hitPointReduced({
   damage: 2000,
   hpBefore: 5000,
 });
+
+/** PS2: 発動したときの観測（中央列の前後へ攻撃し、自身に「勝負」とEX獲得バフ）。 */
+const PS2_ACTIVATED = {
+  actions: [
+    { effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_DAMAGE", targets: ["enemy:front"] },
+    { effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_DAMAGE", targets: ["enemy:back"] },
+    {
+      effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_SHOUBU_MARKER",
+      targets: ["ally:subject"],
+    },
+    {
+      effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP",
+      targets: ["ally:subject"],
+    },
+  ],
+  // (1000-500)×1.6064 = 803.2 → 803。前後列は既定順の敵（中央列前）を含む縦一列。
+  hpDeltas: { "enemy:front": -803, "enemy:back": -803 },
+  effectsApplied: [
+    {
+      unitId: "ally:subject",
+      effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP",
+      magnitude: 1,
+      timeLimit: { unit: "BATTLE", count: 1 },
+    },
+  ],
+  markers: [{ unitId: "ally:subject", markerId: SHOUBU, stackCount: 1 }],
+  resources: [
+    { unitId: "ally:subject", resource: "PP", delta: -1 },
+    { unitId: "ally:subject", resource: "EX_GAUGE", delta: 1 },
+  ],
+} as const;
 
 /** (SKL_ID, 原文の該当句, 前提盤面, 期待する振る舞い)。 */
 const BEHAVIOURS: readonly SkillBehaviourCase[] = [
@@ -265,6 +317,47 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         },
       ],
       hpDeltas: { "enemy:left": -474 },
+      resources: [
+        { unitId: "ally:subject", resource: "AP", delta: -1 },
+        { unitId: "ally:subject", resource: "EX_GAUGE", delta: 1 },
+      ],
+      cooldowns: [
+        { unitId: "ally:subject", skillDefinitionId: "SKL_FEE_ORGANIZER_AS1", remaining: 2 },
+      ],
+    },
+  },
+  {
+    skillDefinitionId: "SKL_FEE_ORGANIZER_AS1",
+    intent:
+      "(重複なし): 次の攻撃での与ダメージ10%減少は重複せず、既に同じデバフを持つ敵には付け直さない（攻撃と行動速度低下は付く）",
+    use: { kind: "ACTIVE", skillDefinitionId: "SKL_FEE_ORGANIZER_AS1" },
+    board: BACK_TOP_ATTACKER,
+    precedingActions: [
+      { effectActionDefinitionId: "ACT_FEE_ORGANIZER_AS1_DMG_DOWN", target: "ENEMY" },
+    ],
+    expected: {
+      actions: [
+        { effectActionDefinitionId: "ACT_FEE_ORGANIZER_AS1_DAMAGE", targets: ["enemy:back"] },
+        {
+          effectActionDefinitionId: "ACT_FEE_ORGANIZER_AS1_REMOVE_SHIELD",
+          resultKind: "SKIPPED",
+          targets: ["enemy:back"],
+        },
+        {
+          effectActionDefinitionId: "ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN",
+          targets: ["enemy:front"],
+        },
+        { effectActionDefinitionId: "ACT_FEE_ORGANIZER_AS1_SPEED_DOWN", targets: ["enemy:front"] },
+      ],
+      hpDeltas: { "enemy:back": -474, "enemy:front": -568 },
+      effectsApplied: [
+        {
+          unitId: "enemy:front",
+          effectActionDefinitionId: "ACT_FEE_ORGANIZER_AS1_SPEED_DOWN",
+          magnitude: -50,
+          timeLimit: { unit: "BATTLE", count: 1 },
+        },
+      ],
       resources: [
         { unitId: "ally:subject", resource: "AP", delta: -1 },
         { unitId: "ally:subject", resource: "EX_GAUGE", delta: 1 },
@@ -437,35 +530,22 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     intent:
       "自身のHPが40%以下になった際に発動。敵前後列に威力160.64で攻撃し、自身に「勝負」を付与する（解除不可）。さらに自身に対し、アクティブスキルの使用で獲得するEXゲージを100%増加させるバフを付与する",
     use: { kind: "PASSIVE", skillDefinitionId: "SKL_FEE_ORGANIZER_PS2", trigger: PS2_TRIGGER },
-    expected: {
-      actions: [
-        { effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_DAMAGE", targets: ["enemy:front"] },
-        { effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_DAMAGE", targets: ["enemy:back"] },
-        {
-          effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_SHOUBU_MARKER",
-          targets: ["ally:subject"],
-        },
-        {
-          effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP",
-          targets: ["ally:subject"],
-        },
-      ],
-      // (1000-500)×1.6064 = 803.2 → 803。前後列は既定順の敵（中央列前）を含む縦一列。
-      hpDeltas: { "enemy:front": -803, "enemy:back": -803 },
-      effectsApplied: [
-        {
-          unitId: "ally:subject",
-          effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP",
-          magnitude: 1,
-          timeLimit: { unit: "BATTLE", count: 1 },
-        },
-      ],
-      markers: [{ unitId: "ally:subject", markerId: SHOUBU, stackCount: 1 }],
-      resources: [
-        { unitId: "ally:subject", resource: "PP", delta: -1 },
-        { unitId: "ally:subject", resource: "EX_GAUGE", delta: 1 },
-      ],
+    expected: PS2_ACTIVATED,
+  },
+  {
+    skillDefinitionId: "SKL_FEE_ORGANIZER_PS2",
+    intent: "(契機: 継続ダメージ): 毒・炎上などの継続ダメージで40%を跨いだ場合にも発動する",
+    use: {
+      kind: "PASSIVE",
+      skillDefinitionId: "SKL_FEE_ORGANIZER_PS2",
+      trigger: continuousDamageApplied({
+        source: "enemy:front",
+        target: "ally:subject",
+        damage: 200,
+        hpBefore: 4100,
+      }),
     },
+    expected: PS2_ACTIVATED,
   },
   {
     skillDefinitionId: "SKL_FEE_ORGANIZER_PS2",
@@ -587,6 +667,58 @@ describe("production Catalog UNIT_FEE_ORGANIZER (【心弾む運営委員】フ�
           instances: 1,
         },
       ],
+    });
+  });
+
+  it("IT-UNIT-FEE-ORGANIZER-007 [R-ACT-04] (G-05): PS2のバフは「アクティブスキルの使用で」得る分だけに効き、PS発動と待機（気絶中を含む）で得るEXゲージは増やさない", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
+    const buffPrecondition: readonly PrecedingAction[] = [
+      { effectActionDefinitionId: "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP", target: "SELF" },
+    ];
+
+    // PS発動: PS1の消費PP1と同量の1だけ得る（バフがAS以外へ漏れると2になる）。
+    expect(
+      observeSkillUse({
+        snapshot,
+        unitDefinitionId: UNIT_DEFINITION_ID,
+        use: {
+          kind: "PASSIVE",
+          skillDefinitionId: "SKL_FEE_ORGANIZER_PS1",
+          trigger: skillUseCompleted({
+            actor: "ally:subject",
+            targets: ["enemy:front"],
+            skillType: "AS",
+          }),
+          triggeredBy: "ally:subject",
+        },
+        precedingActions: buffPrecondition,
+      }).resources,
+    ).toEqual([
+      { unitId: "ally:subject", resource: "PP", delta: -1 },
+      { unitId: "ally:subject", resource: "EX_GAUGE", delta: 1 },
+    ]);
+
+    // 気絶中の待機: AP1消費と同量の1だけ得る。
+    const buffed = applyPrecedingActions(board, buffPrecondition);
+    const actor = buffed.find((unit) => unit.battleUnitId === "ally:subject")!;
+    const recorder = new EventRecorder(createBattleId("B_FEE_ORGANIZER_WAIT_GAIN"));
+    const waited = resolveWait(
+      actor,
+      "AS",
+      "STUNNED",
+      "AP",
+      buffed,
+      board.definitions,
+      noMissNoCrit(),
+      recorder,
+      1,
+      1,
+      recorder.nextActionId(),
+      recorder.nextResolutionScopeId(),
+    ).units.find((unit) => unit.battleUnitId === "ally:subject")!;
+    expect({ ap: waited.currentAp, ex: waited.currentExtraGauge }).toEqual({
+      ap: actor.currentAp - 1,
+      ex: actor.currentExtraGauge + 1,
     });
   });
 

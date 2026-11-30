@@ -19,6 +19,7 @@ import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
+import type { ResourceGainSource } from "../../catalog/definitions/effect-action-payload.js";
 
 /** WAIT・AS/EX使用・チャージ開始・チャージ発動のすべてで共有される1行動の解決結果。呼び出し側（`resolveActionPhase`）が`ActionReservationRemoved`を同じ解決スコープへ連鎖させるために使う。 */
 export interface ActionResolutionResult {
@@ -117,7 +118,8 @@ export interface ExGaugeIncreaseApplication {
 
 /**
  * G-05（`14_Catalog定義スキーマ.md`、M7-002/Issue #185）: 対象が保持する
- * 有効な`APPLY_RESOURCE_GAIN_MOD`（`resource`が一致するものだけ）の`rateDelta`
+ * 有効な`APPLY_RESOURCE_GAIN_MOD`（`resource`が一致し、`gainSources`を宣言していれば
+ * 今回の獲得経路`source`を含むものだけ）の`rateDelta`
  * （付与時点で評価済み、`AppliedEffect.magnitude`）を合算する。stacking契約は
  * `APPLY_STAT_MOD`と同じ"STACKABLE"のみのため、`selectEffectiveInstances`の
  * 最強選択（R-EFF-05、重複なしグループ向け）は不要 — 保持している全インスタンス
@@ -126,6 +128,7 @@ export interface ExGaugeIncreaseApplication {
 export function composeResourceGainRate(
   unit: BattleUnit,
   resource: ResourceKind,
+  source: ResourceGainSource,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
 ): number {
   return unit.appliedEffects
@@ -134,7 +137,9 @@ export function composeResourceGainRate(
       return (
         definition !== undefined &&
         definition.kind === "APPLY_RESOURCE_GAIN_MOD" &&
-        definition.payload.resource === resource
+        definition.payload.resource === resource &&
+        (definition.payload.gainSources === undefined ||
+          definition.payload.gainSources.includes(source))
       );
     })
     .reduce((sum, effect) => sum + effect.magnitude, 0);

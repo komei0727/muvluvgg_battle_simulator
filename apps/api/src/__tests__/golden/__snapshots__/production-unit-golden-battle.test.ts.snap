@@ -839,8 +839,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_ORGANIZER complet
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 189,
-  "eventSequenceHash": "sha256:6b5b6f594ec36fa8",
+  "eventCount": 193,
+  "eventSequenceHash": "sha256:f56b40dea9a72cd2",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -863,8 +863,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_ORGANIZER complet
     "EFFECT_CONSUMPTION_CHANGED": 2,
     "EFFECT_DURATION_REDUCED": 2,
     "EFFECT_EXPIRED": 4,
-    "EFFECT_STEP_COMPLETED": 14,
-    "EFFECT_STEP_STARTING": 14,
+    "EFFECT_STEP_COMPLETED": 16,
+    "EFFECT_STEP_STARTING": 16,
     "EXTRA_GAUGE_INCREASED": 4,
     "HIT_CONFIRMED": 5,
     "HIT_POINT_REDUCED": 5,

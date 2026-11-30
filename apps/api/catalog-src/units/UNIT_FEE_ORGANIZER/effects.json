@@ -296,6 +296,7 @@
     "kind": "APPLY_RESOURCE_GAIN_MOD",
     "payload": {
       "resource": "EX_GAUGE",
+      "gainSources": ["AS"],
       "rateDelta": {
         "kind": "CONSTANT",
         "value": 1

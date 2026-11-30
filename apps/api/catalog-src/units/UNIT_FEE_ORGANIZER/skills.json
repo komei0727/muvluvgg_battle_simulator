@@ -2,20 +2,34 @@
   {
     "skillDefinitionId": "SKL_FEE_ORGANIZER_EX",
     "skillType": "EX",
-    "cost": { "resource": "EX_GAUGE", "amount": 8 },
+    "cost": {
+      "resource": "EX_GAUGE",
+      "amount": 8
+    },
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [
         {
           "targetBindingId": "TGT_BASE",
-          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
         },
         {
           "targetBindingId": "TGT_ROW",
           "selector": {
             "kind": "BINDING_DERIVED",
-            "base": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-            "area": { "kind": "SAME_ROW_AS_BASE", "includeBase": true },
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_ROW_AS_BASE",
+              "includeBase": true
+            },
             "side": "ENEMY"
           }
         }
@@ -25,15 +39,22 @@
           "kind": "BRANCH",
           "condition": {
             "kind": "TARGET_HAS_MARKER",
-            "target": { "kind": "SELF" },
+            "target": {
+              "kind": "SELF"
+            },
             "markerId": "MARKER_FEE_ORGANIZER_SHOUBU"
           },
           "thenSteps": [
             {
               "kind": "ACTION",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_BASE"
+              },
               "actions": [
-                { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU" },
+                {
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU"
+                },
                 {
                   "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DMG_DOWN",
                   "hitCondition": {
@@ -46,26 +67,44 @@
           "elseSteps": [
             {
               "kind": "ACTION",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE" }]
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_ROW"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE"
+                }
+              ]
             }
           ]
         }
       ]
     },
-    "cooldown": { "unit": "ACTION", "count": 0 },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
     "traits": {},
-    "metadata": { "displayName": "ビッグプレーは突然に", "tags": [] }
+    "metadata": {
+      "displayName": "ビッグプレーは突然に",
+      "tags": []
+    }
   },
   {
     "skillDefinitionId": "SKL_FEE_ORGANIZER_AS1",
     "skillType": "AS",
-    "cost": { "resource": "AP", "amount": 1 },
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
     "activationCondition": {
       "kind": "NOT",
       "condition": {
         "kind": "TARGET_HAS_MARKER",
-        "target": { "kind": "SELF" },
+        "target": {
+          "kind": "SELF"
+        },
         "markerId": "MARKER_FEE_ORGANIZER_SHOUBU"
       }
     },
@@ -86,8 +125,14 @@
           "optional": true,
           "selector": {
             "kind": "BINDING_DERIVED",
-            "base": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-            "area": { "kind": "SAME_COLUMN_AS_BASE", "includeBase": false },
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_COLUMN_AS_BASE",
+              "includeBase": false
+            },
             "side": "ENEMY"
           }
         }
@@ -95,26 +140,59 @@
       "steps": [
         {
           "kind": "ACTION",
-          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
           "actions": [
-            { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE" },
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE"
+            },
             {
               "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_REMOVE_SHIELD",
-              "hitCondition": { "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_AS1_DAMAGE"] }
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_AS1_DAMAGE"]
+              }
             }
           ]
         },
         {
           "kind": "ACTION",
-          "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN_OTHER" },
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COLUMN_OTHER"
+          },
           "actions": [
-            { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN" },
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN"
+            },
             {
               "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_SPEED_DOWN",
               "hitCondition": {
                 "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN"]
               }
-            },
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COLUMN_OTHER"
+          },
+          "targetCondition": {
+            "kind": "NOT",
+            "condition": {
+              "kind": "TARGET_HAS_EFFECT",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_COLUMN_OTHER"
+              },
+              "categories": ["DAMAGE_MOD"],
+              "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_AS1_DMG_DOWN"]
+            }
+          },
+          "actions": [
             {
               "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DMG_DOWN",
               "hitCondition": {
@@ -125,27 +203,47 @@
         }
       ]
     },
-    "cooldown": { "unit": "ACTION", "count": 2 },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 2
+    },
     "traits": {},
-    "metadata": { "displayName": "モーレツドリブル", "tags": [] }
+    "metadata": {
+      "displayName": "モーレツドリブル",
+      "tags": []
+    }
   },
   {
     "skillDefinitionId": "SKL_FEE_ORGANIZER_AS2",
     "skillType": "AS",
-    "cost": { "resource": "AP", "amount": 1 },
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [
         {
           "targetBindingId": "TGT_BASE",
-          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
         },
         {
           "targetBindingId": "TGT_ROW",
           "selector": {
             "kind": "BINDING_DERIVED",
-            "base": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-            "area": { "kind": "SAME_ROW_AS_BASE", "includeBase": true },
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_ROW_AS_BASE",
+              "includeBase": true
+            },
             "side": "ENEMY"
           }
         }
@@ -155,44 +253,77 @@
           "kind": "BRANCH",
           "condition": {
             "kind": "TARGET_HAS_MARKER",
-            "target": { "kind": "SELF" },
+            "target": {
+              "kind": "SELF"
+            },
             "markerId": "MARKER_FEE_ORGANIZER_SHOUBU"
           },
           "thenSteps": [
             {
               "kind": "ACTION",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-              "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE_SHOUBU" }]
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_BASE"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE_SHOUBU"
+                }
+              ]
             },
             {
               "kind": "ACTION",
-              "target": { "kind": "SELF" },
-              "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_HEAL" }]
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_HEAL"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE" }]
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_ROW"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE"
+                }
+              ]
             }
           ]
         }
       ]
     },
-    "cooldown": { "unit": "ACTION", "count": 0 },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
     "traits": {},
-    "metadata": { "displayName": "わたしが決める", "tags": [] }
+    "metadata": {
+      "displayName": "わたしが決める",
+      "tags": []
+    }
   },
   {
     "skillDefinitionId": "SKL_FEE_ORGANIZER_PS1",
     "skillType": "PS",
-    "cost": { "resource": "PP", "amount": 1 },
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
     "activationCondition": {
       "kind": "NOT",
       "condition": {
         "kind": "TARGET_HAS_MARKER",
-        "target": { "kind": "SELF" },
+        "target": {
+          "kind": "SELF"
+        },
         "markerId": "MARKER_FEE_ORGANIZER_SHOUBU"
       }
     },
@@ -205,8 +336,18 @@
         "condition": {
           "kind": "OR",
           "conditions": [
-            { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" },
-            { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "EX" }
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "skillType",
+              "op": "EQ",
+              "value": "AS"
+            },
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "skillType",
+              "op": "EQ",
+              "value": "EX"
+            }
           ]
         }
       }
@@ -227,27 +368,49 @@
       "steps": [
         {
           "kind": "ACTION",
-          "target": { "kind": "SELF" },
+          "target": {
+            "kind": "SELF"
+          },
           "actions": [
-            { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS1_DMG_DOWN" },
-            { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS1_DEBUFF_IMMUNITY" }
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS1_DMG_DOWN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS1_DEBUFF_IMMUNITY"
+            }
           ]
         },
         {
           "kind": "ACTION",
-          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS1_ATK_UP" }]
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS1_ATK_UP"
+            }
+          ]
         }
       ]
     },
-    "cooldown": { "unit": "ACTION", "count": 0 },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
     "traits": {},
-    "metadata": { "displayName": "準備運動は大事", "tags": [] }
+    "metadata": {
+      "displayName": "準備運動は大事",
+      "tags": []
+    }
   },
   {
     "skillDefinitionId": "SKL_FEE_ORGANIZER_PS2",
     "skillType": "PS",
-    "cost": { "resource": "PP", "amount": 1 },
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
     "triggers": [
       {
         "eventType": "HitPointReduced",
@@ -257,7 +420,33 @@
         "condition": {
           "kind": "AND",
           "conditions": [
-            { "kind": "HP_RATIO_CROSSED", "threshold": 0.4, "direction": "DOWN" },
+            {
+              "kind": "HP_RATIO_CROSSED",
+              "threshold": 0.4,
+              "direction": "DOWN"
+            },
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_FEE_ORGANIZER_PS2_ACTIVATIONS",
+              "op": "LT",
+              "value": 1
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "HP_RATIO_CROSSED",
+              "threshold": 0.4,
+              "direction": "DOWN"
+            },
             {
               "kind": "RUNTIME_COUNTER",
               "counter": "SKL_FEE_ORGANIZER_PS2_ACTIVATIONS",
@@ -293,14 +482,25 @@
       "targetBindings": [
         {
           "targetBindingId": "TGT_BASE",
-          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
         },
         {
           "targetBindingId": "TGT_COLUMN",
           "selector": {
             "kind": "BINDING_DERIVED",
-            "base": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-            "area": { "kind": "SAME_COLUMN_AS_BASE", "includeBase": true },
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_COLUMN_AS_BASE",
+              "includeBase": true
+            },
             "side": "ENEMY"
           }
         }
@@ -308,21 +508,40 @@
       "steps": [
         {
           "kind": "ACTION",
-          "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
-          "actions": [{ "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_DAMAGE" }]
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COLUMN"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_DAMAGE"
+            }
+          ]
         },
         {
           "kind": "ACTION",
-          "target": { "kind": "SELF" },
+          "target": {
+            "kind": "SELF"
+          },
           "actions": [
-            { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_SHOUBU_MARKER" },
-            { "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP" }
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_SHOUBU_MARKER"
+            },
+            {
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP"
+            }
           ]
         }
       ]
     },
-    "cooldown": { "unit": "ACTION", "count": 0 },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
     "traits": {},
-    "metadata": { "displayName": "試合はここから", "tags": [] }
+    "metadata": {
+      "displayName": "試合はここから",
+      "tags": []
+    }
   }
 ]

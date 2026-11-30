@@ -14,6 +14,7 @@ import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import type { ResourceGainSource } from "../../catalog/definitions/effect-action-payload.js";
 import {
   createEffectActionDefinitionId,
   createUnitDefinitionId,
@@ -56,12 +57,17 @@ function unit(id: string, appliedEffects: readonly AppliedEffect[] = []): Battle
   return { ...built, appliedEffects };
 }
 
-function resourceGainModAction(id: string, rate: number): EffectActionDefinition {
+function resourceGainModAction(
+  id: string,
+  rate: number,
+  gainSources?: readonly ResourceGainSource[],
+): EffectActionDefinition {
   return {
     effectActionDefinitionId: createEffectActionDefinitionId(id),
     kind: "APPLY_RESOURCE_GAIN_MOD",
     payload: {
       resource: "EX_GAUGE",
+      ...(gainSources === undefined ? {} : { gainSources }),
       rateDelta: { kind: "CONSTANT", value: rate },
       stacking: { mode: "STACKABLE" },
       duration: { dispellable: true, linkedEffectGroupId: null },
@@ -222,7 +228,7 @@ describe("composeResourceGainRate (G-05, M7-002 Issue #185, APPLY_RESOURCE_GAIN_
       [secondBuffDef.effectActionDefinitionId, secondBuffDef],
     ]);
 
-    expect(composeResourceGainRate(target, "EX_GAUGE", effectActions)).toBeCloseTo(0.7);
+    expect(composeResourceGainRate(target, "EX_GAUGE", "AS", effectActions)).toBeCloseTo(0.7);
   });
 
   it("UT-R-ACT-04-007: ignores non-APPLY_RESOURCE_GAIN_MOD effects held alongside a real one (e.g. an unrelated APPLY_STAT_MOD)", () => {
@@ -249,12 +255,38 @@ describe("composeResourceGainRate (G-05, M7-002 Issue #185, APPLY_RESOURCE_GAIN_
       [statModDef.effectActionDefinitionId, statModDef],
     ]);
 
-    expect(composeResourceGainRate(target, "EX_GAUGE", effectActions)).toBeCloseTo(0.5);
+    expect(composeResourceGainRate(target, "EX_GAUGE", "AS", effectActions)).toBeCloseTo(0.5);
   });
 
   it("UT-R-ACT-04-008: returns 0 when the unit holds no matching effect", () => {
     const target = unit("ACTOR");
-    expect(composeResourceGainRate(target, "EX_GAUGE", new Map())).toBe(0);
+    expect(composeResourceGainRate(target, "EX_GAUGE", "AS", new Map())).toBe(0);
+  });
+
+  it("UT-R-ACT-04-016: a modifier declaring gainSources applies only to the listed gain sources", () => {
+    const asOnlyDef = resourceGainModAction("ACT_EX_BUFF_AS_ONLY", 1, ["AS"]);
+    const targetUnitId = createBattleUnitId("ACTOR");
+    const target = unit("ACTOR", [
+      resourceGainModEffect("eff-1", targetUnitId, asOnlyDef.effectActionDefinitionId, 1),
+    ]);
+    const effectActions = new Map([[asOnlyDef.effectActionDefinitionId, asOnlyDef]]);
+
+    expect(composeResourceGainRate(target, "EX_GAUGE", "AS", effectActions)).toBe(1);
+    expect(composeResourceGainRate(target, "EX_GAUGE", "PS", effectActions)).toBe(0);
+    expect(composeResourceGainRate(target, "EX_GAUGE", "WAIT", effectActions)).toBe(0);
+  });
+
+  it("UT-R-ACT-04-017: a modifier without gainSources applies to every gain source", () => {
+    const anySourceDef = resourceGainModAction("ACT_EX_BUFF_ANY", 0.5);
+    const targetUnitId = createBattleUnitId("ACTOR");
+    const target = unit("ACTOR", [
+      resourceGainModEffect("eff-1", targetUnitId, anySourceDef.effectActionDefinitionId, 0.5),
+    ]);
+    const effectActions = new Map([[anySourceDef.effectActionDefinitionId, anySourceDef]]);
+
+    for (const source of ["AS", "PS", "WAIT"] as const) {
+      expect(composeResourceGainRate(target, "EX_GAUGE", source, effectActions)).toBe(0.5);
+    }
   });
 });
 

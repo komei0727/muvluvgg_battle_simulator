@@ -4900,7 +4900,22 @@
               "hitCondition": {
                 "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN"]
               }
-            },
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN_OTHER" },
+          "targetCondition": {
+            "kind": "NOT",
+            "condition": {
+              "kind": "TARGET_HAS_EFFECT",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN_OTHER" },
+              "categories": ["DAMAGE_MOD"],
+              "effectActionDefinitionIds": ["ACT_FEE_ORGANIZER_AS1_DMG_DOWN"]
+            }
+          },
+          "actions": [
             {
               "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DMG_DOWN",
               "hitCondition": {
@@ -5037,6 +5052,24 @@
     "triggers": [
       {
         "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "HP_RATIO_CROSSED", "threshold": 0.4, "direction": "DOWN" },
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_FEE_ORGANIZER_PS2_ACTIVATIONS",
+              "op": "LT",
+              "value": 1
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
         "category": "FACT",
         "sourceSelector": "ANY",
         "targetSelector": "SELF",
