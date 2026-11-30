@@ -586,6 +586,34 @@
     }
   },
   {
+    "unitDefinitionId": "UNIT_FEE_ORGANIZER",
+    "attribute": "SMART",
+    "unitType": "AGILE",
+    "role": "PHYSICAL_ATTACKER",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 28560,
+      "attack": 20350,
+      "defense": 11210,
+      "criticalRate": 0.2,
+      "actionSpeed": 750,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "levelGrowth": { "hp": 259, "attack": 188, "defense": 100, "actionSpeed": 2 },
+    "extraGaugeMaximum": 8,
+    "activeSkillDefinitionIds": ["SKL_FEE_ORGANIZER_AS1", "SKL_FEE_ORGANIZER_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_FEE_ORGANIZER_PS1", "SKL_FEE_ORGANIZER_PS2"],
+    "extraSkillDefinitionId": "SKL_FEE_ORGANIZER_EX",
+    "metadata": {
+      "affiliations": ["AFF_CHAOS_MAIDEN"],
+      "tags": [],
+      "displayName": "【心弾む運営委員】フィー・ドレーゼ",
+      "characterName": "フィー・ドレーゼ",
+      "characterId": "CHAR_FEE_DREZE"
+    }
+  },
+  {
     "unitDefinitionId": "UNIT_FLUTE_INFLUENCER",
     "attribute": "CUTE",
     "unitType": "ENERGY",
