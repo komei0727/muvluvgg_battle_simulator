@@ -6,11 +6,12 @@ import {
   SUBUNIT_PROVIDER_ATTACK_KEY,
   type AppliedEffect,
 } from "../model/applied-effect.js";
-import { createEffectInstanceId } from "../../shared/event-ids.js";
+import { createEffectInstanceId, createMarkerInstanceId } from "../../shared/event-ids.js";
 import { createHitPoint } from "../model/resource-gauge.js";
 import { createBattleUnitId } from "../../shared/ids.js";
 import {
   createEffectActionDefinitionId,
+  createMarkerId,
   type EffectActionDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -1023,6 +1024,94 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
         (effect) => effect.effectInstanceId === thresholdGuard.effectInstanceId,
       )!.duration.consumptionRemaining,
     ).toBe(1);
+  });
+
+  it("UT-R-EFF-07-033 (R-SUB-02×R-EFF-07): a condition-gated modifier is consumed by the additional hit too, and expires after both hits", () => {
+    const recorderContext = damageEventContext();
+    const context: DamageEventContext = {
+      ...recorderContext,
+      consumeEffectDuration: testConsumeEffectDuration(
+        recorderContext.recorder,
+        new Map<EffectActionDefinitionId, EffectActionDefinition>(),
+      ),
+    };
+    const holder = attackerHoldingSubUnit();
+    // 攻撃者が「湯冷め」状態。
+    const attacker: BattleUnit = {
+      ...holder,
+      markerStates: [
+        {
+          markerInstanceId: createMarkerInstanceId("MARKER_INSTANCE_YUZAME"),
+          markerId: createMarkerId("MARKER_YUZAME"),
+          sourceUnitId: holder.battleUnitId,
+          targetUnitId: holder.battleUnitId,
+          stackCount: 1,
+          stackMax: null,
+          decayingStackCount: 0,
+          duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+        },
+      ],
+    };
+    const baseTarget = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 1000 });
+    const guardDefinitionId = createEffectActionDefinitionId("ACT_YUZAME_GUARD");
+    const guard: AppliedEffect = {
+      effectInstanceId: createEffectInstanceId("YUZAME_GUARD"),
+      effectActionDefinitionId: guardDefinitionId,
+      kindKey: effectKindKeyFromDefinitionId(guardDefinitionId),
+      duplicate: true,
+      targetUnitId: createBattleUnitId("TARGET"),
+      magnitude: -0.5,
+      categories: ["BUFF"],
+      damageModifier: {
+        direction: "INCOMING",
+        damageType: null,
+        condition: {
+          kind: "UNIT_HAS_MARKER",
+          unit: "OPPONENT",
+          markerId: createMarkerId("MARKER_YUZAME"),
+        },
+      },
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: { kind: "INCOMING_HIT", maxCount: 2, onlyWhenConditionMet: true },
+        },
+        consumptionRemaining: 2,
+      },
+      appliedTurnNumber: 1,
+    };
+    const target: BattleUnit = { ...baseTarget, appliedEffects: [guard] };
+
+    const result = applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    // 通常ヒットも追加ヒットも軽減され（被ダメージ倍率0.5）、それぞれ1回ずつ消費する。
+    const multipliers = context.recorder
+      .getEvents()
+      .filter((event) => event.eventType === "DamageCalculated")
+      .map((event) => event.payload.incomingDamageMultiplier);
+    expect(multipliers).toEqual([0.5, 0.5]);
+    const consumption = context.recorder
+      .getEvents()
+      .filter((event) => event.eventType === "EffectConsumptionChanged")
+      .map((event) => event.payload);
+    expect(consumption).toEqual([
+      expect.objectContaining({ effectInstanceId: guard.effectInstanceId, before: 2, after: 1 }),
+      expect.objectContaining({ effectInstanceId: guard.effectInstanceId, before: 1, after: 0 }),
+    ]);
+    const updatedTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
+    expect(
+      updatedTarget.appliedEffects.some(
+        (effect) => effect.effectInstanceId === guard.effectInstanceId,
+      ),
+    ).toBe(false);
   });
 
   it("UT-R-SUB-02-015 (R-ACTN-01 #2): no accompanying debuff is granted when the additional damage defeats the target", () => {

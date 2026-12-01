@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { applyEffectActionGroups } from "./effect-action-group-resolver.js";
 import type { EffectSequencePlan } from "../skill/skill-resolution-service.js";
-import { createEffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
+import {
+  createEffectActionDefinitionId,
+  createMarkerId,
+} from "../../catalog/definitions/catalog-ids.js";
+import { createMarkerInstanceId } from "../../shared/event-ids.js";
+import type { BattleUnit } from "../model/battle-unit.js";
+import type { MarkerState } from "../model/marker-state.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import {
   unit,
@@ -521,4 +527,271 @@ describe("APPLY_DAMAGE_MOD damageThreshold (R-DMG-07)", () => {
     expect(recorder.getEvents().filter((e) => e.eventType === "EffectExpired")).toHaveLength(1);
     expect(updated.appliedEffects).toHaveLength(0);
   });
+});
+
+describe("APPLY_DAMAGE_MOD consumption.onlyWhenConditionMet (R-EFF-07)", () => {
+  const MARKER = "MARKER_YUZAME";
+
+  function markerOn(holder: BattleUnit): MarkerState {
+    return {
+      markerInstanceId: createMarkerInstanceId(`MARKER_INSTANCE_${holder.battleUnitId}`),
+      markerId: createMarkerId(MARKER),
+      sourceUnitId: holder.battleUnitId,
+      targetUnitId: holder.battleUnitId,
+      stackCount: 1,
+      stackMax: null,
+      decayingStackCount: 0,
+      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+    };
+  }
+
+  /** 「湯冷め」状態の敵からの被ダメージ−50%（3ヒット）。 */
+  function conditionalGuard(onlyWhenConditionMet: boolean): EffectActionDefinition {
+    return {
+      kind: "APPLY_DAMAGE_MOD",
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_CONDITIONAL_GUARD"),
+      metadata: { tags: [] },
+      payload: {
+        direction: "INCOMING",
+        damageType: null,
+        formula: { kind: "CONSTANT", value: -0.5 },
+        condition: {
+          kind: "UNIT_HAS_MARKER",
+          unit: "OPPONENT",
+          markerId: createMarkerId(MARKER),
+        },
+        stacking: { mode: "STACKABLE" },
+        duration: {
+          timeLimit: { unit: "BATTLE", count: 1 },
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: {
+            kind: "INCOMING_HIT",
+            maxCount: 3,
+            ...(onlyWhenConditionMet ? { onlyWhenConditionMet: true as const } : {}),
+          },
+        },
+      },
+    };
+  }
+
+  /** 「湯冷め」状態の敵への与ダメージ+100%（2ヒット）。攻撃側の消費を確かめる。 */
+  function conditionalBoost(): EffectActionDefinition {
+    return {
+      kind: "APPLY_DAMAGE_MOD",
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_CONDITIONAL_BOOST"),
+      metadata: { tags: [] },
+      payload: {
+        direction: "OUTGOING",
+        damageType: null,
+        formula: { kind: "CONSTANT", value: 1 },
+        condition: {
+          kind: "UNIT_HAS_MARKER",
+          unit: "OPPONENT",
+          markerId: createMarkerId(MARKER),
+        },
+        stacking: { mode: "STACKABLE" },
+        duration: {
+          timeLimit: { unit: "BATTLE", count: 1 },
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: { kind: "OUTGOING_HIT", maxCount: 2, onlyWhenConditionMet: true },
+        },
+      },
+    };
+  }
+
+  function run(
+    modifiers: EffectActionDefinition | readonly EffectActionDefinition[],
+    options: {
+      readonly modifierOnActor?: boolean;
+      readonly actorMarked?: boolean;
+      readonly targetMarked?: boolean;
+      readonly hitCount: number;
+    },
+  ) {
+    const baseActor = unit("ACTOR", "ALLY");
+    const baseTarget = unit("TARGET", "ENEMY");
+    const actor: BattleUnit =
+      options.actorMarked === true
+        ? { ...baseActor, markerStates: [markerOn(baseActor)] }
+        : baseActor;
+    const target: BattleUnit =
+      options.targetMarked === true
+        ? { ...baseTarget, markerStates: [markerOn(baseTarget)] }
+        : baseTarget;
+    const granted: readonly EffectActionDefinition[] =
+      "kind" in modifiers ? [modifiers] : modifiers;
+    const modifier = granted[0]!;
+    const attack = damageAction("ACT_ATTACK", options.hitCount);
+    const effectActions = new Map([
+      ...granted.map((definition) => [definition.effectActionDefinitionId, definition] as const),
+      [attack.effectActionDefinitionId, attack] as const,
+    ]);
+    const { recorder, rootEventId } = seedRecorder();
+    const context = contextFor(actor, effectActions, recorder, rootEventId);
+    const holderId = options.modifierOnActor === true ? actor.battleUnitId : target.battleUnitId;
+    const plan: EffectSequencePlan = {
+      stealthConsumptions: [],
+      steps: [
+        ...granted.map((definition, index) =>
+          singleActionStep(index, true, holderId, definition.effectActionDefinitionId),
+        ),
+        {
+          planKind: "ACTION_PLAN",
+          stepIndex: granted.length,
+          stepKind: "ACTION",
+          conditionKind: "TRUE",
+          satisfied: true,
+          actions: [{ effectActionDefinitionId: attack.effectActionDefinitionId }],
+          applications: [
+            {
+              targetUnitId: target.battleUnitId,
+              effectActionDefinitionId: attack.effectActionDefinitionId,
+              includeDefeated: false,
+              hits: Array.from({ length: options.hitCount }, (_, index) => ({
+                targetUnitId: target.battleUnitId,
+                effectActionDefinitionId: attack.effectActionDefinitionId,
+                hitIndex: index + 1,
+              })),
+            },
+          ],
+        },
+      ],
+      targetUnitIds: [target.battleUnitId],
+      resolvedBindings: new Map(),
+    };
+    const result = applyEffectActionGroups(plan, [actor, target], context);
+    const finalDamages = recorder
+      .getEvents()
+      .filter((e) => e.eventType === "DamageCalculated")
+      .map((e) => e.payload.finalDamage);
+    const holder = result.units.find((u) => u.battleUnitId === holderId)!;
+    const modifierEffect = holder.appliedEffects.find(
+      (e) => e.effectActionDefinitionId === modifier.effectActionDefinitionId,
+    );
+    return { recorder, finalDamages, modifierEffect };
+  }
+
+  it("UT-R-EFF-07-029: hits from an attacker without the marker are neither reduced nor counted", () => {
+    // 基礎ダメージ = attack 20 - defense 10 = 10。
+    const { recorder, finalDamages, modifierEffect } = run(conditionalGuard(true), {
+      hitCount: 2,
+    });
+    expect(finalDamages).toEqual([10, 10]);
+    expect(modifierEffect?.duration.consumptionRemaining).toBe(3);
+    expect(
+      recorder.getEvents().filter((e) => e.eventType === "EffectConsumptionChanged"),
+    ).toHaveLength(0);
+  });
+
+  it("UT-R-EFF-07-030: hits from an attacker with the marker are reduced, counted, and the guard expires after the third", () => {
+    const { recorder, finalDamages, modifierEffect } = run(conditionalGuard(true), {
+      actorMarked: true,
+      hitCount: 4,
+    });
+    expect(finalDamages).toEqual([5, 5, 5, 10]);
+    expect(modifierEffect).toBeUndefined();
+    const consumption = recorder
+      .getEvents()
+      .filter((e) => e.eventType === "EffectConsumptionChanged")
+      .map((e) => [e.payload.before, e.payload.after]);
+    expect(consumption).toEqual([
+      [3, 2],
+      [2, 1],
+      [1, 0],
+    ]);
+  });
+
+  it("UT-R-EFF-07-031: the same definition without the flag keeps counting every hit, even unreduced ones", () => {
+    const { finalDamages, modifierEffect } = run(conditionalGuard(false), { hitCount: 2 });
+    expect(finalDamages).toEqual([10, 10]);
+    expect(modifierEffect?.duration.consumptionRemaining).toBe(1);
+  });
+
+  it("UT-R-EFF-07-032: an outgoing modifier is counted by OUTGOING_HIT only on hits whose condition held", () => {
+    const unmarked = run(conditionalBoost(), { modifierOnActor: true, hitCount: 2 });
+    expect(unmarked.finalDamages).toEqual([10, 10]);
+    expect(unmarked.modifierEffect?.duration.consumptionRemaining).toBe(2);
+
+    const marked = run(conditionalBoost(), {
+      modifierOnActor: true,
+      targetMarked: true,
+      hitCount: 3,
+    });
+    expect(marked.finalDamages).toEqual([20, 20, 10]);
+    expect(marked.modifierEffect).toBeUndefined();
+  });
+
+  function thresholdGuard(thresholdRatio: number): EffectActionDefinition {
+    return {
+      kind: "APPLY_DAMAGE_MOD",
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_THRESHOLD_GUARD"),
+      metadata: { tags: [] },
+      payload: {
+        direction: "INCOMING",
+        damageType: null,
+        formula: { kind: "CONSTANT", value: -0.5 },
+        damageThreshold: {
+          op: "GT",
+          formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: thresholdRatio },
+        },
+        stacking: { mode: "STACKABLE" },
+        duration: {
+          timeLimit: { unit: "BATTLE", count: 1 },
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: { kind: "INCOMING_HIT", maxCount: 3 },
+        },
+      },
+    };
+  }
+
+  it.each([
+    {
+      label: "both hold",
+      actorMarked: true,
+      // 10 × 0.5 = 5 > 閾値 100 × 4% = 4 で閾値付きも成立。
+      thresholdRatio: 0.04,
+      expected: { ACT_CONDITIONAL_GUARD: 2, ACT_THRESHOLD_GUARD: 2 },
+    },
+    {
+      label: "only the threshold holds",
+      actorMarked: false,
+      thresholdRatio: 0.04,
+      expected: { ACT_CONDITIONAL_GUARD: 3, ACT_THRESHOLD_GUARD: 2 },
+    },
+    {
+      label: "only the condition holds",
+      actorMarked: true,
+      // 5 ≤ 閾値 100 × 20% = 20 で閾値付きは不成立。
+      thresholdRatio: 0.2,
+      expected: { ACT_CONDITIONAL_GUARD: 2, ACT_THRESHOLD_GUARD: 3 },
+    },
+  ])(
+    "UT-R-EFF-07-034 (R-DMG-07): coexists with a threshold-gated guard — when $label, each instance is consumed only by its own gate",
+    ({ actorMarked, thresholdRatio, expected }) => {
+      const { recorder } = run([conditionalGuard(true), thresholdGuard(thresholdRatio)], {
+        actorMarked,
+        hitCount: 1,
+      });
+      const consumption = recorder
+        .getEvents()
+        .filter((e) => e.eventType === "EffectConsumptionChanged");
+      const target = recorder.getEvents().filter((e) => e.eventType === "EffectApplied");
+      const definitionOf = new Map(
+        target.map((e) => [e.payload.effectInstanceId, e.payload.effectActionDefinitionId]),
+      );
+      const remainingByDefinition = Object.fromEntries(
+        ["ACT_CONDITIONAL_GUARD", "ACT_THRESHOLD_GUARD"].map((id) => {
+          const changes = consumption.filter(
+            (e) => definitionOf.get(e.payload.effectInstanceId) === id,
+          );
+          expect(changes.length).toBeLessThanOrEqual(1);
+          return [id, changes[0]?.payload.after ?? 3];
+        }),
+      );
+      expect(remainingByDefinition).toEqual(expected);
+    },
+  );
 });

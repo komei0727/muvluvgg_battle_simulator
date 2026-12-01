@@ -19,6 +19,7 @@ import {
 } from "./damage-event-context.js";
 import {
   consumeAndExpire,
+  consumeConditionMetDamageModifiers,
   driveRemovalSteps,
   findUnit,
   revalidateHit,
@@ -477,6 +478,16 @@ function* applyOneSubUnitAdditionalDamageSteps(
       applied.effectInstanceId,
     );
   }
+  // R-EFF-07: 追加ダメージも1ヒット（R-SUB-02）のため、条件付き補正（`onlyWhenConditionMet`）
+  // のうちこのヒットで条件が成立したインスタンスを、通常ヒットと同じく消費する。
+  lastEventId = yield* consumeConditionMetDamageModifiers(
+    context,
+    working,
+    owner.battleUnitId,
+    target.battleUnitId,
+    damageModifierMultipliers,
+    lastEventId,
+  );
 
   // R-INT-01 #3／R-LNK-01〜03: 追加ヒットも確定後にリンクを発生させる（通常ヒットと同じ）。
   // R-INT-01の評価順どおり反射（#4）より前である。

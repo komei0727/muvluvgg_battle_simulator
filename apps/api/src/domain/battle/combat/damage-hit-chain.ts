@@ -64,6 +64,48 @@ export function* consumeAndExpire(
 }
 
 /**
+ * R-EFF-07: `consumption.onlyWhenConditionMet`の条件付き補正のうち、このヒットの合成
+ * （R-DMG-04、`composeDamageModifiers`）で条件が成立したインスタンスだけを、一括消費と
+ * 同じ順（攻撃側の`OUTGOING_HIT`→対象側の`INCOMING_HIT`）にインスタンス指定で消費する。
+ * 一括消費は条件付き補正を常に除外するため、ここが唯一の消費経路になる — 通常ヒット・
+ * サブユニット追加ヒット（R-SUB-02も1ヒット）・追加攻撃ヒットの全経路が呼ぶ。
+ */
+export function* consumeConditionMetDamageModifiers(
+  context: DamageEventContext,
+  workingMap: Map<BattleUnitId, BattleUnit>,
+  attackerUnitId: BattleUnitId,
+  targetUnitId: BattleUnitId,
+  composition: {
+    readonly conditionMetOutgoingEffectInstanceIds: readonly EffectInstanceId[];
+    readonly conditionMetIncomingEffectInstanceIds: readonly EffectInstanceId[];
+  },
+  parentEventId: DomainEventId,
+): Generator<DamageStep, DomainEventId, readonly BattleUnit[] | undefined> {
+  let eventId = parentEventId;
+  for (const effectInstanceId of composition.conditionMetOutgoingEffectInstanceIds) {
+    eventId = yield* consumeAndExpire(
+      context,
+      workingMap,
+      attackerUnitId,
+      "OUTGOING_HIT",
+      eventId,
+      effectInstanceId,
+    );
+  }
+  for (const effectInstanceId of composition.conditionMetIncomingEffectInstanceIds) {
+    eventId = yield* consumeAndExpire(
+      context,
+      workingMap,
+      targetUnitId,
+      "INCOMING_HIT",
+      eventId,
+      effectInstanceId,
+    );
+  }
+  return eventId;
+}
+
+/**
  * 除去ステップを`yield`するgenerator（凍結解除・消費失効・遅延失効の確定）を、凍結解除と
  * 同じ規約で駆動する共通ヘルパー。`context.onFactEventForPassiveChain`があれば
  * ステップごとにその場で同期通知し、無ければ1ステップずつ`yield`して、driverが更新した

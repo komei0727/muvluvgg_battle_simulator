@@ -254,6 +254,118 @@ describe("EffectActionDefinition", () => {
     }
   });
 
+  function conditionalDamageMod(overrides: {
+    readonly direction?: string;
+    readonly condition?: unknown;
+    readonly damageThreshold?: unknown;
+    readonly consumption?: Record<string, unknown>;
+  }) {
+    const condition =
+      "condition" in overrides
+        ? overrides.condition
+        : { kind: "UNIT_HAS_MARKER", unit: "OPPONENT", markerId: "MARKER_YUZAME" };
+    return {
+      effectActionDefinitionId: "ACT_YUZAME_GUARD",
+      kind: "APPLY_DAMAGE_MOD",
+      payload: {
+        direction: overrides.direction ?? "INCOMING",
+        damageType: null,
+        formula: { kind: "CONSTANT", value: -0.25 },
+        ...(condition !== undefined ? { condition } : {}),
+        ...(overrides.damageThreshold !== undefined
+          ? { damageThreshold: overrides.damageThreshold }
+          : {}),
+        stacking: { mode: "STACKABLE" },
+        duration: {
+          dispellable: true,
+          timeLimit: { unit: "BATTLE", count: 1 },
+          consumption: overrides.consumption ?? {
+            kind: "INCOMING_HIT",
+            maxCount: 3,
+            onlyWhenConditionMet: true,
+          },
+        },
+      },
+    } as Parameters<typeof createEffectActionDefinition>[0];
+  }
+
+  it("UT-CAT-ACT-163 [R-EFF-07]: accepts consumption.onlyWhenConditionMet on a conditional APPLY_DAMAGE_MOD whose direction matches the hit kind", () => {
+    expect(
+      createEffectActionDefinition(conditionalDamageMod({}), "effectAction").payload,
+    ).toMatchObject({
+      duration: { consumption: { kind: "INCOMING_HIT", maxCount: 3, onlyWhenConditionMet: true } },
+    });
+    expect(
+      createEffectActionDefinition(
+        conditionalDamageMod({
+          direction: "OUTGOING",
+          consumption: { kind: "OUTGOING_HIT", maxCount: 2, onlyWhenConditionMet: true },
+        }),
+        "effectAction",
+      ).payload,
+    ).toMatchObject({ duration: { consumption: { onlyWhenConditionMet: true } } });
+  });
+
+  it.each([
+    { label: "no condition", overrides: { condition: undefined } },
+    {
+      label: "a non-hit consumption kind",
+      overrides: {
+        consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1, onlyWhenConditionMet: true },
+      },
+    },
+    {
+      label: "a direction that does not match the hit kind",
+      overrides: {
+        consumption: { kind: "OUTGOING_HIT", maxCount: 3, onlyWhenConditionMet: true },
+      },
+    },
+    {
+      label: "a damageThreshold",
+      overrides: {
+        damageThreshold: {
+          op: "GT",
+          formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.1 },
+        },
+      },
+    },
+    {
+      label: "the value false",
+      overrides: {
+        consumption: { kind: "INCOMING_HIT", maxCount: 3, onlyWhenConditionMet: false },
+      },
+    },
+  ])(
+    "UT-CAT-ACT-164 [R-EFF-07]: rejects consumption.onlyWhenConditionMet with $label",
+    ({ overrides }) => {
+      expect(() =>
+        createEffectActionDefinition(conditionalDamageMod(overrides), "effectAction"),
+      ).toThrow(DomainValidationError);
+    },
+  );
+
+  it("UT-CAT-ACT-165 [R-EFF-07]: rejects consumption.onlyWhenConditionMet on a kind other than APPLY_DAMAGE_MOD", () => {
+    expect(() =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_STAT_UP",
+          kind: "APPLY_STAT_MOD",
+          payload: {
+            stat: "ATTACK",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.1 },
+            stacking: { mode: "STACKABLE" },
+            duration: {
+              dispellable: true,
+              consumption: { kind: "OUTGOING_HIT", maxCount: 1, onlyWhenConditionMet: true },
+            },
+          },
+        },
+        "effectAction",
+      ),
+    ).toThrow(DomainValidationError);
+  });
+
   it("UT-CAT-ACT-155 [R-DMG-08]: maps APPLY_SKILL_POWER_MOD with a signed rateDelta and STACKABLE stacking", () => {
     const result = createEffectActionDefinition(
       {

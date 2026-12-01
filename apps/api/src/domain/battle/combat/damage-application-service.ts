@@ -18,6 +18,7 @@ import type { DomainEventId } from "../../shared/event-ids.js";
 import {
   unitForCalculation,
   consumeAndExpire,
+  consumeConditionMetDamageModifiers,
   driveRemovalSteps,
   findUnit,
 } from "./damage-hit-chain.js";
@@ -585,6 +586,16 @@ export function* applyDamageActionSteps(
           applied.effectInstanceId,
         );
       }
+      // R-EFF-07: `onlyWhenConditionMet`の条件付き補正は、合成（R-DMG-04）でこのヒットに
+      // 条件が成立したインスタンスだけを消費する。
+      eventId = yield* consumeConditionMetDamageModifiers(
+        context,
+        working,
+        attackerBeforeDamage.battleUnitId,
+        targetBeforeDamage.battleUnitId,
+        damageModifierMultipliers,
+        eventId,
+      );
       return eventId;
     };
 
