@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
+import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
+import { createSkillDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
+import { createActionId } from "../../../domain/shared/event-ids.js";
+import { createBattleId } from "../../../domain/shared/ids.js";
+import { loadProductionSnapshot, noMissNoCrit, unitFrom } from "../../../testing/fixtures/index.js";
 import { observeLifecycleDamageProbe } from "../../../testing/production-unit/damage-probe.js";
 import {
   unexecutedEffectActionIds,
@@ -37,9 +42,14 @@ const YUAGARI = "MARKER_ELENA_SAUNA_YUAGARI";
 const BUFF_REMOVER_UNIT_ID = "UNIT_SENKA_CHRISTMAS";
 const BUFF_REMOVAL = "ACT_SENKA_CHRISTMAS_PS2_REMOVE_BUFF";
 
+/** 敵側の「他の味方が攻撃される前」PS（`SKL_EVIE_ECO_PS1`、かばう）。攻撃前観測の有無を見る。 */
+const GUARD_UNIT_ID = "UNIT_EVIE_ECO";
+const GUARD_PASSIVE = "SKL_EVIE_ECO_PS1";
+
 const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   UNIT_DEFINITION_ID,
   BUFF_REMOVER_UNIT_ID,
+  GUARD_UNIT_ID,
 ]);
 
 /** PSが付ける「湯上り」と15%軽減（同じスキル使用で付与した親子）。 */
@@ -59,20 +69,32 @@ const SELF_GUARD = {
 } as const;
 
 /**
- * HP割合が最も低い敵を中央列前（3000/10000）、HP割合が最も低い味方を後列（2000/10000）にする。
+ * 対象選択がHP割合（現在HP÷最大HP）で決まることを、現在HPの順位と逆転させて見る。
+ * - 敵: 中央列前 3000/10000（30%）が最も低い。後列 2500/5000（50%）は現在HPなら最も低い
+ * - 味方: 後列 3000/20000（15%）が最も低い。左列前 2000/10000（20%）は現在HPなら最も低い
  * 右列前にも敵を置き、中央列前に隣接する3体（後・左・右）から上→左→右の順で2体だけ選ばれる
  * ことを見る（敵盤面では後列が上、R-TGT-04）。
  */
 const LOW_HP_BOARD: BoardOverrides = {
   allies: [
-    { id: "ally:front", position: { column: "LEFT", row: "FRONT" } },
-    { id: "ally:back", position: { column: "CENTER", row: "BACK" }, state: { currentHp: 2000 } },
+    { id: "ally:front", position: { column: "LEFT", row: "FRONT" }, state: { currentHp: 2000 } },
+    {
+      id: "ally:back",
+      position: { column: "CENTER", row: "BACK" },
+      combatStats: { maximumHp: 20000 },
+      state: { currentHp: 3000 },
+    },
   ],
   enemies: [
     { id: "enemy:left", position: { column: "LEFT", row: "FRONT" } },
     { id: "enemy:front", position: { column: "CENTER", row: "FRONT" }, state: { currentHp: 3000 } },
     { id: "enemy:right", position: { column: "RIGHT", row: "FRONT" } },
-    { id: "enemy:back", position: { column: "CENTER", row: "BACK" } },
+    {
+      id: "enemy:back",
+      position: { column: "CENTER", row: "BACK" },
+      combatStats: { maximumHp: 5000 },
+      state: { currentHp: 2500 },
+    },
   ],
 };
 
@@ -477,5 +499,77 @@ describe("production Catalog UNIT_ELENA_SAUNA (【ととのう頑張り屋】エ
     expect(subject.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_ELENA_SAUNA_PS1_SELF_GUARD",
     ]);
+  });
+  it("IT-UNIT-ELENA-SAUNA-007 [R-ATM-02, R-ATM-03]: AS3は分岐の両腕を構造的に見るため、湯上り側（継続ダメージの付与だけ）でも攻撃を含むスキルとして扱われ、敵の攻撃前PSが発動する", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+      enemies: [
+        {
+          id: "enemy:front",
+          position: { column: "CENTER", row: "FRONT" },
+          state: { currentHp: 3000 },
+        },
+        {
+          id: "enemy:left",
+          position: { column: "LEFT", row: "FRONT" },
+          unitDefinitionId: GUARD_UNIT_ID,
+        },
+      ],
+    });
+    const as3 = board.definitions.skillDefinitions.get(
+      createSkillDefinitionId("SKL_ELENA_SAUNA_AS3"),
+    )!;
+    const useAs3 = (units: readonly BattleUnit[], battleId: string) => {
+      const recorder = new EventRecorder(createBattleId(battleId));
+      const result = resolveSkillUse(
+        unitIn(units, SUBJECT_ID),
+        as3,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        noMissNoCrit(),
+        recorder,
+        1,
+        0,
+        createActionId(`${battleId}:action:1`),
+        recorder.nextResolutionScopeId(),
+      );
+      const events = recorder.getEvents();
+      return {
+        units: result.units,
+        isAttack: events
+          .filter((event) => event.eventType === "SkillUseStarting")
+          .map((event) => (event.payload as { isAttack: boolean }).isAttack),
+        attacked: events
+          .filter((event) => event.eventType === "UnitBeingAttacked")
+          .flatMap((event) => event.targetUnitIds),
+        passives: events
+          .filter((event) => event.eventType === "PassiveActivated")
+          .map((event) => (event.payload as { skillDefinitionId: string }).skillDefinitionId),
+      };
+    };
+
+    const dotsOn = (units: readonly BattleUnit[], id: string) =>
+      unitIn(units, id)
+        .appliedEffects.map((effect) => effect.effectActionDefinitionId)
+        .filter((definitionId) => definitionId === "ACT_ELENA_SAUNA_AS3_DOT");
+    const hpOf = (units: readonly BattleUnit[], id: string) => unitIn(units, id).currentHp;
+
+    const plain = useAs3(board.units, "B_ELENA_SAUNA_AS3_PLAIN");
+    const yuagari = useAs3(applyPrecedingActions(board, WITH_YUAGARI), "B_ELENA_SAUNA_AS3_YUAGARI");
+    for (const used of [plain, yuagari]) {
+      expect(used.isAttack).toEqual([true]);
+      expect(used.attacked).toEqual(["enemy:front"]);
+      expect(used.passives).toEqual([GUARD_PASSIVE]);
+      expect(unitIn(used.units, "enemy:left").currentPp).toBe(3);
+    }
+
+    // 通常側: 威力212の攻撃（(1000-500)×2.12 = 1060）はかばったエヴィが50%ガードして受ける（530）。
+    expect(hpOf(plain.units, "enemy:left")).toBe(5000 - 530);
+    expect(hpOf(plain.units, "enemy:front")).toBe(3000);
+    // 湯上り側: 継続ダメージはかばう対象（DAMAGE）ではないため元の対象に付き、誰もHPを失わない。
+    expect(dotsOn(yuagari.units, "enemy:front")).toEqual(["ACT_ELENA_SAUNA_AS3_DOT"]);
+    expect(hpOf(yuagari.units, "enemy:left")).toBe(5000);
+    expect(hpOf(yuagari.units, "enemy:front")).toBe(3000);
   });
 });
