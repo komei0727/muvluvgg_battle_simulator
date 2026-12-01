@@ -1095,6 +1095,7 @@ Catalogロード時点で、同じ `kindKey` を共有する定義群へ次を�
 - `stacking.mode` が混在していないこと（`STACKABLE` と `NON_STACKABLE` の混在を拒否する）。
 - `stacking.max` が全定義で同じ値であること（バラバラの `max` は、同じ保持数でもどの定義で付与しようとしたかによって上限判定が変わるため拒否する）。
 - `APPLY_STAT_MOD` どうしでは `stat` と `valueType` が一致していること（攻撃力バフと防御力バフのうち強い1件だけが有効になる定義ミスを弾く）。
+- `NON_STACKABLE` のグループでは `kind` が一致していること（最強選択は種別を問わず鍵で絞り込むが、合成は種別ごとに別の値へ掛かる。混在を受理すると、たとえば `APPLY_SHIELD_DAMAGE_MOD` が `APPLY_STAT_MOD` に押しのけられたと記録されつつ、吸収計算では掛かってしまう）。
 
 `kindKey` は `EffectApplied.details.kindKey` として公開APIへ出る（`08_ドメインイベント.md`）。宣言した定義ではこの値が定義IDから `KIND_*` へ変わるが、スキーマ形状は変わらず、`effectActionDefinitionId` も併せて運び続ける。
 
