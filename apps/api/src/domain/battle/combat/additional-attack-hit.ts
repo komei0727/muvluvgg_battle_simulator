@@ -8,6 +8,7 @@ import { damageResultsFor } from "../skill/formula-evaluator.js";
 import type { DamageEventContext, DamageStep } from "./damage-event-context.js";
 import {
   consumeAndExpire,
+  consumeConditionMetDamageModifiers,
   driveRemovalSteps,
   findUnit,
   revalidateHit,
@@ -285,26 +286,14 @@ export function* applyOneAdditionalAttackHitSteps(
   }
   // R-EFF-07: 条件付き補正（`onlyWhenConditionMet`）は、このヒットで条件が成立した
   // インスタンスだけを消費する（通常ヒットと同じ）。
-  for (const effectInstanceId of damageModifierMultipliers.conditionMetOutgoingEffectInstanceIds) {
-    lastEventId = yield* consumeAndExpire(
-      context,
-      working,
-      attacker.battleUnitId,
-      "OUTGOING_HIT",
-      lastEventId,
-      effectInstanceId,
-    );
-  }
-  for (const effectInstanceId of damageModifierMultipliers.conditionMetIncomingEffectInstanceIds) {
-    lastEventId = yield* consumeAndExpire(
-      context,
-      working,
-      target.battleUnitId,
-      "INCOMING_HIT",
-      lastEventId,
-      effectInstanceId,
-    );
-  }
+  lastEventId = yield* consumeConditionMetDamageModifiers(
+    context,
+    working,
+    attacker.battleUnitId,
+    target.battleUnitId,
+    damageModifierMultipliers,
+    lastEventId,
+  );
 
   // R-INT-01 #3／R-LNK-01〜03: 追加攻撃ヒットも確定後にリンクを発生させる。
   const linked = yield* applyLinkedDamageSteps(

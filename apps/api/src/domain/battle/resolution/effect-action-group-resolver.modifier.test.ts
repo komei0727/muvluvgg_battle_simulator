@@ -602,7 +602,7 @@ describe("APPLY_DAMAGE_MOD consumption.onlyWhenConditionMet (R-EFF-07)", () => {
   }
 
   function run(
-    modifier: EffectActionDefinition,
+    modifiers: EffectActionDefinition | readonly EffectActionDefinition[],
     options: {
       readonly modifierOnActor?: boolean;
       readonly actorMarked?: boolean;
@@ -620,10 +620,13 @@ describe("APPLY_DAMAGE_MOD consumption.onlyWhenConditionMet (R-EFF-07)", () => {
       options.targetMarked === true
         ? { ...baseTarget, markerStates: [markerOn(baseTarget)] }
         : baseTarget;
+    const granted: readonly EffectActionDefinition[] =
+      "kind" in modifiers ? [modifiers] : modifiers;
+    const modifier = granted[0]!;
     const attack = damageAction("ACT_ATTACK", options.hitCount);
     const effectActions = new Map([
-      [modifier.effectActionDefinitionId, modifier],
-      [attack.effectActionDefinitionId, attack],
+      ...granted.map((definition) => [definition.effectActionDefinitionId, definition] as const),
+      [attack.effectActionDefinitionId, attack] as const,
     ]);
     const { recorder, rootEventId } = seedRecorder();
     const context = contextFor(actor, effectActions, recorder, rootEventId);
@@ -631,10 +634,12 @@ describe("APPLY_DAMAGE_MOD consumption.onlyWhenConditionMet (R-EFF-07)", () => {
     const plan: EffectSequencePlan = {
       stealthConsumptions: [],
       steps: [
-        singleActionStep(0, true, holderId, modifier.effectActionDefinitionId),
+        ...granted.map((definition, index) =>
+          singleActionStep(index, true, holderId, definition.effectActionDefinitionId),
+        ),
         {
           planKind: "ACTION_PLAN",
-          stepIndex: 1,
+          stepIndex: granted.length,
           stepKind: "ACTION",
           conditionKind: "TRUE",
           satisfied: true,
@@ -717,4 +722,76 @@ describe("APPLY_DAMAGE_MOD consumption.onlyWhenConditionMet (R-EFF-07)", () => {
     expect(marked.finalDamages).toEqual([20, 20, 10]);
     expect(marked.modifierEffect).toBeUndefined();
   });
+
+  function thresholdGuard(thresholdRatio: number): EffectActionDefinition {
+    return {
+      kind: "APPLY_DAMAGE_MOD",
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_THRESHOLD_GUARD"),
+      metadata: { tags: [] },
+      payload: {
+        direction: "INCOMING",
+        damageType: null,
+        formula: { kind: "CONSTANT", value: -0.5 },
+        damageThreshold: {
+          op: "GT",
+          formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: thresholdRatio },
+        },
+        stacking: { mode: "STACKABLE" },
+        duration: {
+          timeLimit: { unit: "BATTLE", count: 1 },
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: { kind: "INCOMING_HIT", maxCount: 3 },
+        },
+      },
+    };
+  }
+
+  it.each([
+    {
+      label: "both hold",
+      actorMarked: true,
+      // 10 × 0.5 = 5 > 閾値 100 × 4% = 4 で閾値付きも成立。
+      thresholdRatio: 0.04,
+      expected: { ACT_CONDITIONAL_GUARD: 2, ACT_THRESHOLD_GUARD: 2 },
+    },
+    {
+      label: "only the threshold holds",
+      actorMarked: false,
+      thresholdRatio: 0.04,
+      expected: { ACT_CONDITIONAL_GUARD: 3, ACT_THRESHOLD_GUARD: 2 },
+    },
+    {
+      label: "only the condition holds",
+      actorMarked: true,
+      // 5 ≤ 閾値 100 × 20% = 20 で閾値付きは不成立。
+      thresholdRatio: 0.2,
+      expected: { ACT_CONDITIONAL_GUARD: 2, ACT_THRESHOLD_GUARD: 3 },
+    },
+  ])(
+    "UT-R-EFF-07-034 (R-DMG-07): coexists with a threshold-gated guard — when $label, each instance is consumed only by its own gate",
+    ({ actorMarked, thresholdRatio, expected }) => {
+      const { recorder } = run([conditionalGuard(true), thresholdGuard(thresholdRatio)], {
+        actorMarked,
+        hitCount: 1,
+      });
+      const consumption = recorder
+        .getEvents()
+        .filter((e) => e.eventType === "EffectConsumptionChanged");
+      const target = recorder.getEvents().filter((e) => e.eventType === "EffectApplied");
+      const definitionOf = new Map(
+        target.map((e) => [e.payload.effectInstanceId, e.payload.effectActionDefinitionId]),
+      );
+      const remainingByDefinition = Object.fromEntries(
+        ["ACT_CONDITIONAL_GUARD", "ACT_THRESHOLD_GUARD"].map((id) => {
+          const changes = consumption.filter(
+            (e) => definitionOf.get(e.payload.effectInstanceId) === id,
+          );
+          expect(changes.length).toBeLessThanOrEqual(1);
+          return [id, changes[0]?.payload.after ?? 3];
+        }),
+      );
+      expect(remainingByDefinition).toEqual(expected);
+    },
+  );
 });
