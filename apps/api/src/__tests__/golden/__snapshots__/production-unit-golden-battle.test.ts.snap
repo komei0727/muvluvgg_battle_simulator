@@ -3007,6 +3007,49 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_NADYA_BOND compl
 }
 `;
 
+exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_ONSEN completes a deterministic mirror battle and holds battle invariants 1`] = `
+{
+  "completedTurn": 1,
+  "completionReason": "ENEMY_DEFEATED",
+  "eventCount": 108,
+  "eventSequenceHash": "sha256:240e714759375bd9",
+  "eventTypeCounts": {
+    "ACTION_COMPLETED": 3,
+    "ACTION_COMPLETING": 3,
+    "ACTION_QUEUE_CREATED": 2,
+    "ACTION_RESERVATION_REMOVED": 1,
+    "ACTION_STARTED": 3,
+    "BATTLE_COMPLETED": 1,
+    "BATTLE_STARTED": 1,
+    "COOLDOWN_REDUCED": 1,
+    "COOLDOWN_STARTED": 2,
+    "CRITICAL_CHECK_RESOLVED": 3,
+    "DAMAGE_APPLIED": 3,
+    "DAMAGE_CALCULATED": 3,
+    "DAMAGE_WILL_BE_APPLIED": 3,
+    "EFFECTIVE_EFFECT_CHANGED": 4,
+    "EFFECT_ACTION_COMPLETED": 9,
+    "EFFECT_ACTION_STARTING": 9,
+    "EFFECT_APPLIED": 5,
+    "EFFECT_STEP_COMPLETED": 9,
+    "EFFECT_STEP_STARTING": 9,
+    "HIT_CONFIRMED": 3,
+    "HIT_POINT_REDUCED": 3,
+    "RESOURCES_RECOVERED": 1,
+    "RESOURCE_CHANGED": 10,
+    "SKILL_USE_COMPLETED": 3,
+    "SKILL_USE_STARTED": 3,
+    "SKILL_USE_STARTING": 3,
+    "TARGETS_SELECTED": 3,
+    "TURN_STARTED": 1,
+    "UNIT_BEING_ATTACKED": 3,
+    "UNIT_DEFEATED": 1,
+  },
+  "outcome": "ALLY_WIN",
+  "unitDefinitionId": "UNIT_OLGA_ONSEN",
+}
+`;
+
 exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_VETERAN completes a deterministic mirror battle and holds battle invariants 1`] = `
 {
   "completedTurn": 2,
