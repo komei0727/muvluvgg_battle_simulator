@@ -612,6 +612,28 @@ describe("applyDamageAction shield absorption (DMG-004 R-SHD-01/02/03)", () => {
     });
   });
 
+  it("UT-R-SHD-04-026: ShieldConsumed keeps shieldDamageMultiplier when the exact multiplier is not 1 even if its number rounds to 1", () => {
+    const context = damageEventContext();
+    const attacker = unit("ATTACKER", "ALLY", { attack: 11 });
+    // finalDamage = 1。倍率は厳密には1を上回るため、残量1は受け止め0で割れる。
+    const target = shieldedTarget([
+      shieldEffect("SHIELD_UNTYPED", "TARGET", 1, null),
+      shieldDamageModEffect("SHIELD_VULN", "TARGET", 0.30000000000000004),
+      shieldDamageModEffect("SHIELD_GUARD", "TARGET", -0.3),
+    ]);
+    applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+    const consumed = context.recorder.getEvents().find((e) => e.eventType === "ShieldConsumed")!;
+    expect(consumed.payload).toMatchObject({ before: 1, after: 0, absorbed: 0 });
+    expect(consumed.payload).toHaveProperty("shieldDamageMultiplier");
+  });
+
   it("UT-R-SHD-04-013: ShieldConsumed omits shieldDamageMultiplier when no modifier applies", () => {
     const context = damageEventContext();
     const attacker = unit("ATTACKER", "ALLY", { attack: 40 });

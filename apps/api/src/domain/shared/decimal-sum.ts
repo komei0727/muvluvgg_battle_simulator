@@ -74,13 +74,18 @@ export function exactOnePlusSumAtLeastZero(values: readonly number[]): ExactRati
   };
 }
 
-/** `ratio`を表示用の`number`へ一度だけ変換する。 */
+/**
+ * `ratio`を表示用の`number`へ一度だけ変換する。binary64の最大値を超える値は
+ * `Number.MAX_VALUE`に留める（公開形式は有限の数値だけを受け付けるため）。
+ */
 export function exactRatioToNumber(ratio: ExactRatio): number {
-  return Number(
-    decimalText({
-      coefficient: ratio.numerator,
-      scale: ratio.denominator.toString().length - 1,
-    }),
+  return finiteOrMax(
+    Number(
+      decimalText({
+        coefficient: ratio.numerator,
+        scale: ratio.denominator.toString().length - 1,
+      }),
+    ),
   );
 }
 
@@ -90,11 +95,29 @@ export function floorTimesRatio(value: number, ratio: ExactRatio): bigint {
 }
 
 /** 0以上の整数`value`と`ratio`の積が`limit`以下か。 */
-export function timesRatioIsAtMost(value: number, ratio: ExactRatio, limit: number): boolean {
+export function timesRatioIsAtMost(
+  value: number,
+  ratio: ExactRatio,
+  limit: number | bigint,
+): boolean {
   return BigInt(value) * ratio.numerator <= BigInt(limit) * ratio.denominator;
 }
 
 /** 0以上の整数`value`を正の`ratio`で割って切り捨てる。 */
-export function floorDivideByRatio(value: number, ratio: ExactRatio): bigint {
+export function floorDivideByRatio(value: number | bigint, ratio: ExactRatio): bigint {
   return (BigInt(value) * ratio.denominator) / ratio.numerator;
+}
+
+function finiteOrMax(value: number): number {
+  return Number.isFinite(value) ? value : Number.MAX_VALUE;
+}
+
+/** `ratio`がちょうど1か。表示用の`number`へ丸める前の値で判定する。 */
+export function exactRatioIsOne(ratio: ExactRatio): boolean {
+  return ratio.numerator === ratio.denominator;
+}
+
+/** 0以上の整数の列を、binary64で溢れないよう整数のまま合計する。 */
+export function exactIntegerSum(values: readonly number[]): bigint {
+  return values.reduce((sum, value) => sum + BigInt(value), 0n);
 }

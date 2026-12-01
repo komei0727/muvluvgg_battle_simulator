@@ -10,7 +10,9 @@ import type {
 import type { BattleUnitId } from "../../shared/ids.js";
 import { truncateFraction } from "../model/resource-gauge.js";
 import {
+  exactIntegerSum,
   exactOnePlusSumAtLeastZero,
+  exactRatioIsOne,
   exactRatioToNumber,
   floorDivideByRatio,
   floorTimesRatio,
@@ -64,8 +66,11 @@ export interface ShieldPoolChange {
    * プールの減少量（`poolBefore - poolAfter`）と一致する。
    */
   readonly absorbed: number;
-  /** R-SHD-04: このプールの減少に掛けた倍率。補正が無ければ1。 */
-  readonly shieldDamageMultiplier: number;
+  /**
+   * R-SHD-04: このプールの減少に掛けた倍率。正確な倍率がちょうど1（補正が無い・相殺した）
+   * なら持たない。値は公開用に丸めたもので、binary64の最大値を超える倍率は最大値に留める。
+   */
+  readonly shieldDamageMultiplier?: number;
   readonly instances: readonly ShieldInstanceChange[];
   /** 残量が0になったインスタンス。呼び出し側がR-SHD-01の個別消滅として失効させる。 */
   readonly depletedEffectInstanceIds: readonly EffectInstanceId[];
@@ -165,7 +170,7 @@ export function composeShieldDamageMultiplier(
  * R-SHD-04: シールド無視が無いときに、残量`usable`のプールが`amount`から受け止める量。
  * `amount × m ≤ usable`なら全量、超えれば`切り捨て(usable ÷ m)`、倍率0なら全量。
  */
-function absorbableWithoutIgnore(amount: number, usable: number, multiplier: ExactRatio): number {
+function absorbableWithoutIgnore(amount: number, usable: bigint, multiplier: ExactRatio): number {
   if (multiplier.numerator === 0n || timesRatioIsAtMost(amount, multiplier, usable)) {
     return amount;
   }
@@ -232,8 +237,9 @@ export function absorbFromShieldPool(
       usableIndices.push(index);
     }
   });
-  const usable = usableIndices.reduce((sum, index) => sum + remainingOf(index), 0);
-  if (amount <= 0 || usable <= 0) {
+  // 残量は1枚ずつ有限でも、合計はbinary64で溢れ得るため整数のまま足す。
+  const usable = exactIntegerSum(usableIndices.map(remainingOf));
+  if (amount <= 0 || usable <= 0n) {
     return { absorbed: 0, ignoredAbsorbable: 0, appliedEffects: target.appliedEffects };
   }
 
@@ -244,7 +250,7 @@ export function absorbFromShieldPool(
       ? functioningShare(remainingOf(index), shieldIgnoreRate)
       : Number.POSITIVE_INFINITY;
   const participantIndices = usableIndices.filter((index) => shareOf(index) > 0);
-  const participating = participantIndices.reduce((sum, index) => sum + remainingOf(index), 0);
+  const participating = exactIntegerSum(participantIndices.map(remainingOf));
   const takenByIndex = new Map<number, number>();
   let candidate = 0;
   for (const index of participantIndices) {
@@ -328,7 +334,9 @@ export function absorbFromShieldPool(
       poolBefore,
       poolAfter: poolBefore - drainedTotal,
       absorbed,
-      shieldDamageMultiplier: exactRatioToNumber(exactMultiplier),
+      ...(exactRatioIsOne(exactMultiplier)
+        ? {}
+        : { shieldDamageMultiplier: exactRatioToNumber(exactMultiplier) }),
       instances,
       depletedEffectInstanceIds: depleted,
     },
@@ -440,7 +448,7 @@ export function emitShieldConsumed(
       before: change.poolBefore,
       after: change.poolAfter,
       absorbed: change.absorbed,
-      ...(change.shieldDamageMultiplier !== 1
+      ...(change.shieldDamageMultiplier !== undefined
         ? { shieldDamageMultiplier: change.shieldDamageMultiplier }
         : {}),
     },
@@ -546,8 +554,8 @@ export function decayActionShields(
       poolBefore,
       poolAfter: poolBefore - absorbed,
       absorbed,
-      // 漸減はダメージではないため、シールド被ダメージ補正（R-SHD-04）を掛けない。
-      shieldDamageMultiplier: 1,
+      // 漸減はダメージではないため、シールド被ダメージ補正（R-SHD-04）を掛けない
+      // （`shieldDamageMultiplier`を持たない）。
       instances,
       depletedEffectInstanceIds: depleted,
     },

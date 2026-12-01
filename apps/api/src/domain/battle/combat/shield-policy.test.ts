@@ -258,11 +258,8 @@ describe("shield damage modifier (R-SHD-04)", () => {
     ]);
     expect(composeShieldDamageMultiplier(unit)).toBe(1);
     const result = absorbFromShieldPool(unit, 300, null);
-    expect(result.change).toMatchObject({
-      poolAfter: 200,
-      absorbed: 300,
-      shieldDamageMultiplier: 1,
-    });
+    expect(result.change).toMatchObject({ poolAfter: 200, absorbed: 300 });
+    expect(result.change).not.toHaveProperty("shieldDamageMultiplier");
   });
 
   it("UT-R-SHD-04-005 (R-EFF-05): only the strongest non-stackable modifier of a kind applies; stackable ones all add up", () => {
@@ -431,16 +428,49 @@ describe("shield damage modifier (R-SHD-04)", () => {
     expect(result.change?.depletedEffectInstanceIds).toEqual([shield.effectInstanceId]);
   });
 
+  it("UT-R-SHD-04-023: pool totals beyond binary64 are compared as integers instead of crashing", () => {
+    const unit = unitWithShields([
+      shieldEffect(1e308, { shieldType: null }),
+      shieldEffect(1e308, { shieldType: null }),
+    ]);
+    const result = absorbFromShieldPool(unit, 1, null);
+    expect(result.absorbed).toBe(1);
+    expect(result.change?.instances).toHaveLength(1);
+  });
+
+  it("UT-R-SHD-04-024: a combined multiplier beyond binary64 is reported as the largest finite number", () => {
+    const unit = unitWithShields([
+      shieldEffect(50, { shieldType: null }),
+      shieldDamageModEffect(1e308, { duplicate: true }),
+      shieldDamageModEffect(1e308, { duplicate: true }),
+    ]);
+    expect(composeShieldDamageMultiplier(unit)).toBe(Number.MAX_VALUE);
+    const result = absorbFromShieldPool(unit, 2, null);
+    expect(result.absorbed).toBe(0);
+    expect(result.change).toMatchObject({ poolAfter: 0, shieldDamageMultiplier: Number.MAX_VALUE });
+  });
+
+  it("UT-R-SHD-04-025: the multiplier is reported whenever the exact value is not 1, even if it rounds to 1", () => {
+    const shield = shieldEffect(1, { shieldType: null });
+    const unit = unitWithShields([
+      shield,
+      shieldDamageModEffect(0.30000000000000004, { duplicate: true }),
+      shieldDamageModEffect(-0.3, { duplicate: true }),
+    ]);
+    // 1 × (1 + 0.00000000000000004) > 1 なので割れ、受け止めは0。
+    const result = absorbFromShieldPool(unit, 1, null);
+    expect(result.absorbed).toBe(0);
+    expect(result.change).toMatchObject({ poolAfter: 0 });
+    expect(result.change).toHaveProperty("shieldDamageMultiplier");
+  });
+
   it("UT-R-SHD-04-009: holders without a modifier keep the plain 1:1 absorption", () => {
     const unit = unitWithShields([shieldEffect(500, { shieldType: null })]);
     expect(composeShieldDamageMultiplier(unit)).toBe(1);
     const result = absorbFromShieldPool(unit, 1000, null);
     expect(result.absorbed).toBe(500);
-    expect(result.change).toMatchObject({
-      poolAfter: 0,
-      absorbed: 500,
-      shieldDamageMultiplier: 1,
-    });
+    expect(result.change).toMatchObject({ poolAfter: 0, absorbed: 500 });
+    expect(result.change).not.toHaveProperty("shieldDamageMultiplier");
   });
 });
 
