@@ -5068,6 +5068,38 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
     ).toBe(true);
   });
 
+  // 最強選択はkindを問わず鍵で絞り込むため、シールド被ダメージ補正が攻撃力補正に
+  // 押しのけられたと記録されつつ、吸収計算では掛かってしまう。
+  it("UT-CAT-IDX-147 [R-SHD-04]: rejects a NON_STACKABLE kindKey group mixing APPLY_SHIELD_DAMAGE_MOD with another kind", () => {
+    const shieldDamageMod = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_MIXED_KIND_B",
+        kindKey: "KIND_SHARED_MIXED",
+        kind: "APPLY_SHIELD_DAMAGE_MOD",
+        payload: {
+          formula: { kind: "CONSTANT", value: 0.2 },
+          stacking: { mode: "NON_STACKABLE" },
+          duration: { timeLimit: { unit: "TURN", count: 2 }, dispellable: true },
+        },
+      },
+      "effectAction",
+    );
+    const violations = violationsOf(
+      catalogWith([
+        statModWithKindKey("ACT_MIXED_KIND_A", "KIND_SHARED_MIXED", { mode: "NON_STACKABLE" }),
+        shieldDamageMod,
+      ]),
+    );
+    expect(
+      violations.some(
+        (v) =>
+          v.rule === "INCONSISTENT_EFFECT_KIND_KEY_GROUP" &&
+          v.targetId === "ACT_MIXED_KIND_B" &&
+          v.message.includes("kinds differ"),
+      ),
+    ).toBe(true);
+  });
+
   // 別ステータス・別valueTypeの補正を同種と宣言するのは定義ミスである
   // （攻撃力バフと防御力バフのうち強い方1件だけが有効になってしまう）。
   it.each([

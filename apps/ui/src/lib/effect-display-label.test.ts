@@ -77,6 +77,16 @@ const CATALOG: EffectLabelCatalog = {
       kind: "APPLY_SKILL_POWER_BONUS",
       constantMagnitude: -0.1,
     },
+    {
+      effectActionDefinitionId: "ACT_SHIELD_VULN",
+      kind: "APPLY_SHIELD_DAMAGE_MOD",
+      constantMagnitude: 0.2,
+    },
+    {
+      effectActionDefinitionId: "ACT_SHIELD_GUARD",
+      kind: "APPLY_SHIELD_DAMAGE_MOD",
+      constantMagnitude: -0.2,
+    },
   ],
   memories: [{ memoryDefinitionId: "MEM_SCHOOL", displayName: "取り戻した学園生活" }],
 };
@@ -331,6 +341,12 @@ describe("createEffectLabeler.definitionLabel", () => {
     const labeler = createEffectLabeler(CATALOG, UNITS, []);
     expect(labeler.definitionLabel("ACT_SKILL_POWER_BONUS", [])).toBe("スキル威力+7.5");
     expect(labeler.definitionLabel("ACT_SKILL_POWER_PENALTY", [])).toBe("スキル威力-10");
+  });
+
+  it("UI-UT-LBL-050: シールドで受けるダメージの補正は符号付きの割合で表す", () => {
+    const labeler = createEffectLabeler(CATALOG, UNITS, []);
+    expect(labeler.definitionLabel("ACT_SHIELD_VULN", [])).toBe("シールド被ダメージ+20%");
+    expect(labeler.definitionLabel("ACT_SHIELD_GUARD", [])).toBe("シールド被ダメージ-20%");
   });
 
   it("UI-UT-LBL-015: Catalog要約が無ければ論理名で表す", () => {

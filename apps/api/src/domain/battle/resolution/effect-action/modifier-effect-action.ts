@@ -1,10 +1,13 @@
 import { grantEffect } from "../../effects/effect-grant-service.js";
+import { recalculateCombatStatsSteps } from "../../effects/combat-stat-recalculation-service.js";
 import {
   completeGrant,
+  driveRemovalSteps,
   evaluateGrantMagnitude,
   rejectIfImmune,
   type EffectActionHandler,
   type EffectActionOutcome,
+  type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js";
 
@@ -73,6 +76,55 @@ export const resolveContinuousModifier: EffectActionHandler<
  * 保持する。実際の適用はダメージ計算時に`combat/skill-power-modifier-policy.ts`が
  * 保持者の`isSkillPowerModifier`効果を乗算で合成して行うため、CombatStatsの再計算は不要。
  */
+/**
+ * R-SHD-04: `formula`を付与時点に一度だけ評価し、符号付き割合として`magnitude`へ保持する。
+ * 実際の適用はシールド吸収時に`combat/shield-policy.ts`の`composeShieldDamageMultiplier`が
+ * 保持者の`isShieldDamageModifier`効果をR-EFF-05の採用規則で合算して行う。重複なし
+ * （`NON_STACKABLE`）は`duplicate: false`で付与し、同種の最強1件だけを採用させる。
+ * 付与で採用対象が入れ替わった既存インスタンスの`EffectiveEffectChanged`は、
+ * `APPLY_STAT_MOD`と同じ再計算（`recalculateCombatStatsSteps`）が発行する。
+ */
+export const resolveApplyShieldDamageMod: SteppedEffectActionHandler<"APPLY_SHIELD_DAMAGE_MOD"> =
+  function* (input) {
+    const { context, box, application, effectAction, startingEventId } = input;
+    const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
+    const rejected = rejectIfImmune(input, magnitude);
+    if (rejected !== undefined) {
+      return rejected;
+    }
+    const beforeGrantUnits = box.units;
+    const grantResult = grantEffect(
+      eventContextOf(context),
+      box.units,
+      {
+        definition: effectAction,
+        ...grantSourceOf(context),
+        targetUnitId: application.targetUnitId,
+        duplicate: effectAction.payload.stacking.mode === "STACKABLE",
+        magnitude,
+        isShieldDamageModifier: true,
+        durationDefinition: effectAction.payload.duration,
+      },
+      startingEventId,
+    );
+    box.units = grantResult.units;
+    return completeGrant(
+      input,
+      yield* driveRemovalSteps(
+        input,
+        recalculateCombatStatsSteps(
+          eventContextOf(context),
+          beforeGrantUnits,
+          box.units,
+          application.targetUnitId,
+          context.definitions.effectActions,
+          grantResult.lastEventId,
+          "EFFECT_APPLIED",
+        ),
+      ),
+    );
+  };
+
 export const resolveApplySkillPowerMod: EffectActionHandler<"APPLY_SKILL_POWER_MOD"> = (
   input,
 ): EffectActionOutcome => {

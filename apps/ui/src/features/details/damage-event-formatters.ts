@@ -372,9 +372,13 @@ function formatShieldConsumed(
   const verb = details["reason"] === "DECAY" ? "減少" : "吸収";
   const hit = hitLabel(details);
   const hitText = hit !== undefined ? `${hit}で` : "";
+  // R-SHD-04: 倍率が掛かったプールは吸収量と残量の減少が一致しないため、倍率を併記する。
+  const multiplier = details["shieldDamageMultiplier"];
+  const multiplierText =
+    typeof multiplier === "number" ? `、シールド被ダメージ倍率 ×${multiplier}` : "";
   return {
     title: event.type,
-    summary: `${resolveDisplayName(roster, details["battleUnitId"])}の${poolLabel}シールドが${hitText}${details["absorbed"]}${verb}しました（残量 ${details["before"]} → ${details["after"]}、理由: ${details["reason"]}）。`,
+    summary: `${resolveDisplayName(roster, details["battleUnitId"])}の${poolLabel}シールドが${hitText}${details["absorbed"]}${verb}しました（残量 ${details["before"]} → ${details["after"]}${multiplierText}、理由: ${details["reason"]}）。`,
     details,
     severity: "neutral",
   };

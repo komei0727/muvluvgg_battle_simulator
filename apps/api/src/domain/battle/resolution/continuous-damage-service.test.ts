@@ -310,6 +310,61 @@ describe("continuous damage (R-DOT-01〜04, DMG-008 Issue #189)", () => {
     expect(recorder.getEvents().filter((e) => e.eventType === "ShieldConsumed").length).toBe(2);
   });
 
+  it("UT-R-SHD-04-030 (R-DOT-02): a FIXED continuous damage drains the shield by the shield damage multiplier", () => {
+    const definition = dotDefinition("ACT_DOT", "FIXED", { kind: "CONSTANT", value: 90 });
+    const effect = dotEffect(definition.effectActionDefinitionId, "FIXED", 90, 90);
+    const guardDefinitionId = createEffectActionDefinitionId("ACT_SHIELD_GUARD");
+    // シールド被ダメージ−30%。90 × 0.7 = 63 だけ減り、90を全量受け止める。
+    const guard: AppliedEffect = {
+      effectInstanceId: createEffectInstanceId("EFFECT_INSTANCE_SHIELD_GUARD"),
+      effectActionDefinitionId: guardDefinitionId,
+      kindKey: effectKindKeyFromDefinitionId(guardDefinitionId),
+      duplicate: false,
+      targetUnitId: createBattleUnitId("ally:1"),
+      magnitude: -0.3,
+      isShieldDamageModifier: true,
+      categories: ["BUFF"],
+      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+      appliedTurnNumber: 1,
+    };
+    const holder = unit("ally:1", {
+      currentHp: 500,
+      effects: [shieldEffect(100, null), guard, effect],
+    });
+    const { recorder, rootEventId } = seedRecorder();
+
+    applyOneContinuousDamage(
+      effect,
+      definition,
+      holder,
+      undefined,
+      [holder],
+      contextOf(
+        recorder,
+        rootEventId,
+        new Map([[definition.effectActionDefinitionId, definition]]),
+      ),
+      rootEventId,
+    );
+
+    const applied = recorder.getEvents().find((e) => e.eventType === "ContinuousDamageApplied")!
+      .payload as Record<string, unknown>;
+    expect(applied).toMatchObject({
+      calculatedDamage: 90,
+      untypedShieldAbsorbed: 90,
+      hitPointDamage: 0,
+      hpAfter: 500,
+    });
+    const consumed = recorder.getEvents().find((e) => e.eventType === "ShieldConsumed")!;
+    expect(consumed.payload).toMatchObject({
+      reason: "CONTINUOUS_DAMAGE_ABSORPTION",
+      before: 100,
+      after: 37,
+      absorbed: 90,
+      shieldDamageMultiplier: 0.7,
+    });
+  });
+
   it("UT-R-DOT-02-002: shields never absorb BURN or POISON continuous damage (R-SUB-01, R-LNK-02)", () => {
     expect(isShieldApplicableContinuousDamage("FIXED")).toBe(true);
     expect(isShieldApplicableContinuousDamage("BURN")).toBe(false);

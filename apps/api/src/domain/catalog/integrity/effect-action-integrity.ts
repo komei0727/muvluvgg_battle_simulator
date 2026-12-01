@@ -467,6 +467,17 @@ export function validateEffectKindKeyGroups(
           `their stacking.mode differ ("${a?.mode ?? "none"}" vs "${b?.mode ?? "none"}")`,
         );
       }
+      // 重複なしの最強選択はkindを問わず鍵で絞り込むが、合成は種別ごとに別の値
+      // （能力値・シールド被ダメージ倍率など）へ掛かる。種別が混ざると、ある種別の
+      // 補正が別種別の補正を非採用にしたと記録しつつ、計算側では非採用の補正が掛かる。
+      if (
+        representative!.kind !== effectAction.kind &&
+        (a?.mode === "NON_STACKABLE" || b?.mode === "NON_STACKABLE")
+      ) {
+        inconsistent(
+          `their kinds differ ("${representative!.kind}" vs "${effectAction.kind}") under NON_STACKABLE`,
+        );
+      }
       // `stacking.max`は`EffectKindKey`単位で数えるため、鍵を共有する定義が違う上限を
       // 宣言すると、同じ保持数でもどの定義で付与しようとしたかで判定が変わる。
       if (a?.max !== b?.max) {
@@ -582,6 +593,7 @@ function stackingOf(
     case "APPLY_RESOURCE_GAIN_MOD":
     case "APPLY_SKILL_POWER_MOD":
     case "APPLY_SKILL_POWER_BONUS":
+    case "APPLY_SHIELD_DAMAGE_MOD":
       return { mode: effectAction.payload.stacking.mode, max: null };
     default:
       return undefined;

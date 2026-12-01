@@ -55,3 +55,51 @@ export function sumDecimalValuesAtLeastZero(values: readonly number[]): number {
   const sum = exactSum(values);
   return sum.coefficient <= 0n ? 0 : Number(decimalText(sum));
 }
+
+/**
+ * R-SHD-04: 10進の割合を加算した倍率`max(0, 1 + Σ値)`を、整数との積・商を正確に
+ * 求められる形で表す。値は`numerator / denominator`（ともに0以上、`denominator > 0`）。
+ */
+export interface ExactRatio {
+  readonly numerator: bigint;
+  readonly denominator: bigint;
+}
+
+/** 全件を10進で合計した`max(0, 1 + Σ値)`。 */
+export function exactOnePlusSumAtLeastZero(values: readonly number[]): ExactRatio {
+  const sum = exactSum([1, ...values]);
+  return {
+    numerator: sum.coefficient <= 0n ? 0n : sum.coefficient,
+    denominator: 10n ** BigInt(sum.scale),
+  };
+}
+
+/** `ratio`を表示用の`number`へ一度だけ変換する。 */
+export function exactRatioToNumber(ratio: ExactRatio): number {
+  return Number(
+    decimalText({
+      coefficient: ratio.numerator,
+      scale: ratio.denominator.toString().length - 1,
+    }),
+  );
+}
+
+/** 0以上の整数`value`と`ratio`の積を切り捨てる。 */
+export function floorTimesRatio(value: number, ratio: ExactRatio): bigint {
+  return (BigInt(value) * ratio.numerator) / ratio.denominator;
+}
+
+/** 0以上の整数`value`と`ratio`の積が`limit`以下か。 */
+export function timesRatioIsAtMost(value: number, ratio: ExactRatio, limit: number): boolean {
+  return BigInt(value) * ratio.numerator <= BigInt(limit) * ratio.denominator;
+}
+
+/** 0以上の整数`value`を正の`ratio`で割って切り捨てる。 */
+export function floorDivideByRatio(value: number, ratio: ExactRatio): bigint {
+  return (BigInt(value) * ratio.denominator) / ratio.numerator;
+}
+
+/** `ratio`がちょうど1か。表示用の`number`へ丸める前の値で判定する。 */
+export function exactRatioIsOne(ratio: ExactRatio): boolean {
+  return ratio.numerator === ratio.denominator;
+}

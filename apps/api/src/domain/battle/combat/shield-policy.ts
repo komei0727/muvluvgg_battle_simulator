@@ -9,6 +9,15 @@ import type {
 } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { truncateFraction } from "../model/resource-gauge.js";
+import {
+  exactOnePlusSumAtLeastZero,
+  exactRatioIsOne,
+  exactRatioToNumber,
+  floorDivideByRatio,
+  floorTimesRatio,
+  timesRatioIsAtMost,
+  type ExactRatio,
+} from "../../shared/decimal-sum.js";
 import type { AppliedEffect, ShieldState } from "../model/applied-effect.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -51,7 +60,16 @@ export interface ShieldPoolChange {
   readonly shieldType: DamageType | null;
   readonly poolBefore: number;
   readonly poolAfter: number;
+  /**
+   * 受け止めたダメージ量（ダメージの単位）。シールド被ダメージ補正（R-SHD-04）が無ければ
+   * プールの減少量（`poolBefore - poolAfter`）と一致する。
+   */
   readonly absorbed: number;
+  /**
+   * R-SHD-04: このプールの減少に掛けた倍率。正確な倍率がちょうど1（補正が無い・相殺した）
+   * なら持たない。値は公開用に丸めたもので、binary64の最大値を超える倍率は最大値に留める。
+   */
+  readonly shieldDamageMultiplier?: number;
   readonly instances: readonly ShieldInstanceChange[];
   /** 残量が0になったインスタンス。呼び出し側がR-SHD-01の個別消滅として失効させる。 */
   readonly depletedEffectInstanceIds: readonly EffectInstanceId[];
@@ -60,11 +78,12 @@ export interface ShieldPoolChange {
 export interface ShieldPoolAbsorption {
   readonly absorbed: number;
   /**
-   * このプールで吸収に使える（除外されていない）インスタンスの、吸収後の残量合計。
-   * シールド無視で機能分を使い切っても残った量を含む。呼び出し側はHPへ通った量と
-   * この値の小さい方を「無視がなければ受け止められた量」（`hpDirectDamage`）とする。
+   * R-DMG-03: シールド無視が無ければこのプールがさらに受け止めた量（ダメージの単位）。
+   * ヒット前の残量で無視なしの吸収量を求め、実際の吸収量を引く（R-SHD-04の倍率も同じ規則で
+   * 掛ける）。呼び出し側は、HPへ通った量とこの値の合計の小さい方を「無視がなければ受け止め
+   * られた量」（`hpDirectDamage`）とする。
    */
-  readonly remainingAfter: number;
+  readonly ignoredAbsorbable: number;
   /** 吸収を反映した`appliedEffects`。吸収が起きなければ入力と同一参照を返す。 */
   readonly appliedEffects: readonly AppliedEffect[];
   /** 吸収量が0（＝プールが空、または残ダメージが0）なら`undefined`。 */
@@ -108,14 +127,53 @@ export function shieldPoolsOf(effects: readonly { readonly shield?: ShieldState 
   return { physical, energy, untyped };
 }
 
-/** `shieldType`が選ぶプール（`null`はタイプなし）の合計残量。 */
-function poolTotalOf(
-  effects: readonly { readonly shield?: ShieldState }[],
-  shieldType: DamageType | null,
+/**
+ * R-SHD-04: 保持者のシールドが受けるダメージの倍率 `max(0, 1 + Σ補正)`。
+ * `APPLY_SHIELD_DAMAGE_MOD`（`isShieldDamageModifier`）のうちR-EFF-05で有効な
+ * インスタンス（重複なしは同種の最強1件、重複ありはすべて）の`magnitude`を合算する。
+ *
+ * R-EFF-07: 同じstepの別の攻撃が使い切って失効を待っている補正
+ * （`excludedEffectInstanceIds`）は、最強選択の前に除く。除かずに選ぶと、使い切った
+ * 補正が同じグループの残っている補正を押しのけたまま、この攻撃にも掛かってしまう。
+ *
+ * 補正は10進で合計し、整数との積・商を正確に切り捨てる（R-NUM-02と同じ扱い）。binary64の
+ * 演算では`1000 × 1.2`が1200を下回り得る一方、誤差を許容幅で吸収すると`1 − 2^-53`のような
+ * 実在する端数まで繰り上がり、巨大な補正では積が`Infinity`へ溢れるためである。
+ */
+function composeExactShieldDamageMultiplier(
+  holder: BattleUnit,
+  excludedEffectInstanceIds: ReadonlySet<EffectInstanceId>,
+): ExactRatio {
+  const modifiers = holder.appliedEffects.filter(
+    (effect) =>
+      effect.isShieldDamageModifier === true &&
+      !excludedEffectInstanceIds.has(effect.effectInstanceId),
+  );
+  const effective = selectEffectiveInstances(modifiers);
+  return exactOnePlusSumAtLeastZero(
+    modifiers
+      .filter((effect) => effective.has(effect.effectInstanceId))
+      .map((effect) => effect.magnitude),
+  );
+}
+
+/** {@link composeExactShieldDamageMultiplier}を表示用の`number`で返す。 */
+export function composeShieldDamageMultiplier(
+  holder: BattleUnit,
+  excludedEffectInstanceIds: ReadonlySet<EffectInstanceId> = new Set(),
 ): number {
-  return shieldInstances(effects)
-    .filter((effect) => effect.shield!.shieldType === shieldType)
-    .reduce((sum, effect) => sum + effect.shield!.remaining, 0);
+  return exactRatioToNumber(composeExactShieldDamageMultiplier(holder, excludedEffectInstanceIds));
+}
+
+/**
+ * R-SHD-04: シールド無視が無いときに、残量`usable`のプールが`amount`から受け止める量。
+ * `amount × m ≤ usable`なら全量、超えれば`切り捨て(usable ÷ m)`、倍率0なら全量。
+ */
+function absorbableWithoutIgnore(amount: number, usable: number, multiplier: ExactRatio): number {
+  if (multiplier.numerator === 0n || timesRatioIsAtMost(amount, multiplier, usable)) {
+    return amount;
+  }
+  return Number(floorDivideByRatio(usable, multiplier));
 }
 
 /**
@@ -130,10 +188,23 @@ function poolTotalOf(
  * `ShieldConsumed`に反応するPSが、まだ未処理のはずのタイプなしプールとHPまで
  * 変更済みの状態を観測してしまう。
  *
- * R-SHD-01/R-SHD-02はプール内のどのインスタンスから先に減らすかを規定しない。
- * R-EFF-02 #3「優先順が未指定の場合は付与順の古い順」と同じ既定を採り、
- * `appliedEffects`の並び（＝付与順）の先頭から使い切る — 個別消滅条件を持つ
- * インスタンスの失効順を、Setの反復順のような不安定な基準に委ねないため。
+ * R-SHD-04の倍率`m`は、プール単位で1回だけ掛けて切り捨てる（R-SHD-01の加算プール）。
+ * プールのうち、このヒットで機能分を持つインスタンス（シールド無視が無ければすべて）だけが
+ * 吸収に参加し、その残量の合計を`S`とする。
+ * 1. 受け止める量`T`を先に決める。シールド無視（R-DMG-03）があれば、上限は各インスタンスの
+ *    機能分の合計（倍率0でもこの上限は残る）
+ * 2. `T × m ≤ S`なら`T`を全量受け止め、参加したインスタンスは合計`切り捨て(T × m)`減る
+ * 3. 収まらなければ参加したインスタンスは割れ（残量0）、受け止めるのは`切り捨て(S ÷ m)`
+ * 4. `m = 0`なら`T`を受け止め、減らない
+ *
+ * 減少量は、参加したインスタンスへ付与順の古い順に配る。各インスタンスにはまず自分が
+ * 受け止めた量に倍率を掛けた分（切り捨て）を割り当て、端数の合計で生じた残りを古い順に
+ * 足す。機能分が0のインスタンスは吸収に参加していないため配らない（配ると、受け止めて
+ * いないシールドとその連動効果が失効し得る）。倍率1では受け止めた量＝減少量となり、
+ * R-DMG-03の「吸収体が失うのは実際に吸収した量だけ」と一致する。R-SHD-01/R-SHD-02は
+ * プール内のどのインスタンスから先に減らすかを規定しないため、R-EFF-02 #3「優先順が
+ * 未指定の場合は付与順の古い順」と同じ既定を採る — 個別消滅条件を持つインスタンスの
+ * 失効順を、Setの反復順のような不安定な基準に委ねないため。
  *
  * 「対応しないタイプありシールドへダメージを適用しない」（R-SHD-02末尾）は、
  * 呼び出し側がヒットの`damageType`と一致するプールしか選ばないことで満たす。
@@ -143,43 +214,107 @@ export function absorbFromShieldPool(
   amount: number,
   shieldType: DamageType | null,
   /**
-   * R-EFF-07: このヒットの攻撃では吸収に使わないインスタンス（同じstepの別の攻撃が使い切り、
-   * 失効を待っているシールド）。プール合計（`poolBefore`）には含めたまま、吸収だけを外す。
+   * R-EFF-07: このヒットの攻撃では使わないインスタンス（同じstepの別の攻撃が使い切り、
+   * 失効を待っているシールド・シールド被ダメージ補正）。プール合計（`poolBefore`）には
+   * 含めたまま、吸収と倍率の合成からだけ外す。
    */
   excludedEffectInstanceIds: ReadonlySet<EffectInstanceId> = new Set(),
   /** R-DMG-03: このヒットのシールド無視率。各インスタンスの機能分を決める。 */
   shieldIgnoreRate = 0,
 ): ShieldPoolAbsorption {
-  const usableEffects = target.appliedEffects.filter(
-    (effect) => !excludedEffectInstanceIds.has(effect.effectInstanceId),
-  );
-  const usable = poolTotalOf(usableEffects, shieldType);
+  const exactMultiplier = composeExactShieldDamageMultiplier(target, excludedEffectInstanceIds);
+  const remainingOf = (index: number): number => target.appliedEffects[index]!.shield!.remaining;
+  const usableIndices: number[] = [];
+  target.appliedEffects.forEach((effect, index) => {
+    const shield = effect.shield;
+    if (
+      shield !== undefined &&
+      shield.remaining > 0 &&
+      shield.shieldType === shieldType &&
+      !excludedEffectInstanceIds.has(effect.effectInstanceId)
+    ) {
+      usableIndices.push(index);
+    }
+  });
+  const usable = usableIndices.reduce((sum, index) => sum + remainingOf(index), 0);
   if (amount <= 0 || usable <= 0) {
-    return { absorbed: 0, remainingAfter: usable, appliedEffects: target.appliedEffects };
+    return { absorbed: 0, ignoredAbsorbable: 0, appliedEffects: target.appliedEffects };
+  }
+
+  // 1. 機能分を持つインスタンスが、付与順に機能分まで受け止める量を割り当てる。シールド無視が
+  //    無ければ受け止め量の上限は残量と倍率だけで決まる（手順3）ため、ここでは制限しない。
+  const shareOf = (index: number): number =>
+    shieldIgnoreRate > 0
+      ? functioningShare(remainingOf(index), shieldIgnoreRate)
+      : Number.POSITIVE_INFINITY;
+  const participantIndices = usableIndices.filter((index) => shareOf(index) > 0);
+  const participating = participantIndices.reduce((sum, index) => sum + remainingOf(index), 0);
+  const takenByIndex = new Map<number, number>();
+  let candidate = 0;
+  for (const index of participantIndices) {
+    if (candidate >= amount) {
+      break;
+    }
+    const taken = Math.min(amount - candidate, shareOf(index));
+    takenByIndex.set(index, taken);
+    candidate += taken;
+  }
+
+  // 2〜4. 参加したインスタンス全体で受け止め量と減少量を確定する。
+  let absorbed: number;
+  const drainByIndex = new Map<number, number>();
+  if (exactMultiplier.numerator === 0n) {
+    absorbed = candidate;
+  } else if (timesRatioIsAtMost(candidate, exactMultiplier, participating)) {
+    absorbed = candidate;
+    let drainLeft = Number(floorTimesRatio(candidate, exactMultiplier));
+    for (const [index, taken] of takenByIndex) {
+      const drain = Math.min(
+        remainingOf(index),
+        drainLeft,
+        Number(floorTimesRatio(taken, exactMultiplier)),
+      );
+      drainByIndex.set(index, drain);
+      drainLeft -= drain;
+    }
+    for (const index of participantIndices) {
+      if (drainLeft <= 0) {
+        break;
+      }
+      const assigned = drainByIndex.get(index) ?? 0;
+      const extra = Math.min(remainingOf(index) - assigned, drainLeft);
+      if (extra > 0) {
+        drainByIndex.set(index, assigned + extra);
+        drainLeft -= extra;
+      }
+    }
+  } else {
+    absorbed = Number(floorDivideByRatio(participating, exactMultiplier));
+    for (const index of participantIndices) {
+      drainByIndex.set(index, remainingOf(index));
+    }
+  }
+
+  // R-DMG-03: ヒット前の残量で無視が無い場合に受け止めた量との差を、無視で通した量とする。
+  const ignoredAbsorbable = Math.max(
+    0,
+    absorbableWithoutIgnore(amount, usable, exactMultiplier) - absorbed,
+  );
+  const drainedTotal = [...drainByIndex.values()].reduce((sum, drain) => sum + drain, 0);
+  if (absorbed === 0 && drainedTotal === 0) {
+    return { absorbed: 0, ignoredAbsorbable, appliedEffects: target.appliedEffects };
   }
   const poolBefore = poolTotalOf(target.appliedEffects, shieldType);
   const instances: ShieldInstanceChange[] = [];
   const depleted: EffectInstanceId[] = [];
-  let remainingDamage = amount;
-  let absorbed = 0;
-  const appliedEffects = target.appliedEffects.map((effect) => {
-    const shield = effect.shield;
-    if (
-      remainingDamage <= 0 ||
-      shield === undefined ||
-      excludedEffectInstanceIds.has(effect.effectInstanceId) ||
-      shield.remaining <= 0 ||
-      shield.shieldType !== shieldType
-    ) {
+  const appliedEffects = target.appliedEffects.map((effect, index) => {
+    const drain = drainByIndex.get(index);
+    // 倍率0で受け止めただけのインスタンスも、減少0の変化として載せる。
+    if (drain === undefined && !takenByIndex.has(index)) {
       return effect;
     }
-    const taken = Math.min(functioningShare(shield.remaining, shieldIgnoreRate), remainingDamage);
-    if (taken <= 0) {
-      return effect;
-    }
-    remainingDamage -= taken;
-    absorbed += taken;
-    const after = shield.remaining - taken;
+    const shield = effect.shield!;
+    const after = shield.remaining - (drain ?? 0);
     instances.push({ effectInstanceId: effect.effectInstanceId, before: shield.remaining, after });
     if (after === 0) {
       depleted.push(effect.effectInstanceId);
@@ -187,23 +322,33 @@ export function absorbFromShieldPool(
     return { ...effect, shield: { ...shield, remaining: after } };
   });
 
-  if (absorbed === 0) {
-    return { absorbed: 0, remainingAfter: usable, appliedEffects: target.appliedEffects };
-  }
   return {
     absorbed,
-    remainingAfter: usable - absorbed,
+    ignoredAbsorbable,
     appliedEffects,
     change: {
       battleUnitId: target.battleUnitId,
       shieldType,
       poolBefore,
-      poolAfter: poolBefore - absorbed,
+      poolAfter: poolBefore - drainedTotal,
       absorbed,
+      ...(exactRatioIsOne(exactMultiplier)
+        ? {}
+        : { shieldDamageMultiplier: exactRatioToNumber(exactMultiplier) }),
       instances,
       depletedEffectInstanceIds: depleted,
     },
   };
+}
+
+/** `shieldType`が選ぶプール（`null`はタイプなし）の合計残量。 */
+function poolTotalOf(
+  effects: readonly { readonly shield?: ShieldState }[],
+  shieldType: DamageType | null,
+): number {
+  return shieldInstances(effects)
+    .filter((effect) => effect.shield!.shieldType === shieldType)
+    .reduce((sum, effect) => sum + effect.shield!.remaining, 0);
 }
 
 /**
@@ -301,6 +446,9 @@ export function emitShieldConsumed(
       before: change.poolBefore,
       after: change.poolAfter,
       absorbed: change.absorbed,
+      ...(change.shieldDamageMultiplier !== undefined
+        ? { shieldDamageMultiplier: change.shieldDamageMultiplier }
+        : {}),
     },
     stateDelta: { units: { [holder.battleUnitId]: { effects } } },
   });
@@ -404,6 +552,8 @@ export function decayActionShields(
       poolBefore,
       poolAfter: poolBefore - absorbed,
       absorbed,
+      // 漸減はダメージではないため、シールド被ダメージ補正（R-SHD-04）を掛けない
+      // （`shieldDamageMultiplier`を持たない）。
       instances,
       depletedEffectInstanceIds: depleted,
     },

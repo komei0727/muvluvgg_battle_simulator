@@ -355,6 +355,25 @@ describe("effectCategoriesOf", () => {
     ]);
   });
 
+  it("UT-R-SHD-04-010: classifies a shield damage increase as DEBUFF and a decrease as BUFF, without DAMAGE_MOD", () => {
+    const definition = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_SHIELD_DAMAGE_MOD",
+        kind: "APPLY_SHIELD_DAMAGE_MOD",
+        payload: {
+          formula: { kind: "CONSTANT", value: 0.2 },
+          stacking: { mode: "NON_STACKABLE" },
+          duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+        },
+      },
+      "effectAction",
+    );
+    // シールドで受けるダメージが増えるのは保持者に不利、減るのは有利。与/被ダメージ補正
+    // （DAMAGE_MOD）ではないため「被ダメージ補正を解除する」対象に含めない。
+    expect([...effectCategoriesOf(effect({ magnitude: 0.2 }), definition)]).toEqual(["DEBUFF"]);
+    expect([...effectCategoriesOf(effect({ magnitude: -0.2 }), definition)]).toEqual(["BUFF"]);
+  });
+
   it("UT-R-DMG-08-010: classifies a skill power reduction as DEBUFF and an increase as BUFF, without DAMAGE_MOD", () => {
     const definition = createEffectActionDefinition(
       {

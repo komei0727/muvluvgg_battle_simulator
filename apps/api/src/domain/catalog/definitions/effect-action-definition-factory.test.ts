@@ -212,6 +212,48 @@ describe("EffectActionDefinition", () => {
     ).toThrow(/requires healAfterSurvival/);
   });
 
+  it("UT-CAT-ACT-161 [R-SHD-04]: maps APPLY_SHIELD_DAMAGE_MOD with a signed formula and STACKABLE or NON_STACKABLE stacking", () => {
+    for (const mode of ["STACKABLE", "NON_STACKABLE"] as const) {
+      const result = createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_SHIELD_VULN",
+          kind: "APPLY_SHIELD_DAMAGE_MOD",
+          payload: {
+            formula: { kind: "CONSTANT", value: 0.2 },
+            stacking: { mode },
+            duration: { dispellable: true, timeLimit: { unit: "BATTLE", count: 1 } },
+          },
+        },
+        "effectAction",
+      );
+      expect(result).toMatchObject({
+        kind: "APPLY_SHIELD_DAMAGE_MOD",
+        payload: {
+          formula: { kind: "CONSTANT", value: 0.2 },
+          stacking: { mode },
+          duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+        },
+      });
+    }
+  });
+
+  it("UT-CAT-ACT-162 [R-SHD-04]: rejects APPLY_SHIELD_DAMAGE_MOD without formula, with a direction, or with stacking.max", () => {
+    const duration = { timeLimit: { unit: "BATTLE", count: 1 } };
+    const formula = { kind: "CONSTANT", value: -0.2 };
+    for (const payload of [
+      { stacking: { mode: "STACKABLE" }, duration },
+      { formula, direction: "INCOMING", stacking: { mode: "STACKABLE" }, duration },
+      { formula, stacking: { mode: "NON_STACKABLE", max: 1 }, duration },
+    ]) {
+      expect(() =>
+        createEffectActionDefinition(
+          { effectActionDefinitionId: "ACT_SHIELD_VULN", kind: "APPLY_SHIELD_DAMAGE_MOD", payload },
+          "effectAction",
+        ),
+      ).toThrow(DomainValidationError);
+    }
+  });
+
   it("UT-CAT-ACT-155 [R-DMG-08]: maps APPLY_SKILL_POWER_MOD with a signed rateDelta and STACKABLE stacking", () => {
     const result = createEffectActionDefinition(
       {

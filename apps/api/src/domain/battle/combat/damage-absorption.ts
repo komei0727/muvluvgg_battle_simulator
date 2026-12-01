@@ -82,8 +82,8 @@ export function* absorbBeforeHitPointsSteps(
   let remaining = poolDamage;
   let lastEventId = parentEventId;
   const shieldIgnoreRate = options.shieldIgnoreRate ?? 0;
-  // 吸収に使えた吸収体の、吸収後の残量合計。HPへ通った量のうちこの量までは、
-  // 無視がなければ受け止められていた。
+  // シールドは無視が無ければさらに受け止めた量、サブユニットは吸収後の耐久値の合計。
+  // HPへ通った量のうちこの量までは、無視がなければ受け止められていた。
   let capacityLeft = 0;
   let interruption: AbsorptionBeforeHitPoints["interruption"] = "NONE";
   /**
@@ -129,7 +129,7 @@ export function* absorbBeforeHitPointsSteps(
       context.suspendedEffectInstanceIds,
       shieldIgnoreRate,
     );
-    capacityLeft += absorption.remainingAfter;
+    capacityLeft += absorption.ignoredAbsorbable;
     if (absorption.change === undefined) {
       continue;
     }

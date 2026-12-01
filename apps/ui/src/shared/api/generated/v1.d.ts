@@ -1096,6 +1096,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       targetUnitIds: string[];
                     };
@@ -1151,6 +1152,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       targetUnitIds: string[];
                       /** @enum {string} */
@@ -1450,6 +1452,7 @@ export interface paths {
                       before: number;
                       after: number;
                       absorbed: number;
+                      shieldDamageMultiplier?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -2629,6 +2632,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       categories: (
                         | "BUFF"
@@ -5028,6 +5032,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       targetUnitIds: string[];
                     };
@@ -5083,6 +5088,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       targetUnitIds: string[];
                       /** @enum {string} */
@@ -5382,6 +5388,7 @@ export interface paths {
                       before: number;
                       after: number;
                       absorbed: number;
+                      shieldDamageMultiplier?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -6557,6 +6564,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       categories: (
                         | "BUFF"
@@ -9178,6 +9186,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       targetUnitIds: string[];
                     };
@@ -9233,6 +9242,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       targetUnitIds: string[];
                       /** @enum {string} */
@@ -9532,6 +9542,7 @@ export interface paths {
                       before: number;
                       after: number;
                       absorbed: number;
+                      shieldDamageMultiplier?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -10723,6 +10734,7 @@ export interface paths {
                         | "APPLY_RESOURCE_GAIN_MOD"
                         | "APPLY_SKILL_POWER_MOD"
                         | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
                         | "APPLY_DAMAGE_LINK";
                       categories: (
                         | "BUFF"

@@ -23,6 +23,7 @@ import {
 import {
   resolveApplyAttackDamageBonus,
   resolveApplySkillPowerBonus,
+  resolveApplyShieldDamageMod,
   resolveApplySkillPowerMod,
   resolveApplyFollowUpAttack,
   resolveApplyPiercingMod,
@@ -103,6 +104,8 @@ function* resolveByKind(input: EffectActionApplicationInput): EffectActionResolu
       return resolveApplyAttackDamageBonus({ ...input, effectAction });
     case "APPLY_SKILL_POWER_MOD":
       return resolveApplySkillPowerMod({ ...input, effectAction });
+    case "APPLY_SHIELD_DAMAGE_MOD":
+      return yield* resolveApplyShieldDamageMod({ ...input, effectAction });
     case "APPLY_SKILL_POWER_BONUS":
       return resolveApplySkillPowerBonus({ ...input, effectAction });
     case "APPLY_FOLLOW_UP_ATTACK":

@@ -78,6 +78,8 @@ export interface GrantEffectRequest {
   /** R-FUP-01（Issue #474）: `APPLY_FOLLOW_UP_ATTACK`由来の付与だけが持つ。 */
   readonly isFollowUpAttack?: true;
   readonly isSkillPowerModifier?: true;
+  /** R-SHD-04: `APPLY_SHIELD_DAMAGE_MOD`由来の付与だけが持つ。 */
+  readonly isShieldDamageModifier?: true;
   readonly isSkillPowerBonus?: true;
   /** M7-005-HEAL-LINK（Issue #229、R-HEAL-04）: `APPLY_HEALING_LINK`由来の付与だけが持つ。 */
   readonly healingLink?: HealingLinkState;
@@ -299,6 +301,9 @@ export function grantEffect(
       : {}),
     ...(request.isSkillPowerModifier !== undefined
       ? { isSkillPowerModifier: request.isSkillPowerModifier }
+      : {}),
+    ...(request.isShieldDamageModifier !== undefined
+      ? { isShieldDamageModifier: request.isShieldDamageModifier }
       : {}),
     ...(request.isSkillPowerBonus !== undefined
       ? { isSkillPowerBonus: request.isSkillPowerBonus }

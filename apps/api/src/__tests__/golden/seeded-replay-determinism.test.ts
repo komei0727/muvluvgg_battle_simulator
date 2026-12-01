@@ -84,6 +84,9 @@ function unitTotals(
   return units.map((unit) => `${unit.damageDealt}/${unit.damageTaken}/${unit.finalHp}`).sort();
 }
 
+// 演習の評価と再生を本番Catalogで回すため、カバレッジ計測下では既定の5秒を超える。
+const EXERCISE_REPLAY_TIMEOUT_MS = 30_000;
+
 describe("seeded replay reproduces evaluated runs on the production catalog", () => {
   it("E2E-SEEDDET-003: a normal battle replay matches the evaluated outcome, reason, turn and unit totals for every run", () => {
     const evaluated = run({
@@ -134,43 +137,47 @@ describe("seeded replay reproduces evaluated runs on the production catalog", ()
     expect(new Set(observed).size).toBeGreaterThan(1);
   });
 
-  it("E2E-SEEDDET-004: a tactical exercise replay matches the evaluated score, breaks, reason, turn and unit totals for every run", () => {
-    const enemyFormation = formation([EXERCISE_ENEMY]);
-    const evaluated = run({
-      mode: "TACTICAL_EXERCISE_EVALUATION",
-      request: {
-        seed: SEED,
-        cases: [{ caseId: "c", allyFormation: ALLY, enemyFormation, runIndices: RUN_INDICES }],
-      },
-    });
-    if (evaluated.mode !== "TACTICAL_EXERCISE_EVALUATION") expect.fail("unexpected mode");
-
-    const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
-      const replayed = run({
-        mode: "TACTICAL_EXERCISE",
-        request: { allyFormation: ALLY, enemyFormation, replay: replayOf(runIndex) },
+  it(
+    "E2E-SEEDDET-004: a tactical exercise replay matches the evaluated score, breaks, reason, turn and unit totals for every run",
+    () => {
+      const enemyFormation = formation([EXERCISE_ENEMY]);
+      const evaluated = run({
+        mode: "TACTICAL_EXERCISE_EVALUATION",
+        request: {
+          seed: SEED,
+          cases: [{ caseId: "c", allyFormation: ALLY, enemyFormation, runIndices: RUN_INDICES }],
+        },
       });
-      if (replayed.mode !== "TACTICAL_EXERCISE") expect.fail("unexpected mode");
-      const actual = replayed.result;
-      expect(actual.events.length).toBeGreaterThan(0);
-      expect({
-        totalScore: actual.totalScore,
-        breakCount: actual.breakCount,
-        completionReason: actual.completionReason,
-        completedTurn: actual.completedTurn,
-        units: unitTotals(actual.unitSummaries),
-      }).toEqual({
-        totalScore: saved.totalScore,
-        breakCount: saved.breakCount,
-        completionReason: saved.completionReason,
-        completedTurn: saved.completedTurn,
-        units: unitTotals(saved.units),
-      });
-      return saved.totalScore;
-    });
+      if (evaluated.mode !== "TACTICAL_EXERCISE_EVALUATION") expect.fail("unexpected mode");
 
-    expect(new Set(observed).size).toBeGreaterThan(1);
-  });
+      const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
+        const replayed = run({
+          mode: "TACTICAL_EXERCISE",
+          request: { allyFormation: ALLY, enemyFormation, replay: replayOf(runIndex) },
+        });
+        if (replayed.mode !== "TACTICAL_EXERCISE") expect.fail("unexpected mode");
+        const actual = replayed.result;
+        expect(actual.events.length).toBeGreaterThan(0);
+        expect({
+          totalScore: actual.totalScore,
+          breakCount: actual.breakCount,
+          completionReason: actual.completionReason,
+          completedTurn: actual.completedTurn,
+          units: unitTotals(actual.unitSummaries),
+        }).toEqual({
+          totalScore: saved.totalScore,
+          breakCount: saved.breakCount,
+          completionReason: saved.completionReason,
+          completedTurn: saved.completedTurn,
+          units: unitTotals(saved.units),
+        });
+        return saved.totalScore;
+      });
+
+      expect(new Set(observed).size).toBeGreaterThan(1);
+    },
+    EXERCISE_REPLAY_TIMEOUT_MS,
+  );
 
   it("E2E-SEEDDET-005: a total war replay matches the evaluated outcome, reason, turn, stages, defeated formation counts and unit totals for every run", () => {
     const formations = { allyFormations: [ALLY, ALLY_RESERVE], enemyFormations: [ENEMY] };

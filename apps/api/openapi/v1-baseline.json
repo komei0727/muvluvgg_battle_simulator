@@ -4089,6 +4089,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -4221,6 +4222,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -5327,6 +5329,10 @@
                                   },
                                   "absorbed": {
                                     "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "shieldDamageMultiplier": {
+                                    "type": "number",
                                     "minimum": 0
                                   }
                                 }
@@ -9777,6 +9783,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -17256,6 +17263,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -17388,6 +17396,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -18494,6 +18503,10 @@
                                   },
                                   "absorbed": {
                                     "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "shieldDamageMultiplier": {
+                                    "type": "number",
                                     "minimum": 0
                                   }
                                 }
@@ -22948,6 +22961,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -31287,6 +31301,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -31419,6 +31434,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },
@@ -32525,6 +32541,10 @@
                                   },
                                   "absorbed": {
                                     "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "shieldDamageMultiplier": {
+                                    "type": "number",
                                     "minimum": 0
                                   }
                                 }
@@ -37047,6 +37067,7 @@
                                       "APPLY_RESOURCE_GAIN_MOD",
                                       "APPLY_SKILL_POWER_MOD",
                                       "APPLY_SKILL_POWER_BONUS",
+                                      "APPLY_SHIELD_DAMAGE_MOD",
                                       "APPLY_DAMAGE_LINK"
                                     ]
                                   },

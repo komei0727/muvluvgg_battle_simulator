@@ -137,6 +137,11 @@ export function effectCategoriesOf(
             : "DEBUFF"
           : polarity,
       ]);
+    case "APPLY_SHIELD_DAMAGE_MOD":
+      // R-SHD-04: 保持者のシールドが受けるダメージの補正。`APPLY_DAMAGE_MOD`の
+      // `INCOMING`と同じく、正値（シールドがより減る）が保持者を弱化し、負値が強化する。
+      // 与/被ダメージ倍率ではないため`DAMAGE_MOD`は付けない。
+      return new Set<EffectImmunityCategory>([effect.magnitude <= 0 ? "BUFF" : "DEBUFF"]);
     case "APPLY_PIERCING_MOD":
       // R-DMG-03（DMG-003、Issue #196）: 一時貫通は保持者が行う攻撃を強化する
       // 効果であり常にバフである。`APPLY_CONTINUOUS_DAMAGE`と同じ理由で符号から
