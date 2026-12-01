@@ -485,6 +485,30 @@ export function validateEffectKindKeyGroups(
           `their stacking.max differ (${String(a?.max ?? null)} vs ${String(b?.max ?? null)})`,
         );
       }
+      // R-DMG-04/R-EFF-05: 重複なしの与/被ダメージ補正は、同じ鍵の最強1件を選んでから
+      // そのヒットに効くかを判定する。向き・ダメージタイプ・動的条件が食い違うと、そのヒットに
+      // 効かない補正が効く補正を押しのける（与ダメージ+25%が被ダメージ−40%に負けて消える）。
+      if (
+        representative!.kind === "APPLY_DAMAGE_MOD" &&
+        effectAction.kind === "APPLY_DAMAGE_MOD" &&
+        (a?.mode === "NON_STACKABLE" || b?.mode === "NON_STACKABLE")
+      ) {
+        const left = representative!.payload;
+        const right = effectAction.payload;
+        if (left.direction !== right.direction) {
+          inconsistent(
+            `their APPLY_DAMAGE_MOD direction differ ("${left.direction}" vs "${right.direction}") under NON_STACKABLE`,
+          );
+        }
+        if (left.damageType !== right.damageType) {
+          inconsistent(
+            `their APPLY_DAMAGE_MOD damageType differ (${String(left.damageType)} vs ${String(right.damageType)}) under NON_STACKABLE`,
+          );
+        }
+        if (JSON.stringify(left.condition ?? null) !== JSON.stringify(right.condition ?? null)) {
+          inconsistent("their APPLY_DAMAGE_MOD condition differ under NON_STACKABLE");
+        }
+      }
       // 別ステータス・別valueTypeの補正を同種と宣言するのは定義ミスであり、
       // 受理すると攻撃力バフと防御力バフのうち強い1件だけが有効になる。
       if (representative!.kind === "APPLY_STAT_MOD" && effectAction.kind === "APPLY_STAT_MOD") {
