@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { resolveBreak } from "../../../domain/battle/effects/break-resolution-service.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
+import { ExerciseRuntime } from "../../../domain/battle/model/exercise-runtime.js";
+import { loadProductionSnapshot, seedRecorder, unitFrom } from "../../../testing/fixtures/index.js";
 import { observeLifecycleDamageProbe } from "../../../testing/production-unit/damage-probe.js";
 import {
   unexecutedEffectActionIds,
@@ -440,6 +442,44 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
     const subject = unitIn(dispelled, SUBJECT_ID);
     expect(subject.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
     expect(subject.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
+      "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD",
+    ]);
+  });
+  it("IT-UNIT-ELENA-SAUNA-TEX-007 [R-TEX-05]: 「湯上り」と15%軽減は解除不可なので、ブレイクからの復活後も残る。解除可能な67.5%軽減は復活で解除される", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID, SOLO);
+    const units = applyPrecedingActions(board, [
+      ...WITH_YUAGARI,
+      { effectActionDefinitionId: "ACT_ELENA_SAUNA_TEX_PS1_ROW_GUARD", target: "SELF" },
+    ]);
+    const before = unitIn(units, SUBJECT_ID);
+    expect(before.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
+    expect(before.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
+      "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD",
+      "ACT_ELENA_SAUNA_TEX_PS1_ROW_GUARD",
+    ]);
+
+    const { recorder, rootEventId } = seedRecorder("B_ELENA_SAUNA_TEX_BREAK");
+    const revived = unitIn(
+      resolveBreak(
+        {
+          recorder,
+          turnNumber: 1,
+          cycleNumber: 0,
+          resolutionScopeId: recorder.nextResolutionScopeId(),
+          rootEventId,
+          exercise: new ExerciseRuntime(board.subject.combatStats),
+        },
+        units,
+        board.subject.battleUnitId,
+        board.definitions.effectActions,
+        rootEventId,
+      ).units,
+      SUBJECT_ID,
+    );
+
+    expect(recorder.getEvents().some((event) => event.eventType === "UnitRevived")).toBe(true);
+    expect(revived.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
+    expect(revived.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD",
     ]);
   });
