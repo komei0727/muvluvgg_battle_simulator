@@ -1,0 +1,363 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_EX_REMOVE_SHIELDS",
+    "kind": "REMOVE_EFFECTS",
+    "payload": {
+      "categories": ["SHIELD"]
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_EX_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.908
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_DAMAGE_3",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.248
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_DAMAGE_2",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.498
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_DAMAGE_1",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.748
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_VULN_3",
+    "kind": "APPLY_SHIELD_DAMAGE_MOD",
+    "payload": {
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.2
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    },
+    "kindKey": "KIND_OLGA_ONSEN_AS1_SHIELD_VULN"
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_VULN_2",
+    "kind": "APPLY_SHIELD_DAMAGE_MOD",
+    "payload": {
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.45
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    },
+    "kindKey": "KIND_OLGA_ONSEN_AS1_SHIELD_VULN"
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_VULN_1",
+    "kind": "APPLY_SHIELD_DAMAGE_MOD",
+    "payload": {
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.7
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    },
+    "kindKey": "KIND_OLGA_ONSEN_AS1_SHIELD_VULN"
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_GUARD",
+    "kind": "APPLY_SHIELD_DAMAGE_MOD",
+    "payload": {
+      "formula": {
+        "kind": "CONSTANT",
+        "value": -0.2
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.56
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_YUZAME_MARKER",
+    "kind": "APPLY_MARKER",
+    "payload": {
+      "markerId": "MARKER_OLGA_ONSEN_YUZAME",
+      "stack": {
+        "policy": "REFRESH",
+        "max": 1
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "EFFECT_SOURCE"
+        },
+        "removeOnSourceDefeated": true
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
+    "kind": "APPLY_DAMAGE_MOD",
+    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
+    "payload": {
+      "direction": "INCOMING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": -0.25
+      },
+      "condition": {
+        "kind": "UNIT_HAS_MARKER",
+        "unit": "OPPONENT",
+        "markerId": "MARKER_OLGA_ONSEN_YUZAME"
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "EFFECT_SOURCE"
+        },
+        "consumption": {
+          "kind": "INCOMING_HIT",
+          "maxCount": 3,
+          "onlyWhenConditionMet": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD",
+    "kind": "APPLY_DAMAGE_MOD",
+    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
+    "payload": {
+      "direction": "INCOMING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": -0.25
+      },
+      "condition": {
+        "kind": "UNIT_HAS_MARKER",
+        "unit": "OPPONENT",
+        "markerId": "MARKER_OLGA_ONSEN_YUZAME"
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "EFFECT_SOURCE"
+        },
+        "consumption": {
+          "kind": "INCOMING_HIT",
+          "maxCount": 1,
+          "onlyWhenConditionMet": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS1_REDIRECT",
+    "kind": "APPLY_TARGET_REDIRECT",
+    "payload": {
+      "redirectTo": {
+        "kind": "SELF"
+      },
+      "appliesTo": {
+        "actionKinds": ["DAMAGE"]
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "BATTLE",
+          "countGrantAction": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS1_COVER",
+    "kind": "APPLY_COVER",
+    "payload": {
+      "coverer": {
+        "kind": "SELF"
+      },
+      "damageShareRate": 1,
+      "guardRate": 0.2,
+      "appliesTo": {
+        "actionKinds": ["DAMAGE"]
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "BATTLE",
+          "countGrantAction": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS1_VULN",
+    "kind": "APPLY_DAMAGE_MOD",
+    "payload": {
+      "direction": "INCOMING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.165
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "consumption": {
+          "kind": "NEXT_INCOMING_ATTACK",
+          "maxCount": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS2_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.848
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

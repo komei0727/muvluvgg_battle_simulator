@@ -23,6 +23,7 @@ import {
 import {
   resolveApplyAttackDamageBonus,
   resolveApplySkillPowerBonus,
+  resolveApplyDamageMod,
   resolveApplyShieldDamageMod,
   resolveApplySkillPowerMod,
   resolveApplyFollowUpAttack,
@@ -97,9 +98,10 @@ function* resolveByKind(input: EffectActionApplicationInput): EffectActionResolu
     case "APPLY_RESOURCE_GAIN_MOD":
       return resolveApplyResourceGainMod({ ...input, effectAction });
     case "APPLY_HEALING_MOD":
-    case "APPLY_DAMAGE_MOD":
     case "APPLY_CONTINUOUS_HEAL":
       return resolveContinuousModifier({ ...input, effectAction });
+    case "APPLY_DAMAGE_MOD":
+      return yield* resolveApplyDamageMod({ ...input, effectAction });
     case "APPLY_ATTACK_DAMAGE_BONUS":
       return resolveApplyAttackDamageBonus({ ...input, effectAction });
     case "APPLY_SKILL_POWER_MOD":

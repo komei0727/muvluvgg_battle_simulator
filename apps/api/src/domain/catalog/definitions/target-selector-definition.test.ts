@@ -662,6 +662,38 @@ describe("TargetSelectorDefinition", () => {
     ).toThrow(DomainValidationError);
   });
 
+  it("UT-CAT-TSEL-050 [R-TGT-04]: accepts includeBase on an ADJACENT_ORTHOGONAL area, but not together with ADJACENT_DIRECTION", () => {
+    const derived = (area: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+      createTargetSelectorDefinition(
+        {
+          kind: "BINDING_DERIVED",
+          side: "ENEMY",
+          base: { kind: "TRIGGER_SOURCE" },
+          area: area as never,
+          ...extra,
+        },
+        "selector",
+        undefined,
+      );
+    expect(derived({ kind: "ADJACENT_ORTHOGONAL", includeBase: true }).area).toEqual({
+      kind: "ADJACENT_ORTHOGONAL",
+      includeBase: true,
+    });
+    // `false`は省略と同じ形へ正規化する。
+    expect(derived({ kind: "ADJACENT_ORTHOGONAL", includeBase: false }).area).toEqual({
+      kind: "ADJACENT_ORTHOGONAL",
+    });
+    expect(() =>
+      derived(
+        { kind: "ADJACENT_ORTHOGONAL", includeBase: true },
+        { order: ["ADJACENT_DIRECTION"], count: 2 },
+      ),
+    ).toThrow(DomainValidationError);
+    expect(() => derived({ kind: "DIRECTLY_AHEAD_OF_BASE", includeBase: true })).toThrow(
+      DomainValidationError,
+    );
+  });
+
   it("UT-CAT-TSEL-047: accepts RANDOM as the sole order key of a selector with a numeric count", () => {
     const random = createTargetSelectorDefinition(
       { kind: "SELECT", side: "ENEMY", count: 1, order: ["RANDOM"] },

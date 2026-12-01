@@ -1,0 +1,471 @@
+[
+  {
+    "skillDefinitionId": "SKL_OLGA_ONSEN_EX",
+    "skillType": "EX",
+    "cost": {
+      "resource": "EX_GAUGE",
+      "amount": 8
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["FRONT_ROW", "DEFAULT"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_ROW",
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "side": "ENEMY",
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_ROW_AS_BASE",
+              "includeBase": true
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ROW"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_EX_REMOVE_SHIELDS"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ROW"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_EX_DAMAGE"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "鉄母の湯治",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_OLGA_ONSEN_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 2
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["FRONT_ROW", "DEFAULT"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_ROW",
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "side": "ENEMY",
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_ROW_AS_BASE",
+              "includeBase": true
+            }
+          }
+        },
+        {
+          "targetBindingId": "TGT_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_SET_COUNT",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_ROW"
+            },
+            "op": "EQ",
+            "value": 1
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_ROW"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_DAMAGE_1"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_VULN_1",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS1_DAMAGE_1"]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "BRANCH",
+              "condition": {
+                "kind": "TARGET_SET_COUNT",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_ROW"
+                },
+                "op": "EQ",
+                "value": 2
+              },
+              "thenSteps": [
+                {
+                  "kind": "ACTION",
+                  "target": {
+                    "kind": "BINDING",
+                    "targetBindingId": "TGT_ROW"
+                  },
+                  "actions": [
+                    {
+                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_DAMAGE_2"
+                    },
+                    {
+                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_VULN_2",
+                      "hitCondition": {
+                        "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS1_DAMAGE_2"]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "elseSteps": [
+                {
+                  "kind": "ACTION",
+                  "target": {
+                    "kind": "BINDING",
+                    "targetBindingId": "TGT_ROW"
+                  },
+                  "actions": [
+                    {
+                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_DAMAGE_3"
+                    },
+                    {
+                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_VULN_3",
+                      "hitCondition": {
+                        "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS1_DAMAGE_3"]
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS1_SHIELD_GUARD"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 2
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "システマ・プロビティエA",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_OLGA_ONSEN_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": [
+              {
+                "kind": "MARKER_COUNT",
+                "markerId": "MARKER_OLGA_ONSEN_YUZAME",
+                "direction": "DESC"
+              },
+              "DEFAULT"
+            ]
+          }
+        },
+        {
+          "targetBindingId": "TGT_OTHER_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": {
+                  "kind": "SELF"
+                }
+              }
+            ]
+          },
+          "optional": true
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_DAMAGE"
+            },
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_YUZAME_MARKER",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS2_DAMAGE"]
+              }
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_OTHER_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "温度調節は完璧です",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_OLGA_ONSEN_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "triggers": [
+      {
+        "eventType": "UnitBeingAttacked",
+        "category": "TIMING",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "TARGET_HAS_MARKER",
+          "target": {
+            "kind": "TRIGGER_SOURCE"
+          },
+          "markerId": "MARKER_OLGA_ONSEN_YUZAME"
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "TRIGGER_SOURCE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS1_REDIRECT"
+            },
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS1_COVER"
+            },
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS1_VULN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {
+      "simultaneousActivationLimited": true
+    },
+    "metadata": {
+      "displayName": "鉄壁の湯けむり",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_OLGA_ONSEN_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "triggers": [
+      {
+        "eventType": "DamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isReflectedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isLinkedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "TARGET_HAS_MARKER",
+              "target": {
+                "kind": "TRIGGER_SOURCE"
+              },
+              "markerId": "MARKER_OLGA_ONSEN_YUZAME"
+            }
+          ]
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_COUNTER",
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "side": "ENEMY",
+            "base": {
+              "kind": "TRIGGER_SOURCE"
+            },
+            "area": {
+              "kind": "ADJACENT_ORTHOGONAL",
+              "includeBase": true
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COUNTER"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS2_DAMAGE"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "覗きは許しません",
+      "tags": []
+    }
+  }
+]

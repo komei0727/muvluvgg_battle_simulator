@@ -521,9 +521,9 @@ function requireStackingMode(payload: Record<string, unknown>, path: string): "S
 }
 
 /**
- * R-SHD-04: `APPLY_SHIELD_DAMAGE_MOD`の`stacking`。合成（`composeShieldDamageMultiplier`）が
- * R-EFF-05の最強選択を通すため、重複なし（`NON_STACKABLE`）も受理する。重複上限（`max`）は
- * 持たない。
+ * R-SHD-04／R-DMG-04: `APPLY_SHIELD_DAMAGE_MOD`・`APPLY_DAMAGE_MOD`の`stacking`。合成
+ * （`composeShieldDamageMultiplier`／`composeDamageModifiers`）がR-EFF-05の最強選択を通すため、
+ * 重複なし（`NON_STACKABLE`）も受理する。重複上限（`max`）は持たない。
  */
 function requireShieldDamageModStacking(
   payload: Record<string, unknown>,
@@ -987,7 +987,7 @@ function createPayload(
         assertEnumValue(damageTypeRaw, DAMAGE_TYPES, `${path}.damageType`);
         damageType = damageTypeRaw;
       }
-      const stackingMode = requireStackingMode(payload, path);
+      const stackingMode = requireShieldDamageModStacking(payload, path);
       const conditionInput = payload["condition"] as Record<string, unknown> | undefined;
       const damageThresholdRaw = payload["damageThreshold"] as
         | { op?: string; formula?: FormulaDefinitionInput }
@@ -998,6 +998,14 @@ function createPayload(
         throw new DomainValidationError(
           `${path}.damageThreshold`,
           `is only meaningful for direction "INCOMING", got "${direction}"`,
+        );
+      }
+      // R-DMG-07: 閾値付き補正は独立倍率として成立したものをすべて掛けるため、R-EFF-05の
+      // 最強選択を通らない。重複なしを宣言しても1件に絞られない。
+      if (damageThresholdRaw !== undefined && stackingMode === "NON_STACKABLE") {
+        throw new DomainValidationError(
+          `${path}.stacking.mode`,
+          "NON_STACKABLE cannot be combined with damageThreshold",
         );
       }
       return {

@@ -825,6 +825,36 @@ describe("EffectActionDefinition", () => {
     ).toThrow(DomainValidationError);
   });
 
+  it("UT-CAT-ACT-166 [R-EFF-05]: accepts APPLY_DAMAGE_MOD with NON_STACKABLE, but not together with a damageThreshold", () => {
+    const payload = {
+      direction: "INCOMING",
+      formula: { kind: "CONSTANT", value: -0.25 },
+      stacking: { mode: "NON_STACKABLE" },
+      duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+    };
+    const result = createEffectActionDefinition(
+      { effectActionDefinitionId: "ACT_DAMAGE_MOD_1", kind: "APPLY_DAMAGE_MOD", payload },
+      "effectAction",
+    );
+    expect(result.payload).toMatchObject({ stacking: { mode: "NON_STACKABLE" } });
+    expect(() =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_DAMAGE_MOD_1",
+          kind: "APPLY_DAMAGE_MOD",
+          payload: {
+            ...payload,
+            damageThreshold: {
+              op: "GT",
+              formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.1 },
+            },
+          },
+        },
+        "effectAction",
+      ),
+    ).toThrow(DomainValidationError);
+  });
+
   it("UT-CAT-ACT-083 (DMG-002, Issue #192): maps an APPLY_DAMAGE_MOD dynamic condition tree", () => {
     const result = createEffectActionDefinition(
       {
@@ -2866,7 +2896,7 @@ describe("EffectActionDefinition", () => {
     }
   });
 
-  it("UT-CAT-ACT-082 [R-EFF-05]: rejects NON_STACKABLE and stacking.max on the other stacking-bearing kinds", () => {
+  it("UT-CAT-ACT-082 [R-EFF-05]: rejects stacking.max on the other stacking-bearing kinds, and NON_STACKABLE on those without a strongest-pick composition", () => {
     const payloadsByKind = {
       APPLY_DAMAGE_MOD: {
         direction: "OUTGOING",
@@ -2890,19 +2920,22 @@ describe("EffectActionDefinition", () => {
     } as const;
     for (const [kind, base] of Object.entries(payloadsByKind)) {
       // 重複なし最強選択の合成経路を持たないkindでは`NON_STACKABLE`を許可しない
-      // （受理しても`composeDamageModifier`等が全インスタンスを合算するだけで
-      // 何も変わらない silent partial implementation になるため）。
-      expect(() =>
-        createEffectActionDefinition(
-          {
-            effectActionDefinitionId: "ACT_OTHER_MOD",
-            kind,
-            payload: { ...base, stacking: { mode: "NON_STACKABLE" } },
-          },
-          "effectAction",
-        ),
-      ).toThrow(DomainValidationError);
-      // 同じ理由で`stacking.max`も未知キーとして拒否する。
+      // （受理しても全インスタンスを合算するだけで何も変わらない silent partial
+      // implementation になるため）。`APPLY_DAMAGE_MOD`は`composeDamageModifiers`が
+      // 最強選択を通すため受理する（UT-CAT-ACT-166）。
+      if (kind !== "APPLY_DAMAGE_MOD") {
+        expect(() =>
+          createEffectActionDefinition(
+            {
+              effectActionDefinitionId: "ACT_OTHER_MOD",
+              kind,
+              payload: { ...base, stacking: { mode: "NON_STACKABLE" } },
+            },
+            "effectAction",
+          ),
+        ).toThrow(DomainValidationError);
+      }
+      // 重複上限は持たないため`stacking.max`は未知キーとして拒否する。
       expect(() =>
         createEffectActionDefinition(
           {

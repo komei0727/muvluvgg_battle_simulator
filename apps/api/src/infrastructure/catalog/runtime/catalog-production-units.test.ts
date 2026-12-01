@@ -709,7 +709,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // 新規投入。既存の定義は変更していない。
     // `2026-11-30.2` は新しいUnit `UNIT_EVIE_ORGANIZER`（【理想求める運営委員】エヴィ・レーナルト）の
     // 新規投入。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-11-30.2");
+    // `2026-12-01.1` は新しいUnit `UNIT_OLGA_ONSEN`（【湯けむりの慈母】オルガ・ヴォルコワ）の
+    // 新規投入。既存の定義は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-01.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

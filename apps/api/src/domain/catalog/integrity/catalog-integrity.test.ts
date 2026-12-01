@@ -5100,6 +5100,72 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
     ).toBe(true);
   });
 
+  // 重複なしの与/被ダメージ補正は最強1件を選んでから適用可否を見るため、適用範囲の
+  // 異なる補正が同じ鍵にあると、そのヒットに効かない補正が効く補正を押しのける。
+  it.each([
+    { label: "direction", a: { direction: "OUTGOING" }, b: { direction: "INCOMING" } },
+    { label: "damageType", a: { damageType: "PHYSICAL" }, b: { damageType: "EN" } },
+    {
+      label: "condition",
+      a: {},
+      b: { condition: { kind: "UNIT_HAS_MARKER", unit: "OPPONENT", markerId: "MARKER_X" } },
+    },
+  ])(
+    "UT-CAT-IDX-148 [R-DMG-04]: rejects a NON_STACKABLE APPLY_DAMAGE_MOD kindKey group whose definitions differ in $label",
+    ({ a, b }) => {
+      const damageMod = (id: string, overrides: Record<string, unknown>) =>
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: id,
+            kindKey: "KIND_SHARED_DAMAGE_MOD",
+            kind: "APPLY_DAMAGE_MOD",
+            payload: {
+              direction: "INCOMING",
+              damageType: null,
+              formula: { kind: "CONSTANT", value: -0.25 },
+              stacking: { mode: "NON_STACKABLE" },
+              duration: { timeLimit: { unit: "BATTLE", count: 1 }, dispellable: true },
+              ...overrides,
+            },
+          },
+          "effectAction",
+        );
+      const violations = violationsOf(
+        catalogWith([damageMod("ACT_DMG_A", a), damageMod("ACT_DMG_B", b)]),
+      );
+      expect(
+        violations.some(
+          (v) => v.rule === "INCONSISTENT_EFFECT_KIND_KEY_GROUP" && v.targetId === "ACT_DMG_B",
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it("UT-CAT-IDX-149 [R-DMG-04]: accepts a NON_STACKABLE APPLY_DAMAGE_MOD kindKey group whose definitions share direction, damageType and condition", () => {
+    const damageMod = (id: string, value: number) =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kindKey: "KIND_SHARED_DAMAGE_MOD",
+          kind: "APPLY_DAMAGE_MOD",
+          payload: {
+            direction: "INCOMING",
+            damageType: null,
+            formula: { kind: "CONSTANT", value },
+            condition: { kind: "UNIT_HAS_MARKER", unit: "OPPONENT", markerId: "MARKER_X" },
+            stacking: { mode: "NON_STACKABLE" },
+            duration: { timeLimit: { unit: "BATTLE", count: 1 }, dispellable: true },
+          },
+        },
+        "effectAction",
+      );
+    expect(
+      violationsOf(
+        catalogWith([damageMod("ACT_DMG_A", -0.25), damageMod("ACT_DMG_B", -0.4)]),
+      ).filter((v) => v.rule === "INCONSISTENT_EFFECT_KIND_KEY_GROUP"),
+    ).toEqual([]);
+  });
+
   // 別ステータス・別valueTypeの補正を同種と宣言するのは定義ミスである
   // （攻撃力バフと防御力バフのうち強い方1件だけが有効になってしまう）。
   it.each([
