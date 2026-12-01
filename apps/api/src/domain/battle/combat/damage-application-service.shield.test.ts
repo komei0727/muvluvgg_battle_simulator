@@ -598,6 +598,20 @@ describe("applyDamageAction shield absorption (DMG-004 R-SHD-01/02/03)", () => {
     expect(applied.payload).toMatchObject({ untypedShieldAbsorbed: 100, hitPointDamage: 0 });
   });
 
+  it("UT-R-SHD-04-022 (R-DMG-03): hpDirectDamage is the no-ignore absorption under the multiplier minus the actual absorption", () => {
+    // 無視なし: 10 × 0.8 = 8 > 6 なので 6 ÷ 0.8 → 7 を受け止める。無視50%: 機能分3。
+    const { applied } = ignoringHit(0.5, 10, [
+      shieldEffect("SHIELD_UNTYPED", "TARGET", 6, null),
+      shieldDamageModEffect("SHIELD_GUARD", "TARGET", -0.2),
+    ]);
+    expect(applied[0]).toMatchObject({
+      calculatedDamage: 10,
+      untypedShieldAbsorbed: 3,
+      hitPointDamage: 7,
+      hpDirectDamage: 4,
+    });
+  });
+
   it("UT-R-SHD-04-013: ShieldConsumed omits shieldDamageMultiplier when no modifier applies", () => {
     const context = damageEventContext();
     const attacker = unit("ATTACKER", "ALLY", { attack: 40 });

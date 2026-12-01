@@ -362,7 +362,7 @@ describe("shield damage modifier (R-SHD-04)", () => {
 
   it("UT-R-SHD-04-018: truncation keeps representable fractions instead of rounding them up", () => {
     const shield = shieldEffect(10, { shieldType: null });
-    const unit = unitWithShields([shield, shieldDamageModEffect(0.99999999995 - 1)]);
+    const unit = unitWithShields([shield, shieldDamageModEffect(-5e-11)]);
     const multiplier = composeShieldDamageMultiplier(unit);
     expect(10 * multiplier).toBeLessThan(10);
     // 10 × 0.99999999995 = 9.9999999995 → 9。残量1が残る。
@@ -372,13 +372,17 @@ describe("shield damage modifier (R-SHD-04)", () => {
     expect(result.change?.depletedEffectInstanceIds).toEqual([]);
   });
 
-  it("UT-R-SHD-04-008: remainingAfter reports the damage the leftover shield could still take, in damage units", () => {
+  it("UT-R-SHD-04-008 (R-DMG-03): ignoredAbsorbable is what the shield would have taken without ignore, minus what it took", () => {
     const unit = unitWithShields([
-      shieldEffect(2000, { shieldType: null }),
-      shieldDamageModEffect(0.25),
+      shieldEffect(6, { shieldType: null }),
+      shieldDamageModEffect(-0.2),
     ]);
-    // 1000 × 1.25 = 1250 減って残量750。残りで受け止められるダメージは 750 ÷ 1.25 = 600。
-    expect(absorbFromShieldPool(unit, 1000, null).remainingAfter).toBe(600);
+    // 無視なし: 10 × 0.8 = 8 > 6 なので 6 ÷ 0.8 = 7.5 → 7 を受け止める。
+    // 無視50%: 機能分3を受け止める。無視で通した量は 7 − 3 = 4。
+    const result = absorbFromShieldPool(unit, 10, null, new Set(), 0.5);
+    expect(result.absorbed).toBe(3);
+    expect(result.ignoredAbsorbable).toBe(4);
+    expect(absorbFromShieldPool(unit, 10, null).ignoredAbsorbable).toBe(0);
   });
 
   it("UT-R-SHD-04-014: a remainder too small to absorb even 1 damage under the multiplier still breaks instead of lingering forever", () => {
@@ -388,6 +392,42 @@ describe("shield damage modifier (R-SHD-04)", () => {
     const result = absorbFromShieldPool(unit, 100, null);
     expect(result.absorbed).toBe(0);
     expect(result.change).toMatchObject({ poolBefore: 1, poolAfter: 0, absorbed: 0 });
+    expect(result.change?.depletedEffectInstanceIds).toEqual([shield.effectInstanceId]);
+  });
+
+  it("UT-R-SHD-04-019 (R-DMG-03): a shield whose functioning share is 0 takes no part in the hit and keeps its remainder", () => {
+    const tiny = shieldEffect(1, { shieldType: null });
+    const first = shieldEffect(6, { shieldType: null });
+    const second = shieldEffect(6, { shieldType: null });
+    const unit = unitWithShields([tiny, first, second, shieldDamageModEffect(0.2)]);
+    // 機能分は 0・3・3。受け止め6 × 1.2 = 7.2 → 7 を、機能分を持つ2枚だけで配る。
+    const result = absorbFromShieldPool(unit, 6, null, new Set(), 0.5);
+    expect(result.absorbed).toBe(6);
+    expect(result.change).toMatchObject({ poolBefore: 13, poolAfter: 6 });
+    expect(result.change?.instances).toEqual([
+      { effectInstanceId: first.effectInstanceId, before: 6, after: 2 },
+      { effectInstanceId: second.effectInstanceId, before: 6, after: 3 },
+    ]);
+    expect(result.change?.depletedEffectInstanceIds).toEqual([]);
+  });
+
+  it("UT-R-SHD-04-020: a product just below an integer is truncated, not rounded up", () => {
+    const unit = unitWithShields([
+      shieldEffect(1, { shieldType: null }),
+      shieldDamageModEffect(-(2 ** -53)),
+    ]);
+    // 1 × (1 − 2^-53) < 1 なので減少は0。
+    const result = absorbFromShieldPool(unit, 1, null);
+    expect(result.absorbed).toBe(1);
+    expect(result.change).toMatchObject({ poolBefore: 1, poolAfter: 1 });
+  });
+
+  it("UT-R-SHD-04-021: a multiplier large enough to overflow the product breaks the shield and absorbs nothing", () => {
+    const shield = shieldEffect(50, { shieldType: null });
+    const unit = unitWithShields([shield, shieldDamageModEffect(1e308)]);
+    const result = absorbFromShieldPool(unit, 2, null);
+    expect(result.absorbed).toBe(0);
+    expect(result.change).toMatchObject({ poolBefore: 50, poolAfter: 0, absorbed: 0 });
     expect(result.change?.depletedEffectInstanceIds).toEqual([shield.effectInstanceId]);
   });
 
