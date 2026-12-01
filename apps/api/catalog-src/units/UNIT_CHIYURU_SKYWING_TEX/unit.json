@@ -1,7 +1,7 @@
 {
   "unitDefinitionId": "UNIT_CHIYURU_SKYWING_TEX",
   "category": "EXERCISE_ENEMY",
-  "exerciseActive": true,
+  "exerciseActive": false,
   "attribute": "CUTE",
   "unitType": "ENERGY",
   "role": "CONTROL",

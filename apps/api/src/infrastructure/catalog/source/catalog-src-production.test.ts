@@ -189,6 +189,8 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_MERU_BESIDE_TEX",
         // 戦術演習敵ユニット追加: 【穹に閃く探求の学識】月ヶ瀬ちゆる
         "UNIT_CHIYURU_SKYWING_TEX",
+        // 戦術演習敵ユニット追加: 【ととのう頑張り屋】エレーナ・パステルコワ
+        "UNIT_ELENA_SAUNA_TEX",
       ].sort(),
     );
   });

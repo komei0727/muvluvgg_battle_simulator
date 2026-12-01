@@ -266,7 +266,7 @@
   {
     "unitDefinitionId": "UNIT_CHIYURU_SKYWING_TEX",
     "category": "EXERCISE_ENEMY",
-    "exerciseActive": true,
+    "exerciseActive": false,
     "attribute": "CUTE",
     "unitType": "ENERGY",
     "role": "CONTROL",
@@ -497,6 +497,39 @@
     ],
     "passiveSkillDefinitionIds": ["SKL_ELENA_SAUNA_PS1"],
     "extraSkillDefinitionId": "SKL_ELENA_SAUNA_EX",
+    "metadata": {
+      "affiliations": ["AFF_KURASUNA"],
+      "tags": [],
+      "displayName": "【ととのう頑張り屋】エレーナ・パステルコワ",
+      "characterName": "エレーナ・パステルコワ",
+      "characterId": "CHAR_ELENA_PASTELKOVA"
+    }
+  },
+  {
+    "unitDefinitionId": "UNIT_ELENA_SAUNA_TEX",
+    "category": "EXERCISE_ENEMY",
+    "exerciseActive": true,
+    "attribute": "AGGRESSIVE",
+    "unitType": "ENERGY",
+    "role": "TANK",
+    "positionAptitudes": ["FRONT"],
+    "baseStats": {
+      "maximumHp": 710522,
+      "attack": 9598,
+      "defense": 7651,
+      "criticalRate": 0.18,
+      "actionSpeed": 511,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "extraGaugeMaximum": 8,
+    "activeSkillDefinitionIds": [
+      "SKL_ELENA_SAUNA_TEX_AS1",
+      "SKL_ELENA_SAUNA_TEX_AS2",
+      "SKL_ELENA_SAUNA_TEX_AS3"
+    ],
+    "passiveSkillDefinitionIds": ["SKL_ELENA_SAUNA_TEX_PS1"],
+    "extraSkillDefinitionId": "SKL_ELENA_SAUNA_TEX_EX",
     "metadata": {
       "affiliations": ["AFF_KURASUNA"],
       "tags": [],
@@ -740,7 +773,7 @@
   {
     "unitDefinitionId": "UNIT_FLUTE_VAMPIRE_TEX",
     "category": "EXERCISE_ENEMY",
-    "exerciseActive": true,
+    "exerciseActive": false,
     "attribute": "SMART",
     "unitType": "AGILE",
     "role": "CONTROL",
@@ -1720,7 +1753,7 @@
   {
     "unitDefinitionId": "UNIT_MERU_BESIDE_TEX",
     "category": "EXERCISE_ENEMY",
-    "exerciseActive": true,
+    "exerciseActive": false,
     "attribute": "SHY",
     "unitType": "ENERGY",
     "role": "SUPPORT",

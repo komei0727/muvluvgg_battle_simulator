@@ -123,7 +123,8 @@ const GROUPING_STRIDES = [1, 7, 13, 29] as const;
 /**
  * 並べ方の巡回では条件が揃わず一度も発動しなかったPSを、実際に発動する編成で通す。
  * どれも探索で見つけた具体的な盤面で、発動条件そのもの（味方のチャージ開始・
- * 自身への状態異常・被ダメージ累計・自身HP20%未満）が成立する。
+ * 自身への状態異常・被ダメージ累計・自身HP20%未満）が成立する。演習敵の巡回は演習敵の
+ * 件数で割り当てが変わるため、巡回だけに頼っていた発動も演習敵の追加で失われ得る。
  */
 const FOCUSED_SCENARIOS: readonly StageGScenario[] = [
   {
@@ -184,6 +185,21 @@ const FOCUSED_SCENARIOS: readonly StageGScenario[] = [
     enemyUnitDefinitionId: "UNIT_LAYLA_NURSE_TEX",
     runIndex: 3,
   },
+  {
+    // 演習敵15体の巡回で`EX-S1-P5`として走っていた盤面。16体目の追加で割り当てがずれ、
+    // ココロPS1が巡回のどこでも発動しなくなったため固定する。
+    scenarioId: "FOCUS-KOKORO-PS1",
+    kind: "EXERCISE",
+    ally: [
+      "UNIT_KATE_PALADIN",
+      "UNIT_KEI_JACKKNIFE",
+      "UNIT_KOKORO_SPORTSDAY",
+      "UNIT_KOTOHA_DAILY",
+      "UNIT_KOTOHA_REBEL",
+    ],
+    enemyUnitDefinitionId: "UNIT_LAYLA_NURSE_TEX",
+    runIndex: 5,
+  },
 ];
 
 /** 焦点シナリオは探索時の乱数列（seed）を引き継ぐ。 */
@@ -192,6 +208,7 @@ const FOCUSED_SEEDS: Readonly<Record<string, string>> = {
   "FOCUS-CHIZURU-PS3": "fix16-focus",
   "FOCUS-NADYA-PS1": "fix16-focus",
   "FOCUS-ROSIE-CAMPAIGN": "fix16-focus",
+  "FOCUS-KOKORO-PS1": STAGE_G_SEED,
 };
 
 /**
