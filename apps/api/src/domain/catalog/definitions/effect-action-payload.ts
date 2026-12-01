@@ -319,7 +319,14 @@ export interface ApplyDamageModPayload {
    * 入射ダメージ」は被弾側にしか存在しない。
    */
   readonly damageThreshold?: DamageThreshold;
-  readonly stacking: { readonly mode: "STACKABLE" };
+  /**
+   * R-EFF-05: `NON_STACKABLE`は同じ`EffectKindKey`の補正をすべて保持し、合成では最も強い
+   * 1件だけを採用する（採用中が失効すれば次点が繰り上がる）。付与元をまたいで重複しない
+   * 補正を、2件目を作らない付与側ガード（Q-CAT-EFF-16）ではなく合成側で表すためのもの。
+   * `damageThreshold`との併用はCatalogロード時に拒否する（閾値付きの独立倍率は最強選択を
+   * 通らない）。
+   */
+  readonly stacking: { readonly mode: StatModStackingMode };
   readonly duration: DurationDefinition;
 }
 

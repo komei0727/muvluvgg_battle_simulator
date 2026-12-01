@@ -11,6 +11,7 @@ import type { EffectInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
 import { markerStackTotal } from "../model/marker-state.js";
+import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import {
   heldAttributes,
   hitPointRatio,
@@ -206,9 +207,18 @@ function composeRate(
   attackStartHitPointRatios: ReadonlyMap<BattleUnitId, number> | undefined,
   conditionMetConsumables: EffectInstanceId[],
 ): number {
+  // R-EFF-05: 重複なし（`NON_STACKABLE`）の補正は同種の最強1件だけを採用する。採用されなかった
+  // インスタンスは合成にも、条件付き消費（R-EFF-07）にも参加しない。
+  const effective = selectEffectiveInstances(
+    owner.appliedEffects.filter((effect) => effect.damageModifier !== undefined),
+  );
   return owner.appliedEffects.reduce((total, effect) => {
     const modifier = effect.damageModifier;
-    if (modifier === undefined || modifier.direction !== direction) {
+    if (
+      modifier === undefined ||
+      modifier.direction !== direction ||
+      !effective.has(effect.effectInstanceId)
+    ) {
       return total;
     }
     // R-DMG-07: 閾値付き補正は確定した入射ダメージとの比較でしか適用可否を決められない

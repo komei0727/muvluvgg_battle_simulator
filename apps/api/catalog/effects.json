@@ -10728,29 +10728,9 @@
     "metadata": { "tags": [] }
   },
   {
-    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_GUARDS",
-    "kind": "REMOVE_EFFECTS",
-    "payload": {
-      "categories": ["SPECIFIC_EFFECT"],
-      "effectActionDefinitionIds": [
-        "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
-        "ACT_OLGA_ONSEN_AS2_ALLY_GUARD"
-      ]
-    },
-    "metadata": { "tags": [] }
-  },
-  {
-    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_ALLY_GUARD",
-    "kind": "REMOVE_EFFECTS",
-    "payload": {
-      "categories": ["SPECIFIC_EFFECT"],
-      "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS2_ALLY_GUARD"]
-    },
-    "metadata": { "tags": [] }
-  },
-  {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
+    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,
@@ -10760,7 +10740,7 @@
         "unit": "OPPONENT",
         "markerId": "MARKER_OLGA_ONSEN_YUZAME"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "EFFECT_SOURCE" },
@@ -10772,6 +10752,7 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
+    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,
@@ -10781,7 +10762,7 @@
         "unit": "OPPONENT",
         "markerId": "MARKER_OLGA_ONSEN_YUZAME"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "EFFECT_SOURCE" },

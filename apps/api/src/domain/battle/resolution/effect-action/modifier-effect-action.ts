@@ -19,11 +19,6 @@ import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js"
  *
  * - `APPLY_HEALING_MOD`（R-HEAL-02）: 符号付き割合の回復量補正。実際の適用は
  *   `heal-application-service.ts`が`composeHealingRate`で合成する。
- * - `APPLY_DAMAGE_MOD`（R-DMG-04、DMG-002）: 符号付き割合の与/被ダメージ補正。向き・対象
- *   ダメージタイプ・動的条件（`DYNAMIC_DAMAGE_MOD_CONDITION`）は
- *   `AppliedEffect.damageModifier`へ焼き込み、実際の集計は
- *   `combat/damage-modifier-policy.ts`がヒットごとに行う（条件は付与時ではなく
- *   ヒット時点の状態で評価する必要があるため、`magnitude`と違ってsnapshotにできない）。
  * - `APPLY_CONTINUOUS_HEAL`（R-HEAL-03）: 付与時点では回復せず、`timing.eventType`が
  *   発生した時点で`continuous-heal-service.ts`がR-HEAL-01と同じ手順で回復する。
  *   回復量Formulaは既定では発火のたびに評価し直す（`MAX_HP_RATIO`/`MISSING_HP_RATIO`が
@@ -31,7 +26,7 @@ import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js"
  *   snapshotに留まる。`evaluation: ON_APPLY`の場合だけ、この`magnitude`が毎回の回復量になる。
  */
 export const resolveContinuousModifier: EffectActionHandler<
-  "APPLY_HEALING_MOD" | "APPLY_DAMAGE_MOD" | "APPLY_CONTINUOUS_HEAL"
+  "APPLY_HEALING_MOD" | "APPLY_CONTINUOUS_HEAL"
 > = (input): EffectActionOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
@@ -50,23 +45,71 @@ export const resolveContinuousModifier: EffectActionHandler<
         targetUnitId: application.targetUnitId,
         duplicate: true,
         magnitude,
-        ...(effectAction.kind === "APPLY_DAMAGE_MOD"
-          ? {
-              damageModifier: {
-                direction: effectAction.payload.direction,
-                damageType: effectAction.payload.damageType,
-                ...(effectAction.payload.condition !== undefined
-                  ? { condition: effectAction.payload.condition }
-                  : {}),
-                ...(effectAction.payload.damageThreshold !== undefined
-                  ? { damageThreshold: effectAction.payload.damageThreshold }
-                  : {}),
-              },
-            }
-          : {}),
         durationDefinition: effectAction.payload.duration,
       },
       startingEventId,
+    ),
+  );
+};
+
+/**
+ * R-DMG-04: 与/被ダメージ補正を付与する。向き・対象ダメージタイプ・動的条件・閾値は
+ * `AppliedEffect.damageModifier`へ焼き込み、集計は`combat/damage-modifier-policy.ts`が
+ * ヒットごとに行う。重複なし（`NON_STACKABLE`）は`duplicate: false`で付与し、合成で同種の
+ * 最強1件だけを採用させる。採用対象が入れ替わった既存インスタンスの`EffectiveEffectChanged`は
+ * `APPLY_STAT_MOD`と同じ再計算（`recalculateCombatStatsSteps`）が発行する。
+ */
+export const resolveApplyDamageMod: SteppedEffectActionHandler<"APPLY_DAMAGE_MOD"> = function* (
+  input,
+) {
+  const { context, box, application, effectAction, startingEventId } = input;
+  const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
+  const rejected = rejectIfImmune(input, magnitude);
+  if (rejected !== undefined) {
+    return rejected;
+  }
+  const beforeGrantUnits = box.units;
+  const grantResult = grantEffect(
+    eventContextOf(context),
+    box.units,
+    {
+      definition: effectAction,
+      ...grantSourceOf(context),
+      targetUnitId: application.targetUnitId,
+      duplicate: effectAction.payload.stacking.mode === "STACKABLE",
+      magnitude,
+      damageModifier: {
+        direction: effectAction.payload.direction,
+        damageType: effectAction.payload.damageType,
+        ...(effectAction.payload.condition !== undefined
+          ? { condition: effectAction.payload.condition }
+          : {}),
+        ...(effectAction.payload.damageThreshold !== undefined
+          ? { damageThreshold: effectAction.payload.damageThreshold }
+          : {}),
+      },
+      durationDefinition: effectAction.payload.duration,
+    },
+    startingEventId,
+  );
+  // 重複あり（`STACKABLE`）は採用状態が変わらないため、従来どおり再計算を通さない。
+  if (effectAction.payload.stacking.mode === "STACKABLE") {
+    return completeGrant(input, grantResult);
+  }
+  box.units = grantResult.units;
+  return completeGrant(
+    input,
+    yield* driveRemovalSteps(
+      input,
+      recalculateCombatStatsSteps(
+        eventContextOf(context),
+        beforeGrantUnits,
+        box.units,
+        application.targetUnitId,
+        context.definitions.effectActions,
+        grantResult.lastEventId,
+        "EFFECT_APPLIED",
+      ),
     ),
   );
 };

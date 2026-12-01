@@ -8,6 +8,7 @@ import { createBattleUnitId } from "../../shared/ids.js";
 import { createEffectInstanceId, createMarkerInstanceId } from "../../shared/event-ids.js";
 import {
   createEffectActionDefinitionId,
+  createEffectKindKey,
   createMarkerId,
   createUnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
@@ -378,6 +379,45 @@ describe("composeDamageModifiers (R-DMG-04, R-DMG-03)", () => {
     const attacker = unitAt("U_ATK", "ALLY");
     expect(compose(attacker, guarded).incomingMultiplier).toBeCloseTo(0.8);
     expect(compose(withCurrentHp(attacker, 10), guarded).incomingMultiplier).toBe(1);
+  });
+
+  it("UT-R-DMG-04-020 (R-EFF-05): NON_STACKABLE modifiers of one kind apply only the strongest, and only the applied one is reported for condition-gated consumption", () => {
+    const attacker = unitAt("U_ATK", "ALLY");
+    const condition = {
+      kind: "UNIT_HAS_MARKER" as const,
+      unit: "OPPONENT" as const,
+      markerId: createMarkerId("MARKER_YUZAME"),
+    };
+    const gated = (magnitude: number): AppliedEffect => ({
+      ...damageMod(unitAt("U_DEF", "ENEMY"), magnitude, {
+        direction: "INCOMING",
+        damageType: null,
+        condition,
+      }),
+      kindKey: createEffectKindKey("KIND_GUARD"),
+      duplicate: false,
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: { kind: "INCOMING_HIT", maxCount: 1, onlyWhenConditionMet: true },
+        },
+        consumptionRemaining: 1,
+      },
+    });
+    const first = gated(-0.25);
+    const second = gated(-0.25);
+    const stronger = gated(-0.4);
+    const withAttackerMarker = { ...attacker, markerStates: [markerOn(attacker, "MARKER_YUZAME")] };
+
+    const tied = compose(withAttackerMarker, holding(unitAt("U_DEF", "ENEMY"), first, second));
+    // 同じ強さなら先に付与した1件だけが効き、消費もその1件だけ。
+    expect(tied.incomingMultiplier).toBe(0.75);
+    expect(tied.conditionMetIncomingEffectInstanceIds).toEqual([first.effectInstanceId]);
+
+    const mixed = compose(withAttackerMarker, holding(unitAt("U_DEF", "ENEMY"), first, stronger));
+    expect(mixed.incomingMultiplier).toBeCloseTo(0.6, 10);
+    expect(mixed.conditionMetIncomingEffectInstanceIds).toEqual([stronger.effectInstanceId]);
   });
 
   it("UT-R-DMG-07-002: a damageThreshold modifier is excluded from the R-DMG-04 composition (it applies as a separate post-calculation multiplier)", () => {

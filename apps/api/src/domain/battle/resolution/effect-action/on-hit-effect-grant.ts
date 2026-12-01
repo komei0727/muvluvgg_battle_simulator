@@ -153,9 +153,9 @@ export function* grantOnHitEffectSteps(
               definition,
               sourceUnitId,
               targetUnitId,
-              duplicate: true,
+              duplicate: definition.payload.stacking.mode === "STACKABLE",
               magnitude,
-              // 通常解決（`resolveContinuousModifier`）と同じく、ヒット時に評価する条件・
+              // 通常解決（`resolveApplyDamageMod`）と同じく、ヒット時に評価する条件・
               // 閾値は付与時点の値として`AppliedEffect`へ焼き込む。
               damageModifier: {
                 direction: definition.payload.direction,

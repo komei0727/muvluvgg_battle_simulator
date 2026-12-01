@@ -3,8 +3,8 @@
   "catalogRevision": "2026-12-01.1",
   "files": {
     "units.json": "sha256:c2436353665b1b254075a9ff8f218be762c36180877083f01f1772e02a39f574",
-    "skills.json": "sha256:e33b60ac4224192e6b53a9b51997fcb116b46f5aedcd2622003ea4edc06d191b",
-    "effects.json": "sha256:7eef1665c349b1ccd3a7a9d037448444c6eb8b869e5fe827023daff04cfd0d83",
+    "skills.json": "sha256:476dcc4757d60732fa493114a5f5b163873b9e48a5dbb2026abd5067531e6ede",
+    "effects.json": "sha256:b908ffc34c833a22524645cd87cc57c9cd95c6ed44372314bc03656fcc05abc3",
     "memories.json": "sha256:0140b47e86ca5eff865bb859a9b3e62e1c04b7009eb8a7de15540a9f5e86ce68"
   }
 }

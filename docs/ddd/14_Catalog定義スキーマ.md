@@ -1056,7 +1056,7 @@ payload:
 
 - `STACKABLE`（重複あり）は保持している全インスタンスを合成する。
 - `NON_STACKABLE`（重複なし）は同じ `EffectKindKey` のグループ内で最も強い1件だけを合成する。グループの単位は下記の `kindKey` が決める。
-- `NON_STACKABLE` は `APPLY_STAT_MOD` と `APPLY_SHIELD_DAMAGE_MOD` だけが宣言できる。他の `stacking` 保持kind（`APPLY_DAMAGE_MOD`・`APPLY_HEALING_MOD`・`APPLY_RESOURCE_GAIN_MOD`・`APPLY_SKILL_POWER_MOD`・`APPLY_SKILL_POWER_BONUS`）は合成経路が全インスタンスの合算（`APPLY_SKILL_POWER_MOD`は乗算）だけを実装しており、受理しても何も変わらない「受理されるが効かない定義」になるため、Mapperは引き続き `STACKABLE` のみを許可する。
+- `NON_STACKABLE` は `APPLY_STAT_MOD`・`APPLY_SHIELD_DAMAGE_MOD`・`APPLY_DAMAGE_MOD` だけが宣言できる（`APPLY_DAMAGE_MOD` は `damageThreshold` との併用不可）。他の `stacking` 保持kind（`APPLY_HEALING_MOD`・`APPLY_RESOURCE_GAIN_MOD`・`APPLY_SKILL_POWER_MOD`・`APPLY_SKILL_POWER_BONUS`）は合成経路が全インスタンスの合算（`APPLY_SKILL_POWER_MOD`は乗算）だけを実装しており、受理しても何も変わらない「受理されるが効かない定義」になるため、Mapperは引き続き `STACKABLE` のみを許可する。
 
 `stacking.max`（重複上限、`APPLY_MARKER` の `stack.max` に対応、`APPLY_STAT_MOD` 専用）:
 
@@ -1126,14 +1126,15 @@ payload:
       count: 1
 ```
 
-| フィールド        | 型                        | 制約                                                                   |
-| ----------------- | ------------------------- | ---------------------------------------------------------------------- |
-| `direction`       | enum                      | `OUTGOING` / `INCOMING`                                                |
-| `damageType`      | enum/null                 | `PHYSICAL` / `EN` / null                                               |
-| `formula`         | FormulaDefinition         | 符号付き。増加は正、減少は負                                           |
-| `condition`       | DamageModCondition/省略可 | ヒットごとに評価する動的条件（`DMG-002`）                              |
-| `damageThreshold` | DamageThreshold/省略可    | 入射ダメージ閾値（`R-DMG-07`）。`direction: INCOMING` でだけ宣言できる |
-| `consumption`     | ConsumptionDefinition     | 次の攻撃など                                                           |
+| フィールド        | 型                        | 制約                                                                                                                                                                                    |
+| ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `direction`       | enum                      | `OUTGOING` / `INCOMING`                                                                                                                                                                 |
+| `damageType`      | enum/null                 | `PHYSICAL` / `EN` / null                                                                                                                                                                |
+| `formula`         | FormulaDefinition         | 符号付き。増加は正、減少は負                                                                                                                                                            |
+| `condition`       | DamageModCondition/省略可 | ヒットごとに評価する動的条件（`DMG-002`）                                                                                                                                               |
+| `damageThreshold` | DamageThreshold/省略可    | 入射ダメージ閾値（`R-DMG-07`）。`direction: INCOMING` でだけ宣言できる                                                                                                                  |
+| `stacking`        | object                    | `mode`は`STACKABLE` / `NON_STACKABLE`。`NON_STACKABLE`は同じ`EffectKindKey`の最強1件だけを合成に含め、採用中が失効すれば次点が繰り上がる（R-EFF-05）。`damageThreshold`とは併用できない |
+| `consumption`     | ConsumptionDefinition     | 次の攻撃など                                                                                                                                                                            |
 
 #### `condition`（`DMG-002`／Issue #192）
 
@@ -1231,7 +1232,7 @@ payload:
 | ----------- | ------------------ | -------------------------------------------------------------- |
 | `direction` | enum               | `OUTGOING`（自身が与える回復）/ `INCOMING`（自身が受ける回復） |
 | `formula`   | FormulaDefinition  | 符号付き。増加は正、減少は負                                   |
-| `stacking`  | object             | `APPLY_DAMAGE_MOD` と同じく `STACKABLE` のみ                   |
+| `stacking`  | object             | `STACKABLE` のみ                                               |
 | `duration`  | DurationDefinition | —                                                              |
 
 ### APPLY_HEALING_LINK

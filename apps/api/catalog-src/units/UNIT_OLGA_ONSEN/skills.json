@@ -295,9 +295,6 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_GUARDS"
-            },
-            {
               "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD"
             }
           ]
@@ -308,22 +305,7 @@
             "kind": "BINDING",
             "targetBindingId": "TGT_OTHER_ALLIES"
           },
-          "targetCondition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": {
-                "kind": "BINDING",
-                "targetBindingId": "TGT_OTHER_ALLIES"
-              },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS2_SELF_GUARD"]
-            }
-          },
           "actions": [
-            {
-              "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_ALLY_GUARD"
-            },
             {
               "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD"
             }
