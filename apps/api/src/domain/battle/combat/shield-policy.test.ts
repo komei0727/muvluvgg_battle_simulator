@@ -464,6 +464,40 @@ describe("shield damage modifier (R-SHD-04)", () => {
     expect(result.change).toHaveProperty("shieldDamageMultiplier");
   });
 
+  it("UT-R-SHD-04-027: the drain stays an exact integer until distributed, even beyond binary64", () => {
+    const first = shieldEffect(1.5 * 2 ** 1023, { shieldType: null });
+    const second = shieldEffect(1.5 * 2 ** 1023, { shieldType: null });
+    const unit = unitWithShields([first, second, shieldDamageModEffect(1)]);
+    // 2^1023 × 2 = 2^1024 を古い順に配る。1枚目は割れ、2枚目に 2^1023 が残る。
+    const result = absorbFromShieldPool(unit, 2 ** 1023, null);
+    expect(result.absorbed).toBe(2 ** 1023);
+    expect(result.change?.instances).toEqual([
+      { effectInstanceId: first.effectInstanceId, before: 1.5 * 2 ** 1023, after: 0 },
+      { effectInstanceId: second.effectInstanceId, before: 1.5 * 2 ** 1023, after: 2 ** 1023 },
+    ]);
+    expect(result.change?.depletedEffectInstanceIds).toEqual([first.effectInstanceId]);
+  });
+
+  it("UT-R-SHD-04-028: public pool totals come from exact remainders and saturate at Number.MAX_SAFE_INTEGER", () => {
+    const huge = unitWithShields([
+      shieldEffect(1e308, { shieldType: null }),
+      shieldEffect(1e308, { shieldType: null }),
+    ]);
+    expect(absorbFromShieldPool(huge, 1, null).change).toMatchObject({
+      poolBefore: Number.MAX_SAFE_INTEGER,
+      poolAfter: Number.MAX_SAFE_INTEGER,
+    });
+    const large = shieldEffect(2 ** 53, { shieldType: null });
+    const small = shieldEffect(1, { shieldType: null });
+    // 2^53 + 1 から 2^53 を減らすと、残量1の盾が残る。
+    const result = absorbFromShieldPool(unitWithShields([large, small]), 2 ** 53, null);
+    expect(result.change).toMatchObject({
+      poolBefore: Number.MAX_SAFE_INTEGER,
+      poolAfter: 1,
+      depletedEffectInstanceIds: [large.effectInstanceId],
+    });
+  });
+
   it("UT-R-SHD-04-009: holders without a modifier keep the plain 1:1 absorption", () => {
     const unit = unitWithShields([shieldEffect(500, { shieldType: null })]);
     expect(composeShieldDamageMultiplier(unit)).toBe(1);
