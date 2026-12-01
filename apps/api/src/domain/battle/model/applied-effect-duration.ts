@@ -325,6 +325,16 @@ function isThresholdGatedDamageModifier(effect: AppliedEffect): boolean {
 }
 
 /**
+ * R-EFF-07: `consumption.onlyWhenConditionMet`を宣言した条件付き補正も、消費契機が
+ * 「補正の条件が成立したヒット」に限られる。成立の判定は補正の合成（R-DMG-04）と同じ
+ * 時点で行う必要があり、成立したインスタンスを`damage-application-service.ts`が
+ * `effectInstanceId`を明示して消費するため、インスタンス指定のない一括消費からは除外する。
+ */
+function isConditionGatedConsumption(effect: AppliedEffect): boolean {
+  return effect.duration.definition.consumption?.onlyWhenConditionMet === true;
+}
+
+/**
  * R-EFF-07「消費条件」: `ownerUnitId`が`kind`に該当する事象（次の攻撃・被ヒット等）
  * に到達したときに呼ぶ。`consumption`は`timeLimit`と異なり、常に効果を保持する
  * ユニット自身（`effect.targetUnitId`、`AppliedEffect`は常に対象側の`appliedEffects`
@@ -364,8 +374,9 @@ export function consumeEffectDurations(
         (consumption.damageType !== undefined && consumption.damageType !== attackDamageType) ||
         (effectInstanceId !== undefined
           ? effect.effectInstanceId !== effectInstanceId
-          : kind === "INCOMING_HIT" &&
-            (isHitCountEvasionStatus(effect) || isThresholdGatedDamageModifier(effect))) ||
+          : isConditionGatedConsumption(effect) ||
+            (kind === "INCOMING_HIT" &&
+              (isHitCountEvasionStatus(effect) || isThresholdGatedDamageModifier(effect)))) ||
         effect.duration.consumptionRemaining === undefined ||
         effect.duration.consumptionRemaining <= 0
       ) {

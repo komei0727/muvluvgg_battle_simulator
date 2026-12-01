@@ -56,7 +56,13 @@ const GRANT_SCOPE_FLAG_UNITS = {
   countGrantSkillUse: "SKILL_USE",
 } as const;
 type GrantScopeFlag = keyof typeof GRANT_SCOPE_FLAG_UNITS;
-const CONSUMPTION_ALLOWED_KEYS = ["kind", "maxCount", "damageType", "scope"] as const;
+const CONSUMPTION_ALLOWED_KEYS = [
+  "kind",
+  "maxCount",
+  "damageType",
+  "scope",
+  "onlyWhenConditionMet",
+] as const;
 const EXPIRATION_ALLOWED_KEYS = ["conditions"] as const;
 const REAPPLY_ALLOWED_KEYS = ["existingRemaining", "count"] as const;
 const REAPPLY_REMAINING_ALLOWED_KEYS = ["op", "value"] as const;
@@ -128,6 +134,13 @@ export interface DurationConsumption {
    */
   readonly damageType?: DamageType;
   readonly scope?: ConsumptionScope;
+  /**
+   * R-EFF-07: `true`なら、補正の`condition`が成立したヒットでだけ消費する
+   * （`APPLY_DAMAGE_MOD`の条件付き補正専用。「湯冷め状態の敵からの3ヒット」のように、
+   * 補正が効いたヒットと数えるヒットを一致させる）。kindは`INCOMING_HIT`/`OUTGOING_HIT`
+   * に限る。宣言できる定義の検証は`effect-action-definition-factory.ts`が行う。
+   */
+  readonly onlyWhenConditionMet?: true;
 }
 
 export interface DurationExpiration {
@@ -254,6 +267,7 @@ export interface DurationConsumptionInput {
   readonly maxCount: number;
   readonly damageType?: string;
   readonly scope?: string;
+  readonly onlyWhenConditionMet?: boolean;
 }
 
 export interface DurationExpirationInput {
@@ -372,6 +386,22 @@ function createConsumption(input: DurationConsumptionInput, path: string): Durat
       throw new DomainValidationError(`${path}.scope`, "ACTION requires maxCount 1");
     }
     result.scope = input.scope;
+  }
+  if (input.onlyWhenConditionMet !== undefined) {
+    if (input.onlyWhenConditionMet !== true) {
+      throw new DomainValidationError(
+        `${path}.onlyWhenConditionMet`,
+        "must be true when present (omit it to consume on every hit)",
+      );
+    }
+    // 条件の成否はヒットごとに決まるため、ヒット単位で消費するkindにしか意味がない。
+    if (input.kind !== "INCOMING_HIT" && input.kind !== "OUTGOING_HIT") {
+      throw new DomainValidationError(
+        `${path}.onlyWhenConditionMet`,
+        "is only supported with kind INCOMING_HIT or OUTGOING_HIT",
+      );
+    }
+    result.onlyWhenConditionMet = true;
   }
   return result;
 }

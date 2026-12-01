@@ -2782,6 +2782,8 @@ duration:
 
 `consumption.damageType`（省略可、`PHYSICAL`／`EN`）は、そのダメージタイプの攻撃でだけ消費することを表す（「次のEN攻撃」）。省略時はタイプを問わない。効果自体の対象タイプ（`APPLY_DAMAGE_MOD.damageType`）とは独立に宣言する — 物理被ダメージ軽減をEN攻撃でも回数消費させる効果（`ACT_SHIRANA_LUCKY_PS2_GUARD`）があるため。
 
+`consumption.onlyWhenConditionMet`（省略可、`true` のみ）は、補正の `condition` が成立したヒットでだけ消費することを表す（`R-EFF-07`）。`condition` を持つ `APPLY_DAMAGE_MOD` だけが宣言でき、`direction: INCOMING` は `kind: INCOMING_HIT`、`direction: OUTGOING` は `kind: OUTGOING_HIT` と組み合わせる。`condition` が無い定義、他の消費種別・向きの食い違い、`damageThreshold`（既に適用したヒットでだけ消費する）との併記、`APPLY_DAMAGE_MOD` 以外のkindはCatalogロード時に拒否する。
+
 `consumption.scope`（省略可、`ATTACK`／`ACTION`）は1回分の範囲を表す。`ATTACK`（省略時）は1 DAMAGE EffectAction。`ACTION` はその攻撃を含む行動全体で、残数を使い切っても行動の完了まで失効せず、同じ行動内の別スキルの攻撃も覆う（`ACT_LAURA_MOUNTAIN_PS1_ATK_BUFF`: PSの隣接攻撃と元のAS、`ACT_ROSIE_CAMPAIGN_PS3_DMG_DOWN`: 契機になった敵の攻撃行動全体）。`maxCount: 1` とだけ組み合わせられる。
 
 `damageType`・`scope` は `NEXT_OUTGOING_ATTACK`／`NEXT_INCOMING_ATTACK` 専用で、他の `kind` との組み合わせはCatalogロード時に拒否する。同じ定義由来のインスタンスを重ねて保持している場合は、1回の攻撃で全インスタンスを1回ずつ消費する（以前の `instancePolicy: OLDEST_ONLY` は廃止し、宣言するとロード時に拒否する）。

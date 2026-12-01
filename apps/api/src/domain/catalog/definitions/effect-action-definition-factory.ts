@@ -615,6 +615,7 @@ export function createEffectActionDefinition(
   const payloadPath = `${path}.payload`;
   const payload = input.payload;
   const shape = createPayload(input.kind, payload, payloadPath);
+  assertConditionalConsumption(shape, payloadPath);
 
   const tags = input.metadata?.tags ?? [];
 
@@ -631,6 +632,57 @@ export function createEffectActionDefinition(
     ...(kindKey !== undefined ? { kindKey } : {}),
     metadata: { tags },
   });
+}
+
+/**
+ * R-EFF-07: `consumption.onlyWhenConditionMet`は、ヒットごとに成否が決まる補正の
+ * `condition`を数える条件にする。条件を持つ`APPLY_DAMAGE_MOD`だけが宣言でき、
+ * 消費する側（被ヒットの`INCOMING_HIT`は被ダメージ補正、与ヒットの`OUTGOING_HIT`は
+ * 与ダメージ補正）と補正の向きが一致しなければならない — 向きが食い違うと、条件を
+ * 評価する合成と消費するヒットが別の攻撃になる。閾値付き補正（R-DMG-07）は既に
+ * 適用したヒットでだけ消費するため、併記すると二重に消費する。
+ */
+function assertConditionalConsumption(
+  shape: { readonly kind: string; readonly payload: unknown },
+  path: string,
+): void {
+  const payload = shape.payload as {
+    readonly duration?: {
+      readonly consumption?: { readonly kind: string; readonly onlyWhenConditionMet?: true };
+    };
+  };
+  const consumption = payload.duration?.consumption;
+  if (consumption?.onlyWhenConditionMet !== true) {
+    return;
+  }
+  const fieldPath = `${path}.duration.consumption.onlyWhenConditionMet`;
+  if (shape.kind !== "APPLY_DAMAGE_MOD") {
+    throw new DomainValidationError(
+      fieldPath,
+      `is only supported by APPLY_DAMAGE_MOD, got ${shape.kind}`,
+    );
+  }
+  const damageMod = shape.payload as {
+    readonly direction: string;
+    readonly condition?: unknown;
+    readonly damageThreshold?: unknown;
+  };
+  if (damageMod.condition === undefined) {
+    throw new DomainValidationError(fieldPath, "requires payload.condition");
+  }
+  if (damageMod.damageThreshold !== undefined) {
+    throw new DomainValidationError(
+      fieldPath,
+      "cannot be combined with damageThreshold (it is already consumed only when applied)",
+    );
+  }
+  const expectedKind = damageMod.direction === "INCOMING" ? "INCOMING_HIT" : "OUTGOING_HIT";
+  if (consumption.kind !== expectedKind) {
+    throw new DomainValidationError(
+      fieldPath,
+      `requires consumption.kind "${expectedKind}" for direction "${damageMod.direction}", got "${consumption.kind}"`,
+    );
+  }
 }
 
 /** R-SKL-03: `DAMAGE.bonusHits`。`perStack`・`max`は正の整数（ヒット数そのものを数えるため）。 */

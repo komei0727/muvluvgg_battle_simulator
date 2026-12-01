@@ -585,6 +585,28 @@ export function* applyDamageActionSteps(
           applied.effectInstanceId,
         );
       }
+      // R-EFF-07: `onlyWhenConditionMet`の条件付き補正は、合成（R-DMG-04）でこのヒットに
+      // 条件が成立したインスタンスだけを、一括消費と同じ契機（攻撃側→対象側）で消費する。
+      for (const effectInstanceId of damageModifierMultipliers.conditionMetOutgoingEffectInstanceIds) {
+        eventId = yield* consumeAndExpire(
+          context,
+          working,
+          attackerBeforeDamage.battleUnitId,
+          "OUTGOING_HIT",
+          eventId,
+          effectInstanceId,
+        );
+      }
+      for (const effectInstanceId of damageModifierMultipliers.conditionMetIncomingEffectInstanceIds) {
+        eventId = yield* consumeAndExpire(
+          context,
+          working,
+          targetBeforeDamage.battleUnitId,
+          "INCOMING_HIT",
+          eventId,
+          effectInstanceId,
+        );
+      }
       return eventId;
     };
 

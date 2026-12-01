@@ -7,6 +7,7 @@ import type {
 import type { JsonPrimitive } from "../../catalog/definitions/condition-definition.js";
 import type { MarkerId } from "../../catalog/definitions/catalog-ids.js";
 import { DomainValidationError } from "../../shared/errors.js";
+import type { EffectInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
 import { markerStackTotal } from "../model/marker-state.js";
@@ -40,6 +41,13 @@ export interface DamageModifierComposition {
   readonly outgoingMultiplier: number;
   /** R-DMG-01の被ダメージ倍率。防御側の`INCOMING`補正の合計から`max(0, 1 + 合計)`。 */
   readonly incomingMultiplier: number;
+  /**
+   * R-EFF-07: `consumption.onlyWhenConditionMet`を宣言し、このヒットで`condition`が
+   * 成立した攻撃側の補正（`OUTGOING_HIT`で消費する）。付与順。
+   */
+  readonly conditionMetOutgoingEffectInstanceIds: readonly EffectInstanceId[];
+  /** 同じく防御側の補正（`INCOMING_HIT`で消費する）。付与順。 */
+  readonly conditionMetIncomingEffectInstanceIds: readonly EffectInstanceId[];
 }
 
 /**
@@ -196,6 +204,7 @@ function composeRate(
   damageType: DamageType,
   damageReductionIgnoreRate: number,
   attackStartHitPointRatios: ReadonlyMap<BattleUnitId, number> | undefined,
+  conditionMetConsumables: EffectInstanceId[],
 ): number {
   return owner.appliedEffects.reduce((total, effect) => {
     const modifier = effect.damageModifier;
@@ -216,6 +225,9 @@ function composeRate(
       !evaluateDamageModCondition(modifier.condition, owner, opponent, attackStartHitPointRatios)
     ) {
       return total;
+    }
+    if (effect.duration.definition.consumption?.onlyWhenConditionMet === true) {
+      conditionMetConsumables.push(effect.effectInstanceId);
     }
     const ignoresReduction = direction === "INCOMING" && effect.magnitude < 0;
     return (
@@ -241,30 +253,30 @@ export function composeDamageModifiers(
       `must be within [0, 1], got ${rate}`,
     );
   }
+  const conditionMetOutgoingEffectInstanceIds: EffectInstanceId[] = [];
+  const conditionMetIncomingEffectInstanceIds: EffectInstanceId[] = [];
+  const outgoingRate = composeRate(
+    input.attacker,
+    input.defender,
+    "OUTGOING",
+    input.damageType,
+    rate,
+    input.attackStartHitPointRatios,
+    conditionMetOutgoingEffectInstanceIds,
+  );
+  const incomingRate = composeRate(
+    input.defender,
+    input.attacker,
+    "INCOMING",
+    input.damageType,
+    rate,
+    input.attackStartHitPointRatios,
+    conditionMetIncomingEffectInstanceIds,
+  );
   return {
-    outgoingMultiplier: Math.max(
-      0,
-      1 +
-        composeRate(
-          input.attacker,
-          input.defender,
-          "OUTGOING",
-          input.damageType,
-          rate,
-          input.attackStartHitPointRatios,
-        ),
-    ),
-    incomingMultiplier: Math.max(
-      0,
-      1 +
-        composeRate(
-          input.defender,
-          input.attacker,
-          "INCOMING",
-          input.damageType,
-          rate,
-          input.attackStartHitPointRatios,
-        ),
-    ),
+    outgoingMultiplier: Math.max(0, 1 + outgoingRate),
+    incomingMultiplier: Math.max(0, 1 + incomingRate),
+    conditionMetOutgoingEffectInstanceIds,
+    conditionMetIncomingEffectInstanceIds,
   };
 }
