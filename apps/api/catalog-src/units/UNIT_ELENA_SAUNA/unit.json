@@ -1,0 +1,33 @@
+{
+  "unitDefinitionId": "UNIT_ELENA_SAUNA",
+  "attribute": "AGGRESSIVE",
+  "unitType": "ENERGY",
+  "role": "TANK",
+  "positionAptitudes": ["FRONT"],
+  "baseStats": {
+    "maximumHp": 39555,
+    "attack": 16141,
+    "defense": 12275,
+    "criticalRate": 0.2,
+    "actionSpeed": 630,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "levelGrowth": {
+    "hp": 377,
+    "attack": 141,
+    "defense": 112,
+    "actionSpeed": 2
+  },
+  "extraGaugeMaximum": 8,
+  "activeSkillDefinitionIds": ["SKL_ELENA_SAUNA_AS1", "SKL_ELENA_SAUNA_AS2", "SKL_ELENA_SAUNA_AS3"],
+  "passiveSkillDefinitionIds": ["SKL_ELENA_SAUNA_PS1"],
+  "extraSkillDefinitionId": "SKL_ELENA_SAUNA_EX",
+  "metadata": {
+    "affiliations": ["AFF_KURASUNA"],
+    "tags": [],
+    "displayName": "【ととのう頑張り屋】エレーナ・パステルコワ",
+    "characterName": "エレーナ・パステルコワ",
+    "characterId": "CHAR_ELENA_PASTELKOVA"
+  }
+}

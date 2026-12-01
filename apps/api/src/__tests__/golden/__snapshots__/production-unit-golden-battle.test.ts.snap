@@ -651,6 +651,62 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ELENA_MOODMAKER compl
 }
 `;
 
+exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ELENA_SAUNA completes a deterministic mirror battle and holds battle invariants 1`] = `
+{
+  "completedTurn": 5,
+  "completionReason": "TURN_LIMIT_REACHED",
+  "eventCount": 2037,
+  "eventSequenceHash": "sha256:12bde6c7a833bbb1",
+  "eventTypeCounts": {
+    "ACTION_COMPLETED": 50,
+    "ACTION_COMPLETING": 50,
+    "ACTION_QUEUE_CREATED": 25,
+    "ACTION_STARTED": 50,
+    "BATTLE_COMPLETED": 1,
+    "BATTLE_STARTED": 1,
+    "CONTINUOUS_DAMAGE_APPLIED": 43,
+    "COOLDOWN_COMPLETED": 24,
+    "COOLDOWN_REDUCED": 26,
+    "COOLDOWN_STARTED": 26,
+    "CRITICAL_CHECK_RESOLVED": 26,
+    "DAMAGE_APPLIED": 26,
+    "DAMAGE_CALCULATED": 26,
+    "DAMAGE_WILL_BE_APPLIED": 26,
+    "EFFECTIVE_EFFECT_CHANGED": 26,
+    "EFFECT_ACTION_COMPLETED": 152,
+    "EFFECT_ACTION_STARTING": 152,
+    "EFFECT_APPLIED": 80,
+    "EFFECT_CONSUMPTION_CHANGED": 72,
+    "EFFECT_DURATION_REDUCED": 63,
+    "EFFECT_EXPIRED": 71,
+    "EFFECT_STEP_COMPLETED": 220,
+    "EFFECT_STEP_STARTING": 220,
+    "EXTRA_GAUGE_INCREASED": 10,
+    "HEAL_APPLIED": 28,
+    "HIT_CONFIRMED": 26,
+    "HIT_POINT_REDUCED": 26,
+    "MARKER_APPLIED": 4,
+    "MARKER_REMOVED": 2,
+    "PASSIVE_ACTIVATED": 10,
+    "PASSIVE_POINT_CONSUMED": 10,
+    "PASSIVE_RESOLVED": 10,
+    "RESOURCES_RECOVERED": 5,
+    "RESOURCE_CHANGED": 162,
+    "SHIELD_CONSUMED": 35,
+    "SKILL_USE_COMPLETED": 50,
+    "SKILL_USE_STARTED": 50,
+    "SKILL_USE_STARTING": 50,
+    "TARGETS_SELECTED": 50,
+    "TURN_COMPLETED": 5,
+    "TURN_COMPLETING": 5,
+    "TURN_STARTED": 5,
+    "UNIT_BEING_ATTACKED": 38,
+  },
+  "outcome": "ALLY_LOSE",
+  "unitDefinitionId": "UNIT_ELENA_SAUNA",
+}
+`;
+
 exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_ECO completes a deterministic mirror battle and holds battle invariants 1`] = `
 {
   "completedTurn": 5,
