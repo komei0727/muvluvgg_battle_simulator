@@ -198,6 +198,31 @@
     }
   },
   {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_GUARDS",
+    "kind": "REMOVE_EFFECTS",
+    "payload": {
+      "categories": ["SPECIFIC_EFFECT"],
+      "effectActionDefinitionIds": [
+        "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
+        "ACT_OLGA_ONSEN_AS2_ALLY_GUARD"
+      ]
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_ALLY_GUARD",
+    "kind": "REMOVE_EFFECTS",
+    "payload": {
+      "categories": ["SPECIFIC_EFFECT"],
+      "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS2_ALLY_GUARD"]
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
     "payload": {

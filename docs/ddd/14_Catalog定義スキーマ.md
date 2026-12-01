@@ -634,6 +634,7 @@ area:
 - 「右列」「左列」は `POSITION_COLUMN` または `AreaDefinition.kind=COLUMN` で表す。
 - 「前列」「後列」は対象側陣営の前後列を `POSITION_ROW` で表す。
 - 「対象に隣接する敵」は base target から `BINDING_DERIVED` + `ADJACENT_ORTHOGONAL` で表す。
+- 「攻撃してきた敵単体および隣接する敵」のように基準対象と隣接を同じ威力で1回の攻撃にする原文は、`ADJACENT_ORTHOGONAL` に `includeBase: true` を付けて1つの対象集合にする（R-TGT-04）。基準と隣接を別の `ACTION` に分けると R-EFF-07 では別々の攻撃になり、次の攻撃1回にだけ効く補正が基準にしか乗らない。`includeBase` は向き順の置き場所が無いため `order: ADJACENT_DIRECTION` とは併用できない。
 - 「敵前後列」のように最近対象を基準に前後2マスを含める表現は、最近対象を base binding とし、`BINDING_DERIVED` + `SAME_COLUMN_AS_BASE` + `includeBase: true` で表す。
 
 ### 例: 範囲が空なら最も近い敵単体へフォールバック

@@ -550,6 +550,29 @@ describe("resolveTargets", () => {
       );
     });
 
+    it("UT-R-TGT-04-007: includeBase resolves the base together with its orthogonal neighbors as one set", () => {
+      const actor = unit("ACTOR", "ALLY", { column: "CENTER", row: "FRONT" });
+      const up = unit("UP", "ALLY", { column: "CENTER", row: "BACK" });
+      const left = unit("LEFT", "ALLY", { column: "LEFT", row: "FRONT" });
+      const diagonal = unit("DIAG", "ALLY", { column: "LEFT", row: "BACK" });
+
+      const selectorDef: TargetSelectorDefinition = {
+        kind: "BINDING_DERIVED",
+        side: "ALLY",
+        base: { kind: "SELF" },
+        area: { kind: "ADJACENT_ORTHOGONAL", includeBase: true },
+        filters: [],
+        order: ["DEFAULT"],
+        includeDefeated: false,
+      };
+
+      const targets = resolveTargets(selectorDef, actor, [actor, up, left, diagonal]);
+
+      expect(targets.map((t) => t.battleUnitId).sort()).toEqual(
+        [createBattleUnitId("ACTOR"), createBattleUnitId("UP"), createBattleUnitId("LEFT")].sort(),
+      );
+    });
+
     it("UT-R-TGT-04-002: does not cross the side boundary even when an enemy occupies the geometrically adjacent square", () => {
       const actor = unit("ACTOR", "ALLY", { column: "CENTER", row: "FRONT" });
       const enemyAcrossBoundary = unit("ENEMY_ADJ", "ENEMY", { column: "CENTER", row: "FRONT" });

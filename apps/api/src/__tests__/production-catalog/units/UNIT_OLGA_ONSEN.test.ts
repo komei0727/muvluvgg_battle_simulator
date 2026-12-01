@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { createEffectActionDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
+import {
+  createEffectActionDefinitionId,
+  createSkillDefinitionId,
+} from "../../../domain/catalog/definitions/catalog-ids.js";
+import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
+import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
+import { createActionId } from "../../../domain/shared/event-ids.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { createBattleUnitId } from "../../../domain/shared/ids.js";
+import { createBattleId, createBattleUnitId } from "../../../domain/shared/ids.js";
 import {
   activatedPassiveSkillIds,
   openPassiveChain,
   type PassiveTriggerEvent,
 } from "../../../testing/production-unit/passive-activation.js";
-import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
+import { loadProductionSnapshot, noMissNoCrit, unitFrom } from "../../../testing/fixtures/index.js";
 import {
   observeDamageProbe,
   observeLifecycleDamageProbe,
@@ -57,9 +63,14 @@ const SHIELD_SOURCE_UNIT_ID = "UNIT_ROSIE_CAMPAIGN";
 const SHIELD_ACTION = "ACT_ROSIE_CAMPAIGN_EX_SHIELD_MAXHP";
 const SHIELD = 7000;
 
+/** 次の攻撃1回にだけ効く与ダメージ補正（タチアナ【賢者】EX、−100%）。PS2の反撃が1回の攻撃かを見る。 */
+const NEXT_ATTACK_SOURCE_UNIT_ID = "UNIT_TATIANA_SAGE";
+const NEXT_ATTACK_DEBUFF = "ACT_TATIANA_SAGE_EX_DEBUFF";
+
 const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   UNIT_DEFINITION_ID,
   SHIELD_SOURCE_UNIT_ID,
+  NEXT_ATTACK_SOURCE_UNIT_ID,
 ]);
 
 /** 既定配置の敵3体（中央前・左前・中央後）のうち、指定した敵に湯冷めを持たせた盤面。 */
@@ -148,28 +159,50 @@ function as1Vuln(n: 1 | 2 | 3, magnitude: number, targets: readonly string[]) {
   }));
 }
 
-/** AS2: 自身（3ヒット）と他の味方（1ヒット）への、湯冷め状態の敵からの被ダメージ−25%。 */
+const SELF_GUARD_APPLIED = {
+  unitId: "ally:subject",
+  effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
+  magnitude: -0.25,
+  timeLimit: { unit: "ACTION", count: 1, owner: "EFFECT_SOURCE" },
+  consumption: { kind: "INCOMING_HIT", maxCount: 3 },
+} as const;
+
+function allyGuardApplied(unitId: string) {
+  return {
+    unitId,
+    effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD",
+    magnitude: -0.25,
+    timeLimit: { unit: "ACTION", count: 1, owner: "EFFECT_SOURCE" },
+    consumption: { kind: "INCOMING_HIT", maxCount: 1 },
+  } as const;
+}
+
+/**
+ * AS2: 自身（3ヒット）と他の味方（1ヒット）への、湯冷め状態の敵からの被ダメージ−25%。
+ * 付与の前に既存の同じ効果を解除して付け直す（再使用での更新と、複数のオルガからの重複防止）。
+ * 前提が無い盤面では解除は空振り（SKIPPED）になる。
+ */
 const AS2_GUARDS = {
   actions: [
+    {
+      effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_REMOVE_GUARDS",
+      resultKind: "SKIPPED",
+      targets: ["ally:subject"],
+    },
     { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_SELF_GUARD", targets: ["ally:subject"] },
-    { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD", targets: ["ally:front"] },
-    { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD", targets: ["ally:back"] },
+    ...["ally:front", "ally:back"].flatMap((unitId) => [
+      {
+        effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_REMOVE_ALLY_GUARD",
+        resultKind: "SKIPPED",
+        targets: [unitId],
+      },
+      { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD", targets: [unitId] },
+    ]),
   ],
   effectsApplied: [
-    {
-      unitId: "ally:subject",
-      effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
-      magnitude: -0.25,
-      timeLimit: { unit: "ACTION", count: 1, owner: "EFFECT_SOURCE" },
-      consumption: { kind: "INCOMING_HIT", maxCount: 3 },
-    },
-    ...["ally:front", "ally:back"].map((unitId) => ({
-      unitId,
-      effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD",
-      magnitude: -0.25,
-      timeLimit: { unit: "ACTION", count: 1, owner: "EFFECT_SOURCE" },
-      consumption: { kind: "INCOMING_HIT", maxCount: 1 },
-    })),
+    SELF_GUARD_APPLIED,
+    allyGuardApplied("ally:front"),
+    allyGuardApplied("ally:back"),
   ],
 } as const;
 
@@ -220,7 +253,10 @@ function propagatedDamageApplied(
   };
 }
 
-/** PS2: 中央列前の敵と、その上下左右に隣接する敵（左列前・中央列後）へ威力84.8。 */
+/**
+ * PS2: 中央列前の敵と、その上下左右に隣接する敵（左列前・中央列後）を1つの対象集合にして、
+ * 1回の攻撃として威力84.8で反撃する。
+ */
 const PS2_ACTIVATED = {
   actions: ["enemy:front", "enemy:left", "enemy:back"].map((unitId) => ({
     effectActionDefinitionId: "ACT_OLGA_ONSEN_PS2_DAMAGE",
@@ -342,6 +378,69 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     },
   },
   {
+    skillDefinitionId: "SKL_OLGA_ONSEN_AS2",
+    intent:
+      "(再使用): 自身と他の味方が前回のAS2の効果を持っていれば、解除してから付け直す（件数は増えない）",
+    use: { kind: "ACTIVE", skillDefinitionId: "SKL_OLGA_ONSEN_AS2" },
+    precedingActions: [
+      { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_SELF_GUARD", target: "SELF" },
+      { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD", target: "ALLY" },
+    ],
+    expected: {
+      actions: [
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_DAMAGE", targets: ["enemy:front"] },
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_YUZAME_MARKER", targets: ["enemy:front"] },
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_REMOVE_GUARDS", targets: ["ally:subject"] },
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_SELF_GUARD", targets: ["ally:subject"] },
+        {
+          effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_REMOVE_ALLY_GUARD",
+          targets: ["ally:front"],
+        },
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_ALLY_GUARD", targets: ["ally:front"] },
+        ...AS2_GUARDS.actions.slice(4),
+      ],
+      hpDeltas: { "enemy:front": -780 },
+      // 自身と ally:front は解除と付与が相殺し、効果の差分としては ally:back の付与だけが残る。
+      effectsApplied: [allyGuardApplied("ally:back")],
+      markers: [{ unitId: "enemy:front", markerId: YUZAME, stackCount: 1 }],
+      resources: AS2_RESOURCES,
+    },
+  },
+  {
+    skillDefinitionId: "SKL_OLGA_ONSEN_AS2",
+    intent:
+      "(複数のオルガ): 自身向けの3ヒットの効果を既に持つ味方（別のオルガ）には、1ヒットの効果を付けない",
+    use: { kind: "ACTIVE", skillDefinitionId: "SKL_OLGA_ONSEN_AS2" },
+    board: {
+      allies: [
+        {
+          id: "ally:front",
+          position: { column: "LEFT", row: "FRONT" },
+          unitDefinitionId: UNIT_DEFINITION_ID,
+        },
+        { id: "ally:back", position: { column: "CENTER", row: "BACK" } },
+      ],
+    },
+    precedingActions: [
+      { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_SELF_GUARD", target: "ALLY" },
+    ],
+    expected: {
+      actions: [
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_DAMAGE", targets: ["enemy:front"] },
+        { effectActionDefinitionId: "ACT_OLGA_ONSEN_AS2_YUZAME_MARKER", targets: ["enemy:front"] },
+        ...AS2_GUARDS.actions.slice(0, 2),
+        ...AS2_GUARDS.actions.slice(4),
+      ],
+      hpDeltas: { "enemy:front": -780 },
+      effectsApplied: [SELF_GUARD_APPLIED, allyGuardApplied("ally:back")],
+      // 前提の効果は盤面の都合で検証対象（ally:subject）が付与者になっているため、
+      // この行動の終了で期間が尽きる。実戦では付与した別のオルガの行動で数える。
+      effectsRemoved: [{ ...SELF_GUARD_APPLIED, unitId: "ally:front" }],
+      markers: [{ unitId: "enemy:front", markerId: YUZAME, stackCount: 1 }],
+      resources: AS2_RESOURCES,
+    },
+  },
+  {
     skillDefinitionId: "SKL_OLGA_ONSEN_PS1",
     intent:
       "（同時発動制限）他の味方が「湯冷め」状態の敵に攻撃される前に発動。行動が終了するまでの間攻撃を自身に引き寄せ、20%をガードし肩代わりする。さらに攻撃してくる敵単体に対し、次に受ける攻撃での被ダメージを16.5%増加させるデバフを付与する（重複可）",
@@ -401,6 +500,28 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: { kind: "PASSIVE", skillDefinitionId: "SKL_OLGA_ONSEN_PS2", trigger: PS2_TRIGGER },
     board: FRONT_HAS_YUZAME,
     expected: PS2_ACTIVATED,
+  },
+  {
+    skillDefinitionId: "SKL_OLGA_ONSEN_PS2",
+    intent:
+      "(1回の攻撃): 攻撃者と隣接する敵への反撃は1回の攻撃なので、次の攻撃1回にだけ効く与ダメージ補正は全員に乗って1回で消費される",
+    use: { kind: "PASSIVE", skillDefinitionId: "SKL_OLGA_ONSEN_PS2", trigger: PS2_TRIGGER },
+    board: FRONT_HAS_YUZAME,
+    precedingActions: [{ effectActionDefinitionId: NEXT_ATTACK_DEBUFF, target: "SELF" }],
+    expected: {
+      actions: PS2_ACTIVATED.actions,
+      // 与ダメージ−100%で倍率0、最低1ダメージ（R-DMG-02）が3体すべてに入る。
+      hpDeltas: { "enemy:front": -1, "enemy:left": -1, "enemy:back": -1 },
+      effectsRemoved: [
+        {
+          unitId: "ally:subject",
+          effectActionDefinitionId: NEXT_ATTACK_DEBUFF,
+          magnitude: -1,
+          consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
+        },
+      ],
+      resources: PS_RESOURCES,
+    },
   },
   {
     skillDefinitionId: "SKL_OLGA_ONSEN_PS2",
@@ -635,5 +756,61 @@ describe("production Catalog UNIT_OLGA_ONSEN (【湯けむりの慈母】オル�
     expect(hit.redirects[1]).toMatchObject({ newTargetUnitId: SUBJECT_ID, guardRate: 0.2 });
     // 500を20%ガードして400。名指しした味方は無傷。
     expect(hit.hpDeltas).toEqual({ [SUBJECT_ID]: -400 });
+  });
+
+  it("IT-UNIT-OLGA-ONSEN-008 [R-EFF-07] (Q-CAT-EFF-16): オルガ2体が続けてAS2を使っても、共通の味方の軽減は1件のまま25%で、湯冷めの敵の一撃で1件だけ消費される。先に使ったオルガ自身の3ヒットの効果は1ヒットの効果へ置き換えない", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+      ...FRONT_HAS_YUZAME,
+      allies: [
+        { id: "ally:front", position: { column: "LEFT", row: "FRONT" } },
+        {
+          id: "ally:back",
+          position: { column: "CENTER", row: "BACK" },
+          unitDefinitionId: UNIT_DEFINITION_ID,
+        },
+      ],
+    });
+    const as2 = board.definitions.skillDefinitions.get(
+      createSkillDefinitionId("SKL_OLGA_ONSEN_AS2"),
+    )!;
+    const useAs2 = (units: readonly BattleUnit[], actor: string, index: number) => {
+      const recorder = new EventRecorder(createBattleId(`B_OLGA_ONSEN_TWO_OLGAS_${index}`));
+      return resolveSkillUse(
+        unitIn(units, actor),
+        as2,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        noMissNoCrit(),
+        recorder,
+        1,
+        0,
+        createActionId(`B_OLGA_ONSEN_TWO_OLGAS_${index}:action:1`),
+        recorder.nextResolutionScopeId(),
+      ).units;
+    };
+    // 2体目のオルガ（ally:back）→ 検証対象のオルガの順に使う。
+    const afterBoth = useAs2(useAs2(board.units, "ally:back", 1), SUBJECT_ID, 2);
+    const guardIds = (units: readonly BattleUnit[], id: string) =>
+      unitIn(units, id)
+        .appliedEffects.map((effect) => effect.effectActionDefinitionId)
+        .filter((effectId) => effectId.startsWith("ACT_OLGA_ONSEN_AS2_"));
+    expect(guardIds(afterBoth, "ally:front")).toEqual(["ACT_OLGA_ONSEN_AS2_ALLY_GUARD"]);
+    expect(guardIds(afterBoth, "ally:back")).toEqual(["ACT_OLGA_ONSEN_AS2_SELF_GUARD"]);
+    expect(guardIds(afterBoth, SUBJECT_ID)).toEqual(["ACT_OLGA_ONSEN_AS2_SELF_GUARD"]);
+
+    const hit = observeLifecycleDamageProbe({
+      definitions: board.definitions,
+      units: afterBoth,
+      attackerUnitId: "enemy:front",
+      targetUnitId: "ally:front",
+      battleId: "B_OLGA_ONSEN_TWO_OLGAS_HIT",
+    });
+    // 500 × 0.75 = 375（2件重なると 500 × 0.5 = 250 になる）。
+    expect(hit.calculated.incomingDamageMultiplier).toBe(0.75);
+    expect(hit.hpDeltas).toEqual({ "ally:front": -375 });
+    expect(hit.consumptions).toHaveLength(1);
+    expect(guardIds(hit.units, "ally:front")).toEqual([]);
   });
 });

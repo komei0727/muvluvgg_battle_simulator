@@ -627,11 +627,13 @@ function applyArea(
   }
   switch (area.kind) {
     // R-TGT-04: 基準対象と同じ陣営の盤面内で、上下左右1マス（陣営境界は越えない、斜めは含めない）。
+    // `includeBase`なら基準対象自身も同じ集合に含める。
     case "ADJACENT_ORTHOGONAL":
       return pool.filter(
         (u) =>
           u.side === base.side &&
-          manhattanDistance(u.globalCoordinate, base.globalCoordinate) === 1,
+          (manhattanDistance(u.globalCoordinate, base.globalCoordinate) === 1 ||
+            (area.includeBase === true && u.battleUnitId === base.battleUnitId)),
       );
     // R-TGT-05: 基準対象と同じ陣営の盤面内で、同じ列の1マス前。前列が基準なら候補なし。
     case "DIRECTLY_AHEAD_OF_BASE": {

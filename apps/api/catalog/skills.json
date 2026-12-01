@@ -18136,12 +18136,27 @@
         {
           "kind": "ACTION",
           "target": { "kind": "SELF" },
-          "actions": [{ "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_GUARDS" },
+            { "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_OTHER_ALLIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD" }]
+          "targetCondition": {
+            "kind": "NOT",
+            "condition": {
+              "kind": "TARGET_HAS_EFFECT",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_OTHER_ALLIES" },
+              "categories": ["DAMAGE_MOD"],
+              "effectActionDefinitionIds": ["ACT_OLGA_ONSEN_AS2_SELF_GUARD"]
+            }
+          },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_REMOVE_ALLY_GUARD" },
+            { "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD" }
+          ]
         }
       ]
     },
@@ -18229,25 +18244,19 @@
       "kind": "IMMEDIATE",
       "targetBindings": [
         {
-          "targetBindingId": "TGT_ADJ",
-          "optional": true,
+          "targetBindingId": "TGT_COUNTER",
           "selector": {
             "kind": "BINDING_DERIVED",
             "side": "ENEMY",
             "base": { "kind": "TRIGGER_SOURCE" },
-            "area": { "kind": "ADJACENT_ORTHOGONAL" }
+            "area": { "kind": "ADJACENT_ORTHOGONAL", "includeBase": true }
           }
         }
       ],
       "steps": [
         {
           "kind": "ACTION",
-          "target": { "kind": "TRIGGER_SOURCE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS2_DAMAGE" }]
-        },
-        {
-          "kind": "ACTION",
-          "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_COUNTER" },
           "actions": [{ "effectActionDefinitionId": "ACT_OLGA_ONSEN_PS2_DAMAGE" }]
         }
       ]

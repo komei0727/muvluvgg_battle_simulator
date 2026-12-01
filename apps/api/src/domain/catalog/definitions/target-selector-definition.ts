@@ -385,13 +385,13 @@ const AREA_KINDS = [
 
 export type AreaDefinition =
   | {
-      readonly kind:
-        | "SINGLE"
-        | "ALL"
-        | "ADJACENT_ORTHOGONAL"
-        | "DIRECTLY_AHEAD_OF_BASE"
-        | "BEHIND_BASE";
+      readonly kind: "SINGLE" | "ALL" | "DIRECTLY_AHEAD_OF_BASE" | "BEHIND_BASE";
     }
+  /**
+   * R-TGT-04: `includeBase: true`は基準対象も含める（「攻撃してきた敵単体および隣接する敵」を
+   * 1つの対象集合として1回の攻撃にするため）。省略時は基準を含めない。
+   */
+  | { readonly kind: "ADJACENT_ORTHOGONAL"; readonly includeBase?: true }
   | { readonly kind: "ROW"; readonly row: PositionRow }
   | { readonly kind: "COLUMN"; readonly column: PositionColumn }
   | { readonly kind: "SAME_ROW_AS_BASE" | "SAME_COLUMN_AS_BASE"; readonly includeBase: boolean };
@@ -406,7 +406,7 @@ export interface AreaDefinitionInput {
 const AREA_ALLOWED_KEYS: Record<(typeof AREA_KINDS)[number], readonly string[]> = {
   SINGLE: ["kind"],
   ALL: ["kind"],
-  ADJACENT_ORTHOGONAL: ["kind"],
+  ADJACENT_ORTHOGONAL: ["kind", "includeBase"],
   DIRECTLY_AHEAD_OF_BASE: ["kind"],
   BEHIND_BASE: ["kind"],
   ROW: ["kind", "row"],
@@ -421,10 +421,16 @@ export function createAreaDefinition(input: AreaDefinitionInput, path: string): 
   switch (input.kind) {
     case "SINGLE":
     case "ALL":
-    case "ADJACENT_ORTHOGONAL":
     case "DIRECTLY_AHEAD_OF_BASE":
     case "BEHIND_BASE":
       return { kind: input.kind };
+    case "ADJACENT_ORTHOGONAL": {
+      if (input.includeBase === undefined) {
+        return { kind: input.kind };
+      }
+      assertBoolean(input.includeBase, `${path}.includeBase`);
+      return input.includeBase ? { kind: input.kind, includeBase: true } : { kind: input.kind };
+    }
     case "ROW": {
       const row = requireStringField(input.row, `${path}.row`);
       assertEnumValue(row, POSITION_ROWS, `${path}.row`);
@@ -621,6 +627,17 @@ export function createTargetSelectorDefinition(
     throw new DomainValidationError(
       `${path}.order`,
       'order key "ADJACENT_DIRECTION" requires area "ADJACENT_ORTHOGONAL" (R-TGT-04)',
+    );
+  }
+  // 基準対象自身は上下左右のどの向きにも当たらないため、向き順の中に置き場所がない。
+  if (
+    order.includes("ADJACENT_DIRECTION") &&
+    result.area?.kind === "ADJACENT_ORTHOGONAL" &&
+    result.area.includeBase === true
+  ) {
+    throw new DomainValidationError(
+      `${path}.order`,
+      'order key "ADJACENT_DIRECTION" cannot be combined with area.includeBase (R-TGT-04)',
     );
   }
 
