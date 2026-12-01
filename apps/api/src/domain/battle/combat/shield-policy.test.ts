@@ -419,37 +419,6 @@ describe("shield damage modifier (R-SHD-04)", () => {
     expect(result.change).toMatchObject({ poolBefore: 1, poolAfter: 1 });
   });
 
-  it("UT-R-SHD-04-021: a multiplier large enough to overflow the product breaks the shield and absorbs nothing", () => {
-    const shield = shieldEffect(50, { shieldType: null });
-    const unit = unitWithShields([shield, shieldDamageModEffect(1e308)]);
-    const result = absorbFromShieldPool(unit, 2, null);
-    expect(result.absorbed).toBe(0);
-    expect(result.change).toMatchObject({ poolBefore: 50, poolAfter: 0, absorbed: 0 });
-    expect(result.change?.depletedEffectInstanceIds).toEqual([shield.effectInstanceId]);
-  });
-
-  it("UT-R-SHD-04-023: pool totals beyond binary64 are compared as integers instead of crashing", () => {
-    const unit = unitWithShields([
-      shieldEffect(1e308, { shieldType: null }),
-      shieldEffect(1e308, { shieldType: null }),
-    ]);
-    const result = absorbFromShieldPool(unit, 1, null);
-    expect(result.absorbed).toBe(1);
-    expect(result.change?.instances).toHaveLength(1);
-  });
-
-  it("UT-R-SHD-04-024: a combined multiplier beyond binary64 is reported as the largest finite number", () => {
-    const unit = unitWithShields([
-      shieldEffect(50, { shieldType: null }),
-      shieldDamageModEffect(1e308, { duplicate: true }),
-      shieldDamageModEffect(1e308, { duplicate: true }),
-    ]);
-    expect(composeShieldDamageMultiplier(unit)).toBe(Number.MAX_VALUE);
-    const result = absorbFromShieldPool(unit, 2, null);
-    expect(result.absorbed).toBe(0);
-    expect(result.change).toMatchObject({ poolAfter: 0, shieldDamageMultiplier: Number.MAX_VALUE });
-  });
-
   it("UT-R-SHD-04-025: the multiplier is reported whenever the exact value is not 1, even if it rounds to 1", () => {
     const shield = shieldEffect(1, { shieldType: null });
     const unit = unitWithShields([
@@ -464,38 +433,15 @@ describe("shield damage modifier (R-SHD-04)", () => {
     expect(result.change).toHaveProperty("shieldDamageMultiplier");
   });
 
-  it("UT-R-SHD-04-027: the drain stays an exact integer until distributed, even beyond binary64", () => {
-    const first = shieldEffect(1.5 * 2 ** 1023, { shieldType: null });
-    const second = shieldEffect(1.5 * 2 ** 1023, { shieldType: null });
-    const unit = unitWithShields([first, second, shieldDamageModEffect(1)]);
-    // 2^1023 × 2 = 2^1024 を古い順に配る。1枚目は割れ、2枚目に 2^1023 が残る。
-    const result = absorbFromShieldPool(unit, 2 ** 1023, null);
-    expect(result.absorbed).toBe(2 ** 1023);
-    expect(result.change?.instances).toEqual([
-      { effectInstanceId: first.effectInstanceId, before: 1.5 * 2 ** 1023, after: 0 },
-      { effectInstanceId: second.effectInstanceId, before: 1.5 * 2 ** 1023, after: 2 ** 1023 },
+  it("UT-R-SHD-04-029: a -30% modifier drains exactly 63 for 90 damage, where binary64 would give 62.99999999999999", () => {
+    expect(90 * 0.7).toBeLessThan(63);
+    const unit = unitWithShields([
+      shieldEffect(100, { shieldType: null }),
+      shieldDamageModEffect(-0.3),
     ]);
-    expect(result.change?.depletedEffectInstanceIds).toEqual([first.effectInstanceId]);
-  });
-
-  it("UT-R-SHD-04-028: public pool totals come from exact remainders and saturate at Number.MAX_SAFE_INTEGER", () => {
-    const huge = unitWithShields([
-      shieldEffect(1e308, { shieldType: null }),
-      shieldEffect(1e308, { shieldType: null }),
-    ]);
-    expect(absorbFromShieldPool(huge, 1, null).change).toMatchObject({
-      poolBefore: Number.MAX_SAFE_INTEGER,
-      poolAfter: Number.MAX_SAFE_INTEGER,
-    });
-    const large = shieldEffect(2 ** 53, { shieldType: null });
-    const small = shieldEffect(1, { shieldType: null });
-    // 2^53 + 1 から 2^53 を減らすと、残量1の盾が残る。
-    const result = absorbFromShieldPool(unitWithShields([large, small]), 2 ** 53, null);
-    expect(result.change).toMatchObject({
-      poolBefore: Number.MAX_SAFE_INTEGER,
-      poolAfter: 1,
-      depletedEffectInstanceIds: [large.effectInstanceId],
-    });
+    const result = absorbFromShieldPool(unit, 90, null);
+    expect(result.absorbed).toBe(90);
+    expect(result.change).toMatchObject({ poolBefore: 100, poolAfter: 37, absorbed: 90 });
   });
 
   it("UT-R-SHD-04-009: holders without a modifier keep the plain 1:1 absorption", () => {

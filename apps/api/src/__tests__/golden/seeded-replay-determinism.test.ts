@@ -84,62 +84,58 @@ function unitTotals(
   return units.map((unit) => `${unit.damageDealt}/${unit.damageTaken}/${unit.finalHp}`).sort();
 }
 
-// 本番Catalogで評価と再生を数回ずつ回すため、カバレッジ計測下では既定の5秒を超える。
-const PRODUCTION_REPLAY_TIMEOUT_MS = 30_000;
+// 演習の評価と再生を本番Catalogで回すため、カバレッジ計測下では既定の5秒を超える。
+const EXERCISE_REPLAY_TIMEOUT_MS = 30_000;
 
 describe("seeded replay reproduces evaluated runs on the production catalog", () => {
-  it(
-    "E2E-SEEDDET-003: a normal battle replay matches the evaluated outcome, reason, turn and unit totals for every run",
-    () => {
-      const evaluated = run({
-        mode: "BATTLE_EVALUATION",
-        request: {
-          seed: SEED,
-          cases: [
-            {
-              caseId: "c",
-              allyFormation: ALLY,
-              enemyFormation: ENEMY,
-              turnLimit: 10,
-              runIndices: RUN_INDICES,
-            },
-          ],
-        },
-      });
-      if (evaluated.mode !== "BATTLE_EVALUATION") expect.fail("unexpected mode");
-
-      const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
-        const replayed = run({
-          mode: "BATTLE_SIMULATION",
-          request: {
+  it("E2E-SEEDDET-003: a normal battle replay matches the evaluated outcome, reason, turn and unit totals for every run", () => {
+    const evaluated = run({
+      mode: "BATTLE_EVALUATION",
+      request: {
+        seed: SEED,
+        cases: [
+          {
+            caseId: "c",
             allyFormation: ALLY,
             enemyFormation: ENEMY,
             turnLimit: 10,
-            replay: replayOf(runIndex),
+            runIndices: RUN_INDICES,
           },
-        });
-        if (replayed.mode !== "BATTLE_SIMULATION") expect.fail("unexpected mode");
-        const actual = replayed.result;
-        expect(actual.events.length).toBeGreaterThan(0);
-        expect({
-          outcome: actual.outcome,
-          completionReason: actual.completionReason,
-          completedTurn: actual.completedTurn,
-          units: unitTotals(actual.unitSummaries),
-        }).toEqual({
-          outcome: saved.outcome,
-          completionReason: saved.completionReason,
-          completedTurn: saved.completedTurn,
-          units: unitTotals(saved.units),
-        });
-        return JSON.stringify(unitTotals(saved.units));
-      });
+        ],
+      },
+    });
+    if (evaluated.mode !== "BATTLE_EVALUATION") expect.fail("unexpected mode");
 
-      expect(observed).toHaveLength(RUN_INDICES.length);
-      expect(new Set(observed).size).toBeGreaterThan(1);
-    },
-    PRODUCTION_REPLAY_TIMEOUT_MS,
-  );
+    const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
+      const replayed = run({
+        mode: "BATTLE_SIMULATION",
+        request: {
+          allyFormation: ALLY,
+          enemyFormation: ENEMY,
+          turnLimit: 10,
+          replay: replayOf(runIndex),
+        },
+      });
+      if (replayed.mode !== "BATTLE_SIMULATION") expect.fail("unexpected mode");
+      const actual = replayed.result;
+      expect(actual.events.length).toBeGreaterThan(0);
+      expect({
+        outcome: actual.outcome,
+        completionReason: actual.completionReason,
+        completedTurn: actual.completedTurn,
+        units: unitTotals(actual.unitSummaries),
+      }).toEqual({
+        outcome: saved.outcome,
+        completionReason: saved.completionReason,
+        completedTurn: saved.completedTurn,
+        units: unitTotals(saved.units),
+      });
+      return JSON.stringify(unitTotals(saved.units));
+    });
+
+    expect(observed).toHaveLength(RUN_INDICES.length);
+    expect(new Set(observed).size).toBeGreaterThan(1);
+  });
 
   it(
     "E2E-SEEDDET-004: a tactical exercise replay matches the evaluated score, breaks, reason, turn and unit totals for every run",
@@ -180,47 +176,43 @@ describe("seeded replay reproduces evaluated runs on the production catalog", ()
 
       expect(new Set(observed).size).toBeGreaterThan(1);
     },
-    PRODUCTION_REPLAY_TIMEOUT_MS,
+    EXERCISE_REPLAY_TIMEOUT_MS,
   );
 
-  it(
-    "E2E-SEEDDET-005: a total war replay matches the evaluated outcome, reason, turn, stages, defeated formation counts and unit totals for every run",
-    () => {
-      const formations = { allyFormations: [ALLY, ALLY_RESERVE], enemyFormations: [ENEMY] };
-      const evaluated = run({
-        mode: "TOTAL_WAR_EVALUATION",
-        request: { seed: SEED, cases: [{ caseId: "c", ...formations, runIndices: RUN_INDICES }] },
-      });
-      if (evaluated.mode !== "TOTAL_WAR_EVALUATION") expect.fail("unexpected mode");
+  it("E2E-SEEDDET-005: a total war replay matches the evaluated outcome, reason, turn, stages, defeated formation counts and unit totals for every run", () => {
+    const formations = { allyFormations: [ALLY, ALLY_RESERVE], enemyFormations: [ENEMY] };
+    const evaluated = run({
+      mode: "TOTAL_WAR_EVALUATION",
+      request: { seed: SEED, cases: [{ caseId: "c", ...formations, runIndices: RUN_INDICES }] },
+    });
+    if (evaluated.mode !== "TOTAL_WAR_EVALUATION") expect.fail("unexpected mode");
 
-      const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
-        const replayed = run({
-          mode: "TOTAL_WAR",
-          request: { ...formations, replay: replayOf(runIndex) },
-        });
-        if (replayed.mode !== "TOTAL_WAR") expect.fail("unexpected mode");
-        const actual = replayed.result;
-        expect(actual.events.length).toBeGreaterThan(0);
-        expect({
-          outcome: actual.outcome,
-          completionReason: actual.completionReason,
-          completedTurn: actual.completedTurn,
-          stages: actual.stages,
-          defeatedFormationCounts: actual.defeatedFormationCounts,
-          units: unitTotals(actual.unitSummaries),
-        }).toEqual({
-          outcome: saved.outcome,
-          completionReason: saved.completionReason,
-          completedTurn: saved.completedTurn,
-          stages: saved.stages,
-          defeatedFormationCounts: saved.defeatedFormationCounts,
-          units: unitTotals(saved.units),
-        });
-        return JSON.stringify(unitTotals(saved.units));
+    const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
+      const replayed = run({
+        mode: "TOTAL_WAR",
+        request: { ...formations, replay: replayOf(runIndex) },
       });
+      if (replayed.mode !== "TOTAL_WAR") expect.fail("unexpected mode");
+      const actual = replayed.result;
+      expect(actual.events.length).toBeGreaterThan(0);
+      expect({
+        outcome: actual.outcome,
+        completionReason: actual.completionReason,
+        completedTurn: actual.completedTurn,
+        stages: actual.stages,
+        defeatedFormationCounts: actual.defeatedFormationCounts,
+        units: unitTotals(actual.unitSummaries),
+      }).toEqual({
+        outcome: saved.outcome,
+        completionReason: saved.completionReason,
+        completedTurn: saved.completedTurn,
+        stages: saved.stages,
+        defeatedFormationCounts: saved.defeatedFormationCounts,
+        units: unitTotals(saved.units),
+      });
+      return JSON.stringify(unitTotals(saved.units));
+    });
 
-      expect(new Set(observed).size).toBeGreaterThan(1);
-    },
-    PRODUCTION_REPLAY_TIMEOUT_MS,
-  );
+    expect(new Set(observed).size).toBeGreaterThan(1);
+  });
 });

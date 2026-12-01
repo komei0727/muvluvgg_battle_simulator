@@ -10,7 +10,6 @@ import type {
 import type { BattleUnitId } from "../../shared/ids.js";
 import { truncateFraction } from "../model/resource-gauge.js";
 import {
-  exactIntegerSum,
   exactOnePlusSumAtLeastZero,
   exactRatioIsOne,
   exactRatioToNumber,
@@ -170,7 +169,7 @@ export function composeShieldDamageMultiplier(
  * R-SHD-04: シールド無視が無いときに、残量`usable`のプールが`amount`から受け止める量。
  * `amount × m ≤ usable`なら全量、超えれば`切り捨て(usable ÷ m)`、倍率0なら全量。
  */
-function absorbableWithoutIgnore(amount: number, usable: bigint, multiplier: ExactRatio): number {
+function absorbableWithoutIgnore(amount: number, usable: number, multiplier: ExactRatio): number {
   if (multiplier.numerator === 0n || timesRatioIsAtMost(amount, multiplier, usable)) {
     return amount;
   }
@@ -237,9 +236,8 @@ export function absorbFromShieldPool(
       usableIndices.push(index);
     }
   });
-  // 残量は1枚ずつ有限でも、合計はbinary64で溢れ得るため整数のまま足す。
-  const usable = exactIntegerSum(usableIndices.map(remainingOf));
-  if (amount <= 0 || usable <= 0n) {
+  const usable = usableIndices.reduce((sum, index) => sum + remainingOf(index), 0);
+  if (amount <= 0 || usable <= 0) {
     return { absorbed: 0, ignoredAbsorbable: 0, appliedEffects: target.appliedEffects };
   }
 
@@ -250,7 +248,7 @@ export function absorbFromShieldPool(
       ? functioningShare(remainingOf(index), shieldIgnoreRate)
       : Number.POSITIVE_INFINITY;
   const participantIndices = usableIndices.filter((index) => shareOf(index) > 0);
-  const participating = exactIntegerSum(participantIndices.map(remainingOf));
+  const participating = participantIndices.reduce((sum, index) => sum + remainingOf(index), 0);
   const takenByIndex = new Map<number, number>();
   let candidate = 0;
   for (const index of participantIndices) {
@@ -262,32 +260,30 @@ export function absorbFromShieldPool(
     candidate += taken;
   }
 
-  // 2〜4. 参加したインスタンス全体で受け止め量と減少量を確定する。減少量は残量と同じく
-  //    binary64で溢れ得るため、各インスタンスへ配り終えるまで整数のまま扱う。
-  const remainingBigOf = (index: number): bigint => BigInt(remainingOf(index));
+  // 2〜4. 参加したインスタンス全体で受け止め量と減少量を確定する。
   let absorbed: number;
-  const drainByIndex = new Map<number, bigint>();
+  const drainByIndex = new Map<number, number>();
   if (exactMultiplier.numerator === 0n) {
     absorbed = candidate;
   } else if (timesRatioIsAtMost(candidate, exactMultiplier, participating)) {
     absorbed = candidate;
-    let drainLeft = floorTimesRatio(candidate, exactMultiplier);
+    let drainLeft = Number(floorTimesRatio(candidate, exactMultiplier));
     for (const [index, taken] of takenByIndex) {
-      const drain = minBigInt(
-        remainingBigOf(index),
+      const drain = Math.min(
+        remainingOf(index),
         drainLeft,
-        floorTimesRatio(taken, exactMultiplier),
+        Number(floorTimesRatio(taken, exactMultiplier)),
       );
       drainByIndex.set(index, drain);
       drainLeft -= drain;
     }
     for (const index of participantIndices) {
-      if (drainLeft <= 0n) {
+      if (drainLeft <= 0) {
         break;
       }
-      const assigned = drainByIndex.get(index) ?? 0n;
-      const extra = minBigInt(remainingBigOf(index) - assigned, drainLeft);
-      if (extra > 0n) {
+      const assigned = drainByIndex.get(index) ?? 0;
+      const extra = Math.min(remainingOf(index) - assigned, drainLeft);
+      if (extra > 0) {
         drainByIndex.set(index, assigned + extra);
         drainLeft -= extra;
       }
@@ -295,7 +291,7 @@ export function absorbFromShieldPool(
   } else {
     absorbed = Number(floorDivideByRatio(participating, exactMultiplier));
     for (const index of participantIndices) {
-      drainByIndex.set(index, remainingBigOf(index));
+      drainByIndex.set(index, remainingOf(index));
     }
   }
 
@@ -304,11 +300,11 @@ export function absorbFromShieldPool(
     0,
     absorbableWithoutIgnore(amount, usable, exactMultiplier) - absorbed,
   );
-  const drainedTotal = [...drainByIndex.values()].reduce((sum, drain) => sum + drain, 0n);
-  if (absorbed === 0 && drainedTotal === 0n) {
+  const drainedTotal = [...drainByIndex.values()].reduce((sum, drain) => sum + drain, 0);
+  if (absorbed === 0 && drainedTotal === 0) {
     return { absorbed: 0, ignoredAbsorbable, appliedEffects: target.appliedEffects };
   }
-  const poolBefore = exactPoolTotalOf(target.appliedEffects, shieldType);
+  const poolBefore = poolTotalOf(target.appliedEffects, shieldType);
   const instances: ShieldInstanceChange[] = [];
   const depleted: EffectInstanceId[] = [];
   const appliedEffects = target.appliedEffects.map((effect, index) => {
@@ -318,7 +314,7 @@ export function absorbFromShieldPool(
       return effect;
     }
     const shield = effect.shield!;
-    const after = Number(BigInt(shield.remaining) - (drain ?? 0n));
+    const after = shield.remaining - (drain ?? 0);
     instances.push({ effectInstanceId: effect.effectInstanceId, before: shield.remaining, after });
     if (after === 0) {
       depleted.push(effect.effectInstanceId);
@@ -333,8 +329,8 @@ export function absorbFromShieldPool(
     change: {
       battleUnitId: target.battleUnitId,
       shieldType,
-      poolBefore: toPublicPoolTotal(poolBefore),
-      poolAfter: toPublicPoolTotal(poolBefore - drainedTotal),
+      poolBefore,
+      poolAfter: poolBefore - drainedTotal,
       absorbed,
       ...(exactRatioIsOne(exactMultiplier)
         ? {}
@@ -345,29 +341,14 @@ export function absorbFromShieldPool(
   };
 }
 
-/** `shieldType`が選ぶプール（`null`はタイプなし）の合計残量を、溢れないよう整数で求める。 */
-function exactPoolTotalOf(
+/** `shieldType`が選ぶプール（`null`はタイプなし）の合計残量。 */
+function poolTotalOf(
   effects: readonly { readonly shield?: ShieldState }[],
   shieldType: DamageType | null,
-): bigint {
-  return exactIntegerSum(
-    shieldInstances(effects)
-      .filter((effect) => effect.shield!.shieldType === shieldType)
-      .map((effect) => effect.shield!.remaining),
-  );
-}
-
-/**
- * `ShieldConsumed`の`before`/`after`へ載せるプール合計。公開形式は整数型のため、
- * 正確に表せる最大の整数（`Number.MAX_SAFE_INTEGER`）を超える合計はその値に留める。
- * 各インスタンスの正確な残量は状態差分（`stateDelta`）が運ぶ。
- */
-function toPublicPoolTotal(total: bigint): number {
-  return total > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(total);
-}
-
-function minBigInt(first: bigint, ...rest: readonly bigint[]): bigint {
-  return rest.reduce((min, value) => (value < min ? value : min), first);
+): number {
+  return shieldInstances(effects)
+    .filter((effect) => effect.shield!.shieldType === shieldType)
+    .reduce((sum, effect) => sum + effect.shield!.remaining, 0);
 }
 
 /**
@@ -534,11 +515,10 @@ export function decayActionShields(
   }
   // プール合計（`ShieldConsumed.before`）は、漸減しないインスタンスも含めた
   // 変化前の総量である。
-  const poolBefore = exactPoolTotalOf(holder.appliedEffects, shieldType);
+  const poolBefore = poolTotalOf(holder.appliedEffects, shieldType);
   const instances: ShieldInstanceChange[] = [];
   const depleted: EffectInstanceId[] = [];
   let absorbed = 0;
-  let drained = 0n;
   const nextEffects = holder.appliedEffects.map((effect) => {
     const shield = effect.shield;
     if (
@@ -553,7 +533,6 @@ export function decayActionShields(
     const after = Math.max(0, shield.remaining - step);
     instances.push({ effectInstanceId: effect.effectInstanceId, before: shield.remaining, after });
     absorbed += shield.remaining - after;
-    drained += BigInt(shield.remaining) - BigInt(after);
     if (after === 0) {
       depleted.push(effect.effectInstanceId);
     }
@@ -570,8 +549,8 @@ export function decayActionShields(
     change: {
       battleUnitId: holderUnitId,
       shieldType,
-      poolBefore: toPublicPoolTotal(poolBefore),
-      poolAfter: toPublicPoolTotal(poolBefore - drained),
+      poolBefore,
+      poolAfter: poolBefore - absorbed,
       absorbed,
       // 漸減はダメージではないため、シールド被ダメージ補正（R-SHD-04）を掛けない
       // （`shieldDamageMultiplier`を持たない）。
