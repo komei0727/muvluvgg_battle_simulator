@@ -191,6 +191,8 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_CHIYURU_SKYWING_TEX",
         // 戦術演習敵ユニット追加: 【ととのう頑張り屋】エレーナ・パステルコワ
         "UNIT_ELENA_SAUNA_TEX",
+        // 戦術演習敵ユニット追加: 【心弾む運営委員】フィー・ドレーゼ
+        "UNIT_FEE_ORGANIZER_TEX",
       ].sort(),
     );
   });

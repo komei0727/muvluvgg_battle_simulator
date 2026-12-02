@@ -716,7 +716,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `2026-12-01.3` は新しい戦術演習敵 `UNIT_ELENA_SAUNA_TEX`（【ととのう頑張り屋】
     // エレーナ・パステルコワ）の新規投入。開催中をこの1件にし、既存の開催中3件
     // （`UNIT_FLUTE_VAMPIRE_TEX`・`UNIT_MERU_BESIDE_TEX`・`UNIT_CHIYURU_SKYWING_TEX`）を開催終了にした。
-    expect(catalog.catalogRevision).toBe("2026-12-01.3");
+    // `2026-12-02.1` は新しい戦術演習敵 `UNIT_FEE_ORGANIZER_TEX`（【心弾む運営委員】
+    // フィー・ドレーゼ）の新規投入。`UNIT_ELENA_SAUNA_TEX` と並んで開催中にした。
+    expect(catalog.catalogRevision).toBe("2026-12-02.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {
