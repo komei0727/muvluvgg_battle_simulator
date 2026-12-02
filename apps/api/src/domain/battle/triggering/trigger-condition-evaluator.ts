@@ -107,6 +107,14 @@ export interface RuntimeCounterLookupContext {
    * 読み続ける。
    */
   readonly runtimeCounterOwner?: BattleUnit;
+  /**
+   * `DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`だけが`getUnit`の代わりに読む、契機イベント
+   * 発行時点のユニット参照。R-PS-04の発動直前再確認が候補検出時点の盤面を渡す。
+   * どちらも「そのイベントで最大HPの何割を受けた／跨いだ」というイベント時点の事実であり、
+   * 検出から発動までの間に最大HPが変わる（R-TEX-04のブレイク強化など）と、最新の最大HPで
+   * 割り直した比率では成立済みの事実が取り消されてしまう。
+   */
+  readonly eventTimeGetUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
   readonly skillDefinitionId?: SkillDefinitionId;
   readonly effectCounters?: RuntimeCounterMap;
   readonly getUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
@@ -341,7 +349,7 @@ export function evaluateTriggerCondition(
       if (typeof damage !== "number") {
         return false;
       }
-      const { getUnit } = context;
+      const getUnit = context.eventTimeGetUnit ?? context.getUnit;
       return (event.targetUnitIds ?? []).some((id) => {
         const target = getUnit(id);
         if (target === undefined) {
@@ -370,7 +378,7 @@ export function evaluateTriggerCondition(
       if (typeof hpBefore !== "number" || typeof hpAfter !== "number") {
         return false;
       }
-      const { getUnit } = context;
+      const getUnit = context.eventTimeGetUnit ?? context.getUnit;
       return (event.targetUnitIds ?? []).some((id) => {
         const target = getUnit(id);
         if (target === undefined) {

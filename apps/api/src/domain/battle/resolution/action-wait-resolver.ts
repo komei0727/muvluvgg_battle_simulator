@@ -216,7 +216,10 @@ export function resolveWait(
       continuousDamage: {
         effectActions: definitions.effectActions,
         // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        ...(exercise !== undefined ? { exercise } : {}),
+        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
+        ...(exercise !== undefined
+          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
+          : {}),
         expireDepletedAbsorbers: (
           targetUnitId: BattleUnitId,
           depletedEffectInstanceIds: readonly EffectInstanceId[],

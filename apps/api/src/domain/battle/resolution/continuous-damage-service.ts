@@ -1,4 +1,10 @@
-import { isDefeated, requireUnit, type BattleUnit } from "../model/battle-unit.js";
+import {
+  isDefeated,
+  markBreakPending,
+  requireUnit,
+  type BattleUnit,
+} from "../model/battle-unit.js";
+import type { PassiveActivationDeferral } from "./resolution-result.js";
 import {
   CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY,
   effectKindKeyOf,
@@ -85,6 +91,13 @@ export interface ContinuousDamageEventContext {
    * 通常戦闘であり、計上もイベント発行も行わない。
    */
   readonly exercise?: ExerciseRuntime;
+  /**
+   * R-TEX-03 #5: 演習の敵がこの継続ダメージでHP0へ到達した場合に、到達イベントと
+   * ブレイク解決のイベントの候補をブレイク復活の後に発動させるための保留区間。
+   * 呼び出し側（`PassiveActivationRuntime`を持つ行動解決）が注入する。未指定なら
+   * 候補は従来どおり各イベントの通知時点で解決する。
+   */
+  readonly passiveActivationDeferral?: PassiveActivationDeferral;
   /**
    * R-SHD-01第3項（DMG-004、Issue #194）／R-SUB-01（DMG-005、Issue #190）:
    * 残量が0になったシールドインスタンス、または耐久力が0になったサブユニット
@@ -542,17 +555,26 @@ export function applyOneContinuousDamage(
       // （`continuous-heal-service.ts`）は常に`onFactEvent`を渡すため、この関数を
       // generatorにせずとも順序が保てる — 渡さない呼び出し側を足す場合は、
       // `resource-modification-service.ts`と同じくstepを駆動側へ返す形へ変える必要がある。
+      // R-TEX-03 #2・#5: 効果処理の外で到達したブレイクでも、効果処理の内側で到達した
+      // ブレイク（R-TEX-06 #6）と同じく、到達イベント（`ContinuousDamageApplied`）と
+      // ブレイク解決のイベントの候補はブレイク復活の後に発動させる。到達イベントの通知
+      // より前に保留の印を立てるのは、HP0の敵自身の候補（「HPがX%以下になった際」の
+      // PS）を戦闘不能として取りこぼさないためである（R-TEX-06 #4.3と同じ要求）。
+      const deferral = context.passiveActivationDeferral;
+      if (deferral !== undefined) {
+        working = working.map((unit) =>
+          unit.battleUnitId === holder.battleUnitId ? markBreakPending(unit) : unit,
+        );
+        deferral.begin();
+      }
       notify(factEventsStart);
       // R-TEX-03 #5: 解決位置の判断は`deferOrResolveBreakSteps`へ委ねる。ここへ来る
       // tickはR-DOT-01により保持者自身の`ActionStarted`が契機であり、効果処理フェーズの
       // 外にあるため常に即時解決になる。
       //
       // 他の到達検出経路（`damage-hit-point-application.ts`／
-      // `resource-modification-service.ts`）が持つ「イベント発行前に保留の印を立てる」
-      // 先回り（`markBreakPendingIfDeferred`）を、この経路は持たない — 上の
-      // `defeated`計算も`notify`も印の無い状態で行われる。保留窓が開かない経路では
-      // 塞ぐべき観測窓が存在しないためであり、仮にこの経路が効果処理フェーズの内側から
-      // 呼ばれるようになったら、その先回りも併せて必要になる。
+      // `resource-modification-service.ts`）と異なり、payloadの`defeated`は印の無い
+      // 状態で計算する。印は上で通知の直前に立てる。
       const steps = deferOrResolveBreakSteps(
         { ...context, exercise },
         working,
@@ -577,6 +599,9 @@ export function applyOneContinuousDamage(
         step = steps.next(stepUnits);
       }
       working = step.value.units;
+      if (deferral !== undefined) {
+        return deferral.drain(step.value.lastEventId, working);
+      }
       return { units: working, lastEventId: step.value.lastEventId };
     }
     const defeated = context.recorder.record({

@@ -146,7 +146,13 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
             ...(triggerSkillUse !== undefined ? { triggerSkillUse } : {}),
           }))
       ) {
-        candidates.push({ unit: owner, skillDefinition: skill, trigger, definitionIndex });
+        candidates.push({
+          unit: owner,
+          skillDefinition: skill,
+          trigger,
+          definitionIndex,
+          detectionGetUnit: (id) => unitsById.get(id),
+        });
       }
     });
   }

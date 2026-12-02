@@ -27,6 +27,8 @@ import {
   type EffectSequencePlan,
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
+import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
+import { isActivationConditionMet } from "../action/action-selection-policy.js";
 import {
   decrementSkillUseEffectDurations,
   reapplySkillUseDurationDecrement,
@@ -43,6 +45,7 @@ import type {
   DomainEventId,
   EffectInstanceId,
   ResolutionScopeId,
+  SkillUseId,
 } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { TargetBindingDefinition } from "../../catalog/definitions/effect-sequence.js";
@@ -226,7 +229,10 @@ export function resolveSkillUse(
       continuousDamage: {
         effectActions: definitions.effectActions,
         // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        ...(exercise !== undefined ? { exercise } : {}),
+        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
+        ...(exercise !== undefined
+          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
+          : {}),
         expireDepletedAbsorbers: (
           targetUnitId: BattleUnitId,
           depletedEffectInstanceIds: readonly EffectInstanceId[],
@@ -369,6 +375,37 @@ export function resolveSkillUse(
     },
   });
   working = passiveRuntime.onFactEvent(skillUseStarting, working).units;
+
+  // EXECUTING #3（`06_戦闘状態遷移.md`）: 選択後の行動開始時処理（継続ダメージ・ブレイク復活を
+  // 含む）とスキル使用前のPS連鎖で発動条件が崩れた場合は、クールタイムを設定せずに中断する。
+  // 選択時点の判定だけで進めると、発動条件で封じたはずのスキルが本体まで実行される。
+  const activationConditionUnmet = !isActivationConditionMet(
+    skill,
+    requireUnit(working, actorUnitId),
+    working,
+    definitions.unitDefinitions,
+    evaluateActivationCondition,
+  );
+  if (activationConditionUnmet) {
+    return interruptBeforeSkillUseStarted(
+      {
+        actorUnitId,
+        skill,
+        effectiveActionType,
+        recorder,
+        turnNumber,
+        cycleNumber,
+        actionId,
+        skillUseId,
+        actionScope,
+        rootEventId: actionStarted.eventId,
+        definitions,
+        targetUnitIds,
+      },
+      passiveRuntime,
+      recorder.getEvents().at(-1)?.eventId ?? skillUseStarting.eventId,
+    );
+  }
 
   // R-SKL-04 #4: 使用したスキルへクールタイムを設定し、現在の行動IDを設定
   // スコープとして記録する（SkillUseStarting発行後、SkillUseStarted発行前）。
@@ -720,4 +757,74 @@ export function resolveSkillUse(
   );
 
   return finalizeAction(passiveRuntime, completion, actionScope, actionStarted.eventId);
+}
+
+interface PreStartInterruptionContext {
+  readonly actorUnitId: BattleUnitId;
+  readonly skill: SkillDefinition;
+  readonly effectiveActionType: "AS" | "EX";
+  readonly recorder: EventRecorder;
+  readonly turnNumber: number;
+  readonly cycleNumber: number;
+  readonly actionId: ActionId;
+  readonly skillUseId: SkillUseId;
+  readonly actionScope: ResolutionScopeId;
+  readonly rootEventId: DomainEventId;
+  readonly definitions: BattleDefinitions;
+  readonly targetUnitIds: readonly BattleUnitId[];
+}
+
+/**
+ * `SkillUseStarted` より前の中断。クールタイム設定・効果処理を行わず、どの効果も
+ * 未開始のため解決済み・未解決とも0になる。完了イベントとしては `SkillUseInterrupted`
+ * を発行し、完了契機のPSや `SKILL_USE` 単位の期間減算を走らせない。
+ */
+function interruptBeforeSkillUseStarted(
+  context: PreStartInterruptionContext,
+  passiveRuntime: PassiveActivationRuntime,
+  parentEventId: DomainEventId,
+): ActionResolutionResult {
+  const { recorder, actorUnitId, skill } = context;
+  // スキル使用前のPS連鎖の結果は`passiveRuntime`へ同期済みのため、その状態から続ける。
+  let working = passiveRuntime.finalizeEffectSequenceResolution(context.skillUseId);
+  const skillUseInterrupted = recorder.record({
+    eventType: "SkillUseInterrupted",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    actionId: context.actionId,
+    skillUseId: context.skillUseId,
+    resolutionScopeId: context.actionScope,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    sourceUnitId: actorUnitId,
+    targetUnitIds: context.targetUnitIds,
+    payload: {
+      actorUnitId,
+      skillDefinitionId: skill.skillDefinitionId,
+      reason: "ACTIVATION_CONDITION_UNMET",
+      resolvedEffectCount: 0,
+      unresolvedEffectCount: 0,
+    },
+  });
+  working = passiveRuntime.onFactEvent(skillUseInterrupted, working).units;
+
+  const completion = recordActionCompletion(
+    recorder,
+    {
+      actionId: context.actionId,
+      resolutionScopeId: context.actionScope,
+      rootEventId: context.rootEventId,
+      turnNumber: context.turnNumber,
+      cycleNumber: context.cycleNumber,
+      actorUnitId,
+      effectActions: context.definitions.effectActions,
+      onFactEventForPassiveChain: (event, unitsForChain) =>
+        passiveRuntime.onFactEvent(event, unitsForChain).units,
+    },
+    context.effectiveActionType,
+    skillUseInterrupted.eventId,
+    working,
+  );
+  return finalizeAction(passiveRuntime, completion, context.actionScope, context.rootEventId);
 }

@@ -1159,11 +1159,12 @@ export interface BattleDomainEventPayloadMap {
     readonly reason: "OWNER_DEFEATED";
     readonly unresolvedEffectCount: number;
   };
-  /** R-SKL-01: AS/EX使用者が解決中に戦闘不能になり中断した時。`unresolvedEffectCount`の契約は`PassiveInterrupted`と同じ（Issue #217設計方針B/C）。 */
+  /** R-SKL-01: AS/EX使用者が解決中に戦闘不能になり、または開始前提が崩れて中断した時。`unresolvedEffectCount`の契約は`PassiveInterrupted`と同じ（Issue #217設計方針B/C）。 */
   readonly SkillUseInterrupted: {
     readonly actorUnitId: BattleUnitId;
     readonly skillDefinitionId: SkillDefinitionId;
-    readonly reason: "ACTOR_DEFEATED";
+    /** `ACTIVATION_CONDITION_UNMET`: スキル使用前のPS連鎖までに発動条件が崩れた（EXECUTING #3）。 */
+    readonly reason: "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
     readonly resolvedEffectCount: number;
     readonly unresolvedEffectCount: number;
   };

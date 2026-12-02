@@ -9352,7 +9352,7 @@
                                   },
                                   "reason": {
                                     "type": "string",
-                                    "enum": ["ACTOR_DEFEATED"]
+                                    "enum": ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]
                                   },
                                   "resolvedEffectCount": {
                                     "type": "integer",
@@ -22530,7 +22530,7 @@
                                   },
                                   "reason": {
                                     "type": "string",
-                                    "enum": ["ACTOR_DEFEATED"]
+                                    "enum": ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]
                                   },
                                   "resolvedEffectCount": {
                                     "type": "integer",
@@ -36636,7 +36636,7 @@
                                   },
                                   "reason": {
                                     "type": "string",
-                                    "enum": ["ACTOR_DEFEATED"]
+                                    "enum": ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]
                                   },
                                   "resolvedEffectCount": {
                                     "type": "integer",

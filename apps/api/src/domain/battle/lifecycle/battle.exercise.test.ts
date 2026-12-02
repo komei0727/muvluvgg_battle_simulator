@@ -1565,11 +1565,11 @@ describe("break resolution notifies the defeat trigger before the removal on eve
   }
 
   /**
-   * スキル効果処理の**外**（ターン境界の継続ダメージ等）でブレイクが起きた経路。
-   * R-ATM-01の保留は効果処理中のイベントだけが対象のため、撃破トリガーは従来どおり
-   * 即時に発動し、その付与は復活時の解除（R-TEX-05 #2）で消える。
+   * 行動開始時の継続ダメージでブレイクが起きた経路。ブレイク自体は効果処理フェーズの外に
+   * あるため到達した時点で解決するが、到達イベントとブレイク解決のイベントの候補は検出だけ
+   * して、ブレイク復活の後に発動する（R-TEX-03 #2）。撃破トリガーの付与は解除を免れて残る。
    */
-  function expectDefeatTriggerRanBeforeRemoval(
+  function expectDefeatTriggerRanAfterRevival(
     run: ReturnType<typeof exerciseBattleWith>,
     /** HP0へ到達させたイベント。保留先が無いため、その直後に解決が始まる。 */
     causeEventType: BattleDomainEvent["eventType"],
@@ -1586,21 +1586,23 @@ describe("break resolution notifies the defeat trigger before the removal on eve
     expect(types.slice(causeIndex + 1, types.indexOf("UnitBroken"))).toEqual([
       "ExerciseScoreAccumulated",
     ]);
-    expect(
-      events
-        .filter((event) => event.eventType === "PassiveActivated")
-        .map((event) => (event.payload as { skillDefinitionId: string }).skillDefinitionId),
-    ).toContain("SKL_ON_DEFEAT_BUFF");
+    const activated = events.findIndex(
+      (event) =>
+        event.eventType === "PassiveActivated" &&
+        (event.payload as { skillDefinitionId?: string }).skillDefinitionId ===
+          "SKL_ON_DEFEAT_BUFF",
+    );
+    expect(activated).toBeGreaterThan(types.indexOf("UnitRevived"));
     const buffApplied = events.findIndex(
       (event) =>
         event.eventType === "EffectApplied" &&
         (event.payload as { effectActionDefinitionId?: string }).effectActionDefinitionId ===
           ON_DEFEAT_BUFF,
     );
-    expect(buffApplied).toBeGreaterThanOrEqual(0);
-    const lastRemoval = types.lastIndexOf("EffectRemoved");
-    expect(lastRemoval).toBeGreaterThan(buffApplied);
-    expect(run.afterTurn.enemyUnits[0]!.appliedEffects).toEqual([]);
+    expect(buffApplied).toBeGreaterThan(types.lastIndexOf("EffectRemoved"));
+    expect(
+      run.afterTurn.enemyUnits[0]!.appliedEffects.map((effect) => effect.effectActionDefinitionId),
+    ).toEqual([ON_DEFEAT_BUFF]);
   }
 
   it("UT-R-TEX-03-012 [R-TEX-03, R-TEX-06] (MODIFY_RESOURCE path): a PS-driven MODIFY_RESOURCE(HP) break detects the defeat trigger on UnitBroken and activates it after the effect processing (R-ATM-01)", () => {
@@ -1781,7 +1783,7 @@ describe("break resolution notifies the defeat trigger before the removal on eve
     );
   });
 
-  it("UT-R-TEX-03-014 (continuous damage path): a lethal continuous damage tick runs the defeat trigger before the removal", () => {
+  it("UT-R-TEX-03-014 [R-TEX-03] (continuous damage path): a lethal continuous damage tick resolves the break on the spot and activates the defeat trigger after the revival", () => {
     const dotActionId = createEffectActionDefinitionId("ACT_LETHAL_DOT");
     const dotDefinition: EffectActionDefinition = {
       effectActionDefinitionId: dotActionId,
@@ -1850,10 +1852,9 @@ describe("break resolution notifies the defeat trigger before the removal on eve
       burningEnemy,
     );
 
-    // 継続ダメージのtickはスキル効果処理の外（ターン境界）で起きるため、撃破
-    // トリガーは従来どおり即時に発動し、その付与は復活の解除で消える（R-ATM-01の
-    // 保留対象外）。
-    expectDefeatTriggerRanBeforeRemoval(run, "ContinuousDamageApplied");
+    // 継続ダメージのtickは効果処理の外（行動開始時）で起きるためブレイクは即時に解決するが、
+    // 撃破トリガーは復活の後に発動し、その付与は解除されずに残る（R-TEX-03 #2）。
+    expectDefeatTriggerRanAfterRevival(run, "ContinuousDamageApplied");
     expect(run.afterTurn.exercise?.breakCount).toBeGreaterThan(0);
   });
 

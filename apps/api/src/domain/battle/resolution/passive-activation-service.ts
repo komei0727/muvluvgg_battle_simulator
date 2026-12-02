@@ -43,7 +43,7 @@ import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
-import type { ResolutionResult } from "./resolution-result.js";
+import type { PassiveActivationDeferral, ResolutionResult } from "./resolution-result.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
   ActionId,
@@ -375,6 +375,22 @@ export class PassiveActivationRuntime {
     // である — 解決は完了イベントの**発行前**であり、保留キューの排出（後段フェーズ、
     // 完了イベントの発行後）より早いためである（R-TEX-06 #5）。
     this.breakDeferral?.beginEffectProcessing();
+  }
+
+  /**
+   * R-TEX-03 #5: 効果処理フェーズの外でHP0へ到達したブレイク（行動開始時の継続ダメージ）
+   * 用の、発動だけの保留フレーム。到達イベントとブレイク解決が発行するイベントの候補を
+   * 保留キューへ積み、ブレイク復活の後に`drainEffectProcessingPhase`で発動させる —
+   * 効果処理の内側で到達したブレイク（R-TEX-06 #6）と同じ順序にそろえるためである。
+   * ブレイク自体は保留しない（`breakDeferral`を開かない）ため、到達時点で解決する。
+   */
+  activationDeferralForBreak(): PassiveActivationDeferral {
+    return {
+      begin: () => {
+        this.pendingEffectProcessingFrames.push([]);
+      },
+      drain: (cursor, units) => this.drainEffectProcessingPhase(cursor, units),
+    };
   }
 
   /** R-TEX-03 #5の保留先。演習でなければ保留窓そのものが存在しない。 */

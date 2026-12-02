@@ -160,6 +160,9 @@ export function fireContinuousHealsOnActionStart(
           ...(context.continuousDamage.exercise !== undefined
             ? { exercise: context.continuousDamage.exercise }
             : {}),
+          ...(context.continuousDamage.passiveActivationDeferral !== undefined
+            ? { passiveActivationDeferral: context.continuousDamage.passiveActivationDeferral }
+            : {}),
         },
         lastEventId,
         onFactEvent,

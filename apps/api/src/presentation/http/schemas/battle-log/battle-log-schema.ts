@@ -1704,7 +1704,7 @@ const skillUseInterruptedDetailsSchema = {
   properties: {
     actorUnitId: { type: "string" },
     skillDefinitionId: { type: "string" },
-    reason: { type: "string", enum: ["ACTOR_DEFEATED"] },
+    reason: { type: "string", enum: ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"] },
     resolvedEffectCount: { type: "integer", minimum: 0 },
     unresolvedEffectCount: {
       type: "integer",

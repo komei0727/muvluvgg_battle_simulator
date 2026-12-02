@@ -12,3 +12,14 @@ export interface ResolutionResult {
   readonly units: readonly BattleUnit[];
   readonly lastEventId: DomainEventId;
 }
+
+/**
+ * PS/Memoryの発動だけを保留する区間（`PassiveActivationRuntime.activationDeferralForBreak`）。
+ * `begin`以降に届いたFACTイベントの候補は検出だけ行って保留キューへ積み、`drain`で
+ * イベント発生順に発動する。継続ダメージのように`PassiveActivationRuntime`へ直接
+ * 依存しない経路が、呼び出し側から注入されて使う。
+ */
+export interface PassiveActivationDeferral {
+  begin(): void;
+  drain(cursor: DomainEventId, units: readonly BattleUnit[]): ResolutionResult;
+}
