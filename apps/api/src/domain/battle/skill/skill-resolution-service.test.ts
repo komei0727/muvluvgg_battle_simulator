@@ -3,6 +3,7 @@ import {
   collectAttackRedirectSteps,
   collectPreAttackObservations,
   containsAttack,
+  resolveActionStepApplications,
   flattenEffectSequencePlan,
   resolveChargeReleaseOrder,
   resolveSkillOrder,
@@ -2180,6 +2181,50 @@ describe("containsAttack (R-ATM-02 攻撃を含むスキル)", () => {
       expect(repeatedChoice(2).collected.size).toBe(0);
       const once = repeatedChoice(1);
       expect([...once.collected]).toEqual([once.support]);
+    });
+
+    it("UT-R-INT-02-037: a hit-conditioned action keeps the original target while its sibling action is redirected", () => {
+      const attacker = unit("ally:attacker", "ALLY", { column: "LEFT", row: "FRONT" });
+      const original = unit("enemy:original", "ENEMY", { column: "LEFT", row: "FRONT" });
+      const destination = unit("enemy:destination", "ENEMY", { column: "CENTER", row: "FRONT" });
+      const step = {
+        ...actionStep(enemy, buff.effectActionDefinitionId),
+        actions: [
+          {
+            effectActionDefinitionId: buff.effectActionDefinitionId,
+            hitCondition: { scope: "TRIGGER_SKILL_USE" as const },
+          },
+          { effectActionDefinitionId: buff.effectActionDefinitionId },
+        ],
+      };
+      const origin = {
+        originalTargetUnitId: original.battleUnitId,
+        effectInstanceId: createEffectInstanceId("ei-redirect"),
+        causeEffectActionDefinitionId: createEffectActionDefinitionId("ACT_REDIRECT"),
+      };
+      const applications = resolveActionStepApplications(
+        step,
+        new Map([[TGT_ENEMY, { units: [original], includeDefeated: false }]]),
+        attacker,
+        [attacker, original, destination],
+        effectActions,
+        undefined,
+        undefined,
+        undefined,
+        (target) =>
+          target.battleUnitId === original.battleUnitId ? { destination, origin } : undefined,
+      );
+
+      // 命中条件付きは元の対象で命中を判定するため置き換えず、命中条件の無い効果だけを向け直す。
+      expect(
+        applications.map((application) => ({
+          target: application.targetUnitId,
+          redirected: application.attackRedirectedFrom !== undefined,
+        })),
+      ).toEqual([
+        { target: "enemy:original", redirected: false },
+        { target: "enemy:destination", redirected: true },
+      ]);
     });
   });
 });

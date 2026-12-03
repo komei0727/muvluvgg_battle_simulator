@@ -188,6 +188,12 @@ function attackRedirectResolverFor(
     if (target.side === actor.side) {
       return undefined;
     }
+    // 束縛の後（攻撃前PS等）で元の対象が戦闘不能になっていれば向け直さない。束縛が持つのは
+    // 束縛時点のスナップショットのため最新状態で確かめ、元の対象への適用として戦闘不能者の
+    // 規則（R-ACTN-01 #2・R-TGT-10。明示指定が無ければスキップ）に従わせる。
+    if (isDefeated(requireUnit(box.units, target.battleUnitId))) {
+      return undefined;
+    }
     const units = new Map(box.units.map((unit) => [unit.battleUnitId, unit]));
     const selection = selectTargetRedirect(actor, target.battleUnitId, "DAMAGE", units);
     if (selection === undefined) {

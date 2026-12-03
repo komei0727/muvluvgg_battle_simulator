@@ -513,15 +513,30 @@ export function resolveActionStepApplications(
   // R-SKL-02: 対象は束縛順に処理する。
   for (const original of resolvedTargets) {
     const redirect = attackRedirect?.(original);
-    const target = redirect?.destination ?? original;
-    const passesTargetCondition = perTargetFilter === undefined || perTargetFilter(target);
+    const passesCache = new Map<BattleUnit, boolean>();
+    const passes = (unit: BattleUnit): boolean => {
+      if (perTargetFilter === undefined) {
+        return true;
+      }
+      let result = passesCache.get(unit);
+      if (result === undefined) {
+        result = perTargetFilter(unit);
+        passesCache.set(unit, result);
+      }
+      return result;
+    };
     // EffectStep ACTION: EffectActionDefinitionを定義順に適用する（05_ドメインモデル.md）。
     for (const actionRef of step.actions) {
+      // R-INT-02（攻撃しない分岐）: 命中条件付きの適用は引き寄せで置き換えない。命中は元の
+      // 対象で判定し、付与先は命中条件の規則（R-SKL-06 #4a）が決める — 置き換えると、契機の
+      // 攻撃が元の対象に命中していても命中なしとして効果が消える。
+      const actionRedirect = actionRef.hitCondition === undefined ? redirect : undefined;
+      const target = actionRedirect?.destination ?? original;
       // R-SKL-06 #4a／R-INT-02: 命中条件付きの適用は付与先が肩代わり者へ変わり得るため、
       // ここでは除外せず、解決側が実際の付与先で`targetCondition`を評価する。
       const deferTargetCondition =
         perTargetFilter !== undefined && actionRef.hitCondition !== undefined;
-      if (!passesTargetCondition && !deferTargetCondition) {
+      if (!deferTargetCondition && !passes(target)) {
         continue;
       }
       const effectAction = effectActions.get(actionRef.effectActionDefinitionId);
@@ -542,7 +557,7 @@ export function resolveActionStepApplications(
         hits,
         ...(actionRef.hitCondition !== undefined ? { hitCondition: actionRef.hitCondition } : {}),
         ...(deferTargetCondition ? { deferredTargetCondition: true } : {}),
-        ...(redirect !== undefined ? { attackRedirectedFrom: redirect.origin } : {}),
+        ...(actionRedirect !== undefined ? { attackRedirectedFrom: actionRedirect.origin } : {}),
       });
     }
   }
