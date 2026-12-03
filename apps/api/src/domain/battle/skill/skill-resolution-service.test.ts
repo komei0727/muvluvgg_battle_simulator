@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectAttackRedirectSteps,
   collectPreAttackObservations,
   containsAttack,
   flattenEffectSequencePlan,
@@ -2047,5 +2048,111 @@ describe("containsAttack (R-ATM-02 攻撃を含むスキル)", () => {
     expect(containsAttack([{ kind: "REPEAT", count: 2, steps: damaging }], effectActions)).toBe(
       true,
     );
+  });
+
+  describe("collectAttackRedirectSteps (R-INT-02 攻撃しない分岐)", () => {
+    const enemy = { kind: "BINDING" as const, targetBindingId: TGT_ENEMY };
+
+    it("UT-R-INT-02-030: an attack skill's branch arm without DAMAGE is collected, the damaging arm is not", () => {
+      const support = actionStep(enemy, buff.effectActionDefinitionId);
+      const strike = actionStep(enemy, attack.effectActionDefinitionId);
+      const collected = collectAttackRedirectSteps(
+        [
+          {
+            kind: "BRANCH",
+            condition: { kind: "TRUE" },
+            thenSteps: [support],
+            elseSteps: [strike],
+          },
+        ],
+        effectActions,
+      );
+      expect([...collected]).toEqual([support]);
+    });
+
+    it("UT-R-INT-02-031: nothing is collected for a skill without attack, a step sharing its path with DAMAGE, or a SELF step", () => {
+      const support = actionStep(enemy, buff.effectActionDefinitionId);
+      expect(collectAttackRedirectSteps([support], effectActions).size).toBe(0);
+
+      // 分岐の外にダメージがあれば、どの腕もダメージと同じ経路に乗る。
+      const armSupport = actionStep(enemy, buff.effectActionDefinitionId);
+      expect(
+        collectAttackRedirectSteps(
+          [
+            actionStep(enemy, attack.effectActionDefinitionId),
+            {
+              kind: "BRANCH",
+              condition: { kind: "TRUE" },
+              thenSteps: [armSupport],
+              elseSteps: [],
+            },
+          ],
+          effectActions,
+        ).size,
+      ).toBe(0);
+
+      const selfSupport = actionStep({ kind: "SELF" }, buff.effectActionDefinitionId);
+      expect(
+        collectAttackRedirectSteps(
+          [
+            {
+              kind: "BRANCH",
+              condition: { kind: "TRUE" },
+              thenSteps: [selfSupport],
+              elseSteps: [actionStep(enemy, attack.effectActionDefinitionId)],
+            },
+          ],
+          effectActions,
+        ).size,
+      ).toBe(0);
+    });
+
+    it("UT-R-INT-02-032: INDEPENDENT random branches share a path, WEIGHTED_ONE branches do not", () => {
+      const randomBranch = (mode: "INDEPENDENT" | "WEIGHTED_ONE") => {
+        const support = actionStep(enemy, buff.effectActionDefinitionId);
+        const steps = [
+          {
+            kind: "RANDOM_BRANCH" as const,
+            mode,
+            branches: [
+              { probability: 0.5, weight: 1, steps: [support] },
+              {
+                probability: 0.5,
+                weight: 1,
+                steps: [actionStep(enemy, attack.effectActionDefinitionId)],
+              },
+            ],
+          },
+        ];
+        return { support, collected: collectAttackRedirectSteps(steps, effectActions) };
+      };
+      expect(randomBranch("INDEPENDENT").collected.size).toBe(0);
+      const weighted = randomBranch("WEIGHTED_ONE");
+      expect([...weighted.collected]).toEqual([weighted.support]);
+    });
+
+    it("UT-R-INT-02-033: a sibling DAMAGE inside the same arm (including inside REPEAT) keeps the arm's steps out", () => {
+      const support = actionStep(enemy, buff.effectActionDefinitionId);
+      expect(
+        collectAttackRedirectSteps(
+          [
+            {
+              kind: "BRANCH",
+              condition: { kind: "TRUE" },
+              thenSteps: [
+                support,
+                {
+                  kind: "REPEAT",
+                  count: 2,
+                  steps: [actionStep(enemy, attack.effectActionDefinitionId)],
+                },
+              ],
+              elseSteps: [],
+            },
+          ],
+          effectActions,
+        ).size,
+      ).toBe(0);
+    });
   });
 });

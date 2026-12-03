@@ -3,10 +3,12 @@ import {
   buildEffectStepPerTargetFilter,
   buildTargetSetResolver,
   resolveActionStepApplications,
+  type AttackRedirectResolver,
   type EffectActionApplication,
   type EffectSequencePlan,
   type LastResultTargetContext,
 } from "../skill/skill-resolution-service.js";
+import { selectTargetRedirect } from "../combat/defensive-intervention-policy.js";
 import {
   conditionReferencesTargetSetCount,
   evaluateEffectStepCondition,
@@ -161,6 +163,79 @@ function followUpRecipientApplications(
     }
   }
   return redirectTo(application, defenders);
+}
+
+/**
+ * R-INT-02（攻撃しない分岐）: 攻撃スキルのダメージを伴わない経路のstep（`plan.attackRedirectSteps`）
+ * について、使用者が保持する引き寄せ（R-INT-01 #1）で元の対象を置き換える関数を作る。
+ *
+ * 引き寄せは攻撃スキル全体に働くため、ダメージ用と同じ`"DAMAGE"`の適用範囲で選ぶ。肩代わり
+ * （R-INT-01 #2）の軽減はダメージが無いため評価しない。使用者の味方への効果（支援）は攻撃ではない
+ * ため向け直さない。それ以外のstepと、使用者を持たない解決（Memory）では`undefined`を返す。
+ */
+function attackRedirectResolverFor(
+  step: EffectStepDefinition,
+  plan: EffectSequencePlan,
+  context: EffectActionGroupContext,
+  box: UnitsBox,
+): AttackRedirectResolver | undefined {
+  const actorUnitId = context.actorUnitId;
+  if (actorUnitId === undefined || plan.attackRedirectSteps?.has(step) !== true) {
+    return undefined;
+  }
+  return (target) => {
+    const actor = requireUnit(box.units, actorUnitId);
+    if (target.side === actor.side) {
+      return undefined;
+    }
+    const units = new Map(box.units.map((unit) => [unit.battleUnitId, unit]));
+    const selection = selectTargetRedirect(actor, target.battleUnitId, "DAMAGE", units);
+    if (selection === undefined) {
+      return undefined;
+    }
+    return {
+      destination: requireUnit(box.units, selection.redirectToUnitId),
+      origin: {
+        originalTargetUnitId: target.battleUnitId,
+        effectInstanceId: selection.effectInstanceId,
+        causeEffectActionDefinitionId: selection.effectActionDefinitionId,
+      },
+    };
+  };
+}
+
+/** R-INT-02（攻撃しない分岐）: 向け直した適用の直前に、引き寄せの成立を記録する。 */
+function emitAttackRedirected(
+  application: EffectActionApplication,
+  context: EffectActionGroupContext,
+  parentEventId: DomainEventId,
+): BattleDomainEvent | undefined {
+  const origin = application.attackRedirectedFrom;
+  if (origin === undefined) {
+    return undefined;
+  }
+  return context.recorder.record({
+    eventType: "DamageRedirected",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+    skillUseId: context.skillUseId,
+    resolutionScopeId: context.actionScope,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    ...sourceEnvelopeOf(context),
+    targetUnitIds: [application.targetUnitId],
+    payload: {
+      effectActionDefinitionId: application.effectActionDefinitionId,
+      hitIndex: 1,
+      reason: "TARGET_REDIRECT",
+      originalTargetUnitId: origin.originalTargetUnitId,
+      newTargetUnitId: application.targetUnitId,
+      effectInstanceId: origin.effectInstanceId,
+      causeEffectActionDefinitionId: origin.causeEffectActionDefinitionId,
+    },
+  });
 }
 
 function lastResultTargetsContext(
@@ -700,6 +775,12 @@ function* resolveActionApplications(
             countHits([application]) + unstartedHits(),
           ),
         };
+      }
+
+      const redirected = emitAttackRedirected(application, context, lastEventId);
+      if (redirected !== undefined) {
+        lastEventId = redirected.eventId;
+        yield { kind: "EFFECT_RESOLVED", events: [redirected] };
       }
 
       const applied = yield* resolveOneEffectActionApplication(
@@ -1331,6 +1412,7 @@ export function* resolveRawStep(
             lastResultTargets,
             triggerContext,
             perTargetFilter,
+            attackRedirectResolverFor(step, plan, context, box),
           );
           // R-SKL-06 #4a／R-INT-02: 先送りした`targetCondition`は、適用直前の最新状態で
           // 実際の付与先について評価する（先行する付与が条件の成否を変え得るため）。
@@ -1399,6 +1481,8 @@ export function* resolveRawStep(
             context.definitions.effectActions,
             lastResultTargetsContext(lastResultState, box.units),
             triggerContext,
+            undefined,
+            attackRedirectResolverFor(step, plan, context, box),
           )
         : [];
       return yield* resolveActionStepBody(
