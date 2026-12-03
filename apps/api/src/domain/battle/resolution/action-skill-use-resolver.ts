@@ -52,7 +52,7 @@ import type { EventRecorder } from "../events/event-recorder.js";
 import type { TargetBindingDefinition } from "../../catalog/definitions/effect-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { DepletedAbsorberReason } from "../combat/damage-application-service.js";
@@ -352,17 +352,25 @@ export function resolveSkillUse(
   });
   working = passiveRuntime.onFactEvent(skillUseStarting, working).units;
 
-  // EXECUTING #3（`06_戦闘状態遷移.md`）: 選択後の行動開始時処理（継続ダメージ・ブレイク復活を
-  // 含む）とスキル使用前のPS連鎖で発動条件が崩れた場合は、クールタイムを設定せずに中断する。
-  // 選択時点の判定だけで進めると、発動条件で封じたはずのスキルが本体まで実行される。
-  const activationConditionUnmet = !isActivationConditionMet(
-    skill,
-    requireUnit(working, actorUnitId),
-    working,
-    definitions.unitDefinitions,
-    evaluateActivationCondition,
-  );
-  if (activationConditionUnmet) {
+  // EXECUTING #3（`06_戦闘状態遷移.md`）: スキル使用前のPS連鎖の後、使用者の生存と発動条件を
+  // 確認し直し、崩れていれば対象を確定する前に中断する（クールタイム・抽選・`SkillUseStarted`
+  // は起きない）。発動条件は選択後の行動開始時処理（継続ダメージ・ブレイク復活を含む）も
+  // 反映した盤面で見る — 選択時点の判定だけで進めると、封じたはずのスキルが本体まで実行される。
+  const actorAfterPreSkillChain = requireUnit(working, actorUnitId);
+  const preflightFailure: PreStartInterruptionReason | undefined = isDefeated(
+    actorAfterPreSkillChain,
+  )
+    ? "ACTOR_DEFEATED"
+    : !isActivationConditionMet(
+          skill,
+          actorAfterPreSkillChain,
+          working,
+          definitions.unitDefinitions,
+          evaluateActivationCondition,
+        )
+      ? "ACTIVATION_CONDITION_UNMET"
+      : undefined;
+  if (preflightFailure !== undefined) {
     return interruptBeforeSkillUseStarted(
       {
         actorUnitId,
@@ -377,6 +385,7 @@ export function resolveSkillUse(
         rootEventId: actionStarted.eventId,
         definitions,
         targetUnitIds: preliminaryTargetUnitIds,
+        reason: preflightFailure,
       },
       passiveRuntime,
       recorder.getEvents().at(-1)?.eventId ?? skillUseStarting.eventId,
@@ -769,7 +778,10 @@ export function resolveSkillUse(
   return finalizeAction(passiveRuntime, completion, actionScope, actionStarted.eventId);
 }
 
+type PreStartInterruptionReason = "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
+
 interface PreStartInterruptionContext {
+  readonly reason: PreStartInterruptionReason;
   readonly actorUnitId: BattleUnitId;
   readonly skill: SkillDefinition;
   readonly effectiveActionType: "AS" | "EX";
@@ -812,7 +824,7 @@ function interruptBeforeSkillUseStarted(
     payload: {
       actorUnitId,
       skillDefinitionId: skill.skillDefinitionId,
-      reason: "ACTIVATION_CONDITION_UNMET",
+      reason: context.reason,
       resolvedEffectCount: 0,
       unresolvedEffectCount: 0,
     },

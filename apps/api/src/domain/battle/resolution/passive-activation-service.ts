@@ -219,6 +219,9 @@ function toResourceChangeContext(
 export class PassiveActivationRuntime {
   private readonly context: PassiveActivationRuntimeContext;
   private units: readonly BattleUnit[];
+  /** 記録済みイベントごとの、記録時点の盤面（{@link captureEventTimeUnits}）。 */
+  private readonly eventTimeUnitsById = new Map<DomainEventId, readonly BattleUnit[]>();
+  private eventTimeCursor: number;
   private guard: PassiveActivationGuard;
   private readonly recordedEventIdOf = new Map<TriggerCandidateEvent, DomainEventId>();
   /**
@@ -319,6 +322,7 @@ export class PassiveActivationRuntime {
   constructor(context: PassiveActivationRuntimeContext, initialUnits: readonly BattleUnit[]) {
     this.context = context;
     this.units = initialUnits;
+    this.eventTimeCursor = context.recorder.getEvents().length;
     this.guard = createEmptyPassiveActivationGuard();
     this.limits =
       context.limits ?? context.definitions.executionLimits ?? DEFAULT_PASSIVE_CHAIN_LIMITS;
@@ -572,14 +576,32 @@ export class PassiveActivationRuntime {
       ...(event.sourceSide !== undefined ? { sourceSide: event.sourceSide } : {}),
       ...(event.targetUnitIds !== undefined ? { targetUnitIds: event.targetUnitIds } : {}),
       payload: event.payload,
-      // 呼び出し時点の`this.units`は、このイベントの状態保守（特殊失効・再計算）より前の盤面。
-      eventTimeUnits: this.units,
+      eventTimeUnits: this.eventTimeUnitsOf(event),
     };
     this.recordedEventIdOf.set(triggerEvent, event.eventId);
     if (event.skillUseId !== undefined) {
       this.skillUseIdOf.set(event.eventId, event.skillUseId);
     }
     return triggerEvent;
+  }
+
+  /**
+   * R-PS-01: イベントを記録した時点の盤面。1ヒットの`HitPointReduced`と`DamageApplied`のように
+   * まとめて記録してから順に通知する経路では、先のイベントの状態保守（特殊失効・再計算）が後の
+   * イベントの通知より前に盤面を変える。そこで、未通知の記録済みイベントすべてへ、最初に
+   * 盤面を受け取った時点（どの状態保守よりも前）の盤面を割り当てる。
+   */
+  private captureEventTimeUnits(): void {
+    const events = this.context.recorder.getEvents();
+    for (let index = this.eventTimeCursor; index < events.length; index += 1) {
+      this.eventTimeUnitsById.set(events[index]!.eventId, this.units);
+    }
+    this.eventTimeCursor = events.length;
+  }
+
+  private eventTimeUnitsOf(event: BattleDomainEvent): readonly BattleUnit[] {
+    this.captureEventTimeUnits();
+    return this.eventTimeUnitsById.get(event.eventId) ?? this.units;
   }
 
   private eventIdOf(event: TriggerCandidateEvent): DomainEventId {
@@ -968,6 +990,7 @@ export class PassiveActivationRuntime {
   ): ResolutionResult {
     const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
+    this.captureEventTimeUnits();
     const triggerEvent = this.maintainStateForTopLevelEvent(event, counterUpdateDepth);
 
     // R-ATM-01: 効果処理フェーズの進行中は、状態保守だけを確定させ、
@@ -1015,6 +1038,7 @@ export class PassiveActivationRuntime {
     }
     const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
+    this.captureEventTimeUnits();
     // R-ATM-03 #1: 候補は各観測の状態保守の直後に、その時点の状態で検出する。
     const observations = events.map((event) =>
       detectPreAttackObservation(

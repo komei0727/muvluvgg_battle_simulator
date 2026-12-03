@@ -493,4 +493,68 @@ describe("selected AS preflight after SkillUseStarting (R-ACT-02, EXECUTING #3)"
     expectInterruptedBeforeBody(observed);
     expect(random.consumedValues).toEqual([]);
   });
+
+  it("UT-R-ACT-02-022 [R-ACT-02, R-SKL-01]: when an enemy PS reacting to SkillUseStarting defeats the user, the AS is interrupted with ACTOR_DEFEATED before its targets are bound", () => {
+    const skill = attackSkill({ kind: "TRUE" });
+    const randomSkill: SkillDefinition = {
+      ...skill,
+      resolution: {
+        ...skill.resolution,
+        targetBindings: [
+          {
+            targetBindingId: TGT_ENEMY,
+            selector: {
+              kind: "SELECT",
+              side: "ENEMY",
+              count: 1,
+              filters: [],
+              order: ["RANDOM"],
+              includeDefeated: false,
+            },
+          },
+        ],
+      },
+    };
+    const ambushBase = onSkillUseStarting("SKL_TEST_PREFLIGHT_AMBUSH", "SELF", DAMAGE_ID, {
+      targetBindingId: createTargetBindingId("TGT_USER"),
+      selector: {
+        kind: "SELECT",
+        side: "ENEMY",
+        count: 1,
+        filters: [],
+        order: ["DEFAULT"],
+        includeDefeated: false,
+      },
+    });
+    const ambush: SkillDefinition = {
+      ...ambushBase,
+      triggers: [{ ...ambushBase.triggers[0]!, sourceSelector: "ENEMY" }],
+      traits: { ...ambushBase.traits, accuracy: { guaranteedHit: true } },
+    };
+    const user = { ...actorUnit(), currentHp: 1 };
+    const ambusher = unit("enemy:1", "ENEMY", {
+      unitDefinitionId: HEALER_DEFINITION,
+      currentPp: 3,
+    });
+    const second = unit("enemy:2", "ENEMY", { unitDefinitionId: PLAIN_DEFINITION });
+    const random = new SequenceRandomSource([]);
+    const observed = useSkill(
+      [user, ambusher, second],
+      definitionsWith(randomSkill, [{ owner: HEALER_DEFINITION, skill: ambush }]),
+      random,
+    );
+
+    expect(observed.types).toContain("UnitDefeated");
+    expect(observed.interruption?.payload).toEqual(
+      expect.objectContaining({
+        reason: "ACTOR_DEFEATED",
+        resolvedEffectCount: 0,
+        unresolvedEffectCount: 0,
+      }),
+    );
+    for (const absent of ["TargetsSelected", "CooldownStarted", "SkillUseStarted"]) {
+      expect(observed.types).not.toContain(absent);
+    }
+    expect(random.consumedValues).toEqual([]);
+  });
 });

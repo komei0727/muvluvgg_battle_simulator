@@ -292,7 +292,7 @@ describe("R-PS-01 maximum HP at the time the hit was recorded", () => {
                 ? {
                     expiration: {
                       conditions: [
-                        { kind: "EVENT_PAYLOAD", field: "hpAfter", op: "EQ", value: 7_000 },
+                        { kind: "EVENT_PAYLOAD", field: "hitPointDamage", op: "EQ", value: 4_000 },
                       ] as readonly ConditionDefinition[],
                     },
                   }
@@ -342,8 +342,106 @@ describe("R-PS-01 maximum HP at the time the hit was recorded", () => {
     });
     const runtime = new PassiveActivationRuntime(contextOf(recorder, definitions, hit), [owner]);
     const units = runtime.onFactEvent(hit, [owner]).units;
+    return {
+      recorder,
+      buff: owner.appliedEffects,
+      owner: units.find((u) => u.battleUnitId === owner.battleUnitId)!,
+    };
+  }
+
+  /**
+   * 1ヒットの `HitPointReduced` と `DamageApplied` は、ともに失効前に記録してから順に通知する。
+   * 先の `HitPointReduced` の状態保守でバフが失効しても、`DamageApplied` の照合は記録時点の
+   * 最大HP（20,000）で行う。
+   */
+  function damageAppliedOwner(expiresOnThisHit: boolean) {
+    const unitDefinitionId = createUnitDefinitionId("UNIT_DAMAGE_RATIO_OWNER");
+    const base = unit("OWNER", "ALLY", { maximumHp: 10_000, unitDefinitionId });
+    const owner: BattleUnit = {
+      ...base,
+      combatStats: { ...base.combatStats, maximumHp: 20_000 },
+      currentHp: 16_000,
+      currentPp: 3,
+      appliedEffects: hitOwner(expiresOnThisHit).buff,
+    };
+    const skill = passiveSkillOf("SKL_ON_HEAVY_HIT", {
+      ppCost: 1,
+      triggers: [
+        {
+          eventType: "DamageApplied",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "SELF",
+          condition: {
+            kind: "DAMAGE_MAX_HP_RATIO",
+            field: "hitPointDamage",
+            op: "GTE",
+            value: 0.3,
+          },
+        },
+      ],
+    });
+    const definitions = definitionsOf(
+      new Map([[unitDefinitionId, unitDefinitionOf(unitDefinitionId, [skill.skillDefinitionId])]]),
+      new Map([[skill.skillDefinitionId, skill]]),
+      new Map([[MAX_HP_UP, maxHpUpDefinition()]]),
+    );
+    const recorder = new EventRecorder(createBattleId("B_DAMAGE_RATIO_AT_HIT"));
+    const scope = recorder.nextResolutionScopeId();
+    const runtimeRoot = recordTurnStarted(recorder);
+    const runtime = new PassiveActivationRuntime(contextOf(recorder, definitions, runtimeRoot), [
+      owner,
+    ]);
+    const hitBase = {
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_HIT"),
+      hitIndex: 1,
+      targetUnitId: owner.battleUnitId,
+      hitPointDamage: 4_000,
+      hpBefore: 20_000,
+      hpAfter: 16_000,
+    };
+    const reduced = recorder.record({
+      eventType: "HitPointReduced",
+      category: "FACT",
+      turnNumber: 1,
+      cycleNumber: 0,
+      resolutionScopeId: scope,
+      targetUnitIds: [owner.battleUnitId],
+      payload: hitBase,
+    });
+    const applied = recorder.record({
+      eventType: "DamageApplied",
+      category: "FACT",
+      turnNumber: 1,
+      cycleNumber: 0,
+      resolutionScopeId: scope,
+      targetUnitIds: [owner.battleUnitId],
+      payload: {
+        ...hitBase,
+        skillType: "AS",
+        calculatedDamage: 4_000,
+        hpDirectDamage: 4_000,
+        typedShieldAbsorbed: 0,
+        untypedShieldAbsorbed: 0,
+        subUnitAbsorbed: 0,
+        discardedDamage: 0,
+        defeated: false,
+      },
+    } as never);
+    let units = runtime.onFactEvent(reduced, [owner]).units;
+    units = runtime.onFactEvent(applied, units).units;
     return { recorder, owner: units.find((u) => u.battleUnitId === owner.battleUnitId)! };
   }
+
+  it("UT-R-PS-01-160 [R-PS-01, R-EFF-08]: a DamageApplied recorded with its HitPointReduced is matched against the maximum HP at recording, even after the earlier notification expired the buff", () => {
+    // 4,000 / 20,000 = 20%（記録時点）。失効後の10,000で割ると40%に見え、30%以上で誤発動する。
+    const expired = damageAppliedOwner(true);
+    expect(expired.owner.combatStats.maximumHp).toBe(10_000);
+    expect(expired.recorder.getEvents().map((e) => e.eventType)).not.toContain("PassiveActivated");
+
+    const kept = damageAppliedOwner(false);
+    expect(kept.recorder.getEvents().map((e) => e.eventType)).not.toContain("PassiveActivated");
+  });
 
   it("UT-R-PS-01-159 [R-PS-01, R-EFF-08]: a 55% → 35% hit still crosses 50% when the same hit expires the maximum-HP buff before candidates are matched", () => {
     const expired = hitOwner(true);

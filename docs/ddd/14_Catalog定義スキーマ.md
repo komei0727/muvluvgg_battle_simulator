@@ -499,7 +499,7 @@ selector:
 
 `optional` はAS/EXの発動可否判定（`R-ACT-02`）にだけ効く。隣接splashのような「いれば巻き込む」補助対象へ付ける。`R-TGT-05`「目の前」のように候補なしが発動不能を意味する binding には付けない。
 
-`evaluation: ON_FIRST_REFERENCE` の binding は、解決開始時には評価せず、それを `target` に持つ最初のトップレベル `ACTION` step を解決する直前の盤面で一度だけ評価し、以後は固定する（`R-SKL-01` #1）。「味方全体を回復した後、最もHP割合の低い味方へ追加回復」（`SKL_FLUTE_INFLUENCER_EX`、SR-117）のように、先行stepの結果を見て選び直す対象に使う。selector は `SELECT` に限り、トップレベル `ACTION` step の `target` 以外（条件・分岐の内側・他の binding の `base`）からは参照できない。`TargetsSelected` の `bindings` には載せない（開始時点では選択が確定していないため）。先行stepの結果を待たない選択には付けない（通常の binding も、AS/EXではスキル使用前のPSの後に評価される — `R-ATM-02` #1）。
+`evaluation: ON_FIRST_REFERENCE` の binding は、解決開始時には評価せず、それを `target` に持つ最初のトップレベル `ACTION` step を解決する直前の盤面で一度だけ評価し、以後は固定する（`R-SKL-01` #1）。「味方全体を回復した後、最もHP割合の低い味方へ追加回復」（`SKL_FLUTE_INFLUENCER_EX`、SR-117）のように、先行stepの結果を見て選び直す対象に使う。selector は `SELECT` に限る。`EffectSequence` の内側では、トップレベル `ACTION` step の `target` 以外（step・対象の条件、分岐の内側、他の binding の `base`）からは参照できない。一方、AS／EXの `activationCondition` からは参照できる。発動条件の評価（行動選択時と、実行前の再確認）では、その時点の盤面で乱数・Stealthを消費せずに仮解決する（`R-ACT-02`）。この仮解決の結果は効果処理での確定に持ち越さない。`TargetsSelected` の `bindings` には載せない（開始時点では選択が確定していないため）。先行stepの結果を待たない選択には付けない（通常の binding も、AS/EXではスキル使用前のPSの後に評価される — `R-ATM-02` #1）。
 
 ### TargetSelectorDefinition
 
