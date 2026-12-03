@@ -1,6 +1,7 @@
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import type { BattleUnitId } from "../../shared/ids.js";
 
 /**
  * `05_ドメインモデル.md`「PassiveCandidateStack」が保持する候補1件分。
@@ -15,6 +16,12 @@ export interface PassiveCandidate {
   readonly skillDefinition: SkillDefinition;
   readonly trigger: TriggerDefinition;
   readonly definitionIndex: number;
+  /**
+   * 候補検出時点の盤面のユニット参照。R-PS-04の発動直前再確認が、イベント時点の事実を
+   * 表す`trigger.condition`（`DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`）を検出時と同じ
+   * 最大HPで再評価するために使う。
+   */
+  readonly detectionGetUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
 }
 
 /** R-PS-01 #4「条件を満たしたPSを同じイベントの候補グループにする」の結果。 */

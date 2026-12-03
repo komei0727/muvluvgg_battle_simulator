@@ -46,6 +46,28 @@ export interface TriggerConditionPayloadSource {
   readonly payload: Readonly<Record<string, unknown>>;
   readonly sourceUnitId?: BattleUnitId;
   readonly targetUnitIds?: readonly BattleUnitId[];
+  /** `TriggerCandidateEvent.eventTimeUnits`と同じ。最大HP比の条件の分母に使う。 */
+  readonly eventTimeUnits?: readonly BattleUnit[];
+}
+
+/**
+ * R-PS-01: 最大HP比の条件で分母の最大HPを読むユニット。明示の`eventTimeGetUnit`、
+ * イベントが保持する発行時点の盤面、照合時点の盤面の順に使う。
+ */
+function eventTimeUnitLookup(
+  event: TriggerConditionPayloadSource,
+  context: RuntimeCounterLookupContext & {
+    readonly getUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
+  },
+): (battleUnitId: BattleUnitId) => BattleUnit | undefined {
+  if (context.eventTimeGetUnit !== undefined) {
+    return context.eventTimeGetUnit;
+  }
+  const eventTimeUnits = event.eventTimeUnits;
+  if (eventTimeUnits === undefined) {
+    return context.getUnit;
+  }
+  return (id) => eventTimeUnits.find((unit) => unit.battleUnitId === id) ?? context.getUnit(id);
 }
 
 /**
@@ -107,6 +129,14 @@ export interface RuntimeCounterLookupContext {
    * 読み続ける。
    */
   readonly runtimeCounterOwner?: BattleUnit;
+  /**
+   * `DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`だけが`getUnit`の代わりに読む、契機イベント
+   * 発行時点のユニット参照。R-PS-04の発動直前再確認が候補検出時点の盤面を渡す。
+   * どちらも「そのイベントで最大HPの何割を受けた／跨いだ」というイベント時点の事実であり、
+   * 検出から発動までの間に最大HPが変わる（R-TEX-04のブレイク強化など）と、最新の最大HPで
+   * 割り直した比率では成立済みの事実が取り消されてしまう。
+   */
+  readonly eventTimeGetUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
   readonly skillDefinitionId?: SkillDefinitionId;
   readonly effectCounters?: RuntimeCounterMap;
   readonly getUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
@@ -341,7 +371,7 @@ export function evaluateTriggerCondition(
       if (typeof damage !== "number") {
         return false;
       }
-      const { getUnit } = context;
+      const getUnit = eventTimeUnitLookup(event, { ...context, getUnit: context.getUnit });
       return (event.targetUnitIds ?? []).some((id) => {
         const target = getUnit(id);
         if (target === undefined) {
@@ -370,7 +400,7 @@ export function evaluateTriggerCondition(
       if (typeof hpBefore !== "number" || typeof hpAfter !== "number") {
         return false;
       }
-      const { getUnit } = context;
+      const getUnit = eventTimeUnitLookup(event, { ...context, getUnit: context.getUnit });
       return (event.targetUnitIds ?? []).some((id) => {
         const target = getUnit(id);
         if (target === undefined) {

@@ -475,4 +475,71 @@ describe("reconfirmPassiveCandidate", () => {
       ),
     ).toEqual({ ok: false, reason: "CONDITION_NOT_MET" });
   });
+
+  /**
+   * R-PS-01／R-PS-04: 最大HP比のtrigger条件は、イベント発行時点の最大HPで判定する。
+   * 検出から発動までに最大HPが増えても（R-TEX-04のブレイク強化）、成立済みの跨ぎ・
+   * 被弾比率は取り消さない。PPや所有者の生存は従来どおり再確認時点の状態で見る。
+   */
+  describe("maximum-HP denominators stay at the event time", () => {
+    const grownMaximumHp = (unit: BattleUnit): BattleUnit => ({
+      ...unit,
+      combatStats: { ...unit.combatStats, maximumHp: 200 },
+    });
+    const reconfirmWithGrownMaximumHp = (
+      triggerCondition: ConditionDefinition,
+      payload: Record<string, unknown>,
+      currentOverrides: Partial<BattleUnit> = {},
+    ) => {
+      const detected = owner("ALLY");
+      const current = { ...grownMaximumHp(owner("ALLY")), ...currentOverrides };
+      const candidate: PassiveCandidate = {
+        ...candidateOf(detected, skillOf({ triggerCondition })),
+        detectionGetUnit: () => detected,
+      };
+      return reconfirmPassiveCandidate(
+        candidate,
+        current,
+        {
+          eventType: "HitPointReduced",
+          category: "FACT",
+          payload,
+          targetUnitIds: [detected.battleUnitId],
+        },
+        createEmptyPassiveActivationGuard(),
+        () => current,
+      );
+    };
+    const crossedHalf: ConditionDefinition = {
+      kind: "HP_RATIO_CROSSED",
+      threshold: 0.5,
+      direction: "DOWN",
+    };
+    const tookTenPercent: ConditionDefinition = {
+      kind: "DAMAGE_MAX_HP_RATIO",
+      field: "hitPointDamage",
+      op: "GTE",
+      value: 0.1,
+    };
+
+    it("UT-R-PS-04-026 [R-PS-01, R-TEX-04]: HP_RATIO_CROSSED and DAMAGE_MAX_HP_RATIO keep the event-time maximum HP after it grows while pending", () => {
+      // 最大HP 100 で 55 → 0（50%を跨ぐ）。最新の最大HP 200 で割ると被弾前は27.5%に見える。
+      expect(reconfirmWithGrownMaximumHp(crossedHalf, { hpBefore: 55, hpAfter: 0 })).toEqual({
+        ok: true,
+      });
+      // 最大HP 100 で 10ダメージ = 10%。最新の最大HP 200 で割ると5%に見える。
+      expect(reconfirmWithGrownMaximumHp(tookTenPercent, { hitPointDamage: 10 })).toEqual({
+        ok: true,
+      });
+    });
+
+    it("UT-R-PS-04-027 [R-PS-04]: PP and the owner's survival are still checked against the latest state", () => {
+      expect(
+        reconfirmWithGrownMaximumHp(crossedHalf, { hpBefore: 55, hpAfter: 0 }, { currentPp: 0 }),
+      ).toEqual({ ok: false, reason: "INSUFFICIENT_PP" });
+      expect(
+        reconfirmWithGrownMaximumHp(crossedHalf, { hpBefore: 55, hpAfter: 0 }, { currentHp: 0 }),
+      ).toEqual({ ok: false, reason: "OWNER_DEFEATED" });
+    });
+  });
 });

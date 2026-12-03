@@ -181,7 +181,8 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
   },
   {
     skillDefinitionId: "SKL_AOI_GUARDIAN_AS1",
-    intent: "(対象): 自身が最もHP割合の低い味方なら、シールドと継続回復は自身へ向かう",
+    intent:
+      "(対象): 対象はPS1の自己回復の後に選ぶ。自己回復で自身（10%→55%）が最低でなくなれば、シールドと継続回復はHP50%の味方へ向かう",
     use: { kind: "ACTIVE", skillDefinitionId: "SKL_AOI_GUARDIAN_AS1" },
     board: { subject: { state: { currentHp: 1000 } } },
     expected: {
@@ -192,26 +193,26 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         },
         {
           effectActionDefinitionId: "ACT_AOI_GUARDIAN_AS1_SHIELD",
-          targets: ["ally:subject"],
+          targets: ["ally:front"],
         },
         {
           effectActionDefinitionId: "ACT_AOI_GUARDIAN_AS1_CONTINUOUS_HEAL",
-          targets: ["ally:subject"],
+          targets: ["ally:front"],
         },
       ],
-      // 失ったHP 9000 の50%。回復後もHP割合は最低のまま（AS1の対象は変わらない）。
+      // 失ったHP 9000 の50%。R-ATM-02 #1: AS1の対象はこの回復の後の盤面で確定する。
       hpDeltas: {
         "ally:subject": 4500,
       },
       effectsApplied: [
         {
-          unitId: "ally:subject",
+          unitId: "ally:front",
           effectActionDefinitionId: "ACT_AOI_GUARDIAN_AS1_SHIELD",
           magnitude: 1200,
           timeLimit: { unit: "BATTLE", count: 1 },
         },
         {
-          unitId: "ally:subject",
+          unitId: "ally:front",
           effectActionDefinitionId: "ACT_AOI_GUARDIAN_AS1_CONTINUOUS_HEAL",
           magnitude: 500,
           timeLimit: { unit: "ACTION", count: 2 },

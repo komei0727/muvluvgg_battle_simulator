@@ -43,7 +43,7 @@ import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
-import type { ResolutionResult } from "./resolution-result.js";
+import type { PassiveActivationDeferral, ResolutionResult } from "./resolution-result.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
   ActionId,
@@ -219,6 +219,9 @@ function toResourceChangeContext(
 export class PassiveActivationRuntime {
   private readonly context: PassiveActivationRuntimeContext;
   private units: readonly BattleUnit[];
+  /** 記録済みイベントごとの、記録時点の盤面（{@link captureEventTimeUnits}）。 */
+  private readonly eventTimeUnitsById = new Map<DomainEventId, readonly BattleUnit[]>();
+  private eventTimeCursor: number;
   private guard: PassiveActivationGuard;
   private readonly recordedEventIdOf = new Map<TriggerCandidateEvent, DomainEventId>();
   /**
@@ -319,6 +322,7 @@ export class PassiveActivationRuntime {
   constructor(context: PassiveActivationRuntimeContext, initialUnits: readonly BattleUnit[]) {
     this.context = context;
     this.units = initialUnits;
+    this.eventTimeCursor = context.recorder.getEvents().length;
     this.guard = createEmptyPassiveActivationGuard();
     this.limits =
       context.limits ?? context.definitions.executionLimits ?? DEFAULT_PASSIVE_CHAIN_LIMITS;
@@ -375,6 +379,22 @@ export class PassiveActivationRuntime {
     // である — 解決は完了イベントの**発行前**であり、保留キューの排出（後段フェーズ、
     // 完了イベントの発行後）より早いためである（R-TEX-06 #5）。
     this.breakDeferral?.beginEffectProcessing();
+  }
+
+  /**
+   * R-TEX-03 #5: 効果処理フェーズの外でHP0へ到達したブレイク（行動開始時の継続ダメージ）
+   * 用の、発動だけの保留フレーム。到達イベントとブレイク解決が発行するイベントの候補を
+   * 保留キューへ積み、ブレイク復活の後に`drainEffectProcessingPhase`で発動させる —
+   * 効果処理の内側で到達したブレイク（R-TEX-06 #6）と同じ順序にそろえるためである。
+   * ブレイク自体は保留しない（`breakDeferral`を開かない）ため、到達時点で解決する。
+   */
+  activationDeferralForBreak(): PassiveActivationDeferral {
+    return {
+      begin: () => {
+        this.pendingEffectProcessingFrames.push([]);
+      },
+      drain: (cursor, units) => this.drainEffectProcessingPhase(cursor, units),
+    };
   }
 
   /** R-TEX-03 #5の保留先。演習でなければ保留窓そのものが存在しない。 */
@@ -556,12 +576,32 @@ export class PassiveActivationRuntime {
       ...(event.sourceSide !== undefined ? { sourceSide: event.sourceSide } : {}),
       ...(event.targetUnitIds !== undefined ? { targetUnitIds: event.targetUnitIds } : {}),
       payload: event.payload,
+      eventTimeUnits: this.eventTimeUnitsOf(event),
     };
     this.recordedEventIdOf.set(triggerEvent, event.eventId);
     if (event.skillUseId !== undefined) {
       this.skillUseIdOf.set(event.eventId, event.skillUseId);
     }
     return triggerEvent;
+  }
+
+  /**
+   * R-PS-01: イベントを記録した時点の盤面。1ヒットの`HitPointReduced`と`DamageApplied`のように
+   * まとめて記録してから順に通知する経路では、先のイベントの状態保守（特殊失効・再計算）が後の
+   * イベントの通知より前に盤面を変える。そこで、未通知の記録済みイベントすべてへ、最初に
+   * 盤面を受け取った時点（どの状態保守よりも前）の盤面を割り当てる。
+   */
+  private captureEventTimeUnits(): void {
+    const events = this.context.recorder.getEvents();
+    for (let index = this.eventTimeCursor; index < events.length; index += 1) {
+      this.eventTimeUnitsById.set(events[index]!.eventId, this.units);
+    }
+    this.eventTimeCursor = events.length;
+  }
+
+  private eventTimeUnitsOf(event: BattleDomainEvent): readonly BattleUnit[] {
+    this.captureEventTimeUnits();
+    return this.eventTimeUnitsById.get(event.eventId) ?? this.units;
   }
 
   private eventIdOf(event: TriggerCandidateEvent): DomainEventId {
@@ -950,6 +990,7 @@ export class PassiveActivationRuntime {
   ): ResolutionResult {
     const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
+    this.captureEventTimeUnits();
     const triggerEvent = this.maintainStateForTopLevelEvent(event, counterUpdateDepth);
 
     // R-ATM-01: 効果処理フェーズの進行中は、状態保守だけを確定させ、
@@ -997,6 +1038,7 @@ export class PassiveActivationRuntime {
     }
     const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
+    this.captureEventTimeUnits();
     // R-ATM-03 #1: 候補は各観測の状態保守の直後に、その時点の状態で検出する。
     const observations = events.map((event) =>
       detectPreAttackObservation(

@@ -1,3 +1,5 @@
+import { isActivationConditionMet } from "../action/action-selection-policy.js";
+import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
 import type { StateDelta } from "../events/state-delta.js";
 import {
   consumeAp,
@@ -134,7 +136,10 @@ export function resolveChargeStart(
       continuousDamage: {
         effectActions: definitions.effectActions,
         // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        ...(exercise !== undefined ? { exercise } : {}),
+        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
+        ...(exercise !== undefined
+          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
+          : {}),
         expireDepletedAbsorbers: (
           targetUnitId: BattleUnitId,
           depletedEffectInstanceIds: readonly EffectInstanceId[],
@@ -195,6 +200,65 @@ export function resolveChargeStart(
   );
   if (interrupted !== undefined) {
     return interrupted;
+  }
+
+  // R-ACT-02（選択後の再確認）: チャージ開始は`SkillUseStarting`を発行しないため、行動開始時処理
+  // （継続ダメージ・ブレイク復活を含む）を経た直後に発動条件を確認し直す。崩れていれば
+  // クールタイム設定とチャージ開始の前に`SkillUseInterrupted`で中断する。チャージ開始は
+  // `SkillUseId`を持たないため、中断イベントのためだけに採番する。
+  if (
+    !isActivationConditionMet(
+      skill,
+      requireUnit(working, actorUnitId),
+      working,
+      definitions.unitDefinitions,
+      evaluateActivationCondition,
+    )
+  ) {
+    const skillUseInterrupted = recorder.record({
+      eventType: "SkillUseInterrupted",
+      category: "FACT",
+      turnNumber,
+      cycleNumber,
+      actionId,
+      skillUseId: recorder.nextSkillUseId(),
+      resolutionScopeId: actionScope,
+      parentEventId: continuousHeal.lastEventId,
+      rootEventId: actionStarted.eventId,
+      sourceUnitId: actorUnitId,
+      targetUnitIds: [],
+      payload: {
+        actorUnitId,
+        skillDefinitionId: skill.skillDefinitionId,
+        reason: "ACTIVATION_CONDITION_UNMET",
+        resolvedEffectCount: 0,
+        unresolvedEffectCount: 0,
+      },
+    });
+    working = passiveRuntime.onFactEvent(skillUseInterrupted, working).units;
+    const interruptedCompletion = recordActionCompletion(
+      recorder,
+      {
+        actionId,
+        resolutionScopeId: actionScope,
+        rootEventId: actionStarted.eventId,
+        turnNumber,
+        cycleNumber,
+        actorUnitId,
+        effectActions: definitions.effectActions,
+        onFactEventForPassiveChain: (event, unitsForChain) =>
+          passiveRuntime.onFactEvent(event, unitsForChain).units,
+      },
+      effectiveActionType,
+      skillUseInterrupted.eventId,
+      working,
+    );
+    return finalizeAction(
+      passiveRuntime,
+      interruptedCompletion,
+      actionScope,
+      actionStarted.eventId,
+    );
   }
 
   // R-SKL-05 #2: 元スキルへクールタイムを設定し、現在の行動IDを設定スコープとして記録する。
@@ -362,7 +426,10 @@ export function resolveChargeRelease(
       continuousDamage: {
         effectActions: definitions.effectActions,
         // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        ...(exercise !== undefined ? { exercise } : {}),
+        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
+        ...(exercise !== undefined
+          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
+          : {}),
         expireDepletedAbsorbers: (
           targetUnitId: BattleUnitId,
           depletedEffectInstanceIds: readonly EffectInstanceId[],

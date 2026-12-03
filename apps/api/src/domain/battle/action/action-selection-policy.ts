@@ -88,6 +88,46 @@ function resolveAllTargetBindings(
   return { bindings: resolvedBindingUnits, allResolvable: true };
 }
 
+/**
+ * R-ACT-02（選択後の再確認）: 選択済みのAS/EXの`activationCondition`を、渡された盤面で
+ * 評価し直す。参照する対象集合は束縛を選択時と同じ方法（{@link resolveTargets}。
+ * 乱数・Stealthを消費しない）で全件求め直す — 選択時の束縛結果を流用すると、HP等の
+ * 変化で対象filterから外れたユニットが残る。`evaluation: ON_FIRST_REFERENCE`の束縛も
+ * ここでは仮解決する。効果処理での対象確定（初回参照時）とは別の評価である。
+ * 必要な対象候補の有無はここでは問わない（発動条件が参照しない束縛が空でも中断しない）。
+ */
+export function isActivationConditionMet(
+  skill: SkillDefinition,
+  actor: BattleUnit,
+  allUnits: readonly BattleUnit[],
+  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  evaluateActivationCondition: ActivationConditionEvaluator = defaultActivationConditionEvaluator,
+): boolean {
+  if (skill.activationCondition.kind === "TRUE") {
+    return true;
+  }
+  const resolvedBindingUnits = new Map<TargetBindingId, readonly BattleUnit[]>();
+  for (const binding of skill.resolution.targetBindings) {
+    resolvedBindingUnits.set(
+      binding.targetBindingId,
+      resolveTargets(
+        binding.selector,
+        actor,
+        allUnits,
+        resolvedBindingUnits,
+        undefined,
+        unitDefinitions,
+      ),
+    );
+  }
+  return evaluateActivationCondition(
+    skill.activationCondition,
+    actor,
+    resolvedBindingUnits,
+    unitDefinitions,
+  );
+}
+
 export function hasResolvableTargets(
   skill: SkillDefinition,
   actor: BattleUnit,

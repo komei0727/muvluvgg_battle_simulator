@@ -6,6 +6,7 @@ import type { Side } from "../../shared/side.js";
 import {
   createMemoryResolutionSource,
   requireSourceUnit,
+  resolveTargets,
   resolveTargetsWithStealthConsumption,
   type ResolutionSource,
   type StealthConsumption,
@@ -694,6 +695,7 @@ function resolveEffectSequence(
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   random?: RandomSource,
   activationCondition?: ConditionDefinition,
+  probe = false,
 ): EffectSequencePlan {
   const conditionOnlyBindingIds = collectConditionOnlyBindingIds(
     sequence,
@@ -717,16 +719,29 @@ function resolveEffectSequence(
       deferredBindings.set(binding.targetBindingId, binding);
       continue;
     }
-    const { units, stealthConsumption } = resolveTargetsWithStealthConsumption(
-      binding.selector,
-      source,
-      allUnits,
-      resolvedBindingUnits,
-      triggerContext,
-      unitDefinitions,
-      consumedStealthEffectInstanceIds,
-      random,
-    );
+    // 仮解決（`probe`）は乱数（R-TGT-11）もStealth（R-TGT-08）も消費しない。
+    const { units, stealthConsumption } = probe
+      ? {
+          units: resolveTargets(
+            binding.selector,
+            source,
+            allUnits,
+            resolvedBindingUnits,
+            triggerContext,
+            unitDefinitions,
+          ),
+          stealthConsumption: undefined,
+        }
+      : resolveTargetsWithStealthConsumption(
+          binding.selector,
+          source,
+          allUnits,
+          resolvedBindingUnits,
+          triggerContext,
+          unitDefinitions,
+          consumedStealthEffectInstanceIds,
+          random,
+        );
     // R-TGT-08: 条件からしか参照されない束縛（敵数カウント等）は効果の対象を決めないため、
     // 第一優先対象のステルスを消費しない。行動選択の判定（消費しない解決）とも一致する。
     if (stealthConsumption !== undefined && !conditionOnlyBindingIds.has(binding.targetBindingId)) {
@@ -1248,6 +1263,37 @@ export function resolveSkillOrder(
     random,
     skill.activationCondition,
   );
+}
+
+/**
+ * R-ATM-02 #1「予備対象」: `SkillUseStarting` の `targetUnitIds` に載せる対象を、
+ * `resolveSkillOrder` と同じ規則のまま副作用なしに求める（乱数・Stealthを消費しない）。
+ * 実際の対象はスキル使用前のPSと発動条件の再確認を経た後に `resolveSkillOrder` で確定する。
+ */
+export function previewSkillTargetUnitIds(
+  skill: SkillDefinition,
+  actor: BattleUnit,
+  allUnits: readonly BattleUnit[],
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+): readonly BattleUnitId[] {
+  if (skill.resolution.kind !== "IMMEDIATE") {
+    throw new DomainValidationError(
+      "skill.resolution.kind",
+      `kind "${skill.resolution.kind}" is not supported by previewSkillTargetUnitIds`,
+    );
+  }
+  return resolveEffectSequence(
+    applyConfusionTargetRedirect(skill.resolution, skill, actor, effectActions),
+    actor,
+    allUnits,
+    effectActions,
+    undefined,
+    unitDefinitions,
+    undefined,
+    skill.activationCondition,
+    true,
+  ).targetUnitIds;
 }
 
 /**

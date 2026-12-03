@@ -49,7 +49,8 @@ export type PassiveReconfirmationResult =
  * `TARGET_STATE`の`UNIT_TYPE`/`ROLE`を候補検出時と同じCatalog参照表で
  * 再評価するために渡す。唯一の例外は`trigger.condition`の`RUNTIME_COUNTER`で、
  * 候補検出時点の`candidate.unit`を参照する（R-ATM-01「検出は各イベント発行時点の
- * 状態で照合する」）。
+ * 状態で照合する」）。`trigger.condition`の`DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`も
+ * 同じ理由で、候補検出時点の盤面（`candidate.detectionGetUnit`）の最大HPで判定する。
  */
 export function reconfirmPassiveCandidate(
   candidate: PassiveCandidate,
@@ -103,6 +104,9 @@ export function reconfirmPassiveCandidate(
     !evaluateTriggerCondition(candidate.trigger.condition, event, {
       ...counterContext,
       runtimeCounterOwner: candidate.unit,
+      ...(candidate.detectionGetUnit !== undefined
+        ? { eventTimeGetUnit: candidate.detectionGetUnit }
+        : {}),
     }) ||
     !evaluateTriggerCondition(candidate.skillDefinition.activationCondition, event, counterContext)
   ) {
