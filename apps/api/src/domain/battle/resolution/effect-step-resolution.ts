@@ -228,12 +228,13 @@ function emitAttackRedirected(
     targetUnitIds: [application.targetUnitId],
     payload: {
       effectActionDefinitionId: application.effectActionDefinitionId,
-      hitIndex: 1,
+      hitIndex: 0,
       reason: "TARGET_REDIRECT",
       originalTargetUnitId: origin.originalTargetUnitId,
       newTargetUnitId: application.targetUnitId,
       effectInstanceId: origin.effectInstanceId,
       causeEffectActionDefinitionId: origin.causeEffectActionDefinitionId,
+      isEffectRedirect: true,
     },
   });
 }
@@ -642,13 +643,19 @@ function* resolveActionApplications(
   // `buildApplications`（`skill-resolution-service.ts`）は対象ごとに
   // `step.actions`を定義順で並べるため、同一対象ブロック内での同一IDの出現順が
   // そのまま`actions`内の参照番号になる。これを分配グループのキーにする。
+  //
+  // 対象ブロックの区切りは引き寄せ前の元の対象で判定する（R-INT-02 攻撃しない分岐）。複数の元の
+  // 対象が同じユニットへ引き寄せられると付与先のIDが連続し、付与先で区切ると同じ参照が別の
+  // グループに分かれて総量を重ねて配ってしまう。
   const shareGroupKeys = ((): readonly string[] => {
     const keys: string[] = [];
     let currentTargetId: BattleUnitId | undefined;
     let ordinals = new Map<EffectActionDefinitionId, number>();
     for (const application of applications) {
-      if (application.targetUnitId !== currentTargetId) {
-        currentTargetId = application.targetUnitId;
+      const blockTargetId =
+        application.attackRedirectedFrom?.originalTargetUnitId ?? application.targetUnitId;
+      if (blockTargetId !== currentTargetId) {
+        currentTargetId = blockTargetId;
         ordinals = new Map();
       }
       const ordinal = ordinals.get(application.effectActionDefinitionId) ?? 0;

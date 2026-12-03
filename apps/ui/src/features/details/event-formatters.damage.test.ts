@@ -737,6 +737,32 @@ describe("defensive intervention events (R-INT-01〜03, R-LNK-01〜03)", () => {
     expect(cover.summary).toContain("軽減率30%");
   });
 
+  // UI-UT-DMG-032
+  it("names the moved effect instead of a hit when an attack skill's effect is redirected", () => {
+    const presentation = formatEvent(
+      event({
+        type: "DAMAGE_REDIRECTED",
+        sourceUnitId: "ally:1",
+        details: {
+          effectActionDefinitionId: "ACT_REMOVE_BUFFS",
+          hitIndex: 0,
+          reason: "TARGET_REDIRECT",
+          originalTargetUnitId: "enemy:1",
+          newTargetUnitId: "ally:2",
+          effectInstanceId: "battle:effect:1",
+          causeEffectActionDefinitionId: "ACT_TAUNT",
+          isEffectRedirect: true,
+        },
+      }),
+      rosterIndex,
+    );
+
+    expect(presentation.summary).toContain("ACT_REMOVE_BUFFS");
+    expect(presentation.summary).toContain("引き寄せ");
+    expect(presentation.summary).not.toContain("ヒット");
+    expect(presentation.logicalNames).toEqual(["ACT_REMOVE_BUFFS", "ACT_TAUNT"]);
+  });
+
   // UI-UT-DMG-014: R-INT-03。
   it("shows the reflected damage with its source amount", () => {
     const presentation = formatEvent(

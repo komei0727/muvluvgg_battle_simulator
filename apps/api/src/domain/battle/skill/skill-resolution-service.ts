@@ -203,6 +203,7 @@ export interface EffectSequencePlan {
  * - 同じstep列の兄弟（分岐の全腕・繰り返しの中を含む）は同じ経路に乗る。
  * - `BRANCH`と`RANDOM_BRANCH`（`WEIGHTED_ONE`）の腕は互いに別経路。`INDEPENDENT`の腕は
  *   同時に通り得るため、他の腕のダメージも同じ経路に数える。
+ * - `count`が2以上の`REPEAT`の中は、反復ごとに別の腕を通り得るため、中の全体を1つの経路とみなす。
  * - 対象が`SELF`のstepは使用者自身への効果であり、向け直さない。
  */
 export function collectAttackRedirectSteps(
@@ -243,7 +244,12 @@ export function collectAttackRedirectSteps(
           });
           return;
         case "REPEAT":
-          visit(step.steps, onPath);
+          // 2回以上の繰り返しでは、反復ごとに別の腕を通り得る（1回目に付与、2回目にダメージ）。
+          // 中のどこかにダメージがあれば、中の全stepがダメージと同じ経路に乗る。
+          visit(
+            step.steps,
+            onPath || (step.count >= 2 && containsAttack(step.steps, effectActions)),
+          );
           return;
       }
     });

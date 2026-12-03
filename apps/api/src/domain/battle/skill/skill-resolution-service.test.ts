@@ -2154,5 +2154,32 @@ describe("containsAttack (R-ATM-02 攻撃を含むスキル)", () => {
         ).size,
       ).toBe(0);
     });
+
+    it("UT-R-INT-02-035: inside a REPEAT of 2 or more, arms drawn in different iterations share a path; a single iteration keeps them apart", () => {
+      const repeatedChoice = (count: number) => {
+        const support = actionStep(enemy, buff.effectActionDefinitionId);
+        const steps = [
+          {
+            kind: "REPEAT" as const,
+            count,
+            steps: [
+              {
+                kind: "RANDOM_BRANCH" as const,
+                mode: "WEIGHTED_ONE" as const,
+                branches: [
+                  { weight: 1, steps: [support] },
+                  { weight: 1, steps: [actionStep(enemy, attack.effectActionDefinitionId)] },
+                ],
+              },
+            ],
+          },
+        ];
+        return { support, collected: collectAttackRedirectSteps(steps, effectActions) };
+      };
+      // 1回目に付与、2回目にダメージを引けば、付与と同じ経路でダメージも起きる。
+      expect(repeatedChoice(2).collected.size).toBe(0);
+      const once = repeatedChoice(1);
+      expect([...once.collected]).toEqual([once.support]);
+    });
   });
 });

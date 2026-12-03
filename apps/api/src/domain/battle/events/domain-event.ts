@@ -649,6 +649,12 @@ export interface BattleDomainEventPayloadMap {
     /** `reason: COVER`だけが持つR-INT-02の2率。 */
     readonly damageShareRate?: number;
     readonly guardRate?: number;
+    /**
+     * R-INT-02（攻撃しない分岐）: ヒットではなく効果1件の付与先を引き寄せで変えた。
+     * `effectActionDefinitionId`は移った効果、`hitIndex`は常に0（ヒットを持たない）。
+     * `reason`は常に`TARGET_REDIRECT`で、向け直した適用の直前に1件ずつ発行する。
+     */
+    readonly isEffectRedirect?: true;
   };
   /**
    * `08_ドメインイベント.md`「ダメージイベント」ReflectedDamageGenerated（DMG-006、

@@ -694,6 +694,29 @@ describe("projectTraceSteps keeps the application of a hit together (UI-UT-ATR-0
     });
   });
 
+  it("UI-UT-ATR-045: an effect redirect (isEffectRedirect) does not move the defender of a hit with the same index", () => {
+    const steps = stepsOf(
+      actionWith([
+        hit(4, ENEMY, 0),
+        event({
+          sequence: 5,
+          type: "DAMAGE_REDIRECTED",
+          skillUseId: MAIN,
+          details: {
+            reason: "TARGET_REDIRECT",
+            originalTargetUnitId: ENEMY,
+            newTargetUnitId: ALLY,
+            hitIndex: 0,
+            isEffectRedirect: true,
+          },
+        }),
+        applied(6, ENEMY, 0),
+      ]),
+    );
+    // 防御側を移さないので、元の対象への適用がこのヒットの適用として見つかる。
+    expect(steps[3]!.hit).toEqual({ targetUnitId: ENEMY, hitIndex: 0, application: {} });
+  });
+
   it("starts a new step at the next hit after a missed hit without DAMAGE_APPLIED", () => {
     const steps = stepsOf(
       actionWith([hit(4, ENEMY, 1, "SKILL_MISSED"), hit(5, ENEMY, 2), applied(6, ENEMY, 2)]),
