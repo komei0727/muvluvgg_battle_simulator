@@ -15,6 +15,7 @@ import { CatalogBuilder } from "../../testing/scenario/catalog-builder.js";
 import {
   attackSkill,
   battleCommand,
+  chargeSkill,
   damageEffectAction,
   exSkillDefinition,
   formationSlot,
@@ -129,6 +130,24 @@ const lethalPoison: EffectActionDefinition = {
     timing: { eventType: "ActionStarted", targetSelector: "EFFECT_OWNER" },
     duration: {
       timeLimit: { unit: "TURN", count: 5 },
+      dispellable: true,
+      linkedEffectGroupId: null,
+    },
+  },
+};
+
+/** 行動開始時に現在HPの50%を削る毒（付与者の攻撃力を上限にする。攻撃役は十分大きい）。 */
+const halfPoison: EffectActionDefinition = {
+  kind: "APPLY_CONTINUOUS_DAMAGE",
+  effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_PREFLIGHT_POISON"),
+  metadata: { tags: [] },
+  payload: {
+    continuousDamageKind: "POISON",
+    damageType: "PHYSICAL",
+    formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.5 },
+    timing: { eventType: "ActionStarted", targetSelector: "EFFECT_OWNER" },
+    duration: {
+      timeLimit: { unit: "ACTION", count: 2 },
       dispellable: true,
       linkedEffectGroupId: null,
     },
@@ -283,24 +302,8 @@ describe("selected AS preflight on the latest board (R-ACT-02, EXECUTING #3)", (
   });
 
   it("IT-R-ACT-02-002 [R-ACT-02, R-DOT-01]: 大賀真桜はAS1（自身HP60%以上）を選んだ後、行動開始時の毒で60%を下回るとAS1を中断する", () => {
-    const poison: EffectActionDefinition = {
-      kind: "APPLY_CONTINUOUS_DAMAGE",
-      effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_PREFLIGHT_POISON"),
-      metadata: { tags: [] },
-      payload: {
-        continuousDamageKind: "POISON",
-        damageType: "PHYSICAL",
-        formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.5 },
-        timing: { eventType: "ActionStarted", targetSelector: "EFFECT_OWNER" },
-        duration: {
-          timeLimit: { unit: "ACTION", count: 2 },
-          dispellable: true,
-          linkedEffectGroupId: null,
-        },
-      },
-    };
     const result = runScenario({
-      catalog: catalogWith(10_000_000, [poison]),
+      catalog: catalogWith(10_000_000, [halfPoison]),
       command: battleCommand({
         allyFormation: { slots: [formationSlot(MAO, 0)], memoryDefinitionIds: [] },
         enemyFormation: { slots: [formationSlot(ATTACKER, 0)], memoryDefinitionIds: [] },
@@ -413,5 +416,63 @@ describe("selected AS preflight on the latest board (R-ACT-02, EXECUTING #3)", (
     const action = firstActionOf(result.events, "ally:1");
     expect(action.some((event) => event.type === "HEAL_APPLIED")).toBe(true);
     expectInterrupted(action, "SKL_ELENA_MOODMAKER_AS1");
+  });
+
+  it("IT-R-ACT-02-004 [R-ACT-02, R-SKL-05]: 自身HP60%以上を条件とするチャージASも、行動開始時の毒で60%を下回ると、クールタイム設定とチャージ開始の前に中断する", () => {
+    const CHARGER = "UNIT_TEST_PREFLIGHT_CHARGER";
+    const releaseDamage = damageEffectAction("ACT_TEST_PREFLIGHT_RELEASE", 1, "PREVENTED");
+    const charge: SkillDefinition = {
+      ...chargeSkill("SKL_TEST_PREFLIGHT_CHARGE", releaseDamage.effectActionDefinitionId),
+      activationCondition: {
+        kind: "TARGET_STATE",
+        target: { kind: "SELF" },
+        field: "HP_RATIO",
+        op: "GTE",
+        value: 0.6,
+      },
+      cooldown: { unit: "ACTION", count: 2 },
+    };
+    const catalog = new CatalogBuilder()
+      .withUnit(
+        unitDefinition(CHARGER, {
+          baseStats: { maximumHp: 100_000, defense: 1_000_000, actionSpeed: 10 },
+          activeSkillDefinitionIds: [charge.skillDefinitionId],
+        }),
+        unitDefinition(ATTACKER, {
+          baseStats: {
+            attack: 10_000_000,
+            defense: 1_000_000,
+            maximumHp: 10_000_000,
+            actionSpeed: 10_000,
+          },
+          activeSkillDefinitionIds: [createSkillDefinitionId(ATTACKER_SKILL)],
+        }),
+      )
+      .withSkill(exSkillDefinition(), charge, scriptedSkill([halfPoison]))
+      .withEffectAction(releaseDamage, halfPoison)
+      .build();
+    const result = runScenario({
+      catalog,
+      command: battleCommand({
+        allyFormation: { slots: [formationSlot(CHARGER, 0)], memoryDefinitionIds: [] },
+        enemyFormation: { slots: [formationSlot(ATTACKER, 0)], memoryDefinitionIds: [] },
+        turnLimit: 1,
+      }),
+      randomValues: Array.from({ length: 5000 }, () => 0.5),
+      battleIds: [BATTLE_ID],
+    });
+
+    const action = firstActionOf(result.events, "ally:1");
+    const types = action.map((event) => event.type);
+    expect(types).toContain("CONTINUOUS_DAMAGE_APPLIED");
+    const interruption = action.find((event) => event.type === "SKILL_USE_INTERRUPTED");
+    expect(interruption === undefined ? undefined : details(interruption)).toEqual(
+      expect.objectContaining({
+        skillDefinitionId: "SKL_TEST_PREFLIGHT_CHARGE",
+        reason: "ACTIVATION_CONDITION_UNMET",
+      }),
+    );
+    expect(types).not.toContain("COOLDOWN_STARTED");
+    expect(types).not.toContain("CHARGE_STARTED");
   });
 });
