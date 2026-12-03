@@ -152,12 +152,17 @@ export function selectCover(
 }
 
 /**
- * R-INT-02第2項「肩代わり時に軽減する割合」: 肩代わりが成立したヒットの確定前
- * ダメージへ`1 - guardRate`を掛ける。Q-DMG-01「計算の途中では丸めず、最終結果で
- * 切り捨てる」に従い、呼び出し側は切り捨て前の値へ適用する。
+ * R-INT-02第2項「肩代わり時に軽減する割合」とR-DMG-09のガード倍率: 確定前ダメージへ
+ * `(1 - guardRate) × guardMultiplier`を掛ける。どちらも被ダメージ補正とは独立した倍率で
+ * あり、互いにも積になる。Q-DMG-01「計算の途中では丸めず、最終結果で切り捨てる」に従い、
+ * 呼び出し側は切り捨て前の値へ適用する。
  */
-export function guardedDamage(preTruncationDamage: number, guardRate: number): number {
-  return preTruncationDamage * (1 - guardRate);
+export function guardedDamage(
+  preTruncationDamage: number,
+  guardRate: number,
+  guardMultiplier: number,
+): number {
+  return preTruncationDamage * (1 - guardRate) * guardMultiplier;
 }
 
 /** R-INT-01 #4／R-INT-03: 元ダメージの適用後に反射を発生させる1インスタンス。 */

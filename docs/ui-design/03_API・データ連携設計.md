@@ -900,7 +900,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
     適用威力{skillPowerAfterBonus}、スキル威力倍率{skillPowerMultiplier}、Formula {skillPowerFormulaKind}、
     属性倍率{attributeMultiplier}、有利属性ダメージ{attackerAffinityBonus} {攻撃側}→{防御側}、
     会心倍率、与/被ダメージ倍率、Action内追加倍率、混乱倍率、
-    倍率適用後{rawPreTruncationDamage}、凍結増幅、肩代わり軽減、
+    倍率適用後{rawPreTruncationDamage}、凍結増幅、肩代わり軽減、ガード倍率{guardMultiplier}、
     切り捨て前{preTruncationDamage}、閾値軽減倍率、ダメージ無効あり|なし）
 ```
 
@@ -909,6 +909,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 - 並びはR-DMG-01の乗算順に固定する。UI側で内訳を再計算・按分しないのは§12.1と同じ。
 - スキル威力・スキル威力加算・適用威力・スキル威力倍率（R-DMG-08）は計算に使った値を丸めずに出す。行動トレースの数値表記（小数第4位まで）を威力の項に適用すると、適用威力 `0.7953333333333333` が `0.7953` になり、表示値から記録されたダメージを再現できない。
 - 属性倍率1が「有利属性なし」なのか「有利属性ダメージ0%」なのかを、`isFavorableAttribute`を根拠に語で分ける。R-SUB-02のサブユニット追加ヒットは属性相性4欄を持たないため、その場合はこの語自体を出さない（`false`と断定しない）。
+- ガード倍率（`guardMultiplier`、R-DMG-09）は自身へのガードの独立倍率であり、被ダメージ倍率とは別の項目として肩代わり軽減の直後に出す。導入前のログには無いため、その場合は出さない。
 - M4〜M7に録取したfixtureは新項目を持たない。§12.1と同じく欠落を0と断定せず、その項目だけを文から消す（generic fallbackへは落とさない）。
 
 ### 12.2 状態遷移deltaの展開（DMG-010、Issue #191）

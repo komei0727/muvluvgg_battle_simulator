@@ -972,6 +972,72 @@ describe("EffectActionDefinition", () => {
     }
   });
 
+  it("UT-CAT-ACT-167 [R-DMG-09]: maps APPLY_DAMAGE_MOD with guard: true, and omits guard when false or absent", () => {
+    const base = {
+      direction: "INCOMING",
+      damageType: null,
+      formula: { kind: "CONSTANT", value: -0.2 },
+      stacking: { mode: "STACKABLE" },
+      duration: { consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 } },
+    };
+    const create = (payload: Record<string, unknown>) =>
+      createEffectActionDefinition(
+        { effectActionDefinitionId: "ACT_GUARD_1", kind: "APPLY_DAMAGE_MOD", payload },
+        "effectAction",
+      );
+    const guarded = create({ ...base, guard: true });
+    expect(guarded.payload).toMatchObject({ guard: true });
+    for (const payload of [base, { ...base, guard: false }]) {
+      expect(create(payload).payload).not.toHaveProperty("guard");
+    }
+    // 下限 −1（100%ガード）は受理する。
+    expect(
+      create({ ...base, guard: true, formula: { kind: "CONSTANT", value: -1 } }).payload,
+    ).toMatchObject({ guard: true });
+  });
+
+  it("UT-CAT-ACT-168 [R-DMG-09]: rejects guard: true outside INCOMING / negative CONSTANT, with a damageThreshold, or as a non-boolean", () => {
+    const base = {
+      direction: "INCOMING",
+      damageType: null,
+      formula: { kind: "CONSTANT", value: -0.2 },
+      stacking: { mode: "STACKABLE" },
+      duration: { consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 } },
+      guard: true,
+    };
+    const invalid: readonly { label: string; payload: Record<string, unknown> }[] = [
+      { label: "OUTGOING", payload: { ...base, direction: "OUTGOING" } },
+      { label: "zero", payload: { ...base, formula: { kind: "CONSTANT", value: 0 } } },
+      { label: "positive", payload: { ...base, formula: { kind: "CONSTANT", value: 0.2 } } },
+      { label: "below -1", payload: { ...base, formula: { kind: "CONSTANT", value: -1.5 } } },
+      {
+        label: "non-CONSTANT formula",
+        payload: { ...base, formula: { kind: "STAT_RATIO", stat: "ATTACK", ratio: 0.1 } },
+      },
+      {
+        label: "damageThreshold",
+        payload: {
+          ...base,
+          damageThreshold: {
+            op: "GT",
+            formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.2 },
+          },
+        },
+      },
+      { label: "non-boolean", payload: { ...base, guard: "yes" } },
+    ];
+    for (const { label, payload } of invalid) {
+      expect(
+        () =>
+          createEffectActionDefinition(
+            { effectActionDefinitionId: "ACT_GUARD_1", kind: "APPLY_DAMAGE_MOD", payload },
+            "effectAction",
+          ),
+        label,
+      ).toThrow(DomainValidationError);
+    }
+  });
+
   it("UT-CAT-ACT-109 (R-DMG-07): rejects damageThreshold on an OUTGOING damage modifier", () => {
     expect(() =>
       createEffectActionDefinition(

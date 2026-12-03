@@ -167,6 +167,7 @@ function sameDamageModifierState(
   return (
     a.direction === b.direction &&
     a.damageType === b.damageType &&
+    a.guard === b.guard &&
     JSON.stringify(a.condition) === JSON.stringify(b.condition)
   );
 }

@@ -538,6 +538,11 @@ const damageWillBeAppliedDetailsSchema = {
     damageReductionIgnoreRate: { type: "number" },
     outgoingDamageMultiplier: { type: "number" },
     incomingDamageMultiplier: { type: "number" },
+    /**
+     * R-DMG-09: 同じ時点で集計したガード倍率のsnapshot。既存イベントへ必須項目を足すのは
+     * 後方互換でないため任意項目とする（Response Mapperは常に値を設定する）。
+     */
+    guardMultiplier: { type: "number", minimum: 0, maximum: 1 },
   },
 } as const;
 
@@ -633,6 +638,12 @@ const damageCalculatedDetailsSchema = {
     /** R-STS-03・R-INT-02第2項・R-DMG-07・R-DMG-02 #2の各段（DMG-012）。 */
     freezeMultiplier: { type: "number" },
     guardRate: { type: "number" },
+    /**
+     * R-DMG-09: 自身へのガード倍率（ガードごとの`1 + 値`の積、無ければ1）。
+     * `preTruncationDamage = rawPreTruncationDamage × freezeMultiplier × (1 − guardRate) ×
+     * guardMultiplier`。後方互換のため任意項目とする（Response Mapperは常に値を設定する）。
+     */
+    guardMultiplier: { type: "number", minimum: 0, maximum: 1 },
     thresholdReductionMultiplier: { type: "number" },
     damageImmunityNullified: { type: "boolean" },
     finalDamage: { type: "integer", minimum: 0 },

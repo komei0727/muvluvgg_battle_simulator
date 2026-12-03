@@ -1348,6 +1348,7 @@ export interface paths {
                       damageReductionIgnoreRate: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
+                      guardMultiplier?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -1415,6 +1416,7 @@ export interface paths {
                       preTruncationDamage: number;
                       freezeMultiplier?: number;
                       guardRate?: number;
+                      guardMultiplier?: number;
                       thresholdReductionMultiplier?: number;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
@@ -5286,6 +5288,7 @@ export interface paths {
                       damageReductionIgnoreRate: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
+                      guardMultiplier?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -5353,6 +5356,7 @@ export interface paths {
                       preTruncationDamage: number;
                       freezeMultiplier?: number;
                       guardRate?: number;
+                      guardMultiplier?: number;
                       thresholdReductionMultiplier?: number;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
@@ -9442,6 +9446,7 @@ export interface paths {
                       damageReductionIgnoreRate: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
+                      guardMultiplier?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -9509,6 +9514,7 @@ export interface paths {
                       preTruncationDamage: number;
                       freezeMultiplier?: number;
                       guardRate?: number;
+                      guardMultiplier?: number;
                       thresholdReductionMultiplier?: number;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;

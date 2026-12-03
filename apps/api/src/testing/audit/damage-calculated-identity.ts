@@ -33,7 +33,10 @@ export function reproduceDamageCalculated(
     num("actionDamageMultiplier", 1) *
     num("confusionDamageMultiplier", 1);
   const preTruncationDamage =
-    rawPreTruncationDamage * num("freezeMultiplier", 1) * (1 - num("guardRate", 0));
+    rawPreTruncationDamage *
+    num("freezeMultiplier", 1) *
+    (1 - num("guardRate", 0)) *
+    num("guardMultiplier", 1);
   const truncated = Math.max(1, Math.floor(preTruncationDamage));
   const finalDamage =
     details["damageImmunityNullified"] === true

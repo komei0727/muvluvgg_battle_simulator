@@ -181,10 +181,12 @@ export function* applyOneAdditionalAttackHitSteps(
   });
   // R-STS-03の凍結解除・増幅とR-DMG-06の攻撃時追加攻撃は適用・誘発しない
   // （R-SUB-02と同じ「同じ攻撃の中で二重に数えない」境界）。
-  // R-INT-02第2項: 肩代わりの軽減率は最終切り捨ての前に掛ける（Q-DMG-01）。
+  // R-INT-02第2項・R-DMG-09: 肩代わりの軽減率と自身へのガードは最終切り捨ての前に掛ける
+  // （Q-DMG-01）。
   const preTruncationDamage = guardedDamage(
     rawDamageResult.preTruncationDamage,
     intervention.guardRate,
+    damageModifierMultipliers.guardMultiplier,
   );
   const truncatedDamage = Math.max(1, Math.floor(preTruncationDamage));
   // R-DMG-07: 追加攻撃ヒットにも閾値付き被ダメージ軽減が乗る（適用範囲はR-DMG-04と同じ）。
@@ -249,6 +251,7 @@ export function* applyOneAdditionalAttackHitSteps(
       // 凍結解除増幅（R-STS-03）は追加攻撃へ適用しないため、この経路では常に中立値になる。
       freezeMultiplier: 1,
       guardRate: intervention.guardRate,
+      guardMultiplier: damageModifierMultipliers.guardMultiplier,
       thresholdReductionMultiplier: thresholdReduction.multiplier,
       damageImmunityNullified: damageImmunity.nullified,
       finalDamage,

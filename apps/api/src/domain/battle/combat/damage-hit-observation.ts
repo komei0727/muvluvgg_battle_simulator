@@ -397,6 +397,7 @@ export function* observeHitSteps(
       damageReductionIgnoreRate: profile.piercing.damageReductionIgnoreRate,
       outgoingDamageMultiplier: willBeAppliedMultipliers.outgoingMultiplier,
       incomingDamageMultiplier: willBeAppliedMultipliers.incomingMultiplier,
+      guardMultiplier: willBeAppliedMultipliers.guardMultiplier,
     },
   });
   lastEventId = damageWillBeApplied.eventId;

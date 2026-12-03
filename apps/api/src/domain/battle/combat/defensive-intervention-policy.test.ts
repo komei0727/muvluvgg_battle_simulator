@@ -300,11 +300,17 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
     });
 
     it("UT-R-INT-02-005: guardedDamage reduces the pre-truncation damage by the guard rate (boundaries: 0 and 1)", () => {
-      expect(guardedDamage(100, 0)).toBe(100);
-      expect(guardedDamage(100, 0.5)).toBe(50);
-      expect(guardedDamage(100, 1)).toBe(0);
+      expect(guardedDamage(100, 0, 1)).toBe(100);
+      expect(guardedDamage(100, 0.5, 1)).toBe(50);
+      expect(guardedDamage(100, 1, 1)).toBe(0);
       // Q-DMG-01: 途中で丸めない。
-      expect(guardedDamage(101, 0.5)).toBe(50.5);
+      expect(guardedDamage(101, 0.5, 1)).toBe(50.5);
+    });
+
+    it("UT-R-DMG-09-011 [R-INT-02]: guardedDamage multiplies the cover guard rate and the self-guard multiplier without rounding", () => {
+      expect(guardedDamage(1000, 0, 0.8)).toBe(800);
+      expect(guardedDamage(1000, 0.5, 0.8)).toBe(400);
+      expect(guardedDamage(1001, 0.5, 0.8)).toBeCloseTo(400.4, 10);
     });
   });
 

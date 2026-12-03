@@ -1097,7 +1097,7 @@ Catalogロード時点で、同じ `kindKey` を共有する定義群へ次を�
 - `stacking.max` が全定義で同じ値であること（バラバラの `max` は、同じ保持数でもどの定義で付与しようとしたかによって上限判定が変わるため拒否する）。
 - `APPLY_STAT_MOD` どうしでは `stat` と `valueType` が一致していること（攻撃力バフと防御力バフのうち強い1件だけが有効になる定義ミスを弾く）。
 - `NON_STACKABLE` のグループでは `kind` が一致していること（最強選択は種別を問わず鍵で絞り込むが、合成は種別ごとに別の値へ掛かる。混在を受理すると、たとえば `APPLY_SHIELD_DAMAGE_MOD` が `APPLY_STAT_MOD` に押しのけられたと記録されつつ、吸収計算では掛かってしまう）。
-- `NON_STACKABLE` の `APPLY_DAMAGE_MOD` どうしでは `direction`・`damageType`・`condition` が一致していること（最強1件を選んでからそのヒットに効くかを判定するため、適用範囲が食い違うと、効かない補正が効く補正を押しのける）。
+- `NON_STACKABLE` の `APPLY_DAMAGE_MOD` どうしでは `direction`・`damageType`・`condition`・`guard` が一致していること（最強1件を選んでからそのヒットに効くかを判定するため、適用範囲が食い違うと、効かない補正が効く補正を押しのける。`guard` は加算合成と独立倍率という別の経路に入るため、混ぜると一方の経路の補正が他方を押しのける。`R-DMG-09`）。
 
 `kindKey` は `EffectApplied.details.kindKey` として公開APIへ出る（`08_ドメインイベント.md`）。宣言した定義ではこの値が定義IDから `KIND_*` へ変わるが、スキーマ形状は変わらず、`effectActionDefinitionId` も併せて運び続ける。
 
@@ -1127,15 +1127,16 @@ payload:
       count: 1
 ```
 
-| フィールド        | 型                        | 制約                                                                                                                                                                                    |
-| ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `direction`       | enum                      | `OUTGOING` / `INCOMING`                                                                                                                                                                 |
-| `damageType`      | enum/null                 | `PHYSICAL` / `EN` / null                                                                                                                                                                |
-| `formula`         | FormulaDefinition         | 符号付き。増加は正、減少は負                                                                                                                                                            |
-| `condition`       | DamageModCondition/省略可 | ヒットごとに評価する動的条件（`DMG-002`）                                                                                                                                               |
-| `damageThreshold` | DamageThreshold/省略可    | 入射ダメージ閾値（`R-DMG-07`）。`direction: INCOMING` でだけ宣言できる                                                                                                                  |
-| `stacking`        | object                    | `mode`は`STACKABLE` / `NON_STACKABLE`。`NON_STACKABLE`は同じ`EffectKindKey`の最強1件だけを合成に含め、採用中が失効すれば次点が繰り上がる（R-EFF-05）。`damageThreshold`とは併用できない |
-| `consumption`     | ConsumptionDefinition     | 次の攻撃など                                                                                                                                                                            |
+| フィールド        | 型                        | 制約                                                                                                                                                                                                                              |
+| ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `direction`       | enum                      | `OUTGOING` / `INCOMING`                                                                                                                                                                                                           |
+| `damageType`      | enum/null                 | `PHYSICAL` / `EN` / null                                                                                                                                                                                                          |
+| `formula`         | FormulaDefinition         | 符号付き。増加は正、減少は負                                                                                                                                                                                                      |
+| `condition`       | DamageModCondition/省略可 | ヒットごとに評価する動的条件（`DMG-002`）                                                                                                                                                                                         |
+| `damageThreshold` | DamageThreshold/省略可    | 入射ダメージ閾値（`R-DMG-07`）。`direction: INCOMING` でだけ宣言できる                                                                                                                                                            |
+| `guard`           | boolean/省略可            | `true` なら原文「攻撃をX%ガードする」のガード（`R-DMG-09`）。加算合成に入らず独立倍率で掛かる。`direction: INCOMING`・`formula` が `CONSTANT` の `[-1, 0)` に限り、`damageThreshold` とは併用できない。省略・`false` は通常の補正 |
+| `stacking`        | object                    | `mode`は`STACKABLE` / `NON_STACKABLE`。`NON_STACKABLE`は同じ`EffectKindKey`の最強1件だけを合成に含め、採用中が失効すれば次点が繰り上がる（R-EFF-05）。`damageThreshold`とは併用できない                                           |
+| `consumption`     | ConsumptionDefinition     | 次の攻撃など                                                                                                                                                                                                                      |
 
 #### `condition`（`DMG-002`／Issue #192）
 

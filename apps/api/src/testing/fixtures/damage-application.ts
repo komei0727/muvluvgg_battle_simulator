@@ -1,3 +1,4 @@
+import type { DamageType } from "../../domain/catalog/definitions/catalog-enums.js";
 import {
   createBattleUnit,
   type BattleUnit,
@@ -153,6 +154,36 @@ export function attackDamageBonusEffect(
     targetUnitId: createBattleUnitId(holderId),
     magnitude,
     isAttackDamageBonus: true,
+    duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+    appliedTurnNumber: 1,
+  };
+}
+
+/**
+ * 防御側が保持する被ダメージ補正（`APPLY_DAMAGE_MOD direction: INCOMING`）。`guard: true`で
+ * R-DMG-09のガード（独立倍率）になる。
+ */
+export function incomingDamageModEffect(
+  id: string,
+  holderId: string,
+  magnitude: number,
+  options: { readonly guard?: boolean; readonly damageType?: DamageType | null } = {},
+): AppliedEffect {
+  const definitionId = createEffectActionDefinitionId(`ACT_${id}`);
+  return {
+    effectInstanceId: createEffectInstanceId(id),
+    effectActionDefinitionId: definitionId,
+    kindKey: effectKindKeyFromDefinitionId(definitionId),
+    categories: [magnitude < 0 ? "BUFF" : "DEBUFF"],
+    duplicate: true,
+    sourceUnitId: createBattleUnitId(holderId),
+    targetUnitId: createBattleUnitId(holderId),
+    magnitude,
+    damageModifier: {
+      direction: "INCOMING",
+      damageType: options.damageType ?? null,
+      ...(options.guard === true ? { guard: true as const } : {}),
+    },
     duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
     appliedTurnNumber: 1,
   };

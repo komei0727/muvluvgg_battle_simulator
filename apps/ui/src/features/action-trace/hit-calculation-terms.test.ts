@@ -94,6 +94,29 @@ describe("hitCalculationTerms", () => {
     ]);
   });
 
+  it("UI-UT-ATR-046: 自身へのガード倍率を肩代わり軽減の隣に出し、項目の無い古いログでは出さない（R-DMG-09）", () => {
+    expect(
+      texts(
+        hitCalculationTerms({
+          incomingDamageMultiplier: 0.75,
+          rawPreTruncationDamage: 7500,
+          freezeMultiplier: 1,
+          guardRate: 0,
+          guardMultiplier: 0.8,
+          preTruncationDamage: 6000,
+        }),
+      ),
+    ).toEqual([
+      "被ダメージ倍率0.75",
+      "倍率適用後7,500",
+      "凍結増幅1",
+      "肩代わり軽減0%",
+      "ガード倍率0.8",
+      "切り捨て前6,000",
+    ]);
+    expect(texts(hitCalculationTerms({ guardRate: 0 }))).toEqual(["肩代わり軽減0%"]);
+  });
+
   it("UI-UT-ATR-043: スキル威力・加算値・適用威力は計算に使った値を丸めずに出す（R-DMG-08）", () => {
     // 4桁へ丸めた0.7953では、基礎ダメージ1500から記録値1193を再現できない（1192になる）。
     expect(

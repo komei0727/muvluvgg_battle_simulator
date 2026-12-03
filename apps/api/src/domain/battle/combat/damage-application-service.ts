@@ -442,11 +442,12 @@ export function* applyDamageActionSteps(
       frozenEffect !== undefined
         ? 1 + (frozenEffect.statusDetails?.damageAmplificationOnBreak ?? 0.5)
         : 1;
-    // R-INT-02第2項（DMG-006）: 肩代わりが成立していれば、その軽減率を最終切り捨ての
+    // R-INT-02第2項（DMG-006）・R-DMG-09: 肩代わりの軽減率と自身へのガードを最終切り捨ての
     // **前**に適用する（Q-DMG-01「計算の途中では丸めない」）。
     const combinedPreTruncationDamage = guardedDamage(
       rawDamageResult.preTruncationDamage * freezeMultiplier,
       intervention.guardRate,
+      damageModifierMultipliers.guardMultiplier,
     );
     const combinedFinalDamage = Math.max(1, Math.floor(combinedPreTruncationDamage));
     // R-DMG-07: 閾値付き被ダメージ軽減はR-DMG-04の合成（`composeDamageModifiers`）から
@@ -538,6 +539,7 @@ export function* applyDamageActionSteps(
         preTruncationDamage: damageResult.preTruncationDamage,
         freezeMultiplier,
         guardRate: intervention.guardRate,
+        guardMultiplier: damageModifierMultipliers.guardMultiplier,
         thresholdReductionMultiplier: thresholdReduction.multiplier,
         damageImmunityNullified: damageImmunity.nullified,
         finalDamage: damageResult.finalDamage,

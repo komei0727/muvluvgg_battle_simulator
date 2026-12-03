@@ -763,6 +763,37 @@ describe("defensive intervention events (R-INT-01〜03, R-LNK-01〜03)", () => {
     expect(presentation.logicalNames).toEqual(["ACT_REMOVE_BUFFS", "ACT_TAUNT"]);
   });
 
+  // UI-UT-DMG-033 (R-DMG-09): 自身へのガード倍率を肩代わり軽減の隣に出す。無いと
+  // 「倍率適用後7500」から「切り捨て前6000」への計算を追えない。
+  it("shows the self-guard multiplier next to the cover guard rate", () => {
+    const presentation = formatEvent(
+      event({
+        type: "DAMAGE_CALCULATED",
+        details: {
+          skillDefinitionId: "SKL_ATTACK",
+          effectActionDefinitionId: "ACT_ATTACK",
+          hitIndex: 0,
+          targetUnitId: "enemy:1",
+          effectiveDefense: 10,
+          incomingDamageMultiplier: 0.75,
+          rawPreTruncationDamage: 7500,
+          freezeMultiplier: 1,
+          guardRate: 0,
+          guardMultiplier: 0.8,
+          preTruncationDamage: 6000,
+          finalDamage: 6000,
+          damageType: "PHYSICAL",
+        },
+      }),
+      rosterIndex,
+    );
+
+    const summary = presentation.summary;
+    expect(summary).toContain("ガード倍率0.8");
+    expect(summary.indexOf("肩代わり軽減")).toBeLessThan(summary.indexOf("ガード倍率"));
+    expect(summary.indexOf("ガード倍率")).toBeLessThan(summary.indexOf("切り捨て前"));
+  });
+
   // UI-UT-DMG-014: R-INT-03。
   it("shows the reflected damage with its source amount", () => {
     const presentation = formatEvent(

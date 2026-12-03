@@ -704,7 +704,8 @@
         "shieldIgnoreRate": 0,
         "damageReductionIgnoreRate": 0,
         "outgoingDamageMultiplier": 1,
-        "incomingDamageMultiplier": 1
+        "incomingDamageMultiplier": 1,
+        "guardMultiplier": 1
       },
       "stateVersionBefore": 10,
       "stateVersionAfter": 10,
@@ -753,6 +754,7 @@
         "preTruncationDamage": 990,
         "freezeMultiplier": 1,
         "guardRate": 0,
+        "guardMultiplier": 1,
         "thresholdReductionMultiplier": 1,
         "damageImmunityNullified": false,
         "finalDamage": 990,

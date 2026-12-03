@@ -5141,6 +5141,41 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
     },
   );
 
+  // ガード（独立倍率）と被ダメージ減少（加算）は別の計算経路に入るため、同じ鍵で最強1件を
+  // 選ぶと、一方の経路の補正が他方の経路の補正を押しのける。
+  it("UT-CAT-IDX-150 [R-DMG-09]: rejects a NON_STACKABLE APPLY_DAMAGE_MOD kindKey group that mixes guard and non-guard definitions", () => {
+    const damageMod = (id: string, guard: boolean) =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kindKey: "KIND_SHARED_DAMAGE_MOD",
+          kind: "APPLY_DAMAGE_MOD",
+          payload: {
+            direction: "INCOMING",
+            damageType: null,
+            formula: { kind: "CONSTANT", value: -0.25 },
+            ...(guard ? { guard: true } : {}),
+            stacking: { mode: "NON_STACKABLE" },
+            duration: { timeLimit: { unit: "BATTLE", count: 1 }, dispellable: true },
+          },
+        },
+        "effectAction",
+      );
+    const violations = violationsOf(
+      catalogWith([damageMod("ACT_DMG_A", false), damageMod("ACT_DMG_B", true)]),
+    );
+    expect(
+      violations.some(
+        (v) => v.rule === "INCONSISTENT_EFFECT_KIND_KEY_GROUP" && v.targetId === "ACT_DMG_B",
+      ),
+    ).toBe(true);
+    expect(
+      violationsOf(
+        catalogWith([damageMod("ACT_DMG_A", true), damageMod("ACT_DMG_B", true)]),
+      ).filter((v) => v.rule === "INCONSISTENT_EFFECT_KIND_KEY_GROUP"),
+    ).toEqual([]);
+  });
+
   it("UT-CAT-IDX-149 [R-DMG-04]: accepts a NON_STACKABLE APPLY_DAMAGE_MOD kindKey group whose definitions share direction, damageType and condition", () => {
     const damageMod = (id: string, value: number) =>
       createEffectActionDefinition(

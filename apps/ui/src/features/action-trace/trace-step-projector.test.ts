@@ -501,6 +501,7 @@ describe("projectTraceSteps reads hit breakdowns and heal amounts (UI-UT-ATR-013
       rawPreTruncationDamage: calculatedDetails["rawPreTruncationDamage"],
       freezeMultiplier: calculatedDetails["freezeMultiplier"],
       guardRate: calculatedDetails["guardRate"],
+      guardMultiplier: calculatedDetails["guardMultiplier"],
       preTruncationDamage: calculatedDetails["preTruncationDamage"],
       thresholdReductionMultiplier: calculatedDetails["thresholdReductionMultiplier"],
       damageImmunityNullified: calculatedDetails["damageImmunityNullified"],
