@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { sumDecimalValues, sumDecimalValuesAtLeastZero } from "./decimal-sum.js";
+import {
+  exactProductOfOnePlus,
+  exactRatioToNumber,
+  timesRatioExactly,
+  sumDecimalValues,
+  sumDecimalValuesAtLeastZero,
+} from "./decimal-sum.js";
 
 describe("sumDecimalValuesAtLeastZero (R-NUM-02)", () => {
   it("UT-R-NUM-02-014: sums the shortest round-trip decimals exactly and converts once", () => {
@@ -30,5 +36,32 @@ describe("sumDecimalValuesAtLeastZero (R-NUM-02)", () => {
     // 下限を設けない合計は負の値を保つ。
     expect(sumDecimalValues([-0.075, -0.075, -0.075])).toBe(-0.225);
     expect(sumDecimalValues([])).toBe(0);
+  });
+});
+
+describe("exactProductOfOnePlus / timesRatioExactly (R-DMG-09)", () => {
+  it("UT-R-DMG-09-014: multiplies 1 + value exactly in decimal, independently of the order", () => {
+    // binary64の逐次積では 0.9×0.9×0.7 = 0.567 だが 0.7×0.9×0.9 = 0.5670000000000001 になる。
+    const forward = exactProductOfOnePlus([-0.1, -0.1, -0.3]);
+    const reversed = exactProductOfOnePlus([-0.3, -0.1, -0.1]);
+    expect(exactRatioToNumber(forward)).toBe(0.567);
+    expect(exactRatioToNumber(reversed)).toBe(0.567);
+    expect(exactRatioToNumber(exactProductOfOnePlus([]))).toBe(1);
+    expect(exactRatioToNumber(exactProductOfOnePlus([-1, -0.5]))).toBe(0);
+  });
+
+  it("UT-R-DMG-09-015: multiplies a non-negative value by the ratio in decimal and floors only once (10000 × 0.567 = 5670, not 5669)", () => {
+    const ratio = exactProductOfOnePlus([-0.1, -0.1, -0.3]);
+    // binary64では 10000 × 0.567 = 5669.999999999999 になり、切り捨てで5669になる。
+    expect(timesRatioExactly(10000, ratio)).toEqual({ value: 5670, floored: 5670 });
+    // 値自身の小数部も最短10進表記のまま掛ける（1001 × 0.8 = 800.8）。
+    expect(timesRatioExactly(1001, exactProductOfOnePlus([-0.2]))).toEqual({
+      value: 800.8,
+      floored: 800,
+    });
+    expect(timesRatioExactly(400.5, exactProductOfOnePlus([-0.5]))).toEqual({
+      value: 200.25,
+      floored: 200,
+    });
   });
 });

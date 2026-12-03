@@ -1,3 +1,5 @@
+import { exactRatioOfDecimal, timesRatioExactly } from "../../domain/shared/decimal-sum.js";
+
 /**
  * `08_ドメインイベント.md`「payload単体での再現可能性」の恒等式を、`DAMAGE_CALCULATED`
  * （`DamageCalculated`）の計算項目だけから評価する。記録済みの中間値を使わず、
@@ -32,12 +34,16 @@ export function reproduceDamageCalculated(
     num("incomingDamageMultiplier", 1) *
     num("actionDamageMultiplier", 1) *
     num("confusionDamageMultiplier", 1);
-  const preTruncationDamage =
-    rawPreTruncationDamage *
-    num("freezeMultiplier", 1) *
-    (1 - num("guardRate", 0)) *
-    num("guardMultiplier", 1);
-  const truncated = Math.max(1, Math.floor(preTruncationDamage));
+  // R-DMG-09: ガード倍率は記録値（10進の積の最短表記）を10進のまま掛けて切り捨てる
+  // （エンジンの`guardedDamage`と同じ）。ガードが無ければbinary64のまま。
+  const covered = rawPreTruncationDamage * num("freezeMultiplier", 1) * (1 - num("guardRate", 0));
+  const guardMultiplier = num("guardMultiplier", 1);
+  const guarded =
+    guardMultiplier === 1
+      ? { value: covered, floored: Math.floor(covered) }
+      : timesRatioExactly(covered, exactRatioOfDecimal(guardMultiplier));
+  const preTruncationDamage = guarded.value;
+  const truncated = Math.max(1, guarded.floored);
   const finalDamage =
     details["damageImmunityNullified"] === true
       ? 0

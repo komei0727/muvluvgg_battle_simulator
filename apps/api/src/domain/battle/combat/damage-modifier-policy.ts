@@ -19,6 +19,11 @@ import {
   type BattleUnit,
 } from "../model/battle-unit.js";
 import type { AppliedEffect } from "../model/applied-effect.js";
+import {
+  exactProductOfOnePlus,
+  exactRatioToNumber,
+  type ExactRatio,
+} from "../../shared/decimal-sum.js";
 
 /** R-DMG-04の集計文脈。1ヒットの攻撃側・防御側と、そのヒットのダメージタイプ。 */
 export interface DamageModifierCompositionInput {
@@ -46,7 +51,12 @@ export interface DamageModifierComposition {
    * `max(0, 1 + 合計)`。
    */
   readonly incomingMultiplier: number;
-  /** R-DMG-09のガード倍率。防御側の有効なガードごとの`1 + 値`の積。ガードが無ければ1。 */
+  /**
+   * R-DMG-09のガード倍率。防御側の有効なガードごとの`1 + 値`の10進での正確な積。
+   * ガードが無ければ1。ダメージへは`guardedDamage`がこの値のまま掛けて切り捨てる。
+   */
+  readonly guardRatio: ExactRatio;
+  /** `guardRatio`を記録用の`number`へ一度だけ変換した値。 */
   readonly guardMultiplier: number;
   /**
    * R-EFF-07: `consumption.onlyWhenConditionMet`を宣言し、このヒットで`condition`が
@@ -273,13 +283,14 @@ function composeRate(
 /**
  * R-DMG-09: ガードはインスタンスごとの`1 + magnitude`の積とする。被ダメージ減少とは別の
  * 倍率であり（両方あれば積になる）、`damageReductionIgnoreRate`は掛からない。値は
- * Catalogが`[-1, 0)`に限るため、積は[0, 1)に収まり0下限を要しない。
+ * Catalogが`[-1, 0)`に限るため、積は[0, 1)に収まり0下限を要しない。binary64で逐次掛けると
+ * 積が付与順で変わり最終の切り捨てがずれるため、10進で正確に掛ける。
  */
-function composeGuardMultiplier(applicable: readonly AppliedEffect[]): number {
-  return applicable.reduce(
-    (product, effect) =>
-      effect.damageModifier?.guard === true ? product * (1 + effect.magnitude) : product,
-    1,
+function composeGuardRatio(applicable: readonly AppliedEffect[]): ExactRatio {
+  return exactProductOfOnePlus(
+    applicable
+      .filter((effect) => effect.damageModifier?.guard === true)
+      .map((effect) => effect.magnitude),
   );
 }
 
@@ -318,10 +329,12 @@ export function composeDamageModifiers(
     input.attackStartHitPointRatios,
     conditionMetIncomingEffectInstanceIds,
   );
+  const guardRatio = composeGuardRatio(incoming);
   return {
     outgoingMultiplier: Math.max(0, 1 + composeRate(outgoing, "OUTGOING", rate)),
     incomingMultiplier: Math.max(0, 1 + composeRate(incoming, "INCOMING", rate)),
-    guardMultiplier: composeGuardMultiplier(incoming),
+    guardRatio,
+    guardMultiplier: exactRatioToNumber(guardRatio),
     conditionMetOutgoingEffectInstanceIds,
     conditionMetIncomingEffectInstanceIds,
   };

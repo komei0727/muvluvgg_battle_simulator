@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { exactProductOfOnePlus } from "../../shared/decimal-sum.js";
 import {
   guardedDamage,
   selectCover,
@@ -300,17 +301,37 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
     });
 
     it("UT-R-INT-02-005: guardedDamage reduces the pre-truncation damage by the guard rate (boundaries: 0 and 1)", () => {
-      expect(guardedDamage(100, 0, 1)).toBe(100);
-      expect(guardedDamage(100, 0.5, 1)).toBe(50);
-      expect(guardedDamage(100, 1, 1)).toBe(0);
+      const noGuard = exactProductOfOnePlus([]);
+      expect(guardedDamage(100, 0, noGuard)).toEqual({
+        preTruncationDamage: 100,
+        flooredDamage: 100,
+      });
+      expect(guardedDamage(100, 0.5, noGuard)).toEqual({
+        preTruncationDamage: 50,
+        flooredDamage: 50,
+      });
+      expect(guardedDamage(100, 1, noGuard)).toEqual({ preTruncationDamage: 0, flooredDamage: 0 });
       // Q-DMG-01: 途中で丸めない。
-      expect(guardedDamage(101, 0.5, 1)).toBe(50.5);
+      expect(guardedDamage(101, 0.5, noGuard)).toEqual({
+        preTruncationDamage: 50.5,
+        flooredDamage: 50,
+      });
     });
 
-    it("UT-R-DMG-09-011 [R-INT-02]: guardedDamage multiplies the cover guard rate and the self-guard multiplier without rounding", () => {
-      expect(guardedDamage(1000, 0, 0.8)).toBe(800);
-      expect(guardedDamage(1000, 0.5, 0.8)).toBe(400);
-      expect(guardedDamage(1001, 0.5, 0.8)).toBeCloseTo(400.4, 10);
+    it("UT-R-DMG-09-011 [R-INT-02]: guardedDamage multiplies the cover guard rate and the self-guard ratio, flooring only once", () => {
+      const guard20 = exactProductOfOnePlus([-0.2]);
+      expect(guardedDamage(1000, 0, guard20)).toEqual({
+        preTruncationDamage: 800,
+        flooredDamage: 800,
+      });
+      expect(guardedDamage(1000, 0.5, guard20)).toEqual({
+        preTruncationDamage: 400,
+        flooredDamage: 400,
+      });
+      expect(guardedDamage(1001, 0.5, guard20)).toEqual({
+        preTruncationDamage: 400.4,
+        flooredDamage: 400,
+      });
     });
   });
 

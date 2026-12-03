@@ -183,12 +183,13 @@ export function* applyOneAdditionalAttackHitSteps(
   // （R-SUB-02と同じ「同じ攻撃の中で二重に数えない」境界）。
   // R-INT-02第2項・R-DMG-09: 肩代わりの軽減率と自身へのガードは最終切り捨ての前に掛ける
   // （Q-DMG-01）。
-  const preTruncationDamage = guardedDamage(
+  const guarded = guardedDamage(
     rawDamageResult.preTruncationDamage,
     intervention.guardRate,
-    damageModifierMultipliers.guardMultiplier,
+    damageModifierMultipliers.guardRatio,
   );
-  const truncatedDamage = Math.max(1, Math.floor(preTruncationDamage));
+  const preTruncationDamage = guarded.preTruncationDamage;
+  const truncatedDamage = Math.max(1, guarded.flooredDamage);
   // R-DMG-07: 追加攻撃ヒットにも閾値付き被ダメージ軽減が乗る（適用範囲はR-DMG-04と同じ）。
   const thresholdReduction = resolveThresholdDamageReduction({
     attacker,

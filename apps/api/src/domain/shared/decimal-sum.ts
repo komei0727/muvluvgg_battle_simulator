@@ -99,6 +99,59 @@ export function floorDivideByRatio(value: number, ratio: ExactRatio): bigint {
   return (BigInt(value) * ratio.denominator) / ratio.numerator;
 }
 
+/**
+ * R-DMG-09: 10進の割合ごとの`1 + 値`の積を正確に求める。binary64で逐次掛けると積が付与順で
+ * 変わり（`0.9×0.9×0.7`は`0.567`、`0.7×0.9×0.9`は`0.5670000000000001`）、最終の切り捨てが
+ * 1ずれるためである。各`1 + 値`は0以上であること（ガードは`[-1, 0)`に限られる）。
+ */
+export function exactProductOfOnePlus(values: readonly number[]): ExactRatio {
+  return values.reduce<ExactRatio>(
+    (product, value) => {
+      const factor = exactSum([1, value]);
+      if (factor.coefficient < 0n) {
+        throw new RangeError(`1 + value must not be negative: ${String(value)}`);
+      }
+      return {
+        numerator: product.numerator * factor.coefficient,
+        denominator: product.denominator * 10n ** BigInt(factor.scale),
+      };
+    },
+    { numerator: 1n, denominator: 1n },
+  );
+}
+
+/** 0以上の`value`を最短10進表記のまま比として読む（記録済みの倍率から再計算するため）。 */
+export function exactRatioOfDecimal(value: number): ExactRatio {
+  const decimal = parseShortestDecimal(value);
+  if (decimal.coefficient < 0n) {
+    throw new RangeError(`value must not be negative: ${String(value)}`);
+  }
+  return { numerator: decimal.coefficient, denominator: 10n ** BigInt(decimal.scale) };
+}
+
+/**
+ * 0以上の`value`（最短10進表記のまま読む）と`ratio`の積を10進で求め、表示用の`number`と
+ * 切り捨てた整数を返す。`ratio`の分母は10の冪であること（`exactProductOfOnePlus`・
+ * `exactOnePlusSumAtLeastZero`の結果）。
+ */
+export function timesRatioExactly(
+  value: number,
+  ratio: ExactRatio,
+): { readonly value: number; readonly floored: number } {
+  const decimal = parseShortestDecimal(value);
+  if (decimal.coefficient < 0n) {
+    throw new RangeError(`value must not be negative: ${String(value)}`);
+  }
+  const product: ExactDecimal = {
+    coefficient: decimal.coefficient * ratio.numerator,
+    scale: decimal.scale + (ratio.denominator.toString().length - 1),
+  };
+  return {
+    value: Number(decimalText(product)),
+    floored: Number(product.coefficient / 10n ** BigInt(product.scale)),
+  };
+}
+
 /** `ratio`がちょうど1か。表示用の`number`へ丸める前の値で判定する。 */
 export function exactRatioIsOne(ratio: ExactRatio): boolean {
   return ratio.numerator === ratio.denominator;

@@ -444,12 +444,13 @@ export function* applyDamageActionSteps(
         : 1;
     // R-INT-02第2項（DMG-006）・R-DMG-09: 肩代わりの軽減率と自身へのガードを最終切り捨ての
     // **前**に適用する（Q-DMG-01「計算の途中では丸めない」）。
-    const combinedPreTruncationDamage = guardedDamage(
+    const guarded = guardedDamage(
       rawDamageResult.preTruncationDamage * freezeMultiplier,
       intervention.guardRate,
-      damageModifierMultipliers.guardMultiplier,
+      damageModifierMultipliers.guardRatio,
     );
-    const combinedFinalDamage = Math.max(1, Math.floor(combinedPreTruncationDamage));
+    const combinedPreTruncationDamage = guarded.preTruncationDamage;
+    const combinedFinalDamage = Math.max(1, guarded.flooredDamage);
     // R-DMG-07: 閾値付き被ダメージ軽減はR-DMG-04の合成（`composeDamageModifiers`）から
     // 除外されており、切り捨て済みの入射ダメージを判定素材として、成立したヒットにだけ
     // 独立倍率を掛ける。再切り捨て・最低1ダメージは通常規則（R-DMG-02 #1）と同じ。

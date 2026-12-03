@@ -139,4 +139,41 @@ describe("self guard in the damage pipeline (R-DMG-09)", () => {
     );
     expect(enOnly.damage).toBe(10000);
   });
+
+  it("UT-R-DMG-09-016: the final truncation and an R-DMG-07 threshold do not depend on the grant order of the guards (10% → 10% → 30% and 30% → 10% → 10% both give 5670)", () => {
+    const guards = (rates: readonly number[]) =>
+      rates.map((rate, index) =>
+        incomingDamageModEffect(`GUARD_${index}`, "TARGET", -rate, { guard: true }),
+      );
+    for (const order of [
+      [0.1, 0.1, 0.3],
+      [0.3, 0.1, 0.1],
+    ]) {
+      const { damage, calculated } = attack(ATTACKER(), target(...guards(order)));
+      expect(damage, order.join(",")).toBe(5670);
+      expect(calculated["guardMultiplier"]).toBe(0.567);
+      expect(reproduceDamageCalculated(calculated).finalDamage).toBe(5670);
+    }
+
+    // 入射ダメージ5670以上（最大HP100000×5.67%）で50%軽減する閾値付き補正は、
+    // どちらの付与順でも成立する。
+    const thresholdHalf: AppliedEffect = {
+      ...incomingDamageModEffect("THRESHOLD", "TARGET", -0.5),
+      damageModifier: {
+        direction: "INCOMING",
+        damageType: null,
+        damageThreshold: {
+          op: "GTE",
+          formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.0567 },
+        },
+      },
+    };
+    for (const order of [
+      [0.1, 0.1, 0.3],
+      [0.3, 0.1, 0.1],
+    ]) {
+      const { damage } = attack(ATTACKER(), target(...guards(order), thresholdHalf));
+      expect(damage, order.join(",")).toBe(2835);
+    }
+  });
 });
