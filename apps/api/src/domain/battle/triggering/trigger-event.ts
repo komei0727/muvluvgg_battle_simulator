@@ -1,3 +1,4 @@
+import type { BattleUnit } from "../model/battle-unit.js";
 import type { EventCategory } from "../../catalog/definitions/catalog-enums.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
@@ -16,4 +17,10 @@ export interface TriggerCandidateEvent {
   readonly sourceSide?: Side;
   readonly targetUnitIds?: readonly BattleUnitId[];
   readonly payload: Readonly<Record<string, unknown>>;
+  /**
+   * イベントを照合用に受け取った時点（同じイベントの状態保守より前）の盤面。最大HP比の
+   * trigger条件（R-PS-01）はこの盤面の最大HPで判定する — 照合までに特殊失効（R-EFF-08）
+   * と再計算（R-STA-04）で最大HPが変わると、被弾時に成立した事実が取り消されるため。
+   */
+  readonly eventTimeUnits?: readonly BattleUnit[];
 }

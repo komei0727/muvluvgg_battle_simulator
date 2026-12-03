@@ -19,7 +19,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup +0 complete
     "UNIT_CLARA_TSUNDERE",
   ],
   "eventCount": 1634,
-  "eventSequenceHash": "sha256:e4d8bce92ff01c21",
+  "eventSequenceHash": "sha256:c134cc9c10f34542",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 26,
     "ACTION_COMPLETING": 26,
@@ -96,7 +96,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 1 completes
     "UNIT_EVIE_ECO",
   ],
   "eventCount": 1567,
-  "eventSequenceHash": "sha256:51ce700736ffeef7",
+  "eventSequenceHash": "sha256:b38e88824bdb4f12",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 30,
     "ACTION_COMPLETING": 30,
@@ -175,7 +175,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 2 completes
     "UNIT_FEE_ORGANIZER",
   ],
   "eventCount": 1412,
-  "eventSequenceHash": "sha256:f184786a9e816673",
+  "eventSequenceHash": "sha256:e29c06a49618772a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 25,
     "ACTION_COMPLETING": 25,
@@ -251,7 +251,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 3 completes
     "UNIT_HIIRO_LONEWOLF",
   ],
   "eventCount": 864,
-  "eventSequenceHash": "sha256:9b54b01929a870bf",
+  "eventSequenceHash": "sha256:9bbf2276a84e371c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 15,
     "ACTION_COMPLETING": 15,
@@ -325,7 +325,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 4 completes
     "UNIT_KATE_PALADIN",
   ],
   "eventCount": 2036,
-  "eventSequenceHash": "sha256:aee42b10c4907128",
+  "eventSequenceHash": "sha256:2faa78a2578c1a09",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 35,
     "ACTION_COMPLETING": 35,
@@ -405,7 +405,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 5 completes
     "UNIT_LAURA_MOUNTAIN",
   ],
   "eventCount": 796,
-  "eventSequenceHash": "sha256:91cf359357d87f89",
+  "eventSequenceHash": "sha256:557611d596155006",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 8,
     "ACTION_COMPLETING": 8,
@@ -476,7 +476,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 6 completes
     "UNIT_LUCIE_COMPANION",
   ],
   "eventCount": 980,
-  "eventSequenceHash": "sha256:05ab7f25ebf3388e",
+  "eventSequenceHash": "sha256:b7720dc37b32711b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 15,
     "ACTION_COMPLETING": 15,
@@ -549,7 +549,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 7 completes
     "UNIT_MAIA_LAZY",
   ],
   "eventCount": 1060,
-  "eventSequenceHash": "sha256:914c16b698f0fe32",
+  "eventSequenceHash": "sha256:300b8b23f341664a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 18,
     "ACTION_COMPLETING": 18,
@@ -624,7 +624,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 8 completes
     "UNIT_MERU_BESIDE",
   ],
   "eventCount": 1037,
-  "eventSequenceHash": "sha256:40fbd2e0317c7c1d",
+  "eventSequenceHash": "sha256:388b804b9684a23d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 18,
     "ACTION_COMPLETING": 18,
@@ -697,7 +697,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 9 completes
     "UNIT_MIRIAM_MAGE",
   ],
   "eventCount": 614,
-  "eventSequenceHash": "sha256:d411573748627923",
+  "eventSequenceHash": "sha256:c58defdd361cf5fe",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 9,
     "ACTION_COMPLETING": 9,
@@ -767,7 +767,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 10 complete
     "UNIT_NOEL_RUMBLE",
   ],
   "eventCount": 454,
-  "eventSequenceHash": "sha256:d2e7c8ef12081d80",
+  "eventSequenceHash": "sha256:cc89d44c17eb8b3d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 8,
     "ACTION_COMPLETING": 8,
@@ -834,7 +834,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 11 complete
     "UNIT_RAMI_SKYWING",
   ],
   "eventCount": 732,
-  "eventSequenceHash": "sha256:1d2578d52aa32635",
+  "eventSequenceHash": "sha256:938834067828b0a4",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 12,
     "ACTION_COMPLETING": 12,
@@ -908,7 +908,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 12 complete
     "UNIT_ROSIE_CAMPAIGN",
   ],
   "eventCount": 2717,
-  "eventSequenceHash": "sha256:272a6fcfbadd1a9c",
+  "eventSequenceHash": "sha256:6200fe721b7b2e9b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 62,
     "ACTION_COMPLETING": 62,
@@ -988,7 +988,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 13 complete
     "UNIT_SHIRANA_LUCKY",
   ],
   "eventCount": 1181,
-  "eventSequenceHash": "sha256:77e6741cb6603525",
+  "eventSequenceHash": "sha256:e6219b2018c22efc",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 20,
     "ACTION_COMPLETING": 20,
@@ -1058,7 +1058,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 14 complete
     "UNIT_SIENA_OFFSTAGE",
   ],
   "eventCount": 789,
-  "eventSequenceHash": "sha256:58eae953d36a7201",
+  "eventSequenceHash": "sha256:227f3d204770baec",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 16,
     "ACTION_COMPLETING": 16,
@@ -1129,7 +1129,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 15 complete
     "UNIT_TATIANA_SAGE",
   ],
   "eventCount": 1235,
-  "eventSequenceHash": "sha256:159d6d728679063c",
+  "eventSequenceHash": "sha256:a51654ab918986e3",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 26,
     "ACTION_COMPLETING": 26,
@@ -1209,7 +1209,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 16 complete
     "UNIT_YURIA_JOKER",
   ],
   "eventCount": 1089,
-  "eventSequenceHash": "sha256:f72d40616cf72cd9",
+  "eventSequenceHash": "sha256:65dfdd39742f9ee0",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 21,
     "ACTION_COMPLETING": 21,
@@ -1282,7 +1282,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 17 complete
     "UNIT_YURIA_YUKATA",
   ],
   "eventCount": 251,
-  "eventSequenceHash": "sha256:fcb959647928b786",
+  "eventSequenceHash": "sha256:dfde881d71ebc71f",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 4,
     "ACTION_COMPLETING": 4,
@@ -1344,7 +1344,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 18 complete
     "UNIT_CHIYURU_MAZE",
   ],
   "eventCount": 611,
-  "eventSequenceHash": "sha256:ab4fca0c8bfbdd73",
+  "eventSequenceHash": "sha256:20ba70e948e0c477",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 10,
     "ACTION_COMPLETING": 10,

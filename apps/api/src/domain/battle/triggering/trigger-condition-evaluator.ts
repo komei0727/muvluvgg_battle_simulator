@@ -46,6 +46,28 @@ export interface TriggerConditionPayloadSource {
   readonly payload: Readonly<Record<string, unknown>>;
   readonly sourceUnitId?: BattleUnitId;
   readonly targetUnitIds?: readonly BattleUnitId[];
+  /** `TriggerCandidateEvent.eventTimeUnits`と同じ。最大HP比の条件の分母に使う。 */
+  readonly eventTimeUnits?: readonly BattleUnit[];
+}
+
+/**
+ * R-PS-01: 最大HP比の条件で分母の最大HPを読むユニット。明示の`eventTimeGetUnit`、
+ * イベントが保持する発行時点の盤面、照合時点の盤面の順に使う。
+ */
+function eventTimeUnitLookup(
+  event: TriggerConditionPayloadSource,
+  context: RuntimeCounterLookupContext & {
+    readonly getUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
+  },
+): (battleUnitId: BattleUnitId) => BattleUnit | undefined {
+  if (context.eventTimeGetUnit !== undefined) {
+    return context.eventTimeGetUnit;
+  }
+  const eventTimeUnits = event.eventTimeUnits;
+  if (eventTimeUnits === undefined) {
+    return context.getUnit;
+  }
+  return (id) => eventTimeUnits.find((unit) => unit.battleUnitId === id) ?? context.getUnit(id);
 }
 
 /**
@@ -349,7 +371,7 @@ export function evaluateTriggerCondition(
       if (typeof damage !== "number") {
         return false;
       }
-      const getUnit = context.eventTimeGetUnit ?? context.getUnit;
+      const getUnit = eventTimeUnitLookup(event, { ...context, getUnit: context.getUnit });
       return (event.targetUnitIds ?? []).some((id) => {
         const target = getUnit(id);
         if (target === undefined) {
@@ -378,7 +400,7 @@ export function evaluateTriggerCondition(
       if (typeof hpBefore !== "number" || typeof hpAfter !== "number") {
         return false;
       }
-      const getUnit = context.eventTimeGetUnit ?? context.getUnit;
+      const getUnit = eventTimeUnitLookup(event, { ...context, getUnit: context.getUnit });
       return (event.targetUnitIds ?? []).some((id) => {
         const target = getUnit(id);
         if (target === undefined) {

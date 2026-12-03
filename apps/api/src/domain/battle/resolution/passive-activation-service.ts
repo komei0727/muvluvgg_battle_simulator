@@ -572,6 +572,8 @@ export class PassiveActivationRuntime {
       ...(event.sourceSide !== undefined ? { sourceSide: event.sourceSide } : {}),
       ...(event.targetUnitIds !== undefined ? { targetUnitIds: event.targetUnitIds } : {}),
       payload: event.payload,
+      // 呼び出し時点の`this.units`は、このイベントの状態保守（特殊失効・再計算）より前の盤面。
+      eventTimeUnits: this.units,
     };
     this.recordedEventIdOf.set(triggerEvent, event.eventId);
     if (event.skillUseId !== undefined) {

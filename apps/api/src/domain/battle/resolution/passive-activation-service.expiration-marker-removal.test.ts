@@ -244,6 +244,118 @@ describe("R-EFF-08 (expiration.conditions)", () => {
   });
 });
 
+/**
+ * R-PS-01: 最大HP比のtrigger条件は被弾イベント発行時点の最大HPで判定する。同じイベントの
+ * 状態保守（R-EFF-08の特殊失効とR-STA-04の再計算）が候補照合より先に走るため、照合時点の
+ * 盤面ではなく、イベントを受け取った時点の盤面を保持して使う。
+ */
+describe("R-PS-01 maximum HP at the time the hit was recorded", () => {
+  const MAX_HP_UP = createEffectActionDefinitionId("ACT_TEST_MAX_HP_UP");
+
+  function maxHpUpDefinition(): EffectActionDefinition {
+    return {
+      effectActionDefinitionId: MAX_HP_UP,
+      kind: "APPLY_STAT_MOD",
+      payload: {
+        stat: "MAXIMUM_HP",
+        valueType: "RATIO",
+        formula: { kind: "CONSTANT", value: 1 },
+        stacking: { mode: "STACKABLE", max: null },
+        duration: { dispellable: true, linkedEffectGroupId: null },
+      },
+      metadata: { tags: [] },
+    };
+  }
+
+  /** 最大HP 10,000 → バフで 20,000。HP 11,000 → 7,000 のヒットを受けた直後の所有者。 */
+  function hitOwner(expiresOnThisHit: boolean) {
+    const unitDefinitionId = createUnitDefinitionId("UNIT_HP_RATIO_OWNER");
+    const base = unit("OWNER", "ALLY", { maximumHp: 10_000, unitDefinitionId });
+    const owner: BattleUnit = {
+      ...base,
+      combatStats: { ...base.combatStats, maximumHp: 20_000 },
+      currentHp: 7_000,
+      currentPp: 3,
+      appliedEffects: [
+        {
+          effectInstanceId: createEffectInstanceId("effect-max-hp-up"),
+          effectActionDefinitionId: MAX_HP_UP,
+          kindKey: effectKindKeyFromDefinitionId(MAX_HP_UP),
+          duplicate: true,
+          sourceUnitId: base.battleUnitId,
+          targetUnitId: base.battleUnitId,
+          magnitude: 1,
+          categories: ["BUFF"],
+          duration: {
+            definition: {
+              ...(expiresOnThisHit
+                ? {
+                    expiration: {
+                      conditions: [
+                        { kind: "EVENT_PAYLOAD", field: "hpAfter", op: "EQ", value: 7_000 },
+                      ] as readonly ConditionDefinition[],
+                    },
+                  }
+                : {}),
+              dispellable: true,
+              linkedEffectGroupId: null,
+            },
+          },
+          appliedTurnNumber: 1,
+        },
+      ],
+    };
+    const skill = passiveSkillOf("SKL_ON_HALF_HP", {
+      ppCost: 1,
+      triggers: [
+        {
+          eventType: "HitPointReduced",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "SELF",
+          condition: { kind: "HP_RATIO_CROSSED", threshold: 0.5, direction: "DOWN" },
+        },
+      ],
+    });
+    const definitions = definitionsOf(
+      new Map([[unitDefinitionId, unitDefinitionOf(unitDefinitionId, [skill.skillDefinitionId])]]),
+      new Map([[skill.skillDefinitionId, skill]]),
+      new Map([[MAX_HP_UP, maxHpUpDefinition()]]),
+    );
+    const recorder = new EventRecorder(createBattleId("B_HP_RATIO_AT_HIT"));
+    const scope = recorder.nextResolutionScopeId();
+    const hit = recorder.record({
+      eventType: "HitPointReduced",
+      category: "FACT",
+      turnNumber: 1,
+      cycleNumber: 0,
+      resolutionScopeId: scope,
+      targetUnitIds: [owner.battleUnitId],
+      payload: {
+        effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_HIT"),
+        hitIndex: 1,
+        targetUnitId: owner.battleUnitId,
+        hitPointDamage: 4_000,
+        hpBefore: 11_000,
+        hpAfter: 7_000,
+      },
+    });
+    const runtime = new PassiveActivationRuntime(contextOf(recorder, definitions, hit), [owner]);
+    const units = runtime.onFactEvent(hit, [owner]).units;
+    return { recorder, owner: units.find((u) => u.battleUnitId === owner.battleUnitId)! };
+  }
+
+  it("UT-R-PS-01-159 [R-PS-01, R-EFF-08]: a 55% → 35% hit still crosses 50% when the same hit expires the maximum-HP buff before candidates are matched", () => {
+    const expired = hitOwner(true);
+    // 失効後の最大HP 10,000 で割ると 110% → 70% に見え、跨ぎが成立しない。
+    expect(expired.owner.combatStats.maximumHp).toBe(10_000);
+    expect(expired.recorder.getEvents().map((e) => e.eventType)).toContain("PassiveActivated");
+
+    const kept = hitOwner(false);
+    expect(kept.recorder.getEvents().map((e) => e.eventType)).toContain("PassiveActivated");
+  });
+});
+
 describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-020)", () => {
   const CRIT_DOWN_ID = createEffectActionDefinitionId("ACT_KOUYOU_CRIT_DOWN");
   const KOUYOU_LINK = "KOUYOU_LINK";

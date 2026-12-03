@@ -23,6 +23,7 @@ import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import {
   collectPreAttackObservations,
   containsAttack,
+  previewSkillTargetUnitIds,
   resolveSkillOrder,
   type EffectSequencePlan,
 } from "../skill/skill-resolution-service.js";
@@ -296,21 +297,17 @@ export function resolveSkillUse(
     return interrupted;
   }
 
-  // 継続回復とそのPS連鎖で使用者自身のHP・combatStatsが変わりうるため、対象選択
-  // （`plan`）とその監査再解決（`TargetsSelected.bindings`）はどちらもこの時点の
-  // 最新状態から行う — 両者が同じ`BattleUnit`を見ないと、イベントpayloadが実際に
-  // 解決された対象と食い違いうる。
-  const actorBeforeTargeting = requireUnit(working, actorUnitId);
-  const plan = resolveSkillOrder(
+  // R-ATM-02 #1: `SkillUseStarting` には副作用なしで求めた予備対象を載せる。対象の確定
+  // （`TargetsSelected`）はスキル使用前のPSと発動条件の再確認を経た後に行う — 先に確定すると、
+  // 開始前PSが変えた盤面（全回復した味方など）を効果の対象が反映せず、中断したスキルでも
+  // 抽選の乱数やStealthを消費してしまう。
+  const preliminaryTargetUnitIds = previewSkillTargetUnitIds(
     skill,
-    actorBeforeTargeting,
+    requireUnit(working, actorUnitId),
     working,
     definitions.effectActions,
-    undefined,
     definitions.unitDefinitions,
-    random,
   );
-  const targetUnitIds = plan.targetUnitIds;
 
   const skillUseId = recorder.nextSkillUseId();
   // EFF-006/Issue #212: この解決（`skillUseId`）が宣言するEffectSequence
@@ -323,29 +320,8 @@ export function resolveSkillUse(
     skill.skillDefinitionId,
     skill.resolution.counterUpdates ?? [],
   );
-  const targetsSelected = recorder.record({
-    eventType: "TargetsSelected",
-    category: "FACT",
-    turnNumber,
-    cycleNumber,
-    actionId,
-    skillUseId,
-    resolutionScopeId: actionScope,
-    parentEventId: lastEventId,
-    rootEventId: actionStarted.eventId,
-    sourceUnitId: actorUnitId,
-    targetUnitIds,
-    payload: {
-      skillDefinitionId: skill.skillDefinitionId,
-      // `plan`(直前の`resolveSkillOrder`呼び出し)が既にkind==="IMMEDIATE"を検証済み。
-      bindings:
-        skill.resolution.kind === "IMMEDIATE"
-          ? bindingSelectionsOf(skill.resolution.targetBindings, plan.resolvedBindings)
-          : [],
-    },
-  });
 
-  // `resolveSkillOrder`（`plan`）がkind==="IMMEDIATE"を検証済み。CHARGEのスキルは
+  // `previewSkillTargetUnitIds`がkind==="IMMEDIATE"を検証済み。CHARGEのスキルは
   // `resolveChargeStart`へ振り分けられる（チャージ開始は`SkillUseStarting`を発行せず、
   // 解放側の`resolveChargeRelease`が発行する）。
   const isAttack = containsAttack(
@@ -360,16 +336,16 @@ export function resolveSkillUse(
     actionId,
     skillUseId,
     resolutionScopeId: actionScope,
-    parentEventId: targetsSelected.eventId,
+    parentEventId: lastEventId,
     rootEventId: actionStarted.eventId,
     sourceUnitId: actorUnitId,
-    targetUnitIds,
+    targetUnitIds: preliminaryTargetUnitIds,
     payload: {
       skillDefinitionId: skill.skillDefinitionId,
       skillType: skill.skillType,
       isAttack,
       actorUnitId,
-      targetUnitIds,
+      targetUnitIds: preliminaryTargetUnitIds,
       costResource: skill.cost.resource,
       costAmount: skill.cost.amount,
     },
@@ -400,12 +376,46 @@ export function resolveSkillUse(
         actionScope,
         rootEventId: actionStarted.eventId,
         definitions,
-        targetUnitIds,
+        targetUnitIds: preliminaryTargetUnitIds,
       },
       passiveRuntime,
       recorder.getEvents().at(-1)?.eventId ?? skillUseStarting.eventId,
     );
   }
+
+  // 対象の確定（R-SKL-01 #1）は再確認を通過した最新の盤面で行う。`TargetsSelected` の
+  // payloadは実際に効果を解決する`plan`の束縛をそのまま写す。
+  const actorBeforeTargeting = requireUnit(working, actorUnitId);
+  const plan = resolveSkillOrder(
+    skill,
+    actorBeforeTargeting,
+    working,
+    definitions.effectActions,
+    undefined,
+    definitions.unitDefinitions,
+    random,
+  );
+  const targetUnitIds = plan.targetUnitIds;
+  const targetsSelected = recorder.record({
+    eventType: "TargetsSelected",
+    category: "FACT",
+    turnNumber,
+    cycleNumber,
+    actionId,
+    skillUseId,
+    resolutionScopeId: actionScope,
+    parentEventId: skillUseStarting.eventId,
+    rootEventId: actionStarted.eventId,
+    sourceUnitId: actorUnitId,
+    targetUnitIds,
+    payload: {
+      skillDefinitionId: skill.skillDefinitionId,
+      bindings:
+        skill.resolution.kind === "IMMEDIATE"
+          ? bindingSelectionsOf(skill.resolution.targetBindings, plan.resolvedBindings)
+          : [],
+    },
+  });
 
   // R-SKL-04 #4: 使用したスキルへクールタイムを設定し、現在の行動IDを設定
   // スコープとして記録する（SkillUseStarting発行後、SkillUseStarted発行前）。
@@ -418,7 +428,7 @@ export function resolveSkillUse(
     { actionId, turnNumber, cycleNumber, resolutionScopeId: actionScope, actorUnitId },
     actorBeforeCooldown.cooldowns,
     skill,
-    skillUseStarting.eventId,
+    targetsSelected.eventId,
     actionStarted.eventId,
   );
   const actorWithCooldown = { ...actorBeforeCooldown, cooldowns: cooldownResult.cooldowns };

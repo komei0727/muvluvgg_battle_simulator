@@ -197,13 +197,13 @@ function expectInterrupted(action: Events, skillDefinitionId: string) {
   const skillEvents = action.filter(
     (event) => details(event).skillDefinitionId === skillDefinitionId,
   );
+  // 対象の確定（`TARGETS_SELECTED`）は再確認の通過後なので、中断したスキル使用には現れない。
   expect(skillEvents.map((event) => event.type)).toEqual([
-    "TARGETS_SELECTED",
     "SKILL_USE_STARTING",
     "SKILL_USE_INTERRUPTED",
   ]);
-  expect(details(skillEvents[2]!).reason).toBe("ACTIVATION_CONDITION_UNMET");
-  const afterInterruption = action.slice(action.indexOf(skillEvents[2]!));
+  expect(details(skillEvents[1]!).reason).toBe("ACTIVATION_CONDITION_UNMET");
+  const afterInterruption = action.slice(action.indexOf(skillEvents[1]!));
   expect(
     afterInterruption.filter((event) =>
       [

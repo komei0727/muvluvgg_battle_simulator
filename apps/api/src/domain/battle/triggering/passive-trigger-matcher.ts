@@ -47,6 +47,7 @@ function findMatchingTrigger(
   event: TriggerCandidateEvent,
   units: readonly BattleUnit[],
   unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
+  eventTimeGetUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   resolutionPhase: ResolutionPhase | undefined,
   turnNumber: number | undefined,
@@ -62,6 +63,7 @@ function findMatchingTrigger(
         owner,
         skillDefinitionId: skill.skillDefinitionId,
         getUnit: (id) => unitsById.get(id),
+        eventTimeGetUnit,
         units,
         unitDefinitions,
         ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
@@ -95,6 +97,12 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     triggerSkillUse,
   } = input;
   const unitsById = new Map(units.map((unit) => [unit.battleUnitId, unit] as const));
+  // R-PS-01: 最大HP比の判定はイベント発行時点の盤面を使う。保持していない経路では照合時点の盤面。
+  const eventTimeById =
+    event.eventTimeUnits === undefined
+      ? unitsById
+      : new Map(event.eventTimeUnits.map((unit) => [unit.battleUnitId, unit] as const));
+  const eventTimeGetUnit = (id: BattleUnitId) => eventTimeById.get(id) ?? unitsById.get(id);
   const candidates: PassiveCandidate[] = [];
 
   for (const owner of units) {
@@ -125,6 +133,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
         event,
         units,
         unitsById,
+        eventTimeGetUnit,
         unitDefinitions,
         resolutionPhase,
         turnNumber,
@@ -151,7 +160,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           skillDefinition: skill,
           trigger,
           definitionIndex,
-          detectionGetUnit: (id) => unitsById.get(id),
+          detectionGetUnit: eventTimeGetUnit,
         });
       }
     });

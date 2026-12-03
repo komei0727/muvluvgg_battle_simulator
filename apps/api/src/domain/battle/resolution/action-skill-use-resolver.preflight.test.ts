@@ -392,4 +392,105 @@ describe("selected AS preflight after SkillUseStarting (R-ACT-02, EXECUTING #3)"
       .flatMap((event) => event.targetUnitIds ?? []);
     expect(damaged).toEqual(["enemy:back"]);
   });
+
+  it("UT-R-ACT-02-020 [R-ACT-02, R-ATM-02]: when the preflight passes, the effect targets are bound on the board left by the pre-skill PS, so an ally it fully healed is no longer healed by the skill", () => {
+    const skill = attackSkill(
+      {
+        kind: "TARGET_SET_COUNT",
+        target: { kind: "BINDING", targetBindingId: TGT_LOW_HP_ALLIES },
+        op: "GTE",
+        value: 1,
+      } as ConditionDefinition,
+      [LOW_HP_ALLIES],
+    );
+    const healSkill: SkillDefinition = {
+      ...skill,
+      resolution: {
+        ...skill.resolution,
+        steps: [
+          {
+            kind: "ACTION",
+            stepCondition: { kind: "TRUE" },
+            targetCondition: { kind: "TRUE" },
+            target: { kind: "BINDING", targetBindingId: TGT_LOW_HP_ALLIES },
+            actions: [{ effectActionDefinitionId: createEffectActionDefinitionId(HEAL_ACTION_ID) }],
+          },
+        ],
+      },
+    };
+    // 開始前PSはHP割合の最も低い味方1体（50%）だけを全回復させる。60%の味方が残るので再確認は通る。
+    const healLowest = onSkillUseStarting("SKL_TEST_PREFLIGHT_HEAL", "OTHER_ALLY", HEAL_ACTION_ID, {
+      targetBindingId: createTargetBindingId("TGT_HEAL"),
+      selector: {
+        kind: "SELECT",
+        side: "ALLY",
+        count: 1,
+        filters: [],
+        order: ["LOWEST_HP_RATIO"],
+        includeDefeated: false,
+      },
+    });
+    const half = unit("ally:half", "ALLY", { unitDefinitionId: PLAIN_DEFINITION, currentHp: 50 });
+    const sixty = unit("ally:sixty", "ALLY", { unitDefinitionId: PLAIN_DEFINITION, currentHp: 60 });
+    const healer = unit("ally:healer", "ALLY", {
+      unitDefinitionId: HEALER_DEFINITION,
+      currentPp: 3,
+    });
+    const observed = useSkill(
+      [actorUnit(), half, sixty, healer, enemyUnit()],
+      definitionsWith(healSkill, [{ owner: HEALER_DEFINITION, skill: healLowest }]),
+    );
+
+    expect(observed.interruption).toBeUndefined();
+    const starting = observed.types.indexOf("SkillUseStarting");
+    const selected = observed.events.find((event) => event.eventType === "TargetsSelected")!;
+    // 対象の確定は開始前PSの後。
+    expect(observed.events.indexOf(selected)).toBeGreaterThan(starting);
+    const healedBySkill = observed.events
+      .filter(
+        (event) => event.eventType === "HealApplied" && event.skillUseId === selected.skillUseId,
+      )
+      .flatMap((event) => event.targetUnitIds ?? []);
+    expect(healedBySkill).toEqual(["ally:sixty"]);
+  });
+
+  it("UT-R-ACT-02-021 [R-ACT-02, R-TGT-11]: an AS interrupted by the preflight draws no random number for its RANDOM binding", () => {
+    const skill = attackSkill({
+      kind: "NOT",
+      condition: { kind: "TARGET_HAS_MARKER", target: { kind: "SELF" }, markerId: MARKER_ID },
+    } as ConditionDefinition);
+    const randomSkill: SkillDefinition = {
+      ...skill,
+      resolution: {
+        ...skill.resolution,
+        targetBindings: [
+          {
+            targetBindingId: TGT_ENEMY,
+            selector: {
+              kind: "SELECT",
+              side: "ENEMY",
+              count: 1,
+              filters: [],
+              order: ["RANDOM"],
+              includeDefeated: false,
+            },
+          },
+        ],
+      },
+    };
+    const lockSelf = onSkillUseStarting("SKL_TEST_PREFLIGHT_LOCK", "SELF", MARKER_ACTION_ID, {
+      targetBindingId: createTargetBindingId("TGT_SELF"),
+      selector: { kind: "SELF", count: 1, filters: [], order: ["DEFAULT"], includeDefeated: false },
+    });
+    const second = unit("enemy:2", "ENEMY", { unitDefinitionId: PLAIN_DEFINITION });
+    const random = new SequenceRandomSource([0.5]);
+    const observed = useSkill(
+      [actorUnit(), enemyUnit(), second],
+      definitionsWith(randomSkill, [{ owner: ACTOR_DEFINITION, skill: lockSelf }]),
+      random,
+    );
+
+    expectInterruptedBeforeBody(observed);
+    expect(random.consumedValues).toEqual([]);
+  });
 });
