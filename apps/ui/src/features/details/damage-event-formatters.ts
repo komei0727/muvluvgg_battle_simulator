@@ -448,11 +448,30 @@ function formatDamageRedirected(
     rateTerm("肩代わり率", details["damageShareRate"]),
     rateTerm("軽減率", details["guardRate"]),
   ]);
+  const original = resolveDisplayName(roster, details["originalTargetUnitId"]);
+  const destination = resolveDisplayName(roster, details["newTargetUnitId"]);
+  // R-INT-02（攻撃しない分岐）: ヒットではなく効果1件の付与先が移った。`hitIndex`はヒットを表さない。
+  if (
+    details["isEffectRedirect"] === true &&
+    typeof details["effectActionDefinitionId"] === "string"
+  ) {
+    const movedEffectActionDefinitionId = details["effectActionDefinitionId"];
+    const moved = labelerFor(roster, labeler).grantLabel({
+      effectActionDefinitionId: movedEffectActionDefinitionId,
+    });
+    return {
+      title: event.type,
+      summary: `${original}への「${moved}」が${reasonLabel}により${destination}へ移りました${terms}。`,
+      details,
+      logicalNames: [movedEffectActionDefinitionId, causeEffectActionDefinitionId],
+      severity: "neutral",
+    };
+  }
   const hit = hitLabel(details);
   const hitText = hit !== undefined ? `への${hit}` : "へのダメージ";
   return {
     title: event.type,
-    summary: `${resolveDisplayName(roster, details["originalTargetUnitId"])}${hitText}が${reasonLabel}により${resolveDisplayName(roster, details["newTargetUnitId"])}へ移りました${terms}。`,
+    summary: `${original}${hitText}が${reasonLabel}により${destination}へ移りました${terms}。`,
     details,
     logicalNames: [causeEffectActionDefinitionId],
     severity: "neutral",

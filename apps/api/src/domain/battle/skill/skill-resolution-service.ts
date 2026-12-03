@@ -78,7 +78,29 @@ export interface EffectActionApplication {
    * 解決側が適用直前に実際の付与先で評価する。
    */
   readonly deferredTargetCondition?: boolean;
+  /**
+   * R-INT-02（攻撃しない分岐）: 攻撃スキルのダメージを伴わない経路の効果を、使用者が保持する
+   * 引き寄せで元の対象から`targetUnitId`へ向け直した場合の元の対象と原因効果。解決側は適用の
+   * 直前に`DamageRedirected`（`reason: TARGET_REDIRECT`）を発行する。
+   */
+  readonly attackRedirectedFrom?: AttackRedirectOrigin;
 }
+
+/** R-INT-02（攻撃しない分岐）: 効果を向け直した元の対象と、向け直しを成立させた引き寄せ。 */
+export interface AttackRedirectOrigin {
+  readonly originalTargetUnitId: BattleUnitId;
+  readonly effectInstanceId: EffectInstanceId;
+  readonly causeEffectActionDefinitionId: EffectActionDefinitionId;
+}
+
+/**
+ * R-INT-02（攻撃しない分岐）: 元の対象に対して成立する引き寄せの向け直し先。成立しなければ
+ * `undefined`。計画側（`resolveActionStepApplications`）は戦闘状態の介入を知らないため、
+ * 解決側が使用者の保持する引き寄せから組み立てて渡す。
+ */
+export type AttackRedirectResolver = (
+  target: BattleUnit,
+) => { readonly destination: BattleUnit; readonly origin: AttackRedirectOrigin } | undefined;
 
 /** R-SKL-06 #1〜#2: ACTION stepの条件評価結果と、満たされた場合の適用一覧（即時解決済み）。 */
 export interface ActionStepPlan {
@@ -162,6 +184,78 @@ export interface EffectSequencePlan {
    * `resolvedBindings`へ加え、ここから外す。手組みの計画（遅延bindingを持たない）では省略できる。
    */
   readonly deferredBindings?: Map<TargetBindingId, TargetBindingDefinition>;
+  /**
+   * R-INT-02（攻撃しない分岐）: 攻撃スキルのうち、通る経路のどれにもダメージが無いACTION step
+   * （`collectAttackRedirectSteps`）。手組みの計画では省略でき、その場合は向け直さない。
+   */
+  readonly attackRedirectSteps?: ReadonlySet<EffectStepDefinition>;
+}
+
+/**
+ * R-INT-02（攻撃しない分岐）: 攻撃スキル（`containsAttack`）のACTION stepのうち、そのstepを通る
+ * どの経路にもダメージが無いものを、条件評価も乱数消費も行わずに定義構造から集める。
+ *
+ * 攻撃スキルかどうかは実際に解決した効果ではなくスキル定義で決まるため（R-ATM-02／03）、
+ * 攻撃しない分岐へ進んでも「攻撃される前」のかばうは発動し、その引き寄せはこの分岐の効果も
+ * 向け直す。ダメージを伴う経路は従来どおりダメージのヒット単位で向け直す（R-INT-01／02）ため
+ * 対象外にする — 同じ経路にダメージが1つでもあれば、そのstepは集めない。
+ *
+ * - 同じstep列の兄弟（分岐の全腕・繰り返しの中を含む）は同じ経路に乗る。
+ * - `BRANCH`と`RANDOM_BRANCH`（`WEIGHTED_ONE`）の腕は互いに別経路。`INDEPENDENT`の腕は
+ *   同時に通り得るため、他の腕のダメージも同じ経路に数える。
+ * - `count`が2以上の`REPEAT`の中は、反復ごとに別の腕を通り得るため、中の全体を1つの経路とみなす。
+ * - 対象が`SELF`のstepは使用者自身への効果であり、向け直さない。
+ */
+export function collectAttackRedirectSteps(
+  steps: readonly EffectStepDefinition[],
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+): ReadonlySet<EffectStepDefinition> {
+  const collected = new Set<EffectStepDefinition>();
+  if (!containsAttack(steps, effectActions)) {
+    return collected;
+  }
+  const visit = (list: readonly EffectStepDefinition[], attackOutside: boolean): void => {
+    list.forEach((step, index) => {
+      const onPath =
+        attackOutside ||
+        containsAttack(
+          list.filter((_, siblingIndex) => siblingIndex !== index),
+          effectActions,
+        );
+      switch (step.kind) {
+        case "ACTION":
+          if (!onPath && step.target.kind !== "SELF" && !containsAttack([step], effectActions)) {
+            collected.add(step);
+          }
+          return;
+        case "BRANCH":
+          visit(step.thenSteps, onPath);
+          visit(step.elseSteps, onPath);
+          return;
+        case "RANDOM_BRANCH":
+          step.branches.forEach((branch, branchIndex) => {
+            const siblingBranchAttack =
+              step.mode === "INDEPENDENT" &&
+              step.branches.some(
+                (other, otherIndex) =>
+                  otherIndex !== branchIndex && containsAttack(other.steps, effectActions),
+              );
+            visit(branch.steps, onPath || siblingBranchAttack);
+          });
+          return;
+        case "REPEAT":
+          // 2回以上の繰り返しでは、反復ごとに別の腕を通り得る（1回目に付与、2回目にダメージ）。
+          // 中のどこかにダメージがあれば、中の全stepがダメージと同じ経路に乗る。
+          visit(
+            step.steps,
+            onPath || (step.count >= 2 && containsAttack(step.steps, effectActions)),
+          );
+          return;
+      }
+    });
+  };
+  visit(steps, false);
+  return collected;
 }
 
 /**
@@ -400,6 +494,11 @@ export function resolveActionStepApplications(
    * （R-SKL-06 #2の「stepを丸ごとスキップ」とは異なり、対象単位で除外する）。
    */
   perTargetFilter?: (target: BattleUnit) => boolean,
+  /**
+   * R-INT-02（攻撃しない分岐）: 元の対象を引き寄せ先へ置き換える。置き換えた対象で
+   * `targetCondition`を評価し、適用もその対象へ組み立てる（実際の付与先で判定する規約）。
+   */
+  attackRedirect?: AttackRedirectResolver,
 ): readonly EffectActionApplication[] {
   const { units: resolvedTargets, includeDefeated } = resolveReference(
     step.target,
@@ -412,15 +511,32 @@ export function resolveActionStepApplications(
   const applications: EffectActionApplication[] = [];
 
   // R-SKL-02: 対象は束縛順に処理する。
-  for (const target of resolvedTargets) {
-    const passesTargetCondition = perTargetFilter === undefined || perTargetFilter(target);
+  for (const original of resolvedTargets) {
+    const redirect = attackRedirect?.(original);
+    const passesCache = new Map<BattleUnit, boolean>();
+    const passes = (unit: BattleUnit): boolean => {
+      if (perTargetFilter === undefined) {
+        return true;
+      }
+      let result = passesCache.get(unit);
+      if (result === undefined) {
+        result = perTargetFilter(unit);
+        passesCache.set(unit, result);
+      }
+      return result;
+    };
     // EffectStep ACTION: EffectActionDefinitionを定義順に適用する（05_ドメインモデル.md）。
     for (const actionRef of step.actions) {
+      // R-INT-02（攻撃しない分岐）: 命中条件付きの適用は引き寄せで置き換えない。命中は元の
+      // 対象で判定し、付与先は命中条件の規則（R-SKL-06 #4a）が決める — 置き換えると、契機の
+      // 攻撃が元の対象に命中していても命中なしとして効果が消える。
+      const actionRedirect = actionRef.hitCondition === undefined ? redirect : undefined;
+      const target = actionRedirect?.destination ?? original;
       // R-SKL-06 #4a／R-INT-02: 命中条件付きの適用は付与先が肩代わり者へ変わり得るため、
       // ここでは除外せず、解決側が実際の付与先で`targetCondition`を評価する。
       const deferTargetCondition =
         perTargetFilter !== undefined && actionRef.hitCondition !== undefined;
-      if (!passesTargetCondition && !deferTargetCondition) {
+      if (!deferTargetCondition && !passes(target)) {
         continue;
       }
       const effectAction = effectActions.get(actionRef.effectActionDefinitionId);
@@ -441,6 +557,7 @@ export function resolveActionStepApplications(
         hits,
         ...(actionRef.hitCondition !== undefined ? { hitCondition: actionRef.hitCondition } : {}),
         ...(deferTargetCondition ? { deferredTargetCondition: true } : {}),
+        ...(actionRedirect !== undefined ? { attackRedirectedFrom: actionRedirect.origin } : {}),
       });
     }
   }
@@ -817,7 +934,14 @@ function resolveEffectSequence(
     });
   });
 
-  return { steps, targetUnitIds, resolvedBindings, stealthConsumptions, deferredBindings };
+  return {
+    steps,
+    targetUnitIds,
+    resolvedBindings,
+    stealthConsumptions,
+    deferredBindings,
+    attackRedirectSteps: collectAttackRedirectSteps(sequence.steps, effectActions),
+  };
 }
 
 /** テスト・呼び出し側がstep構造を無視して、旧来のヒット単位の平坦な順序だけを見たい場合に使う。 */

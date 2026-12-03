@@ -821,6 +821,11 @@ const damageRedirectedDetailsSchema = {
     causeEffectActionDefinitionId: { type: "string" },
     damageShareRate: { type: "number", minimum: 0, maximum: 1 },
     guardRate: { type: "number", minimum: 0, maximum: 1 },
+    /**
+     * R-INT-02（攻撃しない分岐）: ヒットではなく効果1件（`effectActionDefinitionId`）の付与先を
+     * 引き寄せで変えた場合だけ`true`で持つ。このとき`hitIndex`は0でヒットを表さない。
+     */
+    isEffectRedirect: { type: "boolean", enum: [true] },
   },
 } as const;
 

@@ -304,7 +304,9 @@ function followRedirect(key: HitKey, event: BattleLogEventResponse): HitKey {
   }
   const details = detailsOf(event);
   const newTargetUnitId = stringOf(details["newTargetUnitId"]);
+  // 効果の引き寄せ（R-INT-02 攻撃しない分岐）はヒットを持たず、ヒットの防御側を変えない。
   if (
+    details["isEffectRedirect"] === true ||
     newTargetUnitId === undefined ||
     stringOf(details["originalTargetUnitId"]) !== key.targetUnitId ||
     numberOf(details["hitIndex"]) !== key.hitIndex

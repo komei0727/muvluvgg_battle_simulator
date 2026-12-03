@@ -500,7 +500,7 @@ describe("production Catalog UNIT_ELENA_SAUNA (【ととのう頑張り屋】エ
       "ACT_ELENA_SAUNA_PS1_SELF_GUARD",
     ]);
   });
-  it("IT-UNIT-ELENA-SAUNA-007 [R-ATM-02, R-ATM-03]: AS3は分岐の両腕を構造的に見るため、湯上り側（継続ダメージの付与だけ）でも攻撃を含むスキルとして扱われ、敵の攻撃前PSが発動する", () => {
+  it("IT-UNIT-ELENA-SAUNA-007 [R-ATM-02, R-ATM-03, R-INT-02]: AS3は分岐の両腕を構造的に見るため、湯上り側（継続ダメージの付与だけ）でも攻撃を含むスキルとして扱われ、敵の攻撃前PSが発動する", () => {
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
       enemies: [
         {
@@ -567,8 +567,10 @@ describe("production Catalog UNIT_ELENA_SAUNA (【ととのう頑張り屋】エ
     // 通常側: 威力212の攻撃（(1000-500)×2.12 = 1060）はかばったエヴィが50%ガードして受ける（530）。
     expect(hpOf(plain.units, "enemy:left")).toBe(5000 - 530);
     expect(hpOf(plain.units, "enemy:front")).toBe(3000);
-    // 湯上り側: 継続ダメージはかばう対象（DAMAGE）ではないため元の対象に付き、誰もHPを失わない。
-    expect(dotsOn(yuagari.units, "enemy:front")).toEqual(["ACT_ELENA_SAUNA_AS3_DOT"]);
+    // 湯上り側: 攻撃しない分岐の継続ダメージは、かばったエヴィの引き寄せ先へ付く（R-INT-02）。
+    // 付与だけで直接のダメージは無いため、誰もHPを失わない。
+    expect(dotsOn(yuagari.units, "enemy:front")).toEqual([]);
+    expect(dotsOn(yuagari.units, "enemy:left")).toEqual(["ACT_ELENA_SAUNA_AS3_DOT"]);
     expect(hpOf(yuagari.units, "enemy:left")).toBe(5000);
     expect(hpOf(yuagari.units, "enemy:front")).toBe(3000);
   });

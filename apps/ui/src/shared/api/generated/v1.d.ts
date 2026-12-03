@@ -1650,6 +1650,8 @@ export interface paths {
                       causeEffectActionDefinitionId: string;
                       damageShareRate?: number;
                       guardRate?: number;
+                      /** @enum {boolean} */
+                      isEffectRedirect?: true;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -5586,6 +5588,8 @@ export interface paths {
                       causeEffectActionDefinitionId: string;
                       damageShareRate?: number;
                       guardRate?: number;
+                      /** @enum {boolean} */
+                      isEffectRedirect?: true;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -9740,6 +9744,8 @@ export interface paths {
                       causeEffectActionDefinitionId: string;
                       damageShareRate?: number;
                       guardRate?: number;
+                      /** @enum {boolean} */
+                      isEffectRedirect?: true;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;

@@ -6112,6 +6112,10 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "isEffectRedirect": {
+                                    "type": "boolean",
+                                    "enum": [true]
                                   }
                                 }
                               },
@@ -19286,6 +19290,10 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "isEffectRedirect": {
+                                    "type": "boolean",
+                                    "enum": [true]
                                   }
                                 }
                               },
@@ -33324,6 +33332,10 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "isEffectRedirect": {
+                                    "type": "boolean",
+                                    "enum": [true]
                                   }
                                 }
                               },
