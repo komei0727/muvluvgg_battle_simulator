@@ -193,6 +193,8 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_ELENA_SAUNA_TEX",
         // 戦術演習敵ユニット追加: 【心弾む運営委員】フィー・ドレーゼ
         "UNIT_FEE_ORGANIZER_TEX",
+        // 戦術演習敵ユニット追加: 【理想求める運営委員】エヴィ・レーナルト
+        "UNIT_EVIE_ORGANIZER_TEX",
       ].sort(),
     );
   });
