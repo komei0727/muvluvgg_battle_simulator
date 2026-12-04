@@ -237,9 +237,17 @@ describe("原文「X%ガード」の自身へのガードは独立倍率（R-DMG
     // フィー（運営委員）AS2は「勝負」中なら主対象だけを攻撃するが、else側の列攻撃の対象
     // （同じ列の敵）も束縛が解決しているため「攻撃される直前」の観測を受ける（R-ATM-03 #2）。
     // 同じ列のドロテアはPS1を発動してガードを得るが、攻撃は来ないため消費されずに残る。
+    // 「勝負」は解除不可で戦闘終了まで続くため、列攻撃は「勝負」状態でない別のフィーが撃つ。
     const board = productionBoard(snapshot, "UNIT_FEE_ORGANIZER", {
       subject: { markers: [{ markerId: "MARKER_FEE_ORGANIZER_SHOUBU" }], state: { currentPp: 0 } },
-      allies: [],
+      allies: [
+        {
+          id: "ally:fee-without-shoubu",
+          position: { column: "LEFT", row: "FRONT" },
+          unitDefinitionId: "UNIT_FEE_ORGANIZER",
+          state: { currentPp: 0 },
+        },
+      ],
       enemies: [
         { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
         {
@@ -254,8 +262,8 @@ describe("原文「X%ガード」の自身へのガードは独立倍率（R-DMG
     )!;
     const recorder = new EventRecorder(createBattleId("B_GUARD_RESTACK"));
     const random = new SequenceRandomSource(new Array<number>(256).fill(0.5));
-    const useAs2 = (units: readonly BattleUnit[], actionNumber: number) => {
-      const actor = units.find((unit) => unit.battleUnitId === HOLDER)!;
+    const useAs2 = (units: readonly BattleUnit[], actorUnitId: string, actionNumber: number) => {
+      const actor = units.find((unit) => unit.battleUnitId === actorUnitId)!;
       return resolveSkillUse(
         actor,
         skill,
@@ -278,7 +286,7 @@ describe("原文「X%ガード」の自身へのガードは独立倍率（R-DMG
           (effect) => effect.effectActionDefinitionId === "ACT_DOROTHEA_GRACE_PS1_GUARD",
         );
 
-    const afterShoubu = useAs2(board.units, 1);
+    const afterShoubu = useAs2(board.units, HOLDER, 1);
     const dorotheaAfterShoubu = afterShoubu.find((unit) => unit.battleUnitId === "enemy:dorothea")!;
     expect(dorotheaAfterShoubu.currentHp).toBe(
       board.units.find((unit) => unit.battleUnitId === "enemy:dorothea")!.currentHp,
@@ -286,24 +294,22 @@ describe("原文「X%ガード」の自身へのガードは独立倍率（R-DMG
     expect(guardsOf(afterShoubu).map((effect) => effect.duration.consumptionRemaining)).toEqual([
       1,
     ]);
+    expect(
+      afterShoubu
+        .find((unit) => unit.battleUnitId === HOLDER)!
+        .markerStates.map((marker) => String(marker.markerId)),
+    ).toContain("MARKER_FEE_ORGANIZER_SHOUBU");
 
-    // ドロテア自身の行動でPS1のCT（1行動）が明け、フィーの「勝負」も終わった状態で、
+    // ドロテア自身の行動でPS1のCT（1行動）が明けた後、「勝負」状態でない別のフィーの
     // 列攻撃（else側）がドロテアへ届く。攻撃前にPS1が再発動し、ガードが2件になる。
     const nextAction = createActionId("B_GUARD_RESTACK:action:dorothea");
-    const beforeRowAttack = afterShoubu.map((unit) => {
-      if (unit.battleUnitId === "enemy:dorothea") {
-        return {
-          ...unit,
-          cooldowns: decrementActionCooldowns(unit.cooldowns, nextAction).cooldowns,
-        };
-      }
-      if (unit.battleUnitId === HOLDER) {
-        return { ...unit, markerStates: [] };
-      }
-      return unit;
-    });
+    const beforeRowAttack = afterShoubu.map((unit) =>
+      unit.battleUnitId === "enemy:dorothea"
+        ? { ...unit, cooldowns: decrementActionCooldowns(unit.cooldowns, nextAction).cooldowns }
+        : unit,
+    );
     const sequenceBefore = recorder.getEvents().length;
-    const afterRowAttack = useAs2(beforeRowAttack, 2);
+    const afterRowAttack = useAs2(beforeRowAttack, "ally:fee-without-shoubu", 2);
 
     const reactivations = recorder
       .getEvents()
