@@ -241,6 +241,8 @@ function formatDamageCalculated(
     auditTerm("倍率適用後", details["rawPreTruncationDamage"]),
     auditTerm("凍結増幅", details["freezeMultiplier"]),
     auditRateTerm("肩代わり軽減", details["guardRate"]),
+    // R-DMG-09: 自身へのガードは被ダメージ倍率とは別の倍率。項目の無い古いログでは出さない。
+    auditTerm("ガード倍率", details["guardMultiplier"]),
     auditTerm("切り捨て前", details["preTruncationDamage"]),
     auditTerm("閾値軽減倍率", details["thresholdReductionMultiplier"]),
     immunityTerm(details),

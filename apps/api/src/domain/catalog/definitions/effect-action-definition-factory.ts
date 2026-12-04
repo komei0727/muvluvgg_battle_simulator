@@ -2,6 +2,7 @@ import { createMarkerReference } from "./marker-reference.js";
 import { STAT_KINDS } from "./catalog-enums.js";
 import type {
   ActionKind,
+  DamageModDirection,
   DamageType,
   EffectImmunityCategory,
   ResourceKind,
@@ -140,6 +141,7 @@ const PAYLOAD_ALLOWED_KEYS: Record<EffectActionKind, readonly string[]> = {
     "formula",
     "condition",
     "damageThreshold",
+    "guard",
     "stacking",
     "duration",
   ],
@@ -236,6 +238,52 @@ function createDamageThresholdField(
   const op = requireField(raw.op, `${path}.op`);
   assertEnumValue(op, COMPARISON_OPERATORS, `${path}.op`);
   return { op, formula: createFormulaField(raw, "formula", path) };
+}
+
+/**
+ * R-DMG-09: `APPLY_DAMAGE_MOD.guard`を検証する。ガードは被弾側が受けるダメージにだけ掛かる
+ * 独立倍率`1 + 値`であり、倍率が[0, 1)に収まらない定義（増加・0%・100%超）は「ガード」と
+ * 呼べないため拒否する。値は付与時点に一度だけ評価されるため、固定値以外を許すと倍率の
+ * 範囲を読み込み時点で保証できない。閾値付き補正（R-DMG-07）は入射ダメージ確定後の
+ * 別経路の独立倍率であり、同じ定義が両方の経路に属することはできない。
+ */
+function createDamageModGuardField(
+  payload: Record<string, unknown>,
+  direction: DamageModDirection,
+  damageThresholdRaw: unknown,
+  path: string,
+): boolean {
+  const raw = payload["guard"];
+  if (raw === undefined) {
+    return false;
+  }
+  if (typeof raw !== "boolean") {
+    throw new DomainValidationError(`${path}.guard`, `must be a boolean, got ${typeof raw}`);
+  }
+  if (!raw) {
+    return false;
+  }
+  if (direction !== "INCOMING") {
+    throw new DomainValidationError(
+      `${path}.guard`,
+      `is only meaningful for direction "INCOMING", got "${direction}"`,
+    );
+  }
+  if (damageThresholdRaw !== undefined) {
+    throw new DomainValidationError(`${path}.guard`, "cannot be combined with damageThreshold");
+  }
+  const formula = payload["formula"] as { kind?: unknown; value?: unknown } | undefined;
+  if (
+    formula?.kind !== "CONSTANT" ||
+    typeof formula.value !== "number" ||
+    !(formula.value >= -1 && formula.value < 0)
+  ) {
+    throw new DomainValidationError(
+      `${path}.formula`,
+      "must be a CONSTANT within [-1, 0) when guard is true",
+    );
+  }
+  return true;
 }
 
 /**
@@ -1008,6 +1056,7 @@ function createPayload(
           "NON_STACKABLE cannot be combined with damageThreshold",
         );
       }
+      const guard = createDamageModGuardField(payload, direction, damageThresholdRaw, path);
       return {
         kind: "APPLY_DAMAGE_MOD",
         payload: {
@@ -1025,6 +1074,7 @@ function createPayload(
                 ),
               }
             : {}),
+          ...(guard ? { guard: true as const } : {}),
           stacking: { mode: stackingMode },
           duration: createDurationField(payload, path),
         },

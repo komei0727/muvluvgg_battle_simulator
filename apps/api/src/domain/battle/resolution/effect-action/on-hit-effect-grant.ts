@@ -166,6 +166,7 @@ export function* grantOnHitEffectSteps(
                 ...(definition.payload.damageThreshold !== undefined
                   ? { damageThreshold: definition.payload.damageThreshold }
                   : {}),
+                ...(definition.payload.guard === true ? { guard: true as const } : {}),
               },
               durationDefinition: definition.payload.duration,
             },

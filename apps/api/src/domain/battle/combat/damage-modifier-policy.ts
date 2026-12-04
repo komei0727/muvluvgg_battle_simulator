@@ -18,6 +18,13 @@ import {
   isDefeated,
   type BattleUnit,
 } from "../model/battle-unit.js";
+import type { AppliedEffect } from "../model/applied-effect.js";
+import {
+  exactProductOfOnePlus,
+  exactRatioToDecimalText,
+  exactRatioToNumber,
+  type ExactRatio,
+} from "../../shared/decimal-sum.js";
 
 /** R-DMG-04の集計文脈。1ヒットの攻撃側・防御側と、そのヒットのダメージタイプ。 */
 export interface DamageModifierCompositionInput {
@@ -40,8 +47,20 @@ export interface DamageModifierCompositionInput {
 export interface DamageModifierComposition {
   /** R-DMG-01の与ダメージ倍率。攻撃側の`OUTGOING`補正の合計から`max(0, 1 + 合計)`。 */
   readonly outgoingMultiplier: number;
-  /** R-DMG-01の被ダメージ倍率。防御側の`INCOMING`補正の合計から`max(0, 1 + 合計)`。 */
+  /**
+   * R-DMG-01の被ダメージ倍率。防御側の`INCOMING`補正（ガードを除く）の合計から
+   * `max(0, 1 + 合計)`。
+   */
   readonly incomingMultiplier: number;
+  /**
+   * R-DMG-09のガード倍率。防御側の有効なガードごとの`1 + 値`の10進での正確な積。
+   * ガードが無ければ1。ダメージへは`guardedDamage`がこの値のまま掛けて切り捨てる。
+   */
+  readonly guardRatio: ExactRatio;
+  /** `guardRatio`を記録用の`number`へ一度だけ変換した値。 */
+  readonly guardMultiplier: number;
+  /** `guardRatio`を桁を落とさず書いた10進の文字列（ログから最終ダメージを再現するため）。 */
+  readonly guardMultiplierDecimal: string;
   /**
    * R-EFF-07: `consumption.onlyWhenConditionMet`を宣言し、このヒットで`condition`が
    * 成立した攻撃側の補正（`OUTGOING_HIT`で消費する）。付与順。
@@ -189,55 +208,72 @@ export function evaluateDamageModCondition(
 
 /**
  * R-DMG-04: `owner`が保持する有効な`APPLY_DAMAGE_MOD`のうち、`direction`が一致し、
- * `damageType`の絞り込みと動的条件を満たすものの`magnitude`（付与時点で評価済みの
- * 符号付き割合）を合算する。`APPLY_DAMAGE_MOD`の`stacking.mode`は`STACKABLE`のみの
- * ため、`composeHealingRate`（R-HEAL-02）と同じく保持している全インスタンスが常に
- * 有効で、R-EFF-05の最強選択は行わない。
+ * `damageType`の絞り込みと動的条件を満たし、このヒットに効くものを付与順に返す。
+ * `NON_STACKABLE`は同じ`EffectKindKey`の最強1件だけが残る（R-EFF-05）。
+ * 閾値付き補正（R-DMG-07）は入射ダメージ確定前のこの集計に参加しない。
  *
- * R-DMG-03: `damageReductionIgnoreRate`は「被ダメージ軽減効果のうち軽減方向の補正
- * だけ」を割合で無視するため、`INCOMING`かつ負の補正にだけ`(1 - rate)`を掛ける。
- * 正の被ダメージ補正（被ダメージ増加デバフ）と`OUTGOING`側は一切変化させない。
+ * R-EFF-07: `consumption.onlyWhenConditionMet`を宣言したものは、ここで効いた
+ * インスタンスだけを`conditionMetConsumables`へ積む（ガードも同じ）。
  */
-function composeRate(
+function applicableModifiers(
   owner: BattleUnit,
   opponent: BattleUnit,
   direction: "OUTGOING" | "INCOMING",
   damageType: DamageType,
-  damageReductionIgnoreRate: number,
   attackStartHitPointRatios: ReadonlyMap<BattleUnitId, number> | undefined,
   conditionMetConsumables: EffectInstanceId[],
-): number {
+): readonly AppliedEffect[] {
   // R-EFF-05: 重複なし（`NON_STACKABLE`）の補正は同種の最強1件だけを採用する。採用されなかった
   // インスタンスは合成にも、条件付き消費（R-EFF-07）にも参加しない。
   const effective = selectEffectiveInstances(
     owner.appliedEffects.filter((effect) => effect.damageModifier !== undefined),
   );
-  return owner.appliedEffects.reduce((total, effect) => {
+  return owner.appliedEffects.filter((effect) => {
     const modifier = effect.damageModifier;
     if (
       modifier === undefined ||
       modifier.direction !== direction ||
       !effective.has(effect.effectInstanceId)
     ) {
-      return total;
+      return false;
     }
     // R-DMG-07: 閾値付き補正は確定した入射ダメージとの比較でしか適用可否を決められない
     // ため、この合成（入射ダメージ確定前）には参加させない。
     // `threshold-damage-reduction-policy.ts`が計算確定後に独立倍率として適用する。
     if (modifier.damageThreshold !== undefined) {
-      return total;
+      return false;
     }
     if (modifier.damageType !== null && modifier.damageType !== damageType) {
-      return total;
+      return false;
     }
     if (
       modifier.condition !== undefined &&
       !evaluateDamageModCondition(modifier.condition, owner, opponent, attackStartHitPointRatios)
     ) {
-      return total;
+      return false;
     }
     if (effect.duration.definition.consumption?.onlyWhenConditionMet === true) {
       conditionMetConsumables.push(effect.effectInstanceId);
+    }
+    return true;
+  });
+}
+
+/**
+ * R-DMG-04: ガード以外の補正の`magnitude`（付与時点で評価済みの符号付き割合）を合算する。
+ *
+ * R-DMG-03: `damageReductionIgnoreRate`は「被ダメージ軽減効果のうち軽減方向の補正
+ * だけ」を割合で無視するため、`INCOMING`かつ負の補正にだけ`(1 - rate)`を掛ける。
+ * 正の被ダメージ補正（被ダメージ増加デバフ）と`OUTGOING`側は一切変化させない。
+ */
+function composeRate(
+  applicable: readonly AppliedEffect[],
+  direction: "OUTGOING" | "INCOMING",
+  damageReductionIgnoreRate: number,
+): number {
+  return applicable.reduce((total, effect) => {
+    if (effect.damageModifier?.guard === true) {
+      return total;
     }
     const ignoresReduction = direction === "INCOMING" && effect.magnitude < 0;
     return (
@@ -248,10 +284,25 @@ function composeRate(
 }
 
 /**
- * R-DMG-04の与/被ダメージ倍率をヒット単位で求める。「倍率が0未満になる場合は0」
- * （R-DMG-04）を両方向に適用する。`calculateDamage`（R-DMG-01）はここで得た2つの
- * 倍率を乗算するだけで、`AppliedEffect`自体は知らない（`resolveDamageImmunity`と
- * 同じ責務分割）。
+ * R-DMG-09: ガードはインスタンスごとの`1 + magnitude`の積とする。被ダメージ減少とは別の
+ * 倍率であり（両方あれば積になる）、`damageReductionIgnoreRate`は掛からない。値は
+ * Catalogが`[-1, 0)`に限るため、積は[0, 1)に収まり0下限を要しない。binary64で逐次掛けると
+ * 積が付与順で変わり最終の切り捨てがずれるため、10進で正確に掛ける。
+ */
+function composeGuardRatio(applicable: readonly AppliedEffect[]): ExactRatio {
+  return exactProductOfOnePlus(
+    applicable
+      .filter((effect) => effect.damageModifier?.guard === true)
+      .map((effect) => effect.magnitude),
+  );
+}
+
+/**
+ * R-DMG-04の与/被ダメージ倍率とR-DMG-09のガード倍率をヒット単位で求める。
+ * 「倍率が0未満になる場合は0」（R-DMG-04）を両方向に適用する。`calculateDamage`
+ * （R-DMG-01）はここで得た2つの倍率を乗算するだけで、`AppliedEffect`自体は知らない
+ * （`resolveDamageImmunity`と同じ責務分割）。ガード倍率は肩代わり軽減（R-INT-02）と
+ * 並べて丸め前のダメージへ掛ける（`guardedDamage`）。
  */
 export function composeDamageModifiers(
   input: DamageModifierCompositionInput,
@@ -265,27 +316,29 @@ export function composeDamageModifiers(
   }
   const conditionMetOutgoingEffectInstanceIds: EffectInstanceId[] = [];
   const conditionMetIncomingEffectInstanceIds: EffectInstanceId[] = [];
-  const outgoingRate = composeRate(
+  const outgoing = applicableModifiers(
     input.attacker,
     input.defender,
     "OUTGOING",
     input.damageType,
-    rate,
     input.attackStartHitPointRatios,
     conditionMetOutgoingEffectInstanceIds,
   );
-  const incomingRate = composeRate(
+  const incoming = applicableModifiers(
     input.defender,
     input.attacker,
     "INCOMING",
     input.damageType,
-    rate,
     input.attackStartHitPointRatios,
     conditionMetIncomingEffectInstanceIds,
   );
+  const guardRatio = composeGuardRatio(incoming);
   return {
-    outgoingMultiplier: Math.max(0, 1 + outgoingRate),
-    incomingMultiplier: Math.max(0, 1 + incomingRate),
+    outgoingMultiplier: Math.max(0, 1 + composeRate(outgoing, "OUTGOING", rate)),
+    incomingMultiplier: Math.max(0, 1 + composeRate(incoming, "INCOMING", rate)),
+    guardRatio,
+    guardMultiplier: exactRatioToNumber(guardRatio),
+    guardMultiplierDecimal: exactRatioToDecimalText(guardRatio),
     conditionMetOutgoingEffectInstanceIds,
     conditionMetIncomingEffectInstanceIds,
   };

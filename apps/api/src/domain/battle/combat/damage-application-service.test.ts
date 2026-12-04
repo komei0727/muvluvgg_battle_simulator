@@ -24,6 +24,7 @@ import {
   damageAction,
   immunityEffect,
   attackDamageBonusEffect,
+  incomingDamageModEffect,
   freezeEffect,
   evasionEffect,
   hitCountEvasionEffect,
@@ -1965,6 +1966,32 @@ describe("attack bonus attack (R-DMG-06)", () => {
               BONUS_DEFINITION_ID,
         ),
     ).toHaveLength(1);
+  });
+
+  it("UT-R-DMG-09-013 [R-DMG-06]: the attack-time bonus hit is reduced by the target's guard like any other hit", () => {
+    const bonus = attackDamageBonusEffect("eff-bonus", "ATTACKER", 6);
+    const attacker = { ...unit("ATTACKER", "ALLY", { attack: 30 }), appliedEffects: [bonus] };
+    const target = {
+      ...unit("TARGET", "ENEMY", { defense: 10, maximumHp: 100 }),
+      appliedEffects: [incomingDamageModEffect("SELF_GUARD", "TARGET", -0.5, { guard: true })],
+    };
+    const context = damageEventContext();
+
+    const result = applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    // 元の攻撃20→10、追加攻撃6→3。
+    expect(hpOf(result.units, "TARGET")).toBe(100 - 10 - 3);
+    expect(bonusDamageCalculated(context)[0]).toMatchObject({
+      guardMultiplier: 0.5,
+      finalDamage: 3,
+    });
   });
 
   it("UT-R-BON-ATTACK-DMG-003 [R-DMG-06] (R-DMG-06 interacts with R-DMG-02 #2): the bonus attack is nullified to 0 by the target's DAMAGE_IMMUNITY, same as any other hit", () => {

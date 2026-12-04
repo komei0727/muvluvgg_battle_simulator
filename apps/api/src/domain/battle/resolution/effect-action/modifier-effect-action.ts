@@ -87,6 +87,7 @@ export const resolveApplyDamageMod: SteppedEffectActionHandler<"APPLY_DAMAGE_MOD
         ...(effectAction.payload.damageThreshold !== undefined
           ? { damageThreshold: effectAction.payload.damageThreshold }
           : {}),
+        ...(effectAction.payload.guard === true ? { guard: true as const } : {}),
       },
       durationDefinition: effectAction.payload.duration,
     },

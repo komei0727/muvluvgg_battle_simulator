@@ -508,6 +508,11 @@ export function validateEffectKindKeyGroups(
         if (JSON.stringify(left.condition ?? null) !== JSON.stringify(right.condition ?? null)) {
           inconsistent("their APPLY_DAMAGE_MOD condition differ under NON_STACKABLE");
         }
+        // R-DMG-09: ガードは独立倍率、それ以外は加算合成へ入る。経路の違う補正を1件に絞ると、
+        // 一方の経路の補正が他方の経路の補正を押しのける。
+        if ((left.guard ?? false) !== (right.guard ?? false)) {
+          inconsistent("their APPLY_DAMAGE_MOD guard differ under NON_STACKABLE");
+        }
       }
       // 別ステータス・別valueTypeの補正を同種と宣言するのは定義ミスであり、
       // 受理すると攻撃力バフと防御力バフのうち強い1件だけが有効になる。

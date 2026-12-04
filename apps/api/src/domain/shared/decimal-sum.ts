@@ -15,9 +15,13 @@ interface ExactDecimal {
 const DECIMAL_PATTERN = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/;
 
 function parseShortestDecimal(value: number): ExactDecimal {
-  const match = DECIMAL_PATTERN.exec(String(value));
+  return parseDecimalText(String(value));
+}
+
+function parseDecimalText(text: string): ExactDecimal {
+  const match = DECIMAL_PATTERN.exec(text);
   if (match === null) {
-    throw new RangeError(`not a finite number: ${String(value)}`);
+    throw new RangeError(`not a finite decimal: ${text}`);
   }
   const [, sign = "", integerPart = "0", fractionPart = "", exponentPart = "0"] = match;
   const digits = BigInt(`${sign}${integerPart}${fractionPart}`);
@@ -97,6 +101,73 @@ export function timesRatioIsAtMost(value: number, ratio: ExactRatio, limit: numb
 /** 0以上の整数`value`を正の`ratio`で割って切り捨てる。 */
 export function floorDivideByRatio(value: number, ratio: ExactRatio): bigint {
   return (BigInt(value) * ratio.denominator) / ratio.numerator;
+}
+
+/**
+ * R-DMG-09: 10進の割合ごとの`1 + 値`の積を正確に求める。binary64で逐次掛けると積が付与順で
+ * 変わり（`0.9×0.9×0.7`は`0.567`、`0.7×0.9×0.9`は`0.5670000000000001`）、最終の切り捨てが
+ * 1ずれるためである。各`1 + 値`は0以上であること（ガードは`[-1, 0)`に限られる）。
+ */
+export function exactProductOfOnePlus(values: readonly number[]): ExactRatio {
+  return values.reduce<ExactRatio>(
+    (product, value) => {
+      const factor = exactSum([1, value]);
+      if (factor.coefficient < 0n) {
+        throw new RangeError(`1 + value must not be negative: ${String(value)}`);
+      }
+      return {
+        numerator: product.numerator * factor.coefficient,
+        denominator: product.denominator * 10n ** BigInt(factor.scale),
+      };
+    },
+    { numerator: 1n, denominator: 1n },
+  );
+}
+
+/** 0以上の`value`を最短10進表記のまま比として読む（記録済みの倍率から再計算するため）。 */
+export function exactRatioOfDecimal(value: number | string): ExactRatio {
+  const decimal = typeof value === "number" ? parseShortestDecimal(value) : parseDecimalText(value);
+  if (decimal.coefficient < 0n) {
+    throw new RangeError(`value must not be negative: ${String(value)}`);
+  }
+  return { numerator: decimal.coefficient, denominator: 10n ** BigInt(decimal.scale) };
+}
+
+/**
+ * 分母が10の冪の`ratio`を、桁を落とさない10進の文字列にする（R-DMG-09: `number`へ丸めると
+ * 計算に使った倍率から最終ダメージを再現できない境界があるため、記録には文字列も載せる）。
+ * 末尾の0は落とす。`exactRatioOfDecimal`で同じ比に戻る。
+ */
+export function exactRatioToDecimalText(ratio: ExactRatio): string {
+  const scale = ratio.denominator.toString().length - 1;
+  if (10n ** BigInt(scale) !== ratio.denominator) {
+    throw new RangeError(`denominator must be a power of 10: ${ratio.denominator.toString()}`);
+  }
+  const text = decimalText({ coefficient: ratio.numerator, scale });
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+}
+
+/**
+ * 0以上の`value`（最短10進表記のまま読む）と`ratio`の積を10進で求め、表示用の`number`と
+ * 切り捨てた整数を返す。`ratio`の分母は10の冪であること（`exactProductOfOnePlus`・
+ * `exactOnePlusSumAtLeastZero`の結果）。
+ */
+export function timesRatioExactly(
+  value: number,
+  ratio: ExactRatio,
+): { readonly value: number; readonly floored: number } {
+  const decimal = parseShortestDecimal(value);
+  if (decimal.coefficient < 0n) {
+    throw new RangeError(`value must not be negative: ${String(value)}`);
+  }
+  const product: ExactDecimal = {
+    coefficient: decimal.coefficient * ratio.numerator,
+    scale: decimal.scale + (ratio.denominator.toString().length - 1),
+  };
+  return {
+    value: Number(decimalText(product)),
+    floored: Number(product.coefficient / 10n ** BigInt(product.scale)),
+  };
 }
 
 /** `ratio`がちょうど1か。表示用の`number`へ丸める前の値で判定する。 */

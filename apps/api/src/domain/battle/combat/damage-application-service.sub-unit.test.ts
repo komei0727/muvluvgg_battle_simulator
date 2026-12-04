@@ -937,6 +937,51 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
     });
   });
 
+  it("UT-R-DMG-09-012 [R-SUB-02]: the additional damage is reduced by the target's guard as its own multiplier, outside the INCOMING sum", () => {
+    const context = damageEventContext();
+    const attacker = attackerHoldingSubUnit();
+    const baseTarget = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 1000 });
+    const guardHalf: AppliedEffect = {
+      effectInstanceId: createEffectInstanceId("SELF_GUARD"),
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_SELF_GUARD"),
+      kindKey: effectKindKeyFromDefinitionId(createEffectActionDefinitionId("ACT_SELF_GUARD")),
+      duplicate: true,
+      targetUnitId: createBattleUnitId("TARGET"),
+      magnitude: -0.5,
+      categories: ["BUFF"],
+      damageModifier: { direction: "INCOMING", damageType: null, guard: true },
+      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+      appliedTurnNumber: 1,
+    };
+    const target: BattleUnit = { ...baseTarget, appliedEffects: [guardHalf] };
+
+    applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    const additionalCalculated = context.recorder
+      .getEvents()
+      .filter(
+        (event) =>
+          event.eventType === "DamageCalculated" &&
+          (event.payload as { effectActionDefinitionId: string }).effectActionDefinitionId ===
+            SUBUNIT_DEFINITION_ID,
+      );
+    // 付与者100×0.5 = 50、50%ガードで 25（被ダメージ倍率は1のまま）。
+    expect(additionalCalculated[0]!.payload).toMatchObject({
+      skillPower: 50,
+      incomingDamageMultiplier: 1,
+      guardMultiplier: 0.5,
+      preTruncationDamage: 25,
+      finalDamage: 25,
+    });
+  });
+
   it("UT-R-DMG-07-011 (R-SUB-02×R-DMG-07): the additional hit is reduced by a threshold-gated modifier and consumes only the applied instance", () => {
     const recorderContext = damageEventContext();
     const context: DamageEventContext = {

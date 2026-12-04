@@ -100,6 +100,11 @@ export interface DamageModifierState {
    * （`threshold-damage-reduction-policy.ts`）。
    */
   readonly damageThreshold?: DamageThreshold;
+  /**
+   * R-DMG-09: 指定時、この補正はR-DMG-04の加算合成から外れ、ガード倍率`1 + magnitude`
+   * として他のガードと積で掛かる（`damage-modifier-policy.ts`）。
+   */
+  readonly guard?: true;
 }
 
 /**

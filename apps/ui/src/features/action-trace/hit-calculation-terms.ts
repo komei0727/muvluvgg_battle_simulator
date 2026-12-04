@@ -113,6 +113,7 @@ export function hitCalculationTerms(calculation: HitCalculation): readonly HitCa
     amount(calculation, "rawPreTruncationDamage", "倍率適用後"),
     amount(calculation, "freezeMultiplier", "凍結増幅"),
     rate(calculation, "guardRate", "肩代わり軽減"),
+    amount(calculation, "guardMultiplier", "ガード倍率"),
     amount(calculation, "preTruncationDamage", "切り捨て前"),
     amount(calculation, "thresholdReductionMultiplier", "閾値軽減倍率"),
     flag("ダメージ無効", calculation.damageImmunityNullified, ["あり", "なし"]),

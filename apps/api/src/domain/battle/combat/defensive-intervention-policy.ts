@@ -1,3 +1,4 @@
+import { exactRatioIsOne, timesRatioExactly, type ExactRatio } from "../../shared/decimal-sum.js";
 import type { ActionKind } from "../../catalog/definitions/catalog-enums.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
@@ -152,12 +153,26 @@ export function selectCover(
 }
 
 /**
- * R-INT-02第2項「肩代わり時に軽減する割合」: 肩代わりが成立したヒットの確定前
- * ダメージへ`1 - guardRate`を掛ける。Q-DMG-01「計算の途中では丸めず、最終結果で
- * 切り捨てる」に従い、呼び出し側は切り捨て前の値へ適用する。
+ * R-INT-02第2項「肩代わり時に軽減する割合」とR-DMG-09のガード倍率: 確定前ダメージへ
+ * `(1 - guardRate) × ガード倍率`を掛け、切り捨て前の値と切り捨てた値を返す（最低1ダメージは
+ * 呼び出し側）。どちらも被ダメージ補正とは独立した倍率であり、互いにも積になる。
+ * Q-DMG-01「計算の途中では丸めず、最終結果で切り捨てる」に従い、切り捨ては1回だけ行う。
+ *
+ * ガードがあるときは、ガード倍率を10進の正確な比のまま掛けて切り捨てる。binary64で掛けると
+ * `10000 × 0.567`が`5669.999…`になり、ガードの付与順で最終ダメージとR-DMG-07の閾値判定が
+ * 変わるためである。ガードが無いときは従来どおりbinary64のまま切り捨てる。
  */
-export function guardedDamage(preTruncationDamage: number, guardRate: number): number {
-  return preTruncationDamage * (1 - guardRate);
+export function guardedDamage(
+  preTruncationDamage: number,
+  guardRate: number,
+  guardRatio: ExactRatio,
+): { readonly preTruncationDamage: number; readonly flooredDamage: number } {
+  const covered = preTruncationDamage * (1 - guardRate);
+  if (exactRatioIsOne(guardRatio)) {
+    return { preTruncationDamage: covered, flooredDamage: Math.floor(covered) };
+  }
+  const guarded = timesRatioExactly(covered, guardRatio);
+  return { preTruncationDamage: guarded.value, flooredDamage: guarded.floored };
 }
 
 /** R-INT-01 #4／R-INT-03: 元ダメージの適用後に反射を発生させる1インスタンス。 */

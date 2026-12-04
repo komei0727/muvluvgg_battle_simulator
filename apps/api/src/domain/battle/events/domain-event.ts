@@ -360,6 +360,8 @@ export interface BattleDomainEventPayloadMap {
      */
     readonly outgoingDamageMultiplier: number;
     readonly incomingDamageMultiplier: number;
+    /** R-DMG-09: 同じ時点で集計したガード倍率のsnapshot（ガードが無ければ`1`）。 */
+    readonly guardMultiplier: number;
   };
   readonly DamageCalculated: {
     readonly skillDefinitionId: SkillDefinitionId;
@@ -433,7 +435,7 @@ export interface BattleDomainEventPayloadMap {
     /**
      * R-DMG-01の与ダメージ倍率・被ダメージ倍率（R-DMG-04の集計結果、
      * DMG-002／Issue #192）。被ダメージ側は`damageReductionIgnoreRate`
-     * （R-DMG-03）を負の補正へ適用した後の値である。
+     * （R-DMG-03）を負の補正へ適用した後の値であり、ガード（R-DMG-09）を含まない。
      */
     readonly outgoingDamageMultiplier: number;
     readonly incomingDamageMultiplier: number;
@@ -454,8 +456,8 @@ export interface BattleDomainEventPayloadMap {
     readonly rawPreTruncationDamage: number;
     /**
      * 最終切り捨て・最低1ダメージ（R-DMG-02）を適用する前の値。`rawPreTruncationDamage`
-     * へ凍結解除増幅（R-STS-03）・肩代わり軽減（R-INT-02第2項）を適用した後の値であり、
-     * その2段はそれぞれ次の欄が表す。
+     * へ凍結解除増幅（R-STS-03）・肩代わり軽減（R-INT-02第2項）・ガード（R-DMG-09）を
+     * 適用した後の値であり、その3段はそれぞれ次の欄が表す。
      */
     readonly preTruncationDamage: number;
     /** R-STS-03の凍結解除増幅（`1 + damageAmplificationOnBreak`）。凍結していなければ`1`。 */
@@ -466,6 +468,18 @@ export interface BattleDomainEventPayloadMap {
      * `preTruncationDamage`を再現できることを優先して重複して持つ。
      */
     readonly guardRate: number;
+    /**
+     * R-DMG-09の自身へのガード倍率（有効なガードごとの`1 + 値`の積）。ガードが無ければ`1`。
+     * 被ダメージ軽減無視（R-DMG-03）は掛からない。記録用に`number`へ丸めた値であり、
+     * 計算に使った正確な倍率は`guardMultiplierDecimal`が持つ。
+     */
+    readonly guardMultiplier: number;
+    /**
+     * R-DMG-09: 計算に使ったガード倍率を桁を落とさず書いた10進の文字列（ガードが無ければ`"1"`）。
+     * `number`へ丸めると整数境界で再現がずれる（`-0.2`と`-1e-17`の積`0.799999999999999992`は
+     * `0.8`に丸められ、基礎ダメージ10000の結果7999を8000と読んでしまう）ため併せて持つ。
+     */
+    readonly guardMultiplierDecimal: string;
     /** R-DMG-07の閾値付き被ダメージ軽減の独立倍率。成立が0件なら`1`。 */
     readonly thresholdReductionMultiplier: number;
     /**

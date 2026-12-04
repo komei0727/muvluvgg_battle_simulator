@@ -56,6 +56,8 @@ export interface HitCalculation {
   readonly rawPreTruncationDamage?: number;
   readonly freezeMultiplier?: number;
   readonly guardRate?: number;
+  /** R-DMG-09: 自身へのガード倍率。導入前のログには無い。 */
+  readonly guardMultiplier?: number;
   readonly preTruncationDamage?: number;
   readonly thresholdReductionMultiplier?: number;
   readonly damageImmunityNullified?: boolean;
@@ -208,6 +210,7 @@ const CALCULATION_NUMBER_KEYS = [
   "rawPreTruncationDamage",
   "freezeMultiplier",
   "guardRate",
+  "guardMultiplier",
   "preTruncationDamage",
   "thresholdReductionMultiplier",
   "finalDamage",

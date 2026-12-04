@@ -320,6 +320,13 @@ export interface ApplyDamageModPayload {
    */
   readonly damageThreshold?: DamageThreshold;
   /**
+   * R-DMG-09: `true`なら原文「攻撃をX%ガードする」のガードであり、R-DMG-04の加算合成から
+   * 外れて独立倍率`1 + 値`として掛かる（被ダメージ減少とは積になり、軽減無視は効かない）。
+   * `direction: INCOMING`・`CONSTANT`の`[-1, 0)`だけを受理し、`damageThreshold`とは
+   * 併用できない。`false`は省略と同じため、構築結果には`true`のときだけ現れる。
+   */
+  readonly guard?: true;
+  /**
    * R-EFF-05: `NON_STACKABLE`は同じ`EffectKindKey`の補正をすべて保持し、合成では最も強い
    * 1件だけを採用する（採用中が失効すれば次点が繰り上がる）。付与元をまたいで重複しない
    * 補正を、2件目を作らない付与側ガード（Q-CAT-EFF-16）ではなく合成側で表すためのもの。

@@ -364,8 +364,13 @@ function* applyOneSubUnitAdditionalDamageSteps(
     observation.critical.multiplier *
     damageModifierMultipliers.outgoingMultiplier *
     damageModifierMultipliers.incomingMultiplier;
-  const preTruncationDamage = guardedDamage(rawPreTruncationDamage, intervention.guardRate);
-  const truncatedDamage = Math.max(1, Math.floor(preTruncationDamage));
+  const guarded = guardedDamage(
+    rawPreTruncationDamage,
+    intervention.guardRate,
+    damageModifierMultipliers.guardRatio,
+  );
+  const preTruncationDamage = guarded.preTruncationDamage;
+  const truncatedDamage = Math.max(1, guarded.flooredDamage);
   // R-DMG-07: R-DMG-04と同じく追加ヒットにも閾値付き被ダメージ軽減が乗る（R-SUB-02が
   // 除外するのは防御力減衰だけ）。判定素材・再切り捨て・消費の扱いは通常ヒットと同じ。
   const thresholdReduction = resolveThresholdDamageReduction({
@@ -441,6 +446,8 @@ function* applyOneSubUnitAdditionalDamageSteps(
       // 二重に数えない」）ため、この経路では常に中立値になる。
       freezeMultiplier: 1,
       guardRate: intervention.guardRate,
+      guardMultiplier: damageModifierMultipliers.guardMultiplier,
+      guardMultiplierDecimal: damageModifierMultipliers.guardMultiplierDecimal,
       thresholdReductionMultiplier: thresholdReduction.multiplier,
       damageImmunityNullified: damageImmunity.nullified,
       finalDamage,

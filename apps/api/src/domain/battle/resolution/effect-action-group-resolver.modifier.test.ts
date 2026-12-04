@@ -227,6 +227,35 @@ describe("APPLY_DAMAGE_MOD (R-DMG-03, R-DMG-04, DMG-002 Issue #192)", () => {
     expect(updated.appliedEffects[0]!.duration.consumptionRemaining).toBe(3);
   });
 
+  it("UT-R-DMG-09-001 (full stack): an APPLY_DAMAGE_MOD with guard: true bakes the guard flag into the granted AppliedEffect", () => {
+    const actor = unit("ACTOR", "ALLY");
+    const mod = damageModAction("ACT_SELF_GUARD", {
+      direction: "INCOMING",
+      damageType: null,
+      formula: { kind: "CONSTANT", value: -0.2 },
+      guard: true,
+      stacking: { mode: "STACKABLE" },
+      duration: { ...BATTLE_LONG, consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 } },
+    });
+    const effectActions = new Map([[mod.effectActionDefinitionId, mod]]);
+    const { recorder, rootEventId } = seedRecorder();
+    const context = contextFor(actor, effectActions, recorder, rootEventId);
+    const plan: EffectSequencePlan = {
+      stealthConsumptions: [],
+      steps: [singleActionStep(0, true, actor.battleUnitId, mod.effectActionDefinitionId)],
+      targetUnitIds: [actor.battleUnitId],
+      resolvedBindings: new Map(),
+    };
+
+    const result = applyEffectActionGroups(plan, [actor], context);
+
+    const updated = result.units.find((u) => u.battleUnitId === actor.battleUnitId)!;
+    expect(updated.appliedEffects[0]).toMatchObject({
+      magnitude: -0.2,
+      damageModifier: { direction: "INCOMING", damageType: null, guard: true },
+    });
+  });
+
   it("UT-R-DMG-04-011 (full stack): the attacker's OUTGOING and the defender's INCOMING modifiers both scale the damage of a later DAMAGE step", () => {
     const actor = unit("ACTOR", "ALLY");
     const target = unit("TARGET", "ENEMY");

@@ -438,3 +438,103 @@ describe("composeDamageModifiers (R-DMG-04, R-DMG-03)", () => {
     expect(result.incomingMultiplier).toBeCloseTo(0.9);
   });
 });
+
+describe("composeDamageModifiers — guard (R-DMG-09)", () => {
+  const guard = (
+    unit: BattleUnit,
+    magnitude: number,
+    damageType: "PHYSICAL" | "EN" | null = null,
+  ) => damageMod(unit, magnitude, { direction: "INCOMING", damageType, guard: true });
+
+  it("UT-R-DMG-09-002: a guard is excluded from the additive INCOMING sum and becomes its own multiplier, 1 without any guard", () => {
+    const defender = unitAt("U_DEF", "ENEMY");
+    const none = compose(unitAt("U_ATK", "ALLY"), defender);
+    expect(none.guardMultiplier).toBe(1);
+
+    const result = compose(
+      unitAt("U_ATK", "ALLY"),
+      holding(
+        defender,
+        guard(defender, -0.2),
+        damageMod(defender, -0.25, { direction: "INCOMING", damageType: null }),
+      ),
+    );
+    expect(result.incomingMultiplier).toBe(0.75);
+    expect(result.guardMultiplier).toBe(0.8);
+  });
+
+  it("UT-R-DMG-09-003: several guards multiply together (two 50% guards leave a quarter), and a 100% guard yields 0", () => {
+    const defender = unitAt("U_DEF", "ENEMY");
+    const two = compose(
+      unitAt("U_ATK", "ALLY"),
+      holding(defender, guard(defender, -0.5), guard(defender, -0.5)),
+    );
+    expect(two.guardMultiplier).toBe(0.25);
+    expect(two.incomingMultiplier).toBe(1);
+
+    const full = compose(unitAt("U_ATK", "ALLY"), holding(defender, guard(defender, -1)));
+    expect(full.guardMultiplier).toBe(0);
+  });
+
+  it("UT-R-DMG-09-004: damageReductionIgnoreRate weakens only the additive reductions, never the guard", () => {
+    const defender = unitAt("U_DEF", "ENEMY");
+    const result = compose(
+      unitAt("U_ATK", "ALLY"),
+      holding(
+        defender,
+        guard(defender, -0.2),
+        damageMod(defender, -0.25, { direction: "INCOMING", damageType: null }),
+      ),
+      { damageReductionIgnoreRate: 0.5 },
+    );
+    expect(result.incomingMultiplier).toBe(0.875);
+    expect(result.guardMultiplier).toBe(0.8);
+  });
+
+  it("UT-R-DMG-09-005: a guard follows the same damageType, condition and NON_STACKABLE rules as other modifiers, including condition-gated consumption", () => {
+    const attacker = unitAt("U_ATK", "ALLY");
+    const defender = unitAt("U_DEF", "ENEMY");
+    const physicalOnly = compose(attacker, holding(defender, guard(defender, -0.75, "PHYSICAL")), {
+      damageType: "EN",
+    });
+    expect(physicalOnly.guardMultiplier).toBe(1);
+
+    const condition = {
+      kind: "UNIT_HAS_MARKER" as const,
+      unit: "OPPONENT" as const,
+      markerId: createMarkerId("MARKER_YUZAME"),
+    };
+    const gated = (magnitude: number): AppliedEffect => ({
+      ...damageMod(defender, magnitude, {
+        direction: "INCOMING",
+        damageType: null,
+        condition,
+        guard: true,
+      }),
+      kindKey: createEffectKindKey("KIND_SELF_GUARD"),
+      duplicate: false,
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: null,
+          consumption: { kind: "INCOMING_HIT", maxCount: 1, onlyWhenConditionMet: true },
+        },
+        consumptionRemaining: 1,
+      },
+    });
+    const weaker = gated(-0.2);
+    const stronger = gated(-0.3);
+    const holder = holding(defender, weaker, stronger);
+
+    const unmet = compose(attacker, holder);
+    expect(unmet.guardMultiplier).toBe(1);
+    expect(unmet.conditionMetIncomingEffectInstanceIds).toEqual([]);
+
+    const met = compose(
+      { ...attacker, markerStates: [markerOn(attacker, "MARKER_YUZAME")] },
+      holder,
+    );
+    expect(met.guardMultiplier).toBe(0.7);
+    expect(met.conditionMetIncomingEffectInstanceIds).toEqual([stronger.effectInstanceId]);
+  });
+});
