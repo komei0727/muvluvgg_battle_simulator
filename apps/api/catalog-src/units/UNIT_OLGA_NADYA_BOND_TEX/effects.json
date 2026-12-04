@@ -326,13 +326,14 @@
     "kind": "APPLY_DAMAGE_MOD",
     "payload": {
       "direction": "INCOMING",
+      "guard": true,
       "damageType": null,
       "formula": {
         "kind": "CONSTANT",
         "value": -0.3
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,
@@ -341,20 +342,22 @@
     },
     "metadata": {
       "tags": []
-    }
+    },
+    "kindKey": "KIND_OLGA_NADYA_BOND_TEX_PS2_GUARD"
   },
   {
     "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_PS2_GUARD_75",
     "kind": "APPLY_DAMAGE_MOD",
     "payload": {
       "direction": "INCOMING",
+      "guard": true,
       "damageType": null,
       "formula": {
         "kind": "CONSTANT",
         "value": -0.75
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,
@@ -363,6 +366,7 @@
     },
     "metadata": {
       "tags": []
-    }
+    },
+    "kindKey": "KIND_OLGA_NADYA_BOND_TEX_PS2_GUARD"
   }
 ]
