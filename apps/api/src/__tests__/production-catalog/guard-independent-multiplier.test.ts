@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
+import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
+import { decrementActionCooldowns } from "../../domain/battle/model/cooldown-state.js";
+import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import type { DamageType } from "../../domain/catalog/definitions/catalog-enums.js";
+import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import { createActionId } from "../../domain/shared/event-ids.js";
+import { createBattleId } from "../../domain/shared/ids.js";
+import { SequenceRandomSource } from "../../testing/random/sequence-random-source.js";
 import { loadProductionSnapshot } from "../../testing/fixtures/index.js";
 import {
   observeLifecycleDamageProbe,
@@ -30,6 +38,7 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   "UNIT_OLGA_NADYA_BOND_TEX",
   "UNIT_NANAE_SOVEREIGN_TEX",
   "UNIT_URUU_TIMID",
+  "UNIT_FEE_ORGANIZER",
 ]);
 
 const HOLDER = "ally:subject";
@@ -222,5 +231,102 @@ describe("原文「X%ガード」の自身へのガードは独立倍率（R-DMG
     expect(observation.calculated.guardMultiplier).toBe(1);
     expect(observation.calculated.incomingDamageMultiplier).toBeCloseTo(1.2);
     expect(hpLossOf(observation)).toBe(600);
+  });
+
+  it("IT-CAT-GUARD-006 [R-DMG-09, R-ATM-03, R-EFF-05] Q-CAT-EFF-16: 攻撃されずに残ったドロテアPS1のガードは、次の攻撃前の再発動で2件目が付いても1件分（×0.25）しか効かない", () => {
+    // フィー（運営委員）AS2は「勝負」中なら主対象だけを攻撃するが、else側の列攻撃の対象
+    // （同じ列の敵）も束縛が解決しているため「攻撃される直前」の観測を受ける（R-ATM-03 #2）。
+    // 同じ列のドロテアはPS1を発動してガードを得るが、攻撃は来ないため消費されずに残る。
+    const board = productionBoard(snapshot, "UNIT_FEE_ORGANIZER", {
+      subject: { markers: [{ markerId: "MARKER_FEE_ORGANIZER_SHOUBU" }], state: { currentPp: 0 } },
+      allies: [],
+      enemies: [
+        { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
+        {
+          id: "enemy:dorothea",
+          position: { column: "LEFT", row: "FRONT" },
+          unitDefinitionId: "UNIT_DOROTHEA_GRACE",
+        },
+      ],
+    });
+    const skill = board.definitions.skillDefinitions.get(
+      createSkillDefinitionId("SKL_FEE_ORGANIZER_AS2"),
+    )!;
+    const recorder = new EventRecorder(createBattleId("B_GUARD_RESTACK"));
+    const random = new SequenceRandomSource(new Array<number>(256).fill(0.5));
+    const useAs2 = (units: readonly BattleUnit[], actionNumber: number) => {
+      const actor = units.find((unit) => unit.battleUnitId === HOLDER)!;
+      return resolveSkillUse(
+        actor,
+        skill,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        random,
+        recorder,
+        1,
+        0,
+        createActionId(`B_GUARD_RESTACK:action:${actionNumber}`),
+        recorder.nextResolutionScopeId(),
+      ).units;
+    };
+    const guardsOf = (units: readonly BattleUnit[]) =>
+      units
+        .find((unit) => unit.battleUnitId === "enemy:dorothea")!
+        .appliedEffects.filter(
+          (effect) => effect.effectActionDefinitionId === "ACT_DOROTHEA_GRACE_PS1_GUARD",
+        );
+
+    const afterShoubu = useAs2(board.units, 1);
+    const dorotheaAfterShoubu = afterShoubu.find((unit) => unit.battleUnitId === "enemy:dorothea")!;
+    expect(dorotheaAfterShoubu.currentHp).toBe(
+      board.units.find((unit) => unit.battleUnitId === "enemy:dorothea")!.currentHp,
+    );
+    expect(guardsOf(afterShoubu).map((effect) => effect.duration.consumptionRemaining)).toEqual([
+      1,
+    ]);
+
+    // ドロテア自身の行動でPS1のCT（1行動）が明け、フィーの「勝負」も終わった状態で、
+    // 列攻撃（else側）がドロテアへ届く。攻撃前にPS1が再発動し、ガードが2件になる。
+    const nextAction = createActionId("B_GUARD_RESTACK:action:dorothea");
+    const beforeRowAttack = afterShoubu.map((unit) => {
+      if (unit.battleUnitId === "enemy:dorothea") {
+        return {
+          ...unit,
+          cooldowns: decrementActionCooldowns(unit.cooldowns, nextAction).cooldowns,
+        };
+      }
+      if (unit.battleUnitId === HOLDER) {
+        return { ...unit, markerStates: [] };
+      }
+      return unit;
+    });
+    const sequenceBefore = recorder.getEvents().length;
+    const afterRowAttack = useAs2(beforeRowAttack, 2);
+
+    const reactivations = recorder
+      .getEvents()
+      .slice(sequenceBefore)
+      .filter(
+        (event) =>
+          event.eventType === "PassiveActivated" &&
+          String((event.payload as { skillDefinitionId: string }).skillDefinitionId) ===
+            "SKL_DOROTHEA_GRACE_PS1",
+      );
+    expect(reactivations).toHaveLength(1);
+    const guardMultipliers = recorder
+      .getEvents()
+      .slice(sequenceBefore)
+      .filter(
+        (event) =>
+          event.eventType === "DamageCalculated" &&
+          String((event.payload as { targetUnitId: string }).targetUnitId) === "enemy:dorothea",
+      )
+      .map((event) => (event.payload as { guardMultiplier: number }).guardMultiplier);
+    expect(guardMultipliers.length).toBeGreaterThan(0);
+    expect(new Set(guardMultipliers)).toEqual(new Set([0.25]));
+    // 列攻撃が両方のガードを消費し、どちらも残らない。
+    expect(guardsOf(afterRowAttack)).toEqual([]);
   });
 });
