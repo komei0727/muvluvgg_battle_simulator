@@ -5202,6 +5202,10 @@
                                     "minimum": 0,
                                     "maximum": 1
                                   },
+                                  "guardMultiplierDecimal": {
+                                    "type": "string",
+                                    "pattern": "^(0|1|0\\.\\d*[1-9])$"
+                                  },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"
                                   },
@@ -18389,6 +18393,10 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "guardMultiplierDecimal": {
+                                    "type": "string",
+                                    "pattern": "^(0|1|0\\.\\d*[1-9])$"
                                   },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"
@@ -32441,6 +32449,10 @@
                                     "type": "number",
                                     "minimum": 0,
                                     "maximum": 1
+                                  },
+                                  "guardMultiplierDecimal": {
+                                    "type": "string",
+                                    "pattern": "^(0|1|0\\.\\d*[1-9])$"
                                   },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"

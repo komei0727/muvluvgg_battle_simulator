@@ -447,6 +447,7 @@ function* applyOneSubUnitAdditionalDamageSteps(
       freezeMultiplier: 1,
       guardRate: intervention.guardRate,
       guardMultiplier: damageModifierMultipliers.guardMultiplier,
+      guardMultiplierDecimal: damageModifierMultipliers.guardMultiplierDecimal,
       thresholdReductionMultiplier: thresholdReduction.multiplier,
       damageImmunityNullified: damageImmunity.nullified,
       finalDamage,

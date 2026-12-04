@@ -1417,6 +1417,7 @@ export interface paths {
                       freezeMultiplier?: number;
                       guardRate?: number;
                       guardMultiplier?: number;
+                      guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
@@ -5357,6 +5358,7 @@ export interface paths {
                       freezeMultiplier?: number;
                       guardRate?: number;
                       guardMultiplier?: number;
+                      guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
@@ -9515,6 +9517,7 @@ export interface paths {
                       freezeMultiplier?: number;
                       guardRate?: number;
                       guardMultiplier?: number;
+                      guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;

@@ -21,6 +21,7 @@ import {
 import type { AppliedEffect } from "../model/applied-effect.js";
 import {
   exactProductOfOnePlus,
+  exactRatioToDecimalText,
   exactRatioToNumber,
   type ExactRatio,
 } from "../../shared/decimal-sum.js";
@@ -58,6 +59,8 @@ export interface DamageModifierComposition {
   readonly guardRatio: ExactRatio;
   /** `guardRatio`を記録用の`number`へ一度だけ変換した値。 */
   readonly guardMultiplier: number;
+  /** `guardRatio`を桁を落とさず書いた10進の文字列（ログから最終ダメージを再現するため）。 */
+  readonly guardMultiplierDecimal: string;
   /**
    * R-EFF-07: `consumption.onlyWhenConditionMet`を宣言し、このヒットで`condition`が
    * 成立した攻撃側の補正（`OUTGOING_HIT`で消費する）。付与順。
@@ -335,6 +338,7 @@ export function composeDamageModifiers(
     incomingMultiplier: Math.max(0, 1 + composeRate(incoming, "INCOMING", rate)),
     guardRatio,
     guardMultiplier: exactRatioToNumber(guardRatio),
+    guardMultiplierDecimal: exactRatioToDecimalText(guardRatio),
     conditionMetOutgoingEffectInstanceIds,
     conditionMetIncomingEffectInstanceIds,
   };

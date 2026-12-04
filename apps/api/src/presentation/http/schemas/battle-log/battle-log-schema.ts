@@ -644,6 +644,11 @@ const damageCalculatedDetailsSchema = {
      * guardMultiplier`。後方互換のため任意項目とする（Response Mapperは常に値を設定する）。
      */
     guardMultiplier: { type: "number", minimum: 0, maximum: 1 },
+    /**
+     * R-DMG-09: 計算に使ったガード倍率の正確な10進表記。`guardMultiplier`は`number`へ丸めた
+     * 値のため、整数境界の再現にはこちらを使う。後方互換のため任意項目とする。
+     */
+    guardMultiplierDecimal: { type: "string", pattern: "^(0|1|0\\.\\d*[1-9])$" },
     thresholdReductionMultiplier: { type: "number" },
     damageImmunityNullified: { type: "boolean" },
     finalDamage: { type: "integer", minimum: 0 },

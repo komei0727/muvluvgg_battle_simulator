@@ -176,4 +176,20 @@ describe("self guard in the damage pipeline (R-DMG-09)", () => {
       expect(damage, order.join(",")).toBe(2835);
     }
   });
+
+  it("UT-R-DMG-09-017: DamageCalculated keeps the exact guard ratio so the final damage is reproduced from the JSON log at an integer boundary (10000 × 0.799999999999999992 = 7999)", () => {
+    const { damage, calculated } = attack(
+      ATTACKER(),
+      target(
+        incomingDamageModEffect("GUARD_A", "TARGET", -0.2, { guard: true }),
+        incomingDamageModEffect("GUARD_B", "TARGET", -1e-17, { guard: true }),
+      ),
+    );
+    expect(damage).toBe(7999);
+    // 記録用の`number`は丸められるが、計算に使った正確な倍率を10進の文字列で併せて持つ。
+    expect(calculated["guardMultiplier"]).toBe(0.8);
+    expect(calculated["guardMultiplierDecimal"]).toBe("0.799999999999999992");
+    const fromJson = JSON.parse(JSON.stringify(calculated)) as Record<string, unknown>;
+    expect(reproduceDamageCalculated(fromJson).finalDamage).toBe(7999);
+  });
 });

@@ -196,6 +196,7 @@ function recordAllEvents(): readonly BattleDomainEvent[] {
       freezeMultiplier: 1,
       guardRate: 0,
       guardMultiplier: 1,
+      guardMultiplierDecimal: "1",
       thresholdReductionMultiplier: 1,
       damageImmunityNullified: false,
       finalDamage: 10,

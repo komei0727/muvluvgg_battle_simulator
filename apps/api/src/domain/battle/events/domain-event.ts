@@ -470,9 +470,16 @@ export interface BattleDomainEventPayloadMap {
     readonly guardRate: number;
     /**
      * R-DMG-09の自身へのガード倍率（有効なガードごとの`1 + 値`の積）。ガードが無ければ`1`。
-     * 被ダメージ軽減無視（R-DMG-03）は掛からない。
+     * 被ダメージ軽減無視（R-DMG-03）は掛からない。記録用に`number`へ丸めた値であり、
+     * 計算に使った正確な倍率は`guardMultiplierDecimal`が持つ。
      */
     readonly guardMultiplier: number;
+    /**
+     * R-DMG-09: 計算に使ったガード倍率を桁を落とさず書いた10進の文字列（ガードが無ければ`"1"`）。
+     * `number`へ丸めると整数境界で再現がずれる（`-0.2`と`-1e-17`の積`0.799999999999999992`は
+     * `0.8`に丸められ、基礎ダメージ10000の結果7999を8000と読んでしまう）ため併せて持つ。
+     */
+    readonly guardMultiplierDecimal: string;
     /** R-DMG-07の閾値付き被ダメージ軽減の独立倍率。成立が0件なら`1`。 */
     readonly thresholdReductionMultiplier: number;
     /**

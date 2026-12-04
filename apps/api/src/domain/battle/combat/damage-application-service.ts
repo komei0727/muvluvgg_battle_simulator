@@ -541,6 +541,7 @@ export function* applyDamageActionSteps(
         freezeMultiplier,
         guardRate: intervention.guardRate,
         guardMultiplier: damageModifierMultipliers.guardMultiplier,
+        guardMultiplierDecimal: damageModifierMultipliers.guardMultiplierDecimal,
         thresholdReductionMultiplier: thresholdReduction.multiplier,
         damageImmunityNullified: damageImmunity.nullified,
         finalDamage: damageResult.finalDamage,

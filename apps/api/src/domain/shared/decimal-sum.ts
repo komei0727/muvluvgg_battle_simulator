@@ -15,9 +15,13 @@ interface ExactDecimal {
 const DECIMAL_PATTERN = /^(-?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/;
 
 function parseShortestDecimal(value: number): ExactDecimal {
-  const match = DECIMAL_PATTERN.exec(String(value));
+  return parseDecimalText(String(value));
+}
+
+function parseDecimalText(text: string): ExactDecimal {
+  const match = DECIMAL_PATTERN.exec(text);
   if (match === null) {
-    throw new RangeError(`not a finite number: ${String(value)}`);
+    throw new RangeError(`not a finite decimal: ${text}`);
   }
   const [, sign = "", integerPart = "0", fractionPart = "", exponentPart = "0"] = match;
   const digits = BigInt(`${sign}${integerPart}${fractionPart}`);
@@ -121,12 +125,26 @@ export function exactProductOfOnePlus(values: readonly number[]): ExactRatio {
 }
 
 /** 0以上の`value`を最短10進表記のまま比として読む（記録済みの倍率から再計算するため）。 */
-export function exactRatioOfDecimal(value: number): ExactRatio {
-  const decimal = parseShortestDecimal(value);
+export function exactRatioOfDecimal(value: number | string): ExactRatio {
+  const decimal = typeof value === "number" ? parseShortestDecimal(value) : parseDecimalText(value);
   if (decimal.coefficient < 0n) {
     throw new RangeError(`value must not be negative: ${String(value)}`);
   }
   return { numerator: decimal.coefficient, denominator: 10n ** BigInt(decimal.scale) };
+}
+
+/**
+ * 分母が10の冪の`ratio`を、桁を落とさない10進の文字列にする（R-DMG-09: `number`へ丸めると
+ * 計算に使った倍率から最終ダメージを再現できない境界があるため、記録には文字列も載せる）。
+ * 末尾の0は落とす。`exactRatioOfDecimal`で同じ比に戻る。
+ */
+export function exactRatioToDecimalText(ratio: ExactRatio): string {
+  const scale = ratio.denominator.toString().length - 1;
+  if (10n ** BigInt(scale) !== ratio.denominator) {
+    throw new RangeError(`denominator must be a power of 10: ${ratio.denominator.toString()}`);
+  }
+  const text = decimalText({ coefficient: ratio.numerator, scale });
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
 }
 
 /**

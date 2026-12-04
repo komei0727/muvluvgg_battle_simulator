@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   exactProductOfOnePlus,
+  exactRatioOfDecimal,
+  exactRatioToDecimalText,
   exactRatioToNumber,
   timesRatioExactly,
   sumDecimalValues,
@@ -63,5 +65,18 @@ describe("exactProductOfOnePlus / timesRatioExactly (R-DMG-09)", () => {
       value: 200.25,
       floored: 200,
     });
+  });
+
+  it("UT-R-DMG-09-018: writes the exact ratio as a decimal text without losing digits, and reads it back to the same ratio", () => {
+    const ratio = exactProductOfOnePlus([-0.2, -1e-17]);
+    // `number`では0.8に丸められる。
+    expect(exactRatioToNumber(ratio)).toBe(0.8);
+    expect(exactRatioToDecimalText(ratio)).toBe("0.799999999999999992");
+    expect(timesRatioExactly(10000, exactRatioOfDecimal("0.799999999999999992")).floored).toBe(
+      7999,
+    );
+    expect(exactRatioToDecimalText(exactProductOfOnePlus([]))).toBe("1");
+    expect(exactRatioToDecimalText(exactProductOfOnePlus([-0.5, -0.5]))).toBe("0.25");
+    expect(exactRatioToDecimalText(exactProductOfOnePlus([-1]))).toBe("0");
   });
 });
