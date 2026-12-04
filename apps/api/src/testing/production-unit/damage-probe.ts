@@ -96,6 +96,8 @@ export interface DamageProbeOptions {
 export interface ObservedDamageCalculation {
   readonly outgoingDamageMultiplier: number;
   readonly incomingDamageMultiplier: number;
+  /** R-DMG-09の自身へのガード倍率（被ダメージ補正とは別に掛かる）。ガードが無ければ`1`。 */
+  readonly guardMultiplier: number;
   readonly shieldIgnoreRate: number;
   readonly damageReductionIgnoreRate: number;
   readonly preTruncationDamage: number;
@@ -419,6 +421,7 @@ function probeObservation(
     calculated: {
       outgoingDamageMultiplier: calculated.payload.outgoingDamageMultiplier,
       incomingDamageMultiplier: calculated.payload.incomingDamageMultiplier,
+      guardMultiplier: calculated.payload.guardMultiplier,
       shieldIgnoreRate: calculated.payload.shieldIgnoreRate,
       damageReductionIgnoreRate: calculated.payload.damageReductionIgnoreRate,
       preTruncationDamage: calculated.payload.preTruncationDamage,

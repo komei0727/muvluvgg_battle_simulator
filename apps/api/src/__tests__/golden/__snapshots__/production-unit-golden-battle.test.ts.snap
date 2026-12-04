@@ -506,8 +506,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_DOROTHEA_GRACE comple
 {
   "completedTurn": 2,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 402,
-  "eventSequenceHash": "sha256:b3ddc4d3fe642446",
+  "eventCount": 418,
+  "eventSequenceHash": "sha256:b4278e3e83dcc1e9",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 14,
     "ACTION_COMPLETING": 14,
@@ -523,6 +523,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_DOROTHEA_GRACE comple
     "DAMAGE_APPLIED": 8,
     "DAMAGE_CALCULATED": 8,
     "DAMAGE_WILL_BE_APPLIED": 8,
+    "EFFECTIVE_EFFECT_CHANGED": 16,
     "EFFECT_ACTION_COMPLETED": 23,
     "EFFECT_ACTION_STARTING": 23,
     "EFFECT_APPLIED": 13,
@@ -2017,8 +2018,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_MAID completes 
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 334,
-  "eventSequenceHash": "sha256:53e33a70535fcd7a",
+  "eventCount": 344,
+  "eventSequenceHash": "sha256:2373106d96996eb7",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 8,
     "ACTION_COMPLETING": 8,
@@ -2036,6 +2037,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_MAID completes 
     "DAMAGE_APPLIED": 11,
     "DAMAGE_CALCULATED": 11,
     "DAMAGE_WILL_BE_APPLIED": 11,
+    "EFFECTIVE_EFFECT_CHANGED": 10,
     "EFFECT_ACTION_COMPLETED": 21,
     "EFFECT_ACTION_STARTING": 21,
     "EFFECT_APPLIED": 13,
@@ -3007,8 +3009,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_NADYA_BOND compl
 {
   "completedTurn": 3,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 1003,
-  "eventSequenceHash": "sha256:148cf7d64628e4cb",
+  "eventCount": 1035,
+  "eventSequenceHash": "sha256:c17ce7767780838a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 23,
     "ACTION_COMPLETING": 23,
@@ -3026,6 +3028,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_NADYA_BOND compl
     "DAMAGE_APPLIED": 16,
     "DAMAGE_CALCULATED": 16,
     "DAMAGE_WILL_BE_APPLIED": 16,
+    "EFFECTIVE_EFFECT_CHANGED": 32,
     "EFFECT_ACTION_COMPLETED": 72,
     "EFFECT_ACTION_STARTING": 72,
     "EFFECT_APPLIED": 49,
@@ -3622,8 +3625,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SENKA_CHRISTMAS compl
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1627,
-  "eventSequenceHash": "sha256:38ba505b706facee",
+  "eventCount": 1667,
+  "eventSequenceHash": "sha256:e0eac7b5cf1b264e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -3639,6 +3642,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SENKA_CHRISTMAS compl
     "DAMAGE_APPLIED": 20,
     "DAMAGE_CALCULATED": 20,
     "DAMAGE_WILL_BE_APPLIED": 20,
+    "EFFECTIVE_EFFECT_CHANGED": 40,
     "EFFECT_ACTION_COMPLETED": 120,
     "EFFECT_ACTION_STARTING": 120,
     "EFFECT_APPLIED": 80,
@@ -3772,8 +3776,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_SORA complete
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 2846,
-  "eventSequenceHash": "sha256:6072059575932e8c",
+  "eventCount": 2886,
+  "eventSequenceHash": "sha256:39762fab46810769",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -3790,6 +3794,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_SORA complete
     "DAMAGE_APPLIED": 133,
     "DAMAGE_CALCULATED": 133,
     "DAMAGE_WILL_BE_APPLIED": 133,
+    "EFFECTIVE_EFFECT_CHANGED": 40,
     "EFFECT_ACTION_COMPLETED": 160,
     "EFFECT_ACTION_STARTING": 160,
     "EFFECT_APPLIED": 117,

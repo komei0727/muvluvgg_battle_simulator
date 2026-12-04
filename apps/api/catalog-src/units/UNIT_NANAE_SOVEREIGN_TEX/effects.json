@@ -162,13 +162,14 @@
     "kind": "APPLY_DAMAGE_MOD",
     "payload": {
       "direction": "INCOMING",
+      "guard": true,
       "damageType": null,
       "formula": {
         "kind": "CONSTANT",
         "value": -0.5
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,

@@ -704,6 +704,7 @@ describe("production Catalog UNIT_KOTOHA_REBEL (【世界への反逆者】コ�
     expect(against("enemy:left")).toEqual({
       outgoingDamageMultiplier: 1,
       incomingDamageMultiplier: 1,
+      guardMultiplier: 1,
       shieldIgnoreRate: 0,
       damageReductionIgnoreRate: 0,
       preTruncationDamage: 500,
@@ -713,6 +714,7 @@ describe("production Catalog UNIT_KOTOHA_REBEL (【世界への反逆者】コ�
     expect(against("enemy:front")).toEqual({
       outgoingDamageMultiplier: 1.1,
       incomingDamageMultiplier: 1,
+      guardMultiplier: 1,
       shieldIgnoreRate: 0,
       damageReductionIgnoreRate: 0,
       preTruncationDamage: 550,

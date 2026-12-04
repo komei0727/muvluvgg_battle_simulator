@@ -395,10 +395,12 @@ describe("M8 damage pipeline audit (DMG-011)", () => {
         const rawExpected = reproduceDamageCalculated(d).rawPreTruncationDamage;
         const freezeMultiplier = num("freezeMultiplier", 1);
         const guardRate = num("guardRate", 0);
+        // R-DMG-09: 自身へのガードは肩代わり軽減と並ぶ独立倍率として丸め前に掛かる。
+        const guardMultiplier = num("guardMultiplier", 1);
         const thresholdMultiplier = num("thresholdReductionMultiplier", 1);
         const raw = num("rawPreTruncationDamage", NaN);
         const preTruncation = num("preTruncationDamage", NaN);
-        const preTruncationExpected = raw * freezeMultiplier * (1 - guardRate);
+        const preTruncationExpected = raw * freezeMultiplier * (1 - guardRate) * guardMultiplier;
         const truncated = Math.max(1, Math.floor(preTruncation));
         const finalExpected =
           d["damageImmunityNullified"] === true

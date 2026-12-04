@@ -735,6 +735,7 @@ describe("production Catalog UNIT_MAO_COMMITTEE (【ポンコツいいんちょ�
     expect(probe(atFullHp, 0).calculated).toEqual({
       outgoingDamageMultiplier: 1,
       incomingDamageMultiplier: 0.5,
+      guardMultiplier: 1,
       shieldIgnoreRate: 0,
       damageReductionIgnoreRate: 0,
       preTruncationDamage: 250,
@@ -750,6 +751,7 @@ describe("production Catalog UNIT_MAO_COMMITTEE (【ポンコツいいんちょ�
     expect(probe(atFullHp, 1).calculated).toEqual({
       outgoingDamageMultiplier: 1,
       incomingDamageMultiplier: 1,
+      guardMultiplier: 1,
       shieldIgnoreRate: 0,
       damageReductionIgnoreRate: 1,
       preTruncationDamage: 500,

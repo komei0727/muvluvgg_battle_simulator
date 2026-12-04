@@ -741,6 +741,7 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
     expect(from("enemy:left")).toEqual({
       outgoingDamageMultiplier: 1,
       incomingDamageMultiplier: 1,
+      guardMultiplier: 1,
       shieldIgnoreRate: 0,
       damageReductionIgnoreRate: 0,
       preTruncationDamage: 500,
@@ -749,6 +750,7 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
     expect(from("enemy:front")).toEqual({
       outgoingDamageMultiplier: 1,
       incomingDamageMultiplier: 0.6,
+      guardMultiplier: 1,
       shieldIgnoreRate: 0,
       damageReductionIgnoreRate: 0,
       preTruncationDamage: 300,
