@@ -398,7 +398,7 @@ ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfinge
 
 `formula`が`CONSTANT`以外の効果は付与ごとに量が変わるため `constantMagnitude` を持たない。付与された量は戦闘ログの `EffectApplied.magnitude` が持つ。
 
-`resource`・`operation`は後方互換な追加であり、追加前のレスポンスは`MODIFY_RESOURCE_CAPACITY`に分類項目を持たない。UIは行動トレースのユニットの詳細で、最大HPを`SET`で固定する効果が採用中かを判定するために読む（[01_UI要求・画面設計.md](../ui-design/01_UI要求・画面設計.md) §8.10）。
+`resource`・`operation`は後方互換な追加であり、追加前のレスポンスは`MODIFY_RESOURCE_CAPACITY`に分類項目を持たない。Catalog定義を変えずに本文が変わるため、追加するデプロイで一覧の射影版（`CATALOG_PROJECTION_VERSION`。上記の戦闘シミュレーション用Catalog取得のレスポンスのETagの導出元）を上げ、追加前のETagを持つクライアントへ304ではなく新しい項目を持つ200を返す。UIは行動トレースのユニットの詳細で、最大HPを`SET`で固定する効果が採用中かを判定するために読む（[01_UI要求・画面設計.md](../ui-design/01_UI要求・画面設計.md) §8.10）。
 
 ### CatalogGearEffectResponse
 
