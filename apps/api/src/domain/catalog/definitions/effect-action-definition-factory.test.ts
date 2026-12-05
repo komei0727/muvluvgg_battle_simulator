@@ -3623,5 +3623,34 @@ describe("EffectActionDefinition", () => {
         ).toThrow(DomainValidationError);
       },
     );
+
+    it("UT-CAT-ACT-171 [R-EFF-04, R-EFF-07]: rejects countTriggerSkillUse together with consumption.scope ACTION, which would keep a used-up guard on a later attack of the same skill use", () => {
+      const guard = (scope: "ACTION" | undefined) => () =>
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: "ACT_TRIGGER_ATTACK_GUARD",
+            kind: "APPLY_DAMAGE_MOD",
+            payload: {
+              direction: "INCOMING",
+              guard: true,
+              damageType: null,
+              formula: { kind: "CONSTANT", value: -0.2 },
+              stacking: { mode: "NON_STACKABLE" },
+              duration: {
+                dispellable: true,
+                timeLimit: TRIGGER_SKILL_USE,
+                consumption: {
+                  kind: "NEXT_INCOMING_ATTACK",
+                  maxCount: 1,
+                  ...(scope === undefined ? {} : { scope }),
+                },
+              },
+            },
+          },
+          "effectAction",
+        );
+      expect(guard(undefined)).not.toThrow();
+      expect(guard("ACTION")).toThrow(/consumption\.scope ACTION/);
+    });
   });
 });

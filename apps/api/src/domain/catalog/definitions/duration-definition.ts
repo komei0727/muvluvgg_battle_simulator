@@ -376,6 +376,13 @@ function createReapply(
   assertEnumValue(remaining.op, REAPPLY_COMPARISON_OPERATORS, `${path}.existingRemaining.op`);
   assertInteger(remaining.value, `${path}.existingRemaining.value`, { min: 0 });
   assertInteger(input.count, `${path}.count`, { min: 1 });
+  // 契機のスキル使用の終了は1回だけなので、残り2以上で付け直すと失効しないまま残る。
+  if (timeLimit.countTriggerSkillUse === true && input.count !== 1) {
+    throw new DomainValidationError(
+      `${path}.count`,
+      "requires 1 with timeLimit.countTriggerSkillUse",
+    );
+  }
   return { existingRemaining: { op: remaining.op, value: remaining.value }, count: input.count };
 }
 

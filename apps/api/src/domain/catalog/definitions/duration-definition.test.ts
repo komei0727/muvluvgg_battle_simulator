@@ -550,6 +550,20 @@ describe("DurationDefinition", () => {
     }
   });
 
+  it("UT-CAT-DUR-046 [R-EFF-04, R-EFF-05]: rejects a reapply count other than 1 with countTriggerSkillUse, since the triggering skill use ends only once", () => {
+    const withReapply = (count: number) => () =>
+      createDurationDefinition(
+        {
+          timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true },
+          reapply: { existingRemaining: { op: "EQ", value: 1 }, count },
+        },
+        "duration",
+        undefined,
+      );
+    expect(withReapply(1)).not.toThrow();
+    expect(withReapply(2)).toThrow(DomainValidationError);
+  });
+
   it("UT-CAT-DUR-037 [R-EFF-07]: accepts consumption.damageType and scope on NEXT_*_ATTACK kinds", () => {
     const incoming = createDurationDefinition(
       { consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 3, damageType: "EN" } },

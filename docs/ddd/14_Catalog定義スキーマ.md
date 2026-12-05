@@ -2765,7 +2765,7 @@ duration:
 
 ### timeLimit.countTriggerSkillUse
 
-`unit: SKILL_USE` だけに宣言できる `true`（省略可、`false` は受理しない）。`count: 1` とだけ組み合わせられ、`countGrantSkillUse` とは併記できない。`APPLY_DAMAGE_MOD`（`damageThreshold` を持たないもの）だけが宣言できる。PSを発動させた原因イベントが属するスキル使用（攻撃前観測なら、これから攻撃するスキル使用）に効果を結びつけ、そのスキル使用のヒットにだけ効かせ、その効果処理の末尾・完了イベントの発行前に、行動者・ownerを問わず残り回数を減らす（`R-EFF-04`）。「攻撃される直前に発動し、その攻撃を X% ガードする」ような「その攻撃だけ」の効果を `{ unit: SKILL_USE, count: 1, countTriggerSkillUse: true }` で表す。攻撃が来なかったときに後の別の攻撃（同じ行動で続く別ユニットの攻撃を含む）へ持ち越さない。原因イベントがスキル使用に属さない付与では、どのヒットにも効かず、付与したスキル使用の終了で減らす。参照できるのは `UnitBeingAttacked` だけを契機にするPSのstep（DAMAGEの `hitConfirmedEffects` を含む）に限り、ほかの契機のPS・AS/EX・Memoryからの参照と、`APPLY_FOLLOW_UP_ATTACK` の `onHitEffects`／`onHitEffect` からの参照（追撃の命中は契機より後の別の攻撃で起きる）はロード時に `TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER` で拒否する（完了後のイベントを契機にすると、終了済みのスキル使用に結びつき失効しない）。
+`unit: SKILL_USE` だけに宣言できる `true`（省略可、`false` は受理しない）。`count: 1` とだけ組み合わせられ（`reapply.count` も1に限る）、`countGrantSkillUse` と `consumption.scope: ACTION` とは併記できない。`APPLY_DAMAGE_MOD`（`damageThreshold` を持たないもの）だけが宣言できる。PSを発動させた原因イベントが属するスキル使用（攻撃前観測なら、これから攻撃するスキル使用）に効果を結びつけ、そのスキル使用のヒットにだけ効かせ、その効果処理の末尾・完了イベントの発行前に、行動者・ownerを問わず残り回数を減らす（`R-EFF-04`）。「攻撃される直前に発動し、その攻撃を X% ガードする」ような「その攻撃だけ」の効果を `{ unit: SKILL_USE, count: 1, countTriggerSkillUse: true }` で表す。攻撃が来なかったときに後の別の攻撃（同じ行動で続く別ユニットの攻撃を含む）へ持ち越さない。原因イベントがスキル使用に属さない付与では、どのヒットにも効かず、付与したスキル使用の終了で減らす。参照できるのは `UnitBeingAttacked` だけを契機にするPSのstep（DAMAGEの `hitConfirmedEffects` を含む）に限り、ほかの契機のPS・AS/EX・Memoryからの参照と、`APPLY_FOLLOW_UP_ATTACK` の `onHitEffects`／`onHitEffect` からの参照（追撃の命中は契機より後の別の攻撃で起きる）はロード時に `TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER` で拒否する（完了後のイベントを契機にすると、終了済みのスキル使用に結びつき失効しない）。
 
 ### timeLimit.owner
 
