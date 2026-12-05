@@ -749,6 +749,9 @@ export function observeLifecycleDamageProbe(
       rootEventId,
       ...(options.random === undefined ? {} : { random: options.random }),
       extras: {
+        // 実経路と同じく、攻撃前観測と効果処理は同じスキル使用に属する（契機のスキル使用に
+        // 結びつく効果 `countTriggerSkillUse` は、この一致でだけ同じヒットへ効く）。
+        skillUseId: probeSkillUseId,
         ...(options.onFactEventForPassiveChain === undefined
           ? {}
           : { onFactEventForPassiveChain: options.onFactEventForPassiveChain }),

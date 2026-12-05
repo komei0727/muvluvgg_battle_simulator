@@ -5,7 +5,11 @@ import { effectKindKeyFromDefinitionId } from "../model/applied-effect.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { createBattleUnitId } from "../../shared/ids.js";
-import { createEffectInstanceId, createMarkerInstanceId } from "../../shared/event-ids.js";
+import {
+  createEffectInstanceId,
+  createMarkerInstanceId,
+  createSkillUseId,
+} from "../../shared/event-ids.js";
 import {
   createEffectActionDefinitionId,
   createEffectKindKey,
@@ -91,6 +95,7 @@ function compose(
   overrides: {
     readonly damageType?: "PHYSICAL" | "EN";
     readonly damageReductionIgnoreRate?: number;
+    readonly skillUseId?: string;
   } = {},
 ) {
   return composeDamageModifiers({
@@ -98,6 +103,9 @@ function compose(
     defender,
     damageType: overrides.damageType ?? "PHYSICAL",
     damageReductionIgnoreRate: overrides.damageReductionIgnoreRate ?? 0,
+    ...(overrides.skillUseId !== undefined
+      ? { skillUseId: createSkillUseId(overrides.skillUseId) }
+      : {}),
   });
 }
 
@@ -536,5 +544,44 @@ describe("composeDamageModifiers — guard (R-DMG-09)", () => {
     );
     expect(met.guardMultiplier).toBe(0.7);
     expect(met.conditionMetIncomingEffectInstanceIds).toEqual([stronger.effectInstanceId]);
+  });
+
+  it("UT-R-DMG-09-019 [R-EFF-04, R-EFF-05]: a guard bound to its triggering skill use (countTriggerSkillUse) works only on hits of that skill use, and one bound elsewhere never shadows it in the NON_STACKABLE selection", () => {
+    const attacker = unitAt("U_ATK", "ALLY");
+    const defender = unitAt("U_DEF", "ENEMY");
+    const boundTo = (triggerSkillUseId: string | undefined): AppliedEffect => ({
+      ...guard(defender, -0.2),
+      kindKey: createEffectKindKey("KIND_TRIGGER_ATTACK_GUARD"),
+      duplicate: false,
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: null,
+          timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true },
+        },
+        timeLimitRemaining: 1,
+        ...(triggerSkillUseId !== undefined
+          ? { triggerSkillUseId: createSkillUseId(triggerSkillUseId) }
+          : {}),
+      },
+    });
+    // 付与順で先の方が採用される同値の2件。先に付いた方は別のスキル使用に結びついている。
+    const elsewhere = boundTo("B_1:skill-use:first");
+    const here = boundTo("B_1:skill-use:second");
+    const holder = holding(defender, elsewhere, here);
+
+    expect(compose(attacker, holder, { skillUseId: "B_1:skill-use:second" }).guardMultiplier).toBe(
+      0.8,
+    );
+    expect(compose(attacker, holder, { skillUseId: "B_1:skill-use:other" }).guardMultiplier).toBe(
+      1,
+    );
+    // スキル使用の外のヒット（継続ダメージ等の経路）と、結びつく先の無い付与には効かない。
+    expect(compose(attacker, holder).guardMultiplier).toBe(1);
+    expect(
+      compose(attacker, holding(defender, boundTo(undefined)), {
+        skillUseId: "B_1:skill-use:second",
+      }).guardMultiplier,
+    ).toBe(1);
   });
 });

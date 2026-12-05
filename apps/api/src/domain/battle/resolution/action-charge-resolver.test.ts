@@ -976,6 +976,98 @@ describe("resolveChargeRelease", () => {
     ).toBe(true);
   });
 
+  it("UT-R-EFF-01-077 (countTriggerSkillUse): a guard a PS grants on the charge release's pre-attack observation works on that release's hit and expires at the release's end, before ChargeReleaseCompleted", () => {
+    const chargerUnitDefinitionId = createUnitDefinitionId("UNIT_CHARGER_TRIGGER_GUARD");
+    const enemyUnitDefinitionId = createUnitDefinitionId("UNIT_ENEMY_TRIGGER_GUARD");
+    const hit = damageEffectAction("ACT_CHARGE_TRIGGER_GUARD_HIT");
+    const guard: EffectActionDefinition = {
+      kind: "APPLY_DAMAGE_MOD",
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_TRIGGER_GUARD"),
+      metadata: { tags: [] },
+      payload: {
+        direction: "INCOMING",
+        guard: true,
+        damageType: null,
+        formula: { kind: "CONSTANT", value: -0.2 },
+        stacking: { mode: "NON_STACKABLE" },
+        duration: {
+          // 消費を持たせず、契機のスキル使用の終了だけで消えることを見る。
+          timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true },
+          dispellable: true,
+          linkedEffectGroupId: null,
+        },
+      },
+    };
+    const observer = passiveSkillOnUnitBeingAttacked("SKL_CHARGE_TRIGGER_GUARD_OBSERVER");
+    const guardingPs: SkillDefinition = {
+      ...observer,
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [],
+        steps: [
+          {
+            kind: "ACTION",
+            stepCondition: { kind: "TRUE" },
+            targetCondition: { kind: "TRUE" },
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: guard.effectActionDefinitionId }],
+          },
+        ],
+      },
+    };
+    const chargeSkill = chargeReleaseSkill("ACT_CHARGE_TRIGGER_GUARD_HIT");
+    const charger = unit("CHARGER", "ALLY", {
+      unitDefinitionId: chargerUnitDefinitionId,
+      charge: { skill: chargeSkill, startedActionId: createActionId("B_1:action:0") },
+    });
+    const enemy = unit("ENEMY", "ENEMY", { unitDefinitionId: enemyUnitDefinitionId, currentPp: 3 });
+    const definitions = definitionsOf(
+      new Map([
+        [chargerUnitDefinitionId, unitDefinitionOf(chargerUnitDefinitionId)],
+        [
+          enemyUnitDefinitionId,
+          unitDefinitionOf(enemyUnitDefinitionId, [guardingPs.skillDefinitionId]),
+        ],
+      ]),
+      new Map([[guardingPs.skillDefinitionId, guardingPs]]),
+      new Map([
+        [hit.effectActionDefinitionId, hit],
+        [guard.effectActionDefinitionId, guard],
+      ]),
+    );
+    const recorder = new EventRecorder(createBattleId("B_1"));
+
+    const result = resolveChargeRelease(
+      charger,
+      "AS",
+      [charger, enemy],
+      definitions,
+      new SequenceRandomSource([]),
+      recorder,
+      1,
+      0,
+      createActionId("B_1:action:1"),
+      recorder.nextResolutionScopeId(),
+    );
+
+    const events = recorder.getEvents();
+    const calculated = events.filter((event) => event.eventType === "DamageCalculated");
+    expect(calculated.map((event) => event.payload.guardMultiplier)).toEqual([0.8]);
+    const expiredAt = events.findIndex(
+      (event) =>
+        event.eventType === "EffectExpired" &&
+        event.payload.effectActionDefinitionId === guard.effectActionDefinitionId,
+    );
+    const completedAt = events.findIndex((event) => event.eventType === "ChargeReleaseCompleted");
+    expect(expiredAt).toBeGreaterThan(events.indexOf(calculated[0]!));
+    expect(expiredAt).toBeLessThan(completedAt);
+    expect(
+      result.units
+        .find((candidate) => candidate.battleUnitId === enemy.battleUnitId)!
+        .appliedEffects.map((effect) => effect.effectActionDefinitionId),
+    ).not.toContain(guard.effectActionDefinitionId);
+  });
+
   it("UT-R-TEX-06-011 (R-TEX-06 #5): a charge release resolves its deferred break after the effect steps, before the EffectSequence RuntimeCounterReset and before ChargeReleaseCompleted", () => {
     const chargerUnitDefinitionId = createUnitDefinitionId("UNIT_CHARGER_TEX");
     const enemyUnitDefinitionId = createUnitDefinitionId("UNIT_ENEMY_TEX");

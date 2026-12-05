@@ -222,6 +222,8 @@ export interface EffectResolutionEventContext {
   readonly cycleNumber: number;
   readonly actionId?: ActionId;
   readonly skillUseId: SkillUseId;
+  /** `timeLimit.countTriggerSkillUse`: PSを発動させた原因イベントが属するスキル使用。 */
+  readonly triggerSkillUseId?: SkillUseId;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
   /**
@@ -251,6 +253,9 @@ export function eventContextOf(context: EffectActionGroupContext): EffectResolut
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...(context.triggerSkillUseId !== undefined
+      ? { triggerSkillUseId: context.triggerSkillUseId }
+      : {}),
     resolutionScopeId: context.actionScope,
     rootEventId: context.rootEventId,
     ...(context.linkedGroupGrants !== undefined

@@ -131,7 +131,13 @@ export function openPassiveChain(options: OpenPassiveChainOptions): PassiveChain
     resolutionScopeId,
     rootEventId: actionStarted.eventId,
     fire(event, units) {
-      const skillUseId = event.receivedBy === undefined ? undefined : recorder.nextSkillUseId();
+      // 実経路の攻撃前観測（`UnitBeingAttacked`）は必ず攻撃するスキル使用に属する。
+      // 契機のスキル使用に結びつく効果（`countTriggerSkillUse`）がその結びつき先を持てるよう、
+      // 合成した観測にもスキル使用を与える。
+      const skillUseId =
+        event.receivedBy === undefined && event.eventType !== "UnitBeingAttacked"
+          ? undefined
+          : recorder.nextSkillUseId();
       if (event.receivedBy !== undefined && skillUseId !== undefined) {
         recorder.record({
           eventType: "EffectActionStarting",

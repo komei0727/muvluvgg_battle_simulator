@@ -44,6 +44,7 @@ const TIME_LIMIT_ALLOWED_KEYS = [
   "countGrantTurn",
   "countGrantAction",
   "countGrantSkillUse",
+  "countTriggerSkillUse",
 ] as const;
 
 /**
@@ -54,6 +55,7 @@ const GRANT_SCOPE_FLAG_UNITS = {
   countGrantTurn: "TURN",
   countGrantAction: "ACTION",
   countGrantSkillUse: "SKILL_USE",
+  countTriggerSkillUse: "SKILL_USE",
 } as const;
 type GrantScopeFlag = keyof typeof GRANT_SCOPE_FLAG_UNITS;
 const CONSUMPTION_ALLOWED_KEYS = [
@@ -115,6 +117,15 @@ export interface DurationTimeLimit {
    * 完了イベントを契機にする後続のPSや次の行動へ持ち越さない。
    */
   readonly countGrantSkillUse?: true;
+  /**
+   * `true`ならPSを発動させた原因イベントが属するスキル使用（攻撃前観測なら、これから
+   * 攻撃するスキル使用）に結びつく。そのスキル使用のヒットにだけ効き、その終了時、
+   * 完了イベントの発行前に、ownerを問わず減算する。「攻撃される直前」に付ける
+   * 「その攻撃だけ」の効果を、攻撃が来なかったときに後の別の攻撃へ持ち越さないために
+   * 使う。原因イベントがスキル使用に属さない付与では、どのヒットにも効かず、付与した
+   * スキル使用の終了で減算する。`count: 1`とだけ組み合わせられる。
+   */
+  readonly countTriggerSkillUse?: true;
 }
 
 /**
@@ -260,6 +271,7 @@ export interface DurationTimeLimitInput {
   readonly countGrantTurn?: boolean;
   readonly countGrantAction?: boolean;
   readonly countGrantSkillUse?: boolean;
+  readonly countTriggerSkillUse?: boolean;
 }
 
 export interface DurationConsumptionInput {
@@ -331,7 +343,18 @@ function createGrantScopeFlags(
     if (flag === "countGrantAction" && input.count !== 1) {
       throw new DomainValidationError(`${path}.${flag}`, "requires count 1");
     }
+    // 契機のスキル使用は1つだけで、その終了のほかに減算する契機が無い。
+    if (flag === "countTriggerSkillUse" && input.count !== 1) {
+      throw new DomainValidationError(`${path}.${flag}`, "requires count 1");
+    }
     flags[flag] = true;
+  }
+  // 付与したスキル使用と契機のスキル使用は別の時計であり、両方で減らすと意味が定まらない。
+  if (flags.countGrantSkillUse === true && flags.countTriggerSkillUse === true) {
+    throw new DomainValidationError(
+      `${path}.countTriggerSkillUse`,
+      "cannot be combined with countGrantSkillUse",
+    );
   }
   return flags;
 }

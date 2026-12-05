@@ -157,6 +157,7 @@ export function* applyOneAdditionalAttackHitSteps(
     ...(context.attackStartHitPointRatios !== undefined
       ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
       : {}),
+    skillUseId: context.skillUseId,
   });
   const rawDamageResult = calculateDamage({
     attackerAttack: attacker.combatStats.attack,

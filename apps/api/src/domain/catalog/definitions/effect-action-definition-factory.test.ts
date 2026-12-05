@@ -3551,4 +3551,77 @@ describe("EffectActionDefinition", () => {
       ).toThrow(DomainValidationError);
     });
   });
+
+  describe("timeLimit.countTriggerSkillUse", () => {
+    const TRIGGER_SKILL_USE = { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true };
+
+    it("UT-CAT-ACT-169 [R-EFF-04, R-DMG-09]: accepts countTriggerSkillUse on an APPLY_DAMAGE_MOD", () => {
+      expect(
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: "ACT_TRIGGER_ATTACK_GUARD",
+            kind: "APPLY_DAMAGE_MOD",
+            payload: {
+              direction: "INCOMING",
+              guard: true,
+              damageType: null,
+              formula: { kind: "CONSTANT", value: -0.2 },
+              stacking: { mode: "NON_STACKABLE" },
+              duration: {
+                dispellable: true,
+                timeLimit: TRIGGER_SKILL_USE,
+                consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 },
+              },
+            },
+          },
+          "effectAction",
+        ).payload,
+      ).toMatchObject({ duration: { timeLimit: TRIGGER_SKILL_USE } });
+    });
+
+    it.each([
+      {
+        label: "a kind other than APPLY_DAMAGE_MOD",
+        input: {
+          effectActionDefinitionId: "ACT_TRIGGER_ATTACK_STAT",
+          kind: "APPLY_STAT_MOD",
+          payload: {
+            stat: "DEFENSE",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.2 },
+            stacking: { mode: "STACKABLE" },
+            duration: { dispellable: true, timeLimit: TRIGGER_SKILL_USE },
+          },
+        },
+      },
+      {
+        label: "a damageThreshold modifier",
+        input: {
+          effectActionDefinitionId: "ACT_TRIGGER_ATTACK_THRESHOLD",
+          kind: "APPLY_DAMAGE_MOD",
+          payload: {
+            direction: "INCOMING",
+            damageType: null,
+            formula: { kind: "CONSTANT", value: -0.2 },
+            damageThreshold: {
+              op: "GT",
+              formula: { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.2 },
+            },
+            stacking: { mode: "STACKABLE" },
+            duration: { dispellable: true, timeLimit: TRIGGER_SKILL_USE },
+          },
+        },
+      },
+    ])(
+      "UT-CAT-ACT-170 [R-EFF-04]: rejects countTriggerSkillUse on $label (the binding is applied only where damage modifiers are composed)",
+      ({ input }) => {
+        expect(() =>
+          createEffectActionDefinition(
+            input as Parameters<typeof createEffectActionDefinition>[0],
+            "effectAction",
+          ),
+        ).toThrow(DomainValidationError);
+      },
+    );
+  });
 });

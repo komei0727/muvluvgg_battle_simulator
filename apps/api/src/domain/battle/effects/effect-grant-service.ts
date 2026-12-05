@@ -41,6 +41,11 @@ export interface GrantEffectContext {
   readonly cycleNumber: number;
   readonly actionId?: ActionId;
   readonly skillUseId?: SkillUseId;
+  /**
+   * `timeLimit.countTriggerSkillUse`: このPSを発動させた原因イベントが属するスキル使用。
+   * 効果をそのスキル使用へ結びつける。
+   */
+  readonly triggerSkillUseId?: SkillUseId;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
   /** R-EFF-09: EffectSequence内の直近の親付与結果（`EffectActionGroupContext`と同じ）。 */
@@ -329,6 +334,9 @@ export function grantEffect(
       ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
       turnNumber: context.turnNumber,
       ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+      ...(context.triggerSkillUseId !== undefined
+        ? { triggerSkillUseId: context.triggerSkillUseId }
+        : {}),
       ...(linkedGroupAnchor !== undefined ? { linkedGroupAnchor } : {}),
       linkedGroupGrantOrder: context.recorder.getEvents().length,
     }),

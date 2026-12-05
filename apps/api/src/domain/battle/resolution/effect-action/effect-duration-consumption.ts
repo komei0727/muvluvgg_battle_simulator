@@ -4,7 +4,10 @@ import {
   expireEffectsSteps,
   type ExpirationSeed,
 } from "../../effects/duration-expiry-service.js";
-import { consumeEffectDurations } from "../../model/applied-effect-duration.js";
+import {
+  consumeEffectDurations,
+  isHiddenFromSkillUse,
+} from "../../model/applied-effect-duration.js";
 import type { ConsumptionKind } from "../../../catalog/definitions/catalog-enums.js";
 import {
   eventContextOf,
@@ -14,6 +17,7 @@ import {
 
 export type { AttackConsumptionScope };
 import { hitPointRatio, type BattleUnit } from "../../model/battle-unit.js";
+import type { AppliedEffect } from "../../model/applied-effect.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import type { DomainEventId, EffectInstanceId } from "../../../shared/event-ids.js";
 import type {
@@ -151,6 +155,19 @@ export function holdDeathSurvivalsForSubUnitAdditions(
   return true;
 }
 
+function effectOf(
+  units: readonly BattleUnit[],
+  key: { readonly battleUnitId: BattleUnitId; readonly effectInstanceId: EffectInstanceId },
+): AppliedEffect {
+  const effect = units
+    .find((unit) => unit.battleUnitId === key.battleUnitId)
+    ?.appliedEffects.find((candidate) => candidate.effectInstanceId === key.effectInstanceId);
+  if (effect === undefined) {
+    throw new Error(`consumption planned for a missing effect ${instanceKeyOf(key)}`);
+  }
+  return effect;
+}
+
 /**
  * R-EFF-07: 失効させずに残す消費。`consumption.scope: ACTION`は攻撃ではなく行動の完了で
  * 失効させる（`action-completion.ts`）。行動外の攻撃（ターン開始時のPS等）は待つ行動が
@@ -215,14 +232,19 @@ export function buildConsumeEffectDurationHooks(
         effectInstanceId,
         attackDamageType,
       );
-      if (planned.changes.length === 0) {
+      // 別のスキル使用に結びついた効果（`countTriggerSkillUse`）は、このスキル使用の攻撃では
+      // 合成に現れない（R-DMG-04）ため、消費もしない。
+      const visibleChanges = planned.changes.filter(
+        (change) => !isHiddenFromSkillUse(effectOf(units, change), context.skillUseId),
+      );
+      if (visibleChanges.length === 0) {
         return { units, lastEventId: callParentEventId };
       }
       const perAttack = DEFERRED_EXPIRY_CONSUMPTION_KINDS.has(kind);
       let workingUnits = units;
       let lastEventId = callParentEventId;
       const seeds: ExpirationSeed[] = [];
-      for (const plannedChange of planned.changes) {
+      for (const plannedChange of visibleChanges) {
         // 多段ヒットの2ヒット目以降・2体目以降の対象は、同じ攻撃の続きであり新たな1回ではない。
         const attackKey = instanceKeyOf(plannedChange);
         if (perAttack && attackScope.consumedInstanceKeys.has(attackKey)) {

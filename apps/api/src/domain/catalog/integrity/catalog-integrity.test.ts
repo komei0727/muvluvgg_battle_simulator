@@ -6001,3 +6001,147 @@ describe("TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL: 契機スキル使用の�
     }
   });
 });
+
+describe("TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER: 契機スキル使用に結ぶ効果は進行中の攻撃を契機にするPSだけが付与できる（R-EFF-04）", () => {
+  function boundGuard(dispellable: boolean) {
+    return createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_BOUND_GUARD",
+        kind: "APPLY_DAMAGE_MOD",
+        payload: {
+          direction: "INCOMING",
+          guard: true,
+          damageType: null,
+          formula: { kind: "CONSTANT", value: -0.2 },
+          stacking: { mode: "NON_STACKABLE" },
+          duration: {
+            dispellable,
+            timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true },
+            consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 },
+          },
+        },
+      },
+      "effectAction",
+    );
+  }
+  function guardPassive(
+    eventType: string,
+    category: "FACT" | "TIMING",
+    actionId = "ACT_BOUND_GUARD",
+  ): SkillDefinition {
+    return createSkillDefinition({
+      skillDefinitionId: "SKL_BOUND_GUARD",
+      skillType: "PS",
+      cost: { resource: "PP", amount: 1 },
+      triggers: [{ eventType, category, sourceSelector: "ENEMY", targetSelector: "SELF" }],
+      resolution: {
+        kind: "IMMEDIATE",
+        steps: [
+          {
+            kind: "ACTION",
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: actionId }],
+          },
+        ],
+      },
+      cooldown: { unit: "ACTION", count: 0 },
+      traits: {},
+      metadata: { displayName: "bound guard" },
+    });
+  }
+  function buildWith(
+    skill: SkillDefinition,
+    slot: "passive" | "active",
+    extraActions: readonly EffectActionDefinition[] = [],
+  ) {
+    const defs = baseDefinitions();
+    return () =>
+      buildCatalogIndex({
+        ...defs,
+        skills: [...defs.skills, skill],
+        effectActions: [...defs.effectActions, boundGuard(true), ...extraActions],
+        units: [
+          unit("UNIT_001", {
+            ...(slot === "passive"
+              ? { passive: ["SKL_BOUND_GUARD"] }
+              : { active: ["SKL_AS1", "SKL_BOUND_GUARD"] }),
+          }),
+        ],
+      });
+  }
+
+  it("UT-CAT-IDX-151 [R-EFF-04]: accepts a countTriggerSkillUse effect granted by a PS triggered by UnitBeingAttacked, whose attack is still in progress", () => {
+    expect(buildWith(guardPassive("UnitBeingAttacked", "TIMING"), "passive")).not.toThrow();
+  });
+
+  it("UT-CAT-IDX-152 [R-EFF-04]: rejects a countTriggerSkillUse effect granted by a PS triggered by SkillUseCompleted, whose skill use has already ended and could never expire the effect", () => {
+    expect(buildWith(guardPassive("SkillUseCompleted", "FACT"), "passive")).toThrowError(
+      /TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER/,
+    );
+  });
+
+  it("UT-CAT-IDX-153 [R-EFF-04]: rejects a countTriggerSkillUse effect granted by an AS or a Memory, which have no triggering skill use", () => {
+    expect(buildWith(asSkill("SKL_BOUND_GUARD", "ACT_BOUND_GUARD"), "active")).toThrowError(
+      /TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER/,
+    );
+    const defs = baseDefinitions();
+    expect(() =>
+      buildCatalogIndex({
+        ...defs,
+        effectActions: [...defs.effectActions, boundGuard(false)],
+        memories: [...defs.memories, memoryUsing("MEM_BOUND_GUARD", "ACT_BOUND_GUARD")],
+      }),
+    ).toThrowError(/TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER/);
+  });
+
+  const damageGrantingGuard = createEffectActionDefinition(
+    {
+      effectActionDefinitionId: "ACT_DAMAGE_GRANTING_GUARD",
+      kind: "DAMAGE",
+      payload: {
+        damageType: "PHYSICAL",
+        formula: { kind: "SKILL_POWER", power: 1 },
+        hitConfirmedEffects: [{ effectActionDefinitionId: "ACT_BOUND_GUARD" }],
+      },
+    },
+    "effectAction",
+  );
+
+  it("UT-CAT-IDX-154 [R-EFF-04, R-DMG-05]: judges a grant through DAMAGE hitConfirmedEffects by the granting PS's trigger, since it is granted while the PS resolves", () => {
+    expect(
+      buildWith(
+        guardPassive("UnitBeingAttacked", "TIMING", "ACT_DAMAGE_GRANTING_GUARD"),
+        "passive",
+        [damageGrantingGuard],
+      ),
+    ).not.toThrow();
+    expect(
+      buildWith(guardPassive("SkillUseCompleted", "FACT", "ACT_DAMAGE_GRANTING_GUARD"), "passive", [
+        damageGrantingGuard,
+      ]),
+    ).toThrowError(/TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER/);
+  });
+
+  it("UT-CAT-IDX-155 [R-EFF-04, R-FUP-01]: rejects a countTriggerSkillUse effect granted on a follow-up hit (onHitEffects or the singular onHitEffect), which happens in a later attack than the one that triggered the PS granting the follow-up", () => {
+    for (const followUp of [
+      followUpAttackAction("ACT_FUP_GRANTING_GUARD", { onHitEffectIds: ["ACT_BOUND_GUARD"] }),
+      followUpAttackAction("ACT_FUP_GRANTING_GUARD", { onHitEffectId: "ACT_BOUND_GUARD" }),
+    ]) {
+      expect(
+        buildWith(
+          guardPassive("UnitBeingAttacked", "TIMING", "ACT_FUP_GRANTING_GUARD"),
+          "passive",
+          [followUp],
+        ),
+      ).toThrowError(/TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER/);
+    }
+  });
+
+  it("UT-CAT-IDX-156 [R-EFF-04, R-FUP-01]: accepts the same PS granting a follow-up buff whose on-hit effect is not bound to the triggering skill use", () => {
+    expect(
+      buildWith(guardPassive("UnitBeingAttacked", "TIMING", "ACT_FUP_PLAIN"), "passive", [
+        followUpAttackAction("ACT_FUP_PLAIN", {}),
+      ]),
+    ).not.toThrow();
+  });
+});
