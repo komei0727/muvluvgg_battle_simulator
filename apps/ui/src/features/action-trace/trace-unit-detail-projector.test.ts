@@ -149,6 +149,7 @@ class Scenario {
       {
         effectInstanceId: seed.instanceId,
         effectActionDefinitionId: seed.definitionId,
+        targetUnitId: battleUnitId,
         ...(effectKind !== null ? { effectKind } : {}),
       },
       {
@@ -661,6 +662,69 @@ describe("projectTraceUnitDetail", () => {
     expect(unknownOf(build(null))).toBe(true);
     // 要約が無くても`EFFECT_APPLIED`の種類が`APPLY_STAT_MOD`なら内訳は出る
     expect(unknownOf(build("APPLY_STAT_MOD"))).toBe(false);
+  });
+
+  it("UI-UT-ATR-058: 最大HPの固定中に付与された補正が採用中の間は、固定の失効後も最大HPが内訳不明になり、それらが外れると内訳が戻る", () => {
+    const summaries: EffectLabelEffectSummary[] = [
+      { effectActionDefinitionId: "ACT_HP_UP", kind: "APPLY_STAT_MOD", stat: "MAXIMUM_HP" },
+      { effectActionDefinitionId: "ACT_HP_DOWN", kind: "APPLY_STAT_MOD", stat: "MAXIMUM_HP" },
+      { effectActionDefinitionId: "ACT_ATK_UP", kind: "APPLY_STAT_MOD", stat: "ATTACK" },
+      { effectActionDefinitionId: "ACT_GUARD", kind: "APPLY_DAMAGE_MOD" },
+      {
+        effectActionDefinitionId: "ACT_HP_SET",
+        kind: "MODIFY_RESOURCE_CAPACITY",
+        resource: "HP",
+        operation: "SET",
+      },
+    ];
+    const scenario = new Scenario([unit(ALLY, "ALLY")]);
+    const buff = scenario.grant(ALLY, { instanceId: "ei-200", definitionId: "ACT_HP_UP" });
+    scenario.stat(ALLY, "maximumHp", 1000, 1200, buff);
+    const pin = scenario.grant(ALLY, {
+      instanceId: "ei-pin",
+      definitionId: "ACT_HP_SET",
+      effectKind: "MODIFY_RESOURCE_CAPACITY",
+    });
+    scenario.stat(ALLY, "maximumHp", 1200, 1500, pin);
+    // 固定中の付与は最大HPを変えず、ステータス変化が出ない
+    scenario.grant(ALLY, { instanceId: "ei-up", definitionId: "ACT_HP_UP" });
+    scenario.grant(ALLY, {
+      instanceId: "ei-down",
+      definitionId: "ACT_HP_DOWN",
+      category: "DEBUFF",
+    });
+    // 最大HPを変えない効果は固定中に付いても内訳を妨げない
+    scenario.grant(ALLY, {
+      instanceId: "ei-guard",
+      definitionId: "ACT_GUARD",
+      effectKind: "APPLY_DAMAGE_MOD",
+    });
+    const atk = scenario.grant(ALLY, { instanceId: "ei-atk", definitionId: "ACT_ATK_UP" });
+    scenario.stat(ALLY, "attack", 1000, 1100, atk);
+    const pinEnd = scenario.end(ALLY, "ei-pin");
+    const afterPin = scenario.stat(ALLY, "maximumHp", 1500, 1200, pinEnd, "EFFECT_EXPIRED");
+
+    const atPinEnd = detailOf(scenario, { version: afterPin, effects: summaries });
+    // +100と−100が打ち消しあい、合計は実効値と一致するが、内訳はそれらを含められない
+    expect(statOf(atPinEnd, "maximumHp")).toMatchObject({
+      base: 1000,
+      effective: 1200,
+      breakdownUnknown: true,
+      contributions: [],
+    });
+    expect(breakdownOf(statOf(atPinEnd, "attack"))).toEqual({ "ei-atk": 100 });
+    // 内訳不明の項目がある時点では「ステータス以外の効果」を判定しない
+    expect(atPinEnd.effects.every((row) => !row.nonStat)).toBe(true);
+
+    // 固定中に付与された最大HPの補正が両方外れると、内訳が戻る
+    scenario.end(ALLY, "ei-up");
+    const lastEnd = scenario.end(ALLY, "ei-down");
+    const restored = statOf(
+      detailOf(scenario, { version: lastEnd, effects: summaries }),
+      "maximumHp",
+    );
+    expect(restored).toMatchObject({ effective: 1200, breakdownUnknown: false, delta: 200 });
+    expect(breakdownOf(restored)).toEqual({ "ei-200": 200 });
   });
 
   it("UI-UT-ATR-051: 会心率・属性ボーナス・会心ダメージを状態と同じパーセントポイントのまま扱い、演習の比率と混ぜない", () => {

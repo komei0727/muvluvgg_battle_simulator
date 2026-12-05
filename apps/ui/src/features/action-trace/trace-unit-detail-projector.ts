@@ -32,9 +32,62 @@ export interface TraceUnitDetailSource {
   effectKindOf(effectInstanceId: string, effectDefinitionId: string): string | undefined;
   /** 定義IDの効果要約。要約一覧が無い・定義IDが無ければ`undefined`。 */
   effectSummaryOf(effectDefinitionId: string): EffectLabelEffectSummary | undefined;
+  /**
+   * 効果インスタンスの付与、または重複なしの採用（`EFFECTIVE_EFFECT_CHANGED`の`after`）が、
+   * `sequence`より前に、同じユニットへ最大HPを固定し得る効果が付いていた間に起きたか。
+   */
+  adoptedWhilePinned(battleUnitId: string, effectInstanceId: string, sequence: number): boolean;
   /** 戦術演習の画面から渡された応答のときだけ、版`v`のブレイク数（無ければ0）を返す。 */
   breakCountAt?: (stateVersion: number) => number;
 }
+
+const CAPACITY_KIND = "MODIFY_RESOURCE_CAPACITY";
+
+/**
+ * 03 §12.5「内訳不明」の4: 最大HPを指定値に固定する効果か、その可能性を否定できない。
+ * `resource`・`operation`は要約だけが持つため、引けなければ固定の可能性があるとみなす。
+ */
+function mayPinMaximumHp(
+  kind: string | undefined,
+  summary: EffectLabelEffectSummary | undefined,
+): boolean {
+  if (kind === undefined) {
+    return true;
+  }
+  if (kind !== CAPACITY_KIND) {
+    return false;
+  }
+  if (summary?.resource === undefined || summary.operation === undefined) {
+    return true;
+  }
+  return summary.resource === "HP" && summary.operation === "SET";
+}
+
+/** 最大HPを変え得る効果か。種類・対象が引けなければ変え得るとみなす。 */
+function mayAffectMaximumHp(
+  kind: string | undefined,
+  summary: EffectLabelEffectSummary | undefined,
+): boolean {
+  if (kind === undefined) {
+    return true;
+  }
+  if (kind === "APPLY_STAT_MOD") {
+    return summary?.stat === undefined || summary.stat === "MAXIMUM_HP";
+  }
+  if (kind === CAPACITY_KIND) {
+    return summary?.resource === undefined || summary.resource === "HP";
+  }
+  return false;
+}
+
+interface Attachment {
+  readonly battleUnitId: string;
+  readonly effectDefinitionId: string;
+  readonly grantSequence: number;
+  endSequence?: number;
+}
+
+const EFFECT_END_TYPES: ReadonlySet<string> = new Set(["EFFECT_EXPIRED", "EFFECT_REMOVED"]);
 
 export interface TraceUnitDetailSourceOptions {
   readonly timeline: CombatStatTimeline;
@@ -64,20 +117,68 @@ export function createTraceUnitDetailSource(
   }
 
   const appliedKinds = new Map<string, string>();
+  // 効果インスタンスが付いていた区間と、付与・採用された位置
+  const attachments = new Map<string, Attachment>();
+  const adoptions = new Map<string, number[]>();
+  const recordAdoption = (effectInstanceId: string, sequence: number) => {
+    const sequences = adoptions.get(effectInstanceId) ?? [];
+    sequences.push(sequence);
+    adoptions.set(effectInstanceId, sequences);
+  };
   for (const event of response.events) {
-    if (event.type !== "EFFECT_APPLIED" || !isRecord(event["details"])) {
+    const details = event["details"];
+    const sequence = numberOf(event["sequence"]);
+    if (!isRecord(details) || sequence === undefined) {
       continue;
     }
-    const instanceId = stringOf(event["details"]["effectInstanceId"]);
-    const effectKind = stringOf(event["details"]["effectKind"]);
-    if (instanceId !== undefined && effectKind !== undefined) {
-      appliedKinds.set(instanceId, effectKind);
+    const instanceId = stringOf(details["effectInstanceId"]);
+    if (event.type === "EFFECT_APPLIED" && instanceId !== undefined) {
+      const effectKind = stringOf(details["effectKind"]);
+      if (effectKind !== undefined) {
+        appliedKinds.set(instanceId, effectKind);
+      }
+      const battleUnitId = stringOf(details["targetUnitId"]);
+      const effectDefinitionId = stringOf(details["effectActionDefinitionId"]);
+      if (battleUnitId !== undefined && effectDefinitionId !== undefined) {
+        attachments.set(instanceId, {
+          battleUnitId,
+          effectDefinitionId,
+          grantSequence: sequence,
+        });
+      }
+      recordAdoption(instanceId, sequence);
+    } else if (EFFECT_END_TYPES.has(event.type) && instanceId !== undefined) {
+      const attachment = attachments.get(instanceId);
+      if (attachment !== undefined && attachment.endSequence === undefined) {
+        attachment.endSequence = sequence;
+      }
+    } else if (event.type === "EFFECTIVE_EFFECT_CHANGED") {
+      const after = stringOf(details["after"]);
+      if (after !== undefined) {
+        recordAdoption(after, sequence);
+      }
     }
   }
   const summaries =
     options.effects === undefined
       ? undefined
       : new Map(options.effects.map((summary) => [summary.effectActionDefinitionId, summary]));
+  const kindOf = (effectInstanceId: string, effectDefinitionId: string) =>
+    summaries?.get(effectDefinitionId)?.kind ?? appliedKinds.get(effectInstanceId);
+
+  // 最大HPを固定し得る効果が付いていた区間（付与から失効・解除まで）をユニットごとに持つ
+  const pinsByUnit = new Map<
+    string,
+    { readonly instanceId: string; readonly attachment: Attachment }[]
+  >();
+  for (const [instanceId, attachment] of attachments) {
+    const definitionId = attachment.effectDefinitionId;
+    if (mayPinMaximumHp(kindOf(instanceId, definitionId), summaries?.get(definitionId))) {
+      const pins = pinsByUnit.get(attachment.battleUnitId) ?? [];
+      pins.push({ instanceId, attachment });
+      pinsByUnit.set(attachment.battleUnitId, pins);
+    }
+  }
 
   const exercise = options.exercise;
   return {
@@ -97,11 +198,22 @@ export function createTraceUnitDetailSource(
       const maximum = prefixMaximum[low - 1];
       return maximum === undefined ? undefined : maximum + 1;
     },
-    effectKindOf(effectInstanceId, effectDefinitionId) {
-      return summaries?.get(effectDefinitionId)?.kind ?? appliedKinds.get(effectInstanceId);
-    },
+    effectKindOf: kindOf,
     effectSummaryOf(effectDefinitionId) {
       return summaries?.get(effectDefinitionId);
+    },
+    adoptedWhilePinned(battleUnitId, effectInstanceId, sequence) {
+      const pins = pinsByUnit.get(battleUnitId) ?? [];
+      return (adoptions.get(effectInstanceId) ?? []).some(
+        (adoptedAt) =>
+          adoptedAt < sequence &&
+          pins.some(
+            ({ instanceId, attachment }) =>
+              instanceId !== effectInstanceId &&
+              attachment.grantSequence < adoptedAt &&
+              (attachment.endSequence === undefined || attachment.endSequence > adoptedAt),
+          ),
+      );
     },
     ...(exercise !== undefined
       ? {
@@ -139,8 +251,6 @@ const STAT_FIELDS: readonly TraceStatField[] = [
 
 /** 浮動小数の丸め誤差（実応答に`27957.300000000003`のような値が出る）を跨いで比較する。 */
 const EPSILON = 1e-6;
-
-const CAPACITY_KIND = "MODIFY_RESOURCE_CAPACITY";
 
 const SIDE_LABELS: Readonly<Record<string, string>> = { ALLY: "味方", ENEMY: "敵" };
 
@@ -181,27 +291,30 @@ function effectiveValueOf(unit: UnitRecord, field: TraceStatField): number | und
 }
 
 /**
- * 03 §12.5「内訳不明」の4: 最大HPを指定値に固定する効果が採用中か、その可能性を否定できない。
- * `SET`は他の補正を上書きするため、上書きされた補正の付与・失効ではステータス変化が出ない。
+ * 最大HPの内訳を確定できない（03 §12.5「内訳不明」の4・5）。
+ *
+ * 4: 固定（`SET`）は他の補正を上書きするため、固定が採用中の間は付与順で内訳が変わる。
+ * 5: 固定が付いていた間に付与・採用された最大HPの補正は、その時点でステータス変化を
+ * 起こさない。固定が外れた後も、その補正が採用中の間は増減を内訳へ帰属できない
+ * （打ち消しあう補正の組では合計が一致するため、合計の検査でも見つからない）。
  */
-function maximumHpMayBePinned(
+function maximumHpBreakdownUnknown(
+  battleUnitId: string,
   adopted: readonly AdoptedEffect[],
   source: TraceUnitDetailSource,
+  sequence: number | undefined,
 ): boolean {
   return adopted.some(({ effectInstanceId, effectDefinitionId }) => {
     const kind = source.effectKindOf(effectInstanceId, effectDefinitionId);
-    if (kind === undefined) {
-      return true;
-    }
-    if (kind !== CAPACITY_KIND) {
-      return false;
-    }
-    // `resource`・`operation`は要約だけが持つ。引けなければ固定の可能性を否定できない
     const summary = source.effectSummaryOf(effectDefinitionId);
-    if (summary?.resource === undefined || summary.operation === undefined) {
+    if (mayPinMaximumHp(kind, summary)) {
       return true;
     }
-    return summary.resource === "HP" && summary.operation === "SET";
+    return (
+      sequence !== undefined &&
+      mayAffectMaximumHp(kind, summary) &&
+      source.adoptedWhilePinned(battleUnitId, effectInstanceId, sequence)
+    );
   });
 }
 
@@ -367,7 +480,7 @@ export function projectTraceUnitDetail(input: TraceUnitDetailInput): TraceUnitDe
   const sequence = source.sequenceAt(stateVersion);
   const adopted = adoptedEffectsOf(unit);
   const adoptedIds = new Set(adopted.map((effect) => effect.effectInstanceId));
-  const pinnedMaximumHp = maximumHpMayBePinned(adopted, source);
+  const pinnedMaximumHp = maximumHpBreakdownUnknown(unit.battleUnitId, adopted, source, sequence);
   const stats = STAT_FIELDS.map((field) =>
     statOf(field, input, sequence, adoptedIds, pinnedMaximumHp),
   );
