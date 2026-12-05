@@ -59,9 +59,16 @@ interface DetailState {
   readonly pinned?: string;
   readonly hovered?: string;
   readonly focused?: string;
+  /** hoveredがポインタではなく、外れたフォーカスから引き継いだものなら、そのユニットID。 */
+  readonly heldFromFocus?: string;
 }
 
-function without<K extends "pinned" | "hovered" | "focused">(
+/** ポインタによるホバー。フォーカスから引き継いだ印は消す。 */
+function hover(state: DetailState, id: string): DetailState {
+  return { ...without(state, "heldFromFocus"), hovered: id };
+}
+
+function without<K extends "pinned" | "hovered" | "focused" | "heldFromFocus">(
   state: DetailState,
   key: K,
   id?: string,
@@ -269,7 +276,13 @@ export function TraceBoard({
         if (restoringFocus.current) {
           return;
         }
-        setDetailState((state) => ({ ...state, focused: id }));
+        // 処理の行を押す間だけ保った前のカードの詳細より、新しくフォーカスしたカードを優先する
+        setDetailState((state) => {
+          const held = state.heldFromFocus;
+          const base =
+            held !== undefined ? without(without(state, "hovered", held), "heldFromFocus") : state;
+          return { ...base, focused: id };
+        });
       },
       onBlur: (nextFocus) => {
         // フォーカスが右の列の中へ移る（処理の行を押した）か、移り先が無い（フォーカスできない所を
@@ -284,9 +297,11 @@ export function TraceBoard({
           // ずれ、押下が別の行に変わる。ホバー中として引き継ぎ、右の列を離れたときに閉じる
           closeDeferred.current = true;
           setDetailState((state) =>
-            state.focused === id
-              ? { ...without(state, "focused", id), hovered: state.hovered ?? id }
-              : state,
+            state.focused !== id
+              ? state
+              : state.hovered !== undefined
+                ? without(state, "focused", id)
+                : { ...without(state, "focused", id), hovered: id, heldFromFocus: id },
           );
           return;
         }
@@ -295,10 +310,10 @@ export function TraceBoard({
       onPointerEnter: () => {
         if (shownId === undefined || shownId === id) {
           clearTimer();
-          setDetailState((state) => ({ ...state, hovered: id }));
+          setDetailState((state) => hover(state, id));
         } else {
           // ポインタがカードの間を横切るたびにパネルが入れ替わらないよう、少し待って切り替える
-          later((state) => ({ ...state, hovered: id }));
+          later((state) => hover(state, id));
         }
       },
       onPointerLeave: () => {
