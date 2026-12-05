@@ -1,16 +1,18 @@
-/* 盤面（position: relative）を基準に置き、上端と高さの上限を盤面に合わせる。
-   左右は列から決まるclassで切り替え、座標は計算しない（CSPの style-src 'self'）。
+/* 盤面のグリッドで、開いたカードと反対の陣営の行へ重ねる。どの列・画面幅でも開いた
+   カードを覆わず、カードを押して固定・解除できる。座標は計算しない（CSPの style-src 'self'）。
+   size containmentで行の高さへ寄与せず、行いっぱいに伸びて中身はパネルの中でスクロールする。
    矢印のSVG（z-index: 2）より手前に重ねる。 */
 .panel {
   --side: var(--color-text-muted);
 
-  position: absolute;
+  position: relative;
   z-index: 3;
-  top: 0;
   display: flex;
   flex-direction: column;
-  width: min(360px, 100%);
-  max-height: 100%;
+  grid-column: 1;
+  align-self: stretch;
+  min-width: 0;
+  contain: size;
   border: 1px solid var(--color-border-strong);
   border-top: 3px solid var(--side);
   border-radius: var(--radius-md);
@@ -19,12 +21,12 @@
   font-size: 12px;
 }
 
-.placeRight {
-  right: 0;
+.overEnemy {
+  grid-row: 1;
 }
 
-.placeLeft {
-  left: 0;
+.overAlly {
+  grid-row: 3;
 }
 
 .ally {
@@ -96,6 +98,7 @@
 }
 
 .body {
+  flex: 1 1 auto;
   overflow-y: auto;
   min-height: 0;
   padding: 8px 12px 12px;

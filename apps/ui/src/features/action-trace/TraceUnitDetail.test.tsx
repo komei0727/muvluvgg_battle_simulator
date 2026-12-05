@@ -90,6 +90,35 @@ function statRow(panel: HTMLElement, name: string): HTMLElement {
 }
 
 describe("TraceUnitDetail", () => {
+  it("shows fractional combat values and deltas without rounding them to integers", async () => {
+    const panel = await openDetail(
+      detail({
+        stats: [
+          stat("attack", {
+            base: 100,
+            effective: 100.4,
+            delta: 100.4 - 100,
+            contributions: [
+              { kind: "EFFECT", key: "effect-1", label: "攻撃力アップ", amount: 0.4 },
+            ],
+          }),
+          stat("criticalRate", { base: 40, effective: 40.25, delta: 0.25 }),
+        ],
+      }),
+    );
+    expect(
+      within(statRow(panel, "攻撃力"))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["100", "+0.4", "100.4"]);
+    expect(within(panel).getByRole("row", { name: "攻撃力アップ +0.4" })).toBeInTheDocument();
+    expect(
+      within(statRow(panel, "会心率"))
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["40.0%", "+0.25%", "40.25%"]);
+  });
+
   it("UI-CT-206: カードにホバーすると詳細パネルが開き、ヘッダー・7項目のステータス（基本／増減／実効と展開済みの内訳）・効果の欄がこの順で出る", async () => {
     const panel = await openDetail(
       detail({

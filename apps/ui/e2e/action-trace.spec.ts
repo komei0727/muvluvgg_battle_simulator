@@ -172,8 +172,23 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   await expect(panel).toBeHidden();
   await expect(button).toBeFocused();
 
-  // 390pxでもパネルを開いてページが横にスクロールしない
+  // パネルが開いた後も元のカードを押して固定・解除できる（パネルが元のカードを覆わない）
+  const pinByCard = async () => {
+    const target = trace.locator('[data-trace-unit="enemy:1"]');
+    const detailButton = target.getByRole("button", { name: /の詳細$/ });
+    await target.hover();
+    await expect(panel).toBeVisible();
+    await target.click();
+    await expect(detailButton).toHaveAttribute("aria-pressed", "true");
+    await target.click();
+    await expect(detailButton).toHaveAttribute("aria-pressed", "false");
+  };
+  await pinByCard();
+
+  // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.mouse.move(0, 0);
+  await pinByCard();
   await button.click();
   await expect(panel).toBeVisible();
   await expect(panel).toBeInViewport();

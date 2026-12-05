@@ -370,26 +370,41 @@ describe("TraceBoard unit detail", () => {
     expect(openPanel()).toBeNull();
   });
 
-  it("UI-CT-211: 左・中央の列のカードのパネルが右側、右の列のカードのパネルが左側のclassを持ち、盤面の子として描かれ、style属性を持つ要素が無い", async () => {
+  it("closes the preview when the pointer crosses another card quickly and leaves the board", async () => {
+    const user = userEvent.setup();
+    render(<TraceBoard view={DETAIL_VIEW} />);
+    const first = screen.getByRole("group", { name: /^味方A/ });
+    const second = screen.getByRole("group", { name: /^ally:2/ });
+    await user.hover(first);
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    // 猶予（150ms）より短くBを横切り、盤面の外へ出る
+    await user.unhover(first);
+    await user.hover(second);
+    await user.unhover(second);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(openPanel()).toBeNull();
+  });
+
+  it("UI-CT-211: 味方のカードのパネルが敵側の半分、敵のカードのパネルが味方側の半分に重なるclassを持ち、盤面の子として描かれ、style属性を持つ要素が無い", async () => {
     const user = userEvent.setup();
     const { container } = render(<TraceBoard view={DETAIL_VIEW} />);
     const board = container.querySelector("[data-trace-board]")!;
+    // 陣営の半分は盤面のグリッドの行に固定し、パネルを同じ行へ重ねる
+    expect(screen.getByRole("region", { name: "敵の盤面" }).className).toMatch(/sideEnemy/);
+    expect(screen.getByRole("region", { name: "味方の盤面" }).className).toMatch(/sideAlly/);
 
-    await user.click(detailButton("味方A"));
-    let panel = screen.getByRole("dialog");
-    expect(panel.parentElement).toBe(board);
-    expect(panel.className).toMatch(/placeRight/);
-    expect(container.querySelectorAll("[style]")).toHaveLength(0);
-    await user.click(detailButton("味方A"));
+    for (const name of ["味方A", "ally:2"]) {
+      await user.click(detailButton(name));
+      const panel = screen.getByRole("dialog");
+      expect(panel.parentElement).toBe(board);
+      expect(panel.className).toMatch(/overEnemy/);
+      expect(container.querySelectorAll("[style]")).toHaveLength(0);
+      await user.click(detailButton(name));
+    }
 
     await user.click(detailButton("敵C"));
-    panel = screen.getByRole("dialog");
-    expect(panel.className).toMatch(/placeRight/);
-    await user.click(detailButton("敵C"));
-
-    await user.click(detailButton("ally:2"));
-    panel = screen.getByRole("dialog");
-    expect(panel.className).toMatch(/placeLeft/);
+    const panel = screen.getByRole("dialog");
+    expect(panel.className).toMatch(/overAlly/);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 });

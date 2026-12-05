@@ -70,7 +70,10 @@ function SideRows({
   readonly controlOf: (unit: TraceUnitCardView) => UnitTraceCardDetailControl | undefined;
 }) {
   return (
-    <section className={styles.side} aria-label={`${SIDE_LABEL[side]}の盤面`}>
+    <section
+      className={`${styles.side ?? ""} ${(side === "ALLY" ? styles.sideAlly : styles.sideEnemy) ?? ""}`}
+      aria-label={`${SIDE_LABEL[side]}の盤面`}
+    >
       <h3 className={side === "ALLY" ? styles.sideLabelAlly : styles.sideLabelEnemy}>
         {SIDE_LABEL[side]}
       </h3>
@@ -211,7 +214,8 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
         }
       },
       onPointerLeave: () => {
-        later((state) => without(state, "hovered", id));
+        // 横切ったカードで切り替えが取り消されても、どのカード・パネルにも入らなければ閉じる
+        later((state) => without(state, "hovered"));
       },
     };
   };
@@ -255,7 +259,7 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
             setDetailState((state) => ({ ...state, hovered: shown.battleUnitId }));
           }}
           onPointerLeave={() => {
-            later((state) => without(state, "hovered", shown.battleUnitId));
+            later((state) => without(state, "hovered"));
           }}
         />
       ) : null}

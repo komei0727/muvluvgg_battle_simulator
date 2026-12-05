@@ -1,4 +1,4 @@
-import type { PointerEventHandler } from "react";
+import { useEffect, useRef, type PointerEventHandler } from "react";
 import type {
   TraceChargeStatus,
   TraceChipKind,
@@ -12,8 +12,8 @@ import styles from "./TraceUnitDetail.module.css";
 
 // 01_UI要求・画面設計.md §8.10「ユニットの詳細」/ 04_コンポーネント・状態管理設計.md §3
 // 「TraceUnitDetail」。値は`projectTraceUnitDetail`が作り終えたものを読むだけで、部品が
-// 持つのは数値の書式（桁区切り・パーセント・符号）だけである。位置は列から決まるclassで
-// 切り替え、座標を計算しない（CSPの`style-src 'self'`）。
+// 持つのは数値の書式（桁区切り・パーセント・符号）だけである。位置は陣営から決まるclassで
+// 反対陣営の半分へ重ね、座標を計算しない（CSPの`style-src 'self'`）。
 
 export interface TraceUnitDetailProps {
   readonly id: string;
@@ -77,12 +77,23 @@ function formatInteger(value: number): string {
   return Math.round(value).toLocaleString("ja-JP");
 }
 
+/** 戦闘中のステータスは小数を取り得るため、確認できる桁まで残す（浮動小数の誤差は落とす）。 */
+const MAX_FRACTION_DIGITS = 4;
+
 function formatValue(field: TraceStatField, value: number): string {
-  return PERCENT_FIELDS.has(field) ? `${value.toFixed(1)}%` : formatInteger(value);
+  if (PERCENT_FIELDS.has(field)) {
+    return `${value.toLocaleString("ja-JP", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: MAX_FRACTION_DIGITS,
+      useGrouping: false,
+    })}%`;
+  }
+  return value.toLocaleString("ja-JP", { maximumFractionDigits: MAX_FRACTION_DIGITS });
 }
 
 function formatSigned(field: TraceStatField, value: number): string {
-  if (value === 0) {
+  // 表示する桁で0になる差（浮動小数の誤差）は増減なしとして扱う
+  if (Math.abs(value) < 0.5 * 10 ** -MAX_FRACTION_DIGITS) {
     return "±0";
   }
   return `${value > 0 ? "+" : "−"}${formatValue(field, Math.abs(value))}`;
@@ -209,15 +220,24 @@ export function TraceUnitDetail({
   const { title, name } = splitDisplayName(detail.displayName);
   const position = `${SIDE_LABEL[detail.side]} ${ROW_LABEL[detail.row]}${(detail.column + 1).toString()}`;
   const unknown = detail.stats.some((stat) => stat.breakdownUnknown);
+  const panel = useRef<HTMLDivElement>(null);
+  // 反対陣営の半分は狭い画面では画面の外にあり得るため、固定したら見える所までだけ送る。
+  // ホバーで開いただけではページを動かさない
+  useEffect(() => {
+    if (pinned) {
+      panel.current?.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [pinned, detail.battleUnitId]);
   return (
     <div
+      ref={panel}
       id={id}
       role="dialog"
       aria-modal="false"
       aria-label={`${detail.displayName}の詳細`}
       className={classNames(
         styles.panel,
-        detail.column >= 2 ? styles.placeLeft : styles.placeRight,
+        detail.side === "ALLY" ? styles.overEnemy : styles.overAlly,
         detail.side === "ALLY" ? styles.ally : styles.enemy,
       )}
       data-trace-detail={detail.battleUnitId}
