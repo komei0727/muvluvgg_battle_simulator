@@ -398,6 +398,7 @@ export function* applyDamageActionSteps(
       ...(context.attackStartHitPointRatios !== undefined
         ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
         : {}),
+      skillUseId: context.skillUseId,
     });
     const confusionInput = resolveConfusion(attackerBeforeDamage, context.skillType);
     const rawDamageResult = calculateDamage({

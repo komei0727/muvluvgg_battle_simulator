@@ -220,6 +220,23 @@ export function validateEffectAction(
       });
     }
   }
+  // R-EFF-04 `countTriggerSkillUse`: 追撃の命中時付与は、追撃バフを付与したPSの契機より
+  // 後の別の攻撃で起きるため、その時点で進行中の契機のスキル使用を保証できない。
+  if (effectAction.kind === "APPLY_FOLLOW_UP_ATTACK") {
+    for (const onHitEffect of effectAction.payload.onHitEffects ?? []) {
+      const referenced = effectActions.get(onHitEffect.effectActionDefinitionId);
+      if (
+        referenced !== undefined &&
+        durationOf(referenced)?.timeLimit?.countTriggerSkillUse === true
+      ) {
+        violations.push({
+          targetId: effectAction.effectActionDefinitionId,
+          rule: "TRIGGER_SKILL_USE_BINDING_UNSUPPORTED_TRIGGER",
+          message: `APPLY_FOLLOW_UP_ATTACK payload.onHitEffects grants "${onHitEffect.effectActionDefinitionId}", which declares timeLimit.countTriggerSkillUse — a follow-up hit happens in a later attack than the triggering skill use, so the effect would never be applied nor expire (R-EFF-04)`,
+        });
+      }
+    }
+  }
   // R-STA-01「パーセントポイント加算ステータス」／Q-STA-04（Issue #460）: 会心率・
   // 会心ダメージボーナス・属性相性ボーナスはそれ自体がパーセンテージで表される値であり、
   // 補正もパーセンテージの加減算としてだけ与えられる。`RATIO`（基本値への割合乗算）を

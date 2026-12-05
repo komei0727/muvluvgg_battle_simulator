@@ -334,6 +334,7 @@ export interface ObservedEffect {
     readonly countGrantTurn?: true;
     readonly countGrantAction?: true;
     readonly countGrantSkillUse?: true;
+    readonly countTriggerSkillUse?: true;
   };
   readonly consumption?: { readonly kind: string; readonly maxCount: number };
   readonly statusKind?: string;
@@ -447,6 +448,9 @@ function effectSummaries(units: readonly BattleUnit[]): readonly ObservedEffect[
                   : {}),
                 ...(definition.timeLimit.countGrantSkillUse === true
                   ? { countGrantSkillUse: true }
+                  : {}),
+                ...(definition.timeLimit.countTriggerSkillUse === true
+                  ? { countTriggerSkillUse: true }
                   : {}),
               },
             }),

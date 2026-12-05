@@ -7,7 +7,7 @@ import type {
 import type { JsonPrimitive } from "../../catalog/definitions/condition-definition.js";
 import type { MarkerId } from "../../catalog/definitions/catalog-ids.js";
 import { DomainValidationError } from "../../shared/errors.js";
-import type { EffectInstanceId } from "../../shared/event-ids.js";
+import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
 import { markerStackTotal } from "../model/marker-state.js";
@@ -19,6 +19,7 @@ import {
   type BattleUnit,
 } from "../model/battle-unit.js";
 import type { AppliedEffect } from "../model/applied-effect.js";
+import { isHiddenFromSkillUse } from "../model/applied-effect-duration.js";
 import {
   exactProductOfOnePlus,
   exactRatioToDecimalText,
@@ -42,6 +43,11 @@ export interface DamageModifierCompositionInput {
    * 計算するヒット（攻撃スコープを持たない経路）では省略し、現在のHP割合で比べる。
    */
   readonly attackStartHitPointRatios?: ReadonlyMap<BattleUnitId, number>;
+  /**
+   * このヒットが属するスキル使用。`timeLimit.countTriggerSkillUse`の補正は、結びついた
+   * スキル使用のヒットにだけ効く。スキル使用に属さないヒットでは省略する。
+   */
+  readonly skillUseId?: SkillUseId;
 }
 
 export interface DamageModifierComposition {
@@ -222,11 +228,16 @@ function applicableModifiers(
   damageType: DamageType,
   attackStartHitPointRatios: ReadonlyMap<BattleUnitId, number> | undefined,
   conditionMetConsumables: EffectInstanceId[],
+  skillUseId: SkillUseId | undefined,
 ): readonly AppliedEffect[] {
   // R-EFF-05: 重複なし（`NON_STACKABLE`）の補正は同種の最強1件だけを採用する。採用されなかった
-  // インスタンスは合成にも、条件付き消費（R-EFF-07）にも参加しない。
+  // インスタンスは合成にも、条件付き消費（R-EFF-07）にも参加しない。別のスキル使用に
+  // 結びついた補正（`countTriggerSkillUse`）は、このヒットには存在しないものとして選択の
+  // 前に除く — 先に除かないと、効かない1件が同種の効く1件を押しのける。
   const effective = selectEffectiveInstances(
-    owner.appliedEffects.filter((effect) => effect.damageModifier !== undefined),
+    owner.appliedEffects.filter(
+      (effect) => effect.damageModifier !== undefined && !isHiddenFromSkillUse(effect, skillUseId),
+    ),
   );
   return owner.appliedEffects.filter((effect) => {
     const modifier = effect.damageModifier;
@@ -323,6 +334,7 @@ export function composeDamageModifiers(
     input.damageType,
     input.attackStartHitPointRatios,
     conditionMetOutgoingEffectInstanceIds,
+    input.skillUseId,
   );
   const incoming = applicableModifiers(
     input.defender,
@@ -331,6 +343,7 @@ export function composeDamageModifiers(
     input.damageType,
     input.attackStartHitPointRatios,
     conditionMetIncomingEffectInstanceIds,
+    input.skillUseId,
   );
   const guardRatio = composeGuardRatio(incoming);
   return {

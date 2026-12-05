@@ -355,6 +355,13 @@ export interface EffectDurationState {
    */
   readonly grantedSkillUseId?: SkillUseId;
   /**
+   * `definition.timeLimit.countTriggerSkillUse`の場合、PSを発動させた原因イベントが属する
+   * スキル使用（攻撃前観測なら、これから攻撃するスキル使用）。この効果はそのスキル使用の
+   * ヒットにだけ効き、その終了で失効する。原因イベントがスキル使用に属さない付与では
+   * 持たず、どのヒットにも効かない。
+   */
+  readonly triggerSkillUseId?: SkillUseId;
+  /**
    * R-EFF-09: `definition.linkedEffectGroupScope`が`SKILL_USE`／`SKILL_USE_ANY_HOLDER`の
    * 場合、付与時の`SkillUseId`。同じスキル使用で付与されたメンバーだけを連動させるキーに使う。
    * スキル使用の外の付与では持たず、その場合`SKILL_USE`は保持ユニット単位（`HOLDER`と同じ）、
@@ -391,6 +398,7 @@ export function buildInitialDurationState(
     readonly actionId?: ActionId;
     readonly turnNumber: number;
     readonly skillUseId?: SkillUseId;
+    readonly triggerSkillUseId?: SkillUseId;
     readonly linkedGroupAnchor?: string;
     readonly linkedGroupGrantOrder?: number;
   },
@@ -408,6 +416,9 @@ export function buildInitialDurationState(
     ...(timeLimit?.unit === "TURN" ? { grantedTurnNumber: context.turnNumber } : {}),
     ...(timeLimit?.unit === "SKILL_USE" && context.skillUseId !== undefined
       ? { grantedSkillUseId: context.skillUseId }
+      : {}),
+    ...(timeLimit?.countTriggerSkillUse === true && context.triggerSkillUseId !== undefined
+      ? { triggerSkillUseId: context.triggerSkillUseId }
       : {}),
     ...((definition.linkedEffectGroupScope === "SKILL_USE" ||
       definition.linkedEffectGroupScope === "SKILL_USE_ANY_HOLDER") &&

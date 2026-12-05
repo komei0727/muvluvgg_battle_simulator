@@ -337,6 +337,7 @@ function* applyOneSubUnitAdditionalDamageSteps(
     ...(context.attackStartHitPointRatios !== undefined
       ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
       : {}),
+    skillUseId: context.skillUseId,
   });
   // Q-DMG-01「ダメージ計算の途中では丸めず、最終結果で小数部分を切り捨てる」＋
   // R-DMG-02 #1/#3「最低1ダメージ」。基礎値はFormulaの結果そのもので、`calculateDamage`の

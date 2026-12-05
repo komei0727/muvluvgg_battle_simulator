@@ -25,7 +25,10 @@ import {
   resolveChargeReleaseOrder,
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
-import { expireEffectsSteps } from "../effects/duration-expiry-service.js";
+import {
+  endGrantingSkillUseDurations,
+  expireEffectsSteps,
+} from "../effects/duration-expiry-service.js";
 import type {
   ActionId,
   DomainEventId,
@@ -689,6 +692,27 @@ export function resolveChargeRelease(
   // 参照する）を呼べる。`resolveSkillUse`と同様、このEffectSequence自身の
   // 解決が完了した時点で直ちにそのcounterを破棄する。
   working = passiveRuntime.finalizeEffectSequenceResolution(skillUseId);
+
+  // `timeLimit.countGrantSkillUse`／`countTriggerSkillUse`: 解放というスキル使用で付与した
+  // 「このスキル中のみ」の効果と、解放の攻撃前観測を契機に付与された「その攻撃だけ」の
+  // 効果を、AS/EX経路と同じく効果処理の末尾・完了イベントの前で消す。中断でも行う。
+  working = endGrantingSkillUseDurations(
+    {
+      recorder,
+      turnNumber,
+      cycleNumber,
+      actionId,
+      skillUseId,
+      resolutionScopeId: actionScope,
+      rootEventId: actionStarted.eventId,
+      onFactEventForPassiveChain: (event, unitsForChain) =>
+        passiveRuntime.onFactEvent(event, unitsForChain).units,
+    },
+    working,
+    skillUseId,
+    definitions.effectActions,
+    recorder.getEvents().at(-1)?.eventId ?? chargeReleased.eventId,
+  ).units;
 
   // `06_戦闘状態遷移.md`「チャージ効果発動」#4: チャージ状態を終了するのは効果解決
   // （とPS解決、M6）の後（M6でPS解決が入った時に所有者のPSが「チャージ中ではない」と

@@ -33,6 +33,7 @@ import {
 import { validateLastResultDataFlow } from "./last-result-data-flow.js";
 import { selectorTreeSome } from "./target-reference-cardinality.js";
 import { validateTrigger } from "./trigger-integrity.js";
+import { validateTriggerSkillUseBinding } from "./trigger-skill-use-binding-integrity.js";
 
 /**
  * R-MEM-04「具体的な発生源 BattleUnit が必要なEffectActionをMemoryから使用する
@@ -357,6 +358,13 @@ export function validateMemory(
     );
     validateEffectActionReferences(
       triggeredEffect.effectSequence.steps,
+      effectActions,
+      memory.memoryDefinitionId,
+      violations,
+    );
+    validateTriggerSkillUseBinding(
+      triggeredEffect.effectSequence.steps,
+      undefined,
       effectActions,
       memory.memoryDefinitionId,
       violations,

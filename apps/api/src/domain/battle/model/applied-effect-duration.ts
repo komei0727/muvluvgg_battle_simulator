@@ -154,7 +154,9 @@ export function decrementSkillUseEffectDurations(
     units,
     "SKILL_USE",
     (effect) =>
-      effect.duration.grantedSkillUseId !== currentSkillUseId && isOwnedBy(effect, actingUnitId),
+      effect.duration.definition.timeLimit?.countTriggerSkillUse !== true &&
+      effect.duration.grantedSkillUseId !== currentSkillUseId &&
+      isOwnedBy(effect, actingUnitId),
   );
 }
 
@@ -170,13 +172,26 @@ export function decrementGrantingSkillUseDurations(
   units: readonly BattleUnit[],
   endingSkillUseId: SkillUseId,
 ): DecrementEffectDurationsResult {
-  return decrementDurations(
-    units,
-    "SKILL_USE",
-    (effect) =>
-      effect.duration.grantedSkillUseId === endingSkillUseId &&
-      effect.duration.definition.timeLimit?.countGrantSkillUse === true,
+  return decrementDurations(units, "SKILL_USE", (effect) =>
+    endsWithSkillUse(effect, endingSkillUseId),
   );
+}
+
+/**
+ * `countGrantSkillUse`は付与したスキル使用、`countTriggerSkillUse`は契機のスキル使用
+ * （原因イベントがスキル使用に属さず結びつく先が無ければ、付与したスキル使用）の終了で減らす。
+ */
+function endsWithSkillUse(effect: AppliedEffect, endingSkillUseId: SkillUseId): boolean {
+  const timeLimit = effect.duration.definition.timeLimit;
+  if (timeLimit?.countGrantSkillUse === true) {
+    return effect.duration.grantedSkillUseId === endingSkillUseId;
+  }
+  if (timeLimit?.countTriggerSkillUse === true) {
+    return (
+      (effect.duration.triggerSkillUseId ?? effect.duration.grantedSkillUseId) === endingSkillUseId
+    );
+  }
+  return false;
 }
 
 /** `reapplySkillUseDurationDecrement`が対象を指定するための最小限のキー。 */
@@ -397,4 +412,20 @@ export function consumeEffectDurations(
     return changedInUnit ? { ...battleUnit, appliedEffects: nextEffects } : battleUnit;
   });
   return { units: nextUnits, changes };
+}
+
+/**
+ * `timeLimit.countTriggerSkillUse`: 契機のスキル使用に結びついた効果は、そのスキル使用の
+ * ヒットにだけ効く。別のスキル使用・スキル使用の外のヒットからは、補正の合成（R-DMG-04、
+ * `NON_STACKABLE`の選択より前）にも攻撃単位の消費（R-EFF-07）にも現れない。
+ */
+export function isHiddenFromSkillUse(
+  effect: AppliedEffect,
+  skillUseId: SkillUseId | undefined,
+): boolean {
+  if (effect.duration.definition.timeLimit?.countTriggerSkillUse !== true) {
+    return false;
+  }
+  const bound = effect.duration.triggerSkillUseId;
+  return bound === undefined || bound !== skillUseId;
 }

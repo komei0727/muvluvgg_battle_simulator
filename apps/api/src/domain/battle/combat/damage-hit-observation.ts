@@ -371,6 +371,7 @@ export function* observeHitSteps(
     ...(context.attackStartHitPointRatios !== undefined
       ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
       : {}),
+    skillUseId: context.skillUseId,
   });
   const damageWillBeApplied = context.recorder.record({
     eventType: "DamageWillBeApplied",

@@ -664,6 +664,7 @@ export function createEffectActionDefinition(
   const payload = input.payload;
   const shape = createPayload(input.kind, payload, payloadPath);
   assertConditionalConsumption(shape, payloadPath);
+  assertTriggerSkillUseBinding(shape, payloadPath);
 
   const tags = input.metadata?.tags ?? [];
 
@@ -730,6 +731,43 @@ function assertConditionalConsumption(
       fieldPath,
       `requires consumption.kind "${expectedKind}" for direction "${damageMod.direction}", got "${consumption.kind}"`,
     );
+  }
+}
+
+/**
+ * R-EFF-04: `timeLimit.countTriggerSkillUse`は、契機のスキル使用以外のヒットから効果を
+ * 隠すことで「その攻撃だけ」を表す。隠す処理はダメージ補正の合成（R-DMG-04）と攻撃単位の
+ * 消費（R-EFF-07）にしか無いため、他のkindへ宣言すると全てのヒットに効いてしまう。
+ * 閾値付き補正（R-DMG-07）は合成の後に別経路で掛かるため、これも受理しない。
+ */
+function assertTriggerSkillUseBinding(
+  shape: { readonly kind: string; readonly payload: unknown },
+  path: string,
+): void {
+  const payload = shape.payload as {
+    readonly duration?: {
+      readonly timeLimit?: { readonly countTriggerSkillUse?: true };
+      readonly consumption?: { readonly scope?: string };
+    };
+    readonly damageThreshold?: unknown;
+  };
+  if (payload.duration?.timeLimit?.countTriggerSkillUse !== true) {
+    return;
+  }
+  const fieldPath = `${path}.duration.timeLimit.countTriggerSkillUse`;
+  if (shape.kind !== "APPLY_DAMAGE_MOD") {
+    throw new DomainValidationError(
+      fieldPath,
+      `is only supported by APPLY_DAMAGE_MOD, got ${shape.kind}`,
+    );
+  }
+  if (payload.damageThreshold !== undefined) {
+    throw new DomainValidationError(fieldPath, "cannot be combined with damageThreshold");
+  }
+  // 行動単位の消費は使い切った後も行動の完了まで効かせるため、同じスキル使用の別の攻撃
+  // （R-EFF-07）にも効いてしまい、契機の攻撃だけに効かせる約束を破る。
+  if (payload.duration.consumption?.scope === "ACTION") {
+    throw new DomainValidationError(fieldPath, "cannot be combined with consumption.scope ACTION");
   }
 }
 

@@ -41,6 +41,7 @@ import {
   targetReferenceIsSingleUnit,
 } from "./target-reference-cardinality.js";
 import { validateTrigger } from "./trigger-integrity.js";
+import { validateTriggerSkillUseBinding } from "./trigger-skill-use-binding-integrity.js";
 
 /**
  * `activationCondition`が参照できる`TargetReference`の種別は、評価する側の実装で
@@ -277,6 +278,13 @@ export function validateSkill(
       skill.skillDefinitionId,
       violations,
       { hasTriggeringSkillUse: skill.skillType === "PS" },
+    );
+    validateTriggerSkillUseBinding(
+      sequence.steps,
+      skill.skillType === "PS" ? skill.triggers : undefined,
+      effectActions,
+      skill.skillDefinitionId,
+      violations,
     );
     validateMixedStepTargetSetCondition(sequence.steps, skill.skillDefinitionId, violations);
     validateBranchTargetStateUnboundedReference(sequence, skill.skillDefinitionId, violations);

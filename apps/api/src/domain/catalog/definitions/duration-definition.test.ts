@@ -524,6 +524,46 @@ describe("DurationDefinition", () => {
     }
   });
 
+  it("UT-CAT-DUR-044 [R-EFF-04]: maps timeLimit.countTriggerSkillUse on a SKILL_USE-unit timeLimit of count 1", () => {
+    expect(
+      createDurationDefinition(
+        { timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true } },
+        "duration",
+        undefined,
+      ).timeLimit,
+    ).toEqual({ unit: "SKILL_USE", count: 1, countTriggerSkillUse: true });
+  });
+
+  it("UT-CAT-DUR-045 [R-EFF-04]: rejects countTriggerSkillUse on another unit, other than true, with a count other than 1, or together with countGrantSkillUse", () => {
+    const invalid = [
+      { unit: "ACTION", count: 1, countTriggerSkillUse: true },
+      { unit: "SKILL_USE", count: 1, countTriggerSkillUse: false },
+      // 契機のスキル使用は1つだけなので、2回目以降の減算契機が無い。
+      { unit: "SKILL_USE", count: 2, countTriggerSkillUse: true },
+      // 付与したスキル使用と契機のスキル使用は別の時計で、同時には宣言できない。
+      { unit: "SKILL_USE", count: 1, countGrantSkillUse: true, countTriggerSkillUse: true },
+    ];
+    for (const timeLimit of invalid) {
+      expect(() => createDurationDefinition({ timeLimit }, "duration", undefined)).toThrow(
+        DomainValidationError,
+      );
+    }
+  });
+
+  it("UT-CAT-DUR-046 [R-EFF-04, R-EFF-05]: rejects a reapply count other than 1 with countTriggerSkillUse, since the triggering skill use ends only once", () => {
+    const withReapply = (count: number) => () =>
+      createDurationDefinition(
+        {
+          timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true },
+          reapply: { existingRemaining: { op: "EQ", value: 1 }, count },
+        },
+        "duration",
+        undefined,
+      );
+    expect(withReapply(1)).not.toThrow();
+    expect(withReapply(2)).toThrow(DomainValidationError);
+  });
+
   it("UT-CAT-DUR-037 [R-EFF-07]: accepts consumption.damageType and scope on NEXT_*_ATTACK kinds", () => {
     const incoming = createDurationDefinition(
       { consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 3, damageType: "EN" } },

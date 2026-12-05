@@ -505,6 +505,78 @@ describe("decrementGrantingSkillUseDurations", () => {
   });
 });
 
+describe("countTriggerSkillUse", () => {
+  const bound: DurationDefinition = {
+    timeLimit: { unit: "SKILL_USE", count: 1, countTriggerSkillUse: true },
+    dispellable: true,
+    linkedEffectGroupId: null,
+  };
+  const attackSkillUseId = createSkillUseId("B_1:skill-use:attack");
+  const passiveSkillUseId = createSkillUseId("B_1:skill-use:passive");
+
+  it("UT-R-EFF-01-074 (countTriggerSkillUse): decrements at the end of the triggering skill use, not at the end of the passive that granted it", () => {
+    const source = unit("source-1");
+    let target = unit("target-1");
+    const triggered = effectOn(target, source, bound, {
+      duration: {
+        definition: bound,
+        timeLimitRemaining: 1,
+        grantedSkillUseId: passiveSkillUseId,
+        triggerSkillUseId: attackSkillUseId,
+      },
+    });
+    target = withEffects(target, [triggered]);
+
+    expect(decrementGrantingSkillUseDurations([source, target], passiveSkillUseId).changes).toEqual(
+      [],
+    );
+    expect(decrementGrantingSkillUseDurations([source, target], attackSkillUseId).changes).toEqual([
+      {
+        battleUnitId: target.battleUnitId,
+        effectInstanceId: triggered.effectInstanceId,
+        unit: "SKILL_USE",
+        before: 1,
+        after: 0,
+      },
+    ]);
+  });
+
+  it("UT-R-EFF-01-075 (countTriggerSkillUse): without a triggering skill use, decrements at the end of the skill use that granted it", () => {
+    const source = unit("source-1");
+    let target = unit("target-1");
+    const unbound = effectOn(target, source, bound, {
+      duration: { definition: bound, timeLimitRemaining: 1, grantedSkillUseId: passiveSkillUseId },
+    });
+    target = withEffects(target, [unbound]);
+
+    expect(
+      decrementGrantingSkillUseDurations([source, target], passiveSkillUseId).changes,
+    ).toHaveLength(1);
+  });
+
+  it("UT-R-EFF-01-076 (countTriggerSkillUse): other skill uses completing never decrement it, even with owner BATTLE", () => {
+    const source = unit("source-1");
+    let target = unit("target-1");
+    const triggered = effectOn(target, source, bound, {
+      duration: {
+        definition: bound,
+        timeLimitRemaining: 1,
+        grantedSkillUseId: passiveSkillUseId,
+        triggerSkillUseId: attackSkillUseId,
+      },
+    });
+    target = withEffects(target, [triggered]);
+
+    expect(
+      decrementSkillUseEffectDurations(
+        [source, target],
+        source.battleUnitId,
+        createSkillUseId("B_1:skill-use:other"),
+      ).changes,
+    ).toEqual([]);
+  });
+});
+
 describe("decrementSkillUseEffectDurations (TGT-004 Phase 1, Issue #167)", () => {
   it("UT-R-EFF-01-037: does not decrement on the same skill use the effect was granted in", () => {
     const source = unit("source-1");
