@@ -272,6 +272,17 @@ export function TraceBoard({
         setDetailState((state) => ({ ...state, focused: id }));
       },
       onBlur: () => {
+        if (pointerInHoldArea.current) {
+          // 処理の行を押した時点でフォーカスが外れる。ここで閉じると押している間に一覧が上へ
+          // ずれ、押下が別の行に変わる。ホバー中として引き継ぎ、右の列を離れたときに閉じる
+          closeDeferred.current = true;
+          setDetailState((state) =>
+            state.focused === id
+              ? { ...without(state, "focused", id), hovered: state.hovered ?? id }
+              : state,
+          );
+          return;
+        }
         setDetailState((state) => without(state, "focused", id));
       },
       onPointerEnter: () => {

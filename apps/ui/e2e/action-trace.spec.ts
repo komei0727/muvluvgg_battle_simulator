@@ -256,6 +256,25 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   await page.mouse.move(0, 0);
   await expect(panel).toBeHidden();
 
+  // キーボードのフォーカスで開いたプレビューでも、処理の行を押した時点でフォーカスが外れて
+  // 一覧がずれず、押した行へ移れる
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await expect(position).toContainText("処理 3 /");
+  await card.getByRole("button", { name: /の詳細$/ }).focus();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await firstRow.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const focusRowBox = (await firstRow.boundingBox())!;
+  await page.mouse.click(
+    focusRowBox.x + focusRowBox.width / 2,
+    focusRowBox.y + focusRowBox.height / 2,
+  );
+  await expect(position).toContainText("処理 1 /");
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
   // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);

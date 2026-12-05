@@ -401,6 +401,38 @@ describe("TraceBoard unit detail", () => {
     }
   });
 
+  it("keeps a focus-opened preview when focus moves to a step row in the hold area, and closes it after the pointer leaves", async () => {
+    const user = userEvent.setup();
+    const holdArea = document.createElement("div");
+    const slot = document.createElement("div");
+    const stepRow = document.createElement("button");
+    stepRow.textContent = "処理1";
+    let clicked = 0;
+    stepRow.addEventListener("click", () => {
+      clicked += 1;
+    });
+    holdArea.append(slot, stepRow);
+    document.body.append(holdArea);
+    try {
+      render(<TraceBoard view={DETAIL_VIEW} detailSlot={slot} detailHoldArea={holdArea} />);
+      // 操作要素へのフォーカスで開く
+      act(() => {
+        detailButton("敵C").focus();
+      });
+      expect(screen.getByRole("dialog", { name: /敵C/ })).toBeInTheDocument();
+      // 固定せずに処理の行を押す。押した時点でカードのフォーカスが外れても閉じず、押下が成立する
+      await user.click(stepRow);
+      expect(clicked).toBe(1);
+      expect(screen.getByRole("dialog", { name: /敵C/ })).toBeInTheDocument();
+      // 右の列を離れたら閉じる
+      await user.unhover(holdArea);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(openPanel()).toBeNull();
+    } finally {
+      holdArea.remove();
+    }
+  });
+
   it("keeps the preview open while the pointer moves onto it, and switches directly to another card by hover", async () => {
     const user = userEvent.setup();
     render(<TraceBoard view={DETAIL_VIEW} />);
