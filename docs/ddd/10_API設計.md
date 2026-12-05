@@ -392,9 +392,13 @@ ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfinge
 | `direction`                | string | 任意 | `APPLY_DAMAGE_MOD`の`OUTGOING`（与ダメージ）／`INCOMING`（被ダメージ）。                                                                                                                                                          |
 | `damageType`               | string | 任意 | `APPLY_DAMAGE_MOD`の対象ダメージ種別。全種別に効く補正では現れない。                                                                                                                                                              |
 | `status`                   | string | 任意 | `APPLY_STATUS`の状態種別。                                                                                                                                                                                                        |
+| `resource`                 | string | 任意 | `MODIFY_RESOURCE_CAPACITY`の対象リソース（`AP`／`PP`／`EX_GAUGE`／`HP`）。                                                                                                                                                        |
+| `operation`                | string | 任意 | `MODIFY_RESOURCE_CAPACITY`の`ADD`（加算）／`SET`（指定値で基準を置き換える。R-ACTN-03）。                                                                                                                                         |
 | `constantMagnitude`        | number | 任意 | `APPLY_STAT_MOD`／`APPLY_DAMAGE_MOD`の`formula`、`APPLY_SKILL_POWER_MOD`の`rateDelta`、`APPLY_SKILL_POWER_BONUS`の`powerDelta`、`APPLY_SHIELD_DAMAGE_MOD`の`formula`が`CONSTANT`のときの値。`EffectApplied.magnitude`と同じ尺度。 |
 
 `formula`が`CONSTANT`以外の効果は付与ごとに量が変わるため `constantMagnitude` を持たない。付与された量は戦闘ログの `EffectApplied.magnitude` が持つ。
+
+`resource`・`operation`は後方互換な追加であり、追加前のレスポンスは`MODIFY_RESOURCE_CAPACITY`に分類項目を持たない。UIは行動トレースのユニットの詳細で、最大HPを`SET`で固定する効果が採用中かを判定するために読む（[01_UI要求・画面設計.md](../ui-design/01_UI要求・画面設計.md) §8.10）。
 
 ### CatalogGearEffectResponse
 
