@@ -716,15 +716,67 @@ describe("projectTraceUnitDetail", () => {
     // 内訳不明の項目がある時点では「ステータス以外の効果」を判定しない
     expect(atPinEnd.effects.every((row) => !row.nonStat)).toBe(true);
 
-    // 固定中に付与された最大HPの補正が両方外れると、内訳が戻る
-    scenario.end(ALLY, "ei-up");
-    const lastEnd = scenario.end(ALLY, "ei-down");
+    // 固定が外れた後の失効は実際に最大HPを変える（1200→1100→1200）。失効の差分は
+    // 付与の差分が隠れていたインスタンスへ帰属し、それぞれ−100・+100が残る
+    const upEnd = scenario.end(ALLY, "ei-up");
+    const afterUpEnd = scenario.stat(ALLY, "maximumHp", 1200, 1100, upEnd, "EFFECT_EXPIRED");
+    expect(
+      statOf(detailOf(scenario, { version: afterUpEnd, effects: summaries }), "maximumHp"),
+    ).toMatchObject({ effective: 1100, breakdownUnknown: true });
+    const downEnd = scenario.end(ALLY, "ei-down");
+    const lastEnd = scenario.stat(ALLY, "maximumHp", 1100, 1200, downEnd, "EFFECT_EXPIRED");
+    // 固定中に付与された最大HPの補正が両方外れると、残差が打ち消しあい内訳が戻る
     const restored = statOf(
       detailOf(scenario, { version: lastEnd, effects: summaries }),
       "maximumHp",
     );
     expect(restored).toMatchObject({ effective: 1200, breakdownUnknown: false, delta: 200 });
     expect(breakdownOf(restored)).toEqual({ "ei-200": 200 });
+  });
+
+  it("UI-UT-ATR-059: 固定中に付与された最大HPのADDは固定の結果に加算されて差分が記録されるため、固定が外れた後は内訳を持つ", () => {
+    const summaries: EffectLabelEffectSummary[] = [
+      {
+        effectActionDefinitionId: "ACT_HP_SET",
+        kind: "MODIFY_RESOURCE_CAPACITY",
+        resource: "HP",
+        operation: "SET",
+      },
+      {
+        effectActionDefinitionId: "ACT_HP_ADD",
+        kind: "MODIFY_RESOURCE_CAPACITY",
+        resource: "HP",
+        operation: "ADD",
+      },
+    ];
+    const capacity = { effectKind: "MODIFY_RESOURCE_CAPACITY" };
+    const scenario = new Scenario([unit(ALLY, "ALLY")]);
+    const pin = scenario.grant(ALLY, {
+      instanceId: "ei-pin",
+      definitionId: "ACT_HP_SET",
+      ...capacity,
+    });
+    scenario.stat(ALLY, "maximumHp", 1000, 1500, pin);
+    // R-ACTN-03: ADDはSETの結果に加算される
+    const add = scenario.grant(ALLY, {
+      instanceId: "ei-add",
+      definitionId: "ACT_HP_ADD",
+      ...capacity,
+    });
+    const afterAdd = scenario.stat(ALLY, "maximumHp", 1500, 1600, add);
+    const pinEnd = scenario.end(ALLY, "ei-pin");
+    const afterPinEnd = scenario.stat(ALLY, "maximumHp", 1600, 1100, pinEnd, "EFFECT_EXPIRED");
+
+    // 固定が採用中の間は付与順で内訳が変わるため不明
+    expect(
+      statOf(detailOf(scenario, { version: afterAdd, effects: summaries }), "maximumHp"),
+    ).toMatchObject({ effective: 1600, breakdownUnknown: true });
+    const restored = statOf(
+      detailOf(scenario, { version: afterPinEnd, effects: summaries }),
+      "maximumHp",
+    );
+    expect(restored).toMatchObject({ effective: 1100, breakdownUnknown: false, delta: 100 });
+    expect(breakdownOf(restored)).toEqual({ "ei-add": 100 });
   });
 
   it("UI-UT-ATR-051: 会心率・属性ボーナス・会心ダメージを状態と同じパーセントポイントのまま扱い、演習の比率と混ぜない", () => {

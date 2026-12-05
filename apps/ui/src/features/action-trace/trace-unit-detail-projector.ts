@@ -33,10 +33,11 @@ export interface TraceUnitDetailSource {
   /** 定義IDの効果要約。要約一覧が無い・定義IDが無ければ`undefined`。 */
   effectSummaryOf(effectDefinitionId: string): EffectLabelEffectSummary | undefined;
   /**
-   * 効果インスタンスの付与、または重複なしの採用（`EFFECTIVE_EFFECT_CHANGED`の`after`）が、
-   * `sequence`より前に、同じユニットへ最大HPを固定し得る効果が付いていた間に起きたか。
+   * 最大HPの固定に関わり、その増減を内訳へ帰属できないインスタンスか（03 §12.5「内訳不明」の5）。
+   * 固定し得る効果自身と、最大HPの補正のうち付与・失効・解除・採用の切り替えが`sequence`より
+   * 前に、同じユニットへ固定し得る効果が付いていた間に起きたものが当たる。
    */
-  adoptedWhilePinned(battleUnitId: string, effectInstanceId: string, sequence: number): boolean;
+  pinRelated(battleUnitId: string, effectInstanceId: string, sequence: number): boolean;
   /** 戦術演習の画面から渡された応答のときだけ、版`v`のブレイク数（無ければ0）を返す。 */
   breakCountAt?: (stateVersion: number) => number;
 }
@@ -63,8 +64,12 @@ function mayPinMaximumHp(
   return summary.resource === "HP" && summary.operation === "SET";
 }
 
-/** 最大HPを変え得る効果か。種類・対象が引けなければ変え得るとみなす。 */
-function mayAffectMaximumHp(
+/**
+ * 固定が付いている間の増減がステータス変化として記録されない最大HPの補正か。種類・対象・
+ * 操作が引けなければ記録されないとみなす。`ADD`は固定の結果に加算され、増減が記録される
+ * （R-ACTN-03）ため当たらない。
+ */
+function mayBeHiddenByPin(
   kind: string | undefined,
   summary: EffectLabelEffectSummary | undefined,
 ): boolean {
@@ -75,7 +80,10 @@ function mayAffectMaximumHp(
     return summary?.stat === undefined || summary.stat === "MAXIMUM_HP";
   }
   if (kind === CAPACITY_KIND) {
-    return summary?.resource === undefined || summary.resource === "HP";
+    if (summary?.resource === undefined || summary.operation === undefined) {
+      return true;
+    }
+    return summary.resource === "HP" && summary.operation !== "ADD";
   }
   return false;
 }
@@ -117,13 +125,13 @@ export function createTraceUnitDetailSource(
   }
 
   const appliedKinds = new Map<string, string>();
-  // 効果インスタンスが付いていた区間と、付与・採用された位置
+  // 効果インスタンスが付いていた区間と、付与・失効・解除・採用の切り替えの位置
   const attachments = new Map<string, Attachment>();
-  const adoptions = new Map<string, number[]>();
-  const recordAdoption = (effectInstanceId: string, sequence: number) => {
-    const sequences = adoptions.get(effectInstanceId) ?? [];
+  const touches = new Map<string, number[]>();
+  const recordTouch = (effectInstanceId: string, sequence: number) => {
+    const sequences = touches.get(effectInstanceId) ?? [];
     sequences.push(sequence);
-    adoptions.set(effectInstanceId, sequences);
+    touches.set(effectInstanceId, sequences);
   };
   for (const event of response.events) {
     const details = event["details"];
@@ -146,16 +154,19 @@ export function createTraceUnitDetailSource(
           grantSequence: sequence,
         });
       }
-      recordAdoption(instanceId, sequence);
+      recordTouch(instanceId, sequence);
     } else if (EFFECT_END_TYPES.has(event.type) && instanceId !== undefined) {
       const attachment = attachments.get(instanceId);
       if (attachment !== undefined && attachment.endSequence === undefined) {
         attachment.endSequence = sequence;
       }
+      recordTouch(instanceId, sequence);
     } else if (event.type === "EFFECTIVE_EFFECT_CHANGED") {
-      const after = stringOf(details["after"]);
-      if (after !== undefined) {
-        recordAdoption(after, sequence);
+      for (const key of ["before", "after"]) {
+        const switched = stringOf(details[key]);
+        if (switched !== undefined) {
+          recordTouch(switched, sequence);
+        }
       }
     }
   }
@@ -202,16 +213,26 @@ export function createTraceUnitDetailSource(
     effectSummaryOf(effectDefinitionId) {
       return summaries?.get(effectDefinitionId);
     },
-    adoptedWhilePinned(battleUnitId, effectInstanceId, sequence) {
+    pinRelated(battleUnitId, effectInstanceId, sequence) {
       const pins = pinsByUnit.get(battleUnitId) ?? [];
-      return (adoptions.get(effectInstanceId) ?? []).some(
-        (adoptedAt) =>
-          adoptedAt < sequence &&
+      if (pins.some(({ instanceId }) => instanceId === effectInstanceId)) {
+        return true;
+      }
+      const attachment = attachments.get(effectInstanceId);
+      const definitionId = attachment?.effectDefinitionId;
+      if (
+        definitionId === undefined ||
+        !mayBeHiddenByPin(kindOf(effectInstanceId, definitionId), summaries?.get(definitionId))
+      ) {
+        return false;
+      }
+      return (touches.get(effectInstanceId) ?? []).some(
+        (touchedAt) =>
+          touchedAt < sequence &&
           pins.some(
-            ({ instanceId, attachment }) =>
-              instanceId !== effectInstanceId &&
-              attachment.grantSequence < adoptedAt &&
-              (attachment.endSequence === undefined || attachment.endSequence > adoptedAt),
+            ({ attachment: pin }) =>
+              pin.grantSequence < touchedAt &&
+              (pin.endSequence === undefined || pin.endSequence > touchedAt),
           ),
       );
     },
@@ -297,6 +318,7 @@ function effectiveValueOf(unit: UnitRecord, field: TraceStatField): number | und
  * 5: 固定が付いていた間に付与・採用された最大HPの補正は、その時点でステータス変化を
  * 起こさない。固定が外れた後も、その補正が採用中の間は増減を内訳へ帰属できない
  * （打ち消しあう補正の組では合計が一致するため、合計の検査でも見つからない）。
+ * 外れた後の残差は`statOf`が固定に関わるインスタンスの組で相殺を確かめる。
  */
 function maximumHpBreakdownUnknown(
   battleUnitId: string,
@@ -310,11 +332,7 @@ function maximumHpBreakdownUnknown(
     if (mayPinMaximumHp(kind, summary)) {
       return true;
     }
-    return (
-      sequence !== undefined &&
-      mayAffectMaximumHp(kind, summary) &&
-      source.adoptedWhilePinned(battleUnitId, effectInstanceId, sequence)
-    );
+    return sequence !== undefined && source.pinRelated(battleUnitId, effectInstanceId, sequence);
   });
 }
 
@@ -406,19 +424,35 @@ function statOf(
   if (Math.abs(total - effective) > EPSILON) {
     return unknown;
   }
-  // 失効・解除しても実効値が変わらず相殺されなかった増加分が残っている
-  if (
-    contributions.some(
-      (entry) => entry.kind === "EFFECT" && !adoptedIds.has(entry.effectInstanceId),
-    )
-  ) {
-    return unknown;
+  // 採用中でないインスタンスに残った増減。失効・解除しても実効値が変わらず相殺されなかった
+  // 増加分であり、内訳へは出せない
+  const residual = contributions.filter(
+    (entry) => entry.kind === "EFFECT" && !adoptedIds.has(entry.effectInstanceId),
+  );
+  if (residual.length > 0) {
+    // 最大HPの固定に関わるインスタンスは、増減が固定と補正の間で付け替わって残る。それらが
+    // すべて外れて残差が打ち消しあっていれば、採用中の内訳は実効値を説明している
+    // （03 §12.5「内訳不明」の5）
+    const cancelsOut =
+      field === "maximumHp" &&
+      sequence !== undefined &&
+      residual.every(
+        (entry) =>
+          entry.kind === "EFFECT" &&
+          source.pinRelated(battleUnitId, entry.effectInstanceId, sequence),
+      ) &&
+      Math.abs(residual.reduce((sum, entry) => sum + entry.amount, 0)) <= EPSILON;
+    if (!cancelsOut) {
+      return unknown;
+    }
   }
   return {
     ...values,
     breakdownUnknown: false,
     delta: effective - base,
-    contributions: contributions.map((entry) => contributionView(entry, unit, labeler)),
+    contributions: contributions
+      .filter((entry) => !residual.includes(entry))
+      .map((entry) => contributionView(entry, unit, labeler)),
   };
 }
 
