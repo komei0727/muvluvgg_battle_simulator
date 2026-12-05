@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type PointerEventHandler } from "react";
 import type {
   TraceChargeStatus,
   TraceChipKind,
@@ -12,8 +12,9 @@ import styles from "./TraceUnitDetail.module.css";
 
 // 01_UI要求・画面設計.md §8.10「ユニットの詳細」/ 04_コンポーネント・状態管理設計.md §3
 // 「TraceUnitDetail」。値は`projectTraceUnitDetail`が作り終えたものを読むだけで、部品が
-// 持つのは数値の書式（桁区切り・パーセント・符号）だけである。位置は陣営から決まるclassで
-// 反対陣営の半分へ重ね、座標を計算しない（CSPの`style-src 'self'`）。
+// 持つのは数値の書式（桁区切り・パーセント・符号）だけである。どのカードにも重ならない場所
+// （広い画面では盤面の右隣、狭い画面では盤面の下）にclassで置き、座標を計算しない
+// （CSPの`style-src 'self'`）。
 
 export interface TraceUnitDetailProps {
   readonly id: string;
@@ -22,6 +23,8 @@ export interface TraceUnitDetailProps {
   readonly timeLabel?: string;
   readonly pinned: boolean;
   readonly onClose: () => void;
+  readonly onPointerEnter: PointerEventHandler<HTMLElement>;
+  readonly onPointerLeave: PointerEventHandler<HTMLElement>;
 }
 
 const SIDE_LABEL = { ALLY: "味方", ENEMY: "敵" } as const;
@@ -206,12 +209,20 @@ function EffectRow({ effect }: { readonly effect: TraceEffectRowView }) {
   );
 }
 
-export function TraceUnitDetail({ id, detail, timeLabel, pinned, onClose }: TraceUnitDetailProps) {
+export function TraceUnitDetail({
+  id,
+  detail,
+  timeLabel,
+  pinned,
+  onClose,
+  onPointerEnter,
+  onPointerLeave,
+}: TraceUnitDetailProps) {
   const { title, name } = splitDisplayName(detail.displayName);
   const position = `${SIDE_LABEL[detail.side]} ${ROW_LABEL[detail.row]}${(detail.column + 1).toString()}`;
   const unknown = detail.stats.some((stat) => stat.breakdownUnknown);
   const panel = useRef<HTMLDivElement>(null);
-  // 反対陣営の半分は狭い画面では画面の外にあり得るため、固定したら見える所までだけ送る。
+  // 盤面の下・右隣は画面の外にあり得るため、固定したら見える所まで送る。
   // ホバーで開いただけではページを動かさない
   useEffect(() => {
     if (pinned) {
@@ -225,13 +236,10 @@ export function TraceUnitDetail({ id, detail, timeLabel, pinned, onClose }: Trac
       role="dialog"
       aria-modal="false"
       aria-label={`${detail.displayName}の詳細`}
-      className={classNames(
-        styles.panel,
-        detail.side === "ALLY" ? styles.overEnemy : styles.overAlly,
-        !pinned && styles.preview,
-        detail.side === "ALLY" ? styles.ally : styles.enemy,
-      )}
+      className={classNames(styles.panel, detail.side === "ALLY" ? styles.ally : styles.enemy)}
       data-trace-detail={detail.battleUnitId}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
     >
       <header className={styles.header}>
         <div className={styles.names}>

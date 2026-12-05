@@ -354,21 +354,22 @@ describe("TraceBoard unit detail", () => {
     expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
   });
 
-  it("lets the pointer pass through a preview panel to switch directly to a card it covers", async () => {
+  it("keeps the preview open while the pointer moves onto it, and switches directly to another card by hover", async () => {
     const user = userEvent.setup();
     render(<TraceBoard view={DETAIL_VIEW} />);
     const enemy = screen.getByRole("group", { name: /^敵C/ });
-    const ally = screen.getByRole("group", { name: /^味方A/ });
     await user.hover(enemy);
-    // プレビューのパネルはポインタを受けず、覆った反対陣営のカードへ直接ホバーできる
     const preview = screen.getByRole("dialog", { name: /敵C/ });
-    expect(preview.className).toMatch(/preview/);
-    await user.hover(ally);
+    // 表示された内容へポインタを移しても同じプレビューを読める（WCAG 1.4.13）
+    await user.unhover(enemy);
+    await user.hover(within(preview).getByText("敵C"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(screen.getByRole("dialog", { name: /敵C/ })).toBeInTheDocument();
+    // パネルはカードを覆わないため、別のカードへそのままホバーして切り替えられる
+    await user.unhover(preview);
+    await user.hover(screen.getByRole("group", { name: /^味方A/ }));
     await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
     expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
-    // 固定したパネルはポインタを受ける
-    await user.click(detailButton("味方A"));
-    expect(screen.getByRole("dialog", { name: /味方A/ }).className).not.toMatch(/preview/);
   });
 
   it("closes the preview when the pointer crosses another card quickly and leaves the board", async () => {
@@ -386,36 +387,23 @@ describe("TraceBoard unit detail", () => {
     expect(openPanel()).toBeNull();
   });
 
-  it("UI-CT-211: 味方のカードのパネルが敵側の半分、敵のカードのパネルが味方側の半分に重なるclassを持ち、盤面の子として描かれ、style属性を持つ要素が無い", async () => {
+  it("UI-CT-211: パネルがカードを覆わない置き場所のclassを持って盤面の子として描かれ、陣営の半分をinertにせず、style属性を持つ要素が無い", async () => {
     const user = userEvent.setup();
     const { container } = render(<TraceBoard view={DETAIL_VIEW} />);
     const board = container.querySelector("[data-trace-board]")!;
-    // 陣営の半分は盤面のグリッドの行に固定し、パネルを同じ行へ重ねる
-    expect(screen.getByRole("region", { name: "敵の盤面" }).className).toMatch(/sideEnemy/);
-    expect(screen.getByRole("region", { name: "味方の盤面" }).className).toMatch(/sideAlly/);
 
-    for (const name of ["味方A", "ally:2"]) {
+    for (const name of ["味方A", "ally:2", "敵C"]) {
       await user.click(detailButton(name));
       const panel = screen.getByRole("dialog");
       expect(panel.parentElement).toBe(board);
-      expect(panel.className).toMatch(/overEnemy/);
+      // 広い画面では盤面の右隣、狭い画面では盤面の下（置き場所は画面幅だけで決まり、列・陣営に依らない）
+      expect(panel.className).toMatch(/panel/);
+      expect(panel.className).not.toMatch(/over(Enemy|Ally)|place(Left|Right)/);
+      for (const half of ["敵の盤面", "味方の盤面"]) {
+        expect(screen.getByRole("region", { name: half })).not.toHaveAttribute("inert");
+      }
       expect(container.querySelectorAll("[style]")).toHaveLength(0);
       await user.click(detailButton(name));
     }
-
-    await user.click(detailButton("敵C"));
-    const panel = screen.getByRole("dialog");
-    expect(panel.className).toMatch(/overAlly/);
-    expect(container.querySelectorAll("[style]")).toHaveLength(0);
-    // 固定中はパネルが覆う陣営をinertにし、Tab・クリックの移動先から外す
-    const allyHalf = screen.getByRole("region", { name: "味方の盤面", hidden: true });
-    expect(allyHalf).toHaveAttribute("inert");
-    expect(screen.getByRole("region", { name: "敵の盤面" })).not.toHaveAttribute("inert");
-    await user.click(detailButton("敵C"));
-    expect(allyHalf).not.toHaveAttribute("inert");
-    // プレビュー（固定していない）では覆う陣営をinertにしない（ホバーで直接切り替えるため）
-    await user.hover(screen.getByRole("group", { name: /^敵C/ }));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(allyHalf).not.toHaveAttribute("inert");
   });
 });

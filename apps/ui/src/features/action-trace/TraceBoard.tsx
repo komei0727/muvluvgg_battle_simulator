@@ -25,7 +25,7 @@ export interface TraceBoardProps {
   readonly resetKey?: unknown;
 }
 
-/** ポインタがカードの間を横切る間に、閉じ・切り替えを待つ時間。 */
+/** ポインタがカードからパネルへ移る間、またはカードの間を横切る間に閉じ・切り替えを待つ時間。 */
 const POINTER_GRACE_MS = 150;
 
 /** 開いているユニットはIDだけを持ち、投影の結果を複製しない（UI-CMP-001・UI-CMP-048）。 */
@@ -63,20 +63,14 @@ function SideRows({
   rows,
   units,
   controlOf,
-  covered,
 }: {
   readonly side: TraceBoardSide;
   readonly rows: readonly TraceBoardRow[];
   readonly units: readonly TraceUnitCardView[];
   readonly controlOf: (unit: TraceUnitCardView) => UnitTraceCardDetailControl | undefined;
-  readonly covered: boolean;
 }) {
   return (
-    <section
-      className={`${styles.side ?? ""} ${(side === "ALLY" ? styles.sideAlly : styles.sideEnemy) ?? ""}`}
-      aria-label={`${SIDE_LABEL[side]}の盤面`}
-      inert={covered}
-    >
+    <section className={styles.side} aria-label={`${SIDE_LABEL[side]}の盤面`}>
       <h3 className={side === "ALLY" ? styles.sideLabelAlly : styles.sideLabelEnemy}>
         {SIDE_LABEL[side]}
       </h3>
@@ -217,19 +211,11 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
         }
       },
       onPointerLeave: () => {
-        // 横切ったカードで切り替えが取り消されても、どのカードにも入らなければ閉じる
+        // 横切ったカードで切り替えが取り消されても、どのカード・パネルにも入らなければ閉じる
         later((state) => without(state, "hovered"));
       },
     };
   };
-  // 固定したパネルが覆う陣営の半分。見えないカードへTab・クリックで移らないようinertにする。
-  // プレビューのパネルはポインタを受けないため、覆った側のカードへ直接ホバーできる
-  const coveredSide: TraceBoardSide | undefined =
-    shown !== undefined && current.pinned === shownId
-      ? shown.side === "ALLY"
-        ? "ENEMY"
-        : "ALLY"
-      : undefined;
   const nameOf = (id: string) =>
     view.units.find((unit) => unit.battleUnitId === id)?.displayName ?? id;
   // カードの高さは印・ダメージ表示の有無で変わるため、盤面の中身が変わったら測り直す
@@ -243,23 +229,11 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
     // Escだけを受ける。操作要素とパネルの共通の親で受けないと開いた直後のEscが届かない
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div ref={setBoard} className={styles.board} data-trace-board="" onKeyDown={onBoardKeyDown}>
-      <SideRows
-        side="ENEMY"
-        rows={["REAR", "FRONT"]}
-        units={view.units}
-        controlOf={controlOf}
-        covered={coveredSide === "ENEMY"}
-      />
+      <SideRows side="ENEMY" rows={["REAR", "FRONT"]} units={view.units} controlOf={controlOf} />
       <div className={styles.frontline} aria-hidden="true">
         FRONT LINE
       </div>
-      <SideRows
-        side="ALLY"
-        rows={["FRONT", "REAR"]}
-        units={view.units}
-        controlOf={controlOf}
-        covered={coveredSide === "ALLY"}
-      />
+      <SideRows side="ALLY" rows={["FRONT", "REAR"]} units={view.units} controlOf={controlOf} />
       {view.arrows.length > 0 ? (
         <ul className={styles.visuallyHidden} aria-label="矢印">
           {view.arrows.map((arrow) => (
@@ -277,6 +251,13 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
           {...(timeLabel !== undefined ? { timeLabel } : {})}
           pinned={current.pinned === shownId}
           onClose={close}
+          onPointerEnter={() => {
+            clearTimer();
+            setDetailState((state) => ({ ...state, hovered: shown.battleUnitId }));
+          }}
+          onPointerLeave={() => {
+            later((state) => without(state, "hovered"));
+          }}
         />
       ) : null}
     </div>

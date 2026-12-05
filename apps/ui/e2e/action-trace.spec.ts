@@ -134,6 +134,21 @@ test("operates the action trace with the keyboard only, and fits a 390px viewpor
   await expect(trace.getByRole("button", { name: "1単位進む" })).toBeInViewport();
 });
 
+// 詳細パネルの矩形が盤面のどれかのカードの矩形と重なるか。
+async function panelOverlapsACard(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const panel = document.querySelector("[data-trace-detail]");
+    if (panel === null) {
+      return false;
+    }
+    const a = panel.getBoundingClientRect();
+    return [...document.querySelectorAll("[data-trace-unit]")].some((element) => {
+      const b = element.getBoundingClientRect();
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    });
+  });
+}
+
 // UI-E2E-024: UI-AC-072, UI-AC-073, UI-AC-074。
 test("opens the unit detail panel by hover and keyboard, and fits a 390px viewport", async ({
   page,
@@ -185,26 +200,19 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   };
   await pinByCard();
 
-  // プレビュー中のパネルはポインタを受けず、覆った反対陣営のカードへそのまま切り替えられる
-  // 閉じた後はポインタがカードに残っても開かないため、いったん離れてから入り直す
+  // パネルはどのカードにも重ならない（広い画面では盤面の右隣）
   await page.mouse.move(0, 0);
   await card.hover();
   await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  expect(await panelOverlapsACard(page)).toBe(false);
+  // 表示された内容へポインタを移しても同じプレビューを読める（WCAG 1.4.13）
+  await panel.locator("header").hover({ position: { x: 20, y: 20 } });
+  await page.waitForTimeout(300);
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  // 別の陣営のカードへそのままホバーして切り替えられる
   await trace.locator('[data-trace-unit="ally:1"]').hover();
   await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
-
-  // 固定中のTabはパネルに覆われた陣営のカードへ移らない
   await page.mouse.move(0, 0);
-  const enemyButton = card.getByRole("button", { name: /の詳細$/ });
-  await enemyButton.focus();
-  await page.keyboard.press("Enter");
-  await expect(enemyButton).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Tab");
-  const focusedInAllyHalf = await page.evaluate(
-    () => document.activeElement?.closest('[aria-label="味方の盤面"]') !== null,
-  );
-  expect(focusedInAllyHalf).toBe(false);
-  await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
 
   // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
@@ -214,6 +222,8 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   await button.click();
   await expect(panel).toBeVisible();
   await expect(panel).toBeInViewport();
+  // 狭い画面では盤面の下に出て、どのカードにも重ならない
+  expect(await panelOverlapsACard(page)).toBe(false);
   const hasNoPageHorizontalScroll = await page.evaluate(() => {
     const root = document.documentElement;
     return root.scrollWidth <= root.clientWidth + 1;

@@ -12,18 +12,6 @@
   min-width: 0;
 }
 
-/* 詳細パネルを反対陣営の行へ重ねるため、陣営の半分と境界線の行を固定する
-   （自動配置だと、先に行を指定したパネルに押し出される） */
-.sideEnemy {
-  grid-row: 1;
-  grid-column: 1;
-}
-
-.sideAlly {
-  grid-row: 3;
-  grid-column: 1;
-}
-
 .sideLabelAlly,
 .sideLabelEnemy {
   display: flex;
@@ -85,8 +73,6 @@
 
 .frontline {
   display: flex;
-  grid-row: 2;
-  grid-column: 1;
   align-items: center;
   gap: 10px;
   color: var(--color-text-muted);
