@@ -722,7 +722,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // エヴィ・レーナルト）の新規投入。既存の開催中2件と並んで開催中にした。
     // `2026-12-04.1` は原文「攻撃をX%ガードする」の自身へのガード9定義を独立倍率の
     // ガード（`guard: true`、R-DMG-09）かつ重複なし（`NON_STACKABLE`）へ移行。
-    expect(catalog.catalogRevision).toBe("2026-12-04.1");
+    // `2026-12-04.2` は新しい戦術演習敵 `UNIT_OLGA_ONSEN_TEX`（【湯けむりの慈母】
+    // オルガ・ヴォルコワ）の新規投入。既存の開催中3件と並んで開催中にした。
+    expect(catalog.catalogRevision).toBe("2026-12-04.2");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

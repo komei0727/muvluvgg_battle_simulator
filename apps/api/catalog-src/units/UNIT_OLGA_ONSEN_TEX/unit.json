@@ -1,0 +1,29 @@
+{
+  "unitDefinitionId": "UNIT_OLGA_ONSEN_TEX",
+  "category": "EXERCISE_ENEMY",
+  "exerciseActive": true,
+  "attribute": "SHY",
+  "unitType": "PHYSICAL",
+  "role": "PHYSICAL_ATTACKER",
+  "positionAptitudes": ["FRONT"],
+  "baseStats": {
+    "maximumHp": 491086,
+    "attack": 13257,
+    "defense": 7201,
+    "criticalRate": 0.18,
+    "actionSpeed": 649,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "extraGaugeMaximum": 8,
+  "activeSkillDefinitionIds": ["SKL_OLGA_ONSEN_TEX_AS1", "SKL_OLGA_ONSEN_TEX_AS2"],
+  "passiveSkillDefinitionIds": ["SKL_OLGA_ONSEN_TEX_PS1", "SKL_OLGA_ONSEN_TEX_PS2"],
+  "extraSkillDefinitionId": "SKL_OLGA_ONSEN_TEX_EX",
+  "metadata": {
+    "affiliations": ["AFF_KURASUNA"],
+    "tags": [],
+    "displayName": "【湯けむりの慈母】オルガ・ヴォルコワ",
+    "characterName": "オルガ・ヴォルコワ",
+    "characterId": "CHAR_OLGA_VOLKOVA"
+  }
+}

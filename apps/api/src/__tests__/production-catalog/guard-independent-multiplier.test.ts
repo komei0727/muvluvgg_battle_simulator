@@ -129,6 +129,10 @@ const GUARDS: readonly GuardCase[] = [
     guardedWithDamageUp: 350,
   },
 ];
+// オルガ（湯けむり・TEX）PS1 のガード（`ACT_OLGA_ONSEN_TEX_PS1_SELF_GUARD`）は、契機の攻撃の
+// スキル使用に結びつく（`countTriggerSkillUse`）ため、前提アクションで付けたガードはどの攻撃にも
+// 効かない。実際の攻撃前観測から同じヒットへ効く経路と、被ダメージ補正との積は
+// `units/UNIT_OLGA_ONSEN_TEX.test.ts`（IT-UNIT-OLGA-ONSEN-TEX-007／008）で確かめる。
 
 function strike(
   unitDefinitionId: string,

@@ -195,6 +195,8 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_FEE_ORGANIZER_TEX",
         // 戦術演習敵ユニット追加: 【理想求める運営委員】エヴィ・レーナルト
         "UNIT_EVIE_ORGANIZER_TEX",
+        // 戦術演習敵ユニット追加: 【湯けむりの慈母】オルガ・ヴォルコワ
+        "UNIT_OLGA_ONSEN_TEX",
       ].sort(),
     );
   });
