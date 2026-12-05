@@ -373,6 +373,34 @@ describe("TraceBoard unit detail", () => {
     expect(openPanel()).toBeNull();
   });
 
+  it("keeps the preview while the pointer is in the hold area (the column holding the panel and the step list), and closes it after leaving", async () => {
+    const user = userEvent.setup();
+    // 右の列（差し込み口と処理の一覧）を模す
+    const holdArea = document.createElement("div");
+    const slot = document.createElement("div");
+    const stepRow = document.createElement("button");
+    stepRow.textContent = "処理1";
+    holdArea.append(slot, stepRow);
+    document.body.append(holdArea);
+    try {
+      render(<TraceBoard view={DETAIL_VIEW} detailSlot={slot} detailHoldArea={holdArea} />);
+      const group = screen.getByRole("group", { name: /^味方A/ });
+      await user.hover(group);
+      expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+      // 盤面を離れて処理の行へ移り、とどまっても閉じない（閉じると一覧がずれて押す行が変わる）
+      await user.unhover(group);
+      await user.hover(stepRow);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+      // 右の列からも離れたら閉じる
+      await user.unhover(holdArea);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(openPanel()).toBeNull();
+    } finally {
+      holdArea.remove();
+    }
+  });
+
   it("keeps the preview open while the pointer moves onto it, and switches directly to another card by hover", async () => {
     const user = userEvent.setup();
     render(<TraceBoard view={DETAIL_VIEW} />);

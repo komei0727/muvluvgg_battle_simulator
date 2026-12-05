@@ -111,6 +111,7 @@ export function ActionTraceSection({
   const { onKeyDown } = useTracePlayback(cursor, dispatch);
   // 詳細パネルの差し込み口。子のeffectより先に要素が要るため、refではなくstateで渡す
   const [detailSlot, setDetailSlot] = useState<HTMLDivElement | null>(null);
+  const [sideColumn, setSideColumn] = useState<HTMLDivElement | null>(null);
 
   const range = selectTraceRange(segments, stepsBySegment, cursor);
   if (range === undefined) {
@@ -189,6 +190,7 @@ export function ActionTraceSection({
               timeLabel={timeLabel}
               resetKey={index}
               detailSlot={detailSlot}
+              detailHoldArea={sideColumn}
             />
             <TraceActionOrder
               turnNumber={segment.turnNumber}
@@ -208,7 +210,7 @@ export function ActionTraceSection({
             />
           </div>
         </section>
-        <div className={styles.sideColumn}>
+        <div ref={setSideColumn} className={styles.sideColumn}>
           {/* 詳細パネルの差し込み口。右の列の先頭（1列の幅では盤面の下）に通常の要素として置き、
               盤面のカードにも処理の一覧にも重ねない */}
           <div ref={setDetailSlot} className={styles.detailSlot} />

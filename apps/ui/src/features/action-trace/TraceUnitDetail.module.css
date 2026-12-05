@@ -7,7 +7,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  max-height: min(640px, 80vh);
+  /* 高さは中身に依らず一定にする。時点を移して中身が変わっても、下の処理の一覧がずれず、
+     ポインタの下の行が入れ替わらない。収まらない分はパネルの中でスクロールする */
+  height: min(520px, 70vh);
   border: 1px solid var(--color-border-strong);
   border-top: 3px solid var(--side);
   border-radius: var(--radius-md);

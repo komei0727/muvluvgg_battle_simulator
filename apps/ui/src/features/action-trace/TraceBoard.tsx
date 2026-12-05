@@ -38,6 +38,11 @@ export interface TraceBoardProps {
    * 一覧に重ねず、通常の要素として置くため。渡されなければ盤面の中に描く。
    */
   readonly detailSlot?: HTMLElement | null;
+  /**
+   * ポインタがある間はプレビューを閉じない領域（右の列）。閉じると差し込み口が消えて処理の
+   * 一覧が上へずれ、ポインタの下の行が入れ替わるため。
+   */
+  readonly detailHoldArea?: HTMLElement | null;
 }
 
 /** ポインタがカードの間を横切る間に、切り替えを待つ時間。 */
@@ -130,16 +135,26 @@ function optionalControl(control: UnitTraceCardDetailControl | undefined) {
   return control !== undefined ? { detailControl: control } : {};
 }
 
-export function TraceBoard({ view, timeLabel, resetKey, detailSlot }: TraceBoardProps) {
+export function TraceBoard({
+  view,
+  timeLabel,
+  resetKey,
+  detailSlot,
+  detailHoldArea,
+}: TraceBoardProps) {
   // 子のlayout effectは親のref付与より先に走るため、refではなくstateで要素を渡す
   const [board, setBoard] = useState<HTMLDivElement | null>(null);
   const panelId = `${useId()}-unit-detail`;
   const [detailState, setDetailState] = useState<DetailState>({ resetKey });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pointerInHoldArea = useRef(false);
+  /** 右の列にポインタがあるため閉じるのを保留している。 */
+  const closeDeferred = useRef(false);
   // 閉じた後に操作要素へフォーカスを戻す間だけ立てる。このフォーカスでは開かない
   const restoringFocus = useRef(false);
 
   const clearTimer = useCallback(() => {
+    closeDeferred.current = false;
     if (timer.current !== undefined) {
       clearTimeout(timer.current);
       timer.current = undefined;
@@ -153,9 +168,40 @@ export function TraceBoard({ view, timeLabel, resetKey, detailSlot }: TraceBoard
       setDetailState(update);
     }, delay);
   };
-  const closeHoverLater = () => {
-    later((state) => without(state, "hovered"), LEAVE_GRACE_MS);
-  };
+  // ポインタが右の列にある間は、閉じる時刻が来ても閉じずに保留し、列を離れたときに閉じる
+  const closeHoverLater = useCallback(() => {
+    clearTimer();
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      if (pointerInHoldArea.current) {
+        closeDeferred.current = true;
+        return;
+      }
+      setDetailState((state) => without(state, "hovered"));
+    }, LEAVE_GRACE_MS);
+  }, [clearTimer]);
+  useEffect(() => {
+    if (detailHoldArea === undefined || detailHoldArea === null) {
+      return undefined;
+    }
+    const enter = () => {
+      pointerInHoldArea.current = true;
+    };
+    const leave = () => {
+      pointerInHoldArea.current = false;
+      if (closeDeferred.current) {
+        closeDeferred.current = false;
+        closeHoverLater();
+      }
+    };
+    detailHoldArea.addEventListener("pointerenter", enter);
+    detailHoldArea.addEventListener("pointerleave", leave);
+    return () => {
+      detailHoldArea.removeEventListener("pointerenter", enter);
+      detailHoldArea.removeEventListener("pointerleave", leave);
+      pointerInHoldArea.current = false;
+    };
+  }, [detailHoldArea, closeHoverLater]);
 
   const present = (id: string | undefined) =>
     id !== undefined && view.units.some((unit) => unit.battleUnitId === id && unit.detail);

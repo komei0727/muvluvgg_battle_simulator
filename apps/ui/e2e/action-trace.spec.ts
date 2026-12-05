@@ -227,6 +227,35 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   await card.click();
   await expect(panel).toBeHidden();
 
+  // 固定せずに処理の一覧へ移っても、ポインタがある間はプレビューを閉じず、ポインタの下の行が
+  // 入れ替わらない。押した行の時点へ移ってパネルの中身が変わっても一覧はずれない
+  await page.mouse.move(0, 0);
+  await card.hover();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  const firstRow = steps.getByRole("button").first();
+  // パネルで下へずれた行を画面に出してから移る（スクロールではポインタのイベントは起きない）
+  await firstRow.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const rowBox = (await firstRow.boundingBox())!;
+  const pointX = rowBox.x + rowBox.width / 2;
+  const pointY = rowBox.y + rowBox.height / 2;
+  await page.mouse.move(pointX, pointY, { steps: 5 });
+  await page.waitForTimeout(800);
+  await expect(panel).toBeVisible();
+  const rowUnderPointer = () =>
+    page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent ?? "",
+      [pointX, pointY],
+    );
+  expect(await rowUnderPointer()).toContain("ACTION_STARTED");
+  await page.mouse.click(pointX, pointY);
+  await expect(position).toContainText("処理 1 /");
+  expect(await rowUnderPointer()).toContain("ACTION_STARTED");
+  // 右の列から離れたら閉じる
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
   // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);
