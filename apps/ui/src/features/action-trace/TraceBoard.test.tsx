@@ -433,6 +433,31 @@ describe("TraceBoard unit detail", () => {
     }
   });
 
+  it("switches to the next card's detail when Tab moves focus there while the pointer rests in the hold area", async () => {
+    const user = userEvent.setup();
+    const holdArea = document.createElement("div");
+    const slot = document.createElement("div");
+    const stepRow = document.createElement("button");
+    stepRow.textContent = "処理1";
+    holdArea.append(slot, stepRow);
+    document.body.append(holdArea);
+    try {
+      render(<TraceBoard view={DETAIL_VIEW} detailSlot={slot} detailHoldArea={holdArea} />);
+      act(() => {
+        detailButton("敵C").focus();
+      });
+      expect(screen.getByRole("dialog", { name: /敵C/ })).toBeInTheDocument();
+      // ポインタを処理の一覧に置いたまま、Tabで次のカードへ移る
+      await user.hover(stepRow);
+      await user.tab();
+      expect(detailButton("味方A")).toHaveFocus();
+      expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+      expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    } finally {
+      holdArea.remove();
+    }
+  });
+
   it("keeps the preview open while the pointer moves onto it, and switches directly to another card by hover", async () => {
     const user = userEvent.setup();
     render(<TraceBoard view={DETAIL_VIEW} />);

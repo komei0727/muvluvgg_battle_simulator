@@ -20,7 +20,8 @@ export interface UnitTraceCardDetailControl {
   readonly pinned: boolean;
   readonly onToggle: () => void;
   readonly onFocus: () => void;
-  readonly onBlur: () => void;
+  /** `nextFocus`はフォーカスを受け取る要素（`relatedTarget`）。無ければ`null`。 */
+  readonly onBlur: (nextFocus: Element | null) => void;
   readonly onPointerEnter: () => void;
   readonly onPointerLeave: () => void;
 }
@@ -336,7 +337,11 @@ export function UnitTraceCard({ card, detailControl }: UnitTraceCardProps) {
           data-trace-detail-for={card.battleUnitId}
           onClick={detailControl.onToggle}
           onFocus={detailControl.onFocus}
-          onBlur={detailControl.onBlur}
+          onBlur={(event) => {
+            detailControl.onBlur(
+              event.relatedTarget instanceof Element ? event.relatedTarget : null,
+            );
+          }}
         />
       ) : null}
     </div>

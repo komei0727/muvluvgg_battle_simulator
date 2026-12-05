@@ -271,8 +271,15 @@ export function TraceBoard({
         }
         setDetailState((state) => ({ ...state, focused: id }));
       },
-      onBlur: () => {
-        if (pointerInHoldArea.current) {
+      onBlur: (nextFocus) => {
+        // フォーカスが右の列の中へ移る（処理の行を押した）か、移り先が無い（フォーカスできない所を
+        // 押した）ときだけ引き継ぐ。別のカードへTabで移ったときはそのカードの詳細へ切り替える
+        const intoHoldArea =
+          nextFocus === null ||
+          (detailHoldArea !== undefined &&
+            detailHoldArea !== null &&
+            detailHoldArea.contains(nextFocus));
+        if (pointerInHoldArea.current && intoHoldArea) {
           // 処理の行を押した時点でフォーカスが外れる。ここで閉じると押している間に一覧が上へ
           // ずれ、押下が別の行に変わる。ホバー中として引き継ぎ、右の列を離れたときに閉じる
           closeDeferred.current = true;
