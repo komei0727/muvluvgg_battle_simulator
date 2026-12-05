@@ -21,6 +21,12 @@
   font-size: 12px;
 }
 
+/* プレビュー（固定していない）はポインタを受けず、覆った反対陣営のカードへ直接ホバー
+   できるようにする。パネルの中を操作するには固定する */
+.preview {
+  pointer-events: none;
+}
+
 .overEnemy {
   grid-row: 1;
 }

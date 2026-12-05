@@ -185,6 +185,28 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   };
   await pinByCard();
 
+  // プレビュー中のパネルはポインタを受けず、覆った反対陣営のカードへそのまま切り替えられる
+  // 閉じた後はポインタがカードに残っても開かないため、いったん離れてから入り直す
+  await page.mouse.move(0, 0);
+  await card.hover();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await trace.locator('[data-trace-unit="ally:1"]').hover();
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+
+  // 固定中のTabはパネルに覆われた陣営のカードへ移らない
+  await page.mouse.move(0, 0);
+  const enemyButton = card.getByRole("button", { name: /の詳細$/ });
+  await enemyButton.focus();
+  await page.keyboard.press("Enter");
+  await expect(enemyButton).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Tab");
+  const focusedInAllyHalf = await page.evaluate(
+    () => document.activeElement?.closest('[aria-label="味方の盤面"]') !== null,
+  );
+  expect(focusedInAllyHalf).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+
   // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);

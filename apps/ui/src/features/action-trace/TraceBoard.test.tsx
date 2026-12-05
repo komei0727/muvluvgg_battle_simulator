@@ -354,20 +354,21 @@ describe("TraceBoard unit detail", () => {
     expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
   });
 
-  it("keeps the panel open while the pointer moves from the card to the panel, and closes it after leaving both", async () => {
+  it("lets the pointer pass through a preview panel to switch directly to a card it covers", async () => {
     const user = userEvent.setup();
     render(<TraceBoard view={DETAIL_VIEW} />);
-    const group = screen.getByRole("group", { name: /^味方A/ });
-    await user.hover(group);
-    const panel = screen.getByRole("dialog", { name: /味方A/ });
-    await user.unhover(group);
-    await user.hover(panel);
-    // ポインタの猶予（150ms）を過ぎても、パネルの上にあれば閉じない
+    const enemy = screen.getByRole("group", { name: /^敵C/ });
+    const ally = screen.getByRole("group", { name: /^味方A/ });
+    await user.hover(enemy);
+    // プレビューのパネルはポインタを受けず、覆った反対陣営のカードへ直接ホバーできる
+    const preview = screen.getByRole("dialog", { name: /敵C/ });
+    expect(preview.className).toMatch(/preview/);
+    await user.hover(ally);
     await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
     expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
-    await user.unhover(panel);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
-    expect(openPanel()).toBeNull();
+    // 固定したパネルはポインタを受ける
+    await user.click(detailButton("味方A"));
+    expect(screen.getByRole("dialog", { name: /味方A/ }).className).not.toMatch(/preview/);
   });
 
   it("closes the preview when the pointer crosses another card quickly and leaves the board", async () => {
@@ -406,5 +407,15 @@ describe("TraceBoard unit detail", () => {
     const panel = screen.getByRole("dialog");
     expect(panel.className).toMatch(/overAlly/);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
+    // 固定中はパネルが覆う陣営をinertにし、Tab・クリックの移動先から外す
+    const allyHalf = screen.getByRole("region", { name: "味方の盤面", hidden: true });
+    expect(allyHalf).toHaveAttribute("inert");
+    expect(screen.getByRole("region", { name: "敵の盤面" })).not.toHaveAttribute("inert");
+    await user.click(detailButton("敵C"));
+    expect(allyHalf).not.toHaveAttribute("inert");
+    // プレビュー（固定していない）では覆う陣営をinertにしない（ホバーで直接切り替えるため）
+    await user.hover(screen.getByRole("group", { name: /^敵C/ }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(allyHalf).not.toHaveAttribute("inert");
   });
 });

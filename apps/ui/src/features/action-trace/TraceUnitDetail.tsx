@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEventHandler } from "react";
+import { useEffect, useRef } from "react";
 import type {
   TraceChargeStatus,
   TraceChipKind,
@@ -22,8 +22,6 @@ export interface TraceUnitDetailProps {
   readonly timeLabel?: string;
   readonly pinned: boolean;
   readonly onClose: () => void;
-  readonly onPointerEnter: PointerEventHandler<HTMLElement>;
-  readonly onPointerLeave: PointerEventHandler<HTMLElement>;
 }
 
 const SIDE_LABEL = { ALLY: "味方", ENEMY: "敵" } as const;
@@ -208,15 +206,7 @@ function EffectRow({ effect }: { readonly effect: TraceEffectRowView }) {
   );
 }
 
-export function TraceUnitDetail({
-  id,
-  detail,
-  timeLabel,
-  pinned,
-  onClose,
-  onPointerEnter,
-  onPointerLeave,
-}: TraceUnitDetailProps) {
+export function TraceUnitDetail({ id, detail, timeLabel, pinned, onClose }: TraceUnitDetailProps) {
   const { title, name } = splitDisplayName(detail.displayName);
   const position = `${SIDE_LABEL[detail.side]} ${ROW_LABEL[detail.row]}${(detail.column + 1).toString()}`;
   const unknown = detail.stats.some((stat) => stat.breakdownUnknown);
@@ -238,11 +228,10 @@ export function TraceUnitDetail({
       className={classNames(
         styles.panel,
         detail.side === "ALLY" ? styles.overEnemy : styles.overAlly,
+        !pinned && styles.preview,
         detail.side === "ALLY" ? styles.ally : styles.enemy,
       )}
       data-trace-detail={detail.battleUnitId}
-      onPointerEnter={onPointerEnter}
-      onPointerLeave={onPointerLeave}
     >
       <header className={styles.header}>
         <div className={styles.names}>
