@@ -247,6 +247,18 @@
   }
 }
 
+.sideColumn {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* 詳細パネルが無い間は場所を取らない（閉じた状態の見た目を変えない） */
+.detailSlot:empty {
+  display: none;
+}
+
 .card {
   min-width: 0;
   border: 1px solid var(--color-border);

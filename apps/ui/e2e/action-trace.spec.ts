@@ -134,15 +134,16 @@ test("operates the action trace with the keyboard only, and fits a 390px viewpor
   await expect(trace.getByRole("button", { name: "1単位進む" })).toBeInViewport();
 });
 
-// 詳細パネルの矩形が盤面のどれかのカードの矩形と重なるか。
-async function panelOverlapsACard(page: Page): Promise<boolean> {
+// 詳細パネルの矩形が、盤面のカードか処理の一覧の行の矩形と重なるか。
+async function panelOverlapsContent(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const panel = document.querySelector("[data-trace-detail]");
     if (panel === null) {
       return false;
     }
     const a = panel.getBoundingClientRect();
-    return [...document.querySelectorAll("[data-trace-unit]")].some((element) => {
+    const targets = document.querySelectorAll('[data-trace-unit], [aria-label="処理の一覧"] li');
+    return [...targets].some((element) => {
       const b = element.getBoundingClientRect();
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
     });
@@ -200,11 +201,11 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   };
   await pinByCard();
 
-  // パネルはどのカードにも重ならない（広い画面では盤面の右隣）
+  // パネルはカードにも処理の一覧にも重ならない（広い画面では右の列の先頭）
   await page.mouse.move(0, 0);
   await card.hover();
   await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
-  expect(await panelOverlapsACard(page)).toBe(false);
+  expect(await panelOverlapsContent(page)).toBe(false);
   // 表示された内容へポインタを移しても同じプレビューを読める（WCAG 1.4.13）
   await panel.locator("header").hover({ position: { x: 20, y: 20 } });
   await page.waitForTimeout(300);
@@ -215,6 +216,17 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   await page.mouse.move(0, 0);
   await expect(panel).toBeHidden();
 
+  // 固定したまま処理の一覧を読み、行を選べる
+  await card.click();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  expect(await panelOverlapsContent(page)).toBe(false);
+  const steps = trace.getByRole("list", { name: "処理の一覧" });
+  await steps.getByRole("button").nth(1).click();
+  await expect(position).toContainText("処理 2 /");
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await card.click();
+  await expect(panel).toBeHidden();
+
   // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);
@@ -223,7 +235,31 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   await expect(panel).toBeVisible();
   await expect(panel).toBeInViewport();
   // 狭い画面では盤面の下に出て、どのカードにも重ならない
-  expect(await panelOverlapsACard(page)).toBe(false);
+  expect(await panelOverlapsContent(page)).toBe(false);
+  await button.click();
+  await expect(panel).toBeHidden();
+
+  // カードから盤面の下のパネルまで、空き枠を通ってゆっくり移る間もプレビューを保つ
+  const ally = trace.locator('[data-trace-unit="ally:1"]');
+  await page.mouse.move(0, 0);
+  // 上部に残る再生コントロールの下にカードを出し、パネルの上端まで同じ画面に収める
+  await ally.evaluate((element) => {
+    window.scrollBy(0, element.getBoundingClientRect().top - 280);
+  });
+  const from = (await ally.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+  const to = (await panel.boundingBox())!;
+  const startX = from.x + from.width / 2;
+  const startY = from.y + from.height / 2;
+  const endY = to.y + 20;
+  for (let step = 1; step <= 20; step += 1) {
+    await page.mouse.move(startX, startY + ((endY - startY) * step) / 20);
+    await page.waitForTimeout(30);
+  }
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+  await page.waitForTimeout(500);
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
   const hasNoPageHorizontalScroll = await page.evaluate(() => {
     const root = document.documentElement;
     return root.scrollWidth <= root.clientWidth + 1;

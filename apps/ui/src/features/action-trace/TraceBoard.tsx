@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { TraceArrows } from "./TraceArrows.js";
 import type {
   TraceArrowKind,
@@ -23,10 +33,20 @@ export interface TraceBoardProps {
    * （再実行中も盤面はunmountされないため。UI-CMP-048）。
    */
   readonly resetKey?: unknown;
+  /**
+   * 詳細パネルを描く差し込み口（右の列の先頭。1列の幅では盤面の下）。パネルをカードや処理の
+   * 一覧に重ねず、通常の要素として置くため。渡されなければ盤面の中に描く。
+   */
+  readonly detailSlot?: HTMLElement | null;
 }
 
-/** ポインタがカードからパネルへ移る間、またはカードの間を横切る間に閉じ・切り替えを待つ時間。 */
+/** ポインタがカードの間を横切る間に、切り替えを待つ時間。 */
 const POINTER_GRACE_MS = 150;
+/**
+ * ポインタが盤面・パネルを離れてから閉じるまでの時間。盤面とパネルの間（行動順など）を
+ * 通る間に閉じないようにする。
+ */
+const LEAVE_GRACE_MS = 400;
 
 /** 開いているユニットはIDだけを持ち、投影の結果を複製しない（UI-CMP-001・UI-CMP-048）。 */
 interface DetailState {
@@ -102,11 +122,15 @@ function SideRows({
   );
 }
 
+function withSlot(slot: HTMLElement | null | undefined, element: ReactElement): ReactNode {
+  return slot !== undefined && slot !== null ? createPortal(element, slot) : element;
+}
+
 function optionalControl(control: UnitTraceCardDetailControl | undefined) {
   return control !== undefined ? { detailControl: control } : {};
 }
 
-export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
+export function TraceBoard({ view, timeLabel, resetKey, detailSlot }: TraceBoardProps) {
   // 子のlayout effectは親のref付与より先に走るため、refではなくstateで要素を渡す
   const [board, setBoard] = useState<HTMLDivElement | null>(null);
   const panelId = `${useId()}-unit-detail`;
@@ -122,12 +146,15 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
     }
   }, []);
   useEffect(() => clearTimer, [clearTimer]);
-  const later = (update: (state: DetailState) => DetailState) => {
+  const later = (update: (state: DetailState) => DetailState, delay = POINTER_GRACE_MS) => {
     clearTimer();
     timer.current = setTimeout(() => {
       timer.current = undefined;
       setDetailState(update);
-    }, POINTER_GRACE_MS);
+    }, delay);
+  };
+  const closeHoverLater = () => {
+    later((state) => without(state, "hovered"), LEAVE_GRACE_MS);
   };
 
   const present = (id: string | undefined) =>
@@ -211,8 +238,9 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
         }
       },
       onPointerLeave: () => {
-        // 横切ったカードで切り替えが取り消されても、どのカード・パネルにも入らなければ閉じる
-        later((state) => without(state, "hovered"));
+        // 横切っただけのカードへの切り替えを取り消す。ポインタが盤面の上（空き枠・境界線）に
+        // ある間はプレビューを保ち、パネルへ向かう途中で閉じない。閉じるのは盤面を離れたとき
+        clearTimer();
       },
     };
   };
@@ -228,7 +256,14 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
   return (
     // Escだけを受ける。操作要素とパネルの共通の親で受けないと開いた直後のEscが届かない
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
-    <div ref={setBoard} className={styles.board} data-trace-board="" onKeyDown={onBoardKeyDown}>
+    <div
+      ref={setBoard}
+      className={styles.board}
+      data-trace-board=""
+      onKeyDown={onBoardKeyDown}
+      onPointerEnter={clearTimer}
+      onPointerLeave={closeHoverLater}
+    >
       <SideRows side="ENEMY" rows={["REAR", "FRONT"]} units={view.units} controlOf={controlOf} />
       <div className={styles.frontline} aria-hidden="true">
         FRONT LINE
@@ -244,22 +279,25 @@ export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
         </ul>
       ) : null}
       <TraceArrows board={board} arrows={view.arrows} layoutKey={layoutKey} />
-      {shown !== undefined ? (
-        <TraceUnitDetail
-          id={panelId}
-          detail={shown}
-          {...(timeLabel !== undefined ? { timeLabel } : {})}
-          pinned={current.pinned === shownId}
-          onClose={close}
-          onPointerEnter={() => {
-            clearTimer();
-            setDetailState((state) => ({ ...state, hovered: shown.battleUnitId }));
-          }}
-          onPointerLeave={() => {
-            later((state) => without(state, "hovered"));
-          }}
-        />
-      ) : null}
+      {shown !== undefined
+        ? // 差し込み口へはportalで描く。React上は盤面の子のままなので、パネルの中のEscも
+          // 盤面のkeydownへ届く
+          withSlot(
+            detailSlot,
+            <TraceUnitDetail
+              id={panelId}
+              detail={shown}
+              {...(timeLabel !== undefined ? { timeLabel } : {})}
+              pinned={current.pinned === shownId}
+              onClose={close}
+              onPointerEnter={() => {
+                clearTimer();
+                setDetailState((state) => ({ ...state, hovered: shown.battleUnitId }));
+              }}
+              onPointerLeave={closeHoverLater}
+            />,
+          )
+        : null}
     </div>
   );
 }

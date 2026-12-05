@@ -354,6 +354,25 @@ describe("TraceBoard unit detail", () => {
     expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
   });
 
+  it("keeps the preview while the pointer stays on the board outside the cards, and closes it after leaving the board", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<TraceBoard view={DETAIL_VIEW} />);
+    const group = screen.getByRole("group", { name: /^味方A/ });
+    await user.hover(group);
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    // カードを離れて空き枠の上を通る間（パネルへ向かう途中）は閉じない
+    const emptyCell = container.querySelector(
+      "[data-trace-board] [aria-hidden='true'][class*='empty']",
+    )!;
+    await user.hover(emptyCell);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    // 盤面からもパネルからも離れたら閉じる
+    await user.unhover(container.querySelector("[data-trace-board]")!);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
+    expect(openPanel()).toBeNull();
+  });
+
   it("keeps the preview open while the pointer moves onto it, and switches directly to another card by hover", async () => {
     const user = userEvent.setup();
     render(<TraceBoard view={DETAIL_VIEW} />);
@@ -383,27 +402,40 @@ describe("TraceBoard unit detail", () => {
     await user.unhover(first);
     await user.hover(second);
     await user.unhover(second);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 600)));
     expect(openPanel()).toBeNull();
   });
 
-  it("UI-CT-211: パネルがカードを覆わない置き場所のclassを持って盤面の子として描かれ、陣営の半分をinertにせず、style属性を持つ要素が無い", async () => {
+  it("UI-CT-211: 差し込み口を渡すとパネルがその中に通常の要素として描かれ（盤面の子でない）、列・陣営で置き場所を変えず、Escはパネルの中からも効き、style属性を持つ要素が無い", async () => {
     const user = userEvent.setup();
-    const { container } = render(<TraceBoard view={DETAIL_VIEW} />);
-    const board = container.querySelector("[data-trace-board]")!;
+    // 右の列の先頭の差し込み口（ActionTraceSectionが用意する）を模す
+    const slot = document.createElement("div");
+    document.body.append(slot);
+    try {
+      const { container } = render(<TraceBoard view={DETAIL_VIEW} detailSlot={slot} />);
+      const board = container.querySelector("[data-trace-board]")!;
 
-    for (const name of ["味方A", "ally:2", "敵C"]) {
-      await user.click(detailButton(name));
-      const panel = screen.getByRole("dialog");
-      expect(panel.parentElement).toBe(board);
-      // 広い画面では盤面の右隣、狭い画面では盤面の下（置き場所は画面幅だけで決まり、列・陣営に依らない）
-      expect(panel.className).toMatch(/panel/);
-      expect(panel.className).not.toMatch(/over(Enemy|Ally)|place(Left|Right)/);
-      for (const half of ["敵の盤面", "味方の盤面"]) {
-        expect(screen.getByRole("region", { name: half })).not.toHaveAttribute("inert");
+      for (const name of ["味方A", "ally:2", "敵C"]) {
+        await user.click(detailButton(name));
+        const panel = screen.getByRole("dialog");
+        expect(panel.parentElement).toBe(slot);
+        expect(board).not.toContainElement(panel);
+        expect(panel.className).not.toMatch(/over(Enemy|Ally)|place(Left|Right)/);
+        expect(container.querySelectorAll("[style]")).toHaveLength(0);
+        expect(slot.querySelectorAll("[style]")).toHaveLength(0);
+        await user.click(detailButton(name));
       }
-      expect(container.querySelectorAll("[style]")).toHaveLength(0);
-      await user.click(detailButton(name));
+
+      // パネルの中にフォーカスがあってもEscで閉じ、操作要素へ戻る
+      await user.click(detailButton("味方A"));
+      await user.click(
+        within(screen.getByRole("dialog")).getByRole("region", { name: "詳細の内容" }),
+      );
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(detailButton("味方A")).toHaveFocus();
+    } finally {
+      slot.remove();
     }
   });
 });

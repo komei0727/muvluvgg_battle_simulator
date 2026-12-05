@@ -12,9 +12,8 @@ import styles from "./TraceUnitDetail.module.css";
 
 // 01_UI要求・画面設計.md §8.10「ユニットの詳細」/ 04_コンポーネント・状態管理設計.md §3
 // 「TraceUnitDetail」。値は`projectTraceUnitDetail`が作り終えたものを読むだけで、部品が
-// 持つのは数値の書式（桁区切り・パーセント・符号）だけである。どのカードにも重ならない場所
-// （広い画面では盤面の右隣、狭い画面では盤面の下）にclassで置き、座標を計算しない
-// （CSPの`style-src 'self'`）。
+// 持つのは数値の書式（桁区切り・パーセント・符号）だけである。置き場所は親が渡す
+// 差し込み口（右の列の先頭）で決まり、部品は座標を計算しない（CSPの`style-src 'self'`）。
 
 export interface TraceUnitDetailProps {
   readonly id: string;
@@ -222,7 +221,7 @@ export function TraceUnitDetail({
   const position = `${SIDE_LABEL[detail.side]} ${ROW_LABEL[detail.row]}${(detail.column + 1).toString()}`;
   const unknown = detail.stats.some((stat) => stat.breakdownUnknown);
   const panel = useRef<HTMLDivElement>(null);
-  // 盤面の下・右隣は画面の外にあり得るため、固定したら見える所まで送る。
+  // 右の列の先頭・盤面の直後は画面の外にあり得るため、固定したら見える所まで送る。
   // ホバーで開いただけではページを動かさない
   useEffect(() => {
     if (pinned) {

@@ -1,14 +1,9 @@
-/* どのカードにも重ならない場所に置く。カードを覆うと、パネルの内容へポインタを移すこと
-   （WCAG 1.4.13）と、覆われたカードへ直接ホバーすることが両立しない。
-   - 盤面と処理の一覧が横に並ぶ幅（ActionTraceSection.module.css の .main と同じ境目）では、
-     盤面の右隣（処理の一覧の上）に重ね、上端を盤面に揃えて高さを盤面までとする。
-   - 1列になる幅では、盤面の下に通常の要素として出す。
-   座標は計算しない（CSPの style-src 'self'）。矢印のSVG（z-index: 2）より手前に重ねる。 */
+/* 右の列の先頭（1列の幅では盤面の下）の差し込み口に通常の要素として置き、何にも重ねない。
+   重ねると、カード・処理の一覧のどちらかを遮る（内容へポインタを移すことと遮られた要素の
+   操作が両立しない）。座標は計算しない（CSPの style-src 'self'）。 */
 .panel {
   --side: var(--color-text-muted);
 
-  position: relative;
-  z-index: 3;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -17,19 +12,7 @@
   border-top: 3px solid var(--side);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   font-size: 12px;
-}
-
-@media (width > 1100px) {
-  .panel {
-    position: absolute;
-    top: 0;
-    /* 盤面の右端から、盤面のカードの内側の余白・枠線・2列の間隔を越えた処理の一覧の左端 */
-    left: calc(100% + 2 * var(--space-3) + 1px);
-    width: 360px;
-    max-height: 100%;
-  }
 }
 
 .ally {
