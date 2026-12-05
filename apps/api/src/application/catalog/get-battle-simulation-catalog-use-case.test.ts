@@ -113,6 +113,26 @@ function damageModAction(id: string, damageType: string | null): EffectActionDef
   );
 }
 
+function resourceCapacityAction(
+  id: string,
+  resource: string,
+  operation: string,
+): EffectActionDefinition {
+  return createEffectActionDefinition(
+    {
+      effectActionDefinitionId: id,
+      kind: "MODIFY_RESOURCE_CAPACITY",
+      payload: {
+        resource,
+        operation,
+        formula: { kind: "CONSTANT", value: 1 },
+        duration: BUFF_DURATION,
+      },
+    },
+    "effectAction",
+  );
+}
+
 function statusAction(id: string): EffectActionDefinition {
   return createEffectActionDefinition(
     {
@@ -458,6 +478,33 @@ describe("GetBattleSimulationCatalogUseCase", () => {
         constantMagnitude: 0.05,
       },
       { effectActionDefinitionId: "ACT_STATUS", kind: "APPLY_STATUS", status: "STUN" },
+    ]);
+  });
+
+  it("UT-CATALOG-LABEL-014 (10_API設計.md「CatalogEffectSummaryResponse」, R-ACTN-03): projects resource and operation for MODIFY_RESOURCE_CAPACITY so a client can tell a maximum HP SET from a maximum AP ADD", () => {
+    const effects = [
+      resourceCapacityAction("ACT_HP_SET", "HP", "SET"),
+      resourceCapacityAction("ACT_AP_ADD", "AP", "ADD"),
+    ];
+    const useCase = new GetBattleSimulationCatalogUseCase({
+      battleCatalogDirectory: new FakeBattleCatalogDirectory(
+        snapshotOf({ effectActions: toMap(effects, (e) => e.effectActionDefinitionId) }),
+      ),
+    });
+
+    expect(useCase.execute().effects).toEqual([
+      {
+        effectActionDefinitionId: "ACT_AP_ADD",
+        kind: "MODIFY_RESOURCE_CAPACITY",
+        resource: "AP",
+        operation: "ADD",
+      },
+      {
+        effectActionDefinitionId: "ACT_HP_SET",
+        kind: "MODIFY_RESOURCE_CAPACITY",
+        resource: "HP",
+        operation: "SET",
+      },
     ]);
   });
 

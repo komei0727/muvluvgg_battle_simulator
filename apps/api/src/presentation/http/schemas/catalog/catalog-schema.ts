@@ -112,6 +112,9 @@ const catalogEffectSummaryResponseSchema = {
     direction: { type: "string" },
     damageType: { type: "string" },
     status: { type: "string" },
+    // `MODIFY_RESOURCE_CAPACITY`だけが持つ。
+    resource: { type: "string" },
+    operation: { type: "string" },
     // `formula`が`CONSTANT`のときだけ現れる。`EffectApplied.magnitude`と同じ尺度。
     constantMagnitude: { type: "number" },
   },

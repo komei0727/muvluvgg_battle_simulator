@@ -35,6 +35,21 @@ export type CombatStatContribution =
   | { readonly effectActionDefinitionId: string; readonly amount: number }
   | { readonly reason: string; readonly amount: number };
 
+/**
+ * 効果インスタンス単位の内訳の1件（03_API・データ連携設計.md §12.5「採用の切り替え」）。
+ * 効果に帰属しない変化はブレイク強化（R-TEX-04）か、それ以外（`OTHER`）に分ける。
+ */
+export type CombatStatInstanceContribution =
+  | {
+      readonly kind: "EFFECT";
+      readonly effectInstanceId: string;
+      /** 付与・失効・解除のイベントから引いた定義ID。引けなければ持たない。 */
+      readonly effectActionDefinitionId?: string;
+      readonly amount: number;
+    }
+  | { readonly kind: "BREAK_ENHANCEMENT"; readonly amount: number }
+  | { readonly kind: "OTHER"; readonly reason?: string; readonly amount: number };
+
 export interface CombatStatTimeline {
   /**
    * `sequence`**より前**の変化だけを畳んだ実効値。順位セレクタは対象の決定を付与より前に
@@ -55,6 +70,16 @@ export interface CombatStatTimeline {
     field: CombatStatField,
     sequence: number,
   ): readonly CombatStatContribution[];
+  /**
+   * `contributionsBefore`の効果インスタンス単位版。重複なし効果の採用が切り替わると
+   * （`EFFECTIVE_EFFECT_CHANGED`）内訳を採用された側へ移すため、次点に増加分が残らない。
+   * 純増減が0のものは含めない。値を出せない時点では`undefined`。
+   */
+  instanceContributionsBefore(
+    battleUnitId: string,
+    field: CombatStatField,
+    sequence: number,
+  ): readonly CombatStatInstanceContribution[] | undefined;
 }
 
 const HP_MAXIMUM_FIELD: CombatStatField = "maximumHp";
@@ -62,12 +87,28 @@ const HP_MAXIMUM_FIELD: CombatStatField = "maximumHp";
 /** 浮動小数の丸め誤差（実応答に`27957.300000000003`のような値が出る）を跨いで比較する。 */
 const EPSILON = 1e-6;
 
+/** 効果インスタンス単位の帰属。`OTHER`は効果にもブレイク強化にも帰属しない変化。 */
+type InstanceAttribution =
+  | { readonly kind: "EFFECT"; readonly effectInstanceId: string }
+  | { readonly kind: "BREAK_ENHANCEMENT" }
+  | { readonly kind: "OTHER"; readonly reason?: string };
+
 interface AppliedChange {
   readonly sequence: number;
   readonly amount: number;
   readonly effectActionDefinitionId?: string;
   readonly reason?: string;
+  readonly attribution: InstanceAttribution;
 }
+
+/** `EFFECTIVE_EFFECT_CHANGED`による、ユニットの内訳の`from`から`to`への移し。 */
+interface EffectiveMove {
+  readonly sequence: number;
+  readonly from: string;
+  readonly to: string;
+}
+
+const BREAK_ENHANCEMENT_REASON = "BREAK_ENHANCEMENT";
 
 interface Series {
   readonly initialValue: number | undefined;
@@ -118,6 +159,69 @@ function resolveCausingEffect(
     }
     current = parent;
   }
+}
+
+function detailsOf(event: BattleLogEventResponse): Readonly<Record<string, unknown>> {
+  const details = event["details"];
+  return isRecord(details) ? details : {};
+}
+
+/**
+ * 03_API・データ連携設計.md §12.5「採用の切り替え」3: 祖先を遡り、最初に出会う効果の付与・
+ * 失効・解除のインスタンスへ帰属させる。ただし途中でそのインスタンスを`before`に持ち`after`を
+ * 持つ`EFFECTIVE_EFFECT_CHANGED`に出会っていれば、繰り上がった`after`へ帰属させる。
+ */
+function resolveCausingInstance(
+  event: BattleLogEventResponse,
+  eventBySequence: ReadonlyMap<number, BattleLogEventResponse>,
+): string | undefined {
+  const promotedTo = new Map<string, string>();
+  const visited = new Set<number>([numberOf(event["sequence"]) ?? 0]);
+  let current = event;
+  for (;;) {
+    const parentSequence = numberOf(current["parentSequence"]);
+    if (parentSequence === undefined || visited.has(parentSequence)) {
+      return undefined;
+    }
+    const parent = eventBySequence.get(parentSequence);
+    if (parent === undefined) {
+      return undefined;
+    }
+    visited.add(parentSequence);
+    const type = stringOf(parent["type"]);
+    const details = detailsOf(parent);
+    if (type === "EFFECTIVE_EFFECT_CHANGED") {
+      const before = stringOf(details["before"]);
+      const after = stringOf(details["after"]);
+      if (before !== undefined && after !== undefined && !promotedTo.has(before)) {
+        promotedTo.set(before, after);
+      }
+    } else if (type !== undefined && EFFECT_LIFECYCLE_TYPES.has(type)) {
+      const instanceId = stringOf(details["effectInstanceId"]);
+      return instanceId === undefined ? undefined : (promotedTo.get(instanceId) ?? instanceId);
+    }
+    current = parent;
+  }
+}
+
+function attributionOf(
+  causingEvent: BattleLogEventResponse | undefined,
+  eventBySequence: ReadonlyMap<number, BattleLogEventResponse>,
+): InstanceAttribution {
+  if (causingEvent === undefined) {
+    return { kind: "OTHER" };
+  }
+  const reason = stringOf(detailsOf(causingEvent)["reason"]);
+  // 継続ダメージによるブレイクなど、祖先に効果の付与・失効を持つブレイク強化も効果へ
+  // 帰属させない（03 §12.5「ブレイク強化」）。
+  if (reason === BREAK_ENHANCEMENT_REASON) {
+    return { kind: "BREAK_ENHANCEMENT" };
+  }
+  const effectInstanceId = resolveCausingInstance(causingEvent, eventBySequence);
+  if (effectInstanceId !== undefined) {
+    return { kind: "EFFECT", effectInstanceId };
+  }
+  return { kind: "OTHER", ...(reason !== undefined ? { reason } : {}) };
 }
 
 /** 1つの状態遷移が運ぶ、ユニット×フィールドごとの前後値。 */
@@ -229,11 +333,36 @@ export function buildCombatStatTimeline(response: BattleLogResponse): CombatStat
   const joinedAtSequence = new Map<string, number>();
 
   const eventBySequence = new Map<number, BattleLogEventResponse>();
+  // 効果インスタンスの定義ID（付与・失効・解除のイベントから）と、ユニットごとの採用の移し。
+  const definitionByInstance = new Map<string, string>();
+  const movesByUnit = new Map<string, EffectiveMove[]>();
   for (const event of response.events) {
     const sequence = numberOf(event["sequence"]);
     if (sequence !== undefined) {
       eventBySequence.set(sequence, event);
     }
+    const type = stringOf(event["type"]);
+    const details = detailsOf(event);
+    if (type !== undefined && EFFECT_LIFECYCLE_TYPES.has(type)) {
+      const instanceId = stringOf(details["effectInstanceId"]);
+      const definitionId = stringOf(details["effectActionDefinitionId"]);
+      if (instanceId !== undefined && definitionId !== undefined) {
+        definitionByInstance.set(instanceId, definitionId);
+      }
+    }
+    if (type === "EFFECTIVE_EFFECT_CHANGED" && sequence !== undefined) {
+      const battleUnitId = stringOf(details["battleUnitId"]);
+      const from = stringOf(details["before"]);
+      const to = stringOf(details["after"]);
+      if (battleUnitId !== undefined && from !== undefined && to !== undefined) {
+        const moves = movesByUnit.get(battleUnitId) ?? [];
+        moves.push({ sequence, from, to });
+        movesByUnit.set(battleUnitId, moves);
+      }
+    }
+  }
+  for (const moves of movesByUnit.values()) {
+    moves.sort((a, b) => a.sequence - b.sequence);
   }
 
   const sortedTransitions = [...response.stateTransitions].sort(
@@ -277,6 +406,7 @@ export function buildCombatStatTimeline(response: BattleLogResponse): CombatStat
         amount: entry.after - entry.before,
         ...(effectActionDefinitionId !== undefined ? { effectActionDefinitionId } : {}),
         ...(effectActionDefinitionId === undefined && reason !== undefined ? { reason } : {}),
+        attribution: attributionOf(causingEvent, eventBySequence),
       });
     }
   }
@@ -348,6 +478,83 @@ export function buildCombatStatTimeline(response: BattleLogResponse): CombatStat
               }
             : { reason: entry.label.reason ?? "-", amount: entry.total },
         );
+    },
+    instanceContributionsBefore(battleUnitId, field, sequence) {
+      const found = readableSeries(battleUnitId, field, sequence);
+      if (found === undefined) {
+        return undefined;
+      }
+      const effectTotals = new Map<string, number>();
+      let breakEnhancement = 0;
+      const otherTotals = new Map<string, { readonly reason?: string; total: number }>();
+      const moves = movesByUnit.get(battleUnitId) ?? [];
+      let moveIndex = 0;
+      // 移しは`sequence`順に、その時点までの内訳へ適用する。同じ再計算では移しが先に記録される。
+      const applyMovesBefore = (limit: number) => {
+        for (; moveIndex < moves.length; moveIndex += 1) {
+          const move = moves[moveIndex];
+          if (move === undefined || move.sequence >= limit) {
+            return;
+          }
+          const moved = effectTotals.get(move.from);
+          if (moved !== undefined) {
+            effectTotals.delete(move.from);
+            effectTotals.set(move.to, (effectTotals.get(move.to) ?? 0) + moved);
+          }
+        }
+      };
+      for (const change of found.changes) {
+        if (change.sequence >= sequence) {
+          break;
+        }
+        applyMovesBefore(change.sequence);
+        const attribution = change.attribution;
+        if (attribution.kind === "EFFECT") {
+          effectTotals.set(
+            attribution.effectInstanceId,
+            (effectTotals.get(attribution.effectInstanceId) ?? 0) + change.amount,
+          );
+        } else if (attribution.kind === "BREAK_ENHANCEMENT") {
+          breakEnhancement += change.amount;
+        } else {
+          const key = attribution.reason ?? "";
+          const existing = otherTotals.get(key);
+          if (existing === undefined) {
+            otherTotals.set(key, {
+              ...(attribution.reason !== undefined ? { reason: attribution.reason } : {}),
+              total: change.amount,
+            });
+          } else {
+            existing.total += change.amount;
+          }
+        }
+      }
+      applyMovesBefore(sequence);
+      const contributions: CombatStatInstanceContribution[] = [];
+      for (const [effectInstanceId, amount] of effectTotals) {
+        if (Math.abs(amount) > EPSILON) {
+          const effectActionDefinitionId = definitionByInstance.get(effectInstanceId);
+          contributions.push({
+            kind: "EFFECT",
+            effectInstanceId,
+            ...(effectActionDefinitionId !== undefined ? { effectActionDefinitionId } : {}),
+            amount,
+          });
+        }
+      }
+      if (Math.abs(breakEnhancement) > EPSILON) {
+        contributions.push({ kind: "BREAK_ENHANCEMENT", amount: breakEnhancement });
+      }
+      for (const other of otherTotals.values()) {
+        if (Math.abs(other.total) > EPSILON) {
+          contributions.push({
+            kind: "OTHER",
+            ...(other.reason !== undefined ? { reason: other.reason } : {}),
+            amount: other.total,
+          });
+        }
+      }
+      return contributions;
     },
   };
 }

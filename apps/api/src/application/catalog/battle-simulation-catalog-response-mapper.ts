@@ -59,6 +59,8 @@ export function toBattleSimulationCatalogResponseBody(
       ...(effect.direction === undefined ? {} : { direction: effect.direction }),
       ...(effect.damageType === undefined ? {} : { damageType: effect.damageType }),
       ...(effect.status === undefined ? {} : { status: effect.status }),
+      ...(effect.resource === undefined ? {} : { resource: effect.resource }),
+      ...(effect.operation === undefined ? {} : { operation: effect.operation }),
       ...(effect.constantMagnitude === undefined
         ? {}
         : { constantMagnitude: effect.constantMagnitude }),

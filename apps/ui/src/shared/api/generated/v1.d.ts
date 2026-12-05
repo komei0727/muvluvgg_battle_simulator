@@ -14680,6 +14680,8 @@ export interface paths {
                 direction?: string;
                 damageType?: string;
                 status?: string;
+                resource?: string;
+                operation?: string;
                 constantMagnitude?: number;
               }[];
             };

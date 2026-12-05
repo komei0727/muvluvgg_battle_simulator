@@ -48265,6 +48265,12 @@
                           "status": {
                             "type": "string"
                           },
+                          "resource": {
+                            "type": "string"
+                          },
+                          "operation": {
+                            "type": "string"
+                          },
                           "constantMagnitude": {
                             "type": "number"
                           }

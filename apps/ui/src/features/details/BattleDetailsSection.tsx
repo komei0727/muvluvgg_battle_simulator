@@ -29,6 +29,11 @@ export interface BattleDetailsSectionProps {
    * `unitRoster`由来を渡し、途中から出撃したユニットも全タブで名前を解決する（§8.9）。
    */
   readonly roster?: readonly RosterEntry[];
+  /**
+   * 戦術演習の画面からの応答。行動トレースのユニットの詳細でブレイク数を持つかを決める
+   * （03_API・データ連携設計.md §12.5「演習の識別」）。
+   */
+  readonly exercise?: boolean;
 }
 
 type DetailsTab =
@@ -72,6 +77,7 @@ export function BattleDetailsSection({
   catalog,
   logLevel,
   roster: suppliedRoster,
+  exercise = false,
 }: BattleDetailsSectionProps) {
   const [activeTab, setActiveTab] = useState<DetailsTab>("events");
   const [highlightedTransitionIndex, setHighlightedTransitionIndex] = useState<number | undefined>(
@@ -180,6 +186,8 @@ export function BattleDetailsSection({
             response={response}
             roster={roster}
             labeler={labeler}
+            {...(catalog?.effects !== undefined ? { effects: catalog.effects } : {})}
+            exercise={exercise}
             onJumpToTransition={jumpToTransition}
           />
         </div>

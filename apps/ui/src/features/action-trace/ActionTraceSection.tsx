@@ -2,7 +2,8 @@ import { useMemo, useReducer } from "react";
 import { createBattleStateReplay } from "../../entities/battle-state-replay.js";
 import type { BattleLogResponse, BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
-import type { EffectLabeler } from "../../lib/effect-display-label.js";
+import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-display-label.js";
+import { buildCombatStatTimeline } from "../effect-trace/combat-stat-timeline.js";
 import { projectActionSegments } from "./action-segment-projector.js";
 import { TraceActionOrder } from "./TraceActionOrder.js";
 import { TraceBoard } from "./TraceBoard.js";
@@ -19,6 +20,7 @@ import { selectFirstTransitionInRange, selectTraceRange } from "./trace-range.js
 import { segmentLabelOf } from "./trace-segment-label.js";
 import { projectTraceSteps } from "./trace-step-projector.js";
 import { TraceStepList } from "./TraceStepList.js";
+import { createTraceUnitDetailSource } from "./trace-unit-detail-projector.js";
 import { TraceTimeline, type TraceTimelineTick } from "./TraceTimeline.js";
 import { useTracePlayback } from "./use-trace-playback.js";
 import styles from "./ActionTraceSection.module.css";
@@ -33,6 +35,13 @@ export interface ActionTraceSectionProps {
   readonly roster: RosterIndex;
   /** スキル・効果の表示名の解決器（01_UI要求・画面設計.md §8.1「スキル・効果の表示名」）。 */
   readonly labeler?: EffectLabeler;
+  /** Catalog効果要約。ユニットの詳細で最大HPを固定する効果を見分ける（03 §12.5「内訳不明」）。 */
+  readonly effects?: readonly EffectLabelEffectSummary[];
+  /**
+   * 戦術演習の画面からの応答。ブレイク数を持つかはこれだけで決め、応答の中身から推定しない
+   * （03 §12.5「演習の識別」）。
+   */
+  readonly exercise?: boolean;
   readonly onJumpToTransition: (index: number) => void;
 }
 
@@ -40,6 +49,8 @@ function useTraceProjection(
   response: BattleLogResponse,
   roster: RosterIndex,
   labeler: EffectLabeler | undefined,
+  effects: readonly EffectLabelEffectSummary[] | undefined,
+  exercise: boolean,
 ) {
   return useMemo(() => {
     const segments = projectActionSegments(response.events, [...roster.values()]);
@@ -51,6 +62,12 @@ function useTraceProjection(
       response.stateTransitions,
       segments.map((segment) => segment.stateVersionBefore),
     );
+    // ステータスの系列は応答ごとに1回だけ作り、区間・ステップごとに作り直さない（UI-CMP-047）
+    const detailSource = createTraceUnitDetailSource(response, {
+      timeline: buildCombatStatTimeline(response),
+      ...(effects !== undefined ? { effects } : {}),
+      ...(exercise ? { exercise: replay } : {}),
+    });
     const index = createTraceIndex(
       segments,
       stepsBySegment.map((steps) => steps.length),
@@ -68,18 +85,20 @@ function useTraceProjection(
         containsDefeat: segment.containsDefeat,
       };
     });
-    return { segments, stepsBySegment, replay, index, ticks };
-  }, [response, roster, labeler]);
+    return { segments, stepsBySegment, replay, detailSource, index, ticks };
+  }, [response, roster, labeler, effects, exercise]);
 }
 
 export function ActionTraceSection({
   response,
   roster,
   labeler,
+  effects,
+  exercise = false,
   onJumpToTransition,
 }: ActionTraceSectionProps) {
-  const projection = useTraceProjection(response, roster, labeler);
-  const { segments, stepsBySegment, replay, index, ticks } = projection;
+  const projection = useTraceProjection(response, roster, labeler, effects, exercise);
+  const { segments, stepsBySegment, replay, detailSource, index, ticks } = projection;
   const [state, dispatch] = useReducer(traceCursorReducer, index, createInitialTraceCursor);
 
   // 再実行中、`BattleDetailsSection`はこのcomponentをunmountせず応答だけを差し替える。
@@ -103,10 +122,10 @@ export function ActionTraceSection({
   const segment = range.segment;
   const segmentSteps = stepsBySegment[cursor.segmentIndex] ?? [];
   // 状態を変えないイベントの版が最後の遷移を超えても落ちないよう、遷移のある範囲へ寄せる
-  const stateAt = (version: number) =>
-    replay.stateAt(Math.min(Math.max(0, version), replay.latestVersion));
-  const before = stateAt(range.beforeVersion);
-  const after = stateAt(range.afterVersion);
+  const clampVersion = (version: number) => Math.min(Math.max(0, version), replay.latestVersion);
+  const before = replay.stateAt(clampVersion(range.beforeVersion));
+  const afterVersion = clampVersion(range.afterVersion);
+  const after = replay.stateAt(afterVersion);
   const board = projectTraceBoard({
     before,
     after,
@@ -115,6 +134,7 @@ export function ActionTraceSection({
     roster,
     actionOrders: selectActionOrders(segments, segment.turnNumber),
     ...(labeler !== undefined ? { labeler } : {}),
+    detail: { source: detailSource, stateVersion: afterVersion },
   });
   const changes = projectTraceChanges(before, after, roster, labeler);
   const transitionIndex = selectFirstTransitionInRange(response.stateTransitions, range);

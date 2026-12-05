@@ -10,6 +10,11 @@ import { splitDisplayName } from "../../components/display-name.js";
 import type { BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler } from "../../lib/effect-display-label.js";
+import { chipSourcesOf, shieldTotal } from "./trace-chip-source.js";
+import {
+  projectTraceUnitDetail,
+  type TraceUnitDetailSource,
+} from "./trace-unit-detail-projector.js";
 import type { ActionSegment } from "./action-segment-projector.js";
 import type {
   TraceArrowKind,
@@ -17,7 +22,6 @@ import type {
   TraceBoardRow,
   TraceBoardSide,
   TraceBoardView,
-  TraceChipKind,
   TraceChipView,
   TraceDamageView,
   TraceGaugeView,
@@ -37,6 +41,14 @@ export interface TraceBoardInput {
   readonly actionOrders: ReadonlyMap<string, number>;
   /** 効果・チャージの印を表示名で表すための解決器。省略時は定義IDのまま出す。 */
   readonly labeler?: EffectLabeler;
+  /**
+   * ユニットの詳細の値の出所と範囲の後の版。渡したときだけ、盤面の各ユニットへ詳細を付ける
+   * （01_UI要求・画面設計.md §8.10「ユニットの詳細」）。
+   */
+  readonly detail?: {
+    readonly source: TraceUnitDetailSource;
+    readonly stateVersion: number;
+  };
 }
 
 type UnitRecord = Readonly<Record<string, unknown>>;
@@ -52,14 +64,6 @@ const TARGETING_KINDS = new Set<TraceStepKind>([
 
 /** 攻撃の矢印を引く処理の種類。 */
 const ATTACK_KINDS = new Set<TraceStepKind>(["TARGETS_SELECTED", "HIT", "SPECIAL_DAMAGE"]);
-
-const EFFECT_CATEGORIES = new Set<TraceChipKind>(["BUFF", "DEBUFF", "STATUS_ABNORMALITY"]);
-
-const DURATION_SUFFIX: Readonly<Record<string, string>> = {
-  TURN: "T",
-  ACTION: "行動",
-  SKILL_USE: "回",
-};
 
 function sideOf(unit: UnitRecord): TraceBoardSide | undefined {
   const side = unit["side"];
@@ -106,18 +110,6 @@ export function resourceOf(unit: UnitRecord | undefined, key: string): unknown {
   return isRecord(resources) ? resources[key] : undefined;
 }
 
-export function shieldTotal(unit: UnitRecord): number {
-  const shields = unit["shields"];
-  if (!isRecord(shields)) {
-    return 0;
-  }
-  return (
-    (numberOf(shields["physical"]) ?? 0) +
-    (numberOf(shields["energy"]) ?? 0) +
-    (numberOf(shields["untyped"]) ?? 0)
-  );
-}
-
 /** 総力戦では出撃中の編成番号。通常戦闘・戦術演習（`formations`を持たない）では`undefined`。 */
 function activeFormationOf(state: BattleStateResponse, side: TraceBoardSide): number | undefined {
   const formations = state["formations"];
@@ -132,112 +124,6 @@ function isOnBoard(state: BattleStateResponse, unit: UnitRecord, side: TraceBoar
   const active = activeFormationOf(state, side);
   const formationNumber = numberOf(unit["formationNumber"]);
   return active === undefined || formationNumber === undefined || formationNumber === active;
-}
-
-export interface ChipSource {
-  readonly key: string;
-  readonly label: string;
-  /** `label`を表示名にしたときの論理名（ツールチップ用）。 */
-  readonly logicalName?: string;
-  readonly kind: TraceChipKind;
-  readonly remaining?: string;
-  readonly ineffective: boolean;
-}
-
-function durationText(duration: unknown): string | undefined {
-  if (!isRecord(duration)) {
-    return undefined;
-  }
-  const unit = stringOf(duration["unit"]);
-  const remaining = numberOf(duration["remaining"]);
-  if (unit === undefined || remaining === undefined) {
-    return undefined;
-  }
-  return `${remaining.toString()}${DURATION_SUFFIX[unit] ?? unit}`;
-}
-
-/**
- * 効果の印の名前。表示名の解決器があれば01_UI要求・画面設計.md §8.6「効果の表示名」で表し、
- * 定義IDは`logicalName`へ回す。
- */
-function effectChipName(
-  effect: Readonly<Record<string, unknown>>,
-  effectInstanceId: string,
-  effectDefinitionId: string,
-  labeler: EffectLabeler | undefined,
-): Pick<ChipSource, "label" | "logicalName"> {
-  if (labeler === undefined) {
-    return { label: effectDefinitionId };
-  }
-  const sourceUnitId = stringOf(effect["sourceUnitId"]);
-  const sourceSide = stringOf(effect["sourceSide"]);
-  return {
-    label: labeler.instanceLabel(effectInstanceId, {
-      effectActionDefinitionId: effectDefinitionId,
-      ...(sourceUnitId !== undefined ? { originUnitId: sourceUnitId } : {}),
-      ...(sourceUnitId === undefined && sourceSide !== undefined ? { originSide: sourceSide } : {}),
-    }),
-    logicalName: effectDefinitionId,
-  };
-}
-
-export function chipSourcesOf(unit: UnitRecord, labeler?: EffectLabeler): readonly ChipSource[] {
-  const chips: ChipSource[] = [];
-  const effects = unit["effects"];
-  for (const effect of Array.isArray(effects) ? effects : []) {
-    if (!isRecord(effect)) {
-      continue;
-    }
-    const id = stringOf(effect["effectInstanceId"]);
-    const definitionId = stringOf(effect["effectDefinitionId"]);
-    if (id === undefined || definitionId === undefined) {
-      continue;
-    }
-    const category = stringOf(effect["category"]) as TraceChipKind | undefined;
-    const remaining = durationText(effect["duration"]);
-    chips.push({
-      key: `effect:${id}`,
-      ...effectChipName(effect, id, definitionId, labeler),
-      kind: category !== undefined && EFFECT_CATEGORIES.has(category) ? category : "OTHER",
-      ...(remaining !== undefined ? { remaining } : {}),
-      ineffective: effect["isEffective"] === false,
-    });
-  }
-  const markers = unit["markers"];
-  for (const marker of Array.isArray(markers) ? markers : []) {
-    if (!isRecord(marker)) {
-      continue;
-    }
-    const id = stringOf(marker["markerInstanceId"]);
-    const label = stringOf(marker["markerId"]);
-    if (id === undefined || label === undefined) {
-      continue;
-    }
-    const stackCount = numberOf(marker["stackCount"]);
-    chips.push({
-      key: `marker:${id}`,
-      label,
-      kind: "MARKER",
-      ...(stackCount !== undefined ? { remaining: `×${stackCount.toString()}` } : {}),
-      ineffective: false,
-    });
-  }
-  const charge = unit["charge"];
-  const chargeSkill = isRecord(charge) ? stringOf(charge["skillDefinitionId"]) : undefined;
-  if (chargeSkill !== undefined) {
-    chips.push({
-      key: "charge",
-      ...(labeler !== undefined
-        ? {
-            label: labeler.skillLabel(stringOf(unit["battleUnitId"]), chargeSkill),
-            logicalName: chargeSkill,
-          }
-        : { label: chargeSkill }),
-      kind: "CHARGE",
-      ineffective: false,
-    });
-  }
-  return chips;
 }
 
 /** 範囲の後の印（付いた・続いている）の後に、範囲の中で外れた印を並べる。 */
@@ -460,7 +346,7 @@ export function selectActionOrders(
 }
 
 export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
-  const { before, after, segment, steps, roster, actionOrders, labeler } = input;
+  const { before, after, segment, steps, roster, actionOrders, labeler, detail } = input;
   const beforeById = new Map<string, UnitRecord>(
     before.units.map((unit) => [unit.battleUnitId, unit]),
   );
@@ -497,6 +383,20 @@ export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
     const unitHeal = heals.get(id);
     const isActor = id === actor;
     const isActivator = activators.has(id);
+    const unitDetail =
+      detail === undefined
+        ? undefined
+        : projectTraceUnitDetail({
+            unit,
+            side,
+            column: position.column,
+            row: position.row,
+            displayName,
+            stateVersion: detail.stateVersion,
+            source: detail.source,
+            roster,
+            ...(labeler !== undefined ? { labeler } : {}),
+          });
     units.push({
       battleUnitId: id,
       side,
@@ -522,6 +422,7 @@ export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
         target: !isActor && !isActivator && targets.has(id),
       },
       defeated: unit.combatStatus === "DEFEATED",
+      ...(unitDetail !== undefined ? { detail: unitDetail } : {}),
     });
   }
   return { units, arrows: arrowsOf(steps, sides, activationSkillUses) };

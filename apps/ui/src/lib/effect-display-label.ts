@@ -22,6 +22,10 @@ export interface EffectLabelEffectSummary {
   readonly direction?: string;
   readonly damageType?: string;
   readonly status?: string;
+  /** `MODIFY_RESOURCE_CAPACITY`の対象リソース（`AP`／`PP`／`EX_GAUGE`／`HP`）。旧APIは持たない。 */
+  readonly resource?: string;
+  /** `MODIFY_RESOURCE_CAPACITY`の`ADD`／`SET`。旧APIは持たない。 */
+  readonly operation?: string;
   /** `formula`が`CONSTANT`のときだけ届く。`EffectApplied.magnitude`と同じ尺度。 */
   readonly constantMagnitude?: number;
 }

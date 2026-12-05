@@ -463,6 +463,7 @@ export function TacticalExerciseMode({
                 response={view.displayedSuccess.response}
                 logLevel={view.displayedSuccess.request.options.logLevel}
                 {...(catalog.status === "ready" ? { catalog: catalog.response } : {})}
+                exercise
               />
             </Panel>
           </>
