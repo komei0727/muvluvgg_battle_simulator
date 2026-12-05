@@ -1,4 +1,5 @@
 import { act, render, screen, within } from "@testing-library/react";
+import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import totalWarSuccessFixture from "../../test/fixtures/total-war-success.json";
 import { createBattleStateReplay } from "../../entities/battle-state-replay.js";
@@ -248,5 +249,147 @@ describe("TraceBoard with a replayed total war", () => {
     rerender(<TraceBoard view={viewAt(deployed.stateVersionAfter)} />);
     const group = screen.getByRole("group", { name: new RegExp(`^${name}`) });
     expect(within(group).getByText(newcomer!.battleUnitId)).toBeInTheDocument();
+  });
+});
+
+function withDetail(unit: TraceUnitCardView): TraceUnitCardView {
+  return {
+    ...unit,
+    detail: {
+      battleUnitId: unit.battleUnitId,
+      displayName: unit.displayName,
+      side: unit.side,
+      column: unit.column,
+      row: unit.row,
+      hp: { current: unit.hp.after, maximum: unit.hp.maximum },
+      shield: unit.shield.after,
+      stats: [],
+      effects: [],
+    },
+  };
+}
+
+const DETAIL_VIEW: TraceBoardView = {
+  units: [
+    withDetail(card("ally:1", "ALLY", 0, "FRONT")),
+    withDetail(card("ally:2", "ALLY", 2, "REAR")),
+    withDetail(card("enemy:1", "ENEMY", 1, "FRONT")),
+  ],
+  arrows: [],
+};
+
+function detailButton(name: string) {
+  return screen.getByRole("button", { name: `${name}の詳細` });
+}
+
+function openPanel() {
+  return screen.queryByRole("dialog");
+}
+
+describe("TraceBoard unit detail", () => {
+  it("UI-CT-209: フォーカス・ホバーで開き、クリック・Enterで固定、もう一度押す・閉じるボタン・Escで閉じてフォーカスが戻り、戻ったフォーカスと残ったポインタでは再び開かない", async () => {
+    const user = userEvent.setup();
+    render(<TraceBoard view={DETAIL_VIEW} />);
+    const button = detailButton("味方A");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(openPanel()).toBeNull();
+
+    // フォーカスで開き、操作要素がパネルを指す（敵の行が先に並ぶ）
+    await user.tab();
+    expect(screen.getByRole("dialog", { name: /敵C/ })).toBeInTheDocument();
+    await user.tab();
+    expect(button).toHaveFocus();
+    const panel = screen.getByRole("dialog", { name: /味方A/ });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).not.toHaveAttribute("aria-modal", "true");
+
+    // 開いた直後（フォーカスは操作要素）のEscで閉じ、フォーカスは操作要素に残って開かない
+    await user.keyboard("{Escape}");
+    expect(openPanel()).toBeNull();
+    expect(button).toHaveFocus();
+    // Esc → Tabで次のカードの詳細が開く
+    await user.tab();
+    expect(screen.getByRole("dialog", { name: /ally:2/ })).toBeInTheDocument();
+    await user.tab({ shift: true });
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+
+    // Enterで固定。フォーカスが離れても閉じない
+    await user.keyboard("{Enter}");
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    await user.tab();
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    // 固定中に別のカードへホバーしても切り替わらず、同時に開くのは1枚だけ
+    await user.hover(screen.getByRole("group", { name: /^ally:2/ }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    await user.unhover(screen.getByRole("group", { name: /^ally:2/ }));
+
+    // パネルの中へフォーカスを移してEscで閉じ、操作要素へ戻ったフォーカスでは開かない
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("region", { name: "詳細の内容" }),
+    );
+    expect(screen.getByRole("dialog")).toContainElement(document.activeElement as HTMLElement);
+    await user.keyboard("{Escape}");
+    expect(openPanel()).toBeNull();
+    expect(button).toHaveFocus();
+
+    // クリックで固定、閉じるボタンで閉じる。カードの上に残ったポインタでは開かない
+    await user.click(button);
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "閉じる" }));
+    expect(openPanel()).toBeNull();
+    expect(button).toHaveFocus();
+
+    // もう一度押すと閉じる
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    await user.click(button);
+    expect(openPanel()).toBeNull();
+    expect(button).toHaveAttribute("aria-pressed", "false");
+
+    // 新たにカードへ入れば通常どおり開く
+    await user.unhover(screen.getByRole("group", { name: /^味方A/ }));
+    await user.hover(screen.getByRole("group", { name: /^味方A/ }));
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+  });
+
+  it("keeps the panel open while the pointer moves from the card to the panel, and closes it after leaving both", async () => {
+    const user = userEvent.setup();
+    render(<TraceBoard view={DETAIL_VIEW} />);
+    const group = screen.getByRole("group", { name: /^味方A/ });
+    await user.hover(group);
+    const panel = screen.getByRole("dialog", { name: /味方A/ });
+    await user.unhover(group);
+    await user.hover(panel);
+    // ポインタの猶予（150ms）を過ぎても、パネルの上にあれば閉じない
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(screen.getByRole("dialog", { name: /味方A/ })).toBeInTheDocument();
+    await user.unhover(panel);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(openPanel()).toBeNull();
+  });
+
+  it("UI-CT-211: 左・中央の列のカードのパネルが右側、右の列のカードのパネルが左側のclassを持ち、盤面の子として描かれ、style属性を持つ要素が無い", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<TraceBoard view={DETAIL_VIEW} />);
+    const board = container.querySelector("[data-trace-board]")!;
+
+    await user.click(detailButton("味方A"));
+    let panel = screen.getByRole("dialog");
+    expect(panel.parentElement).toBe(board);
+    expect(panel.className).toMatch(/placeRight/);
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
+    await user.click(detailButton("味方A"));
+
+    await user.click(detailButton("敵C"));
+    panel = screen.getByRole("dialog");
+    expect(panel.className).toMatch(/placeRight/);
+    await user.click(detailButton("敵C"));
+
+    await user.click(detailButton("ally:2"));
+    panel = screen.getByRole("dialog");
+    expect(panel.className).toMatch(/placeLeft/);
+    expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
 });

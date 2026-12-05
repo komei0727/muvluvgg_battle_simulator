@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createActionTraceResponse, TRACE_ROSTER } from "../../test/action-trace-response.js";
 import { buildRosterIndex } from "../details/event-presentation.js";
 import { ActionTraceSection } from "./ActionTraceSection.js";
+import type { TraceBoardView, TraceUnitCardView } from "./trace-board-view.js";
+import { TraceBoard } from "./TraceBoard.js";
 import { createEffectLabeler } from "../../lib/effect-display-label.js";
 
 const ROSTER = buildRosterIndex(TRACE_ROSTER);
@@ -382,6 +384,79 @@ describe("ActionTraceSection", () => {
       "title",
       "SKL_ENEMY_PS",
     );
+  });
+
+  it("UI-CT-210: 固定中に時点を移すとパネルの値がその時点へ切り替わり、←→・Home／Endの移動が効く。再実行で応答が変わると閉じ、盤面に居なくなったユニットのパネルは閉じる", async () => {
+    const user = userEvent.setup();
+    const onJump = vi.fn();
+    const { rerender, unmount } = renderSection(createActionTraceResponse("battle-1"), onJump);
+    await goToSegment(user, 1);
+    await user.click(screen.getByRole("button", { name: "敵Cの詳細" }));
+    const panel = () => screen.getByRole("dialog", { name: /敵C/ });
+    expect(within(panel()).getByText("HP 5,000 / 5,000")).toBeInTheDocument();
+    expect(within(panel()).getByText(/行動2の後/)).toBeInTheDocument();
+
+    // 操作要素にフォーカスがあっても←→で移り、開いたパネルが新しい時点の値へ切り替わる
+    await user.keyboard("{ArrowRight}");
+    expect(position()).toMatch(/行動 3 \/ 8/);
+    expect(within(panel()).getByText("HP 3,500 / 5,000")).toBeInTheDocument();
+    expect(within(panel()).getByText(/行動3の後/)).toBeInTheDocument();
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(position()).toMatch(/行動 1 \/ 8/);
+    expect(within(panel()).getByText("HP 5,000 / 5,000")).toBeInTheDocument();
+    await user.keyboard("{End}");
+    expect(position()).toMatch(/行動 8 \/ 8/);
+    await user.keyboard("{Home}");
+    expect(position()).toMatch(/行動 1 \/ 8/);
+    expect(panel()).toBeInTheDocument();
+
+    rerender(
+      <ActionTraceSection
+        response={createActionTraceResponse("battle-2")}
+        roster={ROSTER}
+        onJumpToTransition={onJump}
+      />,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "敵Cの詳細" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    unmount();
+
+    // 固定したユニットが盤面に居なくなると閉じ、戻ってきても開き直さない
+    const unit = (id: string, column: number): TraceUnitCardView => ({
+      battleUnitId: id,
+      side: "ALLY",
+      column,
+      row: "FRONT",
+      displayName: id,
+      name: id,
+      hp: { before: 100, after: 100, maximum: 100 },
+      shield: { before: 0, after: 0 },
+      chips: [],
+      roles: { actor: false, activator: false, target: false },
+      defeated: false,
+      detail: {
+        battleUnitId: id,
+        displayName: id,
+        side: "ALLY",
+        column,
+        row: "FRONT",
+        hp: { current: 100, maximum: 100 },
+        shield: 0,
+        stats: [],
+        effects: [],
+      },
+    });
+    const both: TraceBoardView = { units: [unit("U1", 0), unit("U2", 1)], arrows: [] };
+    const board = render(<TraceBoard view={both} />);
+    await user.click(screen.getByRole("button", { name: "U1の詳細" }));
+    expect(screen.getByRole("dialog", { name: /U1/ })).toBeInTheDocument();
+    board.rerender(<TraceBoard view={{ units: [unit("U2", 1)], arrows: [] }} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    board.rerender(<TraceBoard view={both} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("shows a notice instead of the trace when the log has no events", () => {

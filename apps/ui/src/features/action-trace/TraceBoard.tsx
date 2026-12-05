@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { TraceArrows } from "./TraceArrows.js";
 import type {
   TraceArrowKind,
@@ -7,7 +7,8 @@ import type {
   TraceBoardView,
   TraceUnitCardView,
 } from "./trace-board-view.js";
-import { UnitTraceCard } from "./UnitTraceCard.js";
+import { TraceUnitDetail } from "./TraceUnitDetail.js";
+import { UnitTraceCard, type UnitTraceCardDetailControl } from "./UnitTraceCard.js";
 import styles from "./TraceBoard.module.css";
 
 // 01_UI要求・画面設計.md §8.10「盤面」。敵を上・味方を下に置き、前衛どうしが向き合うよう
@@ -15,6 +16,37 @@ import styles from "./TraceBoard.module.css";
 
 export interface TraceBoardProps {
   readonly view: TraceBoardView;
+  /** 詳細パネルのヘッダーに出す時点の表記（例: T3・行動5の後）。 */
+  readonly timeLabel?: string;
+  /**
+   * 応答が変わると別の値になる鍵。変わったら詳細パネルを閉じた状態へ戻す
+   * （再実行中も盤面はunmountされないため。UI-CMP-048）。
+   */
+  readonly resetKey?: unknown;
+}
+
+/** ポインタがカードからパネルへ移る間、またはカードの間を横切る間に閉じ・切り替えを待つ時間。 */
+const POINTER_GRACE_MS = 150;
+
+/** 開いているユニットはIDだけを持ち、投影の結果を複製しない（UI-CMP-001・UI-CMP-048）。 */
+interface DetailState {
+  readonly resetKey: unknown;
+  readonly pinned?: string;
+  readonly hovered?: string;
+  readonly focused?: string;
+}
+
+function without<K extends "pinned" | "hovered" | "focused">(
+  state: DetailState,
+  key: K,
+  id?: string,
+): DetailState {
+  if (state[key] === undefined || (id !== undefined && state[key] !== id)) {
+    return state;
+  }
+  const next: { -readonly [P in keyof DetailState]: DetailState[P] } = { ...state };
+  delete next[key];
+  return next;
 }
 
 const COLUMNS = [0, 1, 2] as const;
@@ -30,10 +62,12 @@ function SideRows({
   side,
   rows,
   units,
+  controlOf,
 }: {
   readonly side: TraceBoardSide;
   readonly rows: readonly TraceBoardRow[];
   readonly units: readonly TraceUnitCardView[];
+  readonly controlOf: (unit: TraceUnitCardView) => UnitTraceCardDetailControl | undefined;
 }) {
   return (
     <section className={styles.side} aria-label={`${SIDE_LABEL[side]}の盤面`}>
@@ -54,7 +88,7 @@ function SideRows({
               return (
                 <div key={column} className={styles.cell} role="cell">
                   {unit !== undefined ? (
-                    <UnitTraceCard card={unit} />
+                    <UnitTraceCard card={unit} {...optionalControl(controlOf(unit))} />
                   ) : (
                     <div className={styles.empty} aria-hidden="true" />
                   )}
@@ -68,9 +102,119 @@ function SideRows({
   );
 }
 
-export function TraceBoard({ view }: TraceBoardProps) {
+function optionalControl(control: UnitTraceCardDetailControl | undefined) {
+  return control !== undefined ? { detailControl: control } : {};
+}
+
+export function TraceBoard({ view, timeLabel, resetKey }: TraceBoardProps) {
   // 子のlayout effectは親のref付与より先に走るため、refではなくstateで要素を渡す
   const [board, setBoard] = useState<HTMLDivElement | null>(null);
+  const panelId = `${useId()}-unit-detail`;
+  const [detailState, setDetailState] = useState<DetailState>({ resetKey });
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // 閉じた後に操作要素へフォーカスを戻す間だけ立てる。このフォーカスでは開かない
+  const restoringFocus = useRef(false);
+
+  const clearTimer = useCallback(() => {
+    if (timer.current !== undefined) {
+      clearTimeout(timer.current);
+      timer.current = undefined;
+    }
+  }, []);
+  useEffect(() => clearTimer, [clearTimer]);
+  const later = (update: (state: DetailState) => DetailState) => {
+    clearTimer();
+    timer.current = setTimeout(() => {
+      timer.current = undefined;
+      setDetailState(update);
+    }, POINTER_GRACE_MS);
+  };
+
+  const present = (id: string | undefined) =>
+    id !== undefined && view.units.some((unit) => unit.battleUnitId === id && unit.detail);
+  // 応答が変わったら閉じた状態へ、固定したユニットが盤面に居なくなったら閉じる
+  // （描画中に調整し、閉じたパネルを1フレームも残さない）
+  let current = detailState;
+  if (current.resetKey !== resetKey) {
+    current = { resetKey };
+  } else if (current.pinned !== undefined && !present(current.pinned)) {
+    current = { resetKey };
+  }
+  if (current !== detailState) {
+    clearTimer();
+    setDetailState(current);
+  }
+  const shownId = [current.pinned, current.hovered, current.focused].find(present);
+  const shown = view.units.find((unit) => unit.battleUnitId === shownId)?.detail;
+
+  const close = () => {
+    clearTimer();
+    setDetailState({ resetKey });
+    const button =
+      shownId !== undefined
+        ? [...(board?.querySelectorAll<HTMLButtonElement>("[data-trace-detail-for]") ?? [])].find(
+            (element) => element.dataset["traceDetailFor"] === shownId,
+          )
+        : undefined;
+    if (button !== undefined && document.activeElement !== button) {
+      restoringFocus.current = true;
+      try {
+        button.focus();
+      } finally {
+        restoringFocus.current = false;
+      }
+    }
+  };
+
+  const onBoardKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // 開いた直後はフォーカスがカードの操作要素に残り、パネルは別の枝にあるため盤面で受ける
+    if (event.key !== "Escape" || shown === undefined || event.defaultPrevented) {
+      return;
+    }
+    event.preventDefault();
+    close();
+  };
+
+  const controlOf = (unit: TraceUnitCardView): UnitTraceCardDetailControl | undefined => {
+    if (unit.detail === undefined) {
+      return undefined;
+    }
+    const id = unit.battleUnitId;
+    return {
+      panelId,
+      expanded: shownId === id,
+      pinned: current.pinned === id,
+      onToggle: () => {
+        if (current.pinned === id) {
+          close();
+        } else {
+          clearTimer();
+          setDetailState((state) => ({ ...state, pinned: id }));
+        }
+      },
+      onFocus: () => {
+        if (restoringFocus.current) {
+          return;
+        }
+        setDetailState((state) => ({ ...state, focused: id }));
+      },
+      onBlur: () => {
+        setDetailState((state) => without(state, "focused", id));
+      },
+      onPointerEnter: () => {
+        if (shownId === undefined || shownId === id) {
+          clearTimer();
+          setDetailState((state) => ({ ...state, hovered: id }));
+        } else {
+          // 別のカードのパネルへ向かう途中で横切ったカードへ切り替えない
+          later((state) => ({ ...state, hovered: id }));
+        }
+      },
+      onPointerLeave: () => {
+        later((state) => without(state, "hovered", id));
+      },
+    };
+  };
   const nameOf = (id: string) =>
     view.units.find((unit) => unit.battleUnitId === id)?.displayName ?? id;
   // カードの高さは印・ダメージ表示の有無で変わるため、盤面の中身が変わったら測り直す
@@ -81,12 +225,14 @@ export function TraceBoard({ view }: TraceBoardProps) {
     )
     .join("|");
   return (
-    <div ref={setBoard} className={styles.board} data-trace-board="">
-      <SideRows side="ENEMY" rows={["REAR", "FRONT"]} units={view.units} />
+    // Escだけを受ける。操作要素とパネルの共通の親で受けないと開いた直後のEscが届かない
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div ref={setBoard} className={styles.board} data-trace-board="" onKeyDown={onBoardKeyDown}>
+      <SideRows side="ENEMY" rows={["REAR", "FRONT"]} units={view.units} controlOf={controlOf} />
       <div className={styles.frontline} aria-hidden="true">
         FRONT LINE
       </div>
-      <SideRows side="ALLY" rows={["FRONT", "REAR"]} units={view.units} />
+      <SideRows side="ALLY" rows={["FRONT", "REAR"]} units={view.units} controlOf={controlOf} />
       {view.arrows.length > 0 ? (
         <ul className={styles.visuallyHidden} aria-label="矢印">
           {view.arrows.map((arrow) => (
@@ -97,6 +243,22 @@ export function TraceBoard({ view }: TraceBoardProps) {
         </ul>
       ) : null}
       <TraceArrows board={board} arrows={view.arrows} layoutKey={layoutKey} />
+      {shown !== undefined ? (
+        <TraceUnitDetail
+          id={panelId}
+          detail={shown}
+          {...(timeLabel !== undefined ? { timeLabel } : {})}
+          pinned={current.pinned === shownId}
+          onClose={close}
+          onPointerEnter={() => {
+            clearTimer();
+            setDetailState((state) => ({ ...state, hovered: shown.battleUnitId }));
+          }}
+          onPointerLeave={() => {
+            later((state) => without(state, "hovered", shown.battleUnitId));
+          }}
+        />
+      ) : null}
     </div>
   );
 }

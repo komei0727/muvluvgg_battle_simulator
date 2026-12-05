@@ -1,0 +1,280 @@
+/* 盤面（position: relative）を基準に置き、上端と高さの上限を盤面に合わせる。
+   左右は列から決まるclassで切り替え、座標は計算しない（CSPの style-src 'self'）。
+   矢印のSVG（z-index: 2）より手前に重ねる。 */
+.panel {
+  --side: var(--color-text-muted);
+
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--color-border-strong);
+  border-top: 3px solid var(--side);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+}
+
+.placeRight {
+  right: 0;
+}
+
+.placeLeft {
+  left: 0;
+}
+
+.ally {
+  --side: var(--color-ally);
+}
+
+.enemy {
+  --side: var(--color-enemy);
+}
+
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.names {
+  display: grid;
+  min-width: 0;
+}
+
+.title {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.name {
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.close {
+  align-self: start;
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--color-ally);
+  outline-offset: 2px;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 4px 10px;
+  color: var(--color-text-muted);
+}
+
+.time {
+  color: var(--color-text);
+}
+
+.breakBadge {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--color-warning);
+  color: var(--color-bg);
+  font-weight: 700;
+}
+
+.body {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 8px 12px 12px;
+  overscroll-behavior: contain;
+}
+
+.body:focus-visible {
+  outline: 2px solid var(--color-ally);
+  outline-offset: -2px;
+}
+
+.stats {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats th,
+.stats td {
+  padding: 3px 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.stats thead th {
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.stats th:first-child {
+  text-align: left;
+}
+
+.statRow th {
+  font-weight: 600;
+}
+
+.statRow + .statRow th,
+.statRow + .statRow td {
+  border-top: 1px solid var(--color-border);
+}
+
+.effective {
+  font-weight: 700;
+}
+
+.contribution th {
+  padding-left: 16px;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.contribution th,
+.contribution td {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.contributionName {
+  overflow-wrap: anywhere;
+}
+
+.breakContribution th {
+  color: var(--color-warning);
+}
+
+.breakContribution th::before {
+  content: "◆ ";
+}
+
+.increase {
+  color: var(--color-success);
+}
+
+.decrease {
+  color: var(--color-danger);
+}
+
+.contribution .increase {
+  color: var(--color-success);
+}
+
+.contribution .decrease {
+  color: var(--color-danger);
+}
+
+.unknown {
+  color: var(--color-warning);
+}
+
+.notice {
+  margin: 6px 0 0;
+  color: var(--color-warning);
+  font-size: 11px;
+}
+
+.effectsTitle {
+  margin: 12px 0 6px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.effects {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.effect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 4px 6px;
+  border-left: 3px solid currentcolor;
+  border-radius: 4px;
+  background: var(--color-surface-raised);
+}
+
+.kind {
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.effectName {
+  flex: 1 1 60%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
+}
+
+.meta {
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.note {
+  padding: 0 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+}
+
+.ineffective {
+  opacity: 0.55;
+}
+
+.kindBuff {
+  color: var(--color-success);
+}
+
+.kindDebuff {
+  color: var(--color-danger);
+}
+
+.kindStatus {
+  color: var(--color-warning);
+}
+
+.kindMarker {
+  color: var(--color-system);
+}
+
+.kindCharge {
+  color: var(--color-shield);
+}
+
+.kindOther {
+  color: var(--color-text-muted);
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}

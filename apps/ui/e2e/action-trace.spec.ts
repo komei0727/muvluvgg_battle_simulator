@@ -18,7 +18,7 @@ import {
   mockTotalWar,
 } from "./support/mock-api.js";
 
-// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022・UI-E2E-023）。
+// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022〜UI-E2E-024）。
 // fixtureの区間は8つ（戦闘開始・ターン1開始・味方の行動・敵の行動・ターン1終了・
 // ターン2開始・味方の行動・戦闘終了）。
 
@@ -132,6 +132,56 @@ test("operates the action trace with the keyboard only, and fits a 390px viewpor
     await expect(row.getByRole("cell")).toHaveCount(3);
   }
   await expect(trace.getByRole("button", { name: "1単位進む" })).toBeInViewport();
+});
+
+// UI-E2E-024: UI-AC-072, UI-AC-073, UI-AC-074。
+test("opens the unit detail panel by hover and keyboard, and fits a 390px viewport", async ({
+  page,
+}) => {
+  const trace = await openTraceOfNormalBattle(page);
+  const position = trace.getByRole("status", { name: "現在位置" });
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await expect(position).toContainText("行動 3 / 8");
+
+  // カードの印は1行に収まる分だけ。パネルでは同じ効果の名前を全文で読める
+  const card = trace.locator('[data-trace-unit="enemy:1"]');
+  const chipName =
+    (await card.getByRole("listitem").first().locator("span").first().textContent()) ?? "";
+  expect(chipName).not.toBe("");
+  await card.hover();
+  const panel = trace.getByRole("dialog");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("table", { name: "ステータス" })).toContainText("攻撃力");
+  const effectName = panel.getByRole("list", { name: "効果" }).getByText(chipName, { exact: true });
+  await expect(effectName).toBeVisible();
+  expect(
+    await effectName.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+  ).toBe(true);
+
+  // keyboardで操作要素へ移り、Enterで固定、Escで閉じる
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+  const button = trace.getByRole("button", { name: /の詳細$/ }).first();
+  await tabUntilFocused(page, trace.getByRole("button", { name: "再生" }));
+  await tabUntilFocused(page, button);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(button).toBeFocused();
+
+  // 390pxでもパネルを開いてページが横にスクロールしない
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button.click();
+  await expect(panel).toBeVisible();
+  await expect(panel).toBeInViewport();
+  const hasNoPageHorizontalScroll = await page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth <= root.clientWidth + 1;
+  });
+  expect(hasNoPageHorizontalScroll).toBe(true);
 });
 
 // UI-AC-066: 戦術演習・総力戦の詳細タブでも末尾に行動トレースが出る。

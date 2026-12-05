@@ -13,8 +13,21 @@ import styles from "./UnitTraceCard.module.css";
 // 分ける。バーの座標系は横100（最大値に対する百分率）とし、`preserveAspectRatio="none"`で
 // カードの幅へ伸ばす。
 
+/** 詳細パネルを開く操作要素の状態と操作。状態は`TraceBoard`が持つ。 */
+export interface UnitTraceCardDetailControl {
+  readonly panelId: string;
+  readonly expanded: boolean;
+  readonly pinned: boolean;
+  readonly onToggle: () => void;
+  readonly onFocus: () => void;
+  readonly onBlur: () => void;
+  readonly onPointerEnter: () => void;
+  readonly onPointerLeave: () => void;
+}
+
 export interface UnitTraceCardProps {
   readonly card: TraceUnitCardView;
+  readonly detailControl?: UnitTraceCardDetailControl;
 }
 
 const BAR_WIDTH = 100;
@@ -228,7 +241,7 @@ function Chip({ chip }: { readonly chip: TraceChipView }) {
   );
 }
 
-export function UnitTraceCard({ card }: UnitTraceCardProps) {
+export function UnitTraceCard({ card, detailControl }: UnitTraceCardProps) {
   const patternId = svgIdOf(useId());
   const tags = tagsOf(card);
   const position = `${SIDE_LABEL[card.side]} ${ROW_LABEL[card.row]}${(card.column + 1).toString()}`;
@@ -246,6 +259,12 @@ export function UnitTraceCard({ card }: UnitTraceCardProps) {
         card.roles.target && styles.target,
         card.defeated && styles.defeated,
       )}
+      {...(detailControl !== undefined
+        ? {
+            onPointerEnter: detailControl.onPointerEnter,
+            onPointerLeave: detailControl.onPointerLeave,
+          }
+        : {})}
     >
       {tags.length > 0 ? (
         <span className={styles.tags} aria-hidden="true">
@@ -303,6 +322,22 @@ export function UnitTraceCard({ card }: UnitTraceCardProps) {
             <Chip key={chip.key} chip={chip} />
           ))}
         </ul>
+      ) : null}
+      {card.detail !== undefined && detailControl !== undefined ? (
+        // カード全体を覆う透明な操作要素。閉じた状態の見た目を変えず、タッチでもカードの
+        // どこを押しても固定できる
+        <button
+          type="button"
+          className={styles.detailButton}
+          aria-label={`${card.displayName}の詳細`}
+          aria-expanded={detailControl.expanded}
+          aria-controls={detailControl.panelId}
+          aria-pressed={detailControl.pinned}
+          data-trace-detail-for={card.battleUnitId}
+          onClick={detailControl.onToggle}
+          onFocus={detailControl.onFocus}
+          onBlur={detailControl.onBlur}
+        />
       ) : null}
     </div>
   );

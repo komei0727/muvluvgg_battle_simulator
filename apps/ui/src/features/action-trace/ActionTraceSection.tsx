@@ -149,6 +149,10 @@ export function ActionTraceSection({
     firstSequence: currentStep?.firstSequence ?? segment.firstSequence,
     lastSequence: currentStep?.lastSequence ?? segment.lastSequence,
   };
+  // 詳細パネルの時点の表記。「行動 n」は現在位置の表示と同じ通し番号にそろえる
+  const timeLabel = `T${segment.turnNumber.toString()}・行動${position.segmentNumber.toString()}${
+    position.step !== undefined ? `・処理${position.step.number.toString()}` : ""
+  }の後`;
   const label = segmentLabelOf(segment, roster, labeler);
   const turnActions = segments.filter(
     (candidate) => candidate.kind === "ACTION" && candidate.turnNumber === segment.turnNumber,
@@ -178,7 +182,7 @@ export function ActionTraceSection({
         <section className={styles.card} aria-label="盤面">
           <h3 className={styles.cardTitle}>盤面</h3>
           <div className={styles.cardBody}>
-            <TraceBoard view={board} />
+            <TraceBoard view={board} timeLabel={timeLabel} resetKey={index} />
             <TraceActionOrder
               turnNumber={segment.turnNumber}
               items={turnActions.map((action) => {
