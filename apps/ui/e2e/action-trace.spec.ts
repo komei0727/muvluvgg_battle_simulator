@@ -18,7 +18,7 @@ import {
   mockTotalWar,
 } from "./support/mock-api.js";
 
-// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022・UI-E2E-023）。
+// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022〜UI-E2E-024）。
 // fixtureの区間は8つ（戦闘開始・ターン1開始・味方の行動・敵の行動・ターン1終了・
 // ターン2開始・味方の行動・戦闘終了）。
 
@@ -132,6 +132,222 @@ test("operates the action trace with the keyboard only, and fits a 390px viewpor
     await expect(row.getByRole("cell")).toHaveCount(3);
   }
   await expect(trace.getByRole("button", { name: "1単位進む" })).toBeInViewport();
+});
+
+// 詳細パネルの矩形が、盤面のカードか処理の一覧の行の矩形と重なるか。
+async function panelOverlapsContent(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const panel = document.querySelector("[data-trace-detail]");
+    if (panel === null) {
+      return false;
+    }
+    const a = panel.getBoundingClientRect();
+    const targets = document.querySelectorAll('[data-trace-unit], [aria-label="処理の一覧"] li');
+    return [...targets].some((element) => {
+      const b = element.getBoundingClientRect();
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    });
+  });
+}
+
+// UI-E2E-024: UI-AC-072, UI-AC-073, UI-AC-074。
+test("opens the unit detail panel by hover and keyboard, and fits a 390px viewport", async ({
+  page,
+}) => {
+  const trace = await openTraceOfNormalBattle(page);
+  const position = trace.getByRole("status", { name: "現在位置" });
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await expect(position).toContainText("行動 3 / 8");
+
+  // カードの印は1行に収まる分だけ。パネルでは同じ効果の名前を全文で読める
+  const card = trace.locator('[data-trace-unit="enemy:1"]');
+  const chipName =
+    (await card.getByRole("listitem").first().locator("span").first().textContent()) ?? "";
+  expect(chipName).not.toBe("");
+  await card.hover();
+  const panel = trace.getByRole("dialog");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("table", { name: "ステータス" })).toContainText("攻撃力");
+  const effectName = panel.getByRole("list", { name: "効果" }).getByText(chipName, { exact: true });
+  await expect(effectName).toBeVisible();
+  expect(
+    await effectName.evaluate((element) => element.scrollWidth <= element.clientWidth + 1),
+  ).toBe(true);
+
+  // keyboardで操作要素へ移り、Enterで固定、Escで閉じる
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+  const button = trace.getByRole("button", { name: /の詳細$/ }).first();
+  await tabUntilFocused(page, trace.getByRole("button", { name: "再生" }));
+  await tabUntilFocused(page, button);
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(button).toBeFocused();
+
+  // パネルが開いた後も元のカードを押して固定・解除できる（パネルが元のカードを覆わない）
+  const pinByCard = async () => {
+    const target = trace.locator('[data-trace-unit="enemy:1"]');
+    const detailButton = target.getByRole("button", { name: /の詳細$/ });
+    await target.hover();
+    await expect(panel).toBeVisible();
+    await target.click();
+    await expect(detailButton).toHaveAttribute("aria-pressed", "true");
+    await target.click();
+    await expect(detailButton).toHaveAttribute("aria-pressed", "false");
+  };
+  await pinByCard();
+
+  // パネルはカードにも処理の一覧にも重ならない（広い画面では右の列の先頭）
+  await page.mouse.move(0, 0);
+  await card.hover();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  expect(await panelOverlapsContent(page)).toBe(false);
+  // 表示された内容へポインタを移しても同じプレビューを読める（WCAG 1.4.13）
+  await panel.locator("header").hover({ position: { x: 20, y: 20 } });
+  await page.waitForTimeout(300);
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  // 別の陣営のカードへそのままホバーして切り替えられる
+  await trace.locator('[data-trace-unit="ally:1"]').hover();
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
+  // 固定したまま処理の一覧を読み、行を選べる
+  await card.click();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  expect(await panelOverlapsContent(page)).toBe(false);
+  const steps = trace.getByRole("list", { name: "処理の一覧" });
+  await steps.getByRole("button").nth(1).click();
+  await expect(position).toContainText("処理 2 /");
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await card.click();
+  await expect(panel).toBeHidden();
+
+  // 固定せずに処理の一覧へ移っても、ポインタがある間はプレビューを閉じず、ポインタの下の行が
+  // 入れ替わらない。押した行の時点へ移ってパネルの中身が変わっても一覧はずれない
+  await page.mouse.move(0, 0);
+  await card.hover();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  const firstRow = steps.getByRole("button").first();
+  // パネルで下へずれた行を画面に出してから移る（スクロールではポインタのイベントは起きない）
+  await firstRow.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const rowBox = (await firstRow.boundingBox())!;
+  const pointX = rowBox.x + rowBox.width / 2;
+  const pointY = rowBox.y + rowBox.height / 2;
+  await page.mouse.move(pointX, pointY, { steps: 5 });
+  await page.waitForTimeout(800);
+  await expect(panel).toBeVisible();
+  const rowUnderPointer = () =>
+    page.evaluate(
+      ([x, y]) => document.elementFromPoint(x, y)?.closest("button")?.textContent ?? "",
+      [pointX, pointY],
+    );
+  expect(await rowUnderPointer()).toContain("ACTION_STARTED");
+  await page.mouse.click(pointX, pointY);
+  await expect(position).toContainText("処理 1 /");
+  expect(await rowUnderPointer()).toContain("ACTION_STARTED");
+  // 右の列から離れたら閉じる
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
+  // キーボードのフォーカスで開いたプレビューでも、処理の行を押した時点でフォーカスが外れて
+  // 一覧がずれず、押した行へ移れる
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await trace.getByRole("button", { name: "1単位進む" }).click();
+  await expect(position).toContainText("処理 3 /");
+  await card.getByRole("button", { name: /の詳細$/ }).focus();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await firstRow.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const focusRowBox = (await firstRow.boundingBox())!;
+  await page.mouse.click(
+    focusRowBox.x + focusRowBox.width / 2,
+    focusRowBox.y + focusRowBox.height / 2,
+  );
+  await expect(position).toContainText("処理 1 /");
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
+  // ポインタを処理の一覧に置いたままTabで次のカードへ移ると、そのカードの詳細へ切り替わる
+  await card.getByRole("button", { name: /の詳細$/ }).focus();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await firstRow.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const restBox = (await firstRow.boundingBox())!;
+  await page.mouse.move(restBox.x + restBox.width / 2, restBox.y + restBox.height / 2);
+  await page.keyboard.press("Tab");
+  await expect(
+    trace.locator('[data-trace-unit="enemy:2"]').getByRole("button", { name: /の詳細$/ }),
+  ).toBeFocused();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:2");
+  await page.keyboard.press("Escape");
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
+  // 処理の行を押す間だけ保った前のカードの詳細より、新しくフォーカスしたカードを優先する
+  await card.getByRole("button", { name: /の詳細$/ }).focus();
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await firstRow.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+  });
+  const heldBox = (await firstRow.boundingBox())!;
+  await page.mouse.click(heldBox.x + heldBox.width / 2, heldBox.y + heldBox.height / 2);
+  await expect(panel).toHaveAttribute("data-trace-detail", "enemy:1");
+  await trace
+    .locator('[data-trace-unit="ally:2"]')
+    .getByRole("button", { name: /の詳細$/ })
+    .focus();
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:2");
+  await page.keyboard.press("Escape");
+  await page.mouse.move(0, 0);
+  await expect(panel).toBeHidden();
+
+  // 390pxでもパネルを開いてページが横にスクロールせず、元のカードを押せる
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.mouse.move(0, 0);
+  await pinByCard();
+  await button.click();
+  await expect(panel).toBeVisible();
+  await expect(panel).toBeInViewport();
+  // 狭い画面では盤面の下に出て、どのカードにも重ならない
+  expect(await panelOverlapsContent(page)).toBe(false);
+  await button.click();
+  await expect(panel).toBeHidden();
+
+  // カードから盤面の下のパネルまで、空き枠を通ってゆっくり移る間もプレビューを保つ
+  const ally = trace.locator('[data-trace-unit="ally:1"]');
+  await page.mouse.move(0, 0);
+  // 上部に残る再生コントロールの下にカードを出し、パネルの上端まで同じ画面に収める
+  await ally.evaluate((element) => {
+    window.scrollBy(0, element.getBoundingClientRect().top - 280);
+  });
+  const from = (await ally.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+  const to = (await panel.boundingBox())!;
+  const startX = from.x + from.width / 2;
+  const startY = from.y + from.height / 2;
+  const endY = to.y + 20;
+  for (let step = 1; step <= 20; step += 1) {
+    await page.mouse.move(startX, startY + ((endY - startY) * step) / 20);
+    await page.waitForTimeout(30);
+  }
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+  await page.waitForTimeout(500);
+  await expect(panel).toHaveAttribute("data-trace-detail", "ally:1");
+  const hasNoPageHorizontalScroll = await page.evaluate(() => {
+    const root = document.documentElement;
+    return root.scrollWidth <= root.clientWidth + 1;
+  });
+  expect(hasNoPageHorizontalScroll).toBe(true);
 });
 
 // UI-AC-066: 戦術演習・総力戦の詳細タブでも末尾に行動トレースが出る。

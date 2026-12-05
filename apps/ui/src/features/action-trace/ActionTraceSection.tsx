@@ -1,4 +1,4 @@
-import { useMemo, useReducer } from "react";
+import { useMemo, useReducer, useState } from "react";
 import { createBattleStateReplay } from "../../entities/battle-state-replay.js";
 import type { BattleLogResponse, BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
@@ -109,6 +109,9 @@ export function ActionTraceSection({
   }
   const cursor = state.index === index ? state : createInitialTraceCursor(index);
   const { onKeyDown } = useTracePlayback(cursor, dispatch);
+  // 詳細パネルの差し込み口。子のeffectより先に要素が要るため、refではなくstateで渡す
+  const [detailSlot, setDetailSlot] = useState<HTMLDivElement | null>(null);
+  const [sideColumn, setSideColumn] = useState<HTMLDivElement | null>(null);
 
   const range = selectTraceRange(segments, stepsBySegment, cursor);
   if (range === undefined) {
@@ -149,6 +152,10 @@ export function ActionTraceSection({
     firstSequence: currentStep?.firstSequence ?? segment.firstSequence,
     lastSequence: currentStep?.lastSequence ?? segment.lastSequence,
   };
+  // 詳細パネルの時点の表記。「行動 n」は現在位置の表示と同じ通し番号にそろえる
+  const timeLabel = `T${segment.turnNumber.toString()}・行動${position.segmentNumber.toString()}${
+    position.step !== undefined ? `・処理${position.step.number.toString()}` : ""
+  }の後`;
   const label = segmentLabelOf(segment, roster, labeler);
   const turnActions = segments.filter(
     (candidate) => candidate.kind === "ACTION" && candidate.turnNumber === segment.turnNumber,
@@ -178,7 +185,13 @@ export function ActionTraceSection({
         <section className={styles.card} aria-label="盤面">
           <h3 className={styles.cardTitle}>盤面</h3>
           <div className={styles.cardBody}>
-            <TraceBoard view={board} />
+            <TraceBoard
+              view={board}
+              timeLabel={timeLabel}
+              resetKey={index}
+              detailSlot={detailSlot}
+              detailHoldArea={sideColumn}
+            />
             <TraceActionOrder
               turnNumber={segment.turnNumber}
               items={turnActions.map((action) => {
@@ -197,47 +210,52 @@ export function ActionTraceSection({
             />
           </div>
         </section>
-        <section className={styles.card} aria-label="この区間の処理">
-          <div className={styles.segmentHead}>
-            <span className={styles.kicker}>
-              {segment.kind === "ACTION"
-                ? `ターン ${segment.turnNumber.toString()} · 行動 ${segment.actionOrderInTurn.toString()} / ${turnActions.length.toString()}`
-                : `ターン ${segment.turnNumber.toString()} · システム処理`}
-            </span>
-            <h3 className={styles.segmentTitle}>
-              <span
-                className={
-                  segment.kind === "SYSTEM"
-                    ? styles.whoSystem
-                    : segment.side === "ALLY"
-                      ? styles.whoAlly
-                      : styles.whoEnemy
-                }
-              >
-                {label.title}
+        <div ref={setSideColumn} className={styles.sideColumn}>
+          {/* 詳細パネルの差し込み口。右の列の先頭（1列の幅では盤面の下）に通常の要素として置き、
+              盤面のカードにも処理の一覧にも重ねない */}
+          <div ref={setDetailSlot} className={styles.detailSlot} />
+          <section className={styles.card} aria-label="この区間の処理">
+            <div className={styles.segmentHead}>
+              <span className={styles.kicker}>
+                {segment.kind === "ACTION"
+                  ? `ターン ${segment.turnNumber.toString()} · 行動 ${segment.actionOrderInTurn.toString()} / ${turnActions.length.toString()}`
+                  : `ターン ${segment.turnNumber.toString()} · システム処理`}
               </span>
-              {label.skill !== undefined ? (
-                <span className={styles.skill} title={label.skillDefinitionId}>
-                  {label.skill}
+              <h3 className={styles.segmentTitle}>
+                <span
+                  className={
+                    segment.kind === "SYSTEM"
+                      ? styles.whoSystem
+                      : segment.side === "ALLY"
+                        ? styles.whoAlly
+                        : styles.whoEnemy
+                  }
+                >
+                  {label.title}
                 </span>
-              ) : null}
-            </h3>
-          </div>
-          <TraceStepList
-            steps={segmentSteps}
-            {...(range.stepMode ? { currentStepIndex: cursor.stepIndex } : {})}
-            roster={roster}
-            onSelect={(stepIndex) => {
-              dispatch({ type: "jumped", segmentIndex: cursor.segmentIndex, stepIndex });
-            }}
-          />
-          <TraceChangeTable
-            rows={changes}
-            stepMode={range.stepMode}
-            {...(transitionIndex !== undefined ? { transitionIndex } : {})}
-            onJumpToTransition={onJumpToTransition}
-          />
-        </section>
+                {label.skill !== undefined ? (
+                  <span className={styles.skill} title={label.skillDefinitionId}>
+                    {label.skill}
+                  </span>
+                ) : null}
+              </h3>
+            </div>
+            <TraceStepList
+              steps={segmentSteps}
+              {...(range.stepMode ? { currentStepIndex: cursor.stepIndex } : {})}
+              roster={roster}
+              onSelect={(stepIndex) => {
+                dispatch({ type: "jumped", segmentIndex: cursor.segmentIndex, stepIndex });
+              }}
+            />
+            <TraceChangeTable
+              rows={changes}
+              stepMode={range.stepMode}
+              {...(transitionIndex !== undefined ? { transitionIndex } : {})}
+              onJumpToTransition={onJumpToTransition}
+            />
+          </section>
+        </div>
       </div>
     </section>
   );
