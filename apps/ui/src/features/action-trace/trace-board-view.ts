@@ -86,6 +86,89 @@ export interface TraceUnitCardView {
   readonly heal?: TraceHealView;
   readonly roles: TraceUnitRoles;
   readonly defeated: boolean;
+  /** ユニットの詳細パネルの値（01_UI要求・画面設計.md §8.10「ユニットの詳細」）。 */
+  readonly detail?: TraceUnitDetailView;
+}
+
+/** 詳細パネルのステータスの7項目。`maximumHp`は状態の`hp.maximum`。 */
+export type TraceStatField =
+  | "attack"
+  | "defense"
+  | "criticalRate"
+  | "actionSpeed"
+  | "affinityBonus"
+  | "criticalDamageBonus"
+  | "maximumHp";
+
+/** ステータスの増減の内訳1行。打ち消しあって0になった原因は持たない。 */
+export type TraceStatContributionView =
+  | {
+      readonly kind: "EFFECT";
+      /** 効果インスタンスID。 */
+      readonly key: string;
+      /** 表示名。解決器が無ければ定義ID（それも無ければインスタンスID）。 */
+      readonly label: string;
+      /** `label`を表示名にしたときの論理名。ツールチップにだけ出す。 */
+      readonly logicalName?: string;
+      readonly amount: number;
+    }
+  | { readonly kind: "BREAK_ENHANCEMENT"; readonly key: string; readonly amount: number }
+  | {
+      readonly kind: "OTHER";
+      readonly key: string;
+      /** 変化の`reason`。 */
+      readonly reason?: string;
+      readonly amount: number;
+    };
+
+export interface TraceStatView {
+  readonly field: TraceStatField;
+  /** `READY`時点（途中から出撃したユニットは出撃時点）の値。読めなければ持たない。 */
+  readonly base?: number;
+  /** 範囲の後の状態の値。 */
+  readonly effective?: number;
+  /** 内訳を求められない（03_API・データ連携設計.md §12.5「内訳不明」）。 */
+  readonly breakdownUnknown: boolean;
+  /** 実効と基本の差。内訳不明では持たない。 */
+  readonly delta?: number;
+  /** 内訳不明では空。 */
+  readonly contributions: readonly TraceStatContributionView[];
+}
+
+export type TraceChargeStatus = "CHARGING" | "RELEASE_READY" | "HELD_BY_FREEZE";
+
+export interface TraceEffectRowView {
+  readonly key: string;
+  readonly kind: TraceChipKind;
+  /** 効果・チャージは表示名、マーカーはマーカーID。 */
+  readonly label: string;
+  readonly logicalName?: string;
+  /** 付与元。ユニットの表示名、メモリー由来は「メモリー（{陣営}）」。チャージは持たない。 */
+  readonly source?: string;
+  /** 残り時間・スタック数。期間の無い効果とチャージは持たない。 */
+  readonly remaining?: string;
+  /** チャージの状態。チャージだけが持つ。 */
+  readonly chargeStatus?: TraceChargeStatus;
+  /** 重複なしの次点（`isEffective: false`）。 */
+  readonly ineffective: boolean;
+  /** 採用中で、ステータスの内訳のどの行にも現れない効果。内訳不明の時点では常に`false`。 */
+  readonly nonStat: boolean;
+}
+
+export interface TraceUnitDetailView {
+  readonly battleUnitId: string;
+  /** 表示名の全文。 */
+  readonly displayName: string;
+  readonly side: TraceBoardSide;
+  readonly column: number;
+  readonly row: TraceBoardRow;
+  readonly hp: { readonly current: number; readonly maximum: number };
+  /** シールドのプールの合計。 */
+  readonly shield: number;
+  /** 戦術演習の敵だけが持つ、その時点のブレイク数。 */
+  readonly breakCount?: number;
+  readonly stats: readonly TraceStatView[];
+  readonly effects: readonly TraceEffectRowView[];
 }
 
 /** 攻撃は陣営色、PS・メモリー発動は別の色の破線、回復は回復の色。 */

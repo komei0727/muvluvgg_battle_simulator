@@ -45,6 +45,8 @@ export interface BattleSimulationEffectSummary {
   readonly direction?: string;
   readonly damageType?: string;
   readonly status?: string;
+  readonly resource?: string;
+  readonly operation?: string;
   readonly constantMagnitude?: number;
 }
 
@@ -128,6 +130,10 @@ function classificationOf(
       };
     case "APPLY_STATUS":
       return { status: effect.payload.status };
+    case "MODIFY_RESOURCE_CAPACITY":
+      // 最大HPの`SET`は他の補正を上書きして基準を置き換える（R-ACTN-03）。クライアントが
+      // 最大AP+1等の`ADD`と区別できるよう、対象リソースと操作を公開する。
+      return { resource: effect.payload.resource, operation: effect.payload.operation };
     case "APPLY_SKILL_POWER_MOD":
       return constantMagnitudeOf(effect.payload.rateDelta);
     case "APPLY_SKILL_POWER_BONUS":

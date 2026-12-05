@@ -6,7 +6,10 @@ import {
   type SimulateBattleUseCasePort,
 } from "./build-server.js";
 import type { BattleSimulationCatalogResponseBody } from "../../application/contracts/catalog.js";
-import type { BattleSimulationCatalogResult } from "../../application/catalog/get-battle-simulation-catalog-use-case.js";
+import {
+  CATALOG_PROJECTION_VERSION,
+  type BattleSimulationCatalogResult,
+} from "../../application/catalog/get-battle-simulation-catalog-use-case.js";
 import {
   buildGearEffects,
   gearEffectsFingerprint,
@@ -286,6 +289,52 @@ describe("GET /api/v1/battle-simulation-catalog", () => {
     expect(response.headers["etag"]).not.toBe(beforeEtag);
     expect(response.statusCode).toBe(200);
     expect(response.json<BattleSimulationCatalogResponseBody>().gearEffects).toEqual(changedTable);
+  });
+
+  it("HTTP-CATALOG-018 (10_API設計.md「CatalogEffectSummaryResponse」「ETag」): a client holding the ETag from before resource/operation were added gets 200 with the new fields instead of 304 under the same catalogRevision", async () => {
+    const catalogRevision = "rev-42";
+    const gearFingerprint = gearEffectsFingerprint(buildGearEffects());
+    // `resource`・`operation`を加える前の射影版は3。Catalog定義は同じで本文だけが変わる。
+    const before = fakeCatalogResult({
+      catalogRevision,
+      representationRevision: `${catalogRevision}+gear.${gearFingerprint}+projection.3`,
+      effects: [
+        { effectActionDefinitionId: "ACT_HP_SET", kind: "MODIFY_RESOURCE_CAPACITY" },
+      ] as unknown as BattleSimulationCatalogResult["effects"],
+    });
+    const after = fakeCatalogResult({
+      catalogRevision,
+      representationRevision: `${catalogRevision}+gear.${gearFingerprint}+projection.${String(CATALOG_PROJECTION_VERSION)}`,
+      effects: [
+        {
+          effectActionDefinitionId: "ACT_HP_SET",
+          kind: "MODIFY_RESOURCE_CAPACITY",
+          resource: "HP",
+          operation: "SET",
+        },
+      ] as unknown as BattleSimulationCatalogResult["effects"],
+    });
+
+    app = await buildServer(UNUSED_BATTLE_USE_CASE, { catalogUseCase: fakeCatalogUseCase(before) });
+    const beforeEtag = (await app.inject({ method: "GET", url: CATALOG_PATH })).headers["etag"];
+    await app.close();
+
+    app = await buildServer(UNUSED_BATTLE_USE_CASE, { catalogUseCase: fakeCatalogUseCase(after) });
+    const response = await app.inject({
+      method: "GET",
+      url: CATALOG_PATH,
+      headers: { "if-none-match": beforeEtag as string },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<BattleSimulationCatalogResponseBody>().effects).toEqual([
+      {
+        effectActionDefinitionId: "ACT_HP_SET",
+        kind: "MODIFY_RESOURCE_CAPACITY",
+        resource: "HP",
+        operation: "SET",
+      },
+    ]);
   });
 
   it("HTTP-CATALOG-007 (10_API設計.md「Request ID」): carries X-Request-Id on both 200 and 304 responses", async () => {

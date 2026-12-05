@@ -71,6 +71,8 @@ export interface CatalogEffectSummaryResponseBody {
   readonly direction?: string;
   readonly damageType?: string;
   readonly status?: string;
+  readonly resource?: string;
+  readonly operation?: string;
   readonly constantMagnitude?: number;
 }
 

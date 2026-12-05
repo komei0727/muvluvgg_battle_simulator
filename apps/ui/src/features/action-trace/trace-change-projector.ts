@@ -7,7 +7,8 @@ import { numberOf } from "../../lib/unknown-narrowing.js";
 import type { BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler } from "../../lib/effect-display-label.js";
-import { chipSourcesOf, currentMaximum, resourceOf, shieldTotal } from "./trace-board-projector.js";
+import { currentMaximum, resourceOf } from "./trace-board-projector.js";
+import { chipSourcesOf, shieldTotal } from "./trace-chip-source.js";
 
 export type TraceChangeLabel = "HP" | "AP" | "PP" | "EX" | "シールド";
 
