@@ -724,7 +724,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // ガード（`guard: true`、R-DMG-09）かつ重複なし（`NON_STACKABLE`）へ移行。
     // `2026-12-04.2` は新しい戦術演習敵 `UNIT_OLGA_ONSEN_TEX`（【湯けむりの慈母】
     // オルガ・ヴォルコワ）の新規投入。既存の開催中3件と並んで開催中にした。
-    expect(catalog.catalogRevision).toBe("2026-12-04.2");
+    // `2026-12-10.1` は新Memory `MEM_DONT_SCORCH_ME`（あたしを焦がさないで）を追加した。
+    // 既存の定義は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-10.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {
