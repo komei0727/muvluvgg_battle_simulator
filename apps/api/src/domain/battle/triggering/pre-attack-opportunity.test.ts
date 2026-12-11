@@ -438,4 +438,29 @@ describe("pre-attack opportunity resolution", () => {
         ),
     ).toBe(true);
   });
+
+  it("UT-R-PS-07-010 [R-PS-07, Issue #946]: an ineligible firstTriggerOnly candidate is recorded as using its first trigger without activating, even if its owner can pay by then", () => {
+    const guardian = unit("GUARDIAN", 10);
+    const cover: PassiveCandidate = {
+      ...candidateOf(guardian, skillOf("SKL_COVER", { firstTriggerOnly: true })),
+      ineligible: true,
+    };
+    const critical = rootEvent("CriticalHitOccurred");
+    const { deps, activations } = dependencies({
+      units: [guardian],
+      candidatesOf: new Map([[critical, [cover]]]),
+    });
+
+    const result = resolvePassiveChain(critical, createEmptyPassiveActivationGuard(), deps);
+
+    expect(activations).toEqual([]);
+    expect(
+      result.ok &&
+        hasActivated(
+          result.activationGuard,
+          guardian.battleUnitId,
+          cover.skillDefinition.skillDefinitionId,
+        ),
+    ).toBe(true);
+  });
 });

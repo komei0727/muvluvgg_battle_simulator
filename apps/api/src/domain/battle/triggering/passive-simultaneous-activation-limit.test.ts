@@ -175,4 +175,26 @@ describe("applySimultaneousActivationLimit", () => {
     expect(result.kept).toEqual([winner]);
     expect(result.suppressed).toEqual([loser]);
   });
+
+  it("UT-R-PS-03-011 [R-PS-07, Issue #946]: an ineligible firstTriggerOnly candidate neither takes nor loses the limit slot", () => {
+    const ineligible: PassiveCandidate = {
+      ...candidateOf(
+        unit("FAST", "ALLY"),
+        skillOf("SKL_FAST", { simultaneousActivationLimited: true }),
+      ),
+      ineligible: true,
+    };
+    const next = candidateOf(
+      unit("SLOW", "ALLY"),
+      skillOf("SKL_SLOW", { simultaneousActivationLimited: true }),
+    );
+    const last = candidateOf(
+      unit("LAST", "ALLY"),
+      skillOf("SKL_LAST", { simultaneousActivationLimited: true }),
+    );
+    expect(applySimultaneousActivationLimit([ineligible, next, last])).toEqual({
+      kept: [ineligible, next],
+      suppressed: [last],
+    });
+  });
 });

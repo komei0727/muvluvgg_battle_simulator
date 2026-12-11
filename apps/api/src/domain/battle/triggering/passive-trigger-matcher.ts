@@ -84,7 +84,8 @@ function findMatchingTrigger(
  * #21のスコープ）。`SkillDefinition.activationCondition`（「Skill使用可否」、
  * `05_ドメインモデル.md`のSkillDefinition表）も`trigger.condition`と同じ評価器で
  * 満たされている場合だけ候補にする。クールタイム中・PP不足・気絶／凍結中のPSも
- * 候補にしない（R-PS-01 #5）。返り値は`sortPassiveCandidates`により
+ * 候補にしない（R-PS-01 #5）。ただし`firstTriggerOnly`のPSは最初の契機を使い切るため
+ * `ineligible`付きで残す（R-PS-07）。返り値は`sortPassiveCandidates`により
  * R-PS-02/R-PS-08で順序付け済みで、入力の`units`配列順には依存しない。
  */
 export function detectPassiveCandidates(input: PassiveTriggerMatchInput): PassiveCandidateGroup {
@@ -108,11 +109,12 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
   const candidates: PassiveCandidate[] = [];
 
   for (const owner of units) {
-    // R-PS-03: 今発動できないPSは候補にしない。候補に残すと同時発動制限の枠を取り、
-    // 発動直前確認で破棄されたときに発動できる下位の候補まで巻き添えで除外される。
-    if (isDefeated(owner) || owner.charge !== undefined || isStunned(owner) || isFrozen(owner)) {
+    if (isDefeated(owner) || owner.charge !== undefined) {
       continue;
     }
+    // R-PS-03: 今発動できないPSは同時発動制限の選考に加えない。加えると枠を取り、
+    // 発動直前確認で破棄されたときに発動できる下位の候補まで巻き添えで除外される。
+    const ownerIncapacitated = isStunned(owner) || isFrozen(owner);
     const unitDefinition = unitDefinitions.get(owner.unitDefinitionId);
     if (unitDefinition === undefined) {
       throw new DomainValidationError(
@@ -131,7 +133,12 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           `no SkillDefinition found for skillDefinitionId "${skillDefinitionId}"`,
         );
       }
-      if (owner.currentPp < skill.cost.amount || isCoolingDown(owner, skillDefinitionId)) {
+      const ineligible =
+        ownerIncapacitated ||
+        owner.currentPp < skill.cost.amount ||
+        isCoolingDown(owner, skillDefinitionId);
+      // R-PS-07 `firstTriggerOnly`: 発動できなくても最初の一致は契機を使い切るため候補に残す。
+      if (ineligible && skill.traits.firstTriggerOnly !== true) {
         return;
       }
       const trigger = findMatchingTrigger(
@@ -168,6 +175,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           trigger,
           definitionIndex,
           detectionGetUnit: eventTimeGetUnit,
+          ...(ineligible ? { ineligible: true as const } : {}),
         });
       }
     });

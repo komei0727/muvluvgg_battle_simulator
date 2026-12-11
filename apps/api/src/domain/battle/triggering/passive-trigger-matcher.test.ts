@@ -530,6 +530,34 @@ describe("detectPassiveCandidates", () => {
       });
       expect(detect(owner)).toHaveLength(0);
     });
+
+    it("UT-R-PS-01-165 [R-PS-07]: a firstTriggerOnly PS that cannot activate stays as an ineligible candidate so its first trigger is still consumed", () => {
+      const firstOnly: SkillDefinition = {
+        ...skill,
+        traits: { ...skill.traits, firstTriggerOnly: true },
+      };
+      const owner = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A, {
+        currentPp: 0,
+      });
+      const candidates = detectPassiveCandidates({
+        event,
+        units: [owner],
+        unitDefinitions,
+        skillDefinitions: new Map([[firstOnly.skillDefinitionId, firstOnly]]),
+        activationGuard: createEmptyPassiveActivationGuard(),
+      });
+      expect(candidates).toHaveLength(1);
+      expect(candidates[0]?.ineligible).toBe(true);
+      expect(
+        detectPassiveCandidates({
+          event,
+          units: [{ ...owner, currentPp: 3 }],
+          unitDefinitions,
+          skillDefinitions: new Map([[firstOnly.skillDefinitionId, firstOnly]]),
+          activationGuard: createEmptyPassiveActivationGuard(),
+        })[0]?.ineligible,
+      ).toBeUndefined();
+    });
   });
 
   it("UT-R-PS-01-126 (regression): sourceSelector/targetSelector filter candidates across two units using only sourceUnitId, matching the shape production event-recorder.ts actually emits (sourceSide is never set)", () => {

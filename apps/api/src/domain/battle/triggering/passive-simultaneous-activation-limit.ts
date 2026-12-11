@@ -32,7 +32,8 @@ export interface SimultaneousActivationLimitResult {
  * イベント内で一つの暗黙グループ、`exclusiveActivationGroupId`は値ごとに独立した
  * グループ）で先頭（最上位）の候補だけを残す。両方の制約を同時に持つ候補が
  * 敗れた場合も`suppressed`には一度だけ現れる。除外されたPSは発動済みとして
- * 記録しない（R-PS-03「除外されたPSは発動済みとして記録しない」）。
+ * 記録しない（R-PS-03「除外されたPSは発動済みとして記録しない」）。`ineligible`の
+ * 候補は発動しないため枠を取らず、除外もされない（R-PS-07の記録だけを行う）。
  */
 export function applySimultaneousActivationLimit(
   group: PassiveCandidateGroup,
@@ -40,7 +41,10 @@ export function applySimultaneousActivationLimit(
   const suppressedIndexes = new Set<number>();
 
   const limitedIndexes = group.reduce<number[]>((indexes, candidate, index) => {
-    if (candidate.skillDefinition.traits.simultaneousActivationLimited) {
+    if (
+      candidate.skillDefinition.traits.simultaneousActivationLimited &&
+      candidate.ineligible !== true
+    ) {
       indexes.push(index);
     }
     return indexes;
@@ -52,7 +56,7 @@ export function applySimultaneousActivationLimit(
   const firstIndexByExclusiveGroupId = new Map<string, number>();
   group.forEach((candidate, index) => {
     const exclusiveGroupId = candidate.skillDefinition.traits.exclusiveActivationGroupId;
-    if (exclusiveGroupId === null) {
+    if (exclusiveGroupId === null || candidate.ineligible === true) {
       return;
     }
     if (firstIndexByExclusiveGroupId.has(exclusiveGroupId)) {

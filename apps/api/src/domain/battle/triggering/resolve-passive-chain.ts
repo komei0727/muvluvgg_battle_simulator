@@ -744,6 +744,17 @@ function resolveTopGroup(
   }
   state.stack = withTopCandidates(state.stack, restCandidates);
 
+  if (next.ineligible === true) {
+    // R-PS-07 `firstTriggerOnly`: 検出時点で発動できなかった最初の一致は、その後に
+    // 発動できる状態へ戻っても発動させず、後続の契機を使えないよう記録だけする。
+    state.guard = recordActivation(
+      state.guard,
+      next.unit.battleUnitId,
+      next.skillDefinition.skillDefinitionId,
+    );
+    return resolveTopGroup(state, deps);
+  }
+
   const opportunity = top.preAttackOpportunity;
   const triggerEvent = opportunity?.triggerEventOf.get(next) ?? top.event;
   const limitGroups = opportunity === undefined ? [] : simultaneousActivationLimitGroupsOf(next);

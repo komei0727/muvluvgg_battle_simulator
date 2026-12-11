@@ -2365,51 +2365,61 @@ describe("shield damage modifier (R-SHD-04)", () => {
 });
 
 describe("simultaneous activation limit (R-PS-03)", () => {
-  it("SCN-BTL-051 [R-PS-03, R-PS-01, Issue #946]: a cooling-down PS does not take the simultaneous activation slot, so the next PS in R-PS-02 order activates instead", () => {
-    const limitedTurnStartPassive = (id: string, cooldownTurns: number): SkillDefinition => ({
-      skillDefinitionId: createSkillDefinitionId(id),
-      skillType: "PS",
-      cost: { resource: "PP", amount: 1 },
-      activationCondition: { kind: "TRUE" },
-      triggers: [
-        {
-          eventType: "TurnStarted",
-          category: "FACT",
-          sourceSelector: "ANY",
-          targetSelector: "ANY",
-          condition: { kind: "TRUE" },
-        },
-      ],
-      counterUpdates: [],
-      resolution: { kind: "IMMEDIATE", targetBindings: [], steps: [] },
-      cooldown: { unit: "TURN", count: cooldownTurns },
-      traits: {
-        priorityAttack: false,
-        simultaneousActivationLimited: true,
-        exclusiveActivationGroupId: null,
-        accuracy: { guaranteedHit: false },
-        piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
+  const turnStartPassive = (
+    id: string,
+    options: {
+      readonly ppCost?: number;
+      readonly cooldownTurns?: number;
+      readonly limited?: boolean;
+    } = {},
+  ): SkillDefinition => ({
+    skillDefinitionId: createSkillDefinitionId(id),
+    skillType: "PS",
+    cost: { resource: "PP", amount: options.ppCost ?? 1 },
+    activationCondition: { kind: "TRUE" },
+    triggers: [
+      {
+        eventType: "TurnStarted",
+        category: "FACT",
+        sourceSelector: "ANY",
+        targetSelector: "ANY",
+        condition: { kind: "TRUE" },
       },
-      metadata: { displayName: id, tags: [] },
-    });
+    ],
+    counterUpdates: [],
+    resolution: { kind: "IMMEDIATE", targetBindings: [], steps: [] },
+    cooldown: { unit: "TURN", count: options.cooldownTurns ?? 0 },
+    traits: {
+      priorityAttack: false,
+      simultaneousActivationLimited: options.limited ?? true,
+      exclusiveActivationGroupId: null,
+      accuracy: { guaranteedHit: false },
+      piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
+    },
+    metadata: { displayName: id, tags: [] },
+  });
+  const activatedSkillIds = (
+    fast: { readonly maximumPp?: number; readonly passives: readonly SkillDefinition[] },
+    slowPassive: SkillDefinition,
+    turnLimit: number,
+  ): unknown[] => {
     const catalog = new CatalogBuilder()
       .withUnit(
         unitDefinition("UNIT_FAST", {
-          baseStats: { actionSpeed: 50 },
-          passiveSkillDefinitionIds: [createSkillDefinitionId("SKL_FAST_PS")],
+          baseStats: {
+            actionSpeed: 50,
+            ...(fast.maximumPp === undefined ? {} : { maximumPp: fast.maximumPp }),
+          },
+          passiveSkillDefinitionIds: fast.passives.map((skill) => skill.skillDefinitionId),
         }),
         unitDefinition("UNIT_SLOW", {
           baseStats: { actionSpeed: 10 },
-          passiveSkillDefinitionIds: [createSkillDefinitionId("SKL_SLOW_PS")],
+          passiveSkillDefinitionIds: [slowPassive.skillDefinitionId],
         }),
         unitDefinition("UNIT_IDLE"),
       )
-      .withSkill(
-        limitedTurnStartPassive("SKL_FAST_PS", 5),
-        limitedTurnStartPassive("SKL_SLOW_PS", 0),
-      )
+      .withSkill(...fast.passives, slowPassive)
       .build();
-
     const result = runScenario({
       catalog,
       command: battleCommand({
@@ -2418,15 +2428,51 @@ describe("simultaneous activation limit (R-PS-03)", () => {
           memoryDefinitionIds: [],
         },
         enemyFormation: { slots: [formationSlot("UNIT_IDLE", 0)], memoryDefinitionIds: [] },
-        turnLimit: 2,
+        turnLimit,
       }),
     });
-
-    const activated = result.events
+    return result.events
       .filter((event) => event.type === "PASSIVE_ACTIVATED")
       .map((event) => (event.details as Record<string, unknown>)["skillDefinitionId"]);
+  };
+
+  it("SCN-BTL-051 [R-PS-03, R-PS-01, Issue #946]: a cooling-down PS does not take the simultaneous activation slot, so the next PS in R-PS-02 order activates instead", () => {
     // 1ターン目は速いユニットのPSだけが発動する（同時発動制限）。2ターン目はそのPSが
     // クールタイム中のため選考に加わらず、遅いユニットのPSが発動する。
-    expect(activated).toEqual(["SKL_FAST_PS", "SKL_SLOW_PS"]);
+    expect(
+      activatedSkillIds(
+        { passives: [turnStartPassive("SKL_FAST_PS", { cooldownTurns: 5 })] },
+        turnStartPassive("SKL_SLOW_PS"),
+        2,
+      ),
+    ).toEqual(["SKL_FAST_PS", "SKL_SLOW_PS"]);
+  });
+
+  it("SCN-BTL-052 [R-PS-03, R-PS-01, Issue #946]: a PS whose owner lacks PP at detection does not take the slot, so the next PS activates", () => {
+    // 速いユニットの最大PPは1で、PP2のPSは検出時点で払えない。
+    expect(
+      activatedSkillIds(
+        { maximumPp: 1, passives: [turnStartPassive("SKL_FAST_PS", { ppCost: 2 })] },
+        turnStartPassive("SKL_SLOW_PS"),
+        1,
+      ),
+    ).toEqual(["SKL_SLOW_PS"]);
+  });
+
+  it("SCN-BTL-053 [R-PS-03, R-PS-04, Issue #946]: a PS that runs out of PP after detection still holds the slot, so neither limited PS activates", () => {
+    // 検出時点では速いユニットのPP3で両PSとも払える。先に発動する制限なしのPS（PP2）で
+    // PPが1になり、選ばれた制限付きPS（PP2）は発動直前確認で破棄される。繰り上げはしない。
+    expect(
+      activatedSkillIds(
+        {
+          passives: [
+            turnStartPassive("SKL_FAST_UNLIMITED", { ppCost: 2, limited: false }),
+            turnStartPassive("SKL_FAST_PS", { ppCost: 2 }),
+          ],
+        },
+        turnStartPassive("SKL_SLOW_PS"),
+        1,
+      ),
+    ).toEqual(["SKL_FAST_UNLIMITED"]);
   });
 });
