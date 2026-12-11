@@ -160,17 +160,11 @@ export interface EffectActionApplicationInput {
   readonly distributionShareCount: number;
   readonly cursor: EffectActionEventCursor;
   /**
-   * R-EFF-07: このDAMAGE適用が属する1回の攻撃（スキル使用の全DAMAGE。単体のstep解決では
-   * 同じstepで同じDAMAGE参照を受ける全対象）の消費状態。`final`はその攻撃の最後の適用で、
-   * 遅延させた消費の失効をここで確定させる。`occurrenceKey`は同じstepの同じDAMAGE参照の
-   * 全適用で同一のオブジェクトで、R-SUB-02の追加ヒットをDAMAGEごとに数える単位になる。
+   * R-EFF-07: このDAMAGE適用が属する1回の攻撃（同じstepで同じDAMAGE参照を受ける全対象）の
+   * 消費状態。`final`はその攻撃の最後の適用で、遅延させた消費の失効をここで確定させる。
    * 未指定ならこの適用だけで1回の攻撃とみなす。
    */
-  readonly attack?: {
-    readonly scope: AttackConsumptionScope;
-    readonly final: boolean;
-    readonly occurrenceKey: object;
-  };
+  readonly attack?: { readonly scope: AttackConsumptionScope; readonly final: boolean };
 }
 
 /**

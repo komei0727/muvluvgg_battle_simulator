@@ -114,11 +114,11 @@ export interface EffectActionGroupContext {
    */
   readonly subUnitAdditions?: SubUnitAdditionLedger;
   /**
-   * R-SUB-02＋R-EFF-07: 追加ヒットを保留している間、元攻撃が消費して0にした効果の失効を
-   * 追加ヒットの解決まで待たせる攻撃（`finalizeConsumedEffectDurations`がここへ移す）。
-   * 追加ヒットは元攻撃の一部であり、元攻撃の全ヒット（追加ヒットを含む）の解決まで消費済みの
-   * 効果を維持するためである。`resolveEffectSequencePlan`がEffectSequenceごとに新規生成し、
-   * DAMAGE区間の終わりに追加ヒットを解決した後で失効させる。
+   * R-EFF-07＋R-SUB-02: スキル使用の中で、各DAMAGEが消費して0にした効果の失効をDAMAGE区間の
+   * 終わり（最後のDAMAGEと保留した追加ヒットの解決後、追撃の前）まで待たせる攻撃
+   * （`finalizeConsumedEffectDurations`がここへ移す）。使い切った効果を同じスキル使用の後続の
+   * DAMAGE・追加ヒットにも効かせるためである。`resolveEffectSequencePlan`がEffectSequenceごとに
+   * 新規生成する。追撃はライダーごとに別の攻撃のため、ここへ預けない。
    */
   readonly heldAttackConsumptions?: AttackConsumptionScope[];
   /**
@@ -133,13 +133,6 @@ export interface EffectActionGroupContext {
    * 攻撃が消費した効果だけを乗せ、別の攻撃が使い切った効果を除くために使う。
    */
   readonly attackScopesByDefender?: Map<BattleUnitId, AttackConsumptionScope[]>;
-  /**
-   * R-EFF-07: このスキル使用（EffectSequence）の全DAMAGEが共有する1回の攻撃。最初のDAMAGEの
-   * 適用で作り、消費で0になった効果の失効と致死耐えの精算をスキル使用の終わり（耐えはDAMAGE
-   * 区間の終わり）まで待たせる。`resolveEffectSequencePlan`がEffectSequenceごとに新規生成する。
-   * 未指定（単体のstep解決）ならstep内のDAMAGE参照ごとに1回の攻撃とする。
-   */
-  readonly skillUseAttack?: { scope?: AttackConsumptionScope };
   /**
    * R-TEX-02: Battleが所有する演習状態。戦闘モードが`TACTICAL_EXERCISE`のときだけ
    * 呼び出し側（行動resolver・`PassiveActivationRuntime`）が渡し、DAMAGE経路が
@@ -425,9 +418,8 @@ export function requireMarkerSource(context: EffectActionGroupContext): MarkerSo
 }
 
 /**
- * R-EFF-07: 1回の攻撃の間で共有する`NEXT_*_ATTACK`消費の状態。スキル使用の中では全DAMAGEの
- * 全対象・全ヒットで1つを共有する（`skillUseAttack`）。スキル使用の外では1 DAMAGE参照の
- * 全対象・全ヒットが1回の攻撃で、ACTION stepは対象ごとに`actions`を並べて解決するため、
+ * R-EFF-07: 1回の攻撃（1 DAMAGE EffectAction参照の全対象・全ヒット）の間で共有する
+ * `NEXT_*_ATTACK`消費の状態。ACTION stepは対象ごとに`actions`を並べて解決するため、
  * 同じ攻撃が複数の適用（対象）にまたがり、別のDAMAGE（別の攻撃）の適用と交互に進む。
  *
  * 消費で0になったインスタンスは、それを消費した攻撃の全適用が終わるまで失効させず

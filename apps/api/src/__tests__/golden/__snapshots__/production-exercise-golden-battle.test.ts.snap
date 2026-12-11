@@ -1748,7 +1748,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_ROSIE_CAMPAIGN_TEX",
   "eventCount": 8305,
-  "eventSequenceHash": "sha256:85b2bd7018e4ca0a",
+  "eventSequenceHash": "sha256:a613658dc0c98efc",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 142,
     "ACTION_COMPLETING": 142,

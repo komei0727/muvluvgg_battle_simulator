@@ -47,6 +47,7 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   "UNIT_YIFEI_STORM",
   "UNIT_SAYA_BUNNY",
   "UNIT_SUIRAN_CHAOS",
+  "UNIT_MERU_SIRIUS",
   "UNIT_OLGA_VETERAN",
   "UNIT_MIRIAM_MAGE",
   "UNIT_SHIRANA_SORA",
@@ -443,6 +444,63 @@ describe("スキル使用の全DAMAGEは1回の攻撃（R-EFF-07・R-SUB-02）",
     );
     const lastCalculation = events.map((event) => event.eventType).lastIndexOf("DamageCalculated");
     expect(expired).toBeGreaterThan(lastCalculation);
+  });
+
+  it("IT-CAT-SUBACT-017 [R-EFF-07]: めるEX「被ダメージ+50%（残り2回）」は沙耶(バニー)AS1の2つのDAMAGEで1回ずつ消費して失効し、次のAS3には乗らない", () => {
+    const board = productionBoard(snapshot, "UNIT_SAYA_BUNNY", {
+      enemies: [{ id: "enemy:center", position: { column: "CENTER", row: "FRONT" } }],
+    });
+    const prepared = applyPrecedingActions(board, [
+      { effectActionDefinitionId: "ACT_MERU_SIRIUS_EX_DMG_UP", target: "ENEMY" },
+    ]);
+    const use = (units: readonly BattleUnit[], skillDefinitionId: string) => {
+      const skill = snapshot.skills.get(createSkillDefinitionId(skillDefinitionId));
+      if (skill === undefined) {
+        throw new Error(`missing ${skillDefinitionId}`);
+      }
+      const recorder = new EventRecorder(createBattleId("B_SUBACT_MERU"));
+      const resolved = resolveSkillUse(
+        unitOf(units, SUBJECT_ID),
+        skill,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        noMissNoCrit(),
+        recorder,
+        1,
+        0,
+        createActionId("B_SUBACT_MERU:action:1"),
+        recorder.nextResolutionScopeId(),
+      );
+      return { units: resolved.units, events: recorder.getEvents() };
+    };
+    const as1 = use(prepared, "SKL_SAYA_BUNNY_AS1");
+    expect(
+      damageCalculations(as1.events).map((payload) => payload.incomingDamageMultiplier),
+    ).toEqual([1.5, 1.5]);
+    expect(
+      as1.events.flatMap((event) =>
+        event.eventType === "EffectConsumptionChanged" &&
+        event.payload.kind === "NEXT_INCOMING_ATTACK"
+          ? [[event.payload.before, event.payload.after]]
+          : [],
+      ),
+    ).toEqual([
+      [2, 1],
+      [1, 0],
+    ]);
+    expect(
+      unitOf(as1.units, "enemy:center").appliedEffects.map(
+        (effect) => effect.effectActionDefinitionId,
+      ),
+    ).not.toContain("ACT_MERU_SIRIUS_EX_DMG_UP");
+    const as3 = use(as1.units, "SKL_SAYA_BUNNY_AS3");
+    const as3Multipliers = damageCalculations(as3.events).map(
+      (payload) => payload.incomingDamageMultiplier,
+    );
+    expect(as3Multipliers.length).toBeGreaterThan(0);
+    expect(as3Multipliers.every((multiplier) => multiplier === 1)).toBe(true);
   });
 });
 

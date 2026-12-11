@@ -348,7 +348,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIZURU_DOMESTIC comp
   "completedTurn": 4,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 947,
-  "eventSequenceHash": "sha256:7485b0de0766370f",
+  "eventSequenceHash": "sha256:bbeb926608734df0",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 31,
     "ACTION_COMPLETING": 31,
@@ -1058,7 +1058,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FLUTE_VAMPIRE complet
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
   "eventCount": 287,
-  "eventSequenceHash": "sha256:8c64571f45d4e382",
+  "eventSequenceHash": "sha256:87e0f9b54869f587",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 6,
     "ACTION_COMPLETING": 6,
@@ -1657,7 +1657,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOTOHA_REBEL complete
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 326,
-  "eventSequenceHash": "sha256:61a53ee779a5882d",
+  "eventSequenceHash": "sha256:e23c3bff87a678e2",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -3114,7 +3114,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_VETERAN complete
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 739,
-  "eventSequenceHash": "sha256:7aeafe1802bf2cfc",
+  "eventSequenceHash": "sha256:79fa9c2e2f2e085f",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 15,
     "ACTION_COMPLETING": 15,
@@ -3281,7 +3281,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_UNYIELDING compl
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
   "eventCount": 208,
-  "eventSequenceHash": "sha256:a7bcb457881cc562",
+  "eventSequenceHash": "sha256:9b767b4f1639d429",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 4,
     "ACTION_COMPLETING": 4,
@@ -4252,7 +4252,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_TATIANA_SAGE complete
   "completedTurn": 2,
   "completionReason": "ALLY_DEFEATED",
   "eventCount": 643,
-  "eventSequenceHash": "sha256:58e75cf99670cb77",
+  "eventSequenceHash": "sha256:fb8e0170d96820d3",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 14,
     "ACTION_COMPLETING": 14,
@@ -4312,7 +4312,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_URUU_SUMMER completes
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 325,
-  "eventSequenceHash": "sha256:cc025b206fdf4cfc",
+  "eventSequenceHash": "sha256:788bf248016ba705",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,

@@ -764,8 +764,8 @@ function assertTriggerSkillUseBinding(
   if (payload.damageThreshold !== undefined) {
     throw new DomainValidationError(fieldPath, "cannot be combined with damageThreshold");
   }
-  // 行動単位の消費は使い切った後も行動の完了まで効かせるため、同じスキル使用の追撃
-  // （R-EFF-07の別の攻撃）にも効いてしまい、契機の攻撃だけに効かせる約束を破る。
+  // 行動単位の消費は使い切った後も行動の完了まで効かせるため、同じスキル使用の別の攻撃
+  // （R-EFF-07）にも効いてしまい、契機の攻撃だけに効かせる約束を破る。
   if (payload.duration.consumption?.scope === "ACTION") {
     throw new DomainValidationError(fieldPath, "cannot be combined with consumption.scope ACTION");
   }

@@ -27,7 +27,6 @@ import type { DomainEventId, EffectInstanceId } from "../../../shared/event-ids.
 import type { BattleUnitId } from "../../../shared/ids.js";
 import {
   createEffectActionEventCursor,
-  driveRemovalSteps as driveEffectRemovalSteps,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import {
@@ -43,7 +42,6 @@ import {
   buildConsumeEffectDurationHooks,
   expireHeldAttackConsumptionsSteps,
   holdDeathSurvivalsForSubUnitAdditions,
-  instanceKeyOf,
   reservedDeathSurvivalsFor,
   reservedDeathSurvivalsIn,
   suspendedEffectInstanceIdsFor,
@@ -304,12 +302,15 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
     buildConsumeEffectDurationHooks(context, input.attack?.scope);
   // R-EFF-07: 範囲攻撃は対象ごとの適用にまたがる1回の攻撃のため、消費で0になった効果の
   // 失効はその攻撃の最後の適用まで待つ（途中で失効させると2体目以降・肩代わりの2回目に
-  // 効かない）。その間、同じstepの別のDAMAGEの計算からは除く。
+  // 効かない）。
   const finalizesAttack = input.attack === undefined || input.attack.final;
+  // スキル使用の中（`heldAttackConsumptions`あり）では、先行のDAMAGEが使い切った効果も
+  // 後続のDAMAGEに効くため隠さない。スキル使用の外で同じstepを解決する場合だけ、別の
+  // DAMAGEが使い切った効果をこの攻撃から隠す。
   const suspendedEffectInstanceIds =
-    input.attack === undefined
+    input.attack === undefined || context.heldAttackConsumptions !== undefined
       ? new Set<EffectInstanceId>()
-      : suspendedEffectInstanceIdsFor(input.attack.scope, context.heldAttackConsumptions);
+      : suspendedEffectInstanceIdsFor(input.attack.scope);
   const skillType = skillTypeOf(context);
   const damageGen = applyDamageActionSteps(
     currentActor,
@@ -332,7 +333,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
         : {
             attackDeathSurvivals: input.attack.scope.deathSurvivals,
             attackStartHitPointRatios: input.attack.scope.startHitPointRatios,
-            attackOccurrenceKey: input.attack.occurrenceKey,
+            attackOccurrenceKey: input.attack.scope,
           }),
       reservedDeathSurvivals: reservedDeathSurvivalsFor(context, input.attack?.scope),
       ...(suspendedEffectInstanceIds.size > 0
@@ -637,14 +638,12 @@ export function* releasePendingSubUnitAdditionsSteps(
     }
     return step.value;
   };
-  // R-SUB-02＋R-EFF-07: 対象ごとに、その対象を攻撃した攻撃が消費した効果だけを乗せる。
-  // 保留中の消費済み効果のうち、その対象への攻撃のどれも消費していないものは除いて計算する
-  // （通常のDAMAGE経路の`suspendedEffectInstanceIdsFor`と同じ扱い）。
-  const heldScopes = context.heldAttackConsumptions ?? [];
+  // R-SUB-02＋R-EFF-07: 追加ヒットはスキル使用の攻撃の一部であり、どのDAMAGEの分の追加ヒットにも、
+  // スキル使用の中で使い切って失効を待っている効果をそのまま乗せる（隠す効果は無い）。
   // R-INT-01 #5: 追加ヒットは元攻撃の一部のため、その対象を攻撃した攻撃（DAMAGE）の台帳で
   // 耐えを共有する。元攻撃で耐えたユニット（リンク・反射の派生ダメージで耐えたユニットを含む）は
   // 同じ耐えでHPを止め、追加ヒット（とその派生）で初めて耐えた分はその攻撃の台帳へ書き戻して、
-  // 同じ攻撃の残る対象の追加ヒットへ引き継ぐ。スキル使用の中では全DAMAGEが1つの台帳を共有する。
+  // 同じ攻撃の残る対象の追加ヒットへ引き継ぐ。別のDAMAGEの台帳は混ぜない（別の攻撃だからである）。
   // 精算は全対象の追加ヒットを解決し終えてから1回だけ行う（攻撃の終わりはそこだからである）。
   const settlementLedgers = new Set<AttackDeathSurvivalLedger>(context.heldDeathSurvivals ?? []);
   const allAttackLedgers = new Set<AttackDeathSurvivalLedger>([
@@ -660,15 +659,6 @@ export function* releasePendingSubUnitAdditionsSteps(
   if (releaseAdditions && context.actorUnitId !== undefined) {
     for (const targetUnitId of [...ledger.pending.keys()]) {
       const attackingScopes = context.attackScopesByDefender?.get(targetUnitId) ?? [];
-      const suspended = new Set<EffectInstanceId>();
-      for (const held of heldScopes) {
-        for (const seed of held.pendingExpirySeeds) {
-          const key = instanceKeyOf(seed);
-          if (!attackingScopes.some((scope) => scope.consumedInstanceKeys.has(key))) {
-            suspended.add(seed.effectInstanceId);
-          }
-        }
-      }
       const attackLedgers = attackingScopes.map((scope) => scope.deathSurvivals);
       const targetSurvivals: AttackDeathSurvivalLedger = new Map();
       for (const attackLedger of attackLedgers) {
@@ -691,12 +681,6 @@ export function* releasePendingSubUnitAdditionsSteps(
         reservedDeathSurvivals: reservedDeathSurvivalsIn(
           [...allAttackLedgers].filter((attackLedger) => !attackLedgers.includes(attackLedger)),
         ),
-        ...(suspended.size === 0
-          ? {}
-          : {
-              suspendedEffectInstanceIds: suspended,
-              unitView: unitViewWithout(suspended, context),
-            }),
       };
       released = yield* drive(
         releaseSubUnitAdditionsSteps(
@@ -762,40 +746,6 @@ export function* releasePendingSubUnitAdditionsSteps(
     yield { kind: "EFFECT_RESOLVED", events: pending };
   }
   return { lastEventId: expired.lastEventId, interrupted: released.interrupted };
-}
-
-/**
- * R-EFF-07＋R-INT-01 #5: スキル使用の攻撃（`skillUseAttack`）の終わり。攻撃で致死を耐えた分を
- * 精算し、消費で0にした効果を失効させる。DAMAGE区間（最初から最後のDAMAGEまで）の終わり、
- * 追加ヒットの解決後・追撃の前に行う。それまではスキル使用の全DAMAGEが同じ1回の攻撃として
- * 耐えと消費済みの効果を共有する。
- */
-export function* settleSkillUseAttackSteps(
-  context: EffectActionGroupContext,
-  box: UnitsBox,
-  parentEventId: DomainEventId,
-): Generator<EffectResolutionStep, DomainEventId, void> {
-  const scope = context.skillUseAttack?.scope;
-  if (scope === undefined) {
-    return parentEventId;
-  }
-  let lastEventId = parentEventId;
-  if ([...scope.deathSurvivals.values()].some((entry) => !entry.settled)) {
-    const settled = yield* driveEffectRemovalSteps(
-      { context, box, cursor: createEffectActionEventCursor(context, box) },
-      settleUnfinishedAttackDeathSurvivalsSteps(context, box.units, scope, lastEventId),
-    );
-    lastEventId = settled.lastEventId;
-  }
-  if (scope.pendingExpirySeeds.length > 0) {
-    const { finalizeConsumedEffectDurations } = buildConsumeEffectDurationHooks(context, scope);
-    const finalized = yield* driveEffectRemovalSteps(
-      { context, box, cursor: createEffectActionEventCursor(context, box) },
-      finalizeConsumedEffectDurations(box.units, lastEventId),
-    );
-    lastEventId = finalized.lastEventId;
-  }
-  return lastEventId;
 }
 
 /**

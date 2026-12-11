@@ -129,8 +129,8 @@ export interface DurationTimeLimit {
 }
 
 /**
- * R-EFF-07: `NEXT_*_ATTACK`の1回分を数える範囲。`ATTACK`（省略時）は1回のスキル使用の
- * 全DAMAGE（全対象・全ヒット）、`ACTION`はその攻撃を含む行動全体。行動内の別スキルの攻撃
+ * R-EFF-07: `NEXT_*_ATTACK`の1回分を数える範囲。`ATTACK`（省略時）は1 DAMAGE EffectAction
+ * （全対象・全ヒット）、`ACTION`はその攻撃を含む行動全体。行動内の別スキルの攻撃
  * （PSの隣接攻撃と元のAS、敵1行動の複数DAMAGE）までまとめて覆う効果だけが宣言する。
  */
 export type ConsumptionScope = (typeof CONSUMPTION_SCOPES)[number];

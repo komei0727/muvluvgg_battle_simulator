@@ -76,11 +76,9 @@ export function instanceKeyOf(seed: {
  */
 export function suspendedEffectInstanceIdsFor(
   scope: AttackConsumptionScope,
-  /** R-SUB-02: サブユニット追加ヒットの解決まで失効を待っている先行の攻撃。 */
-  held: readonly AttackConsumptionScope[] = [],
 ): ReadonlySet<EffectInstanceId> {
   const suspended = new Set<EffectInstanceId>();
-  for (const sibling of [...scope.siblings, ...held]) {
+  for (const sibling of scope.siblings) {
     for (const seed of sibling.pendingExpirySeeds) {
       if (!scope.consumedInstanceKeys.has(instanceKeyOf(seed))) {
         suspended.add(seed.effectInstanceId);
@@ -334,12 +332,10 @@ export function buildConsumeEffectDurationHooks(
     if (seeds.length === 0) {
       return { units, lastEventId: parentEventId };
     }
-    // R-SUB-02＋R-EFF-07: サブユニット追加ヒットを保留している間は、元攻撃が消費した効果を
-    // 追加ヒットの解決まで残す（後続の別の攻撃からは`suspendedEffectInstanceIdsFor`で隠す）。
-    if (
-      context.heldAttackConsumptions !== undefined &&
-      (context.subUnitAdditions?.pending.size ?? 0) > 0
-    ) {
+    // R-EFF-07＋R-SUB-02: スキル使用の中では、使い切った効果をDAMAGE区間の終わり（最後の
+    // DAMAGEと保留した追加ヒットの解決後、追撃の前）まで残し、同じスキル使用の後続のDAMAGE・
+    // 追加ヒットにも効かせる（残数0のため後続のDAMAGEでは消費しない）。
+    if (context.heldAttackConsumptions !== undefined) {
       context.heldAttackConsumptions.push({
         consumedInstanceKeys: scope.consumedInstanceKeys,
         pendingExpirySeeds: seeds,

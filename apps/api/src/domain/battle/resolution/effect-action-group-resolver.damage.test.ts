@@ -431,7 +431,7 @@ describe("applyEffectActionGroups", () => {
     expect(finalActor.combatStats.attack).toBe(20);
   });
 
-  it("UT-R-EFF-07-019 [R-EFF-07]: every DAMAGE of one skill use is one attack — a 4-hit attack takes one count and a second DAMAGE takes no further count", () => {
+  it("UT-R-EFF-07-019 [R-EFF-07]: each DAMAGE EffectAction is one attack — a 4-hit attack takes one count and a second DAMAGE takes the next", () => {
     const actor = unit("ACTOR", "ALLY");
     const vuln = consumedStatMod("ACT_VULN", "DEFENSE", 0, {
       kind: "NEXT_INCOMING_ATTACK",
@@ -458,10 +458,13 @@ describe("applyEffectActionGroups", () => {
       [first, second, vuln],
       [attackStep(0, [first, second], [enemy.battleUnitId], 4)],
     );
-    expect(consumptionChanges(afterTwo.recorder)).toEqual([["vuln-1", 2, 1]]);
+    expect(consumptionChanges(afterTwo.recorder)).toEqual([
+      ["vuln-1", 2, 1],
+      ["vuln-1", 1, 0],
+    ]);
     expect(
       afterTwo.result.units.find((u) => u.battleUnitId === enemy.battleUnitId)!.appliedEffects,
-    ).toHaveLength(1);
+    ).toEqual([]);
   });
 
   it("UT-R-EFF-07-020 [R-EFF-07]: consumption.damageType limits which attacks consume the effect", () => {
@@ -495,7 +498,7 @@ describe("applyEffectActionGroups", () => {
     ).toEqual([]);
   });
 
-  it("UT-R-EFF-07-023 [R-EFF-07]: with two DAMAGE actions over two targets, an outgoing next-attack buff used by the first DAMAGE boosts both DAMAGE actions on both targets", () => {
+  it("UT-R-EFF-07-023 [R-EFF-07]: with two DAMAGE actions over two targets, an outgoing next-attack buff used up by the first DAMAGE keeps boosting the later DAMAGE of the same skill use without another count", () => {
     const atkBuff = consumedStatMod("ACT_ATK_BUFF", "ATTACK", 0.4, {
       kind: "NEXT_OUTGOING_ATTACK",
       maxCount: 1,
@@ -526,7 +529,7 @@ describe("applyEffectActionGroups", () => {
     expect(finalActor.combatStats.attack).toBe(20);
   });
 
-  it("UT-R-EFF-07-024 [R-EFF-07]: with two DAMAGE actions over two targets, a target's incoming next-attack debuff used by the first DAMAGE also covers the second DAMAGE on that target", () => {
+  it("UT-R-EFF-07-024 [R-EFF-07]: with two DAMAGE actions over two targets, a target's incoming next-attack debuff used up by the first DAMAGE also covers the later DAMAGE on that target", () => {
     const defenseDown = consumedStatMod("ACT_DEF_DOWN", "DEFENSE", -0.5, {
       kind: "NEXT_INCOMING_ATTACK",
       maxCount: 1,
@@ -627,7 +630,7 @@ describe("applyEffectActionGroups", () => {
     expect(finalCoverer.appliedEffects).toEqual([]);
   });
 
-  it("UT-R-EFF-07-026 [R-EFF-07]: an outgoing buff with two uses covers every target of two DAMAGE actions of one skill use and keeps its second use", () => {
+  it("UT-R-EFF-07-026 [R-EFF-07]: an outgoing buff with two uses, used once by each of two DAMAGE actions, still covers every target of both", () => {
     const atkBuff = consumedStatMod("ACT_ATK_BUFF", "ATTACK", 0.4, {
       kind: "NEXT_OUTGOING_ATTACK",
       maxCount: 2,
@@ -651,12 +654,15 @@ describe("applyEffectActionGroups", () => {
       .filter((e) => e.eventType === "DamageCalculated")
       .map((e) => (e.payload as { attackerAttack: number }).attackerAttack);
     expect(attackerAttacks).toEqual([28, 28, 28, 28]);
-    expect(consumptionChanges(recorder)).toEqual([["buff-1", 2, 1]]);
+    expect(consumptionChanges(recorder)).toEqual([
+      ["buff-1", 2, 1],
+      ["buff-1", 1, 0],
+    ]);
     const finalActor = result.units.find((u) => u.battleUnitId === actor.battleUnitId)!;
-    expect(finalActor.appliedEffects).toHaveLength(1);
+    expect(finalActor.appliedEffects).toEqual([]);
   });
 
-  it("UT-R-EFF-07-027 [R-EFF-07][R-DMG-06]: a bonus attack hit is part of the skill use's attack — an incoming next-attack modifier used by the first DAMAGE also reaches the second DAMAGE's bonus hits", () => {
+  it("UT-R-EFF-07-027 [R-EFF-07][R-DMG-06]: a modifier used up by the first DAMAGE stays until the skill use's last DAMAGE — an incoming next-attack modifier also reaches the second DAMAGE's bonus hits", () => {
     const damageUpId = createEffectActionDefinitionId("ACT_DMG_UP");
     const damageUpDuration: DurationDefinition = {
       dispellable: true,
@@ -757,7 +763,7 @@ describe("applyEffectActionGroups", () => {
     expect(bonusDamages).toEqual([10, 10, 10, 10]);
   });
 
-  it("UT-R-EFF-07-028 [R-EFF-07][R-DMG-05]: the DamageWillBeApplied snapshot records the modifiers effective for every DAMAGE of the skill use, matching DamageCalculated", () => {
+  it("UT-R-EFF-07-028 [R-EFF-07][R-DMG-05]: the DamageWillBeApplied snapshot records a modifier used up by an earlier DAMAGE of the same skill use, matching DamageCalculated", () => {
     const damageUpId = createEffectActionDefinitionId("ACT_DMG_UP");
     const damageUpDuration: DurationDefinition = {
       dispellable: true,
