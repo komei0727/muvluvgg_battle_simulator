@@ -463,4 +463,73 @@ describe("pre-attack opportunity resolution", () => {
         ),
     ).toBe(true);
   });
+
+  describe("R-PS-07 (Issue #946): an ineligible firstTriggerOnly match is consumed as soon as it is detected", () => {
+    const recovererUnit = unit("RECOVERER", 50);
+    const guardian = unit("GUARDIAN", 30);
+    const other = unit("OTHER", 10);
+    const recover = candidateOf(recovererUnit, skillOf("SKL_RECOVER"));
+    const coverSkill = skillOf("SKL_COVER", {
+      firstTriggerOnly: true,
+      simultaneousActivationLimited: true,
+    });
+    const ineligibleCover: PassiveCandidate = {
+      ...candidateOf(guardian, coverSkill),
+      ineligible: true,
+    };
+    const eligibleCover = candidateOf(guardian, coverSkill);
+    const otherLimited = candidateOf(
+      other,
+      skillOf("SKL_OTHER", { simultaneousActivationLimited: true }),
+    );
+
+    it("UT-R-PS-07-011: a later trigger raised by an earlier PS's chain in the same group does not activate it", () => {
+      const turnStarted = rootEvent("TurnStarted");
+      const resourceChanged = rootEvent("ResourceChanged");
+      const { deps, activations } = dependencies({
+        units: [recovererUnit, guardian, other],
+        candidatesOf: new Map([
+          [turnStarted, [recover, ineligibleCover]],
+          [resourceChanged, [eligibleCover, otherLimited]],
+        ]),
+        stepsOf: (skillId) =>
+          skillId === "SKL_RECOVER" ? [{ kind: "TIMING_EVENT", event: resourceChanged }] : [],
+      });
+
+      resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), deps);
+
+      // 守護PSは記録済みのため同時発動制限の枠も取らず、同じ制限を持つ別のPSが発動する。
+      expect(activations.map((a) => a.skillId)).toEqual(["SKL_RECOVER", "SKL_OTHER"]);
+    });
+
+    it("UT-R-PS-07-012: a deferred ineligible match is consumed before earlier queued groups resolve", () => {
+      const turnStarted = rootEvent("TurnStarted");
+      const firstDeferred = rootEvent("EffectApplied");
+      const secondDeferred = rootEvent("CriticalHitOccurred");
+      const resourceChanged = rootEvent("ResourceChanged");
+      const effectSource = candidateOf(other, skillOf("SKL_EFFECT"));
+      const { deps, activations } = dependencies({
+        units: [recovererUnit, guardian, other],
+        candidatesOf: new Map([
+          [turnStarted, [effectSource]],
+          [firstDeferred, [recover]],
+          [secondDeferred, [ineligibleCover]],
+          [resourceChanged, [eligibleCover]],
+        ]),
+        stepsOf: (skillId) =>
+          skillId === "SKL_EFFECT"
+            ? [
+                { kind: "DEFERRED_EVENT", event: firstDeferred },
+                { kind: "DEFERRED_EVENT", event: secondDeferred },
+              ]
+            : skillId === "SKL_RECOVER"
+              ? [{ kind: "TIMING_EVENT", event: resourceChanged }]
+              : [],
+      });
+
+      resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), deps);
+
+      expect(activations.map((a) => a.skillId)).toEqual(["SKL_EFFECT", "SKL_RECOVER"]);
+    });
+  });
 });

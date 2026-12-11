@@ -101,6 +101,7 @@ import type { PassiveCandidate } from "../triggering/passive-candidate.js";
 import {
   detectPassiveCandidateGroup,
   detectPreAttackObservation,
+  recordIneligibleFirstTriggers,
   resolvePassiveChain,
   resolvePendingCandidateGroups,
   resolvePreAttackObservations,
@@ -1001,7 +1002,9 @@ export class PassiveActivationRuntime {
       ? this.pendingEffectProcessingFrames[this.pendingEffectProcessingFrames.length - 1]
       : undefined;
     if (deferralFrame !== undefined) {
-      deferralFrame.push(detectPassiveCandidateGroup(triggerEvent, this.buildDependencies()));
+      const group = detectPassiveCandidateGroup(triggerEvent, this.buildDependencies());
+      this.guard = recordIneligibleFirstTriggers(this.guard, group.candidates);
+      deferralFrame.push(group);
       const deferredEvents = this.context.recorder.getEvents();
       const lastDeferred =
         deferredEvents.length > eventsStart ? deferredEvents[deferredEvents.length - 1] : undefined;
@@ -1040,12 +1043,14 @@ export class PassiveActivationRuntime {
     this.units = units;
     this.captureEventTimeUnits();
     // R-ATM-03 #1: 候補は各観測の状態保守の直後に、その時点の状態で検出する。
-    const observations = events.map((event) =>
-      detectPreAttackObservation(
+    const observations = events.map((event) => {
+      const observation = detectPreAttackObservation(
         this.maintainStateForTopLevelEvent(event, 0),
         this.buildDependencies(),
-      ),
-    );
+      );
+      this.guard = recordIneligibleFirstTriggers(this.guard, observation.candidates);
+      return observation;
+    });
     const result = resolvePreAttackObservations(observations, this.guard, this.buildDependencies());
     if (!result.ok) {
       throw new ExecutionGuardExceededError(

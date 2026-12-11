@@ -6,6 +6,7 @@ import type { UnitDefinition } from "../../catalog/definitions/unit-definition.j
 import type { BattleUnitId } from "../../shared/ids.js";
 import {
   createEmptyPassiveActivationGuard,
+  hasActivated,
   mergeActivationGuards,
   recordActivation,
   type PassiveActivationGuard,
@@ -311,18 +312,35 @@ export type PassiveChainResult =
       readonly reason: PassiveChainLimitViolationReason;
     };
 
-function detectLimitedCandidates(
-  event: TriggerCandidateEvent,
-  deps: PassiveChainDependencies,
-): PassiveCandidateGroup {
-  return applySimultaneousActivationLimit(deps.detectCandidates(event)).kept;
+/**
+ * R-PS-07 `firstTriggerOnly`: 検出時点で発動できない状態で一致した候補（`ineligible`）は、
+ * その一致で最初の契機を使い切る。候補自身の処理順を待たずに検出した時点で発動済みとして
+ * 記録し、それより先に解決される別の候補の連鎖が起こした後続の契機でも発動させない。
+ */
+export function recordIneligibleFirstTriggers(
+  guard: PassiveActivationGuard,
+  candidates: PassiveCandidateGroup,
+): PassiveActivationGuard {
+  return candidates.reduce(
+    (recorded, candidate) =>
+      candidate.ineligible === true
+        ? recordActivation(
+            recorded,
+            candidate.unit.battleUnitId,
+            candidate.skillDefinition.skillDefinitionId,
+          )
+        : recorded,
+    guard,
+  );
 }
 
 /**
- * `R-ATM-01`「検出のみ即時」: `event`のPS候補（R-PS-03適用済み）とMemory候補
- * （R-MEM-02順）を、発行時点の状態で1つのグループとして確定する。発動時機
- * （即時／保留）はこのグループをどこへ渡すかで決まり、検出そのものは
- * 両コンテキストで同一である。
+ * `R-ATM-01`「検出のみ即時」: `event`のPS候補とMemory候補（R-MEM-02順）を、発行時点の
+ * 状態で1つのグループとして確定する。発動時機（即時／保留）はこのグループをどこへ
+ * 渡すかで決まり、検出そのものは両コンテキストで同一である。同時発動制限（R-PS-03）は
+ * 解決の開始時（`resolveCandidateGroup`）に、それまでに同じ解決スコープで発動・記録
+ * されたPSを除いてから適用する。呼び出し側は`recordIneligibleFirstTriggers`で、
+ * 検出した`firstTriggerOnly`の発動不能な一致を直ちに記録する。
  */
 export function detectPassiveCandidateGroup(
   event: TriggerCandidateEvent,
@@ -330,7 +348,7 @@ export function detectPassiveCandidateGroup(
 ): PassiveResolutionStackEntry {
   return {
     event,
-    candidates: detectLimitedCandidates(event, deps),
+    candidates: deps.detectCandidates(event),
     memoryCandidates: detectMemoryCandidateGroup(event, deps),
   };
 }
@@ -534,6 +552,27 @@ function maintainState(
 }
 
 /**
+ * R-PS-03: 候補抽出#4（現在の解決スコープで発動済みのPSを除外）を、解決を始める時点の
+ * 発動済み集合で済ませてから同時発動制限を適用する。検出から解決までの間に発動・記録
+ * されたPSが制限の枠を取り、発動直前確認で破棄されて下位の候補まで発動しなくなるのを防ぐ。
+ */
+function withSimultaneousActivationLimit(
+  group: PassiveResolutionStackEntry,
+  state: ChainState,
+): PassiveResolutionStackEntry {
+  const guard = effectiveGuard(state);
+  const notActivated = group.candidates.filter(
+    (candidate) =>
+      !hasActivated(
+        guard,
+        candidate.unit.battleUnitId,
+        candidate.skillDefinition.skillDefinitionId,
+      ),
+  );
+  return { ...group, candidates: applySimultaneousActivationLimit(notActivated).kept };
+}
+
+/**
  * 検出済みの候補グループをスタック先頭へ積んで完全に解決してからpopする。
  * PS深度Guard（`R-ATM-02`「深度はネストした発動＝保留キュー排出の入れ子の
  * 深さと読み替える」）はpush直後、候補処理を始める前に確認する。
@@ -543,7 +582,11 @@ function resolveCandidateGroup(
   state: ChainState,
   deps: PassiveChainDependencies,
 ): PassiveChainLimitViolationReason | undefined {
-  state.stack = pushCandidateGroups(state.stack, [group]);
+  state.stack = pushCandidateGroups(state.stack, [
+    group.preAttackOpportunity === undefined
+      ? withSimultaneousActivationLimit(group, state)
+      : group,
+  ]);
 
   const depthCheck = checkPassiveDepth(depthOf(state.stack), deps.limits);
   if (!depthCheck.ok) {
@@ -575,7 +618,9 @@ function resolveEvent(
   if (violation !== undefined) {
     return violation;
   }
-  return resolveCandidateGroup(detectPassiveCandidateGroup(event, deps), state, deps);
+  const group = detectPassiveCandidateGroup(event, deps);
+  state.guard = recordIneligibleFirstTriggers(state.guard, group.candidates);
+  return resolveCandidateGroup(group, state, deps);
 }
 
 /**
@@ -601,7 +646,9 @@ function resolvePreAttackOpportunity(
     if (violation !== undefined) {
       return violation;
     }
-    observations.push(detectPreAttackObservation(event, deps));
+    const observation = detectPreAttackObservation(event, deps);
+    state.guard = recordIneligibleFirstTriggers(state.guard, observation.candidates);
+    observations.push(observation);
   }
   return resolveDetectedPreAttackOpportunity(observations, state, deps);
 }
@@ -685,6 +732,7 @@ function deferEvent(
   }
   const frame = state.pendingFrames[state.pendingFrames.length - 1];
   const group = detectPassiveCandidateGroup(event, deps);
+  state.guard = recordIneligibleFirstTriggers(state.guard, group.candidates);
   if (frame === undefined) {
     return resolveCandidateGroup(group, state, deps);
   }
@@ -968,7 +1016,8 @@ function closeReactionScope(state: ChainState): void {
  * `05_ドメインモデル.md`「PassiveCandidateStack」（本Issueでは「PassiveResolutionStack」）
  * が表す、PS即時連鎖の解決アルゴリズム本体。
  *
- * - R-PS-03: 各候補グループ検出直後に`applySimultaneousActivationLimit`で1件へ絞る。
+ * - R-PS-03: 各候補グループの解決開始時に、同じ解決スコープで発動済みのPSを除いてから
+ *   `applySimultaneousActivationLimit`で絞る（`withSimultaneousActivationLimit`）。
  * - R-PS-04: 候補を処理する直前に必ず`reconfirmPassiveCandidate`で再確認する。
  *   ネストした解決から親グループへ戻った直後の次候補も同じ経路を通るため、
  *   「TIMINGイベント後に親処理の前提を再検証する」不変条件を満たす。
