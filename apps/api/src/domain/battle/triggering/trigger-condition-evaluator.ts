@@ -21,6 +21,7 @@ import {
   heldAttributes,
   hitPointRatio,
   isDefeated,
+  isDefeatedOrBreakPending,
   type BattleUnit,
 } from "../model/battle-unit.js";
 import { truncateFraction } from "../model/resource-gauge.js";
@@ -249,6 +250,8 @@ function resolveTargetStateField(
   switch (field) {
     case "IS_ALIVE":
       return !isDefeated(target);
+    case "IS_DEFEATED":
+      return isDefeatedOrBreakPending(target);
     case "HP_RATIO":
       return hitPointRatio(target);
     case "POSITION_ROW":

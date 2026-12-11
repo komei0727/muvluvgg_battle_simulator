@@ -1933,7 +1933,7 @@ export const conditionDefinitionDetailsSchema = {
         condition: { $ref: CONDITION_DEFINITION_SCHEMA_ID },
       },
     },
-    // `condition-definition.ts`の`TARGET_STATE_FIELD_TYPES`: fieldごとに`value`の型が固定されている（`IS_ALIVE`はboolean、
+    // `condition-definition.ts`の`TARGET_STATE_FIELD_TYPES`: fieldごとに`value`の型が固定されている（`IS_ALIVE`/`IS_DEFEATED`はboolean、
     // `HP_RATIO`/`RESOURCE_*`はnumber、それ以外はstringのみ）。単一の
     // `value: string | number | boolean`では、Domainが拒否する組み合わせ
     // （例: `IS_ALIVE`にstring値）も有効と判定してしまうため、fieldの型別に
@@ -1945,7 +1945,7 @@ export const conditionDefinitionDetailsSchema = {
       properties: {
         kind: { const: "TARGET_STATE" },
         target: targetReferenceDetailsSchema,
-        field: { const: "IS_ALIVE" },
+        field: { type: "string", enum: ["IS_ALIVE", "IS_DEFEATED"] },
         op: { type: "string", enum: COMPARISON_OPERATOR_ENUM },
         value: { type: "boolean" },
       },

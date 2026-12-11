@@ -63,9 +63,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {

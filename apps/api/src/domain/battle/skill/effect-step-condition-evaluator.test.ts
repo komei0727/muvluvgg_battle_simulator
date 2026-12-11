@@ -567,6 +567,37 @@ describe("evaluateEffectStepCondition", () => {
       ).toThrow(DomainValidationError);
     });
 
+    it("UT-R-TEX-03-026 (R-TEX-03 #9, Issue #948): TARGET_STATE IS_DEFEATED is true for a defeated unit and for a tactical-exercise enemy whose break is pending, and false for a living unit", () => {
+      const condition: ConditionDefinition = {
+        kind: "TARGET_STATE",
+        target: STEP_TARGET,
+        field: "IS_DEFEATED",
+        op: "EQ",
+        value: true,
+      };
+      const evaluateAgainst = (target: BattleUnit) =>
+        evaluateEffectStepCondition(condition, undefined, undefined, () => [target]);
+      expect(evaluateAgainst(unit("enemy", "UNIT_PHYSICAL"))).toBe(false);
+      expect(evaluateAgainst(unit("enemy", "UNIT_PHYSICAL", { currentHp: 0 }))).toBe(true);
+      expect(
+        evaluateAgainst(unit("enemy", "UNIT_PHYSICAL", { currentHp: 0, breakPending: true })),
+      ).toBe(true);
+    });
+
+    it("UT-R-TEX-03-027 (R-TEX-06 #4.3, Issue #948): TARGET_STATE IS_ALIVE stays true for a tactical-exercise enemy whose break is pending", () => {
+      const condition: ConditionDefinition = {
+        kind: "TARGET_STATE",
+        target: STEP_TARGET,
+        field: "IS_ALIVE",
+        op: "EQ",
+        value: true,
+      };
+      const pending = unit("enemy", "UNIT_PHYSICAL", { currentHp: 0, breakPending: true });
+      expect(evaluateEffectStepCondition(condition, undefined, undefined, () => [pending])).toBe(
+        true,
+      );
+    });
+
     it("UT-R-SKL-06-071 (Issue #585, R-NUM-02): TARGET_STATE HP_RATIO EQ 1 is true for a full-HP target even when combatStats.maximumHp is fractional", () => {
       const full = unit("enemy", "UNIT_PHYSICAL", {
         currentHp: 100,
@@ -751,6 +782,24 @@ describe("evaluateEffectStepCondition", () => {
       ).toBe(true);
       // 空集合はどちらの数え方でも0件。
       expect(evaluateEffectStepCondition(anyDefeated, undefined, undefined, () => [])).toBe(false);
+    });
+
+    it("UT-R-TEX-03-025 (R-TEX-03 #9, Issue #948): countOf DEFEATED counts a tactical-exercise enemy whose break is pending, while countOf ALIVE still counts it as alive", () => {
+      const pending = unit("ENEMY_A", "UNIT_A", { currentHp: 0, breakPending: true });
+      const condition = (countOf: "ALIVE" | "DEFEATED"): ConditionDefinition => ({
+        kind: "TARGET_SET_COUNT",
+        target: OTHER_BINDING,
+        countOf,
+        op: "GTE",
+        value: 1,
+      });
+      // 演習では「倒した」と「生存していた」が同じ攻撃で同時に成立する。
+      expect(
+        evaluateEffectStepCondition(condition("DEFEATED"), undefined, undefined, () => [pending]),
+      ).toBe(true);
+      expect(
+        evaluateEffectStepCondition(condition("ALIVE"), undefined, undefined, () => [pending]),
+      ).toBe(true);
     });
 
     it("UT-R-SKL-06-070 (DMG-003/Issue #196): countOf ALIVE is the default and keeps the pre-existing surviving-member semantics", () => {

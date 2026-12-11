@@ -115,7 +115,8 @@
                 ]
               },
               "field": {
-                "enum": ["IS_ALIVE"]
+                "type": "string",
+                "enum": ["IS_ALIVE", "IS_DEFEATED"]
               },
               "op": {
                 "type": "string",
@@ -9980,7 +9981,8 @@
                                               ]
                                             },
                                             "field": {
-                                              "enum": ["IS_ALIVE"]
+                                              "type": "string",
+                                              "enum": ["IS_ALIVE", "IS_DEFEATED"]
                                             },
                                             "op": {
                                               "type": "string",
@@ -23176,7 +23178,8 @@
                                               ]
                                             },
                                             "field": {
-                                              "enum": ["IS_ALIVE"]
+                                              "type": "string",
+                                              "enum": ["IS_ALIVE", "IS_DEFEATED"]
                                             },
                                             "op": {
                                               "type": "string",
@@ -37300,7 +37303,8 @@
                                               ]
                                             },
                                             "field": {
-                                              "enum": ["IS_ALIVE"]
+                                              "type": "string",
+                                              "enum": ["IS_ALIVE", "IS_DEFEATED"]
                                             },
                                             "op": {
                                               "type": "string",

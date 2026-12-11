@@ -21,6 +21,7 @@ import {
   heldAttributes,
   hitPointRatio,
   isDefeated,
+  isDefeatedOrBreakPending,
   type BattleUnit,
 } from "../model/battle-unit.js";
 import {
@@ -101,6 +102,8 @@ function resolveTargetStateField(
   switch (field) {
     case "IS_ALIVE":
       return !isDefeated(target);
+    case "IS_DEFEATED":
+      return isDefeatedOrBreakPending(target);
     case "HP_RATIO":
       return hitPointRatio(target);
     case "POSITION_ROW":
@@ -489,9 +492,10 @@ export function evaluateEffectStepCondition(
       // `POST_DAMAGE_SURVIVAL_BRANCH`（DMG-003、Issue #196）: `countOf`が集合の
       // どちら側を数えるかを決める。`DEFEATED`は「この攻撃で敵を倒した場合」を
       // `LAST_ACTION_TARGETS`（直前ACTION stepが実際に対象にしたunit集合、
-      // 戦闘不能になった対象も含む）と組み合わせて表現する。
+      // 戦闘不能になった対象も含む）と組み合わせて表現する。演習でブレイクを保留中の
+      // 敵は`DEFEATED`・`ALIVE`の両方に数える（R-TEX-03 #9）ため、両者は補集合にならない。
       const matchingCount = resolveTargetSet(condition.target).filter((unit) =>
-        condition.countOf === "DEFEATED" ? isDefeated(unit) : !isDefeated(unit),
+        condition.countOf === "DEFEATED" ? isDefeatedOrBreakPending(unit) : !isDefeated(unit),
       ).length;
       return compareWithOperator(matchingCount, condition.op, condition.value);
     }

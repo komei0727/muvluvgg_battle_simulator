@@ -16,6 +16,7 @@ import type { CatalogIntegrityViolation } from "./catalog-integrity-violation.js
 import { durationOf } from "./effect-action-inspection.js";
 import { conditionUsesGrantedBy } from "./condition-inspection.js";
 import {
+  collectBranchNegatedIsAlivePaths,
   collectBranchTargetStateUnboundedReferencePaths,
   collectMixedStepTargetSetConditionPaths,
   stepsUseGrantedBy,
@@ -184,6 +185,25 @@ export function validateMixedStepTargetSetCondition(
       targetId: ownerId,
       rule: "MIXED_STEP_TARGET_SET_CONDITION",
       message: `${path} combines TARGET_SET_COUNT with a TARGET_STATE/TARGET_HAS_MARKER/TARGET_HAS_EFFECT/TARGET_EFFECT_COUNT (regardless of which TargetReference it references) — per-target and step-wide condition scopes cannot be mixed in the same condition tree (RES-004集合条件, Issue #227, TARGET_EFFECT_COUNT added by Issue #649)`,
+    });
+  }
+}
+
+/**
+ * R-TEX-03 #9（Issue #948）: スキル内の「この攻撃で倒した場合」は`IS_DEFEATED`で書く。
+ * `IS_ALIVE`の偽判定は、戦術演習でブレイクを保留中の敵を生存と見る（R-TEX-06 #4.3）ため
+ * 演習で一度も成立せず、Catalogロードは通るのに分岐が黙って死ぬ。
+ */
+export function validateBranchNegatedIsAlive(
+  steps: readonly EffectStepDefinition[],
+  ownerId: string,
+  violations: CatalogIntegrityViolation[],
+): void {
+  for (const path of collectBranchNegatedIsAlivePaths(steps, EFFECT_STEP_ROOT_PATH)) {
+    violations.push({
+      targetId: ownerId,
+      rule: "BRANCH_NEGATED_IS_ALIVE",
+      message: `${path}: BRANCH's condition tests TARGET_STATE IS_ALIVE for false, which never holds in a tactical exercise because an enemy whose break is pending is observed as alive (R-TEX-06 #4.3) — express "defeated by this attack" with IS_DEFEATED EQ true, which also holds for a pending break (R-TEX-03 #9, Issue #948)`,
     });
   }
 }

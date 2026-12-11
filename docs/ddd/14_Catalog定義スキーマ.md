@@ -753,6 +753,8 @@ BRANCH には `target` が無く対象別スコープがもとから存在しな
 
 `condition`に`TARGET_STATE`/`TARGET_HAS_MARKER`を含める場合（Issue #230）、参照する`TargetReference`は高々1体にしか解決できないもの（`SELF`/`TRIGGER_SOURCE`、または`selector.kind: SELECT`かつ`count: 1`の`BINDING`（`fallback`を持つ場合は、再帰的に辿った先すべてが同じ条件を満たす場合だけ））に限る — BRANCHは対象ごとの評価コンテキストを持たないため、複数体に解決されうる参照（`TRIGGER_TARGET`、`count`が`1`以外または`"ALL"`の`BINDING`、`BINDING_DERIVED`、`LAST_ACTION_TARGETS`/`LAST_DAMAGED_TARGETS`）はCatalogロード時点で拒否する（`BRANCH_TARGET_STATE_UNBOUNDED_REFERENCE`）。対象ごとに絞り込みたい場合はACTIONの`targetCondition`を使う。
 
+`condition`で`TARGET_STATE IS_ALIVE`を偽と比べる形（`EQ false`・`NEQ true`・NOTで反転した`EQ true`／`NEQ false`。AND／ORの内側を含む）は拒否する（`BRANCH_NEGATED_IS_ALIVE`、R-TEX-03 #9、Issue #948）。「この攻撃で倒した場合」は`IS_DEFEATED EQ true`で表す。
+
 ### RANDOM_BRANCH
 
 ```yaml
@@ -2346,7 +2348,7 @@ triggers:
     condition: { kind: HP_RATIO_CROSSED, threshold: 0.5, direction: DOWN }
 ```
 
-`TARGET_SET_COUNT`の`countOf`は集合の生存側・戦闘不能側のどちらを数えるかを選ぶ（`ALIVE`／`DEFEATED`、省略時`ALIVE` = Issue #227時点の既定の意味）。`DEFEATED`は`POST_DAMAGE_SURVIVAL_BRANCH`（`DMG-003`／Issue #196）が追加した——対象集合の大きさは実行時にしか分からないため、「この攻撃で敵を倒した場合」を`ALIVE`側のしきい値（`生存数 < 集合の大きさ`）では表せないためである。判定対象はスキル自身の対象binding（production例: `SKL_HIIRO_LONEWOLF_AS2`の`TGT_COLUMN`）とする — bindingはR-SKL-01により再評価されず同じunit集合を指し続け、状態だけが最新化されるため、DAMAGE後に撃破された構成員も数え漏らさない。
+`TARGET_SET_COUNT`の`countOf`は集合の生存側・戦闘不能側のどちらを数えるかを選ぶ（`ALIVE`／`DEFEATED`、省略時`ALIVE` = Issue #227時点の既定の意味）。`DEFEATED`は`POST_DAMAGE_SURVIVAL_BRANCH`（`DMG-003`／Issue #196）が追加した——対象集合の大きさは実行時にしか分からないため、「この攻撃で敵を倒した場合」を`ALIVE`側のしきい値（`生存数 < 集合の大きさ`）では表せないためである。`DEFEATED`は戦術演習でブレイクを保留中の敵も数える（R-TEX-03 #9、Issue #948）。保留中の敵は`ALIVE`にも数えるため、演習では両者を足しても集合の大きさにならない。判定対象はスキル自身の対象binding（production例: `SKL_HIIRO_LONEWOLF_AS2`の`TGT_COLUMN`）とする — bindingはR-SKL-01により再評価されず同じunit集合を指し続け、状態だけが最新化されるため、DAMAGE後に撃破された構成員も数え漏らさない。
 
 `LAST_RESULT`の`field`は`resultKind`／`effectActionKind`／`effectActionDefinitionId`／`targetUnitIds`に加えて`criticalHitCount`（直前ACTION step全体で実際に適用された会心ヒット数、`POST_DAMAGE_CRITICAL_BRANCH`／`DMG-003`／Issue #196）を取れる。R-SKL-08を正本とする。
 
@@ -2565,6 +2567,7 @@ resolution:
 | field               | 型      |
 | ------------------- | ------- |
 | `IS_ALIVE`          | boolean |
+| `IS_DEFEATED`       | boolean |
 | `HP_RATIO`          | number  |
 | `ATTRIBUTE`         | enum    |
 | `UNIT_TYPE`         | enum    |
@@ -2575,6 +2578,8 @@ resolution:
 | `RESOURCE_AP`       | integer |
 | `RESOURCE_PP`       | integer |
 | `RESOURCE_EX_GAUGE` | integer |
+
+`IS_ALIVE`は「戦闘不能でない」、`IS_DEFEATED`は「戦闘不能、または戦術演習でブレイクを保留中」を表す（R-TEX-03 #9、Issue #948）。戦術演習でブレイクを保留中の敵は生存として観測される（R-TEX-06 #4.3）ため、演習では両方が同時に真になり、互いの否定ではない。スキル内の「この攻撃で敵を倒した場合」は`IS_DEFEATED EQ true`で書き、「攻撃後に対象が生存していた場合」は`IS_ALIVE EQ true`で書く。BRANCHの`condition`で`IS_ALIVE`を偽と比べる形（`EQ false`・`NEQ true`・NOTで反転した真判定）は演習で一度も成立しないため、Catalogロード時点で拒否する（`BRANCH_NEGATED_IS_ALIVE`）。効果の失効条件など分岐以外で「保持者が戦闘不能になった」を判定する`IS_ALIVE EQ false`は従来どおり受理する。`UNIT_STATE.field`は`IS_DEFEATED`を受理しない。
 
 `HP_RATIO`（`UNIT_STATE.field`・`TargetOrderKey`の`LOWEST_HP_RATIO`/`HIGHEST_HP_RATIO`・`HP_RATIO`フィルタも同じ）は現在HP÷切り捨て後の最大HPとする（R-NUM-02、Issue #585）。`combatStats.maximumHp`は編成補正で小数を保持するため、分母をそのまま使うと満タンの割合が1.0にならない。
 
