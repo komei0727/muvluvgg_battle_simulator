@@ -3138,9 +3138,20 @@ describe("buildCatalogIndex", () => {
       }
     });
 
-    it("UT-CAT-IDX-158 [R-TEX-03]: accepts a BRANCH condition that tests IS_ALIVE for true or IS_DEFEATED for true", () => {
+    it("UT-CAT-IDX-158 [R-TEX-03]: accepts a BRANCH condition that tests IS_ALIVE for true or IS_DEFEATED for true, and a negated IS_ALIVE comparison other than EQ true / NEQ false", () => {
       const defs = baseDefinitions();
       for (const condition of [
+        // NOT(GT false)は生存・戦闘不能のどちらでも真になり、撃破判定ではない。
+        {
+          kind: "NOT",
+          condition: {
+            kind: "TARGET_STATE",
+            target: { kind: "SELF" },
+            field: "IS_ALIVE",
+            op: "GT",
+            value: false,
+          },
+        },
         {
           kind: "TARGET_STATE",
           target: { kind: "SELF" },
