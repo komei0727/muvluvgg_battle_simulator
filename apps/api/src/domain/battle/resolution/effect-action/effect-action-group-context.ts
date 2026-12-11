@@ -114,11 +114,11 @@ export interface EffectActionGroupContext {
    */
   readonly subUnitAdditions?: SubUnitAdditionLedger;
   /**
-   * R-SUB-02＋R-EFF-07: 追加ヒットを保留している間、元攻撃が消費して0にした効果の失効を
-   * 追加ヒットの解決まで待たせる攻撃（`finalizeConsumedEffectDurations`がここへ移す）。
-   * 追加ヒットは元攻撃の一部であり、元攻撃の全ヒット（追加ヒットを含む）の解決まで消費済みの
-   * 効果を維持するためである。`resolveEffectSequencePlan`がEffectSequenceごとに新規生成し、
-   * DAMAGE区間の終わりに追加ヒットを解決した後で失効させる。
+   * R-EFF-07＋R-SUB-02: スキル使用の中で、各DAMAGEが消費して0にした効果の失効をDAMAGE区間の
+   * 終わり（最後のDAMAGEと保留した追加ヒットの解決後、追撃の前）まで待たせる攻撃
+   * （`finalizeConsumedEffectDurations`がここへ移す）。使い切った効果を同じスキル使用の後続の
+   * DAMAGE・追加ヒットにも効かせるためである。`resolveEffectSequencePlan`がEffectSequenceごとに
+   * 新規生成する。追撃はライダーごとに別の攻撃のため、ここへ預けない。
    */
   readonly heldAttackConsumptions?: AttackConsumptionScope[];
   /**

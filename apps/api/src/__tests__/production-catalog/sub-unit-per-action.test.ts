@@ -33,9 +33,9 @@ import {
 } from "../../testing/production-unit/skill-behaviour.js";
 
 /**
- * Issue #836（FIX-12）: サブユニットの追加ダメージは攻撃1回（1スキル使用）につき、
- * 元攻撃の対象ごとに所持サブユニット1体あたり1ヒットだけ加わる。同じ対象が同じ
- * スキル使用の複数DAMAGEに現れても、その数だけ増やさない（R-SUB-02）。
+ * サブユニットの追加ダメージはDAMAGE EffectAction 1回につき、元攻撃の対象ごとに
+ * 所持サブユニット1体あたり1ヒット加わる。同じ対象が同じスキル使用の複数DAMAGEに
+ * 現れれば、その数だけ加わる（R-SUB-02）。
  *
  * 追加ダメージ量そのものは他のテストが固定しているため、ここでは「サブユニットを
  * 持つ場合と持たない場合の被ダメージ差」で追加ヒットの回数だけを測る。
@@ -45,6 +45,11 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   "UNIT_LYDIA_SUMMER",
   "UNIT_LILY_HERO",
   "UNIT_YIFEI_STORM",
+  "UNIT_SAYA_BUNNY",
+  "UNIT_SUIRAN_CHAOS",
+  "UNIT_MERU_SIRIUS",
+  "UNIT_RAMI_UNYIELDING",
+  "UNIT_JULIE_SNOW",
   "UNIT_OLGA_VETERAN",
   "UNIT_MIRIAM_MAGE",
   "UNIT_SHIRANA_SORA",
@@ -86,8 +91,8 @@ const THREE_FRONT: BoardOverrides = {
   ],
 };
 
-describe("FIX-12 サブユニット追加は元対象ごとに1行動1ヒット（R-SUB-02）", () => {
-  it("IT-CAT-SUBACT-001 [R-SUB-02] (SR-354/356): 同じ対象への2つのDAMAGE（亦菲EX）でも、各体の追加は1回だけ", () => {
+describe("サブユニット追加はDAMAGEごと・元対象ごとに1ヒット（R-SUB-02）", () => {
+  it("IT-CAT-SUBACT-001 [R-SUB-02] (SR-354/356): 同じ対象への2つのDAMAGE（亦菲EX）では、各体がDAMAGEごとに1回ずつ追加する", () => {
     const deltas = hpDeltasWithAndWithout(
       {
         unitDefinitionId: "UNIT_YIFEI_STORM",
@@ -97,11 +102,11 @@ describe("FIX-12 サブユニット追加は元対象ごとに1行動1ヒット�
       2,
     );
     expect((deltas.with["enemy:center"] ?? 0) - (deltas.without["enemy:center"] ?? 0)).toBe(
-      -2 * SUBUNIT_III_HIT,
+      -2 * 2 * SUBUNIT_III_HIT,
     );
   });
 
-  it("IT-CAT-SUBACT-002 [R-SUB-02] (SR-356/358): 複数対象×複数DAMAGE×複数体（リリィAS1）でも、対象ごとに各体1回", () => {
+  it("IT-CAT-SUBACT-002 [R-SUB-02] (SR-356/358): 複数対象×複数DAMAGE×複数体（リリィAS1）では、対象ごとに各体がDAMAGEの数だけ追加する", () => {
     const deltas = hpDeltasWithAndWithout(
       {
         unitDefinitionId: "UNIT_LILY_HERO",
@@ -111,8 +116,25 @@ describe("FIX-12 サブユニット追加は元対象ごとに1行動1ヒット�
       2,
     );
     for (const enemy of ["enemy:center", "enemy:left", "enemy:right"]) {
-      expect((deltas.with[enemy] ?? 0) - (deltas.without[enemy] ?? 0)).toBe(-2 * SUBUNIT_III_HIT);
+      // 各対象へDAMAGEが2つ（消費HP分・威力78）向かい、2体がそれぞれに加える。
+      expect((deltas.with[enemy] ?? 0) - (deltas.without[enemy] ?? 0)).toBe(
+        -2 * 2 * SUBUNIT_III_HIT,
+      );
     }
+  });
+
+  it("IT-CAT-SUBACT-015 [R-SUB-02]: 沙耶(バニー)AS1の「1ヒット＋もう1ヒット」（別DAMAGE 2つ）には、1体のサブユニットが2回追加する", () => {
+    const deltas = hpDeltasWithAndWithout(
+      {
+        unitDefinitionId: "UNIT_SAYA_BUNNY",
+        use: { kind: "ACTIVE", skillDefinitionId: "SKL_SAYA_BUNNY_AS1" },
+        board: { enemies: [{ id: "enemy:center", position: { column: "CENTER", row: "FRONT" } }] },
+      },
+      1,
+    );
+    expect((deltas.with["enemy:center"] ?? 0) - (deltas.without["enemy:center"] ?? 0)).toBe(
+      -2 * SUBUNIT_III_HIT,
+    );
   });
 
   it("IT-CAT-SUBACT-003 [R-SUB-02]: 単体・1DAMAGE・1体の既存値は維持する", () => {
@@ -280,8 +302,8 @@ function damageCalculations(events: readonly BattleDomainEvent[]) {
   return events.flatMap((event) => (event.eventType === "DamageCalculated" ? [event.payload] : []));
 }
 
-describe("FIX-12 追加ヒットの会心はスキル使用全体の対象別会心を継承する（R-SUB-02）", () => {
-  it("IT-CAT-SUBACT-006 [R-SUB-02]: 亦菲EXで後続のDAMAGEだけが会心でも、追加ヒットは会心（1000×8.5%×1.5＝127）になり、最後のDAMAGEの後に1回だけ解決する", () => {
+describe("追加ヒットの会心は、元になったDAMAGEの対象別会心を継承する（R-SUB-02）", () => {
+  it("IT-CAT-SUBACT-006 [R-SUB-02]: 亦菲EXで後続のDAMAGEだけが会心なら、その分の追加ヒットだけが会心（1000×8.5%×1.5＝127）になり、どちらも最後のDAMAGEの後に解決する", () => {
     const calculations = damageCalculations(
       eventsOfSkillUseWithSubUnit("UNIT_YIFEI_STORM", "SKL_YIFEI_STORM_EX", [
         ...new Array<number>(7).fill(0.99),
@@ -292,20 +314,20 @@ describe("FIX-12 追加ヒットの会心はスキル使用全体の対象別会
       ...new Array<string>(7).fill("ACT_YIFEI_STORM_EX_DAMAGE_MULTI"),
       "ACT_YIFEI_STORM_EX_DAMAGE_FINISH",
       "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
+      "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
     ]);
     expect(calculations[7]!.criticalMultiplier).toBe(1.5);
-    expect(calculations[8]!.criticalMultiplier).toBe(1.5);
-    expect(calculations[8]!.finalDamage).toBe(127);
+    expect(calculations.slice(8).map((payload) => payload.finalDamage)).toEqual([85, 127]);
   });
 
-  it("IT-CAT-SUBACT-007 [R-SUB-02]: 亦菲EXで最初のヒットだけが会心でも追加ヒットは会心、どのヒットも非会心なら非会心（85）", () => {
+  it("IT-CAT-SUBACT-007 [R-SUB-02]: 亦菲EXで最初のヒットだけが会心なら多段DAMAGEの分の追加ヒットだけが会心、どのヒットも非会心なら両方非会心（85）", () => {
     const firstOnly = damageCalculations(
       eventsOfSkillUseWithSubUnit("UNIT_YIFEI_STORM", "SKL_YIFEI_STORM_EX", [
         0.1,
         ...new Array<number>(7).fill(0.99),
       ]),
     );
-    expect(firstOnly.at(-1)!.finalDamage).toBe(127);
+    expect(firstOnly.slice(-2).map((payload) => payload.finalDamage)).toEqual([127, 85]);
     const none = damageCalculations(
       eventsOfSkillUseWithSubUnit(
         "UNIT_YIFEI_STORM",
@@ -313,10 +335,10 @@ describe("FIX-12 追加ヒットの会心はスキル使用全体の対象別会
         new Array<number>(8).fill(0.99),
       ),
     );
-    expect(none.at(-1)!.finalDamage).toBe(85);
+    expect(none.slice(-2).map((payload) => payload.finalDamage)).toEqual([85, 85]);
   });
 
-  it("IT-CAT-SUBACT-008 [R-SUB-02]: ミリアムAS1で別stepの後続DAMAGEだけが会心でも追加ヒットは会心になり、後続DAMAGEの後に解決する", () => {
+  it("IT-CAT-SUBACT-008 [R-SUB-02]: ミリアムAS1で別stepの後続DAMAGEだけが会心なら、その分の追加ヒットだけが会心になり、どちらも後続DAMAGEの後に解決する", () => {
     const calculations = damageCalculations(
       eventsOfSkillUseWithSubUnit("UNIT_MIRIAM_MAGE", "SKL_MIRIAM_MAGE_AS1", [0.99, 0.1]),
     );
@@ -324,8 +346,9 @@ describe("FIX-12 追加ヒットの会心はスキル使用全体の対象別会
       "ACT_MIRIAM_MAGE_AS1_DAMAGE",
       "ACT_MIRIAM_MAGE_AS1_DAMAGE_EXTRA",
       "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
+      "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
     ]);
-    expect(calculations[2]!.finalDamage).toBe(127);
+    expect(calculations.slice(2).map((payload) => payload.finalDamage)).toEqual([85, 127]);
   });
 
   it("IT-CAT-SUBACT-009 [R-SUB-02]: オルガAS2の追加ヒットは、DAMAGEの後・DAMAGEを含まない吸収stepより前に解決する", () => {
@@ -388,6 +411,145 @@ describe("FIX-12 分岐の中のDAMAGEでも追加ヒットは同じ攻撃の中
   });
 });
 
+describe("スキル使用の全DAMAGEは1回の攻撃（R-EFF-07・R-SUB-02）", () => {
+  it("IT-CAT-SUBACT-016 [R-EFF-07, R-SUB-02]: 翠蘭AS1「次に受ける攻撃の被ダメージ+70%」は、沙耶(バニー)AS1の両段の本体とそれぞれの追加ヒットに乗り、1回だけ消費して最後の追加ヒットの後に失効する", () => {
+    const events = eventsOfSkillUseWithSubUnit(
+      "UNIT_SAYA_BUNNY",
+      "SKL_SAYA_BUNNY_AS1",
+      [0.99, 0.99],
+      { preceding: [{ effectActionDefinitionId: "ACT_SUIRAN_CHAOS_AS1_DEBUFF", target: "ENEMY" }] },
+    );
+    const calculations = damageCalculations(events);
+    expect(calculations.map((payload) => payload.effectActionDefinitionId)).toEqual([
+      "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT1",
+      "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT2",
+      "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
+      "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
+    ]);
+    expect(calculations.map((payload) => payload.incomingDamageMultiplier)).toEqual([
+      1.7, 1.7, 1.7, 1.7,
+    ]);
+    // 追加ヒット1000×8.5%＝85に被ダメージ+70%が乗り、144.5→144。
+    expect(calculations.slice(2).map((payload) => payload.finalDamage)).toEqual([144, 144]);
+    expect(
+      events.filter(
+        (event) =>
+          event.eventType === "EffectConsumptionChanged" &&
+          event.payload.battleUnitId === "enemy:center" &&
+          event.payload.kind === "NEXT_INCOMING_ATTACK",
+      ),
+    ).toHaveLength(1);
+    const expired = events.findIndex(
+      (event) =>
+        event.eventType === "EffectExpired" &&
+        event.payload.effectActionDefinitionId === "ACT_SUIRAN_CHAOS_AS1_DEBUFF",
+    );
+    const lastCalculation = events.map((event) => event.eventType).lastIndexOf("DamageCalculated");
+    expect(expired).toBeGreaterThan(lastCalculation);
+  });
+
+  it("IT-CAT-SUBACT-018 [R-SUB-02, R-INT-01]: 沙耶(バニー)AS1の1段目の追加ヒットで発動したラミPS2の耐えは、2段目（別のDAMAGE）の追加ヒットを防がない", () => {
+    // 本体2段で1375→595→49。1段目の分の追加85で耐えてHP1、2段目の分の追加85は別の攻撃のため
+    // 同じ耐えを使えず倒れる。
+    const observed = observeSkillUse({
+      snapshot,
+      unitDefinitionId: "UNIT_SAYA_BUNNY",
+      use: { kind: "ACTIVE", skillDefinitionId: "SKL_SAYA_BUNNY_AS1" },
+      board: {
+        enemies: [
+          {
+            id: "enemy:center",
+            position: { column: "CENTER", row: "FRONT" },
+            state: { currentHp: 1375 },
+          },
+        ],
+      },
+      precedingActions: [
+        SUBUNIT_III,
+        { effectActionDefinitionId: "ACT_RAMI_UNYIELDING_PS2_DEATH_SURVIVAL", target: "ENEMY" },
+      ],
+    });
+    expect(observed.hpDeltas?.["enemy:center"]).toBe(-1375);
+  });
+
+  it("IT-CAT-SUBACT-019 [R-SUB-02, R-DMG-04]: 追加ヒットは発生元のDAMAGEの攻撃開始時HP割合でジュリーPS1を判定する（1段目の分は85、2段目の分は0.9倍の76）", () => {
+    // 沙耶HP49%・敵HP50%で1段目を始めると軽減なし。1段目で敵は42.2%になり、2段目は
+    // 沙耶の方が高い状態で始まるため、2段目とその追加ヒットだけが被ダメージ−10%になる。
+    const calculations = damageCalculations(
+      eventsOfSkillUseWithSubUnit("UNIT_SAYA_BUNNY", "SKL_SAYA_BUNNY_AS1", [0.99, 0.99], {
+        preceding: [{ effectActionDefinitionId: "ACT_JULIE_SNOW_PS1_DMG_DOWN", target: "ENEMY" }],
+        prepare: (units) =>
+          units.map((unit) =>
+            unit.battleUnitId === SUBJECT_ID
+              ? { ...unit, currentHp: unit.combatStats.maximumHp * 0.49 }
+              : unit,
+          ),
+      }),
+    );
+    expect(calculations.map((payload) => payload.incomingDamageMultiplier)).toEqual([
+      1, 0.9, 1, 0.9,
+    ]);
+    expect(calculations.slice(2).map((payload) => payload.finalDamage)).toEqual([85, 76]);
+  });
+
+  it("IT-CAT-SUBACT-017 [R-EFF-07]: めるEX「被ダメージ+50%（残り2回）」は沙耶(バニー)AS1の2つのDAMAGEで1回ずつ消費して失効し、次のAS3には乗らない", () => {
+    const board = productionBoard(snapshot, "UNIT_SAYA_BUNNY", {
+      enemies: [{ id: "enemy:center", position: { column: "CENTER", row: "FRONT" } }],
+    });
+    const prepared = applyPrecedingActions(board, [
+      { effectActionDefinitionId: "ACT_MERU_SIRIUS_EX_DMG_UP", target: "ENEMY" },
+    ]);
+    const use = (units: readonly BattleUnit[], skillDefinitionId: string) => {
+      const skill = snapshot.skills.get(createSkillDefinitionId(skillDefinitionId));
+      if (skill === undefined) {
+        throw new Error(`missing ${skillDefinitionId}`);
+      }
+      const recorder = new EventRecorder(createBattleId("B_SUBACT_MERU"));
+      const resolved = resolveSkillUse(
+        unitOf(units, SUBJECT_ID),
+        skill,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        noMissNoCrit(),
+        recorder,
+        1,
+        0,
+        createActionId("B_SUBACT_MERU:action:1"),
+        recorder.nextResolutionScopeId(),
+      );
+      return { units: resolved.units, events: recorder.getEvents() };
+    };
+    const as1 = use(prepared, "SKL_SAYA_BUNNY_AS1");
+    expect(
+      damageCalculations(as1.events).map((payload) => payload.incomingDamageMultiplier),
+    ).toEqual([1.5, 1.5]);
+    expect(
+      as1.events.flatMap((event) =>
+        event.eventType === "EffectConsumptionChanged" &&
+        event.payload.kind === "NEXT_INCOMING_ATTACK"
+          ? [[event.payload.before, event.payload.after]]
+          : [],
+      ),
+    ).toEqual([
+      [2, 1],
+      [1, 0],
+    ]);
+    expect(
+      unitOf(as1.units, "enemy:center").appliedEffects.map(
+        (effect) => effect.effectActionDefinitionId,
+      ),
+    ).not.toContain("ACT_MERU_SIRIUS_EX_DMG_UP");
+    const as3 = use(as1.units, "SKL_SAYA_BUNNY_AS3");
+    const as3Multipliers = damageCalculations(as3.events).map(
+      (payload) => payload.incomingDamageMultiplier,
+    );
+    expect(as3Multipliers.length).toBeGreaterThan(0);
+    expect(as3Multipliers.every((multiplier) => multiplier === 1)).toBe(true);
+  });
+});
+
 /** 使用者の攻撃を`covererUnitId`が全量肩代わりする状態（R-INT-02）。 */
 function coveredBy(covererUnitId: string) {
   return (units: readonly BattleUnit[]): readonly BattleUnit[] => {
@@ -419,7 +581,7 @@ function coveredBy(covererUnitId: string) {
 }
 
 describe("FIX-12 肩代わり・後続stepでも追加ヒットは元攻撃の一部として解決する（R-SUB-02・R-INT-02・R-EFF-07）", () => {
-  it("IT-CAT-SUBACT-011 [R-SUB-02, R-INT-02]: リディアAS2の全ヒットを後列中央が肩代わりし、最後のヒットだけが会心なら、肩代わり役への追加ヒットは全ヒットの後に1回だけ会心（127）", () => {
+  it("IT-CAT-SUBACT-011 [R-SUB-02, R-INT-02]: リディアAS2の全ヒットを後列中央が肩代わりし、最後のヒットだけが会心なら、肩代わり役への追加ヒットは全ヒットの後にDAMAGEごとに1回（左右2体分のDAMAGEは1回にまとまる）で、会心は後のDAMAGEの分だけ（85・127）", () => {
     const calculations = damageCalculations(
       eventsOfSkillUseWithSubUnit("UNIT_LYDIA_SUMMER", "SKL_LYDIA_SUMMER_AS2", [0.9, 0.9, 0.1], {
         enemies: [
@@ -437,8 +599,9 @@ describe("FIX-12 肩代わり・後続stepでも追加ヒットは元攻撃の�
       ["ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS", "enemy:back"],
       ["ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS", "enemy:back"],
       ["ACT_LYDIA_SUMMER_PS2_SUBUNIT", "enemy:back"],
+      ["ACT_LYDIA_SUMMER_PS2_SUBUNIT", "enemy:back"],
     ]);
-    expect(calculations[3]!.finalDamage).toBe(127);
+    expect(calculations.slice(3).map((payload) => payload.finalDamage)).toEqual([85, 127]);
   });
 
   it("IT-CAT-SUBACT-012 [R-SUB-02, R-EFF-07]: オルガAS1（後続の分岐が不成立）の追加ヒットにも、元攻撃で消費された対象の「次に受けるEN攻撃−75%」が乗る（312→78）", () => {
@@ -461,8 +624,8 @@ describe("FIX-12 肩代わり・後続stepでも追加ヒットは元攻撃の�
   });
 });
 
-describe("FIX-12 追加ヒットにはその対象を攻撃した攻撃の消費済み効果だけが乗る（R-SUB-02・R-EFF-07）", () => {
-  it("IT-CAT-SUBACT-013 [R-SUB-02, R-EFF-07]: リディアAS2で中央への攻撃が使い切った「次の攻撃の与ダメージ−60%」は中央への追加ヒット（34）にだけ乗り、別の攻撃を受けた左右への追加ヒットは85のまま", () => {
+describe("追加ヒットには所持者の与ダメージ補正が乗らない（R-SUB-02・R-EFF-07）", () => {
+  it("IT-CAT-SUBACT-013 [R-SUB-02, R-EFF-07]: リディアAS2で中央への攻撃が使い切った「次の攻撃の与ダメージ−60%」は、中央を含むどの追加ヒットにも乗らず全員85", () => {
     const calculations = damageCalculations(
       eventsOfSkillUseWithSubUnit(
         "UNIT_LYDIA_SUMMER",
@@ -482,7 +645,7 @@ describe("FIX-12 追加ヒットにはその対象を攻撃した攻撃の消費
       .filter((payload) => payload.effectActionDefinitionId === "ACT_LYDIA_SUMMER_PS2_SUBUNIT")
       .map((payload) => [payload.targetUnitId, payload.finalDamage]);
     expect(additions).toEqual([
-      ["enemy:back", 34],
+      ["enemy:back", 85],
       ["enemy:left", 85],
       ["enemy:right", 85],
     ]);
@@ -491,10 +654,10 @@ describe("FIX-12 追加ヒットにはその対象を攻撃した攻撃の消費
 
 /**
  * 段階G（Issue #840）: 要修正のうちサブユニットを付与する12評価行すべてについて、付与される
- * 実サブユニット定義ごとに「対象ごと・1体ごとに1行動1ヒット」を確かめる。リリィAS1は基準＋
- * 隣接の複数対象へ複数のDAMAGEを撃ち、AS2は単体へ1回だけ撃つ。追加ヒット1回分の量は
- * 対象ごとに同じため、AS1の各対象への追加がAS2の1回分と一致すれば、DAMAGEの数だけ
- * 増えていないことになる。
+ * 実サブユニット定義ごとに「対象ごと・1体ごと・DAMAGEごとに1ヒット」を確かめる。リリィAS1は基準＋
+ * 隣接の複数対象へ各2つのDAMAGEを撃ち、AS2は単体へ1回だけ撃つ。追加ヒット1回分の量は
+ * 対象ごとに同じため、AS1の各対象への追加がAS2の1回分の「体数×DAMAGE数」倍と一致すれば、
+ * DAMAGEごとに1回ずつ加わっていることになる。
  */
 const SUB_UNIT_ROWS = [
   ["SR-354", "UNIT_NADYA_SUCCESSOR", "ACT_NADYA_SUCCESSOR_AS1_SUBUNIT"],
@@ -531,7 +694,7 @@ function withConstantDurability(effectActionDefinitionId: string): typeof snapsh
 
 const DURABILITY_FROM_SKILL_RESULT = new Set(["ACT_MERU_BESIDE_EX_SUBUNIT"]);
 
-describe("FIX-12 サブユニット付与12評価行の1行動1ヒット（段階G）", () => {
+describe("サブユニット付与12評価行のDAMAGEごと1ヒット（段階G）", () => {
   function extraDamage(
     skillDefinitionId: string,
     subUnit: string,
@@ -562,7 +725,7 @@ describe("FIX-12 サブユニット付与12評価行の1行動1ヒット（段�
   }
 
   it.each(SUB_UNIT_ROWS)(
-    "IT-CAT-SUBACT-014 [R-SUB-02] (%s): %s の %s は、複数対象×複数DAMAGEの攻撃でも対象ごと・1体ごとに追加1ヒットで、単体1DAMAGEの追加と同じ量になる",
+    "IT-CAT-SUBACT-014 [R-SUB-02] (%s): %s の %s は、複数対象×複数DAMAGEの攻撃では対象ごと・1体ごと・DAMAGEごとに、単体1DAMAGEの追加と同じ量を1ヒットずつ加える",
     (_sr, _unitDefinitionId, subUnit) => {
       const single = extraDamage("SKL_LILY_HERO_AS2", subUnit, 1, {
         enemies: [{ id: "enemy:center", position: { column: "CENTER", row: "FRONT" } }],
@@ -570,9 +733,13 @@ describe("FIX-12 サブユニット付与12評価行の1行動1ヒット（段�
       const perHit = single["enemy:center"]!;
       expect(perHit).toBeLessThan(0);
 
-      const multi = extraDamage("SKL_LILY_HERO_AS1", subUnit, 2, THREE_FRONT);
+      // 追加ヒットが4回乗っても敵が倒れないよう、HPを満タン（既定は半分）にする。
+      const multi = extraDamage("SKL_LILY_HERO_AS1", subUnit, 2, {
+        enemies: THREE_FRONT.enemies!.map((enemy) => ({ ...enemy, state: { currentHp: 10000 } })),
+      });
       for (const enemy of ["enemy:center", "enemy:left", "enemy:right"]) {
-        expect(multi[enemy]).toBe(2 * perHit);
+        // 2体 × 各対象へのDAMAGE 2つ。
+        expect(multi[enemy]).toBe(2 * 2 * perHit);
       }
     },
   );

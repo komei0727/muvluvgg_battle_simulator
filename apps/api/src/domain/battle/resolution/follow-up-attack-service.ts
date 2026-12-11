@@ -78,8 +78,11 @@ export function resolveFollowUpAttacksAfterSkillUse(
     return { units, lastEventId: parentEventId, interrupted: false };
   }
 
+  // R-EFF-07: 追撃はライダーごとに別の攻撃のため、使い切った効果はスキル使用の終わりまで残さず
+  // その追撃の終わりで失効させる（`heldAttackConsumptions`へ預けない）。
+  const { heldAttackConsumptions: _held, ...followUpContext } = context;
   const { consumeEffectDuration, finalizeConsumedEffectDurations, beginNextAttack } =
-    buildConsumeEffectDurationHooks(context);
+    buildConsumeEffectDurationHooks(followUpContext);
   const skillType = skillTypeOf(context);
   const damageContext: DamageEventContext = {
     ...eventContextOf(context),

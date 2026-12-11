@@ -44,7 +44,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL_TEX",
   "eventCount": 8155,
-  "eventSequenceHash": "sha256:b859881ebbbc8886",
+  "eventSequenceHash": "sha256:10f08611b18fedf8",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 140,
     "ACTION_COMPLETING": 140,
@@ -152,7 +152,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_AOI_GUARDIAN_TEX",
   "eventCount": 6967,
-  "eventSequenceHash": "sha256:3c4c7f3842e7cd2b",
+  "eventSequenceHash": "sha256:558e632f23106a55",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,
@@ -260,7 +260,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_CHIYURU_SKYWING_TEX",
   "eventCount": 6662,
-  "eventSequenceHash": "sha256:1026930845ab4f0d",
+  "eventSequenceHash": "sha256:71cca6b03f957fc7",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 121,
     "ACTION_COMPLETING": 121,
@@ -362,7 +362,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_ELENA_SAUNA_TEX",
   "eventCount": 7215,
-  "eventSequenceHash": "sha256:59549a64d46f33f5",
+  "eventSequenceHash": "sha256:f39a211d8dd5d012",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 139,
     "ACTION_COMPLETING": 139,
@@ -456,7 +456,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_EVIE_ORGANIZER_TEX",
   "eventCount": 7312,
-  "eventSequenceHash": "sha256:999001a48f132d25",
+  "eventSequenceHash": "sha256:7b018eaf77bc977e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 140,
     "ACTION_COMPLETING": 140,
@@ -515,7 +515,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 2,
     "UNIT_REVIVED": 2,
   },
-  "totalScore": 2218607,
+  "totalScore": 2216954,
 }
 `;
 
@@ -570,7 +570,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_FEE_ORGANIZER_TEX",
   "eventCount": 7403,
-  "eventSequenceHash": "sha256:811d4764298a1b11",
+  "eventSequenceHash": "sha256:3853a8b746147fd5",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 139,
     "ACTION_COMPLETING": 139,
@@ -679,7 +679,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_FLUTE_VAMPIRE_TEX",
   "eventCount": 7258,
-  "eventSequenceHash": "sha256:dcf8e992fc695df0",
+  "eventSequenceHash": "sha256:3c324e43714bd533",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,
@@ -797,7 +797,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_HIIRO_FREEWOLF_TEX",
   "eventCount": 6975,
-  "eventSequenceHash": "sha256:a56bccfdf44d20b3",
+  "eventSequenceHash": "sha256:34c00edb8a3318a1",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 133,
     "ACTION_COMPLETING": 133,
@@ -906,7 +906,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_LAYLA_NURSE_TEX",
   "eventCount": 7345,
-  "eventSequenceHash": "sha256:4057e0bac2dd4afb",
+  "eventSequenceHash": "sha256:36a97708eca31921",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,
@@ -1015,7 +1015,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_LYDIA_SUMMER_TEX",
   "eventCount": 7625,
-  "eventSequenceHash": "sha256:b2e291c1b629e381",
+  "eventSequenceHash": "sha256:21edf62856665ddf",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 140,
     "ACTION_COMPLETING": 140,
@@ -1123,7 +1123,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_MAO_SUMMER_TEX",
   "eventCount": 7420,
-  "eventSequenceHash": "sha256:d8553fef08a326a1",
+  "eventSequenceHash": "sha256:0d74820e50d34f6c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 140,
     "ACTION_COMPLETING": 140,
@@ -1224,7 +1224,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_MERU_BESIDE_TEX",
   "eventCount": 6959,
-  "eventSequenceHash": "sha256:d881fc90f3221445",
+  "eventSequenceHash": "sha256:a941c9c6a0670397",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 140,
     "ACTION_COMPLETING": 140,
@@ -1324,7 +1324,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_NANAE_SOVEREIGN_TEX",
   "eventCount": 8404,
-  "eventSequenceHash": "sha256:3cbd82b1f70acbaf",
+  "eventSequenceHash": "sha256:f57c350c4d4dcfcc",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,
@@ -1426,7 +1426,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_NINA_ZINA_FRONTRUNNER_TEX",
   "eventCount": 7699,
-  "eventSequenceHash": "sha256:4196bccbbe9ec248",
+  "eventSequenceHash": "sha256:d389f06057964c9e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,
@@ -1534,7 +1534,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_OLGA_NADYA_BOND_TEX",
   "eventCount": 7362,
-  "eventSequenceHash": "sha256:d1d97435650c46a0",
+  "eventSequenceHash": "sha256:6e6bb203edd1ec3a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 139,
     "ACTION_COMPLETING": 139,
@@ -1642,7 +1642,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_OLGA_ONSEN_TEX",
   "eventCount": 7246,
-  "eventSequenceHash": "sha256:c8e5d1c4514dec51",
+  "eventSequenceHash": "sha256:f84719fb04185456",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 135,
     "ACTION_COMPLETING": 135,
@@ -1748,7 +1748,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_ROSIE_CAMPAIGN_TEX",
   "eventCount": 8305,
-  "eventSequenceHash": "sha256:9ecb57a49f92cdd0",
+  "eventSequenceHash": "sha256:a613658dc0c98efc",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 142,
     "ACTION_COMPLETING": 142,
@@ -1856,7 +1856,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_SHIRANA_LUCKY_TEX",
   "eventCount": 6813,
-  "eventSequenceHash": "sha256:e465044c6cd27370",
+  "eventSequenceHash": "sha256:1cb3f64aaaa93c4c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 135,
     "ACTION_COMPLETING": 135,
@@ -1947,7 +1947,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_SHOUKA_BEACH_TEX",
   "eventCount": 7228,
-  "eventSequenceHash": "sha256:0204327ad3e6c1f6",
+  "eventSequenceHash": "sha256:9e82f551914b5d41",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 134,
     "ACTION_COMPLETING": 134,

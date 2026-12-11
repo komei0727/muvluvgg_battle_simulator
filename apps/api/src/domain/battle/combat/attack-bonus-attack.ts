@@ -39,7 +39,7 @@ export interface AttackBonusAttackResult {
  * - 使用者が途中で戦闘不能になり残りのヒットを中断した場合（R-SKL-01/R-SKL-03）は
  *   追加攻撃も行わない。既に戦闘不能になった対象も飛ばす（R-ACTN-01 #2）
  *
- * 1ヒットの解決（必中・会心継承・防御介入・与被ダメージ補正・閾値付き軽減・ダメージ
+ * 1ヒットの解決（必中・会心継承・防御介入・被ダメージ補正・閾値付き軽減・ダメージ
  * 無効・シールド吸収・リンク・反射・PS/Memory連鎖）は追撃（R-FUP-01）と共有する
  * `applyOneAdditionalAttackHitSteps`が行う。R-DMG-06 #9: 追加攻撃ヒットは呼び出し側の
  * `outcomes`へは積まれない（R-FUP-01の命中・会心集計を汚さない）が、R-SKL-08の直前結果と
@@ -154,5 +154,7 @@ function attackBonusHitSpec(
     // 追加攻撃を行うのは保持者自身。付与者のステータスは`magnitude`（付与時snapshot）
     // に既に畳み込まれており、解決時には参照しない。
     skillSourceUnitId: attackerUnitId,
+    // R-DMG-06 #5: 攻撃時追加攻撃には属性相性と与ダメージ補正が乗らない（実機確認）。
+    excludesAttackerDamageBonuses: true,
   };
 }

@@ -4,8 +4,7 @@ import {
   type SubUnitAdditionalDamageSource,
 } from "./sub-unit-policy.js";
 import { guardedDamage } from "./defensive-intervention-policy.js";
-import { isFavorableAttribute, resolveAttributeMultiplier } from "./attribute-affinity-policy.js";
-import { createPercentage } from "../../shared/percentage.js";
+import { isFavorableAttribute } from "./attribute-affinity-policy.js";
 import { resolveDamageImmunity } from "./damage-immunity-policy.js";
 import { composeDamageModifiers } from "./damage-modifier-policy.js";
 import { resolveThresholdDamageReduction } from "./threshold-damage-reduction-policy.js";
@@ -59,11 +58,12 @@ export interface SubUnitAdditionalDamageResult {
  * - 「所持者の攻撃対象ごとに追加ダメージを1ヒット加える」「複数対象への攻撃では、
  *   各対象へ1ヒットずつ加える」: この攻撃のヒットの**対象**を重複なく（初出順で）並べる。
  *   同じ対象への複数ヒットは1回にまとまる
- * - 数える単位は攻撃1回（1スキル使用）であり、同じ対象が同じスキル使用の複数DAMAGEに
- *   現れても各体1回に限る（Issue #836）。会心は抽選せず、そのスキル使用でその対象への
- *   ヒットが1つでも会心なら会心にする（攻撃全体ではなく対象ごと、Issue #704）。後続の
- *   DAMAGE・肩代わりで同じ対象が受けた分の会心も継承できるよう、追加ヒットはDAMAGE区間の
- *   終わり（`releasePendingSubUnitAdditionsSteps`）まで解決を持ち越す
+ * - 数える単位はDAMAGE EffectAction 1回であり、同じ対象が同じスキル使用の複数DAMAGEに
+ *   現れれば、そのDAMAGEの数だけ各体が加える（`SKL_SAYA_BUNNY_AS1`の2つのDAMAGEには
+ *   2回加わる）。会心は抽選せず、そのDAMAGEでその対象へのヒットが1つでも会心なら会心に
+ *   する（攻撃全体ではなく対象ごと、Issue #704）。追加ヒットはDAMAGE区間の終わり
+ *   （`releasePendingSubUnitAdditionsSteps`）まで解決を持ち越す（後続stepの吸収より前、
+ *   消費済み効果を残したまま解決するため）
  * - 所持者が同じサブユニットを複数保持していればその数だけ加える
  *   （production例: `SKL_OLGA_VETERAN_PS1`「サブユニット『カムラッドⅡ』を3つ付与する」）
  * - 使用者が途中で戦闘不能になり残りのヒットを中断した場合（R-SKL-01/R-SKL-03）は
@@ -106,28 +106,35 @@ export function* applySubUnitAdditionalDamageSteps(
   // 1ヒットとして自前の命中判定を持つ（`applyOneSubUnitAdditionalDamageSteps`）ため、
   // 元のヒットが回避されていても対象からは外さない。
   const targetUnitIds = [...new Set(outcomes.map((outcome) => outcome.targetUnitId))];
-  for (const targetUnitId of targetUnitIds) {
-    const entry = ledger.pending.get(targetUnitId) ?? {
-      damageType: damageAction.payload.damageType,
-      accuracyMode: damageAction.payload.accuracy.mode,
-      critical: false,
-      sourceEffectInstanceIds: [],
-    };
-    entry.critical ||= outcomes.some(
-      (outcome) => outcome.targetUnitId === targetUnitId && outcome.isCritical,
-    );
-    for (const source of sources) {
-      if (!entry.sourceEffectInstanceIds.includes(source.effectInstanceId)) {
-        entry.sourceEffectInstanceIds.push(source.effectInstanceId);
+  if (sources.length > 0) {
+    const attackOccurrenceKey = context.attackOccurrenceKey;
+    for (const targetUnitId of targetUnitIds) {
+      const entries = ledger.pending.get(targetUnitId) ?? [];
+      const critical = outcomes.some(
+        (outcome) => outcome.targetUnitId === targetUnitId && outcome.isCritical,
+      );
+      // 範囲攻撃は対象ごとに適用されるため、肩代わりで同じユニットが同じDAMAGEの複数の
+      // 元対象の分を受けると、ここへ複数回来る。同じDAMAGEの分は1回にまとめ、会心を合算する。
+      const sameAttack =
+        attackOccurrenceKey === undefined
+          ? undefined
+          : entries.find((entry) => entry.attackOccurrenceKey === attackOccurrenceKey);
+      if (sameAttack !== undefined) {
+        sameAttack.critical ||= critical;
+        continue;
       }
-    }
-    if (entry.sourceEffectInstanceIds.length > 0 || ledger.pending.has(targetUnitId)) {
-      ledger.pending.set(targetUnitId, entry);
+      entries.push({
+        attackOccurrenceKey,
+        damageType: damageAction.payload.damageType,
+        accuracyMode: damageAction.payload.accuracy.mode,
+        critical,
+        sourceEffectInstanceIds: sources.map((source) => source.effectInstanceId),
+      });
+      ledger.pending.set(targetUnitId, entries);
     }
   }
   if (context.subUnitAdditions !== undefined) {
-    // スキル使用の中ではDAMAGE区間の終わりまで持ち越す（後続DAMAGEの会心・肩代わり先も
-    // 合わせて集計するため）。
+    // スキル使用の中ではDAMAGE区間の終わりまで持ち越す。
     return { lastEventId, interrupted: false };
   }
   return yield* releaseSubUnitAdditionsSteps(
@@ -159,12 +166,9 @@ export function* releaseSubUnitAdditionsSteps(
 ): Generator<DamageStep, SubUnitAdditionalDamageResult, readonly BattleUnit[] | undefined> {
   let lastEventId = parentEventId;
   const releasing = (targetUnitIds ?? [...ledger.pending.keys()]).flatMap((targetUnitId) => {
-    const entry = ledger.pending.get(targetUnitId);
-    if (entry === undefined) {
-      return [];
-    }
+    const entries = ledger.pending.get(targetUnitId) ?? [];
     ledger.pending.delete(targetUnitId);
-    return [{ targetUnitId, entry }];
+    return entries.map((entry) => ({ targetUnitId, entry }));
   });
   for (const { targetUnitId, entry } of releasing) {
     for (const sourceEffectInstanceId of entry.sourceEffectInstanceIds) {
@@ -189,12 +193,6 @@ export function* releaseSubUnitAdditionsSteps(
       if (source === undefined || !stillHeld) {
         continue;
       }
-      // 同じスキル使用で、この体がこの対象へ既に加えていれば加えない。
-      const addedKey = `${sourceEffectInstanceId}|${targetUnitId}`;
-      if (ledger.added.has(addedKey)) {
-        continue;
-      }
-      ledger.added.add(addedKey);
       // 追加ダメージのヒット番号は、このスキル使用の追加ダメージ列の中で0から通し番号に
       // する（元のDAMAGE EffectActionのヒット番号とは別系列であり、
       // `effectActionDefinitionId`もサブユニット側の定義IDになるため衝突しない）。
@@ -222,6 +220,8 @@ export function* releaseSubUnitAdditionsSteps(
             shieldIgnoreRate: 0,
             damageReductionIgnoreRate: 0,
           },
+          // R-SUB-02: 属性相性と与ダメージ補正は乗らない（実機確認）。
+          excludesAttackerDamageBonuses: true,
         },
         lastEventId,
       );
@@ -245,12 +245,12 @@ export function* releaseSubUnitAdditionsSteps(
  * 被ヒット消費条件（R-EFF-07の`OUTGOING_HIT`/`INCOMING_HIT`）・`HitConfirmed`／
  * `CriticalCheckResolved`起点のPSが、追加ヒットも他のヒットと同じように観測できる。
  *
- * 通常ヒットと異なるのは**ダメージ計算だけ**で、R-SUB-02が定める次の3点に限られる。
+ * 通常ヒットと異なるのは**ダメージ計算だけ**で、R-SUB-02が定める次の点に限られる。
  *
  * - 基礎値は`SUBUNIT_ADDITIONAL_DAMAGE` Formulaの結果そのもの（`damage-calculator.ts`の
- *   防御力減衰を経由しない、「追加ダメージでは通常の防御力減衰を行わない」）。属性相性
- *   （所持者の属性で判定）・会心倍率・与被ダメージ補正は通常ヒットと同じく掛ける
- * - 会心は抽選しない。呼び出し側が元の攻撃のその対象への会心有無から`GUARANTEED`／
+ *   防御力減衰を経由しない、「追加ダメージでは通常の防御力減衰を行わない」）。属性相性と
+ *   与ダメージ補正は掛けない（実機確認）。会心倍率・被ダメージ補正は通常ヒットと同じく掛ける
+ * - 会心は抽選しない。呼び出し側が元になったDAMAGEのその対象への会心有無から`GUARANTEED`／
  *   `PREVENTED`を渡す（`CriticalCheckResolved`自体は他のヒットと同じく発行し、乱数は
  *   消費しない、Issue #704）
  * - 貫通（`piercing`）を持たない。R-SUB-02にもCatalogスキーマにも対応する項が無い
@@ -319,11 +319,8 @@ function* applyOneSubUnitAdditionalDamageSteps(
     formulaContext,
     "subUnit.additionalDamage.formula",
   );
-  // R-DMG-04（DMG-002）: 与／被ダメージ補正は「攻撃側／防御側に有効な`APPLY_DAMAGE_MOD`を
-  // 集計する」規則であり、ダメージの出どころを限定していない。R-DOT-01が継続ダメージに
-  // ついて「ダメージ軽減・増加、属性相性の影響を受けない」と明示的に除外しているのに対し、
-  // R-SUB-02が除外するのは防御力減衰だけであるため、1ヒットとして扱う追加ダメージには
-  // この補正が乗る。
+  // R-DMG-04（DMG-002）: 追加ダメージは1ヒットとして扱うため被ダメージ補正は乗るが、
+  // 攻撃側の与ダメージ補正は乗らない（R-SUB-02、実機確認）。
   //
   // 集計はR-DMG-04末尾どおり`DamageWillBeApplied`の連鎖解決**後**にやり直す —
   // `observeHitSteps`が集計したsnapshotを使い回すと、公開イベントと`EVENT_PAYLOAD`条件が
@@ -341,9 +338,9 @@ function* applyOneSubUnitAdditionalDamageSteps(
   });
   // Q-DMG-01「ダメージ計算の途中では丸めず、最終結果で小数部分を切り捨てる」＋
   // R-DMG-02 #1/#3「最低1ダメージ」。基礎値はFormulaの結果そのもので、`calculateDamage`の
-  // 防御力減衰（基本ダメージ式）は経由しない。その外側の倍率は通常ヒットと同じく掛ける —
-  // 属性相性は**所持者の属性**で通常ヒットと同じ有利判定をし（R-ATR-02／R-ATR-03）、
-  // 会心倍率は`observeHitSteps`が対象ごとに決めた会心（元の攻撃のその対象への会心有無）
+  // 防御力減衰（基本ダメージ式）は経由しない。属性相性と与ダメージ補正は掛けない
+  // （R-SUB-02、実機確認）。有利判定は記録のため残し、属性倍率だけを1にする。
+  // 会心倍率は`observeHitSteps`が対象ごとに決めた会心（元になったDAMAGEのその対象への会心有無）
   // から得る（R-SUB-02、Issue #704）。
   // R-INT-02第2項（DMG-006）: 肩代わりの軽減率も通常ヒットと同じ位置
   // （最終切り捨ての前）で掛ける。
@@ -352,19 +349,8 @@ function* applyOneSubUnitAdditionalDamageSteps(
     !favorable &&
     owner.subAttribute !== undefined &&
     isFavorableAttribute(owner.subAttribute, target.attribute);
-  const attributeMultiplier = resolveAttributeMultiplier(
-    owner.attribute,
-    target.attribute,
-    createPercentage(owner.combatStats.affinityBonus),
-    owner.subAttribute,
-    createPercentage(owner.combatStats.subAffinityBonus),
-  );
   const rawPreTruncationDamage =
-    formulaResult *
-    attributeMultiplier *
-    observation.critical.multiplier *
-    damageModifierMultipliers.outgoingMultiplier *
-    damageModifierMultipliers.incomingMultiplier;
+    formulaResult * observation.critical.multiplier * damageModifierMultipliers.incomingMultiplier;
   const guarded = guardedDamage(
     rawPreTruncationDamage,
     intervention.guardRate,
@@ -428,14 +414,14 @@ function* applyOneSubUnitAdditionalDamageSteps(
       skillPowerBonus: 0,
       // 加算の無い威力の項はFormula評価結果そのもの。
       skillPowerAfterBonus: formulaResult,
-      attributeMultiplier,
+      attributeMultiplier: 1,
       attackerAttribute: owner.attribute,
       defenderAttribute: target.attribute,
       isFavorableAttribute: favorable,
       isSubAttributeFavorable: subFavorable,
       attackerAffinityBonus: owner.combatStats.affinityBonus,
       criticalMultiplier: observation.critical.multiplier,
-      outgoingDamageMultiplier: damageModifierMultipliers.outgoingMultiplier,
+      outgoingDamageMultiplier: 1,
       incomingDamageMultiplier: damageModifierMultipliers.incomingMultiplier,
       actionDamageMultiplier: 1,
       // R-CFS-02（DMG-009）: サブユニットの追加ダメージは混乱の対象外
@@ -488,12 +474,13 @@ function* applyOneSubUnitAdditionalDamageSteps(
   }
   // R-EFF-07: 追加ダメージも1ヒット（R-SUB-02）のため、条件付き補正（`onlyWhenConditionMet`）
   // のうちこのヒットで条件が成立したインスタンスを、通常ヒットと同じく消費する。
+  // 与ダメージ補正は掛けていないため、攻撃側の分は消費しない。
   lastEventId = yield* consumeConditionMetDamageModifiers(
     context,
     working,
     owner.battleUnitId,
     target.battleUnitId,
-    damageModifierMultipliers,
+    { ...damageModifierMultipliers, conditionMetOutgoingEffectInstanceIds: [] },
     lastEventId,
   );
 

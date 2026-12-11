@@ -55,13 +55,21 @@ export interface AdditionalAttackHitSpec {
   readonly skillSourceUnitId: BattleUnitId;
   /** ヒットの適用後に定義順で付与する効果。 */
   readonly onHitEffects?: readonly AdditionalAttackOnHitEffect[];
+  /**
+   * `true`なら攻撃側の属性相性（R-ATR-02/03）と与ダメージ補正（R-DMG-04の`OUTGOING`）を
+   * 掛けない。攻撃時追加攻撃（R-DMG-06 #5）は実機でこの2つが乗らない。被ダメージ補正・
+   * ガード・閾値付き軽減・会心は通常どおり掛ける。
+   */
+  readonly excludesAttackerDamageBonuses?: boolean;
 }
 
 /**
  * 元の攻撃に相乗りする追加攻撃1ヒットを解決する。追撃（R-FUP-01）と攻撃時追加攻撃
- * （R-DMG-06）が共有する経路であり、通常ヒットと異なるのは次の3点だけで、それ以外
- * （`observeHitSteps`の観測列・防御介入・与被ダメージ補正・閾値付き軽減・ダメージ無効・
+ * （R-DMG-06）が共有する経路であり、通常ヒットと異なるのは次の点だけで、それ以外
+ * （`observeHitSteps`の観測列・防御介入・被ダメージ補正・閾値付き軽減・ダメージ無効・
  * シールド吸収・リンク・反射・PS/Memory連鎖）は通常ヒットとまったく同じ経路を通る。
+ * 属性相性と与ダメージ補正は追撃には掛け、攻撃時追加攻撃には掛けない
+ * （`excludesAttackerDamageBonuses`）。
  *
  * - 命中判定を独自に行わない: 元攻撃が命中した場合だけ呼び出され（ゲートは呼び出し側の
  *   責務）、このヒット自身は必中（`accuracyMode: "GUARANTEED"`、乱数を消費しない）
@@ -93,6 +101,7 @@ export function* applyOneAdditionalAttackHitSteps(
     criticalMode: spec.criticalMode,
     // R-FUP-01にもCatalogスキーマにも追加攻撃の貫通を表す項が無い。
     piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
+    excludesAttackerDamageBonuses: spec.excludesAttackerDamageBonuses === true,
   };
   const observation = yield* observeHitSteps(
     context,
@@ -159,19 +168,24 @@ export function* applyOneAdditionalAttackHitSteps(
       : {}),
     skillUseId: context.skillUseId,
   });
+  const excludesAttackerBonuses = profile.excludesAttackerDamageBonuses;
   const rawDamageResult = calculateDamage({
     attackerAttack: attacker.combatStats.attack,
     attackerAttribute: attacker.attribute,
-    attackerAffinityBonus: attacker.combatStats.affinityBonus,
+    // 属性相性を掛けない経路では相性ボーナスを0として渡し、有利判定は記録に残したまま
+    // 属性倍率だけを1にする。
+    attackerAffinityBonus: excludesAttackerBonuses ? 0 : attacker.combatStats.affinityBonus,
     ...(attacker.subAttribute === undefined ? {} : { attackerSubAttribute: attacker.subAttribute }),
-    attackerSubAffinityBonus: attacker.combatStats.subAffinityBonus,
+    attackerSubAffinityBonus: excludesAttackerBonuses ? 0 : attacker.combatStats.subAffinityBonus,
     defenderDefense: target.combatStats.defense,
     defenderAttribute: target.attribute,
     defenseIgnoreRate: profile.piercing.defenseIgnoreRate,
     skillPowerFormula: spec.skillPowerFormula,
     damageModifiers: [],
     criticalMultiplier: observation.critical.multiplier,
-    outgoingDamageMultiplier: damageModifierMultipliers.outgoingMultiplier,
+    outgoingDamageMultiplier: excludesAttackerBonuses
+      ? 1
+      : damageModifierMultipliers.outgoingMultiplier,
     incomingDamageMultiplier: damageModifierMultipliers.incomingMultiplier,
     // R-DMG-08: 追撃は保持者の`SKILL_POWER`式で計算するため、保持者のスキル威力補正（倍率・加算値）が掛かる。
     // 攻撃時追加攻撃（R-DMG-06）の式は`SKILL_POWER`ではないので、計算側で中立値になる。
@@ -292,12 +306,15 @@ export function* applyOneAdditionalAttackHitSteps(
   }
   // R-EFF-07: 条件付き補正（`onlyWhenConditionMet`）は、このヒットで条件が成立した
   // インスタンスだけを消費する（通常ヒットと同じ）。
+  // 与ダメージ補正を掛けない経路では、その補正を使っていないため攻撃側の分は消費しない。
   lastEventId = yield* consumeConditionMetDamageModifiers(
     context,
     working,
     attacker.battleUnitId,
     target.battleUnitId,
-    damageModifierMultipliers,
+    excludesAttackerBonuses
+      ? { ...damageModifierMultipliers, conditionMetOutgoingEffectInstanceIds: [] }
+      : damageModifierMultipliers,
     lastEventId,
   );
 

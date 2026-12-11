@@ -291,7 +291,7 @@ describe("countTriggerSkillUse: a pre-attack guard is bound to the triggering sk
     assertBattleInvariants(result);
   });
 
-  it("SCN-BTL-045 [R-EFF-04, R-EFF-07]: a second DAMAGE of the same skill use is another attack, which the consumed guard no longer covers", () => {
+  it("SCN-BTL-045 [R-EFF-04, R-EFF-07]: a second DAMAGE of the same skill use belongs to the same attack, which the consumed guard still covers", () => {
     const result = run({
       attackerSkills: [
         skill(attackerSkill("SKL_TWO_DAMAGES", [enemyStep("ACT_FIRST"), enemyStep("ACT_SECOND")])),
@@ -302,8 +302,8 @@ describe("countTriggerSkillUse: a pre-attack guard is bound to the triggering sk
       "SKILL_USE_STARTED(SKL_TWO_DAMAGES)",
       "GUARD_APPLIED",
       "HIT(0.5)",
+      "HIT(0.5)",
       "GUARD_EXPIRED(CONSUMPTION)",
-      "HIT(1)",
       "SKILL_USE_COMPLETED(SKL_TWO_DAMAGES)",
     ]);
     assertBattleInvariants(result);

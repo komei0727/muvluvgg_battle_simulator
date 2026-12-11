@@ -1855,7 +1855,7 @@ payload:
     timeLimit: { unit: ACTION, count: 3 }
 ```
 
-`SUBUNIT_ADDITIONAL_DAMAGE` は追加ダメージの基礎値を表す。所持者の攻撃力が対象の防御力以上なら `付与者の攻撃力 × スキル倍率`（防御による減衰なし）、下回る場合だけ `サブユニット所持者の攻撃力 + 付与者の攻撃力 × スキル倍率 - 対象の防御力`（特殊減衰、Q-EFF-04）とする（Issue #704）。属性倍率・会心倍率・与被ダメージ補正はこのFormulaの外側で掛かる（R-SUB-02）。最終ダメージの丸めと最低1ダメージは通常のダメージ規則に従う。付与者の攻撃力（`providerAttack: SOURCE_SNAPSHOT_ATTACK`）は付与時点のスナップショットで、`AppliedEffect.snapshot` が保持する（継続ダメージの `sourceAttack` と同じ規約）。
+`SUBUNIT_ADDITIONAL_DAMAGE` は追加ダメージの基礎値を表す。所持者の攻撃力が対象の防御力以上なら `付与者の攻撃力 × スキル倍率`（防御による減衰なし）、下回る場合だけ `サブユニット所持者の攻撃力 + 付与者の攻撃力 × スキル倍率 - 対象の防御力`（特殊減衰、Q-EFF-04）とする（Issue #704）。会心倍率・被ダメージ補正はこのFormulaの外側で掛かる。属性相性と与ダメージ補正は掛からない（R-SUB-02）。最終ダメージの丸めと最低1ダメージは通常のダメージ規則に従う。付与者の攻撃力（`providerAttack: SOURCE_SNAPSHOT_ATTACK`）は付与時点のスナップショットで、`AppliedEffect.snapshot` が保持する（継続ダメージの `sourceAttack` と同じ規約）。
 
 | フィールド                    | 型                             | 意味                                                                                                                                                                                             |
 | ----------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -2786,7 +2786,7 @@ duration:
 | `STATUS_BLOCKED`       | 状態異常を無効化したとき |
 | `LETHAL_DAMAGE`        | 致死ダメージを受けた攻撃 |
 
-`consumption.maxCount` は消費条件の成立回数上限を表す。上限に到達した効果は、該当する EffectAction の解決後に失効する。`NEXT_OUTGOING_ATTACK`／`NEXT_INCOMING_ATTACK` は1 DAMAGE EffectAction（全対象・全ヒット）を1回と数え、範囲攻撃では最後の対象の解決後に失効する（R-EFF-07）。「Nヒットの間」ではなく「N回攻撃を受けるまで」「N攻撃の間」と書かれた効果・シールドはこの2つで表し、`INCOMING_HIT`／`OUTGOING_HIT` は明示的にヒット数で数える効果（1ヒット盾・Nヒット回避・2ヒットの被ダメージ増加等）に限る。`LETHAL_DAMAGE` も1 DAMAGE EffectActionを1回と数え、致死に達した攻撃の終了時に1回分だけ消費する（R-INT-01 #5）。
+`consumption.maxCount` は消費条件の成立回数上限を表す。上限に到達した効果は、該当する EffectAction の解決後に失効する。`NEXT_OUTGOING_ATTACK`／`NEXT_INCOMING_ATTACK` は1 DAMAGE EffectAction（全対象・全ヒット）を1回と数え、使い切った効果はスキル使用の最後のDAMAGE（保留した追加ヒットを含む）の解決後に失効する。それまでは同じスキル使用の後続のDAMAGEにも効く（R-EFF-07）。「Nヒットの間」ではなく「N回攻撃を受けるまで」「N攻撃の間」と書かれた効果・シールドはこの2つで表し、`INCOMING_HIT`／`OUTGOING_HIT` は明示的にヒット数で数える効果（1ヒット盾・Nヒット回避・2ヒットの被ダメージ増加等）に限る。`LETHAL_DAMAGE` も1 DAMAGE EffectActionを1回と数え、致死に達した攻撃の終了時に1回分だけ消費する（R-INT-01 #5）。
 
 `consumption.damageType`（省略可、`PHYSICAL`／`EN`）は、そのダメージタイプの攻撃でだけ消費することを表す（「次のEN攻撃」）。省略時はタイプを問わない。効果自体の対象タイプ（`APPLY_DAMAGE_MOD.damageType`）とは独立に宣言する — 物理被ダメージ軽減をEN攻撃でも回数消費させる効果（`ACT_SHIRANA_LUCKY_PS2_GUARD`）があるため。
 

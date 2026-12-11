@@ -27,37 +27,38 @@ import type { AttackDeathSurvivalLedger } from "./defensive-intervention-policy.
 
 /**
  * R-SUB-02: 1スキル使用（EffectSequence）の中で、ある対象へまだ加えていないサブユニット
- * 追加ヒット。元攻撃がその対象を最初に狙ったDAMAGEで作り、以後のDAMAGEの会心を合算する。
+ * 追加ヒット。その対象を狙ったDAMAGE EffectAction 1回につき1件作る。
  *
- * - `damageType`／`accuracyMode`: その対象を最初に狙ったDAMAGEのもの（追加ダメージの
- *   ダメージタイプ既定と命中特性の継承元）
- * - `critical`: そのスキル使用でその対象へのヒットが1つでも会心だったか
- * - `sourceEffectInstanceIds`: その対象を狙ったDAMAGEの解決開始時点で使用者が保持していた
+ * - `damageType`／`accuracyMode`: そのDAMAGEのもの（追加ダメージのダメージタイプ既定と
+ *   命中特性の継承元）
+ * - `critical`: そのDAMAGEでその対象へのヒットが1つでも会心だったか
+ * - `sourceEffectInstanceIds`: そのDAMAGEのヒットが終わった時点で使用者が保持していた
  *   サブユニット（初出順）。DAMAGEの途中の連鎖で付与されたサブユニットは同じ攻撃へ加えない
  */
 export interface PendingSubUnitAddition {
+  /** 元になったDAMAGEの`DamageEventContext.attackOccurrenceKey`。無ければ適用ごとに別扱い。 */
+  readonly attackOccurrenceKey: object | undefined;
   readonly damageType: DamageType;
   readonly accuracyMode: AccuracyMode;
   critical: boolean;
-  readonly sourceEffectInstanceIds: EffectInstanceId[];
+  readonly sourceEffectInstanceIds: readonly EffectInstanceId[];
 }
 
 /**
  * R-SUB-02: 1スキル使用（EffectSequence）が共有するサブユニット追加ヒットの台帳。
  * `resolveEffectSequencePlan`がEffectSequenceごとに新規生成する（mutable）。
  *
- * - `pending`: まだ解決していない対象（Mapの挿入順＝対象の初出順）
- * - `added`: 既に加えた「サブユニットのインスタンス|対象」。同じ対象へ2度加えない
+ * - `pending`: まだ解決していない追加ヒット。対象ごとに、その対象を狙ったDAMAGEの順で
+ *   並べる（Mapの挿入順＝対象の初出順）
  * - `nextHitIndex`: 追加ヒットのヒット番号。スキル使用の中で通し番号にする
  */
 export interface SubUnitAdditionLedger {
-  readonly pending: Map<BattleUnitId, PendingSubUnitAddition>;
-  readonly added: Set<string>;
+  readonly pending: Map<BattleUnitId, PendingSubUnitAddition[]>;
   nextHitIndex: number;
 }
 
 export function emptySubUnitAdditionLedger(): SubUnitAdditionLedger {
-  return { pending: new Map(), added: new Set(), nextHitIndex: 0 };
+  return { pending: new Map(), nextHitIndex: 0 };
 }
 
 export interface DamageHitOutcome {
@@ -180,8 +181,8 @@ export interface DamageEventContext {
   /**
    * R-SUB-02: このスキル使用（EffectSequence）のサブユニット追加ヒット台帳。指定時は
    * 台帳へ記録するだけで、追加ヒットはDAMAGE区間の終わりにまとめて解決する
-   * （`releasePendingSubUnitAdditionsSteps`）。追加は攻撃1回につき元攻撃の対象ごと・
-   * 各体1ヒットで、会心はスキル使用全体のその対象へのヒットから継承する。未指定なら
+   * （`releasePendingSubUnitAdditionsSteps`）。追加はDAMAGE EffectAction 1回につき元攻撃の
+   * 対象ごと・各体1ヒットで、会心はそのDAMAGEのその対象へのヒットから継承する。未指定なら
    * このDAMAGE EffectActionの直後に解決する（単体のDAMAGE解決テスト用）。
    */
   readonly subUnitAdditions?: SubUnitAdditionLedger;
@@ -403,6 +404,12 @@ export interface DamageEventContext {
    * `applyDamageActionSteps`がその1回の解決だけの台帳を作る。
    */
   readonly attackDeathSurvivals?: AttackDeathSurvivalLedger;
+  /**
+   * R-SUB-02: このヒットが属するDAMAGE EffectAction（1回の攻撃）を見分けるキー。範囲攻撃の
+   * 各対象への適用で同じ値を共有し、肩代わりで同じユニットが複数の元対象の分を受けても、
+   * そのDAMAGEの追加ヒットを1回にまとめるために使う。比較は参照の同一性で行う。
+   */
+  readonly attackOccurrenceKey?: object;
   /**
    * R-DMG-04: このヒットが属する攻撃の開始時点のHP割合（ユニットごと）。攻撃単位で判定する
    * 補正条件だけが読む。攻撃スコープを持たない経路（反撃・追加攻撃の単発解決など）では省略する。

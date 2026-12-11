@@ -328,7 +328,7 @@ const MATCHUPS: readonly Matchup[] = [
       "UNIT_OLGA_VETERAN",
       "UNIT_CHIZURU_DOMESTIC",
     ],
-    randomValue: 0.5,
+    randomValue: 0.2,
   },
   {
     // 七枝が2回目のEX（構成マーカー保持時の攻撃力上昇）まで生き残る組み合わせ。

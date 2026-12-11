@@ -498,7 +498,7 @@ describe("applyEffectActionGroups", () => {
     ).toEqual([]);
   });
 
-  it("UT-R-EFF-07-023 [R-EFF-07]: with two DAMAGE actions over two targets, an outgoing next-attack buff used by the first DAMAGE boosts it on both targets but never the second DAMAGE", () => {
+  it("UT-R-EFF-07-023 [R-EFF-07]: with two DAMAGE actions over two targets, an outgoing next-attack buff used up by the first DAMAGE keeps boosting the later DAMAGE of the same skill use without another count", () => {
     const atkBuff = consumedStatMod("ACT_ATK_BUFF", "ATTACK", 0.4, {
       kind: "NEXT_OUTGOING_ATTACK",
       maxCount: 1,
@@ -522,14 +522,14 @@ describe("applyEffectActionGroups", () => {
       .getEvents()
       .filter((e) => e.eventType === "DamageCalculated")
       .map((e) => (e.payload as { attackerAttack: number }).attackerAttack);
-    expect(attackerAttacks).toEqual([28, 20, 28, 20]);
+    expect(attackerAttacks).toEqual([28, 28, 28, 28]);
     expect(consumptionChanges(recorder)).toEqual([["buff-1", 1, 0]]);
     const finalActor = result.units.find((u) => u.battleUnitId === actor.battleUnitId)!;
     expect(finalActor.appliedEffects).toEqual([]);
     expect(finalActor.combatStats.attack).toBe(20);
   });
 
-  it("UT-R-EFF-07-024 [R-EFF-07]: with two DAMAGE actions over two targets, a target's incoming next-attack debuff used by the first DAMAGE does not carry into the second DAMAGE on that target", () => {
+  it("UT-R-EFF-07-024 [R-EFF-07]: with two DAMAGE actions over two targets, a target's incoming next-attack debuff used up by the first DAMAGE also covers the later DAMAGE on that target", () => {
     const defenseDown = consumedStatMod("ACT_DEF_DOWN", "DEFENSE", -0.5, {
       kind: "NEXT_INCOMING_ATTACK",
       maxCount: 1,
@@ -552,7 +552,7 @@ describe("applyEffectActionGroups", () => {
       .getEvents()
       .filter((e) => e.eventType === "DamageCalculated")
       .map((e) => (e.payload as { defenderDefense: number }).defenderDefense);
-    expect(defenderDefenses).toEqual([5, 10, 10, 10]);
+    expect(defenderDefenses).toEqual([5, 5, 10, 10]);
     expect(consumptionChanges(recorder)).toEqual([["down-1", 1, 0]]);
   });
 
@@ -662,19 +662,19 @@ describe("applyEffectActionGroups", () => {
     expect(finalActor.appliedEffects).toEqual([]);
   });
 
-  it("UT-R-EFF-07-027 [R-EFF-07][R-DMG-06]: a bonus attack hit is part of its own DAMAGE — an outgoing next-attack modifier used by the first DAMAGE does not reach the second DAMAGE's bonus hits", () => {
+  it("UT-R-EFF-07-027 [R-EFF-07][R-DMG-06]: a modifier used up by the first DAMAGE stays until the skill use's last DAMAGE — an incoming next-attack modifier also reaches the second DAMAGE's bonus hits", () => {
     const damageUpId = createEffectActionDefinitionId("ACT_DMG_UP");
     const damageUpDuration: DurationDefinition = {
       dispellable: true,
       linkedEffectGroupId: null,
-      consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
+      consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 },
     };
     const damageUp: EffectActionDefinition = {
       kind: "APPLY_DAMAGE_MOD",
       effectActionDefinitionId: damageUpId,
       metadata: { tags: [] },
       payload: {
-        direction: "OUTGOING",
+        direction: "INCOMING",
         damageType: null,
         formula: { kind: "CONSTANT", value: 1 },
         stacking: { mode: "STACKABLE" },
@@ -699,19 +699,6 @@ describe("applyEffectActionGroups", () => {
     const actor = unit("ACTOR", "ALLY", {
       appliedEffects: [
         {
-          effectInstanceId: createEffectInstanceId("dmg-up-1"),
-          effectActionDefinitionId: damageUpId,
-          kindKey: effectKindKeyFromDefinitionId(damageUpId),
-          duplicate: true,
-          sourceUnitId: actorUnitId,
-          targetUnitId: actorUnitId,
-          magnitude: 1,
-          categories: ["BUFF"],
-          damageModifier: { direction: "OUTGOING", damageType: null },
-          duration: { definition: damageUpDuration, consumptionRemaining: 1 },
-          appliedTurnNumber: 1,
-        },
-        {
           effectInstanceId: createEffectInstanceId("bonus-1"),
           effectActionDefinitionId: bonusId,
           kindKey: effectKindKeyFromDefinitionId(bonusId),
@@ -733,8 +720,30 @@ describe("applyEffectActionGroups", () => {
         },
       ],
     });
-    const front = unit("FRONT", "ENEMY");
-    const back = unit("BACK", "ENEMY");
+    // 対象それぞれが「次に受ける攻撃の被ダメージ+100%」を1回分持つ。
+    const withDamageUp = (id: string) => {
+      const base = unit(id, "ENEMY");
+      return {
+        ...base,
+        appliedEffects: [
+          {
+            effectInstanceId: createEffectInstanceId(`dmg-up-${id}`),
+            effectActionDefinitionId: damageUpId,
+            kindKey: effectKindKeyFromDefinitionId(damageUpId),
+            duplicate: true,
+            sourceUnitId: actorUnitId,
+            targetUnitId: base.battleUnitId,
+            magnitude: 1,
+            categories: ["DEBUFF" as const],
+            damageModifier: { direction: "INCOMING" as const, damageType: null },
+            duration: { definition: damageUpDuration, consumptionRemaining: 1 },
+            appliedTurnNumber: 1,
+          },
+        ],
+      };
+    };
+    const front = withDamageUp("FRONT");
+    const back = withDamageUp("BACK");
     const first = damageAction("ACT_FIRST", 1);
     const second = damageAction("ACT_SECOND", 1);
     const { recorder } = resolveAttackSteps(
@@ -751,10 +760,10 @@ describe("applyEffectActionGroups", () => {
           (e.payload as { effectActionDefinitionId: string }).effectActionDefinitionId === bonusId,
       )
       .map((e) => (e.payload as { finalDamage: number }).finalDamage);
-    expect(bonusDamages).toEqual([10, 5, 10, 5]);
+    expect(bonusDamages).toEqual([10, 10, 10, 10]);
   });
 
-  it("UT-R-EFF-07-028 [R-EFF-07][R-DMG-05]: the DamageWillBeApplied snapshot records only the modifiers effective for its own DAMAGE, matching DamageCalculated", () => {
+  it("UT-R-EFF-07-028 [R-EFF-07][R-DMG-05]: the DamageWillBeApplied snapshot records a modifier used up by an earlier DAMAGE of the same skill use, matching DamageCalculated", () => {
     const damageUpId = createEffectActionDefinitionId("ACT_DMG_UP");
     const damageUpDuration: DurationDefinition = {
       dispellable: true,
@@ -806,8 +815,8 @@ describe("applyEffectActionGroups", () => {
         .getEvents()
         .filter((e) => e.eventType === eventType)
         .map((e) => (e.payload as { outgoingDamageMultiplier: number }).outgoingDamageMultiplier);
-    expect(outgoingOf("DamageCalculated")).toEqual([2, 1, 2, 1]);
-    expect(outgoingOf("DamageWillBeApplied")).toEqual([2, 1, 2, 1]);
+    expect(outgoingOf("DamageCalculated")).toEqual([2, 2, 2, 2]);
+    expect(outgoingOf("DamageWillBeApplied")).toEqual([2, 2, 2, 2]);
   });
 
   it("UT-R-EFF-07-021 [R-EFF-07]: an ACTION-scoped consumption stays (at 0) through later attacks of the same action instead of expiring at the end of the first attack", () => {
