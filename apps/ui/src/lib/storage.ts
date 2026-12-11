@@ -34,10 +34,24 @@ export function readJsonItem(key: string): unknown {
 
 /** 保存を試みる。失敗（容量超過・直列化不能・storage無効）は黙って捨てる。 */
 export function writeJsonItem(key: string, value: unknown): void {
+  // 自動保存は保存できないだけで画面の入力と実行を続行できるため、成否を見ない。
+  tryWriteJsonItem(key, value);
+}
+
+/**
+ * 保存を試み、成否を返す。throwはしない。利用者の操作で残すデータ（保存した編成）は、
+ * 保存できなかったことを利用者へ知らせる必要があるため、こちらを使う。
+ */
+export function tryWriteJsonItem(key: string, value: unknown): boolean {
   try {
-    storage()?.setItem(key, JSON.stringify(value));
+    const target = storage();
+    if (target === undefined) {
+      return false;
+    }
+    target.setItem(key, JSON.stringify(value));
+    return true;
   } catch {
-    // 保存できないだけで、画面の入力と実行は続行できる。
+    return false;
   }
 }
 

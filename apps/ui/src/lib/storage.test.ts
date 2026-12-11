@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readJsonItem, removeJsonItem, writeJsonItem } from "./storage.js";
+import { readJsonItem, removeJsonItem, tryWriteJsonItem, writeJsonItem } from "./storage.js";
 
 const KEY = "mlgg:test";
 
@@ -120,5 +120,50 @@ describe("storage", () => {
       writeJsonItem(KEY, cyclic);
     }).not.toThrow();
     expect(readJsonItem(KEY)).toBeUndefined();
+  });
+
+  // UI-UT-SAV-006 / UI-CMP-053: 保存した編成は書き込みの成否を呼び出し側へ返す。
+  describe("tryWriteJsonItem", () => {
+    it("reports success and stores the value", () => {
+      expect(tryWriteJsonItem(KEY, { a: 1 })).toBe(true);
+      expect(readJsonItem(KEY)).toStrictEqual({ a: 1 });
+    });
+
+    it("reports a failing write without throwing", () => {
+      const setItem = vi.fn(() => {
+        throw new DOMException("exceeded", "QuotaExceededError");
+      });
+      restores.push(
+        withLocalStorage({
+          value: { ...window.localStorage, setItem },
+          writable: true,
+        }),
+      );
+
+      expect(tryWriteJsonItem(KEY, { a: 1 })).toBe(false);
+    });
+
+    it("reports failure when localStorage is absent or throws on access", () => {
+      restores.push(withLocalStorage({ value: undefined, writable: true }));
+      expect(tryWriteJsonItem(KEY, { a: 1 })).toBe(false);
+      restores.pop()?.();
+
+      restores.push(
+        withLocalStorage({
+          get() {
+            throw new Error("access denied");
+          },
+        }),
+      );
+      expect(tryWriteJsonItem(KEY, { a: 1 })).toBe(false);
+    });
+
+    it("reports failure for a value that cannot be serialized", () => {
+      const cyclic: Record<string, unknown> = {};
+      cyclic["self"] = cyclic;
+
+      expect(tryWriteJsonItem(KEY, cyclic)).toBe(false);
+      expect(readJsonItem(KEY)).toBeUndefined();
+    });
   });
 });

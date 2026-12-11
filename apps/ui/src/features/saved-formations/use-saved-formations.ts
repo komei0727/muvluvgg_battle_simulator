@@ -1,0 +1,205 @@
+// docs/ui-design/04_コンポーネント・状態管理設計.md §4「保存した編成」:
+// `mlgg:saved-formations`とのstorageの読み書きと一覧のstateをこのファイルだけが持つ
+// （UI-CMP-050）。形式の変換は`saved-formation-codec.ts`の純関数に任せる。
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { readJsonItem, tryWriteJsonItem } from "../../lib/storage.js";
+import {
+  applySavedFormationChange,
+  parseStoredSavedFormations,
+  sortSavedFormationsByUpdatedAt,
+  toStoredSavedFormations,
+} from "./saved-formation-codec.js";
+import type {
+  SavedFormationChange,
+  SavedFormationContent,
+  SavedFormationRejection,
+  SavedFormationsState,
+} from "./saved-formation-codec.js";
+
+export const SAVED_FORMATIONS_STORAGE_KEY = "mlgg:saved-formations";
+
+/** 一覧の表示用の状態。`loading`は最初の読み出しが終わるまでの間だけ現れる。 */
+export type SavedFormationsView = SavedFormationsState | { readonly kind: "loading" };
+
+export type SavedFormationCommitResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason:
+        | SavedFormationRejection
+        /** 現行より新しい版の保存データがあるため書き込まない。 */
+        | "UNREADABLE"
+        /** storageへの書き込みが失敗した（容量超過・storage無効など）。 */
+        | "WRITE_FAILED";
+    };
+
+/** `navigator.locks.request(name, callback)`と同じ形。 */
+export type SavedFormationsLock = <T>(name: string, task: () => Promise<T>) => Promise<T>;
+
+export interface SavedFormationsStoreDeps {
+  /**
+   * 保存値を`unknown`で返す。Promiseも受けるのは、テストで別のタブの「読んでから書くまでの
+   * 間に他方が割り込む」交互実行を再現するため。
+   */
+  readonly read?: () => unknown;
+  /** 書き込みの成否を返す。throwしない。 */
+  readonly write?: (value: unknown) => boolean;
+  readonly lock?: SavedFormationsLock;
+  /** ISO 8601（UTC）。 */
+  readonly now?: () => string;
+  readonly newId?: () => string;
+}
+
+export interface SavedFormationsStore {
+  readonly getSnapshot: () => SavedFormationsView;
+  /** 購読している間だけ、他のタブの書き込み（`storage`イベント）で読み直す。 */
+  readonly subscribe: (listener: () => void) => () => void;
+  readonly reload: () => Promise<void>;
+  /** 「読み直す→1件ぶんの変更を当てる→書く」をロックの中で行う。throwしない。 */
+  readonly commit: (change: SavedFormationChange) => Promise<SavedFormationCommitResult>;
+}
+
+/**
+ * Web Locks APIで同じキーへの書き込みをタブ間で直列化する。直列化しないと、同じ一覧を
+ * 読んだ2つのタブの追加のうち、後から書いた側が先の追加を消す。APIが無い環境では
+ * 排他なしで同じ手順を行う（同じタブの中ではもともと交互に実行されない）。
+ */
+const defaultLock: SavedFormationsLock = (name, task) => {
+  const locks = (globalThis.navigator as Partial<Navigator> | undefined)?.locks;
+  return locks === undefined ? task() : locks.request(name, task);
+};
+
+export function createSavedFormationsStore(
+  deps: SavedFormationsStoreDeps = {},
+): SavedFormationsStore {
+  const read = deps.read ?? (() => readJsonItem(SAVED_FORMATIONS_STORAGE_KEY));
+  const write =
+    deps.write ?? ((value: unknown) => tryWriteJsonItem(SAVED_FORMATIONS_STORAGE_KEY, value));
+  const lock = deps.lock ?? defaultLock;
+  const now = deps.now ?? (() => new Date().toISOString());
+  const newId = deps.newId ?? (() => crypto.randomUUID());
+
+  let snapshot: SavedFormationsView = { kind: "loading" };
+  const listeners = new Set<() => void>();
+
+  function publish(state: SavedFormationsState): void {
+    snapshot =
+      state.kind === "ready"
+        ? { kind: "ready", presets: sortSavedFormationsByUpdatedAt(state.presets) }
+        : state;
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  async function readState(): Promise<SavedFormationsState> {
+    return parseStoredSavedFormations(await read());
+  }
+
+  async function reload(): Promise<void> {
+    publish(await readState());
+  }
+
+  async function commit(change: SavedFormationChange): Promise<SavedFormationCommitResult> {
+    return lock(SAVED_FORMATIONS_STORAGE_KEY, async () => {
+      const current = await readState();
+      if (current.kind === "unreadable") {
+        publish(current);
+        return { ok: false, reason: "UNREADABLE" } as const;
+      }
+      const applied = applySavedFormationChange(current.presets, change, {
+        now: now(),
+        newId: newId(),
+      });
+      if (!applied.ok) {
+        publish(current);
+        return applied;
+      }
+      if (!write(toStoredSavedFormations(applied.presets))) {
+        // 書き込み前に読み直した一覧へ戻す（storageの中身は変わっていない）。
+        publish(current);
+        return { ok: false, reason: "WRITE_FAILED" } as const;
+      }
+      publish({ kind: "ready", presets: applied.presets });
+      return { ok: true } as const;
+    });
+  }
+
+  function onStorage(event: StorageEvent): void {
+    // `key`が`null`なのは他のタブが`clear()`したとき。
+    if (event.key === SAVED_FORMATIONS_STORAGE_KEY || event.key === null) {
+      void reload();
+    }
+  }
+
+  function subscribe(listener: () => void): () => void {
+    if (listeners.size === 0) {
+      globalThis.addEventListener("storage", onStorage);
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        globalThis.removeEventListener("storage", onStorage);
+      }
+    };
+  }
+
+  return { getSnapshot: () => snapshot, subscribe, reload, commit };
+}
+
+// 同じタブの中の複数の入口（味方・敵・総力戦の各タブ）が1つの一覧を共有し、一方の
+// 書き込みが他方へ食い違わずに映るよう、タブにつき1つのstoreを持つ。
+let sharedStore: SavedFormationsStore | undefined;
+
+function defaultStore(): SavedFormationsStore {
+  sharedStore ??= createSavedFormationsStore();
+  return sharedStore;
+}
+
+export interface SavedFormationsHandle {
+  readonly view: SavedFormationsView;
+  readonly reload: () => Promise<void>;
+  readonly save: (
+    name: string,
+    content: SavedFormationContent,
+  ) => Promise<SavedFormationCommitResult>;
+  readonly overwrite: (
+    id: string,
+    content: SavedFormationContent,
+  ) => Promise<SavedFormationCommitResult>;
+  readonly rename: (id: string, name: string) => Promise<SavedFormationCommitResult>;
+  readonly remove: (id: string) => Promise<SavedFormationCommitResult>;
+}
+
+/** mountのたび（ダイアログを開くたび）にstorageの最新の一覧を読み直す。 */
+export function useSavedFormations(
+  store: SavedFormationsStore = defaultStore(),
+): SavedFormationsHandle {
+  const view = useSyncExternalStore(store.subscribe, store.getSnapshot);
+
+  useEffect(() => {
+    void store.reload();
+  }, [store]);
+
+  const save = useCallback(
+    (name: string, content: SavedFormationContent) =>
+      store.commit({ type: "added", name, content }),
+    [store],
+  );
+  const overwrite = useCallback(
+    (id: string, content: SavedFormationContent) =>
+      store.commit({ type: "overwritten", id, content }),
+    [store],
+  );
+  const rename = useCallback(
+    (id: string, name: string) => store.commit({ type: "renamed", id, name }),
+    [store],
+  );
+  const remove = useCallback((id: string) => store.commit({ type: "deleted", id }), [store]);
+
+  return useMemo(
+    () => ({ view, reload: store.reload, save, overwrite, rename, remove }),
+    [view, store, save, overwrite, rename, remove],
+  );
+}
