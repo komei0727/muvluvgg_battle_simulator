@@ -2073,7 +2073,7 @@ describe("attack bonus attack (R-DMG-06)", () => {
     expect(hpOf(result.units, "TARGET")).toBe(100 - 30 - 9);
   });
 
-  it("UT-R-BON-ATTACK-DMG-006 [R-DMG-06] (R-DMG-06, R-ATR-02, R-DMG-04): the bonus attack takes the attribute multiplier and the holder's outgoing damage modifier, unlike a flat addition", () => {
+  it("UT-R-BON-ATTACK-DMG-006 [R-DMG-06] (R-DMG-06, R-ATR-02, R-DMG-04): the bonus attack takes neither the attribute multiplier nor the holder's outgoing damage modifier, while the original attack takes both", () => {
     const bonus = attackDamageBonusEffect("eff-bonus", "ATTACKER", 6);
     const outgoing: AppliedEffect = {
       effectInstanceId: createEffectInstanceId("DMG_MOD"),
@@ -2105,13 +2105,13 @@ describe("attack bonus attack (R-DMG-06)", () => {
     );
 
     expect(bonusDamageCalculated(context)[0]).toMatchObject({
-      attributeMultiplier: 1.25,
-      outgoingDamageMultiplier: 1.1,
-      // 6 × 1.25 × 1.1 = 8.25 → 切り捨て8。
-      finalDamage: 8,
+      attributeMultiplier: 1,
+      isFavorableAttribute: true,
+      outgoingDamageMultiplier: 1,
+      finalDamage: 6,
     });
     // 元の攻撃 20 × 1.25 × 1.1 = 27.5 → 27。
-    expect(hpOf(result.units, "TARGET")).toBe(100 - 27 - 8);
+    expect(hpOf(result.units, "TARGET")).toBe(100 - 27 - 6);
   });
 
   it("UT-R-BON-ATTACK-DMG-007 [R-DMG-06] (R-DMG-06, per EffectAction): a 3-hit attack still produces exactly one bonus attack — the unit is the DAMAGE EffectAction, not the hit", () => {

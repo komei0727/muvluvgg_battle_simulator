@@ -382,19 +382,24 @@ describe("applyDamageAction sub-units (R-SUB-01/R-SUB-02)", () => {
     {
       label: "main attribute favorable",
       attacker: { attribute: "AGGRESSIVE" },
-      multiplier: 1.25,
-      damage: 62,
+      favorable: true,
+      subFavorable: false,
     },
     {
       label: "only the sub attribute favorable",
       attacker: { attribute: "CUTE", subAttribute: "AGGRESSIVE" },
-      multiplier: 1.15,
-      damage: 57,
+      favorable: false,
+      subFavorable: true,
     },
-    { label: "not favorable", attacker: { attribute: "CUTE" }, multiplier: 1, damage: 50 },
+    {
+      label: "not favorable",
+      attacker: { attribute: "CUTE" },
+      favorable: false,
+      subFavorable: false,
+    },
   ] as const)(
-    "UT-R-SUB-02-020 [R-ATR-02, R-ATR-03] (Issue #704): the additional damage applies the holder's attribute affinity against the target ($label)",
-    ({ attacker: attributes, multiplier, damage }) => {
+    "UT-R-SUB-02-020 [R-ATR-02, R-ATR-03]: the additional damage does not apply the holder's attribute affinity, while still recording the favorability ($label)",
+    ({ attacker: attributes, favorable, subFavorable }) => {
       const context = damageEventContext();
       const attacker = unit("ATTACKER", "ALLY", {
         attack: 30,
@@ -417,11 +422,13 @@ describe("applyDamageAction sub-units (R-SUB-01/R-SUB-02)", () => {
         context,
       );
 
-      // 基礎値は 付与者100 × 0.5 = 50（所持者の攻撃力30 ≥ 防御力10）。
+      // 基礎値は 付与者100 × 0.5 = 50（所持者の攻撃力30 ≥ 防御力10）。属性倍率は掛けない。
       expect(additionalCalculations(context).get(createBattleUnitId("TARGET"))).toMatchObject({
-        attributeMultiplier: multiplier,
+        attributeMultiplier: 1,
+        isFavorableAttribute: favorable,
+        isSubAttributeFavorable: subFavorable,
         criticalMultiplier: 1,
-        finalDamage: damage,
+        finalDamage: 50,
       });
     },
   );
@@ -933,6 +940,51 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
       );
     expect(additionalWillBeApplied[0]!.payload).toMatchObject({
       incomingDamageMultiplier: 0.5,
+      outgoingDamageMultiplier: 1,
+    });
+  });
+
+  it("UT-R-SUB-02-024 [R-DMG-04]: the holder's outgoing damage modifier does not reach the additional damage, and DamageWillBeApplied advertises it as 1", () => {
+    const context = damageEventContext();
+    const outgoingDouble: AppliedEffect = {
+      effectInstanceId: createEffectInstanceId("OUTGOING_UP"),
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_OUTGOING_UP"),
+      kindKey: effectKindKeyFromDefinitionId(createEffectActionDefinitionId("ACT_OUTGOING_UP")),
+      duplicate: true,
+      targetUnitId: createBattleUnitId("ATTACKER"),
+      magnitude: 1,
+      categories: ["DAMAGE_MOD"],
+      damageModifier: { direction: "OUTGOING", damageType: null },
+      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+      appliedTurnNumber: 1,
+    };
+    const attacker = attackerHoldingSubUnit([outgoingDouble]);
+    const target = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 1000 });
+
+    applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    const ofSubUnit = (eventType: string) =>
+      context.recorder
+        .getEvents()
+        .filter(
+          (event) =>
+            event.eventType === eventType &&
+            (event.payload as { effectActionDefinitionId: string }).effectActionDefinitionId ===
+              SUBUNIT_DEFINITION_ID,
+        );
+    // 所持者30 ≥ 防御10 のため 付与者100×0.5 = 50。与ダメージ+100%は掛けない。
+    expect(ofSubUnit("DamageCalculated")[0]!.payload).toMatchObject({
+      outgoingDamageMultiplier: 1,
+      finalDamage: 50,
+    });
+    expect(ofSubUnit("DamageWillBeApplied")[0]!.payload).toMatchObject({
       outgoingDamageMultiplier: 1,
     });
   });

@@ -331,6 +331,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
         : {
             attackDeathSurvivals: input.attack.scope.deathSurvivals,
             attackStartHitPointRatios: input.attack.scope.startHitPointRatios,
+            attackOccurrenceKey: input.attack.scope,
           }),
       reservedDeathSurvivals: reservedDeathSurvivalsFor(context, input.attack?.scope),
       ...(suspendedEffectInstanceIds.size > 0

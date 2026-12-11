@@ -1198,8 +1198,12 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
       skillPowerFormulaKind: "CONSTANT",
       damageType: withBonus[0]!.damageType,
     });
-    // 与ダメージ+10%（同じEXが配る `..._DMGUP_LOW`）は追加攻撃にも乗る。
-    expect(withBonus[1]!.finalDamage).toBe(Math.floor(202.5 * 1.1));
+    // 与ダメージ+10%（同じEXが配る `..._DMGUP_LOW`）は追加攻撃には乗らない（R-DMG-06 #5）。
+    expect(withBonus[1]).toMatchObject({
+      outgoingDamageMultiplier: 1,
+      attributeMultiplier: 1,
+      finalDamage: Math.floor(202.5),
+    });
   });
 
   it("IT-UNIT-ELENA-MOODMAKER-008 [R-DMG-06] (BOUNDARY, R-DMG-06 #1): the bonus is a grant-time snapshot — raising the holder's ATTACK afterwards does not change the additional attack's base damage", () => {

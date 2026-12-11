@@ -47,6 +47,12 @@ export interface HitObservationProfile {
     readonly shieldIgnoreRate: number;
     readonly damageReductionIgnoreRate: number;
   };
+  /**
+   * `true`なら攻撃側の与ダメージ補正（R-DMG-04の`OUTGOING`）を掛けないヒットであり、
+   * `DamageWillBeApplied`の与ダメージ倍率も1として公開する（サブユニット追加ダメージ
+   * R-SUB-02・攻撃時追加攻撃R-DMG-06）。
+   */
+  readonly excludesAttackerDamageBonuses?: boolean;
 }
 
 /**
@@ -396,7 +402,10 @@ export function* observeHitSteps(
       defenseIgnoreRate: profile.piercing.defenseIgnoreRate,
       shieldIgnoreRate: profile.piercing.shieldIgnoreRate,
       damageReductionIgnoreRate: profile.piercing.damageReductionIgnoreRate,
-      outgoingDamageMultiplier: willBeAppliedMultipliers.outgoingMultiplier,
+      outgoingDamageMultiplier:
+        profile.excludesAttackerDamageBonuses === true
+          ? 1
+          : willBeAppliedMultipliers.outgoingMultiplier,
       incomingDamageMultiplier: willBeAppliedMultipliers.incomingMultiplier,
       guardMultiplier: willBeAppliedMultipliers.guardMultiplier,
     },

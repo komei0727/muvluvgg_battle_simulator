@@ -662,19 +662,19 @@ describe("applyEffectActionGroups", () => {
     expect(finalActor.appliedEffects).toEqual([]);
   });
 
-  it("UT-R-EFF-07-027 [R-EFF-07][R-DMG-06]: a bonus attack hit is part of its own DAMAGE — an outgoing next-attack modifier used by the first DAMAGE does not reach the second DAMAGE's bonus hits", () => {
+  it("UT-R-EFF-07-027 [R-EFF-07][R-DMG-06]: a bonus attack hit is part of its own DAMAGE — an incoming next-attack modifier used by the first DAMAGE does not reach the second DAMAGE's bonus hits", () => {
     const damageUpId = createEffectActionDefinitionId("ACT_DMG_UP");
     const damageUpDuration: DurationDefinition = {
       dispellable: true,
       linkedEffectGroupId: null,
-      consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
+      consumption: { kind: "NEXT_INCOMING_ATTACK", maxCount: 1 },
     };
     const damageUp: EffectActionDefinition = {
       kind: "APPLY_DAMAGE_MOD",
       effectActionDefinitionId: damageUpId,
       metadata: { tags: [] },
       payload: {
-        direction: "OUTGOING",
+        direction: "INCOMING",
         damageType: null,
         formula: { kind: "CONSTANT", value: 1 },
         stacking: { mode: "STACKABLE" },
@@ -699,19 +699,6 @@ describe("applyEffectActionGroups", () => {
     const actor = unit("ACTOR", "ALLY", {
       appliedEffects: [
         {
-          effectInstanceId: createEffectInstanceId("dmg-up-1"),
-          effectActionDefinitionId: damageUpId,
-          kindKey: effectKindKeyFromDefinitionId(damageUpId),
-          duplicate: true,
-          sourceUnitId: actorUnitId,
-          targetUnitId: actorUnitId,
-          magnitude: 1,
-          categories: ["BUFF"],
-          damageModifier: { direction: "OUTGOING", damageType: null },
-          duration: { definition: damageUpDuration, consumptionRemaining: 1 },
-          appliedTurnNumber: 1,
-        },
-        {
           effectInstanceId: createEffectInstanceId("bonus-1"),
           effectActionDefinitionId: bonusId,
           kindKey: effectKindKeyFromDefinitionId(bonusId),
@@ -733,8 +720,30 @@ describe("applyEffectActionGroups", () => {
         },
       ],
     });
-    const front = unit("FRONT", "ENEMY");
-    const back = unit("BACK", "ENEMY");
+    // 対象それぞれが「次に受ける攻撃の被ダメージ+100%」を1回分持つ。
+    const withDamageUp = (id: string) => {
+      const base = unit(id, "ENEMY");
+      return {
+        ...base,
+        appliedEffects: [
+          {
+            effectInstanceId: createEffectInstanceId(`dmg-up-${id}`),
+            effectActionDefinitionId: damageUpId,
+            kindKey: effectKindKeyFromDefinitionId(damageUpId),
+            duplicate: true,
+            sourceUnitId: actorUnitId,
+            targetUnitId: base.battleUnitId,
+            magnitude: 1,
+            categories: ["DEBUFF" as const],
+            damageModifier: { direction: "INCOMING" as const, damageType: null },
+            duration: { definition: damageUpDuration, consumptionRemaining: 1 },
+            appliedTurnNumber: 1,
+          },
+        ],
+      };
+    };
+    const front = withDamageUp("FRONT");
+    const back = withDamageUp("BACK");
     const first = damageAction("ACT_FIRST", 1);
     const second = damageAction("ACT_SECOND", 1);
     const { recorder } = resolveAttackSteps(
