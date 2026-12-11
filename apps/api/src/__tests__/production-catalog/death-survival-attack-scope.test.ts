@@ -395,10 +395,11 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
     },
   );
 
-  it("IT-CAT-SURVIVAL-013 [R-INT-01, R-SUB-02, R-LNK-02] SR-345: 同じ攻撃の複数DAMAGEの台帳へ共有された1回の耐えは、予約数で1回と数える", () => {
+  it("IT-CAT-SURVIVAL-013 [R-INT-01, R-SUB-02, R-LNK-02] SR-219・SR-345: 追加ヒットは発生元のDAMAGEごとに別の攻撃として耐えを使い、まだ精算していない耐えは予約数として除く", () => {
     // リリィAS1は本体対象A（前列中央）へ2つのDAMAGE、隣接対象B（前列左）へ別のDAMAGEを撃つ。
-    // A・BはC（真夏EXの耐え残数2、HP5394）へ75%を転送する。CはAの追加由来63で1回目を使い、
-    // その記録はAを攻撃した2つのDAMAGEの台帳に共有される。Bの追加由来63は残る1回で耐える。
+    // A・BはC（真夏EXの耐え残数2、HP5394）へ75%を転送する。本体由来でCはHP16になる。Aの1つ目の
+    // DAMAGEの分の追加由来63で1回目を使い、Aの2つ目のDAMAGEの分（別の攻撃）は1回目を予約済みと
+    // して残る1回で耐える。Bの分の追加由来63は2回とも予約済みのため耐えられず倒れる。
     const run = useSkillOnGraftedBoard(
       "UNIT_LILY_HERO",
       "SKL_LILY_HERO_AS1",
@@ -421,9 +422,8 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
         },
       ],
     );
-    expect(run.linkedDamages.slice(-2)).toEqual([63, 63]);
-    expect(run.defeated).toEqual([]);
-    expect(run.hpOf("enemy:back")).toBe(1);
+    expect(run.linkedDamages.slice(-3)).toEqual([63, 63, 63]);
+    expect(run.defeated).toEqual(["enemy:back"]);
   });
 });
 

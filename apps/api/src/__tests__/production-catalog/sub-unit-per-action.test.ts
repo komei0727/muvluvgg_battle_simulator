@@ -48,6 +48,8 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   "UNIT_SAYA_BUNNY",
   "UNIT_SUIRAN_CHAOS",
   "UNIT_MERU_SIRIUS",
+  "UNIT_RAMI_UNYIELDING",
+  "UNIT_JULIE_SNOW",
   "UNIT_OLGA_VETERAN",
   "UNIT_MIRIAM_MAGE",
   "UNIT_SHIRANA_SORA",
@@ -444,6 +446,50 @@ describe("スキル使用の全DAMAGEは1回の攻撃（R-EFF-07・R-SUB-02）",
     );
     const lastCalculation = events.map((event) => event.eventType).lastIndexOf("DamageCalculated");
     expect(expired).toBeGreaterThan(lastCalculation);
+  });
+
+  it("IT-CAT-SUBACT-018 [R-SUB-02, R-INT-01]: 沙耶(バニー)AS1の1段目の追加ヒットで発動したラミPS2の耐えは、2段目（別のDAMAGE）の追加ヒットを防がない", () => {
+    // 本体2段で1375→595→49。1段目の分の追加85で耐えてHP1、2段目の分の追加85は別の攻撃のため
+    // 同じ耐えを使えず倒れる。
+    const observed = observeSkillUse({
+      snapshot,
+      unitDefinitionId: "UNIT_SAYA_BUNNY",
+      use: { kind: "ACTIVE", skillDefinitionId: "SKL_SAYA_BUNNY_AS1" },
+      board: {
+        enemies: [
+          {
+            id: "enemy:center",
+            position: { column: "CENTER", row: "FRONT" },
+            state: { currentHp: 1375 },
+          },
+        ],
+      },
+      precedingActions: [
+        SUBUNIT_III,
+        { effectActionDefinitionId: "ACT_RAMI_UNYIELDING_PS2_DEATH_SURVIVAL", target: "ENEMY" },
+      ],
+    });
+    expect(observed.hpDeltas?.["enemy:center"]).toBe(-1375);
+  });
+
+  it("IT-CAT-SUBACT-019 [R-SUB-02, R-DMG-04]: 追加ヒットは発生元のDAMAGEの攻撃開始時HP割合でジュリーPS1を判定する（1段目の分は85、2段目の分は0.9倍の76）", () => {
+    // 沙耶HP49%・敵HP50%で1段目を始めると軽減なし。1段目で敵は42.2%になり、2段目は
+    // 沙耶の方が高い状態で始まるため、2段目とその追加ヒットだけが被ダメージ−10%になる。
+    const calculations = damageCalculations(
+      eventsOfSkillUseWithSubUnit("UNIT_SAYA_BUNNY", "SKL_SAYA_BUNNY_AS1", [0.99, 0.99], {
+        preceding: [{ effectActionDefinitionId: "ACT_JULIE_SNOW_PS1_DMG_DOWN", target: "ENEMY" }],
+        prepare: (units) =>
+          units.map((unit) =>
+            unit.battleUnitId === SUBJECT_ID
+              ? { ...unit, currentHp: unit.combatStats.maximumHp * 0.49 }
+              : unit,
+          ),
+      }),
+    );
+    expect(calculations.map((payload) => payload.incomingDamageMultiplier)).toEqual([
+      1, 0.9, 1, 0.9,
+    ]);
+    expect(calculations.slice(2).map((payload) => payload.finalDamage)).toEqual([85, 76]);
   });
 
   it("IT-CAT-SUBACT-017 [R-EFF-07]: めるEX「被ダメージ+50%（残り2回）」は沙耶(バニー)AS1の2つのDAMAGEで1回ずつ消費して失効し、次のAS3には乗らない", () => {

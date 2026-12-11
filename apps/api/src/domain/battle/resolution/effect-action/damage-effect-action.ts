@@ -640,11 +640,12 @@ export function* releasePendingSubUnitAdditionsSteps(
   };
   // R-SUB-02＋R-EFF-07: 追加ヒットはスキル使用の攻撃の一部であり、どのDAMAGEの分の追加ヒットにも、
   // スキル使用の中で使い切って失効を待っている効果をそのまま乗せる（隠す効果は無い）。
-  // R-INT-01 #5: 追加ヒットは元攻撃の一部のため、その対象を攻撃した攻撃（DAMAGE）の台帳で
-  // 耐えを共有する。元攻撃で耐えたユニット（リンク・反射の派生ダメージで耐えたユニットを含む）は
-  // 同じ耐えでHPを止め、追加ヒット（とその派生）で初めて耐えた分はその攻撃の台帳へ書き戻して、
-  // 同じ攻撃の残る対象の追加ヒットへ引き継ぐ。別のDAMAGEの台帳は混ぜない（別の攻撃だからである）。
-  // 精算は全対象の追加ヒットを解決し終えてから1回だけ行う（攻撃の終わりはそこだからである）。
+  // R-INT-01 #5＋R-DMG-04: 追加ヒットは発生元のDAMAGE（1回の攻撃）の一部のため、保留エントリの
+  // `attackOccurrenceKey`が指すそのDAMAGEの致死耐え台帳と攻撃開始時のHP割合を引き継ぐ。元攻撃で
+  // 耐えたユニット（リンク・反射の派生ダメージで耐えたユニットを含む）は同じ耐えでHPを止め、
+  // 追加ヒット（とその派生）で初めて耐えた分はそのDAMAGEの台帳へ書き戻して、同じDAMAGEの残る
+  // 対象の追加ヒットへ引き継ぐ。同じ対象を攻撃した別のDAMAGEの台帳は混ぜない（別の攻撃だからで
+  // ある）。精算は全対象の追加ヒットを解決し終えてから1回だけ行う（攻撃の終わりはそこだからである）。
   const settlementLedgers = new Set<AttackDeathSurvivalLedger>(context.heldDeathSurvivals ?? []);
   const allAttackLedgers = new Set<AttackDeathSurvivalLedger>([
     ...(context.heldDeathSurvivals ?? []),
@@ -657,51 +658,58 @@ export function* releasePendingSubUnitAdditionsSteps(
     interrupted: false,
   };
   if (releaseAdditions && context.actorUnitId !== undefined) {
-    for (const targetUnitId of [...ledger.pending.keys()]) {
+    releasing: for (const targetUnitId of [...ledger.pending.keys()]) {
       const attackingScopes = context.attackScopesByDefender?.get(targetUnitId) ?? [];
-      const attackLedgers = attackingScopes.map((scope) => scope.deathSurvivals);
-      const targetSurvivals: AttackDeathSurvivalLedger = new Map();
-      for (const attackLedger of attackLedgers) {
-        settlementLedgers.add(attackLedger);
-        for (const [unitId, entry] of attackLedger) {
-          if (!targetSurvivals.has(unitId)) {
-            targetSurvivals.set(unitId, entry);
-          }
-        }
-      }
-      // R-DMG-04: 追加ヒットは元攻撃の一部のため、その対象を最初に攻撃した攻撃の開始時の
-      // HP割合で判定する。
-      const attackStart = attackingScopes[0]?.startHitPointRatios;
-      const targetContext: DamageEventContext = {
-        ...damageContext,
-        ...(attackStart !== undefined ? { attackStartHitPointRatios: attackStart } : {}),
-        attackDeathSurvivals: targetSurvivals,
-        // 別の攻撃が使い、まだ精算していない耐えは、ここで新たに耐える場合も除く。先行する
-        // 対象の追加ヒットで初めて使った分も含めるため、対象ごとに数え直す。
-        reservedDeathSurvivals: reservedDeathSurvivalsIn(
-          [...allAttackLedgers].filter((attackLedger) => !attackLedgers.includes(attackLedger)),
-        ),
-      };
-      released = yield* drive(
-        releaseSubUnitAdditionsSteps(
-          targetContext,
-          working,
-          context.random,
-          context.actorUnitId,
-          ledger,
-          [targetUnitId],
-          released.lastEventId,
-        ),
-      );
-      for (const [unitId, entry] of targetSurvivals) {
+      const entries = ledger.pending.get(targetUnitId) ?? [];
+      ledger.pending.delete(targetUnitId);
+      for (const entry of entries) {
+        // 発生元のDAMAGEが分からない追加（攻撃単位を持たない単体の適用）は、その対象を攻撃した
+        // 攻撃すべてを元攻撃とみなす。
+        const origin = attackingScopes.find((scope) => scope === entry.attackOccurrenceKey);
+        const originScopes = origin === undefined ? attackingScopes : [origin];
+        const attackLedgers = originScopes.map((scope) => scope.deathSurvivals);
+        const entrySurvivals: AttackDeathSurvivalLedger = new Map();
         for (const attackLedger of attackLedgers) {
-          if (!attackLedger.has(unitId)) {
-            attackLedger.set(unitId, entry);
+          settlementLedgers.add(attackLedger);
+          for (const [unitId, survival] of attackLedger) {
+            if (!entrySurvivals.has(unitId)) {
+              entrySurvivals.set(unitId, survival);
+            }
           }
         }
-      }
-      if (released.interrupted) {
-        break;
+        const attackStart = originScopes[0]?.startHitPointRatios;
+        const entryContext: DamageEventContext = {
+          ...damageContext,
+          ...(attackStart !== undefined ? { attackStartHitPointRatios: attackStart } : {}),
+          attackDeathSurvivals: entrySurvivals,
+          // 別の攻撃が使い、まだ精算していない耐えは、ここで新たに耐える場合も除く。先行する
+          // 追加ヒットで初めて使った分も含めるため、エントリごとに数え直す。
+          reservedDeathSurvivals: reservedDeathSurvivalsIn(
+            [...allAttackLedgers].filter((attackLedger) => !attackLedgers.includes(attackLedger)),
+          ),
+        };
+        ledger.pending.set(targetUnitId, [entry]);
+        released = yield* drive(
+          releaseSubUnitAdditionsSteps(
+            entryContext,
+            working,
+            context.random,
+            context.actorUnitId,
+            ledger,
+            [targetUnitId],
+            released.lastEventId,
+          ),
+        );
+        for (const [unitId, survival] of entrySurvivals) {
+          for (const attackLedger of attackLedgers) {
+            if (!attackLedger.has(unitId)) {
+              attackLedger.set(unitId, survival);
+            }
+          }
+        }
+        if (released.interrupted) {
+          break releasing;
+        }
       }
     }
   }
