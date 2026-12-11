@@ -101,7 +101,7 @@ import type { PassiveCandidate } from "../triggering/passive-candidate.js";
 import {
   detectPassiveCandidateGroup,
   detectPreAttackObservation,
-  recordIneligibleFirstTriggers,
+  consumeFirstTriggers,
   resolvePassiveChain,
   resolvePendingCandidateGroups,
   resolvePreAttackObservations,
@@ -1003,8 +1003,9 @@ export class PassiveActivationRuntime {
       : undefined;
     if (deferralFrame !== undefined) {
       const group = detectPassiveCandidateGroup(triggerEvent, this.buildDependencies());
-      this.guard = recordIneligibleFirstTriggers(this.guard, group.candidates);
-      deferralFrame.push(group);
+      const consumed = consumeFirstTriggers(this.guard, group.candidates);
+      this.guard = consumed.guard;
+      deferralFrame.push({ ...group, candidates: consumed.candidates });
       const deferredEvents = this.context.recorder.getEvents();
       const lastDeferred =
         deferredEvents.length > eventsStart ? deferredEvents[deferredEvents.length - 1] : undefined;
@@ -1048,8 +1049,9 @@ export class PassiveActivationRuntime {
         this.maintainStateForTopLevelEvent(event, 0),
         this.buildDependencies(),
       );
-      this.guard = recordIneligibleFirstTriggers(this.guard, observation.candidates);
-      return observation;
+      const consumed = consumeFirstTriggers(this.guard, observation.candidates);
+      this.guard = consumed.guard;
+      return { ...observation, candidates: consumed.candidates };
     });
     const result = resolvePreAttackObservations(observations, this.guard, this.buildDependencies());
     if (!result.ok) {

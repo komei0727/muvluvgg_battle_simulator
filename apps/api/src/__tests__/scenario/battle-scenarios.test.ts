@@ -2459,9 +2459,10 @@ describe("simultaneous activation limit (R-PS-03)", () => {
     ).toEqual(["SKL_SLOW_PS"]);
   });
 
-  it("SCN-BTL-053 [R-PS-03, R-PS-04, Issue #946]: a PS that runs out of PP after detection still holds the slot, so neither limited PS activates", () => {
+  it("SCN-BTL-053 [R-PS-03, R-PS-04, Issue #946]: a PS that runs out of PP after detection does not claim the slot, so the next limited PS of the same trigger activates", () => {
     // 検出時点では速いユニットのPP3で両PSとも払える。先に発動する制限なしのPS（PP2）で
-    // PPが1になり、選ばれた制限付きPS（PP2）は発動直前確認で破棄される。繰り上げはしない。
+    // PPが1になり、上位の制限付きPS（PP2）は発動直前確認で不成立になる。枠は使われず、
+    // 同じ契機の次の候補（遅いユニットのPS）が発動する。
     expect(
       activatedSkillIds(
         {
@@ -2473,6 +2474,6 @@ describe("simultaneous activation limit (R-PS-03)", () => {
         turnStartPassive("SKL_SLOW_PS"),
         1,
       ),
-    ).toEqual(["SKL_FAST_UNLIMITED"]);
+    ).toEqual(["SKL_FAST_UNLIMITED", "SKL_SLOW_PS"]);
   });
 });

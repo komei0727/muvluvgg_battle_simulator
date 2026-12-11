@@ -531,5 +531,41 @@ describe("pre-attack opportunity resolution", () => {
 
       expect(activations.map((a) => a.skillId)).toEqual(["SKL_EFFECT", "SKL_RECOVER"]);
     });
+
+    it("UT-R-PS-07-013: an eligible first match held in the queue is not invalidated by a later match raised before it resolves", () => {
+      const turnStarted = rootEvent("TurnStarted");
+      const firstDeferred = rootEvent("EffectApplied");
+      const secondDeferred = rootEvent("CriticalHitOccurred");
+      const resourceChanged = rootEvent("ResourceChanged");
+      const effectSource = candidateOf(other, skillOf("SKL_EFFECT"));
+      const { deps, activations } = dependencies({
+        units: [recovererUnit, guardian, other],
+        candidatesOf: new Map([
+          [turnStarted, [effectSource]],
+          [firstDeferred, [recover]],
+          [secondDeferred, [eligibleCover]],
+          [resourceChanged, [candidateOf(guardian, coverSkill)]],
+        ]),
+        stepsOf: (skillId) =>
+          skillId === "SKL_EFFECT"
+            ? [
+                { kind: "DEFERRED_EVENT", event: firstDeferred },
+                { kind: "DEFERRED_EVENT", event: secondDeferred },
+              ]
+            : skillId === "SKL_RECOVER"
+              ? [{ kind: "TIMING_EVENT", event: resourceChanged }]
+              : [],
+      });
+
+      resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), deps);
+
+      // 守護PSは最初の一致（会心）で保留され、回復PSの連鎖で起きた後続の一致では発動しない。
+      // 保留中の最初の候補は無効にならず、自分の契機で発動する。
+      expect(activations.map((a) => [a.skillId, a.event.eventType])).toEqual([
+        ["SKL_EFFECT", "TurnStarted"],
+        ["SKL_RECOVER", "EffectApplied"],
+        ["SKL_COVER", "CriticalHitOccurred"],
+      ]);
+    });
   });
 });

@@ -24,8 +24,8 @@ export interface PassiveCandidate {
   readonly detectionGetUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
   /**
    * R-PS-07 `firstTriggerOnly`: 検出時点で発動できない状態（クールタイム中・PP不足・
-   * 気絶／凍結中）だったが、最初に一致した契機を使い切るためだけに残した候補。
-   * 同時発動制限の枠を取らず、解決時は発動せずに解決スコープへ記録だけする。
+   * 気絶／凍結中）だったが、最初に一致した契機を使い切るためだけに検出結果へ残した候補。
+   * 連鎖側（`consumeFirstTriggers`）が発動済みとして記録し、候補グループからは外す。
    */
   readonly ineligible?: true;
 }
