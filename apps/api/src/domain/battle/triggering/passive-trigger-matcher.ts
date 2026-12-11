@@ -6,7 +6,8 @@ import type { TriggerDefinition } from "../../catalog/definitions/trigger-defini
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import { isCoolingDown } from "../action/action-selection-policy.js";
+import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
 import { sortPassiveCandidates } from "./passive-candidate-order.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import type { PassiveActivationGuard } from "./passive-activation-guard.js";
@@ -82,7 +83,9 @@ function findMatchingTrigger(
  * `08_ドメインイベント.md`「候補抽出」#1・#2・#4を実装する（#5「同時発動制限」は
  * #21のスコープ）。`SkillDefinition.activationCondition`（「Skill使用可否」、
  * `05_ドメインモデル.md`のSkillDefinition表）も`trigger.condition`と同じ評価器で
- * 満たされている場合だけ候補にする。返り値は`sortPassiveCandidates`により
+ * 満たされている場合だけ候補にする。クールタイム中・PP不足・気絶／凍結中のPSも
+ * 候補にしない（R-PS-01 #5）。ただし`firstTriggerOnly`のPSは最初の契機を使い切るため
+ * `ineligible`付きで残す（R-PS-07）。返り値は`sortPassiveCandidates`により
  * R-PS-02/R-PS-08で順序付け済みで、入力の`units`配列順には依存しない。
  */
 export function detectPassiveCandidates(input: PassiveTriggerMatchInput): PassiveCandidateGroup {
@@ -109,6 +112,9 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     if (isDefeated(owner) || owner.charge !== undefined) {
       continue;
     }
+    // R-PS-03: 今発動できないPSは同時発動制限の選考に加えない。加えると枠を取り、
+    // 発動直前確認で破棄されたときに発動できる下位の候補まで巻き添えで除外される。
+    const ownerIncapacitated = isStunned(owner) || isFrozen(owner);
     const unitDefinition = unitDefinitions.get(owner.unitDefinitionId);
     if (unitDefinition === undefined) {
       throw new DomainValidationError(
@@ -126,6 +132,14 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           "skillDefinitions",
           `no SkillDefinition found for skillDefinitionId "${skillDefinitionId}"`,
         );
+      }
+      const ineligible =
+        ownerIncapacitated ||
+        owner.currentPp < skill.cost.amount ||
+        isCoolingDown(owner, skillDefinitionId);
+      // R-PS-07 `firstTriggerOnly`: 発動できなくても最初の一致は契機を使い切るため候補に残す。
+      if (ineligible && skill.traits.firstTriggerOnly !== true) {
+        return;
       }
       const trigger = findMatchingTrigger(
         skill,
@@ -161,6 +175,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           trigger,
           definitionIndex,
           detectionGetUnit: eventTimeGetUnit,
+          ...(ineligible ? { ineligible: true as const } : {}),
         });
       }
     });

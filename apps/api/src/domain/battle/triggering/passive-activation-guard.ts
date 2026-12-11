@@ -35,6 +35,30 @@ export function recordActivation(
   return new Set(guard).add(guardKey(battleUnitId, skillDefinitionId));
 }
 
+function firstMatchKey(battleUnitId: BattleUnitId, skillDefinitionId: SkillDefinitionId): string {
+  return `FIRST_MATCH::${guardKey(battleUnitId, skillDefinitionId)}`;
+}
+
+/**
+ * R-PS-07 `firstTriggerOnly`: 同じ解決スコープで最初に一致した契機を検出した時点で記録する。
+ * 発動済み（`hasActivated`）とは別の記録で、保留中の最初の候補の発動直前確認を妨げない。
+ */
+export function recordFirstMatch(
+  guard: PassiveActivationGuard,
+  battleUnitId: BattleUnitId,
+  skillDefinitionId: SkillDefinitionId,
+): PassiveActivationGuard {
+  return new Set(guard).add(firstMatchKey(battleUnitId, skillDefinitionId));
+}
+
+export function hasFirstMatch(
+  guard: PassiveActivationGuard,
+  battleUnitId: BattleUnitId,
+  skillDefinitionId: SkillDefinitionId,
+): boolean {
+  return guard.has(firstMatchKey(battleUnitId, skillDefinitionId));
+}
+
 /** 複数の発動済み集合の和。R-PS-07の判定は解決スコープの集合と開いている反応スコープの集合の和で行う。 */
 export function mergeActivationGuards(
   ...guards: readonly PassiveActivationGuard[]

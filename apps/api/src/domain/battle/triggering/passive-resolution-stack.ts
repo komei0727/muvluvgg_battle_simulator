@@ -26,17 +26,20 @@ export interface PassiveResolutionStackEntry {
    * `triggerEventOf`が持つ（`event`は最初の観測）。
    */
   readonly preAttackOpportunity?: PreAttackOpportunity;
+  /**
+   * R-PS-03: この契機で発動を開始した候補が占有した同時発動制限グループ
+   * （`simultaneousActivationLimitGroupsOf`）。同時発動制限は候補検出時ではなく発動の
+   * 開始時に確定させる — 発動直前確認（R-PS-04）で不成立になった候補はグループを占有せず、
+   * 同じ契機の次の候補が繰り上がる。解決を始めるときに空の集合で作る。
+   */
+  readonly claimedLimitGroups?: Set<string>;
 }
 
 /**
- * R-ATM-03 / R-PS-03: 攻撃前の発動機会の選択状態。同時発動制限は候補検出時ではなく
- * 発動の開始時に確定させる — 発動直前確認（R-PS-04）で不成立になった候補はグループを
- * 占有せず、次の候補が繰り上がる。
+ * R-ATM-03: 攻撃前の発動機会は全対象の観測の候補を集約するため、各候補の契機イベントを持つ。
  */
 export interface PreAttackOpportunity {
   readonly triggerEventOf: ReadonlyMap<PassiveCandidate, TriggerCandidateEvent>;
-  /** 発動を開始した候補が占有した同時発動制限グループ（`simultaneousActivationLimitGroupsOf`）。 */
-  readonly claimedLimitGroups: Set<string>;
 }
 
 /**

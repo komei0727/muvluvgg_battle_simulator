@@ -438,4 +438,134 @@ describe("pre-attack opportunity resolution", () => {
         ),
     ).toBe(true);
   });
+
+  it("UT-R-PS-07-010 [R-PS-07, Issue #946]: an ineligible firstTriggerOnly candidate is recorded as using its first trigger without activating, even if its owner can pay by then", () => {
+    const guardian = unit("GUARDIAN", 10);
+    const cover: PassiveCandidate = {
+      ...candidateOf(guardian, skillOf("SKL_COVER", { firstTriggerOnly: true })),
+      ineligible: true,
+    };
+    const critical = rootEvent("CriticalHitOccurred");
+    const { deps, activations } = dependencies({
+      units: [guardian],
+      candidatesOf: new Map([[critical, [cover]]]),
+    });
+
+    const result = resolvePassiveChain(critical, createEmptyPassiveActivationGuard(), deps);
+
+    expect(activations).toEqual([]);
+    expect(
+      result.ok &&
+        hasActivated(
+          result.activationGuard,
+          guardian.battleUnitId,
+          cover.skillDefinition.skillDefinitionId,
+        ),
+    ).toBe(true);
+  });
+
+  describe("R-PS-07 (Issue #946): an ineligible firstTriggerOnly match is consumed as soon as it is detected", () => {
+    const recovererUnit = unit("RECOVERER", 50);
+    const guardian = unit("GUARDIAN", 30);
+    const other = unit("OTHER", 10);
+    const recover = candidateOf(recovererUnit, skillOf("SKL_RECOVER"));
+    const coverSkill = skillOf("SKL_COVER", {
+      firstTriggerOnly: true,
+      simultaneousActivationLimited: true,
+    });
+    const ineligibleCover: PassiveCandidate = {
+      ...candidateOf(guardian, coverSkill),
+      ineligible: true,
+    };
+    const eligibleCover = candidateOf(guardian, coverSkill);
+    const otherLimited = candidateOf(
+      other,
+      skillOf("SKL_OTHER", { simultaneousActivationLimited: true }),
+    );
+
+    it("UT-R-PS-07-011: a later trigger raised by an earlier PS's chain in the same group does not activate it", () => {
+      const turnStarted = rootEvent("TurnStarted");
+      const resourceChanged = rootEvent("ResourceChanged");
+      const { deps, activations } = dependencies({
+        units: [recovererUnit, guardian, other],
+        candidatesOf: new Map([
+          [turnStarted, [recover, ineligibleCover]],
+          [resourceChanged, [eligibleCover, otherLimited]],
+        ]),
+        stepsOf: (skillId) =>
+          skillId === "SKL_RECOVER" ? [{ kind: "TIMING_EVENT", event: resourceChanged }] : [],
+      });
+
+      resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), deps);
+
+      // 守護PSは記録済みのため同時発動制限の枠も取らず、同じ制限を持つ別のPSが発動する。
+      expect(activations.map((a) => a.skillId)).toEqual(["SKL_RECOVER", "SKL_OTHER"]);
+    });
+
+    it("UT-R-PS-07-012: a deferred ineligible match is consumed before earlier queued groups resolve", () => {
+      const turnStarted = rootEvent("TurnStarted");
+      const firstDeferred = rootEvent("EffectApplied");
+      const secondDeferred = rootEvent("CriticalHitOccurred");
+      const resourceChanged = rootEvent("ResourceChanged");
+      const effectSource = candidateOf(other, skillOf("SKL_EFFECT"));
+      const { deps, activations } = dependencies({
+        units: [recovererUnit, guardian, other],
+        candidatesOf: new Map([
+          [turnStarted, [effectSource]],
+          [firstDeferred, [recover]],
+          [secondDeferred, [ineligibleCover]],
+          [resourceChanged, [eligibleCover]],
+        ]),
+        stepsOf: (skillId) =>
+          skillId === "SKL_EFFECT"
+            ? [
+                { kind: "DEFERRED_EVENT", event: firstDeferred },
+                { kind: "DEFERRED_EVENT", event: secondDeferred },
+              ]
+            : skillId === "SKL_RECOVER"
+              ? [{ kind: "TIMING_EVENT", event: resourceChanged }]
+              : [],
+      });
+
+      resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), deps);
+
+      expect(activations.map((a) => a.skillId)).toEqual(["SKL_EFFECT", "SKL_RECOVER"]);
+    });
+
+    it("UT-R-PS-07-013: an eligible first match held in the queue is not invalidated by a later match raised before it resolves", () => {
+      const turnStarted = rootEvent("TurnStarted");
+      const firstDeferred = rootEvent("EffectApplied");
+      const secondDeferred = rootEvent("CriticalHitOccurred");
+      const resourceChanged = rootEvent("ResourceChanged");
+      const effectSource = candidateOf(other, skillOf("SKL_EFFECT"));
+      const { deps, activations } = dependencies({
+        units: [recovererUnit, guardian, other],
+        candidatesOf: new Map([
+          [turnStarted, [effectSource]],
+          [firstDeferred, [recover]],
+          [secondDeferred, [eligibleCover]],
+          [resourceChanged, [candidateOf(guardian, coverSkill)]],
+        ]),
+        stepsOf: (skillId) =>
+          skillId === "SKL_EFFECT"
+            ? [
+                { kind: "DEFERRED_EVENT", event: firstDeferred },
+                { kind: "DEFERRED_EVENT", event: secondDeferred },
+              ]
+            : skillId === "SKL_RECOVER"
+              ? [{ kind: "TIMING_EVENT", event: resourceChanged }]
+              : [],
+      });
+
+      resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), deps);
+
+      // 守護PSは最初の一致（会心）で保留され、回復PSの連鎖で起きた後続の一致では発動しない。
+      // 保留中の最初の候補は無効にならず、自分の契機で発動する。
+      expect(activations.map((a) => [a.skillId, a.event.eventType])).toEqual([
+        ["SKL_EFFECT", "TurnStarted"],
+        ["SKL_RECOVER", "EffectApplied"],
+        ["SKL_COVER", "CriticalHitOccurred"],
+      ]);
+    });
+  });
 });

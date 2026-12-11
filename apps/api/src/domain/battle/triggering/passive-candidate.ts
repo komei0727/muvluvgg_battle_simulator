@@ -22,6 +22,12 @@ export interface PassiveCandidate {
    * 最大HPで再評価するために使う。
    */
   readonly detectionGetUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
+  /**
+   * R-PS-07 `firstTriggerOnly`: 検出時点で発動できない状態（クールタイム中・PP不足・
+   * 気絶／凍結中）だったが、最初に一致した契機を使い切るためだけに検出結果へ残した候補。
+   * 連鎖側（`consumeFirstTriggers`）が発動済みとして記録し、候補グループからは外す。
+   */
+  readonly ineligible?: true;
 }
 
 /** R-PS-01 #4「条件を満たしたPSを同じイベントの候補グループにする」の結果。 */
