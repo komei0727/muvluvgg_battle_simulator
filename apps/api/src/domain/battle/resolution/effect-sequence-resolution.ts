@@ -7,7 +7,10 @@ import {
 import type { StealthConsumption } from "../targeting/target-selection-policy.js";
 import type { TargetBindingId } from "../../catalog/definitions/catalog-ids.js";
 import { emptySubUnitAdditionLedger } from "../combat/damage-event-context.js";
-import { releasePendingSubUnitAdditionsSteps } from "./effect-action/damage-effect-action.js";
+import {
+  releasePendingSubUnitAdditionsSteps,
+  settleSkillUseAttackSteps,
+} from "./effect-action/damage-effect-action.js";
 import { resolveFollowUpAttacksAfterSkillUse } from "./follow-up-attack-service.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -259,6 +262,7 @@ export function* resolveEffectSequencePlan(
     heldAttackConsumptions: [],
     heldDeathSurvivals: [],
     attackScopesByDefender: new Map(),
+    skillUseAttack: {},
   };
   const lastResultState: LastResultState = {
     lastActionTargetUnitIds: [],
@@ -439,6 +443,9 @@ export function* resolveEffectSequencePlan(
         interruptedUnresolvedCount = 0;
         break;
       }
+      // R-EFF-07＋R-INT-01 #5: スキル使用の最後のDAMAGE（追加ヒットを含む）で攻撃が終わる。
+      // 別の攻撃である追撃の前に、耐えを精算し、攻撃で使い切った効果を失効させる。
+      lastEventId = yield* settleSkillUseAttackSteps(context, box, lastEventId);
       // R-FUP-01 #3: 追撃は元攻撃に属する追加ダメージであり、サブユニット追加と同じく
       // DAMAGE区間の終わりで1回だけ解決する。後続stepの吸収（`SUM_DAMAGE_DEALT`）が
       // 追撃分を含めた攻撃全体の合計を参照できるようにするため（R-SKL-08）。
@@ -457,6 +464,9 @@ export function* resolveEffectSequencePlan(
     lastEventId = (yield* releasePendingSubUnitAdditionsSteps(context, box, lastEventId, false))
       .lastEventId;
   }
+  // 中断で最後のDAMAGEまで届かなかった攻撃も、使った耐えと使い切った効果をここで片付ける
+  // （区間の終わりで片付け済みなら何もしない）。
+  lastEventId = yield* settleSkillUseAttackSteps(context, box, lastEventId);
 
   // 正常終了・中断のどちらでも掃除する。付与自体は確定済みの状態変更であり、
   // 残量0のまま残せば期間満了まで居座る（R-SKL-01「解決済みの効果を巻き戻さない」

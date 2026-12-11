@@ -33,9 +33,9 @@ import {
 } from "../../testing/production-unit/skill-behaviour.js";
 
 /**
- * Issue #836（FIX-12）: サブユニットの追加ダメージは攻撃1回（1スキル使用）につき、
- * 元攻撃の対象ごとに所持サブユニット1体あたり1ヒットだけ加わる。同じ対象が同じ
- * スキル使用の複数DAMAGEに現れても、その数だけ増やさない（R-SUB-02）。
+ * サブユニットの追加ダメージはDAMAGE EffectAction 1回につき、元攻撃の対象ごとに
+ * 所持サブユニット1体あたり1ヒット加わる。同じ対象が同じスキル使用の複数DAMAGEに
+ * 現れれば、その数だけ加わる（R-SUB-02）。
  *
  * 追加ダメージ量そのものは他のテストが固定しているため、ここでは「サブユニットを
  * 持つ場合と持たない場合の被ダメージ差」で追加ヒットの回数だけを測る。
@@ -46,6 +46,7 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   "UNIT_LILY_HERO",
   "UNIT_YIFEI_STORM",
   "UNIT_SAYA_BUNNY",
+  "UNIT_SUIRAN_CHAOS",
   "UNIT_OLGA_VETERAN",
   "UNIT_MIRIAM_MAGE",
   "UNIT_SHIRANA_SORA",
@@ -404,6 +405,44 @@ describe("FIX-12 分岐の中のDAMAGEでも追加ヒットは同じ攻撃の中
       }).hpDeltas?.["enemy:front"] ?? 0;
     // 子機Ⅱの追加ダメージ1000×31.2%＝312に、同じ攻撃で消費されたガード（EN−75%）が乗る。
     expect(ps1(true) - ps1(false)).toBe(-78);
+  });
+});
+
+describe("スキル使用の全DAMAGEは1回の攻撃（R-EFF-07・R-SUB-02）", () => {
+  it("IT-CAT-SUBACT-016 [R-EFF-07, R-SUB-02]: 翠蘭AS1「次に受ける攻撃の被ダメージ+70%」は、沙耶(バニー)AS1の両段の本体とそれぞれの追加ヒットに乗り、1回だけ消費して最後の追加ヒットの後に失効する", () => {
+    const events = eventsOfSkillUseWithSubUnit(
+      "UNIT_SAYA_BUNNY",
+      "SKL_SAYA_BUNNY_AS1",
+      [0.99, 0.99],
+      { preceding: [{ effectActionDefinitionId: "ACT_SUIRAN_CHAOS_AS1_DEBUFF", target: "ENEMY" }] },
+    );
+    const calculations = damageCalculations(events);
+    expect(calculations.map((payload) => payload.effectActionDefinitionId)).toEqual([
+      "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT1",
+      "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT2",
+      "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
+      "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
+    ]);
+    expect(calculations.map((payload) => payload.incomingDamageMultiplier)).toEqual([
+      1.7, 1.7, 1.7, 1.7,
+    ]);
+    // 追加ヒット1000×8.5%＝85に被ダメージ+70%が乗り、144.5→144。
+    expect(calculations.slice(2).map((payload) => payload.finalDamage)).toEqual([144, 144]);
+    expect(
+      events.filter(
+        (event) =>
+          event.eventType === "EffectConsumptionChanged" &&
+          event.payload.battleUnitId === "enemy:center" &&
+          event.payload.kind === "NEXT_INCOMING_ATTACK",
+      ),
+    ).toHaveLength(1);
+    const expired = events.findIndex(
+      (event) =>
+        event.eventType === "EffectExpired" &&
+        event.payload.effectActionDefinitionId === "ACT_SUIRAN_CHAOS_AS1_DEBUFF",
+    );
+    const lastCalculation = events.map((event) => event.eventType).lastIndexOf("DamageCalculated");
+    expect(expired).toBeGreaterThan(lastCalculation);
   });
 });
 

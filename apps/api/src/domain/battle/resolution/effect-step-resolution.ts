@@ -720,9 +720,14 @@ function* resolveActionApplications(
     return shareCount;
   };
 
-  // R-EFF-07: 同じDAMAGE参照の適用（対象ごと）は全体で1回の攻撃。分配グループと同じ
-  // 参照単位のキーで消費状態を共有し、その参照の最後の適用で遅延させた失効を確定する。
+  // R-EFF-07: スキル使用の全DAMAGEは1回の攻撃。スキル使用の攻撃を共有し、失効と精算は
+  // `resolveEffectSequencePlan`がスキル使用の終わりで行う。スキル使用の外（単体のstep解決）
+  // では、同じDAMAGE参照の適用（対象ごと）を1回の攻撃とし、分配グループと同じ参照単位の
+  // キーで消費状態を共有して、その参照の最後の適用で遅延させた失効を確定する。
+  // R-SUB-02: 追加ヒットはDAMAGE参照ごとに数えるため、`occurrenceKey`は参照単位で分ける。
+  const skillUseAttack = context.skillUseAttack;
   const attackScopes = new Map<string, AttackConsumptionScope>();
+  const occurrenceKeys = new Map<string, object>();
   const stepAttacks: AttackConsumptionScope[] = [];
   const lastIndexByGroup = new Map<string, number>();
   shareGroupKeys.forEach((groupKey, index) => lastIndexByGroup.set(groupKey, index));
@@ -731,10 +736,20 @@ function* resolveActionApplications(
     isLastRecipient: boolean,
   ): EffectActionApplicationInput["attack"] => {
     const groupKey = shareGroupKeys[index]!;
+    const occurrenceKey = occurrenceKeys.get(groupKey) ?? {};
+    occurrenceKeys.set(groupKey, occurrenceKey);
+    if (skillUseAttack !== undefined) {
+      skillUseAttack.scope ??= createAttackConsumptionScope([], box.units);
+      return { scope: skillUseAttack.scope, final: false, occurrenceKey };
+    }
     const scope =
       attackScopes.get(groupKey) ?? createAttackConsumptionScope(stepAttacks, box.units);
     attackScopes.set(groupKey, scope);
-    return { scope, final: isLastRecipient && lastIndexByGroup.get(groupKey) === index };
+    return {
+      scope,
+      final: isLastRecipient && lastIndexByGroup.get(groupKey) === index,
+      occurrenceKey,
+    };
   };
   // 攻撃の最後の適用が開始されなかった場合（命中条件で除外・使用者の戦闘不能で中断）も、
   // 0になった効果を次の攻撃へ持ち越さないよう、stepの終わりで失効させる。stepが終われば

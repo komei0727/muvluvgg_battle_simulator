@@ -27,6 +27,7 @@ import type { DomainEventId, EffectInstanceId } from "../../../shared/event-ids.
 import type { BattleUnitId } from "../../../shared/ids.js";
 import {
   createEffectActionEventCursor,
+  driveRemovalSteps as driveEffectRemovalSteps,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import {
@@ -331,7 +332,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
         : {
             attackDeathSurvivals: input.attack.scope.deathSurvivals,
             attackStartHitPointRatios: input.attack.scope.startHitPointRatios,
-            attackOccurrenceKey: input.attack.scope,
+            attackOccurrenceKey: input.attack.occurrenceKey,
           }),
       reservedDeathSurvivals: reservedDeathSurvivalsFor(context, input.attack?.scope),
       ...(suspendedEffectInstanceIds.size > 0
@@ -643,7 +644,7 @@ export function* releasePendingSubUnitAdditionsSteps(
   // R-INT-01 #5: 追加ヒットは元攻撃の一部のため、その対象を攻撃した攻撃（DAMAGE）の台帳で
   // 耐えを共有する。元攻撃で耐えたユニット（リンク・反射の派生ダメージで耐えたユニットを含む）は
   // 同じ耐えでHPを止め、追加ヒット（とその派生）で初めて耐えた分はその攻撃の台帳へ書き戻して、
-  // 同じ攻撃の残る対象の追加ヒットへ引き継ぐ。別のDAMAGEの台帳は混ぜない（別の攻撃だからである）。
+  // 同じ攻撃の残る対象の追加ヒットへ引き継ぐ。スキル使用の中では全DAMAGEが1つの台帳を共有する。
   // 精算は全対象の追加ヒットを解決し終えてから1回だけ行う（攻撃の終わりはそこだからである）。
   const settlementLedgers = new Set<AttackDeathSurvivalLedger>(context.heldDeathSurvivals ?? []);
   const allAttackLedgers = new Set<AttackDeathSurvivalLedger>([
@@ -761,6 +762,40 @@ export function* releasePendingSubUnitAdditionsSteps(
     yield { kind: "EFFECT_RESOLVED", events: pending };
   }
   return { lastEventId: expired.lastEventId, interrupted: released.interrupted };
+}
+
+/**
+ * R-EFF-07＋R-INT-01 #5: スキル使用の攻撃（`skillUseAttack`）の終わり。攻撃で致死を耐えた分を
+ * 精算し、消費で0にした効果を失効させる。DAMAGE区間（最初から最後のDAMAGEまで）の終わり、
+ * 追加ヒットの解決後・追撃の前に行う。それまではスキル使用の全DAMAGEが同じ1回の攻撃として
+ * 耐えと消費済みの効果を共有する。
+ */
+export function* settleSkillUseAttackSteps(
+  context: EffectActionGroupContext,
+  box: UnitsBox,
+  parentEventId: DomainEventId,
+): Generator<EffectResolutionStep, DomainEventId, void> {
+  const scope = context.skillUseAttack?.scope;
+  if (scope === undefined) {
+    return parentEventId;
+  }
+  let lastEventId = parentEventId;
+  if ([...scope.deathSurvivals.values()].some((entry) => !entry.settled)) {
+    const settled = yield* driveEffectRemovalSteps(
+      { context, box, cursor: createEffectActionEventCursor(context, box) },
+      settleUnfinishedAttackDeathSurvivalsSteps(context, box.units, scope, lastEventId),
+    );
+    lastEventId = settled.lastEventId;
+  }
+  if (scope.pendingExpirySeeds.length > 0) {
+    const { finalizeConsumedEffectDurations } = buildConsumeEffectDurationHooks(context, scope);
+    const finalized = yield* driveEffectRemovalSteps(
+      { context, box, cursor: createEffectActionEventCursor(context, box) },
+      finalizeConsumedEffectDurations(box.units, lastEventId),
+    );
+    lastEventId = finalized.lastEventId;
+  }
+  return lastEventId;
 }
 
 /**

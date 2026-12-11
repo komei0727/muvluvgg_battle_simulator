@@ -242,9 +242,10 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
           targets: ["enemy:front"],
         },
       ],
-      // 追加攻撃はPS1のバフを本命の一撃が使い切った後なので、素の312になる。
+      // 追加攻撃は本命の一撃と同じスキル使用の攻撃（R-EFF-07）なので、本命が使い切ったPS1の
+      // バフが乗り続け、素の312ではなく673になる。
       hpDeltas: {
-        "enemy:front": -2601,
+        "enemy:front": -2962,
       },
       effectsApplied: [PS1_IMMUNITY_EFFECT],
       resources: [

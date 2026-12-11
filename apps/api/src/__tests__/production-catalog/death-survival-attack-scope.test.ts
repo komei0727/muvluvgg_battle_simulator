@@ -261,9 +261,9 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
     expect(observed.hpDeltas?.["enemy:center"]).toBe(5001 - 50);
   });
 
-  it("IT-CAT-SURVIVAL-008 [R-INT-01, R-SUB-02] SR-219・SR-365: 追加ヒットまで精算を待つ間も、使った耐えを同じスキルの別DAMAGEで再利用しない", () => {
-    // 亦菲EXは7ヒットのDAMAGEの後に締めの別DAMAGEを持つ。最初のDAMAGEで耐えたHP50の敵は、
-    // 追加ヒットの精算待ちでも、締めのDAMAGEは別の攻撃として防げず倒れる。
+  it("IT-CAT-SURVIVAL-008 [R-INT-01, R-SUB-02, R-EFF-07] SR-219・SR-365: 同じスキル使用の別DAMAGEも同じ攻撃のため、最初のDAMAGEで使った耐えで防ぐ", () => {
+    // 亦菲EXは7ヒットのDAMAGEの後に締めの別DAMAGEを持つ。スキル使用の全DAMAGEは1回の攻撃
+    // （R-EFF-07）のため、最初のDAMAGEで耐えたHP50の敵は締めのDAMAGEと追加ヒットもHP1で耐える。
     const board = {
       enemies: [
         {
@@ -285,11 +285,12 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
         ],
       });
     expect(yifeiExWith("ACT_RAMI_UNYIELDING_PS2_DEATH_SURVIVAL").hpDeltas?.["enemy:center"]).toBe(
-      -50,
+      -49,
     );
-    // オルガPS2も同じ耐えを締めのDAMAGEへ持ち越さない。回復は追加ヒットの解決後（攻撃の
-    // 終わり）のため、締めのDAMAGEで倒れた敵は回復しない。
-    expect(yifeiExWith("ACT_OLGA_VETERAN_PS2_DEATH_SURVIVAL").hpDeltas?.["enemy:center"]).toBe(-50);
+    // オルガPS2の回復は、締めのDAMAGEと追加ヒットまで含めた攻撃の終わりに1回だけ行う。
+    expect(yifeiExWith("ACT_OLGA_VETERAN_PS2_DEATH_SURVIVAL").hpDeltas?.["enemy:center"]).toBe(
+      5001 - 50,
+    );
   });
 
   it("IT-CAT-SURVIVAL-009 [R-INT-01, R-SUB-02, R-LNK-02] SR-219: リンクの派生ダメージで耐えたリンク先は、保留した追加ヒットから派生するダメージでも同じ耐えでHP1に留まる", () => {
@@ -362,14 +363,14 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
   });
 
   it.each([
-    // HP500: Bへの本体攻撃で初めて耐える。Aの追加由来63はBの耐えで防げない。
-    { hp: 500, linked: [318, 318, 63] },
-    // HP650: 本体由来では非致死（650→332→14）。Aの追加由来63で初めて耐え、Bの追加由来63は
-    // 別の攻撃なのでAが使った耐えを再利用できない。
-    { hp: 650, linked: [318, 318, 63, 63] },
+    // HP500: Bへの本体攻撃で初めて耐え、残る追加由来63×2も同じ耐えで防ぐ。
+    { hp: 500 },
+    // HP650: 本体由来では非致死（650→332→14）。Aの追加由来63で初めて耐え、Bの追加由来63も
+    // 同じ攻撃なのでその耐えで防ぐ。
+    { hp: 650 },
   ])(
-    "IT-CAT-SURVIVAL-012 [R-INT-01, R-SUB-02, R-LNK-02] SR-219: 別のDAMAGE（別の攻撃）で発動した耐えは、他方の攻撃の追加ヒットへ流用しない（リンク先HP$hp）",
-    ({ hp, linked }) => {
+    "IT-CAT-SURVIVAL-012 [R-INT-01, R-SUB-02, R-LNK-02, R-EFF-07] SR-219: 同じスキル使用の別DAMAGEで発動した耐えは、他方のDAMAGEの追加ヒットも防ぐ（リンク先HP$hp）",
+    ({ hp }) => {
       // リディアAS1は本体対象A（前列中央）と隣接対象B（前列左）を別のACTION stepのDAMAGEで
       // 攻撃する。A・Bはどちらも後列C（ラミPS2）へ75%を転送する。
       const run = useSkillOnGraftedBoard(
@@ -390,8 +391,9 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
           { effectActionDefinitionId: RAMI_SURVIVAL, holder: "enemy:back" },
         ],
       );
-      expect(run.linkedDamages).toEqual(linked);
-      expect(run.defeated).toEqual(["enemy:back"]);
+      expect(run.linkedDamages).toEqual([318, 318, 63, 63]);
+      expect(run.defeated).toEqual([]);
+      expect(run.hpOf("enemy:back")).toBe(1);
     },
   );
 
