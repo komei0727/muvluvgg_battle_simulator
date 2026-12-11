@@ -347,6 +347,41 @@ interface TotalWarDraft {
 - 編成数を超える組（味方が2編成なら3組目の味方側）はリクエスト生成・検証・プレビューの対象外とする。値は保持しない——編成を削除すると後ろの組が前へ詰まり、末尾の組は初期状態へ戻る。
 - `slotKey`は組の間で同じ文字列になる。違反（`UiViolation`）は`formationIndex`を持ち、どの組の枠かを区別する。
 
+### 3.3 保存した編成（[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §5.11）
+
+API変更は無い。localStorageの `mlgg:saved-formations` へ次の形で保存する。
+
+```ts
+interface StoredSavedFormations {
+  readonly schemaVersion: 1;
+  readonly presets: readonly StoredSavedFormation[];
+}
+
+interface StoredSavedFormation {
+  /** 端末内で一意な識別子。生成はUIが行い、テストでは注入した生成器で固定する。 */
+  readonly id: string;
+  /** 前後の空白を除いた1〜40文字。 */
+  readonly name: string;
+  /** ISO 8601（UTC）。テストでは注入した時計で固定する。 */
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  /** 常に6枠。前衛0〜2・後衛0〜2の各位置がちょうど1回ずつ現れる。 */
+  readonly slots: readonly {
+    readonly row: UiRow;
+    readonly column: UiColumn;
+    readonly unitDefinitionId?: string;
+  }[];
+  /** 常に6枠。空枠は `null`。 */
+  readonly memoryDefinitionIds: readonly (string | null)[];
+}
+```
+
+- `slotKey` は保存しない。`slotKey` は陣営を含む文字列であり、味方から保存したものを敵へ読み込むと合わなくなる。読み込み時に読み込み先の陣営と `row`・`column` から作り直す。
+- 強化入力（`FormationSlotInput.enhancement`・`SideEnhancementInput`）を持たない。味方は手持ちデータから重ね合わせ（§3.1、`withPlayerEnhancement`）、敵は読み込んだ枠を既定値にし、陣営強化は読み込み先の値のまま使う（`01_UI要求・画面設計.md` §5.11）。
+- 送信DTOの形にしないのはdraftキーと同じ理由である（空枠を圧縮するため、どの枠に居たかを復元できない）。
+- 読み手は既知のキーだけを読み、未知のキーは無視する。1件の `StoredSavedFormation` が契約から外れた（固定長の長さ違い・位置の重複や欠け・名前の長さ違いを含む）ときはその1件だけを捨てる。全体の形が外れたときは空の一覧とする。`schemaVersion` が現行より大きいときは「読めない」状態として扱い、書き込まない。現行より小さいときは移行してから読む（版1が最初の版なので、移行の実装とテストは版を上げる変更で足す）。版が数値でないときは全体の形が外れたものとして空の一覧にする。
+- 体数（1〜5体）・重複などの編成ルールは形式の契約に含めない。読み込んだ後の送信前検証（§6）が扱う。
+
 ## 4. 座標変換
 
 画面とAPIの対応は次で固定する。
