@@ -6,7 +6,8 @@ import type { TriggerDefinition } from "../../catalog/definitions/trigger-defini
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import { isCoolingDown } from "../action/action-selection-policy.js";
+import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
 import { sortPassiveCandidates } from "./passive-candidate-order.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import type { PassiveActivationGuard } from "./passive-activation-guard.js";
@@ -82,7 +83,8 @@ function findMatchingTrigger(
  * `08_ドメインイベント.md`「候補抽出」#1・#2・#4を実装する（#5「同時発動制限」は
  * #21のスコープ）。`SkillDefinition.activationCondition`（「Skill使用可否」、
  * `05_ドメインモデル.md`のSkillDefinition表）も`trigger.condition`と同じ評価器で
- * 満たされている場合だけ候補にする。返り値は`sortPassiveCandidates`により
+ * 満たされている場合だけ候補にする。クールタイム中・PP不足・気絶／凍結中のPSも
+ * 候補にしない（R-PS-01 #5）。返り値は`sortPassiveCandidates`により
  * R-PS-02/R-PS-08で順序付け済みで、入力の`units`配列順には依存しない。
  */
 export function detectPassiveCandidates(input: PassiveTriggerMatchInput): PassiveCandidateGroup {
@@ -106,7 +108,9 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
   const candidates: PassiveCandidate[] = [];
 
   for (const owner of units) {
-    if (isDefeated(owner) || owner.charge !== undefined) {
+    // R-PS-03: 今発動できないPSは候補にしない。候補に残すと同時発動制限の枠を取り、
+    // 発動直前確認で破棄されたときに発動できる下位の候補まで巻き添えで除外される。
+    if (isDefeated(owner) || owner.charge !== undefined || isStunned(owner) || isFrozen(owner)) {
       continue;
     }
     const unitDefinition = unitDefinitions.get(owner.unitDefinitionId);
@@ -126,6 +130,9 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           "skillDefinitions",
           `no SkillDefinition found for skillDefinitionId "${skillDefinitionId}"`,
         );
+      }
+      if (owner.currentPp < skill.cost.amount || isCoolingDown(owner, skillDefinitionId)) {
+        return;
       }
       const trigger = findMatchingTrigger(
         skill,

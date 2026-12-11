@@ -2363,3 +2363,70 @@ describe("shield damage modifier (R-SHD-04)", () => {
     expect(restored).toEqual(result.finalState);
   });
 });
+
+describe("simultaneous activation limit (R-PS-03)", () => {
+  it("SCN-BTL-051 [R-PS-03, R-PS-01, Issue #946]: a cooling-down PS does not take the simultaneous activation slot, so the next PS in R-PS-02 order activates instead", () => {
+    const limitedTurnStartPassive = (id: string, cooldownTurns: number): SkillDefinition => ({
+      skillDefinitionId: createSkillDefinitionId(id),
+      skillType: "PS",
+      cost: { resource: "PP", amount: 1 },
+      activationCondition: { kind: "TRUE" },
+      triggers: [
+        {
+          eventType: "TurnStarted",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "ANY",
+          condition: { kind: "TRUE" },
+        },
+      ],
+      counterUpdates: [],
+      resolution: { kind: "IMMEDIATE", targetBindings: [], steps: [] },
+      cooldown: { unit: "TURN", count: cooldownTurns },
+      traits: {
+        priorityAttack: false,
+        simultaneousActivationLimited: true,
+        exclusiveActivationGroupId: null,
+        accuracy: { guaranteedHit: false },
+        piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
+      },
+      metadata: { displayName: id, tags: [] },
+    });
+    const catalog = new CatalogBuilder()
+      .withUnit(
+        unitDefinition("UNIT_FAST", {
+          baseStats: { actionSpeed: 50 },
+          passiveSkillDefinitionIds: [createSkillDefinitionId("SKL_FAST_PS")],
+        }),
+        unitDefinition("UNIT_SLOW", {
+          baseStats: { actionSpeed: 10 },
+          passiveSkillDefinitionIds: [createSkillDefinitionId("SKL_SLOW_PS")],
+        }),
+        unitDefinition("UNIT_IDLE"),
+      )
+      .withSkill(
+        limitedTurnStartPassive("SKL_FAST_PS", 5),
+        limitedTurnStartPassive("SKL_SLOW_PS", 0),
+      )
+      .build();
+
+    const result = runScenario({
+      catalog,
+      command: battleCommand({
+        allyFormation: {
+          slots: [formationSlot("UNIT_FAST", 0), formationSlot("UNIT_SLOW", 1)],
+          memoryDefinitionIds: [],
+        },
+        enemyFormation: { slots: [formationSlot("UNIT_IDLE", 0)], memoryDefinitionIds: [] },
+        turnLimit: 2,
+      }),
+    });
+
+    const activated = result.events
+      .filter((event) => event.type === "PASSIVE_ACTIVATED")
+      .map((event) => (event.details as Record<string, unknown>)["skillDefinitionId"]);
+    // 1ターン目は速いユニットのPSだけが発動する（同時発動制限）。2ターン目はそのPSが
+    // クールタイム中のため選考に加わらず、遅いユニットのPSが発動する。
+    expect(activated).toEqual(["SKL_FAST_PS", "SKL_SLOW_PS"]);
+  });
+});

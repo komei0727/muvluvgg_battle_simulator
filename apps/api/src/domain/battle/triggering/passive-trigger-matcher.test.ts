@@ -4,8 +4,12 @@ import { createEmptyPassiveActivationGuard, recordActivation } from "./passive-a
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
-import { createBattleUnitId } from "../../shared/ids.js";
+import { createBattleUnitId, type BattleUnitId } from "../../shared/ids.js";
+import { startCooldown } from "../model/cooldown-state.js";
+import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
+import { createEffectInstanceId } from "../../shared/event-ids.js";
 import {
+  createEffectActionDefinitionId,
   createSkillDefinitionId,
   createUnitDefinitionId,
   type SkillDefinitionId,
@@ -56,7 +60,32 @@ function unit(
       subAffinityBonus: 0.15,
     },
   };
-  return { ...createBattleUnit(member, side, LIMITS), ...overrides };
+  return { ...createBattleUnit(member, side, LIMITS), currentPp: 3, ...overrides };
+}
+
+/** R-STS-02/03: 最小限のSTUN/FREEZE付与。 */
+function statusEffectOf(statusKind: "STUN" | "FREEZE", holderId: BattleUnitId): AppliedEffect {
+  const definitionId = createEffectActionDefinitionId(`ACT_${statusKind}`);
+  return {
+    effectInstanceId: createEffectInstanceId(`${statusKind}-1`),
+    effectActionDefinitionId: definitionId,
+    kindKey: effectKindKeyFromDefinitionId(definitionId),
+    duplicate: true,
+    sourceUnitId: holderId,
+    targetUnitId: holderId,
+    magnitude: 0,
+    categories: ["BUFF"],
+    statusKind,
+    duration: {
+      definition: {
+        timeLimit: { unit: "ACTION", count: 1 },
+        dispellable: true,
+        linkedEffectGroupId: null,
+      },
+      timeLimitRemaining: 1,
+    },
+    appliedTurnNumber: 1,
+  };
 }
 
 function unitDefinitionOf(
@@ -441,6 +470,66 @@ describe("detectPassiveCandidates", () => {
         activationGuard: guard,
       }),
     ).toHaveLength(0);
+  });
+
+  describe("R-PS-03 (Issue #946): a PS that cannot activate now is not a candidate, so it never takes a simultaneous activation slot", () => {
+    const skill = passiveSkillOf("SKL_A", {
+      eventType: "TurnStarted",
+      category: "FACT",
+      sourceSelector: "ANY",
+      targetSelector: "ANY",
+    });
+    const unitDefinitions = new Map([
+      [UNIT_DEF_A, unitDefinitionOf(UNIT_DEF_A, [skill.skillDefinitionId])],
+    ]);
+    const skillDefinitions = new Map([[skill.skillDefinitionId, skill]]);
+    const event: TriggerCandidateEvent = {
+      eventType: "TurnStarted",
+      category: "FACT",
+      payload: {},
+    };
+    const detect = (owner: BattleUnit) =>
+      detectPassiveCandidates({
+        event,
+        units: [owner],
+        unitDefinitions,
+        skillDefinitions,
+        activationGuard: createEmptyPassiveActivationGuard(),
+      });
+    const ownerId = createBattleUnitId("OWNER");
+
+    it("UT-R-PS-01-161: a PS whose cooldown is still running is excluded", () => {
+      const ready = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A);
+      const { cooldowns } = startCooldown(
+        ready.cooldowns,
+        skill.skillDefinitionId,
+        { unit: "TURN", count: 2 },
+        { turnNumber: 1 },
+      );
+      expect(detect(ready)).toHaveLength(1);
+      expect(detect({ ...ready, cooldowns })).toHaveLength(0);
+    });
+
+    it("UT-R-PS-01-162: a PS whose owner lacks the PP cost is excluded", () => {
+      const owner = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A, {
+        currentPp: 0,
+      });
+      expect(detect(owner)).toHaveLength(0);
+    });
+
+    it("UT-R-PS-01-163: a stunned owner's PS is excluded", () => {
+      const owner = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A, {
+        appliedEffects: [statusEffectOf("STUN", ownerId)],
+      });
+      expect(detect(owner)).toHaveLength(0);
+    });
+
+    it("UT-R-PS-01-164: a frozen owner's PS is excluded", () => {
+      const owner = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A, {
+        appliedEffects: [statusEffectOf("FREEZE", ownerId)],
+      });
+      expect(detect(owner)).toHaveLength(0);
+    });
   });
 
   it("UT-R-PS-01-126 (regression): sourceSelector/targetSelector filter candidates across two units using only sourceUnitId, matching the shape production event-recorder.ts actually emits (sourceSide is never set)", () => {
