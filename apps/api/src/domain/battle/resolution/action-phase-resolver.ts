@@ -1,5 +1,5 @@
 import { requireUnit, type ActionResolutionResult } from "./action-resolution-shared.js";
-import { resolveWait } from "./action-wait-resolver.js";
+import { resolveWait, type WaitCost } from "./action-wait-resolver.js";
 import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { resolveChargeStart, resolveChargeRelease } from "./action-charge-resolver.js";
 import { resolveReservationRemovals } from "./action-reservation-removal-resolver.js";
@@ -52,20 +52,20 @@ function splitBySide(units: readonly BattleUnit[]): {
 
 /**
  * R-ACT-03/Q-BTL-06: WAITの消費リソースは待機の理由ではなくAP残量で決まる
- * （`06_戦闘状態遷移.md` RESOURCE_CONSUMINGの「通常の待機＝APを1」と
- * 「AP 0・EX満タン・行動不能による待機＝EXゲージ全量」は、待機理由ではなく
- * AP残量で分かれる2行である）。R-STS-02「APがあれば待機でAPを1消費する。
- * AP 0・EX満タンならEXゲージを全量消費して待機する」がこの二択の正本で、
- * 気絶・凍結・EX使用不可・使用可能なASなしの4経路すべてがこれに従う。
+ * （`06_戦闘状態遷移.md` RESOURCE_CONSUMING）。AP 1以上ならAPを1消費し、AP 0なら
+ * EXゲージが満タンのときだけ全量を消費する。気絶・凍結・EX使用不可・使用可能な
+ * ASなしの4経路すべてがこれに従う。
  *
- * AP 0の側でEXゲージが空になることはない: R-ORD-01の行動可能条件は
- * 「AP1以上／EXゲージ満タン／チャージ発動待ち」で、チャージ発動待ちは
- * `resolveOneAction`のチャージ分岐が先に処理してここへ来ない。よってAP 0で
- * 待機へ落ちる時点ではEXゲージが満タンであり、`extraGaugeMaximum`は1以上
- * （`unit-definition.ts`のCatalog検証）なので必ず1以上を消費する。
+ * AP・EXゲージで予約されたユニットは、手番までに先行ユニットの行動でAPを0にされ
+ * EXゲージも満タンでなくなっても予約を除去されず待機する（R-ORD-01適格性の喪失は
+ * チャージだけで予約された場合に限る）。このときは何も消費せず、EXゲージも
+ * 増えない（`consumedResource: "AP"`・`consumedAmount: 0`として記録する）。
  */
-function chooseWaitResource(actor: BattleUnit): "AP" | "EX_GAUGE" {
-  return actor.currentAp >= 1 ? "AP" : "EX_GAUGE";
+function chooseWaitResource(actor: BattleUnit): WaitCost {
+  if (actor.currentAp >= 1) {
+    return "AP";
+  }
+  return actor.currentExtraGauge >= actor.maximumExtraGauge ? "EX_GAUGE" : "NONE";
 }
 
 /**
@@ -198,7 +198,13 @@ function resolveOneAction(
     // 通常の待機としてAPを1消費し、EXゲージは満タンのまま次の周回で改めてEXを
     // 予約する（Q-EX-03）。EXゲージ全量消費はAP 0の場合だけである
     // （Q-BTL-06「APが0で行動順へ入った場合」）。
+    // Q-BTL-06（Issue #943）: AP 0で予約したEXのゲージを手番までに減らされると、
+    // 行動条件（AP 1以上／EXゲージ満タン／チャージ発動待ち）をすべて失う。この予約は
+    // 除去せず、EXを使わずにゲージを残したまま無消費で待機する。
+    const lostAllActionConditions =
+      actor.currentAp < 1 && actor.currentExtraGauge < actor.maximumExtraGauge;
     if (
+      lostAllActionConditions ||
       !isExUsable(exSkill, actor, units, definitions.unitDefinitions, evaluateActivationCondition)
     ) {
       return resolveWait(

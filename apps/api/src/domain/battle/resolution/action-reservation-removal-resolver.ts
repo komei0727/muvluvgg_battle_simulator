@@ -91,7 +91,7 @@ export function resolveReservationRemovals(
   for (;;) {
     const next = currentRemaining.find((entry) => {
       const unit = requireUnit(working, entry.battleUnitId);
-      return isDefeated(unit) || !isQueueEligible(unit);
+      return isDefeated(unit) || (entry.heldByChargeOnly && !isQueueEligible(unit));
     });
     if (next === undefined) {
       break;

@@ -7,6 +7,12 @@ export type ReservedActionKind = "AS" | "EX";
 export interface ActionReservation {
   readonly battleUnitId: BattleUnitId;
   readonly reservedActionKind: ReservedActionKind;
+  /**
+   * キュー生成時点でAP 1以上・EXゲージ満タンのどちらも満たさず、発動待ちのチャージ
+   * だけで予約されたか。R-ORD-01適格性の喪失で予約を除去するのはこの予約だけで、
+   * AP・EXゲージで予約されたユニットは手番までにAPを失っても待機する（Q-BTL-06）。
+   */
+  readonly heldByChargeOnly: boolean;
 }
 
 /** `ActionQueue` (`05_ドメインモデル.md`). 現在の周回で未行動のユニットと予約済み行動種別を保持する。 */
@@ -53,6 +59,7 @@ export function createActionQueue(units: readonly BattleUnit[]): ActionQueue {
     entries: ordered.map((unit) => ({
       battleUnitId: unit.battleUnitId,
       reservedActionKind: reservedActionKindOf(unit),
+      heldByChargeOnly: unit.currentAp < 1 && unit.currentExtraGauge < unit.maximumExtraGauge,
     })),
   };
 }
@@ -71,13 +78,8 @@ export function reorderRemainingQueue(
   remaining: readonly ActionReservation[],
   units: readonly BattleUnit[],
 ): readonly ActionReservation[] {
-  const kindByUnitId = new Map(
-    remaining.map((entry) => [entry.battleUnitId, entry.reservedActionKind]),
-  );
-  const remainingUnits = units.filter((unit) => kindByUnitId.has(unit.battleUnitId));
+  const entryByUnitId = new Map(remaining.map((entry) => [entry.battleUnitId, entry]));
+  const remainingUnits = units.filter((unit) => entryByUnitId.has(unit.battleUnitId));
   const ordered = sortByActionOrder(remainingUnits);
-  return ordered.map((unit) => ({
-    battleUnitId: unit.battleUnitId,
-    reservedActionKind: kindByUnitId.get(unit.battleUnitId)!,
-  }));
+  return ordered.map((unit) => entryByUnitId.get(unit.battleUnitId)!);
 }

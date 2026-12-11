@@ -95,7 +95,11 @@ describe("createActionQueue", () => {
     const queue = createActionQueue([exReady]);
 
     expect(queue.entries).toEqual([
-      { battleUnitId: createBattleUnitId("EX_READY"), reservedActionKind: "EX" },
+      {
+        battleUnitId: createBattleUnitId("EX_READY"),
+        reservedActionKind: "EX",
+        heldByChargeOnly: false,
+      },
     ]);
   });
 
@@ -105,7 +109,11 @@ describe("createActionQueue", () => {
     const queue = createActionQueue([asReady]);
 
     expect(queue.entries).toEqual([
-      { battleUnitId: createBattleUnitId("AS_READY"), reservedActionKind: "AS" },
+      {
+        battleUnitId: createBattleUnitId("AS_READY"),
+        reservedActionKind: "AS",
+        heldByChargeOnly: false,
+      },
     ]);
   });
 
@@ -131,7 +139,11 @@ describe("createActionQueue", () => {
     const queue = createActionQueue([charging]);
 
     expect(queue.entries).toEqual([
-      { battleUnitId: createBattleUnitId("CHARGING"), reservedActionKind: "AS" },
+      {
+        battleUnitId: createBattleUnitId("CHARGING"),
+        reservedActionKind: "AS",
+        heldByChargeOnly: true,
+      },
     ]);
   });
 

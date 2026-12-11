@@ -134,7 +134,7 @@ function definitionsOf(): BattleDefinitions {
 }
 
 function reservationOf(battleUnitId: BattleUnit["battleUnitId"]): ActionReservation {
-  return { battleUnitId, reservedActionKind: "AS" };
+  return { battleUnitId, reservedActionKind: "AS", heldByChargeOnly: true };
 }
 
 /**
