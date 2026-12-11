@@ -59,15 +59,21 @@ export type WaitEstablishedHook = (
 ) => BattleDomainEvent | undefined;
 
 /**
+ * 待機で消費するリソース（Q-BTL-06）。`NONE`は予約後にAPを0にされ、EXゲージも
+ * 満タンでないまま手番を迎えた待機で、何も消費せずEXゲージも増えない。
+ */
+export type WaitCost = "AP" | "EX_GAUGE" | "NONE";
+
+/**
  * `06_戦闘状態遷移.md`「待機」: `通常の待機`（AP1消費、R-ACT-03によりEXゲージも
- * 同量増加する）と、`Q-BTL-06`の「AP0・EX満タン・行動不能」（EXゲージ全量消費、
- * 増加なし）の2通りを共通で扱う。
+ * 同量増加する）、`Q-BTL-06`の「AP0・EX満タン・行動不能」（EXゲージ全量消費、
+ * 増加なし）、「AP0・EX未満タン」（消費・増加なし）の3通りを共通で扱う。
  */
 export function resolveWait(
   actor: BattleUnit,
   reservedActionType: ReservedActionKind,
   waitReason: string,
-  consumedResource: "AP" | "EX_GAUGE",
+  waitCost: WaitCost,
   units: readonly BattleUnit[],
   definitions: BattleDefinitions,
   random: RandomSource,
@@ -80,15 +86,21 @@ export function resolveWait(
   onWaitEstablished?: WaitEstablishedHook,
 ): ActionResolutionResult {
   const actorUnitId = actor.battleUnitId;
-  const consumedAmount = consumedResource === "AP" ? 1 : actor.currentExtraGauge;
+  // `ActionWaited.consumedResource`はAP・PP・EXゲージのいずれかを持つため、無消費は
+  // AP 0消費として記録する。
+  const consumedResource = waitCost === "EX_GAUGE" ? "EX_GAUGE" : "AP";
+  const consumedAmount =
+    waitCost === "AP" ? 1 : waitCost === "EX_GAUGE" ? actor.currentExtraGauge : 0;
   let working =
-    consumedResource === "AP"
+    waitCost === "AP"
       ? consumeAp(units, actorUnitId, consumedAmount)
-      : consumeExGaugeFully(units, actorUnitId);
+      : waitCost === "EX_GAUGE"
+        ? consumeExGaugeFully(units, actorUnitId)
+        : units;
   const actorAfterCost = requireUnit(working, actorUnitId);
 
   const exGain =
-    consumedResource === "AP"
+    waitCost === "AP"
       ? increaseExGauge(
           working,
           actorUnitId,
@@ -131,7 +143,7 @@ export function resolveWait(
   };
   // R-ACT-04: 消費を先に適用し、その後に増加を適用する。
   let lastEventId =
-    consumedResource === "AP"
+    waitCost !== "EX_GAUGE"
       ? recordResourceChangeIfAny(
           resourceChangeContext,
           actorUnitId,

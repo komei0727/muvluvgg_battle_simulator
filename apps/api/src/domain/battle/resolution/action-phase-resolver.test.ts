@@ -3651,6 +3651,161 @@ describe("resolveActionPhase", () => {
     expect(chargingResult.charge).toBeUndefined();
   });
 
+  it("UT-R-ORD-01-010 (R-ORD-01 / Q-BTL-06, Issue #943): a unit queued via AP whose AP is drained to 0 by a preceding same-cycle action keeps its reservation and waits on its turn as one action — consuming nothing, gaining no EX gauge, and advancing its ACTION cooldown", () => {
+    const victimDefinitionId = createUnitDefinitionId("UNIT_AP_ZERO_VICTIM");
+    const manipulatorDefinitionId = createUnitDefinitionId("UNIT_AP_ZERO_MANIPULATOR");
+    const victimSkill = attackSkill("ACT_AP_ZERO_VICTIM_HIT", 1, ENEMY_ALL, {
+      unit: "ACTION",
+      count: 3,
+    });
+    const victim: BattleUnit = {
+      ...unit("ALLY_1", "ALLY", {
+        unitDefinitionId: "UNIT_AP_ZERO_VICTIM",
+        actionSpeed: 10,
+        limits: { maximumAp: 1, maximumExtraGauge: 10 },
+        currentAp: 1,
+        currentExtraGauge: 4,
+      }),
+      cooldowns: { [victimSkill.skillDefinitionId]: { unit: "ACTION", remaining: 2 } },
+    };
+    const manipulator = unit("ENEMY_1", "ENEMY", {
+      unitDefinitionId: "UNIT_AP_ZERO_MANIPULATOR",
+      actionSpeed: 20,
+      limits: { maximumAp: 1 },
+    });
+    const victimHit = damageEffectAction("ACT_AP_ZERO_VICTIM_HIT");
+    const apDrain = modifyResourceEffectAction("ACT_AP_ZERO_DRAIN", "AP", "ADD", -1);
+    const definitions = definitionsOf(
+      new Map([
+        [victimDefinitionId, [victimSkill]],
+        [manipulatorDefinitionId, [multiEffectSkill("SKL_AP_ZERO_DRAIN", ["ACT_AP_ZERO_DRAIN"])]],
+      ]),
+      new Map([
+        [victimHit.effectActionDefinitionId, victimHit],
+        [apDrain.effectActionDefinitionId, apDrain],
+      ]),
+    );
+
+    const ctx = actionPhaseContext();
+    const result = resolveActionPhase(
+      [victim],
+      [manipulator],
+      definitions,
+      new SequenceRandomSource([]),
+      ctx.recorder,
+      ctx.turnNumber,
+      ctx.turnRootEventId,
+      ctx.turnScopeParentEventId,
+    );
+
+    const events = ctx.recorder.getEvents();
+    expect(
+      events.some(
+        (e) => e.eventType === "ActionReservationRemoved" && e.sourceUnitId === victim.battleUnitId,
+      ),
+    ).toBe(false);
+    const victimActionStarted = events.find(
+      (e) => e.eventType === "ActionStarted" && e.sourceUnitId === victim.battleUnitId,
+    );
+    expect(victimActionStarted?.payload).toMatchObject({
+      effectiveActionType: "WAIT",
+      apBefore: 0,
+      apAfter: 0,
+      exBefore: 4,
+      exAfter: 4,
+    });
+    const victimActionId = victimActionStarted!.actionId;
+    expect(
+      events.find((e) => e.eventType === "ActionWaited" && e.sourceUnitId === victim.battleUnitId)
+        ?.payload,
+    ).toEqual({
+      actorUnitId: victim.battleUnitId,
+      waitReason: "NO_USABLE_ACTIVE_SKILL",
+      consumedResource: "AP",
+      consumedAmount: 0,
+    });
+    expect(
+      events.some((e) => e.eventType === "ResourceChanged" && e.actionId === victimActionId),
+    ).toBe(false);
+    expect(
+      events.find((e) => e.eventType === "CooldownReduced" && e.actionId === victimActionId)
+        ?.payload,
+    ).toMatchObject({ skillDefinitionId: victimSkill.skillDefinitionId, before: 2, after: 1 });
+    expect(
+      events.some((e) => e.eventType === "ActionCompleted" && e.actionId === victimActionId),
+    ).toBe(true);
+
+    const victimAfter = result.allyUnits.find((u) => u.battleUnitId === victim.battleUnitId)!;
+    expect(victimAfter.currentAp).toBe(0);
+    expect(victimAfter.currentExtraGauge).toBe(4);
+  });
+
+  it("UT-R-ORD-01-011 (R-ORD-01 / Q-BTL-06, Issue #943): a unit queued for EX at AP 0 whose gauge is reduced below full by a preceding same-cycle action keeps its EX reservation (R-ORD-03: a later gauge change does not alter the reserved kind) instead of being removed, and uses EX with the remaining gauge", () => {
+    const victimDefinitionId = createUnitDefinitionId("UNIT_EX_DRAIN_VICTIM");
+    const manipulatorDefinitionId = createUnitDefinitionId("UNIT_EX_DRAIN_MANIPULATOR");
+    const victim = unit("ALLY_1", "ALLY", {
+      unitDefinitionId: "UNIT_EX_DRAIN_VICTIM",
+      actionSpeed: 10,
+      limits: { maximumAp: 1, maximumExtraGauge: 10 },
+      currentAp: 0,
+      currentExtraGauge: 10,
+    });
+    const manipulator = unit("ENEMY_1", "ENEMY", {
+      unitDefinitionId: "UNIT_EX_DRAIN_MANIPULATOR",
+      actionSpeed: 20,
+      limits: { maximumAp: 1 },
+    });
+    const exDrain = modifyResourceEffectAction("ACT_EX_DRAIN", "EX_GAUGE", "ADD", -3);
+    const victimExHit = damageEffectAction("ACT_EX_DRAIN_VICTIM_EX");
+    const exSkill: SkillDefinition = {
+      ...attackSkill("ACT_EX_DRAIN_VICTIM_EX"),
+      skillDefinitionId: createSkillDefinitionId("SKL_EX_DRAIN_VICTIM_EX"),
+      skillType: "EX",
+      cost: { resource: "EX_GAUGE", amount: 10 },
+    };
+    const definitions: BattleDefinitions = {
+      ...definitionsOf(
+        new Map([[manipulatorDefinitionId, [multiEffectSkill("SKL_EX_DRAIN", ["ACT_EX_DRAIN"])]]]),
+        new Map([
+          [exDrain.effectActionDefinitionId, exDrain],
+          [victimExHit.effectActionDefinitionId, victimExHit],
+        ]),
+      ),
+      exSkillByUnit: new Map([[victimDefinitionId, exSkill]]),
+    };
+
+    const ctx = actionPhaseContext();
+    const result = resolveActionPhase(
+      [victim],
+      [manipulator],
+      definitions,
+      new SequenceRandomSource([]),
+      ctx.recorder,
+      ctx.turnNumber,
+      ctx.turnRootEventId,
+      ctx.turnScopeParentEventId,
+    );
+
+    const events = ctx.recorder.getEvents();
+    expect(
+      events.some(
+        (e) => e.eventType === "ActionReservationRemoved" && e.sourceUnitId === victim.battleUnitId,
+      ),
+    ).toBe(false);
+    expect(
+      events.find((e) => e.eventType === "ActionStarted" && e.sourceUnitId === victim.battleUnitId)
+        ?.payload,
+    ).toMatchObject({
+      reservedActionType: "EX",
+      effectiveActionType: "EX",
+      exBefore: 7,
+      exAfter: 0,
+    });
+    const victimAfter = result.allyUnits.find((u) => u.battleUnitId === victim.battleUnitId)!;
+    expect(victimAfter.currentAp).toBe(0);
+    expect(victimAfter.currentExtraGauge).toBe(0);
+  });
+
   it("UT-R-ORD-01-004: an ActionReservationRemoved(reason INELIGIBLE) is itself a real PS/Memory trigger — an ally's PS reacting to it activates, with triggerEventId pointing at that same removal event", () => {
     const stunActionIdString = "ACT_STUN_ALLY_ORD_2";
     const chargedSkill = chargeSkill("ACT_WOULD_BE_SKIPPED_2");
