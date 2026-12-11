@@ -427,9 +427,9 @@
               "kind": "BINDING",
               "targetBindingId": "TGT_LOWEST"
             },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {

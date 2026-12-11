@@ -914,9 +914,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -3204,9 +3204,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -9045,9 +9045,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -15538,9 +15538,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_HP" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -16315,9 +16315,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -24924,9 +24924,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -26554,9 +26554,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {
@@ -26932,9 +26932,9 @@
           "condition": {
             "kind": "TARGET_STATE",
             "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {

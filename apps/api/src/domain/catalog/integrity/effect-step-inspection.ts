@@ -17,6 +17,7 @@ import {
   conditionContainsTargetReferenceKind,
   conditionContainsTargetSetCount,
   conditionContainsTargetStateOrMarker,
+  conditionTestsIsAliveFalse,
   conditionUsesGrantedBy,
 } from "./condition-inspection.js";
 import { targetReferenceIsSingleUnit } from "./target-reference-cardinality.js";
@@ -152,6 +153,21 @@ export function collectMixedStepTargetSetConditionPaths(
  * 解決される場合に限りその1体（0体ならfalse）を直接評価する
  * （`effect-step-condition-evaluator.ts`）。
  */
+/** R-TEX-03 #9（Issue #948）: `IS_ALIVE`の偽判定を含むBRANCHの`condition`のpath。 */
+export function collectBranchNegatedIsAlivePaths(
+  steps: readonly EffectStepDefinition[],
+  path: string,
+): readonly string[] {
+  return collectEffectSteps(
+    steps,
+    (step, stepPath) =>
+      step.kind === "BRANCH" && conditionTestsIsAliveFalse(step.condition)
+        ? [`${stepPath}.condition`]
+        : [],
+    path,
+  );
+}
+
 export function collectBranchTargetStateUnboundedReferencePaths(
   steps: readonly EffectStepDefinition[],
   path: string,

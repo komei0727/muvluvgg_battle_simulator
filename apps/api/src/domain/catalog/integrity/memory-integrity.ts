@@ -21,6 +21,7 @@ import {
   stepsSomeCondition,
 } from "./effect-step-inspection.js";
 import {
+  validateBranchNegatedIsAlive,
   validateBranchTargetStateUnboundedReference,
   validateConditionEffectActionReferences,
   validateDamageLinkBindingReferences,
@@ -325,6 +326,11 @@ export function validateMemory(
     );
     validateBranchTargetStateUnboundedReference(
       triggeredEffect.effectSequence,
+      memory.memoryDefinitionId,
+      violations,
+    );
+    validateBranchNegatedIsAlive(
+      triggeredEffect.effectSequence.steps,
       memory.memoryDefinitionId,
       violations,
     );

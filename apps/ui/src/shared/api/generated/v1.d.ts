@@ -2718,8 +2718,8 @@ export interface paths {
                                     | "LAST_ACTION_TARGETS"
                                     | "LAST_DAMAGED_TARGETS";
                                 };
-                            /** @enum {unknown} */
-                            field: "IS_ALIVE";
+                            /** @enum {string} */
+                            field: "IS_ALIVE" | "IS_DEFEATED";
                             /** @enum {string} */
                             op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
                             value: boolean;
@@ -6655,8 +6655,8 @@ export interface paths {
                                     | "LAST_ACTION_TARGETS"
                                     | "LAST_DAMAGED_TARGETS";
                                 };
-                            /** @enum {unknown} */
-                            field: "IS_ALIVE";
+                            /** @enum {string} */
+                            field: "IS_ALIVE" | "IS_DEFEATED";
                             /** @enum {string} */
                             op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
                             value: boolean;
@@ -10830,8 +10830,8 @@ export interface paths {
                                     | "LAST_ACTION_TARGETS"
                                     | "LAST_DAMAGED_TARGETS";
                                 };
-                            /** @enum {unknown} */
-                            field: "IS_ALIVE";
+                            /** @enum {string} */
+                            field: "IS_ALIVE" | "IS_DEFEATED";
                             /** @enum {string} */
                             op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
                             value: boolean;
@@ -14935,8 +14935,8 @@ export interface components {
                   | "LAST_ACTION_TARGETS"
                   | "LAST_DAMAGED_TARGETS";
               };
-          /** @enum {unknown} */
-          field: "IS_ALIVE";
+          /** @enum {string} */
+          field: "IS_ALIVE" | "IS_DEFEATED";
           /** @enum {string} */
           op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
           value: boolean;

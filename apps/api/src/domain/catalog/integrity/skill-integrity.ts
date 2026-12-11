@@ -26,6 +26,7 @@ import {
   stepsSomeCondition,
 } from "./effect-step-inspection.js";
 import {
+  validateBranchNegatedIsAlive,
   validateBranchTargetStateUnboundedReference,
   validateConditionEffectActionReferences,
   validateDamageLinkBindingReferences,
@@ -288,6 +289,7 @@ export function validateSkill(
     );
     validateMixedStepTargetSetCondition(sequence.steps, skill.skillDefinitionId, violations);
     validateBranchTargetStateUnboundedReference(sequence, skill.skillDefinitionId, violations);
+    validateBranchNegatedIsAlive(sequence.steps, skill.skillDefinitionId, violations);
     validateDamageLinkBindingReferences(
       sequence,
       skill.skillDefinitionId,

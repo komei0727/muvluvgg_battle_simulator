@@ -68,9 +68,9 @@
               "kind": "BINDING",
               "targetBindingId": "TGT_LOWEST_HP"
             },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {

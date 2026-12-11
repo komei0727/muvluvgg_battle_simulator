@@ -64,6 +64,7 @@ const NUMERIC_COMPARISON_OPERATORS = ["GT", "GTE", "LT", "LTE", "EQ", "NEQ"] as 
 
 const TARGET_STATE_FIELDS = [
   "IS_ALIVE",
+  "IS_DEFEATED",
   "HP_RATIO",
   "ATTRIBUTE",
   "UNIT_TYPE",
@@ -83,6 +84,7 @@ export type TargetStateField = (typeof TARGET_STATE_FIELDS)[number];
  */
 export const TARGET_STATE_FIELD_TYPES: Record<TargetStateField, "boolean" | "number" | "string"> = {
   IS_ALIVE: "boolean",
+  IS_DEFEATED: "boolean",
   HP_RATIO: "number",
   ATTRIBUTE: "string",
   UNIT_TYPE: "string",

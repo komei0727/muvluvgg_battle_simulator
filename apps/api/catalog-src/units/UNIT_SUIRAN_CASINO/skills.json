@@ -312,9 +312,9 @@
               "kind": "BINDING",
               "targetBindingId": "TGT_BASE"
             },
-            "field": "IS_ALIVE",
+            "field": "IS_DEFEATED",
             "op": "EQ",
-            "value": false
+            "value": true
           },
           "thenSteps": [
             {

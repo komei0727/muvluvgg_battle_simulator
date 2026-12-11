@@ -3114,6 +3114,78 @@ describe("buildCatalogIndex", () => {
       ).toThrowError(/BRANCH_TARGET_STATE_UNBOUNDED_REFERENCE/);
     });
 
+    it("UT-CAT-IDX-157 [R-TEX-03]: rejects a BRANCH condition that tests IS_ALIVE for false (EQ false, NEQ true, or a negated IS_ALIVE EQ true), which never holds in a tactical exercise while the break is pending", () => {
+      const defs = baseDefinitions();
+      const isAlive = (op: "EQ" | "NEQ", value: boolean): ConditionDefinitionInput => ({
+        kind: "TARGET_STATE",
+        target: { kind: "SELF" },
+        field: "IS_ALIVE",
+        op,
+        value,
+      });
+      for (const condition of [
+        isAlive("EQ", false),
+        isAlive("NEQ", true),
+        { kind: "NOT", condition: isAlive("EQ", true) },
+        { kind: "AND", conditions: [{ kind: "TRUE" }, isAlive("EQ", false)] },
+      ] satisfies ConditionDefinitionInput[]) {
+        expect(() =>
+          buildCatalogIndex({
+            ...defs,
+            skills: [branchConditionSkill(condition), exSkill("SKL_EX1", 7)],
+          }),
+        ).toThrowError(/BRANCH_NEGATED_IS_ALIVE/);
+      }
+    });
+
+    it("UT-CAT-IDX-158 [R-TEX-03]: accepts a BRANCH condition that tests IS_ALIVE for true or IS_DEFEATED for true, and a negated IS_ALIVE comparison other than EQ true / NEQ false", () => {
+      const defs = baseDefinitions();
+      for (const condition of [
+        // NOT(GT false)は生存・戦闘不能のどちらでも真になり、撃破判定ではない。
+        {
+          kind: "NOT",
+          condition: {
+            kind: "TARGET_STATE",
+            target: { kind: "SELF" },
+            field: "IS_ALIVE",
+            op: "GT",
+            value: false,
+          },
+        },
+        {
+          kind: "TARGET_STATE",
+          target: { kind: "SELF" },
+          field: "IS_ALIVE",
+          op: "EQ",
+          value: true,
+        },
+        {
+          kind: "NOT",
+          condition: {
+            kind: "TARGET_STATE",
+            target: { kind: "SELF" },
+            field: "IS_ALIVE",
+            op: "EQ",
+            value: false,
+          },
+        },
+        {
+          kind: "TARGET_STATE",
+          target: { kind: "SELF" },
+          field: "IS_DEFEATED",
+          op: "EQ",
+          value: true,
+        },
+      ] satisfies ConditionDefinitionInput[]) {
+        expect(() =>
+          buildCatalogIndex({
+            ...defs,
+            skills: [branchConditionSkill(condition), exSkill("SKL_EX1", 7)],
+          }),
+        ).not.toThrow();
+      }
+    });
+
     it("UT-CAT-IDX-066: rejects a BRANCH condition whose TARGET_STATE references a BINDING_DERIVED selector (area-filtered, unbounded 0..N)", () => {
       const defs = baseDefinitions();
       const skill = branchConditionSkill(

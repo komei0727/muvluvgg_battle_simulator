@@ -680,6 +680,29 @@ describe("evaluateTriggerCondition", () => {
       ).toBe(true);
     });
 
+    it("UT-R-TEX-03-028 (R-TEX-03 #9, Issue #948): IS_DEFEATED/SELF is true for a defeated owner and for one whose break is pending, false for a living owner", () => {
+      const condition: ConditionDefinition = {
+        kind: "TARGET_STATE",
+        target: { kind: "SELF" },
+        field: "IS_DEFEATED",
+        op: "EQ",
+        value: true,
+      };
+      const evaluateFor = (owner: BattleUnit) =>
+        evaluateTriggerCondition(
+          condition,
+          { payload: {} },
+          { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
+        );
+      expect(evaluateFor(unitAt("OWNER", "ENEMY", "FRONT", "LEFT"))).toBe(false);
+      expect(evaluateFor(unitAt("OWNER", "ENEMY", "FRONT", "LEFT", { currentHp: 0 }))).toBe(true);
+      expect(
+        evaluateFor(
+          unitAt("OWNER", "ENEMY", "FRONT", "LEFT", { currentHp: 0, breakPending: true }),
+        ),
+      ).toBe(true);
+    });
+
     it("UT-R-PS-01-030: HP_RATIO/TRIGGER_TARGET compares the resolved target's current/maximum HP ratio", () => {
       const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
       const target = unitAt("TARGET", "ENEMY", "FRONT", "LEFT", { currentHp: 30 });

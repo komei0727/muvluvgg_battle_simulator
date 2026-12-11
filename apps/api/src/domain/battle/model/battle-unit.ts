@@ -206,6 +206,18 @@ export function isDefeated(unit: BattleUnit): boolean {
 }
 
 /**
+ * R-TEX-03 #9: スキル内の「この攻撃で倒した場合」の判定（`TARGET_STATE IS_DEFEATED`・
+ * `TARGET_SET_COUNT countOf: DEFEATED`）。戦術演習でブレイクを保留中の敵も倒したものと
+ * して扱う。保留中の敵は`isDefeated`では生存側に残る（R-TEX-06 #4.3）ため、生存判定の
+ * 否定では演習で一度も成立しない。生存判定（`IS_ALIVE`・`countOf: ALIVE`）は保留中も
+ * 真のままで、演習では両者が同じ攻撃で同時に成立する。保留したブレイクは同じ効果処理内の
+ * 回復で取り消されない（R-TEX-03 #6）ため、保留中ならHPが戻っていても倒したものとする。
+ */
+export function isDefeatedOrBreakPending(unit: BattleUnit): boolean {
+  return isDefeated(unit) || unit.breakPending === true;
+}
+
+/**
  * R-NUM-02: HPゲージ上の比率（Issue #585）。`currentHp` は既に切り捨て済みの
  * 整数のため、分母を `combatStats.maximumHp`（R-NUM-01・R-STA-01で全精度の
  * まま保持される再計算基準）のまま割ると、満タンでも1.0にならずユニットごとに

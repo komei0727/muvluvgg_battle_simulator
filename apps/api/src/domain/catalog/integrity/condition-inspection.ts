@@ -369,3 +369,39 @@ export function conditionRequiresSourceUnit(condition: ConditionDefinition): boo
       );
   }
 }
+
+/**
+ * R-TEX-03 #9（Issue #948）: `condition`のどこかが「対象が生存していない」を
+ * `TARGET_STATE IS_ALIVE`の偽判定（`EQ false`・`NEQ true`、またはNOTで反転した
+ * `EQ true`・`NEQ false`）で表しているか。戦術演習でブレイクを保留中の敵は生存として
+ * 観測される（R-TEX-06 #4.3）ため、この形の「この攻撃で倒した場合」は演習で一度も
+ * 成立しない。`IS_DEFEATED`で書く。
+ */
+export function conditionTestsIsAliveFalse(
+  condition: ConditionDefinition,
+  negated = false,
+): boolean {
+  switch (condition.kind) {
+    case "TARGET_STATE": {
+      if (condition.field !== "IS_ALIVE") {
+        return false;
+      }
+      // NOTの内側では偽判定になる形を明示的に列挙する。`testsTrue`の単純な否定にすると、
+      // 生存・戦闘不能のどちらでも真になる`NOT(GT false)`等まで撃破判定と誤認する。
+      const testsFalse =
+        (condition.op === "EQ" && condition.value === false) ||
+        (condition.op === "NEQ" && condition.value === true);
+      const testsTrue =
+        (condition.op === "EQ" && condition.value === true) ||
+        (condition.op === "NEQ" && condition.value === false);
+      return negated ? testsTrue : testsFalse;
+    }
+    case "AND":
+    case "OR":
+      return condition.conditions.some((c) => conditionTestsIsAliveFalse(c, negated));
+    case "NOT":
+      return conditionTestsIsAliveFalse(condition.condition, !negated);
+    default:
+      return false;
+  }
+}
