@@ -198,7 +198,13 @@ function resolveOneAction(
     // 通常の待機としてAPを1消費し、EXゲージは満タンのまま次の周回で改めてEXを
     // 予約する（Q-EX-03）。EXゲージ全量消費はAP 0の場合だけである
     // （Q-BTL-06「APが0で行動順へ入った場合」）。
+    // Q-BTL-06（Issue #943）: AP 0で予約したEXのゲージを手番までに減らされると、
+    // 行動条件（AP 1以上／EXゲージ満タン／チャージ発動待ち）をすべて失う。この予約は
+    // 除去せず、EXを使わずにゲージを残したまま無消費で待機する。
+    const lostAllActionConditions =
+      actor.currentAp < 1 && actor.currentExtraGauge < actor.maximumExtraGauge;
     if (
+      lostAllActionConditions ||
       !isExUsable(exSkill, actor, units, definitions.unitDefinitions, evaluateActivationCondition)
     ) {
       return resolveWait(
