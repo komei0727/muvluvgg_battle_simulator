@@ -8,11 +8,12 @@ import { fileURLToPath } from "node:url";
 
 // push-image.sh talks to the registry only through `docker`, so a stub on
 // PATH stands in for it: `push` fails for the tag named in FAIL_PUSH_TAG and
-// `buildx imagetools inspect` reports a fixed digest.
+// `buildx imagetools inspect` reports a fixed digest unless the ref is named in
+// FAIL_INSPECT_REF.
 const SCRIPT = fileURLToPath(new URL("./push-image.sh", import.meta.url));
 const DIGEST = "sha256:" + "a".repeat(64);
 
-function runPushImage({ failPushTag = "" } = {}) {
+function runPushImage({ failPushTag = "", failInspectRef = "" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "push-image-test-"));
   const dockerStub = join(dir, "docker");
   writeFileSync(
@@ -26,6 +27,10 @@ if [ "$1" = "push" ]; then
   exit 0
 fi
 if [ "$1" = "buildx" ] && [ "$2" = "imagetools" ] && [ "$3" = "inspect" ]; then
+  if [ -n "$FAIL_INSPECT_REF" ] && [ "$4" = "$FAIL_INSPECT_REF" ]; then
+    echo "inspect failed: $4" >&2
+    exit 1
+  fi
   echo '{"digest":"${DIGEST}"}'
   exit 0
 fi
@@ -45,6 +50,7 @@ exit 2
         ...process.env,
         PATH: `${dir}:${process.env["PATH"] ?? ""}`,
         FAIL_PUSH_TAG: failPushTag,
+        FAIL_INSPECT_REF: failInspectRef,
         GITHUB_STEP_SUMMARY: summaryFile,
       },
     },
@@ -77,4 +83,14 @@ test("when the first tag fails, nothing is recorded as pushed and no digest is p
   assert.notEqual(status, 0);
   assert.equal(stdout.trim(), "");
   assert.equal(summary, "");
+});
+
+test("when the digest lookup fails after a successful push, the tag is still recorded with an unconfirmed digest", () => {
+  const { status, stdout, summary } = runPushImage({
+    failInspectRef: "ghcr.io/example/app:abcdef0123",
+  });
+  assert.notEqual(status, 0);
+  assert.equal(stdout.trim(), "");
+  assert.match(summary, /ghcr\.io\/example\/app:20261212000000-abcdef0.*sha256:a{64}/);
+  assert.match(summary, /ghcr\.io\/example\/app:abcdef0123.*digest未確認/);
 });

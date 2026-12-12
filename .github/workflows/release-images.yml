@@ -137,6 +137,9 @@ jobs:
           name: release
           path: release.json
           retention-days: 90
+          # 再実行（運用手順「パッケージの公開範囲の確認」）では同じrunに同名の
+          # artifactが既にあるため、作り直したdigestで置き換える。
+          overwrite: true
 
       - name: Record release
         env:

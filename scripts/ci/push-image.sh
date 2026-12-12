@@ -2,9 +2,9 @@
 # release-images.ymlから、build・smoke test済みのlocal imageを2つのタグで
 # pushする。
 #
-# - タグを1つpushするたびに、registryが返すdigestを`$GITHUB_STEP_SUMMARY`へ
-#   すぐ記録する。後のタグのpushが失敗しても、registryに残った先のタグが
-#   summaryから分かるようにするため。
+# - タグを1つpushするたびに、`$GITHUB_STEP_SUMMARY`へすぐ記録する。後の処理が
+#   失敗しても、registryに残ったタグがsummaryから分かるようにするため。push直後に
+#   registryへdigestを照会し、照会に失敗したら「digest未確認」と記録して止める。
 # - 両方のタグのpushが成功し、同じdigestを指すときだけ`digest=sha256:...`を
 #   stdoutへ書く（$GITHUB_OUTPUTへそのまま追記できる形）。release.jsonは
 #   このdigestがあるときだけ作られる。
@@ -27,10 +27,13 @@ push_tag() {
   local ref="$1"
   local digest
   docker push "$ref" >&2 || return 1
-  digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r '.digest') || return 1
+  if ! digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r '.digest'); then
+    digest=""
+  fi
   case "$digest" in
     sha256:*) ;;
     *)
+      echo "- pushed \`${ref}\` → digest未確認（registryへの照会に失敗）" >> "$summary_file"
       echo "could not resolve the pushed digest of ${ref} (got: ${digest})" >&2
       return 1
       ;;
