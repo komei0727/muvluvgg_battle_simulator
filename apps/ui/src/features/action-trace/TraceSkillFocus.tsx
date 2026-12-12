@@ -1,16 +1,16 @@
-import { useId } from "react";
-import type {
-  SkillFocusFilter,
-  SkillFocusOptions,
-  SkillFocusRow,
-  SkillFocusView,
+import {
+  isSkillFocusFiltered,
+  type SkillFocusFilter,
+  type SkillFocusOptions,
+  type SkillFocusRow,
+  type SkillFocusView,
 } from "./skill-focus-projector.js";
 import type { TraceStepPosition } from "./trace-sequence-locator.js";
 import { interruptIndentOf } from "./trace-step-projector.js";
 import styles from "./TraceFocus.module.css";
 
 // 01_UI要求・画面設計.md §8.10「注目（スキル）」/ 04_コンポーネント・状態管理設計.md `UI-CMP-058`。
-// ユニットとスキルで絞ったスキルの発動を開始順に並べ、行から発動開始の時点へ移る。
+// ユニットとスキルをチェックボックスで複数選んで絞ったスキルの発動を開始順に並べ、行から発動開始の時点へ移る。
 // 投影もreducerも知らず、表示用の値と移動の口だけを受け取る。カードの枠は`TraceFocus`が持つ。
 
 export interface TraceSkillFocusProps {
@@ -19,10 +19,18 @@ export interface TraceSkillFocusProps {
   readonly view: SkillFocusView;
   readonly isCurrent: (position: TraceStepPosition) => boolean;
   readonly onFilterChange: (filter: SkillFocusFilter) => void;
+  /** ユニットとスキルの選択を一括で外し、「全員」「全部」へ戻す。 */
+  readonly onReset: () => void;
   readonly onJump: (position: TraceStepPosition) => void;
 }
 
-const ALL = "";
+function toggled(ids: readonly string[], id: string, checked: boolean): readonly string[] {
+  return checked ? [...ids, id] : ids.filter((selected) => selected !== id);
+}
+
+function countLabel(selected: number, total: number, none: string): string {
+  return selected === 0 ? none : `${selected.toString()}／${total.toString()}`;
+}
 
 function depthClass(depth: number): string | undefined {
   const indent = interruptIndentOf(depth);
@@ -45,67 +53,82 @@ export function TraceSkillFocus({
   view,
   isCurrent,
   onFilterChange,
+  onReset,
   onJump,
 }: TraceSkillFocusProps) {
-  const unitSelectId = useId();
-  const skillSelectId = useId();
   if (options.units.length === 0) {
     return <p className={styles.hint}>スキルの発動は記録されていません。</p>;
   }
-  const filtered = filter.actorUnitId !== undefined || filter.skillDefinitionId !== undefined;
+  const filtered = isSkillFocusFiltered(filter);
   return (
     <>
       <div className={styles.filters}>
-        <div className={styles.filter}>
-          <label className={styles.field} htmlFor={unitSelectId}>
-            ユニット
-          </label>
-          <select
-            id={unitSelectId}
-            className={styles.select}
-            value={filter.actorUnitId ?? ALL}
-            onChange={(event) => {
-              const actorUnitId = event.target.value === ALL ? undefined : event.target.value;
-              onFilterChange({
-                ...(actorUnitId !== undefined ? { actorUnitId } : {}),
-                ...(filter.skillDefinitionId !== undefined
-                  ? { skillDefinitionId: filter.skillDefinitionId }
-                  : {}),
-              });
-            }}
-          >
-            <option value={ALL}>全員</option>
+        <fieldset className={styles.checkGroup}>
+          <legend className={styles.field}>
+            ユニット（{countLabel(filter.actorUnitIds.length, options.units.length, "全員")}）
+          </legend>
+          <ul className={styles.checkList}>
             {options.units.map((unit) => (
-              <option key={unit.id} value={unit.id}>
-                {unit.label}
-              </option>
+              <li key={unit.id}>
+                <label className={styles.check}>
+                  <input
+                    type="checkbox"
+                    checked={filter.actorUnitIds.includes(unit.id)}
+                    onChange={(event) => {
+                      onFilterChange({
+                        ...filter,
+                        actorUnitIds: toggled(filter.actorUnitIds, unit.id, event.target.checked),
+                      });
+                    }}
+                  />
+                  {unit.label}
+                </label>
+              </li>
             ))}
-          </select>
-        </div>
-        <div className={styles.filter}>
-          <label className={styles.field} htmlFor={skillSelectId}>
-            スキル
-          </label>
-          <select
-            id={skillSelectId}
-            className={styles.select}
-            value={filter.skillDefinitionId ?? ALL}
-            onChange={(event) => {
-              const skillDefinitionId = event.target.value === ALL ? undefined : event.target.value;
-              onFilterChange({
-                ...(filter.actorUnitId !== undefined ? { actorUnitId: filter.actorUnitId } : {}),
-                ...(skillDefinitionId !== undefined ? { skillDefinitionId } : {}),
-              });
-            }}
-          >
-            <option value={ALL}>全部</option>
+          </ul>
+        </fieldset>
+        <fieldset className={styles.checkGroup}>
+          <legend className={styles.field}>
+            スキル（{countLabel(filter.skillDefinitionIds.length, options.skills.length, "全部")}）
+          </legend>
+          <ul className={styles.checkList}>
             {options.skills.map((skill) => (
-              <option key={skill.id} value={skill.id} title={skill.logicalName}>
-                {skill.label}
-              </option>
+              <li key={skill.id}>
+                <label className={styles.check} title={skill.logicalName}>
+                  <input
+                    type="checkbox"
+                    checked={filter.skillDefinitionIds.includes(skill.id)}
+                    onChange={(event) => {
+                      onFilterChange({
+                        ...filter,
+                        skillDefinitionIds: toggled(
+                          filter.skillDefinitionIds,
+                          skill.id,
+                          event.target.checked,
+                        ),
+                      });
+                    }}
+                  />
+                  {skill.label}
+                </label>
+              </li>
             ))}
-          </select>
-        </div>
+          </ul>
+        </fieldset>
+        {/* disabledにすると押した直後にフォーカスがbodyへ落ち、行動トレースのキー操作が
+            効かなくなるため、aria-disabledで押せないことを示してフォーカスは残す */}
+        <button
+          type="button"
+          className={styles.reset}
+          aria-disabled={filtered ? undefined : true}
+          onClick={() => {
+            if (filtered) {
+              onReset();
+            }
+          }}
+        >
+          リセット
+        </button>
       </div>
       <p className={styles.legend}>
         {filtered ? (

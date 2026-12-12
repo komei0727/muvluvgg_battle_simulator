@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { SkillFocusRow } from "./skill-focus-projector.js";
+import { NO_SKILL_FOCUS_FILTER, type SkillFocusRow } from "./skill-focus-projector.js";
 import { TraceSkillFocus } from "./TraceSkillFocus.js";
 
 function row(interruptDepth: number): SkillFocusRow {
@@ -24,10 +24,11 @@ describe("TraceSkillFocus", () => {
     render(
       <TraceSkillFocus
         options={{ units: [{ id: "ally:1", label: "味方 味方A" }], skills: [] }}
-        filter={{}}
+        filter={NO_SKILL_FOCUS_FILTER}
         view={{ rows: [0, 1, 2, 3, 4].map(row), marksBySegment: new Map() }}
         isCurrent={() => false}
         onFilterChange={() => undefined}
+        onReset={() => undefined}
         onJump={() => undefined}
       />,
     );

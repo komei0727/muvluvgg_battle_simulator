@@ -9,8 +9,10 @@ import { projectActionSegments } from "./action-segment-projector.js";
 import { projectSkillTimeline } from "./skill-timeline-projector.js";
 import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
 import {
+  NO_SKILL_FOCUS_FILTER,
   projectSkillFocus,
   projectSkillFocusOptions,
+  reconcileSkillFocusFilter,
   type SkillFocusFilter,
 } from "./skill-focus-projector.js";
 import { TraceActionOrder } from "./TraceActionOrder.js";
@@ -58,7 +60,6 @@ export interface ActionTraceSectionProps {
 }
 
 // 絞り込みなし。描画ごとに新しい空の絞り込みを作ると、スキルの注目の投影を毎回作り直すため共有する
-const NO_SKILL_FILTER: SkillFocusFilter = {};
 
 function useTraceProjection(
   response: BattleLogResponse,
@@ -137,8 +138,8 @@ export function ActionTraceSection({
     readonly index: TraceIndex;
     readonly effectActionDefinitionId?: string;
     readonly skillFilter: SkillFocusFilter;
-  }>({ index, skillFilter: NO_SKILL_FILTER });
-  const current = focus.index === index ? focus : { index, skillFilter: NO_SKILL_FILTER };
+  }>({ index, skillFilter: NO_SKILL_FOCUS_FILTER });
+  const current = focus.index === index ? focus : { index, skillFilter: NO_SKILL_FOCUS_FILTER };
   const selectedEffectId = current.effectActionDefinitionId;
   const focusedEffectId = mode === "EFFECT" ? selectedEffectId : undefined;
   const skillFilter = current.skillFilter;
@@ -162,9 +163,9 @@ export function ActionTraceSection({
         timeline: projection.skillTimeline,
         roster,
         ...(labeler !== undefined ? { labeler } : {}),
-        ...(skillFilter.actorUnitId !== undefined ? { actorUnitId: skillFilter.actorUnitId } : {}),
+        actorUnitIds: skillFilter.actorUnitIds,
       }),
-    [projection, roster, labeler, skillFilter.actorUnitId],
+    [projection, roster, labeler, skillFilter.actorUnitIds],
   );
   const skillView = useMemo(
     () =>
@@ -180,22 +181,9 @@ export function ActionTraceSection({
     [projection, skillFilter, segments, stepsBySegment, roster, labeler],
   );
   const changeSkillFilter = (next: SkillFocusFilter) => {
-    // ユニットを絞ってそのユニットが発動していないスキルが残ったら「全部」へ戻す（カスケード）
-    const ownsSkill =
-      next.actorUnitId === undefined ||
-      next.skillDefinitionId === undefined ||
-      projection.skillTimeline.instances.some(
-        (instance) =>
-          instance.actorUnitId === next.actorUnitId &&
-          instance.skillDefinitionId === next.skillDefinitionId,
-      );
     setFocus({
       ...current,
-      skillFilter: ownsSkill
-        ? next
-        : next.actorUnitId !== undefined
-          ? { actorUnitId: next.actorUnitId }
-          : NO_SKILL_FILTER,
+      skillFilter: reconcileSkillFocusFilter(projection.skillTimeline, next),
     });
   };
   const [state, dispatch] = useReducer(traceCursorReducer, index, createInitialTraceCursor);
@@ -355,6 +343,9 @@ export function ActionTraceSection({
                 view={skillView}
                 isCurrent={isCurrentPosition}
                 onFilterChange={changeSkillFilter}
+                onReset={() => {
+                  setFocus({ ...current, skillFilter: NO_SKILL_FOCUS_FILTER });
+                }}
                 onJump={jumpToStep}
               />
             )}

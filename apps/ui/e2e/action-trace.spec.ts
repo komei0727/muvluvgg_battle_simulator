@@ -123,7 +123,7 @@ test("switches the focus card to skills, narrows to one unit and jumps to its ac
   await expect(activations.getByRole("button")).toHaveCount(4);
   await expect(timeline.getByRole("button", { name: /注目/ })).toHaveCount(0);
 
-  await focus.getByRole("combobox", { name: "ユニット" }).selectOption("enemy:2");
+  await focus.getByRole("checkbox", { name: "敵 エネミーアルファ" }).check();
   await expect(activations.getByRole("button")).toHaveCount(2);
   await expect(timeline.getByRole("button", { name: /注目: 発動/ })).toHaveCount(2);
 
@@ -132,6 +132,17 @@ test("switches the focus card to skills, narrows to one unit and jumps to its ac
   await expect(position).toContainText("行動 4 / 8");
   await expect(position).toContainText(/処理 \d+ \/ \d+/);
   await expect(heal).toHaveAttribute("aria-current", "step");
+
+  // キーボードでリセットした後もフォーカスが行動トレースの中に残り、→で時点を動かせる
+  const reset = focus.getByRole("button", { name: "リセット" });
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(activations.getByRole("button")).toHaveCount(4);
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await expect(reset).toBeFocused();
+  const before = await position.textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(position).not.toHaveText(before ?? "");
 });
 
 // UI-E2E-023: UI-AC-067、UI-NFR-001。

@@ -439,8 +439,9 @@ describe("ActionTraceSection", () => {
     await user.click(skillMode);
     expect(skillMode).toHaveAttribute("aria-pressed", "true");
     expect(within(focus).queryByRole("combobox", { name: "注目する効果" })).toBeNull();
-    expect(within(focus).getByRole("combobox", { name: "ユニット" })).toHaveValue("");
-    expect(within(focus).getByRole("combobox", { name: "スキル" })).toHaveValue("");
+    expect(within(focus).getByRole("group", { name: "ユニット（全員）" })).toBeInTheDocument();
+    expect(within(focus).getByRole("group", { name: "スキル（全部）" })).toBeInTheDocument();
+    expect(within(focus).queryAllByRole("checkbox", { checked: true })).toEqual([]);
     expect(skillRowLabels(focus)).toEqual([
       "T1・行動1 【先駆】味方A-SKL_ALLY_AS 解決中",
       "T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中",
@@ -455,26 +456,23 @@ describe("ActionTraceSection", () => {
     expect(within(timeline).getAllByRole("button", { name: /注目: / })).toHaveLength(2);
   });
 
-  it("UI-CT-224: ユニット・スキルで絞ると一覧とタイムラインの印がANDで変わり、スキルの選択肢はそのユニットが発動したものだけになる。再実行で応答が変わると絞り込みが解除される", async () => {
+  it("UI-CT-224: ユニット・スキルを複数選ぶと同じ側の中はどれか・ユニットとスキルの間はANDで一覧とタイムラインの印が変わり、スキルの選択肢は選んだユニットのどれかが発動したものだけになる。ユニットを外すとそのユニットだけが発動したスキルの選択が外れる。再実行で応答が変わると絞り込みが解除される", async () => {
     const user = userEvent.setup();
     const { rerender } = renderSection(createActionTraceResponse("battle-1"));
     const focus = screen.getByRole("region", { name: "注目" });
     const timeline = screen.getByRole("navigation", { name: "タイムライン" });
     await user.click(within(focus).getByRole("button", { name: "スキル" }));
-    const unitSelect = within(focus).getByRole("combobox", { name: "ユニット" });
-    const skillSelect = () => within(focus).getByRole("combobox", { name: "スキル" });
-    expect(
-      within(unitSelect)
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["全員", "味方 【先駆】味方A", "敵 敵D"]);
+    const units = () => within(focus).getByRole("group", { name: /^ユニット/ });
+    const skills = () => within(focus).getByRole("group", { name: /^スキル/ });
+    const names = (group: HTMLElement) =>
+      within(group)
+        .getAllByRole("checkbox")
+        .map((checkbox) => checkbox.closest("label")?.textContent);
+    expect(names(units())).toEqual(["味方 【先駆】味方A", "敵 敵D"]);
 
-    await user.selectOptions(unitSelect, "enemy:2");
-    expect(
-      within(skillSelect())
-        .getAllByRole("option")
-        .map((option) => option.textContent),
-    ).toEqual(["全部", "敵D-SKL_ENEMY_HEAL", "敵D-SKL_ENEMY_PS"]);
+    await user.click(within(units()).getByRole("checkbox", { name: "敵 敵D" }));
+    expect(units()).toHaveAccessibleName("ユニット（1／2）");
+    expect(names(skills())).toEqual(["敵D-SKL_ENEMY_HEAL", "敵D-SKL_ENEMY_PS"]);
     expect(skillRowLabels(focus)).toEqual([
       "T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中",
       "T1・行動2 敵D-SKL_ENEMY_HEAL 解決中",
@@ -484,21 +482,97 @@ describe("ActionTraceSection", () => {
       within(timeline).getByRole("button", { name: /ターン1 【先駆】味方A.*注目: 発動/ }),
     ).toBeInTheDocument();
 
-    await user.selectOptions(skillSelect(), "SKL_ENEMY_PS");
+    await user.click(within(skills()).getByRole("checkbox", { name: "敵D-SKL_ENEMY_PS" }));
+    expect(skills()).toHaveAccessibleName("スキル（1／2）");
     expect(skillRowLabels(focus)).toEqual(["T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中"]);
     expect(within(timeline).getAllByRole("button", { name: /注目: 発動/ })).toHaveLength(1);
 
-    // 選んでいたスキルを持たないユニットへ移ると、スキルは「全部」へ戻る
-    await user.selectOptions(unitSelect, "ally:1");
-    expect(skillSelect()).toHaveValue("");
+    // 2体目のユニットを足しても、スキルとの間はANDのまま
+    await user.click(within(units()).getByRole("checkbox", { name: "味方 【先駆】味方A" }));
+    expect(names(skills())).toEqual([
+      "【先駆】味方A-SKL_ALLY_AS",
+      "敵D-SKL_ENEMY_HEAL",
+      "敵D-SKL_ENEMY_PS",
+    ]);
+    expect(skillRowLabels(focus)).toEqual(["T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中"]);
+    expect(within(timeline).getAllByRole("button", { name: /注目: 発動/ })).toHaveLength(1);
+
+    await user.click(within(skills()).getByRole("checkbox", { name: "【先駆】味方A-SKL_ALLY_AS" }));
+    expect(skillRowLabels(focus)).toEqual([
+      "T1・行動1 【先駆】味方A-SKL_ALLY_AS 解決中",
+      "T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中",
+      "T2・行動1 【先駆】味方A-SKL_ALLY_AS 解決中",
+    ]);
+    // 印は一致した発動のある区間（ターン1・ターン2の味方Aの行動）にだけ付き、敵Dの行動の区間には付かない
+    const marked = within(timeline).getAllByRole("button", { name: /注目: 発動/ });
+    expect(marked).toHaveLength(2);
+    expect(marked[0]).toHaveAccessibleName(/ターン1 【先駆】味方A/);
+    expect(marked[1]).toHaveAccessibleName(/ターン2 【先駆】味方A/);
+    expect(within(timeline).getByRole("button", { name: /ターン1 敵D/ })).not.toHaveAccessibleName(
+      /注目/,
+    );
+
+    // 敵Dを外すと、敵Dだけが発動したスキルの選択だけが外れる
+    await user.click(within(units()).getByRole("checkbox", { name: "敵 敵D" }));
+    expect(names(skills())).toEqual(["【先駆】味方A-SKL_ALLY_AS"]);
+    expect(
+      within(skills()).getByRole("checkbox", { name: "【先駆】味方A-SKL_ALLY_AS" }),
+    ).toBeChecked();
     expect(skillRowLabels(focus)).toHaveLength(2);
 
     rerender(
       <ActionTraceSection response={createActionTraceResponse("battle-2")} roster={ROSTER} />,
     );
-    expect(within(focus).getByRole("combobox", { name: "ユニット" })).toHaveValue("");
+    expect(units()).toHaveAccessibleName("ユニット（全員）");
+    expect(within(focus).queryAllByRole("checkbox", { checked: true })).toEqual([]);
     expect(skillRowLabels(focus)).toHaveLength(4);
     expect(within(timeline).queryByRole("button", { name: /注目/ })).toBeNull();
+  });
+
+  it("UI-CT-230: リセットでユニットとスキルの選択を一括で外し、全員・全部の一覧へ戻って印が消える。何も選んでいないときリセットは押しても何も起きず、キーボードで押した後もフォーカスがリセットに残って←→で時点を動かせる", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const focus = screen.getByRole("region", { name: "注目" });
+    const timeline = screen.getByRole("navigation", { name: "タイムライン" });
+    await user.click(within(focus).getByRole("button", { name: "スキル" }));
+    const reset = within(focus).getByRole("button", { name: "リセット" });
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+
+    await user.click(within(focus).getByRole("checkbox", { name: "敵 敵D" }));
+    await user.click(within(focus).getByRole("checkbox", { name: "敵D-SKL_ENEMY_HEAL" }));
+    expect(skillRowLabels(focus)).toHaveLength(1);
+    expect(reset).not.toHaveAttribute("aria-disabled");
+
+    reset.focus();
+    await user.keyboard("{Enter}");
+    expect(within(focus).queryAllByRole("checkbox", { checked: true })).toEqual([]);
+    expect(within(focus).getByRole("group", { name: "ユニット（全員）" })).toBeInTheDocument();
+    expect(within(focus).getByRole("group", { name: "スキル（全部）" })).toBeInTheDocument();
+    expect(skillRowLabels(focus)).toHaveLength(4);
+    expect(within(timeline).queryByRole("button", { name: /注目/ })).toBeNull();
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    // 押せなくなったリセットからフォーカスがbodyへ落ちると、行動トレースのキー操作が効かなくなる
+    expect(reset).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(position()).toMatch(/行動 2 \/ 8/);
+
+    await user.click(reset);
+    expect(skillRowLabels(focus)).toHaveLength(4);
+  });
+
+  it("UI-CT-231: スキルの注目のチェックボックス上では、Spaceはチェックの切り替えだけに使われて再生が始まらず、←→で時点が動かない", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const focus = screen.getByRole("region", { name: "注目" });
+    await user.click(within(focus).getByRole("button", { name: "スキル" }));
+    const enemy = within(focus).getByRole("checkbox", { name: "敵 敵D" });
+    enemy.focus();
+
+    await user.keyboard(" ");
+    expect(enemy).toBeChecked();
+    expect(screen.getByRole("button", { name: "再生" })).toBeInTheDocument();
+    await user.keyboard("{ArrowRight}");
+    expect(position()).toMatch(/行動 1 \/ 8/);
   });
 
   it("UI-CT-225: スキルの注目の行を押すと処理単位で発動開始の時点へ移り、今いる位置の行だけがaria-currentを持つ", async () => {
@@ -539,11 +613,11 @@ describe("ActionTraceSection", () => {
     const focus = screen.getByRole("region", { name: "注目" });
     await user.click(within(focus).getByRole("button", { name: "スキル" }));
 
-    const option = within(within(focus).getByRole("combobox", { name: "スキル" })).getByRole(
-      "option",
+    const option = within(within(focus).getByRole("group", { name: /^スキル/ })).getByRole(
+      "checkbox",
       { name: "敵D-PS1" },
     );
-    expect(option).toHaveAttribute("title", "SKL_ENEMY_PS");
+    expect(option.closest("label")).toHaveAttribute("title", "SKL_ENEMY_PS");
     const row = within(focus).getByRole("button", { name: /敵D-PS1 割り込み/ });
     expect(within(row).getByText("敵D-PS1")).toHaveAttribute("title", "SKL_ENEMY_PS");
     expect(focus).not.toHaveTextContent("SKL_");
