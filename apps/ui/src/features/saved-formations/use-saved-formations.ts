@@ -45,7 +45,7 @@ export interface SavedFormationsStoreDeps {
   /** 書き込みの成否を返す。throwしない。 */
   readonly write?: (value: unknown) => boolean;
   readonly lock?: SavedFormationsLock;
-  /** ISO 8601（UTC）。 */
+  /** ISO 8601。書き込む前に`toISOString()`の形式へ揃える。 */
   readonly now?: () => string;
   readonly newId?: () => string;
 }
@@ -84,6 +84,20 @@ function generateId(): string {
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   }
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+/**
+ * 時計の値を読み手（`saved-formation-codec.ts`）が受け付ける`toISOString()`の形式へ揃える。
+ * ミリ秒の無い表記など別の書き方のUTCをそのまま書くと、保存は成功しても再読込で
+ * 契約外として読み飛ばされ、保存した編成が消える。日時として読めない値はthrowし、
+ * 書き込みの失敗として返る。
+ */
+function timestampOf(value: string): string {
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) {
+    throw new RangeError(`not a timestamp: ${value}`);
+  }
+  return new Date(time).toISOString();
 }
 
 export function createSavedFormationsStore(
@@ -144,7 +158,7 @@ export function createSavedFormationsStore(
         return { ok: false, reason: "UNREADABLE" } as const;
       }
       const applied = applySavedFormationChange(current.presets, change, {
-        now: now(),
+        now: timestampOf(now()),
         newId,
       });
       if (!applied.ok) {

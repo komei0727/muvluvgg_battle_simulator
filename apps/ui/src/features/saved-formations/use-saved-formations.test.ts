@@ -210,6 +210,32 @@ describe("use-saved-formations", () => {
     expect(storedPresets().map((preset) => preset.name)).toStrictEqual(["A"]);
   });
 
+  // 時計がミリ秒なしなど別表記のUTCを返しても、読み手が受け付ける形式で書き、再読込で残す。
+  it("normalizes the clock to the toISOString format so the preset survives a reload", async () => {
+    const store = createSavedFormationsStore(deps({ now: () => "2026-12-12T00:00:00Z" }));
+
+    const result = await store.commit({ type: "added", name: "A", content: contentWith("U") });
+    await store.reload();
+
+    expect(result).toStrictEqual({ ok: true });
+    expect(store.getSnapshot()).toMatchObject({
+      kind: "ready",
+      presets: [
+        { name: "A", createdAt: "2026-12-12T00:00:00.000Z", updatedAt: "2026-12-12T00:00:00.000Z" },
+      ],
+    });
+  });
+
+  // 日時として読めない値を返す時計では書き込まず、失敗として返す。
+  it("refuses to write when the clock returns an unparsable value", async () => {
+    const store = createSavedFormationsStore(deps({ now: () => "yesterday" }));
+
+    expect(
+      await store.commit({ type: "added", name: "A", content: contentWith("U") }),
+    ).toStrictEqual({ ok: false, reason: "WRITE_FAILED" });
+    expect(readJsonItem(KEY)).toBeUndefined();
+  });
+
   // UI-UT-SAV-006: 同じタブの中でも、読み取りから書き込み・一覧の更新までを順序付ける。
   it("keeps both additions made concurrently through the same store without locks", async () => {
     const store = createSavedFormationsStore(deps());
