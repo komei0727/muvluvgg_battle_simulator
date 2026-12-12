@@ -1,0 +1,182 @@
+# Releases the API and UI container images for the self-hosted Kubernetes
+# cluster (11_インフラストラクチャ設計.md「Container契約」). Deploying them is
+# the deployment repository's job; this workflow only publishes them to the
+# private GitHub Container Registry.
+#
+# Any change that the CI classification maps to the API or UI (code, shared
+# dependencies, container or workflow config) releases BOTH images from the
+# same commit, so the cluster always gets a matching pair. Documentation-only
+# changes release nothing.
+name: Release Images
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  # Always runs — no workflow-level `on.push.paths` filter (see
+  # reusable-changes.yml).
+  changes:
+    uses: ./.github/workflows/reusable-changes.yml
+    with:
+      base-sha: ${{ github.event.before }}
+      head-sha: ${{ github.sha }}
+      merge-base-diff: false
+
+  # Both gates run whenever anything releasable changed, even for a UI-only
+  # change: the release publishes both images, so both must be verified.
+  quality:
+    needs: changes
+    if: needs.changes.outputs.run_api == 'true' || needs.changes.outputs.run_ui == 'true'
+    uses: ./.github/workflows/reusable-quality.yml
+    with:
+      extended: true
+
+  ui:
+    needs: changes
+    if: needs.changes.outputs.run_api == 'true' || needs.changes.outputs.run_ui == 'true'
+    uses: ./.github/workflows/reusable-ui.yml
+
+  release:
+    name: Build, smoke-test and publish images
+    # No always(): a failed or skipped gate skips the release, so a commit
+    # that did not pass both gates never gets images.
+    needs: [quality, ui]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      API_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-api
+      UI_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-ui
+    steps:
+      - uses: actions/checkout@v4
+
+      # The smoke tests time SIGTERM handling with `mise exec -- node`.
+      - uses: jdx/mise-action@v2
+
+      # `<commit time UTC YYYYMMDDHHmmss>-<sha7>` sorts by commit time, so the
+      # cluster can pick the newest by comparing tags. Never `latest`.
+      - name: Compute tags
+        id: tags
+        run: |
+          committed_at=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d%H%M%S HEAD)
+          echo "sortable=${committed_at}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      # The source label links each package to this repository so it
+      # inherits the repository's Actions access.
+      - name: Build API image (linux/amd64)
+        id: build-api
+        env:
+          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
+        run: |
+          docker build --platform linux/amd64 \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "${API_IMAGE}:${SORTABLE_TAG}" -t "${API_IMAGE}:${GITHUB_SHA}" .
+
+      - name: Build UI image (linux/amd64)
+        id: build-ui
+        env:
+          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
+        run: |
+          docker build --platform linux/amd64 -f apps/ui/Dockerfile \
+            --build-arg "VITE_BUILD_REVISION=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            -t "${UI_IMAGE}:${SORTABLE_TAG}" -t "${UI_IMAGE}:${GITHUB_SHA}" .
+
+      # Smoke-test the very images that are pushed below — nothing is rebuilt
+      # after this point. The UI test also fails when the image cannot be read
+      # or contains any .webp file.
+      - name: Smoke-test API image
+        id: smoke-api
+        run: SMOKE_IMAGE="${API_IMAGE}:${GITHUB_SHA}" bash scripts/container-smoke-test.sh
+
+      - name: Smoke-test UI image
+        id: smoke-ui
+        run: SMOKE_IMAGE="${UI_IMAGE}:${GITHUB_SHA}" bash scripts/ui-container-smoke-test.sh
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push API image
+        id: push-api
+        env:
+          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
+        run: bash scripts/ci/push-image.sh "$API_IMAGE" "$SORTABLE_TAG" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Push UI image
+        id: push-ui
+        env:
+          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
+        run: bash scripts/ci/push-image.sh "$UI_IMAGE" "$SORTABLE_TAG" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
+      # Written only after both pushes succeeded: a release.json always names
+      # a matching, fully published pair.
+      - name: Write release.json
+        env:
+          API_DIGEST: ${{ steps.push-api.outputs.digest }}
+          UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
+        run: |
+          jq -n \
+            --arg commit "$GITHUB_SHA" \
+            --arg api "${API_IMAGE}@${API_DIGEST}" \
+            --arg ui "${UI_IMAGE}@${UI_DIGEST}" \
+            '{commit: $commit, images: {api: $api, ui: $ui}}' > release.json
+          cat release.json
+
+      - name: Upload release.json
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release.json
+          retention-days: 90
+
+      - name: Record release
+        env:
+          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
+          API_DIGEST: ${{ steps.push-api.outputs.digest }}
+          UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
+        run: |
+          {
+            echo "### Released images"
+            echo "| image | tags | digest |"
+            echo "| --- | --- | --- |"
+            echo "| \`${API_IMAGE}\` | \`${SORTABLE_TAG}\`, \`${GITHUB_SHA}\` | \`${API_DIGEST}\` |"
+            echo "| \`${UI_IMAGE}\` | \`${SORTABLE_TAG}\`, \`${GITHUB_SHA}\` | \`${UI_DIGEST}\` |"
+            echo
+            echo "\`release.json\`:"
+            echo '```json'
+            cat release.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # A half-finished release (e.g. the API pushed but the UI failed) is not
+      # a release: say which step failed and what, if anything, was pushed.
+      - name: Record incomplete release
+        if: failure()
+        env:
+          API_DIGEST: ${{ steps.push-api.outputs.digest }}
+          UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
+        run: |
+          {
+            echo "### ❌ Release incomplete — no release.json"
+            echo "Both images must be built, smoke-tested and pushed before a release is recorded."
+            echo "| step | outcome |"
+            echo "| --- | --- |"
+            echo "| build API | ${{ steps.build-api.outcome }} |"
+            echo "| build UI | ${{ steps.build-ui.outcome }} |"
+            echo "| smoke-test API | ${{ steps.smoke-api.outcome }} |"
+            echo "| smoke-test UI | ${{ steps.smoke-ui.outcome }} |"
+            echo "| push API | ${{ steps.push-api.outcome }} |"
+            echo "| push UI | ${{ steps.push-ui.outcome }} |"
+            echo
+            echo "- API pushed: ${API_DIGEST:-no}"
+            echo "- UI pushed: ${UI_DIGEST:-no}"
+          } >> "$GITHUB_STEP_SUMMARY"

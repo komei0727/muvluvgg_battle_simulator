@@ -1,4 +1,4 @@
-# Shared `changes` job called by pr.yml / main.yml. The caller must let it
+# Shared `changes` job called by pr.yml / release-images.yml. The caller must let it
 # run on every trigger (no workflow-level `on.*.paths` filter) — required
 # status checks then report success/skipped instead of staying Pending when
 # a change only touches one workspace. Downstream jobs read run_api /

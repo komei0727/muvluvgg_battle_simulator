@@ -74,7 +74,7 @@ describe("BattleSimulatorApp", () => {
   });
 
   it("shows a fatal configuration error instead of the app shell when the API base URL is invalid", () => {
-    render(<BattleSimulatorApp apiBaseUrlResult={{ ok: false, reason: "MISSING" }} />);
+    render(<BattleSimulatorApp apiBaseUrlResult={{ ok: false, reason: "INVALID_URL" }} />);
 
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/設定/);

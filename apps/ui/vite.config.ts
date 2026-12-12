@@ -8,6 +8,13 @@ import type { Plugin } from "vite";
 // preview default to root so `pnpm run dev` keeps working without extra setup.
 const basePath = process.env["VITE_BASE_PATH"] ?? "/";
 
+// The served image calls the API on the same origin, so VITE_API_BASE_URL is
+// left unset there. Vite leaves an undefined `%VITE_API_BASE_URL%` in
+// index.html verbatim, which would put a bogus source into the CSP
+// connect-src; defining it as empty keeps connect-src at 'self' and lets
+// resolveApiBaseUrl() fall back to the same origin.
+process.env["VITE_API_BASE_URL"] ??= "";
+
 // index.html's CSP meta (style-src 'self') targets the production build,
 // which never generates inline styles (05_非機能・アクセシビリティ設計.md
 // §11). `vite dev` doesn't meet that assumption — it injects CSS Modules as

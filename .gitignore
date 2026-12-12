@@ -62,6 +62,6 @@ tools/data/
 apps/ui/src/assets/units/
 apps/ui/src/assets/memories/
 
-# scripts/cloud-run/07-configure-access-keys.sh へ渡すアクセスキーのファイル
-# (ACCESS_KEYS_FILE)。秘密値なので、repository内に置いても追跡しない。
+# 配備先へ登録するアクセスキーを手元に置くファイル。
+# 秘密値なので、repository内に置いても追跡しない。
 api-access-key*.txt

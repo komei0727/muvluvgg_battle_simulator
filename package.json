@@ -25,7 +25,6 @@
     "validate-catalog": "pnpm --filter api run validate-catalog",
     "generate-catalog": "pnpm --filter api run generate-catalog",
     "check-catalog-src": "pnpm --filter api run check-catalog-src",
-    "render-cloud-run-manifest": "pnpm --filter api run render-cloud-run-manifest",
     "ui:typecheck": "pnpm --filter ui run typecheck",
     "ui:lint": "pnpm --filter ui run lint",
     "ui:test": "pnpm --filter ui run test",

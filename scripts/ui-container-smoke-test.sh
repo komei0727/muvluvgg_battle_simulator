@@ -3,17 +3,17 @@
 # buildし、Kubernetesで動かす前提（non-root、読み取り専用のルートfilesystem、
 # `/healthz`）と配信の契約（CSP・Cache-Control・security header・画像を含めない）を
 # ローカルのDockerで確かめる。`docker`が必要。
+#
+# `SMOKE_IMAGE`を渡すとbuildを省き、そのimageを検証する（release-images.ymlが
+# pushする前のimageをそのまま検証するため）。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-IMAGE_TAG="muvluvgg-battle-simulator-ui:smoke-test"
+IMAGE_TAG="${SMOKE_IMAGE:-muvluvgg-battle-simulator-ui:smoke-test}"
 CONTAINER="muvluvgg-ui-smoke"
 PORT=18090
 BASE_URL="http://localhost:${PORT}"
-# 実在しないoriginでよい。CSPの`connect-src`へ静的に展開されることだけを確かめる。
-API_ORIGIN="https://api.ui-smoke-test.invalid"
-BUILD_REVISION="ui-smoke-test"
 
 WORK_DIR="$(mktemp -d)"
 cleanup() {
@@ -84,18 +84,29 @@ wait_for_http() {
   done
 }
 
-echo "== build (linux/amd64) =="
-docker build --platform linux/amd64 -f apps/ui/Dockerfile \
-  --build-arg VITE_API_BASE_URL="$API_ORIGIN" \
-  --build-arg VITE_BUILD_REVISION="$BUILD_REVISION" \
-  -t "$IMAGE_TAG" .
+if [ -z "${SMOKE_IMAGE:-}" ]; then
+  echo "== build (linux/amd64) =="
+  docker build --platform linux/amd64 -f apps/ui/Dockerfile \
+    --build-arg VITE_BUILD_REVISION=ui-smoke-test \
+    -t "$IMAGE_TAG" .
+else
+  echo "== using prebuilt image $IMAGE_TAG =="
+fi
 
 echo "== image contains no unit/memory images =="
 # 画像を含めない方針（手元のassets原本は.dockerignoreで除外する）。
 # image全体を走査し、base imageを含めて.webpが1つも無いことを確かめる。
+# 読み出しに失敗したまま「.webpなし」と判定しないよう、exportと一覧化を
+# grepと別の段にし、どちらの失敗もそのままscriptを止める。
 docker create --platform linux/amd64 --name "$CONTAINER" "$IMAGE_TAG" >/dev/null
-WEBP_FILES=$(docker export "$CONTAINER" | tar -tf - | grep -i '\.webp$' || true)
+docker export -o "$WORK_DIR/rootfs.tar" "$CONTAINER"
 docker rm "$CONTAINER" >/dev/null
+tar -tf "$WORK_DIR/rootfs.tar" > "$WORK_DIR/rootfs.list"
+rm -f "$WORK_DIR/rootfs.tar"
+if [ ! -s "$WORK_DIR/rootfs.list" ]; then
+  fail "could not list the image filesystem"
+fi
+WEBP_FILES=$(grep -i '\.webp$' "$WORK_DIR/rootfs.list" || true)
 if [ -n "$WEBP_FILES" ]; then
   fail "image must not contain .webp files: $WEBP_FILES"
 fi
@@ -117,10 +128,11 @@ expect_common_headers "healthz"
 expect_status "root" "/" 200
 expect_common_headers "root"
 expect_header "root" "Cache-Control" "no-cache"
-if ! grep -q "connect-src 'self' ${API_ORIGIN};" "$WORK_DIR/root.body"; then
-  fail "index.html CSP connect-src does not contain the API origin $API_ORIGIN"
+# APIは同一オリジンの`/api/v1/*`で呼ぶため、`connect-src`は'self'だけになる。
+if ! grep -Eq "connect-src 'self' *;" "$WORK_DIR/root.body"; then
+  fail "index.html CSP connect-src must be exactly 'self' (same-origin API): $(grep -o 'connect-src[^;]*;' "$WORK_DIR/root.body" || echo 'no connect-src')"
 fi
-echo "OK: index.html CSP connect-src contains $API_ORIGIN"
+echo "OK: index.html CSP connect-src is 'self' only"
 # CSPはindex.htmlの<meta>を正本にし、nginxからは重ねて送らない。
 if [ -n "$(header_value "$WORK_DIR/root.headers" "Content-Security-Policy")" ]; then
   fail "nginx must not send a Content-Security-Policy header (index.html <meta> is the source of truth)"
@@ -145,8 +157,13 @@ if [ -n "$(header_value "$WORK_DIR/missing-asset.headers" "Cache-Control")" ]; t
   fail "a missing asset must not be sent with Cache-Control"
 fi
 
-if docker logs "$CONTAINER" 2>&1 | grep -qi "read-only file system"; then
-  fail "nginx tried to write outside /tmp: $(docker logs "$CONTAINER" 2>&1 | grep -i 'read-only file system')"
+# 入口scriptの情報ログ（例: IPv6化のためconfを書き換えられない旨の`info:`）は
+# 起動を妨げないので対象にしない。nginx自身のerror以上のlogだけを失敗とする。
+# arm64機でamd64をQEMUで模擬するとLinux AIOのsyscallが無く`io_setup() failed`が
+# 出るが、nginxはAIOなしで動き続け、native amd64（CI）では出ないため除く。
+NGINX_ERRORS=$(docker logs "$CONTAINER" 2>&1 | grep -E '\[(emerg|alert|crit|error)\]' | grep -v 'io_setup() failed' || true)
+if [ -n "$NGINX_ERRORS" ]; then
+  fail "nginx logged errors: $NGINX_ERRORS"
 fi
 
 echo "== all UI container smoke checks passed =="

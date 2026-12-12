@@ -2,16 +2,17 @@ import { describe, expect, it } from "vitest";
 import { resolveApiBaseUrl } from "./env.js";
 
 describe("resolveApiBaseUrl", () => {
-  it("rejects an unset value", () => {
+  // 配信用のimageはAPIを同一オリジンの`/api/v1/*`で呼ぶため、未設定は相対パスにする。
+  it("resolves an unset value to the same origin", () => {
     const result = resolveApiBaseUrl(undefined, { requireHttps: true });
 
-    expect(result).toEqual({ ok: false, reason: "MISSING" });
+    expect(result).toEqual({ ok: true, url: "" });
   });
 
-  it("rejects an empty value", () => {
+  it("resolves a blank value to the same origin", () => {
     const result = resolveApiBaseUrl("   ", { requireHttps: true });
 
-    expect(result).toEqual({ ok: false, reason: "MISSING" });
+    expect(result).toEqual({ ok: true, url: "" });
   });
 
   it("rejects a value that is not a well-formed URL", () => {

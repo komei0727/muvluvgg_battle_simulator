@@ -11,7 +11,9 @@ ARG NODE_IMAGE=node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf
 ARG NGINX_IMAGE=nginxinc/nginx-unprivileged@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 ARG PNPM_VERSION=11.8.0
 
-FROM --platform=linux/amd64 ${NODE_IMAGE} AS build
+# build段階の成果物は静的fileでCPUに依存しないため、build機のnative platformで動かす
+# （amd64をQEMUで模擬するとtscが落ちることがある）。配信段階だけをamd64にする。
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION
 WORKDIR /app
 RUN corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
@@ -26,12 +28,10 @@ COPY apps/api/tsconfig.json apps/api/tsconfig.node.json ./apps/api/
 COPY apps/api/src ./apps/api/src
 COPY apps/ui ./apps/ui
 
-# CSPの`connect-src`へ静的に展開されるため、build時に必須とする。
-ARG VITE_API_BASE_URL
+# APIは同一オリジンの`/api/v1/*`で呼ぶため、`VITE_API_BASE_URL`は渡さない
+# （CSPの`connect-src`は'self'だけになる）。
 ARG VITE_BUILD_REVISION
-RUN test -n "$VITE_API_BASE_URL" || { echo "VITE_API_BASE_URL build-arg is required" >&2; exit 1; }
 RUN VITE_BASE_PATH=/ \
-  VITE_API_BASE_URL="$VITE_API_BASE_URL" \
   VITE_BUILD_REVISION="$VITE_BUILD_REVISION" \
   pnpm --filter ui run build
 RUN if find apps/ui/dist -iname '*.webp' | grep -q .; then \

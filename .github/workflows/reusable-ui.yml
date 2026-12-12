@@ -1,5 +1,5 @@
-# Shared UI quality gate called by pr.yml (visual-regression: true) and
-# main.yml (visual-regression: false). A CI step added here reaches both
+# Shared UI quality gate called by pr.yml (visual-regression: true,
+# container: true) and release-images.yml (both false). A CI step added here reaches both
 # workflows without double editing.
 name: UI Quality Gate (reusable)
 
@@ -9,7 +9,7 @@ on:
       visual-regression:
         description: >
           Also run the visual regression suite and upload the Playwright
-          report on failure — the PR gate. The main-branch gate keeps this
+          report on failure — the PR gate. The release gate keeps this
           false: a merge commit already passed visual regression on its PR.
         required: false
         type: boolean
@@ -17,8 +17,8 @@ on:
       container:
         description: >
           Also build the UI container image and run its local Docker smoke
-          test — the PR gate. The main-branch gate keeps this false: the
-          image publish job builds and checks the image it pushes.
+          test — the PR gate. The release gate keeps this false: the
+          release job smoke-tests the very image it pushes.
         required: false
         type: boolean
         default: false
@@ -56,11 +56,12 @@ jobs:
           name: ui-coverage-report
           path: apps/ui/coverage/
 
-      - name: UI build (GitHub Pages base path)
+      # Same configuration as the container image: root path, API on the
+      # same origin (VITE_API_BASE_URL unset).
+      - name: UI build (container configuration)
         run: mise run ui:build
         env:
-          VITE_BASE_PATH: /muvluvgg_battle_simulator/
-          VITE_API_BASE_URL: https://ci-build-placeholder.invalid.example
+          VITE_BASE_PATH: /
 
       - name: UI container build and local Docker smoke test
         if: inputs.container

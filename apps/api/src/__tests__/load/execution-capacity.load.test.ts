@@ -21,7 +21,7 @@ import { ApplicationError } from "../../application/contracts/application-error.
  * 「深いPS連鎖」「多数の効果インスタンスと個別期間」「大きなイベント・状態差分」）。
  * HTTP・Worker Poolを含む容量測定は`http-capacity.load.test.ts`が持つ。
  *
- * 測定値は`console.log`へJSONで出力し、`docs/運用手順.md`「Cloud Run配備構成」の
+ * 測定値は`console.log`へJSONで出力し、`docs/運用手順.md`「配備設定」の
  * M9確定値を決める根拠にする。固定閾値はSLO確定まで設けず、
  * 「production Catalogが実際に必要とする量」と「設定した上限」の間に余裕が
  * あることだけをassertする。

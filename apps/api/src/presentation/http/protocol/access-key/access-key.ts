@@ -79,8 +79,8 @@ export function registerAccessKeyGuard(app: FastifyInstance, keys: readonly ApiA
       return;
     }
     // Fastifyの`request completed`ログは`reply.log`へ書かれるため、両方を差し替えて
-    // 以後このrequestで出る全ログへラベルを載せる。`url`はキー別・エンドポイント別の
-    // ログベース指標（`deploy/logging/api-requests-by-access-key.yaml`）のラベルになる。
+    // 以後このrequestで出る全ログへラベルを載せる。`url`はキー別・エンドポイント別に
+    // ログを集計するときのラベルになる。
     // 生のpathではなくroute patternを使い、queryや未知pathで値の種類が増え続けないようにする。
     const childLogger = request.log.child({
       accessKeyLabel: label,

@@ -23,7 +23,7 @@ import type { BattleSimulationRequestBody } from "../../application/contracts/re
  * `battle-simulation-http-worker.e2e.test.ts`と同じ二重モジュールロード回避のため
  * （src版とdist版で`ApplicationError`が別クラスになり、`instanceof`が常に偽になる）。
  *
- * 測定値は`console.log`へJSONで出力し、`docs/運用手順.md`「Cloud Run配備構成」の
+ * 測定値は`console.log`へJSONで出力し、`docs/運用手順.md`「配備設定」の
  * M9確定値（container concurrency・`WORKER_MAX_QUEUE`・`WORKER_MAX_THREADS`・
  * `SIMULATION_TIMEOUT_MS`・`SHUTDOWN_GRACE_MS`）を決める根拠にする。
  */

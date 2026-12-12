@@ -18,7 +18,6 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --grep-invert @visual",
     "test:e2e:visual": "playwright test --grep @visual",
-    "test:e2e:live": "playwright test --config=playwright.live.config.ts",
     "check:circular": "madge --circular --extensions ts,tsx src/ --ts-config tsconfig.app.json",
     "assets:sync": "node scripts/sync-character-images.mjs",
     "openapi:generate": "node scripts/generate-openapi-types.mjs",

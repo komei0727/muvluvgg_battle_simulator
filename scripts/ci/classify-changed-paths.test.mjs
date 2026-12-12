@@ -35,16 +35,6 @@ test(".dockerignore change runs the API gate", () => {
   assert.deepEqual(result, { runApi: true, runUi: true });
 });
 
-test("Cloud Run deploy config change runs the API gate", () => {
-  const result = classifyChangedPaths(["deploy/cloud-run/service.json"]);
-  assert.deepEqual(result, { runApi: true, runUi: true });
-});
-
-test("Cloud Run deploy script change runs the API gate", () => {
-  const result = classifyChangedPaths(["scripts/cloud-run/02-build-and-push-image.sh"]);
-  assert.deepEqual(result, { runApi: true, runUi: true });
-});
-
 test("container smoke test script change runs the API gate", () => {
   const result = classifyChangedPaths(["scripts/container-smoke-test.sh"]);
   assert.deepEqual(result, { runApi: true, runUi: true });
@@ -58,6 +48,16 @@ test("UI container smoke test script change runs only the UI gate", () => {
 test("UI Dockerfile and nginx config changes run only the UI gate", () => {
   const result = classifyChangedPaths(["apps/ui/Dockerfile", "apps/ui/nginx/default.conf"]);
   assert.deepEqual(result, { runApi: false, runUi: true });
+});
+
+test("release workflow change runs both gates", () => {
+  const result = classifyChangedPaths([".github/workflows/release-images.yml"]);
+  assert.deepEqual(result, { runApi: true, runUi: true });
+});
+
+test("documentation-only change runs neither gate (no images are released)", () => {
+  const result = classifyChangedPaths(["docs/運用手順.md", "CLAUDE.md"]);
+  assert.deepEqual(result, { runApi: false, runUi: false });
 });
 
 test("shared root config change (package.json) runs both gates", () => {
