@@ -39,6 +39,16 @@ export type EffectTraceOutcome =
   | "PARTIALLY_CONSUMED_EXPIRED"
   | "ENDED";
 
+/** 終了の分類の文言。効果トレースの凡例・明細と、行動トレースの注目の一覧が共有する。 */
+export const EFFECT_TRACE_OUTCOME_LABELS: Readonly<Record<EffectTraceOutcome, string>> = {
+  CONSUMED: "消費された",
+  BREAK_REMOVED: "ブレイクで解除",
+  UNUSED_EXPIRED: "未消費で失効",
+  PARTIALLY_CONSUMED_EXPIRED: "消費を残して終了",
+  ONGOING: "継続中",
+  ENDED: "失効・解除",
+};
+
 export interface EffectTraceConsumption {
   readonly sequence: number;
   readonly turnNumber: number;

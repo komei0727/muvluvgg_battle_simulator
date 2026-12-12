@@ -333,6 +333,12 @@
   border-color: currentcolor;
 }
 
+/* 行動トレースの注目（§8.10）で選んだ効果。accessible nameの「注目中」でも示す */
+.chipFocused {
+  outline: 1px solid var(--color-warning);
+  outline-offset: 1px;
+}
+
 .chipIneffective {
   border-style: dotted;
   opacity: 0.7;

@@ -10,7 +10,7 @@ import { splitDisplayName } from "../../components/display-name.js";
 import type { BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler } from "../../lib/effect-display-label.js";
-import { chipSourcesOf, shieldTotal } from "./trace-chip-source.js";
+import { chipSourcesOf, effectChipKey, shieldTotal } from "./trace-chip-source.js";
 import {
   projectTraceUnitDetail,
   type TraceUnitDetailSource,
@@ -49,6 +49,8 @@ export interface TraceBoardInput {
     readonly source: TraceUnitDetailSource;
     readonly stateVersion: number;
   };
+  /** 注目中の効果インスタンス（§8.10「注目」）。その印だけを強調する。 */
+  readonly focusedEffectInstanceIds?: ReadonlySet<string>;
 }
 
 type UnitRecord = Readonly<Record<string, unknown>>;
@@ -131,20 +133,24 @@ function chipsOf(
   after: UnitRecord,
   before: UnitRecord | undefined,
   labeler: EffectLabeler | undefined,
+  focusedKeys: ReadonlySet<string>,
 ): readonly TraceChipView[] {
   const afterChips = chipSourcesOf(after, labeler);
   // 範囲の中で出撃したユニットは、範囲の前に付いていた印を持たない
   const beforeChips = before === undefined ? afterChips : chipSourcesOf(before, labeler);
   const beforeKeys = new Set(beforeChips.map((chip) => chip.key));
   const afterKeys = new Set(afterChips.map((chip) => chip.key));
+  const focus = (chip: { readonly key: string }) =>
+    focusedKeys.has(chip.key) ? { focused: true as const } : {};
   return [
     ...afterChips.map((chip) => ({
       ...chip,
       change: beforeKeys.has(chip.key) ? ("kept" as const) : ("added" as const),
+      ...focus(chip),
     })),
     ...beforeChips
       .filter((chip) => !afterKeys.has(chip.key))
-      .map((chip) => ({ ...chip, change: "removed" as const })),
+      .map((chip) => ({ ...chip, change: "removed" as const, ...focus(chip) })),
   ];
 }
 
@@ -347,6 +353,7 @@ export function selectActionOrders(
 
 export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
   const { before, after, segment, steps, roster, actionOrders, labeler, detail } = input;
+  const focusedKeys = new Set([...(input.focusedEffectInstanceIds ?? [])].map(effectChipKey));
   const beforeById = new Map<string, UnitRecord>(
     before.units.map((unit) => [unit.battleUnitId, unit]),
   );
@@ -413,7 +420,7 @@ export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
       ...(ap !== undefined ? { ap } : {}),
       ...(pp !== undefined ? { pp } : {}),
       ...(extraGauge !== undefined ? { extraGauge } : {}),
-      chips: chipsOf(unit, previous, labeler),
+      chips: chipsOf(unit, previous, labeler, focusedKeys),
       ...(unitDamage !== undefined ? { damage: unitDamage } : {}),
       ...(unitHeal !== undefined ? { heal: unitHeal } : {}),
       roles: {

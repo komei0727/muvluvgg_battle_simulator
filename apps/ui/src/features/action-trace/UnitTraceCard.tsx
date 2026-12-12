@@ -213,6 +213,7 @@ function chipLabel(chip: TraceChipView): string {
       : []),
     ...(chip.ineffective ? ["次点"] : []),
     ...(chip.change === "added" ? ["付与"] : chip.change === "removed" ? ["解除"] : []),
+    ...(chip.focused === true ? ["注目中"] : []),
   ].join(" ");
 }
 
@@ -226,6 +227,7 @@ function Chip({ chip }: { readonly chip: TraceChipView }) {
         chip.change === "added" && styles.chipAdded,
         chip.change === "removed" && styles.chipRemoved,
         chip.ineffective && styles.chipIneffective,
+        chip.focused === true && styles.chipFocused,
       )}
       title={chip.logicalName !== undefined ? `${label}\n${chip.logicalName}` : label}
       aria-label={label}

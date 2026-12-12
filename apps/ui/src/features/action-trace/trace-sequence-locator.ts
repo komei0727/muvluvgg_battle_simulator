@@ -1,0 +1,55 @@
+import { numberOf } from "../../lib/unknown-narrowing.js";
+import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
+
+// 01_UI要求・画面設計.md §8.10「注目」/ 04_コンポーネント・状態管理設計.md `UI-CMP-054`。
+// 効果の付与・消費・終了のsequenceを、移動先になる区間・処理ステップの位置へ変換する。
+// ステップの`firstSequence`〜`lastSequence`は割り込みを挟むと他のステップと重なり得るため、
+// 範囲ではなく構成イベントで引く（全イベントがちょうど1つのステップに属する、UI-UT-ATR-010）。
+
+export interface TraceStepPosition {
+  readonly segmentIndex: number;
+  readonly stepIndex: number;
+}
+
+interface LocatableStep {
+  readonly events: readonly BattleLogEventResponse[];
+}
+
+export type SequenceLocator = (sequence: number) => TraceStepPosition | undefined;
+
+export function createSequenceLocator(
+  stepsBySegment: readonly (readonly LocatableStep[])[],
+): SequenceLocator {
+  const positionBySequence = new Map<number, TraceStepPosition>();
+  stepsBySegment.forEach((steps, segmentIndex) => {
+    steps.forEach((step, stepIndex) => {
+      for (const event of step.events) {
+        const sequence = numberOf(event["sequence"]);
+        if (sequence !== undefined) {
+          positionBySequence.set(sequence, { segmentIndex, stepIndex });
+        }
+      }
+    });
+  });
+  const sequences = [...positionBySequence.keys()].sort((a, b) => a - b);
+
+  return (sequence) => {
+    const exact = positionBySequence.get(sequence);
+    if (exact !== undefined) {
+      return exact;
+    }
+    // 欠番（SUMMARYで省かれた等）は直後のイベントの位置へ寄せ、末尾より後は最後へ寄せる
+    let low = 0;
+    let high = sequences.length;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if ((sequences[middle] ?? 0) < sequence) {
+        low = middle + 1;
+      } else {
+        high = middle;
+      }
+    }
+    const nearest = sequences[Math.min(low, sequences.length - 1)];
+    return nearest === undefined ? undefined : positionBySequence.get(nearest);
+  };
+}

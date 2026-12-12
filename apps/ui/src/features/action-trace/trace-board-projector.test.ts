@@ -205,6 +205,7 @@ function board(
     readonly stepIndex?: number;
     readonly actionOrders?: ReadonlyMap<string, number>;
     readonly labeler?: EffectLabeler;
+    readonly focusedEffectInstanceIds?: ReadonlySet<string>;
   } = {},
 ) {
   const segment = segmentOf(events);
@@ -217,6 +218,9 @@ function board(
     roster: ROSTER,
     actionOrders: options.actionOrders ?? new Map(),
     ...(options.labeler !== undefined ? { labeler: options.labeler } : {}),
+    ...(options.focusedEffectInstanceIds !== undefined
+      ? { focusedEffectInstanceIds: options.focusedEffectInstanceIds }
+      : {}),
   });
 }
 
@@ -478,6 +482,35 @@ describe("projectTraceBoard", () => {
         ineffective: false,
       },
     ]);
+  });
+
+  it("UI-UT-ATR-065: 注目中の効果インスタンスの印だけが注目の印を持ち、範囲の中で外れた印も同じく持つ。マーカー・チャージと注目の無い盤面は持たない", () => {
+    const attackUp = {
+      effectInstanceId: "E1",
+      effectDefinitionId: "EFF_ATTACK_UP",
+      category: "BUFF",
+      isEffective: true,
+    };
+    const guard = { ...attackUp, effectInstanceId: "E2", effectDefinitionId: "EFF_GUARD" };
+    const before = state({ [ALLY]: { effects: [attackUp, guard] } });
+    const after = state({
+      [ALLY]: {
+        effects: [guard],
+        markers: [{ markerInstanceId: "E1", markerId: "MARKER_SCAR", stackCount: 1, stackMax: 5 }],
+      },
+    });
+
+    const focused = cardOf(
+      board(actionStart(), before, after, { focusedEffectInstanceIds: new Set(["E1"]) }).units,
+      ALLY,
+    ).chips;
+    expect(focused.filter((chip) => chip.focused === true).map((chip) => chip.key)).toEqual([
+      "effect:E1",
+    ]);
+    expect(focused.find((chip) => chip.key === "effect:E1")?.change).toBe("removed");
+
+    const plain = cardOf(board(actionStart(), before, after).units, ALLY).chips;
+    expect(plain.some((chip) => "focused" in chip)).toBe(false);
   });
 
   it("UI-UT-LBL-038: 表示名の解決器があれば、効果・チャージの印を表示名で表し論理名を別に持つ", () => {

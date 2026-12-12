@@ -1,3 +1,4 @@
+import type { EffectFocusMarkKind } from "./effect-focus-projector.js";
 import type { TraceFollow } from "./trace-cursor-reducer.js";
 import styles from "./ActionTraceSection.module.css";
 
@@ -15,7 +16,21 @@ export interface TraceTimelineTick {
   readonly short: string;
   readonly skill?: string;
   readonly containsDefeat: boolean;
+  /** 注目中の効果がこの区間で付与・消費・終了したこと（§8.10「注目」）。 */
+  readonly focusMarks?: readonly EffectFocusMarkKind[];
 }
+
+const FOCUS_MARK_GLYPH: Readonly<Record<EffectFocusMarkKind, string>> = {
+  APPLIED: "＋",
+  CONSUMED: "●",
+  ENDED: "×",
+};
+
+const FOCUS_MARK_TEXT: Readonly<Record<EffectFocusMarkKind, string>> = {
+  APPLIED: "付与",
+  CONSUMED: "消費",
+  ENDED: "終了",
+};
 
 export interface TraceTimelineProps {
   readonly ticks: readonly TraceTimelineTick[];
@@ -80,11 +95,15 @@ export function TraceTimeline({
                     ? styles.tickCurrent
                     : undefined;
               const current = tick.segmentIndex === currentSegmentIndex;
+              const focusMarks = tick.focusMarks ?? [];
               const label = [
                 `ターン${tick.turnNumber.toString()}`,
                 tick.title,
                 ...(tick.skill !== undefined ? [tick.skill] : []),
                 ...(tick.containsDefeat ? ["撃破あり"] : []),
+                ...(focusMarks.length > 0
+                  ? [`注目: ${focusMarks.map((mark) => FOCUS_MARK_TEXT[mark]).join("・")}`]
+                  : []),
               ].join(" ");
               return (
                 <button
@@ -95,6 +114,7 @@ export function TraceTimeline({
                     sideClass(tick),
                     state,
                     isFollowed(tick, follow) ? undefined : styles.dim,
+                    focusMarks.length > 0 ? styles.tickFocused : undefined,
                   ]
                     .filter((name) => name !== undefined)
                     .join(" ")}
@@ -108,6 +128,11 @@ export function TraceTimeline({
                   <span className={styles.tickLabel} aria-hidden="true">
                     {tick.short}
                   </span>
+                  {focusMarks.length > 0 ? (
+                    <span className={styles.focusMark} aria-hidden="true">
+                      {focusMarks.map((mark) => FOCUS_MARK_GLYPH[mark]).join("")}
+                    </span>
+                  ) : null}
                   {tick.containsDefeat ? (
                     <span className={styles.defeatMark} aria-hidden="true">
                       KO

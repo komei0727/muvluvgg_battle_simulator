@@ -205,7 +205,12 @@ const EVENTS: readonly BattleLogEventResponse[] = [
     parentSequence: 10,
     sourceUnitId: TRACE_ENEMY_2,
     targetUnitIds: [TRACE_ENEMY],
-    details: { targetUnitId: TRACE_ENEMY, effectDefinitionId: "EFF_GUARD" },
+    details: {
+      targetUnitId: TRACE_ENEMY,
+      effectInstanceId: "eff-guard",
+      effectActionDefinitionId: "EFF_GUARD",
+      effectDefinitionId: "EFF_GUARD",
+    },
   }),
   event({
     sequence: 12,

@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest";
+import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
+import { buildRosterIndex } from "../details/event-presentation.js";
+import { projectEffectTrace } from "../effect-trace/effect-trace-projector.js";
+import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
+import { createSequenceLocator } from "./trace-sequence-locator.js";
+
+const ROSTER = buildRosterIndex([
+  { battleUnitId: "ally:1", unitDefinitionId: "UNIT_A", side: "ALLY", displayName: "味方A" },
+  { battleUnitId: "ally:2", unitDefinitionId: "UNIT_B", side: "ALLY", displayName: "味方B" },
+  { battleUnitId: "enemy:1", unitDefinitionId: "UNIT_C", side: "ENEMY", displayName: "敵C" },
+]);
+
+function event(
+  sequence: number,
+  type: string,
+  turnNumber: number,
+  extra: Record<string, unknown> = {},
+): BattleLogEventResponse {
+  return { sequence, type, turnNumber, ...extra };
+}
+
+function applied(
+  sequence: number,
+  turnNumber: number,
+  effectInstanceId: string,
+  effectActionDefinitionId: string,
+  origin: Record<string, unknown>,
+  extraDetails: Record<string, unknown> = {},
+): BattleLogEventResponse {
+  return event(sequence, "EFFECT_APPLIED", turnNumber, {
+    ...origin,
+    details: {
+      effectInstanceId,
+      effectActionDefinitionId,
+      targetUnitId: "enemy:1",
+      ...extraDetails,
+    },
+  });
+}
+
+function consumed(
+  sequence: number,
+  skillUseId: string,
+  before: number,
+  effectInstanceId = "i1",
+): BattleLogEventResponse {
+  return event(sequence, "EFFECT_CONSUMPTION_CHANGED", 1, {
+    skillUseId,
+    sourceUnitId: "enemy:1",
+    details: { effectInstanceId, kind: "INCOMING_HIT", before, after: before - 1 },
+  });
+}
+
+// 区間: 0 ターン1開始 / 1 味方Aの行動 / 2 味方Bの行動 / 3 味方Bの行動 / 4 ターン2開始
+const EVENTS: readonly BattleLogEventResponse[] = [
+  event(1, "TURN_STARTED", 1),
+  event(9, "SKILL_USE_STARTED", 1, { skillUseId: "su-1", sourceUnitId: "ally:1" }),
+  applied(
+    10,
+    1,
+    "i1",
+    "EFF_DEBUFF",
+    { skillUseId: "su-1", sourceUnitId: "ally:1" },
+    { consumptionKind: "INCOMING_HIT", consumptionMaxCount: 2 },
+  ),
+  event(20, "SKILL_USE_STARTED", 1, { skillUseId: "su-2", sourceUnitId: "ally:2" }),
+  consumed(21, "su-2", 2),
+  event(31, "SKILL_USE_STARTED", 1, { skillUseId: "su-3", sourceUnitId: "ally:2" }),
+  consumed(32, "su-3", 1),
+  event(33, "EFFECT_EXPIRED", 1, { details: { effectInstanceId: "i1", reason: "CONSUMPTION" } }),
+  applied(
+    40,
+    2,
+    "i2",
+    "EFF_DEBUFF",
+    { sourceUnitId: "ally:1" },
+    { consumptionKind: "INCOMING_HIT", consumptionMaxCount: 2 },
+  ),
+  applied(41, 2, "i3", "EFF_MEMORY", { sourceSide: "ALLY" }),
+];
+
+const SEGMENTS = [
+  { kind: "SYSTEM" as const, turnNumber: 1 },
+  { kind: "ACTION" as const, turnNumber: 1, actionOrderInTurn: 1 },
+  { kind: "ACTION" as const, turnNumber: 1, actionOrderInTurn: 2 },
+  { kind: "ACTION" as const, turnNumber: 1, actionOrderInTurn: 3 },
+  { kind: "SYSTEM" as const, turnNumber: 2 },
+];
+
+function stepsOf(...groups: number[][]) {
+  return groups.map((sequences) => ({
+    events: EVENTS.filter((candidate) => sequences.includes(candidate.sequence as number)),
+  }));
+}
+
+const LOCATE = createSequenceLocator([
+  stepsOf([1]),
+  stepsOf([9], [10]),
+  stepsOf([20], [21]),
+  stepsOf([31], [32], [33]),
+  stepsOf([40, 41]),
+]);
+
+const TRACE = projectEffectTrace(EVENTS);
+
+describe("projectEffectFocusOptions", () => {
+  it("UI-UT-ATR-062: ログに現れた効果定義を付与元のキャラごとにまとめ、メモリー由来は「メモリー（陣営）」、付与元が複数なら「複数の付与元」へ入れる。まとまりは最初の付与の順に並ぶ", () => {
+    const mixed = projectEffectTrace([
+      ...EVENTS,
+      applied(50, 2, "i4", "EFF_MEMORY", { sourceUnitId: "ally:2" }),
+    ]);
+
+    expect(projectEffectFocusOptions(TRACE, ROSTER)).toEqual([
+      { label: "味方A", options: [{ id: "EFF_DEBUFF", label: "EFF_DEBUFF" }] },
+      { label: "メモリー（味方）", options: [{ id: "EFF_MEMORY", label: "EFF_MEMORY" }] },
+    ]);
+    expect(projectEffectFocusOptions(mixed, ROSTER)).toEqual([
+      { label: "味方A", options: [{ id: "EFF_DEBUFF", label: "EFF_DEBUFF" }] },
+      { label: "複数の付与元", options: [{ id: "EFF_MEMORY", label: "EFF_MEMORY" }] },
+    ]);
+  });
+});
+
+describe("projectEffectFocus", () => {
+  it("UI-UT-ATR-063: 注目した効果のインスタンスごとに付与・消費（回数/上限・消費者）・終了（終了の分類）の行が時点と移動先の位置を持ち、他の効果は含まない", () => {
+    const view = projectEffectFocus({
+      trace: TRACE,
+      effectActionDefinitionId: "EFF_DEBUFF",
+      locate: LOCATE,
+      segments: SEGMENTS,
+      roster: ROSTER,
+    });
+
+    expect(view.instances).toEqual([
+      {
+        effectInstanceId: "i1",
+        label: "EFF_DEBUFF",
+        logicalName: "EFF_DEBUFF",
+        holder: "敵C",
+        origin: "味方A",
+        outcome: "CONSUMED",
+        outcomeLabel: "消費された",
+        rows: [
+          {
+            kind: "APPLIED",
+            sequence: 10,
+            when: "T1・行動1",
+            position: { segmentIndex: 1, stepIndex: 1 },
+            text: "付与",
+          },
+          {
+            kind: "CONSUMED",
+            sequence: 21,
+            when: "T1・行動2",
+            position: { segmentIndex: 2, stepIndex: 1 },
+            text: "消費 1/2 · 消費者 味方B",
+          },
+          {
+            kind: "CONSUMED",
+            sequence: 32,
+            when: "T1・行動3",
+            position: { segmentIndex: 3, stepIndex: 1 },
+            text: "消費 2/2 · 消費者 味方B",
+          },
+          {
+            kind: "ENDED",
+            sequence: 33,
+            when: "T1・行動3",
+            position: { segmentIndex: 3, stepIndex: 2 },
+            text: "消費された",
+            reason: "CONSUMPTION",
+          },
+        ],
+      },
+      {
+        effectInstanceId: "i2",
+        label: "EFF_DEBUFF",
+        logicalName: "EFF_DEBUFF",
+        holder: "敵C",
+        origin: "味方A",
+        outcome: "ONGOING",
+        outcomeLabel: "継続中",
+        rows: [
+          {
+            kind: "APPLIED",
+            sequence: 40,
+            when: "T2・システム",
+            position: { segmentIndex: 4, stepIndex: 0 },
+            text: "付与",
+          },
+        ],
+      },
+    ]);
+    expect(view.effectInstanceIds).toEqual(new Set(["i1", "i2"]));
+  });
+
+  it("UI-UT-ATR-064: タイムラインの印が区間ごとに付与・消費・終了の順で重複なく付く。上限の無い消費は回数を出さず、消費者を求められない消費は「-」を出す。注目が無い・ログに無い効果では空になる", () => {
+    const view = projectEffectFocus({
+      trace: TRACE,
+      effectActionDefinitionId: "EFF_DEBUFF",
+      locate: LOCATE,
+      segments: SEGMENTS,
+      roster: ROSTER,
+    });
+    expect(view.marksBySegment).toEqual(
+      new Map([
+        [1, ["APPLIED"]],
+        [2, ["CONSUMED"]],
+        [3, ["CONSUMED", "ENDED"]],
+        [4, ["APPLIED"]],
+      ]),
+    );
+
+    const noLimit = projectEffectFocus({
+      trace: projectEffectTrace([
+        applied(10, 1, "i1", "EFF_DEBUFF", { sourceUnitId: "ally:1" }),
+        consumed(21, "su-unknown", 1),
+      ]),
+      effectActionDefinitionId: "EFF_DEBUFF",
+      locate: LOCATE,
+      segments: SEGMENTS,
+      roster: ROSTER,
+    });
+    expect(noLimit.instances[0]?.rows[1]?.text).toBe("消費 · 消費者 -");
+
+    const missing = projectEffectFocus({
+      trace: TRACE,
+      effectActionDefinitionId: "EFF_NOT_IN_LOG",
+      locate: LOCATE,
+      segments: SEGMENTS,
+      roster: ROSTER,
+    });
+    expect(missing.instances).toEqual([]);
+    expect(missing.marksBySegment.size).toBe(0);
+  });
+});

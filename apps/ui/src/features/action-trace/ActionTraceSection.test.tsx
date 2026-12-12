@@ -354,6 +354,91 @@ describe("ActionTraceSection", () => {
     expect(screen.getByRole("button", { name: "再生" })).toBeInTheDocument();
   });
 
+  it("UI-CT-219: 効果を選ぶと注目の一覧に付与・終了の行が時点つきで出て、その区間のタイムラインの目盛りに印が付き、盤面の注目中の効果の印が強調される。注目なしでは印も行も出ない", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const focus = screen.getByRole("region", { name: "注目" });
+    const timeline = screen.getByRole("navigation", { name: "タイムライン" });
+    const select = within(focus).getByRole("combobox", { name: "注目する効果" });
+    expect(select).toHaveValue("");
+    expect(within(focus).queryAllByRole("button")).toEqual([]);
+    expect(within(timeline).queryByRole("button", { name: /注目/ })).toBeNull();
+
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["注目なし", "EFF_GUARD"]);
+    expect(within(select).getByRole("group", { name: "付与元 敵D" })).toBeInTheDocument();
+    await user.selectOptions(select, "EFF_GUARD");
+
+    expect(within(focus).getByText(/保持 敵C/)).toBeInTheDocument();
+    expect(within(focus).getByText(/付与元 敵D/)).toBeInTheDocument();
+    expect(
+      within(focus)
+        .getAllByRole("button")
+        .map((row) => row.getAttribute("aria-label")),
+    ).toEqual(["T1・行動1 付与", "T1・行動2 失効・解除"]);
+    expect(
+      within(timeline).getByRole("button", { name: /ターン1 【先駆】味方A.*注目: 付与/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(timeline).getByRole("button", { name: /ターン1 敵D.*注目: 終了/ }),
+    ).toBeInTheDocument();
+
+    await goToSegment(user, 2);
+    expect(within(card(/敵C/)).getByLabelText(/EFF_GUARD.*注目中/)).toBeInTheDocument();
+  });
+
+  it("UI-CT-220: 注目の一覧の行を押すと処理単位でその時点へ移り、今いる位置の行だけがaria-currentを持つ", async () => {
+    const user = userEvent.setup();
+    renderSection();
+    const focus = screen.getByRole("region", { name: "注目" });
+    await user.selectOptions(
+      within(focus).getByRole("combobox", { name: "注目する効果" }),
+      "EFF_GUARD",
+    );
+
+    await user.click(within(focus).getByRole("button", { name: "T1・行動2 失効・解除" }));
+    expect(position()).toMatch(/行動 4 \/ 8/);
+    expect(screen.getByRole("button", { name: "処理" })).toHaveAttribute("aria-pressed", "true");
+    const current = within(stepList())
+      .getAllByRole("listitem")
+      .find((row) => row.getAttribute("aria-current") === "step");
+    expect(current?.textContent).toMatch(/EFFECT_REMOVED.*#17/);
+    expect(within(focus).getByRole("button", { name: "T1・行動2 失効・解除" })).toHaveAttribute(
+      "aria-current",
+      "step",
+    );
+    expect(within(focus).getByRole("button", { name: "T1・行動1 付与" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("UI-CT-221: 再実行で応答が変わると注目が解除され、注目する効果のselect上の←→では時点が動かない", async () => {
+    const user = userEvent.setup();
+    const onJump = vi.fn();
+    const { rerender } = renderSection(createActionTraceResponse("battle-1"), onJump);
+    const select = screen.getByRole("combobox", { name: "注目する効果" });
+    await user.selectOptions(select, "EFF_GUARD");
+    fireEvent.keyDown(select, { key: "ArrowRight" });
+    expect(position()).toMatch(/行動 1 \/ 8/);
+
+    rerender(
+      <ActionTraceSection
+        response={createActionTraceResponse("battle-2")}
+        roster={ROSTER}
+        onJumpToTransition={onJump}
+      />,
+    );
+    expect(screen.getByRole("combobox", { name: "注目する効果" })).toHaveValue("");
+    expect(
+      within(screen.getByRole("navigation", { name: "タイムライン" })).queryByRole("button", {
+        name: /注目/,
+      }),
+    ).toBeNull();
+  });
+
   it("UI-CT-202: 区間見出しと処理の一覧がスキルをキャラ正式名-スキル種別番号で表し、論理名をツールチップでだけ読める", async () => {
     const user = userEvent.setup();
     const response = createActionTraceResponse();

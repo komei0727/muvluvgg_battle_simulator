@@ -408,6 +408,8 @@ export const battleActionTraceFixture = {
       sourceUnitId: "enemy:2",
       details: {
         targetUnitId: "enemy:1",
+        effectInstanceId: "eff-guard",
+        effectActionDefinitionId: "EFF_GUARD",
         effectDefinitionId: "EFF_GUARD",
       },
     },
