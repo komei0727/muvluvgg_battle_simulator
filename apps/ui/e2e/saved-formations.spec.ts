@@ -132,8 +132,8 @@ function distinct(values: readonly number[]): readonly number[] {
   return [...new Set(values.map((value) => Math.round(value)))];
 }
 
-// UI-E2E-028: UI-AC-075。一覧のメモリーはユニットと同じ3列×2段で、ユニットと同じ幅に並ぶ。
-test("lays out the memory thumbnails of a saved formation in 3 columns by 2 rows, as wide as the units", async ({
+// UI-E2E-028: UI-AC-075。一覧のメモリーはユニットと同じ3列×2段で、ユニットよりやや小さく並ぶ。
+test("lays out the memory thumbnails of a saved formation in 3 columns by 2 rows, slightly smaller than the units", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -160,7 +160,15 @@ test("lays out the memory thumbnails of a saved formation in 3 columns by 2 rows
   expect(memoryBoxes[0].y).toBeLessThan(memoryBoxes[3].y);
   expect(Math.round(memoryBoxes[0].x)).toBe(Math.round(memoryBoxes[3].x));
 
+  // ユニットと見分けやすいよう、メモリーはユニットよりやや小さく（8割）し、ユニットの縦の中央にそろえる
   const unitBoxes = await thumbnailBoxes(units);
-  expect(Math.abs(memoryBoxes[0].width - unitBoxes[0].width)).toBeLessThanOrEqual(1);
-  expect(Math.abs(memoryBoxes[0].y - unitBoxes[0].y)).toBeLessThanOrEqual(1);
+  const ratio = memoryBoxes[0].width / unitBoxes[0].width;
+  expect(ratio).toBeGreaterThan(0.75);
+  expect(ratio).toBeLessThan(0.85);
+  const unitGroup = (await units.boundingBox())!;
+  const memoryGroup = (await memories.boundingBox())!;
+  expect(memoryGroup.height).toBeLessThan(unitGroup.height);
+  expect(
+    Math.abs(memoryGroup.y + memoryGroup.height / 2 - (unitGroup.y + unitGroup.height / 2)),
+  ).toBeLessThanOrEqual(1);
 });
