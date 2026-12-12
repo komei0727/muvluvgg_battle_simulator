@@ -353,7 +353,7 @@ export function NormalBattleMode({
                 imageMap={unitImageMap}
               />
             </Panel>
-            <Panel step="03" title="戦闘詳細データ" meta="AUDIT TRAIL / RAW RESPONSE">
+            <Panel step="03" title="行動トレース" meta="ACTION TRACE">
               <BattleDetailsSection
                 response={view.displayedSuccess.response}
                 logLevel={view.displayedSuccess.request.options.logLevel}

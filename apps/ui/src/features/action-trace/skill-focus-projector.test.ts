@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createEffectLabeler } from "../../lib/effect-display-label.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 import { buildRosterIndex } from "../details/event-presentation.js";
-import { projectSkillTimeline } from "../skill-timeline/skill-timeline-projector.js";
+import { projectSkillTimeline } from "./skill-timeline-projector.js";
 import { projectSkillFocus, projectSkillFocusOptions } from "./skill-focus-projector.js";
 import { createSequenceLocator } from "./trace-sequence-locator.js";
 

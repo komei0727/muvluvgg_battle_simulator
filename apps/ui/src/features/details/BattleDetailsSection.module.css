@@ -2,7 +2,22 @@
   margin-top: var(--space-4);
 }
 
-/* SUMMARY実行では詳細tabの代わりに案内だけを出す（Issue #464）。 */
+/* 応答そのものはダウンロードでだけ持ち出す。行動トレースの上、パネルの見出しの近くに置く */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.status {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+/* SUMMARY実行では行動トレースの代わりに案内だけを出す（Issue #464）。 */
 .notice {
   margin: 0;
   color: var(--color-text-muted);

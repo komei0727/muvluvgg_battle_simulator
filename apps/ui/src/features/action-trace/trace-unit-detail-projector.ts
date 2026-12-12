@@ -7,10 +7,7 @@ import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-display-label.js";
 import type { BattleLogResponse } from "../../shared/api/api-contract.js";
-import type {
-  CombatStatInstanceContribution,
-  CombatStatTimeline,
-} from "../effect-trace/combat-stat-timeline.js";
+import type { CombatStatInstanceContribution, CombatStatTimeline } from "./combat-stat-timeline.js";
 import type {
   TraceBoardRow,
   TraceBoardSide,

@@ -13,7 +13,7 @@ import type {
   StateTransitionResponse,
 } from "../../shared/api/api-contract.js";
 import { buildRosterIndex } from "../details/event-presentation.js";
-import { buildCombatStatTimeline } from "../effect-trace/combat-stat-timeline.js";
+import { buildCombatStatTimeline } from "./combat-stat-timeline.js";
 import type { TraceStatField, TraceStatView, TraceUnitDetailView } from "./trace-board-view.js";
 import { projectActionSegments } from "./action-segment-projector.js";
 import { projectTraceBoard } from "./trace-board-projector.js";

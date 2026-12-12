@@ -105,7 +105,7 @@ function actorUnitIdOf(events: readonly BattleLogEventResponse[]): string | unde
 /**
  * 区間内で最初に現れる`skillUseId`のうち、そのイベント群にPS・メモリー発動を含まないもの。
  * スキル定義IDは起点typeで分岐せず、そのイベント群で最初に見つかった値を採る
- * （スキル時系列と同じ方針。コスト消費の有無でグループ内の順序が入れ替わり得るため）。
+ * （スキルの発動の投影と同じ方針。コスト消費の有無でグループ内の順序が入れ替わり得るため）。
  */
 function mainSkillOf(events: readonly BattleLogEventResponse[]): SegmentMainSkill | undefined {
   const groups = new Map<string, BattleLogEventResponse[]>();

@@ -51,7 +51,7 @@ function durationText(duration: unknown): string | undefined {
 }
 
 /**
- * 効果の印の名前。表示名の解決器があれば01_UI要求・画面設計.md §8.6「効果の表示名」で表し、
+ * 効果の印の名前。表示名の解決器があれば01_UI要求・画面設計.md §8.10「スキル・効果の表示名」で表し、
  * 定義IDは`logicalName`へ回す。
  */
 function effectChipName(

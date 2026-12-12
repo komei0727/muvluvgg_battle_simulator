@@ -1012,6 +1012,12 @@
         text-align: center;
       }
 
+      .details-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        margin-bottom: 12px;
+      }
+
       .mock-note {
         margin-top: 12px;
         color: #6f879b;
@@ -1260,65 +1266,18 @@
           <div class="panel-header">
             <h2 class="panel-title" id="details-title">
               <span class="step-number">03</span>
-              戦闘詳細データ
+              行動トレース
             </h2>
-            <span class="panel-meta mono">AUDIT TRAIL / RAW RESPONSE</span>
+            <span class="panel-meta mono">ACTION TRACE</span>
           </div>
-          <div class="tab-list" role="tablist" aria-label="戦闘詳細">
-            <button class="tab-button" role="tab" aria-selected="true" data-tab="events">
-              時系列イベント
-            </button>
-            <button class="tab-button" role="tab" aria-selected="false" data-tab="transitions">
-              状態遷移
-            </button>
-            <button class="tab-button" role="tab" aria-selected="false" data-tab="json">
-              レスポンスJSON
+          <div class="details-toolbar">
+            <button class="secondary-button" type="button" id="download-json">
+              JSONをダウンロード
             </button>
           </div>
-          <div class="tab-panel active" id="events" role="tabpanel">
-            <div class="event-list" id="event-list"></div>
-          </div>
-          <div class="tab-panel" id="transitions" role="tabpanel">
-            <table class="transition-table">
-              <thead>
-                <tr>
-                  <th>VERSION</th>
-                  <th>CAUSED BY</th>
-                  <th>TARGET</th>
-                  <th>DELTA</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>0 → 1</td>
-                  <td>#001 BATTLE_STARTED</td>
-                  <td>battle</td>
-                  <td>status: READY → RUNNING</td>
-                </tr>
-                <tr>
-                  <td>8 → 9</td>
-                  <td>#014 DAMAGE_APPLIED</td>
-                  <td>enemy-01</td>
-                  <td>hp: 26,364 → 18,102</td>
-                </tr>
-                <tr>
-                  <td>20 → 21</td>
-                  <td>#032 DAMAGE_APPLIED</td>
-                  <td>enemy-01</td>
-                  <td>hp: 5,190 → 0</td>
-                </tr>
-                <tr>
-                  <td>21 → 22</td>
-                  <td>#033 BATTLE_COMPLETED</td>
-                  <td>battle</td>
-                  <td>status: RUNNING → COMPLETED</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <div class="tab-panel" id="json" role="tabpanel">
-            <pre id="json-output"></pre>
-          </div>
+          <p class="mock-note">
+            行動トレースの画面イメージは action-trace-mock.html を参照（戦闘詳細はタブを持たない）
+          </p>
         </section>
 
         <p class="mock-note">UI DESIGN MOCK / values and results are illustrative</p>
@@ -1729,26 +1688,6 @@
         </table>`;
       }
 
-      const events = [
-        [1, "T01", "BATTLE_STARTED", "戦闘を開始しました。行動順を計算します。"],
-        [6, "T01", "ACTION_STARTED", "ドロテアがアクティブスキルを実行しました。"],
-        [9, "T01", "CRITICAL_CHECK", "会心判定: PREVENTED / rate 20.0%"],
-        [14, "T01", "DAMAGE_APPLIED", "エヴィに 8,262 ダメージ。HP 26,364 → 18,102"],
-        [23, "T03", "DAMAGE_APPLIED", "フィーに 7,104 ダメージ。HP 14,020 → 6,916"],
-        [32, "T05", "DAMAGE_APPLIED", "エヴィに 5,190 ダメージ。HP 5,190 → 0"],
-        [33, "T05", "BATTLE_COMPLETED", "敵陣営が全滅しました。ALLY_WIN"],
-      ];
-
-      function renderEvents() {
-        document.getElementById("event-list").innerHTML = events
-          .map(
-            ([seq, turn, type, message]) => `
-          <div class="event-row"><span class="event-seq">#${String(seq).padStart(3, "0")}</span><span class="event-turn">${turn}</span><span class="event-type">${type}</span><span class="event-message">${message}</span></div>
-        `,
-          )
-          .join("");
-      }
-
       const mockResponse = {
         schemaVersion: 1,
         battleId: "battle-01J-MOCK-8204",
@@ -1792,20 +1731,18 @@
             .scrollIntoView({ behavior: "smooth", block: "start" }),
         );
 
-      document.querySelectorAll(".tab-button").forEach((button) =>
-        button.addEventListener("click", () => {
-          document
-            .querySelectorAll(".tab-button")
-            .forEach((tab) => tab.setAttribute("aria-selected", String(tab === button)));
-          document
-            .querySelectorAll(".tab-panel")
-            .forEach((panel) => panel.classList.toggle("active", panel.id === button.dataset.tab));
-        }),
-      );
+      document.getElementById("download-json").addEventListener("click", () => {
+        const url = URL.createObjectURL(
+          new Blob([JSON.stringify(mockResponse, null, 2)], { type: "application/json" }),
+        );
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `${mockResponse.battleId}.json`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      });
 
       renderAll();
-      renderEvents();
-      document.getElementById("json-output").textContent = JSON.stringify(mockResponse, null, 2);
     </script>
   </body>
 </html>

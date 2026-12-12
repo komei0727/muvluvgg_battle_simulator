@@ -5,6 +5,7 @@ import { catalogFixture } from "./fixtures/catalog.js";
 import { exerciseSuccessFixture } from "./fixtures/exercise-success.js";
 import { totalWarSuccessFixture } from "./fixtures/total-war-success.js";
 import {
+  actionTraceRegion,
   fillMinimalFormation,
   fillTotalWarFormations,
   openBattleMode,
@@ -34,8 +35,7 @@ async function openTraceOfNormalBattle(page: Page): Promise<Locator> {
   await selectDetailedLogLevel(page);
   await page.getByRole("button", { name: "戦闘を開始" }).click();
   await expect(page.getByText("戦闘が完了しました。")).toBeVisible();
-  await page.getByRole("tab", { name: "行動トレース" }).click();
-  const trace = page.getByRole("region", { name: "行動トレース" });
+  const trace = actionTraceRegion(page);
   await expect(trace).toBeVisible();
   return trace;
 }
@@ -142,10 +142,7 @@ test("operates the action trace with the keyboard only, and fits a 390px viewpor
   const trace = await openTraceOfNormalBattle(page);
   const position = trace.getByRole("status", { name: "現在位置" });
 
-  const traceTab = page.getByRole("tab", { name: "行動トレース" });
-  await traceTab.focus();
-  await expect(traceTab).toHaveAttribute("aria-selected", "true");
-  // tabにフォーカスがある間は←→をtablistが使う。領域の中へTabで入ってから操作する
+  // 領域の外にフォーカスがある間はキーを受けない。領域の中へTabで入ってから操作する
   const play = trace.getByRole("button", { name: "再生" });
   await tabUntilFocused(page, play);
 
@@ -170,7 +167,6 @@ test("operates the action trace with the keyboard only, and fits a 390px viewpor
     const root = document.documentElement;
     return root.scrollWidth <= root.clientWidth + 1;
   });
-  // 詳細タブが8つでも1行に収まらない分は折り返し、ページを横に広げない
   expect(hasNoPageHorizontalScroll).toBe(true);
   for (const side of ["敵の配置", "味方の配置"]) {
     const row = trace.getByRole("table", { name: side }).getByRole("row", { name: "前衛" });
@@ -395,8 +391,8 @@ test("opens the unit detail panel by hover and keyboard, and fits a 390px viewpo
   expect(hasNoPageHorizontalScroll).toBe(true);
 });
 
-// UI-AC-066: 戦術演習・総力戦の詳細タブでも末尾に行動トレースが出る。
-test("shows the action trace tab for the tactical exercise and total war details", async ({
+// UI-AC-066: 戦術演習・総力戦の戦闘詳細もタブを持たず、行動トレースがそのまま出る。
+test("shows the action trace without tabs for the tactical exercise and total war details", async ({
   page,
 }) => {
   await mockTacticalExercise(page, { status: 200, body: exerciseSuccessFixture });
@@ -416,18 +412,14 @@ test("shows the action trace tab for the tactical exercise and total war details
   await page.getByRole("button", { name: "エクササイズアルファを選択" }).click();
   await page.getByRole("button", { name: "戦術演習を開始" }).click();
   await expect(page.getByText("戦術演習が完了しました。")).toBeVisible();
-  const exerciseTabs = page.getByRole("tablist", { name: "戦闘詳細" }).getByRole("tab");
-  await expect(exerciseTabs.last()).toHaveText("行動トレース");
-  await exerciseTabs.last().click();
-  await expect(page.getByRole("region", { name: "行動トレース" })).toBeVisible();
+  await expect(actionTraceRegion(page)).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "戦闘詳細" })).toHaveCount(0);
 
   await openTotalWarMode(page);
   await fillTotalWarFormations(page);
   await selectDetailedLogLevel(page);
   await page.getByRole("button", { name: "総力戦を開始" }).click();
   await expect(page.getByRole("table", { name: "戦闘履歴" })).toBeVisible();
-  const totalWarTabs = page.getByRole("tablist", { name: "戦闘詳細" }).getByRole("tab");
-  await expect(totalWarTabs.last()).toHaveText("行動トレース");
-  await totalWarTabs.last().click();
-  await expect(page.getByRole("region", { name: "行動トレース" })).toBeVisible();
+  await expect(actionTraceRegion(page)).toBeVisible();
+  await expect(page.getByRole("tablist", { name: "戦闘詳細" })).toHaveCount(0);
 });

@@ -25,8 +25,16 @@ const uiRequirementsSpecPath = join(
   "01_UI要求・画面設計.md",
 );
 
-// `REF-023`（Issue #352）のCapability廃止で退役し、IDが欠番のまま残っている。
-const RETIRED_UI_AC_IDS: ReadonlySet<string> = new Set(["UI-AC-014"]);
+// 退役したIDは欠番のまま設計書の退役注記に残るため、集計から外す。
+// UI-AC-014はCapability廃止、010/045/046/048/053は戦闘詳細を行動トレース1画面にしたことによる。
+const RETIRED_UI_AC_IDS: ReadonlySet<string> = new Set([
+  "UI-AC-010",
+  "UI-AC-014",
+  "UI-AC-045",
+  "UI-AC-046",
+  "UI-AC-048",
+  "UI-AC-053",
+]);
 
 describe("UI-AC-* traceability report (non-failing)", () => {
   it("UI-TEST-009: reports UI-AC-* acceptance criteria not yet cited by any test", () => {

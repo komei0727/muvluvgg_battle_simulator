@@ -477,7 +477,7 @@ export function TotalWarMode({
                 imageMap={unitImageMap}
               />
             </Panel>
-            <Panel step="03" title="戦闘詳細データ" meta="AUDIT TRAIL / RAW RESPONSE">
+            <Panel step="03" title="行動トレース" meta="ACTION TRACE">
               <BattleDetailsSection
                 response={displayedSuccess.response}
                 logLevel={displayedSuccess.request.options.logLevel}

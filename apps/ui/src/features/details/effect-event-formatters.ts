@@ -133,7 +133,7 @@ function formatHealingTransferred(
 
 // R-EFF-01/05（EFF-001〜002）: 付与。
 //
-// 効果の名前は01_UI要求・画面設計.md §8.6「効果の表示名」で表し、論理名
+// 効果の名前は01_UI要求・画面設計.md §8.10「スキル・効果の表示名」で表し、論理名
 // （`effectActionDefinitionId`）は`logicalNames`へ回す。`kindKey`（R-STA-03の同種
 // グループ鍵）はCatalog宣言由来であり複数の定義が共有し得るため、どの定義から
 // 付与されたのかを表せない。`APPLY_STATUS`由来の状態名は表示名の効果内容が表す。
@@ -142,9 +142,9 @@ function formatHealingTransferred(
 // EVASION・DAMAGE_IMMUNITY等の有利な状態にも設定される。R-STS-01のどちらに当たるかは
 // Domainの`effect-category-classifier.ts`が正本であり、`EffectApplied`のdetailsは
 // その分類（`category`）を持たない。UI側で状態異常の部分集合を持つとDomainの規則が
-// 二重定義になり黙って乖離するため、時系列イベントでは「状態」と中立に表示し、
+// 二重定義になり黙って乖離するため、イベントの要約では「状態」と中立に表示し、
 // severityも中立に保つ。バフ／デバフ／状態異常の分類は`EffectStateResponse.category`を
-// 持つ「ユニット状態」タブ側で表示する。
+// 持つ状態の側（行動トレースの盤面の印）で表示する。
 function formatEffectApplied(
   event: BattleLogEventResponse,
   roster: RosterIndex,

@@ -1,6 +1,5 @@
-// docs/ui-design/01_UI要求・画面設計.md §8.7（`UI-AC-046`）: 任意の`sequence`時点での
-// 実効ステータスを復元する純関数。順位セレクタが「解決時点の実効値」で対象を選ぶため、
-// 開始時ステータスの順位では代用できない（割合バフ1つがギア数十枚分を動かす）。
+// docs/ui-design/01_UI要求・画面設計.md §8.10「ユニットの詳細」: 任意の`sequence`時点での
+// 実効ステータスと、その増減の効果への帰属を復元する純関数（`UI-CMP-047`）。
 //
 // **値の出所は`stateTransitions`であって`COMBAT_STAT_CHANGED`のdetailsではない。**
 // R-NUM-01によりDomainは割合を`1.0 = 100%`で持ち、公開境界の`CombatStatsResponse`だけが
@@ -12,7 +11,7 @@
 // イベント側を折り畳むと桁違いの値になるため、値は差分から取り、イベントは
 // 「その変化がどの効果によるものか」の帰属にだけ使う。
 //
-// 状態全体は復元しない（`delta-flattener.ts`／`StateTransitionTable`の担当）。ここが持つのは
+// 状態全体は復元しない（`entities/battle-state-replay.ts`の担当）。ここが持つのは
 // 必要なステータスの系列だけである。
 import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
 import type { BattleLogEventResponse, BattleLogResponse } from "../../shared/api/api-contract.js";

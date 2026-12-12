@@ -1,11 +1,10 @@
-// docs/ui-design/01_UI要求・画面設計.md §8.6（`UI-AC-045`）/ 04_コンポーネント・状態管理設計.md
+// docs/ui-design/01_UI要求・画面設計.md §8.10「注目」/ 04_コンポーネント・状態管理設計.md
 // `UI-CMP-027`: 効果インスタンス1件の一生（付与 → 消費 → 失効／解除）を、全イベント列から
-// 取り出す純関数。componentはこの投影だけを描画する（`UI-CMP-005`）。
+// 取り出す純関数。行動トレースの注目はこの投影から一覧を作る（`UI-CMP-055`）。
 //
 // この投影は**総称的**である。特定の`effectActionDefinitionId`に対する分岐を一切持たず、
-// ログに現れた全インスタンスを同じ規則で扱う。どれを画面へ出すかは選択層（`focused-effects.ts`
-// と`EffectTraceSection`）が決めるため、Catalogから追跡対象を自動列挙する将来の拡張でも
-// この module は変わらない。
+// ログに現れた全インスタンスを同じ規則で扱う。どれを画面へ出すかは選択（行動トレースの
+// 注目で選んだ効果定義）が決めるため、選び方を変えてもこの module は変わらない。
 //
 // APIの契約は変更していない。`DETAILED`ログが返すイベントのエンベロープと`details`だけを読む。
 import { adoptedMergeGrantOf, type EffectGrantLabelInput } from "../../lib/effect-display-label.js";
@@ -40,7 +39,7 @@ export type EffectTraceOutcome =
   | "PARTIALLY_CONSUMED_EXPIRED"
   | "ENDED";
 
-/** 終了の分類の文言。効果トレースの凡例・明細と、行動トレースの注目の一覧が共有する。 */
+/** 終了の分類の文言。行動トレースの注目の一覧と見出しが共有する。 */
 export const EFFECT_TRACE_OUTCOME_LABELS: Readonly<Record<EffectTraceOutcome, string>> = {
   CONSUMED: "消費された",
   BREAK_REMOVED: "ブレイクで解除",
@@ -92,8 +91,8 @@ export interface EffectTraceInstance {
   /**
    * この付与を行ったスキル解決の起点`sequence`（同じ`skillUseId`を持つ最初のイベント）。
    * `targetBindings`の対象決定は解決の起点で1度だけ行われ、以降のstepは同じbindingを使い回す
-   * ため、順位セレクタの候補比較はこの時点で評価しなければならない。付与時点で比べると、
-   * 同じ解決の前段が起こしたバフを織り込んでしまう。`skillUseId`を持たない付与では
+   * ため、順位セレクタの対象決定を読み解くならこの時点で評価しなければならない。付与時点で
+   * 比べると、同じ解決の前段が起こしたバフを織り込んでしまう。`skillUseId`を持たない付与では
    * 付与自身の`sequence`になる。
    */
   readonly resolutionStartSequence: number;
@@ -173,8 +172,7 @@ function turnNumberOf(event: BattleLogEventResponse): number {
 
 /**
  * `parentSequence`を根へ向かって辿る。親が現在のイベント列に居ない（公開レベルで
- * 間引かれた等）場合はそこで打ち切る —— `event-causality-tree.ts`と同じく、欠番を
- * エラーにしない。同じsequenceを二度訪れないことで、壊れたログでも停止する。
+ * 間引かれた等）場合はそこで打ち切る —— 欠番をエラーにしない。同じsequenceを二度訪れないことで、壊れたログでも停止する。
  */
 function* ancestorsOf(
   event: BattleLogEventResponse,

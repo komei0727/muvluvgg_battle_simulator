@@ -817,7 +817,7 @@ interface RosterEntry {
 3. 未解決なら `displayName = unitDefinitionId` とする。
 4. 最終HP・戦闘状態は`unitSummaries`をbattleUnitIdでindex化して結合する（`finalState`は読まない。`SUMMARY`実行では届かないため）。
 5. `unitSummaries`に存在しないunitは契約不一致とする（§9）。
-6. `finalState`が届いた場合、そこに存在しないunitも契約不一致とする（§9）。詳細タブだけがこの状態を読む。
+6. `finalState`が届いた場合、そこに存在しないunitも契約不一致とする（§9）。行動トレース（`DETAILED`実行時のみ表示）だけがこの状態を読む。
 
 ### 10.1 総力戦の表示用Roster
 
@@ -970,13 +970,13 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 
 ### 12.4 状態の組み立て直し（総力戦）
 
-効果トレースの実効ステータス復元（`combat-stat-timeline.ts`）と候補比較（`candidate-comparison.ts`）は、`initialState`へ`stateTransitions`の差分を順に当てて各時点の状態を組み立てる。総力戦では次を守る（[08\_ドメインイベント.md](../ddd/08_ドメインイベント.md)「`addedUnits`」）。
+行動トレースのステータスの系列（`combat-stat-timeline.ts`）と状態の組み立て直し（`entities/battle-state-replay.ts`）は、`initialState`へ`stateTransitions`の差分を順に当てて各時点の状態を組み立てる。総力戦では次を守る（[08\_ドメインイベント.md](../ddd/08_ドメインイベント.md)「`addedUnits`」）。
 
 1. 1つの状態遷移の中で、`addedUnits`を他のユニット差分より先に適用し、その要素を以後の差分の対象ユニットへ加える。
 2. 加えたユニットの開始状態は`addedUnits`の要素をそのまま使う。Rosterや`unitRoster`から作り直さない（HP・ステータスは要素だけが持つ）。
 3. `addedUnits`を持たない応答（通常戦闘・戦術演習）では何も変わらない。
 
-この規則を守らないと、途中から出撃したユニットに付いた効果・そのユニットを含む候補比較が黙って抜け落ちる。
+この規則を守らないと、途中から出撃したユニットの盤面・付いた効果・ステータスが黙って抜け落ちる。
 
 ### 12.5 行動トレースの投影（[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §8.10）
 
@@ -994,7 +994,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 - 区間（下記）の先頭ごとに完全な状態を1つ保持し、区間の中の版はその区間の先頭の状態から必要な遷移だけを適用して求める。全ての版の完全な状態を保持しない —— 長い戦闘では遷移が数万件に達し、版ごとの複製はメモリを使い切る。
 - 最後まで適用した結果は`finalState`と一致しなければならない。これを全UI fixture（総力戦を含む）で検証する。
 
-既存の`combat-stat-timeline.ts`・`candidate-comparison.ts`の部分的な適用は、この投影へは置き換えない（別の作業とする）。
+`combat-stat-timeline.ts`の部分的な適用は、この投影へは置き換えない（別の作業とする）。
 
 #### 区間
 
@@ -1003,7 +1003,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 - **行動区間**: 同じ`actionId`を持つイベント。`actionId`を持たないイベントでも、`parentSequence`の祖先が行動区間に属するものはその区間に含める。
 - **システム区間**: 上のどちらにも当たらない、連続したイベント。間に行動区間が挟まるか、`turnNumber`が変わる位置で別の区間になる —— 総力戦ではターン1の終了（`TURN_COMPLETED`）とターン2の出撃・開始（`FORMATION_DEPLOYED`・`TURN_STARTED`）が行動区間を挟まずに続き、分けないと区間のターン番号（先頭のイベントのもの）が前のターンになって、ターン単位の移動で次のターンの開始処理へ移れない。
 - **行動者**: `ACTION_STARTED.details.actorUnitId`。無ければ区間で最初の`sourceUnitId`。陣営は行動者の陣営とする。
-- **行動本体のスキル解決**: 区間内で最初に現れる`skillUseId`のうち、そのイベント群に`PASSIVE_ACTIVATED`・`MEMORY_TRIGGERED`を含まないもの（AS・EX・チャージ解放）。スキル定義IDはそのイベント群で最初に見つかった`skillDefinitionId`とする（§8.8のスキル時系列と同じく、起点typeで分岐しない）。
+- **行動本体のスキル解決**: 区間内で最初に現れる`skillUseId`のうち、そのイベント群に`PASSIVE_ACTIVATED`・`MEMORY_TRIGGERED`を含まないもの（AS・EX・チャージ解放）。スキル定義IDはそのイベント群で最初に見つかった`skillDefinitionId`とする（スキルの注目の発動の束ね方と同じく、起点typeで分岐しない）。
 - **システム区間の見出し**: 区間内で最初に見つかった次のtypeから決める。どれも無ければ「システム処理」とする。
 
 | type                                | 見出し                         |
@@ -1051,9 +1051,9 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 - **ヒットの内訳**: ステップ内の`DAMAGE_CALCULATED`の計算項目（§12.1.1と同じ並び・表記）と`DAMAGE_APPLIED`の内訳（`typedShieldAbsorbed`・`untypedShieldAbsorbed`・`subUnitAbsorbed`・`hitPointDamage`・`defeated`）、`CRITICAL_CHECK_RESOLVED`の判定をそのまま読む。UIで再計算・按分しない。payloadが持たない項目は0と断定せず出さない（§12.1と同じ）。
 - **回復量**: `HEAL_APPLIED`の実回復量（`appliedAmount`。§11のHEAL列と同じ値）を使う。
 
-#### 現在の範囲と状態遷移tabへの移動
+#### 現在の範囲
 
-[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §8.10「現在の範囲」の「前」「後」は、それぞれ上の区間・ステップの版である。変化の表から開く状態遷移は、`stateVersionAfter`が範囲の前の版より大きい最初の遷移とする。範囲内に遷移が無ければ移動の操作を出さない。
+[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §8.10「現在の範囲」の「前」「後」は、それぞれ上の区間・ステップの版である。
 
 #### ユニットの詳細
 
@@ -1074,7 +1074,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
   3. `COMBAT_STAT_CHANGED`は`parentSequence`の祖先を遡り、最初に出会う効果の付与・失効・解除のインスタンス`Z`へ帰属させる。ただし遡る途中で`before`が`Z`で`after`を持つ`EFFECTIVE_EFFECT_CHANGED`に出会っていれば、その`after`へ帰属させる（採用中の効果が失効・解除されて次点が繰り上がった場合、残った差分は繰り上がった効果のものである）。次点がいないため`after`を持たない場合（同種の最後の効果の失効・解除）は`Z`のまま帰属させ、`Z`の増加分を相殺する。
   4. 打ち消しあって0になったインスタンスは内訳に出さない。
 
-  上の例では、Bの付与で「Aの+10をBへ移す → +10をBへ」となりB +20・A 0、続けてBが失効すると「Bの+20をAへ移す → −10をAへ」となりA +10になる。さらにAも失効すると、`after`の無い`EFFECTIVE_EFFECT_CHANGED`の後の−10がAへ帰属してA 0になり、内訳から消える。効果トレース・候補比較が使う`contributionsBefore`（定義ID単位）の振る舞いはこの節では変えない。
+  上の例では、Bの付与で「Aの+10をBへ移す → +10をBへ」となりB +20・A 0、続けてBが失効すると「Bの+20をAへ移す → −10をAへ」となりA +10になる。さらにAも失効すると、`after`の無い`EFFECTIVE_EFFECT_CHANGED`の後の−10がAへ帰属してA 0になり、内訳から消える。定義ID単位の`contributionsBefore`の振る舞いはこの節では変えない。
 
 - **ブレイク強化**: `COMBAT_STAT_CHANGED.details.reason`が`BREAK_ENHANCEMENT`（`R-TEX-04`のブレイク強化を契機とする再計算。演習エンドポイントのOpenAPIの列挙だけが持ち、通常戦闘では現れない）の変化は「ブレイク強化」の内訳とする。`combat-stat-timeline`は`parentSequence`の祖先に効果の付与・失効・解除があると効果へ帰属させるため、継続ダメージによるブレイクなどで効果へ誤って帰属しないよう、`reason`が`BREAK_ENHANCEMENT`であることを効果への帰属より優先する。その他の効果に帰属しない変化は「その他」の内訳として出し、黙って捨てない。
 - **演習の識別**: ブレイク数は戦術演習の画面（`TacticalExerciseMode`）が戦闘詳細へ演習であることを渡したときだけ持つ。`exerciseAt(v)`は各項目が最初に現れる差分から初期値を得るため、一度もブレイクしない演習では`breakCount`が無く、スコアの差分も無ければ`exerciseAt(v)`自体が`undefined`になる。応答の中身から演習かどうかを推定せず、演習の画面からの応答では値が無ければ0とする。

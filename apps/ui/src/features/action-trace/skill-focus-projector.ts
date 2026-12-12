@@ -5,7 +5,7 @@ import type {
   SkillActivationKind,
   SkillActivationOutcome,
   SkillTimelineView,
-} from "../skill-timeline/skill-timeline-projector.js";
+} from "./skill-timeline-projector.js";
 import { sideLabelOf } from "./trace-segment-label.js";
 import {
   focusWhenOf,
@@ -16,7 +16,7 @@ import {
 
 // 01_UI要求・画面設計.md §8.10「注目（スキル）」/ 04_コンポーネント・状態管理設計.md `UI-CMP-057`。
 // スキルの発動（AS・PS・EX・チャージの解放）を、行動トレースの一覧の行とタイムラインの印へ写す。
-// 発動の束ね方・発動者・結果はスキル時系列の投影（`projectSkillTimeline`、§8.8）に任せ、
+// 発動の束ね方・発動者・結果はスキルの発動の投影（`projectSkillTimeline`）に任せ、
 // ここは絞り込み・位置・時点・文言を足すだけにする。
 
 export type SkillFocusMarkKind = "ACTIVATED";
@@ -119,7 +119,7 @@ export function projectSkillFocusOptions(input: {
   readonly timeline: SkillTimelineView;
   readonly roster: RosterIndex;
   readonly labeler?: EffectLabeler;
-  /** 絞り込み中のユニット。スキルの選択肢をそのユニットが発動したものへ絞る（§8.8のカスケード）。 */
+  /** 絞り込み中のユニット。スキルの選択肢をそのユニットが発動したものへ絞る（§8.10「注目（スキル）」のカスケード）。 */
   readonly actorUnitId?: string;
 }): SkillFocusOptions {
   const { timeline, roster, actorUnitId } = input;
