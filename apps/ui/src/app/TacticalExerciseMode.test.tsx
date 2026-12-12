@@ -864,6 +864,7 @@ describe("BattleSimulatorPage — 統計可視化パネル (UI-CT-091)", () => {
     // 単一実行の表示（ブレイク履歴・行動トレース）は統計実行では出ない。
     expect(screen.queryByRole("heading", { name: /ブレイク履歴/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "行動トレース" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "行動トレースの再生" })).not.toBeInTheDocument();
   });
 
   // 列に名前を付けられるのは送信時の編成だけである。

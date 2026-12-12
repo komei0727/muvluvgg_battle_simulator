@@ -235,7 +235,7 @@ describe("BattleDetailsSection", () => {
   it("UI-CT-062: SUMMARYで実行した結果は行動トレースの代わりに、詳細ログで実行し直す案内を出す", () => {
     render(<BattleDetailsSection response={response} logLevel="SUMMARY" />);
 
-    expect(screen.queryByRole("region", { name: "行動トレース" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "行動トレースの再生" })).not.toBeInTheDocument();
     expect(
       screen.getByText("詳細ログ（DETAILED）で実行すると行動トレースを閲覧できます。"),
     ).toBeInTheDocument();
