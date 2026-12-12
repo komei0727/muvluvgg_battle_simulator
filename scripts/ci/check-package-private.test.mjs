@@ -213,7 +213,7 @@ test("when GITHUB_TOKEN cannot call the package API, passes if only authenticate
     responses: {
       [packageUrl(API_NAME)]: [403, JSON.stringify({ message: "Resource not accessible" })],
       [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "anon" })],
-      [manifestUrl(API_NAME)]: [401, JSON.stringify({ errors: [{ code: "UNAUTHORIZED" }] })],
+      [manifestUrl(API_NAME)]: [403, JSON.stringify({ errors: [{ code: "DENIED" }] })],
     },
     dockerOkRefs: [`${API_IMAGE}:placeholder`],
   });
@@ -273,14 +273,49 @@ const runFallback = (responses) =>
     dockerOkRefs: [`${API_IMAGE}:placeholder`],
   });
 
-test("when GITHUB_TOKEN cannot call the package API, passes if GHCR refuses an anonymous token", () => {
-  for (const tokenStatus of [401, 403]) {
-    const { status, report, curlCalls } = runFallback({
-      [tokenUrl(API_NAME)]: [tokenStatus, JSON.stringify({ errors: [{ code: "DENIED" }] })],
+test("when GITHUB_TOKEN cannot call the package API, passes if GHCR denies an anonymous token with 403 DENIED", () => {
+  const { status, report, curlCalls } = runFallback({
+    [tokenUrl(API_NAME)]: [403, JSON.stringify({ errors: [{ code: "DENIED" }] })],
+  });
+  assert.equal(status, 0);
+  assert.match(report, new RegExp(`OK \`${API_IMAGE}\`.*HTTP 403`));
+  assert.ok(!curlCalls.some((call) => call.url === manifestUrl(API_NAME)));
+});
+
+// A 401 (or an UNAUTHORIZED code) only says the client failed to
+// authenticate, which cannot be told apart from a bad anonymous token. Only a
+// 403 DENIED proves that access to this package was refused.
+test("when GITHUB_TOKEN cannot call the package API, fails on a 401 or an UNAUTHORIZED code from the anonymous token request", () => {
+  for (const [tokenStatus, code] of [
+    [401, "UNAUTHORIZED"],
+    [401, "DENIED"],
+    [403, "UNAUTHORIZED"],
+  ]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [tokenStatus, JSON.stringify({ errors: [{ code }] })],
     });
-    assert.equal(status, 0, `token HTTP ${tokenStatus}`);
-    assert.match(report, new RegExp(`OK \`${API_IMAGE}\``));
-    assert.ok(!curlCalls.some((call) => call.url === manifestUrl(API_NAME)));
+    assert.notEqual(status, 0, `token HTTP ${tokenStatus} ${code}`);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*HTTP ${tokenStatus}`));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails on a 401 or an UNAUTHORIZED code from the anonymous manifest request", () => {
+  for (const [manifestStatus, code] of [
+    [401, "UNAUTHORIZED"],
+    [401, "DENIED"],
+    [403, "UNAUTHORIZED"],
+    [403, "DENIED,UNAUTHORIZED"],
+  ]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "anon" })],
+      [manifestUrl(API_NAME)]: [
+        manifestStatus,
+        JSON.stringify({ errors: code.split(",").map((c) => ({ code: c })) }),
+      ],
+    });
+    assert.notEqual(status, 0, `manifest HTTP ${manifestStatus} ${code}`);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*HTTP ${manifestStatus}`));
+    assert.match(report, manifestStatus === 401 ? /認証の失敗/ : /UNAUTHORIZED.*認証の失敗/);
   }
 });
 
@@ -349,13 +384,13 @@ test("when GITHUB_TOKEN cannot call the package API, fails if the registry rejec
   }
 });
 
-test("when GITHUB_TOKEN cannot call the package API, fails if a 401/403 does not say why access was refused", () => {
+test("when GITHUB_TOKEN cannot call the package API, fails if a 403 does not say why access was refused", () => {
   for (const [manifestStatus, body] of [
-    [401, "{}"],
+    [403, "{}"],
     [403, "not json"],
-    [401, JSON.stringify({ errors: [] })],
+    [403, JSON.stringify({ errors: [] })],
     [403, JSON.stringify({ errors: [{ code: "TOOMANYREQUESTS" }] })],
-    [401, JSON.stringify({ errors: [{ code: "DENIED" }, { code: "MANIFEST_UNKNOWN" }] })],
+    [403, JSON.stringify({ errors: [{ code: "DENIED" }, { code: "MANIFEST_UNKNOWN" }] })],
   ]) {
     const { status, report } = runFallback({
       [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "anon" })],

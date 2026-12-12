@@ -17,10 +17,10 @@
 #    判定する。匿名の問い合わせだけでは「存在しない」と「Private」を区別できない
 #    ため、認証した取得を必ず組み合わせる。
 #    - `docker login`済みの認証で`<image>:placeholder`のmanifestを取得できる。
-#    - 認証なしでは、GHCRが明示的に拒否する（匿名tokenの発行かmanifestの取得が
-#      401/403で、エラーcodeがDENIED／UNAUTHORIZEDだけ）。レート制限・サーバー
-#      エラー・不正なtoken応答・Bearer tokenの形でないtoken・`invalid_token`・
-#      拒否理由を読めない応答ではNG。
+#    - 認証なしでは、GHCRが対象パッケージへのアクセスを拒否する（匿名tokenの発行か
+#      manifestの取得が403で、エラーcodeがDENIEDだけ）。401・UNAUTHORIZED（認証の
+#      失敗と区別できない）・レート制限・サーバーエラー・不正なtoken応答・Bearer
+#      tokenの形でないtoken・`invalid_token`・拒否理由を読めない応答ではNG。
 #
 # 理由は`$GITHUB_STEP_SUMMARY`と`$PACKAGE_CHECK_REPORT`（あれば）へ書く。
 #
@@ -62,34 +62,44 @@ http_status() {
   esac
 }
 
-# 401/403の応答が、GHCRによるアクセスの拒否だと読み取れるかを確かめる。
-# 拒否理由（registryのエラーcode）が無い・読めない応答や、tokenそのものの不備
-# （`WWW-Authenticate`の`error="invalid_token"`／`"invalid_request"`。
-# RFC 6750 §3.1）を示す応答は、公開範囲の判定に使えない。
+# 401/403の応答が、この対象パッケージへのアクセスの拒否だと読み取れるかを
+# 確かめる。拒否とみなすのは、403で、registryのエラーcodeが1つ以上あり、すべて
+# `DENIED`のときだけ。
+# - 401と`UNAUTHORIZED`は、クライアントの認証に失敗したことしか示さない
+#   （Registry API仕様「Errors」）。匿名tokenの不備と区別できないので使わない。
+# - `WWW-Authenticate`が`error="invalid_token"`／`"invalid_request"`を示す応答は、
+#   tokenそのものの不備（RFC 6750 §3.1）なので使わない。
+# - 拒否理由（エラーcode）が無い・読めない・他のcodeが混じる応答も使わない。
 # 結果は理由の文字列をstdoutへ出し、拒否と読み取れたときだけ0で終わる。
 explicit_denial() {
   local code="$1" headers="$2" body="$3"
-  case "$code" in
-    401 | 403) ;;
-    *)
-      echo "HTTP ${code}"
-      return 1
-      ;;
-  esac
   local challenge
   challenge=$(grep -i '^www-authenticate:' "$headers" 2> /dev/null || true)
   if [[ "$challenge" =~ error=\"?(invalid_token|invalid_request) ]]; then
     echo "HTTP ${code}、${BASH_REMATCH[1]}"
     return 1
   fi
-  # エラーcodeが1つ以上あり、すべてアクセス拒否（DENIED／UNAUTHORIZED）であること。
+  case "$code" in
+    403) ;;
+    401)
+      echo "HTTP 401、認証の失敗と区別できない"
+      return 1
+      ;;
+    *)
+      echo "HTTP ${code}"
+      return 1
+      ;;
+  esac
+  if jq -e 'any(.errors[]?; .code == "UNAUTHORIZED")' "$body" > /dev/null 2>&1; then
+    echo "HTTP ${code}、UNAUTHORIZEDは認証の失敗と区別できない"
+    return 1
+  fi
   if ! jq -e '(.errors | type == "array" and length > 0)
-      and all(.errors[]; (.code | type == "string") and (.code == "DENIED" or .code == "UNAUTHORIZED"))' \
-    "$body" > /dev/null 2>&1; then
+      and all(.errors[]; .code == "DENIED")' "$body" > /dev/null 2>&1; then
     echo "HTTP ${code}、拒否理由を確認できない"
     return 1
   fi
-  echo "HTTP ${code}"
+  echo "HTTP ${code} DENIED"
 }
 
 # 認証あり・なしのmanifest取得で判定する（APIを呼べないときの代替）。
