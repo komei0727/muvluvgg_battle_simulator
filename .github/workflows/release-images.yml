@@ -64,15 +64,15 @@ jobs:
           committed_at=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d%H%M%S HEAD)
           echo "sortable=${committed_at}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
-      # The source label links each package to this repository so it
-      # inherits the repository's Actions access.
+      # No org.opencontainers.image.source label: it links the package to this
+      # public repository, and a package first created that way is Public.
+      # Write access comes from each package's Manage Actions access instead.
       - name: Build API image (linux/amd64)
         id: build-api
         env:
           SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
         run: |
           docker build --platform linux/amd64 \
-            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             -t "${API_IMAGE}:${SORTABLE_TAG}" -t "${API_IMAGE}:${GITHUB_SHA}" .
 
@@ -83,7 +83,6 @@ jobs:
         run: |
           docker build --platform linux/amd64 -f apps/ui/Dockerfile \
             --build-arg "VITE_BUILD_REVISION=${GITHUB_SHA}" \
-            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             -t "${UI_IMAGE}:${SORTABLE_TAG}" -t "${UI_IMAGE}:${GITHUB_SHA}" .
 
@@ -104,6 +103,18 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Pushing to a package that does not exist yet would create it Public
+      # (11_インフラストラクチャ設計.md「Container契約」). Push only when BOTH
+      # packages already exist and are confirmed Private, so neither image is
+      # pushed when either check fails.
+      - name: Check packages are private
+        id: check-private
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PACKAGE_CHECK_REPORT="${RUNNER_TEMP}/package-check.md" \
+            bash scripts/ci/check-package-private.sh "$API_IMAGE" "$UI_IMAGE"
 
       - name: Push API image
         id: push-api
@@ -177,9 +188,15 @@ jobs:
             echo "| build UI | ${{ steps.build-ui.outcome }} |"
             echo "| smoke-test API | ${{ steps.smoke-api.outcome }} |"
             echo "| smoke-test UI | ${{ steps.smoke-ui.outcome }} |"
+            echo "| check packages private | ${{ steps.check-private.outcome }} |"
             echo "| push API | ${{ steps.push-api.outcome }} |"
             echo "| push UI | ${{ steps.push-ui.outcome }} |"
             echo
+            if [ -s "${RUNNER_TEMP}/package-check.md" ]; then
+              echo "Package visibility check (nothing is pushed unless both are OK):"
+              cat "${RUNNER_TEMP}/package-check.md"
+              echo
+            fi
             echo "- API: both tags pushed: ${API_DIGEST:-no}"
             echo "- UI: both tags pushed: ${UI_DIGEST:-no}"
             echo
