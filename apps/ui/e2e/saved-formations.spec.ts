@@ -119,3 +119,48 @@ test("keeps the dialog usable on a 390px viewport without horizontal page scroll
   await expect(dialog).toHaveCount(0);
   await expect(ally.getByRole("button", { name: /前衛1: アライアルファを変更/ })).toBeVisible();
 });
+
+async function thumbnailBoxes(group: Locator) {
+  const boxes = [];
+  for (const thumbnail of await group.locator(":scope > *").all()) {
+    boxes.push((await thumbnail.boundingBox())!);
+  }
+  return boxes;
+}
+
+function distinct(values: readonly number[]): readonly number[] {
+  return [...new Set(values.map((value) => Math.round(value)))];
+}
+
+// UI-E2E-028: UI-AC-075。一覧のメモリーはユニットと同じ3列×2段で、ユニットと同じ幅に並ぶ。
+test("lays out the memory thumbnails of a saved formation in 3 columns by 2 rows, as wide as the units", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./");
+  await openBattleMode(page);
+  const ally = allySection(page);
+  await ally.getByRole("button", { name: "メモリー1を追加" }).click();
+  await page.getByRole("button", { name: "記憶アルファを選択" }).click();
+
+  await ally.getByRole("button", { name: "保存／呼び出し" }).click();
+  const dialog = page.getByRole("dialog", { name: "味方の編成を保存・呼び出し" });
+  await dialog.getByRole("textbox", { name: "保存する名前" }).fill("並びの確認");
+  await dialog.getByRole("button", { name: "保存" }).click();
+  const row = dialog.getByRole("listitem", { name: "並びの確認" });
+  const units = row.getByRole("group", { name: "ユニット配置" });
+  const memories = row.getByRole("group", { name: "メモリー" });
+  await expect(memories.locator(":scope > *")).toHaveCount(6);
+
+  const memoryBoxes = await thumbnailBoxes(memories);
+  expect(memoryBoxes).toHaveLength(6);
+  expect(distinct(memoryBoxes.map((box) => box.x))).toHaveLength(3);
+  expect(distinct(memoryBoxes.map((box) => box.y))).toHaveLength(2);
+  // メモリー枠1〜3が上段、4〜6が下段
+  expect(memoryBoxes[0].y).toBeLessThan(memoryBoxes[3].y);
+  expect(Math.round(memoryBoxes[0].x)).toBe(Math.round(memoryBoxes[3].x));
+
+  const unitBoxes = await thumbnailBoxes(units);
+  expect(Math.abs(memoryBoxes[0].width - unitBoxes[0].width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(memoryBoxes[0].y - unitBoxes[0].y)).toBeLessThanOrEqual(1);
+});

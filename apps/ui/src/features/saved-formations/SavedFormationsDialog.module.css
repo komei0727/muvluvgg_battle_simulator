@@ -105,9 +105,10 @@
   gap: 8px;
 }
 
+/* ユニットもメモリーも3列×2段にし、左右を同じ幅でそろえる */
 .thumbnails {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 10px;
   min-width: 0;
@@ -122,7 +123,7 @@
 
 .memoryGrid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   align-content: start;
   gap: 4px;
   min-width: 0;
@@ -177,12 +178,5 @@
 
   .renameForm > :first-child {
     grid-column: 1 / -1;
-  }
-}
-
-/* 編成エディタのメモリー枠と同じく、狭幅では3列×2段にする。 */
-@media (max-width: 480px) {
-  .memoryGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
