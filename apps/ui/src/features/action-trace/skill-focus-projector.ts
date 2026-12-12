@@ -21,11 +21,21 @@ import {
 
 export type SkillFocusMarkKind = "ACTIVATED";
 
+/** 同じ側の中はどれかに一致（OR）、ユニットとスキルの間はAND。 */
 export interface SkillFocusFilter {
-  /** 未指定は「全員」。 */
-  readonly actorUnitId?: string;
-  /** 未指定は「全部」。 */
-  readonly skillDefinitionId?: string;
+  /** 空は「全員」。 */
+  readonly actorUnitIds: readonly string[];
+  /** 空は「全部」。 */
+  readonly skillDefinitionIds: readonly string[];
+}
+
+export const NO_SKILL_FOCUS_FILTER: SkillFocusFilter = {
+  actorUnitIds: [],
+  skillDefinitionIds: [],
+};
+
+export function isSkillFocusFiltered(filter: SkillFocusFilter): boolean {
+  return filter.actorUnitIds.length > 0 || filter.skillDefinitionIds.length > 0;
 }
 
 export interface SkillFocusRow {
@@ -102,10 +112,33 @@ const ACTIVATED_MARKS: readonly SkillFocusMarkKind[] = ["ACTIVATED"];
 
 function matches(instance: SkillActivationInstance, filter: SkillFocusFilter): boolean {
   return (
-    (filter.actorUnitId === undefined || instance.actorUnitId === filter.actorUnitId) &&
-    (filter.skillDefinitionId === undefined ||
-      instance.skillDefinitionId === filter.skillDefinitionId)
+    (filter.actorUnitIds.length === 0 || filter.actorUnitIds.includes(instance.actorUnitId)) &&
+    (filter.skillDefinitionIds.length === 0 ||
+      filter.skillDefinitionIds.includes(instance.skillDefinitionId))
   );
+}
+
+/**
+ * ユニットの選択を変えた後、選んだユニットの誰も発動していないスキルだけを選択から外す
+ * （§8.10「注目（スキル）」のカスケード）。選択肢から消えたスキルが選ばれたまま残ると、
+ * 外せないまま一覧を空にし続けるため。
+ */
+export function reconcileSkillFocusFilter(
+  timeline: SkillTimelineView,
+  filter: SkillFocusFilter,
+): SkillFocusFilter {
+  if (filter.actorUnitIds.length === 0) {
+    return filter;
+  }
+  const activated = new Set(
+    timeline.instances
+      .filter((instance) => filter.actorUnitIds.includes(instance.actorUnitId))
+      .map((instance) => instance.skillDefinitionId),
+  );
+  return {
+    actorUnitIds: filter.actorUnitIds,
+    skillDefinitionIds: filter.skillDefinitionIds.filter((id) => activated.has(id)),
+  };
 }
 
 /** Rosterの順（味方→敵）。Rosterに居ない発動者は初出順で後ろへ付ける。 */
@@ -119,10 +152,11 @@ export function projectSkillFocusOptions(input: {
   readonly timeline: SkillTimelineView;
   readonly roster: RosterIndex;
   readonly labeler?: EffectLabeler;
-  /** 絞り込み中のユニット。スキルの選択肢をそのユニットが発動したものへ絞る（§8.10「注目（スキル）」のカスケード）。 */
-  readonly actorUnitId?: string;
+  /** 絞り込み中のユニット。スキルの選択肢をそのどれかが発動したものへ絞る（§8.10「注目（スキル）」のカスケード）。空なら絞らない。 */
+  readonly actorUnitIds?: readonly string[];
 }): SkillFocusOptions {
-  const { timeline, roster, actorUnitId } = input;
+  const { timeline, roster } = input;
+  const actorUnitIds = input.actorUnitIds ?? [];
   const labeler = labelerFor(roster, input.labeler);
   const actorOrder = orderedActorUnitIds(timeline, roster);
   const units = actorOrder.map((id) => ({
@@ -132,7 +166,7 @@ export function projectSkillFocusOptions(input: {
 
   const actorsBySkill = new Map<string, string[]>();
   for (const instance of timeline.instances) {
-    if (actorUnitId !== undefined && instance.actorUnitId !== actorUnitId) {
+    if (actorUnitIds.length > 0 && !actorUnitIds.includes(instance.actorUnitId)) {
       continue;
     }
     const actors = actorsBySkill.get(instance.skillDefinitionId) ?? [];
@@ -172,7 +206,7 @@ function depthOf(
 export function projectSkillFocus(input: SkillFocusInput): SkillFocusView {
   const { timeline, filter, locate, segments, stepsBySegment, roster } = input;
   const labeler = labelerFor(roster, input.labeler);
-  const filtered = filter.actorUnitId !== undefined || filter.skillDefinitionId !== undefined;
+  const filtered = isSkillFocusFiltered(filter);
   const marks = new Map<number, readonly SkillFocusMarkKind[]>();
 
   const rows = timeline.instances

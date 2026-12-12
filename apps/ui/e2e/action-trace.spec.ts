@@ -123,7 +123,7 @@ test("switches the focus card to skills, narrows to one unit and jumps to its ac
   await expect(activations.getByRole("button")).toHaveCount(4);
   await expect(timeline.getByRole("button", { name: /注目/ })).toHaveCount(0);
 
-  await focus.getByRole("combobox", { name: "ユニット" }).selectOption("enemy:2");
+  await focus.getByRole("checkbox", { name: "敵 エネミーアルファ" }).check();
   await expect(activations.getByRole("button")).toHaveCount(2);
   await expect(timeline.getByRole("button", { name: /注目: 発動/ })).toHaveCount(2);
 

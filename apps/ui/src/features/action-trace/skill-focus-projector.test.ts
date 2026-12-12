@@ -3,7 +3,13 @@ import { createEffectLabeler } from "../../lib/effect-display-label.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 import { buildRosterIndex } from "../details/event-presentation.js";
 import { projectSkillTimeline } from "./skill-timeline-projector.js";
-import { projectSkillFocus, projectSkillFocusOptions } from "./skill-focus-projector.js";
+import {
+  NO_SKILL_FOCUS_FILTER,
+  projectSkillFocus,
+  projectSkillFocusOptions,
+  reconcileSkillFocusFilter,
+  type SkillFocusFilter,
+} from "./skill-focus-projector.js";
 import { createSequenceLocator } from "./trace-sequence-locator.js";
 
 const ROSTER = buildRosterIndex([
@@ -95,7 +101,14 @@ const LABELER = createEffectLabeler(
   EVENTS,
 );
 
-function focus(filter: { actorUnitId?: string; skillDefinitionId?: string } = {}) {
+function filterOf(
+  actorUnitIds: readonly string[] = [],
+  skillDefinitionIds: readonly string[] = [],
+): SkillFocusFilter {
+  return { actorUnitIds, skillDefinitionIds };
+}
+
+function focus(filter: SkillFocusFilter = NO_SKILL_FOCUS_FILTER) {
   return projectSkillFocus({
     timeline: projectSkillTimeline(EVENTS),
     filter,
@@ -140,20 +153,33 @@ describe("projectSkillFocus", () => {
   it("UI-UT-ATR-070: タイムラインの印は絞り込んでいるときだけ付き、ユニットとスキルの条件はANDで効く", () => {
     expect(focus().marksBySegment.size).toBe(0);
 
-    const byUnit = focus({ actorUnitId: "ally:2" });
+    const byUnit = focus(filterOf(["ally:2"]));
     expect(byUnit.rows.map((row) => row.label)).toEqual(["味方B-PS1", "味方B-EX"]);
     expect([...byUnit.marksBySegment]).toEqual([
       [1, ["ACTIVATED"]],
       [2, ["ACTIVATED"]],
     ]);
 
-    const bySkill = focus({ skillDefinitionId: "SKL_A_AS2" });
+    const bySkill = focus(filterOf([], ["SKL_A_AS2"]));
     expect(bySkill.rows.map((row) => row.label)).toEqual(["味方A-AS2"]);
     expect([...bySkill.marksBySegment]).toEqual([[3, ["ACTIVATED"]]]);
 
-    const both = focus({ actorUnitId: "ally:2", skillDefinitionId: "SKL_A_AS2" });
+    const both = focus(filterOf(["ally:2"], ["SKL_A_AS2"]));
     expect(both.rows).toEqual([]);
     expect(both.marksBySegment.size).toBe(0);
+  });
+
+  it("UI-UT-ATR-073: 同じ側で複数選ぶとどれかに一致する発動が並び、ユニットとスキルの間はANDで効く", () => {
+    const units = focus(filterOf(["ally:2", "enemy:1"]));
+    expect(units.rows.map((row) => row.label)).toEqual(["敵C-PS1", "味方B-PS1", "味方B-EX"]);
+    expect([...units.marksBySegment.keys()]).toEqual([0, 1, 2]);
+
+    const skills = focus(filterOf([], ["SKL_A_AS1", "SKL_C_PS1"]));
+    expect(skills.rows.map((row) => row.label)).toEqual(["敵C-PS1", "味方A-AS1"]);
+
+    const both = focus(filterOf(["ally:1", "ally:2"], ["SKL_A_AS2", "SKL_B_PS1", "SKL_C_PS1"]));
+    expect(both.rows.map((row) => row.label)).toEqual(["味方B-PS1", "味方A-AS2"]);
+    expect([...both.marksBySegment.keys()]).toEqual([1, 3]);
   });
 
   it("UI-UT-ATR-071: 解決器が無ければスキル種別番号の位置に論理名を出し、種別が読めない発動は種別を持たない", () => {
@@ -167,7 +193,7 @@ describe("projectSkillFocus", () => {
     const steps = [[{ events, skillUseId: "su-x", interruptDepth: 0 }]];
     const view = projectSkillFocus({
       timeline: projectSkillTimeline(events),
-      filter: {},
+      filter: NO_SKILL_FOCUS_FILTER,
       locate: createSequenceLocator(steps),
       segments: [{ kind: "ACTION", turnNumber: 1, actionOrderInTurn: 1 }],
       stepsBySegment: steps,
@@ -201,9 +227,52 @@ describe("projectSkillFocusOptions", () => {
       timeline,
       roster: ROSTER,
       labeler: LABELER,
-      actorUnitId: "ally:2",
+      actorUnitIds: ["ally:2"],
     });
     expect(narrowed.units).toEqual(all.units);
     expect(narrowed.skills.map((skill) => skill.id)).toEqual(["SKL_B_EX", "SKL_B_PS1"]);
+  });
+
+  it("UI-UT-ATR-074: ユニットを複数選ぶと、そのどれかが発動したスキルを発動者のユニットの順に出す。選ばなければ全スキルを出す", () => {
+    const timeline = projectSkillTimeline(EVENTS);
+
+    const narrowed = projectSkillFocusOptions({
+      timeline,
+      roster: ROSTER,
+      labeler: LABELER,
+      actorUnitIds: ["enemy:1", "ally:2"],
+    });
+    expect(narrowed.skills.map((skill) => skill.id)).toEqual([
+      "SKL_B_EX",
+      "SKL_B_PS1",
+      "SKL_C_PS1",
+    ]);
+
+    const none = projectSkillFocusOptions({
+      timeline,
+      roster: ROSTER,
+      labeler: LABELER,
+      actorUnitIds: [],
+    });
+    expect(none.skills).toHaveLength(5);
+  });
+});
+
+describe("reconcileSkillFocusFilter", () => {
+  it("UI-UT-ATR-075: 選んだユニットの誰も発動していないスキルだけを選択から外し、他の選択は残す。ユニットを選んでいなければスキルを外さない", () => {
+    const timeline = projectSkillTimeline(EVENTS);
+
+    expect(
+      reconcileSkillFocusFilter(timeline, filterOf(["ally:2"], ["SKL_A_AS1", "SKL_B_EX"])),
+    ).toEqual(filterOf(["ally:2"], ["SKL_B_EX"]));
+    expect(
+      reconcileSkillFocusFilter(
+        timeline,
+        filterOf(["ally:1", "enemy:1"], ["SKL_A_AS1", "SKL_B_EX", "SKL_C_PS1"]),
+      ),
+    ).toEqual(filterOf(["ally:1", "enemy:1"], ["SKL_A_AS1", "SKL_C_PS1"]));
+    expect(reconcileSkillFocusFilter(timeline, filterOf([], ["SKL_A_AS1", "SKL_B_EX"]))).toEqual(
+      filterOf([], ["SKL_A_AS1", "SKL_B_EX"]),
+    );
   });
 });
