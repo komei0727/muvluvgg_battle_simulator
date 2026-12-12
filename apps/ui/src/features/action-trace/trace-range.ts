@@ -1,5 +1,5 @@
 // docs/ui-design/01_UI要求・画面設計.md §8.10「現在の範囲」/ 03_API・データ連携設計.md §12.5
-// 「現在の範囲と状態遷移tabへの移動」。
+// 「現在の範囲」。
 //
 // 盤面の差分表示・処理の一覧・変化の表が比べる「範囲の前」「範囲の後」の版と、範囲に入る
 // 処理ステップを位置から選ぶ純関数。処理単位は直前のステップの後（先頭なら区間の前）から
@@ -55,28 +55,4 @@ export function selectTraceRange(
     steps: [current],
     stepMode: true,
   };
-}
-
-interface VersionedTransition {
-  readonly stateVersionAfter?: unknown;
-}
-
-/**
- * 変化の表から「状態遷移」tabで開く遷移の位置。`stateVersionAfter`が範囲の前の版より大きい
- * 最初の遷移とし、それが範囲の後の版を超える（範囲内に遷移が無い）なら`undefined`を返す。
- */
-export function selectFirstTransitionInRange(
-  transitions: readonly VersionedTransition[],
-  range: TraceVersionRange,
-): number | undefined {
-  const position = transitions.findIndex(
-    (transition) =>
-      typeof transition.stateVersionAfter === "number" &&
-      transition.stateVersionAfter > range.beforeVersion,
-  );
-  if (position < 0) {
-    return undefined;
-  }
-  const version = transitions[position]?.stateVersionAfter;
-  return typeof version === "number" && version <= range.afterVersion ? position : undefined;
 }

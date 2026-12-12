@@ -3,10 +3,10 @@ import { createBattleStateReplay } from "../../entities/battle-state-replay.js";
 import type { BattleLogResponse, BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-display-label.js";
-import { buildCombatStatTimeline } from "../effect-trace/combat-stat-timeline.js";
-import { projectEffectTrace } from "../effect-trace/effect-trace-projector.js";
+import { buildCombatStatTimeline } from "./combat-stat-timeline.js";
+import { projectEffectTrace } from "./effect-trace-projector.js";
 import { projectActionSegments } from "./action-segment-projector.js";
-import { projectSkillTimeline } from "../skill-timeline/skill-timeline-projector.js";
+import { projectSkillTimeline } from "./skill-timeline-projector.js";
 import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
 import {
   projectSkillFocus,
@@ -26,7 +26,7 @@ import {
   type TraceIndex,
 } from "./trace-cursor-reducer.js";
 import { createSequenceLocator, type TraceStepPosition } from "./trace-sequence-locator.js";
-import { selectFirstTransitionInRange, selectTraceRange } from "./trace-range.js";
+import { selectTraceRange } from "./trace-range.js";
 import { segmentLabelOf } from "./trace-segment-label.js";
 import { projectTraceSteps } from "./trace-step-projector.js";
 import { TraceEffectFocus } from "./TraceEffectFocus.js";
@@ -46,7 +46,7 @@ import styles from "./ActionTraceSection.module.css";
 export interface ActionTraceSectionProps {
   readonly response: BattleLogResponse;
   readonly roster: RosterIndex;
-  /** スキル・効果の表示名の解決器（01_UI要求・画面設計.md §8.1「スキル・効果の表示名」）。 */
+  /** スキル・効果の表示名の解決器（01_UI要求・画面設計.md §8.10「スキル・効果の表示名」）。 */
   readonly labeler?: EffectLabeler;
   /** Catalog効果要約。ユニットの詳細で最大HPを固定する効果を見分ける（03 §12.5「内訳不明」）。 */
   readonly effects?: readonly EffectLabelEffectSummary[];
@@ -55,7 +55,6 @@ export interface ActionTraceSectionProps {
    * （03 §12.5「演習の識別」）。
    */
   readonly exercise?: boolean;
-  readonly onJumpToTransition: (index: number) => void;
 }
 
 // 絞り込みなし。描画ごとに新しい空の絞り込みを作ると、スキルの注目の投影を毎回作り直すため共有する
@@ -101,11 +100,11 @@ function useTraceProjection(
         containsDefeat: segment.containsDefeat,
       };
     });
-    // 注目（§8.10「注目」）: 効果の一生は効果トレースと同じ投影から作り、時点は構成イベントで引く
+    // 注目（§8.10「注目」）: 効果の一生はログ全体の投影から作り、時点は構成イベントで引く
     const effectTrace = projectEffectTrace(response.events);
     const locate = createSequenceLocator(stepsBySegment);
     const effectOptions = projectEffectFocusOptions(effectTrace, roster, labeler);
-    // スキルの発動の束ね方・結果はスキル時系列と同じ投影から作る（§8.10「注目（スキル）」）
+    // スキルの発動の束ね方・結果はスキルの発動の投影から作る（§8.10「注目（スキル）」）
     const skillTimeline = projectSkillTimeline(response.events);
     return {
       segments,
@@ -128,7 +127,6 @@ export function ActionTraceSection({
   labeler,
   effects,
   exercise = false,
-  onJumpToTransition,
 }: ActionTraceSectionProps) {
   const projection = useTraceProjection(response, roster, labeler, effects, exercise);
   const { segments, stepsBySegment, replay, detailSource, index, ticks } = projection;
@@ -242,7 +240,6 @@ export function ActionTraceSection({
     ...(focusedEffectId !== undefined ? { focusedEffectDefinitionId: focusedEffectId } : {}),
   });
   const changes = projectTraceChanges(before, after, roster, labeler);
-  const transitionIndex = selectFirstTransitionInRange(response.stateTransitions, range);
   const currentStep = segmentSteps[cursor.stepIndex];
   const position: TracePositionView = {
     turnNumber: segment.turnNumber,
@@ -286,7 +283,7 @@ export function ActionTraceSection({
     (!range.stepMode || position.stepIndex === cursor.stepIndex);
 
   return (
-    // キー操作は領域の中のフォーカスだけで受ける（詳細タブのtablistは←→でtabを切り替えるため）
+    // キー操作は領域の中のフォーカスだけで受ける（ページ全体の←→やスクロールを奪わないため）
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section className={styles.section} aria-label="行動トレース" onKeyDown={onKeyDown}>
       <TraceControls cursor={cursor} dispatch={dispatch} position={position}>
@@ -396,12 +393,7 @@ export function ActionTraceSection({
                 dispatch({ type: "jumped", segmentIndex: cursor.segmentIndex, stepIndex });
               }}
             />
-            <TraceChangeTable
-              rows={changes}
-              stepMode={range.stepMode}
-              {...(transitionIndex !== undefined ? { transitionIndex } : {})}
-              onJumpToTransition={onJumpToTransition}
-            />
+            <TraceChangeTable rows={changes} stepMode={range.stepMode} />
           </section>
         </div>
       </div>

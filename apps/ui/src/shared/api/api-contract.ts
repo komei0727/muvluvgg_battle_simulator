@@ -199,7 +199,7 @@ export interface BattleLogResponse {
   /**
    * サーバーが`SUMMARY`実行で省略しうるため任意にする(ログ方針刷新3/3)。表示に
    * 必要な最終HP・戦闘状態は`unitSummaries`が運ぶので、不在でもサマリー表示は
-   * 成立する。`finalState`を読むのは詳細タブ（`DETAILED`実行時のみ表示）だけ。
+   * 成立する。`finalState`を読むのは行動トレース（`DETAILED`実行時のみ表示）だけ。
    */
   readonly finalState?: BattleStateResponse;
   readonly unitSummaries: readonly UnitBattleSummaryResponse[];

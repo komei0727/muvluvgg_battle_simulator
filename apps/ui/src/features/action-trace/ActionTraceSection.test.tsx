@@ -10,15 +10,8 @@ import { createEffectLabeler } from "../../lib/effect-display-label.js";
 
 const ROSTER = buildRosterIndex(TRACE_ROSTER);
 
-function renderSection(response = createActionTraceResponse(), onJumpToTransition = vi.fn()) {
-  const view = render(
-    <ActionTraceSection
-      response={response}
-      roster={ROSTER}
-      onJumpToTransition={onJumpToTransition}
-    />,
-  );
-  return { ...view, onJumpToTransition };
+function renderSection(response = createActionTraceResponse()) {
+  return render(<ActionTraceSection response={response} roster={ROSTER} />);
 }
 
 function position(): string {
@@ -312,9 +305,9 @@ describe("ActionTraceSection", () => {
     ).not.toMatch(/dim/);
   });
 
-  it("UI-CT-185: 変化の表に範囲内で変化したユニットだけが出て、「状態遷移で開く」で範囲の最初の状態遷移へ移る", async () => {
+  it("UI-CT-185: 変化の表に範囲内で変化したユニットだけが出て、変化が無い範囲ではその旨を出す", async () => {
     const user = userEvent.setup();
-    const { onJumpToTransition } = renderSection();
+    renderSection();
     await goToSegment(user, 2);
 
     const table = screen.getByRole("table", { name: "変化の表" });
@@ -328,33 +321,20 @@ describe("ActionTraceSection", () => {
     expect(within(rows[1]!).getByText(/シールド 300 → 0/)).toBeInTheDocument();
     expect(within(rows[1]!).getByText(/\+EFF_GUARD/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "状態遷移で開く" }));
-    // 区間2の前の版は2。それより後の最初の遷移はAP消費（版4、配列の0番目）
-    expect(onJumpToTransition).toHaveBeenCalledWith(0);
-
     await user.click(screen.getByRole("button", { name: "先頭へ" }));
     expect(screen.queryByRole("table", { name: "変化の表" })).toBeNull();
     expect(screen.getByText("この範囲では状態が変化しません。")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "状態遷移で開く" })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
   });
 
   it("UI-CT-187: 再実行で応答が変わると、位置が先頭・再生が停止に戻る", async () => {
     const user = userEvent.setup();
-    const onJump = vi.fn();
-    const { rerender } = renderSection(createActionTraceResponse("battle-1"), onJump);
+    const { rerender } = renderSection(createActionTraceResponse("battle-1"));
     await goToSegment(user, 3);
     await user.click(screen.getByRole("button", { name: "再生" }));
     expect(position()).toMatch(/行動 4 \/ 8/);
 
     rerender(
-      <ActionTraceSection
-        response={createActionTraceResponse("battle-2")}
-        roster={ROSTER}
-        onJumpToTransition={onJump}
-      />,
+      <ActionTraceSection response={createActionTraceResponse("battle-2")} roster={ROSTER} />,
     );
     expect(position()).toMatch(/行動 1 \/ 8/);
     expect(screen.getByRole("button", { name: "再生" })).toBeInTheDocument();
@@ -423,19 +403,14 @@ describe("ActionTraceSection", () => {
 
   it("UI-CT-221: 再実行で応答が変わると注目が解除され、注目する効果のselect上の←→では時点が動かない", async () => {
     const user = userEvent.setup();
-    const onJump = vi.fn();
-    const { rerender } = renderSection(createActionTraceResponse("battle-1"), onJump);
+    const { rerender } = renderSection(createActionTraceResponse("battle-1"));
     const select = screen.getByRole("combobox", { name: "注目する効果" });
     await user.selectOptions(select, "EFF_GUARD");
     fireEvent.keyDown(select, { key: "ArrowRight" });
     expect(position()).toMatch(/行動 1 \/ 8/);
 
     rerender(
-      <ActionTraceSection
-        response={createActionTraceResponse("battle-2")}
-        roster={ROSTER}
-        onJumpToTransition={onJump}
-      />,
+      <ActionTraceSection response={createActionTraceResponse("battle-2")} roster={ROSTER} />,
     );
     expect(screen.getByRole("combobox", { name: "注目する効果" })).toHaveValue("");
     expect(
@@ -482,8 +457,7 @@ describe("ActionTraceSection", () => {
 
   it("UI-CT-224: ユニット・スキルで絞ると一覧とタイムラインの印がANDで変わり、スキルの選択肢はそのユニットが発動したものだけになる。再実行で応答が変わると絞り込みが解除される", async () => {
     const user = userEvent.setup();
-    const onJump = vi.fn();
-    const { rerender } = renderSection(createActionTraceResponse("battle-1"), onJump);
+    const { rerender } = renderSection(createActionTraceResponse("battle-1"));
     const focus = screen.getByRole("region", { name: "注目" });
     const timeline = screen.getByRole("navigation", { name: "タイムライン" });
     await user.click(within(focus).getByRole("button", { name: "スキル" }));
@@ -520,11 +494,7 @@ describe("ActionTraceSection", () => {
     expect(skillRowLabels(focus)).toHaveLength(2);
 
     rerender(
-      <ActionTraceSection
-        response={createActionTraceResponse("battle-2")}
-        roster={ROSTER}
-        onJumpToTransition={onJump}
-      />,
+      <ActionTraceSection response={createActionTraceResponse("battle-2")} roster={ROSTER} />,
     );
     expect(within(focus).getByRole("combobox", { name: "ユニット" })).toHaveValue("");
     expect(skillRowLabels(focus)).toHaveLength(4);
@@ -565,14 +535,7 @@ describe("ActionTraceSection", () => {
       ROSTER,
       response.events,
     );
-    render(
-      <ActionTraceSection
-        response={response}
-        roster={ROSTER}
-        labeler={labeler}
-        onJumpToTransition={vi.fn()}
-      />,
-    );
+    render(<ActionTraceSection response={response} roster={ROSTER} labeler={labeler} />);
     const focus = screen.getByRole("region", { name: "注目" });
     await user.click(within(focus).getByRole("button", { name: "スキル" }));
 
@@ -599,14 +562,7 @@ describe("ActionTraceSection", () => {
       ROSTER,
       response.events,
     );
-    render(
-      <ActionTraceSection
-        response={response}
-        roster={ROSTER}
-        labeler={labeler}
-        onJumpToTransition={vi.fn()}
-      />,
-    );
+    render(<ActionTraceSection response={response} roster={ROSTER} labeler={labeler} />);
     await goToSegment(user, 2);
 
     const heading = screen.getByRole("heading", { name: /【先駆】味方A/ });
@@ -620,8 +576,7 @@ describe("ActionTraceSection", () => {
 
   it("UI-CT-210: 固定中に時点を移すとパネルの値がその時点へ切り替わり、←→・Home／Endの移動が効く。再実行で応答が変わると閉じ、盤面に居なくなったユニットのパネルは閉じる", async () => {
     const user = userEvent.setup();
-    const onJump = vi.fn();
-    const { rerender, unmount } = renderSection(createActionTraceResponse("battle-1"), onJump);
+    const { rerender, unmount } = renderSection(createActionTraceResponse("battle-1"));
     await goToSegment(user, 1);
     await user.click(screen.getByRole("button", { name: "敵Cの詳細" }));
     const panel = () => screen.getByRole("dialog", { name: /敵C/ });
@@ -643,11 +598,7 @@ describe("ActionTraceSection", () => {
     expect(panel()).toBeInTheDocument();
 
     rerender(
-      <ActionTraceSection
-        response={createActionTraceResponse("battle-2")}
-        roster={ROSTER}
-        onJumpToTransition={onJump}
-      />,
+      <ActionTraceSection response={createActionTraceResponse("battle-2")} roster={ROSTER} />,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("button", { name: "敵Cの詳細" })).toHaveAttribute(

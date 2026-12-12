@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import { battleSuccessFixture } from "./fixtures/battle-success.js";
 import { catalogFixture } from "./fixtures/catalog.js";
 import { mockCatalog, mockSimulationSequence } from "./support/mock-api.js";
-import { openBattleMode, selectDetailedLogLevel } from "./support/formation.js";
+import { actionTraceRegion, openBattleMode, selectDetailedLogLevel } from "./support/formation.js";
 
 test.beforeEach(async ({ page }) => {
   await mockCatalog(page, { status: 200, body: catalogFixture });
@@ -27,11 +27,11 @@ async function tabUntilFocused(page: Page, target: Locator, maxPresses = 60): Pr
   throw new Error(`Could not reach the target via Tab within ${maxPresses} presses.`);
 }
 
-// UI-E2E-008 / UI-NFR-001: keyboardだけでunit選択から結果tabまで操作する。
-// 各対象へは実際のTab keystrokeで到達し(tabUntilFocused)、選択・送信・tab
-// 切替はEnter/Arrowの実keystrokeで行う。dialogを閉じた後にfocusが起点slotへ
+// UI-E2E-008 / UI-NFR-001: keyboardだけでunit選択から結果の行動トレースまで操作する。
+// 各対象へは実際のTab keystrokeで到達し(tabUntilFocused)、選択・送信・時点の移動は
+// Enter/Arrowの実keystrokeで行う。dialogを閉じた後にfocusが起点slotへ
 // 戻ることも(programmatic focus()ではなく)アプリ自身の挙動として検証する。
-test("reaches every step of unit selection through the details tabs via real Tab/Enter/Arrow keystrokes", async ({
+test("reaches every step from unit selection to the action trace via real Tab/Enter/Arrow keystrokes", async ({
   page,
 }) => {
   await mockSimulationSequence(page, [{ status: 200, body: battleSuccessFixture }]);
@@ -63,35 +63,37 @@ test("reaches every step of unit selection through the details tabs via real Tab
   const enemySlotFilled = page.getByRole("button", { name: /前衛1: エネミーアルファを変更/ });
   await expect(enemySlotFilled).toBeFocused();
 
-  // 詳細tabは詳細ログ実行のときだけ表示される（Issue #464）。ここはtab到達性の
-  // 前提づくりであり、検証対象のkeyboard操作は以降のTab/Arrow/Home/Endである。
+  // 行動トレースは詳細ログ実行のときだけ表示される（Issue #464）。ここはTab到達性の
+  // 前提づくりであり、検証対象のkeyboard操作は以降のTab/Arrowである。
   await selectDetailedLogLevel(page);
   const submitButton = page.getByRole("button", { name: "戦闘を開始" });
   await tabUntilFocused(page, submitButton);
   await page.keyboard.press("Enter");
   await expect(page.getByText("戦闘が完了しました。")).toBeVisible();
 
-  const eventsTab = page.getByRole("tab", { name: "時系列イベント" });
-  await tabUntilFocused(page, eventsTab);
+  // 戦闘詳細はタブを持たない。行動トレースの領域へTabで入り、←→で時点が移る
+  // （01_UI要求・画面設計.md §8.10「操作」）。
+  const trace = actionTraceRegion(page);
+  const position = trace.getByRole("status", { name: "現在位置" });
+  await expect(position).toContainText("行動 1 /");
+  await tabUntilFocused(page, trace.getByRole("button", { name: "再生" }));
   await page.keyboard.press("ArrowRight");
-  const transitionsTab = page.getByRole("tab", { name: "状態遷移" });
-  await expect(transitionsTab).toBeFocused();
-  await expect(transitionsTab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "状態遷移" })).toBeVisible();
+  await expect(position).toContainText("行動 2 /");
+  await page.keyboard.press("ArrowLeft");
+  await expect(position).toContainText("行動 1 /");
 
-  // 末尾のtabも他tabと同じくArrowだけで到達・選択
-  // できることを実keystrokeで検証する(UI-NFR-001)。Home/Endで両端へ移動できる
-  // ことも合わせて確認する。末尾は行動トレース(01 §8.10)であり、tabを足すたびに
-  // ここが指す対象は変わる —— 検証しているのはEndが末尾へ届くことである。
-  const lastTab = page.getByRole("tab", { name: "行動トレース" });
-  await page.keyboard.press("End");
-  await expect(lastTab).toBeFocused();
-  await expect(lastTab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "行動トレース" })).toBeVisible();
-
-  await page.keyboard.press("Home");
-  await expect(eventsTab).toBeFocused();
-  await expect(eventsTab).toHaveAttribute("aria-selected", "true");
+  // 注目の一覧（効果／スキルの切り替えと選択）にもTabで届く。
+  await tabUntilFocused(page, trace.getByRole("button", { name: "スキル", exact: true }));
+  await page.keyboard.press("Enter");
+  await expect(trace.getByRole("button", { name: "スキル", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await page.keyboard.press("Shift+Tab");
+  const effectMode = trace.getByRole("button", { name: "効果", exact: true });
+  await expect(effectMode).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(effectMode).toHaveAttribute("aria-pressed", "true");
 });
 
 // UI-E2E-012 / UI-NFR-001: キーボードだけでユニット枠の移動ができる。

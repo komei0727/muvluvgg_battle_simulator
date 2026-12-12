@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 import { buildRosterIndex } from "../details/event-presentation.js";
-import { projectEffectTrace } from "../effect-trace/effect-trace-projector.js";
+import { projectEffectTrace } from "./effect-trace-projector.js";
 import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
 import { createSequenceLocator } from "./trace-sequence-locator.js";
 

@@ -27,61 +27,30 @@ function renderDetails() {
 }
 
 describe("BattleDetailsSection with a total war Roster (UI-AC-064 / UI-CMP-040)", () => {
-  it("summarizes formation events and resolves units that joined mid-battle by name", () => {
-    renderDetails();
-
-    expect(screen.getByText("敵の編成2が出撃: UI Fixture Enemy")).toBeInTheDocument();
-    expect(screen.getByText("敵の編成1が全滅（控え残り1）")).toBeInTheDocument();
-    expect(screen.queryByText(/enemy:2/)).not.toBeInTheDocument();
-  });
-
-  it("lists addedUnits as one deploy line per unit in the state transitions", async () => {
+  it("shows a mid-battle deployment as its own segment and summarizes it by name in the step list", async () => {
     const user = userEvent.setup();
     renderDetails();
 
-    await user.click(screen.getByRole("tab", { name: "状態遷移" }));
+    const trace = screen.getByRole("region", { name: "行動トレース" });
+    await user.click(within(trace).getByRole("button", { name: "ターン2 敵の編成2出撃" }));
 
-    expect(screen.getByText("addedUnits[0]: + UI Fixture Enemy 出撃")).toBeInTheDocument();
-    expect(screen.getAllByText(/formations\.enemy\.activeFormationNumber/).length).toBeGreaterThan(
-      0,
-    );
+    const steps = within(trace).getByRole("list", { name: "処理の一覧" });
+    expect(within(steps).getByText(/敵の編成2が出撃: UI Fixture Enemy/)).toBeInTheDocument();
+    expect(trace).not.toHaveTextContent(/enemy:2/);
   });
 
-  it("shows every formation's units in the unit state tab, marking undeployed ones", async () => {
+  it("shows a mid-battle deployment on the final board by name", async () => {
     const user = userEvent.setup();
     renderDetails();
 
-    await user.click(screen.getByRole("tab", { name: "ユニット状態" }));
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    const trace = screen.getByRole("region", { name: "行動トレース" });
+    await user.click(within(trace).getByRole("button", { name: "末尾へ" }));
 
-    const panel = screen.getByRole("tabpanel");
-    const allyItems = within(panel)
-      .getAllByText("UI Fixture Ally")
-      .map((name) => name.closest("li"));
-    expect(allyItems).toHaveLength(2);
-    expect(allyItems[1]).toHaveTextContent("未出撃");
-    expect(allyItems[1]).not.toHaveTextContent("不明");
-    expect(within(panel).getAllByText("編成2")).toHaveLength(2);
-    // 途中から出撃した敵は finalState から読める。
-    const enemyItems = within(panel)
-      .getAllByText("UI Fixture Enemy")
-      .map((name) => name.closest("li"));
-    expect(enemyItems).toHaveLength(2);
-    expect(enemyItems[1]).not.toHaveTextContent("未出撃");
-  });
-
-  it("puts the action trace tab last for a total war and shows a mid-battle deployment on the final board by name", async () => {
-    const user = userEvent.setup();
-    renderDetails();
-
-    expect(screen.getAllByRole("tab").at(-1)).toHaveTextContent("行動トレース");
-    await user.click(screen.getByRole("tab", { name: "行動トレース" }));
-    const panel = screen.getByRole("tabpanel", { name: "行動トレース" });
-    await user.click(within(panel).getByRole("button", { name: "末尾へ" }));
-
-    const enemyBoard = within(panel).getByRole("region", { name: "敵の盤面" });
+    const enemyBoard = within(trace).getByRole("region", { name: "敵の盤面" });
     expect(
       within(enemyBoard).getByRole("group", { name: /^UI Fixture Enemy/ }),
     ).toBeInTheDocument();
-    expect(within(panel).queryByText(/enemy:2/)).not.toBeInTheDocument();
+    expect(trace).not.toHaveTextContent(/enemy:2/);
   });
 });

@@ -5,7 +5,7 @@ import {
   type EffectTraceInstance,
   type EffectTraceOutcome,
   type EffectTraceView,
-} from "../effect-trace/effect-trace-projector.js";
+} from "./effect-trace-projector.js";
 import { sideLabelOf } from "./trace-segment-label.js";
 import {
   focusWhenOf,
@@ -16,7 +16,7 @@ import {
 
 // 01_UI要求・画面設計.md §8.10「注目」/ 04_コンポーネント・状態管理設計.md `UI-CMP-055`。
 // 注目した効果の一生（付与→消費→終了）を、行動トレースの一覧の行とタイムラインの印へ写す。
-// 一生の組み立てと終了の分類は効果トレースの投影（`projectEffectTrace`、§8.6）に任せ、
+// 一生の組み立てと終了の分類は効果の一生の投影（`projectEffectTrace`）に任せ、
 // ここは位置・時点・文言を足すだけにする。
 //
 // 毒の統合（R-DOT-04）で新しい付与が採られると、同じインスタンスのまま定義・付与元が入れ替わる。
@@ -230,7 +230,7 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
         if (consumption.sequence < period.startSequence || consumption.sequence >= endSequence) {
           return;
         }
-        // 上限が読めない付与は分母を決め打たない（§8.6「消費の数を出す」）
+        // 上限が読めない付与は分母を決め打たない（§8.10「注目」の「消費の数」）
         const count =
           instance.consumptionMaxCount === undefined
             ? "消費"

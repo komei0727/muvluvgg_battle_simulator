@@ -9,7 +9,7 @@ import type { TraceCursorAction, TraceCursorState } from "./trace-cursor-reducer
 /** 1×のときの1単位の間隔。速度で割る。 */
 export const PLAYBACK_BASE_INTERVAL_MS = 1000;
 
-// 詳細タブのtablistは←→でtabを切り替え、selectと入力欄は←→・Home／End・Spaceを
+// tablistは←→でtabを切り替え、selectと入力欄は←→・Home／End・Spaceを
 // 自分で使うため、これらにフォーカスがある間はどのキーも奪わない
 const KEY_OWNING_SELECTOR = 'select, input, textarea, [role="tab"], [contenteditable="true"]';
 // ボタン・リンクはSpaceで起動するが←→・Home／Endは使わない

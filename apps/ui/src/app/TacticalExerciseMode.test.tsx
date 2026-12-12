@@ -439,11 +439,12 @@ describe("BattleSimulatorPage — exercise events in the timeline (UI-CT-031)", 
       expect(screen.getByText("戦術演習が完了しました。")).toBeInTheDocument();
     });
 
-    expect(screen.getAllByText("EXERCISE_SCORE_ACCUMULATED").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("UNIT_BROKEN")).toHaveLength(2);
-    expect(screen.getAllByText("UNIT_REVIVED").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("EXERCISE_FUTURE_EVENT").length).toBeGreaterThan(0);
-    expect(screen.getByText(/スコアが1,500加算されました/)).toBeInTheDocument();
+    // 演習のイベントは行動トレースの処理の一覧へ要約され、未知のものは種別名で残る
+    const steps = screen.getByRole("list", { name: "処理の一覧" });
+    expect(within(steps).getByText(/スコアが1,500加算されました/)).toBeInTheDocument();
+    expect(within(steps).getAllByText("UNIT_BROKEN")).toHaveLength(2);
+    expect(within(steps).getByText(/強化されて復活しました/)).toBeInTheDocument();
+    expect(within(steps).getByText(/EXERCISE_FUTURE_EVENT/)).toBeInTheDocument();
   });
 });
 
@@ -860,9 +861,9 @@ describe("BattleSimulatorPage — 統計可視化パネル (UI-CT-091)", () => {
     expect(screen.getByRole("heading", { name: /演習統計サマリ/ })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /キャラ別統計/ })).toBeInTheDocument();
     expect(screen.getByText("完了 RUN").closest("div")).toHaveTextContent("40");
-    // 単一実行の表示（ブレイク履歴・詳細タブ）は統計実行では出ない。
+    // 単一実行の表示（ブレイク履歴・行動トレース）は統計実行では出ない。
     expect(screen.queryByRole("heading", { name: /ブレイク履歴/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: /イベント/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "行動トレース" })).not.toBeInTheDocument();
   });
 
   // 列に名前を付けられるのは送信時の編成だけである。

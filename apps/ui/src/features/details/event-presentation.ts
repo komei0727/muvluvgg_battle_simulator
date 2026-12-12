@@ -14,7 +14,7 @@ export interface EventPresentation {
   readonly details: unknown;
   readonly severity: EventSeverity;
   /**
-   * 文言に表示名で出したスキル・効果の論理名。01_UI要求・画面設計.md §8.1「スキル・効果の
+   * 文言に表示名で出したスキル・効果の論理名。01_UI要求・画面設計.md §8.10「スキル・効果の
    * 表示名」により本文には出さず、行のツールチップでだけ読めるようにする。
    */
   readonly logicalNames?: readonly string[];
@@ -38,7 +38,7 @@ export function resolveDisplayName(roster: RosterIndex, battleUnitId: string): s
 
 /**
  * 表示名の解決器が渡されなければ、Catalog要約もイベント列も持たない解決器で代替する。
- * スキル種別番号・効果内容の位置に論理名が出る（§8.6「効果の表示名」の縮退規則）。
+ * スキル種別番号・効果内容の位置に論理名が出る（§8.10「スキル・効果の表示名」の縮退規則）。
  */
 export function labelerFor(roster: RosterIndex, labeler: EffectLabeler | undefined): EffectLabeler {
   return labeler ?? createEffectLabeler(undefined, roster, []);

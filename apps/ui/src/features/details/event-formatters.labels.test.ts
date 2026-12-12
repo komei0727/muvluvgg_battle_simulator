@@ -5,7 +5,7 @@ import type { EffectLabelCatalog } from "../../lib/effect-display-label.js";
 import type { RosterEntry } from "../../entities/roster.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 
-// docs/ui-design/01_UI要求・画面設計.md §8.1「スキル・効果の表示名」: 時系列イベントの文言は
+// docs/ui-design/01_UI要求・画面設計.md §8.10「スキル・効果の表示名」: イベントの要約の文言は
 // スキル・効果を表示名で表し、論理名は`logicalNames`（行のツールチップ）へ回す。
 
 const roster = buildRosterIndex([
@@ -96,7 +96,7 @@ function expectLabelled(
   expect(presentation.logicalNames).toEqual(expected.logicalNames);
 }
 
-describe("時系列イベントの効果の表示名", () => {
+describe("イベントの要約の効果の表示名", () => {
   it("UI-UT-LBL-023: 効果の付与を付与元スキルと付与時点の量で表し、論理名をlogicalNamesへ回す", () => {
     expectLabelled(applied, {
       label: "効果「【約束】エー-AS1-攻撃力+8%」",
@@ -247,7 +247,7 @@ describe("時系列イベントの効果の表示名", () => {
   });
 });
 
-describe("時系列イベントのスキルの表示名", () => {
+describe("イベントの要約のスキルの表示名", () => {
   it.each([
     ["COOLDOWN_STARTED", { initialRemaining: 3 }],
     ["COOLDOWN_REDUCED", { before: 3, after: 2 }],

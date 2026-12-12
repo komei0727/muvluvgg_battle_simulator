@@ -125,7 +125,7 @@ describe("buildCombatStatTimeline", () => {
       }),
     );
 
-    // 順位セレクタは付与より前に解決するため、付与自身が起こした変化は候補比較に含めない。
+    // 指定sequenceより前の変化だけを畳むため、付与自身が起こした変化は含めない。
     expect(timeline.valueBefore("ally:1", "attack", 10)).toBe(1000);
     expect(timeline.valueBefore("ally:1", "attack", 11)).toBe(1000);
     expect(timeline.valueBefore("ally:1", "attack", 12)).toBe(1350);

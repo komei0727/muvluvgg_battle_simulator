@@ -612,16 +612,16 @@ describe("TotalWarMode — result (UI-AC-061〜064)", () => {
     expect(rows[1]).toHaveTextContent("未出撃");
   });
 
-  it("UI-CT-174: summarizes formation events and marks undeployed units in the details", async () => {
+  it("UI-CT-174: 行動トレースで編成の出撃を1つの区間として示し、処理の一覧で出撃したユニットを名前で要約する", async () => {
     const user = userEvent.setup();
     await runWithTwoFormations(user);
 
-    expect(screen.getByText("敵の編成2が出撃: UNIT_UI_FIXTURE_ENEMY")).toBeInTheDocument();
-    expect(screen.getByText("敵の編成1が全滅（控え残り1）")).toBeInTheDocument();
+    // パネルの見出しと行動トレース本体が同じ名前を持つため、内側の本体を取る
+    const trace = screen.getAllByRole("region", { name: "行動トレース" }).at(-1)!;
+    await user.click(within(trace).getByRole("button", { name: "ターン2 敵の編成2出撃" }));
 
-    await user.click(screen.getByRole("tab", { name: "ユニット状態" }));
-    const panel = screen.getByRole("tabpanel", { name: "ユニット状態" });
-    expect(within(panel).getByText("未出撃")).toBeInTheDocument();
+    const steps = within(trace).getByRole("list", { name: "処理の一覧" });
+    expect(within(steps).getByText(/敵の編成2が出撃: UNIT_UI_FIXTURE_ENEMY/)).toBeInTheDocument();
   });
 });
 

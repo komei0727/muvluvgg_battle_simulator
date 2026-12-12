@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ActionSegment } from "./action-segment-projector.js";
 import type { TraceStep } from "./trace-step-projector.js";
-import { selectFirstTransitionInRange, selectTraceRange } from "./trace-range.js";
+import { selectTraceRange } from "./trace-range.js";
 
 function segment(stateVersionBefore: number, stateVersionAfter: number): ActionSegment {
   return {
@@ -41,7 +41,7 @@ const STEPS: readonly (readonly TraceStep[])[] = [
 ];
 
 describe("selectTraceRange", () => {
-  it("UI-UT-ATR-015: 処理単位は直前のステップの後→現在のステップの後、行動・ターン単位は区間の前→区間の後になり、変化の表から開く遷移は範囲の前の版より後の最初の遷移になる", () => {
+  it("UI-UT-ATR-015: 処理単位は直前のステップの後→現在のステップの後、行動・ターン単位は区間の前→区間の後になる", () => {
     const firstStep = selectTraceRange(SEGMENTS, STEPS, {
       segmentIndex: 1,
       stepIndex: 0,
@@ -66,23 +66,6 @@ describe("selectTraceRange", () => {
     }
 
     expect(selectTraceRange([], [], { segmentIndex: 0, stepIndex: 0, unit: "action" })).toBe(
-      undefined,
-    );
-
-    const transitions = [
-      { stateVersionAfter: 3 },
-      { stateVersionAfter: 5 },
-      { stateVersionAfter: 6 },
-      { stateVersionAfter: 8 },
-    ];
-    expect(selectFirstTransitionInRange(transitions, { beforeVersion: 4, afterVersion: 9 })).toBe(
-      1,
-    );
-    expect(selectFirstTransitionInRange(transitions, { beforeVersion: 5, afterVersion: 7 })).toBe(
-      2,
-    );
-    // 範囲内に遷移が無ければ移動の操作を出さない
-    expect(selectFirstTransitionInRange(transitions, { beforeVersion: 8, afterVersion: 9 })).toBe(
       undefined,
     );
   });

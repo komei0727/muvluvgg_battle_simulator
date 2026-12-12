@@ -290,7 +290,7 @@ describe("BattleSimulatorPage — battle execution (UI-UC-002)", () => {
     });
     expect(screen.queryByText(/戦闘が完了しました/)).not.toBeInTheDocument();
     expect(screen.queryByText("ALLY UNIT SUMMARY")).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "時系列イベント" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "行動トレース" })).not.toBeInTheDocument();
   });
 
   it("disables the start button while submitting and shows a cancel button", async () => {
@@ -424,7 +424,7 @@ describe("BattleSimulatorPage — battle execution (UI-UC-002)", () => {
     });
     expect(screen.queryByText(/battle-01J/)).not.toBeInTheDocument();
     expect(screen.queryByText("ALLY UNIT SUMMARY")).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "時系列イベント" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "行動トレース" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Catalogを再読込/ }));
     await waitFor(() => {

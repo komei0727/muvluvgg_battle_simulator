@@ -1,6 +1,6 @@
-// docs/ui-design/01_UI要求・画面設計.md §8.8（`UI-AC-053`）/ 04_コンポーネント・状態管理設計.md
+// docs/ui-design/01_UI要求・画面設計.md §8.10「注目（スキル）」/ 04_コンポーネント・状態管理設計.md
 // `UI-CMP-036`: 1回のスキル発動（AS・PS・EX・チャージ解決）を、全イベント列から取り出す純関数。
-// componentはこの投影だけを描画する（`UI-CMP-005`）。
+// 行動トレースのスキルの注目はこの投影から一覧を作る（`UI-CMP-057`）。
 //
 // この投影は**総称的**である。起点イベントのtypeで分岐せず、同じskillUseIdを持つイベント群を
 // sequence昇順に走査して最初に見つかった値を採用する（`effect-trace-projector.ts`と同じ方針）。
@@ -25,7 +25,7 @@ export interface SkillActivationInstance {
   readonly startSequence: number;
   readonly turnNumber: number;
   readonly cycleNumber: number;
-  /** このskillUseIdに属する全イベント（sequence昇順）。因果ツリー表示へそのまま渡す。 */
+  /** このskillUseIdに属する全イベント（sequence昇順）。 */
   readonly events: readonly BattleLogEventResponse[];
   readonly outcome: SkillActivationOutcome;
   readonly endedSequence?: number;

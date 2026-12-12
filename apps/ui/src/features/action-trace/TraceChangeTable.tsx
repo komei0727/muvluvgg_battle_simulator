@@ -6,14 +6,11 @@ import type {
 import styles from "./TraceChangeTable.module.css";
 
 // 01_UI要求・画面設計.md §8.10「変化の表」。範囲の前後でユニットごとの変化を出し、変化の無い
-// ユニットの行は出さない。範囲の最初の状態遷移を「状態遷移」tabで開ける。
+// ユニットの行は出さない。
 
 export interface TraceChangeTableProps {
   readonly rows: readonly TraceChangeRow[];
   readonly stepMode: boolean;
-  /** 範囲の最初の状態遷移の位置。範囲内に遷移が無ければ持たない。 */
-  readonly transitionIndex?: number;
-  readonly onJumpToTransition: (index: number) => void;
 }
 
 const NUMBER_FORMAT = new Intl.NumberFormat("ja-JP");
@@ -45,12 +42,7 @@ function Empty() {
   return <span className={styles.none}>—</span>;
 }
 
-export function TraceChangeTable({
-  rows,
-  stepMode,
-  transitionIndex,
-  onJumpToTransition,
-}: TraceChangeTableProps) {
+export function TraceChangeTable({ rows, stepMode }: TraceChangeTableProps) {
   return (
     <section
       className={styles.section}
@@ -58,18 +50,6 @@ export function TraceChangeTable({
     >
       <div className={styles.head}>
         <h3 className={styles.title}>{stepMode ? "この処理での変化" : "この行動での変化"}</h3>
-        <button
-          type="button"
-          className={styles.link}
-          aria-disabled={transitionIndex === undefined ? "true" : undefined}
-          onClick={() => {
-            if (transitionIndex !== undefined) {
-              onJumpToTransition(transitionIndex);
-            }
-          }}
-        >
-          状態遷移で開く
-        </button>
       </div>
       {rows.length === 0 ? (
         <p className={styles.empty}>この範囲では状態が変化しません。</p>
