@@ -6,7 +6,12 @@ import {
 } from "../details/event-presentation.js";
 import { sideLabelOf } from "./trace-segment-label.js";
 import { hitCalculationTerms } from "./hit-calculation-terms.js";
-import type { HitApplication, TraceStep, TraceStepKind } from "./trace-step-projector.js";
+import {
+  interruptIndentOf,
+  type HitApplication,
+  type TraceStep,
+  type TraceStepKind,
+} from "./trace-step-projector.js";
 import styles from "./TraceStepList.module.css";
 
 // 01_UI要求・画面設計.md §8.10「処理の一覧」/ 04_コンポーネント・状態管理設計.md §3
@@ -148,7 +153,7 @@ export function TraceStepList({ steps, currentStepIndex, roster, onSelect }: Tra
         const stepMode = currentStepIndex !== undefined;
         const current = stepMode && step.index === currentStepIndex;
         const upcoming = stepMode && step.index > currentStepIndex;
-        const depth = Math.min(step.interruptDepth, 3);
+        const depth = interruptIndentOf(step.interruptDepth);
         const presentation = step.presentations[0];
         const actor = actorOf(step, roster);
         const others = step.otherEvents.map((event) => event.type);

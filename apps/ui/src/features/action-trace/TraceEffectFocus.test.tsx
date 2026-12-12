@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { EffectFocusInstance, EffectFocusView } from "./effect-focus-projector.js";
 import { TraceEffectFocus } from "./TraceEffectFocus.js";
@@ -58,13 +58,13 @@ function renderFocus(selectedId: string, view: EffectFocusView) {
 describe("TraceEffectFocus", () => {
   it("UI-CT-222: 同じインスタンスの付与期間が2件並ぶ毒を選んだ後に別の効果へ切り替えると、前の効果の行が残らず新しい効果の行だけが出る", () => {
     // R-DOT-04: 同じ毒定義の再付与で効果量が上がると、同じインスタンスの期間が2件になる
-    const { rerender } = render(
+    const { container, rerender } = render(
       renderFocus(
         "EFF_POISON",
         viewOf(period("i1", 1, "EFF_POISON", "付与"), period("i1", 3, "EFF_POISON", "統合で採用")),
       ),
     );
-    const focus = screen.getByRole("region", { name: "注目" });
+    const focus = container;
     expect(within(focus).getAllByRole("button")).toHaveLength(2);
 
     rerender(renderFocus("EFF_GUARD", viewOf(period("i9", 5, "EFF_GUARD", "付与"))));

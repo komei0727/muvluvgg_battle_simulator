@@ -7,7 +7,12 @@ import {
   type EffectTraceView,
 } from "../effect-trace/effect-trace-projector.js";
 import { sideLabelOf } from "./trace-segment-label.js";
-import type { SequenceLocator, TraceStepPosition } from "./trace-sequence-locator.js";
+import {
+  focusWhenOf,
+  type FocusSegment,
+  type SequenceLocator,
+  type TraceStepPosition,
+} from "./trace-sequence-locator.js";
 
 // 01_UI要求・画面設計.md §8.10「注目」/ 04_コンポーネント・状態管理設計.md `UI-CMP-055`。
 // 注目した効果の一生（付与→消費→終了）を、行動トレースの一覧の行とタイムラインの印へ写す。
@@ -63,10 +68,6 @@ export interface EffectFocusOptionGroup {
   readonly label: string;
   readonly options: readonly { readonly id: string; readonly label: string }[];
 }
-
-type FocusSegment =
-  | { readonly kind: "ACTION"; readonly turnNumber: number; readonly actionOrderInTurn: number }
-  | { readonly kind: "SYSTEM"; readonly turnNumber: number };
 
 export interface EffectFocusInput {
   readonly trace: EffectTraceView;
@@ -185,20 +186,6 @@ export function projectEffectFocusOptions(
   }));
 }
 
-function whenOf(
-  segments: readonly FocusSegment[],
-  position: TraceStepPosition | undefined,
-  turnNumber: number,
-): string {
-  const segment = position === undefined ? undefined : segments[position.segmentIndex];
-  if (segment === undefined) {
-    return `T${turnNumber.toString()}`;
-  }
-  return segment.kind === "ACTION"
-    ? `T${segment.turnNumber.toString()}・行動${segment.actionOrderInTurn.toString()}`
-    : `T${segment.turnNumber.toString()}・システム`;
-}
-
 export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
   const { trace, effectActionDefinitionId, locate, segments, roster, labeler } = input;
   const marks = new Map<number, Set<EffectFocusMarkKind>>();
@@ -219,7 +206,7 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
     return {
       kind,
       sequence,
-      when: whenOf(segments, position, turnNumber),
+      when: focusWhenOf(segments, position, turnNumber),
       ...(position !== undefined ? { position } : {}),
       text,
       ...(reason !== undefined ? { reason } : {}),

@@ -553,6 +553,17 @@ function activationDepths(
   return depths;
 }
 
+/**
+ * 字下げで区別する割り込みの深さの上限。これより深い割り込みは上限と同じ字下げにする。
+ * 処理の一覧と注目（スキル）で同じ区分を使い、同じ発動の字下げを食い違わせない。
+ */
+export const MAX_INTERRUPT_INDENT = 3;
+
+/** 字下げの段（0〜`MAX_INTERRUPT_INDENT`）。 */
+export function interruptIndentOf(interruptDepth: number): number {
+  return Math.min(Math.max(0, interruptDepth), MAX_INTERRUPT_INDENT);
+}
+
 export function projectTraceSteps(
   segment: ActionSegment,
   roster: RosterIndex,

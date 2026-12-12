@@ -277,4 +277,90 @@ describe("projectSkillTimeline", () => {
     expect(view.actorUnitIds).toEqual([ATTACKER]);
     expect(view.skillDefinitionIds).toEqual(["SKL_ATTACK"]);
   });
+  it("UI-UT-SKT-010: activationKind comes from the group's events — CHARGE for a charge release, PS for a passive activation, and the skillType otherwise; unknown when nothing tells it", () => {
+    const events = [
+      event({
+        sequence: 1,
+        type: "SKILL_USE_STARTING",
+        skillUseId: "su-as",
+        sourceUnitId: ATTACKER,
+        details: { skillDefinitionId: "SKL_ATTACK", skillType: "AS", actorUnitId: ATTACKER },
+      }),
+      event({
+        sequence: 2,
+        type: "SKILL_USE_STARTING",
+        skillUseId: "su-ex",
+        sourceUnitId: ATTACKER,
+        details: { skillDefinitionId: "SKL_EX", skillType: "EX", actorUnitId: ATTACKER },
+      }),
+      event({
+        sequence: 3,
+        type: "PASSIVE_ACTIVATED",
+        skillUseId: "su-ps",
+        details: { actorUnitId: CASTER, skillDefinitionId: "SKL_PS_1" },
+      }),
+      event({
+        sequence: 4,
+        type: "TARGETS_SELECTED",
+        skillUseId: "su-charge",
+        sourceUnitId: CASTER,
+        details: { skillDefinitionId: "SKL_CHARGE", bindings: [] },
+      }),
+      event({
+        sequence: 5,
+        type: "CHARGE_RELEASED",
+        skillUseId: "su-charge",
+        sourceUnitId: CASTER,
+        details: { actorUnitId: CASTER, skillDefinitionId: "SKL_CHARGE" },
+      }),
+      event({
+        sequence: 6,
+        type: "TARGETS_SELECTED",
+        skillUseId: "su-unknown",
+        sourceUnitId: ATTACKER,
+        details: { skillDefinitionId: "SKL_ATTACK", bindings: [] },
+      }),
+    ];
+
+    const view = projectSkillTimeline(events);
+
+    expect(
+      view.instances.map((instance) => [instance.skillUseId, instance.activationKind]),
+    ).toEqual([
+      ["su-as", "AS"],
+      ["su-ex", "EX"],
+      ["su-ps", "PS"],
+      ["su-charge", "CHARGE"],
+      ["su-unknown", undefined],
+    ]);
+  });
+
+  it("UI-UT-SKT-011: a charge release is COMPLETED by CHARGE_RELEASE_COMPLETED and INTERRUPTED by CHARGE_RELEASE_INTERRUPTED", () => {
+    const release = (skillUseId: string, sequence: number, endType: string) => [
+      event({
+        sequence,
+        type: "CHARGE_RELEASED",
+        skillUseId,
+        sourceUnitId: CASTER,
+        details: { actorUnitId: CASTER, skillDefinitionId: "SKL_CHARGE" },
+      }),
+      event({
+        sequence: sequence + 1,
+        type: endType,
+        skillUseId,
+        sourceUnitId: CASTER,
+        details: { actorUnitId: CASTER, skillDefinitionId: "SKL_CHARGE", skillType: "AS" },
+      }),
+    ];
+
+    const view = projectSkillTimeline([
+      ...release("su-done", 1, "CHARGE_RELEASE_COMPLETED"),
+      ...release("su-cut", 3, "CHARGE_RELEASE_INTERRUPTED"),
+    ]);
+
+    expect(view.instances.map((instance) => [instance.outcome, instance.endedSequence])).toEqual([
+      ["COMPLETED", 2],
+      ["INTERRUPTED", 4],
+    ]);
+  });
 });
