@@ -93,6 +93,13 @@ describe("load notices", () => {
     ).toBeUndefined();
   });
 
+  it("tells an edited enhancement of a slot apart from the loaded one", () => {
+    const edited = [{ ...content.slots[0]!, enhancement: { level: 230 } as never }];
+    expect(formationSignatureOf(edited, content.memoryDefinitionIds)).not.toBe(
+      formationSignatureOf(content.slots, content.memoryDefinitionIds),
+    );
+  });
+
   it("treats slot order and empty memory spellings alike", () => {
     expect(
       formationSignatureOf(

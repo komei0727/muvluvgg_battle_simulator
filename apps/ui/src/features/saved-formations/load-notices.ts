@@ -1,7 +1,13 @@
 // docs/ui-design/04_コンポーネント・状態管理設計.md §3「SavedFormationsDialog」:
 // 呼び出しでCatalogから消えた定義を空にした件数の通知。draftにも保存対象にも入れず、
 // 読み込んだ先（陣営と編成番号の組）を鍵にしたモードのlocal stateで持つ。
-import type { BattleDraft, Side, UiColumn, UiRow } from "../../entities/battle-draft.js";
+import type {
+  BattleDraft,
+  Side,
+  UiColumn,
+  UiRow,
+  UnitEnhancementInput,
+} from "../../entities/battle-draft.js";
 import { memorySlotsForSide, slotsForSide } from "../formation/types.js";
 import type { FormationIndex } from "../total-war/total-war-draft.js";
 
@@ -25,20 +31,25 @@ export interface LoadNotice {
 
 export type LoadNotices = readonly LoadNotice[];
 
-/** ユニットの位置と定義・メモリー6枠を比べられる文字列にする。空枠の書き方の違いを吸収する。 */
+/**
+ * ユニットの位置と定義・枠ごとの強化入力・メモリー6枠を比べられる文字列にする。空枠の
+ * 書き方の違いを吸収する。強化入力も含めるのは、レベルなどの編集も「その編成の編集」として
+ * 通知を消すため。呼び出しは強化入力を持たない枠を置くので、読み込んだ直後は常に`null`になる。
+ */
 export function formationSignatureOf(
   slots: readonly {
     readonly row: UiRow;
     readonly column: UiColumn;
     readonly unitDefinitionId?: string;
+    readonly enhancement?: UnitEnhancementInput;
   }[],
   memoryDefinitionIds: readonly (string | null | undefined)[],
 ): string {
   return JSON.stringify([
-    POSITIONS.map(
-      ({ row, column }) =>
-        slots.find((slot) => slot.row === row && slot.column === column)?.unitDefinitionId ?? null,
-    ),
+    POSITIONS.map(({ row, column }) => {
+      const slot = slots.find((candidate) => candidate.row === row && candidate.column === column);
+      return [slot?.unitDefinitionId ?? null, slot?.enhancement ?? null];
+    }),
     Array.from({ length: MEMORY_SLOT_COUNT }, (_, index) => memoryDefinitionIds[index] ?? null),
   ]);
 }

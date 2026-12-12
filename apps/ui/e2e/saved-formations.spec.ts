@@ -41,8 +41,12 @@ test("saves a formation by name, brings it back after clearing and reloading, an
   await page.getByLabel("現在レベル").fill("230");
   await page.getByRole("button", { name: "閉じる" }).click();
 
+  // 結果の読み上げ領域は、通知が出る前からアクセシビリティツリーに置いておく。
+  await expect(ally.getByRole("status")).toHaveCount(1);
+
   await ally.getByRole("button", { name: "保存／呼び出し" }).click();
   const dialog = page.getByRole("dialog", { name: "味方の編成を保存・呼び出し" });
+  await expect(dialog.getByRole("status")).toHaveCount(1);
   await dialog.getByRole("textbox", { name: "保存する名前" }).fill("いつもの編成");
   await dialog.getByRole("button", { name: "保存" }).click();
   await expect(dialog.getByRole("listitem", { name: "いつもの編成" })).toBeVisible();

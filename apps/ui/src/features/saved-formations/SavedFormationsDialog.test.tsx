@@ -302,6 +302,46 @@ describe("SavedFormationsDialog", () => {
       expect(storage.writes).toBe(1);
     });
 
+    it("keeps the keyboard focus inside the dialog while confirming in a row", async () => {
+      const user = userEvent.setup();
+      const { store } = memoryStore(
+        stored([
+          preset("p", "消す編成", "2026-12-01T00:00:00.000Z"),
+          preset("q", "残す編成", "2026-11-30T00:00:00.000Z"),
+        ]),
+      );
+      renderDialog(store);
+      const [row] = await rows();
+
+      within(row!).getByRole("button", { name: "削除" }).focus();
+      await user.keyboard("{Enter}");
+      const cancel = within(row!).getByRole("button", { name: "キャンセル" });
+      expect(cancel).toHaveFocus();
+      await user.tab({ shift: true });
+      expect(within(row!).getByRole("button", { name: "削除する" })).toHaveFocus();
+
+      await user.click(cancel);
+      expect(within(row!).getByRole("button", { name: "削除" })).toHaveFocus();
+
+      await user.click(within(row!).getByRole("button", { name: "上書き" }));
+      expect(within(row!).getByRole("button", { name: "キャンセル" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(within(row!).getByRole("button", { name: "上書き" })).toHaveFocus();
+
+      await user.click(within(row!).getByRole("button", { name: "名前を変更" }));
+      expect(within(row!).getByRole("textbox", { name: "新しい名前" })).toHaveFocus();
+      await user.click(within(row!).getByRole("button", { name: "キャンセル" }));
+      expect(within(row!).getByRole("button", { name: "名前を変更" })).toHaveFocus();
+
+      await user.click(within(row!).getByRole("button", { name: "削除" }));
+      await user.click(within(row!).getByRole("button", { name: "削除する" }));
+      expect(screen.getByRole("textbox", { name: "保存する名前" })).toHaveFocus();
+      await waitFor(async () => {
+        expect(await rows()).toHaveLength(1);
+      });
+      expect(screen.getByRole("textbox", { name: "保存する名前" })).toHaveFocus();
+    });
+
     it("renames in place without changing the contents or the update time", async () => {
       const user = userEvent.setup();
       const saved = preset("p", "旧名", "2026-12-01T00:00:00.000Z", "UNIT_B");

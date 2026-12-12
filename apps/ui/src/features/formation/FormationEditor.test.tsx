@@ -413,6 +413,11 @@ describe("FormationEditor — ユニット移動 (UI-CT-050/051/052)", () => {
       expect(screen.getByRole("button", { name: "保存／呼び出し" })).toBeDisabled();
     });
 
+    it("keeps an empty status region before any notice so that a later notice is announced", () => {
+      renderEditor({});
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    });
+
     it("announces the load notice under the heading", () => {
       renderEditor({ loadNotice: "Catalogに無いユニット1体を空にしました" });
       expect(screen.getByRole("status")).toHaveTextContent(

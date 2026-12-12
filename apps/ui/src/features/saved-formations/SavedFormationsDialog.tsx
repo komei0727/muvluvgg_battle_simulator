@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button } from "../../components/Button.js";
 import { DefinitionImage } from "../../components/DefinitionImage.js";
@@ -100,6 +100,7 @@ export function SavedFormationsDialog({
   const [rowMode, setRowMode] = useState<RowMode | undefined>(undefined);
   const [feedback, setFeedback] = useState<Feedback | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
 
   const content = useMemo(
     () => savedFormationContentOf(slots, memoryDefinitionIds),
@@ -155,6 +156,9 @@ export function SavedFormationsDialog({
   }
 
   function finishRow(action: () => Promise<SavedFormationCommitResult>, message: string) {
+    // 確定したボタンは行の表示切り替えで消え、行のボタンは書き込み中は無効になるため、
+    // 常に操作できる名前入力へフォーカスを移す。
+    nameInputRef.current?.focus();
     setRowMode(undefined);
     void run(action, message);
   }
@@ -165,6 +169,7 @@ export function SavedFormationsDialog({
     <Dialog titleId={titleId} title={`${sideLabel}の編成を保存・呼び出し`} onClose={onClose}>
       <form className={styles["saveForm"]} onSubmit={handleSave}>
         <input
+          ref={nameInputRef}
           type="text"
           className={styles["nameInput"]}
           value={name}
@@ -190,9 +195,12 @@ export function SavedFormationsDialog({
           {feedback.message}
         </p>
       ) : null}
-      <p role="status" className={styles["status"]}>
-        {feedback?.kind === "success" ? feedback.message : ""}
-      </p>
+      {/* 領域を隠すと出た時点の変化が読み上げられないため、領域は常に置く。 */}
+      <div role="status">
+        {feedback?.kind === "success" ? (
+          <p className={styles["status"]}>{feedback.message}</p>
+        ) : null}
+      </div>
 
       {view.kind === "loading" ? <p className={styles["empty"]}>読込中…</p> : null}
 
@@ -273,7 +281,29 @@ function PresetRow({
   onConfirmRename,
 }: PresetRowProps) {
   const nameId = useId();
+  const confirmCancelRef = useRef<HTMLButtonElement>(null);
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const triggerRefs = useRef<Partial<Record<RowMode["kind"], HTMLButtonElement | null>>>({});
+  // 取り消しで閉じた操作。閉じた後の描画で、その操作を開いたボタンへフォーカスを戻す。
+  const cancelledKind = useRef<RowMode["kind"] | undefined>(undefined);
+  const modeKind = mode?.kind;
+
+  // 行内の確認・名前入力は、開いたボタンと入れ替わって描画される。フォーカスを移さないと
+  // 消えたボタンと一緒にダイアログの外（body）へ落ちる。
+  useEffect(() => {
+    if (modeKind === "overwrite" || modeKind === "delete") {
+      confirmCancelRef.current?.focus();
+    } else if (modeKind === "rename") {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    } else if (cancelledKind.current !== undefined) {
+      triggerRefs.current[cancelledKind.current]?.focus();
+      cancelledKind.current = undefined;
+    }
+  }, [modeKind]);
+
   const cancel = () => {
+    cancelledKind.current = modeKind;
     onModeChange(undefined);
   };
   const renameProblem = mode?.kind === "rename" ? nameProblem(mode.name) : undefined;
@@ -292,6 +322,7 @@ function PresetRow({
             }}
           >
             <input
+              ref={renameInputRef}
               type="text"
               className={styles["nameInput"]}
               value={mode.name}
@@ -362,7 +393,7 @@ function PresetRow({
           >
             {mode.kind === "overwrite" ? "上書きする" : "削除する"}
           </Button>
-          <Button variant="ghost" onClick={cancel}>
+          <Button ref={confirmCancelRef} variant="ghost" onClick={cancel}>
             キャンセル
           </Button>
         </div>
@@ -372,6 +403,9 @@ function PresetRow({
             呼び出し
           </Button>
           <Button
+            ref={(element) => {
+              triggerRefs.current.overwrite = element;
+            }}
             variant="secondary"
             disabled={overwriteDisabled}
             onClick={() => {
@@ -381,6 +415,9 @@ function PresetRow({
             上書き
           </Button>
           <Button
+            ref={(element) => {
+              triggerRefs.current.rename = element;
+            }}
             variant="ghost"
             disabled={writeDisabled}
             onClick={() => {
@@ -390,6 +427,9 @@ function PresetRow({
             名前を変更
           </Button>
           <Button
+            ref={(element) => {
+              triggerRefs.current.delete = element;
+            }}
             variant="ghost"
             disabled={writeDisabled}
             onClick={() => {

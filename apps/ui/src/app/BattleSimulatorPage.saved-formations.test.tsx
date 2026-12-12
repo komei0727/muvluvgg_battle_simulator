@@ -348,6 +348,20 @@ describe("BattleSimulatorPage — definitions missing from the Catalog (UI-CT-21
     expect(within(allySection()).queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
+  it("clears the notice when a unit's enhancement of the loaded side is edited", async () => {
+    const user = userEvent.setup();
+    seed(MISSING);
+    renderPage();
+    await openMode(user, "通常戦闘");
+    await user.click(within(enemySection()).getByRole("checkbox", { name: /強化/ }));
+
+    await loadInto(user, enemySection(), "消えた定義");
+    expect(within(enemySection()).getByRole("status")).toHaveTextContent(NOTICE);
+
+    await setUnitLevel(user, enemySection(), "230");
+    expect(within(enemySection()).queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
   it("clears the notice with 編成をクリア in the battle and exercise modes", async () => {
     const user = userEvent.setup();
     seed(MISSING);

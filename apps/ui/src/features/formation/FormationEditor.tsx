@@ -112,10 +112,11 @@ export function FormationEditor({
           <span className={styles["badge"]}>{sideLabelJa}</span>
         </div>
       </div>
-      {/* 呼び出しの結果を読み上げる。中身が無い間も置いておき、出た時点の変化を伝える。 */}
-      <p role="status" className={styles["loadNotice"]}>
-        {loadNotice ?? ""}
-      </p>
+      {/* 呼び出しの結果を読み上げる。領域を隠すとアクセシビリティツリーから外れて出た時点の
+          変化が伝わらないため、領域は常に置き、見た目のある通知だけを中へ出し入れする。 */}
+      <div role="status">
+        {loadNotice !== undefined ? <p className={styles["loadNotice"]}>{loadNotice}</p> : null}
+      </div>
 
       <FormationGrid
         slots={slots}
