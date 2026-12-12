@@ -219,6 +219,10 @@
   padding-left: calc(var(--space-3) * 2);
 }
 
+.depth3 {
+  padding-left: calc(var(--space-3) * 3);
+}
+
 .interrupt {
   color: var(--color-text-muted);
 }

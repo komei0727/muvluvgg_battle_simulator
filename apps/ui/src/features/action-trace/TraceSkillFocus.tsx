@@ -6,6 +6,7 @@ import type {
   SkillFocusView,
 } from "./skill-focus-projector.js";
 import type { TraceStepPosition } from "./trace-sequence-locator.js";
+import { interruptIndentOf } from "./trace-step-projector.js";
 import styles from "./TraceFocus.module.css";
 
 // 01_UI要求・画面設計.md §8.10「注目（スキル）」/ 04_コンポーネント・状態管理設計.md `UI-CMP-058`。
@@ -24,10 +25,8 @@ export interface TraceSkillFocusProps {
 const ALL = "";
 
 function depthClass(depth: number): string | undefined {
-  if (depth <= 0) {
-    return undefined;
-  }
-  return depth === 1 ? styles.depth1 : styles.depth2;
+  const indent = interruptIndentOf(depth);
+  return indent > 0 ? styles[`depth${indent.toString()}`] : undefined;
 }
 
 function rowLabel(row: SkillFocusRow): string {
