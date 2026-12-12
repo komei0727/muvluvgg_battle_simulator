@@ -257,6 +257,63 @@ test("when GITHUB_TOKEN cannot call the package API, fails if the anonymous mani
   assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*接続できない`));
 });
 
+// The fallback passes only on an explicit GHCR denial. Anything that leaves
+// the anonymous access undetermined must stop the push.
+const FALLBACK_BASE = {
+  [packageUrl(API_NAME)]: [403, "{}"],
+};
+const runFallback = (responses) =>
+  runCheck({
+    images: [API_IMAGE],
+    responses: { ...FALLBACK_BASE, ...responses },
+    dockerOkRefs: [`${API_IMAGE}:placeholder`],
+  });
+
+test("when GITHUB_TOKEN cannot call the package API, passes if GHCR refuses an anonymous token", () => {
+  for (const tokenStatus of [401, 403]) {
+    const { status, report, curlCalls } = runFallback({
+      [tokenUrl(API_NAME)]: [tokenStatus, JSON.stringify({ errors: [{ code: "DENIED" }] })],
+    });
+    assert.equal(status, 0, `token HTTP ${tokenStatus}`);
+    assert.match(report, new RegExp(`OK \`${API_IMAGE}\``));
+    assert.ok(!curlCalls.some((call) => call.url === manifestUrl(API_NAME)));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails on a rate limit or server error from the anonymous manifest request", () => {
+  for (const manifestStatus of [404, 429, 500, 503]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "anon" })],
+      [manifestUrl(API_NAME)]: [manifestStatus, "{}"],
+    });
+    assert.notEqual(status, 0, `manifest HTTP ${manifestStatus}`);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*HTTP ${manifestStatus}`));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails on a rate limit or server error from the anonymous token request", () => {
+  for (const tokenStatus of [429, 500, 503]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [tokenStatus, "{}"],
+      // Without a token the registry answers 401 even for a public package.
+      [manifestUrl(API_NAME)]: [401, "{}"],
+    });
+    assert.notEqual(status, 0, `token HTTP ${tokenStatus}`);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*HTTP ${tokenStatus}`));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails if the anonymous token response is malformed", () => {
+  for (const body of ["not json", JSON.stringify({}), JSON.stringify({ token: "" })]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [200, body],
+      [manifestUrl(API_NAME)]: [401, "{}"],
+    });
+    assert.notEqual(status, 0, body);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*token`));
+  }
+});
+
 test("rejects an image name that is not ghcr.io/<owner>/<name>", () => {
   const { status, report, curlCalls } = runCheck({ images: ["docker.io/library/nginx"] });
   assert.notEqual(status, 0);

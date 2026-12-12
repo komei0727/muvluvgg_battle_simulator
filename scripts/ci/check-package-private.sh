@@ -17,7 +17,8 @@
 #    判定する。匿名の問い合わせだけでは「存在しない」と「Private」を区別できない
 #    ため、認証した取得を必ず組み合わせる。
 #    - `docker login`済みの認証で`<image>:placeholder`のmanifestを取得できる。
-#    - 認証なしでは同じmanifestを取得できない（HTTPの応答があり、200でない）。
+#    - 認証なしでは、GHCRが明示的に拒否する（匿名tokenの発行かmanifestの取得が
+#      401/403）。レート制限・サーバーエラー・不正なtoken応答ではNG。
 #
 # 理由は`$GITHUB_STEP_SUMMARY`と`$PACKAGE_CHECK_REPORT`（あれば）へ書く。
 #
@@ -68,37 +69,52 @@ check_by_manifest() {
     return 1
   fi
 
+  # 認証なしの取得は、GHCRが明示的に拒否した（401/403）ときだけ「取得できない」と
+  # みなす。レート制限・サーバーエラー・不正なtoken応答は、公開範囲を判定できて
+  # いないのでNGにする。tokenなしのmanifest照会はPublicでも401になるため行わない。
   local token_body="${work_dir}/${name}.token.json" token_code anon_token
   token_code=$(http_status "$token_body" "https://ghcr.io/token?scope=repository:${owner}/${name}:pull&service=ghcr.io")
-  if [ "$token_code" = "000" ]; then
-    record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenの取得に接続できない）"
+  case "$token_code" in
+    200) ;;
+    401 | 403)
+      record "OK \`${image}\`: 認証すれば取得でき、認証なしではtokenの発行を拒否される（HTTP ${token_code}）"
+      return 0
+      ;;
+    000)
+      record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenの取得に接続できない）"
+      return 1
+      ;;
+    *)
+      record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenの取得がHTTP ${token_code}）"
+      return 1
+      ;;
+  esac
+  if ! anon_token=$(jq -er '.token | strings | select(length > 0)' "$token_body" 2> /dev/null); then
+    record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenの応答を読めない）"
     return 1
-  fi
-  anon_token=""
-  if [ "$token_code" = "200" ]; then
-    anon_token=$(jq -r '.token // empty' "$token_body" 2> /dev/null || true)
   fi
 
   local manifest_body="${work_dir}/${name}.manifest" manifest_code
-  if [ -n "$anon_token" ]; then
-    manifest_code=$(http_status "$manifest_body" -H "Accept: ${manifest_accept}" \
-      -H "Authorization: Bearer ${anon_token}" \
-      "https://ghcr.io/v2/${owner}/${name}/manifests/${placeholder_tag}")
-  else
-    manifest_code=$(http_status "$manifest_body" -H "Accept: ${manifest_accept}" \
-      "https://ghcr.io/v2/${owner}/${name}/manifests/${placeholder_tag}")
-  fi
+  manifest_code=$(http_status "$manifest_body" -H "Accept: ${manifest_accept}" \
+    -H "Authorization: Bearer ${anon_token}" \
+    "https://ghcr.io/v2/${owner}/${name}/manifests/${placeholder_tag}")
   case "$manifest_code" in
-    000)
-      record "NG \`${image}\`: 認証なしの取得を確かめられない（registryに接続できない）"
-      return 1
+    401 | 403)
+      record "OK \`${image}\`: 認証すれば取得でき、認証なしでは取得を拒否される（HTTP ${manifest_code}）"
       ;;
     200)
       record "NG \`${image}\`: 認証なしで\`${ref}\`を取得できる（Publicの可能性）"
       return 1
       ;;
+    000)
+      record "NG \`${image}\`: 認証なしの取得を確かめられない（registryに接続できない）"
+      return 1
+      ;;
+    *)
+      record "NG \`${image}\`: 認証なしの取得を確かめられない（manifestの取得がHTTP ${manifest_code}）"
+      return 1
+      ;;
   esac
-  record "OK \`${image}\`: 認証すれば取得でき、認証なしでは取得できない（HTTP ${manifest_code}）"
 }
 
 check_image() {
