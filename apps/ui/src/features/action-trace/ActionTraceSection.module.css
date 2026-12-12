@@ -74,9 +74,13 @@
   fill: currentcolor;
 }
 
+/* line-heightを継承したままだと、高さ32pxのボタンの中で数字の行ボックスが端数の位置に
+   置かれ、同じレイアウトでも実行ごとにglyphが上下1pxずれて描かれる（visual regressionが
+   時々失敗した）。行ボックスを文字の高さにそろえると揺れない。ベースラインの位置は変わらない。 */
 .transportCount {
   font-size: 10px;
   font-weight: 700;
+  line-height: 1;
 }
 
 .field {
