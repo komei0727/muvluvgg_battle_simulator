@@ -333,8 +333,10 @@ describe("totalWarReducer — sideFormationLoaded (UI-UT-SAV-010)", () => {
     }
   });
 
-  it("routes an enemy load to the enemy's active formation only", () => {
-    const state = threeFormations();
+  // 味方と敵で別の編成を開き、読み込み先が味方の表示中の番号に引きずられないことを確かめる。
+  it("routes an enemy load to the enemy's active formation, not the ally's", () => {
+    const state = apply(threeFormations(), activate("ally", 2));
+    expect(state.activeFormation).toEqual({ ally: 2, enemy: 1 });
 
     const next = totalWarReducer(state, { ...LOADED, side: "enemy" });
 
