@@ -5,7 +5,8 @@ import {
   MAX_UNITS_PER_SIDE,
 } from "./formation-reducer.js";
 import { createInitialDraft, memorySlotKeyOf, slotKeyOf } from "./types.js";
-import type { FormationState } from "./formation-reducer.js";
+import type { FormationAction, FormationState } from "./formation-reducer.js";
+import type { Side } from "../../entities/battle-draft.js";
 
 function fillAllySlots(state: FormationState, count: number): FormationState {
   let next = state;
@@ -770,5 +771,166 @@ describe("formationReducer — persistence actions", () => {
     const restored = { ...createInitialDraft(), turnLimit: 21 } as const;
 
     expect(createInitialFormationState(restored).draft).toStrictEqual(restored);
+  });
+});
+
+describe("formationReducer — sideFormationLoaded", () => {
+  type LoadedSlots = Extract<FormationAction, { type: "sideFormationLoaded" }>["slots"];
+
+  const LOADED_SLOTS: LoadedSlots = [
+    { row: "FRONT", column: 0, unitDefinitionId: "UNIT_A" },
+    { row: "FRONT", column: 1 },
+    { row: "FRONT", column: 2 },
+    { row: "REAR", column: 0 },
+    { row: "REAR", column: 1 },
+    { row: "REAR", column: 2, unitDefinitionId: "UNIT_B" },
+  ];
+  const LOADED_MEMORIES = ["MEM_A", undefined, undefined, undefined, undefined, "MEM_B"];
+
+  /** 両陣営に枠・メモリー・枠の強化入力・陣営の強化入力・実行パラメータを入れた状態。 */
+  function populated(): FormationState {
+    const actions: FormationAction[] = [
+      { type: "unitSelected", slotKey: slotKeyOf("ally", "FRONT", 1), unitDefinitionId: "UNIT_X" },
+      { type: "unitSelected", slotKey: slotKeyOf("ally", "FRONT", 0), unitDefinitionId: "UNIT_A" },
+      { type: "unitEnhancementLevelChanged", slotKey: slotKeyOf("ally", "FRONT", 0), value: 333 },
+      { type: "memorySelected", side: "ally", index: 1, memoryDefinitionId: "MEM_X" },
+      { type: "unitSelected", slotKey: slotKeyOf("enemy", "FRONT", 0), unitDefinitionId: "UNIT_A" },
+      { type: "unitEnhancementLevelChanged", slotKey: slotKeyOf("enemy", "FRONT", 0), value: 444 },
+      { type: "unitSelected", slotKey: slotKeyOf("enemy", "FRONT", 1), unitDefinitionId: "UNIT_Y" },
+      { type: "unitEnhancementLevelChanged", slotKey: slotKeyOf("enemy", "FRONT", 1), value: 555 },
+      { type: "memorySelected", side: "enemy", index: 2, memoryDefinitionId: "MEM_Y" },
+      { type: "enhancementToggled", side: "ally", enabled: true },
+      { type: "enhancementToggled", side: "enemy", enabled: true },
+      { type: "levelLinkToggled", side: "enemy", enabled: true },
+      { type: "levelLinkLevelChanged", side: "enemy", value: 250 },
+      {
+        type: "academyLevelChanged",
+        side: "enemy",
+        group: "unitTypes",
+        key: "SMART",
+        value: 77,
+      },
+      { type: "turnLimitChanged", value: 12 },
+      { type: "logLevelChanged", value: "DETAILED" },
+      { type: "exerciseRunCountChanged", value: 20 },
+    ];
+    return actions.reduce(formationReducer, createInitialFormationState());
+  }
+
+  function load(state: FormationState, side: Side): FormationState {
+    return formationReducer(state, {
+      type: "sideFormationLoaded",
+      side,
+      slots: LOADED_SLOTS,
+      memoryDefinitionIds: LOADED_MEMORIES,
+    });
+  }
+
+  // UI-UT-SAV-008
+  it("replaces only the six ally slots and six memories, rebuilding slotKey from row/column", () => {
+    const state = populated();
+
+    const next = load(state, "ally");
+
+    expect(next.draft.allySlots).toEqual(
+      LOADED_SLOTS.map((slot) => ({
+        ...slot,
+        side: "ally",
+        slotKey: slotKeyOf("ally", slot.row, slot.column),
+      })),
+    );
+    expect(next.draft.allyMemoryDefinitionIds).toEqual(LOADED_MEMORIES);
+    expect(next.draft.allyEnhancement).toBe(state.draft.allyEnhancement);
+    expect(next.draft.enemySlots).toBe(state.draft.enemySlots);
+    expect(next.draft.enemyMemoryDefinitionIds).toBe(state.draft.enemyMemoryDefinitionIds);
+    expect(next.draft.enemyEnhancement).toBe(state.draft.enemyEnhancement);
+    expect(next.draft.turnLimit).toBe(state.draft.turnLimit);
+    expect(next.draft.logLevel).toBe(state.draft.logLevel);
+    expect(next.draft.exerciseExecution).toBe(state.draft.exerciseExecution);
+  });
+
+  // UI-UT-SAV-008
+  it("replaces only the enemy side when loading into the enemy", () => {
+    const state = populated();
+
+    const next = load(state, "enemy");
+
+    expect(next.draft.enemySlots.map((slot) => [slot.slotKey, slot.unitDefinitionId])).toEqual(
+      LOADED_SLOTS.map((slot) => [
+        slotKeyOf("enemy", slot.row, slot.column),
+        slot.unitDefinitionId,
+      ]),
+    );
+    expect(next.draft.enemyMemoryDefinitionIds).toEqual(LOADED_MEMORIES);
+    expect(next.draft.allySlots).toBe(state.draft.allySlots);
+    expect(next.draft.allyMemoryDefinitionIds).toBe(state.draft.allyMemoryDefinitionIds);
+    expect(next.draft.allyEnhancement).toBe(state.draft.allyEnhancement);
+    expect(next.draft.exerciseExecution).toBe(state.draft.exerciseExecution);
+  });
+
+  // UI-UT-SAV-008: 保存データの空枠で今の枠を空にし、キーも残さない。
+  it("clears current slots and memories where the saved formation is empty", () => {
+    const next = load(populated(), "ally");
+
+    const front1 = next.draft.allySlots.find(
+      (slot) => slot.slotKey === slotKeyOf("ally", "FRONT", 1),
+    );
+    expect(front1).not.toHaveProperty("unitDefinitionId");
+    expect(next.draft.allyMemoryDefinitionIds[1]).toBeUndefined();
+  });
+
+  // UI-UT-SAV-008: 上限・重複は送信前検証に任せ、reducerでは弾かない。
+  it("places six units and duplicates without applying the per-side limit", () => {
+    const slots: LoadedSlots = LOADED_SLOTS.map((slot) => ({
+      ...slot,
+      unitDefinitionId: "UNIT_A",
+    }));
+
+    const next = formationReducer(createInitialFormationState(), {
+      type: "sideFormationLoaded",
+      side: "ally",
+      slots,
+      memoryDefinitionIds: LOADED_MEMORIES,
+    });
+
+    expect(next.draft.allySlots.filter((slot) => slot.unitDefinitionId === "UNIT_A")).toHaveLength(
+      MAX_UNITS_PER_SIDE + 1,
+    );
+  });
+
+  // UI-UT-SAV-008: 保存データの並びに依らず、draftの枠の並びを保つ。
+  it("keeps the draft slot order whatever order the saved slots come in", () => {
+    const next = formationReducer(createInitialFormationState(), {
+      type: "sideFormationLoaded",
+      side: "ally",
+      slots: [...LOADED_SLOTS].reverse(),
+      memoryDefinitionIds: LOADED_MEMORIES,
+    });
+
+    expect(next.draft.allySlots.map((slot) => slot.slotKey)).toEqual(
+      createInitialDraft().allySlots.map((slot) => slot.slotKey),
+    );
+    expect(next.draft.allySlots[0]?.unitDefinitionId).toBe("UNIT_A");
+  });
+
+  // UI-UT-SAV-009
+  it("leaves no slot enhancement on the ally side", () => {
+    const next = load(populated(), "ally");
+
+    expect(next.draft.allySlots.every((slot) => slot.enhancement === undefined)).toBe(true);
+  });
+
+  // UI-UT-SAV-009: 同じユニット定義・別のユニットの強化入力も引き継がない。
+  it("resets every enemy slot enhancement to the default and keeps enemyEnhancement", () => {
+    const state = populated();
+
+    const next = load(state, "enemy");
+
+    expect(next.draft.enemySlots.every((slot) => slot.enhancement === undefined)).toBe(true);
+    expect(next.draft.enemyEnhancement).toBe(state.draft.enemyEnhancement);
+    expect(next.draft.enemyEnhancement).toMatchObject({
+      enabled: true,
+      levelLink: { enabled: true, level: 250 },
+    });
   });
 });

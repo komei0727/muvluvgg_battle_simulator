@@ -12,6 +12,7 @@ import {
   toStoredPlayerData,
 } from "./persistence.js";
 import type { StoredPlayerData } from "./persistence.js";
+import { createInitialFormationState, formationReducer } from "./formation-reducer.js";
 import {
   createInitialDraft,
   createInitialModuleOverride,
@@ -204,6 +205,31 @@ describe("parseStoredDraft", () => {
       unitDefinitionId: "UNIT_A",
     });
   });
+});
+
+describe("parseStoredDraft — 保存した編成を呼び出したdraft", () => {
+  // UI-UT-SAV-008: 呼び出した結果は自動保存（`mlgg:last-draft`・`mlgg:last-draft:exercise`）へ
+  // そのまま乗る。重複・6体の配置も送信前検証に任せ、自動保存では捨てない。
+  it("round-trips a draft after sideFormationLoaded, including six duplicated enemy units", () => {
+    const draft = formationReducer(createInitialFormationState(), {
+      type: "sideFormationLoaded",
+      side: "enemy",
+      slots: base6Slots("UNIT_A"),
+      memoryDefinitionIds: ["MEM_A", undefined, undefined, undefined, undefined, "MEM_A"],
+    }).draft;
+
+    const restored = parseStoredDraft(
+      JSON.parse(JSON.stringify(toStoredDraft(draft, "catalog-1"))) as unknown,
+    );
+
+    expect(restored).toEqual(draft);
+  });
+
+  function base6Slots(unitDefinitionId: string) {
+    return (["FRONT", "REAR"] as const).flatMap((row) =>
+      ([0, 1, 2] as const).map((column) => ({ row, column, unitDefinitionId })),
+    );
+  }
 });
 
 describe("parsePlayerData", () => {
