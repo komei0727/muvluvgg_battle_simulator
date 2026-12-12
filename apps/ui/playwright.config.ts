@@ -1,12 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
-import { API_BASE_URL } from "./e2e/support/constants.js";
+import { PREVIEW_ORIGIN, PREVIEW_PORT } from "./e2e/support/constants.js";
 
-// Mirrors the GitHub Pages project-site path (02_フロントエンドアーキテクチャ設計.md §6.1).
-// The Pages deploy workflow (Issue #99) will source this from CI configuration;
-// this E2E foundation pins it so `pnpm run test:e2e` reproduces the same path.
-const basePath = "/muvluvgg_battle_simulator/";
-const port = 4173;
-const baseURL = `http://127.0.0.1:${port}${basePath}`;
+// Mirrors the served container image (apps/ui/Dockerfile): the UI at the root
+// path, the API on the same origin.
+const basePath = "/";
+const port = PREVIEW_PORT;
+const baseURL = `${PREVIEW_ORIGIN}${basePath}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -25,10 +24,10 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       VITE_BASE_PATH: basePath,
-      // Never a real endpoint: every spec mocks this origin via page.route
-      // (e2e/support/mock-api.ts). A single webServer/build means every spec
-      // shares this one baked-in base URL — it cannot vary per test file.
-      VITE_API_BASE_URL: API_BASE_URL,
+      // Empty, as in the image: the UI calls `/api/v1/*` on its own origin and
+      // every spec mocks those paths via page.route (e2e/support/mock-api.ts).
+      // Set explicitly so an exported VITE_API_BASE_URL cannot leak in.
+      VITE_API_BASE_URL: "",
     },
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

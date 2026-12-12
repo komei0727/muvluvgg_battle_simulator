@@ -109,7 +109,7 @@ POST /api/v1/tactical-exercise-evaluations
 
 Issue #891 以前のこのパスは、共有の敵1体に対する味方編成候補を `runsPerCandidate` 回ずつ評価し、6つの並行配列で返す契約だった（`seed` 省略時はサーバーが生成、試行番号は要求ごとに0から振り直し）。この契約は**同じパスのまま置き換え、旧契約は提供しない**。
 
-- 置き換えであり、v1のまま破壊的に変えた。本番Cloud Runはこのパスを `EVALUATION_ENDPOINT_ENABLED=false`（`404 ENDPOINT_DISABLED`）で閉じたままで（`#543`）、旧契約を呼ぶ公開利用者もPythonの分析ツールもいなかったためである。UIの統計実行は同じPRで新契約へ移行した。別バージョンのパスを並べると、旧契約の結果を新契約の識別情報（`engineRevision`・`seedDerivationVersion`）と並べて保存できてしまう。
+- 置き換えであり、v1のまま破壊的に変えた。本番はこのパスを `EVALUATION_ENDPOINT_ENABLED=false`（`404 ENDPOINT_DISABLED`）で閉じたままで（`#543`）、旧契約を呼ぶ公開利用者もPythonの分析ツールもいなかったためである。UIの統計実行は同じPRで新契約へ移行した。別バージョンのパスを並べると、旧契約の結果を新契約の識別情報（`engineRevision`・`seedDerivationVersion`）と並べて保存できてしまう。
 - 互換性検査（`API-OPENAPI-022`／`037`）の基準 `openapi/v1-baseline.json` は、検査を緩めずに同じPRで再生成した。差分はこのパスに限られる。
 - 旧契約のUIは、チャンクごとに `<seed>#<runOffset>` を送って試行の重複を避けていた。新契約は全チャンクが同じ `seed` を送り、全体の通し試行番号を `runIndices` に載せる。このため**同じseed文字列でも旧契約とは別の試行集合**になる。旧契約で得たseed・CSV（`chunk_seed`・`run_index_in_chunk` 列を持つ）を新契約のseed・試行番号と同一視してはならない。旧データは当時のコードとCatalogでしか再現できず、新契約の結果と比べる場合は新契約で再評価する。
 
@@ -231,7 +231,7 @@ GET /health/ready
 
 - `live` はプロセスが応答可能かだけを確認する。
 - `ready` はCatalogの読み込みと構造検証が完了し、新規シミュレーションを受け付けられるかを確認する。
-- アクセスキー認証（下記「認証」）の対象外とする。Cloud Runのprobeはキーを持たないため。
+- アクセスキー認証（下記「認証」）の対象外とする。配備先のprobeはキーを持たないため。
 - 戦闘ルールやCatalog内容をレスポンスへ公開しない。
 
 ヘルスチェックはBattle Simulation Contextのユースケースではなく、インフラストラクチャ上のエンドポイントとする。
@@ -1838,9 +1838,9 @@ Battle実行期限を最も短くし、HTTP接続が強制終了される前に�
 - IDをファイルパスやSQLへ直接連結しない。
 - JSONの深さ、配列長、文字列長を制限する。
 - 最大の公開レベルである `DETAILED` のレスポンスにも内部例外や秘密情報を含めない。
-- M4.5はCloud Runのunauthenticated invocationを許可し、TLS終端はCloud Runに委ねる。
-- CORSはbrowser origin制御であり認証ではない。public APIへの直接requestは本文上限、timeout、bounded queue、maximum instancesで保護する。
-- 利用者の限定はアプリケーション層のアクセスキー（下記「認証」）で行う。Cloud Run IAMはbrowserの一般利用者がtokenを得られないため使わない。
+- TLS終端は配備先（クラスタの公開経路）に委ねる。
+- CORSはbrowser origin制御であり認証ではない。public APIへの直接requestは本文上限、timeout、bounded queueで保護する。
+- 利用者の限定はアプリケーション層のアクセスキー（下記「認証」）で行う。
 
 ### 認証
 
@@ -1856,7 +1856,7 @@ APIを特定の利用者だけに使わせるため、利用者ごとに発行�
 
 ### CORS
 
-GitHub Pages UIから別originのAPIを呼ぶため、M4.5でCORSをAPI契約へ追加する。
+GitHub Pages UIから別originのAPIを呼ぶため、M4.5でCORSをAPI契約へ追加した。UIとAPIを同じホストで配信する現在の本番ではbrowserからの呼び出しにCORSは要らないが、別originのUIから呼ぶ構成のために契約を残す。
 
 - productionの許可originは `https://komei0727.github.io` を完全一致で設定する。
 - 開発originは環境設定で明示し、production許可値と混在させない。
@@ -1908,7 +1908,7 @@ GitHub Pages UIから別originのAPIを呼ぶため、M4.5でCORSをAPI契約へ
 
 ### CORS
 
-1. 許可したGitHub Pages originのCatalog GETと戦闘POSTにCORS headerを返す。
+1. 許可したoriginのCatalog GETと戦闘POSTにCORS headerを返す。
 2. JSON POSTのpreflightを成功させる。
 3. 許可していないoriginへCORS headerを返さない。
 4. `X-Request-Id`、`Retry-After`、`ETag`をbrowserから参照できる。

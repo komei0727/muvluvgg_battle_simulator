@@ -1,6 +1,10 @@
-node_modules
-dist
-coverage
+**/node_modules
+**/dist
+**/coverage
+apps/ui/test-results
+# ユニット・メモリーの画像はimageへ含めない（11_インフラストラクチャ設計.md「Container契約」）。
+apps/ui/src/assets/units
+apps/ui/src/assets/memories
 .git
 .github
 .claude
@@ -9,8 +13,9 @@ raw
 catalog-src
 scripts
 *.md
-.env
-.env.*
+# 手元の`.env*`（apps/ui/.env.local の VITE_API_BASE_URL など）をbuildへ持ち込まない。
+**/.env
+**/.env.*
 mise.toml
 mise.lock
 mise.local.toml

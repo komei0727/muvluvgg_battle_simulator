@@ -1,12 +1,29 @@
 import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type ViteUserConfig } from "vitest/config";
+import { loadEnv } from "vite";
 import type { Plugin } from "vite";
 
-// GitHub Pages serves this project from a repository subpath. The Pages deploy
-// workflow (Issue #99) sets VITE_BASE_PATH to "/<repository>/"; local dev and
-// preview default to root so `pnpm run dev` keeps working without extra setup.
+// The served image (apps/ui/Dockerfile) sits at the host root; VITE_BASE_PATH
+// can move it under a subpath.
 const basePath = process.env["VITE_BASE_PATH"] ?? "/";
+
+const uiRoot = fileURLToPath(new URL(".", import.meta.url));
+
+// The served image calls the API on the same origin, so VITE_API_BASE_URL is
+// left unset there. Vite leaves an undefined `%VITE_API_BASE_URL%` in
+// index.html verbatim, which would put a bogus source into the CSP
+// connect-src; defining it as empty keeps connect-src at 'self' and lets
+// resolveApiBaseUrl() fall back to the same origin. The fallback applies only
+// when neither the shell nor the `.env*` files for this mode set it: Vite
+// gives process.env precedence over `.env*`, so filling process.env up front
+// would silently override a URL in `.env.local`.
+function applySameOriginApiFallback(mode: string): void {
+  const loaded = loadEnv(mode, uiRoot, "VITE_");
+  if (loaded["VITE_API_BASE_URL"] === undefined) {
+    process.env["VITE_API_BASE_URL"] = "";
+  }
+}
 
 // index.html's CSP meta (style-src 'self') targets the production build,
 // which never generates inline styles (05_非機能・アクセシビリティ設計.md
@@ -24,7 +41,7 @@ function stripDevCspMeta(): Plugin {
   };
 }
 
-export default defineConfig({
+const config: ViteUserConfig = {
   base: basePath,
   plugins: [react(), stripDevCspMeta()],
   build: {
@@ -86,4 +103,9 @@ export default defineConfig({
       },
     },
   },
+};
+
+export default defineConfig(({ mode }) => {
+  applySameOriginApiFallback(mode);
+  return config;
 });

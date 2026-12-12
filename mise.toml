@@ -76,10 +76,6 @@ run = "pnpm --filter api run generate-ui-fixtures"
 description = "Fail if apps/ui/src/test/fixtures/*.json drifted from what regenerating them would produce (REF-053)"
 run = "pnpm --filter api run check-ui-fixtures"
 
-[tasks.render-cloud-run-manifest]
-description = "Render the Cloud Run Knative service manifest to stdout (env: MANIFEST_TEMPLATE_PATH, IMAGE, REVISION_NAME, PREVIOUS_REVISION_NAME, RUNTIME_SERVICE_ACCOUNT_EMAIL required)"
-run = "pnpm --filter api run render-cloud-run-manifest"
-
 [tasks."test:container"]
 description = "Build the production container image and run local Docker smoke tests (non-root, PORT/HOST, Catalog/Worker/OpenAPI, SIGTERM)"
 run = "bash scripts/container-smoke-test.sh"
@@ -143,6 +139,10 @@ run = "pnpm --filter ui run test:coverage"
 description = "Build the apps/ui/ workspace for production"
 run = "pnpm --filter ui run build"
 
+[tasks."ui:test:container"]
+description = "Build the UI container image (apps/ui/Dockerfile) and run local Docker smoke tests (non-root, read-only root filesystem, /healthz, CSP, Cache-Control, no .webp)"
+run = "bash scripts/ui-container-smoke-test.sh"
+
 [tasks."ui:e2e"]
 description = "Run apps/ui/ Playwright end-to-end smoke tests (excludes @visual: platform-portable, safe on any local OS)"
 run = "pnpm --filter ui run test:e2e"
@@ -150,10 +150,6 @@ run = "pnpm --filter ui run test:e2e"
 [tasks."ui:e2e:visual"]
 description = "Run apps/ui/ Playwright visual regression tests (@visual only; baselines are Linux-only, CI-use is expected)"
 run = "pnpm --filter ui run test:e2e:visual"
-
-[tasks."ui:e2e:live"]
-description = "Run apps/ui/ Playwright live smoke tests against a deployed GitHub Pages origin and Cloud Run API (requires LIVE_PAGES_URL/LIVE_API_BASE_URL; main-branch deploy only, never part of `mise run check`)"
-run = "pnpm --filter ui run test:e2e:live"
 
 [tasks."ui:dev"]
 # Defaults to the dev task's port so the two work together out of the box;

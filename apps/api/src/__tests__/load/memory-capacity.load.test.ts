@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
@@ -45,26 +45,10 @@ const distFixtureWorkerUrl = new URL(
 const DETERMINISTIC_RANDOM_VALUE = 0.5;
 
 /**
- * 判定基準は配備manifestの`memory` limitそのものを読む。テスト側へ定数で
- * 書き写すと、manifestを変えたときに「収まっているか」の判定だけが古い値の
- * まま残る。
+ * 判定基準は`11_インフラストラクチャ設計.md`「配備設定」のMemory（2 GiB）。
+ * 配備manifestは別リポジトリにあるため、設計書の値を変えたらここも揃える。
  */
-function deployedMemoryLimitBytes(): number {
-  const manifestUrl = new URL("../../../../../deploy/cloud-run/service.json", import.meta.url);
-  const manifest = JSON.parse(readFileSync(manifestUrl, "utf-8")) as {
-    spec: {
-      template: {
-        spec: { containers: ReadonlyArray<{ resources: { limits: { memory: string } } }> };
-      };
-    };
-  };
-  const limit = manifest.spec.template.spec.containers[0]?.resources.limits.memory ?? "";
-  const match = /^(\d+)Gi$/.exec(limit);
-  if (match === null) {
-    throw new Error(`unsupported memory limit in the Cloud Run manifest: ${limit}`);
-  }
-  return Number(match[1]) * 1024 * 1024 * 1024;
-}
+const DEPLOYED_MEMORY_LIMIT_BYTES = 2 * 1024 * 1024 * 1024;
 
 async function listenOnEphemeralPort(app: FastifyInstance): Promise<string> {
   await app.listen({ port: 0, host: "127.0.0.1" });
@@ -136,7 +120,7 @@ describe("production-path memory capacity baseline", () => {
 
   it("LOAD-MEMORY-001 (11_インフラストラクチャ設計.md「最大同時実行数と最悪レスポンスサイズからmemory limitを決める」): drives every production unit's worst-case 99-turn DETAILED battle through the compiled HTTP→Worker path at the deployed concurrency, so the peak RSS covers the largest response the Catalog can produce", async () => {
     const deployedConcurrency = 2;
-    const memoryLimitBytes = deployedMemoryLimitBytes();
+    const memoryLimitBytes = DEPLOYED_MEMORY_LIMIT_BYTES;
     // 最大応答を狙って再現するために乱数を固定する（fixtureの注記参照）。
     // production Workerは`SystemRandomSourceFactory`のため決着ターンが試行ごとに
     // 変わり、既知の最悪ケース(23.1 MB)を実経路で再現できない。
@@ -144,7 +128,7 @@ describe("production-path memory capacity baseline", () => {
     pool = await SimulationWorkerPool.create({
       catalogDir: CATALOG_DIR,
       catalogRevision,
-      // 配備値そのもの（`deploy/cloud-run/service.json`）。
+      // 配備値そのもの（`11_インフラストラクチャ設計.md`「配備設定」）。
       minThreads: 1,
       maxThreads: 1,
       maxQueue: 1,

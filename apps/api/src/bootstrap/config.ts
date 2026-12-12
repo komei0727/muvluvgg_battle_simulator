@@ -302,8 +302,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApplicationConfig {
     { envVar: "PORT", defaultValue: 3000, min: 1, max: 65535 },
     violations,
   );
-  // 既定値は50秒（本番Cloud Runは`deploy/cloud-run/service.json`で明示的に
-  // 30000を上書きするため、この既定値の変更は本番へ影響しない）。オルガ＆ナージャ
+  // 既定値は50秒（本番の配備設定は`11_インフラストラクチャ設計.md`「配備設定」の
+  // 30000を明示的に上書きするため、この既定値の変更は本番へ影響しない）。オルガ＆ナージャ
   // 追加後、subAttributeを持つ編成の演習評価300試行が旧既定の30秒だと打ち切られる
   // ことを実測したため引き上げた。
   const simulationTimeoutMs = parsePositiveInteger(

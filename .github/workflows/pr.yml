@@ -42,6 +42,7 @@ jobs:
     uses: ./.github/workflows/reusable-ui.yml
     with:
       visual-regression: true
+      container: true
 
   # The only check branch protection requires. A reusable-workflow call
   # (`quality` / `ui`) that skips produces a check-run named after the caller

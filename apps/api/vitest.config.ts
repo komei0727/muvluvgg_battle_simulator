@@ -29,13 +29,6 @@ export default defineConfig({
         // without mocking away the behavior under test (Issue #593).
         "src/infrastructure/worker/simulation-worker-pool.ts",
         "src/infrastructure/worker/simulation-worker-entry.ts",
-        // CLI entry points invoked by `mise run` deploy tasks (argv/env
-        // wiring only); verified operationally, same rationale as `main.ts`
-        // (Issue #593).
-        "src/infrastructure/deploy/build-simulation-smoke-request-cli.ts",
-        "src/infrastructure/deploy/render-cloud-run-manifest-cli.ts",
-        "src/infrastructure/deploy/resolve-current-revision-cli.ts",
-        "src/infrastructure/deploy/resolve-tagged-revision-cli.ts",
       ],
       // Floor is baseline (measured after the Issue #593 population fix:
       // lines 94.66 / branches 89.83 / functions 97.45 / statements 94.70)

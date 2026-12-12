@@ -1,16 +1,20 @@
 // Decides which CI quality gates a changed-path list must run.
 //
 // Used by the `changes` job in .github/workflows/reusable-changes.yml
-// (called from pr.yml and main.yml). That job always runs (workflow-level
-// `on.*.paths` filters are avoided so required status checks report
-// success/skipped instead of never triggering); its output feeds job-level
-// `if:` guards on the API/UI quality gates and the Cloud Run deploy job.
+// (called from pr.yml and release-images.yml). That job always runs
+// (workflow-level `on.*.paths` filters are avoided so required status checks
+// report success/skipped instead of never triggering); its output feeds
+// job-level `if:` guards on the API/UI quality gates, and release-images.yml
+// releases both images whenever either flag is set.
 
 // raw/ is intentionally absent: it is gitignored, so it can never appear
 // in a git diff (a prefix for it would be a dead condition).
-const API_PATH_PREFIXES = ["apps/api/", "deploy/", "scripts/cloud-run/"];
+const API_PATH_PREFIXES = ["apps/api/"];
 const API_EXACT_PATHS = new Set(["Dockerfile", ".dockerignore", "scripts/container-smoke-test.sh"]);
 const UI_PATH_PREFIXES = ["apps/ui/"];
+// The UI image's Dockerfile and nginx config live under apps/ui/; only its
+// smoke test sits outside the workspace.
+const UI_EXACT_PATHS = new Set(["scripts/ui-container-smoke-test.sh"]);
 
 // Root-level config that affects both workspaces (dependency graph, tool
 // versions, or the CI decision logic itself) — run both gates when touched.
@@ -41,7 +45,7 @@ function isApiPath(path) {
 }
 
 function isUiPath(path) {
-  return startsWithAny(path, UI_PATH_PREFIXES);
+  return startsWithAny(path, UI_PATH_PREFIXES) || UI_EXACT_PATHS.has(path);
 }
 
 function isSharedPath(path) {

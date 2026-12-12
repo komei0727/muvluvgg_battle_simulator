@@ -1,5 +1,5 @@
-# Shared API quality gate called by pr.yml (extended: false) and main.yml
-# (extended: true). A CI step added here reaches both workflows without
+# Shared API quality gate called by pr.yml (extended: false) and
+# release-images.yml (extended: true). A CI step added here reaches both workflows without
 # double editing.
 name: Quality Gate (reusable)
 

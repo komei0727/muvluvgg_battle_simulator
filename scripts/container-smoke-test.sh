@@ -5,11 +5,14 @@
 # `docker`が必要。`mise exec -- pnpm run validate-catalog`などと同様、
 # CIやローカルから明示的に実行する（`mise run check`には含めない——
 # Dockerを要求する`test:integration`/`test:e2e`/`test:load`と同じ扱い）。
+#
+# `SMOKE_IMAGE`を渡すとbuildを省き、そのimageを検証する（release-images.ymlが
+# pushする前のimageをそのまま検証するため）。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-IMAGE_TAG="muvluvgg-battle-simulator-api:smoke-test"
+IMAGE_TAG="${SMOKE_IMAGE:-muvluvgg-battle-simulator-api:smoke-test}"
 PROD_CONTAINER="muvluvgg-smoke-prod-catalog"
 FIXTURE_CONTAINER="muvluvgg-smoke-fixture-catalog"
 CANCEL_CONTAINER="muvluvgg-smoke-cancel"
@@ -157,10 +160,14 @@ wait_for_log_match() {
   fi
 }
 
-echo "== build (linux/amd64) =="
-docker build --platform linux/amd64 -t "$IMAGE_TAG" .
+if [ -z "${SMOKE_IMAGE:-}" ]; then
+  echo "== build (linux/amd64) =="
+  docker build --platform linux/amd64 -t "$IMAGE_TAG" .
+else
+  echo "== using prebuilt image $IMAGE_TAG =="
+fi
 
-echo "== run: baked-in production Catalog (SHUTDOWN_GRACE_MS=8000, matches Cloud Run config) =="
+echo "== run: baked-in production Catalog (SHUTDOWN_GRACE_MS=8000, matches the production config) =="
 docker run -d --name "$PROD_CONTAINER" -p "${PROD_PORT}:8080" \
   -e PORT=8080 \
   -e WORKER_MAX_QUEUE=1 \

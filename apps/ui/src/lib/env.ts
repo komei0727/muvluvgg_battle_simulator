@@ -5,7 +5,7 @@ export interface ApiBaseUrlSuccess {
 
 export interface ApiBaseUrlFailure {
   readonly ok: false;
-  readonly reason: "MISSING" | "INVALID_URL" | "NOT_HTTPS";
+  readonly reason: "INVALID_URL" | "NOT_HTTPS";
 }
 
 export type ApiBaseUrlResult = ApiBaseUrlSuccess | ApiBaseUrlFailure;
@@ -14,16 +14,18 @@ export interface ResolveApiBaseUrlOptions {
   readonly requireHttps: boolean;
 }
 
-// GitHub Pages cannot proxy or hold secrets, so the API base URL is the only
-// runtime configuration surface. Production must resist an unset, malformed,
-// or non-HTTPS value rather than sending traffic to an unintended origin.
+// The served image reaches the API on the same origin (`/api/v1/*`), so an
+// unset value means "same origin" and resolves to an empty prefix. An
+// explicit value (dev server, E2E mock origin) must still be a well-formed
+// URL, and HTTPS in production, rather than sending traffic to an
+// unintended origin.
 export function resolveApiBaseUrl(
   rawValue: string | undefined,
   options: ResolveApiBaseUrlOptions,
 ): ApiBaseUrlResult {
   const trimmed = rawValue?.trim();
   if (!trimmed) {
-    return { ok: false, reason: "MISSING" };
+    return { ok: true, url: "" };
   }
 
   let parsed: URL;

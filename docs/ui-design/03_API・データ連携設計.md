@@ -9,7 +9,7 @@ HTTP契約の正本は [../ddd/10_API設計.md](../ddd/10_API設計.md) と実�
 ### 2.1 Unit・Memory一覧
 
 ```http
-GET {VITE_API_BASE_URL}/api/v1/battle-simulation-catalog
+GET /api/v1/battle-simulation-catalog
 Accept: application/json
 X-Request-Id: ui-<UUID>
 If-None-Match: "<previous-etag>"
@@ -98,7 +98,7 @@ interface CatalogMemorySummary {
 ### 2.2 戦闘シミュレーション
 
 ```http
-POST {VITE_API_BASE_URL}/api/v1/battle-simulations
+POST /api/v1/battle-simulations
 Content-Type: application/json
 Accept: application/json
 X-Request-Id: ui-<UUID>
@@ -107,7 +107,7 @@ X-Request-Id: ui-<UUID>
 ### 2.3 戦術演習
 
 ```http
-POST {VITE_API_BASE_URL}/api/v1/tactical-exercises
+POST /api/v1/tactical-exercises
 Content-Type: application/json
 Accept: application/json
 X-Request-Id: ui-<UUID>
@@ -126,7 +126,7 @@ X-Request-Id: ui-<UUID>
 - `Content-Type`と`Accept`を明示する。
 - UIでUUIDを生成できる場合は `X-Request-Id` を付ける。生成失敗時は省略し、サーバー生成に任せる。
 - CookieやHTTP credentialを送らない。`fetch`の `credentials` は `omit` とする。
-- アクセスキーを保存している場合だけ、全エンドポイントへ `Authorization: Bearer <key>` を付ける（`10_API設計.md`「認証」）。キーはGitHub Pagesのbundleへ埋め込まず、利用者が入力したものを `mlgg:access-key` にだけ保存する。API呼び出しを持つfeature hookは `shared/api/access-key.ts` の `ApiAccessContext` からキーと401の通知先を受け取る。一覧APIはProviderより上（Page）で取得するため、`useCatalogLoader` には引数で渡す。キーを設定し直すたびに進む世代番号も配り、各要求は送信時の世代を401の通知へ添える。世代が変われば一覧を取得し直す。
+- アクセスキーを保存している場合だけ、全エンドポイントへ `Authorization: Bearer <key>` を付ける（`10_API設計.md`「認証」）。キーはUIのbundleへ埋め込まず、利用者が入力したものを `mlgg:access-key` にだけ保存する。API呼び出しを持つfeature hookは `shared/api/access-key.ts` の `ApiAccessContext` からキーと401の通知先を受け取る。一覧APIはProviderより上（Page）で取得するため、`useCatalogLoader` には引数で渡す。キーを設定し直すたびに進む世代番号も配り、各要求は送信時の世代を401の通知へ添える。世代が変われば一覧を取得し直す。
 - 一覧GETはHTTP cache/ETagを利用し、戦闘POSTは `cache: "no-store"` とする。
 - 自動retryしない。戦闘は冪等ではなく、同じ条件でも別結果になり得る。
 - 一覧GETの失敗にも自動無限retryを行わず、利用者の手動再読込を提供する。
@@ -134,7 +134,7 @@ X-Request-Id: ui-<UUID>
 ### 2.5 編成ステータスプレビュー
 
 ```http
-POST {VITE_API_BASE_URL}/api/v1/formation-stat-previews
+POST /api/v1/formation-stat-previews
 Content-Type: application/json
 Accept: application/json
 X-Request-Id: ui-<UUID>
@@ -153,7 +153,7 @@ APIは0体の陣営を受け付けるため、片側だけ埋まった編集途�
 ### 2.6 統計実行（大量試行）
 
 ```http
-POST {VITE_API_BASE_URL}/api/v1/tactical-exercise-evaluations
+POST /api/v1/tactical-exercise-evaluations
 Content-Type: application/json
 Accept: application/json
 X-Request-Id: ui-<UUID>
@@ -175,7 +175,7 @@ Issue #891 以前は、サーバーが1リクエストの中で試行番号を0�
 
 - 自動retryしない。期限到達で試行の一部が完了しなかったチャンク（`Q-TEX-18`）も再送しない。完了しなかった試行番号は応答の`incompleteRunIndices`から集約の`incompleteRunIndices`へ残し、統計は完了した試行だけで出す。同じseedでその番号だけを送り直せば同じ試行を補えるが、統計実行の画面はその操作を持たない（統計サマリJSONの`incompleteRunIndices`で利用側が判断する）。
 - 中断は完了済みチャンクまでで結果を確定する。実行中のチャンクは`AbortController`で中断し、その分は捨てる。page unload・unmountでも同じcontrollerをabortする（§7）。中断の状態遷移は実行ループが行う（単一実行のように同期的に`cancelled`へ移さない）—— 中断の結果は「完了済みチャンクまでの集約」であり、それを確定できるのはチャンクを積んでいるループだけだからである。
-- `404 ENDPOINT_DISABLED`は実装が無いのではなく配備の設定で閉じている（`Q-TEX-19`）。「この環境では統計実行を利用できません」と案内し、汎用のサーバーエラーとして出さない。判定は`code`だけで行う —— statusで判定すると、`VITE_API_BASE_URL`の設定ミスやプロキシのパス取り違えによる404まで同じ案内になり、単一実行も動かない状況で「単一実行は使えます」と誤って案内してしまう。
+- `404 ENDPOINT_DISABLED`は実装が無いのではなく配備の設定で閉じている（`Q-TEX-19`）。「この環境では統計実行を利用できません」と案内し、汎用のサーバーエラーとして出さない。判定は`code`だけで行う —— statusで判定すると、API接続先の設定ミスやプロキシのパス取り違えによる404まで同じ案内になり、単一実行も動かない状況で「単一実行は使えます」と誤って案内してしまう。
 - `429`は`Retry-After`の秒数を添えて中断する。
 - チャンク間で`catalogRevision`・`engineRevision`・`seedDerivationVersion`のいずれかが変わった場合は集約せず中断する。前半と後半が別の条件で回った標本を混ぜた統計には意味がないためである。味方枠の数がチャンク間で変わった場合も同じく中断する —— 1レスポンス内の一致は応答検証が見るが、チャンクを跨いだ一致はここでしか見ておらず、通すと統計の描画時に初めて落ちる。
 - 応答の`seed`が送ったseedと一致しない場合、応答が要求したケース・試行番号をちょうど1回ずつ報告していない場合も中断する。どちらも通し試行番号と観測値の対応（再現の鍵）を壊すためである。
@@ -195,7 +195,7 @@ Issue #891 以前は、サーバーが1リクエストの中で試行番号を0�
 ### 2.7 総力戦
 
 ```http
-POST {VITE_API_BASE_URL}/api/v1/total-war-simulations
+POST /api/v1/total-war-simulations
 Content-Type: application/json
 Accept: application/json
 X-Request-Id: ui-<UUID>
@@ -713,7 +713,7 @@ type FormationStatPreviewApiResult =
 
 ### タイムアウトとキャンセル
 
-- サーバー既定期限は50秒である（本番Cloud Runは`deploy/cloud-run/service.json`で30秒を明示する）。
+- サーバー既定期限は50秒である（本番は配備設定で30秒を明示する。`11_インフラストラクチャ設計.md`「配備設定」）。
 - UIは55秒を既定のクライアント待機上限とし、API側が構造化504を返す余地を残す。
 - `AbortController`を1実行につき1つ作る。
 - 利用者キャンセル、page unload、UI待機上限でabortする。
@@ -1147,22 +1147,22 @@ type UiApiErrorKind =
 
 ## 14. CORS要件
 
-GitHub Pagesから `application/json` のPOSTを行うため、browser preflightを含むCORS対応が必須である。
+配信するUIはAPIと同じホストから同一オリジンで呼ぶため、本番ではCORSを使わない（`02_フロントエンドアーキテクチャ設計.md`「6. 配信」）。別オリジンのUI（開発サーバーなど）から `application/json` のPOSTを行う場合に限り、browser preflightを含むCORS対応が要る。
 
-API側のproduction推奨設定：
+別オリジンから呼ぶ場合のAPI側の設定：
 
 | 項目           | 値                                                                         |
 | -------------- | -------------------------------------------------------------------------- |
-| Allow origin   | `https://komei0727.github.io` を完全一致で許可                             |
+| Allow origin   | 呼び出し元のoriginを完全一致で許可                                         |
 | Allow methods  | `GET`, `POST`, `OPTIONS`                                                   |
 | Allow headers  | `Content-Type`, `Accept`, `X-Request-Id`, `If-None-Match`, `Authorization` |
 | Expose headers | `X-Request-Id`, `Retry-After`, `ETag`                                      |
 | Credentials    | `false`                                                                    |
 | Max age        | 配備方針で決定。長期固定しすぎない                                         |
 
-開発環境では明示したlocalhost originだけ追加する。productionで `Access-Control-Allow-Origin: *` を既定にしない。
+開発環境では明示したlocalhost originだけ追加する。`Access-Control-Allow-Origin: *` を既定にしない。
 
-APIはHTTPSで公開する。HTTPSのGitHub PagesからHTTP APIを呼ぶmixed content構成は不可とする。
+APIはUIと同じくHTTPSで公開する。HTTPSのUIからHTTP APIを呼ぶmixed content構成は不可とする。
 
 ## 15. API連携受け入れ条件
 
@@ -1175,7 +1175,7 @@ APIはHTTPSで公開する。HTTPSのGitHub PagesからHTTP APIを呼ぶmixed co
 - `UI-API-007`: 未知イベントを詳細に残し、サマリ集計では安全に無視する。
 - `UI-API-008`: Request ID、diagnosticId、Retry-After、ETagを取得でき、必要な値を表示できる。
 - `UI-API-009`: 自動retryを行わない。
-- `UI-API-010`: GitHub Pages originからpreflightとPOSTが成功する。
+- `UI-API-010`: 許可した別originからpreflightとPOSTが成功する（APIの契約テストで固定する）。
 - `UI-API-011`: 一覧APIからUnit・Memory、選択可否、Catalog revisionを取得する。
 - `UI-API-012`: 一覧APIのETagを使った条件付きGETと304を扱える。
 - `UI-API-013`: 一覧API契約違反時に編成・戦闘送信を有効化しない。
