@@ -87,7 +87,7 @@ export function TraceEffectFocus({
                 <div className={styles.scroll}>
                   {view.instances.map((instance, number) => (
                     <section
-                      key={instance.effectInstanceId}
+                      key={instance.key}
                       className={styles.instance}
                       aria-label={`${(number + 1).toString()}件目 ${instance.label}`}
                     >

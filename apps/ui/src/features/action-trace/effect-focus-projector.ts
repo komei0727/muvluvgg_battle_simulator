@@ -35,6 +35,11 @@ export interface EffectFocusRow {
 }
 
 export interface EffectFocusInstance {
+  /**
+   * 一覧の行の識別子（インスタンスID＋期間の開始`sequence`）。毒の統合で同じインスタンスの期間が
+   * 複数並ぶため、インスタンスIDだけでは一意にならない。
+   */
+  readonly key: string;
   readonly effectInstanceId: string;
   /** インスタンスの表示名（付与時点の量）。解決器が無ければ論理名。 */
   readonly label: string;
@@ -278,6 +283,7 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
         );
       }
       return {
+        key: `${instance.effectInstanceId}:${period.startSequence.toString()}`,
         effectInstanceId: instance.effectInstanceId,
         label: labeler?.grantLabel(period.grant) ?? effectActionDefinitionId,
         logicalName: effectActionDefinitionId,

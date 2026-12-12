@@ -134,6 +134,7 @@ describe("projectEffectFocus", () => {
 
     expect(view.instances).toEqual([
       {
+        key: "i1:10",
         effectInstanceId: "i1",
         label: "EFF_DEBUFF",
         logicalName: "EFF_DEBUFF",
@@ -174,6 +175,7 @@ describe("projectEffectFocus", () => {
         ],
       },
       {
+        key: "i2:40",
         effectInstanceId: "i2",
         label: "EFF_DEBUFF",
         logicalName: "EFF_DEBUFF",
@@ -284,6 +286,7 @@ describe("projectEffectFocus", () => {
       const replaced = focusOf("EFF_POISON_A");
       expect(replaced.instances).toEqual([
         {
+          key: "i1:10",
           effectInstanceId: "i1",
           label: "EFF_POISON_A",
           logicalName: "EFF_POISON_A",
@@ -320,6 +323,7 @@ describe("projectEffectFocus", () => {
       const adopted = focusOf("EFF_POISON_B");
       expect(adopted.instances).toEqual([
         {
+          key: "i1:20",
           effectInstanceId: "i1",
           label: "EFF_POISON_B",
           logicalName: "EFF_POISON_B",
@@ -352,6 +356,33 @@ describe("projectEffectFocus", () => {
           [3, ["ENDED"]],
         ]),
       );
+    });
+
+    it("UI-UT-ATR-068: 同じ定義の再付与で効果量が上がると、同じインスタンスの期間が2件になり、一覧の識別子（key）は期間ごとに異なる", () => {
+      const view = projectEffectFocus({
+        trace: projectEffectTrace([
+          applied(10, 1, "i1", "EFF_POISON_A", { sourceUnitId: "ally:1" }),
+          event(20, "EFFECT_MERGED", 1, {
+            sourceUnitId: "ally:1",
+            details: {
+              effectInstanceId: "i1",
+              effectActionDefinitionId: "EFF_POISON_A",
+              tickDamageBefore: 100,
+              tickDamageAfter: 150,
+            },
+          }),
+        ]),
+        effectActionDefinitionId: "EFF_POISON_A",
+        locate: LOCATE,
+        segments: SEGMENTS,
+        roster: ROSTER,
+      });
+
+      expect(view.instances.map((instance) => instance.key)).toEqual(["i1:10", "i1:20"]);
+      expect(view.instances.map((instance) => instance.rows.map((row) => row.text))).toEqual([
+        ["付与", "統合で入れ替え"],
+        ["統合で採用"],
+      ]);
     });
   });
 });
