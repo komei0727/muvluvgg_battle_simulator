@@ -133,6 +133,7 @@ function distinct(values: readonly number[]): readonly number[] {
 }
 
 // UI-E2E-028: UI-AC-075。一覧のメモリーはユニットと同じ3列×2段で、ユニットよりやや小さく並ぶ。
+// 1440px幅では横に、600px幅（760px以下）では縦に積んで確かめる。
 test("lays out the memory thumbnails of a saved formation in 3 columns by 2 rows, slightly smaller than the units", async ({
   page,
 }) => {
@@ -171,4 +172,15 @@ test("lays out the memory thumbnails of a saved formation in 3 columns by 2 rows
   expect(
     Math.abs(memoryGroup.y + memoryGroup.height / 2 - (unitGroup.y + unitGroup.height / 2)),
   ).toBeLessThanOrEqual(1);
+
+  // 760px以下ではユニットの下にメモリーを積み、メモリーは3列×2段のまま並ぶ
+  await page.setViewportSize({ width: 600, height: 900 });
+  const stacked = await thumbnailBoxes(memories);
+  expect(distinct(stacked.map((box) => box.x))).toHaveLength(3);
+  expect(distinct(stacked.map((box) => box.y))).toHaveLength(2);
+  const stackedUnits = (await units.boundingBox())!;
+  expect(stacked[0].y).toBeGreaterThanOrEqual(stackedUnits.y + stackedUnits.height);
+  const stackedRatio = stacked[0].width / (await thumbnailBoxes(units))[0].width;
+  expect(stackedRatio).toBeGreaterThan(0.75);
+  expect(stackedRatio).toBeLessThan(0.85);
 });
