@@ -107,6 +107,30 @@ describe("saved-formation-codec", () => {
     expect(savedFormationContentOf([...slots].reverse(), MEMORIES)).toStrictEqual(contentOf());
   });
 
+  // UI-UT-SAV-001: 枠の入力型（slotKey・side・enhancementを持つ）をそのまま渡されても、
+  // 保存形式の3項目だけを書く。
+  it("serializes only row, column and unitDefinitionId even from slot inputs", () => {
+    const slots = withUnits(createInitialDraft().allySlots, UNITS);
+    const leaky = { ...preset(), slots, extra: true } as unknown as SavedFormation;
+
+    const serialized = JSON.stringify(toStoredSavedFormations([leaky]));
+    const added = applySavedFormationChange(
+      [],
+      {
+        type: "added",
+        name: "A",
+        content: { slots, memoryDefinitionIds: [...MEMORIES.map((id) => id ?? null)] },
+      },
+      CONTEXT,
+    );
+
+    for (const key of ["slotKey", "side", "enhancement", "extra"]) {
+      expect(serialized).not.toContain(key);
+      expect(JSON.stringify(added)).not.toContain(key);
+    }
+    expect(added.ok && added.presets[0]?.slots).toStrictEqual(contentOf().slots);
+  });
+
   // UI-UT-SAV-002
   it.each([
     ["missing", undefined],
@@ -159,6 +183,11 @@ describe("saved-formation-codec", () => {
     ["missing id", (s) => ({ ...s, id: undefined })],
     ["missing createdAt", (s) => ({ ...s, createdAt: undefined })],
     ["invalid updatedAt", (s) => ({ ...s, updatedAt: "yesterday" })],
+    // 解釈がブラウザ・タイムゾーンで変わる形式は、Date.parseが通っても受け付けない。
+    ["locale-style updatedAt", (s) => ({ ...s, updatedAt: "12/01/2026" })],
+    ["date-only createdAt", (s) => ({ ...s, createdAt: "2026-12-01" })],
+    ["offset updatedAt", (s) => ({ ...s, updatedAt: "2026-12-01T09:00:00.000+09:00" })],
+    ["impossible date", (s) => ({ ...s, createdAt: "2026-02-30T00:00:00.000Z" })],
     ["not a record", () => "broken"],
   ])("skips only the preset that is out of contract (%s)", (_label, corrupt) => {
     const first = preset({ id: "id-1", name: "1" });
@@ -332,6 +361,29 @@ describe("saved-formation-codec", () => {
     });
   });
 
+  // IDは新規の保存のときだけ作る（作れない環境で上書き・名前変更・削除を止めない）。
+  it("generates an id only for an addition", () => {
+    const newId = vi.fn(() => {
+      throw new Error("unavailable");
+    });
+    const context = { now: T1, newId };
+
+    expect(
+      applySavedFormationChange([preset()], { type: "renamed", id: "id-1", name: "B" }, context).ok,
+    ).toBe(true);
+    expect(applySavedFormationChange([preset()], { type: "deleted", id: "id-1" }, context).ok).toBe(
+      true,
+    );
+    expect(
+      applySavedFormationChange(
+        [preset()],
+        { type: "overwritten", id: "id-1", content: contentOf() },
+        context,
+      ).ok,
+    ).toBe(true);
+    expect(newId).not.toHaveBeenCalled();
+  });
+
   // UI-UT-SAV-005
   it("overwrites the content and updatedAt but keeps the name and createdAt", () => {
     const next = savedFormationContentOf(
@@ -392,4 +444,4 @@ describe("saved-formation-codec", () => {
   });
 });
 
-const CONTEXT = { now: T1, newId: "id-new" } as const;
+const CONTEXT = { now: T1, newId: () => "id-new" } as const;

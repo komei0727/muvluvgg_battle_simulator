@@ -210,6 +210,80 @@ describe("use-saved-formations", () => {
     expect(storedPresets().map((preset) => preset.name)).toStrictEqual(["A"]);
   });
 
+  // UI-UT-SAV-006: 同じタブの中でも、読み取りから書き込み・一覧の更新までを順序付ける。
+  it("keeps both additions made concurrently through the same store without locks", async () => {
+    const store = createSavedFormationsStore(deps());
+
+    const results = await Promise.all([
+      store.commit({ type: "added", name: "A", content: contentWith("UNIT_A") }),
+      store.commit({ type: "added", name: "B", content: contentWith("UNIT_B") }),
+    ]);
+
+    expect(results).toStrictEqual([{ ok: true }, { ok: true }]);
+    expect(storedPresets().map((preset) => preset.name)).toStrictEqual(["B", "A"]);
+    expect(namesOf(store.getSnapshot())).toStrictEqual(["B", "A"]);
+  });
+
+  // 保存と読み直しが重なっても、保存直後の一覧が古い内容へ戻らない。
+  it("does not let an overlapping reload revert the list after a commit", async () => {
+    const store = createSavedFormationsStore(deps());
+    await store.reload();
+
+    await Promise.all([
+      store.commit({ type: "added", name: "A", content: contentWith("UNIT_A") }),
+      store.reload(),
+    ]);
+
+    expect(namesOf(store.getSnapshot())).toStrictEqual(["A"]);
+  });
+
+  // HTTPのオリジンなど安全でない文脈ではWeb Locks APIも`crypto.randomUUID`も無い。
+  it("saves and deletes in a context without Web Locks or crypto.randomUUID", async () => {
+    stubLocks(undefined);
+    Object.defineProperty(crypto, "randomUUID", { configurable: true, value: undefined });
+    try {
+      const store = createSavedFormationsStore();
+
+      const first = await store.commit({ type: "added", name: "A", content: contentWith("U") });
+      const second = await store.commit({ type: "added", name: "B", content: contentWith("U") });
+      const ids = storedPresets().map((preset) => preset.id);
+
+      expect([first, second]).toStrictEqual([{ ok: true }, { ok: true }]);
+      expect(new Set(ids).size).toBe(2);
+      expect(await store.commit({ type: "deleted", id: ids[0] ?? "" })).toStrictEqual({
+        ok: true,
+      });
+      expect(storedPresets()).toHaveLength(1);
+    } finally {
+      Reflect.deleteProperty(crypto, "randomUUID");
+    }
+  });
+
+  // ロックやIDの生成が失敗しても、rejectせずダイアログが扱える失敗として返す。
+  it("returns a failure instead of rejecting when the lock or the id generator throws", async () => {
+    const failingLock: SavedFormationsLock = () => Promise.reject(new Error("SecurityError"));
+    const lockStore = createSavedFormationsStore(deps({ lock: failingLock }));
+    const idStore = createSavedFormationsStore(
+      deps({
+        newId: () => {
+          throw new Error("no id");
+        },
+      }),
+    );
+
+    await expect(
+      lockStore.commit({ type: "added", name: "A", content: contentWith("U") }),
+    ).resolves.toStrictEqual({ ok: false, reason: "WRITE_FAILED" });
+    await expect(
+      idStore.commit({ type: "added", name: "A", content: contentWith("U") }),
+    ).resolves.toStrictEqual({ ok: false, reason: "WRITE_FAILED" });
+    expect(readJsonItem(KEY)).toBeUndefined();
+    // 失敗の後も同じstoreで書き込める。
+    await expect(
+      lockStore.reload().then(() => idStore.commit({ type: "deleted", id: "none" })),
+    ).resolves.toStrictEqual({ ok: false, reason: "NOT_FOUND" });
+  });
+
   // UI-UT-SAV-006: 書き込みに失敗したら失敗を返し、一覧は書き込み前のまま残る。
   it("reports a failed write and keeps the list as it was", async () => {
     writeJsonItem(

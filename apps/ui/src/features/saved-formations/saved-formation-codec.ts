@@ -72,8 +72,11 @@ export type SavedFormationChangeResult =
 export interface SavedFormationChangeContext {
   /** ISO 8601（UTC）。 */
   readonly now: string;
-  /** `added`のときだけ使う。 */
-  readonly newId: string;
+  /**
+   * `added`のときだけ呼ぶ。IDを作れない環境でも上書き・名前変更・削除を止めないため、
+   * 値ではなく生成器で受け取る。
+   */
+  readonly newId: () => string;
 }
 
 /** 現在の陣営の枠とメモリーから保存する中身を作る。どちらの陣営の枠からでも同じ形になる。 */
@@ -118,8 +121,7 @@ export function toStoredSavedFormations(presets: readonly SavedFormation[]): unk
       name: preset.name,
       createdAt: preset.createdAt,
       updatedAt: preset.updatedAt,
-      slots: preset.slots,
-      memoryDefinitionIds: preset.memoryDefinitionIds,
+      ...contentFields(preset),
     })),
   };
 }
@@ -154,9 +156,18 @@ export function parseStoredSavedFormations(value: unknown): SavedFormationsState
   return { kind: "ready", presets };
 }
 
+/**
+ * 書き手（`Date.prototype.toISOString()`）が出すUTCの形式だけを受け付ける。`Date.parse`が
+ * 通るだけの値（`12/01/2026`など）は解釈がブラウザ・タイムゾーンで変わり、並び順を狂わせる。
+ * 往復して同じ文字列に戻ることで、形式と実在する日時の両方を確かめる。
+ */
 function timestampOf(value: unknown): string | undefined {
   const text = stringOf(value);
-  return text !== undefined && !Number.isNaN(Date.parse(text)) ? text : undefined;
+  if (text === undefined) {
+    return undefined;
+  }
+  const time = Date.parse(text);
+  return !Number.isNaN(time) && new Date(time).toISOString() === text ? text : undefined;
 }
 
 function presetOf(value: unknown): SavedFormation | undefined {
@@ -263,7 +274,7 @@ export function applySavedFormationChange(
         ok: true,
         presets: [
           {
-            id: context.newId,
+            id: context.newId(),
             name,
             createdAt: context.now,
             updatedAt: context.now,
@@ -299,9 +310,17 @@ export function applySavedFormationChange(
   }
 }
 
+/**
+ * 保存形式の項目だけを取り出す。`slots`は型の上で`FormationSlotInput[]`も受け取れるため、
+ * そのまま書くと`slotKey`・`side`・`enhancement`が保存データへ混入する。
+ */
 function contentFields(content: SavedFormationContent): SavedFormationContent {
-  // 呼び出し側の値が余分なキーを持っていても、保存データへ持ち込まない。
-  return { slots: content.slots, memoryDefinitionIds: content.memoryDefinitionIds };
+  return {
+    slots: content.slots.map(({ row, column, unitDefinitionId }) =>
+      unitDefinitionId === undefined ? { row, column } : { row, column, unitDefinitionId },
+    ),
+    memoryDefinitionIds: content.memoryDefinitionIds.map((id) => id ?? null),
+  };
 }
 
 function replaced(

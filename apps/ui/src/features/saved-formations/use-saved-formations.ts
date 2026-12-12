@@ -69,6 +69,23 @@ const defaultLock: SavedFormationsLock = (name, task) => {
   return locks === undefined ? task() : locks.request(name, task);
 };
 
+/**
+ * `crypto.randomUUID`は安全な文脈（HTTPS・localhost）でしか使えない。HTTPのオリジンでも
+ * 保存できるよう、`getRandomValues`（安全でない文脈でも使える）、それも無ければ時刻と
+ * `Math.random`で作る。端末内で一意であれば足りる（03 §3.3）。
+ */
+function generateId(): string {
+  const source = globalThis.crypto as Partial<Crypto> | undefined;
+  if (typeof source?.randomUUID === "function") {
+    return source.randomUUID();
+  }
+  if (typeof source?.getRandomValues === "function") {
+    const bytes = source.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function createSavedFormationsStore(
   deps: SavedFormationsStoreDeps = {},
 ): SavedFormationsStore {
@@ -77,9 +94,19 @@ export function createSavedFormationsStore(
     deps.write ?? ((value: unknown) => tryWriteJsonItem(SAVED_FORMATIONS_STORAGE_KEY, value));
   const lock = deps.lock ?? defaultLock;
   const now = deps.now ?? (() => new Date().toISOString());
-  const newId = deps.newId ?? (() => crypto.randomUUID());
+  const newId = deps.newId ?? generateId;
 
   let snapshot: SavedFormationsView = { kind: "loading" };
+  // 同じstoreの読み直しと書き込みを呼ばれた順に1つずつ行う。Web Locks APIが無い環境でも、
+  // 読み取りと書き込みの間の`await`で同じタブの2つの保存が同じ一覧を読むことを防ぎ、
+  // 先に読み始めた読み直しが後の書き込みの結果を古い一覧で上書きすることも防ぐ。
+  let queue: Promise<unknown> = Promise.resolve();
+
+  function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = queue.then(task, task);
+    queue = run.catch(() => undefined);
+    return run;
+  }
   const listeners = new Set<() => void>();
 
   function publish(state: SavedFormationsState): void {
@@ -96,11 +123,20 @@ export function createSavedFormationsStore(
     return parseStoredSavedFormations(await read());
   }
 
-  async function reload(): Promise<void> {
-    publish(await readState());
+  function reload(): Promise<void> {
+    return enqueue(async () => {
+      publish(await readState());
+    });
   }
 
-  async function commit(change: SavedFormationChange): Promise<SavedFormationCommitResult> {
+  function commit(change: SavedFormationChange): Promise<SavedFormationCommitResult> {
+    return enqueue(() => commitLocked(change)).catch(
+      // ロックの取得やIDの生成が失敗しても、ダイアログが扱える失敗として返す。
+      () => ({ ok: false, reason: "WRITE_FAILED" }) as const,
+    );
+  }
+
+  function commitLocked(change: SavedFormationChange): Promise<SavedFormationCommitResult> {
     return lock(SAVED_FORMATIONS_STORAGE_KEY, async () => {
       const current = await readState();
       if (current.kind === "unreadable") {
@@ -109,7 +145,7 @@ export function createSavedFormationsStore(
       }
       const applied = applySavedFormationChange(current.presets, change, {
         now: now(),
-        newId: newId(),
+        newId,
       });
       if (!applied.ok) {
         publish(current);
