@@ -8,6 +8,7 @@
 // この module は変わらない。
 //
 // APIの契約は変更していない。`DETAILED`ログが返すイベントのエンベロープと`details`だけを読む。
+import { adoptedMergeGrantOf, type EffectGrantLabelInput } from "../../lib/effect-display-label.js";
 import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 
@@ -39,6 +40,16 @@ export type EffectTraceOutcome =
   | "PARTIALLY_CONSUMED_EXPIRED"
   | "ENDED";
 
+/** 終了の分類の文言。効果トレースの凡例・明細と、行動トレースの注目の一覧が共有する。 */
+export const EFFECT_TRACE_OUTCOME_LABELS: Readonly<Record<EffectTraceOutcome, string>> = {
+  CONSUMED: "消費された",
+  BREAK_REMOVED: "ブレイクで解除",
+  UNUSED_EXPIRED: "未消費で失効",
+  PARTIALLY_CONSUMED_EXPIRED: "消費を残して終了",
+  ONGOING: "継続中",
+  ENDED: "失効・解除",
+};
+
 export interface EffectTraceConsumption {
   readonly sequence: number;
   readonly turnNumber: number;
@@ -52,6 +63,19 @@ export interface EffectTraceConsumption {
    * （R-MEM-04のメモリー由来など、発生源がユニットでない経路）。
    */
   readonly consumerUnitId?: string;
+}
+
+/**
+ * 毒の統合（R-DOT-04、`EFFECT_MERGED`）で新しい付与の効果量が採られ、同じインスタンスの定義・
+ * 付与元が入れ替わったこと。採られなかった統合は定義を変えないため持たない。
+ */
+export interface EffectTraceAdoption {
+  readonly sequence: number;
+  readonly turnNumber: number;
+  /** 入れ替わった後の付与（定義・付与元・量）。 */
+  readonly grant: EffectGrantLabelInput;
+  /** `EffectMerged.reason`（`POISON_REAPPLY`）。 */
+  readonly reason?: string;
 }
 
 export interface EffectTraceInstance {
@@ -83,6 +107,8 @@ export interface EffectTraceInstance {
   /** `DurationDefinition.consumption.maxCount`。消費条件を持つ付与だけが持つ。残量ロスの分母。 */
   readonly consumptionMaxCount?: number;
   readonly consumptions: readonly EffectTraceConsumption[];
+  /** 統合で定義が入れ替わった履歴（`sequence`昇順）。入れ替わりが無ければ持たない。 */
+  readonly adoptions?: readonly EffectTraceAdoption[];
   readonly endedSequence?: number;
   readonly endedTurnNumber?: number;
   /** `EffectExpired.reason`／`EffectRemoved.reason`をそのまま運ぶ。 */
@@ -117,6 +143,7 @@ interface MutableInstance {
   readonly hasConsumptionCondition: boolean;
   readonly consumptionMaxCount?: number;
   readonly consumptions: EffectTraceConsumption[];
+  readonly adoptions: EffectTraceAdoption[];
   endedSequence?: number;
   endedTurnNumber?: number;
   endReason?: string;
@@ -128,6 +155,7 @@ const GRANT_EVENT_TYPE = "EFFECT_APPLIED";
 const CONSUMPTION_EVENT_TYPE = "EFFECT_CONSUMPTION_CHANGED";
 const EXPIRY_EVENT_TYPE = "EFFECT_EXPIRED";
 const REMOVAL_EVENT_TYPE = "EFFECT_REMOVED";
+const MERGE_EVENT_TYPE = "EFFECT_MERGED";
 const BREAK_EVENT_TYPE = "UNIT_BROKEN";
 
 function detailsOf(event: BattleLogEventResponse): Record<string, unknown> {
@@ -331,6 +359,7 @@ export function projectEffectTrace(events: readonly BattleLogEventResponse[]): E
           ? { consumptionMaxCount: numberOf(details["consumptionMaxCount"])! }
           : {}),
         consumptions: [],
+        adoptions: [],
       });
       continue;
     }
@@ -339,6 +368,25 @@ export function projectEffectTrace(events: readonly BattleLogEventResponse[]): E
     // られない（保持者も定義IDも消費イベントからは読めない）ため落とす。
     const instance = instances.get(effectInstanceId);
     if (instance === undefined) {
+      continue;
+    }
+
+    if (event["type"] === MERGE_EVENT_TYPE) {
+      const current = instance.adoptions.at(-1)?.grant ?? {
+        effectActionDefinitionId: instance.effectActionDefinitionId,
+        ...(instance.originUnitId !== undefined ? { originUnitId: instance.originUnitId } : {}),
+        ...(instance.originSide !== undefined ? { originSide: instance.originSide } : {}),
+      };
+      const grant = adoptedMergeGrantOf(event, current);
+      if (grant !== undefined) {
+        const reason = stringOf(details["reason"]);
+        instance.adoptions.push({
+          sequence: sequenceOf(event),
+          turnNumber: turnNumberOf(event),
+          grant,
+          ...(reason !== undefined ? { reason } : {}),
+        });
+      }
       continue;
     }
 
@@ -396,6 +444,7 @@ export function projectEffectTrace(events: readonly BattleLogEventResponse[]): E
         ? { consumptionMaxCount: instance.consumptionMaxCount }
         : {}),
       consumptions: [...instance.consumptions],
+      ...(instance.adoptions.length > 0 ? { adoptions: [...instance.adoptions] } : {}),
       ...(instance.endedSequence !== undefined ? { endedSequence: instance.endedSequence } : {}),
       ...(instance.endedTurnNumber !== undefined
         ? { endedTurnNumber: instance.endedTurnNumber }

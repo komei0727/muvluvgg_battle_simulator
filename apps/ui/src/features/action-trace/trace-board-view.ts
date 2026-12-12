@@ -39,6 +39,8 @@ export interface TraceChipView {
   readonly remaining?: string;
   /** 重複なしの次点（`isEffective: false`）。 */
   readonly ineffective: boolean;
+  /** 行動トレースの注目（§8.10）で選んだ効果のインスタンス。注目していなければ持たない。 */
+  readonly focused?: true;
 }
 
 export interface TraceDamageView {

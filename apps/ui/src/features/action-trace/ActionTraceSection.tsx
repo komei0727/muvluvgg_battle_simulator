@@ -4,7 +4,9 @@ import type { BattleLogResponse, BattleStateResponse } from "../../shared/api/ap
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-display-label.js";
 import { buildCombatStatTimeline } from "../effect-trace/combat-stat-timeline.js";
+import { projectEffectTrace } from "../effect-trace/effect-trace-projector.js";
 import { projectActionSegments } from "./action-segment-projector.js";
+import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
 import { TraceActionOrder } from "./TraceActionOrder.js";
 import { TraceBoard } from "./TraceBoard.js";
 import { projectTraceBoard, selectActionOrders } from "./trace-board-projector.js";
@@ -15,10 +17,13 @@ import {
   createInitialTraceCursor,
   createTraceIndex,
   traceCursorReducer,
+  type TraceIndex,
 } from "./trace-cursor-reducer.js";
+import { createSequenceLocator, type TraceStepPosition } from "./trace-sequence-locator.js";
 import { selectFirstTransitionInRange, selectTraceRange } from "./trace-range.js";
 import { segmentLabelOf } from "./trace-segment-label.js";
 import { projectTraceSteps } from "./trace-step-projector.js";
+import { TraceEffectFocus } from "./TraceEffectFocus.js";
 import { TraceStepList } from "./TraceStepList.js";
 import { createTraceUnitDetailSource } from "./trace-unit-detail-projector.js";
 import { TraceTimeline, type TraceTimelineTick } from "./TraceTimeline.js";
@@ -85,7 +90,21 @@ function useTraceProjection(
         containsDefeat: segment.containsDefeat,
       };
     });
-    return { segments, stepsBySegment, replay, detailSource, index, ticks };
+    // 注目（§8.10「注目」）: 効果の一生は効果トレースと同じ投影から作り、時点は構成イベントで引く
+    const effectTrace = projectEffectTrace(response.events);
+    const locate = createSequenceLocator(stepsBySegment);
+    const effectOptions = projectEffectFocusOptions(effectTrace, roster, labeler);
+    return {
+      segments,
+      stepsBySegment,
+      replay,
+      detailSource,
+      index,
+      ticks,
+      effectTrace,
+      locate,
+      effectOptions,
+    };
   }, [response, roster, labeler, effects, exercise]);
 }
 
@@ -99,6 +118,26 @@ export function ActionTraceSection({
 }: ActionTraceSectionProps) {
   const projection = useTraceProjection(response, roster, labeler, effects, exercise);
   const { segments, stepsBySegment, replay, detailSource, index, ticks } = projection;
+  // 注目中の効果は応答（索引）と組で持ち、応答が変わったら注目なしへ戻す（UI-CMP-045と同じ扱い）
+  const [focus, setFocus] = useState<{
+    readonly index: TraceIndex;
+    readonly effectActionDefinitionId?: string;
+  }>({ index });
+  const focusedEffectId = focus.index === index ? focus.effectActionDefinitionId : undefined;
+  const focusView = useMemo(
+    () =>
+      focusedEffectId === undefined
+        ? undefined
+        : projectEffectFocus({
+            trace: projection.effectTrace,
+            effectActionDefinitionId: focusedEffectId,
+            locate: projection.locate,
+            segments,
+            roster,
+            ...(labeler !== undefined ? { labeler } : {}),
+          }),
+    [focusedEffectId, projection, segments, roster, labeler],
+  );
   const [state, dispatch] = useReducer(traceCursorReducer, index, createInitialTraceCursor);
 
   // 再実行中、`BattleDetailsSection`はこのcomponentをunmountせず応答だけを差し替える。
@@ -138,6 +177,7 @@ export function ActionTraceSection({
     actionOrders: selectActionOrders(segments, segment.turnNumber),
     ...(labeler !== undefined ? { labeler } : {}),
     detail: { source: detailSource, stateVersion: afterVersion },
+    ...(focusedEffectId !== undefined ? { focusedEffectDefinitionId: focusedEffectId } : {}),
   });
   const changes = projectTraceChanges(before, after, roster, labeler);
   const transitionIndex = selectFirstTransitionInRange(response.stateTransitions, range);
@@ -163,6 +203,17 @@ export function ActionTraceSection({
   const jump = (segmentIndex: number) => {
     dispatch({ type: "jumped", segmentIndex });
   };
+  const focusedTicks =
+    focusView === undefined
+      ? ticks
+      : ticks.map((tick) => {
+          const focusMarks = focusView.marksBySegment.get(tick.segmentIndex);
+          return focusMarks === undefined ? tick : { ...tick, focusMarks };
+        });
+  // 処理単位では同じステップの行だけ、行動・ターン単位では同じ区間の行を今いる位置とする
+  const isCurrentPosition = (position: TraceStepPosition) =>
+    position.segmentIndex === cursor.segmentIndex &&
+    (!range.stepMode || position.stepIndex === cursor.stepIndex);
 
   return (
     // キー操作は領域の中のフォーカスだけで受ける（詳細タブのtablistは←→でtabを切り替えるため）
@@ -171,7 +222,7 @@ export function ActionTraceSection({
       <TraceControls cursor={cursor} dispatch={dispatch} position={position}>
         <div className={styles.timelineScroll}>
           <TraceTimeline
-            ticks={ticks}
+            ticks={focusedTicks}
             currentSegmentIndex={cursor.segmentIndex}
             follow={cursor.follow}
             {...(range.stepMode
@@ -214,6 +265,26 @@ export function ActionTraceSection({
           {/* 詳細パネルの差し込み口。右の列の先頭（1列の幅では盤面の下）に通常の要素として置き、
               盤面のカードにも処理の一覧にも重ねない */}
           <div ref={setDetailSlot} className={styles.detailSlot} />
+          <TraceEffectFocus
+            options={projection.effectOptions}
+            {...(focusedEffectId !== undefined ? { selectedId: focusedEffectId } : {})}
+            {...(focusView !== undefined ? { view: focusView } : {})}
+            isCurrent={isCurrentPosition}
+            onSelect={(effectActionDefinitionId) => {
+              setFocus(
+                effectActionDefinitionId === undefined
+                  ? { index }
+                  : { index, effectActionDefinitionId },
+              );
+            }}
+            onJump={(position) => {
+              dispatch({
+                type: "jumped",
+                segmentIndex: position.segmentIndex,
+                stepIndex: position.stepIndex,
+              });
+            }}
+          />
           <section className={styles.card} aria-label="この区間の処理">
             <div className={styles.segmentHead}>
               <span className={styles.kicker}>

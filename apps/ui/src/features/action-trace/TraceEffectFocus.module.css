@@ -1,0 +1,143 @@
+.card {
+  min-width: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.field {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.select {
+  height: 32px;
+  min-width: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+}
+
+.select:focus-visible,
+.row:focus-visible {
+  outline: 2px solid var(--color-ally);
+  outline-offset: 2px;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.legend b {
+  color: var(--color-warning);
+}
+
+/* 付与の多い効果でも右の列が伸びすぎないよう、カードの中でスクロールさせる */
+.scroll {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.instance {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.instanceHead {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-surface-strong);
+  font-size: 12px;
+}
+
+.instanceName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.outcome {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.instanceMeta {
+  margin: 0;
+  padding: 2px var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 16px 84px minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--color-surface-strong);
+}
+
+.row[aria-current="step"] {
+  background: var(--color-ally-soft);
+}
+
+.row[aria-disabled="true"] {
+  cursor: default;
+}
+
+.icon {
+  color: var(--color-warning);
+  font-weight: 700;
+}
+
+.when {
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}

@@ -18,7 +18,7 @@ import {
   mockTotalWar,
 } from "./support/mock-api.js";
 
-// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022〜UI-E2E-024）。
+// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022〜UI-E2E-024、UI-E2E-026）。
 // fixtureの区間は8つ（戦闘開始・ターン1開始・味方の行動・敵の行動・ターン1終了・
 // ターン2開始・味方の行動・戦闘終了）。
 
@@ -87,6 +87,26 @@ test("steps through the action trace with the buttons, the step unit and a step 
   await expect(steps.locator("li[aria-current='step']")).toContainText("HIT_CONFIRMED");
   await trace.getByRole("button", { name: "1単位進む" }).click();
   await expect(position).toContainText("処理 5 /");
+});
+
+// UI-E2E-026: UI-AC-079。
+test("focuses an effect in the action trace and jumps to its removal from the focus list", async ({
+  page,
+}) => {
+  const trace = await openTraceOfNormalBattle(page);
+  const focus = trace.getByRole("region", { name: "注目" });
+  const timeline = trace.getByRole("navigation", { name: "タイムライン" });
+  const position = trace.getByRole("status", { name: "現在位置" });
+
+  await focus.getByRole("combobox", { name: "注目する効果" }).selectOption("EFF_GUARD");
+  await expect(timeline.getByRole("button", { name: /注目: 付与/ })).toHaveCount(1);
+  await expect(timeline.getByRole("button", { name: /注目: 終了/ })).toHaveCount(1);
+
+  const removal = focus.getByRole("button", { name: /^T1・行動2 / });
+  await removal.click();
+  await expect(position).toContainText("行動 4 / 8");
+  await expect(position).toContainText(/処理 \d+ \/ \d+/);
+  await expect(removal).toHaveAttribute("aria-current", "step");
 });
 
 // UI-E2E-023: UI-AC-067、UI-NFR-001。

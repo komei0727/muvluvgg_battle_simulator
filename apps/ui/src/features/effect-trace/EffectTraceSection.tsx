@@ -3,7 +3,7 @@ import { Button } from "../../components/Button.js";
 import { CandidateComparison } from "./CandidateComparison.js";
 import { compareRankCandidates } from "./candidate-comparison.js";
 import { buildCombatStatTimeline } from "./combat-stat-timeline.js";
-import { projectEffectTrace } from "./effect-trace-projector.js";
+import { EFFECT_TRACE_OUTCOME_LABELS, projectEffectTrace } from "./effect-trace-projector.js";
 import type { EffectTraceInstance, EffectTraceOutcome } from "./effect-trace-projector.js";
 import { FOCUSED_EFFECT_ACTION_DEFINITION_IDS } from "./focused-effects.js";
 import { resolveDisplayName } from "../details/event-presentation.js";
@@ -37,14 +37,7 @@ const COMPARISON_ROW_COLUMN_COUNT = 9;
 /** `effect-event-formatters.ts`の`resolveOrigin`と同じ規約: 発生源がユニットでなければ陣営で表す。 */
 const MEMORY_ORIGIN_SUFFIX = "陣営のMemory";
 
-const OUTCOME_LABELS: Readonly<Record<EffectTraceOutcome, string>> = {
-  CONSUMED: "消費された",
-  BREAK_REMOVED: "ブレイクで解除",
-  UNUSED_EXPIRED: "未消費で失効",
-  PARTIALLY_CONSUMED_EXPIRED: "消費を残して終了",
-  ONGOING: "継続中",
-  ENDED: "失効・解除",
-};
+const OUTCOME_LABELS = EFFECT_TRACE_OUTCOME_LABELS;
 
 // バーの色はこのクラス名で分ける。文言（`OUTCOME_LABELS`）を必ず併記するため、色だけが
 // 持つ情報は無い（05_非機能・アクセシビリティ設計.md）。

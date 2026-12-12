@@ -205,6 +205,7 @@ function board(
     readonly stepIndex?: number;
     readonly actionOrders?: ReadonlyMap<string, number>;
     readonly labeler?: EffectLabeler;
+    readonly focusedEffectDefinitionId?: string;
   } = {},
 ) {
   const segment = segmentOf(events);
@@ -217,6 +218,9 @@ function board(
     roster: ROSTER,
     actionOrders: options.actionOrders ?? new Map(),
     ...(options.labeler !== undefined ? { labeler: options.labeler } : {}),
+    ...(options.focusedEffectDefinitionId !== undefined
+      ? { focusedEffectDefinitionId: options.focusedEffectDefinitionId }
+      : {}),
   });
 }
 
@@ -478,6 +482,44 @@ describe("projectTraceBoard", () => {
         ineffective: false,
       },
     ]);
+  });
+
+  it("UI-UT-ATR-065: 注目中の効果定義を状態に持つ効果の印だけが注目の印を持ち、範囲の中で外れた印も範囲の前の定義で決まる。毒の統合で定義が入れ替わった印は入れ替わった後の定義で決まり、マーカー・チャージと注目の無い盤面の印は持たない", () => {
+    const poison = {
+      effectInstanceId: "E1",
+      effectDefinitionId: "EFF_POISON_A",
+      category: "STATUS_ABNORMALITY",
+      isEffective: true,
+    };
+    const guard = {
+      effectInstanceId: "E2",
+      effectDefinitionId: "EFF_GUARD",
+      category: "BUFF",
+      isEffective: true,
+    };
+    const before = state({ [ALLY]: { effects: [poison, guard] } });
+    // R-DOT-04: 統合で新しい付与の効果量が採られ、同じインスタンスの定義が毒Bへ入れ替わる
+    const merged = state({
+      [ALLY]: {
+        effects: [{ ...poison, effectDefinitionId: "EFF_POISON_B" }],
+        markers: [{ markerInstanceId: "E2", markerId: "EFF_GUARD", stackCount: 1, stackMax: 5 }],
+      },
+    });
+    const focusedKeys = (focusedEffectDefinitionId?: string) =>
+      cardOf(
+        board(actionStart(), before, merged, {
+          ...(focusedEffectDefinitionId !== undefined ? { focusedEffectDefinitionId } : {}),
+        }).units,
+        ALLY,
+      )
+        .chips.filter((chip) => chip.focused === true)
+        .map((chip) => `${chip.key}:${chip.change}`);
+
+    expect(focusedKeys("EFF_POISON_A")).toEqual([]);
+    expect(focusedKeys("EFF_POISON_B")).toEqual(["effect:E1:kept"]);
+    expect(focusedKeys("EFF_GUARD")).toEqual(["effect:E2:removed"]);
+    const plain = cardOf(board(actionStart(), before, merged).units, ALLY).chips;
+    expect(plain.some((chip) => "focused" in chip)).toBe(false);
   });
 
   it("UI-UT-LBL-038: 表示名の解決器があれば、効果・チャージの印を表示名で表し論理名を別に持つ", () => {
