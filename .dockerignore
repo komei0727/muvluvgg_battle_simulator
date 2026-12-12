@@ -1,6 +1,10 @@
-node_modules
-dist
-coverage
+**/node_modules
+**/dist
+**/coverage
+apps/ui/test-results
+# ユニット・メモリーの画像はimageへ含めない（11_インフラストラクチャ設計.md「Container契約」）。
+apps/ui/src/assets/units
+apps/ui/src/assets/memories
 .git
 .github
 .claude

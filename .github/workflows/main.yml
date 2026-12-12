@@ -74,6 +74,31 @@ jobs:
       trigger: push
     secrets: inherit
 
+  # 自前のKubernetesクラスタ向けに、品質ゲートを通ったcommitのimageを非公開の
+  # GHCRへ登録する（11_インフラストラクチャ設計.md「Container契約」）。Cloud Run・
+  # Pagesのjobとは独立しており、どちらの成否にも左右されない。
+  publish-api-image:
+    name: Publish API image
+    needs: gate
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.deploy_api == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/reusable-publish-image.yml
+    with:
+      component: api
+
+  publish-ui-image:
+    name: Publish UI image
+    needs: gate
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.publish_ui == 'true'
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/reusable-publish-image.yml
+    with:
+      component: ui
+
   # `deploy`（API）が既にCloud Run service URLを`production` GitHub Environmentの
   # `VITE_API_BASE_URL`へ書き込んでいる（運用手順.md「Cloud Run deploy」）ため、
   # このjobは`environment: production`で同じ変数を読むだけでよい——UI-only

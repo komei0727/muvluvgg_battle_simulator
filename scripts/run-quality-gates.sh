@@ -5,8 +5,8 @@
 # Must be executed from the repository root.
 #
 # Prerequisites:
-#   - Docker daemon running (test:container builds and smoke-tests the
-#     production image).
+#   - Docker daemon running (test:container and ui:test:container build and
+#     smoke-test the production images).
 #   - Playwright Chromium is installed automatically before ui:e2e
 #     (on Linux with --with-deps, same as the PR CI).
 #
@@ -42,6 +42,7 @@ mise run ui:openapi:check
 mise run ui:check:circular
 mise run ui:test:coverage
 mise run ui:build
+mise run ui:test:container
 if [[ "$(uname -s)" == "Linux" ]]; then
   # Same as PR CI: install OS-level browser dependencies too (uses apt,
   # may prompt for sudo outside CI).

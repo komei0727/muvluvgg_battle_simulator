@@ -48,6 +48,7 @@ pnpm install
 | `mise run ui:test`                   | apps/ui の unit / component テスト (Vitest)                                                                                                                          |
 | `mise run ui:test:coverage`          | 同上 + カバレッジ計測・80% 下限検証（PR CI と同等）                                                                                                                  |
 | `mise run ui:build`                  | apps/ui の production ビルド (Vite)                                                                                                                                  |
+| `mise run ui:test:container`         | UI の container image（`apps/ui/Dockerfile`）をbuildし、local Docker smoke testを実行（Docker必須）                                                                  |
 | `mise run ui:e2e`                    | apps/ui の Playwright E2E スモーク（`@visual` 除外。どのOSでも実行可）                                                                                               |
 | `mise run ui:e2e:visual`             | apps/ui の visual regression（`@visual` のみ。baseline は Linux 専用 → CI 実行前提）                                                                                 |
 | `mise run ui:e2e:live`               | デプロイ済み Pages / Cloud Run への live smoke（`LIVE_PAGES_URL` 等が必須）                                                                                          |
@@ -65,7 +66,7 @@ bash scripts/run-quality-gates.sh
 # changes:   format:check → ci:test
 # quality:   typecheck → lint → test:coverage → check:circular → check-ui-fixtures
 # container: test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
-# ui:        ui:typecheck → ui:lint → ui:test:coverage → ui:build
+# ui:        ui:typecheck → ui:lint → ui:test:coverage → ui:build → ui:test:container
 #            → playwright install chromium → ui:e2e
 #            → ui:e2e:visual（Linux のみ。baseline が Linux 専用のため他OSではskip）
 ```

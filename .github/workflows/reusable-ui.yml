@@ -14,6 +14,14 @@ on:
         required: false
         type: boolean
         default: false
+      container:
+        description: >
+          Also build the UI container image and run its local Docker smoke
+          test — the PR gate. The main-branch gate keeps this false: the
+          image publish job builds and checks the image it pushes.
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   ui:
@@ -53,6 +61,10 @@ jobs:
         env:
           VITE_BASE_PATH: /muvluvgg_battle_simulator/
           VITE_API_BASE_URL: https://ci-build-placeholder.invalid.example
+
+      - name: UI container build and local Docker smoke test
+        if: inputs.container
+        run: mise run ui:test:container
 
       - name: Install Playwright browser
         run: pnpm --filter ui exec playwright install --with-deps chromium

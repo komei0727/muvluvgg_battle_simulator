@@ -50,6 +50,16 @@ test("container smoke test script change runs the API gate", () => {
   assert.deepEqual(result, { runApi: true, runUi: true });
 });
 
+test("UI container smoke test script change runs only the UI gate", () => {
+  const result = classifyChangedPaths(["scripts/ui-container-smoke-test.sh"]);
+  assert.deepEqual(result, { runApi: false, runUi: true });
+});
+
+test("UI Dockerfile and nginx config changes run only the UI gate", () => {
+  const result = classifyChangedPaths(["apps/ui/Dockerfile", "apps/ui/nginx/default.conf"]);
+  assert.deepEqual(result, { runApi: false, runUi: true });
+});
+
 test("shared root config change (package.json) runs both gates", () => {
   const result = classifyChangedPaths(["package.json"]);
   assert.deepEqual(result, { runApi: true, runUi: true });

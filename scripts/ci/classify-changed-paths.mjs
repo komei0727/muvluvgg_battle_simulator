@@ -11,6 +11,9 @@
 const API_PATH_PREFIXES = ["apps/api/", "deploy/", "scripts/cloud-run/"];
 const API_EXACT_PATHS = new Set(["Dockerfile", ".dockerignore", "scripts/container-smoke-test.sh"]);
 const UI_PATH_PREFIXES = ["apps/ui/"];
+// The UI image's Dockerfile and nginx config live under apps/ui/; only its
+// smoke test sits outside the workspace.
+const UI_EXACT_PATHS = new Set(["scripts/ui-container-smoke-test.sh"]);
 
 // Root-level config that affects both workspaces (dependency graph, tool
 // versions, or the CI decision logic itself) — run both gates when touched.
@@ -41,7 +44,7 @@ function isApiPath(path) {
 }
 
 function isUiPath(path) {
-  return startsWithAny(path, UI_PATH_PREFIXES);
+  return startsWithAny(path, UI_PATH_PREFIXES) || UI_EXACT_PATHS.has(path);
 }
 
 function isSharedPath(path) {
