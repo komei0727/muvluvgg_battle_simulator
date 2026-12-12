@@ -36,12 +36,9 @@ export async function selectDetailedLogLevel(page: Page): Promise<void> {
   await page.getByLabel("ログレベル").selectOption("DETAILED");
 }
 
-/**
- * 結果の行動トレース本体。パネル（見出し「行動トレース」）と本体のsectionが同じ名前の
- * regionになるため、内側にある本体（文書順で後ろ）を取る。
- */
+/** 結果パネル（見出し「行動トレース」）の中にある、再生操作を受ける行動トレース本体。 */
 export function actionTraceRegion(page: Page): Locator {
-  return page.getByRole("region", { name: "行動トレース", exact: true }).last();
+  return page.getByRole("region", { name: "行動トレースの再生", exact: true });
 }
 
 /**

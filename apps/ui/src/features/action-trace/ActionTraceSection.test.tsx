@@ -226,7 +226,7 @@ describe("ActionTraceSection", () => {
     expect(position()).toMatch(/行動 1 \/ 8/);
 
     // ボタンにフォーカスがある間、Spaceはボタン自身のもの。領域の他の場所ではSpaceで再生する
-    const region = screen.getByRole("region", { name: "行動トレース" });
+    const region = screen.getByRole("region", { name: "行動トレースの再生" });
     fireEvent.keyDown(region, { key: " " });
     expect(screen.getByRole("button", { name: "停止" })).toBeInTheDocument();
     fireEvent.keyDown(region, { key: " " });

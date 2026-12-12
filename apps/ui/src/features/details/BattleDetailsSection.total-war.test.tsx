@@ -31,7 +31,7 @@ describe("BattleDetailsSection with a total war Roster (UI-AC-064 / UI-CMP-040)"
     const user = userEvent.setup();
     renderDetails();
 
-    const trace = screen.getByRole("region", { name: "行動トレース" });
+    const trace = screen.getByRole("region", { name: "行動トレースの再生" });
     await user.click(within(trace).getByRole("button", { name: "ターン2 敵の編成2出撃" }));
 
     const steps = within(trace).getByRole("list", { name: "処理の一覧" });
@@ -44,7 +44,7 @@ describe("BattleDetailsSection with a total war Roster (UI-AC-064 / UI-CMP-040)"
     renderDetails();
 
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    const trace = screen.getByRole("region", { name: "行動トレース" });
+    const trace = screen.getByRole("region", { name: "行動トレースの再生" });
     await user.click(within(trace).getByRole("button", { name: "末尾へ" }));
 
     const enemyBoard = within(trace).getByRole("region", { name: "敵の盤面" });

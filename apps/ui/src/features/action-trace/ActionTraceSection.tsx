@@ -215,7 +215,7 @@ export function ActionTraceSection({
   const range = selectTraceRange(segments, stepsBySegment, cursor);
   if (range === undefined) {
     return (
-      <section className={styles.section} aria-label="行動トレース">
+      <section className={styles.section} aria-label="行動トレースの再生">
         <p className={styles.notice}>行動トレースに表示するイベントがありません。</p>
       </section>
     );
@@ -285,7 +285,7 @@ export function ActionTraceSection({
   return (
     // キー操作は領域の中のフォーカスだけで受ける（ページ全体の←→やスクロールを奪わないため）
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <section className={styles.section} aria-label="行動トレース" onKeyDown={onKeyDown}>
+    <section className={styles.section} aria-label="行動トレースの再生" onKeyDown={onKeyDown}>
       <TraceControls cursor={cursor} dispatch={dispatch} position={position}>
         <div className={styles.timelineScroll}>
           <TraceTimeline

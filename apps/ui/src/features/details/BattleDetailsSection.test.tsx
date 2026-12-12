@@ -83,7 +83,7 @@ describe("BattleDetailsSection", () => {
 
     expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "行動トレース" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "行動トレースの再生" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "JSONをダウンロード" })).toBeInTheDocument();
     // 状態遷移の一覧は無くなったため、変化の表から移る導線も出さない
     expect(screen.queryByRole("button", { name: "状態遷移で開く" })).not.toBeInTheDocument();
@@ -225,7 +225,7 @@ describe("BattleDetailsSection", () => {
 
     render(<BattleDetailsSection response={legacyResponse} logLevel="DETAILED" />);
 
-    expect(screen.getByRole("region", { name: "行動トレース" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "行動トレースの再生" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "盤面" })).toBeInTheDocument();
   });
 
@@ -277,7 +277,7 @@ describe("BattleDetailsSection", () => {
       />,
     );
 
-    const trace = screen.getByRole("region", { name: "行動トレース" });
+    const trace = screen.getByRole("region", { name: "行動トレースの再生" });
     await user.click(
       within(trace).getByRole("button", { name: "ターン1 【先駆】味方A 【先駆】味方A-AS1" }),
     );

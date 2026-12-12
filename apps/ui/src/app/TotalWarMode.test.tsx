@@ -616,8 +616,9 @@ describe("TotalWarMode — result (UI-AC-061〜064)", () => {
     const user = userEvent.setup();
     await runWithTwoFormations(user);
 
-    // パネルの見出しと行動トレース本体が同じ名前を持つため、内側の本体を取る
-    const trace = screen.getAllByRole("region", { name: "行動トレース" }).at(-1)!;
+    // 見出し「行動トレース」のランドマークはパネル1つだけにし、本体は別の名前で区別する
+    expect(screen.getByRole("region", { name: "行動トレース" })).toBeInTheDocument();
+    const trace = screen.getByRole("region", { name: "行動トレースの再生" });
     await user.click(within(trace).getByRole("button", { name: "ターン2 敵の編成2出撃" }));
 
     const steps = within(trace).getByRole("list", { name: "処理の一覧" });

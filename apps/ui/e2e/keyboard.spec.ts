@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
-import { battleSuccessFixture } from "./fixtures/battle-success.js";
+import { battleActionTraceFixture } from "./fixtures/battle-action-trace.js";
 import { catalogFixture } from "./fixtures/catalog.js";
 import { mockCatalog, mockSimulationSequence } from "./support/mock-api.js";
 import { actionTraceRegion, openBattleMode, selectDetailedLogLevel } from "./support/formation.js";
@@ -34,7 +34,8 @@ async function tabUntilFocused(page: Page, target: Locator, maxPresses = 60): Pr
 test("reaches every step from unit selection to the action trace via real Tab/Enter/Arrow keystrokes", async ({
   page,
 }) => {
-  await mockSimulationSequence(page, [{ status: 200, body: battleSuccessFixture }]);
+  // スキル発動を含む応答にして、注目（スキル）の発動行までTabで届くことを確かめる
+  await mockSimulationSequence(page, [{ status: 200, body: battleActionTraceFixture }]);
   await page.goto("./");
   await openBattleMode(page);
 
@@ -82,18 +83,22 @@ test("reaches every step from unit selection to the action trace via real Tab/En
   await page.keyboard.press("ArrowLeft");
   await expect(position).toContainText("行動 1 /");
 
-  // 注目の一覧（効果／スキルの切り替えと選択）にもTabで届く。
-  await tabUntilFocused(page, trace.getByRole("button", { name: "スキル", exact: true }));
+  // 注目の一覧にもTabで届く。スキルへ切り替え、発動の行へTabで移ってEnterで時点を移す。
+  const focus = trace.getByRole("region", { name: "注目" });
+  const skillMode = focus.getByRole("button", { name: "スキル", exact: true });
+  await tabUntilFocused(page, skillMode);
   await page.keyboard.press("Enter");
-  await expect(trace.getByRole("button", { name: "スキル", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await page.keyboard.press("Shift+Tab");
-  const effectMode = trace.getByRole("button", { name: "効果", exact: true });
-  await expect(effectMode).toBeFocused();
+  await expect(skillMode).toHaveAttribute("aria-pressed", "true");
+
+  const firstActivation = focus
+    .getByRole("list", { name: "スキルの発動" })
+    .getByRole("button")
+    .first();
+  await tabUntilFocused(page, firstActivation);
+  await expect(firstActivation).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(effectMode).toHaveAttribute("aria-pressed", "true");
+  await expect(firstActivation).toHaveAttribute("aria-current", "step");
+  await expect(position).not.toContainText("行動 1 /");
 });
 
 // UI-E2E-012 / UI-NFR-001: キーボードだけでユニット枠の移動ができる。
