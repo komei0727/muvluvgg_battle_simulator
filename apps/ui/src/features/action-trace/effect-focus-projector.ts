@@ -1,4 +1,4 @@
-import type { EffectLabeler } from "../../lib/effect-display-label.js";
+import type { EffectGrantLabelInput, EffectLabeler } from "../../lib/effect-display-label.js";
 import { resolveDisplayName, type RosterIndex } from "../details/event-presentation.js";
 import {
   EFFECT_TRACE_OUTCOME_LABELS,
@@ -13,6 +13,10 @@ import type { SequenceLocator, TraceStepPosition } from "./trace-sequence-locato
 // 注目した効果の一生（付与→消費→終了）を、行動トレースの一覧の行とタイムラインの印へ写す。
 // 一生の組み立てと終了の分類は効果トレースの投影（`projectEffectTrace`、§8.6）に任せ、
 // ここは位置・時点・文言を足すだけにする。
+//
+// 毒の統合（R-DOT-04）で新しい付与が採られると、同じインスタンスのまま定義・付与元が入れ替わる。
+// 注目は効果定義で選ぶので、インスタンスを「定義が同じ期間」に分けて扱う。入れ替わった側の期間は
+// 「統合で入れ替え」で終わり、採用された側の期間は「統合で採用」から始まる。
 
 export type EffectFocusMarkKind = "APPLIED" | "CONSUMED" | "ENDED";
 
@@ -37,7 +41,8 @@ export interface EffectFocusInstance {
   readonly logicalName: string;
   readonly holder: string;
   readonly origin: string;
-  readonly outcome: EffectTraceOutcome;
+  /** 統合で別の定義へ入れ替わって終わった期間は`MERGED_AWAY`。 */
+  readonly outcome: EffectTraceOutcome | "MERGED_AWAY";
   readonly outcomeLabel: string;
   readonly rows: readonly EffectFocusRow[];
 }
@@ -46,8 +51,6 @@ export interface EffectFocusView {
   readonly instances: readonly EffectFocusInstance[];
   /** 区間の位置 → その区間で起きたこと（付与・消費・終了の順、重複なし）。 */
   readonly marksBySegment: ReadonlyMap<number, readonly EffectFocusMarkKind[]>;
-  /** 盤面で強調するインスタンス。 */
-  readonly effectInstanceIds: ReadonlySet<string>;
 }
 
 export interface EffectFocusOptionGroup {
@@ -70,12 +73,77 @@ export interface EffectFocusInput {
 }
 
 const MULTIPLE_ORIGINS = "複数の付与元";
+const MERGED_AWAY_LABEL = "統合で入れ替え";
 
-function originOf(roster: RosterIndex, instance: EffectTraceInstance): string {
-  if (instance.originUnitId !== undefined) {
-    return resolveDisplayName(roster, instance.originUnitId);
+/** インスタンスのうち、同じ定義・付与元だった期間。 */
+interface DefinitionPeriod {
+  readonly instance: EffectTraceInstance;
+  readonly grant: EffectGrantLabelInput;
+  readonly startSequence: number;
+  readonly startTurnNumber: number;
+  /** 統合で採用されて始まった期間。 */
+  readonly startedByMerge: boolean;
+  /** 統合で入れ替わって終わった期間の、その統合。 */
+  readonly replacedAt?: {
+    readonly sequence: number;
+    readonly turnNumber: number;
+    readonly reason?: string;
+  };
+}
+
+function periodsOf(instance: EffectTraceInstance): readonly DefinitionPeriod[] {
+  const first: EffectGrantLabelInput = {
+    effectActionDefinitionId: instance.effectActionDefinitionId,
+    ...(instance.originUnitId !== undefined ? { originUnitId: instance.originUnitId } : {}),
+    ...(instance.originSide !== undefined ? { originSide: instance.originSide } : {}),
+    ...(instance.skillUseId !== undefined ? { skillUseId: instance.skillUseId } : {}),
+    ...(instance.magnitude !== undefined ? { magnitude: instance.magnitude } : {}),
+  };
+  const starts = [
+    {
+      grant: first,
+      sequence: instance.appliedSequence,
+      turnNumber: instance.appliedTurnNumber,
+      merge: false,
+    },
+    ...(instance.adoptions ?? []).map((adoption) => ({
+      grant: adoption.grant,
+      sequence: adoption.sequence,
+      turnNumber: adoption.turnNumber,
+      merge: true,
+      ...(adoption.reason !== undefined ? { reason: adoption.reason } : {}),
+    })),
+  ];
+  return starts.map((start, position) => {
+    const next = starts[position + 1];
+    return {
+      instance,
+      grant: start.grant,
+      startSequence: start.sequence,
+      startTurnNumber: start.turnNumber,
+      startedByMerge: start.merge,
+      ...(next !== undefined
+        ? {
+            replacedAt: {
+              sequence: next.sequence,
+              turnNumber: next.turnNumber,
+              ...("reason" in next && next.reason !== undefined ? { reason: next.reason } : {}),
+            },
+          }
+        : {}),
+    };
+  });
+}
+
+function originOf(roster: RosterIndex, grant: EffectGrantLabelInput): string {
+  if (grant.originUnitId !== undefined) {
+    return resolveDisplayName(roster, grant.originUnitId);
   }
-  return `メモリー（${sideLabelOf(instance.originSide)}）`;
+  return `メモリー（${sideLabelOf(grant.originSide)}）`;
+}
+
+function allPeriods(trace: EffectTraceView): readonly DefinitionPeriod[] {
+  return trace.instances.flatMap(periodsOf).sort((a, b) => a.startSequence - b.startSequence);
 }
 
 export function projectEffectFocusOptions(
@@ -84,18 +152,16 @@ export function projectEffectFocusOptions(
   labeler?: EffectLabeler,
 ): readonly EffectFocusOptionGroup[] {
   const groups = new Map<string, { id: string; label: string }[]>();
-  // 付与順に見るので、まとまりの並びは各まとまりの最初の付与の順になる
-  const firstInstances = new Map<string, EffectTraceInstance>();
-  for (const instance of trace.instances) {
-    if (!firstInstances.has(instance.effectActionDefinitionId)) {
-      firstInstances.set(instance.effectActionDefinitionId, instance);
-    }
-  }
-  for (const [definitionId] of firstInstances) {
-    const grants = trace.instances.filter(
-      (instance) => instance.effectActionDefinitionId === definitionId,
-    );
-    const origins = new Set(grants.map((instance) => originOf(roster, instance)));
+  const periods = allPeriods(trace);
+  // 期間の始まりの順に見るので、まとまりの並びは各まとまりの最初の付与の順になる
+  const definitionIds = [
+    ...new Set(periods.map((period) => period.grant.effectActionDefinitionId)),
+  ];
+  for (const definitionId of definitionIds) {
+    const grants = periods
+      .filter((period) => period.grant.effectActionDefinitionId === definitionId)
+      .map((period) => period.grant);
+    const origins = new Set(grants.map((grant) => originOf(roster, grant)));
     const groupLabel = origins.size === 1 ? [...origins][0]! : MULTIPLE_ORIGINS;
     const option = {
       id: definitionId,
@@ -155,13 +221,23 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
     };
   }
 
-  const instances = trace.instances
-    .filter((instance) => instance.effectActionDefinitionId === effectActionDefinitionId)
-    .map((instance): EffectFocusInstance => {
+  const instances = allPeriods(trace)
+    .filter((period) => period.grant.effectActionDefinitionId === effectActionDefinitionId)
+    .map((period): EffectFocusInstance => {
+      const { instance, replacedAt } = period;
+      const endSequence = replacedAt?.sequence ?? Number.POSITIVE_INFINITY;
       const rows: EffectFocusRow[] = [
-        row("APPLIED", instance.appliedSequence, instance.appliedTurnNumber, "付与"),
+        row(
+          "APPLIED",
+          period.startSequence,
+          period.startTurnNumber,
+          period.startedByMerge ? "統合で採用" : "付与",
+        ),
       ];
       instance.consumptions.forEach((consumption, position) => {
+        if (consumption.sequence < period.startSequence || consumption.sequence >= endSequence) {
+          return;
+        }
         // 上限が読めない付与は分母を決め打たない（§8.6「消費の数を出す」）
         const count =
           instance.consumptionMaxCount === undefined
@@ -180,12 +256,22 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
           ),
         );
       });
-      if (instance.endedSequence !== undefined) {
+      if (replacedAt !== undefined) {
+        rows.push(
+          row(
+            "ENDED",
+            replacedAt.sequence,
+            replacedAt.turnNumber,
+            MERGED_AWAY_LABEL,
+            replacedAt.reason,
+          ),
+        );
+      } else if (instance.endedSequence !== undefined) {
         rows.push(
           row(
             "ENDED",
             instance.endedSequence,
-            instance.endedTurnNumber ?? instance.appliedTurnNumber,
+            instance.endedTurnNumber ?? period.startTurnNumber,
             EFFECT_TRACE_OUTCOME_LABELS[instance.outcome],
             instance.endReason,
           ),
@@ -193,12 +279,15 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
       }
       return {
         effectInstanceId: instance.effectInstanceId,
-        label: labeler?.grantLabel(instance) ?? instance.effectActionDefinitionId,
-        logicalName: instance.effectActionDefinitionId,
+        label: labeler?.grantLabel(period.grant) ?? effectActionDefinitionId,
+        logicalName: effectActionDefinitionId,
         holder: resolveDisplayName(roster, instance.holderUnitId),
-        origin: originOf(roster, instance),
-        outcome: instance.outcome,
-        outcomeLabel: EFFECT_TRACE_OUTCOME_LABELS[instance.outcome],
+        origin: originOf(roster, period.grant),
+        outcome: replacedAt !== undefined ? "MERGED_AWAY" : instance.outcome,
+        outcomeLabel:
+          replacedAt !== undefined
+            ? MERGED_AWAY_LABEL
+            : EFFECT_TRACE_OUTCOME_LABELS[instance.outcome],
         rows,
       };
     });
@@ -211,6 +300,5 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
         MARK_ORDER.filter((kind) => kinds.has(kind)),
       ]),
     ),
-    effectInstanceIds: new Set(instances.map((instance) => instance.effectInstanceId)),
   };
 }

@@ -192,7 +192,6 @@ describe("projectEffectFocus", () => {
         ],
       },
     ]);
-    expect(view.effectInstanceIds).toEqual(new Set(["i1", "i2"]));
   });
 
   it("UI-UT-ATR-064: タイムラインの印が区間ごとに付与・消費・終了の順で重複なく付く。上限の無い消費は回数を出さず、消費者を求められない消費は「-」を出す。注目が無い・ログに無い効果では空になる", () => {
@@ -233,5 +232,126 @@ describe("projectEffectFocus", () => {
     });
     expect(missing.instances).toEqual([]);
     expect(missing.marksBySegment.size).toBe(0);
+  });
+
+  describe("毒の統合（R-DOT-04）", () => {
+    // i1 は味方Aの毒Aで付与され、味方Bの毒Bの再付与で毒Bの効果量が採られる（定義・付与元が入れ替わる）。
+    // その後の毒Aの再付与は既存側が勝ち、定義は毒Bのまま変わらない。
+    const MERGE_EVENTS: readonly BattleLogEventResponse[] = [
+      applied(10, 1, "i1", "EFF_POISON_A", { sourceUnitId: "ally:1" }),
+      event(20, "EFFECT_MERGED", 1, {
+        sourceUnitId: "ally:2",
+        details: {
+          effectInstanceId: "i1",
+          effectActionDefinitionId: "EFF_POISON_B",
+          reason: "POISON_REAPPLY",
+          tickDamageBefore: 100,
+          tickDamageAfter: 150,
+          magnitudeAfter: 0.05,
+        },
+      }),
+      event(25, "EFFECT_MERGED", 1, {
+        sourceUnitId: "ally:1",
+        details: {
+          effectInstanceId: "i1",
+          effectActionDefinitionId: "EFF_POISON_A",
+          reason: "POISON_REAPPLY",
+          tickDamageBefore: 150,
+          tickDamageAfter: 150,
+        },
+      }),
+      event(33, "EFFECT_EXPIRED", 1, { details: { effectInstanceId: "i1", reason: "TIME_LIMIT" } }),
+    ];
+    const MERGE_TRACE = projectEffectTrace(MERGE_EVENTS);
+
+    it("UI-UT-ATR-066: 統合で採用された定義も選択肢に出て、その付与元のまとまりに入る。採用されなかった統合は選択肢を変えない", () => {
+      expect(projectEffectFocusOptions(MERGE_TRACE, ROSTER)).toEqual([
+        { label: "味方A", options: [{ id: "EFF_POISON_A", label: "EFF_POISON_A" }] },
+        { label: "味方B", options: [{ id: "EFF_POISON_B", label: "EFF_POISON_B" }] },
+      ]);
+    });
+
+    it("UI-UT-ATR-067: 統合で定義が入れ替わると、元の定義の一覧は「統合で入れ替え」で終わり、採用された定義の一覧は「統合で採用」から始まって失効で終わる。印もそれぞれの定義の期間だけに付く", () => {
+      const focusOf = (effectActionDefinitionId: string) =>
+        projectEffectFocus({
+          trace: MERGE_TRACE,
+          effectActionDefinitionId,
+          locate: LOCATE,
+          segments: SEGMENTS,
+          roster: ROSTER,
+        });
+
+      const replaced = focusOf("EFF_POISON_A");
+      expect(replaced.instances).toEqual([
+        {
+          effectInstanceId: "i1",
+          label: "EFF_POISON_A",
+          logicalName: "EFF_POISON_A",
+          holder: "敵C",
+          origin: "味方A",
+          outcome: "MERGED_AWAY",
+          outcomeLabel: "統合で入れ替え",
+          rows: [
+            {
+              kind: "APPLIED",
+              sequence: 10,
+              when: "T1・行動1",
+              position: { segmentIndex: 1, stepIndex: 1 },
+              text: "付与",
+            },
+            {
+              kind: "ENDED",
+              sequence: 20,
+              when: "T1・行動2",
+              position: { segmentIndex: 2, stepIndex: 0 },
+              text: "統合で入れ替え",
+              reason: "POISON_REAPPLY",
+            },
+          ],
+        },
+      ]);
+      expect(replaced.marksBySegment).toEqual(
+        new Map([
+          [1, ["APPLIED"]],
+          [2, ["ENDED"]],
+        ]),
+      );
+
+      const adopted = focusOf("EFF_POISON_B");
+      expect(adopted.instances).toEqual([
+        {
+          effectInstanceId: "i1",
+          label: "EFF_POISON_B",
+          logicalName: "EFF_POISON_B",
+          holder: "敵C",
+          origin: "味方B",
+          outcome: "ENDED",
+          outcomeLabel: "失効・解除",
+          rows: [
+            {
+              kind: "APPLIED",
+              sequence: 20,
+              when: "T1・行動2",
+              position: { segmentIndex: 2, stepIndex: 0 },
+              text: "統合で採用",
+            },
+            {
+              kind: "ENDED",
+              sequence: 33,
+              when: "T1・行動3",
+              position: { segmentIndex: 3, stepIndex: 2 },
+              text: "失効・解除",
+              reason: "TIME_LIMIT",
+            },
+          ],
+        },
+      ]);
+      expect(adopted.marksBySegment).toEqual(
+        new Map([
+          [2, ["APPLIED"]],
+          [3, ["ENDED"]],
+        ]),
+      );
+    });
   });
 });

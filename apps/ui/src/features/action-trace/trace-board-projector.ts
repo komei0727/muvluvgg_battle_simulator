@@ -10,7 +10,7 @@ import { splitDisplayName } from "../../components/display-name.js";
 import type { BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler } from "../../lib/effect-display-label.js";
-import { chipSourcesOf, effectChipKey, shieldTotal } from "./trace-chip-source.js";
+import { chipEntriesOf, shieldTotal, type ChipEntry } from "./trace-chip-source.js";
 import {
   projectTraceUnitDetail,
   type TraceUnitDetailSource,
@@ -49,8 +49,11 @@ export interface TraceBoardInput {
     readonly source: TraceUnitDetailSource;
     readonly stateVersion: number;
   };
-  /** 注目中の効果インスタンス（§8.10「注目」）。その印だけを強調する。 */
-  readonly focusedEffectInstanceIds?: ReadonlySet<string>;
+  /**
+   * 注目中の効果定義（§8.10「注目」）。状態がこの定義を持つ効果の印だけを強調する。インスタンスで
+   * 照合しないのは、毒の統合（R-DOT-04）で同じインスタンスの定義が入れ替わるため。
+   */
+  readonly focusedEffectDefinitionId?: string;
 }
 
 type UnitRecord = Readonly<Record<string, unknown>>;
@@ -133,24 +136,28 @@ function chipsOf(
   after: UnitRecord,
   before: UnitRecord | undefined,
   labeler: EffectLabeler | undefined,
-  focusedKeys: ReadonlySet<string>,
+  focusedEffectDefinitionId: string | undefined,
 ): readonly TraceChipView[] {
-  const afterChips = chipSourcesOf(after, labeler);
+  const afterEntries = chipEntriesOf(after, labeler);
   // 範囲の中で出撃したユニットは、範囲の前に付いていた印を持たない
-  const beforeChips = before === undefined ? afterChips : chipSourcesOf(before, labeler);
-  const beforeKeys = new Set(beforeChips.map((chip) => chip.key));
-  const afterKeys = new Set(afterChips.map((chip) => chip.key));
-  const focus = (chip: { readonly key: string }) =>
-    focusedKeys.has(chip.key) ? { focused: true as const } : {};
+  const beforeEntries = before === undefined ? afterEntries : chipEntriesOf(before, labeler);
+  const beforeKeys = new Set(beforeEntries.map((entry) => entry.chip.key));
+  const afterKeys = new Set(afterEntries.map((entry) => entry.chip.key));
+  // 外れた印は範囲の前、それ以外は範囲の後の状態の定義で決める（マーカー・チャージは定義を持たない）
+  const focus = (entry: ChipEntry) =>
+    focusedEffectDefinitionId !== undefined &&
+    entry.record["effectDefinitionId"] === focusedEffectDefinitionId
+      ? { focused: true as const }
+      : {};
   return [
-    ...afterChips.map((chip) => ({
-      ...chip,
-      change: beforeKeys.has(chip.key) ? ("kept" as const) : ("added" as const),
-      ...focus(chip),
+    ...afterEntries.map((entry) => ({
+      ...entry.chip,
+      change: beforeKeys.has(entry.chip.key) ? ("kept" as const) : ("added" as const),
+      ...focus(entry),
     })),
-    ...beforeChips
-      .filter((chip) => !afterKeys.has(chip.key))
-      .map((chip) => ({ ...chip, change: "removed" as const, ...focus(chip) })),
+    ...beforeEntries
+      .filter((entry) => !afterKeys.has(entry.chip.key))
+      .map((entry) => ({ ...entry.chip, change: "removed" as const, ...focus(entry) })),
   ];
 }
 
@@ -353,7 +360,6 @@ export function selectActionOrders(
 
 export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
   const { before, after, segment, steps, roster, actionOrders, labeler, detail } = input;
-  const focusedKeys = new Set([...(input.focusedEffectInstanceIds ?? [])].map(effectChipKey));
   const beforeById = new Map<string, UnitRecord>(
     before.units.map((unit) => [unit.battleUnitId, unit]),
   );
@@ -420,7 +426,7 @@ export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
       ...(ap !== undefined ? { ap } : {}),
       ...(pp !== undefined ? { pp } : {}),
       ...(extraGauge !== undefined ? { extraGauge } : {}),
-      chips: chipsOf(unit, previous, labeler, focusedKeys),
+      chips: chipsOf(unit, previous, labeler, input.focusedEffectDefinitionId),
       ...(unitDamage !== undefined ? { damage: unitDamage } : {}),
       ...(unitHeal !== undefined ? { heal: unitHeal } : {}),
       roles: {

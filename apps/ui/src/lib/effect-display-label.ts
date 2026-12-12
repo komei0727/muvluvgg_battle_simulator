@@ -359,6 +359,22 @@ function mergeAdoptsIncoming(event: EffectLabelEvent, current: EffectGrantLabelI
 }
 
 /**
+ * 毒の統合（`EFFECT_MERGED`）が新しい付与を採ったとき、入れ替わった後の付与を返す。採らなかった
+ * 統合（定義・付与元は変わらない）では`undefined`。行動トレースの注目（`effect-trace-projector.ts`の
+ * `adoptions`）もこの規則で定義の入れ替わりを決め、表示名の履歴と食い違わないようにする。
+ */
+export function adoptedMergeGrantOf(
+  event: EffectLabelEvent,
+  current: EffectGrantLabelInput,
+): EffectGrantLabelInput | undefined {
+  const effectActionDefinitionId = detailString(event, "effectActionDefinitionId");
+  if (effectActionDefinitionId === undefined || !mergeAdoptsIncoming(event, current)) {
+    return undefined;
+  }
+  return grantFrom(event, effectActionDefinitionId, detailNumber(event, "magnitudeAfter"));
+}
+
+/**
  * `effectInstanceId`ごとの付与の履歴（`sequence`昇順）。`EFFECT_APPLIED`で始まり、毒の統合
  * （`EFFECT_MERGED`）で採用元が入れ替わるたびに1件積む。インスタンスIDは統合でも変わらない。
  */
@@ -384,11 +400,9 @@ function indexGrantHistory(
     }
     const current = records?.at(-1);
     if (event["type"] === "EFFECT_MERGED" && records !== undefined && current !== undefined) {
-      if (mergeAdoptsIncoming(event, current.grant)) {
-        records.push({
-          sequence: sequenceOf(event),
-          grant: grantFrom(event, effectActionDefinitionId, detailNumber(event, "magnitudeAfter")),
-        });
+      const adopted = adoptedMergeGrantOf(event, current.grant);
+      if (adopted !== undefined) {
+        records.push({ sequence: sequenceOf(event), grant: adopted });
       }
     }
   }

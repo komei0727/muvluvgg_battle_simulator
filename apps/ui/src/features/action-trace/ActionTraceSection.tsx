@@ -177,7 +177,7 @@ export function ActionTraceSection({
     actionOrders: selectActionOrders(segments, segment.turnNumber),
     ...(labeler !== undefined ? { labeler } : {}),
     detail: { source: detailSource, stateVersion: afterVersion },
-    ...(focusView !== undefined ? { focusedEffectInstanceIds: focusView.effectInstanceIds } : {}),
+    ...(focusedEffectId !== undefined ? { focusedEffectDefinitionId: focusedEffectId } : {}),
   });
   const changes = projectTraceChanges(before, after, roster, labeler);
   const transitionIndex = selectFirstTransitionInRange(response.stateTransitions, range);

@@ -28,11 +28,6 @@ export function shieldTotal(unit: UnitRecord): number {
   );
 }
 
-/** 効果の印の`key`。行動トレースの注目（§8.10）が効果インスタンスから印を引くのにも使う。 */
-export function effectChipKey(effectInstanceId: string): string {
-  return `effect:${effectInstanceId}`;
-}
-
 export interface ChipSource {
   readonly key: string;
   readonly label: string;
@@ -106,7 +101,7 @@ export function chipEntriesOf(unit: UnitRecord, labeler?: EffectLabeler): readon
     const remaining = durationText(effect["duration"]);
     chips.push({
       chip: {
-        key: effectChipKey(id),
+        key: `effect:${id}`,
         ...effectChipName(effect, id, definitionId, labeler),
         kind: category !== undefined && EFFECT_CATEGORIES.has(category) ? category : "OTHER",
         ...(remaining !== undefined ? { remaining } : {}),
