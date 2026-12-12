@@ -18,7 +18,9 @@
 #    ため、認証した取得を必ず組み合わせる。
 #    - `docker login`済みの認証で`<image>:placeholder`のmanifestを取得できる。
 #    - 認証なしでは、GHCRが明示的に拒否する（匿名tokenの発行かmanifestの取得が
-#      401/403）。レート制限・サーバーエラー・不正なtoken応答ではNG。
+#      401/403で、エラーcodeがDENIED／UNAUTHORIZEDだけ）。レート制限・サーバー
+#      エラー・不正なtoken応答・Bearer tokenの形でないtoken・`invalid_token`・
+#      拒否理由を読めない応答ではNG。
 #
 # 理由は`$GITHUB_STEP_SUMMARY`と`$PACKAGE_CHECK_REPORT`（あれば）へ書く。
 #
@@ -60,6 +62,36 @@ http_status() {
   esac
 }
 
+# 401/403の応答が、GHCRによるアクセスの拒否だと読み取れるかを確かめる。
+# 拒否理由（registryのエラーcode）が無い・読めない応答や、tokenそのものの不備
+# （`WWW-Authenticate`の`error="invalid_token"`／`"invalid_request"`。
+# RFC 6750 §3.1）を示す応答は、公開範囲の判定に使えない。
+# 結果は理由の文字列をstdoutへ出し、拒否と読み取れたときだけ0で終わる。
+explicit_denial() {
+  local code="$1" headers="$2" body="$3"
+  case "$code" in
+    401 | 403) ;;
+    *)
+      echo "HTTP ${code}"
+      return 1
+      ;;
+  esac
+  local challenge
+  challenge=$(grep -i '^www-authenticate:' "$headers" 2> /dev/null || true)
+  if [[ "$challenge" =~ error=\"?(invalid_token|invalid_request) ]]; then
+    echo "HTTP ${code}、${BASH_REMATCH[1]}"
+    return 1
+  fi
+  # エラーcodeが1つ以上あり、すべてアクセス拒否（DENIED／UNAUTHORIZED）であること。
+  if ! jq -e '(.errors | type == "array" and length > 0)
+      and all(.errors[]; (.code | type == "string") and (.code == "DENIED" or .code == "UNAUTHORIZED"))' \
+    "$body" > /dev/null 2>&1; then
+    echo "HTTP ${code}、拒否理由を確認できない"
+    return 1
+  fi
+  echo "HTTP ${code}"
+}
+
 # 認証あり・なしのmanifest取得で判定する（APIを呼べないときの代替）。
 check_by_manifest() {
   local image="$1" owner="$2" name="$3"
@@ -72,12 +104,18 @@ check_by_manifest() {
   # 認証なしの取得は、GHCRが明示的に拒否した（401/403）ときだけ「取得できない」と
   # みなす。レート制限・サーバーエラー・不正なtoken応答は、公開範囲を判定できて
   # いないのでNGにする。tokenなしのmanifest照会はPublicでも401になるため行わない。
-  local token_body="${work_dir}/${name}.token.json" token_code anon_token
-  token_code=$(http_status "$token_body" "https://ghcr.io/token?scope=repository:${owner}/${name}:pull&service=ghcr.io")
+  local token_body="${work_dir}/${name}.token.json" token_headers="${work_dir}/${name}.token.headers"
+  local token_code anon_token reason
+  token_code=$(http_status "$token_body" -D "$token_headers" \
+    "https://ghcr.io/token?scope=repository:${owner}/${name}:pull&service=ghcr.io")
   case "$token_code" in
     200) ;;
     401 | 403)
-      record "OK \`${image}\`: 認証すれば取得でき、認証なしではtokenの発行を拒否される（HTTP ${token_code}）"
+      if ! reason=$(explicit_denial "$token_code" "$token_headers" "$token_body"); then
+        record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenの発行が${reason}）"
+        return 1
+      fi
+      record "OK \`${image}\`: 認証すれば取得でき、認証なしではtokenの発行を拒否される（${reason}）"
       return 0
       ;;
     000)
@@ -89,18 +127,28 @@ check_by_manifest() {
       return 1
       ;;
   esac
-  if ! anon_token=$(jq -er '.token | strings | select(length > 0)' "$token_body" 2> /dev/null); then
+  if ! anon_token=$(jq -er '.token | strings' "$token_body" 2> /dev/null); then
     record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenの応答を読めない）"
     return 1
   fi
+  # RFC 6750 §2.1のb64token。空白だけ・区切り文字入りの値は送らない。
+  if [[ ! "$anon_token" =~ ^[A-Za-z0-9._~+/-]+=*$ ]]; then
+    record "NG \`${image}\`: 認証なしの取得を確かめられない（tokenがBearer tokenの形ではない）"
+    return 1
+  fi
 
-  local manifest_body="${work_dir}/${name}.manifest" manifest_code
-  manifest_code=$(http_status "$manifest_body" -H "Accept: ${manifest_accept}" \
+  local manifest_body="${work_dir}/${name}.manifest" manifest_headers="${work_dir}/${name}.manifest.headers"
+  local manifest_code
+  manifest_code=$(http_status "$manifest_body" -D "$manifest_headers" -H "Accept: ${manifest_accept}" \
     -H "Authorization: Bearer ${anon_token}" \
     "https://ghcr.io/v2/${owner}/${name}/manifests/${placeholder_tag}")
   case "$manifest_code" in
     401 | 403)
-      record "OK \`${image}\`: 認証すれば取得でき、認証なしでは取得を拒否される（HTTP ${manifest_code}）"
+      if ! reason=$(explicit_denial "$manifest_code" "$manifest_headers" "$manifest_body"); then
+        record "NG \`${image}\`: 認証なしの取得を確かめられない（manifestの取得が${reason}）"
+        return 1
+      fi
+      record "OK \`${image}\`: 認証すれば取得でき、認証なしでは取得を拒否される（${reason}）"
       ;;
     200)
       record "NG \`${image}\`: 認証なしで\`${ref}\`を取得できる（Publicの可能性）"

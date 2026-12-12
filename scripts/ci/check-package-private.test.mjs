@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url";
 
 // check-package-private.sh reaches GitHub and GHCR only through `curl` and
 // `docker buildx imagetools inspect`, so stubs on PATH stand in for them:
-// - curl answers each URL from a responses file (URL, status, body per entry)
-//   and fails to connect (exit 7, status 000) for any other URL. Every call's
+// - curl answers each URL from a responses file (URL, status, body and
+//   optional response headers per entry, headers written for -D) and fails to connect (exit 7, status 000) for any other URL. Every call's
 //   URL and Authorization header is logged.
 // - docker inspect succeeds only for the refs listed in DOCKER_OK_REFS, which
 //   stands for "the manifest can be fetched with the logged-in credentials".
@@ -32,10 +32,12 @@ const privatePackage = (name) => ({
 function runCheck({ images = [API_IMAGE, UI_IMAGE], responses = {}, dockerOkRefs = [] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "check-package-private-test-"));
   const responsesDir = join(dir, "responses");
-  const entries = Object.entries(responses).map(([url, [status, body]], index) => {
+  const entries = Object.entries(responses).map(([url, [status, body, headers = ""]], index) => {
     const bodyFile = join(dir, `body-${index}`);
+    const headersFile = join(dir, `headers-${index}`);
     writeFileSync(bodyFile, body);
-    return `${url}\t${status}\t${bodyFile}`;
+    writeFileSync(headersFile, `HTTP/2 ${status}\r\n${headers}\r\n`);
+    return `${url}\t${status}\t${bodyFile}\t${headersFile}`;
   });
   writeFileSync(responsesDir, entries.join("\n") + "\n");
   const curlLog = join(dir, "curl.log");
@@ -45,10 +47,11 @@ function runCheck({ images = [API_IMAGE, UI_IMAGE], responses = {}, dockerOkRefs
   writeFileSync(
     curlStub,
     `#!/usr/bin/env bash
-out=""; fmt=""; url=""; auth="-"
+out=""; fmt=""; url=""; auth="-"; dump=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     -o) out="$2"; shift 2 ;;
+    -D) dump="$2"; shift 2 ;;
     -w) fmt="$2"; shift 2 ;;
     -H)
       case "$2" in Authorization:*) auth="$2" ;; esac
@@ -58,9 +61,10 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 printf '%s\\t%s\\n' "$url" "$auth" >> "$CURL_LOG"
-while IFS=$'\\t' read -r r_url r_status r_body; do
+while IFS=$'\\t' read -r r_url r_status r_body r_headers; do
   if [ "$r_url" = "$url" ]; then
     cp "$r_body" "$out"
+    [ -n "$dump" ] && cp "$r_headers" "$dump"
     [ -n "$fmt" ] && printf '%s' "$r_status"
     exit 0
   fi
@@ -312,6 +316,75 @@ test("when GITHUB_TOKEN cannot call the package API, fails if the anonymous toke
     assert.notEqual(status, 0, body);
     assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*token`));
   }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails without querying the manifest if the anonymous token is not a valid bearer token", () => {
+  for (const token of ["   ", "\t", "abc def", "abc\ndef", "abc,def", "=abc"]) {
+    const { status, report, curlCalls } = runFallback({
+      [tokenUrl(API_NAME)]: [200, JSON.stringify({ token })],
+      [manifestUrl(API_NAME)]: [401, JSON.stringify({ errors: [{ code: "UNAUTHORIZED" }] })],
+    });
+    assert.notEqual(status, 0, JSON.stringify(token));
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*token`));
+    assert.ok(!curlCalls.some((call) => call.url === manifestUrl(API_NAME)));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails if the registry rejects the anonymous token as invalid", () => {
+  for (const challenge of [
+    'Bearer realm="https://ghcr.io/token",service="ghcr.io",error="invalid_token"',
+    'Bearer error="invalid_token", error_description="The access token expired"',
+    'Bearer realm="https://ghcr.io/token",error="invalid_request"',
+  ]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "anon" })],
+      [manifestUrl(API_NAME)]: [
+        401,
+        JSON.stringify({ errors: [{ code: "UNAUTHORIZED" }] }),
+        `www-authenticate: ${challenge}\r\n`,
+      ],
+    });
+    assert.notEqual(status, 0, challenge);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*(invalid_token|invalid_request)`));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails if a 401/403 does not say why access was refused", () => {
+  for (const [manifestStatus, body] of [
+    [401, "{}"],
+    [403, "not json"],
+    [401, JSON.stringify({ errors: [] })],
+    [403, JSON.stringify({ errors: [{ code: "TOOMANYREQUESTS" }] })],
+    [401, JSON.stringify({ errors: [{ code: "DENIED" }, { code: "MANIFEST_UNKNOWN" }] })],
+  ]) {
+    const { status, report } = runFallback({
+      [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "anon" })],
+      [manifestUrl(API_NAME)]: [manifestStatus, body],
+    });
+    assert.notEqual(status, 0, `${manifestStatus} ${body}`);
+    assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*拒否理由`));
+  }
+});
+
+test("when GITHUB_TOKEN cannot call the package API, fails if the anonymous token refusal does not say why", () => {
+  const { status, report } = runFallback({ [tokenUrl(API_NAME)]: [403, "{}"] });
+  assert.notEqual(status, 0);
+  assert.match(report, new RegExp(`NG \`${API_IMAGE}\`.*拒否理由`));
+});
+
+test("when GITHUB_TOKEN cannot call the package API, passes on a 403 DENIED for a well-formed anonymous token", () => {
+  const { status, report } = runFallback({
+    [tokenUrl(API_NAME)]: [200, JSON.stringify({ token: "djE6a29tZWkw-._~+/==" })],
+    [manifestUrl(API_NAME)]: [
+      403,
+      JSON.stringify({
+        errors: [{ code: "DENIED", message: "requested access to the resource is denied" }],
+      }),
+      'www-authenticate: Bearer realm="https://ghcr.io/token",service="ghcr.io",scope="repository:x:pull"\r\n',
+    ],
+  });
+  assert.equal(status, 0);
+  assert.match(report, new RegExp(`OK \`${API_IMAGE}\`.*HTTP 403`));
 });
 
 test("rejects an image name that is not ghcr.io/<owner>/<name>", () => {
