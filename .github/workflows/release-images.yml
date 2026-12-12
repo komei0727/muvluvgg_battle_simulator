@@ -177,6 +177,8 @@ jobs:
             echo "| push API | ${{ steps.push-api.outcome }} |"
             echo "| push UI | ${{ steps.push-ui.outcome }} |"
             echo
-            echo "- API pushed: ${API_DIGEST:-no}"
-            echo "- UI pushed: ${UI_DIGEST:-no}"
+            echo "- API: both tags pushed: ${API_DIGEST:-no}"
+            echo "- UI: both tags pushed: ${UI_DIGEST:-no}"
+            echo
+            echo "Tags pushed before the failure (they stay in the registry) are listed above as \"pushed ...\"."
           } >> "$GITHUB_STEP_SUMMARY"

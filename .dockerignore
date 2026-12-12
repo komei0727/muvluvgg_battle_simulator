@@ -13,8 +13,9 @@ raw
 catalog-src
 scripts
 *.md
-.env
-.env.*
+# 手元の`.env*`（apps/ui/.env.local の VITE_API_BASE_URL など）をbuildへ持ち込まない。
+**/.env
+**/.env.*
 mise.toml
 mise.lock
 mise.local.toml

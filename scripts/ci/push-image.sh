@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # release-images.ymlから、build・smoke test済みのlocal imageを2つのタグで
-# pushし、registryが返すdigestを`digest=sha256:...`としてstdoutへ書く
-# （$GITHUB_OUTPUTへそのまま追記できる形）。2つのタグが別のdigestを指して
-# いたら失敗させる——release.jsonへ書くdigestが、pushしたタグのどちらとも
-# 一致することを保証するため。
+# pushする。
+#
+# - タグを1つpushするたびに、registryが返すdigestを`$GITHUB_STEP_SUMMARY`へ
+#   すぐ記録する。後のタグのpushが失敗しても、registryに残った先のタグが
+#   summaryから分かるようにするため。
+# - 両方のタグのpushが成功し、同じdigestを指すときだけ`digest=sha256:...`を
+#   stdoutへ書く（$GITHUB_OUTPUTへそのまま追記できる形）。release.jsonは
+#   このdigestがあるときだけ作られる。
 #
 # usage: push-image.sh <image> <sortable-tag> <sha-tag>
 set -euo pipefail
@@ -15,20 +19,29 @@ fi
 image="$1"
 sortable_tag="$2"
 sha_tag="$3"
+summary_file="${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-docker push "${image}:${sortable_tag}" >&2
-docker push "${image}:${sha_tag}" >&2
+# 1つのタグをpushし、registry上のdigestを返す。`$(...)`の中では`set -e`が
+# 効かないため、失敗は明示的にreturnし、呼び出し側でも`|| exit 1`で止める。
+push_tag() {
+  local ref="$1"
+  local digest
+  docker push "$ref" >&2 || return 1
+  digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' | jq -r '.digest') || return 1
+  case "$digest" in
+    sha256:*) ;;
+    *)
+      echo "could not resolve the pushed digest of ${ref} (got: ${digest})" >&2
+      return 1
+      ;;
+  esac
+  echo "- pushed \`${ref}\` → \`${digest}\`" >> "$summary_file"
+  echo "$digest"
+}
 
-sortable_digest=$(docker buildx imagetools inspect "${image}:${sortable_tag}" --format '{{json .Manifest}}' | jq -r '.digest')
-sha_digest=$(docker buildx imagetools inspect "${image}:${sha_tag}" --format '{{json .Manifest}}' | jq -r '.digest')
+sortable_digest=$(push_tag "${image}:${sortable_tag}") || exit 1
+sha_digest=$(push_tag "${image}:${sha_tag}") || exit 1
 
-case "$sha_digest" in
-  sha256:*) ;;
-  *)
-    echo "could not resolve the pushed digest of ${image}:${sha_tag} (got: ${sha_digest})" >&2
-    exit 1
-    ;;
-esac
 if [ "$sortable_digest" != "$sha_digest" ]; then
   echo "${image}: tags ${sortable_tag} (${sortable_digest}) and ${sha_tag} (${sha_digest}) point to different digests" >&2
   exit 1
