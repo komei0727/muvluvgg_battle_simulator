@@ -33,12 +33,20 @@ import {
   slotsForSide,
 } from "../features/formation/types.js";
 import { ValidationSummary } from "../features/formation/ValidationSummary.js";
+import { sideSignatureOf } from "../features/saved-formations/load-notices.js";
+import { SavedFormationsDialog } from "../features/saved-formations/SavedFormationsDialog.js";
+import {
+  loadNoticeProps,
+  useSavedFormationEntry,
+} from "../features/saved-formations/use-saved-formation-entry.js";
 import { SubmissionFeedback } from "../features/simulation/SubmissionFeedback.js";
 import type { UseSimulationExecutionOptions } from "../features/simulation/use-simulation-execution.js";
 import { useSimulationExecution } from "../features/simulation/use-simulation-execution.js";
 import { BattleSummarySection } from "../features/summary/BattleSummarySection.js";
 import { describeBattleResult } from "../features/summary/summary-projector.js";
 import { OutcomeStrip } from "../features/summary/OutcomeStrip.js";
+
+import type { Side } from "../entities/battle-draft.js";
 
 import { SelectionDialogs } from "./SelectionDialogs.js";
 import { useBattleSimulatorViewModel } from "./use-battle-simulator-view-model.js";
@@ -126,9 +134,19 @@ export function NormalBattleMode({
     ...(previewFormationStatsImpl !== undefined ? { previewImpl: previewFormationStatsImpl } : {}),
   });
 
+  const savedFormations = useSavedFormationEntry({
+    dispatch,
+    signatureOf: useCallback(
+      (side: Side) => sideSignatureOf(battleState.draft, side),
+      [battleState.draft],
+    ),
+  });
+  const { clearNotices } = savedFormations;
+
   const resetDraft = useCallback(() => {
     dispatch({ type: "draftReset" });
-  }, [dispatch]);
+    clearNotices();
+  }, [dispatch, clearNotices]);
 
   const openSelection = useCallback(
     (selection: Exclude<SelectionDialogState, { kind: "closed" }>) => {
@@ -153,6 +171,8 @@ export function NormalBattleMode({
   if (!active) {
     return null;
   }
+
+  const savedDialogSide = savedFormations.dialogSide;
 
   return (
     <>
@@ -180,6 +200,10 @@ export function NormalBattleMode({
                 ally={
                   <FormationEditor
                     side="ally"
+                    onOpenSavedFormations={() => {
+                      savedFormations.open("ally");
+                    }}
+                    {...loadNoticeProps(savedFormations.noticeFor("ally"))}
                     slots={slotsForSide(effectiveDraft, "ally")}
                     memoryDefinitionIds={memorySlotsForSide(effectiveDraft, "ally")}
                     catalog={catalog.response}
@@ -223,6 +247,10 @@ export function NormalBattleMode({
                 enemy={
                   <FormationEditor
                     side="enemy"
+                    onOpenSavedFormations={() => {
+                      savedFormations.open("enemy");
+                    }}
+                    {...loadNoticeProps(savedFormations.noticeFor("enemy"))}
                     slots={slotsForSide(effectiveDraft, "enemy")}
                     memoryDefinitionIds={memorySlotsForSide(effectiveDraft, "enemy")}
                     catalog={catalog.response}
@@ -348,6 +376,21 @@ export function NormalBattleMode({
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}
+        />
+      ) : null}
+
+      {catalog.status === "ready" && savedDialogSide !== undefined ? (
+        <SavedFormationsDialog
+          side={savedDialogSide}
+          slots={slotsForSide(battleState.draft, savedDialogSide)}
+          memoryDefinitionIds={memorySlotsForSide(battleState.draft, savedDialogSide)}
+          catalog={catalog.response}
+          imageMap={definitionImageMap}
+          disabled={view.formationDisabled}
+          onLoad={(preset) => {
+            savedFormations.load(savedDialogSide, preset, catalog.response);
+          }}
+          onClose={savedFormations.close}
         />
       ) : null}
     </>

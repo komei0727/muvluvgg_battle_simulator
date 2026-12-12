@@ -6,6 +6,7 @@ import type {
 } from "../../entities/battle-draft.js";
 import type { UiViolation } from "../../entities/violation.js";
 import type { BattleSimulationCatalogResponse } from "../../shared/api/api-contract.js";
+import { Button } from "../../components/Button.js";
 import { EnhancementPanel } from "./EnhancementPanel.js";
 import { FormationGrid } from "./FormationGrid.js";
 import type { FormationStatPreviewView } from "./FormationGrid.js";
@@ -49,6 +50,13 @@ export interface FormationEditorProps {
   ) => void;
   readonly onLevelLinkToggle: (side: Side, enabled: boolean) => void;
   readonly onLevelLinkChange: (side: Side, value: number | "") => void;
+  /**
+   * 01_UI要求・画面設計.md §5.11: 見出しの横に「保存／呼び出し」を出す。渡さない呼び出し
+   * （戦術演習の敵）にはボタンが出ない。
+   */
+  readonly onOpenSavedFormations?: () => void;
+  /** 保存した編成を呼び出してCatalogに無い定義を空にした件数の通知。見出しの下に出す。 */
+  readonly loadNotice?: string;
 }
 
 function hasErrorFor(violations: readonly UiViolation[], slotKey: string): boolean {
@@ -76,6 +84,8 @@ export function FormationEditor({
   onLevelLinkToggle,
   onLevelLinkChange,
   onMoveUnit,
+  onOpenSavedFormations,
+  loadNotice,
 }: FormationEditorProps) {
   const headingId = useId();
   const sideLabelEn = side === "ally" ? "ALLY" : "ENEMY";
@@ -88,8 +98,24 @@ export function FormationEditor({
         <h3 id={headingId} className={styles["headingText"]}>
           {sideLabelEn} FORMATION
         </h3>
-        <span className={styles["badge"]}>{sideLabelJa}</span>
+        <div className={styles["headingActions"]}>
+          {onOpenSavedFormations !== undefined ? (
+            <Button
+              variant="ghost"
+              className={styles["savedFormationsButton"]}
+              disabled={disabled}
+              onClick={onOpenSavedFormations}
+            >
+              保存／呼び出し
+            </Button>
+          ) : null}
+          <span className={styles["badge"]}>{sideLabelJa}</span>
+        </div>
       </div>
+      {/* 呼び出しの結果を読み上げる。中身が無い間も置いておき、出た時点の変化を伝える。 */}
+      <p role="status" className={styles["loadNotice"]}>
+        {loadNotice ?? ""}
+      </p>
 
       <FormationGrid
         slots={slots}

@@ -12,6 +12,12 @@ import { BattleSetupLayout } from "../features/formation/BattleSetupLayout.js";
 import { ExecutionParameterForm } from "../features/formation/ExecutionParameterForm.js";
 import { FormationEditor } from "../features/formation/FormationEditor.js";
 import { FormationResetControls } from "../features/formation/FormationResetControls.js";
+import { sideSignatureOf } from "../features/saved-formations/load-notices.js";
+import { SavedFormationsDialog } from "../features/saved-formations/SavedFormationsDialog.js";
+import {
+  loadNoticeProps,
+  useSavedFormationEntry,
+} from "../features/saved-formations/use-saved-formation-entry.js";
 import type { SelectionDialogState } from "../features/formation/formation-reducer.js";
 import type { PlayerEnhancementPersistence } from "../features/formation/use-player-enhancement-persistence.js";
 import type { UseFormationStatPreviewOptions } from "../features/formation/use-formation-stat-preview.js";
@@ -40,7 +46,7 @@ import { reappearanceSlotId, selectReappearanceSlots } from "../features/total-w
 import { usedFormationIndices } from "../features/total-war/total-war-draft.js";
 import { selectTotalWarRoster } from "../features/total-war/total-war-result-projector.js";
 import { TotalWarSummarySection } from "../features/total-war/TotalWarSummarySection.js";
-import type { TotalWarDraft } from "../features/total-war/total-war-draft.js";
+import type { FormationIndex, TotalWarDraft } from "../features/total-war/total-war-draft.js";
 import { validateTotalWarDraft } from "../features/total-war/total-war-draft-validation.js";
 import { totalWarReducer } from "../features/total-war/total-war-reducer.js";
 import { buildTotalWarRequest } from "../features/total-war/total-war-request-mapper.js";
@@ -248,9 +254,22 @@ export function TotalWarMode({
     [displayedDraft, onRequestSelectionDialog],
   );
 
+  // 呼び出しは`totalWarReducer`が陣営の表示中の組へ振り分ける。通知は陣営と編成番号の組に
+  // 紐づけ、同じ陣営の別の編成のタブでは出さない（01_UI要求・画面設計.md §5.11）。
+  const savedFormations = useSavedFormationEntry({
+    dispatch,
+    signatureOf: useCallback(
+      (side: Side, index: FormationIndex) => sideSignatureOf(state.draft.formations[index], side),
+      [state.draft.formations],
+    ),
+    targetIndexOf: useCallback((side: Side) => activeFormation[side], [activeFormation]),
+  });
+  const { clearNotices, shiftNoticesOnRemoval } = savedFormations;
+
   const resetDraft = useCallback(() => {
     dispatch({ type: "draftReset" });
-  }, []);
+    clearNotices();
+  }, [clearNotices]);
 
   const submit = () => {
     if (!requestBuild.ok) {
@@ -273,6 +292,7 @@ export function TotalWarMode({
     return null;
   }
 
+  const savedDialogSide = savedFormations.dialogSide;
   const sideViolations = (side: Side) =>
     violationsForFormation(displayedViolations, side, activeFormation[side]);
   // ダイアログはどちらの陣営の枠からも開くため、両陣営の表示中の編成の違反を渡す。
@@ -303,6 +323,10 @@ export function TotalWarMode({
         }}
         onRemove={() => {
           dispatch({ type: "formationRemoved", side });
+          // 編成を1つしか持たない陣営では`totalWarReducer`が何もしないため、通知も動かさない。
+          if (effectiveDraft.formationCounts[side] > 1) {
+            shiftNoticesOnRemoval(side, activeFormation[side]);
+          }
         }}
       >
         {/* 移動元など編成グリッドのlocal stateは表示中の編成に属する。表示対象が変わったら
@@ -311,6 +335,10 @@ export function TotalWarMode({
         <FormationEditor
           key={`${side}-${String(activeFormation[side])}-${String(effectiveDraft.formationCounts[side])}`}
           side={side}
+          onOpenSavedFormations={() => {
+            savedFormations.open(side);
+          }}
+          {...loadNoticeProps(savedFormations.noticeFor(side, activeFormation[side]))}
           slots={slotsForSide(displayedDraft, side)}
           memoryDefinitionIds={memorySlotsForSide(displayedDraft, side)}
           catalog={readyCatalog}
@@ -473,6 +501,21 @@ export function TotalWarMode({
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}
+        />
+      ) : null}
+
+      {catalog.status === "ready" && savedDialogSide !== undefined ? (
+        <SavedFormationsDialog
+          side={savedDialogSide}
+          slots={slotsForSide(displayedDraft, savedDialogSide)}
+          memoryDefinitionIds={memorySlotsForSide(displayedDraft, savedDialogSide)}
+          catalog={catalog.response}
+          imageMap={definitionImageMap}
+          disabled={formationDisabled}
+          onLoad={(preset) => {
+            savedFormations.load(savedDialogSide, preset, catalog.response);
+          }}
+          onClose={savedFormations.close}
         />
       ) : null}
     </>

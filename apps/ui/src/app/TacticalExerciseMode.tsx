@@ -36,6 +36,12 @@ import { ExecutionParameterForm } from "../features/formation/ExecutionParameter
 import type { ExerciseExecutionFormProps } from "../features/formation/ExecutionParameterForm.js";
 import { FormationEditor } from "../features/formation/FormationEditor.js";
 import { FormationResetControls } from "../features/formation/FormationResetControls.js";
+import { sideSignatureOf } from "../features/saved-formations/load-notices.js";
+import { SavedFormationsDialog } from "../features/saved-formations/SavedFormationsDialog.js";
+import {
+  loadNoticeProps,
+  useSavedFormationEntry,
+} from "../features/saved-formations/use-saved-formation-entry.js";
 import { formationReducer } from "../features/formation/formation-reducer.js";
 import type { SelectionDialogState } from "../features/formation/formation-reducer.js";
 import { withPlayerEnhancement } from "../features/formation/effective-draft.js";
@@ -158,9 +164,21 @@ export function TacticalExerciseMode({
     ...(previewFormationStatsImpl !== undefined ? { previewImpl: previewFormationStatsImpl } : {}),
   });
 
+  // 演習の敵は1体だけの固定盤面でメモリー枠も無いため、保存と呼び出しは味方だけが持つ
+  // （01_UI要求・画面設計.md §5.11）。
+  const savedFormations = useSavedFormationEntry({
+    dispatch,
+    signatureOf: useCallback(
+      () => sideSignatureOf(exerciseState.draft, "ally"),
+      [exerciseState.draft],
+    ),
+  });
+  const { clearNotices } = savedFormations;
+
   const resetDraft = useCallback(() => {
     dispatch({ type: "draftReset" });
-  }, [dispatch]);
+    clearNotices();
+  }, [dispatch, clearNotices]);
 
   const openSelection = useCallback(
     (selection: Exclude<SelectionDialogState, { kind: "closed" }>) => {
@@ -274,6 +292,10 @@ export function TacticalExerciseMode({
   const renderAllyEditor = (readyCatalog: BattleSimulationCatalogResponse) => (
     <FormationEditor
       side="ally"
+      onOpenSavedFormations={() => {
+        savedFormations.open("ally");
+      }}
+      {...loadNoticeProps(savedFormations.noticeFor("ally"))}
       slots={slotsForSide(effectiveDraft, "ally")}
       memoryDefinitionIds={memorySlotsForSide(effectiveDraft, "ally")}
       catalog={readyCatalog}
@@ -482,6 +504,21 @@ export function TacticalExerciseMode({
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}
+        />
+      ) : null}
+
+      {catalog.status === "ready" && savedFormations.dialogSide !== undefined ? (
+        <SavedFormationsDialog
+          side="ally"
+          slots={slotsForSide(exerciseState.draft, "ally")}
+          memoryDefinitionIds={memorySlotsForSide(exerciseState.draft, "ally")}
+          catalog={catalog.response}
+          imageMap={definitionImageMap}
+          disabled={formationDisabled}
+          onLoad={(preset) => {
+            savedFormations.load("ally", preset, catalog.response);
+          }}
+          onClose={savedFormations.close}
         />
       ) : null}
     </>

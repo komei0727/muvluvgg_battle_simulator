@@ -363,4 +363,61 @@ describe("FormationEditor — ユニット移動 (UI-CT-050/051/052)", () => {
     const status = screen.getByText(/前衛1のアルファを移動中/);
     expect(status.closest('[aria-live="polite"]')).not.toBeNull();
   });
+
+  describe("saved formations entry (01_UI要求・画面設計.md §5.11)", () => {
+    function renderEditor(props: {
+      onOpenSavedFormations?: () => void;
+      loadNotice?: string;
+      disabled?: boolean;
+    }) {
+      const draft = createInitialDraft();
+      render(
+        <FormationEditor
+          side="ally"
+          slots={draft.allySlots}
+          memoryDefinitionIds={draft.allyMemoryDefinitionIds}
+          catalog={catalog()}
+          violations={[]}
+          disabled={props.disabled ?? false}
+          enhancement={draft.allyEnhancement}
+          onOpenUnitSelection={vi.fn()}
+          onOpenMemorySelection={vi.fn()}
+          onOpenUnitEnhancement={vi.fn()}
+          onEnhancementToggle={vi.fn()}
+          onAcademyLevelChange={vi.fn()}
+          onLevelLinkToggle={vi.fn()}
+          onLevelLinkChange={vi.fn()}
+          onMoveUnit={vi.fn()}
+          {...(props.onOpenSavedFormations !== undefined
+            ? { onOpenSavedFormations: props.onOpenSavedFormations }
+            : {})}
+          {...(props.loadNotice !== undefined ? { loadNotice: props.loadNotice } : {})}
+        />,
+      );
+    }
+
+    it("shows the entry button only when a handler is given", async () => {
+      const onOpen = vi.fn();
+      renderEditor({ onOpenSavedFormations: onOpen });
+      await userEvent.click(screen.getByRole("button", { name: "保存／呼び出し" }));
+      expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it("has no entry button without a handler (the exercise enemy)", () => {
+      renderEditor({});
+      expect(screen.queryByRole("button", { name: "保存／呼び出し" })).not.toBeInTheDocument();
+    });
+
+    it("disables the entry button while the formation is locked", () => {
+      renderEditor({ onOpenSavedFormations: vi.fn(), disabled: true });
+      expect(screen.getByRole("button", { name: "保存／呼び出し" })).toBeDisabled();
+    });
+
+    it("announces the load notice under the heading", () => {
+      renderEditor({ loadNotice: "Catalogに無いユニット1体を空にしました" });
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Catalogに無いユニット1体を空にしました",
+      );
+    });
+  });
 });
