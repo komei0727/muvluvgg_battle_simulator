@@ -197,8 +197,11 @@ export function totalWarReducer(state: TotalWarState, action: TotalWarAction): T
       const side = sideOfSlotKey(action.fromSlotKey);
       return side === undefined ? state : delegateToActive(state, side, action);
     }
+    // 保存した編成の呼び出しは陣営の強化入力に触れないため、3組へ揃える
+    // `delegateToAll`ではなく表示中の組へ送る。
     case "memorySelected":
     case "memoryRemoved":
+    case "sideFormationLoaded":
       return delegateToActive(state, action.side, action);
     case "enhancementToggled":
     case "academyLevelChanged":

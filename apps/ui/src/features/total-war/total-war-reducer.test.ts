@@ -270,3 +270,81 @@ describe("totalWarReducer — orphan clearing per formation (UI-UT-TWR-013)", ()
     ).toBe(state);
   });
 });
+
+describe("totalWarReducer — sideFormationLoaded (UI-UT-SAV-010)", () => {
+  const LOADED: TotalWarAction = {
+    type: "sideFormationLoaded",
+    side: "ally",
+    slots: [
+      { row: "FRONT", column: 0 },
+      { row: "FRONT", column: 1, unitDefinitionId: "UNIT_LOADED" },
+      { row: "FRONT", column: 2 },
+      { row: "REAR", column: 0 },
+      { row: "REAR", column: 1 },
+      { row: "REAR", column: 2 },
+    ],
+    memoryDefinitionIds: ["MEM_LOADED", undefined, undefined, undefined, undefined, undefined],
+  };
+
+  /** 味方3編成・敵2編成、味方は編成2（index 1）、敵は編成2を表示中。 */
+  function threeFormations(): TotalWarState {
+    return apply(
+      createInitialTotalWarState(),
+      { type: "enhancementToggled", side: "ally", enabled: true },
+      select(ALLY_FRONT_0, "UNIT_1"),
+      select(ENEMY_FRONT_0, "UNIT_E1"),
+      add("ally"),
+      select(ALLY_FRONT_0, "UNIT_2"),
+      add("enemy"),
+      select(ENEMY_FRONT_0, "UNIT_E2"),
+      add("ally"),
+      select(ALLY_FRONT_0, "UNIT_3"),
+      activate("ally", 1),
+    );
+  }
+
+  it("changes only the active formation of the given side", () => {
+    const state = threeFormations();
+
+    const next = totalWarReducer(state, LOADED);
+
+    expect(unitAt(formation(next, 1), ALLY_FRONT_0)).toBeUndefined();
+    expect(unitAt(formation(next, 1), ALLY_FRONT_1)).toBe("UNIT_LOADED");
+    expect(formation(next, 1).allyMemoryDefinitionIds[0]).toBe("MEM_LOADED");
+    expect(formation(next, 0)).toBe(formation(state, 0));
+    expect(formation(next, 2)).toBe(formation(state, 2));
+    expect(formation(next, 1).enemySlots).toBe(formation(state, 1).enemySlots);
+    expect(formation(next, 1).enemyMemoryDefinitionIds).toBe(
+      formation(state, 1).enemyMemoryDefinitionIds,
+    );
+    expect(next.draft.formationCounts).toBe(state.draft.formationCounts);
+    expect(next.activeFormation).toBe(state.activeFormation);
+    expect(next.draft.logLevel).toBe(state.draft.logLevel);
+  });
+
+  it("keeps the side enhancement shared by all three formations", () => {
+    const state = threeFormations();
+
+    const next = totalWarReducer(state, LOADED);
+
+    for (const index of [0, 1, 2] as const) {
+      expect(formation(next, index).allyEnhancement).toBe(formation(state, index).allyEnhancement);
+      expect(formation(next, index).allyEnhancement.enabled).toBe(true);
+    }
+  });
+
+  it("routes an enemy load to the enemy's active formation only", () => {
+    const state = threeFormations();
+
+    const next = totalWarReducer(state, { ...LOADED, side: "enemy" });
+
+    expect(
+      formation(next, 1).enemySlots.find((slot) => slot.slotKey === slotKeyOf("enemy", "FRONT", 1))
+        ?.unitDefinitionId,
+    ).toBe("UNIT_LOADED");
+    expect(unitAt(formation(next, 1), ENEMY_FRONT_0)).toBeUndefined();
+    expect(formation(next, 1).allySlots).toBe(formation(state, 1).allySlots);
+    expect(formation(next, 0)).toBe(formation(state, 0));
+    expect(formation(next, 2)).toBe(formation(state, 2));
+  });
+});

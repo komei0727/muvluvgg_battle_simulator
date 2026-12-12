@@ -49,6 +49,29 @@ describe("total war persistence (UI-UT-TWR-012)", () => {
     expect(parseStoredTotalWarDraft(stored)).toEqual(draft);
   });
 
+  // UI-UT-SAV-010: 保存した編成を呼び出した結果も`mlgg:last-draft:total-war`へそのまま乗る。
+  it("round-trips a draft after sideFormationLoaded into the active formation", () => {
+    const loaded = totalWarReducer(
+      totalWarReducer(createInitialTotalWarState(createInitialTotalWarDraft()), {
+        type: "formationAdded",
+        side: "ally",
+      }),
+      {
+        type: "sideFormationLoaded",
+        side: "ally",
+        slots: (["FRONT", "REAR"] as const).flatMap((row) =>
+          ([0, 1, 2] as const).map((column) =>
+            column === 1 ? { row, column, unitDefinitionId: `UNIT_${row}` } : { row, column },
+          ),
+        ),
+        memoryDefinitionIds: [undefined, "MEM_A", undefined, undefined, undefined, undefined],
+      },
+    ).draft;
+
+    expect(parseStoredTotalWarDraft(roundTrip(toStoredTotalWarDraft(loaded)))).toEqual(loaded);
+    expect(loaded.formations[1].allyMemoryDefinitionIds[1]).toBe("MEM_A");
+  });
+
   it("does not store the active formation", () => {
     const stored = roundTrip(toStoredTotalWarDraft(editedDraft())) as Record<string, unknown>;
     expect(Object.keys(stored).toSorted()).toEqual(

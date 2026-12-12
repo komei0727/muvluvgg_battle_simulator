@@ -9,6 +9,8 @@ import {
   createInitialUnitEnhancement,
   enhancementForSide,
   memorySlotKeyOf,
+  memorySlotsForSide,
+  slotKeyOf,
   slotsForSide,
 } from "./types.js";
 import type {
@@ -21,6 +23,8 @@ import type {
   LogLevel,
   Side,
   SideEnhancementInput,
+  UiColumn,
+  UiRow,
   UnitEnhancementInput,
 } from "../../entities/battle-draft.js";
 
@@ -111,7 +115,21 @@ export type FormationAction =
   // 持つため、ここでは触れない（REF-058 / Issue #603）。
   | { readonly type: "draftReset" }
   // 復元直後にCatalogから消えていた定義の枠を空にする。
-  | { readonly type: "unknownDefinitionsCleared"; readonly slotKeys: readonly string[] };
+  | { readonly type: "unknownDefinitionsCleared"; readonly slotKeys: readonly string[] }
+  // 保存した編成の呼び出し。Catalogに無い定義は呼び出し側
+  // （`prepareSavedFormationLoad`）が除いた値を渡す。
+  | {
+      readonly type: "sideFormationLoaded";
+      readonly side: Side;
+      /** 常に6枠。`slotKey`を持たず、`side`と`row`・`column`から当てる。 */
+      readonly slots: readonly {
+        readonly row: UiRow;
+        readonly column: UiColumn;
+        readonly unitDefinitionId?: string;
+      }[];
+      /** 常に6枠。 */
+      readonly memoryDefinitionIds: readonly (string | undefined)[];
+    };
 
 /** `draft`は`mlgg:last-draft`から復元した値（`persistence.ts`）。 */
 export function createInitialFormationState(draft?: BattleDraft): FormationState {
@@ -269,6 +287,33 @@ function editSlotEnhancement(
       ? { ...state.draft, allySlots: replace(state.draft.allySlots) }
       : { ...state.draft, enemySlots: replace(state.draft.enemySlots) };
   return { ...state, draft };
+}
+
+/**
+ * 陣営のユニット枠とメモリー枠だけを保存した編成の配置へ置き換える。枠の並びは
+ * draftのものを保つ。読み込んだ枠は`enhancement`を持たない: 味方は手持ちデータが
+ * 使うときに重なり（`effective-draft.ts`）、敵は既定値にして、置き換える前の
+ * 入力が呼び出した編成の戦闘結果を左右しないようにする。体数の上限・重複は
+ * 送信前検証に任せる。
+ */
+function withLoadedSide(
+  draft: BattleDraft,
+  action: Extract<FormationAction, { type: "sideFormationLoaded" }>,
+): BattleDraft {
+  const { side } = action;
+  const slots = slotsForSide(draft, side).map(({ row, column }): FormationSlotInput => {
+    const unitDefinitionId = action.slots.find(
+      (loaded) => loaded.row === row && loaded.column === column,
+    )?.unitDefinitionId;
+    const slot = { slotKey: slotKeyOf(side, row, column), side, row, column };
+    return unitDefinitionId === undefined ? slot : { ...slot, unitDefinitionId };
+  });
+  const memoryDefinitionIds = memorySlotsForSide(draft, side).map(
+    (_, index) => action.memoryDefinitionIds[index],
+  );
+  return side === "ally"
+    ? { ...draft, allySlots: slots, allyMemoryDefinitionIds: memoryDefinitionIds }
+    : { ...draft, enemySlots: slots, enemyMemoryDefinitionIds: memoryDefinitionIds };
 }
 
 function withExerciseExecution(
@@ -520,5 +565,7 @@ export function formationReducer(state: FormationState, action: FormationAction)
         },
       };
     }
+    case "sideFormationLoaded":
+      return { ...state, draft: withLoadedSide(state.draft, action) };
   }
 }
