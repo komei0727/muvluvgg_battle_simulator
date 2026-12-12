@@ -6,6 +6,7 @@ import type {
 } from "../../entities/battle-draft.js";
 import type { UiViolation } from "../../entities/violation.js";
 import type { BattleSimulationCatalogResponse } from "../../shared/api/api-contract.js";
+import { Button } from "../../components/Button.js";
 import { EnhancementPanel } from "./EnhancementPanel.js";
 import { FormationGrid } from "./FormationGrid.js";
 import type { FormationStatPreviewView } from "./FormationGrid.js";
@@ -49,6 +50,13 @@ export interface FormationEditorProps {
   ) => void;
   readonly onLevelLinkToggle: (side: Side, enabled: boolean) => void;
   readonly onLevelLinkChange: (side: Side, value: number | "") => void;
+  /**
+   * 01_UI要求・画面設計.md §5.11: 見出しの横に「保存／呼び出し」を出す。渡さない呼び出し
+   * （戦術演習の敵）にはボタンが出ない。
+   */
+  readonly onOpenSavedFormations?: () => void;
+  /** 保存した編成を呼び出してCatalogに無い定義を空にした件数の通知。見出しの下に出す。 */
+  readonly loadNotice?: { readonly id: number; readonly message: string };
 }
 
 function hasErrorFor(violations: readonly UiViolation[], slotKey: string): boolean {
@@ -76,6 +84,8 @@ export function FormationEditor({
   onLevelLinkToggle,
   onLevelLinkChange,
   onMoveUnit,
+  onOpenSavedFormations,
+  loadNotice,
 }: FormationEditorProps) {
   const headingId = useId();
   const sideLabelEn = side === "ally" ? "ALLY" : "ENEMY";
@@ -88,7 +98,29 @@ export function FormationEditor({
         <h3 id={headingId} className={styles["headingText"]}>
           {sideLabelEn} FORMATION
         </h3>
-        <span className={styles["badge"]}>{sideLabelJa}</span>
+        <div className={styles["headingActions"]}>
+          {onOpenSavedFormations !== undefined ? (
+            <Button
+              variant="ghost"
+              className={styles["savedFormationsButton"]}
+              disabled={disabled}
+              onClick={onOpenSavedFormations}
+            >
+              保存／呼び出し
+            </Button>
+          ) : null}
+          <span className={styles["badge"]}>{sideLabelJa}</span>
+        </div>
+      </div>
+      {/* 呼び出しの結果を読み上げる。領域を隠すとアクセシビリティツリーから外れて出た時点の
+          変化が伝わらないため、領域は常に置き、見た目のある通知だけを中へ出し入れする。 */}
+      <div role="status">
+        {loadNotice !== undefined ? (
+          // 呼び出しごとに作り直し、同じ文言の結果でも領域の中のDOMを変えて読み上げさせる。
+          <p key={loadNotice.id} className={styles["loadNotice"]}>
+            {loadNotice.message}
+          </p>
+        ) : null}
       </div>
 
       <FormationGrid

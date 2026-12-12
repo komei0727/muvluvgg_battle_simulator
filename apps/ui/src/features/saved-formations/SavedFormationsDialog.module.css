@@ -1,0 +1,188 @@
+.saveForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  border-bottom: 1px solid var(--color-border);
+  padding: 14px 16px;
+}
+
+.nameInput {
+  min-width: 0;
+  height: 39px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  padding: 0 11px;
+}
+
+.reason {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 11px;
+}
+
+.error {
+  margin: 0;
+  border-bottom: 1px solid var(--color-border);
+  background: rgba(255, 114, 133, 0.12);
+  padding: 10px 16px;
+  color: var(--color-danger);
+  font-size: 12px;
+}
+
+.status {
+  margin: 0;
+  border-bottom: 1px solid var(--color-border);
+  padding: 10px 16px;
+  color: var(--color-success);
+  font-size: 12px;
+}
+
+.listHeading {
+  margin: 0;
+  padding: 14px 16px 0;
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.empty {
+  margin: 0;
+  padding: 14px 16px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 16px 18px;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  padding: 10px;
+}
+
+.rowHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.rowName {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.updatedAt {
+  color: var(--color-text-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+}
+
+.renameForm {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+}
+
+.thumbnails {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.unitGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  min-width: 0;
+}
+
+.memoryGrid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.thumbnail {
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+}
+
+.vacant {
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.missing {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  color: var(--color-danger);
+  font-size: 8px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.actions,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.confirmText {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
+/* 05_非機能・アクセシビリティ設計.md §4 「<= 760px」: サムネイルを縦に積み、横スクロールを出さない。 */
+@media (max-width: 760px) {
+  .thumbnails {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .renameForm {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .renameForm > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* 編成エディタのメモリー枠と同じく、狭幅では3列×2段にする。 */
+@media (max-width: 480px) {
+  .memoryGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

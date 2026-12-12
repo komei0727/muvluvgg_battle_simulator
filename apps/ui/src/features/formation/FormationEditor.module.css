@@ -9,6 +9,27 @@
   margin-bottom: 12px;
 }
 
+.headingActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Button.module.cssの既定値より詰めるため、見出しの中に限って詳細度を上げる。 */
+.headingActions .savedFormationsButton {
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.loadNotice {
+  margin: -4px 0 12px;
+  border-left: 3px solid var(--color-warning);
+  padding: 6px 10px;
+  background: rgba(255, 200, 97, 0.1);
+  color: var(--color-warning);
+  font-size: 11px;
+}
+
 .headingText {
   margin: 0;
   font-size: 13px;
