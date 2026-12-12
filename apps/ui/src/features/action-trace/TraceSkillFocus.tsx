@@ -115,7 +115,18 @@ export function TraceSkillFocus({
             ))}
           </ul>
         </fieldset>
-        <button type="button" className={styles.reset} disabled={!filtered} onClick={onReset}>
+        {/* disabledにすると押した直後にフォーカスがbodyへ落ち、行動トレースのキー操作が
+            効かなくなるため、aria-disabledで押せないことを示してフォーカスは残す */}
+        <button
+          type="button"
+          className={styles.reset}
+          aria-disabled={filtered ? undefined : true}
+          onClick={() => {
+            if (filtered) {
+              onReset();
+            }
+          }}
+        >
           リセット
         </button>
       </div>

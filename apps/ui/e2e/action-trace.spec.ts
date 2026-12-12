@@ -132,6 +132,17 @@ test("switches the focus card to skills, narrows to one unit and jumps to its ac
   await expect(position).toContainText("行動 4 / 8");
   await expect(position).toContainText(/処理 \d+ \/ \d+/);
   await expect(heal).toHaveAttribute("aria-current", "step");
+
+  // キーボードでリセットした後もフォーカスが行動トレースの中に残り、→で時点を動かせる
+  const reset = focus.getByRole("button", { name: "リセット" });
+  await reset.focus();
+  await page.keyboard.press("Enter");
+  await expect(activations.getByRole("button")).toHaveCount(4);
+  await expect(reset).toHaveAttribute("aria-disabled", "true");
+  await expect(reset).toBeFocused();
+  const before = await position.textContent();
+  await page.keyboard.press("ArrowRight");
+  await expect(position).not.toHaveText(before ?? "");
 });
 
 // UI-E2E-023: UI-AC-067、UI-NFR-001。

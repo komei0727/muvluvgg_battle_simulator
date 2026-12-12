@@ -495,6 +495,7 @@ describe("ActionTraceSection", () => {
       "敵D-SKL_ENEMY_PS",
     ]);
     expect(skillRowLabels(focus)).toEqual(["T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中"]);
+    expect(within(timeline).getAllByRole("button", { name: /注目: 発動/ })).toHaveLength(1);
 
     await user.click(within(skills()).getByRole("checkbox", { name: "【先駆】味方A-SKL_ALLY_AS" }));
     expect(skillRowLabels(focus)).toEqual([
@@ -502,6 +503,14 @@ describe("ActionTraceSection", () => {
       "T1・行動1 敵D-SKL_ENEMY_PS 割り込み PS 解決中",
       "T2・行動1 【先駆】味方A-SKL_ALLY_AS 解決中",
     ]);
+    // 印は一致した発動のある区間（ターン1・ターン2の味方Aの行動）にだけ付き、敵Dの行動の区間には付かない
+    const marked = within(timeline).getAllByRole("button", { name: /注目: 発動/ });
+    expect(marked).toHaveLength(2);
+    expect(marked[0]).toHaveAccessibleName(/ターン1 【先駆】味方A/);
+    expect(marked[1]).toHaveAccessibleName(/ターン2 【先駆】味方A/);
+    expect(within(timeline).getByRole("button", { name: /ターン1 敵D/ })).not.toHaveAccessibleName(
+      /注目/,
+    );
 
     // 敵Dを外すと、敵Dだけが発動したスキルの選択だけが外れる
     await user.click(within(units()).getByRole("checkbox", { name: "敵 敵D" }));
@@ -520,27 +529,35 @@ describe("ActionTraceSection", () => {
     expect(within(timeline).queryByRole("button", { name: /注目/ })).toBeNull();
   });
 
-  it("UI-CT-230: リセットでユニットとスキルの選択を一括で外し、全員・全部の一覧へ戻って印が消える。何も選んでいないときリセットは押せない", async () => {
+  it("UI-CT-230: リセットでユニットとスキルの選択を一括で外し、全員・全部の一覧へ戻って印が消える。何も選んでいないときリセットは押しても何も起きず、キーボードで押した後もフォーカスがリセットに残って←→で時点を動かせる", async () => {
     const user = userEvent.setup();
     renderSection();
     const focus = screen.getByRole("region", { name: "注目" });
     const timeline = screen.getByRole("navigation", { name: "タイムライン" });
     await user.click(within(focus).getByRole("button", { name: "スキル" }));
     const reset = within(focus).getByRole("button", { name: "リセット" });
-    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute("aria-disabled", "true");
 
     await user.click(within(focus).getByRole("checkbox", { name: "敵 敵D" }));
     await user.click(within(focus).getByRole("checkbox", { name: "敵D-SKL_ENEMY_HEAL" }));
     expect(skillRowLabels(focus)).toHaveLength(1);
-    expect(reset).toBeEnabled();
+    expect(reset).not.toHaveAttribute("aria-disabled");
 
-    await user.click(reset);
+    reset.focus();
+    await user.keyboard("{Enter}");
     expect(within(focus).queryAllByRole("checkbox", { checked: true })).toEqual([]);
     expect(within(focus).getByRole("group", { name: "ユニット（全員）" })).toBeInTheDocument();
     expect(within(focus).getByRole("group", { name: "スキル（全部）" })).toBeInTheDocument();
     expect(skillRowLabels(focus)).toHaveLength(4);
     expect(within(timeline).queryByRole("button", { name: /注目/ })).toBeNull();
-    expect(reset).toBeDisabled();
+    expect(reset).toHaveAttribute("aria-disabled", "true");
+    // 押せなくなったリセットからフォーカスがbodyへ落ちると、行動トレースのキー操作が効かなくなる
+    expect(reset).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(position()).toMatch(/行動 2 \/ 8/);
+
+    await user.click(reset);
+    expect(skillRowLabels(focus)).toHaveLength(4);
   });
 
   it("UI-CT-231: スキルの注目のチェックボックス上では、Spaceはチェックの切り替えだけに使われて再生が始まらず、←→で時点が動かない", async () => {
