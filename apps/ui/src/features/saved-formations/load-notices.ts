@@ -23,6 +23,11 @@ export interface LoadNotice {
   readonly removedUnitCount: number;
   readonly removedMemoryCount: number;
   /**
+   * 呼び出しごとに振る通し番号。件数が同じ呼び出しが続いても通知の要素を作り直し、
+   * 読み上げ領域の中のDOMを変えて2回目の結果も読み上げさせる。
+   */
+  readonly loadId: number;
+  /**
    * 読み込んだ直後の陣営の中身（`formationSignatureOf`）。中身がこれと異なれば、その
    * 編成は読み込んだ後に編集されたとみなし、通知を出さない。
    */

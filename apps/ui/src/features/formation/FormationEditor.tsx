@@ -56,7 +56,7 @@ export interface FormationEditorProps {
    */
   readonly onOpenSavedFormations?: () => void;
   /** 保存した編成を呼び出してCatalogに無い定義を空にした件数の通知。見出しの下に出す。 */
-  readonly loadNotice?: string;
+  readonly loadNotice?: { readonly id: number; readonly message: string };
 }
 
 function hasErrorFor(violations: readonly UiViolation[], slotKey: string): boolean {
@@ -115,7 +115,12 @@ export function FormationEditor({
       {/* 呼び出しの結果を読み上げる。領域を隠すとアクセシビリティツリーから外れて出た時点の
           変化が伝わらないため、領域は常に置き、見た目のある通知だけを中へ出し入れする。 */}
       <div role="status">
-        {loadNotice !== undefined ? <p className={styles["loadNotice"]}>{loadNotice}</p> : null}
+        {loadNotice !== undefined ? (
+          // 呼び出しごとに作り直し、同じ文言の結果でも領域の中のDOMを変えて読み上げさせる。
+          <p key={loadNotice.id} className={styles["loadNotice"]}>
+            {loadNotice.message}
+          </p>
+        ) : null}
       </div>
 
       <FormationGrid

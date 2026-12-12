@@ -1,7 +1,7 @@
 // docs/ui-design/04_コンポーネント・状態管理設計.md §3「SavedFormationsDialog」の親側の受け持ち:
 // どの陣営からダイアログを開いたか・呼び出し（Catalog照合→reducerへ送る）・件数の通知。
 // 3モードが同じ手順を持つため、ここへまとめる。
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Side } from "../../entities/battle-draft.js";
 import type { FormationAction } from "../formation/formation-reducer.js";
 import type { FormationIndex } from "../total-war/total-war-draft.js";
@@ -36,16 +36,24 @@ export interface SavedFormationEntry {
   readonly open: (side: Side) => void;
   readonly close: () => void;
   readonly load: (side: Side, preset: SavedFormation, catalog: SavedFormationLoadCatalog) => void;
-  /** 表示中の編成への通知の文言。 */
-  readonly noticeFor: (side: Side, formationIndex?: FormationIndex) => string | undefined;
+  /** 表示中の編成への通知。 */
+  readonly noticeFor: (side: Side, formationIndex?: FormationIndex) => LoadNoticeView | undefined;
   /** 「編成をクリア」。表示していない編成の分も含めてすべて捨てる。 */
   readonly clearNotices: () => void;
   /** 総力戦の編成の削除。reducerへ`formationRemoved`を送るのと同時に呼ぶ。 */
   readonly shiftNoticesOnRemoval: (side: Side, removedIndex: FormationIndex) => void;
 }
 
+/** `FormationEditor`へ渡す通知。`id`は呼び出しごとに変わり、通知の要素の作り直しに使う。 */
+export interface LoadNoticeView {
+  readonly id: number;
+  readonly message: string;
+}
+
 /** `FormationEditor`へ渡すprop。`exactOptionalPropertyTypes`のもとで、通知が無いときはpropごと渡さない。 */
-export function loadNoticeProps(notice: string | undefined): { readonly loadNotice?: string } {
+export function loadNoticeProps(notice: LoadNoticeView | undefined): {
+  readonly loadNotice?: LoadNoticeView;
+} {
   return notice === undefined ? {} : { loadNotice: notice };
 }
 
@@ -58,6 +66,7 @@ export function useSavedFormationEntry({
 }: UseSavedFormationEntryOptions): SavedFormationEntry {
   const [dialogSide, setDialogSide] = useState<Side | undefined>(undefined);
   const [notices, setNotices] = useState<LoadNotices>([]);
+  const lastLoadId = useRef(0);
 
   // 編集された編成の通知を捨てる。表示の判定（`visibleLoadNotice`）だけに任せると、
   // 編集して元へ戻したときに古い通知がまた出てしまう。
@@ -86,12 +95,15 @@ export function useSavedFormationEntry({
         slots: prepared.slots,
         memoryDefinitionIds: prepared.memoryDefinitionIds,
       });
+      lastLoadId.current += 1;
+      const loadId = lastLoadId.current;
       setNotices((current) =>
         withLoadNotice(current, {
           side,
           formationIndex: targetIndexOf(side),
           removedUnitCount: prepared.removedUnitCount,
           removedMemoryCount: prepared.removedMemoryCount,
+          loadId,
           signature: formationSignatureOf(prepared.slots, prepared.memoryDefinitionIds),
         }),
       );
@@ -108,7 +120,9 @@ export function useSavedFormationEntry({
         formationIndex,
         signatureOf(side, formationIndex),
       );
-      return notice === undefined ? undefined : describeLoadNotice(notice);
+      return notice === undefined
+        ? undefined
+        : { id: notice.loadId, message: describeLoadNotice(notice) };
     },
     [notices, signatureOf],
   );

@@ -367,7 +367,7 @@ describe("FormationEditor — ユニット移動 (UI-CT-050/051/052)", () => {
   describe("saved formations entry (01_UI要求・画面設計.md §5.11)", () => {
     function renderEditor(props: {
       onOpenSavedFormations?: () => void;
-      loadNotice?: string;
+      loadNotice?: { readonly id: number; readonly message: string };
       disabled?: boolean;
     }) {
       const draft = createInitialDraft();
@@ -419,7 +419,7 @@ describe("FormationEditor — ユニット移動 (UI-CT-050/051/052)", () => {
     });
 
     it("announces the load notice under the heading", () => {
-      renderEditor({ loadNotice: "Catalogに無いユニット1体を空にしました" });
+      renderEditor({ loadNotice: { id: 1, message: "Catalogに無いユニット1体を空にしました" } });
       expect(screen.getByRole("status")).toHaveTextContent(
         "Catalogに無いユニット1体を空にしました",
       );

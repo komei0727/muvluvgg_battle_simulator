@@ -16,7 +16,7 @@ function notice(
   formationIndex: LoadNotice["formationIndex"],
   signature = `sig-${side}-${String(formationIndex)}`,
 ): LoadNotice {
-  return { side, formationIndex, removedUnitCount: 1, removedMemoryCount: 0, signature };
+  return { side, formationIndex, removedUnitCount: 1, removedMemoryCount: 0, loadId: 1, signature };
 }
 
 describe("shiftLoadNoticesOnRemoval (UI-UT-SAV-011)", () => {
@@ -77,6 +77,7 @@ describe("load notices", () => {
       formationIndex: 0,
       removedUnitCount: 1,
       removedMemoryCount: 1,
+      loadId: 1,
       signature,
     });
 

@@ -348,6 +348,33 @@ describe("BattleSimulatorPage — definitions missing from the Catalog (UI-CT-21
     expect(within(allySection()).queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
+  it("renews the notice on every load even when the counts are the same", async () => {
+    const user = userEvent.setup();
+    seed(
+      MISSING,
+      preset("別の消えた定義", { "REAR:0": "UNIT_GONE", "REAR:1": "UNIT_A" }, [
+        "MEM_GONE",
+        "MEM_A",
+        null,
+        null,
+        null,
+        null,
+      ]),
+    );
+    renderPage();
+    await openMode(user, "通常戦闘");
+
+    await loadInto(user, allySection(), "消えた定義");
+    const first = within(allySection()).getByText(NOTICE);
+    await loadInto(user, allySection(), "別の消えた定義");
+
+    const second = within(allySection()).getByText(NOTICE);
+    expect(within(allySection()).getByRole("status")).toContainElement(second);
+    // 読み上げ領域の中のDOMが変わらないと、同じ文言の2回目の結果は読み上げられない。
+    expect(second).not.toBe(first);
+    expect(first).not.toBeInTheDocument();
+  });
+
   it("clears the notice when a unit's enhancement of the loaded side is edited", async () => {
     const user = userEvent.setup();
     seed(MISSING);
