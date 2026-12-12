@@ -1,4 +1,5 @@
 import type { EffectFocusMarkKind } from "./effect-focus-projector.js";
+import type { SkillFocusMarkKind } from "./skill-focus-projector.js";
 import type { TraceFollow } from "./trace-cursor-reducer.js";
 import styles from "./ActionTraceSection.module.css";
 
@@ -16,20 +17,27 @@ export interface TraceTimelineTick {
   readonly short: string;
   readonly skill?: string;
   readonly containsDefeat: boolean;
-  /** 注目中の効果がこの区間で付与・消費・終了したこと（§8.10「注目」）。 */
-  readonly focusMarks?: readonly EffectFocusMarkKind[];
+  /**
+   * 注目中の効果がこの区間で付与・消費・終了したこと、または絞り込んだスキルがこの区間で
+   * 発動したこと（§8.10「注目」）。
+   */
+  readonly focusMarks?: readonly TraceFocusMarkKind[];
 }
 
-const FOCUS_MARK_GLYPH: Readonly<Record<EffectFocusMarkKind, string>> = {
+export type TraceFocusMarkKind = EffectFocusMarkKind | SkillFocusMarkKind;
+
+const FOCUS_MARK_GLYPH: Readonly<Record<TraceFocusMarkKind, string>> = {
   APPLIED: "＋",
   CONSUMED: "●",
   ENDED: "×",
+  ACTIVATED: "◆",
 };
 
-const FOCUS_MARK_TEXT: Readonly<Record<EffectFocusMarkKind, string>> = {
+const FOCUS_MARK_TEXT: Readonly<Record<TraceFocusMarkKind, string>> = {
   APPLIED: "付与",
   CONSUMED: "消費",
   ENDED: "終了",
+  ACTIVATED: "発動",
 };
 
 export interface TraceTimelineProps {

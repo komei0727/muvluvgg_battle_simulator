@@ -15,6 +15,26 @@ interface LocatableStep {
   readonly events: readonly BattleLogEventResponse[];
 }
 
+/** 時点の表記に要る区間の項目（`ActionSegment`の一部）。 */
+export type FocusSegment =
+  | { readonly kind: "ACTION"; readonly turnNumber: number; readonly actionOrderInTurn: number }
+  | { readonly kind: "SYSTEM"; readonly turnNumber: number };
+
+/** 注目の一覧の時点。「T2・行動3」「T2・システム」、位置が引けなければイベントのターンだけ。 */
+export function focusWhenOf(
+  segments: readonly FocusSegment[],
+  position: TraceStepPosition | undefined,
+  turnNumber: number,
+): string {
+  const segment = position === undefined ? undefined : segments[position.segmentIndex];
+  if (segment === undefined) {
+    return `T${turnNumber.toString()}`;
+  }
+  return segment.kind === "ACTION"
+    ? `T${segment.turnNumber.toString()}・行動${segment.actionOrderInTurn.toString()}`
+    : `T${segment.turnNumber.toString()}・システム`;
+}
+
 export type SequenceLocator = (sequence: number) => TraceStepPosition | undefined;
 
 export function createSequenceLocator(

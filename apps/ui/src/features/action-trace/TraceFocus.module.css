@@ -5,12 +5,59 @@
   background: var(--color-surface-raised);
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
 .title {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-1) 0;
   font-size: 12px;
   letter-spacing: 0.08em;
+}
+
+.modes {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.mode {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mode[aria-pressed="true"] {
+  background: var(--color-ally-soft);
+  color: var(--color-text);
+}
+
+.mode:focus-visible {
+  outline: 2px solid var(--color-ally);
+  outline-offset: -2px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.filter {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
 .body {
@@ -140,4 +187,58 @@
 .when {
   color: var(--color-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* スキルの発動の一覧。字下げは割り込みの深さ（CSPのためinline styleで与えない） */
+.skillList {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  list-style: none;
+}
+
+.skillList > li:first-child > .skillRow {
+  border-top: 0;
+}
+
+.skillRow {
+  grid-template-columns: 84px minmax(0, 1fr) auto auto;
+}
+
+.skillName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.depth1 {
+  padding-left: var(--space-3);
+}
+
+.depth2 {
+  padding-left: calc(var(--space-3) * 2);
+}
+
+.interrupt {
+  color: var(--color-text-muted);
+}
+
+.kind {
+  min-width: 34px;
+  padding: 0 4px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  text-align: center;
+}
+
+.skillOutcome {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.skillOutcome[data-outcome="INTERRUPTED"] {
+  color: var(--color-warning);
 }

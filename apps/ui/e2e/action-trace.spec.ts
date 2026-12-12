@@ -18,7 +18,7 @@ import {
   mockTotalWar,
 } from "./support/mock-api.js";
 
-// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022〜UI-E2E-024、UI-E2E-026）。
+// docs/ui-design/01_UI要求・画面設計.md §8.10 / 06_UIテスト戦略.md（UI-E2E-022〜UI-E2E-024、UI-E2E-026、UI-E2E-027）。
 // fixtureの区間は8つ（戦闘開始・ターン1開始・味方の行動・敵の行動・ターン1終了・
 // ターン2開始・味方の行動・戦闘終了）。
 
@@ -107,6 +107,31 @@ test("focuses an effect in the action trace and jumps to its removal from the fo
   await expect(position).toContainText("行動 4 / 8");
   await expect(position).toContainText(/処理 \d+ \/ \d+/);
   await expect(removal).toHaveAttribute("aria-current", "step");
+});
+
+// UI-E2E-027: UI-AC-080。
+test("switches the focus card to skills, narrows to one unit and jumps to its activation", async ({
+  page,
+}) => {
+  const trace = await openTraceOfNormalBattle(page);
+  const focus = trace.getByRole("region", { name: "注目" });
+  const timeline = trace.getByRole("navigation", { name: "タイムライン" });
+  const position = trace.getByRole("status", { name: "現在位置" });
+  const activations = focus.getByRole("list", { name: "スキルの発動" });
+
+  await focus.getByRole("button", { name: "スキル" }).click();
+  await expect(activations.getByRole("button")).toHaveCount(4);
+  await expect(timeline.getByRole("button", { name: /注目/ })).toHaveCount(0);
+
+  await focus.getByRole("combobox", { name: "ユニット" }).selectOption("enemy:2");
+  await expect(activations.getByRole("button")).toHaveCount(2);
+  await expect(timeline.getByRole("button", { name: /注目: 発動/ })).toHaveCount(2);
+
+  const heal = activations.getByRole("button", { name: /^T1・行動2 / });
+  await heal.click();
+  await expect(position).toContainText("行動 4 / 8");
+  await expect(position).toContainText(/処理 \d+ \/ \d+/);
+  await expect(heal).toHaveAttribute("aria-current", "step");
 });
 
 // UI-E2E-023: UI-AC-067、UI-NFR-001。

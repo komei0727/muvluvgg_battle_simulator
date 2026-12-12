@@ -15,6 +15,9 @@ import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 
 export type SkillActivationOutcome = "COMPLETED" | "INTERRUPTED" | "IN_PROGRESS";
 
+/** 発動の種別。チャージの解放はAS・EXのどちらの解放でも`CHARGE`とする。 */
+export type SkillActivationKind = "AS" | "PS" | "EX" | "CHARGE";
+
 export interface SkillActivationInstance {
   readonly skillUseId: string;
   readonly actorUnitId: string;
@@ -26,6 +29,8 @@ export interface SkillActivationInstance {
   readonly events: readonly BattleLogEventResponse[];
   readonly outcome: SkillActivationOutcome;
   readonly endedSequence?: number;
+  /** グループのイベントから種別が読めなければ持たない。 */
+  readonly activationKind?: SkillActivationKind;
 }
 
 export interface SkillTimelineView {
@@ -37,8 +42,30 @@ export interface SkillTimelineView {
   readonly skillDefinitionIds: readonly string[];
 }
 
-const COMPLETION_EVENT_TYPES = new Set(["SKILL_USE_COMPLETED", "PASSIVE_RESOLVED"]);
-const INTERRUPTION_EVENT_TYPES = new Set(["SKILL_USE_INTERRUPTED", "PASSIVE_INTERRUPTED"]);
+// チャージの解放は`SkillUseCompleted`を出さず、`ChargeReleaseCompleted`／`ChargeReleaseInterrupted`で
+// 終わる（R-SKL-05）
+const COMPLETION_EVENT_TYPES = new Set([
+  "SKILL_USE_COMPLETED",
+  "PASSIVE_RESOLVED",
+  "CHARGE_RELEASE_COMPLETED",
+]);
+const INTERRUPTION_EVENT_TYPES = new Set([
+  "SKILL_USE_INTERRUPTED",
+  "PASSIVE_INTERRUPTED",
+  "CHARGE_RELEASE_INTERRUPTED",
+]);
+const CHARGE_RELEASE_EVENT_TYPES = new Set([
+  "CHARGE_RELEASED",
+  "CHARGE_RELEASE_COMPLETED",
+  "CHARGE_RELEASE_INTERRUPTED",
+]);
+const PASSIVE_EVENT_TYPES = new Set([
+  "PASSIVE_POINT_CONSUMED",
+  "PASSIVE_ACTIVATED",
+  "PASSIVE_RESOLVED",
+  "PASSIVE_INTERRUPTED",
+]);
+const SKILL_TYPES: ReadonlySet<string> = new Set(["AS", "PS", "EX"]);
 
 function detailsOf(event: BattleLogEventResponse): Record<string, unknown> {
   const details = event["details"];
@@ -74,6 +101,29 @@ function actorUnitIdOf(events: readonly BattleLogEventResponse[]): string | unde
     const found = stringOf(detailsOf(event)["actorUnitId"]) ?? stringOf(event["sourceUnitId"]);
     if (found !== undefined) {
       return found;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * 種別はグループのイベントの種類から決め、残りは`skillType`（`SkillUseStarting`等が持つ）で決める。
+ * チャージの解放は`ChargeReleaseCompleted.skillType`に解放元のAS・EXが入るため、先に見る。
+ */
+function activationKindOf(
+  events: readonly BattleLogEventResponse[],
+): SkillActivationKind | undefined {
+  const types = new Set(events.map((event) => event["type"]));
+  if ([...CHARGE_RELEASE_EVENT_TYPES].some((type) => types.has(type))) {
+    return "CHARGE";
+  }
+  if ([...PASSIVE_EVENT_TYPES].some((type) => types.has(type))) {
+    return "PS";
+  }
+  for (const event of events) {
+    const skillType = stringOf(detailsOf(event)["skillType"]);
+    if (skillType !== undefined && SKILL_TYPES.has(skillType)) {
+      return skillType as SkillActivationKind;
     }
   }
   return undefined;
@@ -121,6 +171,7 @@ export function projectSkillTimeline(events: readonly BattleLogEventResponse[]):
     }
     const startEvent = groupEvents[0]!;
     const { outcome, endedSequence } = outcomeOf(groupEvents);
+    const activationKind = activationKindOf(groupEvents);
 
     instances.push({
       skillUseId,
@@ -132,6 +183,7 @@ export function projectSkillTimeline(events: readonly BattleLogEventResponse[]):
       events: groupEvents,
       outcome,
       ...(endedSequence !== undefined ? { endedSequence } : {}),
+      ...(activationKind !== undefined ? { activationKind } : {}),
     });
   }
 

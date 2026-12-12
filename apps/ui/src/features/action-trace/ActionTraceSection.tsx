@@ -6,7 +6,13 @@ import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-d
 import { buildCombatStatTimeline } from "../effect-trace/combat-stat-timeline.js";
 import { projectEffectTrace } from "../effect-trace/effect-trace-projector.js";
 import { projectActionSegments } from "./action-segment-projector.js";
+import { projectSkillTimeline } from "../skill-timeline/skill-timeline-projector.js";
 import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
+import {
+  projectSkillFocus,
+  projectSkillFocusOptions,
+  type SkillFocusFilter,
+} from "./skill-focus-projector.js";
 import { TraceActionOrder } from "./TraceActionOrder.js";
 import { TraceBoard } from "./TraceBoard.js";
 import { projectTraceBoard, selectActionOrders } from "./trace-board-projector.js";
@@ -24,6 +30,8 @@ import { selectFirstTransitionInRange, selectTraceRange } from "./trace-range.js
 import { segmentLabelOf } from "./trace-segment-label.js";
 import { projectTraceSteps } from "./trace-step-projector.js";
 import { TraceEffectFocus } from "./TraceEffectFocus.js";
+import { TraceFocus, type TraceFocusMode } from "./TraceFocus.js";
+import { TraceSkillFocus } from "./TraceSkillFocus.js";
 import { TraceStepList } from "./TraceStepList.js";
 import { createTraceUnitDetailSource } from "./trace-unit-detail-projector.js";
 import { TraceTimeline, type TraceTimelineTick } from "./TraceTimeline.js";
@@ -49,6 +57,9 @@ export interface ActionTraceSectionProps {
   readonly exercise?: boolean;
   readonly onJumpToTransition: (index: number) => void;
 }
+
+// 絞り込みなし。描画ごとに新しい空の絞り込みを作ると、スキルの注目の投影を毎回作り直すため共有する
+const NO_SKILL_FILTER: SkillFocusFilter = {};
 
 function useTraceProjection(
   response: BattleLogResponse,
@@ -94,6 +105,8 @@ function useTraceProjection(
     const effectTrace = projectEffectTrace(response.events);
     const locate = createSequenceLocator(stepsBySegment);
     const effectOptions = projectEffectFocusOptions(effectTrace, roster, labeler);
+    // スキルの発動の束ね方・結果はスキル時系列と同じ投影から作る（§8.10「注目（スキル）」）
+    const skillTimeline = projectSkillTimeline(response.events);
     return {
       segments,
       stepsBySegment,
@@ -104,6 +117,7 @@ function useTraceProjection(
       effectTrace,
       locate,
       effectOptions,
+      skillTimeline,
     };
   }, [response, roster, labeler, effects, exercise]);
 }
@@ -118,12 +132,18 @@ export function ActionTraceSection({
 }: ActionTraceSectionProps) {
   const projection = useTraceProjection(response, roster, labeler, effects, exercise);
   const { segments, stepsBySegment, replay, detailSource, index, ticks } = projection;
-  // 注目中の効果は応答（索引）と組で持ち、応答が変わったら注目なしへ戻す（UI-CMP-045と同じ扱い）
+  // 注目は応答（索引）と組で持ち、応答が変わったら注目なし・絞り込みなしへ戻す（UI-CMP-045と
+  // 同じ扱い）。効果とスキルは同時に注目せず、切り替えても他方の選択は保つ
+  const [mode, setMode] = useState<TraceFocusMode>("EFFECT");
   const [focus, setFocus] = useState<{
     readonly index: TraceIndex;
     readonly effectActionDefinitionId?: string;
-  }>({ index });
-  const focusedEffectId = focus.index === index ? focus.effectActionDefinitionId : undefined;
+    readonly skillFilter: SkillFocusFilter;
+  }>({ index, skillFilter: NO_SKILL_FILTER });
+  const current = focus.index === index ? focus : { index, skillFilter: NO_SKILL_FILTER };
+  const selectedEffectId = current.effectActionDefinitionId;
+  const focusedEffectId = mode === "EFFECT" ? selectedEffectId : undefined;
+  const skillFilter = current.skillFilter;
   const focusView = useMemo(
     () =>
       focusedEffectId === undefined
@@ -138,6 +158,48 @@ export function ActionTraceSection({
           }),
     [focusedEffectId, projection, segments, roster, labeler],
   );
+  const skillOptions = useMemo(
+    () =>
+      projectSkillFocusOptions({
+        timeline: projection.skillTimeline,
+        roster,
+        ...(labeler !== undefined ? { labeler } : {}),
+        ...(skillFilter.actorUnitId !== undefined ? { actorUnitId: skillFilter.actorUnitId } : {}),
+      }),
+    [projection, roster, labeler, skillFilter.actorUnitId],
+  );
+  const skillView = useMemo(
+    () =>
+      projectSkillFocus({
+        timeline: projection.skillTimeline,
+        filter: skillFilter,
+        locate: projection.locate,
+        segments,
+        stepsBySegment,
+        roster,
+        ...(labeler !== undefined ? { labeler } : {}),
+      }),
+    [projection, skillFilter, segments, stepsBySegment, roster, labeler],
+  );
+  const changeSkillFilter = (next: SkillFocusFilter) => {
+    // ユニットを絞ってそのユニットが発動していないスキルが残ったら「全部」へ戻す（カスケード）
+    const ownsSkill =
+      next.actorUnitId === undefined ||
+      next.skillDefinitionId === undefined ||
+      projection.skillTimeline.instances.some(
+        (instance) =>
+          instance.actorUnitId === next.actorUnitId &&
+          instance.skillDefinitionId === next.skillDefinitionId,
+      );
+    setFocus({
+      ...current,
+      skillFilter: ownsSkill
+        ? next
+        : next.actorUnitId !== undefined
+          ? { actorUnitId: next.actorUnitId }
+          : NO_SKILL_FILTER,
+    });
+  };
   const [state, dispatch] = useReducer(traceCursorReducer, index, createInitialTraceCursor);
 
   // 再実行中、`BattleDetailsSection`はこのcomponentをunmountせず応答だけを差し替える。
@@ -203,13 +265,21 @@ export function ActionTraceSection({
   const jump = (segmentIndex: number) => {
     dispatch({ type: "jumped", segmentIndex });
   };
+  const marksBySegment = mode === "EFFECT" ? focusView?.marksBySegment : skillView.marksBySegment;
   const focusedTicks =
-    focusView === undefined
+    marksBySegment === undefined || marksBySegment.size === 0
       ? ticks
       : ticks.map((tick) => {
-          const focusMarks = focusView.marksBySegment.get(tick.segmentIndex);
+          const focusMarks = marksBySegment.get(tick.segmentIndex);
           return focusMarks === undefined ? tick : { ...tick, focusMarks };
         });
+  const jumpToStep = (position: TraceStepPosition) => {
+    dispatch({
+      type: "jumped",
+      segmentIndex: position.segmentIndex,
+      stepIndex: position.stepIndex,
+    });
+  };
   // 処理単位では同じステップの行だけ、行動・ターン単位では同じ区間の行を今いる位置とする
   const isCurrentPosition = (position: TraceStepPosition) =>
     position.segmentIndex === cursor.segmentIndex &&
@@ -265,26 +335,33 @@ export function ActionTraceSection({
           {/* 詳細パネルの差し込み口。右の列の先頭（1列の幅では盤面の下）に通常の要素として置き、
               盤面のカードにも処理の一覧にも重ねない */}
           <div ref={setDetailSlot} className={styles.detailSlot} />
-          <TraceEffectFocus
-            options={projection.effectOptions}
-            {...(focusedEffectId !== undefined ? { selectedId: focusedEffectId } : {})}
-            {...(focusView !== undefined ? { view: focusView } : {})}
-            isCurrent={isCurrentPosition}
-            onSelect={(effectActionDefinitionId) => {
-              setFocus(
-                effectActionDefinitionId === undefined
-                  ? { index }
-                  : { index, effectActionDefinitionId },
-              );
-            }}
-            onJump={(position) => {
-              dispatch({
-                type: "jumped",
-                segmentIndex: position.segmentIndex,
-                stepIndex: position.stepIndex,
-              });
-            }}
-          />
+          <TraceFocus mode={mode} onModeChange={setMode}>
+            {mode === "EFFECT" ? (
+              <TraceEffectFocus
+                options={projection.effectOptions}
+                {...(selectedEffectId !== undefined ? { selectedId: selectedEffectId } : {})}
+                {...(focusView !== undefined ? { view: focusView } : {})}
+                isCurrent={isCurrentPosition}
+                onSelect={(effectActionDefinitionId) => {
+                  setFocus({
+                    index,
+                    skillFilter,
+                    ...(effectActionDefinitionId !== undefined ? { effectActionDefinitionId } : {}),
+                  });
+                }}
+                onJump={jumpToStep}
+              />
+            ) : (
+              <TraceSkillFocus
+                options={skillOptions}
+                filter={skillFilter}
+                view={skillView}
+                isCurrent={isCurrentPosition}
+                onFilterChange={changeSkillFilter}
+                onJump={jumpToStep}
+              />
+            )}
+          </TraceFocus>
           <section className={styles.card} aria-label="この区間の処理">
             <div className={styles.segmentHead}>
               <span className={styles.kicker}>
