@@ -178,6 +178,7 @@ export const EFFECT_KIND_COVERAGE: Readonly<Record<EffectActionKind, EffectKindC
       "UT-R-EFF-02-022",
       "UT-R-EFF-02-023",
       "UT-R-EFF-02-032",
+      "UT-R-EFF-02-036",
     ],
   },
   // 免疫自体の付与・拒否経路・免疫への免疫を effect-action-group-resolver が検証する。
