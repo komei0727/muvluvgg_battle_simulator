@@ -167,7 +167,7 @@ export const EFFECT_KIND_COVERAGE: Readonly<Record<EffectActionKind, EffectKindC
     ],
   },
   // 実ACTION stepからの除去とSHIELD/SUBUNITカテゴリは effect-action-group-resolver、
-  // カテゴリ・maxRemovalsは effect-removal-service が検証する。
+  // カテゴリ・maxRemovals・damageModDirectionsは effect-removal-service が検証する。
   REMOVE_EFFECTS: {
     ruleIds: ["R-ACTN-02", "R-EFF-02"],
     testCaseIds: [
@@ -177,6 +177,7 @@ export const EFFECT_KIND_COVERAGE: Readonly<Record<EffectActionKind, EffectKindC
       "UT-R-EFF-02-021",
       "UT-R-EFF-02-022",
       "UT-R-EFF-02-023",
+      "UT-R-EFF-02-032",
     ],
   },
   // 免疫自体の付与・拒否経路・免疫への免疫を effect-action-group-resolver が検証する。

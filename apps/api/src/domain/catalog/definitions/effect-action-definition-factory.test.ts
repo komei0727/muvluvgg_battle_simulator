@@ -2410,6 +2410,60 @@ describe("EffectActionDefinition", () => {
     ).toThrow(DomainValidationError);
   });
 
+  it("UT-CAT-ACT-172: maps REMOVE_EFFECTS with BUFF narrowed by damageModDirections (Issue #975)", () => {
+    const result = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_REMOVE_OUTGOING_BUFFS",
+        kind: "REMOVE_EFFECTS",
+        payload: { categories: ["BUFF"], damageModDirections: ["OUTGOING"] },
+      },
+      "effectAction",
+    );
+    expect(result.kind).toBe("REMOVE_EFFECTS");
+    if (result.kind === "REMOVE_EFFECTS") {
+      expect(result.payload.damageModDirections).toEqual(["OUTGOING"]);
+    }
+  });
+
+  it("UT-CAT-ACT-173: rejects REMOVE_EFFECTS damageModDirections when categories include neither BUFF nor DEBUFF (it would otherwise be silently ignored)", () => {
+    expect(() =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_REMOVE_1",
+          kind: "REMOVE_EFFECTS",
+          payload: { categories: ["DAMAGE_MOD"], damageModDirections: ["OUTGOING"] },
+        },
+        "effectAction",
+      ),
+    ).toThrow(/damageModDirections/);
+  });
+
+  it("UT-CAT-ACT-174: rejects REMOVE_EFFECTS with an empty damageModDirections array", () => {
+    expect(() =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_REMOVE_1",
+          kind: "REMOVE_EFFECTS",
+          payload: { categories: ["BUFF"], damageModDirections: [] },
+        },
+        "effectAction",
+      ),
+    ).toThrow(/damageModDirections/);
+  });
+
+  it("UT-CAT-ACT-175: rejects REMOVE_EFFECTS with an unknown damageModDirections value", () => {
+    expect(() =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_REMOVE_1",
+          kind: "REMOVE_EFFECTS",
+          payload: { categories: ["BUFF"], damageModDirections: ["SIDEWAYS"] },
+        },
+        "effectAction",
+      ),
+    ).toThrow(/damageModDirections/);
+  });
+
   it("UT-CAT-ACT-049: rejects REMOVE_EFFECTS with an empty categories array", () => {
     expect(() =>
       createEffectActionDefinition(

@@ -42,6 +42,9 @@ export const resolveRemoveEffects: SteppedEffectActionHandler<"REMOVE_EFFECTS"> 
         ...(effectAction.payload.maxRemovals !== undefined
           ? { maxRemovals: effectAction.payload.maxRemovals }
           : {}),
+        ...(effectAction.payload.damageModDirections !== undefined
+          ? { damageModDirections: effectAction.payload.damageModDirections }
+          : {}),
       },
       context.definitions.effectActions,
       startingEventId,

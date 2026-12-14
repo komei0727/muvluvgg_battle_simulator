@@ -167,7 +167,7 @@ const PAYLOAD_ALLOWED_KEYS: Record<EffectActionKind, readonly string[]> = {
     "damageToHeal",
   ],
   APPLY_SHIELD: ["formula", "duration", "shieldType", "decay"],
-  REMOVE_EFFECTS: ["categories", "effectActionDefinitionIds", "maxRemovals"],
+  REMOVE_EFFECTS: ["categories", "effectActionDefinitionIds", "maxRemovals", "damageModDirections"],
   EFFECT_IMMUNITY: [
     "categories",
     "effectActionDefinitionIds",
@@ -1403,7 +1403,27 @@ function createPayload(
         categories: readonly EffectImmunityCategory[];
         effectActionDefinitionIds?: readonly EffectActionDefinitionId[];
         maxRemovals?: number;
+        damageModDirections?: readonly DamageModDirection[];
       } = { categories: typedCategories };
+      // R-EFF-02: `damageModDirections`は`BUFF`/`DEBUFF`での一致だけを絞り込む。
+      // どちらも含まない場合は黙って無視されるため拒否する（`EFFECT_IMMUNITY.statKinds`
+      // と同じ扱い）。
+      const damageModDirectionsRaw = payload["damageModDirections"] as
+        | readonly string[]
+        | undefined;
+      if (damageModDirectionsRaw !== undefined) {
+        if (!typedCategories.includes("BUFF") && !typedCategories.includes("DEBUFF")) {
+          throw new DomainValidationError(
+            `${path}.damageModDirections`,
+            'must not be set when "categories" includes neither "BUFF" nor "DEBUFF" (it would otherwise be silently ignored)',
+          );
+        }
+        assertNonEmptyArray(damageModDirectionsRaw, `${path}.damageModDirections`);
+        for (const [i, direction] of damageModDirectionsRaw.entries()) {
+          assertEnumValue(direction, DAMAGE_MOD_DIRECTIONS, `${path}.damageModDirections[${i}]`);
+        }
+        result.damageModDirections = damageModDirectionsRaw as readonly DamageModDirection[];
+      }
       // M7-001（Issue #181、REMOVE_EFFECTS_COUNT_LIMIT）: 解除件数の上限。
       const maxRemovals = payload["maxRemovals"];
       if (maxRemovals !== undefined) {
