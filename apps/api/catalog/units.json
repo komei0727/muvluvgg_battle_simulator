@@ -180,6 +180,38 @@
     }
   },
   {
+    "unitDefinitionId": "UNIT_AYA_WARRIOR",
+    "attribute": "SHY",
+    "unitType": "ENERGY",
+    "role": "EN_ATTACKER",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 27217,
+      "attack": 22395,
+      "defense": 11280,
+      "criticalRate": 0.2,
+      "actionSpeed": 776,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "levelGrowth": { "hp": 253, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "extraGaugeMaximum": 7,
+    "activeSkillDefinitionIds": ["SKL_AYA_WARRIOR_AS1"],
+    "passiveSkillDefinitionIds": [
+      "SKL_AYA_WARRIOR_PS1",
+      "SKL_AYA_WARRIOR_PS2",
+      "SKL_AYA_WARRIOR_PS3"
+    ],
+    "extraSkillDefinitionId": "SKL_AYA_WARRIOR_EX",
+    "metadata": {
+      "affiliations": [],
+      "tags": [],
+      "displayName": "【辺境軍国の武人】アヤ・モノヴェ",
+      "characterName": "アヤ・モノヴェ",
+      "characterId": "CHAR_AYA_MONOVE"
+    }
+  },
+  {
     "unitDefinitionId": "UNIT_CHIYURU_MAZE",
     "attribute": "SHY",
     "unitType": "AGILE",

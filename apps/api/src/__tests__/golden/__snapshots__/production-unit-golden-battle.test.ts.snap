@@ -209,6 +209,52 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AOI_GUARDIAN complete
 }
 `;
 
+exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AYA_WARRIOR completes a deterministic mirror battle and holds battle invariants 1`] = `
+{
+  "completedTurn": 1,
+  "completionReason": "ALLY_DEFEATED",
+  "eventCount": 75,
+  "eventSequenceHash": "sha256:43fcd9f8d5a24f89",
+  "eventTypeCounts": {
+    "ACTION_COMPLETED": 2,
+    "ACTION_COMPLETING": 2,
+    "ACTION_QUEUE_CREATED": 1,
+    "ACTION_STARTED": 2,
+    "BATTLE_COMPLETED": 1,
+    "BATTLE_STARTED": 1,
+    "COOLDOWN_COMPLETED": 1,
+    "COOLDOWN_REDUCED": 1,
+    "COOLDOWN_STARTED": 1,
+    "CRITICAL_CHECK_RESOLVED": 3,
+    "DAMAGE_APPLIED": 3,
+    "DAMAGE_CALCULATED": 3,
+    "DAMAGE_WILL_BE_APPLIED": 3,
+    "EFFECT_ACTION_COMPLETED": 4,
+    "EFFECT_ACTION_STARTING": 4,
+    "EFFECT_APPLIED": 1,
+    "EFFECT_STEP_COMPLETED": 4,
+    "EFFECT_STEP_STARTING": 4,
+    "EXTRA_GAUGE_INCREASED": 1,
+    "HIT_CONFIRMED": 3,
+    "HIT_POINT_REDUCED": 3,
+    "PASSIVE_ACTIVATED": 1,
+    "PASSIVE_POINT_CONSUMED": 1,
+    "PASSIVE_RESOLVED": 1,
+    "RESOURCES_RECOVERED": 1,
+    "RESOURCE_CHANGED": 10,
+    "SKILL_USE_COMPLETED": 2,
+    "SKILL_USE_STARTED": 2,
+    "SKILL_USE_STARTING": 2,
+    "TARGETS_SELECTED": 2,
+    "TURN_STARTED": 1,
+    "UNIT_BEING_ATTACKED": 3,
+    "UNIT_DEFEATED": 1,
+  },
+  "outcome": "ALLY_LOSE",
+  "unitDefinitionId": "UNIT_AYA_WARRIOR",
+}
+`;
+
 exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_MAZE completes a deterministic mirror battle and holds battle invariants 1`] = `
 {
   "completedTurn": 1,

@@ -1700,6 +1700,347 @@
     ]
   },
   {
+    "skillDefinitionId": "SKL_AYA_WARRIOR_EX",
+    "skillType": "EX",
+    "cost": { "resource": "EX_GAUGE", "amount": 7 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_LEFT",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "filters": [{ "kind": "POSITION_COLUMN", "column": "LEFT" }]
+          }
+        },
+        {
+          "targetBindingId": "TGT_CENTER",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "filters": [{ "kind": "POSITION_COLUMN", "column": "CENTER" }]
+          }
+        },
+        {
+          "targetBindingId": "TGT_RIGHT",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "filters": [{ "kind": "POSITION_COLUMN", "column": "RIGHT" }]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_SET_COUNT",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_LEFT" },
+            "countOf": "ALIVE",
+            "op": "EQ",
+            "value": 1
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_LEFT" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO" }]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_LEFT" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE" }]
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_SET_COUNT",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_CENTER" },
+            "countOf": "ALIVE",
+            "op": "EQ",
+            "value": 1
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_CENTER" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER_SOLO" }]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_CENTER" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER" }]
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_SET_COUNT",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_RIGHT" },
+            "countOf": "ALIVE",
+            "op": "EQ",
+            "value": 1
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_RIGHT" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO" }]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_RIGHT" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE" }]
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "な、何か聞こえたか！？", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_AYA_WARRIOR_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_PRIMARY",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "filters": [] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
+          "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_AS1_DAMAGE" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "ヤシマ流近接格闘術", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_AYA_WARRIOR_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_REMOVE_DAMAGE_DEALT_BUFFS" },
+            { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_DAMAGE_DEALT_DOWN" },
+            { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_REDIRECT" },
+            { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_COVER" }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "NOT",
+            "condition": {
+              "kind": "TARGET_HAS_MARKER",
+              "target": { "kind": "SELF" },
+              "markerId": "MARKER_AYA_WARRIOR_BUSHIN"
+            }
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "SELF" },
+              "actions": [
+                { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_SHIELD" },
+                { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_BUSHIN" }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 2 },
+    "traits": { "simultaneousActivationLimited": true },
+    "metadata": { "displayName": "この身で防ごう！", "tags": [] },
+    "triggers": [
+      {
+        "eventType": "UnitBeingAttacked",
+        "category": "TIMING",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": { "kind": "TRUE" }
+      }
+    ]
+  },
+  {
+    "skillDefinitionId": "SKL_AYA_WARRIOR_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_PRIMARY_TARGET" },
+          "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS2_DAMAGE" }]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "LAST_RESULT",
+            "field": "criticalHitCount",
+            "op": "GTE",
+            "value": 1
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "SELF" },
+              "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS2_CRIT_UP" }]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "勝機は逃さん！", "tags": [] },
+    "triggers": [
+      {
+        "eventType": "SkillUseCompleted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" },
+            { "kind": "EVENT_PAYLOAD", "field": "isAttack", "op": "EQ", "value": true },
+            {
+              "kind": "TARGET_HAS_MARKER",
+              "target": { "kind": "SELF" },
+              "markerId": "MARKER_AYA_WARRIOR_BUSHIN"
+            }
+          ]
+        }
+      }
+    ],
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": { "kind": "TRIGGER_PRIMARY_TARGET" },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_AYA_WARRIOR_PS3",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ADJACENT",
+          "optional": true,
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "base": { "kind": "TRIGGER_SOURCE" },
+            "area": { "kind": "ADJACENT_ORTHOGONAL" }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_COUNTER_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_STUN" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
+          "actions": [{ "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_ADJACENT_DAMAGE" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "ただでは済まさん！", "tags": [] },
+    "triggers": [
+      {
+        "eventType": "DamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isReflectedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isLinkedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "DAMAGE_MAX_HP_RATIO",
+              "field": "hitPointDamage",
+              "op": "GTE",
+              "value": 0.25
+            },
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "SELF" },
+                "markerId": "MARKER_AYA_WARRIOR_BUSHIN"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
     "skillDefinitionId": "SKL_CHIYURU_MAZE_EX",
     "skillType": "EX",
     "cost": { "resource": "EX_GAUGE", "amount": 7 },
