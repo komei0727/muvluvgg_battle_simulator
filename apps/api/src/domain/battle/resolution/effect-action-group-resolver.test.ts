@@ -27,6 +27,7 @@ import {
   createTargetBindingId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import { createEffectActionDefinition } from "../../catalog/definitions/effect-action-definition-factory.js";
 import type { EffectStepDefinition } from "../../catalog/definitions/effect-sequence.js";
 import type { TargetReference } from "../../catalog/definitions/references.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
@@ -3916,6 +3917,62 @@ describe("resolveEffectSequencePlan: R-TGT-08 Stealth consumption (TGT-004, Issu
       createEffectInstanceId("debuff-3"),
     ]);
     expect(recorder.getEvents().filter((e) => e.eventType === "EffectRemoved")).toHaveLength(2);
+  });
+
+  it("UT-R-EFF-02-036 (Issue #975, real lifecycle wiring): a REMOVE_EFFECTS BUFF step narrowed by damageModDirections OUTGOING removes only the damage-dealt buff and leaves the attack buff", () => {
+    const actor = unit("ACTOR", "ALLY");
+    const atkBuffDef = statModAction("ACT_ATK_UP");
+    const damageBuffDef = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_DAMAGE_DEALT_UP",
+        kind: "APPLY_DAMAGE_MOD",
+        payload: {
+          direction: "OUTGOING",
+          formula: { kind: "CONSTANT", value: 0.2 },
+          stacking: { mode: "STACKABLE" },
+          duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+        },
+      },
+      "effectAction",
+    );
+    const holder = unit("ENEMY", "ENEMY");
+    const enemy = unit("ENEMY", "ENEMY", {
+      appliedEffects: [
+        buffEffectOn(holder, "atk-buff", atkBuffDef.effectActionDefinitionId, 20),
+        buffEffectOn(holder, "damage-buff", damageBuffDef.effectActionDefinitionId, 0.2),
+      ],
+      combatStats: { ...holder.combatStats, attack: 40 },
+    });
+    const remove = removeEffectsAction("ACT_STRIP_DAMAGE_DEALT_BUFFS", {
+      categories: ["BUFF"],
+      damageModDirections: ["OUTGOING"],
+    });
+    const effectActions = new Map([
+      [atkBuffDef.effectActionDefinitionId, atkBuffDef],
+      [damageBuffDef.effectActionDefinitionId, damageBuffDef],
+      [remove.effectActionDefinitionId, remove],
+    ]);
+    const { recorder, rootEventId } = seedRecorder();
+    const context = contextFor(actor, effectActions, recorder, rootEventId);
+    const plan: EffectSequencePlan = {
+      stealthConsumptions: [],
+      steps: [singleActionStep(0, true, enemy.battleUnitId, remove.effectActionDefinitionId)],
+      targetUnitIds: [enemy.battleUnitId],
+      resolvedBindings: new Map(),
+    };
+
+    const result = applyEffectActionGroups(plan, [actor, enemy], context);
+    expectCompleted(result, 1);
+
+    const strippedTarget = result.units.find((u) => u.battleUnitId === enemy.battleUnitId)!;
+    expect(strippedTarget.appliedEffects.map((e) => e.effectInstanceId)).toEqual([
+      createEffectInstanceId("atk-buff"),
+    ]);
+    expect(strippedTarget.combatStats.attack).toBe(40);
+    const removed = recorder.getEvents().filter((e) => e.eventType === "EffectRemoved");
+    expect(removed.map((e) => e.payload.effectInstanceId)).toEqual([
+      createEffectInstanceId("damage-buff"),
+    ]);
   });
 
   // --- M7-001A (Issue #242, REMOVE_EFFECTS_CATEGORY_GAP): SHIELD/SUBUNIT category removal ---

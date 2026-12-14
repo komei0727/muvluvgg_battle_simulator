@@ -16,6 +16,7 @@ import {
   type EffectActionDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import { createEffectActionDefinition } from "../../catalog/definitions/effect-action-definition-factory.js";
 import type { FormationPosition } from "../model/formation-input.js";
 import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import { createEffectInstanceId, createMarkerInstanceId } from "../../shared/event-ids.js";
@@ -591,5 +592,165 @@ describe("removeEffects (R-EFF-02)", () => {
     ]);
     expect(observed.map((entry) => entry.parentPresent)).toEqual([true, false]);
     expect(step.value.removedCount).toBe(1);
+  });
+});
+
+describe("removeEffects damageModDirections (R-EFF-02, Issue #975)", () => {
+  function damageModDefinition(
+    id: string,
+    direction: "OUTGOING" | "INCOMING",
+    value: number,
+    consumption?: { kind: string; maxCount: number },
+  ): EffectActionDefinition {
+    return createEffectActionDefinition(
+      {
+        effectActionDefinitionId: id,
+        kind: "APPLY_DAMAGE_MOD",
+        payload: {
+          direction,
+          formula: { kind: "CONSTANT", value },
+          stacking: { mode: "STACKABLE" },
+          duration: {
+            timeLimit: { unit: "BATTLE", count: 1 },
+            ...(consumption !== undefined ? { consumption } : {}),
+          },
+        },
+      },
+      "effectAction",
+    );
+  }
+
+  const outgoingUp = damageModDefinition("ACT_OUT_UP", "OUTGOING", 0.2);
+  const outgoingNext = damageModDefinition("ACT_OUT_NEXT", "OUTGOING", 0.3, {
+    kind: "NEXT_OUTGOING_ATTACK",
+    maxCount: 1,
+  });
+  const incomingDown = damageModDefinition("ACT_IN_DOWN", "INCOMING", -0.2);
+  const incomingUp = damageModDefinition("ACT_IN_UP", "INCOMING", 0.15);
+  const outgoingDown = damageModDefinition("ACT_OUT_DOWN", "OUTGOING", -0.1);
+  const atkUp = statModDefinition("ACT_ATK_UP");
+  const definitions = new Map(
+    [outgoingUp, outgoingNext, incomingDown, incomingUp, outgoingDown, atkUp].map(
+      (definition) => [definition.effectActionDefinitionId, definition] as const,
+    ),
+  );
+
+  it("UT-R-EFF-02-032: BUFF narrowed to OUTGOING removes only damage-dealt buffs and keeps incoming-damage buffs, stat buffs, damage-dealt debuffs and non-dispellable buffs", () => {
+    const target = unit("target-1");
+    const id = target.battleUnitId;
+    const withEffects = {
+      ...target,
+      appliedEffects: [
+        effect("out-up", id, outgoingUp.effectActionDefinitionId, { magnitude: 0.2 }),
+        effect("in-down", id, incomingDown.effectActionDefinitionId, { magnitude: -0.2 }),
+        effect("atk-up", id, atkUp.effectActionDefinitionId, { magnitude: 0.1 }),
+        effect("out-down", id, outgoingDown.effectActionDefinitionId, { magnitude: -0.1 }),
+        effect("out-locked", id, outgoingUp.effectActionDefinitionId, {
+          magnitude: 0.15,
+          duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
+        }),
+      ],
+    };
+    const { recorder, rootEventId } = createRoot();
+
+    const result = removeEffects(
+      context(recorder, rootEventId),
+      [withEffects],
+      id,
+      { categories: ["BUFF"], damageModDirections: ["OUTGOING"] },
+      definitions,
+      rootEventId,
+    );
+
+    expect(result.removedCount).toBe(1);
+    expect(result.units[0]!.appliedEffects.map((e) => e.effectInstanceId)).toEqual([
+      createEffectInstanceId("in-down"),
+      createEffectInstanceId("atk-up"),
+      createEffectInstanceId("out-down"),
+      createEffectInstanceId("out-locked"),
+    ]);
+  });
+
+  it("UT-R-EFF-02-033: a consumable (NEXT_OUTGOING_ATTACK) damage-dealt buff is also removed", () => {
+    const target = unit("target-1");
+    const withEffects = {
+      ...target,
+      appliedEffects: [
+        effect("out-next", target.battleUnitId, outgoingNext.effectActionDefinitionId, {
+          magnitude: 0.3,
+        }),
+      ],
+    };
+    const { recorder, rootEventId } = createRoot();
+
+    const result = removeEffects(
+      context(recorder, rootEventId),
+      [withEffects],
+      target.battleUnitId,
+      { categories: ["BUFF"], damageModDirections: ["OUTGOING"] },
+      definitions,
+      rootEventId,
+    );
+
+    expect(result.removedCount).toBe(1);
+    expect(result.units[0]!.appliedEffects).toHaveLength(0);
+  });
+
+  it("UT-R-EFF-02-034: maxRemovals counts only the narrowed matches (an older stat buff does not use up the limit)", () => {
+    const target = unit("target-1");
+    const id = target.battleUnitId;
+    const withEffects = {
+      ...target,
+      appliedEffects: [
+        effect("atk-up", id, atkUp.effectActionDefinitionId, { magnitude: 0.1 }),
+        effect("out-up-1", id, outgoingUp.effectActionDefinitionId, { magnitude: 0.2 }),
+        effect("out-up-2", id, outgoingUp.effectActionDefinitionId, { magnitude: 0.2 }),
+      ],
+    };
+    const { recorder, rootEventId } = createRoot();
+
+    const result = removeEffects(
+      context(recorder, rootEventId),
+      [withEffects],
+      id,
+      { categories: ["BUFF"], damageModDirections: ["OUTGOING"], maxRemovals: 1 },
+      definitions,
+      rootEventId,
+    );
+
+    expect(result.removedCount).toBe(1);
+    expect(result.units[0]!.appliedEffects.map((e) => e.effectInstanceId)).toEqual([
+      createEffectInstanceId("atk-up"),
+      createEffectInstanceId("out-up-2"),
+    ]);
+  });
+
+  it("UT-R-EFF-02-035: DEBUFF narrowed to INCOMING removes only incoming-damage debuffs", () => {
+    const target = unit("target-1");
+    const id = target.battleUnitId;
+    const withEffects = {
+      ...target,
+      appliedEffects: [
+        effect("in-up", id, incomingUp.effectActionDefinitionId, { magnitude: 0.15 }),
+        effect("out-down", id, outgoingDown.effectActionDefinitionId, { magnitude: -0.1 }),
+        effect("atk-down", id, atkUp.effectActionDefinitionId, { magnitude: -0.1 }),
+      ],
+    };
+    const { recorder, rootEventId } = createRoot();
+
+    const result = removeEffects(
+      context(recorder, rootEventId),
+      [withEffects],
+      id,
+      { categories: ["DEBUFF"], damageModDirections: ["INCOMING"] },
+      definitions,
+      rootEventId,
+    );
+
+    expect(result.removedCount).toBe(1);
+    expect(result.units[0]!.appliedEffects.map((e) => e.effectInstanceId)).toEqual([
+      createEffectInstanceId("out-down"),
+      createEffectInstanceId("atk-down"),
+    ]);
   });
 });

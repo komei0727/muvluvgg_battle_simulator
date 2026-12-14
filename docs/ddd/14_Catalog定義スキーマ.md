@@ -1610,6 +1610,9 @@ payload:
 | `categories`                | enum[]   | `BUFF` / `DEBUFF` / `STATUS` / `DAMAGE_MOD` / `SHIELD` / `SUBUNIT` / `SPECIFIC_EFFECT`。1件以上（`MARKER`は不可、下記参照） |
 | `effectActionDefinitionIds` | string[] | `SPECIFIC_EFFECT` の場合に対象IDを指定                                                                                      |
 | `maxRemovals`               | integer? | 解除件数の上限（M7-001、`REMOVE_EFFECTS_COUNT_LIMIT`）。省略時は該当カテゴリの全件を解除する。1以上                         |
+| `damageModDirections`       | enum[]?  | `OUTGOING` / `INCOMING`。`categories` が `BUFF` または `DEBUFF` を含む場合だけ指定できる。1件以上（下記参照）               |
+
+`damageModDirections`（Issue #975）は、`BUFF`／`DEBUFF` での一致を `direction` が列挙に含まれる `APPLY_DAMAGE_MOD` だけに絞り込む（raw原文「与ダメージバフを全て解除」＝ `categories: [BUFF]`＋`damageModDirections: [OUTGOING]`）。カテゴリはどれか1つに当てはまれば一致する（OR）ため、`BUFF` だけでは攻撃力バフ・被ダメージ減少バフも、`DAMAGE_MOD` だけでは被ダメージ補正・与ダメージ減少デバフも解除してしまう。消費型（`NEXT_OUTGOING_ATTACK` など）や条件付きの補正も、`direction` が一致すれば解除する。`APPLY_SHIELD_DAMAGE_MOD` は `DAMAGE_MOD` ではないため対象外。他のカテゴリ（`SHIELD` など）と `SPECIFIC_EFFECT` での一致には影響しない。`BUFF`／`DEBUFF` を含まない宣言では黙って無視されるため、Catalogロード時点で拒否する（`EFFECT_IMMUNITY.statKinds` と同じ扱い）。
 
 `duration` を持たない即時効果である点が `EFFECT_IMMUNITY` との違い。`Marker` の解除は `REMOVE_EFFECTS` の `categories` ではなく既存の `REMOVE_MARKER`（`markerId` 指定。M7-001で `count?`（解除スタック数の上限、省略時は全スタック解除）を追加）を使う。`REMOVE_EFFECTS` は `AppliedEffect` のみを走査するため、`categories` に `MARKER` を指定すると黙って no-op になる。これを避けるため、`REMOVE_EFFECTS` の `categories` は `MARKER` をCatalogロード時点で拒否する（`MARKER` は `EFFECT_IMMUNITY` 専用）。
 

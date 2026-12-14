@@ -672,6 +672,13 @@ export interface RemoveEffectsPayload {
    * 付与順の古い順、`effect-removal-service.ts`）。
    */
   readonly maxRemovals?: number;
+  /**
+   * R-EFF-02: `categories`が`BUFF`または`DEBUFF`を含む場合だけ指定できる、
+   * その2カテゴリでの一致を`direction`が列挙に含まれる`APPLY_DAMAGE_MOD`へ
+   * 絞り込む値（raw原文「与ダメージバフを全て解除」）。他のカテゴリでの一致には
+   * 影響しない。
+   */
+  readonly damageModDirections?: readonly DamageModDirection[];
 }
 
 /**

@@ -18,7 +18,10 @@ import type { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type { EffectImmunityCategory } from "../../catalog/definitions/catalog-enums.js";
+import type {
+  DamageModDirection,
+  EffectImmunityCategory,
+} from "../../catalog/definitions/catalog-enums.js";
 import type {
   ActionId,
   DomainEventId,
@@ -56,6 +59,12 @@ export interface EffectRemovalCriteria {
   readonly categories: readonly EffectImmunityCategory[];
   readonly effectActionDefinitionIds?: readonly EffectActionDefinitionId[];
   readonly maxRemovals?: number;
+  /**
+   * `BUFF`/`DEBUFF`での一致を、`direction`が列挙に含まれる`APPLY_DAMAGE_MOD`へ
+   * 絞り込む（raw原文「与ダメージバフを全て解除」）。他のカテゴリでの一致には
+   * 影響しない。
+   */
+  readonly damageModDirections?: readonly DamageModDirection[];
 }
 
 export interface RemoveEffectsResult {
@@ -109,7 +118,32 @@ function matchesCriteria(
   }
   const intrinsic = effectCategoriesOf(effect, definition);
   return criteria.categories.some(
-    (category) => category !== "SPECIFIC_EFFECT" && intrinsic.has(category),
+    (category) =>
+      category !== "SPECIFIC_EFFECT" &&
+      intrinsic.has(category) &&
+      passesDamageModDirectionNarrowing(category, definition, criteria),
+  );
+}
+
+/**
+ * `damageModDirections`は`BUFF`/`DEBUFF`での一致だけを絞り込む。分類だけでは
+ * 与ダメージ増加バフと攻撃力バフ・被ダメージ減少バフを区別できないため、
+ * 定義の`direction`まで見る。
+ */
+function passesDamageModDirectionNarrowing(
+  category: EffectImmunityCategory,
+  definition: EffectActionDefinition,
+  criteria: EffectRemovalCriteria,
+): boolean {
+  if (
+    criteria.damageModDirections === undefined ||
+    (category !== "BUFF" && category !== "DEBUFF")
+  ) {
+    return true;
+  }
+  return (
+    definition.kind === "APPLY_DAMAGE_MOD" &&
+    criteria.damageModDirections.includes(definition.payload.direction)
   );
 }
 
