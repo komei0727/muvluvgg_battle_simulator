@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
+import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
+import { createSkillDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
+import { createActionId } from "../../../domain/shared/event-ids.js";
+import { createBattleId } from "../../../domain/shared/ids.js";
+import { loadProductionSnapshot, noMissNoCrit, unitFrom } from "../../../testing/fixtures/index.js";
 import { observeLifecycleDamageProbe } from "../../../testing/production-unit/damage-probe.js";
 import {
   unexecutedEffectActionIds,
@@ -15,11 +20,11 @@ import {
   productionBoard,
   resetExecutedActionIds,
   type BoardOverrides,
+  type ProductionBoard,
   type PrecedingAction,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import {
-  hitPointReduced,
   realDamage,
   skillUseCompleted,
   unitBeingAttacked,
@@ -49,6 +54,9 @@ const ATTACK_UP = "ACT_NOEL_RUMBLE_PS1_ATK_UP";
 /** 実Catalogのシールド解除（`UNIT_YUI_HEIR` EX）。武心が連動して消えるかを見る。 */
 const SHIELD_REMOVER_UNIT_ID = "UNIT_YUI_HEIR";
 const SHIELD_REMOVAL = "ACT_YUI_HEIR_EX_REMOVE_SHIELD";
+/** 他の味方への攻撃を肩代わりし、受けたダメージの75%を反射する（`SKL_LUNA_HUNGRY_PS1`）。 */
+const REFLECTOR_UNIT_ID = "UNIT_LUNA_HUNGRY";
+const REFLECTOR_PASSIVE = "SKL_LUNA_HUNGRY_PS1";
 
 const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   UNIT_DEFINITION_ID,
@@ -56,6 +64,7 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   NEXT_DAMAGE_UP_UNIT_ID,
   ATTACK_UP_UNIT_ID,
   SHIELD_REMOVER_UNIT_ID,
+  REFLECTOR_UNIT_ID,
 ]);
 
 /** PS1が付けるシールドと武心（同じスキル使用で付与した親子）。 */
@@ -198,6 +207,54 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
       ],
       // (1000-500)×1.59 = 795
       hpDeltas: { "enemy:front": -795 },
+      resources: [
+        { unitId: SUBJECT_ID, resource: "AP", delta: -1 },
+        { unitId: SUBJECT_ID, resource: "EX_GAUGE", delta: 1 },
+      ],
+    },
+  },
+  {
+    skillDefinitionId: "SKL_AYA_WARRIOR_AS1",
+    intent: "(武心所持): AS1の攻撃後にPS2が続けて追撃する",
+    use: { kind: "ACTIVE", skillDefinitionId: "SKL_AYA_WARRIOR_AS1" },
+    precedingActions: WITH_BUSHIN,
+    expected: {
+      actions: [
+        { effectActionDefinitionId: "ACT_AYA_WARRIOR_AS1_DAMAGE", targets: ["enemy:front"] },
+        { effectActionDefinitionId: "ACT_AYA_WARRIOR_PS2_DAMAGE", targets: ["enemy:front"] },
+      ],
+      // AS1 795 + PS2 58×9 = 522
+      hpDeltas: { "enemy:front": -1317 },
+      // ASの使用でEX+1、PS2の発動でPP-1・EX+1
+      resources: [
+        { unitId: SUBJECT_ID, resource: "AP", delta: -1 },
+        { unitId: SUBJECT_ID, resource: "PP", delta: -1 },
+        { unitId: SUBJECT_ID, resource: "EX_GAUGE", delta: 2 },
+      ],
+    },
+  },
+  {
+    skillDefinitionId: "SKL_AYA_WARRIOR_AS1",
+    intent: "(武心所持・撃破): AS1で主対象を倒した場合、PS2は発動せずPPもEXゲージも動かない",
+    use: { kind: "ACTIVE", skillDefinitionId: "SKL_AYA_WARRIOR_AS1" },
+    board: {
+      enemies: [
+        {
+          id: "enemy:front",
+          position: { column: "CENTER", row: "FRONT" },
+          state: { currentHp: 500 },
+        },
+        { id: "enemy:left", position: { column: "LEFT", row: "FRONT" } },
+        { id: "enemy:back", position: { column: "CENTER", row: "BACK" } },
+      ],
+    },
+    precedingActions: WITH_BUSHIN,
+    // R-PS-04: 追撃先の主対象が元スキルで倒れたらPS全体が不発（PP消費・EX獲得なし）
+    expected: {
+      actions: [
+        { effectActionDefinitionId: "ACT_AYA_WARRIOR_AS1_DAMAGE", targets: ["enemy:front"] },
+      ],
+      hpDeltas: { "enemy:front": -500 },
       resources: [
         { unitId: SUBJECT_ID, resource: "AP", delta: -1 },
         { unitId: SUBJECT_ID, resource: "EX_GAUGE", delta: 1 },
@@ -370,7 +427,6 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         to: SUBJECT_ID,
         skillType: "AS",
         power: 5,
-        event: "HitPointReduced",
       }),
       triggeredBy: "enemy:front",
     },
@@ -411,12 +467,8 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AYA_WARRIOR_PS3",
-      trigger: hitPointReduced({
-        source: "enemy:front",
-        target: SUBJECT_ID,
-        damage: 2499,
-        hpBefore: 5000,
-      }),
+      // (1000-500)×4.998 = 2499
+      trigger: realDamage({ from: "enemy:front", to: SUBJECT_ID, skillType: "AS", power: 4.998 }),
       triggeredBy: "enemy:front",
     },
     expected: { activated: false },
@@ -427,21 +479,49 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AYA_WARRIOR_PS3",
-      trigger: hitPointReduced({
-        source: "enemy:front",
-        target: SUBJECT_ID,
-        damage: 2500,
-        hpBefore: 5000,
-      }),
+      trigger: realDamage({ from: "enemy:front", to: SUBJECT_ID, skillType: "AS", power: 5 }),
       triggeredBy: "enemy:front",
     },
-    precedingActions: WITH_BUSHIN,
+    // 武心だけを持たせる（シールドがあると吸収でHP減少が25%に届かず、武心の判定を見られない）。
+    board: { subject: { markers: [{ markerId: BUSHIN }] } },
     expected: { activated: false },
   },
 ];
 
 const unitIn = (units: readonly BattleUnit[], id: string) =>
   units.find((unit) => unit.battleUnitId === id)!;
+
+/** 実際のスキル使用を1回解決する（攻撃前観測・PS連鎖・着弾まで実戦闘と同じ経路）。 */
+function useSkill(
+  board: ProductionBoard,
+  units: readonly BattleUnit[],
+  actorUnitId: string,
+  skillDefinitionId: string,
+  battleId: string,
+) {
+  const skill = board.definitions.skillDefinitions.get(createSkillDefinitionId(skillDefinitionId))!;
+  const recorder = new EventRecorder(createBattleId(battleId));
+  const result = resolveSkillUse(
+    unitIn(units, actorUnitId),
+    skill,
+    "AS",
+    "AS",
+    units,
+    board.definitions,
+    noMissNoCrit(),
+    recorder,
+    1,
+    0,
+    createActionId(`${battleId}:action:1`),
+    recorder.nextResolutionScopeId(),
+  );
+  return { units: result.units, events: recorder.getEvents() };
+}
+
+const passivesIn = (events: ReturnType<EventRecorder["getEvents"]>) =>
+  events
+    .filter((event) => event.eventType === "PassiveActivated")
+    .map((event) => (event.payload as { skillDefinitionId: string }).skillDefinitionId);
 
 describe("production Catalog UNIT_AYA_WARRIOR (【辺境軍国の武人】アヤ・モノヴェ)", () => {
   it.each(BEHAVIOURS)(
@@ -536,5 +616,84 @@ describe("production Catalog UNIT_AYA_WARRIOR (【辺境軍国の武人】アヤ
     });
     const subject = unitIn(struck.units, SUBJECT_ID);
     expect(subject.markerStates.map((marker) => marker.markerId)).toEqual([BUSHIN]);
+  });
+  it("IT-UNIT-AYA-WARRIOR-007 [R-ATM-03, R-INT-01, R-DMG-04]: 敵の実際の攻撃で、PS1が攻撃をアヤへ引き寄せ、攻撃者の与ダメージを25%減らす", () => {
+    // アヤを後列に置き、敵の単体攻撃が前列の味方へ向かう盤面にする。攻撃役の敵には
+    // 実Catalogの単体攻撃AS（アヤ自身のAS1、威力159）を使わせる。
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+      subject: { position: { column: "CENTER", row: "BACK" } },
+      allies: [{ id: "ally:front", position: { column: "LEFT", row: "FRONT" } }],
+    });
+    const used = useSkill(
+      board,
+      board.units,
+      "enemy:front",
+      "SKL_AYA_WARRIOR_AS1",
+      "B_AYA_WARRIOR_PS1_REAL_ATTACK",
+    );
+
+    expect(passivesIn(used.events)).toEqual(["SKL_AYA_WARRIOR_PS1"]);
+    const calculated = used.events.filter((event) => event.eventType === "DamageCalculated");
+    expect(
+      calculated.map((event) => ({
+        targetUnitId: event.payload.targetUnitId,
+        outgoingDamageMultiplier: event.payload.outgoingDamageMultiplier,
+      })),
+    ).toEqual([{ targetUnitId: SUBJECT_ID, outgoingDamageMultiplier: 0.75 }]);
+    // (1000-500)×1.59×0.75 = 596。PS1が先に付けたシールド750が全量を受け止める。
+    const applied = used.events.filter((event) => event.eventType === "DamageApplied");
+    expect(
+      applied.map((event) => ({
+        targetUnitId: event.payload.targetUnitId,
+        calculatedDamage: event.payload.calculatedDamage,
+        untypedShieldAbsorbed: event.payload.untypedShieldAbsorbed,
+        hitPointDamage: event.payload.hitPointDamage,
+      })),
+    ).toEqual([
+      {
+        targetUnitId: SUBJECT_ID,
+        calculatedDamage: 596,
+        untypedShieldAbsorbed: 596,
+        hitPointDamage: 0,
+      },
+    ]);
+    expect(unitIn(used.units, "ally:front").currentHp).toBe(5000);
+    expect(unitIn(used.units, SUBJECT_ID).markerStates.map((marker) => marker.markerId)).toEqual([
+      BUSHIN,
+    ]);
+  });
+
+  it("IT-UNIT-AYA-WARRIOR-008 [R-INT-03, R-PS-01]: 反射ダメージで最大HP×25%以上を失ってもPS3は発動しない", () => {
+    // 攻撃力3000: AS1の (3000-500)×1.59 = 3975 をルナが肩代わりし、その75% = 2981 を
+    // アヤへ反射する。2981は最大HP10000の25%以上だが、敵の攻撃1ヒットではない。
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+      combatStats: { attack: 3000 },
+      enemies: [
+        { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
+        {
+          id: "enemy:left",
+          position: { column: "LEFT", row: "FRONT" },
+          unitDefinitionId: REFLECTOR_UNIT_ID,
+        },
+      ],
+    });
+    const used = useSkill(
+      board,
+      board.units,
+      SUBJECT_ID,
+      "SKL_AYA_WARRIOR_AS1",
+      "B_AYA_WARRIOR_PS3_REFLECTED",
+    );
+
+    expect(passivesIn(used.events)).toEqual([REFLECTOR_PASSIVE]);
+    const reflected = used.events
+      .filter((event) => event.eventType === "DamageApplied")
+      .filter((event) => event.payload.isReflectedDamage === true);
+    expect(
+      reflected.map((event) => ({
+        targetUnitId: event.payload.targetUnitId,
+        hitPointDamage: event.payload.hitPointDamage,
+      })),
+    ).toEqual([{ targetUnitId: SUBJECT_ID, hitPointDamage: 2981 }]);
   });
 });

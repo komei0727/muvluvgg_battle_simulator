@@ -409,7 +409,16 @@
           ]
         }
       }
-    ]
+    ],
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": {
+        "kind": "TRIGGER_PRIMARY_TARGET"
+      },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    }
   },
   {
     "skillDefinitionId": "SKL_AYA_WARRIOR_PS3",
@@ -475,13 +484,31 @@
     },
     "triggers": [
       {
-        "eventType": "HitPointReduced",
+        "eventType": "DamageApplied",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
         "condition": {
           "kind": "AND",
           "conditions": [
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isReflectedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isLinkedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
             {
               "kind": "DAMAGE_MAX_HP_RATIO",
               "field": "hitPointDamage",
