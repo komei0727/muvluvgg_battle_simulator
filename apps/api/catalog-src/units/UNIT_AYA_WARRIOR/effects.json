@@ -1,0 +1,301 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.583
+      },
+      "hitCount": 2
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.795
+      },
+      "hitCount": 2
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.583
+      },
+      "hitCount": 3
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER_SOLO",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.795
+      },
+      "hitCount": 3
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_AS1_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.59
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_REMOVE_DAMAGE_DEALT_BUFFS",
+    "kind": "REMOVE_EFFECTS",
+    "payload": {
+      "categories": ["BUFF"],
+      "damageModDirections": ["OUTGOING"]
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_DAMAGE_DEALT_DOWN",
+    "kind": "APPLY_DAMAGE_MOD",
+    "payload": {
+      "direction": "OUTGOING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": -0.25
+      },
+      "stacking": {
+        "mode": "NON_STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "BATTLE",
+          "countGrantAction": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_REDIRECT",
+    "kind": "APPLY_TARGET_REDIRECT",
+    "payload": {
+      "redirectTo": {
+        "kind": "SELF"
+      },
+      "appliesTo": {
+        "actionKinds": ["DAMAGE"]
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "BATTLE",
+          "countGrantAction": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_COVER",
+    "kind": "APPLY_COVER",
+    "payload": {
+      "coverer": {
+        "kind": "SELF"
+      },
+      "damageShareRate": 1,
+      "guardRate": 0,
+      "appliesTo": {
+        "actionKinds": ["DAMAGE"]
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "BATTLE",
+          "countGrantAction": true
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_SHIELD",
+    "kind": "APPLY_SHIELD",
+    "payload": {
+      "formula": {
+        "kind": "STAT_RATIO",
+        "source": {
+          "kind": "SKILL_SOURCE"
+        },
+        "stat": "ATTACK",
+        "ratio": 0.75
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        },
+        "linkedEffectGroupId": "AYA_WARRIOR_PS1_BUSHIN_LINK",
+        "linkedEffectGroupScope": "HOLDER",
+        "linkedEffectGroupRole": "PARENT"
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS1_BUSHIN",
+    "kind": "APPLY_MARKER",
+    "payload": {
+      "markerId": "MARKER_AYA_WARRIOR_BUSHIN",
+      "stack": {
+        "policy": "KEEP_EXISTING",
+        "max": 1
+      },
+      "duration": {
+        "dispellable": false,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        },
+        "linkedEffectGroupId": "AYA_WARRIOR_PS1_BUSHIN_LINK",
+        "linkedEffectGroupScope": "HOLDER",
+        "linkedEffectGroupRole": "CHILD"
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS2_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.1166
+      },
+      "hitCount": 9
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS2_CRIT_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "CRITICAL_RATE",
+      "valueType": "FIXED",
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.03
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_COUNTER_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.936
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_STUN",
+    "kind": "APPLY_STATUS",
+    "payload": {
+      "status": "STUN",
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1
+        }
+      },
+      "probability": 1
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_ADJACENT_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "EN",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 0.39
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

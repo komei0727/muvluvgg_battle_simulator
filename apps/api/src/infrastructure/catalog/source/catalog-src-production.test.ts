@@ -62,6 +62,7 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_STELLA_STATUE",
         // Issue #47 先行バッチ（残Unit/Memory基礎Catalog整備）
         "UNIT_ANIS_TROUBLEMAKER",
+        "UNIT_AYA_WARRIOR",
         "UNIT_CHIYURU_MAZE",
         "UNIT_DOROTHEA_GRACE",
         "UNIT_EVIE_KYONSHI",
