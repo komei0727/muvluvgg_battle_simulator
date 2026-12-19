@@ -63,11 +63,16 @@ function runIndicesOf(request: TacticalExerciseEvaluationRequest | undefined): r
   return request?.cases[0]?.runIndices ?? [];
 }
 
+/** 1リクエストの試行数を実測に依らず固定する。送られる番号の並びを確かめるテスト用。 */
+function fixedChunks(size: number) {
+  return { initialSize: size, maxSize: size };
+}
+
 function startInput(overrides: { runCount?: number; seed?: string } = {}) {
   return { draft: exerciseDraft(), runCount: 5, seed: "", ...overrides };
 }
 
-// UI-UT-EVL-004: 指定回数をチャンクへ割り、1リクエストずつ直列に送る。
+// UI-UT-EVL-004: 指定回数をリクエストへ割り、1リクエストずつ直列に送る。
 describe("useExerciseStatisticsRun — sequential chunks", () => {
   it("sends one chunk at a time with the same seed and contiguous global run indices, never overlapping requests", async () => {
     let inFlight = 0;
@@ -80,7 +85,10 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
       return { ok: true, response: evaluationResponseFor(request) };
     });
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -104,7 +112,7 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
     const { result } = renderHook(() =>
       useExerciseStatisticsRun("https://api.example.com", {
         evaluateImpl,
-        chunkSize: 2,
+        chunkPolicy: fixedChunks(2),
         timeoutMs: 12_000,
       }),
     );
@@ -122,7 +130,10 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
   it("generates a seed when none was entered and keeps it for the whole run", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults());
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -141,10 +152,13 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
     ).toBe(generated);
   });
 
-  it("reports progress per chunk and aggregates every run into one sample", async () => {
+  it("reports progress per request and aggregates every run into one sample", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults());
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -153,7 +167,7 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
 
     expect(result.current.state).toMatchObject({
       status: "running",
-      progress: { requestedRuns: 4, completedRuns: 0, completedChunks: 0, chunkCount: 2 },
+      progress: { requestedRuns: 4, completedRuns: 0 },
     });
 
     await waitFor(() => {
@@ -163,8 +177,6 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
     expect(state.status === "succeeded" ? state.progress : undefined).toEqual({
       requestedRuns: 4,
       completedRuns: 4,
-      completedChunks: 2,
-      chunkCount: 2,
     });
     expect(state.status === "succeeded" ? state.aggregate.sample.scores : undefined).toEqual([
       1000, 1001, 1002, 1003,
@@ -187,7 +199,7 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
     const firstRun = renderHook(() =>
       useExerciseStatisticsRun("https://api.example.com", {
         evaluateImpl: record(first),
-        chunkSize: 2,
+        chunkPolicy: fixedChunks(2),
       }),
     );
     act(() => {
@@ -200,7 +212,7 @@ describe("useExerciseStatisticsRun — sequential chunks", () => {
     const secondRun = renderHook(() =>
       useExerciseStatisticsRun("https://api.example.com", {
         evaluateImpl: record(second),
-        chunkSize: 2,
+        chunkPolicy: fixedChunks(2),
       }),
     );
     act(() => {
@@ -223,7 +235,10 @@ describe("useExerciseStatisticsRun — chunk size independence", () => {
       okResults({ run: (runIndex) => ({ totalScore: 5000 + ((runIndex * 37) % 101) }) }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(chunkSize),
+      }),
     );
     act(() => {
       result.current.start(startInput({ runCount: 7, seed: "same" }));
@@ -244,13 +259,16 @@ describe("useExerciseStatisticsRun — chunk size independence", () => {
   });
 });
 
-// UI-UT-EVL-005: 部分結果は再送しない。未完了の試行番号は集約に残す。中断は完了済み
-// チャンクまでで確定する。
+// UI-UT-EVL-005: 期限で完了しなかった試行番号は、次のリクエストの先頭へ乗せて送り直す。
+// 中断は完了済みのリクエストまでで確定する。
 describe("useExerciseStatisticsRun — partial results and cancellation", () => {
-  it("keeps a short chunk as a partial result, lists its unfinished run indices and does not resend them", async () => {
+  it("resends the unfinished run indices of a partial response at the head of the next request", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults({ completed: 1 }, {}));
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -260,19 +278,20 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
     await waitFor(() => {
       expect(result.current.state.status).toBe("succeeded");
     });
-    expect(evaluateImpl).toHaveBeenCalledTimes(2);
     expect(evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request))).toEqual([
       [0, 1],
-      [2, 3],
+      [1, 2],
+      [3],
     ]);
+    expect(evaluateImpl.mock.calls.map(([request]) => request.seed)).toEqual(["s", "s", "s"]);
     expect(result.current.state).toMatchObject({
       status: "succeeded",
-      progress: { requestedRuns: 4, completedRuns: 3 },
-      aggregate: { incompleteRunIndices: [1] },
+      progress: { requestedRuns: 4, completedRuns: 4 },
+      aggregate: { incompleteRunIndices: [], sentRuns: 4 },
     });
     const { state } = result.current;
     expect(state.status === "succeeded" ? state.aggregate.runs.map((r) => r.runIndex) : []).toEqual(
-      [0, 2, 3],
+      [0, 1, 2, 3],
     );
   });
 
@@ -295,7 +314,10 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
       });
     });
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -314,9 +336,9 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
     });
     const { state } = result.current;
     expect(state.status === "cancelled" ? state.aggregate.completedRuns : undefined).toBe(2);
-    // 集約が数えるのは送ったチャンクだけである。利用者が入力した6試行は進捗の側に残り、
-    // 結果表示はそちらを「要求」として出す。
-    expect(state.status === "cancelled" ? state.aggregate.sentRuns : undefined).toBe(2);
+    // 集約が数えるのは送ったリクエストの番号だけである（中断した応答待ちの[2, 3]を含む）。
+    // 利用者が入力した6試行は進捗の側に残り、結果表示はそちらを「要求」として出す。
+    expect(state.status === "cancelled" ? state.aggregate.sentRuns : undefined).toBe(4);
     expect(state.status === "cancelled" ? state.progress.requestedRuns : undefined).toBe(6);
     expect(evaluateImpl).toHaveBeenCalledTimes(2);
   });
@@ -331,7 +353,10 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
         }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -350,10 +375,13 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
     });
   });
 
-  it("fails with no result when every chunk completed zero runs", async () => {
+  it("fails with no result when every request completed zero runs", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults({ completed: 0 }));
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -364,6 +392,12 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
       expect(result.current.state.status).toBe("failed");
     });
     expect(result.current.state).toMatchObject({ error: { kind: "NO_COMPLETED_RUNS" } });
+    // 進まないリクエストのたびに試行数を半分にし、3回続いたところで打ち切る。
+    expect(evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request))).toEqual([
+      [0, 1],
+      [0],
+      [0],
+    ]);
   });
 
   it("aborts the in-flight chunk when the hook unmounts", async () => {
@@ -378,7 +412,10 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
         }),
     );
     const { result, unmount } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -392,7 +429,275 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
   });
 });
 
-// UI-UT-EVL-006: 失敗は再試行せず中断する。原因ごとに読み分けられる形で残す。
+// UI-UT-EVL-009: 1リクエストの試行数は実測した1試行の所要時間から目標時間に収まるよう決める。
+// 混雑・時間切れは待ってから小さくして送り直し、進まないリクエストが続いたら完了分で確定する。
+describe("useExerciseStatisticsRun — adaptive request size and retries", () => {
+  /** 送った試行数×1試行の時間だけ進む時計。応答は要求どおり全試行を完了させる。 */
+  function timedEvaluation(msPerRun: number) {
+    let clock = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      clock += msPerRun * runIndicesOf(request).length;
+      return Promise.resolve({ ok: true, response: evaluationResponseFor(request) });
+    });
+    return { evaluateImpl, now: () => clock };
+  }
+
+  async function runSizes(msPerRun: number, runCount: number): Promise<readonly number[]> {
+    const { evaluateImpl, now } = timedEvaluation(msPerRun);
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, now }),
+    );
+    act(() => {
+      result.current.start(startInput({ runCount, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    return evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request).length);
+  }
+
+  it("starts with 10 runs and sizes each later request to about 10 seconds at the observed time per run", async () => {
+    // 1試行500ms → 10秒に20試行。
+    expect(await runSizes(500, 50)).toEqual([10, 20, 20]);
+  });
+
+  it("grows at most fourfold per request and never beyond the evaluation request limit", async () => {
+    // 1試行1ms → 目標では10,000試行だが、4倍ずつ増やし、300で頭打ちにする。
+    expect(await runSizes(1, 1000)).toEqual([10, 40, 160, 300, 300, 190]);
+  });
+
+  it("waits for the retry-after seconds of a capacity failure and resends a smaller request", async () => {
+    const sleep = vi.fn((_ms: number, _signal: AbortSignal) => Promise.resolve());
+    let call = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      call += 1;
+      if (call === 1) {
+        return Promise.resolve({
+          ok: false,
+          status: 503,
+          retryAfterSeconds: 3,
+          error: { kind: "CAPACITY", status: 503, message: "busy" },
+        });
+      }
+      return Promise.resolve({ ok: true, response: evaluationResponseFor(request) });
+    });
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        sleep,
+        chunkPolicy: fixedChunks(4),
+      }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 4, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([3_000]);
+    expect(evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request))).toEqual([
+      [0, 1, 2, 3],
+      [0, 1],
+      [2, 3],
+    ]);
+    expect(result.current.state).toMatchObject({ progress: { completedRuns: 4 } });
+  });
+
+  it("waits for the policy delay when a timeout carries no retry-after", async () => {
+    const sleep = vi.fn((_ms: number, _signal: AbortSignal) => Promise.resolve());
+    let call = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      call += 1;
+      return Promise.resolve(
+        call === 1
+          ? { ok: false, error: { kind: "TIMEOUT", message: "timed out" } }
+          : { ok: true, response: evaluationResponseFor(request) },
+      );
+    });
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, sleep }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 2, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    expect(sleep.mock.calls.map(([ms]) => ms)).toEqual([2_000]);
+  });
+
+  it("finishes with the completed runs as a partial result after three stalled requests in a row", async () => {
+    const evaluateImpl = vi.fn<EvaluateImpl>(okResults({}, { completed: 0 }));
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 6, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    expect(evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request))).toEqual([
+      [0, 1],
+      [2, 3],
+      [2],
+      [2],
+    ]);
+    expect(result.current.state).toMatchObject({
+      status: "succeeded",
+      progress: { requestedRuns: 6, completedRuns: 2 },
+      aggregate: { completedRuns: 2, incompleteRunIndices: [2, 3, 4, 5] },
+    });
+  });
+
+  it("counts only consecutive stalled requests", async () => {
+    const sleep = vi.fn((_ms: number, _signal: AbortSignal) => Promise.resolve());
+    const busy: TacticalExerciseEvaluationApiResult = {
+      ok: false,
+      status: 503,
+      error: { kind: "CAPACITY", status: 503, message: "busy" },
+    };
+    let call = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      call += 1;
+      return Promise.resolve(
+        call % 3 === 0 ? { ok: true, response: evaluationResponseFor(request) } : busy,
+      );
+    });
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        sleep,
+        chunkPolicy: fixedChunks(1),
+      }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 2, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    expect(evaluateImpl).toHaveBeenCalledTimes(6);
+    expect(result.current.state).toMatchObject({ progress: { completedRuns: 2 } });
+  });
+
+  it("reports the last failure when every request failed with capacity or timeout", async () => {
+    const sleep = vi.fn((_ms: number, _signal: AbortSignal) => Promise.resolve());
+    const evaluateImpl = vi.fn<EvaluateImpl>(() =>
+      Promise.resolve({
+        ok: false,
+        status: 503,
+        error: { kind: "CAPACITY", status: 503, message: "busy" },
+      }),
+    );
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, sleep }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 4, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("failed");
+    });
+    expect(evaluateImpl).toHaveBeenCalledTimes(3);
+    expect(result.current.state).toMatchObject({
+      error: { kind: "API", error: { kind: "CAPACITY" } },
+    });
+  });
+
+  it("finishes with the completed runs when the run is cancelled while waiting to resend", async () => {
+    const sleep = vi.fn(
+      (_ms: number, signal: AbortSignal) =>
+        new Promise<void>((resolve) => {
+          signal.addEventListener("abort", () => {
+            resolve();
+          });
+        }),
+    );
+    let call = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      call += 1;
+      return Promise.resolve(
+        call === 1
+          ? { ok: true, response: evaluationResponseFor(request) }
+          : {
+              ok: false,
+              status: 503,
+              error: { kind: "CAPACITY", status: 503, message: "busy" },
+            },
+      );
+    });
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        sleep,
+        chunkPolicy: fixedChunks(2),
+      }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 4, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(sleep).toHaveBeenCalledTimes(1);
+    });
+    act(() => {
+      result.current.cancel();
+    });
+
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("cancelled");
+    });
+    expect(evaluateImpl).toHaveBeenCalledTimes(2);
+    // 混雑で応答の無かった[2, 3]も送った番号として数える。
+    expect(result.current.state).toMatchObject({ aggregate: { completedRuns: 2, sentRuns: 4 } });
+  });
+
+  it("records a request that failed without a response as sent, numbering later requests after it", async () => {
+    const sleep = vi.fn((_ms: number, _signal: AbortSignal) => Promise.resolve());
+    let call = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      call += 1;
+      return Promise.resolve(
+        call === 1
+          ? { ok: false, status: 503, error: { kind: "CAPACITY", status: 503, message: "busy" } }
+          : { ok: true, response: evaluationResponseFor(request) },
+      );
+    });
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        sleep,
+        chunkPolicy: fixedChunks(4),
+      }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 4, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    expect(evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request))).toEqual([
+      [0, 1, 2, 3],
+      [0, 1],
+      [2, 3],
+    ]);
+    const aggregate = selectStatisticsAggregate(result.current.state);
+    expect(aggregate).toMatchObject({ sentRuns: 4, chunkSize: 4, completedRuns: 4 });
+    expect(aggregate?.runs.map((run) => run.chunkIndex)).toEqual([1, 1, 2, 2]);
+  });
+});
+
+// UI-UT-EVL-006: 混雑・時間切れ以外の失敗は再試行せず中断する。原因ごとに読み分けられる形で残す。
 describe("useExerciseStatisticsRun — failures", () => {
   it("stops the run on a 404 ENDPOINT_DISABLED and reports it as unavailable here", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(() =>
@@ -403,7 +708,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -436,7 +744,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -465,7 +776,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -487,7 +801,10 @@ describe("useExerciseStatisticsRun — failures", () => {
   it("stops the run when the engine revision changes between chunks", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults({}, { engineRevision: "engine-2" }));
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -512,12 +829,15 @@ describe("useExerciseStatisticsRun — failures", () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(() =>
       Promise.resolve({
         ok: false,
-        status: 503,
-        error: { kind: "CAPACITY", status: 503, message: "busy" },
+        status: 500,
+        error: { kind: "SERVER", status: 500, message: "unexpected" },
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -528,8 +848,9 @@ describe("useExerciseStatisticsRun — failures", () => {
       expect(result.current.state.status).toBe("failed");
     });
     expect(result.current.state).toMatchObject({
-      error: { kind: "API", error: { kind: "CAPACITY" } },
+      error: { kind: "API", error: { kind: "SERVER" } },
     });
+    expect(evaluateImpl).toHaveBeenCalledTimes(1);
     // 単一実行（`SubmissionFeedback`）と同じ §13 の種別文言を使い、サーバーの生messageは
     // 案内の下へ添える。生messageだけだと英文が1行出るだけになる。
     expect(
@@ -565,7 +886,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -602,7 +926,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -622,7 +949,10 @@ describe("useExerciseStatisticsRun — failures", () => {
   it("keeps the ally unit definition ids of the submitted formation in formation order", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults());
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -648,7 +978,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -685,7 +1018,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -702,7 +1038,10 @@ describe("useExerciseStatisticsRun — failures", () => {
   it("fails without sending anything when the draft cannot be turned into a request", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults());
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -731,7 +1070,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -760,7 +1102,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       }),
     );
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(2),
+      }),
     );
 
     act(() => {
@@ -788,7 +1133,10 @@ describe("useExerciseStatisticsRun — failures", () => {
       return Promise.resolve({ ok: true, response: evaluationResponseFor(request) });
     });
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 4 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(4),
+      }),
     );
 
     act(() => {
@@ -901,7 +1249,10 @@ describe("selectStatisticsAggregate", () => {
   it("returns the same aggregate for a succeeded and a cancelled run, and none for a failed one", async () => {
     const evaluateImpl = vi.fn<EvaluateImpl>(okResults());
     const { result } = renderHook(() =>
-      useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 4 }),
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        chunkPolicy: fixedChunks(4),
+      }),
     );
 
     act(() => {
@@ -922,12 +1273,12 @@ describe("selectStatisticsAggregate", () => {
     expect(selectStatisticsAggregate(cancelled)).toBe(succeededAggregate);
 
     const failedEvaluateImpl = vi.fn<EvaluateImpl>(() =>
-      Promise.resolve({ ok: false, status: 500, error: { kind: "CAPACITY", message: "busy" } }),
+      Promise.resolve({ ok: false, status: 500, error: { kind: "SERVER", message: "unexpected" } }),
     );
     const { result: failedResult } = renderHook(() =>
       useExerciseStatisticsRun("https://api.example.com", {
         evaluateImpl: failedEvaluateImpl,
-        chunkSize: 4,
+        chunkPolicy: fixedChunks(4),
       }),
     );
     act(() => {
@@ -966,7 +1317,11 @@ describe("useExerciseStatisticsRun — access key", () => {
       }),
     );
     const { result } = renderHook(
-      () => useExerciseStatisticsRun("https://api.example.com", { evaluateImpl, chunkSize: 2 }),
+      () =>
+        useExerciseStatisticsRun("https://api.example.com", {
+          evaluateImpl,
+          chunkPolicy: fixedChunks(2),
+        }),
       { wrapper: accessWrapper("k".repeat(40), onUnauthorized) },
     );
 

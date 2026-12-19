@@ -16,14 +16,18 @@ import type {
   ViolationResponseBody,
 } from "../../shared/api/api-contract.js";
 import {
-  EVALUATION_CHUNK_SIZE,
+  allRunIndices,
+  DEFAULT_EVALUATION_CHUNK_POLICY,
   generateEvaluationSeed,
   mergeEvaluationChunks,
-  planEvaluationChunks,
+  nextChunkSize,
+  remainingRunIndices,
+  shrinkChunkSize,
 } from "./evaluation-chunk-plan.js";
 import type {
   EvaluationAggregate,
   EvaluationChunkPlan,
+  EvaluationChunkPolicy,
   EvaluationChunkResult,
   EvaluationMergeResult,
   EvaluationRunConditionField,
@@ -32,21 +36,19 @@ import { evaluateTacticalExercise as defaultEvaluate } from "../../shared/api/ap
 import type { SimulateOptions } from "../../shared/api/api-client.js";
 import { ERROR_KIND_GUIDANCE } from "../simulation/error-guidance.js";
 
-// 統計実行の実行経路。指定回数を評価APIの1リクエスト上限（`EVALUATION_CHUNK_SIZE`）へ
-// 割り、1リクエストずつ直列に送る。同時に複数投げないのは、サーバーが1リクエストを
-// Worker Pool へ `maxScale: 1` で流す（`11_インフラストラクチャ設計.md`）ため、
-// 並列化しても総所要時間は縮まず順番待ちの塊が増えるだけだからである。
+// 統計実行の実行経路。指定回数を評価APIのリクエストへ割り、1リクエストずつ直列に送る。
+// 同時に複数投げないのは、配備のWorkerを統計実行が埋めると単一実行が混雑で断られるためである。
 //
-// 全チャンクが同じseedを送り、チャンクの区別は全体の通し試行番号（`runIndices`）が担う。
-// 自動retryはしない。期限到達の部分結果（Q-TEX-18）は未完了の試行番号を集約へ残すだけで、
-// 再送するかは利用者が決める —— 同じseedでその番号だけを送り直せば同じ試行を補える。
+// 1リクエストの試行数は、直前の応答の1試行あたりの所要時間から目標時間に収まる数にする
+// （`nextChunkSize`）。1試行の所要時間は配備のCPUと編成で10倍以上変わり、固定の数では
+// サーバーの実行期限（Q-TEX-18）を超えて部分結果になるためである。期限で完了しなかった
+// 試行番号は次のリクエストの先頭へ戻して送り直す。全リクエストが同じseedを送り、乱数列は
+// `(seed, runIndex)`だけで決まるため、送り直しても同じ観測値になる。
 
 export interface StatisticsRunProgress {
   /** 利用者が指定した総試行数。 */
   readonly requestedRuns: number;
   readonly completedRuns: number;
-  readonly completedChunks: number;
-  readonly chunkCount: number;
 }
 
 /**
@@ -212,10 +214,17 @@ export type EvaluateFn = (
   options: SimulateOptions,
 ) => Promise<TacticalExerciseEvaluationApiResult>;
 
+/** 送り直す前に待つ。中断されたら待ちを打ち切って解決する。 */
+export type SleepFn = (ms: number, signal: AbortSignal) => Promise<void>;
+
 export interface UseExerciseStatisticsRunOptions {
   readonly evaluateImpl?: EvaluateFn;
   readonly timeoutMs?: number;
-  readonly chunkSize?: number;
+  /** 1リクエストの試行数の決め方。省略した項目は{@link DEFAULT_EVALUATION_CHUNK_POLICY}。 */
+  readonly chunkPolicy?: Partial<EvaluationChunkPolicy>;
+  /** 1試行の所要時間を測る時計（ミリ秒）。 */
+  readonly now?: () => number;
+  readonly sleep?: SleepFn;
 }
 
 export interface StatisticsRunInput {
@@ -242,6 +251,33 @@ const EMPTY_SUBMISSION: StatisticsRunSubmission = {
   allyUnitDefinitionIds: [],
   formationSignature: "",
 };
+
+const defaultNow = (): number => performance.now();
+
+const defaultSleep: SleepFn = (ms, signal) =>
+  new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+
+/**
+ * 送り直せば通る見込みのある失敗。混雑（503）はWorkerの空き待ち、時間切れはリクエストの
+ * 試行数が多すぎたことによる。どちらも試行数を減らして待てば進む。
+ */
+function isRetryableFailure(error: UiApiError): boolean {
+  return error.kind === "CAPACITY" || error.kind === "TIMEOUT";
+}
 
 let runCounter = 0;
 function generateRunId(): string {
@@ -377,7 +413,13 @@ export function useExerciseStatisticsRun(
   baseUrl: string,
   options: UseExerciseStatisticsRunOptions = {},
 ): UseExerciseStatisticsRunResult {
-  const { evaluateImpl = defaultEvaluate, timeoutMs, chunkSize = EVALUATION_CHUNK_SIZE } = options;
+  const {
+    evaluateImpl = defaultEvaluate,
+    timeoutMs,
+    chunkPolicy,
+    now = defaultNow,
+    sleep = defaultSleep,
+  } = options;
   const [state, dispatch] = useReducer(statisticsRunReducer, undefined, createInitialState);
   const asyncRequest = useAbortableRequest<string>();
   const { accessKey, generation, onUnauthorized } = useApiAccess();
@@ -386,15 +428,16 @@ export function useExerciseStatisticsRun(
     (input: StatisticsRunInput) => {
       const runId = generateRunId();
       const signal = asyncRequest.start(runId);
+      const policy: EvaluationChunkPolicy = { ...DEFAULT_EVALUATION_CHUNK_POLICY, ...chunkPolicy };
 
       const trimmedSeed = input.seed.trim();
       const seed = trimmedSeed === "" ? generateEvaluationSeed() : trimmedSeed;
-      const chunks = planEvaluationChunks({ totalRuns: input.runCount, chunkSize });
-      // 編成部分とseedは全チャンクで同一である。1度だけ組み立てて試行番号だけ差し替える
-      // ことで、チャンクごとに違う編成・seedが送られる余地を残さない。
+      let pending = allRunIndices(input.runCount);
+      // 編成部分とseedは全リクエストで同一である。1度だけ組み立てて試行番号だけ差し替える
+      // ことで、リクエストごとに違う編成・seedが送られる余地を残さない。
       const build = buildTacticalExerciseEvaluationRequest(input.draft, {
         seed,
-        runIndices: chunks[0]?.runIndices ?? [],
+        runIndices: pending.slice(0, policy.initialSize),
       });
       const submission: StatisticsRunSubmission = build.ok
         ? {
@@ -413,8 +456,6 @@ export function useExerciseStatisticsRun(
       let progress: StatisticsRunProgress = {
         requestedRuns: input.runCount,
         completedRuns: 0,
-        completedChunks: 0,
-        chunkCount: chunks.length,
       };
       dispatch({ type: "runStarted", runId, seed, progress, submission });
 
@@ -425,6 +466,12 @@ export function useExerciseStatisticsRun(
       const { request } = build;
 
       const isCurrent = () => asyncRequest.isCurrent(runId);
+
+      // 送った全リクエスト。応答の無かったもの（混雑・時間切れ・中断）も送った実績として残し、
+      // 送った番号の数・最大試行数・試行の出所（リクエスト番号）を応答の一覧から切り離す。
+      const sentRequests: EvaluationChunkPlan[] = [];
+      const mergeResults = (results: readonly EvaluationChunkResult[]) =>
+        mergeEvaluationChunks(results, { requestedRuns: input.runCount, sentRequests });
 
       const failWithMerge = (merged: EvaluationMergeResult & { ok: false }): void => {
         dispatch({
@@ -446,21 +493,30 @@ export function useExerciseStatisticsRun(
         });
       };
 
-      const finish = (results: readonly EvaluationChunkResult[], cancelled: boolean): void => {
+      /**
+       * 完了した試行までで確定する。1試行も完了していなければ結果なしとする —— 最後の失敗が
+       * 混雑・時間切れなら、その失敗のほうが「なぜ完了しなかったか」を伝えるので、それを出す。
+       */
+      const finish = (
+        results: readonly EvaluationChunkResult[],
+        cancelled: boolean,
+        lastFailure?: ExerciseStatisticsRunError,
+      ): void => {
         if (!isCurrent()) {
           return;
         }
+        const noRuns: ExerciseStatisticsRunError = lastFailure ?? { kind: "NO_COMPLETED_RUNS" };
         if (results.length === 0) {
-          dispatch({ type: "runFailed", runId, error: { kind: "NO_COMPLETED_RUNS" } });
+          dispatch({ type: "runFailed", runId, error: noRuns });
           return;
         }
-        const merged = mergeEvaluationChunks(results);
+        const merged = mergeResults(results);
         if (!merged.ok) {
           failWithMerge(merged);
           return;
         }
         if (merged.aggregate.completedRuns === 0) {
-          dispatch({ type: "runFailed", runId, error: { kind: "NO_COMPLETED_RUNS" } });
+          dispatch({ type: "runFailed", runId, error: noRuns });
           return;
         }
         dispatch({
@@ -473,13 +529,21 @@ export function useExerciseStatisticsRun(
 
       void (async () => {
         const results: EvaluationChunkResult[] = [];
-        for (const chunk of chunks) {
-          // 中断がチャンクの切れ目に入った場合、次を送らずここで確定する。
+        let size = policy.initialSize;
+        let stalled = 0;
+        while (pending.length > 0) {
+          // 中断がリクエストの切れ目（送り直しの待ちを含む）に入った場合、次を送らず確定する。
           if (signal.aborted) {
             finish(results, true);
             return;
           }
+          const chunk: EvaluationChunkPlan = {
+            index: sentRequests.length,
+            runIndices: pending.slice(0, size),
+          };
+          sentRequests.push(chunk);
           const requestId = generateRequestId();
+          const startedAt = now();
           const result = await evaluateImpl(
             {
               ...request,
@@ -496,6 +560,7 @@ export function useExerciseStatisticsRun(
               ...(timeoutMs !== undefined ? { timeoutMs } : {}),
             },
           );
+          const elapsedMs = now() - startedAt;
           if (!isCurrent()) {
             return;
           }
@@ -503,6 +568,23 @@ export function useExerciseStatisticsRun(
             if (result.error.kind === "CANCELLED") {
               finish(results, true);
               return;
+            }
+            if (isRetryableFailure(result.error)) {
+              stalled += 1;
+              if (stalled >= policy.maxStalledAttempts) {
+                finish(results, false, classifyFailure(result));
+                return;
+              }
+              size = shrinkChunkSize(chunk.runIndices.length);
+              const retryAfterSeconds = result.retryAfterSeconds ?? result.error.retryAfterSeconds;
+              await sleep(
+                retryAfterSeconds !== undefined ? retryAfterSeconds * 1000 : policy.retryDelayMs,
+                signal,
+              );
+              if (!isCurrent()) {
+                return;
+              }
+              continue;
             }
             if (result.error.kind === "UNAUTHORIZED") {
               onUnauthorized(generation);
@@ -537,16 +619,28 @@ export function useExerciseStatisticsRun(
             return;
           }
           results.push({ plan: chunk, response: result.response });
-          const merged = mergeEvaluationChunks(results);
+          const merged = mergeResults(results);
           if (!merged.ok) {
             failWithMerge(merged);
             return;
           }
-          progress = {
-            ...progress,
-            completedRuns: merged.aggregate.completedRuns,
-            completedChunks: results.length,
-          };
+          pending = remainingRunIndices(
+            pending,
+            chunk.runIndices,
+            result.response.cases.flatMap((caseResponse) => caseResponse.incompleteRunIndices),
+          );
+          const completedRuns = result.response.completedRuns;
+          if (completedRuns === 0) {
+            stalled += 1;
+            if (stalled >= policy.maxStalledAttempts) {
+              finish(results, false);
+              return;
+            }
+          } else {
+            stalled = 0;
+          }
+          size = nextChunkSize(policy, { size: chunk.runIndices.length, elapsedMs, completedRuns });
+          progress = { ...progress, completedRuns: merged.aggregate.completedRuns };
           dispatch({ type: "chunkCompleted", runId, progress });
         }
         finish(results, false);
@@ -556,7 +650,9 @@ export function useExerciseStatisticsRun(
       baseUrl,
       evaluateImpl,
       timeoutMs,
-      chunkSize,
+      chunkPolicy,
+      now,
+      sleep,
       asyncRequest,
       accessKey,
       generation,

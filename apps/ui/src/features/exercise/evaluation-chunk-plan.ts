@@ -1,11 +1,10 @@
-// 統計実行を評価APIの1リクエスト上限へ収まるチャンクへ割り、応答の試行レコードを1つの
-// 標本へ積む純関数。分割規約の正本はこの module と `docs/ui-design/03_API・データ連携設計.md`
-// §2.6 である。
+// 統計実行を評価APIのリクエストへ割り、応答の試行レコードを1つの標本へ積む純関数。
+// 分割規約の正本はこの module と `docs/ui-design/03_API・データ連携設計.md` §2.6 である。
 //
 // サーバーは試行の乱数列を`(seed, runIndex)`だけから決める（`10_API設計.md`「戦術演習を
-// 大量試行する」）。したがって全チャンクが同じseedを送り、チャンクごとに全体の通し試行番号の
-// 区間を`runIndices`として送る。同じseed・同じ編成・同じ実行回数なら、チャンクサイズを
-// 変えても同じ試行番号は同じ観測値になる。
+// 大量試行する」）。したがって全リクエストが同じseedを送り、リクエストごとに全体の通し試行番号
+// の一部を`runIndices`として送る。期限で完了しなかった番号を送り直しても同じ観測値になるため、
+// 1リクエストの試行数を実行時の速さで変えても、送り直しても、標本は変わらない。
 import type {
   TacticalExerciseEvaluationResponse,
   TacticalExerciseEvaluationRunResponse,
@@ -13,42 +12,95 @@ import type {
 import type { ExerciseStatisticsSample } from "../exercise-stats/types.js";
 
 /**
- * 1リクエストへ載せる試行数。サーバーの `TACTICAL_EXERCISE_EVALUATION_MAX_TOTAL_RUNS` の
- * 既定値と同じで、ケースが常に1件なので総試行数の上限がそのままチャンクサイズになる。
+ * 1リクエストへ載せられる試行数の上限。サーバーの `TACTICAL_EXERCISE_EVALUATION_MAX_TOTAL_RUNS`
+ * の既定値と同じで、ケースが常に1件なので総試行数の上限がそのまま1リクエストの上限になる。
  */
 export const EVALUATION_CHUNK_SIZE = 300;
 
-export interface EvaluationChunkPlan {
-  readonly index: number;
-  /** このチャンクで送る全体の通し試行番号。昇順の連続区間である。 */
-  readonly runIndices: readonly number[];
+/** 1リクエストの試行数の決め方。 */
+export interface EvaluationChunkPolicy {
+  /** 最初のリクエストの試行数。速さを知らない段階で、遅い配備の期限にも収まる数にする。 */
+  readonly initialSize: number;
+  readonly maxSize: number;
+  /** 1リクエストにかける目標時間。サーバーの実行期限（本番30秒）より十分短くする。 */
+  readonly targetMs: number;
+  /** 1回に増やせる倍率。起動直後の遅さなどで速さを見誤っても、急に大きくしすぎない。 */
+  readonly maxGrowthFactor: number;
+  /** 進まないリクエスト（完了0試行・混雑・時間切れ）が何回続いたら打ち切るか。 */
+  readonly maxStalledAttempts: number;
+  /** 混雑・時間切れで`Retry-After`が無いときに、送り直す前に待つ時間。 */
+  readonly retryDelayMs: number;
 }
 
-export interface PlanEvaluationChunksInput {
-  readonly totalRuns: number;
-  readonly chunkSize?: number;
+/**
+ * 既定の決め方。1試行の所要時間は配備のCPUと編成で10倍以上変わる（ローカルの開発機で
+ * 0.1〜0.2秒、1 vCPUの本番で約1秒）ため、固定の試行数では片方で期限を超える。最初の10試行は
+ * 本番でも約10〜20秒で返り、その実測から以降を10秒前後へ合わせる。
+ */
+export const DEFAULT_EVALUATION_CHUNK_POLICY: EvaluationChunkPolicy = {
+  initialSize: 10,
+  maxSize: EVALUATION_CHUNK_SIZE,
+  targetMs: 10_000,
+  maxGrowthFactor: 4,
+  maxStalledAttempts: 3,
+  retryDelayMs: 2_000,
+};
+
+export interface EvaluationChunkObservation {
+  /** 送った試行数。 */
+  readonly size: number;
+  /** 送信から応答までの時間。サーバーでの順番待ちも含むため、混んでいるほど小さく見積もる。 */
+  readonly elapsedMs: number;
+  readonly completedRuns: number;
 }
 
-export function planEvaluationChunks({
-  totalRuns,
-  chunkSize = EVALUATION_CHUNK_SIZE,
-}: PlanEvaluationChunksInput): readonly EvaluationChunkPlan[] {
+export function shrinkChunkSize(size: number): number {
+  return Math.max(1, Math.floor(size / 2));
+}
+
+/** 直前のリクエストの実測から、次のリクエストの試行数を決める。 */
+export function nextChunkSize(
+  policy: EvaluationChunkPolicy,
+  { size, elapsedMs, completedRuns }: EvaluationChunkObservation,
+): number {
+  if (completedRuns === 0) {
+    return shrinkChunkSize(size);
+  }
+  const fittingTarget =
+    elapsedMs > 0 ? Math.floor((policy.targetMs * completedRuns) / elapsedMs) : Infinity;
+  const grown = Math.min(fittingTarget, size * policy.maxGrowthFactor);
+  return Math.min(policy.maxSize, Math.max(1, grown));
+}
+
+/** 実行回数ぶんの通し試行番号（0..totalRuns-1）。 */
+export function allRunIndices(totalRuns: number): readonly number[] {
   if (!Number.isInteger(totalRuns) || totalRuns <= 0) {
     throw new RangeError(`totalRuns must be a positive integer, received ${totalRuns.toString()}.`);
   }
-  if (!Number.isInteger(chunkSize) || chunkSize <= 0) {
-    throw new RangeError(`chunkSize must be a positive integer, received ${chunkSize.toString()}.`);
-  }
+  return Array.from({ length: totalRuns }, (_value, index) => index);
+}
 
-  const chunks: EvaluationChunkPlan[] = [];
-  for (let runOffset = 0; runOffset < totalRuns; runOffset += chunkSize) {
-    const runs = Math.min(chunkSize, totalRuns - runOffset);
-    chunks.push({
-      index: chunks.length,
-      runIndices: Array.from({ length: runs }, (_value, position) => runOffset + position),
-    });
-  }
-  return chunks;
+/**
+ * リクエストを送った後に残る試行番号。送った番号のうち完了しなかったものを、まだ送っていない
+ * 番号と合わせて昇順に並べる —— 未完了の番号は送っていない番号より小さいので、次のリクエストの
+ * 先頭へ乗る。
+ */
+export function remainingRunIndices(
+  pending: readonly number[],
+  sent: readonly number[],
+  incomplete: readonly number[],
+): readonly number[] {
+  const sentSet = new Set(sent);
+  return [...incomplete, ...pending.filter((runIndex) => !sentSet.has(runIndex))].toSorted(
+    (left, right) => left - right,
+  );
+}
+
+export interface EvaluationChunkPlan {
+  /** 実行の中で何番目のリクエストか。応答の無かったリクエストも数える。 */
+  readonly index: number;
+  /** このリクエストで送った全体の通し試行番号。 */
+  readonly runIndices: readonly number[];
 }
 
 /** 自動生成するseedの長さ（16進の桁数）。実行の再現キーとして控えられる長さに留める。 */
@@ -71,8 +123,9 @@ export interface EvaluationChunkResult {
 
 /**
  * 1試行の出所。生データCSV（`statistics-export.ts`）の`run_index`／`chunk_index`に
- * あたる。`runIndex`はseedと組で試行を再現する鍵であり、連結後の標本の位置とは一致しない
- * —— 期限到達の部分結果があると、未完了の番号が抜けるためである。
+ * あたる。`runIndex`はseedと組で試行を再現する鍵であり、標本の位置とは一致しない ——
+ * 完了しなかった番号が抜けるためである。`chunkIndex`はその試行を完了させたリクエストの
+ * 番号で、1リクエストの試行数が実行時の速さで変わるため再現の鍵ではない。
  */
 export interface EvaluationRunProvenance {
   readonly runIndex: number;
@@ -87,10 +140,10 @@ export type EvaluationRunConditionField =
 
 export interface EvaluationAggregate {
   /**
-   * 送信したチャンクの試行数の合計。中断で送らなかったチャンクは数えないため、これは
-   * **利用者が入力した実行回数ではない**。要求と実績の差を出す側は、実行回数を持っている
-   * `StatisticsRunProgress.requestedRuns` を使う —— ここを「要求」として読むと、中断した
-   * 実行が「要求どおり完走した」ことになる。
+   * 送った試行番号の数。送り直した番号は1回だけ数える。中断・打ち切りで送らなかった番号は
+   * 数えないため、これは**利用者が入力した実行回数ではない**。要求と実績の差を出す側は、
+   * 実行回数を持っている `StatisticsRunProgress.requestedRuns` を使う —— ここを「要求」と
+   * して読むと、中断した実行が「要求どおり完走した」ことになる。
    */
   readonly sentRuns: number;
   readonly completedRuns: number;
@@ -98,13 +151,13 @@ export interface EvaluationAggregate {
   readonly engineRevision: string;
   readonly seedDerivationVersion: string;
   readonly sample: ExerciseStatisticsSample;
-  /** 実際に送ったチャンクの最大試行数。試行番号の割り当ては変えないので再現条件ではない。 */
+  /** 実際に送ったリクエストの最大試行数。試行番号の割り当ては変えないので再現条件ではない。 */
   readonly chunkSize: number;
   /** 試行ごとの出所。`sample`の各配列と同じ添字で同じ試行を指す。 */
   readonly runs: readonly EvaluationRunProvenance[];
   /**
-   * 送ったが期限までに完了しなかった試行番号（昇順）。同じseedでこの番号だけを送り直せば、
-   * 欠けた試行を同じ乱数列で補える。統計実行は自動では再送しない。
+   * 要求した番号のうち最後まで完了しなかった試行番号（昇順）。中断・打ち切りで送らなかった
+   * 番号を含む。同じseedでこの番号だけを送り直せば、欠けた試行を同じ乱数列で補える。
    */
   readonly incompleteRunIndices: readonly number[];
 }
@@ -150,16 +203,28 @@ function allyBreaksOf(run: TacticalExerciseEvaluationRunResponse): readonly numb
 }
 
 /**
- * チャンクの応答を送信順に連結し、試行レコードを統計用の標本へ投影する。
+ * リクエストの応答を集め、試行レコードを試行番号順に統計用の標本へ投影する。
  *
- * 期限到達の部分結果は再送せず、短い標本のままにして未完了番号を残す。統計は
- * `completedRuns`ではなく配列長から出る（`exercise-stats`）。
+ * 試行番号順に並べるのは、1リクエストの試行数と送り直しが実行時の速さで変わっても、同じ
+ * seed・同じ実行回数なら同じ標本にするためである。完了しなかった番号は短い標本のまま残し、
+ * 統計は`completedRuns`ではなく配列長から出る（`exercise-stats`）。
  *
- * チャンクの間でCatalog・戦闘エンジン・乱数導出規約のいずれかが切り替わると、前半と後半が
+ * リクエストの間でCatalog・戦闘エンジン・乱数導出規約のいずれかが切り替わると、前半と後半が
  * 別の条件で回った標本になる。混ぜた平均には意味が無いので集約せず、不一致として返す。
  */
+export interface EvaluationMergeContext {
+  /** 利用者が入力した実行回数。未完了の番号はこの範囲から完了した番号を除いて出す。 */
+  readonly requestedRuns: number;
+  /**
+   * 送った全リクエスト。混雑・時間切れで応答の無かったものも含む。送った番号の数と最大試行数は
+   * これから出す —— 応答の一覧から数えると、応答の無かったリクエストが抜ける。
+   */
+  readonly sentRequests: readonly EvaluationChunkPlan[];
+}
+
 export function mergeEvaluationChunks(
   chunks: readonly EvaluationChunkResult[],
+  { requestedRuns, sentRequests }: EvaluationMergeContext,
 ): EvaluationMergeResult {
   const first = chunks[0];
   if (first === undefined) {
@@ -199,9 +264,12 @@ export function mergeEvaluationChunks(
     };
   }
 
-  const runs = chunks.flatMap((chunk) =>
-    runsOf(chunk.response).map((run) => ({ run, chunkIndex: chunk.plan.index })),
-  );
+  const runs = chunks
+    .flatMap((chunk) =>
+      runsOf(chunk.response).map((run) => ({ run, chunkIndex: chunk.plan.index })),
+    )
+    .toSorted((left, right) => left.run.runIndex - right.run.runIndex);
+  const completed = new Set(runs.map(({ run }) => run.runIndex));
   const sample: ExerciseStatisticsSample = {
     scores: runs.map(({ run }) => run.totalScore),
     breakCounts: runs.map(({ run }) => run.breakCount),
@@ -214,19 +282,17 @@ export function mergeEvaluationChunks(
   return {
     ok: true,
     aggregate: {
-      sentRuns: chunks.reduce((total, chunk) => total + chunk.plan.runIndices.length, 0),
+      sentRuns: new Set(sentRequests.flatMap((sent) => sent.runIndices)).size,
       completedRuns: sample.scores.length,
       catalogRevision: first.response.catalogRevision,
       engineRevision: first.response.engineRevision,
       seedDerivationVersion: first.response.seedDerivationVersion,
       sample,
-      chunkSize: Math.max(...chunks.map((chunk) => chunk.plan.runIndices.length)),
+      chunkSize: Math.max(...sentRequests.map((sent) => sent.runIndices.length)),
       runs: runs.map(({ run, chunkIndex }) => ({ runIndex: run.runIndex, chunkIndex })),
-      incompleteRunIndices: chunks
-        .flatMap((chunk) =>
-          chunk.response.cases.flatMap((caseResponse) => caseResponse.incompleteRunIndices),
-        )
-        .toSorted((left, right) => left - right),
+      incompleteRunIndices: allRunIndices(requestedRuns).filter(
+        (runIndex) => !completed.has(runIndex),
+      ),
     },
   };
 }

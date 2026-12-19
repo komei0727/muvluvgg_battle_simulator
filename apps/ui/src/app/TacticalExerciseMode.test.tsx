@@ -614,7 +614,7 @@ describe("BattleSimulatorPage — 戦術演習の実行モード (UI-CT-084/110)
   });
 });
 
-// UI-CT-086: Issue #541。統計実行が指定回数をチャンクへ割って逐次送り、進捗・中断・
+// UI-CT-086: Issue #541。統計実行が指定回数をリクエストへ割って逐次送り、進捗・中断・
 // 結果件数を出す。他モードへ影響しないことの検証（ロックの範囲・422の枠表示）は
 // モード横断の関心事のため`BattleSimulatorPage.exercise.test.tsx`に残す（REF-059）。
 describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
@@ -640,7 +640,7 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
     await user.click(screen.getByRole("button", { name: "戦術演習を開始" }));
   }
 
-  it("runs the requested runs as sequential chunks and reports how many were aggregated", async () => {
+  it("runs the requested runs as sequential requests and reports how many were aggregated", async () => {
     const user = userEvent.setup();
     const evaluateImpl = vi.fn<EvaluateImpl>((request) =>
       Promise.resolve({ ok: true, response: evaluationResponseFor(request) }),
@@ -651,12 +651,15 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
     await waitFor(() => {
       expect(screen.getByText(/301試行を集計しました/)).toBeInTheDocument();
     });
+    // 最初のリクエストは既定の10試行で、以降の試行数は応答の速さで決まる。
     const runIndices = evaluateImpl.mock.calls.map(([request]) => request.cases[0]?.runIndices);
-    expect(runIndices.map((indices) => [indices?.[0], indices?.length])).toEqual([
-      [0, 300],
-      [300, 1],
-    ]);
-    expect(evaluateImpl.mock.calls.map(([request]) => request.seed)).toEqual(["abc", "abc"]);
+    expect(runIndices[0]).toEqual(Array.from({ length: 10 }, (_value, index) => index));
+    expect(runIndices.flatMap((indices) => indices ?? [])).toEqual(
+      Array.from({ length: 301 }, (_value, index) => index),
+    );
+    expect(new Set(evaluateImpl.mock.calls.map(([request]) => request.seed))).toEqual(
+      new Set(["abc"]),
+    );
   });
 
   it("shows the progress and a cancel control while the run is in flight", async () => {
@@ -687,7 +690,7 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
     ).toBeDisabled();
   });
 
-  it("keeps the chunks already completed when the run is cancelled", async () => {
+  it("keeps the requests already completed when the run is cancelled", async () => {
     const user = userEvent.setup();
     let call = 0;
     const evaluateImpl = vi.fn<EvaluateImpl>((request, options) => {
@@ -710,7 +713,7 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
     await user.click(screen.getByRole("button", { name: "中断して結果を見る" }));
 
     await waitFor(() => {
-      expect(screen.getByText(/300試行を集計しました/)).toBeInTheDocument();
+      expect(screen.getByText(/10試行を集計しました/)).toBeInTheDocument();
     });
     expect(evaluateImpl).toHaveBeenCalledTimes(2);
   });
@@ -888,8 +891,8 @@ describe("BattleSimulatorPage — 統計可視化パネル (UI-CT-091)", () => {
     expect(screen.getByRole("heading", { name: /演習統計サマリ/ })).toBeInTheDocument();
   });
 
-  // 中断は「完了済みチャンクまでで確定した結果」であり、要求どおり完走したのとは違う。
-  // 集約が持つのは送信したチャンクの合計であって利用者が入力した実行回数ではないため、
+  // 中断は「完了済みのリクエストまでで確定した結果」であり、要求どおり完走したのとは違う。
+  // 集約が持つのは送った試行番号の数であって利用者が入力した実行回数ではないため、
   // それを「要求」として出すと、すぐ上の実行結果（要求600試行）と食い違う。
   it("keeps the requested run count of the user when the run was cancelled", async () => {
     const user = userEvent.setup();
@@ -928,14 +931,12 @@ describe("BattleSimulatorPage — 統計可視化パネル (UI-CT-091)", () => {
       expect(evaluateImpl).toHaveBeenCalledTimes(2);
     });
     await user.click(screen.getByRole("button", { name: "中断して結果を見る" }));
-    await screen.findByText(/300試行を集計しました/);
+    await screen.findByText(/10試行を集計しました/);
 
     // 実行結果の要約と統計サマリが同じ「要求」を指す。
-    expect(screen.getByText(/300試行を集計しました/).closest("p")).toHaveTextContent(
-      "要求 600試行",
-    );
+    expect(screen.getByText(/10試行を集計しました/).closest("p")).toHaveTextContent("要求 600試行");
     expect(screen.getByText("完了 RUN").closest("div")).toHaveTextContent("/ 600 要求");
-    expect(screen.getByText(/600試行の要求に対し300試行/)).toBeInTheDocument();
+    expect(screen.getByText(/600試行の要求に対し10試行/)).toBeInTheDocument();
   });
 
   it("shows the single-run panels when the mode is a single run", async () => {

@@ -6,6 +6,9 @@
 // `seedDerivationVersion`と組で試行を再現する。旧契約（`<seed>#<runOffset>`をチャンクごとに
 // 送っていた頃）のCSVは`chunk_seed`・`run_index_in_chunk`列を持ち、同じseed文字列でも別の
 // 乱数列の試行である。列名の違いで新旧を見分け、両者を同じ試行として突き合わせない。
+//
+// `chunk_index`はその試行を完了させたリクエストの番号である。1リクエストの試行数と送り直しは
+// 実行時の速さで変わるため、同じseed・同じ実行回数でも一致するとは限らない。再現の鍵ではない。
 
 import type { ScoreStatisticsReport, UnitStatisticsReport } from "./statistics-report.js";
 import type { AllyUnitLabel } from "./statistics-report.js";
@@ -33,8 +36,8 @@ function csvField(value: string | number): string {
 
 /**
  * 試行ごとの生値のCSV。行数は実際に完了した試行数であり、要求数まで空行を足さない
- * —— 埋めると後段が「0点で終わった試行」と「走らなかった試行」を区別できない。期限までに
- * 終わらなかった試行番号は詰めずに抜けたままにする（統計サマリJSONの`incompleteRunIndices`）。
+ * —— 埋めると後段が「0点で終わった試行」と「走らなかった試行」を区別できない。最後まで
+ * 完了しなかった試行番号は詰めずに抜けたままにする（統計サマリJSONの`incompleteRunIndices`）。
  *
  * ユニット別の列は編成順の1始まりで、`unit_<n>_damage` が先に全列、続いて
  * `unit_<n>_break_count` が全列並ぶ。定義IDを列名に使わないのは、同じ定義を複数の枠へ
