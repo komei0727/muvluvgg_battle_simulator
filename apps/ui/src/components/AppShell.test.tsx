@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AppShell } from "./AppShell.js";
 
@@ -42,6 +42,33 @@ describe("AppShell", () => {
     );
 
     expect(screen.queryByLabelText("API接続状態")).not.toBeInTheDocument();
+  });
+
+  it("UI-CT-232: renders the manual link in the banner, opening in a new tab", () => {
+    render(
+      <AppShell manualHref="/manual/index.html">
+        <p>content</p>
+      </AppShell>,
+    );
+
+    const link = within(screen.getByRole("banner")).getByRole("link", { name: /マニュアル/ });
+    expect(link).toHaveAttribute("href", "/manual/index.html");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link.getAttribute("rel")?.split(" ")).toContain("noopener");
+    // 新しいタブで開くことを、見た目だけでなく読み上げでも伝える。
+    expect(link).toHaveAccessibleName("マニュアル（新しいタブで開きます）");
+    // API接続状態の枠には入れない。
+    expect(screen.queryByLabelText("API接続状態")).not.toBeInTheDocument();
+  });
+
+  it("omits the manual link when no href is provided", () => {
+    render(
+      <AppShell>
+        <p>content</p>
+      </AppShell>,
+    );
+
+    expect(screen.queryByRole("link", { name: /マニュアル/ })).not.toBeInTheDocument();
   });
 
   it("renders the UI build revision in the footer landmark", () => {

@@ -24,6 +24,7 @@ import type { UseExerciseStatisticsRunOptions } from "../features/exercise/use-e
 import { NormalBattleMode } from "./NormalBattleMode.js";
 import { TacticalExerciseMode } from "./TacticalExerciseMode.js";
 import { TotalWarMode } from "./TotalWarMode.js";
+import { resolveManualUrl } from "../lib/manual-url.js";
 
 export interface BattleSimulatorPageProps {
   readonly apiBaseUrl: string;
@@ -96,6 +97,7 @@ export function BattleSimulatorPage({
 
   return (
     <AppShell
+      manualHref={resolveManualUrl(import.meta.env.BASE_URL)}
       {...(buildRevision !== undefined ? { buildRevision } : {})}
       {...(accessKeyGate.keySaved
         ? {
