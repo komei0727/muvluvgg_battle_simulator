@@ -438,6 +438,14 @@
         td {
           padding: 0.5rem;
         }
+        /* 狭い画面では表の見出しとボタン名の折り返しを許し、表をページ幅に収める。 */
+        th,
+        .ui {
+          white-space: normal;
+        }
+        table {
+          overflow-wrap: anywhere;
+        }
       }
       @page {
         size: A4;
