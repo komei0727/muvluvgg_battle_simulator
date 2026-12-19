@@ -336,9 +336,9 @@ describe("useExerciseStatisticsRun — partial results and cancellation", () => 
     });
     const { state } = result.current;
     expect(state.status === "cancelled" ? state.aggregate.completedRuns : undefined).toBe(2);
-    // 集約が数えるのは送ったチャンクだけである。利用者が入力した6試行は進捗の側に残り、
-    // 結果表示はそちらを「要求」として出す。
-    expect(state.status === "cancelled" ? state.aggregate.sentRuns : undefined).toBe(2);
+    // 集約が数えるのは送ったリクエストの番号だけである（中断した応答待ちの[2, 3]を含む）。
+    // 利用者が入力した6試行は進捗の側に残り、結果表示はそちらを「要求」として出す。
+    expect(state.status === "cancelled" ? state.aggregate.sentRuns : undefined).toBe(4);
     expect(state.status === "cancelled" ? state.progress.requestedRuns : undefined).toBe(6);
     expect(evaluateImpl).toHaveBeenCalledTimes(2);
   });
@@ -657,7 +657,43 @@ describe("useExerciseStatisticsRun — adaptive request size and retries", () =>
       expect(result.current.state.status).toBe("cancelled");
     });
     expect(evaluateImpl).toHaveBeenCalledTimes(2);
-    expect(result.current.state).toMatchObject({ aggregate: { completedRuns: 2 } });
+    // 混雑で応答の無かった[2, 3]も送った番号として数える。
+    expect(result.current.state).toMatchObject({ aggregate: { completedRuns: 2, sentRuns: 4 } });
+  });
+
+  it("records a request that failed without a response as sent, numbering later requests after it", async () => {
+    const sleep = vi.fn((_ms: number, _signal: AbortSignal) => Promise.resolve());
+    let call = 0;
+    const evaluateImpl = vi.fn<EvaluateImpl>((request) => {
+      call += 1;
+      return Promise.resolve(
+        call === 1
+          ? { ok: false, status: 503, error: { kind: "CAPACITY", status: 503, message: "busy" } }
+          : { ok: true, response: evaluationResponseFor(request) },
+      );
+    });
+    const { result } = renderHook(() =>
+      useExerciseStatisticsRun("https://api.example.com", {
+        evaluateImpl,
+        sleep,
+        chunkPolicy: fixedChunks(4),
+      }),
+    );
+
+    act(() => {
+      result.current.start(startInput({ runCount: 4, seed: "s" }));
+    });
+    await waitFor(() => {
+      expect(result.current.state.status).toBe("succeeded");
+    });
+    expect(evaluateImpl.mock.calls.map(([request]) => runIndicesOf(request))).toEqual([
+      [0, 1, 2, 3],
+      [0, 1],
+      [2, 3],
+    ]);
+    const aggregate = selectStatisticsAggregate(result.current.state);
+    expect(aggregate).toMatchObject({ sentRuns: 4, chunkSize: 4, completedRuns: 4 });
+    expect(aggregate?.runs.map((run) => run.chunkIndex)).toEqual([1, 1, 2, 2]);
   });
 });
 

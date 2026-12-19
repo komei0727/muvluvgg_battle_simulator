@@ -97,7 +97,7 @@ export function remainingRunIndices(
 }
 
 export interface EvaluationChunkPlan {
-  /** 実行の中で何番目のリクエストか。 */
+  /** 実行の中で何番目のリクエストか。応答の無かったリクエストも数える。 */
   readonly index: number;
   /** このリクエストで送った全体の通し試行番号。 */
   readonly runIndices: readonly number[];
@@ -212,9 +212,19 @@ function allyBreaksOf(run: TacticalExerciseEvaluationRunResponse): readonly numb
  * リクエストの間でCatalog・戦闘エンジン・乱数導出規約のいずれかが切り替わると、前半と後半が
  * 別の条件で回った標本になる。混ぜた平均には意味が無いので集約せず、不一致として返す。
  */
+export interface EvaluationMergeContext {
+  /** 利用者が入力した実行回数。未完了の番号はこの範囲から完了した番号を除いて出す。 */
+  readonly requestedRuns: number;
+  /**
+   * 送った全リクエスト。混雑・時間切れで応答の無かったものも含む。送った番号の数と最大試行数は
+   * これから出す —— 応答の一覧から数えると、応答の無かったリクエストが抜ける。
+   */
+  readonly sentRequests: readonly EvaluationChunkPlan[];
+}
+
 export function mergeEvaluationChunks(
   chunks: readonly EvaluationChunkResult[],
-  requestedRuns: number,
+  { requestedRuns, sentRequests }: EvaluationMergeContext,
 ): EvaluationMergeResult {
   const first = chunks[0];
   if (first === undefined) {
@@ -272,13 +282,13 @@ export function mergeEvaluationChunks(
   return {
     ok: true,
     aggregate: {
-      sentRuns: new Set(chunks.flatMap((chunk) => chunk.plan.runIndices)).size,
+      sentRuns: new Set(sentRequests.flatMap((sent) => sent.runIndices)).size,
       completedRuns: sample.scores.length,
       catalogRevision: first.response.catalogRevision,
       engineRevision: first.response.engineRevision,
       seedDerivationVersion: first.response.seedDerivationVersion,
       sample,
-      chunkSize: Math.max(...chunks.map((chunk) => chunk.plan.runIndices.length)),
+      chunkSize: Math.max(...sentRequests.map((sent) => sent.runIndices.length)),
       runs: runs.map(({ run, chunkIndex }) => ({ runIndex: run.runIndex, chunkIndex })),
       incompleteRunIndices: allRunIndices(requestedRuns).filter(
         (runIndex) => !completed.has(runIndex),

@@ -467,6 +467,12 @@ export function useExerciseStatisticsRun(
 
       const isCurrent = () => asyncRequest.isCurrent(runId);
 
+      // 送った全リクエスト。応答の無かったもの（混雑・時間切れ・中断）も送った実績として残し、
+      // 送った番号の数・最大試行数・試行の出所（リクエスト番号）を応答の一覧から切り離す。
+      const sentRequests: EvaluationChunkPlan[] = [];
+      const mergeResults = (results: readonly EvaluationChunkResult[]) =>
+        mergeEvaluationChunks(results, { requestedRuns: input.runCount, sentRequests });
+
       const failWithMerge = (merged: EvaluationMergeResult & { ok: false }): void => {
         dispatch({
           type: "runFailed",
@@ -504,7 +510,7 @@ export function useExerciseStatisticsRun(
           dispatch({ type: "runFailed", runId, error: noRuns });
           return;
         }
-        const merged = mergeEvaluationChunks(results, input.runCount);
+        const merged = mergeResults(results);
         if (!merged.ok) {
           failWithMerge(merged);
           return;
@@ -532,9 +538,10 @@ export function useExerciseStatisticsRun(
             return;
           }
           const chunk: EvaluationChunkPlan = {
-            index: results.length,
+            index: sentRequests.length,
             runIndices: pending.slice(0, size),
           };
+          sentRequests.push(chunk);
           const requestId = generateRequestId();
           const startedAt = now();
           const result = await evaluateImpl(
@@ -612,7 +619,7 @@ export function useExerciseStatisticsRun(
             return;
           }
           results.push({ plan: chunk, response: result.response });
-          const merged = mergeEvaluationChunks(results, input.runCount);
+          const merged = mergeResults(results);
           if (!merged.ok) {
             failWithMerge(merged);
             return;

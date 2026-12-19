@@ -125,25 +125,30 @@ const CHUNK_0: EvaluationChunkPlan = { index: 0, runIndices: [0, 1] };
 const CHUNK_1: EvaluationChunkPlan = { index: 1, runIndices: [2, 3] };
 const REQUESTED_RUNS = 4;
 
+/** 応答のあったリクエストだけを送った実行の集約。送信実績を別に渡すテストは直接呼ぶ。 */
+function merge(
+  results: readonly EvaluationChunkResult[],
+  sentRequests: readonly EvaluationChunkPlan[] = results.map((result) => result.plan),
+) {
+  return mergeEvaluationChunks(results, { requestedRuns: REQUESTED_RUNS, sentRequests });
+}
+
 // UI-UT-EVL-003: リクエストの試行レコードを試行番号順に1つの標本へ投影する。未完了の番号は
 // 要求した番号のうち最後まで完了しなかったものである。
 describe("mergeEvaluationChunks", () => {
   it("projects every run record of every chunk into the per-run arrays in send order", () => {
-    const merged = mergeEvaluationChunks(
-      [
-        chunkResult(CHUNK_0, {
-          run: (runIndex) => ({ allyDamage: [runIndex, 10 * runIndex], allyBreaks: [1, 0] }),
+    const merged = merge([
+      chunkResult(CHUNK_0, {
+        run: (runIndex) => ({ allyDamage: [runIndex, 10 * runIndex], allyBreaks: [1, 0] }),
+      }),
+      chunkResult(CHUNK_1, {
+        run: (runIndex) => ({
+          allyDamage: [runIndex, 10 * runIndex],
+          allyBreaks: [0, 2],
+          breakCount: 3,
         }),
-        chunkResult(CHUNK_1, {
-          run: (runIndex) => ({
-            allyDamage: [runIndex, 10 * runIndex],
-            allyBreaks: [0, 2],
-            breakCount: 3,
-          }),
-        }),
-      ],
-      REQUESTED_RUNS,
-    );
+      }),
+    ]);
 
     expect(merged.ok).toBe(true);
     if (!merged.ok) return;
@@ -179,10 +184,7 @@ describe("mergeEvaluationChunks", () => {
   // UI-UT-CSV-001: CSVの`run_index`／`chunk_index`は連結後の標本からは復元できない
   // （部分結果があると位置と番号がずれる）ため、試行ごとに出所を残す。
   it("records the global run index and the chunk of each run", () => {
-    const merged = mergeEvaluationChunks(
-      [chunkResult(CHUNK_0), chunkResult(CHUNK_1)],
-      REQUESTED_RUNS,
-    );
+    const merged = merge([chunkResult(CHUNK_0), chunkResult(CHUNK_1)]);
 
     expect(merged.ok ? merged.aggregate.runs : []).toEqual([
       { runIndex: 0, chunkIndex: 0 },
@@ -193,10 +195,7 @@ describe("mergeEvaluationChunks", () => {
   });
 
   it("keeps a partial chunk as a shorter sample and lists its incomplete run indices without renumbering", () => {
-    const merged = mergeEvaluationChunks(
-      [chunkResult(CHUNK_0, { completed: 1 }), chunkResult(CHUNK_1)],
-      REQUESTED_RUNS,
-    );
+    const merged = merge([chunkResult(CHUNK_0, { completed: 1 }), chunkResult(CHUNK_1)]);
 
     expect(merged.ok).toBe(true);
     if (!merged.ok) return;
@@ -207,7 +206,7 @@ describe("mergeEvaluationChunks", () => {
   });
 
   it("aggregates only the requests that completed before a cancellation and lists the runs never completed", () => {
-    const merged = mergeEvaluationChunks([chunkResult(CHUNK_0)], REQUESTED_RUNS);
+    const merged = merge([chunkResult(CHUNK_0)]);
 
     expect(merged.ok ? [merged.aggregate.sentRuns, merged.aggregate.completedRuns] : []).toEqual([
       2, 2,
@@ -219,10 +218,7 @@ describe("mergeEvaluationChunks", () => {
   it("orders resent runs by run index and counts each sent run index once", () => {
     const first: EvaluationChunkPlan = { index: 0, runIndices: [0, 1, 2] };
     const resent: EvaluationChunkPlan = { index: 1, runIndices: [1, 2, 3] };
-    const merged = mergeEvaluationChunks(
-      [chunkResult(first, { completed: 1 }), chunkResult(resent)],
-      REQUESTED_RUNS,
-    );
+    const merged = merge([chunkResult(first, { completed: 1 }), chunkResult(resent)]);
 
     expect(merged.ok).toBe(true);
     if (!merged.ok) return;
@@ -241,15 +237,34 @@ describe("mergeEvaluationChunks", () => {
     });
   });
 
+  // 混雑・時間切れで応答の無かったリクエストも送った実績である。応答の一覧から数えると、
+  // 送った番号の数・最大試行数・試行の出所（リクエスト番号）がずれる。
+  it("counts the requests that failed without a response in the sent runs and the chunk size", () => {
+    const failed: EvaluationChunkPlan = { index: 0, runIndices: [0, 1, 2, 3] };
+    const first: EvaluationChunkPlan = { index: 1, runIndices: [0, 1] };
+    const second: EvaluationChunkPlan = { index: 2, runIndices: [2, 3] };
+    const merged = merge([chunkResult(first), chunkResult(second)], [failed, first, second]);
+
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    expect(merged.aggregate).toMatchObject({ sentRuns: 4, chunkSize: 4, completedRuns: 4 });
+    expect(merged.aggregate.runs.map((run) => run.chunkIndex)).toEqual([1, 1, 2, 2]);
+  });
+
+  it("counts the run indices of a request still waiting to be resent when the run stopped", () => {
+    const merged = merge([chunkResult(CHUNK_0)], [CHUNK_0, CHUNK_1]);
+
+    expect(merged.ok ? [merged.aggregate.sentRuns, merged.aggregate.completedRuns] : []).toEqual([
+      4, 2,
+    ]);
+  });
+
   it("builds the same sample whatever order the requests completed the run indices in", () => {
-    const inOrder = mergeEvaluationChunks([chunkResult(CHUNK_0), chunkResult(CHUNK_1)], 4);
-    const reversed = mergeEvaluationChunks(
-      [
-        chunkResult({ index: 0, runIndices: [2, 3] }),
-        chunkResult({ index: 1, runIndices: [0, 1] }),
-      ],
-      4,
-    );
+    const inOrder = merge([chunkResult(CHUNK_0), chunkResult(CHUNK_1)]);
+    const reversed = merge([
+      chunkResult({ index: 0, runIndices: [2, 3] }),
+      chunkResult({ index: 1, runIndices: [0, 1] }),
+    ]);
 
     expect(reversed.ok ? reversed.aggregate.sample : undefined).toEqual(
       inOrder.ok ? inOrder.aggregate.sample : null,
@@ -263,20 +278,14 @@ describe("mergeEvaluationChunks", () => {
   ] as const)(
     "reports a %s that changed between chunks instead of mixing them",
     (field, options, actual) => {
-      const merged = mergeEvaluationChunks(
-        [chunkResult(CHUNK_0), chunkResult(CHUNK_1, options)],
-        REQUESTED_RUNS,
-      );
+      const merged = merge([chunkResult(CHUNK_0), chunkResult(CHUNK_1, options)]);
 
       expect(merged).toMatchObject({ ok: false, reason: "RUN_CONDITIONS_CHANGED", field, actual });
     },
   );
 
   it("reports an ally slot count that changed between chunks", () => {
-    const merged = mergeEvaluationChunks(
-      [chunkResult(CHUNK_0), chunkResult(CHUNK_1, {}, ["UNIT_A"])],
-      REQUESTED_RUNS,
-    );
+    const merged = merge([chunkResult(CHUNK_0), chunkResult(CHUNK_1, {}, ["UNIT_A"])]);
 
     expect(merged).toEqual({
       ok: false,
@@ -287,15 +296,14 @@ describe("mergeEvaluationChunks", () => {
   });
 
   it("accepts chunks that completed no run alongside chunks that did", () => {
-    const merged = mergeEvaluationChunks(
-      [chunkResult(CHUNK_0, { completed: 0 }), chunkResult(CHUNK_1)],
-      REQUESTED_RUNS,
-    );
+    const merged = merge([chunkResult(CHUNK_0, { completed: 0 }), chunkResult(CHUNK_1)]);
 
     expect(merged.ok ? merged.aggregate.incompleteRunIndices : undefined).toEqual([0, 1]);
   });
 
   it("rejects an empty chunk list", () => {
-    expect(() => mergeEvaluationChunks([], REQUESTED_RUNS)).toThrow(RangeError);
+    expect(() =>
+      mergeEvaluationChunks([], { requestedRuns: REQUESTED_RUNS, sentRequests: [] }),
+    ).toThrow(RangeError);
   });
 });
