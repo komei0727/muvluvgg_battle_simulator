@@ -103,6 +103,8 @@
 
 .systemStatus {
   display: flex;
+  flex-shrink: 0;
+  white-space: nowrap;
   gap: 9px;
   align-items: center;
   color: var(--color-text-muted);
@@ -111,8 +113,16 @@
 }
 
 /* docs/ui-design/05_非機能・アクセシビリティ設計.md §4 「<= 760px」:
-   390px幅でもブランド名とマニュアルのリンクが1行に収まるよう、字間と余白を詰める。 */
+   390px幅でもブランド名とマニュアルのリンクが1行に収まるよう、字間と余白を詰める。
+   収まらないとき（アクセスキーを保存していて「アクセスキーを再設定」も並ぶときなど）は、
+   ボタンのラベルを縮めて1文字ずつ折り返させず、ヘッダー内の操作を次の行へ送る。 */
 @media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding-block: 8px;
+  }
+
   .brand {
     gap: 10px;
   }
@@ -123,7 +133,10 @@
   }
 
   .headerEnd {
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 10px;
+    margin-left: auto;
   }
 
   .manualLink {

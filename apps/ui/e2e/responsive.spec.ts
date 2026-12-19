@@ -87,3 +87,26 @@ for (const viewport of [
     expect(await hasNoPageHorizontalScroll(page)).toBe(true);
   });
 }
+
+// UI-E2E-030: UI-AC-081。アクセスキーを保存した320px幅でも、ヘッダーのボタンは
+// ラベルを1行で読め、固定ヘッダーが画面を大きく占有しない（収まらない操作は次の行へ回る）。
+test("UI-E2E-030: keeps the header buttons readable on one line at 320px with a saved access key", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    window.localStorage.setItem("mlgg:access-key", JSON.stringify("e".repeat(40)));
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./");
+
+  const banner = page.getByRole("banner");
+  const reset = banner.getByRole("button", { name: "アクセスキーを再設定" });
+  const manual = banner.getByRole("link", { name: /マニュアル/ });
+  await expect(reset).toBeVisible();
+  await expect(manual).toBeVisible();
+  // 1行のボタンは高さ36px前後。1文字ずつ折り返すと200pxを超える。
+  expect((await reset.boundingBox())!.height).toBeLessThan(48);
+  expect((await manual.boundingBox())!.height).toBeLessThan(48);
+  expect((await banner.boundingBox())!.height).toBeLessThan(120);
+  expect(await hasNoPageHorizontalScroll(page)).toBe(true);
+});
