@@ -20,6 +20,8 @@
     "test:e2e:visual": "playwright test --grep @visual",
     "check:circular": "madge --circular --extensions ts,tsx src/ --ts-config tsconfig.app.json",
     "assets:sync": "node scripts/sync-character-images.mjs",
+    "manual:capture": "node scripts/manual/capture.mjs",
+    "manual:build": "node scripts/manual/build.mjs",
     "openapi:generate": "node scripts/generate-openapi-types.mjs",
     "openapi:check": "node scripts/check-openapi-types.mjs"
   },
