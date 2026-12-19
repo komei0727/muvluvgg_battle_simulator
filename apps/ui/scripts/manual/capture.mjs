@@ -14,7 +14,8 @@ const require = createRequire(path.join(uiRoot, "package.json"));
 const { chromium } = require("@playwright/test");
 
 const BASE_URL = process.env.MANUAL_UI_URL ?? "http://localhost:5173/";
-const OUT_DIR = path.join(uiRoot, "public/manual/images");
+// 試し撮りでは MANUAL_OUT_DIR に別の場所を渡し、同梱している画像を上書きしない。
+const OUT_DIR = process.env.MANUAL_OUT_DIR ?? path.join(uiRoot, "public/manual/images");
 const VIEWPORT = { width: 1440, height: 900 };
 const filters = process.argv.slice(2);
 
@@ -53,6 +54,10 @@ const ENEMY_2 = {
 const EXERCISE_ENEMY = "【湯けむりの慈母】オルガ・ヴォルコワ";
 
 const wanted = (name) => filters.length === 0 || filters.some((f) => name.includes(f));
+// 複数枚を撮る分岐は、そこで撮るファイル名すべてで判定する。代表の1枚だけで判定すると、
+// 残りの名前（例: 15b）を指定したときに分岐ごと飛ばされ、1枚も撮らずに終わる。
+const wantedAny = (...names) => names.some(wanted);
+const saved = [];
 
 // ---------- 撮影の補助 ----------
 
@@ -72,6 +77,7 @@ async function shot(page, name, target, options = {}) {
       clip: await padded(target, options.pad ?? 12),
     });
   }
+  saved.push(name);
   console.log(`saved ${name}.png`);
 }
 
@@ -400,7 +406,15 @@ async function captureExercise(page) {
   );
 
   // 統計実行
-  if (wanted("15") || wanted("16") || wanted("17")) {
+  if (
+    wantedAny(
+      "15-stats-params",
+      "15b-stats-progress",
+      "15c-stats-completed",
+      "16-stats-summary",
+      "17-unit-stats",
+    )
+  ) {
     await page.getByLabel("実行モード").selectOption({ label: "統計実行（大量実行）" });
     await page.getByLabel("実行回数").fill("300");
     await page.getByLabel("シード").fill("20261219");
@@ -568,7 +582,7 @@ async function captureActionTrace(page) {
 
   // 注目：効果
   const focus = trace.locator("section[aria-label='注目']").first();
-  if (wanted("24-effect-focus")) {
+  if (wantedAny("24-effect-focus", "24b-effect-timeline")) {
     const select = focus.getByLabel("注目する効果");
     const options = await select.locator("option").allTextContents();
     const pick =
@@ -724,6 +738,11 @@ async function main() {
     await captureErrors(browser);
   } finally {
     await browser.close();
+  }
+  // 撮影名の指定に1枚も当たらなければ、黙って成功させない。
+  if (saved.length === 0) {
+    console.error(`no screenshot matched: ${filters.join(" ")}`);
+    process.exitCode = 1;
   }
 }
 
