@@ -25,6 +25,8 @@ raw/
 
 apps/ui/playwright-report/
 apps/ui/test-results/
+# 利用マニュアルの配布用HTML・PDF（mise run manual:build の出力）。UIのimageへは入れない。
+apps/ui/manual-dist/
 
 # tools/ (uv workspace of Python labs). These live in the root .gitignore
 # rather than a nested one because Prettier's default ignore-path reads only

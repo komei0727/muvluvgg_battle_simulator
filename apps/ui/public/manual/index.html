@@ -1,0 +1,1738 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <!-- アプリ本体（/index.html）のCSPはこの文書に及ばないため、静的な本文に必要な分だけを許す。
+         style-src の 'unsafe-inline' は文書内の <style>、img-src の data: は配布用の1ファイル版の埋め込み画像のため。 -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Muv-Luv Girls' Garden Battle Simulator の利用マニュアル" />
+    <title>戦闘シミュレーター 利用マニュアル</title>
+    <style>
+      :root {
+        --ink: #1d2638;
+        --muted: #5e6b80;
+        --line: #dce2ec;
+        --canvas: #f5f7fb;
+        --paper: #ffffff;
+        --navy: #213a68;
+        --blue: #3575d3;
+        --teal: #087e8b;
+        --gold: #a46608;
+        --warn: #a53d3d;
+        --soft-blue: #edf4ff;
+        --soft-teal: #e9f8f6;
+        --soft-gold: #fff6df;
+        --radius: 12px;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans JP",
+          sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--canvas);
+        line-height: 1.75;
+      }
+      a {
+        color: var(--blue);
+      }
+      a:hover {
+        color: var(--navy);
+      }
+      code,
+      kbd {
+        padding: 0.08rem 0.32rem;
+        border-radius: 4px;
+        background: #eef1f6;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.88em;
+      }
+      kbd {
+        border: 1px solid #cdd5e2;
+        border-bottom-width: 2px;
+        background: #fafbfd;
+      }
+      .ui {
+        padding: 0 0.3rem;
+        border-radius: 4px;
+        background: #e8eef8;
+        color: var(--navy);
+        font-weight: 700;
+        font-size: 0.93em;
+        white-space: nowrap;
+      }
+
+      .hero {
+        color: white;
+        background: linear-gradient(124deg, #172a4f, #234e85 58%, #157b89);
+      }
+      .hero-inner {
+        max-width: 1160px;
+        margin: 0 auto;
+        padding: 4.4rem 2rem 3.7rem;
+      }
+      .eyebrow {
+        margin: 0 0 0.65rem;
+        color: #b8e9ed;
+        font-size: 0.82rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+      }
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 5vw, 3.35rem);
+        line-height: 1.22;
+        letter-spacing: 0.02em;
+      }
+      .lead {
+        max-width: 720px;
+        margin: 1.1rem 0 0;
+        color: #e1edf9;
+        font-size: 1.08rem;
+      }
+      .version {
+        display: inline-block;
+        margin-top: 1.35rem;
+        padding: 0.3rem 0.7rem;
+        border: 1px solid #90b8df;
+        border-radius: 999px;
+        color: #dbeefe;
+        font-size: 0.85rem;
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 238px minmax(0, 880px);
+        gap: 2.2rem;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 2rem;
+        align-items: start;
+      }
+      .toc {
+        position: sticky;
+        top: 1rem;
+        padding: 1rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+      }
+      .toc strong {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-size: 0.86rem;
+        letter-spacing: 0.08em;
+        color: var(--navy);
+      }
+      .toc a {
+        display: block;
+        padding: 0.26rem 0.35rem;
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 0.91rem;
+      }
+      .toc a:hover {
+        border-radius: 5px;
+        color: var(--navy);
+        background: var(--soft-blue);
+      }
+      .toc a.sub {
+        padding-left: 1.2rem;
+        font-size: 0.84rem;
+      }
+      main {
+        min-width: 0;
+      }
+      section.chapter {
+        margin-bottom: 1.5rem;
+        padding: 1.8rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--paper);
+        box-shadow: 0 1px 2px rgb(24 42 70 / 4%);
+      }
+      h2 {
+        margin: 0 0 1rem;
+        padding-bottom: 0.62rem;
+        border-bottom: 2px solid #d9e9ff;
+        color: var(--navy);
+        font-size: 1.45rem;
+        line-height: 1.35;
+      }
+      h3 {
+        margin: 1.8rem 0 0.55rem;
+        color: #244878;
+        font-size: 1.12rem;
+      }
+      h4 {
+        margin: 1.2rem 0 0.4rem;
+        color: var(--navy);
+        font-size: 1rem;
+      }
+      p {
+        margin: 0.65rem 0;
+      }
+      ul,
+      ol {
+        padding-left: 1.4rem;
+      }
+      li + li {
+        margin-top: 0.32rem;
+      }
+      .callout {
+        margin: 1rem 0;
+        padding: 0.9rem 1rem;
+        border-left: 4px solid var(--blue);
+        border-radius: 0 8px 8px 0;
+        background: var(--soft-blue);
+      }
+      .callout.warning {
+        border-color: var(--gold);
+        background: var(--soft-gold);
+      }
+      .callout.important {
+        border-color: var(--warn);
+        background: #fff1f1;
+      }
+      .callout p:first-child {
+        margin-top: 0;
+      }
+      .callout p:last-child,
+      .callout ul:last-child {
+        margin-bottom: 0;
+      }
+      .tag {
+        display: inline-block;
+        margin-right: 0.4rem;
+        padding: 0.08rem 0.46rem;
+        border-radius: 999px;
+        background: #e4ecf9;
+        color: var(--navy);
+        font-size: 0.77rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        vertical-align: 0.08em;
+      }
+      .tag.teal {
+        color: #05636e;
+        background: #d9f3f0;
+      }
+      .tag.gold {
+        color: #855100;
+        background: #ffedbe;
+      }
+      .tag.red {
+        color: #8a2c2c;
+        background: #ffdede;
+      }
+
+      figure {
+        margin: 1.1rem 0 1.4rem;
+      }
+      figure img {
+        display: block;
+        max-width: 100%;
+        height: auto;
+        margin: 0 auto;
+        border: 1px solid #b9c4d6;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgb(16 30 56 / 14%);
+      }
+      figure.narrow img {
+        max-width: 62%;
+      }
+      figure.medium img {
+        max-width: 80%;
+      }
+      figure.small img {
+        max-width: 42%;
+      }
+      figcaption {
+        margin-top: 0.55rem;
+        color: var(--muted);
+        font-size: 0.86rem;
+        text-align: center;
+      }
+      figcaption b {
+        color: var(--navy);
+      }
+
+      .steps {
+        counter-reset: step;
+        list-style: none;
+        padding-left: 0;
+      }
+      .steps > li {
+        position: relative;
+        padding-left: 2.3rem;
+      }
+      .steps > li::before {
+        position: absolute;
+        left: 0;
+        top: 0.05rem;
+        width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 50%;
+        background: var(--navy);
+        color: white;
+        content: counter(step);
+        counter-increment: step;
+        font-size: 0.85rem;
+        font-weight: 700;
+        line-height: 1.6rem;
+        text-align: center;
+      }
+      .legend {
+        list-style: none;
+        padding-left: 0;
+      }
+      .legend li {
+        position: relative;
+        padding-left: 2.1rem;
+      }
+      .legend li .num {
+        position: absolute;
+        left: 0;
+        top: 0.1rem;
+        width: 1.5rem;
+        height: 1.5rem;
+        border-radius: 50%;
+        background: #f2a20c;
+        color: #111;
+        font-size: 0.82rem;
+        font-weight: 800;
+        line-height: 1.5rem;
+        text-align: center;
+      }
+      .flow {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.6rem;
+        margin: 1.15rem 0;
+      }
+      .flow div {
+        position: relative;
+        min-height: 92px;
+        padding: 0.8rem;
+        border: 1px solid #c9d9ee;
+        border-radius: 9px;
+        background: #f9fbff;
+      }
+      .flow div:not(:last-child)::after {
+        position: absolute;
+        z-index: 1;
+        top: 40%;
+        right: -0.58rem;
+        color: var(--blue);
+        content: "→";
+        font-size: 1.25rem;
+      }
+      .flow b {
+        display: block;
+        margin-bottom: 0.25rem;
+        color: var(--navy);
+        font-size: 0.92rem;
+      }
+      .flow span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.85rem;
+        line-height: 1.5;
+      }
+
+      table {
+        width: 100%;
+        margin: 0.9rem 0;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      th,
+      td {
+        padding: 0.6rem 0.7rem;
+        border: 1px solid var(--line);
+        text-align: left;
+        vertical-align: top;
+      }
+      th {
+        color: var(--navy);
+        background: #eef5ff;
+        white-space: nowrap;
+      }
+      .checklist {
+        list-style: none;
+        padding-left: 0;
+      }
+      .checklist li {
+        position: relative;
+        padding-left: 1.7rem;
+      }
+      .checklist li::before {
+        position: absolute;
+        left: 0;
+        color: var(--teal);
+        content: "✓";
+        font-weight: 800;
+      }
+      .faq dt {
+        margin-top: 1.1rem;
+        color: var(--navy);
+        font-weight: 700;
+      }
+      .faq dd {
+        margin: 0.3rem 0 0;
+      }
+      footer {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 2rem 2.5rem;
+        color: var(--muted);
+        font-size: 0.84rem;
+      }
+
+      @media screen and (max-width: 860px) {
+        .hero-inner {
+          padding: 3rem 1.15rem 2.6rem;
+        }
+        .layout {
+          display: block;
+          padding: 1rem;
+        }
+        .toc {
+          position: static;
+          margin-bottom: 1rem;
+        }
+        .toc a {
+          display: inline-block;
+        }
+        .toc a.sub {
+          display: none;
+        }
+        section.chapter {
+          padding: 1.2rem;
+        }
+        figure.narrow img,
+        figure.medium img,
+        figure.small img {
+          max-width: 100%;
+        }
+      }
+      @media screen and (max-width: 560px) {
+        .flow {
+          grid-template-columns: 1fr;
+        }
+        .flow div::after {
+          display: none;
+        }
+        th,
+        td {
+          padding: 0.5rem;
+        }
+        /* 狭い画面では表の見出しとボタン名の折り返しを許し、表をページ幅に収める。 */
+        th,
+        .ui {
+          white-space: normal;
+        }
+        table {
+          overflow-wrap: anywhere;
+        }
+      }
+      @page {
+        size: A4;
+        margin: 12mm 11mm 15mm;
+      }
+      @media print {
+        /* 画面と同じ見た目（地の色・カード・帯）を紙面に残す */
+        * {
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
+        :root {
+          font-size: 10pt;
+        }
+        html,
+        body {
+          background: white;
+        }
+        .toc,
+        section.chapter {
+          border-color: #cfd8e6;
+        }
+        body {
+          line-height: 1.65;
+        }
+        .hero {
+          border-radius: var(--radius);
+          break-after: avoid;
+        }
+        .hero-inner {
+          padding: 3rem 2rem 2.6rem;
+        }
+        .layout {
+          display: block;
+          max-width: none;
+          padding: 0;
+        }
+        .toc {
+          position: static;
+          margin: 1.1rem 0 0;
+          padding: 1.2rem 1.6rem;
+          break-after: page;
+          columns: 2;
+          column-gap: 2rem;
+        }
+        .toc strong {
+          column-span: all;
+          margin-bottom: 0.7rem;
+        }
+        .toc a {
+          padding: 0.14rem 0.35rem;
+          break-inside: avoid;
+          color: var(--ink);
+          font-size: 0.98rem;
+        }
+        .toc a.sub {
+          padding-left: 1.4rem;
+          font-size: 0.9rem;
+          color: var(--muted);
+        }
+        section.chapter {
+          margin: 0;
+          padding: 1.5rem 1.6rem;
+          box-shadow: none;
+          break-before: page;
+          -webkit-box-decoration-break: clone;
+          box-decoration-break: clone;
+        }
+        h2,
+        h3,
+        h4,
+        .faq dt {
+          break-after: avoid;
+        }
+        .faq dd {
+          break-inside: avoid;
+        }
+        figure,
+        table,
+        .callout,
+        .flow {
+          break-inside: avoid;
+        }
+        figure img {
+          box-shadow: none;
+          max-height: 150mm;
+          width: auto;
+        }
+        figure.tall img {
+          max-height: 205mm;
+        }
+        figure.medium img {
+          max-width: 78%;
+        }
+        figure.narrow img {
+          max-width: 58%;
+        }
+        figure.small img {
+          max-width: 40%;
+        }
+        footer {
+          padding: 1rem 0 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <p class="eyebrow">MUV-LUV GIRLS' GARDEN</p>
+        <h1>戦闘シミュレーター<br />利用マニュアル</h1>
+        <p class="lead">
+          編成と育成条件を設定し、通常戦闘・戦術演習・総力戦の結果を検証するためのガイドです。実際の画面を使って、設定から結果の読み方までを説明します。
+        </p>
+        <span class="version">第2版 — 2026年12月</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="toc" aria-label="目次">
+        <strong>CONTENTS</strong>
+        <a href="#about">1. はじめに</a>
+        <a href="#formation">2. 編成を作る</a>
+        <a class="sub" href="#formation-units">2.1 ユニットを配置する</a>
+        <a class="sub" href="#formation-aptitude">2.2 配置の適性</a>
+        <a class="sub" href="#formation-memory">2.3 メモリーを設定する</a>
+        <a class="sub" href="#formation-preview">2.4 開始時ステータスを確かめる</a>
+        <a class="sub" href="#formation-errors">2.5 入力エラーと警告</a>
+        <a href="#enhancement">3. 育成条件を反映する</a>
+        <a class="sub" href="#enhancement-academy">3.1 学園レベルとレベルリンク</a>
+        <a class="sub" href="#enhancement-unit">3.2 ユニットごとの強化</a>
+        <a class="sub" href="#enhancement-rules">3.3 前提と保存のされ方</a>
+        <a href="#saved">4. 編成の保存・呼び出しとクリア</a>
+        <a href="#exercise">5. 戦術演習</a>
+        <a class="sub" href="#exercise-enemy">5.1 敵を配置する</a>
+        <a class="sub" href="#exercise-single">5.2 単一実行</a>
+        <a class="sub" href="#exercise-stats">5.3 統計実行</a>
+        <a href="#battle">6. 通常戦闘</a>
+        <a href="#total-war">7. 総力戦</a>
+        <a href="#trace">8. 行動トレース</a>
+        <a class="sub" href="#trace-controls">8.1 再生の操作</a>
+        <a class="sub" href="#trace-board">8.2 盤面と処理の一覧</a>
+        <a class="sub" href="#trace-detail">8.3 ユニットの詳細</a>
+        <a class="sub" href="#trace-focus">8.4 注目（効果・スキル）</a>
+        <a href="#troubleshooting">9. 困ったとき</a>
+        <a href="#glossary">10. 用語・利用上の制約</a>
+      </nav>
+
+      <main>
+        <!-- 1 -->
+        <section class="chapter" id="about">
+          <h2>1. はじめに</h2>
+          <p>
+            このアプリは、ユニット・メモリー・配置・育成条件を指定して戦闘結果を確認する分析ツールです。ゲームを遊ぶ画面ではなく、<strong>編成の比較、効果の検証、スコアの傾向確認</strong>に使います。
+          </p>
+
+          <h3>できること</h3>
+          <ul class="checklist">
+            <li>通常戦闘で、味方と敵の編成を戦わせて比較する</li>
+            <li>戦術演習で、スコアとブレイクの発生を1回ずつ、または数百〜数千回の統計で調べる</li>
+            <li>総力戦で、最大3編成どうしの勝ち抜き戦を試す</li>
+            <li>学園レベル、ユニットのレベル・ランク・モジュール補正・ギアを条件へ反映する</li>
+            <li>行動トレースで、誰がいつ何をしたか、効果がいつ付いて消えたかを1行動ずつ追う</li>
+            <li>よく使う編成に名前を付けて保存し、どのモードからでも呼び出す</li>
+          </ul>
+
+          <h3>3つのモード</h3>
+          <p>
+            画面上部のタブでモードを切り替えます。初めて開いたときは<span class="ui">戦術演習</span
+            >が選ばれています。
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>モード</th>
+                <th>編成</th>
+                <th>ターン</th>
+                <th>主な用途</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><b>通常戦闘</b></td>
+                <td>味方・敵とも1〜5体、メモリー各6枚まで</td>
+                <td>1〜99で指定</td>
+                <td>編成どうしの勝敗と、ユニットごとの活躍の比較</td>
+              </tr>
+              <tr>
+                <td><b>戦術演習</b></td>
+                <td>味方1〜5体・メモリー6枚まで、敵は演習用ユニット1体</td>
+                <td>5ターン固定</td>
+                <td>スコアとブレイクの検証。統計実行で期待値と安定性を比べる</td>
+              </tr>
+              <tr>
+                <td><b>総力戦</b></td>
+                <td>各陣営に最大3編成（各1〜5体）</td>
+                <td>15ターン固定</td>
+                <td>勝ち抜き戦で編成の組み合わせを比べる</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3>画面の見取り図</h3>
+          <p>
+            どのモードも、上から「条件を設定する」→「実行する」→「結果を読む」の順に1ページで完結します。下の図は戦術演習の設定画面です。
+          </p>
+          <figure class="tall">
+            <img
+              loading="lazy"
+              src="images/02-overview.png"
+              alt="戦術演習の設定画面の全体。番号1〜7の印が付いている"
+            />
+            <figcaption><b>図1-1</b> 設定画面の構成（戦術演習）</figcaption>
+          </figure>
+          <ul class="legend">
+            <li>
+              <span class="num">1</span><b>モードのタブ</b> —
+              通常戦闘・戦術演習・総力戦を切り替えます。モードごとに編成は別々に記憶されます。
+            </li>
+            <li>
+              <span class="num">2</span><b>味方の編成</b> — 前衛3枠・後衛3枠にユニットを置きます（<a
+                href="#formation-units"
+                >2.1</a
+              >）。
+            </li>
+            <li>
+              <span class="num">3</span><b>味方のメモリー</b> — 6枠までメモリーを設定します（<a
+                href="#formation-memory"
+                >2.3</a
+              >）。
+            </li>
+            <li>
+              <span class="num">4</span><b>強化（学園レベル）</b> — 育成条件を反映します（<a
+                href="#enhancement"
+                >3章</a
+              >）。
+            </li>
+            <li>
+              <span class="num">5</span><b>敵の編成</b> —
+              戦術演習では敵1体、通常戦闘・総力戦では味方と同じ形で設定します。
+            </li>
+            <li>
+              <span class="num">6</span><b>実行条件</b> —
+              通常戦闘はターン上限とログレベル、戦術演習は単一実行／統計実行を選びます。
+            </li>
+            <li>
+              <span class="num">7</span><b>実行ボタン</b> — 押すと結果が設定画面の下に表示されます。
+            </li>
+          </ul>
+
+          <div class="flow">
+            <div>
+              <b>1. 条件を設定する</b
+              ><span>ユニット・メモリー・育成条件・実行条件を決めます。</span>
+            </div>
+            <div>
+              <b>2. 実行する</b><span>実行ボタンを押します。実行中はキャンセルできます。</span>
+            </div>
+            <div>
+              <b>3. 結果を読む</b><span>サマリで全体を見て、行動トレースで理由を追います。</span>
+            </div>
+          </div>
+
+          <div class="callout">
+            <p>
+              <span class="tag">画像について</span
+              >キャラクター画像は表示されません。ユニットとメモリーは、枠の中に二つ名と名前で表示されます。
+            </p>
+          </div>
+        </section>
+
+        <!-- 2 -->
+        <section class="chapter" id="formation">
+          <h2>2. 編成を作る</h2>
+          <p>この章の操作は3つのモードで共通です。</p>
+
+          <h3 id="formation-units">2.1 ユニットを配置する</h3>
+          <ol class="steps">
+            <li>
+              空いている枠（<span class="ui">＋ UNIT 01</span>
+              など）を押すと、ユニットの選択画面が開きます。
+            </li>
+            <li>名前・二つ名・定義IDの一部を入力するか、属性と役割で絞り込みます。</li>
+            <li>使いたいユニットの<span class="ui">選択</span>を押すと、枠に配置されます。</li>
+          </ol>
+          <figure class="medium">
+            <img
+              loading="lazy"
+              src="images/03-unit-dialog.png"
+              alt="ユニットを選択するダイアログ。検索欄に「穹」と入力し、5体に絞り込まれている"
+            />
+            <figcaption>
+              <b>図2-1</b> ユニットの選択。検索欄に「穹」と入力して絞り込んだところ
+            </figcaption>
+          </figure>
+          <p>
+            候補には、属性・役割・前衛／後衛の適性（<code>FRONT</code>・<code>BACK</code>・<code>FRONT/BACK</code>）が表示されます。
+          </p>
+          <figure class="narrow">
+            <img
+              loading="lazy"
+              src="images/04-ally-formation.png"
+              alt="味方の前衛3体・後衛2体とメモリー6枚を設定した編成"
+            />
+            <figcaption>
+              <b>図2-2</b> 配置済みの味方編成。各ユニットの下に<span class="ui">強化</span>と<span
+                class="ui"
+                >移動</span
+              >が並ぶ
+            </figcaption>
+          </figure>
+          <h4>配置を変える</h4>
+          <ul>
+            <li><b>別のユニットに替える</b>：配置済みの枠を押すと選択画面が開き、選び直せます。</li>
+            <li>
+              <b>移動・入れ替え</b
+              >：枠をドラッグして同じ陣営の別の枠へ落とします。移動先が空なら移動、ユニットがいれば入れ替えになります。
+            </li>
+            <li>
+              <b>キーボードで移動する</b>：<span class="ui">移動</span
+              >を押してから移動先の枠を選びます。<kbd>Esc</kbd> か、もう一度<span class="ui"
+                >移動</span
+              >を押すと中止します。
+            </li>
+          </ul>
+          <p>移動しても、そのユニットのレベルやギアはユニットについていきます。</p>
+
+          <h3 id="formation-aptitude">2.2 配置の適性</h3>
+          <p>
+            ユニットには前衛・後衛の適性があります。適性のない列にも置けますが、枠に<span class="ui"
+              >適性外</span
+            >と表示され、サーバーが適性補正を適用します。
+          </p>
+          <figure class="narrow">
+            <img
+              loading="lazy"
+              src="images/06-aptitude-warning.png"
+              alt="前衛専用のユニットを後衛に置き、枠に「適性外」の表示が出ている"
+            />
+            <figcaption><b>図2-3</b> 前衛専用のユニットを後衛に置いた場合</figcaption>
+          </figure>
+
+          <h3 id="formation-memory">2.3 メモリーを設定する</h3>
+          <p>
+            各陣営にメモリーを6枚まで設定できます。空いているメモリー枠を押し、一覧から選びます。通常戦闘と戦術演習では同じメモリーを複数枚設定できます。総力戦では、1つの編成に同じメモリーを2枚以上は入れられません。
+          </p>
+          <figure class="medium">
+            <img
+              loading="lazy"
+              src="images/05-memory-dialog.png"
+              alt="メモリーを選択するダイアログ"
+            />
+            <figcaption><b>図2-4</b> メモリーの選択</figcaption>
+          </figure>
+
+          <h3 id="formation-preview">2.4 開始時ステータスを確かめる</h3>
+          <p>
+            配置済みの枠にマウスを合わせるか、キーボードでフォーカスすると、<b>開始時ステータス</b>（最大HP・攻撃力・防御力・行動速度・会心率・会心ダメージ・有利属性）が表示されます。メモリーの編成ボーナス、配置の適性補正、育成条件をすべて含んだ戦闘開始時の値です。
+          </p>
+          <figure class="small">
+            <img
+              loading="lazy"
+              src="images/07-stat-preview.png"
+              alt="ユニットの枠に開始時ステータスの一覧が表示されている"
+            />
+            <figcaption><b>図2-5</b> 開始時ステータスのプレビュー</figcaption>
+          </figure>
+          <p>
+            設定画面上部の<span class="ui">補正前のステータスを表示</span
+            >にチェックを入れると、プレビューが編成ボーナス・配置の適性補正を<b>含まない</b>値に切り替わります。補正でどれだけ変わったかを比べるときに使います。
+          </p>
+
+          <h3 id="formation-errors">2.5 入力エラーと警告</h3>
+          <p>
+            条件が揃っていないと、実行ボタンの上に<b>入力エラー</b>が表示され、実行できません。<b>警告</b>は実行を止めませんが、結果に影響する点を知らせます。
+          </p>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/08-validation.png"
+              alt="入力エラー「敵ユニットを1〜5体設定してください。」と警告「適性外の配置です。」"
+            />
+            <figcaption><b>図2-6</b> 入力エラー（赤）と警告（黄）</figcaption>
+          </figure>
+        </section>
+
+        <!-- 3 -->
+        <section class="chapter" id="enhancement">
+          <h2>3. 育成条件を反映する</h2>
+          <p>
+            陣営ごとの<span class="ui">強化を有効にする</span
+            >にチェックを入れると、学園レベルとユニットごとの強化が戦闘条件に入ります。チェックを外している間は、入力した値は使われません（消えずに残ります）。
+          </p>
+
+          <h3 id="enhancement-academy">3.1 学園レベルとレベルリンク</h3>
+          <figure class="narrow">
+            <img
+              loading="lazy"
+              src="images/09-enhancement-panel.png"
+              alt="強化パネル。レベルリンク400、物理・EN・敏捷と属性ごとの学園レベル"
+            />
+            <figcaption><b>図3-1</b> 強化パネル（学園レベルとレベルリンク）</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <b>学園レベル</b
+              >：ユニットタイプ3種（物理・EN・敏捷）と属性6種（アグレッシブ・シャイ・キュート・スマート・コミカル・クレバー）を入力します。
+            </li>
+            <li>
+              <b>レベルリンク</b>：チェックを入れると、配置中のユニット全員のレベルが<span
+                class="ui"
+                >リンクレベル</span
+              >の値になります。
+            </li>
+            <li>
+              特定のユニットだけ別のレベルにしたいときは、そのユニットの強化画面で<span class="ui"
+                >レベルリンクから外す</span
+              >にチェックを入れます。
+            </li>
+          </ul>
+
+          <h3 id="enhancement-unit">3.2 ユニットごとの強化</h3>
+          <p>
+            強化を有効にした陣営では、配置済みのユニットの<span class="ui">強化</span
+            >ボタンが押せるようになります。押すと、そのユニットの強化画面が開きます。
+          </p>
+          <figure class="medium tall">
+            <img
+              loading="lazy"
+              src="images/10-unit-enhancement-dialog.png"
+              alt="ユニットの強化画面。現在レベル、ランク、モジュール補正の上書き、ギア"
+            />
+            <figcaption><b>図3-2</b> ユニットの強化画面</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th>項目</th>
+                <th>内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>現在レベル</td>
+                <td>
+                  そのユニットのレベル。レベルリンク中はリンクレベルが使われ、ここでは変えられません。
+                </td>
+              </tr>
+              <tr>
+                <td>ランク</td>
+                <td>
+                  LR〜LR+5。ランクによる上昇量のデータを持たないユニットはLR+5のみ指定できます（ほかを選ぶとエラーになります）。
+                </td>
+              </tr>
+              <tr>
+                <td>モジュール補正の上書き</td>
+                <td>
+                  HP・攻撃力・防御力の固定加算と割合（%）。<b>空欄なら既定値</b>（固定
+                  +4288／+3216／+1790、割合
+                  10%）が使われます。既定と違う育成状態を試すときだけ入力します。
+                </td>
+              </tr>
+              <tr>
+                <td>ギア（9枠）</td>
+                <td>
+                  枠ごとに対象ステータス・種別（ギアII／ギアIII）・ランク（D〜S）を選びます。選択肢には上昇量が併記されます。同じステータスのギアは3枚までです。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            「%」は基本値に対する割合の補正、「%pt」は値そのものへの加算です。値を変えたら、<a
+              href="#formation-preview"
+              >開始時ステータスのプレビュー</a
+            >で反映を確かめられます。
+          </p>
+
+          <h3 id="enhancement-rules">3.3 前提と保存のされ方</h3>
+          <div class="callout">
+            <p>
+              <span class="tag teal">前提条件</span
+              >好感度とタイプ装備は、どちらも<strong>最大値</strong>として計算されます。画面から変えることはできません。
+            </p>
+          </div>
+          <ul>
+            <li>
+              <b>味方の育成データ</b
+              >（学園レベル・レベルリンク・ユニットごとの強化）はブラウザに記憶され、3つのモードで共通です。ユニットごとの強化は<b>ユニットの種類ごと</b>に1つだけ持ちます。どのモードで編集しても、同じユニットを置いた全モード・全編成に反映されます。
+            </li>
+            <li>
+              <b>敵の強化</b
+              >は通常戦闘と総力戦で設定できます。敵の育成データはブラウザに記憶されません。総力戦の敵の学園レベルは全編成で共通です。
+            </li>
+            <li>戦術演習の敵には強化を設定できません（演習用のステータスで固定されています）。</li>
+          </ul>
+        </section>
+
+        <!-- 4 -->
+        <section class="chapter" id="saved">
+          <h2>4. 編成の保存・呼び出しとクリア</h2>
+          <p>
+            各陣営の編成の右上にある<span class="ui">保存／呼び出し</span
+            >から、いまの編成に名前を付けて保存し、あとで呼び出せます。
+          </p>
+          <figure class="medium">
+            <img
+              loading="lazy"
+              src="images/11-saved-formations.png"
+              alt="味方の編成を保存・呼び出すダイアログ。「穹パーティ（演習用）」が保存されている"
+            />
+            <figcaption><b>図4-1</b> 保存した編成の一覧</figcaption>
+          </figure>
+          <ol class="steps">
+            <li>
+              <b>保存する</b>：上の欄に名前（40文字まで）を入れて<span class="ui">保存</span
+              >を押します。保存できるのは50件までです。
+            </li>
+            <li>
+              <b>呼び出す</b>：一覧の<span class="ui">呼び出し</span
+              >を押すと、開いた陣営の編成が保存した内容に置き換わります。
+            </li>
+            <li>
+              <b>整理する</b>：<span class="ui">上書き</span>でいまの編成に差し替え、<span
+                class="ui"
+                >名前を変更</span
+              >・<span class="ui">削除</span>で一覧を整えます。
+            </li>
+          </ol>
+          <ul>
+            <li>
+              保存されるのは<b>ユニットの配置とメモリー</b>です。レベルやギアは保存した編成に含まれず、呼び出したユニットにはそのユニットの味方の育成データが使われます。強化のON／OFFも呼び出しでは変わりません。
+            </li>
+            <li>
+              保存した編成は陣営を問わず使えます。味方で保存した編成を、通常戦闘や総力戦の敵側に呼び出すこともできます（戦術演習の敵は対象外）。
+            </li>
+            <li>
+              保存後にデータが更新され、ユニットやメモリーが見つからなくなった場合は、その分を除いて呼び出し、件数を通知します。
+            </li>
+          </ul>
+
+          <h3>クリア操作の違い</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>操作</th>
+                <th>消えるもの</th>
+                <th>残るもの</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="ui">編成をクリア</span></td>
+                <td>表示中のモードの配置・メモリー・実行条件</td>
+                <td>味方の育成データ、ほかのモードの編成、保存した編成</td>
+              </tr>
+              <tr>
+                <td><span class="ui">保存した育成データをクリア</span></td>
+                <td>味方の学園レベル・レベルリンク・ユニットごとの強化</td>
+                <td>配置・メモリー・敵側の入力・実行条件・保存した編成</td>
+              </tr>
+              <tr>
+                <td>保存した編成の<span class="ui">削除</span></td>
+                <td>その1件</td>
+                <td>画面上の編成そのもの</td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            入力内容はこのブラウザに自動で保存され、ページを開き直しても残ります。別のブラウザや端末には引き継がれません。
+          </p>
+        </section>
+
+        <!-- 5 -->
+        <section class="chapter" id="exercise">
+          <h2>5. 戦術演習</h2>
+          <p>
+            戦術演習は、5ターンで敵1体にどれだけスコアを出せるかを調べるモードです。1回の流れを詳しく見る<b>単一実行</b>と、同じ条件を何百回も繰り返して傾向を見る<b>統計実行</b>があります。
+          </p>
+
+          <h3 id="exercise-enemy">5.1 敵を配置する</h3>
+          <p>
+            敵側の6枠のうち、置きたい位置の枠を押して演習用ユニットを選びます。候補には開催状況が<span
+              class="ui"
+              >開催中</span
+            >／<span class="ui">開催終了</span
+            >で表示され、開催中のユニットが先頭に並びます。開催終了のユニットも選べます。
+          </p>
+          <figure class="medium">
+            <img
+              loading="lazy"
+              src="images/13-exercise-enemy-dialog.png"
+              alt="戦術演習の敵の選択。各ユニットに開催中または開催終了の表示"
+            />
+            <figcaption><b>図5-1</b> 演習の敵の選択</figcaption>
+          </figure>
+          <ul>
+            <li>敵は1体だけです。別の枠でユニットを選ぶと、2体目にはならず、その枠へ移ります。</li>
+            <li>敵のメモリーと強化は設定できません。ターン上限は5ターン固定です。</li>
+          </ul>
+          <div class="callout warning">
+            <p>
+              <span class="tag gold">比較のコツ</span
+              >敵をどの列・どの位置に置くかで結果が変わります。編成を比べるときは敵の位置も揃えてください。
+            </p>
+          </div>
+
+          <h3 id="exercise-single">5.2 単一実行</h3>
+          <p>
+            <span class="ui">実行モード</span>を「単一実行（ログ確認）」にして<span class="ui"
+              >戦術演習を開始</span
+            >を押します。単一実行は常に詳細ログで実行されるため、結果の下に<a href="#trace"
+              >行動トレース</a
+            >が表示されます。
+          </p>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/14b-exercise-feedback.png"
+              alt="戦術演習が完了しました。スコアとブレイク回数、Battle IDとRequest ID"
+            />
+            <figcaption>
+              <b>図5-2</b> 実行直後の通知。Battle ID・Catalog revision・Request IDも表示される
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/14-exercise-summary.png"
+              alt="演習サマリ。総スコア、ブレイク回数、終了理由、ブレイク履歴、ユニット別の表"
+            />
+            <figcaption><b>図5-3</b> 演習サマリ</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th>表示</th>
+                <th>意味</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>TOTAL SCORE</td>
+                <td>その1回で得たスコアです。</td>
+              </tr>
+              <tr>
+                <td>BREAK COUNT／ブレイク履歴</td>
+                <td>ブレイクの回数と、それぞれの発生ターン・累計スコア・発生源のユニットです。</td>
+              </tr>
+              <tr>
+                <td>COMPLETION REASON</td>
+                <td>ターン上限到達か、味方全滅かを示します。</td>
+              </tr>
+              <tr>
+                <td>ユニット別の表</td>
+                <td>
+                  与ダメージ（DAMAGE）、被ダメージ（DEFENSE）、回復（HEAL）、最終状態（STATUS）です。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h3 id="exercise-stats">5.3 統計実行</h3>
+          <p>同じ条件を繰り返し実行し、スコアの平均・ばらつき・日次ベストを集計します。</p>
+          <ol class="steps">
+            <li><span class="ui">実行モード</span>を「統計実行（大量実行）」に切り替えます。</li>
+            <li>
+              <span class="ui">実行回数</span
+              >（1〜2,000回）を入れます。同じ結果を再現したいときは<span class="ui">シード</span
+              >も入れます（空欄なら自動で決まります）。
+            </li>
+            <li><span class="ui">戦術演習を開始</span>を押します。</li>
+          </ol>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/15-stats-params.png"
+              alt="統計実行の設定。実行回数300、シード20261219"
+            />
+            <figcaption><b>図5-4</b> 統計実行の設定</figcaption>
+          </figure>
+          <p>
+            実行中は進捗が「完了した試行数 /
+            要求した試行数」で表示されます。統計実行は内部で何回かに分けて送信され、1回あたりの量は実際の処理時間から自動で調整されます。時間内に終わらなかった試行は自動で送り直されます。
+          </p>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/15b-stats-progress.png"
+              alt="統計実行の進捗。10 / 300 試行、中断して結果を見るボタン"
+            />
+            <figcaption><b>図5-5</b> 実行中の進捗</figcaption>
+          </figure>
+          <p>
+            途中でやめるときは<span class="ui">中断して結果を見る</span>（または実行ボタン横の<span
+              class="ui"
+              >キャンセル</span
+            >）を押します。そこまでに終わった試行だけで集計し、結果を表示します。
+          </p>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/15c-stats-completed.png"
+              alt="統計実行が完了しました。300試行を集計しました（要求300試行）seed: 20261219"
+            />
+            <figcaption>
+              <b>図5-6</b> 完了の通知。集計した試行数・要求した試行数・seedが並ぶ
+            </figcaption>
+          </figure>
+          <div class="callout warning">
+            <p>
+              <span class="tag gold">要求数と完了数</span
+              >中断した場合や時間切れが残った場合は、集計に入った試行数が要求数より少なくなります。比較するときは両方の数を確認してください。
+            </p>
+          </div>
+
+          <h4>演習統計サマリの読み方</h4>
+          <figure class="tall">
+            <img
+              loading="lazy"
+              src="images/16-stats-summary.png"
+              alt="演習統計サマリ。スコア統計、日次ベスト指標、スコア分布、完走内訳、ブレイク回数分布"
+            />
+            <figcaption><b>図5-7</b> 演習統計サマリ</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th>区分</th>
+                <th>内容</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>スコア統計</td>
+                <td>
+                  完了した試行数、平均（95%信頼区間つき）、中央値、標準偏差、最小／最大、P05／P95。
+                </td>
+              </tr>
+              <tr>
+                <td>日次ベスト指標</td>
+                <td>
+                  1日5回挑戦したときの最高スコアの見込みです。E[best of
+                  5]（期待日次ベスト）、日次ベスト中央値、75%／90%保証ライン（その割合の日で超えるスコア）、有効サンプル数。
+                </td>
+              </tr>
+              <tr>
+                <td>スコア分布</td>
+                <td>
+                  1回ごとのスコアの分布（青い棒）と、日次ベストの分布（黄色の線）を重ねたグラフです。<span
+                    class="ui"
+                    >スコア分布を数値で見る</span
+                  >で表にもできます。
+                </td>
+              </tr>
+              <tr>
+                <td>完走内訳・ブレイク回数分布</td>
+                <td>終了理由の割合と、ブレイク回数ごとの試行数です。</td>
+              </tr>
+              <tr>
+                <td>SEED／CHUNK SIZE</td>
+                <td>再現に必要なシードと、1回の送信あたりの試行数です。</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="callout">
+            <p>
+              <span class="tag teal">読み方</span
+              >スコアアタックは1日数回のうちの最高値で決まるため、平均だけでなく<b>日次ベスト</b>と<b>保証ライン</b>を見てください。上振れで勝つ編成か、安定して出せる編成かを判断しやすくなります。
+            </p>
+          </div>
+
+          <h4>キャラ別統計</h4>
+          <figure class="tall">
+            <img
+              loading="lazy"
+              src="images/17-unit-stats.png"
+              alt="キャラ別統計。ユニットごとの与ダメージとブレイク回数の分布"
+            />
+            <figcaption><b>図5-8</b> キャラ別統計</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <b>ベストスコア比較</b
+              >：上位10／25／50回を選ぶと、その上位の試行だけの平均を全体の平均と並べます。
+            </li>
+            <li>
+              <b>分布バー</b
+              >：箱がP25〜P75、白線が中央値、横線が最小〜最大、◆が上位の試行の平均です。◆が箱の右にはみ出すユニットほど、上振れがベストスコアを作っています。
+            </li>
+            <li>
+              <b>書き出し</b>：<span class="ui">全run生データをCSVでダウンロード</span
+              >で試行ごとのデータを、<span class="ui">統計サマリをJSONでコピー</span
+              >で集計結果を持ち出せます。
+            </li>
+          </ul>
+          <p>
+            結果を出した後に編成を変えると「この結果は変更前の条件です。」と表示されます。表示中の結果は、変更前の条件のものです。
+          </p>
+        </section>
+
+        <!-- 6 -->
+        <section class="chapter" id="battle">
+          <h2>6. 通常戦闘</h2>
+          <p>
+            上部のタブで<span class="ui">通常戦闘</span
+            >を選びます。味方と敵の両方にユニットを1〜5体置き、必要ならメモリーと強化を設定します。
+          </p>
+          <h3>実行条件</h3>
+          <figure class="narrow">
+            <img
+              loading="lazy"
+              src="images/18-normal-params.png"
+              alt="ターン上限15、ログレベルDETAILED、戦闘を開始ボタン"
+            />
+            <figcaption><b>図6-1</b> 通常戦闘の実行条件</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th>項目</th>
+                <th>設定</th>
+                <th>使いどころ</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>ターン上限</td>
+                <td>1〜99</td>
+                <td>戦闘を何ターンまで進めるかを指定します。</td>
+              </tr>
+              <tr>
+                <td>ログレベル SUMMARY</td>
+                <td>集計結果のみ（既定）</td>
+                <td>
+                  勝敗とユニット別の数値だけを手早く比べるときに使います。<b
+                    >行動トレースは表示されません。</b
+                  >
+                </td>
+              </tr>
+              <tr>
+                <td>ログレベル DETAILED</td>
+                <td>全イベントを含む詳細結果</td>
+                <td>
+                  行動トレースで効果の発動順や原因を追うときに使います。応答が大きくなります。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <h3>戦闘サマリ</h3>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/19-battle-summary.png"
+              alt="戦闘サマリ。勝敗、終了理由、終了ターン、Battle ID、ユニット別の表"
+            />
+            <figcaption><b>図6-2</b> 戦闘サマリ</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th>知りたいこと</th>
+                <th>見る場所</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>どちらが勝ったか・なぜ終わったか</td>
+                <td>
+                  OUTCOME（勝敗）、COMPLETION REASON（終了理由）、COMPLETED TURN（終了ターン）
+                </td>
+              </tr>
+              <tr>
+                <td>誰が活躍したか</td>
+                <td>
+                  ユニット別の表の
+                  DAMAGE（与ダメージ）、DEFENSE（被ダメージ）、HEAL（回復）、STATUS（最終状態）
+                </td>
+              </tr>
+              <tr>
+                <td>同じ結果を調べ直したい</td>
+                <td>BATTLE ID と CATALOG REVISION</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="callout warning">
+            <p>
+              <span class="tag gold">比較のコツ</span
+              >条件は1つずつ変え、ターン上限とログレベルを揃えて比べてください。戦闘には乱数が含まれるため、同じ条件でも毎回同じ結果になるとは限りません。
+            </p>
+          </div>
+        </section>
+
+        <!-- 7 -->
+        <section class="chapter" id="total-war">
+          <h2>7. 総力戦</h2>
+          <p>
+            総力戦は、各陣営が最大3つの編成を出撃順に並べて戦う勝ち抜き戦です。1つの編成が全滅すると、次の編成が出撃します。
+          </p>
+          <h3>編成を並べる</h3>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/26-total-war-tabs.png"
+              alt="総力戦の編成タブ。味方・敵それぞれに編成1・編成2のタブと「編成を追加」「この編成を削除」"
+            />
+            <figcaption><b>図7-1</b> 編成のタブ</figcaption>
+          </figure>
+          <ul>
+            <li>
+              陣営ごとに<span class="ui">編成1</span>〜<span class="ui">編成3</span
+              >のタブがあります。<span class="ui">編成を追加</span>で編成を増やし、<span class="ui"
+                >この編成を削除</span
+              >で減らします。タブの並びが出撃順です。
+            </li>
+            <li>
+              各編成にユニット1〜5体とメモリー6枚までを設定します。直す必要がある編成のタブには<span
+                class="ui"
+                >要修正</span
+              >が付きます。
+            </li>
+            <li>
+              1つの編成に、同じユニットや同じメモリーは入れられません。別の編成には入れられますが、2回目以降に登場するユニットには<span
+                class="ui"
+                >再登場 −99%</span
+              >が表示され、基礎ステータスに −99% の補正がかかります。
+            </li>
+            <li>
+              ターン上限は15ターン固定です。設定できるのはログレベル（SUMMARY／DETAILED）だけで、統計実行はありません。
+            </li>
+          </ul>
+          <h3>総力戦サマリ</h3>
+          <figure class="tall">
+            <img
+              loading="lazy"
+              src="images/27-total-war-summary.png"
+              alt="総力戦サマリ。勝敗、撃破された編成、戦闘履歴、編成ごとのユニット別の表"
+            />
+            <figcaption><b>図7-2</b> 総力戦サマリ</figcaption>
+          </figure>
+          <ul>
+            <li><b>撃破された編成</b>：各陣営で全滅した編成の数です。</li>
+            <li>
+              <b>BATTLE HISTORY（戦闘履歴）</b
+              >：どの編成どうしが何ターンに戦い、どちらが撃破されたかを順に示します。
+            </li>
+            <li>
+              <b>ユニット別の表</b>：編成ごとにまとめて表示します。出撃しなかったユニットは<span
+                class="ui"
+                >未出撃</span
+              >になります。
+            </li>
+            <li>15ターン経過、または最後の編成どうしが同時に全滅した場合は<b>引き分け</b>です。</li>
+          </ul>
+        </section>
+
+        <!-- 8 -->
+        <section class="chapter" id="trace">
+          <h2>8. 行動トレース</h2>
+          <p>
+            行動トレースは、戦闘を1行動ずつ再生して「誰が・いつ・何をしたか」「効果がいつ付き、いつ消えたか」を追う画面です。戦術演習の単一実行と、ログレベル
+            DETAILED で実行した通常戦闘・総力戦の結果の下に表示されます。
+          </p>
+
+          <h3 id="trace-controls">8.1 再生の操作</h3>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/20-trace-controls.png"
+              alt="行動トレースの操作部。再生ボタン、進む単位、N、追跡、速度、現在位置、タイムライン"
+            />
+            <figcaption><b>図8-1</b> 再生の操作とタイムライン</figcaption>
+          </figure>
+          <table>
+            <thead>
+              <tr>
+                <th>操作</th>
+                <th>内容</th>
+                <th>キー</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>先頭へ／末尾へ</td>
+                <td>戦闘の最初・最後へ移ります。</td>
+                <td><kbd>Home</kbd>／<kbd>End</kbd></td>
+              </tr>
+              <tr>
+                <td>1単位戻る／進む</td>
+                <td>1つ前・次へ移ります。</td>
+                <td><kbd>←</kbd>／<kbd>→</kbd></td>
+              </tr>
+              <tr>
+                <td>N単位戻る／進む</td>
+                <td>N個まとめて移ります（Nは3・5・10・20から選択）。</td>
+                <td><kbd>Shift</kbd>+<kbd>←</kbd>／<kbd>→</kbd></td>
+              </tr>
+              <tr>
+                <td>再生／停止</td>
+                <td>自動で進めます。<span class="ui">速度</span>で0.5×・1×・2×を選べます。</td>
+                <td><kbd>Space</kbd></td>
+              </tr>
+              <tr>
+                <td>進む単位</td>
+                <td>
+                  <b>処理</b
+                  >（イベント1つずつ）、<b>行動</b>（ユニット1行動ずつ）、<b>ターン</b>から選びます。
+                </td>
+                <td></td>
+              </tr>
+              <tr>
+                <td>追跡</td>
+                <td>すべての行動／味方の行動のみ／敵の行動のみ。進む先を絞ります。</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+          <p>
+            右端には現在位置（ターン・行動の番号・イベント番号）が表示されます。その下のタイムラインには行動が1つずつ並び、押すとその時点へ移ります。撃破が起きた行動には<span
+              class="ui"
+              >KO</span
+            >が付きます。
+          </p>
+
+          <h3 id="trace-board">8.2 盤面と処理の一覧</h3>
+          <figure class="tall">
+            <img
+              loading="lazy"
+              src="images/21-trace-main.png"
+              alt="行動トレースの本体。左に盤面と行動順、右に注目と処理の一覧、この行動での変化"
+            />
+            <figcaption>
+              <b>図8-2</b> 盤面（左）と、注目・処理の一覧・この行動での変化（右）
+            </figcaption>
+          </figure>
+          <ul>
+            <li>
+              <b>盤面</b
+              >：上が敵、下が味方です。各カードにHP、AP・PP・EXゲージ、付いている効果が表示されます。行動中のユニットには<span
+                class="ui"
+                >行動中</span
+              >、その対象には<span class="ui">対象</span
+              >が付き、矢印で結ばれます。カード右上の「順N」はそのターンの行動順です。撃破されたユニットは<span
+                class="ui"
+                >撃破</span
+              >の印とともに薄く表示されます。
+            </li>
+            <li>
+              <b>行動順</b>：盤面の下に、そのターンの行動順が並びます。行動済みには✓が付きます。
+            </li>
+            <li>
+              <b>処理の一覧</b
+              >：表示中の行動で起きたイベント（行動開始、対象選択、ダメージ、効果の付与・失効など）を順に示します。同じ処理に属する細かいイベントは「その他」にまとめられます。
+            </li>
+            <li>
+              <b>この行動での変化</b
+              >：その行動でユニットごとにHP・リソース・効果がどう変わったかの表です。付与された効果は「＋」、消えた効果は取り消し線で示されます。
+            </li>
+          </ul>
+          <figure class="narrow">
+            <img loading="lazy" src="images/23-change-table.png" alt="この行動での変化の表" />
+            <figcaption><b>図8-3</b> この行動での変化</figcaption>
+          </figure>
+
+          <h3 id="trace-detail">8.3 ユニットの詳細</h3>
+          <p>
+            盤面のカードにマウスを合わせるか、キーボードでフォーカスすると、そのユニットの詳細パネルが開きます。カードを押すとパネルが固定され、<span
+              class="ui"
+              >閉じる</span
+            >か <kbd>Esc</kbd> で閉じます。
+          </p>
+          <figure class="medium">
+            <img
+              loading="lazy"
+              src="images/22-unit-detail.png"
+              alt="ユニットの詳細パネル。ステータスの基本・増減・実効と内訳、付いている効果の一覧"
+            />
+            <figcaption><b>図8-4</b> ユニットの詳細パネル</figcaption>
+          </figure>
+          <ul>
+            <li>
+              <b>ステータス</b
+              >：攻撃力・防御力・会心率などを「基本（戦闘開始時）」「増減」「実効（いまの値）」で示し、増減の内訳（どの効果で何が変わったか）も並べます。
+            </li>
+            <li>
+              <b>効果</b
+              >：いま付いているバフ・デバフ・状態異常などの一覧です。付与元と残り期間も表示されます。
+            </li>
+          </ul>
+
+          <h3 id="trace-focus">8.4 注目（効果・スキル）</h3>
+          <p>右上の<b>注目</b>カードでは、特定の効果やスキルに絞って戦闘全体を追えます。</p>
+          <h4>効果に注目する</h4>
+          <p>
+            <span class="ui">効果</span>を選び、<span class="ui">注目する効果</span
+            >から効果を1つ選ぶと、その効果の付与・消費・終了の時点が一覧になり、タイムラインにも印が付きます。行を押すとその時点へ移ります。
+          </p>
+          <figure class="narrow">
+            <img
+              loading="lazy"
+              src="images/24-effect-focus.png"
+              alt="効果の注目。選んだ効果の保持者、付与元、付与の時点"
+            />
+            <figcaption><b>図8-5</b> 効果の注目</figcaption>
+          </figure>
+          <figure>
+            <img
+              loading="lazy"
+              src="images/24b-effect-timeline.png"
+              alt="注目した効果の付与時点に印が付いたタイムライン"
+            />
+            <figcaption><b>図8-6</b> 注目した効果の時点がタイムラインに印で示される</figcaption>
+          </figure>
+          <h4>スキルに注目する</h4>
+          <p>
+            <span class="ui">スキル</span
+            >を選ぶと、全スキルの発動順（PSの割り込みを含む）が一覧になります。ユニットとスキルはそれぞれ複数選んで絞り込めます。<span
+              class="ui"
+              >リセット</span
+            >で全員・全部に戻ります。割り込みで発動したPSは、元の行動の下に字下げして表示されます。
+          </p>
+          <figure class="narrow tall">
+            <img
+              loading="lazy"
+              src="images/25-skill-focus.png"
+              alt="スキルの注目。ユニットとスキルの絞り込みと、スキル発動の一覧"
+            />
+            <figcaption><b>図8-7</b> スキルの注目</figcaption>
+          </figure>
+
+          <h3>JSONのダウンロード</h3>
+          <p>
+            行動トレース右上の<span class="ui">JSONをダウンロード</span
+            >で、サーバーが返した結果データ全体を
+            <code>（Battle ID）.json</code> として保存できます。不具合の報告や詳しい調査に使います。
+          </p>
+        </section>
+
+        <!-- 9 -->
+        <section class="chapter" id="troubleshooting">
+          <h2>9. 困ったとき</h2>
+          <dl class="faq">
+            <dt>「API接続」とアクセスキーの入力欄が表示された</dt>
+            <dd>
+              <p>
+                接続先がアクセスキーを求めています。配布されたキーを入力し、<span class="ui"
+                  >保存して接続</span
+                >を押してください。キーはこのブラウザだけに保存されます。キーを入れ直したいときは、画面右上の<span
+                  class="ui"
+                  >アクセスキーを再設定</span
+                >を押します。
+              </p>
+              <figure>
+                <img
+                  loading="lazy"
+                  src="images/28-access-key.png"
+                  alt="API接続。アクセスキーの入力欄と保存して接続ボタン"
+                />
+                <figcaption><b>図9-1</b> アクセスキーの入力</figcaption>
+              </figure>
+            </dd>
+            <dt>Catalog（ユニット・メモリーの一覧）が読み込めない</dt>
+            <dd>
+              <p>
+                通信環境を確認し、<span class="ui">再読込</span
+                >を押してください。解消しない場合は、表示されたメッセージ、Request
+                ID（表示されていれば）、発生時刻を管理者へ伝えてください。
+              </p>
+              <figure>
+                <img
+                  loading="lazy"
+                  src="images/29-catalog-error.png"
+                  alt="Catalogの読込に失敗し、再読込ボタンが表示されている"
+                />
+                <figcaption><b>図9-2</b> Catalogの読込失敗</figcaption>
+              </figure>
+            </dd>
+            <dt>実行ボタンを押せない</dt>
+            <dd>
+              実行ボタンの上の<a href="#formation-errors">入力エラー</a
+              >を確認してください。通常戦闘と総力戦では味方・敵それぞれに1〜5体が必要です。ターン上限（1〜99）や実行回数（1〜2,000）の値も確認します。総力戦では、エラーのある編成のタブに<span
+                class="ui"
+                >要修正</span
+              >が付きます。
+            </dd>
+            <dt>行動トレースが表示されない</dt>
+            <dd>
+              通常戦闘・総力戦をログレベル SUMMARY
+              で実行すると、行動トレースは表示されません。DETAILED
+              で実行し直してください。統計実行にも行動トレースはありません。
+            </dd>
+            <dt>前回の結果が残っている</dt>
+            <dd>
+              新しい実行が失敗またはキャンセルされた場合でも、比較に使えるよう直前の成功結果は残ります。画面の案内を確認し、必要なら条件を直して実行し直してください。
+            </dd>
+            <dt>「Catalogが更新されたため、この結果は表示できません」と出た</dt>
+            <dd>
+              実行後にユニットやメモリーのデータが更新されました。<span class="ui"
+                >Catalogを再読込</span
+              >を押し、ユニット・メモリーの選択を確認してから実行し直してください。
+            </dd>
+            <dt>統計実行の試行数が要求数に届かない</dt>
+            <dd>
+              中断した場合や、自動の送り直しでも時間内に終わらなかった試行がある場合は、終わった分だけで集計されます。完了の通知に出る「〇試行を集計しました（要求〇試行）」で確認してください。
+            </dd>
+            <dt>保存した内容を消したい</dt>
+            <dd>
+              表示中のモードの編成だけを消すなら<span class="ui">編成をクリア</span
+              >、レベルやギアも含めて初期化するなら<span class="ui">保存した育成データをクリア</span
+              >を使います。名前を付けて保存した編成は、<span class="ui">保存／呼び出し</span
+              >の一覧から削除します（<a href="#saved">4章</a>）。
+            </dd>
+          </dl>
+        </section>
+
+        <!-- 10 -->
+        <section class="chapter" id="glossary">
+          <h2>10. 用語・利用上の制約</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>用語</th>
+                <th>説明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Catalog</td>
+                <td>
+                  ユニット・メモリー・スキルなどの定義データです。画面の候補と結果は、表示されている
+                  CATALOG REVISION（版）を基準にしています。
+                </td>
+              </tr>
+              <tr>
+                <td>メモリー</td>
+                <td>編成に設定する効果要素です。各陣営・各編成に6枚まで設定できます。</td>
+              </tr>
+              <tr>
+                <td>適性外</td>
+                <td>
+                  ユニットを前衛／後衛の適性がない列に置いた状態です。サーバーが適性補正を適用します。
+                </td>
+              </tr>
+              <tr>
+                <td>ブレイク</td>
+                <td>
+                  戦術演習で記録されるスコア上のイベントです。回数・発生ターン・発生源を確認できます。
+                </td>
+              </tr>
+              <tr>
+                <td>日次ベスト</td>
+                <td>1日5回挑戦したときの最高スコアです。統計実行の結果から見込みを計算します。</td>
+              </tr>
+              <tr>
+                <td>再登場 −99%</td>
+                <td>総力戦で、前の編成にも出たユニットが再び出撃するときの補正です。</td>
+              </tr>
+              <tr>
+                <td>SUMMARY／DETAILED</td>
+                <td>
+                  通常戦闘・総力戦のログ量です。前者は比較向け、後者は行動トレースでの原因調査向けです。
+                </td>
+              </tr>
+              <tr>
+                <td>シード（seed）</td>
+                <td>
+                  統計実行の乱数の元になる値です。同じ条件・同じシードなら同じ結果を再現できます。
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <h3>知っておくこと</h3>
+          <ul>
+            <li>
+              シミュレーションには乱数が含まれるため、同じ条件でも結果が変わることがあります（統計実行のシード指定を除く）。
+            </li>
+            <li>
+              入力内容と保存した編成はこのブラウザ内にだけ保存されます。サーバーへの保存、端末間の同期、編成を共有するURL、戦闘結果の保存はありません。結果を残したいときはJSONやCSVを書き出してください。
+            </li>
+            <li>キャラクター画像は表示されません。ユニットとメモリーは名前で表示されます。</li>
+            <li>このマニュアルは利用者向けです。API仕様やCatalogの編集は扱いません。</li>
+          </ul>
+        </section>
+      </main>
+    </div>
+    <footer>
+      戦闘シミュレーター 利用マニュアル 第2版（2026年12月）— 画面は Catalog revision 2026-12-14.1
+      時点のものです。
+    </footer>
+  </body>
+</html>

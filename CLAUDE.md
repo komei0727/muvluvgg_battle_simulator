@@ -44,6 +44,8 @@ pnpm install
 | `mise run ui:lint`              | apps/ui の ESLint                                                                                                                          |
 | `mise run ui:check:circular`    | apps/ui の循環依存検査 (`madge --circular ...`、REF-056)                                                                                   |
 | `mise run ui:assets:sync`       | `raw/images/{units,memories}/` の原本から `apps/ui/src/assets/{units,memories}/*.webp` を一括生成（gitignore対象・ローカル専用、CI非対象） |
+| `mise run manual:capture`       | 利用マニュアルの画面写真を `apps/ui/public/manual/images/` へ撮り直す（API 3000・UI 5173 の起動が必要。ローカル専用、CI非対象）            |
+| `mise run manual:build`         | 利用マニュアルの配布用1ファイルHTMLとA4 PDFを `apps/ui/manual-dist/` へ出力（gitignore対象・ローカル専用）                                 |
 | `mise run ui:test`              | apps/ui の unit / component テスト (Vitest)                                                                                                |
 | `mise run ui:test:coverage`     | 同上 + カバレッジ計測・80% 下限検証（PR CI と同等）                                                                                        |
 | `mise run ui:build`             | apps/ui の production ビルド (Vite)                                                                                                        |

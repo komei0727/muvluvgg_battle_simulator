@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # `11_インフラストラクチャ設計.md`「Container契約」のUI image（apps/ui/Dockerfile）を
 # buildし、Kubernetesで動かす前提（non-root、読み取り専用のルートfilesystem、
-# `/healthz`）と配信の契約（CSP・Cache-Control・security header・画像を含めない）を
+# `/healthz`）と配信の契約（CSP・Cache-Control・security header・画像を含めない・
+# 利用マニュアルの同梱）を
 # ローカルのDockerで確かめる。`docker`が必要。
 #
 # `SMOKE_IMAGE`を渡すとbuildを省き、そのimageを検証する（release-images.ymlが
@@ -156,6 +157,21 @@ expect_common_headers "missing-asset"
 if [ -n "$(header_value "$WORK_DIR/missing-asset.headers" "Cache-Control")" ]; then
   fail "a missing asset must not be sent with Cache-Control"
 fi
+
+# 利用マニュアルは`public/manual/`の静的ページとして同梱し、index.htmlと同じく
+# 毎回再検証させる。アプリ本体のCSPは及ばないため、マニュアル自身が<meta>で持つ。
+expect_status "manual" "/manual/index.html" 200
+expect_common_headers "manual"
+expect_header "manual" "Cache-Control" "no-cache"
+if ! grep -q "利用マニュアル" "$WORK_DIR/manual.body"; then
+  fail "/manual/index.html does not look like the user manual"
+fi
+if ! grep -q "default-src 'none'" "$WORK_DIR/manual.body"; then
+  fail "/manual/index.html must carry its own CSP <meta> (default-src 'none')"
+fi
+expect_status "manual-image" "/manual/images/02-overview.png" 200
+expect_common_headers "manual-image"
+echo "OK: the user manual and its screenshots are served under /manual/"
 
 # 入口scriptの情報ログ（例: IPv6化のためconfを書き換えられない旨の`info:`）は
 # 起動を妨げないので対象にしない。nginx自身のerror以上のlogだけを失敗とする。

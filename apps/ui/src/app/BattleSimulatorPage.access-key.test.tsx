@@ -125,6 +125,18 @@ describe("BattleSimulatorPage — アクセスキー", () => {
     await waitForCatalog();
   });
 
+  it("UI-CT-233: shows the manual link in the header while asking for an access key", async () => {
+    const getCatalogImpl = keyCheckingGetCatalogImpl();
+    render(
+      <BattleSimulatorPage apiBaseUrl="https://api.example.com" getCatalogImpl={getCatalogImpl} />,
+    );
+
+    await screen.findByLabelText("アクセスキー");
+    const link = within(screen.getByRole("banner")).getByRole("link", { name: /マニュアル/ });
+    // vitestのBASE_URLは"/"。サブパス配信の解決はresolveManualUrlのテストが持つ。
+    expect(link).toHaveAttribute("href", "/manual/index.html");
+  });
+
   it("UI-CT-157: uses a stored key without asking, and the header action forgets it and refetches without a key", async () => {
     const user = userEvent.setup();
     writeStoredAccessKey(GOOD_KEY);

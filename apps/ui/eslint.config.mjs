@@ -71,6 +71,19 @@ export default tseslint.config(
       globals: { process: "readonly", console: "readonly" },
     },
   },
+  {
+    // The manual capture script passes callbacks to Playwright's page.evaluate,
+    // which run inside the browser page rather than under Node.
+    files: ["scripts/manual/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        document: "readonly",
+        window: "readonly",
+        HTMLElement: "readonly",
+        getComputedStyle: "readonly",
+      },
+    },
+  },
 
   // `lib` holds framework-agnostic primitives (formatting, guards, browser utilities) and must
   // not know about any higher layer.
