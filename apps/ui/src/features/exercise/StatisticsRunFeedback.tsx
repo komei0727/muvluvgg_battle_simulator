@@ -32,10 +32,6 @@ function ProgressLine({ progress }: { readonly progress: StatisticsRunProgress }
       <span className={styles["counts"]}>
         {progress.completedRuns.toLocaleString()} / {progress.requestedRuns.toLocaleString()} 試行
       </span>
-      <span className={styles["counts"]}>
-        チャンク {Math.min(progress.completedChunks + 1, progress.chunkCount).toLocaleString()} /{" "}
-        {progress.chunkCount.toLocaleString()}
-      </span>
     </div>
   );
 }

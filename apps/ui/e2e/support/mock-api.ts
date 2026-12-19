@@ -89,8 +89,8 @@ export async function mockTotalWar(page: Page, response: MockResponse): Promise<
 
 export interface EvaluationRequestRecord {
   readonly seed: string;
-  /** 送られた通し試行番号の区間。`[先頭, 件数]`で記録する。 */
-  readonly runIndices: readonly [number, number];
+  /** 送られた通し試行番号。 */
+  readonly runIndices: readonly number[];
 }
 
 interface EvaluationRequestBody {
@@ -106,9 +106,9 @@ interface EvaluationRequestBody {
 
 /**
  * 大量試行POST（`POST /api/v1/tactical-exercise-evaluations`）をmockし、届いた
- * チャンクを記録する。統計実行は分割送信そのものが仕様なので、E2Eでも「何回・
- * どの試行番号を送ったか」を見る必要がある。観測値は試行番号だけから決める ——
- * 実サーバーと同じく、チャンクの切り方で同じ試行番号の値が変わらないようにする。
+ * リクエストを記録する。統計実行は分割送信そのものが仕様なので、E2Eでも「どの
+ * 試行番号を送ったか」を見る必要がある。観測値は試行番号だけから決める ——
+ * 実サーバーと同じく、リクエストの切り方で同じ試行番号の値が変わらないようにする。
  */
 export async function mockTacticalExerciseEvaluation(
   page: Page,
@@ -118,7 +118,7 @@ export async function mockTacticalExerciseEvaluation(
     const body = route.request().postDataJSON() as EvaluationRequestBody;
     const caseBody = body.cases[0];
     const runIndices = caseBody?.runIndices ?? [];
-    records.push({ seed: body.seed, runIndices: [runIndices[0] ?? -1, runIndices.length] });
+    records.push({ seed: body.seed, runIndices });
     // 枠数はリクエストの味方編成から決める。固定長で返すと、2体編成のE2Eが
     // 「応答の枠が編成より少ない」契約違反の経路を通ってしまう。
     const allyIds = caseBody?.allyFormation.units.map((unit) => unit.unitDefinitionId) ?? [];

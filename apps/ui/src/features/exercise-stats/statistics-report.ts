@@ -168,7 +168,7 @@ export interface ScoreStatisticsReportContext {
   readonly seed: string;
   /**
    * 利用者が入力した実行回数（`StatisticsRunProgress.requestedRuns`）。集約側の
-   * `sentRuns` で代用してはならない —— 中断すると送らなかったチャンクが落ちるため、
+   * `sentRuns` で代用してはならない —— 中断すると送らなかった試行番号が落ちるため、
    * 「要求どおり完走した」という表示になる。
    */
   readonly requestedRuns: number;

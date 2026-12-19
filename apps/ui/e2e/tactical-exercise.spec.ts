@@ -213,9 +213,10 @@ test("separates the exercise enemy pool from the playable pool", async ({ page }
   await expect(page.getByRole("button", { name: "戦術演習を開始" })).toBeEnabled();
 });
 
-// UI-E2E-015: UI-AC-041。統計実行を選ぶと実行回数・シードが現れ、指定回数が
-// 300試行ずつのチャンク（同じseed・通し試行番号の区間）へ割れて逐次送られる。単一実行へ戻せば単発実行に戻る。
-test("runs the statistics mode as sequential 300-run chunks and returns to the single run", async ({
+// UI-E2E-015: UI-AC-041／UI-AC-042。統計実行を選ぶと実行回数・シードが現れ、指定回数が
+// 同じseedのリクエストへ割れて送られ、各通し試行番号がちょうど1回ずつ送られる。1リクエストの
+// 試行数は応答の速さで変わるため、並びではなく番号の集合を見る。単一実行へ戻せば単発実行に戻る。
+test("runs the statistics mode as same-seed requests covering every run index once and returns to the single run", async ({
   page,
 }) => {
   const requests: EvaluationRequestRecord[] = [];
@@ -242,11 +243,12 @@ test("runs the statistics mode as sequential 300-run chunks and returns to the s
 
   await expect(page.getByText("統計実行が完了しました。")).toBeVisible();
   await expect(page.getByText(/400試行を集計しました/)).toBeVisible();
-  // seedは全チャンク共通で、チャンクの区別は全体の通し試行番号の区間が担う。
-  expect(requests).toEqual([
-    { seed: "e2e-seed", runIndices: [0, 300] },
-    { seed: "e2e-seed", runIndices: [300, 100] },
-  ]);
+  // seedは全リクエスト共通で、リクエストの区別は全体の通し試行番号が担う。
+  expect(new Set(requests.map((request) => request.seed))).toEqual(new Set(["e2e-seed"]));
+  expect(requests.length).toBeGreaterThan(1);
+  expect(requests.flatMap((request) => request.runIndices)).toEqual(
+    Array.from({ length: 400 }, (_value, index) => index),
+  );
 
   await page.getByLabel("実行モード").selectOption("SINGLE");
 

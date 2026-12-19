@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  allRunIndices,
+  DEFAULT_EVALUATION_CHUNK_POLICY,
   EVALUATION_CHUNK_SIZE,
   generateEvaluationSeed,
   mergeEvaluationChunks,
-  planEvaluationChunks,
+  nextChunkSize,
+  remainingRunIndices,
+  shrinkChunkSize,
 } from "./evaluation-chunk-plan.js";
 import type { EvaluationChunkPlan, EvaluationChunkResult } from "./evaluation-chunk-plan.js";
 import type { TacticalExerciseEvaluationRequest } from "../../shared/api/api-contract.js";
@@ -12,41 +16,63 @@ import {
   type EvaluationResponseOptions,
 } from "../../test/evaluation-response.js";
 
-// UI-UT-EVL-001: 1,000試行は300×3＋100へ割れ、各チャンクは全体の通し試行番号の連続区間を
-// 持つ。seedはチャンクで変えない（乱数列は`(seed, runIndex)`だけで決まる）。
-describe("planEvaluationChunks", () => {
-  it("splits the requested runs into chunk-size batches of contiguous global run indices", () => {
-    const chunks = planEvaluationChunks({ totalRuns: 1000, chunkSize: 300 });
+// UI-UT-EVL-001: 次に送る試行数は、直前の応答の1試行あたりの所要時間から目標時間に収まる
+// 数を求め、1回の増加幅と評価APIの1リクエスト上限で頭打ちにする。完了0試行なら半分にする。
+describe("nextChunkSize", () => {
+  const policy = { ...DEFAULT_EVALUATION_CHUNK_POLICY, targetMs: 10_000 };
 
-    expect(chunks.map((chunk) => chunk.runIndices.length)).toEqual([300, 300, 300, 100]);
-    expect(chunks.map((chunk) => [chunk.runIndices[0], chunk.runIndices.at(-1)])).toEqual([
-      [0, 299],
-      [300, 599],
-      [600, 899],
-      [900, 999],
-    ]);
-    expect(chunks.map((chunk) => chunk.index)).toEqual([0, 1, 2, 3]);
+  it("starts from the initial size of the default policy and never exceeds the evaluation request limit", () => {
+    expect(DEFAULT_EVALUATION_CHUNK_POLICY.initialSize).toBe(10);
+    expect(DEFAULT_EVALUATION_CHUNK_POLICY.maxSize).toBe(EVALUATION_CHUNK_SIZE);
+    expect(DEFAULT_EVALUATION_CHUNK_POLICY.targetMs).toBe(10_000);
   });
 
-  it("uses the evaluation request limit as the default chunk size", () => {
-    expect(planEvaluationChunks({ totalRuns: 301 }).map((c) => c.runIndices.length)).toEqual([
+  it("sizes the next request so that it fits the target time at the observed time per run", () => {
+    // 1試行500ms → 10秒に20試行。
+    expect(nextChunkSize(policy, { size: 10, elapsedMs: 5_000, completedRuns: 10 })).toBe(20);
+    // 1試行2秒 → 10秒に5試行（縮める方向は増加幅の上限を受けない）。
+    expect(nextChunkSize(policy, { size: 10, elapsedMs: 20_000, completedRuns: 10 })).toBe(5);
+  });
+
+  it("measures the time per run from the completed runs of a partial response", () => {
+    // 10試行中4試行だけ完了した30秒の応答は、1試行7.5秒として扱う。
+    expect(nextChunkSize(policy, { size: 10, elapsedMs: 30_000, completedRuns: 4 })).toBe(1);
+  });
+
+  it("grows by at most the growth factor per request", () => {
+    expect(nextChunkSize(policy, { size: 10, elapsedMs: 100, completedRuns: 10 })).toBe(40);
+    expect(nextChunkSize(policy, { size: 10, elapsedMs: 0, completedRuns: 10 })).toBe(40);
+  });
+
+  it("stays within one run and the maximum size", () => {
+    expect(nextChunkSize(policy, { size: 200, elapsedMs: 100, completedRuns: 200 })).toBe(
       EVALUATION_CHUNK_SIZE,
-      1,
-    ]);
+    );
+    expect(nextChunkSize(policy, { size: 1, elapsedMs: 29_000, completedRuns: 1 })).toBe(1);
   });
 
-  it("covers the same run indices whatever the chunk size", () => {
-    const flatten = (chunkSize: number) =>
-      planEvaluationChunks({ totalRuns: 250, chunkSize }).flatMap((c) => c.runIndices);
+  it("halves the size when the request completed no run", () => {
+    expect(nextChunkSize(policy, { size: 10, elapsedMs: 30_000, completedRuns: 0 })).toBe(5);
+    expect(nextChunkSize(policy, { size: 1, elapsedMs: 30_000, completedRuns: 0 })).toBe(1);
+    expect(shrinkChunkSize(7)).toBe(3);
+    expect(shrinkChunkSize(1)).toBe(1);
+  });
+});
 
-    expect(flatten(7)).toEqual(flatten(300));
-    expect(flatten(300)).toEqual(Array.from({ length: 250 }, (_value, index) => index));
+// UI-UT-EVL-001: 未完了の試行番号は残りの番号と合わせて昇順に戻し、次のリクエストの先頭へ乗せる。
+describe("remainingRunIndices", () => {
+  it("returns the unfinished run indices of the sent request ahead of the unsent ones", () => {
+    expect(remainingRunIndices([0, 1, 2, 3, 4, 5], [0, 1, 2], [1, 2])).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it("rejects a non-positive total or chunk size", () => {
-    expect(() => planEvaluationChunks({ totalRuns: 0 })).toThrow(RangeError);
-    expect(() => planEvaluationChunks({ totalRuns: 1.5 })).toThrow(RangeError);
-    expect(() => planEvaluationChunks({ totalRuns: 10, chunkSize: 0 })).toThrow(RangeError);
+  it("drops the run indices the request completed", () => {
+    expect(remainingRunIndices([3, 4, 5], [3, 4, 5], [])).toEqual([]);
+  });
+
+  it("builds the initial run indices of a run", () => {
+    expect(allRunIndices(4)).toEqual([0, 1, 2, 3]);
+    expect(() => allRunIndices(0)).toThrow(RangeError);
+    expect(() => allRunIndices(1.5)).toThrow(RangeError);
   });
 });
 
@@ -95,26 +121,29 @@ function chunkResult(
   };
 }
 
-const [CHUNK_0, CHUNK_1] = planEvaluationChunks({ totalRuns: 4, chunkSize: 2 }) as [
-  EvaluationChunkPlan,
-  EvaluationChunkPlan,
-];
+const CHUNK_0: EvaluationChunkPlan = { index: 0, runIndices: [0, 1] };
+const CHUNK_1: EvaluationChunkPlan = { index: 1, runIndices: [2, 3] };
+const REQUESTED_RUNS = 4;
 
-// UI-UT-EVL-003: チャンクの試行レコードを送信順・試行番号順に1つの標本へ投影する。
+// UI-UT-EVL-003: リクエストの試行レコードを試行番号順に1つの標本へ投影する。未完了の番号は
+// 要求した番号のうち最後まで完了しなかったものである。
 describe("mergeEvaluationChunks", () => {
   it("projects every run record of every chunk into the per-run arrays in send order", () => {
-    const merged = mergeEvaluationChunks([
-      chunkResult(CHUNK_0, {
-        run: (runIndex) => ({ allyDamage: [runIndex, 10 * runIndex], allyBreaks: [1, 0] }),
-      }),
-      chunkResult(CHUNK_1, {
-        run: (runIndex) => ({
-          allyDamage: [runIndex, 10 * runIndex],
-          allyBreaks: [0, 2],
-          breakCount: 3,
+    const merged = mergeEvaluationChunks(
+      [
+        chunkResult(CHUNK_0, {
+          run: (runIndex) => ({ allyDamage: [runIndex, 10 * runIndex], allyBreaks: [1, 0] }),
         }),
-      }),
-    ]);
+        chunkResult(CHUNK_1, {
+          run: (runIndex) => ({
+            allyDamage: [runIndex, 10 * runIndex],
+            allyBreaks: [0, 2],
+            breakCount: 3,
+          }),
+        }),
+      ],
+      REQUESTED_RUNS,
+    );
 
     expect(merged.ok).toBe(true);
     if (!merged.ok) return;
@@ -150,7 +179,10 @@ describe("mergeEvaluationChunks", () => {
   // UI-UT-CSV-001: CSVの`run_index`／`chunk_index`は連結後の標本からは復元できない
   // （部分結果があると位置と番号がずれる）ため、試行ごとに出所を残す。
   it("records the global run index and the chunk of each run", () => {
-    const merged = mergeEvaluationChunks([chunkResult(CHUNK_0), chunkResult(CHUNK_1)]);
+    const merged = mergeEvaluationChunks(
+      [chunkResult(CHUNK_0), chunkResult(CHUNK_1)],
+      REQUESTED_RUNS,
+    );
 
     expect(merged.ok ? merged.aggregate.runs : []).toEqual([
       { runIndex: 0, chunkIndex: 0 },
@@ -161,10 +193,10 @@ describe("mergeEvaluationChunks", () => {
   });
 
   it("keeps a partial chunk as a shorter sample and lists its incomplete run indices without renumbering", () => {
-    const merged = mergeEvaluationChunks([
-      chunkResult(CHUNK_0, { completed: 1 }),
-      chunkResult(CHUNK_1),
-    ]);
+    const merged = mergeEvaluationChunks(
+      [chunkResult(CHUNK_0, { completed: 1 }), chunkResult(CHUNK_1)],
+      REQUESTED_RUNS,
+    );
 
     expect(merged.ok).toBe(true);
     if (!merged.ok) return;
@@ -174,12 +206,54 @@ describe("mergeEvaluationChunks", () => {
     expect(merged.aggregate.runs.map((run) => run.runIndex)).toEqual([0, 2, 3]);
   });
 
-  it("aggregates only the chunks that completed before a cancellation", () => {
-    const merged = mergeEvaluationChunks([chunkResult(CHUNK_0)]);
+  it("aggregates only the requests that completed before a cancellation and lists the runs never completed", () => {
+    const merged = mergeEvaluationChunks([chunkResult(CHUNK_0)], REQUESTED_RUNS);
 
     expect(merged.ok ? [merged.aggregate.sentRuns, merged.aggregate.completedRuns] : []).toEqual([
       2, 2,
     ]);
+    // 送らなかった番号も、同じseedで送り直せば補える未完了の番号である。
+    expect(merged.ok ? merged.aggregate.incompleteRunIndices : undefined).toEqual([2, 3]);
+  });
+
+  it("orders resent runs by run index and counts each sent run index once", () => {
+    const first: EvaluationChunkPlan = { index: 0, runIndices: [0, 1, 2] };
+    const resent: EvaluationChunkPlan = { index: 1, runIndices: [1, 2, 3] };
+    const merged = mergeEvaluationChunks(
+      [chunkResult(first, { completed: 1 }), chunkResult(resent)],
+      REQUESTED_RUNS,
+    );
+
+    expect(merged.ok).toBe(true);
+    if (!merged.ok) return;
+    expect(merged.aggregate.sample.scores).toEqual([1000, 1001, 1002, 1003]);
+    expect(merged.aggregate.runs).toEqual([
+      { runIndex: 0, chunkIndex: 0 },
+      { runIndex: 1, chunkIndex: 1 },
+      { runIndex: 2, chunkIndex: 1 },
+      { runIndex: 3, chunkIndex: 1 },
+    ]);
+    expect(merged.aggregate).toMatchObject({
+      sentRuns: 4,
+      completedRuns: 4,
+      chunkSize: 3,
+      incompleteRunIndices: [],
+    });
+  });
+
+  it("builds the same sample whatever order the requests completed the run indices in", () => {
+    const inOrder = mergeEvaluationChunks([chunkResult(CHUNK_0), chunkResult(CHUNK_1)], 4);
+    const reversed = mergeEvaluationChunks(
+      [
+        chunkResult({ index: 0, runIndices: [2, 3] }),
+        chunkResult({ index: 1, runIndices: [0, 1] }),
+      ],
+      4,
+    );
+
+    expect(reversed.ok ? reversed.aggregate.sample : undefined).toEqual(
+      inOrder.ok ? inOrder.aggregate.sample : null,
+    );
   });
 
   it.each([
@@ -189,17 +263,20 @@ describe("mergeEvaluationChunks", () => {
   ] as const)(
     "reports a %s that changed between chunks instead of mixing them",
     (field, options, actual) => {
-      const merged = mergeEvaluationChunks([chunkResult(CHUNK_0), chunkResult(CHUNK_1, options)]);
+      const merged = mergeEvaluationChunks(
+        [chunkResult(CHUNK_0), chunkResult(CHUNK_1, options)],
+        REQUESTED_RUNS,
+      );
 
       expect(merged).toMatchObject({ ok: false, reason: "RUN_CONDITIONS_CHANGED", field, actual });
     },
   );
 
   it("reports an ally slot count that changed between chunks", () => {
-    const merged = mergeEvaluationChunks([
-      chunkResult(CHUNK_0),
-      chunkResult(CHUNK_1, {}, ["UNIT_A"]),
-    ]);
+    const merged = mergeEvaluationChunks(
+      [chunkResult(CHUNK_0), chunkResult(CHUNK_1, {}, ["UNIT_A"])],
+      REQUESTED_RUNS,
+    );
 
     expect(merged).toEqual({
       ok: false,
@@ -210,15 +287,15 @@ describe("mergeEvaluationChunks", () => {
   });
 
   it("accepts chunks that completed no run alongside chunks that did", () => {
-    const merged = mergeEvaluationChunks([
-      chunkResult(CHUNK_0, { completed: 0 }),
-      chunkResult(CHUNK_1),
-    ]);
+    const merged = mergeEvaluationChunks(
+      [chunkResult(CHUNK_0, { completed: 0 }), chunkResult(CHUNK_1)],
+      REQUESTED_RUNS,
+    );
 
     expect(merged.ok ? merged.aggregate.incompleteRunIndices : undefined).toEqual([0, 1]);
   });
 
   it("rejects an empty chunk list", () => {
-    expect(() => mergeEvaluationChunks([])).toThrow(RangeError);
+    expect(() => mergeEvaluationChunks([], REQUESTED_RUNS)).toThrow(RangeError);
   });
 });

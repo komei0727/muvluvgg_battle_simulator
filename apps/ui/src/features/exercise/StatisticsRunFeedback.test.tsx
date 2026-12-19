@@ -58,20 +58,21 @@ describe("StatisticsRunFeedback", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows the completed runs, the current chunk and a progress bar while running", () => {
+  it("shows the completed runs and a progress bar while running, without a request count that is not known in advance", () => {
     renderFeedback({
       status: "running",
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 1000, completedRuns: 300, completedChunks: 1, chunkCount: 4 },
+      progress: { requestedRuns: 1000, completedRuns: 300 },
     });
 
     const progress = screen.getByRole("progressbar", { name: "統計実行の進捗" });
     expect(progress).toHaveAttribute("value", "300");
     expect(progress).toHaveAttribute("max", "1000");
     expect(screen.getByText(/300\s*\/\s*1,000/)).toBeInTheDocument();
-    expect(screen.getByText(/2\s*\/\s*4/)).toBeInTheDocument();
+    // 1リクエストの試行数は実行中に変わるため、リクエストの総数は事前に分からない。
+    expect(screen.queryByText(/チャンク/)).not.toBeInTheDocument();
   });
 
   it("reports progress inside a polite live region", () => {
@@ -80,7 +81,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 10, completedRuns: 0, completedChunks: 0, chunkCount: 1 },
+      progress: { requestedRuns: 10, completedRuns: 0 },
     });
 
     expect(screen.getByText(/0\s*\/\s*10/).closest("[aria-live]")).toHaveAttribute(
@@ -95,7 +96,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 10, completedRuns: 5, completedChunks: 1, chunkCount: 2 },
+      progress: { requestedRuns: 10, completedRuns: 5 },
     });
 
     await userEvent.click(screen.getByRole("button", { name: "中断して結果を見る" }));
@@ -109,7 +110,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc123",
       submission: SUBMISSION,
-      progress: { requestedRuns: 1000, completedRuns: 1000, completedChunks: 4, chunkCount: 4 },
+      progress: { requestedRuns: 1000, completedRuns: 1000 },
       aggregate: aggregate(1000),
     });
 
@@ -125,7 +126,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 1000, completedRuns: 720, completedChunks: 4, chunkCount: 4 },
+      progress: { requestedRuns: 1000, completedRuns: 720 },
       aggregate: aggregate(720),
     });
 
@@ -139,7 +140,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 1000, completedRuns: 300, completedChunks: 1, chunkCount: 4 },
+      progress: { requestedRuns: 1000, completedRuns: 300 },
       aggregate: aggregate(300),
     });
 
@@ -154,7 +155,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 1000, completedRuns: 0, completedChunks: 0, chunkCount: 4 },
+      progress: { requestedRuns: 1000, completedRuns: 0 },
       error: { kind: "ENDPOINT_DISABLED" },
     });
 
@@ -169,7 +170,7 @@ describe("StatisticsRunFeedback", () => {
       runId: "run-1",
       seed: "abc",
       submission: SUBMISSION,
-      progress: { requestedRuns: 1000, completedRuns: 0, completedChunks: 0, chunkCount: 4 },
+      progress: { requestedRuns: 1000, completedRuns: 0 },
       error: {
         kind: "API",
         error: {
@@ -197,7 +198,7 @@ describe("StatisticsRunFeedback", () => {
         runId: "run-1",
         seed: "abc",
         submission: SUBMISSION,
-        progress: { requestedRuns: 100, completedRuns: 100, completedChunks: 1, chunkCount: 1 },
+        progress: { requestedRuns: 100, completedRuns: 100 },
         aggregate: aggregate(100),
       },
       { isDirty: true },
@@ -214,7 +215,7 @@ describe("StatisticsRunFeedback", () => {
         runId: "run-1",
         seed: "abc",
         submission: SUBMISSION,
-        progress: { requestedRuns: 100, completedRuns: 100, completedChunks: 1, chunkCount: 1 },
+        progress: { requestedRuns: 100, completedRuns: 100 },
         aggregate: aggregate(100),
       },
       { catalogRevisionMismatch: true },
