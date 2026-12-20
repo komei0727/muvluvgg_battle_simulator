@@ -16,6 +16,15 @@ CONTAINER="muvluvgg-ui-smoke"
 PORT=18090
 BASE_URL="http://localhost:${PORT}"
 
+# buildに時間がかかるため、必要なcommandが無ければ先に止める。EXIT trapの登録より
+# 前に行い、container作成前の失敗で同名の（別の実行の）containerを消さないようにする。
+for required_command in docker curl python3; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    echo "FAILED: required command not found: $required_command" >&2
+    exit 1
+  fi
+done
+
 WORK_DIR="$(mktemp -d)"
 cleanup() {
   docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
@@ -162,13 +171,6 @@ wait_for_http() {
     sleep 0.5
   done
 }
-
-# buildに時間がかかるため、必要なcommandが無ければ先に止める。
-for required_command in docker curl python3; do
-  if ! command -v "$required_command" >/dev/null 2>&1; then
-    fail "required command not found: $required_command"
-  fi
-done
 
 if [ -z "${SMOKE_IMAGE:-}" ]; then
   echo "== build (linux/amd64) =="
