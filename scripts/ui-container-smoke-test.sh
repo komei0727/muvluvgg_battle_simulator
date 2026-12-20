@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # `11_インフラストラクチャ設計.md`「Container契約」のUI image（apps/ui/Dockerfile）を
 # buildし、Kubernetesで動かす前提（non-root、読み取り専用のルートfilesystem、
-# `/healthz`）と配信の契約（CSP・Cache-Control・security header・画像を含めない・
+# `/healthz`）と配信の契約（CSP・埋め込み禁止・Cache-Control・security header・画像を含めない・
 # 利用マニュアルの同梱）を
 # ローカルのDockerで確かめる。`docker`が必要。
 #
@@ -29,10 +29,12 @@ fail() {
 }
 
 # `curl -D`で取った応答headerから1つ取り出す（header名は大文字小文字を区別しない）。
+# headerが無ければ空文字を返す。grepの不一致をそのまま返すと、pipefailとset -eで
+# 理由を出さずにscriptが止まるため。
 header_value() {
   local headers_file="$1"
   local name="$2"
-  grep -i "^${name}:" "$headers_file" | head -n1 | cut -d' ' -f2- | tr -d '\r'
+  { grep -i "^${name}:" "$headers_file" || true; } | head -n1 | cut -d' ' -f2- | tr -d '\r'
 }
 
 # path へGETし、status・header・本文を `$WORK_DIR/<label>.{headers,body}` へ保存する。
@@ -70,6 +72,15 @@ expect_common_headers() {
   local label="$1"
   expect_header "$label" "X-Content-Type-Options" "nosniff"
   expect_header "$label" "Referrer-Policy" "strict-origin-when-cross-origin"
+  expect_header "$label" "X-Frame-Options" "DENY"
+  # <meta>のCSPでは効かないframe-ancestorsだけをheaderで送る。他のdirectiveが
+  # header側へ紛れ込んだら、<meta>が正本という方針が崩れるので失敗させる。
+  expect_header "$label" "Content-Security-Policy" "frame-ancestors 'none'"
+  local csp_count
+  csp_count=$(grep -ci "^Content-Security-Policy:" "$WORK_DIR/${label}.headers" || true)
+  if [ "$csp_count" != "1" ]; then
+    fail "$label: expected exactly one Content-Security-Policy header, got $csp_count"
+  fi
   expect_header "$label" "Server" "nginx"
 }
 
@@ -134,12 +145,14 @@ if ! grep -Eq "connect-src 'self' *;" "$WORK_DIR/root.body"; then
   fail "index.html CSP connect-src must be exactly 'self' (same-origin API): $(grep -o 'connect-src[^;]*;' "$WORK_DIR/root.body" || echo 'no connect-src')"
 fi
 echo "OK: index.html CSP connect-src is 'self' only"
-# CSPはindex.htmlの<meta>を正本にし、nginxからは重ねて送らない。
-if [ -n "$(header_value "$WORK_DIR/root.headers" "Content-Security-Policy")" ]; then
-  fail "nginx must not send a Content-Security-Policy header (index.html <meta> is the source of truth)"
+# frame-ancestors以外のCSPはindex.htmlの<meta>を正本にする（header側の中身は
+# expect_common_headersが`frame-ancestors 'none'`だけであることを検査する）。
+if grep -q "frame-ancestors" "$WORK_DIR/root.body"; then
+  fail "index.html <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)"
 fi
 
 expect_status "index" "/index.html" 200
+expect_common_headers "index"
 expect_header "index" "Cache-Control" "no-cache"
 
 ASSET_PATH=$(grep -o '/assets/[^"]*\.js' "$WORK_DIR/root.body" | head -n1)
