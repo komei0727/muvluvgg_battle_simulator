@@ -84,6 +84,36 @@ expect_common_headers() {
   expect_header "$label" "Server" "nginx"
 }
 
+# HTML本文から、CSPを指定する<meta http-equiv="Content-Security-Policy">の
+# `content`だけを1行ずつ取り出す。属性名・値の大文字小文字と改行をまたぐ書き方を許す。
+meta_csp_contents() {
+  local body_file="$1"
+  perl -0777 -ne '
+    while (/<meta\b([^>]*)>/gis) {
+      my $attrs = $1;
+      next unless $attrs =~ /\bhttp-equiv\s*=\s*["\x27]?content-security-policy["\x27]?/i;
+      print "$2\n" if $attrs =~ /\bcontent\s*=\s*(["\x27])(.*?)\1/is;
+    }
+  ' "$body_file"
+}
+
+# 文書の<meta>のCSPがあり、そのどれにもframe-ancestorsのdirectiveが無いことを
+# 確かめる。<meta>のframe-ancestorsはブラウザに無視されるため、nginxのheaderだけで送る。
+# directive名はCSPの構文解析と同じく大文字小文字を区別しない。
+expect_meta_csp_without_frame_ancestors() {
+  local label="$1"
+  local contents
+  contents=$(meta_csp_contents "$WORK_DIR/${label}.body")
+  if [ -z "$contents" ]; then
+    fail "$label: no Content-Security-Policy <meta> found"
+  fi
+  local directive_names
+  directive_names=$(printf '%s\n' "$contents" | tr ';' '\n' | awk '{ print tolower($1) }')
+  if printf '%s\n' "$directive_names" | grep -qx "frame-ancestors"; then
+    fail "$label: <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)"
+  fi
+}
+
 wait_for_http() {
   local url="$1"
   local attempts=0
@@ -147,9 +177,7 @@ fi
 echo "OK: index.html CSP connect-src is 'self' only"
 # frame-ancestors以外のCSPはindex.htmlの<meta>を正本にする（header側の中身は
 # expect_common_headersが`frame-ancestors 'none'`だけであることを検査する）。
-if grep -q "frame-ancestors" "$WORK_DIR/root.body"; then
-  fail "index.html <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)"
-fi
+expect_meta_csp_without_frame_ancestors "root"
 
 expect_status "index" "/index.html" 200
 expect_common_headers "index"
@@ -182,6 +210,7 @@ fi
 if ! grep -q "default-src 'none'" "$WORK_DIR/manual.body"; then
   fail "/manual/index.html must carry its own CSP <meta> (default-src 'none')"
 fi
+expect_meta_csp_without_frame_ancestors "manual"
 expect_status "manual-image" "/manual/images/02-overview.png" 200
 expect_common_headers "manual-image"
 echo "OK: the user manual and its screenshots are served under /manual/"
