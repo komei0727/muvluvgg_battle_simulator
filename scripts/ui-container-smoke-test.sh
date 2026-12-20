@@ -84,15 +84,16 @@ expect_common_headers() {
   expect_header "$label" "Server" "nginx"
 }
 
-# 文書の<meta>のCSPがあり、そのどれにもframe-ancestorsのdirectiveが無いことを
-# 確かめる。<meta>のframe-ancestorsはブラウザに無視されるため、nginxのheaderだけで送る。
+# 文書のCSP <meta>を解析し、directiveを1行に1つ「小文字のdirective名 値…」の形で
+# `$WORK_DIR/<label>.csp`へ書き出す。CSPの検査はすべてこの結果に対して行う。
 # コメント内の<meta>を数えないよう、正規表現ではなくHTML parserで実際の要素を読む。
 # directiveはCSPの構文解析（https://www.w3.org/TR/CSP3/#parse-serialized-policy）と
-# 同じく`;`だけで区切り、改行を含む空白を除いた先頭語を大文字小文字を区別せずに照合する。
-expect_meta_csp_without_frame_ancestors() {
+# 同じく`;`だけで区切り、改行を含む空白で分けた先頭語を小文字にしてdirective名とする。
+# CSP <meta>が無い、またはcontentが空・欠落した<meta>があれば失敗させる。
+parse_meta_csp() {
   local label="$1"
-  local result
-  result=$(python3 -I - "$WORK_DIR/${label}.body" <<'PY'
+  local output
+  if ! output=$(python3 -I - "$WORK_DIR/${label}.body" 2>&1 <<'PY'
 import sys
 from html.parser import HTMLParser
 
@@ -106,7 +107,7 @@ class MetaCsp(HTMLParser):
             return
         values = {name: value for name, value in attrs}
         if (values.get("http-equiv") or "").strip().lower() == "content-security-policy":
-            self.policies.append(values.get("content") or "")
+            self.policies.append(values.get("content"))
 
     handle_startendtag = handle_starttag
 
@@ -116,23 +117,38 @@ with open(sys.argv[1], encoding="utf-8") as body:
 parser.close()
 
 if not parser.policies:
-    print("missing")
-    sys.exit(0)
+    print("no Content-Security-Policy <meta> found")
+    sys.exit(1)
 for policy in parser.policies:
-    for directive in policy.split(";"):
-        tokens = directive.split()
-        if tokens and tokens[0].lower() == "frame-ancestors":
-            print("frame-ancestors")
-            sys.exit(0)
-print("ok")
+    directives = [d.split() for d in (policy or "").split(";")]
+    directives = [tokens for tokens in directives if tokens]
+    if not directives:
+        print("a Content-Security-Policy <meta> has an empty or missing content")
+        sys.exit(1)
+    for tokens in directives:
+        print(" ".join([tokens[0].lower()] + tokens[1:]))
 PY
-)
-  case "$result" in
-    ok) ;;
-    missing) fail "$label: no Content-Security-Policy <meta> found" ;;
-    frame-ancestors) fail "$label: <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)" ;;
-    *) fail "$label: could not inspect the <meta> CSP: $result" ;;
-  esac
+  ); then
+    fail "$label: $output"
+  fi
+  printf '%s\n' "$output" > "$WORK_DIR/${label}.csp"
+}
+
+# 解析したCSP <meta>に、`expected`と完全に一致するdirectiveがあることを確かめる。
+expect_meta_csp_directive() {
+  local label="$1"
+  local expected="$2"
+  if ! grep -qxF "$expected" "$WORK_DIR/${label}.csp"; then
+    fail "$label: <meta> CSP must carry \"$expected\": $(tr '\n' ';' < "$WORK_DIR/${label}.csp")"
+  fi
+}
+
+# <meta>のframe-ancestorsはブラウザに無視されるため、nginxのheaderだけで送る。
+expect_meta_csp_without_frame_ancestors() {
+  local label="$1"
+  if grep -qE '^frame-ancestors( |$)' "$WORK_DIR/${label}.csp"; then
+    fail "$label: <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)"
+  fi
 }
 
 wait_for_http() {
@@ -146,6 +162,13 @@ wait_for_http() {
     sleep 0.5
   done
 }
+
+# buildに時間がかかるため、必要なcommandが無ければ先に止める。
+for required_command in docker curl python3; do
+  if ! command -v "$required_command" >/dev/null 2>&1; then
+    fail "required command not found: $required_command"
+  fi
+done
 
 if [ -z "${SMOKE_IMAGE:-}" ]; then
   echo "== build (linux/amd64) =="
@@ -192,9 +215,8 @@ expect_status "root" "/" 200
 expect_common_headers "root"
 expect_header "root" "Cache-Control" "no-cache"
 # APIは同一オリジンの`/api/v1/*`で呼ぶため、`connect-src`は'self'だけになる。
-if ! grep -Eq "connect-src 'self' *;" "$WORK_DIR/root.body"; then
-  fail "index.html CSP connect-src must be exactly 'self' (same-origin API): $(grep -o 'connect-src[^;]*;' "$WORK_DIR/root.body" || echo 'no connect-src')"
-fi
+parse_meta_csp "root"
+expect_meta_csp_directive "root" "connect-src 'self'"
 echo "OK: index.html CSP connect-src is 'self' only"
 # frame-ancestors以外のCSPはindex.htmlの<meta>を正本にする（header側の中身は
 # expect_common_headersが`frame-ancestors 'none'`だけであることを検査する）。
@@ -228,9 +250,8 @@ expect_header "manual" "Cache-Control" "no-cache"
 if ! grep -q "利用マニュアル" "$WORK_DIR/manual.body"; then
   fail "/manual/index.html does not look like the user manual"
 fi
-if ! grep -q "default-src 'none'" "$WORK_DIR/manual.body"; then
-  fail "/manual/index.html must carry its own CSP <meta> (default-src 'none')"
-fi
+parse_meta_csp "manual"
+expect_meta_csp_directive "manual" "default-src 'none'"
 expect_meta_csp_without_frame_ancestors "manual"
 expect_status "manual-image" "/manual/images/02-overview.png" 200
 expect_common_headers "manual-image"
