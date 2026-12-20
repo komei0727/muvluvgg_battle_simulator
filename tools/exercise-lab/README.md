@@ -41,6 +41,25 @@ cd exercise-lab   # 以降の相対パス（configs/・local_storage/）はこ�
 Catalog を引くコマンドはローカルの dev サーバー（`apps/api/` で `mise run dev`、既定ポート 3000）を
 相手にする。別の配備を指すときは `--base-url` を渡す。
 
+### 本番の API へつなぐ
+
+サンプル（`configs/evaluation.example.yaml`）の接続先は、本番の API（`https://muvluvgg-battle-simulator.com`）にしてある。
+自分の設定（`configs/*.yaml`、git の管理外）も同じ形に書き換える。
+本番は Catalog の取得を含むすべての API にアクセスキーが要る。キーはファイルに保存せず、環境変数で渡す。
+
+```bash
+read -rs MLGG_LAB_ACCESS_KEY && export MLGG_LAB_ACCESS_KEY   # 入力は画面に出ない
+uv run exercise-lab search init configs/evaluation.yaml
+uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg-battle-simulator.com
+```
+
+- `execution.api` は `{ baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }` にする。
+  本番は1要求を30秒で打ち切り、演習の1試行に1秒前後かかる。1要求あたりの試行数を `search round` の既定（80）の
+  まま送ると、打ち切られて部分結果が続く。要求あたりの試行数は、この設定値と `--max-runs-per-request` の小さい方になる。
+- ローカルの dev サーバーで回すときは、`baseUrl` を `http://localhost:3000` に戻す（`maxRunsPerRequest` は外してよい）。
+- `units` / `memories` の `--base-url` の既定はローカルのままなので、本番を引くときは毎回渡す。
+  アクセスキーは `--access-key` でも渡せる。
+
 ## 構成
 
 | モジュール                            | 役割                                                                 |
