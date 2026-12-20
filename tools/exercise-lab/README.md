@@ -45,20 +45,31 @@ Catalog を引くコマンドはローカルの dev サーバー（`apps/api/` �
 
 サンプル（`configs/evaluation.example.yaml`）の接続先は、本番の API（`https://muvluvgg-battle-simulator.com`）にしてある。
 自分の設定（`configs/*.yaml`、git の管理外）も同じ形に書き換える。
-本番は Catalog の取得を含むすべての API にアクセスキーが要る。キーはファイルに保存せず、環境変数で渡す。
+本番は Catalog の取得を含むすべての API にアクセスキーが要る。キーはリポジトリのルートの `mise.local.toml`
+（gitignore 対象）に書き、`mise exec --` を付けて実行すると環境変数 `MLGG_LAB_ACCESS_KEY` として渡る。
+評価設定・計画・評価結果にはキーを書かない（ラボはキーを保存しない）。
+
+```toml
+# <リポジトリのルート>/mise.local.toml
+[env]
+MLGG_LAB_ACCESS_KEY = "<自分のアクセスキー>"
+```
 
 ```bash
-read -rs MLGG_LAB_ACCESS_KEY && export MLGG_LAB_ACCESS_KEY   # 入力は画面に出ない
-uv run exercise-lab search init configs/evaluation.yaml
-uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg-battle-simulator.com
+mise trust mise.local.toml   # 初回だけ（リポジトリのルートで）
+mise exec -- uv run exercise-lab search init configs/evaluation.yaml
+mise exec -- uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg-battle-simulator.com
 ```
+
+Claude などのエージェントから探索を回すときも、同じく `mise exec -- uv run ...` で実行させる。
+キーはコマンド・会話に出さず、`mise.local.toml` を読ませない（リポジトリの `CLAUDE.md` に同じ決まりがある）。
 
 - `execution.api` は `{ baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }` にする。
   本番は1要求を30秒で打ち切り、演習の1試行に1秒前後かかる。1要求あたりの試行数を `search round` の既定（80）の
   まま送ると、打ち切られて部分結果が続く。要求あたりの試行数は、この設定値と `--max-runs-per-request` の小さい方になる。
 - ローカルの dev サーバーで回すときは、`baseUrl` を `http://localhost:3000` に戻す（`maxRunsPerRequest` は外してよい）。
 - `units` / `memories` の `--base-url` の既定はローカルのままなので、本番を引くときは毎回渡す。
-  アクセスキーは `--access-key` でも渡せる。
+  アクセスキーは `--access-key` でも渡せるが、シェルの履歴に残るので `mise.local.toml` を使う。
 
 ## 構成
 
@@ -128,11 +139,11 @@ uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg-battle-simul
 ### チャットから探索を進める
 
 大量試行と詳細再生を利用できる API で実行する。開発サーバーには `EVALUATION_ENDPOINT_ENABLED=true` を設定する。
-アクセスキーを設定している API では `MLGG_LAB_ACCESS_KEY` を環境変数で渡す。
+本番の API へは、[本番の API へつなぐ](#本番の-api-へつなぐ) のとおり `mise exec --` を付けてキーを渡す。
 
 ```bash
-uv run exercise-lab search init configs/evaluation.yaml
-uv run exercise-lab search candidates "$search_dir" --parent "$baseline" --kind memory
+mise exec -- uv run exercise-lab search init configs/evaluation.yaml
+mise exec -- uv run exercise-lab search candidates "$search_dir" --parent "$baseline" --kind memory
 ```
 
 `search_dir` と `baseline` は初期化の `searchDir` と `initialCandidates[].candidateId` から取る。
@@ -140,7 +151,7 @@ uv run exercise-lab search candidates "$search_dir" --parent "$baseline" --kind 
 `nextOffset` があれば次の `--offset` に使う。`--parent` と `--kind` を省くと、登録済みの編成と各枠に適用するギアを返す。
 
 ```bash
-uv run exercise-lab search round "$search_dir" - <<JSON
+mise exec -- uv run exercise-lab search round "$search_dir" - <<JSON
 {
   "id": "memory-01",
   "phase": "screening",
