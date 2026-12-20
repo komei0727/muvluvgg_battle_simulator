@@ -84,34 +84,55 @@ expect_common_headers() {
   expect_header "$label" "Server" "nginx"
 }
 
-# HTML本文から、CSPを指定する<meta http-equiv="Content-Security-Policy">の
-# `content`だけを1行ずつ取り出す。属性名・値の大文字小文字と改行をまたぐ書き方を許す。
-meta_csp_contents() {
-  local body_file="$1"
-  perl -0777 -ne '
-    while (/<meta\b([^>]*)>/gis) {
-      my $attrs = $1;
-      next unless $attrs =~ /\bhttp-equiv\s*=\s*["\x27]?content-security-policy["\x27]?/i;
-      print "$2\n" if $attrs =~ /\bcontent\s*=\s*(["\x27])(.*?)\1/is;
-    }
-  ' "$body_file"
-}
-
 # 文書の<meta>のCSPがあり、そのどれにもframe-ancestorsのdirectiveが無いことを
 # 確かめる。<meta>のframe-ancestorsはブラウザに無視されるため、nginxのheaderだけで送る。
-# directive名はCSPの構文解析と同じく大文字小文字を区別しない。
+# コメント内の<meta>を数えないよう、正規表現ではなくHTML parserで実際の要素を読む。
+# directiveはCSPの構文解析（https://www.w3.org/TR/CSP3/#parse-serialized-policy）と
+# 同じく`;`だけで区切り、改行を含む空白を除いた先頭語を大文字小文字を区別せずに照合する。
 expect_meta_csp_without_frame_ancestors() {
   local label="$1"
-  local contents
-  contents=$(meta_csp_contents "$WORK_DIR/${label}.body")
-  if [ -z "$contents" ]; then
-    fail "$label: no Content-Security-Policy <meta> found"
-  fi
-  local directive_names
-  directive_names=$(printf '%s\n' "$contents" | tr ';' '\n' | awk '{ print tolower($1) }')
-  if printf '%s\n' "$directive_names" | grep -qx "frame-ancestors"; then
-    fail "$label: <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)"
-  fi
+  local result
+  result=$(python3 -I - "$WORK_DIR/${label}.body" <<'PY'
+import sys
+from html.parser import HTMLParser
+
+class MetaCsp(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.policies = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "meta":
+            return
+        values = {name: value for name, value in attrs}
+        if (values.get("http-equiv") or "").strip().lower() == "content-security-policy":
+            self.policies.append(values.get("content") or "")
+
+    handle_startendtag = handle_starttag
+
+parser = MetaCsp()
+with open(sys.argv[1], encoding="utf-8") as body:
+    parser.feed(body.read())
+parser.close()
+
+if not parser.policies:
+    print("missing")
+    sys.exit(0)
+for policy in parser.policies:
+    for directive in policy.split(";"):
+        tokens = directive.split()
+        if tokens and tokens[0].lower() == "frame-ancestors":
+            print("frame-ancestors")
+            sys.exit(0)
+print("ok")
+PY
+)
+  case "$result" in
+    ok) ;;
+    missing) fail "$label: no Content-Security-Policy <meta> found" ;;
+    frame-ancestors) fail "$label: <meta> CSP must not carry frame-ancestors (it is ignored in <meta>; nginx sends it)" ;;
+    *) fail "$label: could not inspect the <meta> CSP: $result" ;;
+  esac
 }
 
 wait_for_http() {
