@@ -1,9 +1,11 @@
 """探索問題・候補・候補操作・制約検証。"""
 
 import pytest
+from pydantic import ValidationError
 
 from mlgg_lab_common.inputs.player_data import PlayerData
 from mlgg_lab_common.models import Gear, Position
+from mlgg_lab_common.models.formation import AcademyLevels
 from mlgg_lab_common.search import operations as ops
 from mlgg_lab_common.search.candidate import (
     Candidate,
@@ -23,7 +25,11 @@ from mlgg_lab_common.search.problem import (
     dump_problem,
     load_problem,
 )
-from mlgg_lab_common.search.training import training_from_player_data
+from mlgg_lab_common.search.training import (
+    TrainingOverride,
+    training_from_overrides,
+    training_from_player_data,
+)
 from mlgg_lab_common.testing import FakeBattleSearchAdapter
 
 ADAPTER = FakeBattleSearchAdapter()
@@ -363,6 +369,80 @@ def test_training_from_player_data_resolves_every_pool_unit_once():
     assert training.units["UNIT_C"].gears is None
     assert len(warnings) == 1 and "UNIT_C" in warnings[0]
     assert isinstance(training, AllyTraining)
+
+
+LINKED_DATA = {
+    "schemaVersion": 1,
+    "academyLevels": {"unitTypes": {"ENERGY": 50}, "attributes": {}},
+    "levelLink": {"enabled": True, "level": 350},
+    "units": {
+        "UNIT_A": {
+            "level": 200,
+            "rank": 4,
+            "gears": [G_ATK.model_dump(), None],
+            "module": {"hp": {"fixed": 100, "ratio": ""}},
+        },
+    },
+}
+
+
+def test_overrides_fill_a_unit_without_a_record_and_keep_unwritten_items():
+    data = PlayerData.model_validate(LINKED_DATA)
+    overrides = {"UNIT_C": TrainingOverride(gears=[G_HP])}
+
+    training, warnings = training_from_player_data(["UNIT_A", "UNIT_C"], data, overrides=overrides)
+
+    # 書いたギアだけを補い、レベルは手持ちデータ（リンク）で決まる。
+    assert training.units["UNIT_C"] == UnitTraining(level=350, rank=5, gears=[G_HP])
+    assert training.units["UNIT_A"].gears == [G_ATK]
+    # 「手持ちデータに無い」の警告は「設定で補った」に置き換わる。
+    assert len(warnings) == 1
+    assert "UNIT_C" in warnings[0] and "設定（trainingOverrides）で補った" in warnings[0]
+    assert "手持ちデータに無い（" not in warnings[0]
+
+
+def test_overrides_on_a_recorded_unit_replace_only_the_written_items_and_warn():
+    data = PlayerData.model_validate(LINKED_DATA)
+
+    training, warnings = training_from_player_data(
+        ["UNIT_A"], data, overrides={"UNIT_A": TrainingOverride(level=400, rank=5)}
+    )
+
+    unit = training.units["UNIT_A"]
+    assert (unit.level, unit.rank, unit.gears) == (400, 5, [G_ATK])
+    assert unit.module is not None and unit.module.hp.fixed == 100
+    assert len(warnings) == 1
+    assert "UNIT_A" in warnings[0] and "上書きした" in warnings[0]
+    assert "レベル" in warnings[0] and "ランク" in warnings[0] and "ギア" not in warnings[0]
+
+
+def test_overrides_without_player_data_use_the_api_defaults_for_unwritten_items():
+    training, warnings = training_from_overrides({"UNIT_C": TrainingOverride(gears=[G_HP])})
+
+    assert training.units == {"UNIT_C": UnitTraining(gears=[G_HP])}
+    # 上書きには強化計算が要るので、学園レベルは全系統1（明示した空の学園レベル）で計算する。
+    assert training.academy_levels == AcademyLevels()
+    assert any("UNIT_C" in w and "設定（trainingOverrides）で補った" in w for w in warnings)
+    assert any("学園レベル" in w for w in warnings)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"level": 0},
+        {"level": True},
+        {"rank": 6},
+        {"gears": [G_ATK.model_dump()] * 10},
+        {"gears": [G_ATK.model_dump()] * 4},
+        {"unknown": 1},
+        # 何も書かない上書きは、上書きなしと区別できず強化計算だけを有効にしてしまう。
+        {},
+        {"level": None},
+    ],
+)
+def test_out_of_range_overrides_are_rejected(payload):
+    with pytest.raises(ValidationError):
+        TrainingOverride.model_validate(payload)
 
 
 def test_resource_limits_apply_to_the_training_gears_in_fixed_mode_too():
