@@ -7,6 +7,7 @@ import type { ReadinessPort } from "../presentation/http/routes/health-routes.js
 import { parseCatalogManifest } from "../infrastructure/catalog/runtime/catalog-manifest.js";
 import { loadBattleCatalogDirectory } from "../infrastructure/catalog/runtime/catalog-file-loader.js";
 import { SimulationWorkerPool } from "../infrastructure/worker/simulation-worker-pool.js";
+import { Mulberry32SeededRandomSourceProvider } from "../infrastructure/random/seeded-random-source.js";
 import {
   createFileReader,
   createGitRunner,
@@ -77,6 +78,13 @@ export async function bootstrap(): Promise<FastifyInstance> {
 
   const manifestRaw = readFileSync(join(catalogDir, "manifest.json"), "utf8");
   const manifest = parseCatalogManifest(JSON.parse(manifestRaw));
+  // Workerと同じCatalog・エンジン・乱数導出の版。再生指定はこの3つを名指すので、分析ツールが
+  // 戦闘を実行せずに読めるよう起動時に一度だけ組み立てる。
+  const evaluationEnvironment = {
+    catalogRevision: manifest.catalogRevision,
+    engineRevision,
+    seedDerivationVersion: new Mulberry32SeededRandomSourceProvider().derivationVersion,
+  };
 
   // `#91`成果物「メインスレッドとWorkerが同じCatalog revisionをロードしてから
   // readyとする」: メインスレッド自身もWorkerと同じRead → Hash → Shape →
@@ -141,6 +149,7 @@ export async function bootstrap(): Promise<FastifyInstance> {
       ? {
           evaluationUseCase: pool,
           exercisePreviewUseCase: pool,
+          evaluationEnvironmentUseCase: { execute: () => evaluationEnvironment },
           battleEvaluationUseCase: pool,
           totalWarEvaluationUseCase: pool,
         }

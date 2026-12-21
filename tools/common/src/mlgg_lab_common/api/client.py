@@ -79,6 +79,9 @@ class EvaluationTransport:
     def post_json(self, path: str, payload: dict[str, Any]) -> HttpExchange:  # pragma: no cover
         raise NotImplementedError
 
+    def get_json(self, path: str) -> HttpExchange:  # pragma: no cover
+        raise NotImplementedError
+
 
 def _now() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
@@ -119,9 +122,15 @@ class EvaluationHttpClient(EvaluationTransport):
         self._client.close()
 
     def post_json(self, path: str, payload: dict[str, Any]) -> HttpExchange:
+        return self._exchange(lambda: self._client.post(path, json=payload))
+
+    def get_json(self, path: str) -> HttpExchange:
+        return self._exchange(lambda: self._client.get(path))
+
+    def _exchange(self, send: Callable[[], httpx.Response]) -> HttpExchange:
         started = self._clock()
         try:
-            response = self._client.post(path, json=payload)
+            response = send()
         except httpx.HTTPError as error:
             return HttpExchange(
                 status=None,

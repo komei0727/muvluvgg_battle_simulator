@@ -14878,6 +14878,228 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/evaluation-environment": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              catalogRevision: string;
+              /** @description Identifies the battle implementation, fixed at server start. */
+              engineRevision: string;
+              seedDerivationVersion: string;
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
+            "WWW-Authenticate"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "UNAUTHORIZED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "ENDPOINT_DISABLED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        406: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "NOT_ACCEPTABLE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code:
+                  | "INVALID_DEFINITION"
+                  | "DOMAIN_RULE_VIOLATION"
+                  | "INTERNAL_INVARIANT_VIOLATION";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    put?: never;
+    post?: never;
+    delete?: never;
+    options: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description The requesting page's origin. Present on a genuine CORS preflight request. */
+          origin: string;
+          /** @description The HTTP method the actual request will use (GET or POST). */
+          "access-control-request-method": string;
+          /** @description Comma-separated list of headers the actual request will send. */
+          "access-control-request-headers"?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description CORS preflight response — fulfilled by @fastify/cors's onRequest hook before this handler runs for an allowed origin (11_インフラストラクチャ設計.md「CORS」). */
+        204: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description GET, POST, OPTIONS. */
+            "Access-Control-Allow-Methods"?: string;
+            /** @description Content-Type, Accept, X-Request-Id, If-None-Match, Authorization. */
+            "Access-Control-Allow-Headers"?: string;
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid Preflight Request — returned as text/plain by @fastify/cors's onRequest hook (not this handler) when an allowed Origin sends OPTIONS without Access-Control-Request-Method (11_インフラストラクチャ設計.md「CORS」). */
+        400: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "text/plain": string;
+          };
+        };
+      };
+    };
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/formation-stat-previews": {
     parameters: {
       query?: never;

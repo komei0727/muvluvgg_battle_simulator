@@ -47,6 +47,7 @@ const NAMING_EXCEPTIONS: readonly string[] = [
   "presentation/http/tactical-exercise-route", // 対象は routes/tactical-exercise-route.ts
   "presentation/http/tactical-exercise-evaluation-route", // 対象は routes/tactical-exercise-evaluation-route.ts
   "presentation/http/tactical-exercise-preview-route", // 対象は routes/tactical-exercise-preview-route.ts
+  "presentation/http/evaluation-environment-route", // 対象は routes/evaluation-environment-route.ts
   "presentation/http/battle-evaluation-route", // 対象は routes/battle-evaluation-route.ts と routes/total-war-evaluation-route.ts
   "presentation/http/total-war-route", // 対象は routes/total-war-route.ts
   "presentation/http/simulation-route.log-level-projection", // 対象は routes/simulation-route.ts

@@ -185,6 +185,7 @@ def test_context_dependent_selectors_are_noted():
 
 URL = "http://localhost:3000"
 EVALUATION_PATH = "/api/v1/tactical-exercise-evaluations"
+ENVIRONMENT_PATH = "/api/v1/evaluation-environment"
 PREVIEW_PATH = "/api/v1/tactical-exercise-previews"
 
 
@@ -288,6 +289,19 @@ def mock_evaluations(server):
     )
 
 
+def mock_environment(server):
+    return respx.get(URL + ENVIRONMENT_PATH).mock(
+        side_effect=lambda request: httpx.Response(
+            200,
+            json={
+                "catalogRevision": server.catalog_revision,
+                "engineRevision": server.engine_revision,
+                "seedDerivationVersion": server.seed_derivation_version,
+            },
+        )
+    )
+
+
 def replay_of(server, seed, run_index):
     return {
         "seed": seed,
@@ -303,6 +317,7 @@ def test_show_before_any_trial_fixes_the_seed_with_the_current_server_environmen
     directory, (first, second) = init_search(tmp_path)
     server = FakeEvaluationServer(engine_revision="eng-now")
     evaluations = mock_evaluations(server)
+    environment = mock_environment(server)
     sent = []
 
     def preview(request):
@@ -314,10 +329,9 @@ def test_show_before_any_trial_fixes_the_seed_with_the_current_server_environmen
     shown = invoke("search", "show", directory, first, second, "--run-index", 4, "--format", "json")
 
     # 実行環境は1度だけ読み、どの候補も探索の seed と指定した試行番号で固定する。
-    assert evaluations.call_count == 1
-    probe = json.loads(evaluations.calls.last.request.content)
-    assert probe["seed"] == "pilot"
-    assert probe["cases"][0]["runIndices"] == [4]
+    # 実行環境は戦闘を実行せずに1度だけ読む。
+    assert environment.call_count == 1
+    assert evaluations.call_count == 0
     assert [payload["replay"] for payload in sent] == [replay_of(server, "pilot", 4)] * 2
     assert [entry["candidateId"] for entry in shown["candidates"]] == [first, second]
     assert shown["runIndex"] == 4
@@ -396,13 +410,15 @@ def test_show_switches_to_the_current_environment_when_the_recorded_one_no_longe
         return httpx.Response(200, json=fake_preview(payload))
 
     respx.post(URL + PREVIEW_PATH).mock(side_effect=preview)
+    environment = mock_environment(server)
     calls_before = evaluations.call_count
     shown = invoke("search", "show", directory, first, second, "--format", "json")
 
     current = replay_of(server, "pilot", 0)
     # 記録した環境は1度だけ試し、以後は今のサーバーの環境で固定する。
     assert [payload["replay"] for payload in sent] == [recorded, current, current]
-    assert evaluations.call_count - calls_before == 1
+    assert environment.call_count == 1
+    assert evaluations.call_count == calls_before
     for entry in shown["candidates"]:
         assert entry["environment"]["source"] == "CURRENT_SERVER"
         assert entry["environment"]["engineRevision"] == "eng-redeployed"
@@ -415,7 +431,7 @@ def test_show_switches_to_the_current_environment_when_the_recorded_one_no_longe
 @respx.mock
 def test_show_stops_when_the_current_environment_cannot_be_read(tmp_path):
     directory, (first, _second) = init_search(tmp_path)
-    respx.post(URL + EVALUATION_PATH).respond(
+    respx.get(URL + ENVIRONMENT_PATH).respond(
         404, json={"error": {"code": "ENDPOINT_DISABLED", "message": "disabled"}}
     )
     preview = respx.post(URL + PREVIEW_PATH)
@@ -429,7 +445,7 @@ def test_show_stops_when_the_current_environment_cannot_be_read(tmp_path):
 @respx.mock
 def test_show_stops_on_other_preview_failures(tmp_path):
     directory, (first, _second) = init_search(tmp_path)
-    mock_evaluations(FakeEvaluationServer())
+    mock_environment(FakeEvaluationServer())
     respx.post(URL + PREVIEW_PATH).respond(
         404, json={"error": {"code": "ENDPOINT_DISABLED", "message": "disabled"}}
     )
@@ -451,7 +467,7 @@ def test_show_rejects_an_unknown_candidate(tmp_path):
 @respx.mock
 def test_show_prints_tables_by_default(tmp_path):
     directory, (_first, second) = init_search(tmp_path)
-    mock_evaluations(FakeEvaluationServer())
+    mock_environment(FakeEvaluationServer())
     respx.post(URL + PREVIEW_PATH).mock(
         side_effect=lambda request: httpx.Response(
             200, json=fake_preview(json.loads(request.content))

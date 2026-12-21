@@ -8,6 +8,7 @@ import respx
 from mlgg_lab_common.api.client import EvaluationHttpClient, FailureKind
 from mlgg_lab_common.api.contracts import TACTICAL_EXERCISE_CONTRACT, ExecutionEnvironment
 from mlgg_lab_common.api.preview import (
+    EVALUATION_ENVIRONMENT_PATH,
     EXERCISE_PREVIEW_PATH,
     PreviewApiError,
     request_current_environment,
@@ -102,24 +103,18 @@ def test_an_unreadable_preview_is_rejected(body):
     assert caught.value.failure is None
 
 
-EVALUATION = {
-    "schemaVersion": 1,
-    "seed": "s",
-    "seedDerivationVersion": "MULBERRY32_FNV1A_SPLITMIX32_V1",
+ENVIRONMENT = {
     "catalogRevision": "cat-2",
     "engineRevision": "eng-2",
-    "requestedRuns": 1,
-    "completedRuns": 1,
-    "partial": False,
-    "cases": [{"caseId": "environment", "runs": [{"runIndex": 3}], "incompleteRunIndices": []}],
+    "seedDerivationVersion": "MULBERRY32_FNV1A_SPLITMIX32_V1",
 }
 
 
 @respx.mock
-def test_reads_the_current_environment_from_a_single_seeded_evaluation_run():
-    route = respx.post(f"{BASE}{TACTICAL_EXERCISE_CONTRACT.path}").respond(200, json=EVALUATION)
-    with EvaluationHttpClient(BASE) as client:
-        environment = request_current_environment(client, MATCH, "s", 3)
+def test_reads_the_current_environment_without_running_a_battle():
+    route = respx.get(f"{BASE}{EVALUATION_ENVIRONMENT_PATH}").respond(200, json=ENVIRONMENT)
+    with EvaluationHttpClient(BASE, access_key="k") as client:
+        environment = request_current_environment(client)
 
     assert environment == ExecutionEnvironment(
         catalog_revision="cat-2",
@@ -127,19 +122,16 @@ def test_reads_the_current_environment_from_a_single_seeded_evaluation_run():
         seed_derivation_version="MULBERRY32_FNV1A_SPLITMIX32_V1",
         contract_id=TACTICAL_EXERCISE_CONTRACT.contract_id,
     )
-    assert json.loads(route.calls.last.request.content) == {
-        "seed": "s",
-        "cases": [{"caseId": "environment", **MATCH, "runIndices": [3]}],
-    }
+    assert route.calls.last.request.headers["authorization"] == "Bearer k"
 
 
 @respx.mock
 def test_a_failed_environment_lookup_raises_with_its_classification():
-    respx.post(f"{BASE}{TACTICAL_EXERCISE_CONTRACT.path}").respond(
+    respx.get(f"{BASE}{EVALUATION_ENVIRONMENT_PATH}").respond(
         404, json={"error": {"code": "ENDPOINT_DISABLED", "message": "disabled"}}
     )
     with EvaluationHttpClient(BASE) as client, pytest.raises(PreviewApiError) as raised:
-        request_current_environment(client, MATCH, "s", 3)
+        request_current_environment(client)
 
     assert raised.value.failure is not None
     assert raised.value.failure.kind is FailureKind.ENDPOINT_UNAVAILABLE
@@ -147,6 +139,8 @@ def test_a_failed_environment_lookup_raises_with_its_classification():
 
 @respx.mock
 def test_an_unreadable_environment_lookup_raises():
-    respx.post(f"{BASE}{TACTICAL_EXERCISE_CONTRACT.path}").respond(200, json={"cases": []})
+    respx.get(f"{BASE}{EVALUATION_ENVIRONMENT_PATH}").respond(
+        200, json={"catalogRevision": "cat-2"}
+    )
     with EvaluationHttpClient(BASE) as client, pytest.raises(PreviewApiError):
-        request_current_environment(client, MATCH, "s", 3)
+        request_current_environment(client)

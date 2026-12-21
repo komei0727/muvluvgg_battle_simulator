@@ -44,6 +44,11 @@ import {
   type EvaluateTacticalExercisesUseCasePort,
 } from "./routes/tactical-exercise-evaluation-route.js";
 import {
+  EVALUATION_ENVIRONMENT_PATH,
+  registerEvaluationEnvironmentRoute,
+  type GetEvaluationEnvironmentUseCasePort,
+} from "./routes/evaluation-environment-route.js";
+import {
   registerTacticalExercisePreviewRoute,
   TACTICAL_EXERCISE_PREVIEWS_PATH,
   type PreviewTacticalExerciseUseCasePort,
@@ -106,6 +111,7 @@ export type { PreviewFormationStatsUseCasePort } from "./routes/formation-stat-p
 export type { SimulateTacticalExerciseUseCasePort } from "./routes/tactical-exercise-route.js";
 export type { EvaluateTacticalExercisesUseCasePort } from "./routes/tactical-exercise-evaluation-route.js";
 export type { PreviewTacticalExerciseUseCasePort } from "./routes/tactical-exercise-preview-route.js";
+export type { GetEvaluationEnvironmentUseCasePort } from "./routes/evaluation-environment-route.js";
 export type { EvaluateBattlesUseCasePort } from "./routes/battle-evaluation-route.js";
 export type { EvaluateTotalWarsUseCasePort } from "./routes/total-war-evaluation-route.js";
 export type { SimulateTotalWarUseCasePort } from "./routes/total-war-route.js";
@@ -185,6 +191,14 @@ const NO_EVALUATION: EvaluateTacticalExercisesUseCasePort = {
 
 const NO_EXERCISE_PREVIEW: PreviewTacticalExerciseUseCasePort = {
   executeTacticalExercisePreview: () => evaluationDisabled("tactical exercise preview"),
+};
+
+const NO_EVALUATION_ENVIRONMENT: GetEvaluationEnvironmentUseCasePort = {
+  execute: () => {
+    throw new ApplicationError("ENDPOINT_DISABLED", [
+      { reason: "evaluation environment is not enabled on this server" },
+    ]);
+  },
 };
 
 const NO_BATTLE_EVALUATION: EvaluateBattlesUseCasePort = {
@@ -307,6 +321,8 @@ export interface BuildServerOptions {
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly exercisePreviewUseCase?: PreviewTacticalExerciseUseCasePort;
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
+  readonly evaluationEnvironmentUseCase?: GetEvaluationEnvironmentUseCasePort;
+  /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly battleEvaluationUseCase?: EvaluateBattlesUseCasePort;
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly totalWarEvaluationUseCase?: EvaluateTotalWarsUseCasePort;
@@ -378,6 +394,8 @@ export async function buildServer(
   const totalWarUseCase = options.totalWarUseCase ?? NO_TOTAL_WAR;
   const evaluationUseCase = options.evaluationUseCase ?? NO_EVALUATION;
   const exercisePreviewUseCase = options.exercisePreviewUseCase ?? NO_EXERCISE_PREVIEW;
+  const evaluationEnvironmentUseCase =
+    options.evaluationEnvironmentUseCase ?? NO_EVALUATION_ENVIRONMENT;
   const battleEvaluationUseCase = options.battleEvaluationUseCase ?? NO_BATTLE_EVALUATION;
   const totalWarEvaluationUseCase = options.totalWarEvaluationUseCase ?? NO_TOTAL_WAR_EVALUATION;
   const app = Fastify({
@@ -577,6 +595,18 @@ export async function buildServer(
           url,
         };
       }
+      if (url === EVALUATION_ENVIRONMENT_PATH) {
+        // body検証の無いGETなので、エラーコードの絞り込みとresponse headerだけを差し込む。
+        return {
+          schema: {
+            ...schema,
+            ...(schema.response !== undefined
+              ? { response: withResponseDoc({ ...schema.response }) }
+              : {}),
+          },
+          url,
+        };
+      }
       if (url === FORMATION_STAT_PREVIEW_PATH) {
         // 戦闘POSTと同じ理由で、値域・列挙値を持つschemaは公開文書側だけへ
         // 差し込む（実行時validationは`route.schema`のまま）。
@@ -697,6 +727,7 @@ export async function buildServer(
     shutdownGate,
     simulationTimeoutMs,
   });
+  registerEvaluationEnvironmentRoute(app, evaluationEnvironmentUseCase);
   registerFormationStatPreviewRoute(app, previewUseCase);
   registerCatalogRoute(app, catalogUseCase);
   registerCorsPreflightDocRoutes(app, [
@@ -707,6 +738,7 @@ export async function buildServer(
     TOTAL_WAR_SIMULATIONS_PATH,
     BATTLE_EVALUATIONS_PATH,
     TOTAL_WAR_EVALUATIONS_PATH,
+    EVALUATION_ENVIRONMENT_PATH,
     FORMATION_STAT_PREVIEW_PATH,
     BATTLE_SIMULATION_CATALOG_PATH,
   ]);

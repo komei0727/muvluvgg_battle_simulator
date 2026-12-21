@@ -9,8 +9,8 @@
 見分けられるようにする。
 
 再生指定には実行環境の識別情報（Catalog・エンジン・乱数導出の版）が要るが、プレビューは
-それを返さない。今のサーバーの値は評価APIを1試行だけ呼んで応答から読む
-（`request_current_environment`）。
+それを返さない。今のサーバーの値は、戦闘を実行しない `GET /api/v1/evaluation-environment`
+から読む（`request_current_environment`）。
 """
 
 from __future__ import annotations
@@ -19,12 +19,13 @@ import json
 from collections.abc import Mapping
 from typing import Any
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from .client import EvaluationTransport, Failure, classify_exchange
-from .contracts import TACTICAL_EXERCISE_CONTRACT, EvaluationResponse, ExecutionEnvironment
+from .client import EvaluationTransport, Failure, HttpExchange, classify_exchange
+from .contracts import TACTICAL_EXERCISE_CONTRACT, ExecutionEnvironment
 
 EXERCISE_PREVIEW_PATH = "/api/v1/tactical-exercise-previews"
+EVALUATION_ENVIRONMENT_PATH = "/api/v1/evaluation-environment"
 PREVIEW_SCHEMA_VERSION = 1
 _LIST_FIELDS = ("units", "actionQueue", "targetResolutions")
 
@@ -67,23 +68,20 @@ def _shape_problems(preview: Any) -> list[str]:
     return problems
 
 
-def request_current_environment(
-    transport: EvaluationTransport,
-    match_request: Mapping[str, Any],
-    seed: str,
-    run_index: int,
-) -> ExecutionEnvironment:
-    """今のサーバーの実行環境を、演習の評価APIを1試行だけ呼んで読む。
+class _EnvironmentResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
 
-    評価APIは1試行以上を要求するため、戦闘を1回実行する。試行の結果は使わない。
-    """
-    body = {
-        "seed": seed,
-        "cases": [{"caseId": "environment", **match_request, "runIndices": [run_index]}],
-    }
-    raw = _post(transport, TACTICAL_EXERCISE_CONTRACT.path, body, "実行環境の取得")
+    catalog_revision: str = Field(alias="catalogRevision", min_length=1)
+    engine_revision: str = Field(alias="engineRevision", min_length=1)
+    seed_derivation_version: str = Field(alias="seedDerivationVersion", min_length=1)
+
+
+def request_current_environment(transport: EvaluationTransport) -> ExecutionEnvironment:
+    """今のサーバーの実行環境を、戦闘を実行せずに読む。"""
+    exchange = transport.get_json(EVALUATION_ENVIRONMENT_PATH)
+    raw = _parse(exchange, "実行環境の取得")
     try:
-        response = EvaluationResponse.model_validate(raw)
+        response = _EnvironmentResponse.model_validate(raw)
     except ValidationError as error:
         raise PreviewApiError(f"実行環境の取得: 応答を読めない: {error}") from error
     return ExecutionEnvironment(
@@ -95,7 +93,10 @@ def request_current_environment(
 
 
 def _post(transport: EvaluationTransport, path: str, body: dict[str, Any], label: str) -> Any:
-    exchange = transport.post_json(path, body)
+    return _parse(transport.post_json(path, body), label)
+
+
+def _parse(exchange: HttpExchange, label: str) -> Any:
     failure = classify_exchange(exchange)
     if failure is not None:
         raise PreviewApiError(f"{label}: {failure.kind.value} {failure.message}", failure)

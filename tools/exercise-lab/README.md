@@ -218,16 +218,15 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
 
 乱数は探索の `battleSeed` と `--run-index`（既定0）に必ず固定する。固定には実行環境の識別情報
 （Catalog・エンジン・乱数導出の版）が要る。探索が最初に記録した環境を先に使い、記録した試行と照合できるようにする。
-次のときは、今のサーバーの環境を評価 API（`POST /api/v1/tactical-exercise-evaluations`）から読んで使う。
+次のときは、今のサーバーの環境を `GET /api/v1/evaluation-environment`（戦闘を実行しない）から読んで使う。
 
 - 探索がまだ試行を記録していない（`search init` の直後）。
 - 記録した環境が今のサーバーと違う（再配備でエンジンが変わった）。このときは記録した試行と結果が
   食い違うことがあるので、違う項目を注意に出す。
 
-環境の取得では、評価 API を同じ seed・試行番号で1試行だけ実行する（評価 API は1試行以上を要求するため）。
-1回の `search show` で1度だけ行い、すべての候補に同じ環境を使う。表と JSON の `environment` に、使った環境とその出どころ
-（`探索の記録`／`今のサーバー`）を出す。
-プレビュー API は評価 API と同じく `EVALUATION_ENDPOINT_ENABLED` の配備でだけ使える（無効なら 404 で止まる）。
+環境の取得は1回の `search show` で1度だけ行い、すべての候補に同じ環境を使う。表と JSON の `environment` に、
+使った環境とその出どころ（`探索の記録`／`今のサーバー`）を出す。環境を読めないときは、固定せずに進めず止める。
+プレビュー API と環境の取得は、評価 API と同じく `EVALUATION_ENDPOINT_ENABLED` の配備でだけ使える（無効なら 404 で止まる）。
 
 ### 比較とログの読み方
 

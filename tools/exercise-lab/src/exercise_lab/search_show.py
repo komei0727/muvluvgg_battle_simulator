@@ -247,7 +247,7 @@ class _Replayer:
 
     固定には実行環境の識別情報が要る。探索が記録した最初の環境を先に使い、試行と照合できる
     ようにする。記録が無いか、今のサーバーと違う（再配備でエンジンが変わった）ときは、今の
-    サーバーの環境を評価APIから1度だけ読み、以後の候補にも使う。
+    サーバーの環境を（戦闘を実行せずに）1度だけ読み、以後の候補にも使う。
     """
 
     def __init__(
@@ -278,9 +278,7 @@ class _Replayer:
             else:
                 return preview, _environment_view(self._pinned, "SEARCH_RECORD"), None
         if self._current is None:
-            self._current = request_current_environment(
-                self._transport, match_request, self._seed, self._run_index
-            )
+            self._current = request_current_environment(self._transport)
         preview = self._request(match_request, self._current)
         note = None
         if self._pinned is not None:
