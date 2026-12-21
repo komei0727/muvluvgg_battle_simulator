@@ -80,8 +80,8 @@ which can change the result.
   `operations` into a proposal (`{"parentId": <start candidate>, "operations": [...]}`).
 - For buff targets, see `targeting.md`; build gear proposals that move the chosen stat.
 - Verify the opening order of every new speed or target candidate before spending trials:
-  evaluate it in the first round, then run `inspect` on one trial and read the first
-  `actionQueues` entry (the opening order, after opening bonuses). `speed_plans.py` copies the
+  evaluate it in the first round, then run `inspect … --run-index 0 --view opening-order` and
+  read the order (the opening order, after opening bonuses). `speed_plans.py` copies the
   engine's gear table, so its output is a plan, not proof. Drop and replace a candidate whose
   queue disagrees.
 
@@ -137,6 +137,11 @@ and apply `statistics.md`:
   in the report that it was skipped and why.
 
 For multi-axis searches, follow the standard sequence below before confirming.
+
+To explain a difference, replay a few trials with the baseline instead of writing a script:
+`inspect "$search_dir" --candidate <id> --baseline <id> --run-index 0 --run-index 1 --view
+damage-by-unit` (or `damage-by-skill`; `--format markdown` for `notes.md`). It lists each
+unit's or skill's score, share, the baseline's, and the difference.
 
 ## 8. Record
 

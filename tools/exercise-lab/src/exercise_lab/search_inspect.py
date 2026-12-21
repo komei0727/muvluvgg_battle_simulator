@@ -18,6 +18,17 @@ from .search_round import Phase, phase_seed
 
 SIMULATION_PATH = "/api/v1/tactical-exercises"
 SUMMARY_FIELDS = ("totalScore", "breakCount", "completionReason", "completedTurn")
+# メモリー起点のスコアをまとめるユニット別の行。
+MEMORY_KEY = "MEMORY"
+# `--view` 用の集計。指定しないときの JSON には載せない（従来の出力を変えない）。
+VIEW_FIELDS = ("scoreByUnit", "openingOrder")
+
+
+def _side(battle_unit_id: str, sides: dict[str, str | None]) -> str:
+    side = sides.get(battle_unit_id)
+    if side is not None:
+        return side
+    return "ENEMY" if battle_unit_id.startswith("enemy:") else "ALLY"
 
 
 def _replay(
@@ -77,6 +88,7 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
     roster = {
         unit["battleUnitId"]: unit["unitDefinitionId"] for unit in response["initialState"]["units"]
     }
+    sides = {unit["battleUnitId"]: unit.get("side") for unit in response["initialState"]["units"]}
     attacks = {
         unit["battleUnitId"]: unit["combatStats"]["attack"]
         for unit in response["initialState"]["units"]
@@ -88,12 +100,19 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
         for event in events
         if event["type"] == "ACTION_STARTED" and "actionId" in event
     }
-    skills = {
-        event["skillUseId"]: event["details"]["skillDefinitionId"]
+    skill_events = [
+        event
         for event in events
         if "skillUseId" in event
         and (event["type"] in {"SKILL_USE_STARTING", "SKILL_USE_STARTED", "SKILL_USE_COMPLETED"})
-    }
+    ]
+    skills = {event["skillUseId"]: event["details"]["skillDefinitionId"] for event in skill_events}
+    # スキル起点のスコアはスキルの使い手へ帰属させる（`scoreBySkill` と同じ起点の判定）。
+    skill_users: dict[str, str] = {}
+    for event in skill_events:
+        user = event["details"].get("actorUnitId") or event.get("sourceUnitId")
+        if user is not None:
+            skill_users.setdefault(event["skillUseId"], user)
 
     def unit_id(battle_unit: str | None) -> str | None:
         return roster.get(battle_unit, battle_unit)
@@ -122,6 +141,8 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
 
     score_by_turn: Counter = Counter()
     score_by_skill: Counter = Counter()
+    score_by_unit: Counter = Counter()
+    opening_order: list[dict] | None = None
     critical_checks: Counter = Counter()
     critical_hits: Counter = Counter()
     memory_triggers: Counter = Counter()
@@ -133,6 +154,16 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
         record = {"turn": event["turnNumber"], "sequence": event["sequence"]}
         source = unit_id(event.get("sourceUnitId") or details.get("sourceUnitId"))
         if kind == "ACTION_QUEUE_CREATED":
+            if opening_order is None and event["turnNumber"] == 1:
+                opening_order = [
+                    {
+                        "order": number,
+                        "side": _side(row["battleUnitId"], sides),
+                        "unitId": unit_id(row["battleUnitId"]),
+                        "actionSpeed": row["actionSpeed"],
+                    }
+                    for number, row in enumerate(details["reservations"], start=1)
+                ]
             queues.append(
                 record
                 | {
@@ -245,6 +276,10 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
             )
             origin = memory or skills.get(event.get("skillUseId")) or actor(event) or source or kind
             score_by_skill[origin] += delta
+            user = unit_id(skill_users.get(event.get("skillUseId")))
+            score_by_unit[MEMORY_KEY if memory else (user or actor(event) or source or kind)] += (
+                delta
+            )
 
         transition = event.get("stateTransitionIndex")
         if transition is not None:
@@ -259,6 +294,8 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
         "eventCount": len(events),
         "scoreByTurn": dict(score_by_turn),
         "scoreBySkill": dict(score_by_skill),
+        "scoreByUnit": dict(score_by_unit),
+        "openingOrder": opening_order or [],
         "critical": {
             uid: {"checks": count, "hits": critical_hits[uid]}
             for uid, count in critical_checks.items()
@@ -282,7 +319,10 @@ def inspect_trials(
     effects: Sequence[str],
     limit: int,
     access_key: str | None,
+    *,
+    include_views: bool = False,
 ) -> dict:
+    """試行を詳細再生して要約する。`include_views` なら `--view` 用の集計も残す。"""
     seed = phase_seed(store.load_problem(), phase)
     ids = {candidate} if baseline is None else {candidate, baseline}
     found = {
@@ -308,6 +348,9 @@ def inspect_trials(
                 trace = _summarize(body, set(units), set(effects), limit)
             except (IndexError, KeyError, TypeError) as error:
                 raise ConfigError(f"再生APIの詳細ログを読めない: {error}") from error
+            if not include_views:
+                for field in VIEW_FIELDS:
+                    trace.pop(field)
             replays[cid] = {"trial": trial.reference(), "tracePath": str(path), **trace}
         item: dict[str, Any] = {"candidate": replays[candidate]}
         if baseline is not None:
