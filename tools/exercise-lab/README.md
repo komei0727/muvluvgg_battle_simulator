@@ -99,7 +99,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                    |
 | `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                  |
 | `exercise-lab search`       | 対話型探索の作成・候補の登録とラベル・実行・再開・開始時点の確認          |
-| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する                                    |
+| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）              |
 | `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                          |
 
 評価コマンドのオプション・終了コード・出力形式は [`../README.md`](../README.md)「評価コマンド」にある。
@@ -273,7 +273,7 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
 ### 比較とログの読み方
 
 ```bash
-uv run exercise-lab compare "$search_dir" --baseline "$baseline" --phase confirmation --json
+uv run exercise-lab compare "$search_dir" --baseline "$baseline" --phase confirmation [--format table|markdown|json]
 uv run exercise-lab inspect "$search_dir" --phase confirmation --baseline "$baseline" \
   --candidate "$candidate" --run-index "$run_index" --unit UNIT_SAYA_BUNNY
 ```
@@ -282,6 +282,18 @@ uv run exercise-lab inspect "$search_dir" --phase confirmation --baseline "$base
 95%区間は同じ番号を両候補から復元抽出する対応ブートストラップ。対応試行が `bestOf` 未満の場合は期待日次ベストが
 `null` になる。ギア案を比較するときは `--candidate` を繰り返して候補を指定すると、目的指標の差が大きい順に並ぶ。
 JSON は編成差分、候補の由来、最大改善・最大悪化・差分の中央値付近・候補スコア上位の代表試行を返す。
+
+`--format` で出力を選ぶ（既定は `table`）。`--json` は `--format json` の別名で、JSON の内容は変わらない。
+
+- `table`・`markdown` は、基準を先頭に置き、残りを best-of 期待値の高い順に並べる。列は 案・試行・期待値・差・95%区間・
+  1戦平均の差・判定。
+  - 案: ラベル（複数あれば `, ` でつなぐ）。無ければ candidateId の先頭12文字。
+  - 試行: 基準の行は基準の完了試行数、ほかの行は基準と対応する試行数。
+  - 期待値: 基準の行は基準の全完了試行で、ほかの行は対応試行での候補の best-of 期待値。
+  - 差・95%区間: best-of 期待値の基準との差とその区間。1戦平均の差は平均スコアの差。
+  - 判定: 差の区間が0より上なら「上」、0より下なら「下」、0にかかれば「判別不能」。区間が無い（対応試行が足りない）なら「—」。
+- `table` は差を整数で、`markdown` は万単位に丸めて出す（notes.md にそのまま貼れる GitHub 形式の表）。
+- 表の下に、フェーズ・seed・bestOf・ブートストラップの回数と、探索の `warnings`（記録の無いユニットなど）を出す。
 
 `inspect` に代表試行の `runIndex` を渡し、必要に応じて `--evaluation-id` でその参照に絞る。
 `inspect` は保存した編成と乱数・実行環境の識別情報を `POST /api/v1/tactical-exercises` に渡す。

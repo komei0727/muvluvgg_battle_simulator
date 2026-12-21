@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Annotated
 
 import typer
-from rich.console import Console
-from rich.table import Table
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
+from mlgg_lab_common.models import ConfigError
 
+from .compare_table import compare_rows, print_table, render_markdown
 from .search_cli import (
     SEARCH_ERRORS,
     AccessKey,
@@ -20,8 +21,14 @@ from .search_cli import (
     open_exercise_search,
 )
 from .search_inspect import inspect_trials
-from .search_labels import resolve_candidates
-from .search_reports import compare_candidates
+from .search_labels import labels_by_candidate, resolve_candidates, start_label_problems
+from .search_reports import compare_report
+
+
+class CompareFormat(StrEnum):
+    TABLE = "table"
+    MARKDOWN = "markdown"
+    JSON = "json"
 
 
 def compare(
@@ -31,46 +38,35 @@ def compare(
         list[str] | None, typer.Option(help="比較先の candidateId かラベル。繰り返し指定可")
     ] = None,
     phase: Annotated[PhaseOption, typer.Option()] = PhaseOption.SCREENING,
-    as_json: Annotated[
-        bool, typer.Option("--json", help="試行参照と変更履歴を含むJSONを返す")
-    ] = False,
+    output_format: Annotated[
+        CompareFormat | None,
+        typer.Option("--format", help="table（既定）・markdown（notes.md 向け）・json"),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="--format json の別名")] = False,
 ) -> None:
     """同じ seed・試行番号で完了した試行を比較する。"""
     try:
+        if as_json and output_format not in (None, CompareFormat.JSON):
+            raise ConfigError("--json は --format json の別名。ほかの --format とは併用できない")
+        chosen = CompareFormat.JSON if as_json else (output_format or CompareFormat.TABLE)
         with open_exercise_search(directory) as store:
             baseline_id, *candidate_ids = resolve_candidates(store, [baseline, *(candidate or [])])
-            result = compare_candidates(store, baseline_id, candidate_ids, phase)
-        if as_json:
+            result, baseline_summary = compare_report(store, baseline_id, candidate_ids, phase)
+            labels = labels_by_candidate(store)
+            warnings = [
+                *store.load_problem().provenance.warnings,
+                *start_label_problems(store),
+            ]
+        if chosen is CompareFormat.JSON:
             emit(result)
             return
-        table = Table(
-            title=f"{phase.value} / 基準 {baseline}（{result['baselineId']}）",
-            caption="各差分の [下限, 上限] は対応ブートストラップの95%区間",
-        )
-        table.add_column("候補")
-        table.add_column("対応試行", justify="right")
-        table.add_column("平均スコア差", justify="right")
-        table.add_column(f"best-of-{result['bestOf']}期待値差", justify="right")
-        for row in result["comparisons"]:
-            table.add_row(
-                row["candidateId"],
-                str(row["pairedRuns"]),
-                _delta_text(row["meanScore"]),
-                _delta_text(row["expectedBest"]),
-            )
-        Console().print(table)
+        rows = compare_rows(result, baseline_summary, labels)
+        if chosen is CompareFormat.MARKDOWN:
+            typer.echo(render_markdown(rows, result, warnings=warnings))
+        else:
+            print_table(rows, result, warnings=warnings)
     except SEARCH_ERRORS as error:
         abort(error)
-
-
-def _delta_text(metric: dict) -> str:
-    delta = metric["delta"]
-    if delta is None:
-        return "—"
-    interval = metric["confidenceInterval95"]
-    if interval is None:
-        return f"{delta:+,.0f}"
-    return f"{delta:+,.0f} [{interval[0]:+,.0f}, {interval[1]:+,.0f}]"
 
 
 def inspect(

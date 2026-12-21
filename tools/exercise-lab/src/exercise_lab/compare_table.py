@@ -1,0 +1,166 @@
+"""compare の結果を表（端末の表・GitHub 形式の markdown）にする。
+
+値はすべて `compare_candidates` の集計（JSON と同じもの）から取り、ここで集計し直さない。
+基準の行の期待値・1戦平均だけは、基準の全試行での値（`baseline_summary`）を使う。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
+
+from rich.console import Console
+from rich.table import Table
+
+NAME_PREFIX_LENGTH = 12
+_MINUS = "−"
+
+
+def verdict(interval: Sequence[float] | None) -> str:
+    """差の95%区間が0より上なら「上」、下なら「下」、0にかかれば「判別不能」。"""
+    if interval is None:
+        return "—"
+    low, high = interval
+    if low > 0:
+        return "上"
+    if high < 0:
+        return "下"
+    return "判別不能"
+
+
+def compare_rows(
+    result: Mapping[str, Any],
+    baseline_summary: Mapping[str, Any],
+    labels: Mapping[str, Sequence[str]],
+) -> list[dict[str, Any]]:
+    """基準を先頭に、残りを候補の best-of 期待値の高い順（無いものは最後）に並べる。"""
+
+    def name(cid: str) -> str:
+        names = labels.get(cid)
+        return ", ".join(names) if names else cid[:NAME_PREFIX_LENGTH]
+
+    baseline_id = result["baselineId"]
+    rows = [
+        {
+            "candidateId": baseline_id,
+            "name": name(baseline_id),
+            "baseline": True,
+            "pairedRuns": baseline_summary["runs"],
+            "expectedBest": baseline_summary["expectedBest"],
+            "delta": None,
+            "interval": None,
+            "meanDelta": None,
+            "verdict": "基準",
+        }
+    ]
+    ordered = sorted(
+        result["comparisons"],
+        key=lambda row: (
+            row["expectedBest"]["candidate"] is None,
+            -(row["expectedBest"]["candidate"] or 0),
+            row["candidateId"],
+        ),
+    )
+    for row in ordered:
+        best = row["expectedBest"]
+        rows.append(
+            {
+                "candidateId": row["candidateId"],
+                "name": name(row["candidateId"]),
+                "baseline": False,
+                "pairedRuns": row["pairedRuns"],
+                "expectedBest": best["candidate"],
+                "delta": best["delta"],
+                "interval": best["confidenceInterval95"],
+                "meanDelta": row["meanScore"]["delta"],
+                "verdict": verdict(best["confidenceInterval95"]),
+            }
+        )
+    return rows
+
+
+def footer_lines(result: Mapping[str, Any], warnings: Sequence[str]) -> list[str]:
+    lines = [
+        f"{result['phase']} / seed `{result['seed']}` / bestOf {result['bestOf']} / "
+        f"ブートストラップ {result['bootstrapSamples']:,}回"
+    ]
+    lines.extend(f"注意: {warning}" for warning in warnings)
+    return lines
+
+
+def _header(result: Mapping[str, Any]) -> list[str]:
+    best_of = result["bestOf"]
+    return ["案", "試行", f"{best_of}戦ベスト期待値", "差", "95%区間", "1戦平均の差", "判定"]
+
+
+def _integer(value: float | None) -> str:
+    return "—" if value is None else f"{_round(value):,}"
+
+
+def _signed(value: float | None) -> str:
+    if value is None:
+        return "—"
+    rounded = _round(value)
+    return f"+{rounded:,}" if value >= 0 else f"{_MINUS}{abs(rounded):,}"
+
+
+def _man(value: float | None) -> str:
+    if value is None:
+        return "—"
+    rounded = _round(value / 10_000)
+    return f"+{rounded:,}万" if value >= 0 else f"{_MINUS}{abs(rounded):,}万"
+
+
+def _round(value: float) -> int:
+    return int(Decimal(repr(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def render_markdown(
+    rows: Sequence[Mapping[str, Any]], result: Mapping[str, Any], *, warnings: Sequence[str]
+) -> str:
+    """notes.md へそのまま貼れる GitHub 形式の表。差は万単位に丸める。"""
+    lines = [
+        "| " + " | ".join(_header(result)) + " |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for row in rows:
+        interval = row["interval"]
+        cells = [
+            row["name"],
+            str(row["pairedRuns"]),
+            _integer(row["expectedBest"]),
+            _man(row["delta"]),
+            "—" if interval is None else f"{_man(interval[0])}〜{_man(interval[1])}",
+            _man(row["meanDelta"]),
+            row["verdict"],
+        ]
+        lines.append("| " + " | ".join(cells) + " |")
+    lines.append("")
+    lines.extend(f"- {line}" for line in footer_lines(result, warnings))
+    return "\n".join(lines)
+
+
+def print_table(
+    rows: Sequence[Mapping[str, Any]],
+    result: Mapping[str, Any],
+    *,
+    warnings: Sequence[str],
+    console: Console | None = None,
+) -> None:
+    """端末向けの表。差は整数のまま出す。"""
+    table = Table(caption="\n".join(footer_lines(result, warnings)), caption_justify="left")
+    for index, header in enumerate(_header(result)):
+        table.add_column(header, justify="right" if 1 <= index <= 5 else "left")
+    for row in rows:
+        interval = row["interval"]
+        table.add_row(
+            row["name"],
+            str(row["pairedRuns"]),
+            _integer(row["expectedBest"]),
+            _signed(row["delta"]),
+            "—" if interval is None else f"[{_signed(interval[0])}, {_signed(interval[1])}]",
+            _signed(row["meanDelta"]),
+            row["verdict"],
+        )
+    (console or Console()).print(table)
