@@ -1,0 +1,42 @@
+# Stat-based target selectors
+
+Some skills choose their target by a stat (`selector.order` in `apps/api/catalog-src`). When a
+buff or debuff lands on the wrong ally, changing that stat with gears can move it. This list
+was generated from the catalog; regenerate it when units are added (search `"order"` in
+`catalog-src` for the keys below).
+
+`side` is relative to the skill's owner. In an exercise there is one enemy, so:
+
+- An ally's `ALLY` selector picks among our units: we can steer it.
+- An ally's `ENEMY` selector always hits the single enemy: nothing to steer.
+- The exercise enemy's `ENEMY` selector picks among our units: we can steer who it hits.
+
+## Easy to steer with gears
+
+The stat is a fixed value apart from buffs, and gears move it directly.
+
+| Order                              | Stat           | Ally-side users (steer within our team)                                                           | Exercise enemies that pick our unit by it  |
+| ---------------------------------- | -------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `HIGHEST_ATTACK`                   | current attack | エレーナ (`UNIT_ELENA_MOODMAKER`), める (`UNIT_MERU_BESIDE`), `UNIT_MAIA_LAZY`, `UNIT_URUU_TIMID` | `UNIT_FEE_ORGANIZER_TEX`                   |
+| `LOWEST_ATTACK`                    | current attack | エレーナ (`UNIT_ELENA_MOODMAKER`)                                                                 | —                                          |
+| `FASTEST` / `SLOWEST`              | action speed   | 世界は今、新たな道を描いて (memory, slowest ally +150)                                            | —                                          |
+| `HIGHEST_CRITICAL_RATE`            | critical rate  | —                                                                                                 | (`UNIT_YIFEI_STORM`, playable only)        |
+| `LOWEST_DEFENSE`                   | defense        | —                                                                                                 | (`UNIT_YURIA_JOKER`, playable only)        |
+| `HIGHEST_MAX_HP` / `LOWEST_MAX_HP` | maximum HP     | —                                                                                                 | `UNIT_LYDIA_SUMMER_TEX` (`HIGHEST_MAX_HP`) |
+
+- The selector compares the value at selection time, buffs included. `inspect` shows the attack
+  of every candidate at each selection (`targetSelections`); read it before and after the change.
+- Leave a margin: a buff that arrives just before the selection can flip a small gap.
+
+## Hard to steer with gears
+
+These depend on battle state, not on a stat that gears set.
+
+| Order                                      | Why it is hard                     | Examples                                                                                                                                                    |
+| ------------------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LOWEST_HP_RATIO` / `HIGHEST_HP_RATIO`     | depends on damage taken            | most heals (`LOWEST_HP_RATIO`, ally side); exercise enemies `UNIT_ELENA_SAUNA_TEX`, `UNIT_LAYLA_NURSE_TEX`, `UNIT_MERU_BESIDE_TEX`, `UNIT_SHOUKA_BEACH_TEX` |
+| `LOWEST_CURRENT_HP` / `HIGHEST_CURRENT_HP` | depends on damage taken and max HP | `UNIT_HIIRO_FREEWOLF(_TEX)`, `UNIT_OLGA_NADYA_BOND(_TEX)`                                                                                                   |
+| `HIGHEST_EX_GAUGE_RATIO`                   | depends on actions so far          | `UNIT_CLARA_SANTA`                                                                                                                                          |
+| `HIGHEST_CUMULATIVE_DAMAGE_DEALT`          | depends on damage dealt so far     | める (`UNIT_MERU_BESIDE`, ally side), `UNIT_KOTOHA_DAILY`                                                                                                   |
+
+To change these targets, change the formation (who takes or deals damage), not the gears.
