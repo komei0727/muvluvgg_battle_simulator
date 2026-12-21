@@ -32,7 +32,11 @@ from mlgg_lab_common.search.problem import (
     SearchProblemError,
     SearchSpace,
 )
-from mlgg_lab_common.search.training import training_from_player_data
+from mlgg_lab_common.search.training import (
+    TrainingOverride,
+    training_from_overrides,
+    training_from_player_data,
+)
 
 from .inputs.exercise import EnemySpec, FormationConfig, resolve_exercise_config
 from .search_space import EXERCISE_SEARCH, exercise_search_problem
@@ -83,6 +87,10 @@ class ExerciseSearchConfig(Spec):
     space: ConfiguredSpace = Field(default_factory=ConfiguredSpace)
     moves: SearchMoves = Field(default_factory=SearchMoves)
     gear: GearPolicy = Field(default_factory=GearPolicy)
+    # ユニット定義IDごとの育成の上書き。手持ちデータを写した後に重ね、書いた項目だけが効く。
+    training_overrides: dict[str, TrainingOverride] = Field(
+        default_factory=dict, alias="trainingOverrides"
+    )
     objective: SearchObjective
     execution: SearchExecution
     trials: SearchTrials
@@ -154,12 +162,21 @@ def plan_exercise_search(
     )
     space = SearchSpace.model_validate(space_values)
 
+    outside = [uid for uid in config.training_overrides if uid not in space.unit_pool]
+    if outside:
+        raise SearchProblemError(
+            [f"trainingOverrides: {uid} が使用可能プールに無い" for uid in outside]
+        )
     training = AllyTraining()
     warnings: list[str] = []
     if config.inputs.player_data is not None:
         loaded = load_player_data_input(_path(base, config.inputs.player_data))
-        training, warnings = training_from_player_data(space.unit_pool, loaded.data)
+        training, warnings = training_from_player_data(
+            space.unit_pool, loaded.data, overrides=config.training_overrides
+        )
         sources.append(loaded.source.model_copy(update={"applies_to": "ally"}))
+    else:
+        training, warnings = training_from_overrides(config.training_overrides)
     resolved = resolve_exercise_config(
         FormationConfig(ally=formations[0], enemy=config.enemy), origin=sources, catalog=catalog
     )
@@ -168,6 +185,12 @@ def plan_exercise_search(
     settings = config.model_dump(
         mode="json", by_alias=True, include={"starts", "moves", "objective", "trials"}
     )
+    if config.training_overrides:
+        # 育成のどの項目が設定の上書きかを残す（`search show` のギアの出どころに使う）。
+        settings["trainingOverrides"] = {
+            uid: override.model_dump(mode="json", by_alias=True, exclude_none=True)
+            for uid, override in config.training_overrides.items()
+        }
     execution = config.execution
     if catalog is not None:
         api = execution.api

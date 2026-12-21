@@ -11,6 +11,7 @@ from .table_output import print_unclipped
 
 GEAR_SOURCE_LABELS = {
     "CANDIDATE": "候補の上書き",
+    "TRAINING_OVERRIDE": "設定の補い",
     "PLAYER_DATA": "手持ちデータ",
     "DEFAULT": "既定値（記録なし）",
 }

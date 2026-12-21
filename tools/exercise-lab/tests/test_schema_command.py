@@ -116,3 +116,9 @@ def test_the_search_schema_carries_the_catalog_enums_and_requires_enabled_pools(
     with_pools = config | {"space": {"unitPool": ["UNIT_A"], "memoryPool": ["MEM_A"]}}
     assert validator.is_valid(with_pools)
     assert not validator.is_valid(with_pools | {"starts": []})
+    # 育成の上書きはユニット定義IDで引く。Catalog に無いID・値域外の値は書けない。
+    speed = {"stat": "ACTION_SPEED", "tier": "III", "grade": "A"}
+    filled = with_pools | {"trainingOverrides": {"UNIT_A": {"level": 300, "gears": [speed]}}}
+    assert validator.is_valid(filled)
+    assert not validator.is_valid(with_pools | {"trainingOverrides": {"UNIT_X": {"level": 300}}})
+    assert not validator.is_valid(with_pools | {"trainingOverrides": {"UNIT_A": {"rank": 6}}})

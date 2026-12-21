@@ -57,6 +57,7 @@ def build_search_json_schema(catalog: Catalog) -> dict[str, Any]:
     definitions["FixedUnit"]["properties"]["unitDefinitionId"] = units
     definitions["FixedMemory"]["properties"]["memoryDefinitionId"] = memories
     definitions["GearPolicy"]["properties"]["adjustableUnitIds"]["anyOf"][0]["items"] = units
+    schema["properties"]["trainingOverrides"]["propertyNames"] = units
     schema["allOf"] = [
         {
             "if": {

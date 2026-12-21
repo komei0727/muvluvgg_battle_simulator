@@ -113,6 +113,26 @@ gear:
 A replacement unit brings its own player-data record (or the no-record defaults; see
 domain-rules.md).
 
+## D. Fill in a unit without a record (`trainingOverrides`)
+
+Add to any recipe. Only the written items (`level`, `rank`, `gears`, `module`) replace the
+player data; the rest stays as recorded (or the API defaults). Ask the user for the real
+training before writing it.
+
+```yaml
+trainingOverrides:
+  UNIT_SHIRANA_SORA: # not in the player data; gears as the user has them
+    gears:
+      - { stat: ACTION_SPEED, tier: III, grade: A }
+      - { stat: CRITICAL_RATE, tier: II, grade: S }
+```
+
+The unit must be in the unit pool (or a start). `search init` stops on values out of range and
+on more than three gears of one stat, replaces the unit's "not in the player data" warning with
+"filled in by the config", and warns when a recorded unit is overridden. `search show` labels
+these gears `設定の補い` (`TRAINING_OVERRIDE`). Without `playerData`, the overrides are
+evaluated with every academy level at 1.
+
 ## Checks before `search init`
 
 ```bash

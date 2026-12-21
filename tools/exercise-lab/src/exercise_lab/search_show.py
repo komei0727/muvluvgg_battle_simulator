@@ -41,6 +41,9 @@ def floored_speed(speed: float) -> int:
 def _gear_source(problem: SearchProblem, unit_id: str, override: bool) -> str:
     if override:
         return "CANDIDATE"
+    configured = problem.method.settings.get("trainingOverrides", {}).get(unit_id, {})
+    if "gears" in configured:
+        return "TRAINING_OVERRIDE"
     # 育成条件は手持ちデータから写す。手持ちに無いユニットだけギアが `None` になる。
     if problem.training.for_unit(unit_id).gears is not None:
         return "PLAYER_DATA"

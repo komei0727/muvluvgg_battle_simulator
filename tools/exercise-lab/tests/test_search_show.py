@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from exercise_lab.cli import app
 from exercise_lab.search_show import preview_view
+from exercise_lab.search_show_table import GEAR_SOURCE_LABELS
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
 from mlgg_lab_common.models import Gear, Position
 from mlgg_lab_common.search.candidate import Candidate, CandidateUnit
@@ -96,6 +97,35 @@ def test_effective_gears_carry_where_they_came_from():
     }
     assert units["UNIT_A"]["combatStats"]["attack"] == 52000.5
     assert units["UNIT_B"]["effects"] == ["ACT_SPEED_UP"]
+
+
+def test_gears_from_the_training_overrides_are_labelled_as_such():
+    base = problem()
+    settings = base.method.settings | {"trainingOverrides": {"UNIT_C": {"gears": [G_SPD]}}}
+    filled = base.model_copy(
+        update={
+            "training": base.training.model_copy(
+                update={
+                    "units": base.training.units
+                    | {
+                        "UNIT_C": base.training.units["UNIT_C"].model_copy(
+                            update={"gears": [G_SPD]}
+                        )
+                    }
+                }
+            ),
+            "method": base.method.model_copy(update={"settings": settings}),
+        }
+    )
+
+    result = view(problem=filled)
+
+    units = {row["unitDefinitionId"]: row for row in result["units"]}
+    assert units["UNIT_C"]["gearSource"] == "TRAINING_OVERRIDE"
+    assert units["UNIT_C"]["gears"] == [G_SPD.model_dump(mode="json")]
+    assert units["UNIT_B"]["gearSource"] == "PLAYER_DATA"
+    assert not [note for note in result["notes"] if note["kind"] == "NO_RECORD"]
+    assert GEAR_SOURCE_LABELS["TRAINING_OVERRIDE"] == "設定の補い"
 
 
 def test_a_unit_without_a_record_is_flagged():

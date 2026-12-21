@@ -73,9 +73,11 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
 ## Units without a player-data record
 
 A unit missing from the player data is evaluated at the link level, rank LR+5, and no gears
-(`search init` lists it in `warnings`). Tell the user, and note in the report how much of the
-damage the unit contributes, because a real record can change the result (Evie: 白奈 at Lv368
-with no gears, speed 1047, about 2% of the damage).
+(`search init` lists it in `warnings`). Tell the user and ask for the unit's real training;
+fill it in with `trainingOverrides` (config-recipes.md, recipe D) rather than editing the player
+data file. If the user cannot say, note in the report how much of the damage the unit
+contributes, because a real record can change the result (Evie: 白奈 at Lv368 with no gears,
+speed 1047, about 2% of the damage).
 
 ## Trials
 
