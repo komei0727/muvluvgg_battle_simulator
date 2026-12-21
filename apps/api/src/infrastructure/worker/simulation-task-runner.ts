@@ -21,6 +21,7 @@ import type { EvaluationRequestLimits } from "../../application/simulation/evalu
 import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
 import type { SimulationExecutionLimits } from "../../application/simulation/battle-execution.js";
 import { toSimulateTacticalExerciseCommand } from "../../application/simulation/simulate-tactical-exercise-request-mapper.js";
+import { PreviewTacticalExerciseUseCase } from "../../application/simulation/preview-tactical-exercise-use-case.js";
 import { SimulateTacticalExerciseUseCase } from "../../application/simulation/simulate-tactical-exercise-use-case.js";
 import { toSimulateTotalWarCommand } from "../../application/simulation/simulate-total-war-request-mapper.js";
 import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-total-war-use-case.js";
@@ -83,6 +84,7 @@ export function createSimulationTaskRunner(
   const useCase = new SimulateBattleUseCase(useCaseDependencies);
   const tacticalExerciseUseCase = new SimulateTacticalExerciseUseCase(useCaseDependencies);
   const totalWarUseCase = new SimulateTotalWarUseCase(useCaseDependencies);
+  const tacticalExercisePreviewUseCase = new PreviewTacticalExerciseUseCase(useCaseDependencies);
   const seededRandomSourceProvider =
     dependencies.seededRandomSourceProvider ?? new Mulberry32SeededRandomSourceProvider();
   const seededEvaluationDependencies = (engineRevision: string) => ({
@@ -215,6 +217,24 @@ export function createSimulationTaskRunner(
             toEvaluateTotalWarsCommand(task.request),
             context,
           ),
+        };
+      }
+      if (task.mode === "TACTICAL_EXERCISE_PREVIEW") {
+        // プレビューはログを返さないため、再生のログ詳細度の照合は行わない。
+        const previewReplay = task.request.replay;
+        const previewDependencies = replayDependenciesFor(
+          previewReplay === undefined
+            ? {}
+            : { replay: previewReplay, options: { logLevel: "DETAILED" } },
+        );
+        const command = toSimulateTacticalExerciseCommand(task.request);
+        return {
+          ok: true,
+          mode: "TACTICAL_EXERCISE_PREVIEW",
+          result:
+            previewDependencies === undefined
+              ? tacticalExercisePreviewUseCase.execute(command, context)
+              : new PreviewTacticalExerciseUseCase(previewDependencies).execute(command, context),
         };
       }
       const replayDependencies = replayDependenciesFor(task.request);

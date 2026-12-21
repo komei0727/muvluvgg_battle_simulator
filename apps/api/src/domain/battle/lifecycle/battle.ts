@@ -1,4 +1,5 @@
 import { resolveActionPhase } from "../resolution/action-phase-resolver.js";
+import { createActionQueue } from "../action/action-queue.js";
 import { PassiveActivationRuntime } from "../resolution/passive-activation-service.js";
 import { recordResourceChangeIfAny } from "../resolution/action-resolution-shared.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
@@ -24,7 +25,11 @@ import {
 } from "../effects/marker-removal-service.js";
 import type { DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent, ResourceRecoveryEntry } from "../events/domain-event.js";
+import type {
+  ActionReservationEntry,
+  BattleDomainEvent,
+  ResourceRecoveryEntry,
+} from "../events/domain-event.js";
 import { beginNextTurn, createTurnState, isFinalTurn, type TurnState } from "./turn-state.js";
 import type { TurnLimit } from "../model/turn-limit.js";
 import type {
@@ -630,31 +635,36 @@ function applyTurnCooldownDecrements(
 }
 
 /**
- * Battle集約の主要操作: advance。1回の呼び出しでTURN_STARTING〜TURN_ENDINGを
- * 進め、R-END-01の2つの判定タイミング区分（行動外のトップレベル解決スコープ
- * 完了後＝ターン開始・終了／ユニットの1行動完了後＝`resolveActionPhase`内部）を
- * 順に評価する。勝敗が確定した時点で以後の処理を打ち切る
- * （05_ドメインモデル.md「結果が確定した後は、未処理の...を処理しない」）。
+ * TURN_STARTINGの結果。ターン開始の判定で戦闘が終わった場合は`COMPLETED`、そうでなければ
+ * 行動フェーズへ渡す文脈を持つ`STARTED`。
  */
-export function advanceBattle(
-  current: Battle,
-  random: RandomSource,
-  recorder: EventRecorder,
-): Battle {
-  if (current.status !== "RUNNING") {
-    throw new DomainValidationError(
-      "battle.status",
-      `cannot advance a battle in status "${current.status}"`,
-    );
-  }
+type TurnBeginning =
+  | { readonly kind: "COMPLETED"; readonly battle: Battle }
+  | {
+      readonly kind: "STARTED";
+      readonly battle: Battle;
+      readonly turnNumber: number;
+      readonly turnStartedEventId: DomainEventId;
+      readonly resourcesRecoveredEventId: DomainEventId;
+      readonly awaitingDeployment: boolean;
+    };
 
+/**
+ * `06_戦闘状態遷移.md` TURN_STARTING: 出撃・`TurnStarted`・リソース回復・ターン開始時の
+ * PS/Memory解決・ターン開始の判定までを行う。行動フェーズの直前で止めるため、
+ * `advanceBattle`と最初の行動直前のプレビュー（`advanceToFirstAction`）が共有する。
+ */
+function beginTurn(current: Battle, random: RandomSource, recorder: EventRecorder): TurnBeginning {
   const nextTurnNumber = current.turnState.currentTurn + 1;
   const deployment = deployPendingFormations(current, nextTurnNumber, random, recorder);
   const battle = deployment.battle;
   if (deployment.completion !== undefined) {
     // 出撃スコープは次ターンの番号で記録しているため、終了ターンもその番号に揃える
     // （`BattleCompleted`がそれより前のターン番号で後に並ばないようにする）。
-    return complete(battle, deployment.completion, recorder, nextTurnNumber);
+    return {
+      kind: "COMPLETED",
+      battle: complete(battle, deployment.completion, recorder, nextTurnNumber),
+    };
   }
   const turnScope = recorder.nextResolutionScopeId();
   const turnStarted = recorder.record({
@@ -759,13 +769,91 @@ export function advanceBattle(
     afterTurnStart.totalWarFormations,
   );
   if (afterTurnStart.completion !== undefined) {
-    return complete(started, afterTurnStart.completion, recorder);
+    return { kind: "COMPLETED", battle: complete(started, afterTurnStart.completion, recorder) };
   }
+  return {
+    kind: "STARTED",
+    battle: started,
+    turnNumber: nextTurnNumber,
+    turnStartedEventId: turnStarted.eventId,
+    resourcesRecoveredEventId: resourcesRecovered.eventId,
+    awaitingDeployment: afterTurnStart.awaitingDeployment,
+  };
+}
+
+/** {@link advanceToFirstAction}の結果。 */
+export interface FirstActionPreview {
+  /** 最初の行動を取る直前の集約。 */
+  readonly battle: Battle;
+  /**
+   * 1ターン目の最初の行動キュー。`resolveActionPhase`が最初の周回で発行する
+   * `ActionQueueCreated.reservations`と同じ内容（行動速度は丸めない）。
+   * ターン開始の判定で戦闘が終わった場合は空。
+   */
+  readonly actionQueue: readonly ActionReservationEntry[];
+}
+
+/**
+ * 戦闘を開始し（戦闘開始時のMemory・PS）、1ターン目のTURN_STARTING（ターン開始時のMemory・PS、
+ * リソース回復）まで進めて、最初の行動を取る直前で止める。`startBattle`→`advanceBattle`と同じ
+ * 処理を同じ乱数源・記録器で行うため、同じ条件の戦闘の冒頭と一致する。
+ */
+export function advanceToFirstAction(
+  battle: Battle,
+  random: RandomSource,
+  recorder: EventRecorder,
+): FirstActionPreview {
+  const beginning = beginTurn(startBattle(battle, random, recorder), random, recorder);
+  if (beginning.kind === "COMPLETED" || beginning.awaitingDeployment) {
+    return { battle: beginning.battle, actionQueue: [] };
+  }
+  const units = [...beginning.battle.allyUnits, ...beginning.battle.enemyUnits];
+  const queue = createActionQueue(units);
+  return {
+    battle: beginning.battle,
+    actionQueue: queue.entries.map((entry) => ({
+      battleUnitId: entry.battleUnitId,
+      reservedActionKind: entry.reservedActionKind,
+      actionSpeed: units.find((unit) => unit.battleUnitId === entry.battleUnitId)!.combatStats
+        .actionSpeed,
+    })),
+  };
+}
+
+/**
+ * Battle集約の主要操作: advance。1回の呼び出しでTURN_STARTING〜TURN_ENDINGを
+ * 進め、R-END-01の2つの判定タイミング区分（行動外のトップレベル解決スコープ
+ * 完了後＝ターン開始・終了／ユニットの1行動完了後＝`resolveActionPhase`内部）を
+ * 順に評価する。勝敗が確定した時点で以後の処理を打ち切る
+ * （05_ドメインモデル.md「結果が確定した後は、未処理の...を処理しない」）。
+ * TURN_STARTINGは`beginTurn`が行う。
+ */
+export function advanceBattle(
+  current: Battle,
+  random: RandomSource,
+  recorder: EventRecorder,
+): Battle {
+  if (current.status !== "RUNNING") {
+    throw new DomainValidationError(
+      "battle.status",
+      `cannot advance a battle in status "${current.status}"`,
+    );
+  }
+  const beginning = beginTurn(current, random, recorder);
+  if (beginning.kind === "COMPLETED") {
+    return beginning.battle;
+  }
+  const started = beginning.battle;
+  const battle = started;
+  const nextTurnNumber = beginning.turnNumber;
+  const turnState = started.turnState;
+  const allyUnits = started.allyUnits;
+  const enemyUnits = started.enemyUnits;
 
   // QUEUE_BUILDING〜ACTION_RESOLUTION: R-END-01「ユニットの1行動完了後」の判定は
   // `resolveActionPhase` 内部で各行動ごとに行う。R-TWR-03 #4: ターン開始の判定タイミングで
   // 編成の全滅を検出した場合は、行動フェーズを開始せずにTURN_ENDINGへ進む。
-  const actionPhase = afterTurnStart.awaitingDeployment
+  const actionPhase = beginning.awaitingDeployment
     ? { allyUnits, enemyUnits, result: undefined, totalWarFormations: started.formations }
     : resolveActionPhase(
         allyUnits,
@@ -774,8 +862,8 @@ export function advanceBattle(
         random,
         recorder,
         nextTurnNumber,
-        turnStarted.eventId,
-        resourcesRecovered.eventId,
+        beginning.turnStartedEventId,
+        beginning.resourcesRecoveredEventId,
         battle.exercise,
         started.formations,
       );

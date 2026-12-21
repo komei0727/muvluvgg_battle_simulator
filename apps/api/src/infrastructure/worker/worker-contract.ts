@@ -14,6 +14,7 @@ import type {
 import type { EvaluateBattlesResult } from "../../application/simulation/evaluate-battles-use-case.js";
 import type { EvaluateTotalWarsResult } from "../../application/simulation/evaluate-total-wars-use-case.js";
 import type { EvaluateTacticalExercisesResult } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
+import type { PreviewTacticalExerciseResult } from "../../application/simulation/preview-tactical-exercise-use-case.js";
 import type {
   SimulateBattleResult,
   SimulateTacticalExerciseResult,
@@ -28,6 +29,7 @@ import type {
 export type WorkerSimulationMode =
   | "BATTLE_SIMULATION"
   | "TACTICAL_EXERCISE"
+  | "TACTICAL_EXERCISE_PREVIEW"
   | "TACTICAL_EXERCISE_EVALUATION"
   | "TOTAL_WAR"
   | "BATTLE_EVALUATION"
@@ -47,6 +49,14 @@ export interface WorkerBattleSimulationTask extends WorkerSimulationTaskBase {
 /** R-TEX-01 #4: 演習リクエストは`turnLimit`を運ばない（規定ターン数は5固定）。 */
 export interface WorkerTacticalExerciseTask extends WorkerSimulationTaskBase {
   readonly mode: "TACTICAL_EXERCISE";
+  readonly request: TacticalExerciseRequestBody;
+}
+
+/**
+ * 戦術演習の開始時点プレビュー。リクエストは単発実行と同じで、最初の行動の直前で止める。
+ */
+export interface WorkerTacticalExercisePreviewTask extends WorkerSimulationTaskBase {
+  readonly mode: "TACTICAL_EXERCISE_PREVIEW";
   readonly request: TacticalExerciseRequestBody;
 }
 
@@ -89,6 +99,7 @@ export interface WorkerTotalWarEvaluationTask extends WorkerSimulationTaskBase {
 export type WorkerSimulationTask =
   | WorkerBattleSimulationTask
   | WorkerTacticalExerciseTask
+  | WorkerTacticalExercisePreviewTask
   | WorkerTacticalExerciseEvaluationTask
   | WorkerTotalWarTask
   | WorkerBattleEvaluationTask
@@ -116,6 +127,11 @@ export type WorkerSimulationResult =
       readonly ok: true;
       readonly mode: "TACTICAL_EXERCISE";
       readonly result: SimulateTacticalExerciseResult;
+    }
+  | {
+      readonly ok: true;
+      readonly mode: "TACTICAL_EXERCISE_PREVIEW";
+      readonly result: PreviewTacticalExerciseResult;
     }
   | {
       readonly ok: true;

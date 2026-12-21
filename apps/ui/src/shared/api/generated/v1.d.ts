@@ -12951,6 +12951,726 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/tactical-exercise-previews": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            allyFormation: {
+              units: {
+                unitDefinitionId: string;
+                position: {
+                  /** @enum {integer} */
+                  column: 0 | 1 | 2;
+                  /** @enum {string} */
+                  row: "FRONT" | "REAR";
+                };
+                enhancement?: {
+                  level?: number;
+                  rank?: number;
+                  /** @description At most 3 gears may share the same stat (R-ENH-04 #6). Violations come back as 422 INVALID_COMMAND with the stat in the path. */
+                  gears?: {
+                    /** @enum {string} */
+                    stat:
+                      | "MAXIMUM_HP"
+                      | "ATTACK"
+                      | "DEFENSE"
+                      | "ACTION_SPEED"
+                      | "CRITICAL_RATE"
+                      | "CRITICAL_DAMAGE_BONUS"
+                      | "AFFINITY_BONUS";
+                    /** @enum {string} */
+                    tier: "II" | "III";
+                    /** @enum {string} */
+                    grade: "D" | "C" | "B" | "A" | "S";
+                  }[];
+                };
+              }[];
+              memoryDefinitionIds: string[];
+              enhancement?: {
+                academyLevels?: {
+                  unitTypes?: {
+                    PHYSICAL?: number;
+                    ENERGY?: number;
+                    AGILE?: number;
+                  };
+                  attributes?: {
+                    AGGRESSIVE?: number;
+                    SHY?: number;
+                    CUTE?: number;
+                    SMART?: number;
+                    COMICAL?: number;
+                    CLEVER?: number;
+                  };
+                };
+              };
+            };
+            enemyFormation: {
+              units: {
+                unitDefinitionId: string;
+                position: {
+                  /** @enum {integer} */
+                  column: 0 | 1 | 2;
+                  /** @enum {string} */
+                  row: "FRONT" | "REAR";
+                };
+                enhancement?: {
+                  level?: number;
+                  rank?: number;
+                  /** @description At most 3 gears may share the same stat (R-ENH-04 #6). Violations come back as 422 INVALID_COMMAND with the stat in the path. */
+                  gears?: {
+                    /** @enum {string} */
+                    stat:
+                      | "MAXIMUM_HP"
+                      | "ATTACK"
+                      | "DEFENSE"
+                      | "ACTION_SPEED"
+                      | "CRITICAL_RATE"
+                      | "CRITICAL_DAMAGE_BONUS"
+                      | "AFFINITY_BONUS";
+                    /** @enum {string} */
+                    tier: "II" | "III";
+                    /** @enum {string} */
+                    grade: "D" | "C" | "B" | "A" | "S";
+                  }[];
+                };
+              }[];
+              memoryDefinitionIds: string[];
+              enhancement?: {
+                academyLevels?: {
+                  unitTypes?: {
+                    PHYSICAL?: number;
+                    ENERGY?: number;
+                    AGILE?: number;
+                  };
+                  attributes?: {
+                    AGGRESSIVE?: number;
+                    SHY?: number;
+                    CUTE?: number;
+                    SMART?: number;
+                    COMICAL?: number;
+                    CLEVER?: number;
+                  };
+                };
+              };
+            };
+            options?: {
+              /** @enum {string} */
+              logLevel?: "SUMMARY" | "DETAILED";
+            };
+            /** @description Re-runs one completed run of the matching evaluation endpoint with the detailed log. Pass the evaluated match conditions in the usual fields. Accepted only where the evaluation endpoints are enabled (404 ENDPOINT_DISABLED otherwise). options.logLevel must be omitted or DETAILED. Each identity is checked before the run, and a mismatch is rejected with 422 INVALID_COMMAND at its path. */
+            replay?: {
+              /** @description The seed of the evaluation request that produced the run. */
+              seed: string;
+              /** @description The runIndex of the run to replay. */
+              runIndex: number;
+              /** @description The catalogRevision recorded in the evaluation response. */
+              expectedCatalogRevision: string;
+              /** @description The engineRevision recorded in the evaluation response. */
+              expectedEngineRevision: string;
+              /** @description The seedDerivationVersion recorded in the evaluation response. */
+              expectedSeedDerivationVersion: string;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              catalogRevision: string;
+              turnNumber: number;
+              units: {
+                battleUnitId: string;
+                unitDefinitionId: string;
+                /** @enum {string} */
+                side: "ALLY" | "ENEMY";
+                formationPosition: {
+                  /** @enum {integer} */
+                  column: 0 | 1 | 2;
+                  /** @enum {string} */
+                  row: "FRONT" | "REAR";
+                };
+                coordinate: {
+                  x: number;
+                  y: number;
+                };
+                /** @enum {string} */
+                combatStatus: "ACTIVE" | "DEFEATED";
+                hp: {
+                  current: number;
+                  maximum: number;
+                };
+                resources: {
+                  ap: {
+                    current: number;
+                    maximum: number;
+                  };
+                  pp: {
+                    current: number;
+                    maximum: number;
+                  };
+                  extraGauge: {
+                    current: number;
+                    maximum: number;
+                  };
+                };
+                combatStats: {
+                  attack: number;
+                  defense: number;
+                  criticalRate: number;
+                  actionSpeed: number;
+                  affinityBonus: number;
+                  criticalDamageBonus: number;
+                };
+                shields: {
+                  physical: number;
+                  energy: number;
+                  untyped: number;
+                };
+                subUnits: {
+                  subUnitInstanceId: string;
+                  subUnitDefinitionId: string;
+                  sourceUnitId?: string;
+                  durability: {
+                    current: number;
+                    maximum: number;
+                  };
+                  appliedTurnNumber: number;
+                  appliedActionId?: string;
+                }[];
+                effects: {
+                  effectInstanceId: string;
+                  effectDefinitionId: string;
+                  sourceUnitId?: string;
+                  /** @enum {string} */
+                  sourceSide?: "ALLY" | "ENEMY";
+                  /** @enum {string} */
+                  category: "BUFF" | "DEBUFF" | "STATUS_ABNORMALITY";
+                  effectKindKey: string;
+                  /** @enum {string} */
+                  statusKind?:
+                    | "STUN"
+                    | "FREEZE"
+                    | "BLIND"
+                    | "STEALTH"
+                    | "EVASION"
+                    | "DAMAGE_IMMUNITY"
+                    | "CRITICAL_GUARANTEE"
+                    | "CRITICAL_PREVENTION"
+                    | "GUARANTEED_HIT"
+                    | "HIT_EVASION"
+                    | "CONFUSION"
+                    | "DAMAGE_TO_HEAL";
+                  /** @enum {string} */
+                  stackMode: "STACKABLE" | "NON_STACKING";
+                  isEffective: boolean;
+                  value: unknown;
+                  duration?: {
+                    /** @enum {string} */
+                    unit: "ACTION" | "TURN" | "SKILL_USE";
+                    remaining: number;
+                  };
+                  appliedTurnNumber: number;
+                  appliedActionId?: string;
+                }[];
+                markers?: {
+                  markerInstanceId: string;
+                  markerId: string;
+                  sourceUnitId?: string;
+                  /** @enum {string} */
+                  sourceSide?: "ALLY" | "ENEMY";
+                  stackCount: number;
+                  stackMax: null | number;
+                  duration?: {
+                    /** @enum {string} */
+                    unit: "ACTION" | "TURN";
+                    remaining: number;
+                  };
+                }[];
+                cooldowns: (
+                  | {
+                      skillDefinitionId: string;
+                      /** @enum {unknown} */
+                      unit: "ACTION";
+                      remaining: number;
+                      setAtActionId?: string;
+                    }
+                  | {
+                      skillDefinitionId: string;
+                      /** @enum {unknown} */
+                      unit: "TURN";
+                      remaining: number;
+                      setAtTurnNumber?: number;
+                    }
+                )[];
+                charge?: {
+                  skillDefinitionId: string;
+                  startedActionId: string;
+                  /** @enum {string} */
+                  status: "CHARGING" | "RELEASE_READY" | "HELD_BY_FREEZE";
+                };
+              }[];
+              actionQueue: {
+                battleUnitId: string;
+                /** @enum {string} */
+                reservedActionKind: "AS" | "EX";
+                actionSpeed: number;
+              }[];
+              targetResolutions: {
+                /** @enum {string} */
+                ownerKind: "UNIT" | "MEMORY";
+                /** @enum {string} */
+                side: "ALLY" | "ENEMY";
+                battleUnitId?: string;
+                unitDefinitionId?: string;
+                skillDefinitionId?: string;
+                skillType?: string;
+                memoryDefinitionId?: string;
+                memoryIndex?: number;
+                /** @enum {string} */
+                sequence: "RESOLUTION" | "CHARGE_RELEASE" | "TRIGGERED_EFFECT";
+                triggeredEffectIndex?: number;
+                targetBindingId: string;
+                orderKeys: string[];
+                contextDependent: boolean;
+                candidateUnitIds?: string[];
+                selectedUnitIds?: string[];
+                fallbackDepth?: number;
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "MALFORMED_REQUEST";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
+            "WWW-Authenticate"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "UNAUTHORIZED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "ENDPOINT_DISABLED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        406: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "NOT_ACCEPTABLE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        413: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "REQUEST_TOO_LARGE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        415: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "UNSUPPORTED_MEDIA_TYPE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "INVALID_COMMAND" | "DEFINITION_NOT_FOUND";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Seconds to wait before retrying, when the server can estimate it. */
+            "Retry-After"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "RATE_LIMIT_EXCEEDED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code:
+                  | "INVALID_DEFINITION"
+                  | "DOMAIN_RULE_VIOLATION"
+                  | "INTERNAL_INVARIANT_VIOLATION";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Seconds to wait before retrying, when the server can estimate it. */
+            "Retry-After"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "EXECUTION_LIMIT_EXCEEDED" | "EXECUTION_CANCELLED" | "CAPACITY_EXCEEDED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        504: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "EXECUTION_TIMEOUT";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description The requesting page's origin. Present on a genuine CORS preflight request. */
+          origin: string;
+          /** @description The HTTP method the actual request will use (GET or POST). */
+          "access-control-request-method": string;
+          /** @description Comma-separated list of headers the actual request will send. */
+          "access-control-request-headers"?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description CORS preflight response — fulfilled by @fastify/cors's onRequest hook before this handler runs for an allowed origin (11_インフラストラクチャ設計.md「CORS」). */
+        204: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description GET, POST, OPTIONS. */
+            "Access-Control-Allow-Methods"?: string;
+            /** @description Content-Type, Accept, X-Request-Id, If-None-Match, Authorization. */
+            "Access-Control-Allow-Headers"?: string;
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid Preflight Request — returned as text/plain by @fastify/cors's onRequest hook (not this handler) when an allowed Origin sends OPTIONS without Access-Control-Request-Method (11_インフラストラクチャ設計.md「CORS」). */
+        400: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "text/plain": string;
+          };
+        };
+      };
+    };
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/battle-evaluations": {
     parameters: {
       query?: never;

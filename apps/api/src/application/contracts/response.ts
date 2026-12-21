@@ -522,6 +522,44 @@ export interface FormationStatPreviewResponseBody {
   readonly units: readonly FormationStatPreviewUnitResponseBody[];
 }
 
+/** `10_API設計.md`「TacticalExercisePreviewResponse」の行動予約。行動トレースの`ACTION_QUEUE_CREATED`と同じ形。 */
+export interface ExercisePreviewActionReservationResponseBody {
+  readonly battleUnitId: string;
+  readonly reservedActionKind: "AS" | "EX";
+  /** 丸めない行動速度。 */
+  readonly actionSpeed: number;
+}
+
+/** `10_API設計.md`「StatTargetResolutionResponse」。 */
+export interface StatTargetResolutionResponseBody {
+  readonly ownerKind: "UNIT" | "MEMORY";
+  readonly side: "ALLY" | "ENEMY";
+  readonly battleUnitId?: string;
+  readonly unitDefinitionId?: string;
+  readonly skillDefinitionId?: string;
+  readonly skillType?: string;
+  readonly memoryDefinitionId?: string;
+  readonly memoryIndex?: number;
+  readonly sequence: "RESOLUTION" | "CHARGE_RELEASE" | "TRIGGERED_EFFECT";
+  readonly triggeredEffectIndex?: number;
+  readonly targetBindingId: string;
+  readonly orderKeys: readonly string[];
+  readonly contextDependent: boolean;
+  readonly candidateUnitIds?: readonly string[];
+  readonly selectedUnitIds?: readonly string[];
+  readonly fallbackDepth?: number;
+}
+
+/** `10_API設計.md`「TacticalExercisePreviewResponse」。 */
+export interface TacticalExercisePreviewResponseBody {
+  readonly schemaVersion: number;
+  readonly catalogRevision: string;
+  readonly turnNumber: number;
+  readonly units: readonly BattleUnitStateResponseBody[];
+  readonly actionQueue: readonly ExercisePreviewActionReservationResponseBody[];
+  readonly targetResolutions: readonly StatTargetResolutionResponseBody[];
+}
+
 /**
  * `10_API設計.md`「EvaluationUnitRecordResponse」。1試行のユニット1枠分の集計。枠は
  * `side`・`formationNumber`（総力戦のみ）・`unitIndex`で元リクエストの参加枠を指す。
