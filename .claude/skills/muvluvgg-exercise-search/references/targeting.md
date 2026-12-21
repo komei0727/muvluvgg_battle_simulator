@@ -24,8 +24,15 @@ The stat is a fixed value apart from buffs, and gears move it directly.
 | `LOWEST_DEFENSE`                   | defense        | —                                                                                                 | (`UNIT_YURIA_JOKER`, playable only)        |
 | `HIGHEST_MAX_HP` / `LOWEST_MAX_HP` | maximum HP     | —                                                                                                 | `UNIT_LYDIA_SUMMER_TEX` (`HIGHEST_MAX_HP`) |
 
-- The selector compares the value at selection time, buffs included. `inspect` shows the attack
-  of every candidate at each selection (`targetSelections`); read it before and after the change.
+- The selector compares the value at selection time, buffs included.
+- Read the opening target with `search show` before spending trials: its `能力値で対象を選ぶ指定の付与先`
+  table lists, for every stat-ordered selector, who it picks at the start (after the battle-start
+  and turn-1 effects, before the first action). Compare the parent and the candidate there.
+- A selector whose target depends on the trigger is not resolved at the start: `search show`
+  lists it as `契機しだい（開始時点では解決しない）` and adds a `CONTEXT_DEPENDENT` note (`なし`
+  means the selector was resolved and found nobody, e.g. no ally below half HP). Read only those with `inspect` after a
+  round: `targetSelections` shows the attack of every ally at each selection (`--unit` narrows
+  it). The same applies to a selection later in the battle, after buffs have moved the stats.
 - Leave a margin: a buff that arrives just before the selection can flip a small gap.
 
 ## Hard to steer with gears

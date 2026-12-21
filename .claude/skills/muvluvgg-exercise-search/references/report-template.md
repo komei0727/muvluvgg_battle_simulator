@@ -1,8 +1,8 @@
 # Report and notes templates
 
 Write both in Japanese. Numbers: scores in 万 for differences (`+271万`), full digits for
-absolute values (`181,733,137`). Name units by their in-game short name and give the candidate
-ID once.
+absolute values (`181,733,137`). Name units by their in-game short name, name candidates by
+their label, and give each candidate's ID once.
 
 ## Report to the user
 
@@ -55,9 +55,9 @@ the result files in `work/`.
 
 ## <ラウンドID>（round-<番号>）
 
-seed `<seed>`、試行 <範囲>。<候補数>案・<戦数>戦。[指示](work/<id>.json)・[比較](work/<id>-compare.json)
+seed `<seed>`、試行 <範囲>。<候補数>案・<戦数>戦。[指示](work/<id>.json)・[変更案](work/<name>-proposals.json)
 
-<結果の表と、次の判断。代表試行の evaluationId・runIndex・tracePath。>
+<`compare --format markdown` の表と、次の判断。説明に使った `inspect --view … --format markdown` の表と、その試行の runIndex・tracePath。>
 
 ## 確認 <ラウンドID>
 

@@ -67,23 +67,25 @@ ignored files otherwise.) Ask before editing a formation file in
 mise exec -- uv run exercise-lab search init configs/<file>.yaml
 ```
 
-Record `searchDir` and each `initialCandidates[].candidateId`. Always tell the user every entry of
-`warnings`; a unit with no player-data record is evaluated at the link level, LR+5, with no gears,
-which can change the result.
+Record `searchDir`. Each start candidate is labelled with its formation ID (e.g.
+`saya-carry-manners`); use that label wherever a candidate is named. Always tell the user every
+entry of `warnings`; a unit with no player-data record is evaluated at the link level, LR+5,
+with no gears, which can change the result.
 
 ## 5. Build candidates
 
-- Take `proposal` objects from
-  `search candidates "$search_dir" --parent <id> --kind <memory|placement|gear|unit>` and put them
-  in the round instruction's `proposals`.
-- For speed orders, run `scripts/speed_plans.py` (usage below) and turn each plan's
-  `operations` into a proposal (`{"parentId": <start candidate>, "operations": [...]}`).
-- For buff targets, see `targeting.md`; build gear proposals that move the chosen stat.
-- Verify the opening order of every new speed or target candidate before spending trials:
-  evaluate it in the first round, then run `inspect … --run-index 0 --view opening-order` and
-  read the order (the opening order, after opening bonuses). `speed_plans.py` copies the
-  engine's gear table, so its output is a plan, not proof. Drop and replace a candidate whose
-  queue disagrees.
+Register every candidate with `search propose` and a label before any trial is sent. Labels
+replace candidate IDs in `search show`, the round instruction (`candidateIds`,
+`proposals[].parentId`), `compare`, and `inspect`. Use short ASCII-or-Japanese names that say
+what changed (`speed-YJERM`, `mem-koi`, `新A`); they must be unique in the search and must not
+start with `c-`.
+
+- **Memory, placement, gear, unit moves:** take `proposal.operations` from
+  `search candidates "$search_dir" --parent <label> --kind <memory|placement|gear|unit>`. When it
+  lists nothing, read `rejected` (domain-rules.md, Gears).
+- **Speed orders:** run `scripts/speed_plans.py` (usage below) and take each chosen plan's
+  `operations`.
+- **Buff targets:** see `targeting.md`; build gear operations that move the chosen stat.
 
 ```bash
 mise exec -- uv run python ../../.claude/skills/muvluvgg-exercise-search/scripts/speed_plans.py \
@@ -102,54 +104,148 @@ mise exec -- uv run python ../../.claude/skills/muvluvgg-exercise-search/scripts
   memory out and pass `--bonus SYM=N` (also for opening passive skills).
 - `--drop` lists the non-speed gears a full unit may give up, in order. Ask the user before
   dropping a non-speed gear they did not mention.
-- Output: one plan per order, fewest gear edits first; `speeds` are floored, `openingSpeeds`
-  include the bonuses. `warnings` repeats units without a record and the bonuses applied.
+- Output: `plans`, one per order, fewest gear edits first; `speeds` are floored,
+  `openingSpeeds` include the bonuses. `warnings` repeats units without a record and the
+  bonuses applied. Pass a plan's `operations` unchanged to `search propose`.
 - Delete this script and use the lab command once ELAB-012 lands.
 
-## 6. Screen
-
-Send the screening round with 32 trials per candidate (`runIndices` 0–31 or `"runs": 32`) and
-the baseline on the same indices:
+Write the proposals as a JSON array (one object per candidate) in
+`$search_dir/work/<name>-proposals.json`, then check them without registering:
 
 ```bash
-mise exec -- uv run exercise-lab search round "$search_dir" work/<round-id>.json
+mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/<name>-proposals.json" --dry-run
 ```
 
-Save each instruction as `work/<round-id>.json` in the search directory. Run the command in the
-background and wait for it to finish; do not poll. Exit code `2` means it stopped unfinished:
-check `search status "$search_dir"` and continue with `search resume`. `"runs": N` means
-trials 0 to N−1 for every candidate in the round: already-evaluated trials are reused and only
-the missing ones are sent, so put the baseline and all new candidates in one round with the
-same `runs` (e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the new
-ones). Check the cost first with `search round --dry-run` (`execution.plannedRuns`). After a
-real round, `execution.sentRuns` is what was actually sent (retries included). A round whose
-candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`.
+```json
+[
+  {
+    "parent": "saya-carry-manners",
+    "label": "speed-YJERM",
+    "note": "める・エレーナの順を入れ替え",
+    "operations": [
+      {
+        "kind": "setGears",
+        "index": 2,
+        "gears": [{ "stat": "ACTION_SPEED", "tier": "III", "grade": "A" }]
+      }
+    ]
+  },
+  {
+    "parent": "saya-carry-manners",
+    "label": "mem-koi",
+    "note": "1枠目をコイに",
+    "operations": [{ "kind": "replaceMemory", "index": 0, "memoryId": "MEM_KOI" }]
+  }
+]
+```
 
-## 7. Judge
+(`setGears` replaces the unit's whole gear list; copy it from the plan's `operations` rather than
+typing it.)
 
-Compare with `compare "$search_dir" --baseline <id> --candidate <id> ... --phase screening --json`
-and apply `statistics.md`:
+Read each entry: `status` must be `DRY_RUN`, `problems` empty, and `diff` must show only the
+intended change (gears in `diff` are the resolved values). Fix or drop any entry with problems,
+then run the same command without `--dry-run`. Exit code `1` means at least one entry was
+`REJECTED`: that entry is not saved, but the valid entries of the same input are, so fix and send
+only the rejected ones. `ALREADY_REGISTERED` means the same candidate exists (the label was added
+to it). To move a label later, use `search label "$search_dir" <id> <label>`.
 
-- Drop a candidate whose whole 95% interval of the objective difference is negative.
+## 6. Check candidates before trials
+
+Run `search show` on the parent and the new candidates. It builds the same input as a round and
+asks the engine for the board just before the first action, without fighting, so it costs no
+trials:
+
+```bash
+mise exec -- uv run exercise-lab search show "$search_dir" saya-carry-manners speed-YJERM mem-koi
+```
+
+For each candidate, check:
+
+- **はじめの行動順:** the opening order (engine speed and floored speed). This is the speed-order
+  constraint's judge; `speed_plans.py` copies the engine's gear table, so its output is a plan,
+  not proof.
+- **能力値で対象を選ぶ指定の付与先:** who each stat-ordered selector picks at the start
+  (targeting.md).
+- **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change;
+  `手持ちデータ`, `設定の補い` (`trainingOverrides`) or `既定値（記録なし）` elsewhere.
+- **Notes:** units without a record, allies whose floored speeds tie (`FLOORED_SPEED_TIE`), and
+  selectors resolved only by their trigger.
+
+Do not send a candidate whose order, target, or gears miss the aim. Build a replacement,
+register it under a new label, and check it again. Report a tie or a missing record to the user.
+
+## 7. Screen
+
+Send the screening round with 32 trials per candidate and the baseline on the same trials, naming
+candidates by label:
+
+```json
+{
+  "id": "speed-01",
+  "phase": "screening",
+  "candidateIds": ["saya-carry-manners", "speed-YJERM", "mem-koi"],
+  "runs": 32
+}
+```
+
+```bash
+mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json" --dry-run
+mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json"
+```
+
+Save each instruction as `$search_dir/work/<round-id>.json`. Check the cost first
+with `--dry-run` (`execution.plannedRuns`). Run the real round in the background and wait for it
+to finish; do not poll. Exit code `2` means it stopped unfinished: check
+`search status "$search_dir"` and continue with `search resume`. `"runs": N` means trials 0 to
+N−1 for every candidate in the round: already-evaluated trials are reused and only the missing
+ones are sent, so put the baseline and all new candidates in one round with the same `runs`
+(e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the new ones). After
+a real round, `execution.sentRuns` is what was actually sent (retries included). A round whose
+candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`. Do not relabel a
+candidate between resending the same round `id`.
+
+## 8. Judge
+
+Compare by label; the table is the default and is what to read:
+
+```bash
+mise exec -- uv run exercise-lab compare "$search_dir" --baseline saya-carry-manners \
+  --candidate speed-YJERM --candidate mem-koi --phase screening
+```
+
+Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95%区間 against the baseline,
+1戦平均の差, and 判定 (`上` / `下` / `判別不能`). Apply `statistics.md`:
+
+- Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
 - Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
   `confirmationSeed`, 96 paired trials.
 - Skip confirmation only when the difference is obviously large (see statistics.md), and say
   in the report that it was skipped and why.
 
+Paste `--format markdown` into `notes.md` (differences in 万). Use `--format json` only when a
+value the table does not show is needed (representative trials, `expectedBest` details).
+
 For multi-axis searches, follow the standard sequence below before confirming.
 
 To explain a difference, replay a few trials with the baseline instead of writing a script:
-`inspect "$search_dir" --candidate <id> --baseline <id> --run-index 0 --run-index 1 --view
-damage-by-unit` (or `damage-by-skill`; `--format markdown` for `notes.md`). It lists each
-unit's or skill's score, share, the baseline's, and the difference.
 
-## 8. Record
+```bash
+mise exec -- uv run exercise-lab inspect "$search_dir" --candidate speed-YJERM \
+  --baseline saya-carry-manners --run-index 0 --run-index 1 --view damage-by-skill
+```
+
+`--view damage-by-unit` lists each unit's score, `damage-by-skill` each skill's (PS skills by
+name, damage over time as `継続ダメージ（<unit>）`), with share, the baseline's, and the
+difference; `opening-order` shows the opening queue of the replayed trial. Add
+`--format markdown` for `notes.md`.
+
+## 9. Record
 
 Write `notes.md` in the search directory as in `report-template.md`, then save the conclusion
 and any rule the user decided as a project memory (link it to earlier searches of the same
 exercise).
 
-## 9. Report
+## 10. Report
 
 Report in Japanese using `report-template.md`.
 
@@ -166,5 +262,20 @@ Report in Japanese using `report-template.md`.
 - **Ask the user:** when the budget may run out (`budget.availableForScreening` too small for the
   planned rounds), when a constraint can be read two ways, before editing a start formation file,
   before giving up a non-speed gear or changing a unit the user called fixed.
-- **Decide yourself:** seed names, how to split rounds, what to do with candidates that cannot be
+- **Decide yourself:** seed names, labels, how to split rounds, what to do with candidates that cannot be
   separated (keep the cheaper or the one closer to the start, and say so in the report).
+
+## When the server environment changes
+
+Every search pins the environment (`catalogRevision`, `engineRevision`,
+`seedDerivationVersion`) of its first round. The engine revision is the last commit that changed
+`apps/api/src`, so a pod restart or a UI-only release does not change it; an engine or catalog
+release does.
+
+- `search show` and `inspect` still work: they try the recorded environment, then switch to the
+  current server's and say so in a note (`inspect` prints it under the table, or on stderr
+  without `--view`). `inspect` still checks the replay against the saved result and stops if
+  they differ, and refuses to replay when `seedDerivationVersion` changed.
+- A round stops with `ENVIRONMENT_MISMATCH` (`EVALUATION_STOPPED`). Trials from different
+  environments are never mixed. Tell the user, then start a new search with the same config
+  (`search init`) and evaluate the baseline again; do not compare across the two searches.

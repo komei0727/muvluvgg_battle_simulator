@@ -267,7 +267,7 @@ mise exec -- uv run exercise-lab search label "$search_dir" "$candidate" 新A
 uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index 0] [--format table|json]
 ```
 
-候補を戦闘させずに、次の4つを表示する。候補は candidateId で指定し、複数を並べられる。
+候補を戦闘させずに、次の4つを表示する。候補は candidateId かラベルで指定し、複数を並べられる。
 
 - **ユニット:** 位置・レベル・ランク・実効ギア・主な能力値（最大HP・攻撃・防御・速度・会心率）。
   - 実効ギアには出どころを付ける。`候補の上書き` は候補で調整したギア、`設定の補い` は探索設定の

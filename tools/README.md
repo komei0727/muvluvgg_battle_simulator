@@ -448,8 +448,10 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   DBへ保存して予算を確保するので、送信直後に中断しても上限を超えない。
 - **実行環境**: `api.expectedCatalogRevision` / `expectedEngineRevision` を書けば初回から固定する（要求に
   付けるだけでなく、初回の応答もこの値と照合し、違えば結果を保存せず止まる）。書かなければ最初の成功応答で確定し、以降の要求へ期待revisionとして付ける（違う配備なら実行前に422で止まる）。
-  `seedDerivationVersion`・契約は応答で照合する。devサーバーを再起動して `engineRevision` が変われば
-  （未コミットの変更や `unresolved+boot.*`）止まるので、新しい評価実行を作り直す。
+  `seedDerivationVersion`・契約は応答で照合する。`engineRevision` は `apps/api/src` を最後に変えたcommitで、
+  サーバーの再起動やUIだけの更新では変わらない（本番のイメージはビルド時に注入する。手元のサーバーは未コミットの変更が
+  あれば `+dirty.<ダイジェスト>` を付け、gitの無い起動では起動ごとに違う `unresolved+boot.*` になる）。
+  エンジン・Catalogの変更や手元の変更で版が変わると止まるので、新しい評価実行を作り直す。
 
 ### DB保存形式
 
@@ -585,7 +587,9 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 - 評価情報は1つの点推定値に限らない。標本数・分布・推定区間などを手法が決めて入れ、共通基盤は保存して
   `view.candidates[id].estimate` で見せるだけ。スコア計算・勝率推定・追加試行や打ち切りの判断は実装しない。
 - `TrialRequest(candidate_id, runs=n)` はその候補でまだ要求していない最小の番号から割り当て、
-  `run_indices=(...)` は不連続な番号をそのまま使う。同じ候補で要求済みの番号は使えない（二重計上の防止）。
+  `run_indices=(...)` は不連続な番号をそのまま使う。`run_indices` のうち、その候補・seedで完了済みの番号は
+  再利用して送らず（二重計上の防止）、閉じたラウンドで完了しなかった番号は送り直す。開いたラウンドで評価中の
+  番号は要求できない（先に再開する）。
 - 状態はJSONで、共通基盤は中身を読まない。乱数は共通基盤が `candidateSeed` から部品ごとに作って渡し、状態を保存する。
 - テスト用の接続実装（`mlgg_lab_common.testing` の `ScriptedProposer` / `ScriptedAllocator` /
   `ObservedRunsEstimator`）は台本どおりに返すだけで、製品の探索手法・目的関数ではない。
@@ -600,7 +604,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 | `STEP_LIMIT_REACHED` | `run_search(max_steps=...)` に達した                                                     |
 | `INTERRUPTED`        | `should_stop()` が真を返した（開いたラウンドの評価を再開する前にも確かめる）             |
 | `EVALUATION_STOPPED` | 評価が完了せずに止まった（`evaluation_stop_reason` に段階2の理由）。ラウンドは開いたまま |
-| `INVALID_REQUEST`    | 未登録・不正な候補、要求済みの試行番号などを要求した（送信しない）                       |
+| `INVALID_REQUEST`    | 未登録・不正な候補、評価中の試行番号などを要求した（送信しない）                         |
 
 - **予算**: 探索全体の上限は送信試行数（再送込み）。各ラウンドの評価計画の送信予算を「その時点の探索全体の残り」にし、
   段階2が再送込みで守る。要求が残りを超えるときは送らずに止まる。使用量は段階2の各評価実行DBの送信試行数の和。
@@ -609,11 +613,14 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   （ステップの確定・ラウンドを閉じた時点）から復元する。ラウンドは1回だけ閉じるので、観測・推定・予算は二重に数えない。
 - **部分結果**: 評価が続けられないラウンド（入力不正・予算切れ等）は `close_open_round=True` で、その時点の
   完了分の観測と未完了の番号を返して閉じる。未完了・通信失敗・実行エラーは観測にならず、敗北・スコア0へ変換しない。
-  未完了の番号は同じ候補では再利用しない。
+  未完了の番号は、後のラウンドで同じ番号を要求すれば送り直す。
 - **実行環境**: 探索で最初に確定した実行環境（最も若いラウンドの catalog / engine / seedDerivation）を探索全体の基準にする。
-  後続ラウンドの評価計画へ期待revisionとして引き継ぐので、APIの更新・再起動を挟むと実行前に `ENVIRONMENT_MISMATCH`
-  （`EVALUATION_STOPPED`）で止まる。ラウンドを閉じるときも基準と照合し、違う環境の結果は観測にせず未完了として扱う
-  （同じ候補の標本へ混ぜない）。環境を変えて続けたいときは新しい探索を作る。
+  後続ラウンドの評価計画へ期待revisionとして引き継ぐので、エンジンかCatalogが変わった配備を挟むと実行前に
+  `ENVIRONMENT_MISMATCH`（`EVALUATION_STOPPED`）で止まる。`engineRevision` は `apps/api/src` を最後に変えたcommitなので、
+  サーバーの再起動やUIだけの更新では止まらない（上記「再開・予算・停止」の実行環境）。ラウンドを閉じるときも基準と照合し、
+  違う環境の結果は観測にせず未完了として扱う（同じ候補の標本へ混ぜない）。環境を変えて続けたいときは新しい探索を作る。
+  試行を足さない確認（exercise-lab の `search show`・`inspect`）は、記録した環境で動かなければ今のサーバーの環境に
+  切り替えて注意を出す（`inspect` は保存済みの結果と照合する）。
 - **不一致**: 保存済みの探索と接続した部品の識別子・版、状態の版が違えば `IncompatibleMethodError`、
   探索DBの保存形式が違えば `SearchStorageError` で、黙って読み込まない。
 

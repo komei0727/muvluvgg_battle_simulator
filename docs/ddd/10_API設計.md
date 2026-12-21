@@ -101,7 +101,7 @@ POST /api/v1/tactical-exercise-evaluations
 | 冪等性                 | 同じ対戦入力・seed・試行番号・`catalogRevision`・`engineRevision`・`seedDerivationVersion`で同一結果 |
 | 公開制御               | `EVALUATION_ENDPOINT_ENABLED`（既定 `false`）。無効な配備は `404 ENDPOINT_DISABLED`                  |
 
-ローカルの分析ツール（スコア期待値の統計・最適編成探索）と統計実行UI向けの実行系である。無効な配備でもルート登録自体は行うため、公開されるOpenAPI文書の形は配備設定によらず同じである。
+ローカルの分析ツール（スコア期待値の統計・最適編成探索）と統計実行UI向けの実行系である。既定は閉じており、本番はアクセスキー（下記「認証」）を必須にしたうえで有効にしている（`11_インフラストラクチャ設計.md`「配備設定」）。無効な配備でもルート登録自体は行うため、公開されるOpenAPI文書の形は配備設定によらず同じである。
 
 期限（`SIMULATION_TIMEOUT_MS`）はリクエスト全体に掛かり、超過した場合はエラーではなく**部分結果**を返す（Q-TEX-18）。完了しなかった試行は番号で `incompleteRunIndices` に並び、スコア0の結果としては返らない。
 
@@ -109,7 +109,7 @@ POST /api/v1/tactical-exercise-evaluations
 
 Issue #891 以前のこのパスは、共有の敵1体に対する味方編成候補を `runsPerCandidate` 回ずつ評価し、6つの並行配列で返す契約だった（`seed` 省略時はサーバーが生成、試行番号は要求ごとに0から振り直し）。この契約は**同じパスのまま置き換え、旧契約は提供しない**。
 
-- 置き換えであり、v1のまま破壊的に変えた。本番はこのパスを `EVALUATION_ENDPOINT_ENABLED=false`（`404 ENDPOINT_DISABLED`）で閉じたままで（`#543`）、旧契約を呼ぶ公開利用者もPythonの分析ツールもいなかったためである。UIの統計実行は同じPRで新契約へ移行した。別バージョンのパスを並べると、旧契約の結果を新契約の識別情報（`engineRevision`・`seedDerivationVersion`）と並べて保存できてしまう。
+- 置き換えであり、v1のまま破壊的に変えた。当時（Issue #891 の時点）の本番はこのパスを `EVALUATION_ENDPOINT_ENABLED=false`（`404 ENDPOINT_DISABLED`）で閉じており（`#543`）、旧契約を呼ぶ公開利用者もPythonの分析ツールもいなかったためである。本番はその後、アクセスキーを必須にしたうえでこのパスを開いた（`11_インフラストラクチャ設計.md`「配備設定」）。UIの統計実行は同じPRで新契約へ移行した。別バージョンのパスを並べると、旧契約の結果を新契約の識別情報（`engineRevision`・`seedDerivationVersion`）と並べて保存できてしまう。
 - 互換性検査（`API-OPENAPI-022`／`037`）の基準 `openapi/v1-baseline.json` は、検査を緩めずに同じPRで再生成した。差分はこのパスに限られる。
 - 旧契約のUIは、チャンクごとに `<seed>#<runOffset>` を送って試行の重複を避けていた。新契約は全チャンクが同じ `seed` を送り、全体の通し試行番号を `runIndices` に載せる。このため**同じseed文字列でも旧契約とは別の試行集合**になる。旧契約で得たseed・CSV（`chunk_seed`・`run_index_in_chunk` 列を持つ）を新契約のseed・試行番号と同一視してはならない。旧データは当時のコードとCatalogでしか再現できず、新契約の結果と比べる場合は新契約で再評価する。
 
@@ -1846,7 +1846,7 @@ reconstructedFinalState = apply(
 /api/v2/...
 ```
 
-例外は、どの配備でも一度も公開されていないエンドポイントの契約を置き換える場合だけである。`POST /api/v1/tactical-exercise-evaluations` はIssue #891 で `/api/v1` のまま新契約へ置き換えた。本番を含むすべての配備で `EVALUATION_ENDPOINT_ENABLED=false`（`404 ENDPOINT_DISABLED`）の既定で閉じており、旧契約の公開利用者がいなかったためである（上記「旧契約からの移行」）。互換性検査は緩めず、基準の `openapi/v1-baseline.json` を同じPRで再生成し、その差分をレビュー対象にした。本番で一度でも開いた後のエンドポイントには、この例外を適用しない。
+例外は、どの配備でも一度も公開されていないエンドポイントの契約を置き換える場合だけである。`POST /api/v1/tactical-exercise-evaluations` はIssue #891 で `/api/v1` のまま新契約へ置き換えた。当時は本番を含むすべての配備が `EVALUATION_ENDPOINT_ENABLED=false`（`404 ENDPOINT_DISABLED`）の既定で閉じており、旧契約の公開利用者がいなかったためである（上記「旧契約からの移行」）。互換性検査は緩めず、基準の `openapi/v1-baseline.json` を同じPRで再生成し、その差分をレビュー対象にした。本番で一度でも開いた後のエンドポイントには、この例外を適用しない。大量試行API（戦術演習・通常戦闘・総力戦）はその後本番で開いたので、今後の変更にはこの例外を使えない。
 
 ### schemaVersion
 
@@ -1964,7 +1964,7 @@ APIを特定の利用者だけに使わせるため、利用者ごとに発行�
 - クライアントは `Authorization: Bearer <key>` を送る。auth-schemeの大文字小文字は区別しない。
 - 欠落・不一致・`Bearer` 以外のschemeは `401 UNAUTHORIZED` とし、`WWW-Authenticate: Bearer` を付ける（OpenAPIでも401のresponse headerとして文書化する）。認証は `Accept` 判定（406）より先に行い、未認証requestへは `Accept` に関わらず401を返す。存在しないpathもroutingより前に401とし、エンドポイントの有無を明かさない。
 - 401は共通の `ErrorResponse` で返し、許可originならCORS headerを付ける（UIがキー入力へ誘導できるようにする）。
-- 有効なキーの集合は配備設定 `API_ACCESS_KEYS`（`11_インフラストラクチャ設計.md`「設定項目」）が持つ。未設定の配備では認証を行わない。productionはSecret Managerから注入する（同「アクセスキーの保管」）。
+- 有効なキーの集合は配備設定 `API_ACCESS_KEYS`（`11_インフラストラクチャ設計.md`「設定項目」）が持つ。未設定の配備では認証を行わない。productionはクラスタのSecretから注入する（同「アクセスキーの保管」）。
 - キーにはラベルを付け、認証に通ったrequestのログへラベルと一致したroute pattern（`url`）を載せる。キー本体はログ・エラー本文のどちらにも出さない。
 - OpenAPIでは `accessKey`（HTTP bearer）security schemeとして全 `/api/v1/*` operationへ宣言する。認証が無効な配備でも公開文書の形は変えない。
 

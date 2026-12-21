@@ -15,15 +15,17 @@ E[best of k] = Σ_i C(i-1, k-1) / C(n, k) · x_(i)
   (36% of n for k = 5): 32 trials act like about 12, 96 like about 35.
 - Never compare values computed from different numbers of trials; compare only on the same
   paired trial numbers. `compare` does this for you.
-- `compare` also returns the mean score (`meanScore`). Report it next to the objective: a gain
-  in the mean with an interval above zero supports a candidate whose best-of-5 interval still
-  crosses zero.
+- `compare` also shows the mean score difference (`1戦平均の差`; `meanScore` in JSON). Report it
+  next to the objective: a gain in the mean with an interval above zero supports a candidate
+  whose best-of-5 interval still crosses zero.
 
 ## Intervals
 
 `compare` uses a paired bootstrap (1000 resamples of the shared trial numbers) and reports the
-95% interval of the difference from the baseline (`confidenceInterval95`). Read `pairedRuns`
-first: when it is below `bestOf`, the objective is `null`; add trials.
+95% interval of the difference from the baseline (`95%区間`; `confidenceInterval95` in JSON).
+Read the paired trial count (`試行`; `pairedRuns`) first: when it is below `bestOf`, the objective
+is empty (`null`); add trials. `判定` reads the interval for you: `上` above zero, `下` below,
+`判別不能` across it.
 
 ## Screening (first pass)
 
