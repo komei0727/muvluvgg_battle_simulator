@@ -9,17 +9,27 @@ from collections.abc import Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
-from mlgg_lab_common.api.client import classify_exchange
+from mlgg_lab_common.api.client import (
+    EvaluationTransport,
+    FailureKind,
+    HttpExchange,
+    classify_exchange,
+)
+from mlgg_lab_common.api.contracts import ExecutionEnvironment
+from mlgg_lab_common.api.preview import PreviewApiError, request_current_environment
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 
 from .search_reports import SavedTrial, trial_results
 from .search_round import Phase, phase_seed
+from .search_show import environment_changed_note
 
 SIMULATION_PATH = "/api/v1/tactical-exercises"
 SUMMARY_FIELDS = ("totalScore", "breakCount", "completionReason", "completedTurn")
 # メモリー起点のスコアをまとめるユニット別の行。
 MEMORY_KEY = "MEMORY"
+# スキル使用に結びつかない継続ダメージ（毒など）のスキル別の行。後ろに付与したユニットのIDが付く。
+CONTINUOUS_DAMAGE_PREFIX = "CONTINUOUS_DAMAGE:"
 # `--view` 用の集計。指定しないときの JSON には載せない（従来の出力を変えない）。
 VIEW_FIELDS = ("scoreByUnit", "openingOrder")
 
@@ -31,33 +41,101 @@ def _side(battle_unit_id: str, sides: dict[str, str | None]) -> str:
     return "ENEMY" if battle_unit_id.startswith("enemy:") else "ALLY"
 
 
-def _replay(
-    store: SqliteSearchStore, trial: SavedTrial, access_key: str | None
-) -> tuple[dict, Path]:
+class _TraceReplayer:
+    """保存した試行を詳細再生する。
+
+    探索が記録した実行環境をまず使う。再配備などで版が違う（422）ときは、今のサーバーの環境を
+    1度だけ読み、以後の試行にも使う（`search show` と同じ順）。版の一致は求めず、再生した結果を
+    保存済みの結果と照合して判断する。乱数導出の版が違うと乱数が変わるので、そのときは再生しない。
+    """
+
+    def __init__(self, access_key: str | None) -> None:
+        self._access_key = access_key
+        self._current: ExecutionEnvironment | None = None
+        self.notes: list[dict[str, Any]] = []
+
+    def replay(self, store: SqliteSearchStore, trial: SavedTrial) -> tuple[dict, Path]:
+        recorded = trial.environment
+        with trial.settings.http_client(access_key=self._access_key) as client:
+            if self._current is None:
+                exchange = _post_replay(client, trial, recorded)
+                failure = classify_exchange(exchange)
+                if failure is None:
+                    return _verified(store, trial, exchange, recorded, None)
+                if failure.kind is not FailureKind.ENVIRONMENT_MISMATCH:
+                    raise ConfigError(f"詳細再生: {failure.kind.value} {failure.message}")
+                self._current = self._read_current(client, recorded)
+            exchange = _post_replay(client, trial, self._current)
+        failure = classify_exchange(exchange)
+        if failure is not None:
+            raise ConfigError(f"詳細再生: {failure.kind.value} {failure.message}")
+        return _verified(store, trial, exchange, self._current, recorded)
+
+    def _read_current(
+        self, transport: EvaluationTransport, recorded: ExecutionEnvironment
+    ) -> ExecutionEnvironment:
+        try:
+            current = request_current_environment(transport)
+        except PreviewApiError as error:
+            raise ConfigError(f"詳細再生: {error}") from error
+        if current.seed_derivation_version != recorded.seed_derivation_version:
+            raise ConfigError(
+                "詳細再生: 乱数導出の版が探索の記録と今のサーバーで違うため、同じ乱数で再生できない"
+                f"（seedDerivationVersion: {recorded.seed_derivation_version!r} → "
+                f"{current.seed_derivation_version!r}）"
+            )
+        self.notes.append(
+            environment_changed_note(
+                recorded, current, "再生した。保存済みの結果と一致することは確かめた"
+            )
+        )
+        return current
+
+
+def _post_replay(
+    client: EvaluationTransport, trial: SavedTrial, environment: ExecutionEnvironment
+) -> HttpExchange:
     body = trial.match_request | {
         "replay": {
             "seed": trial.seed,
             "runIndex": trial.result.run_index,
-            "expectedCatalogRevision": trial.environment.catalog_revision,
-            "expectedEngineRevision": trial.environment.engine_revision,
-            "expectedSeedDerivationVersion": trial.environment.seed_derivation_version,
+            "expectedCatalogRevision": environment.catalog_revision,
+            "expectedEngineRevision": environment.engine_revision,
+            "expectedSeedDerivationVersion": environment.seed_derivation_version,
         },
     }
-    with trial.settings.http_client(access_key=access_key) as client:
-        exchange = client.post_json(SIMULATION_PATH, body)
-    failure = classify_exchange(exchange)
-    if failure is not None:
-        raise ConfigError(f"詳細再生: {failure.kind.value} {failure.message}")
+    return client.post_json(SIMULATION_PATH, body)
+
+
+def _verified(
+    store: SqliteSearchStore,
+    trial: SavedTrial,
+    exchange: HttpExchange,
+    environment: ExecutionEnvironment,
+    recorded: ExecutionEnvironment | None,
+) -> tuple[dict, Path]:
+    """保存済みの結果と照合し、一致すれば詳細ログを保存する。
+
+    `recorded` は今のサーバーの環境へ切り替えたときだけ渡す（不一致のエラーに違いを書く）。
+    """
     try:
         response = json.loads(exchange.body or "")
         result = response["result"]
         mismatches = [
             name for name in SUMMARY_FIELDS if result[name] != trial.result.observation[name]
         ]
-        if response["catalogRevision"] != trial.environment.catalog_revision:
+        if response["catalogRevision"] != environment.catalog_revision:
             mismatches.append("catalogRevision")
         if mismatches:
-            raise ConfigError(f"保存済み試行と再生結果が一致しない: {', '.join(mismatches)}")
+            changed = (
+                ""
+                if recorded is None
+                else "。探索が記録した実行環境と今のサーバーの環境が違う"
+                f"（{'; '.join(recorded.differences(environment))}）"
+            )
+            raise ConfigError(
+                f"保存済み試行と再生結果が一致しない: {', '.join(mismatches)}{changed}"
+            )
         if not response["events"] or not isinstance(response["events"], list):
             raise ConfigError("再生APIの応答に詳細イベントが無い")
         # 詳細ログの必須部分も確認してから、検証済みの再生として保存する。
@@ -107,6 +185,10 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
         and (event["type"] in {"SKILL_USE_STARTING", "SKILL_USE_STARTED", "SKILL_USE_COMPLETED"})
     ]
     skills = {event["skillUseId"]: event["details"]["skillDefinitionId"] for event in skill_events}
+    # PS は `SKILL_USE_*` を出さず、発動の事実だけが PS のスキル使用IDを持つ。
+    for event in events:
+        if event["type"] == "PASSIVE_ACTIVATED" and "skillUseId" in event:
+            skills.setdefault(event["skillUseId"], event["details"]["skillDefinitionId"])
     # スキル起点のスコアはスキルの使い手へ帰属させる（`scoreBySkill` と同じ起点の判定）。
     skill_users: dict[str, str] = {}
     for event in skill_events:
@@ -274,7 +356,26 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
                 ),
                 None,
             )
-            origin = memory or skills.get(event.get("skillUseId")) or actor(event) or source or kind
+            continuous = next(
+                (
+                    parent
+                    for parent in ancestors(event)
+                    if parent["type"] == "CONTINUOUS_DAMAGE_APPLIED"
+                ),
+                None,
+            )
+            origin = (
+                memory
+                or skills.get(event.get("skillUseId"))
+                or (
+                    f"{CONTINUOUS_DAMAGE_PREFIX}{unit_id(continuous.get('sourceUnitId'))}"
+                    if continuous is not None
+                    else None
+                )
+                or actor(event)
+                or source
+                or kind
+            )
             score_by_skill[origin] += delta
             user = unit_id(skill_users.get(event.get("skillUseId")))
             score_by_unit[MEMORY_KEY if memory else (user or actor(event) or source or kind)] += (
@@ -338,12 +439,13 @@ def inspect_trials(
         for index in indices:
             if (cid, index) not in found:
                 raise ConfigError(f"完了した試行が見つからない: {cid} / {phase} / {index}")
+    replayer = _TraceReplayer(access_key)
     entries = []
     for index in dict.fromkeys(indices):
         replays = {}
         for cid in dict.fromkeys([candidate, baseline] if baseline is not None else [candidate]):
             trial = found[cid, index]
-            body, path = _replay(store, trial, access_key)
+            body, path = replayer.replay(store, trial)
             try:
                 trace = _summarize(body, set(units), set(effects), limit)
             except (IndexError, KeyError, TypeError) as error:
@@ -366,4 +468,6 @@ def inspect_trials(
                     for key in sorted(a[field].keys() | b[field].keys())
                 }
         entries.append(item)
-    return {"seed": seed, "phase": phase, "trials": entries}
+    # 今のサーバーの環境で再生したときの注意。`--view` なしの JSON には載せない
+    # （従来の出力のまま）。
+    return {"seed": seed, "phase": phase, "trials": entries, "notes": replayer.notes}

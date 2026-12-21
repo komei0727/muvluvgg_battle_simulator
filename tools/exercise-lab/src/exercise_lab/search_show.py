@@ -38,6 +38,11 @@ def floored_speed(speed: float) -> int:
     return math.floor(speed + _FLOOR_TOLERANCE)
 
 
+def format_speed(speed: float) -> str:
+    """エンジンの速度の表示。浮動小数の誤差の桁（`1181.9815999999998`）を出さない。"""
+    return f"{speed:.10g}"
+
+
 _TRAINING_LABELS = {"level": "レベル", "rank": "ランク", "module": "モジュール"}
 
 
@@ -213,6 +218,24 @@ def preview_view(
     }
 
 
+def environment_changed_note(
+    recorded: ExecutionEnvironment, current: ExecutionEnvironment, outcome: str
+) -> dict[str, Any]:
+    """記録した実行環境の代わりに今のサーバーの環境を使ったことの注意。
+
+    `search show` と `inspect` が共有する。
+    """
+    differences = recorded.differences(current)
+    return {
+        "kind": "ENVIRONMENT_CHANGED",
+        "differences": differences,
+        "message": (
+            "探索が記録した実行環境が今のサーバーと違うため、今のサーバーの環境で"
+            f"{outcome}（{'; '.join(differences)}）"
+        ),
+    }
+
+
 def pinned_environment(store: SqliteSearchStore) -> ExecutionEnvironment | None:
     """探索が最初に記録した実行環境。比較・再生の対象と同じく、最初の環境に揃える。"""
     for round_ in store.rounds():
@@ -302,16 +325,11 @@ class _Replayer:
         preview = self._request(match_request, self._current)
         note = None
         if self._pinned is not None:
-            differences = self._pinned.differences(self._current)
-            note = {
-                "kind": "ENVIRONMENT_CHANGED",
-                "differences": differences,
-                "message": (
-                    "探索が記録した実行環境が今のサーバーと違うため、今のサーバーの環境で"
-                    "乱数を固定した。記録した試行とは結果が食い違うことがある"
-                    f"（{'; '.join(differences)}）"
-                ),
-            }
+            note = environment_changed_note(
+                self._pinned,
+                self._current,
+                "乱数を固定した。記録した試行とは結果が食い違うことがある",
+            )
         return preview, _environment_view(self._current, "CURRENT_SERVER"), note
 
     def _request(

@@ -7,6 +7,7 @@ from typing import Any
 from rich.console import Console
 from rich.table import Table
 
+from .search_show import format_speed
 from .table_output import print_unclipped
 
 GEAR_SOURCE_LABELS = {
@@ -86,7 +87,7 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
                 row["displayName"],
                 # 小数点以下を丸めると、切り捨て前の差（1099.9 と 1099.1 など）が見えなくなる。
                 # 有効数字10桁は浮動小数の誤差（…0000000002）だけを落とす。
-                f"{row['actionSpeed']:.10g}",
+                format_speed(row["actionSpeed"]),
                 str(row["flooredSpeed"]),
             )
         print_unclipped(console, order)
