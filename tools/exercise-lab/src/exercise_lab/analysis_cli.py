@@ -10,7 +10,7 @@ import typer
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.models import ConfigError
 
-from .compare_table import compare_rows, print_table, render_markdown
+from .compare_table import compare_rows, empty_candidate_count, print_table, render_markdown
 from .search_cli import (
     SEARCH_ERRORS,
     AccessKey,
@@ -60,11 +60,15 @@ def compare(
         if chosen is CompareFormat.JSON:
             emit(result)
             return
-        rows = compare_rows(result, baseline_summary, labels)
+        # 比較先を省くと探索の全候補が並び、この段階で試行の無い候補が大半を占める。
+        # 指定された候補は、試行が無いことを確かめられるよう省かない。
+        omit_empty = not candidate
+        rows = compare_rows(result, baseline_summary, labels, omit_empty=omit_empty)
+        omitted = empty_candidate_count(result) if omit_empty else 0
         if chosen is CompareFormat.MARKDOWN:
-            typer.echo(render_markdown(rows, result, warnings=warnings))
+            typer.echo(render_markdown(rows, result, warnings=warnings, omitted=omitted))
         else:
-            print_table(rows, result, warnings=warnings)
+            print_table(rows, result, warnings=warnings, omitted=omitted)
     except SEARCH_ERRORS as error:
         abort(error)
 

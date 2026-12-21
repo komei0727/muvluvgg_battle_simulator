@@ -7,6 +7,8 @@ from typing import Any
 from rich.console import Console
 from rich.table import Table
 
+from .table_output import print_unclipped
+
 GEAR_SOURCE_LABELS = {
     "CANDIDATE": "候補の上書き",
     "PLAYER_DATA": "手持ちデータ",
@@ -68,7 +70,7 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
                 _number(stats["actionSpeed"]),
                 _number(stats["criticalRate"]),
             )
-        console.print(units)
+        print_unclipped(console, units)
 
         order = Table(title="はじめの行動順")
         order.add_column("順", justify="right")
@@ -86,7 +88,7 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
                 f"{row['actionSpeed']:.10g}",
                 str(row["flooredSpeed"]),
             )
-        console.print(order)
+        print_unclipped(console, order)
 
         if entry["targetResolutions"]:
             targets = Table(title="能力値で対象を選ぶ指定の付与先")
@@ -106,7 +108,7 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
                     if row["contextDependent"]
                     else ", ".join(row["selected"] or []) or "なし",
                 )
-            console.print(targets)
+            print_unclipped(console, targets)
 
         for note in entry["notes"]:
             console.print(f"[yellow]注意[/]: {note['message']}")

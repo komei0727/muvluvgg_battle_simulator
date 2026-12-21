@@ -63,6 +63,7 @@ from .evaluation import FORMAT, plan_exercise_evaluation
 from .inputs.exercise import dump_formation_config, load_exercise_draft
 from .inputs.schema import build_formation_json_schema, build_search_json_schema
 from .search_cli import app as search_app
+from .table_output import print_unclipped
 
 MATCH_SCHEMA = schema_name(FORMAT, "match")
 SEARCH_SCHEMA = schema_name(FORMAT, "search")
@@ -258,7 +259,7 @@ def memories(
     table.add_column("displayName")
     for memory in found:
         table.add_row(memory.memory_definition_id, memory.display_name)
-    console.print(table)
+    print_unclipped(console, table)
 
 
 @app.command()
@@ -300,7 +301,7 @@ def formations(
             str(len(spec.memory_definition_ids)),
             spec.note or "-",
         )
-    console.print(table)
+    print_unclipped(console, table)
 
 
 def _fetch_catalog(base_url: str, access_key: str | None) -> Catalog:
@@ -352,7 +353,7 @@ def _print_units(
             stored = data.units.get(unit.unit_definition_id)
             row.append("-" if stored is None else _owned_level(stored, data))
         table.add_row(*row)
-    console.print(table)
+    print_unclipped(console, table)
 
 
 def _owned_level(stored: StoredUnitEnhancement, data: PlayerData) -> str:
