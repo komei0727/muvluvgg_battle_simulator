@@ -900,16 +900,19 @@ function applyStealthRedirect(
   };
 }
 
-function resolveTargetsCore(
+/**
+ * R-TGT-09 #1〜#5（と R-TGT-11 の抽選）: kind→戦闘不能除外→filters→area→order の順に
+ * 候補を絞り込んで並べる。Stealth（R-TGT-08）・count・fallback は呼び出し側が適用する。
+ */
+function orderCandidates(
   selector: TargetSelectorDefinition,
   source: ResolutionSource,
   allUnits: readonly BattleUnit[],
   resolvedBindings: ResolvedTargetBindings,
   triggerContext: TriggerContext | undefined,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
-  alreadyConsumedStealthEffectInstanceIds: ReadonlySet<EffectInstanceId>,
   draw: TargetDraw,
-): ResolveTargetsCoreResult {
+): readonly BattleUnit[] {
   if (
     selector.order.includes("ADJACENT_DIRECTION") &&
     selector.area?.kind !== "ADJACENT_ORTHOGONAL"
@@ -976,7 +979,28 @@ function resolveTargetsCore(
   // R-TGT-09 #5: orderを比較キーとして適用し、候補順を一意にする。
   const sorted = [...pool].sort(compare);
   // R-TGT-11: 抽選は既定順を起点にし、ステルス（R-TGT-08）より前に行う。
-  const ordered = selector.order.includes("RANDOM") ? drawRandomOrder(sorted, draw) : sorted;
+  return selector.order.includes("RANDOM") ? drawRandomOrder(sorted, draw) : sorted;
+}
+
+function resolveTargetsCore(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings,
+  triggerContext: TriggerContext | undefined,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  alreadyConsumedStealthEffectInstanceIds: ReadonlySet<EffectInstanceId>,
+  draw: TargetDraw,
+): ResolveTargetsCoreResult {
+  const ordered = orderCandidates(
+    selector,
+    source,
+    allUnits,
+    resolvedBindings,
+    triggerContext,
+    unitDefinitions,
+    draw,
+  );
 
   // R-TGT-01 #4 / R-TGT-07 / R-TGT-09 #6: countが未指定またはALLなら全件、そうでなければ
   // 先頭からcount件（不足時はそのまま存在する候補だけになる）。orderはcount適用前後で
@@ -1082,4 +1106,59 @@ export function resolveTargetsWithStealthConsumption(
       ? { stealthConsumption: result.stealthConsumption }
       : {}),
   };
+}
+
+/** {@link probeTargetSelection}の結果。 */
+export interface TargetSelectionProbe {
+  /** 選択を決めたselector（fallbackを使った場合はそのfallback）が絞り込んで並べた候補。 */
+  readonly candidates: readonly BattleUnit[];
+  /** `resolveTargets`と同じ選択結果。 */
+  readonly selected: readonly BattleUnit[];
+  /** 選択を決めたselectorのfallbackの深さ（元のselectorなら0）。 */
+  readonly fallbackDepth: number;
+}
+
+/**
+ * `resolveTargets`と同じ解決を、絞り込み後の候補順と併せて返す。乱数（R-TGT-11）も
+ * Stealth（R-TGT-08）も消費しない仮解決（AS の予備対象と同じ扱い）であり、盤面を変えない。
+ */
+export function probeTargetSelection(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings = EMPTY_RESOLVED_BINDINGS,
+  triggerContext?: TriggerContext,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
+): TargetSelectionProbe {
+  let current = selector;
+  let fallbackDepth = 0;
+  for (;;) {
+    const candidates = orderCandidates(
+      current,
+      source,
+      allUnits,
+      resolvedBindings,
+      triggerContext,
+      unitDefinitions,
+      PROBE_DRAW,
+    );
+    // `resolveTargetsCore`がfallbackへ進むのは、count適用後の選択が0件のときだけである。
+    // Stealthは候補の集合を変えないため、候補0件と選択0件は一致する。
+    if (candidates.length > 0 || current.fallback === undefined) {
+      return {
+        candidates,
+        selected: resolveTargets(
+          current,
+          source,
+          allUnits,
+          resolvedBindings,
+          triggerContext,
+          unitDefinitions,
+        ),
+        fallbackDepth,
+      };
+    }
+    current = current.fallback;
+    fallbackDepth += 1;
+  }
 }

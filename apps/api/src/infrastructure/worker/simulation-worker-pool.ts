@@ -19,6 +19,7 @@ import type { EvaluateBattlesResult } from "../../application/simulation/evaluat
 import type { EvaluateTotalWarsResult } from "../../application/simulation/evaluate-total-wars-use-case.js";
 import type { EvaluationRequestLimits } from "../../application/simulation/evaluation-command.js";
 import type { EvaluateTacticalExercisesResult } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
+import type { PreviewTacticalExerciseResult } from "../../application/simulation/preview-tactical-exercise-use-case.js";
 import { SimulationCapacityExceededError } from "../../application/simulation/simulation-capacity-exceeded-error.js";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
 import type {
@@ -321,6 +322,30 @@ export class SimulationWorkerPool {
     );
     if (outcome.mode !== "TACTICAL_EXERCISE") {
       throw modeMismatchError("TACTICAL_EXERCISE", outcome.mode);
+    }
+    return outcome.result;
+  }
+
+  /**
+   * 戦術演習の開始時点プレビュー。単発実行と同じWorker Pool・期限・Catalogリビジョン検査で、
+   * 最初の行動の直前までを進める。
+   */
+  async executeTacticalExercisePreview(
+    request: TacticalExerciseRequestBody,
+    context: SimulationExecutionContext,
+  ): Promise<PreviewTacticalExerciseResult> {
+    const outcome = await this.runTask(
+      {
+        mode: "TACTICAL_EXERCISE_PREVIEW",
+        requestId: context.requestId,
+        request,
+        deadlineEpochMs: context.deadlineEpochMs,
+        expectedCatalogRevision: this.catalogRevision,
+      },
+      context,
+    );
+    if (outcome.mode !== "TACTICAL_EXERCISE_PREVIEW") {
+      throw modeMismatchError("TACTICAL_EXERCISE_PREVIEW", outcome.mode);
     }
     return outcome.result;
   }

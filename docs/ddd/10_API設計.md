@@ -161,6 +161,30 @@ POST /api/v1/total-war-simulations
 
 既存のエンドポイントの契約は変更しない（加算的変更）。規定ターン数は15で固定であり、リクエストで指定できない。
 
+### 戦術演習の開始時点をプレビューする
+
+```http
+POST /api/v1/tactical-exercise-previews
+```
+
+単発の演習と同じ入力で戦闘を開始し、戦闘開始時と1ターン目開始時の処理（`BattleStarted` のメモリー → PS → ターン開始時のメモリー → PS）を終えた**最初の行動の直前**で止めて、その時点の盤面を返す（Issue #989）。分析ツールが速度順・能力値順の付与先を判定するのに、能力値の式・行動キュー・対象選択をラボ側で作り直さずに済むようにするためである。
+
+| 項目                   | 値                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| 認証                   | 戦闘シミュレーションと同じ（下記「認証」）。                                                |
+| リクエスト             | `TacticalExerciseRequest`（単発の演習と同じ。`replay` も同じ意味で使える）                  |
+| レスポンスContent-Type | `application/json; charset=utf-8`                                                           |
+| 成功ステータス         | `200 OK`                                                                                    |
+| 永続化                 | しない                                                                                      |
+| 冪等性                 | `replay` を指定すれば、同じ入力・識別情報で同一結果。省略時は単発の演習と同じく乱数源に依存 |
+| 公開制御               | `EVALUATION_ENDPOINT_ENABLED`（既定 `false`）。無効な配備は `404 ENDPOINT_DISABLED`         |
+
+- 実行は単発の演習と同じWorker Pool・実行期限・容量制御で行い、期限超過は `504 EXECUTION_TIMEOUT` になる。入力検証（敵編成規則・編成プール・定義参照）も単発の演習と同じで、違反は同じ `422` を返す。
+- `replay` を指定すると、大量試行と同じ乱数導出（`forRun(seed, runIndex)`）で開始し、識別情報を同じく照合する。応答はログを含まないため、`options.logLevel` の照合（`SUMMARY` の拒否）は行わない。
+- `actionQueue` は同じ条件の単発実行（`DETAILED`）で最初に記録される `ACTION_QUEUE_CREATED` の予約と同じ内容になる。
+- `targetResolutions` は両陣営のユニットのスキル（AS・EX・PS）と両陣営のメモリーにある、能力値の順位で対象を選ぶ束縛（`order` に `HIGHEST_*`・`LOWEST_*`・`FASTEST`・`SLOWEST` を含むselector）を、この時点の盤面でエンジンの対象選択そのもの（同値時の決め方を含む）で解決した結果である。AS開始前の予備対象と同じく副作用を持たない（乱数を引かず、ステルスも消費しない）。契機の文脈を要する束縛（`TRIGGER_*` のselector、またはそれを参照する束縛）は `contextDependent: true` とし、候補と選択を返さない。混乱による対象の付け替えは行動時の状態に依存するため反映しない。
+- 既存のエンドポイントの契約は変更しない（加算的変更）。通常戦闘・総力戦のプレビューは提供しない。
+
 ### 保存済みの試行を詳細ログ付きで再生する
 
 大量試行APIの完了試行を1件だけ、同形式の単発APIで詳細ログ付きに再実行する（Issue #898）。行動順・対象選択・効果の付与と消費などを、保存した試行と同じ乱数条件で確かめるためである。専用のパスは設けず、3形式の単発APIのリクエストへ共通の任意項目 `replay`（下記「SimulationReplay」）を足す。
@@ -1139,6 +1163,69 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 
 補正の内訳（編成補正・適性補正それぞれの量）は返さない。`combatStats` との差から逆算できるのは合成後の補正量だけであり、内訳が要るようになった時点で改めて公開項目を決める。
 
+### TacticalExercisePreviewResponse
+
+`POST /api/v1/tactical-exercise-previews` の成功レスポンス。
+
+```json
+{
+  "schemaVersion": 1,
+  "catalogRevision": "2026-12-20.1",
+  "turnNumber": 1,
+  "units": [{ "battleUnitId": "ally:1", "unitDefinitionId": "UNIT_MEIYA_FATED", "...": "..." }],
+  "actionQueue": [{ "battleUnitId": "ally:3", "reservedActionKind": "AS", "actionSpeed": 214.5 }],
+  "targetResolutions": [
+    {
+      "ownerKind": "UNIT",
+      "side": "ALLY",
+      "battleUnitId": "ally:1",
+      "unitDefinitionId": "UNIT_MEIYA_FATED",
+      "skillDefinitionId": "SKL_MEIYA_FATED_AS1",
+      "skillType": "AS",
+      "sequence": "RESOLUTION",
+      "targetBindingId": "TGT_HIGHEST_ATTACK_ALLY",
+      "orderKeys": ["HIGHEST_ATTACK"],
+      "contextDependent": false,
+      "candidateUnitIds": ["ally:2", "ally:3", "ally:1"],
+      "selectedUnitIds": ["ally:2"],
+      "fallbackDepth": 0
+    }
+  ]
+}
+```
+
+| プロパティ          | 型                               | 説明                                                                                                                                                                           |
+| ------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `schemaVersion`     | integer                          | レスポンス本文スキーマのバージョン。初期値は1。                                                                                                                                |
+| `catalogRevision`   | string                           | 実行に使用したCatalogスナップショットの版。                                                                                                                                    |
+| `turnNumber`        | integer                          | 止めた時点のターン番号。1ターン目開始前に終わった場合を除き1。                                                                                                                 |
+| `units`             | `BattleUnitStateResponse[]`      | 最初の行動の直前の各ユニットの状態。単発の演習の `initialState.units` と同じ形・同じ単位・同じ並び（戦闘中ステータス・HP・効果など）。                                         |
+| `actionQueue`       | object[]                         | 1ターン目の最初の行動キュー。各要素は `{ battleUnitId, reservedActionKind, actionSpeed }` で、行動トレースの `ACTION_QUEUE_CREATED` の予約と同じ形。`actionSpeed` は丸めない。 |
+| `targetResolutions` | `StatTargetResolutionResponse[]` | 能力値の順位で対象を選ぶ束縛の解決結果。                                                                                                                                       |
+
+開始前に戦闘が終わった場合や、総力戦の出撃待ちのように行動キューを作らない場合は `actionQueue` が空になる（演習では通常起こらない）。
+
+### StatTargetResolutionResponse
+
+| プロパティ             | 型       | 説明                                                                                                 |
+| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
+| `ownerKind`            | string   | `UNIT`（ユニットのスキル）または `MEMORY`。                                                          |
+| `side`                 | string   | 所有者の陣営。`ALLY` または `ENEMY`。                                                                |
+| `battleUnitId`         | string   | `UNIT` のとき。スキルを持つユニット。                                                                |
+| `unitDefinitionId`     | string   | `UNIT` のとき。                                                                                      |
+| `skillDefinitionId`    | string   | `UNIT` のとき。                                                                                      |
+| `skillType`            | string   | `UNIT` のとき。`AS`・`EX`・`PS`。                                                                    |
+| `memoryDefinitionId`   | string   | `MEMORY` のとき。                                                                                    |
+| `memoryIndex`          | integer  | `MEMORY` のとき。陣営の `memoryDefinitionIds` の位置（0始まり）。                                    |
+| `sequence`             | string   | 束縛が属する効果列。`RESOLUTION`・`CHARGE_RELEASE`（チャージ解放）・`TRIGGERED_EFFECT`（メモリー）。 |
+| `triggeredEffectIndex` | integer  | `MEMORY` のとき。メモリーの `triggeredEffects` の位置（0始まり）。                                   |
+| `targetBindingId`      | string   | 束縛のID。                                                                                           |
+| `orderKeys`            | string[] | 元のselectorの `order`。                                                                             |
+| `contextDependent`     | boolean  | 契機の文脈を要するため解決しなかったとき `true`。                                                    |
+| `candidateUnitIds`     | string[] | 解決したとき。選択を決めたselectorが絞り込んで並べた候補（先頭ほど優先）。                           |
+| `selectedUnitIds`      | string[] | 解決したとき。選ばれたユニット。                                                                     |
+| `fallbackDepth`        | integer  | 解決したとき。選択を決めたselectorのfallbackの深さ（元のselectorなら0）。                            |
+
 ## 戦闘状態
 
 ### BattleStateResponse
@@ -1700,7 +1787,7 @@ reconstructedFinalState = apply(
 
 `POST /api/v1/formation-stat-previews` は戦闘を実行しないため、この表のうち `400`・`401`・`406`・`413`・`415`・`422`・`500` だけを返す（`401` はアクセスキーを要求する配備のみ）。Worker Poolの容量・実行保護・期限に由来する `429`・`503`・`504` は構造上発生しない。
 
-`404 ENDPOINT_DISABLED` を返し得るのは `POST /api/v1/tactical-exercise-evaluations`・`POST /api/v1/battle-evaluations`・`POST /api/v1/total-war-evaluations` と、`replay` を指定した単発の3API（`POST /api/v1/battle-simulations`・`POST /api/v1/tactical-exercises`・`POST /api/v1/total-war-simulations`）だけである。実装が無いのではなく設定で閉じているだけなので、有効な配備なら同じパスがそのまま動く。期限超過時、大量試行APIは `504` ではなく `200` の部分結果を返す（Q-TEX-18）——完了した試行を捨てないため。単発APIの再生は1試行だけを実行するので部分結果を持たず、通常の単発実行と同じく `504 EXECUTION_TIMEOUT` を返す。大量試行APIの期待revision不一致は `422 INVALID_COMMAND`（パス `/expectedCatalogRevision`／`/expectedEngineRevision`）で、戦闘を1回も開始しない。再生指定の識別情報の不一致も同じく `422`（パス `/replay/...`）で、戦闘を開始しない。
+`404 ENDPOINT_DISABLED` を返し得るのは `POST /api/v1/tactical-exercise-evaluations`・`POST /api/v1/battle-evaluations`・`POST /api/v1/total-war-evaluations`・`POST /api/v1/tactical-exercise-previews` と、`replay` を指定した単発の3API（`POST /api/v1/battle-simulations`・`POST /api/v1/tactical-exercises`・`POST /api/v1/total-war-simulations`）だけである。実装が無いのではなく設定で閉じているだけなので、有効な配備なら同じパスがそのまま動く。期限超過時、大量試行APIは `504` ではなく `200` の部分結果を返す（Q-TEX-18）——完了した試行を捨てないため。単発APIの再生は1試行だけを実行するので部分結果を持たず、通常の単発実行と同じく `504 EXECUTION_TIMEOUT` を返す。大量試行APIの期待revision不一致は `422 INVALID_COMMAND`（パス `/expectedCatalogRevision`／`/expectedEngineRevision`）で、戦闘を1回も開始しない。再生指定の識別情報の不一致も同じく `422`（パス `/replay/...`）で、戦闘を開始しない。
 
 `DOMAIN_RULE_VIOLATION` は原因に応じて変換する。クライアント入力から生じた既知の違反は `422 INVALID_COMMAND`、事前検証後の予期しない不変条件違反は `500 INTERNAL_INVARIANT_VIOLATION` とする。
 

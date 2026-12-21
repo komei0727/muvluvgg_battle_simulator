@@ -44,6 +44,15 @@ import {
   type EvaluateTacticalExercisesUseCasePort,
 } from "./routes/tactical-exercise-evaluation-route.js";
 import {
+  registerTacticalExercisePreviewRoute,
+  TACTICAL_EXERCISE_PREVIEWS_PATH,
+  type PreviewTacticalExerciseUseCasePort,
+} from "./routes/tactical-exercise-preview-route.js";
+import {
+  tacticalExercisePreviewRequestDocSchema,
+  tacticalExercisePreviewResponseSchema,
+} from "./schemas/simulation/tactical-exercise-preview-schema.js";
+import {
   tacticalExerciseEvaluationRequestDocSchema,
   tacticalExerciseEvaluationResponseDocSchema,
 } from "./schemas/simulation/tactical-exercise-evaluation-schema.js";
@@ -96,6 +105,7 @@ export type { SimulateBattleUseCasePort, ShutdownGatePort } from "./routes/simul
 export type { PreviewFormationStatsUseCasePort } from "./routes/formation-stat-preview-route.js";
 export type { SimulateTacticalExerciseUseCasePort } from "./routes/tactical-exercise-route.js";
 export type { EvaluateTacticalExercisesUseCasePort } from "./routes/tactical-exercise-evaluation-route.js";
+export type { PreviewTacticalExerciseUseCasePort } from "./routes/tactical-exercise-preview-route.js";
 export type { EvaluateBattlesUseCasePort } from "./routes/battle-evaluation-route.js";
 export type { EvaluateTotalWarsUseCasePort } from "./routes/total-war-evaluation-route.js";
 export type { SimulateTotalWarUseCasePort } from "./routes/total-war-route.js";
@@ -171,6 +181,10 @@ function evaluationDisabled(name: string): Promise<never> {
 
 const NO_EVALUATION: EvaluateTacticalExercisesUseCasePort = {
   executeTacticalExerciseEvaluation: () => evaluationDisabled("tactical exercise evaluation"),
+};
+
+const NO_EXERCISE_PREVIEW: PreviewTacticalExerciseUseCasePort = {
+  executeTacticalExercisePreview: () => evaluationDisabled("tactical exercise preview"),
 };
 
 const NO_BATTLE_EVALUATION: EvaluateBattlesUseCasePort = {
@@ -291,6 +305,8 @@ export interface BuildServerOptions {
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly evaluationUseCase?: EvaluateTacticalExercisesUseCasePort;
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
+  readonly exercisePreviewUseCase?: PreviewTacticalExerciseUseCasePort;
+  /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly battleEvaluationUseCase?: EvaluateBattlesUseCasePort;
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly totalWarEvaluationUseCase?: EvaluateTotalWarsUseCasePort;
@@ -361,6 +377,7 @@ export async function buildServer(
   const exerciseUseCase = options.exerciseUseCase ?? NO_EXERCISE;
   const totalWarUseCase = options.totalWarUseCase ?? NO_TOTAL_WAR;
   const evaluationUseCase = options.evaluationUseCase ?? NO_EVALUATION;
+  const exercisePreviewUseCase = options.exercisePreviewUseCase ?? NO_EXERCISE_PREVIEW;
   const battleEvaluationUseCase = options.battleEvaluationUseCase ?? NO_BATTLE_EVALUATION;
   const totalWarEvaluationUseCase = options.totalWarEvaluationUseCase ?? NO_TOTAL_WAR_EVALUATION;
   const app = Fastify({
@@ -536,7 +553,12 @@ export async function buildServer(
                   body: tacticalExerciseEvaluationRequestDocSchema,
                   ok: tacticalExerciseEvaluationResponseDocSchema,
                 }
-              : undefined;
+              : url === TACTICAL_EXERCISE_PREVIEWS_PATH
+                ? {
+                    body: tacticalExercisePreviewRequestDocSchema,
+                    ok: tacticalExercisePreviewResponseSchema,
+                  }
+                : undefined;
       if (evaluationDocSchemas !== undefined) {
         // 演習POSTと同じ理由で、値域・列挙値を持つschemaは公開文書側だけへ差し込む。
         return {
@@ -660,6 +682,11 @@ export async function buildServer(
     shutdownGate,
     simulationTimeoutMs,
   });
+  registerTacticalExercisePreviewRoute(app, {
+    useCase: exercisePreviewUseCase,
+    shutdownGate,
+    simulationTimeoutMs,
+  });
   registerBattleEvaluationRoute(app, {
     useCase: battleEvaluationUseCase,
     shutdownGate,
@@ -676,6 +703,7 @@ export async function buildServer(
     BATTLE_SIMULATIONS_PATH,
     TACTICAL_EXERCISES_PATH,
     TACTICAL_EXERCISE_EVALUATIONS_PATH,
+    TACTICAL_EXERCISE_PREVIEWS_PATH,
     TOTAL_WAR_SIMULATIONS_PATH,
     BATTLE_EVALUATIONS_PATH,
     TOTAL_WAR_EVALUATIONS_PATH,

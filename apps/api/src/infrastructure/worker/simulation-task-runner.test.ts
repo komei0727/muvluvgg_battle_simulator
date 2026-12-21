@@ -642,6 +642,41 @@ describe("createSimulationTaskRunner", () => {
       expect(replayed.result.events.length).toBeGreaterThan(0);
     });
 
+    it("UT-TEXPREVIEW-008: a TACTICAL_EXERCISE_PREVIEW task with replay returns the first action queue of the replayed run", () => {
+      const { runner, replay, base } = seededRunner(EXERCISE_CATALOG_DIR);
+      const allyFormation = minimalRequest().allyFormation;
+      const enemyFormation = {
+        units: [{ unitDefinitionId: "UNIT_002", position: { column: 0, row: "FRONT" } }],
+        memoryDefinitionIds: [],
+      };
+
+      const replayed = runner({
+        ...base,
+        mode: "TACTICAL_EXERCISE",
+        request: { allyFormation, enemyFormation, options: { logLevel: "DETAILED" }, replay },
+      });
+      const previewed = runner({
+        ...base,
+        mode: "TACTICAL_EXERCISE_PREVIEW",
+        request: { allyFormation, enemyFormation, replay },
+      });
+
+      if (!replayed.ok || replayed.mode !== "TACTICAL_EXERCISE") {
+        expect.fail(`expected an ok TACTICAL_EXERCISE outcome, got ${JSON.stringify(replayed)}`);
+      }
+      if (!previewed.ok || previewed.mode !== "TACTICAL_EXERCISE_PREVIEW") {
+        expect.fail(`expected an ok preview outcome, got ${JSON.stringify(previewed)}`);
+      }
+      const firstQueue = replayed.result.events.find(
+        (event) => event.type === "ACTION_QUEUE_CREATED",
+      );
+      expect(firstQueue).toBeDefined();
+      expect(previewed.result.actionQueue).toEqual(
+        (firstQueue!.details as { readonly reservations: unknown }).reservations,
+      );
+      expect(previewed.result.catalogRevision).toBe(replay.expectedCatalogRevision);
+    });
+
     it("UT-TASKRUNNER-019: a TOTAL_WAR task with replay reproduces the evaluated outcome, stages and defeated formation counts", () => {
       const { runner, replay, base } = seededRunner();
       const { allyFormation, enemyFormation } = minimalRequest();

@@ -254,6 +254,40 @@ export function executeBattleToCompletion(
   dependencies: BattleExecutionDependencies,
   options: BattleExecutionOptions,
 ): ExecutedBattle {
+  const prepared = prepareBattle(command, dependencies, options);
+  try {
+    const ran = runBattleToCompletion(
+      prepared.battle,
+      context,
+      dependencies,
+      prepared.executionLimits,
+    );
+    return {
+      battleId: prepared.battle.battleId,
+      catalogRevision: prepared.catalogRevision,
+      ...ran,
+    };
+  } catch (error) {
+    throw toExecutionApplicationError(error);
+  }
+}
+
+/** 開始前の`Battle`と、その生成に使ったCatalogの版・実行保護の上限。 */
+export interface PreparedBattle {
+  readonly battle: Battle;
+  readonly catalogRevision: string;
+  readonly executionLimits: SimulationExecutionLimits;
+}
+
+/**
+ * Catalogスナップショット取得 → preflight検証 → `FormationFactory` → `Battle`生成までを行う。
+ * 完了まで実行するユースケースと、最初の行動直前までを返すプレビューが共有する。
+ */
+export function prepareBattle(
+  command: FormationPairCommand,
+  dependencies: BattleExecutionDependencies,
+  options: BattleExecutionOptions,
+): PreparedBattle {
   const { unitDefinitionIds, memoryDefinitionIds } = collectReferencedIds(command);
   const snapshot = dependencies.battleCatalog.loadSnapshot(unitDefinitionIds, memoryDefinitionIds);
   const executionLimits = dependencies.executionLimits ?? DEFAULT_SIMULATION_EXECUTION_LIMITS;
@@ -292,9 +326,7 @@ export function executeBattleToCompletion(
       buildBattleDefinitions(snapshot, command, executionLimits),
       options.mode,
     );
-    const ran = runBattleToCompletion(battle, context, dependencies, executionLimits);
-
-    return { battleId: battle.battleId, catalogRevision: snapshot.catalogRevision, ...ran };
+    return { battle, catalogRevision: snapshot.catalogRevision, executionLimits };
   } catch (error) {
     throw toExecutionApplicationError(error);
   }
