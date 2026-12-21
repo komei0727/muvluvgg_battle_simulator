@@ -46,6 +46,7 @@ from .search_labels import (
 )
 from .search_propose import parse_propose_requests, propose
 from .search_round import (
+    RejectionSummary,
     RoundInput,
     confirmation_reserve,
     enumerate_candidates,
@@ -174,17 +175,33 @@ def candidates(
                     }
                     for cid, candidate in registered.items()
                 )
-            else:
-                [parent_id] = resolve_candidates(store, [parent])
-                entries = enumerate_candidates(problem, registered[parent_id], kind)
-            page = list(islice(entries, offset, offset + limit + 1))
+                page = list(islice(entries, offset, offset + limit + 1))
+                emit(
+                    {
+                        "candidates": page[:limit],
+                        "offset": offset,
+                        "nextOffset": offset + limit if len(page) > limit else None,
+                    }
+                )
+                return
+            [parent_id] = resolve_candidates(store, [parent])
+            rejected = RejectionSummary()
+            # 弾いた理由の内訳は全件を見ないと決まらないので、最後まで列挙する。
+            valid = list(enumerate_candidates(problem, registered[parent_id], kind, rejected))
             emit(
                 {
-                    "candidates": page[:limit],
+                    "candidates": valid[offset : offset + limit],
                     "offset": offset,
-                    "nextOffset": offset + limit if len(page) > limit else None,
+                    "nextOffset": offset + limit if len(valid) > offset + limit else None,
+                    "total": len(valid),
+                    "rejected": rejected.dump(),
                 }
             )
+            if not valid and rejected.count:
+                top = "、".join(
+                    f"{row['reason']}（{row['count']}件）" for row in rejected.dump()["reasons"][:3]
+                )
+                print(f"0件。主な理由: {top}", file=sys.stderr)
     except SEARCH_ERRORS as error:
         abort(error)
 

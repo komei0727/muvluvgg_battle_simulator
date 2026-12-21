@@ -47,6 +47,9 @@ space:
   maxMemories: 6
 gear:
   mode: ADJUSTABLE
+  # Change only speed gears; the units keep their other gears (see domain-rules.md).
+  allowedStats: [ACTION_SPEED]
+  appliesTo: CHANGED
   adjustableUnitIds: # leave out the units whose gears are fixed
     - UNIT_ELENA_MOODMAKER
     - UNIT_MERU_BESIDE

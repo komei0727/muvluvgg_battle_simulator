@@ -122,3 +122,7 @@ def test_the_search_schema_carries_the_catalog_enums_and_requires_enabled_pools(
     assert validator.is_valid(filled)
     assert not validator.is_valid(with_pools | {"trainingOverrides": {"UNIT_X": {"level": 300}}})
     assert not validator.is_valid(with_pools | {"trainingOverrides": {"UNIT_A": {"rank": 6}}})
+    # ギアの許可を当てる範囲は ALL（既定）か CHANGED。
+    gear = {"mode": "ADJUSTABLE", "allowedStats": ["ACTION_SPEED"]}
+    assert validator.is_valid(with_pools | {"gear": gear | {"appliesTo": "CHANGED"}})
+    assert not validator.is_valid(with_pools | {"gear": gear | {"appliesTo": "SOME"}})

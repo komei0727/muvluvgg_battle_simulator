@@ -12,8 +12,9 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 
-from ..models.formation import ConfigError, Position
+from ..models.formation import ConfigError, Gear, Position
 from .adapter import FormatSearchAdapter
 from .candidate import Candidate, effective_gears, materialize
 from .problem import SearchProblem
@@ -136,7 +137,7 @@ def _gear_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
             problems.append(
                 f"{where}: ギア {len(unit.gears)} 個が上限 {policy.max_gears_per_unit} を超える"
             )
-        for j, gear in enumerate(unit.gears):
+        for j, gear in _judged_gears(problem, unit.unit_definition_id, unit.gears):
             for label, value, allowed in (
                 ("能力", gear.stat, policy.allowed_stats),
                 ("段階", gear.tier, policy.allowed_tiers),
@@ -156,6 +157,30 @@ def _gear_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
                 f"ギア資源の上限を超える（{label or '全ギア'}: {used} 個 > {limit.max_count} 個）"
             )
     return problems
+
+
+def _judged_gears(
+    problem: SearchProblem, unit_id: str, gears: Sequence[Gear]
+) -> list[tuple[int, Gear]]:
+    """能力・段階・等級の許可を当てるギアと、その送るギアの並びでの番号。
+
+    `CHANGED` では育成条件のギアを多重集合として差し引き、残ったギア（追加・置き換え）だけを
+    返す。同じギアを増やした分も変えたギアに数える。外したギアは送らないので判定しない。
+    """
+    if problem.gear.applies_to == "ALL":
+        return list(enumerate(gears))
+    kept = Counter(_gear_key(gear) for gear in problem.training.for_unit(unit_id).gears or ())
+    judged = []
+    for j, gear in enumerate(gears):
+        if kept[_gear_key(gear)] > 0:
+            kept[_gear_key(gear)] -= 1
+        else:
+            judged.append((j, gear))
+    return judged
+
+
+def _gear_key(gear: Gear) -> tuple[str, str, str]:
+    return (gear.stat, gear.tier, gear.grade)
 
 
 def check_candidate(
