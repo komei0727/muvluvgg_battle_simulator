@@ -1,0 +1,264 @@
+{
+  "schemaVersion": 1,
+  "catalogRevision": "cat-1",
+  "turnNumber": 1,
+  "units": [
+    {
+      "battleUnitId": "ally:1",
+      "unitDefinitionId": "UNIT_A",
+      "side": "ALLY",
+      "formationPosition": {
+        "column": 0,
+        "row": "FRONT"
+      },
+      "coordinate": {
+        "x": 0,
+        "y": 0
+      },
+      "combatStatus": "ACTIVE",
+      "hp": {
+        "current": 50000,
+        "maximum": 50000
+      },
+      "resources": {
+        "ap": {
+          "current": 1,
+          "maximum": 1
+        },
+        "pp": {
+          "current": 1,
+          "maximum": 1
+        },
+        "exGauge": {
+          "current": 0,
+          "maximum": 100
+        }
+      },
+      "combatStats": {
+        "attack": 52000.5,
+        "defense": 1000,
+        "criticalRate": 15,
+        "actionSpeed": 1099.7,
+        "affinityBonus": 0,
+        "criticalDamageBonus": 50
+      },
+      "shields": {
+        "total": 0,
+        "instances": []
+      },
+      "subUnits": [],
+      "effects": [],
+      "cooldowns": []
+    },
+    {
+      "battleUnitId": "ally:2",
+      "unitDefinitionId": "UNIT_B",
+      "side": "ALLY",
+      "formationPosition": {
+        "column": 1,
+        "row": "FRONT"
+      },
+      "coordinate": {
+        "x": 1,
+        "y": 0
+      },
+      "combatStatus": "ACTIVE",
+      "hp": {
+        "current": 50000,
+        "maximum": 50000
+      },
+      "resources": {
+        "ap": {
+          "current": 1,
+          "maximum": 1
+        },
+        "pp": {
+          "current": 1,
+          "maximum": 1
+        },
+        "exGauge": {
+          "current": 0,
+          "maximum": 100
+        }
+      },
+      "combatStats": {
+        "attack": 48000,
+        "defense": 1000,
+        "criticalRate": 15,
+        "actionSpeed": 1099.2,
+        "affinityBonus": 0,
+        "criticalDamageBonus": 50
+      },
+      "shields": {
+        "total": 0,
+        "instances": []
+      },
+      "subUnits": [],
+      "effects": [
+        {
+          "effectDefinitionId": "ACT_SPEED_UP"
+        }
+      ],
+      "cooldowns": []
+    },
+    {
+      "battleUnitId": "ally:3",
+      "unitDefinitionId": "UNIT_C",
+      "side": "ALLY",
+      "formationPosition": {
+        "column": 0,
+        "row": "REAR"
+      },
+      "coordinate": {
+        "x": 0,
+        "y": 0
+      },
+      "combatStatus": "ACTIVE",
+      "hp": {
+        "current": 50000,
+        "maximum": 50000
+      },
+      "resources": {
+        "ap": {
+          "current": 1,
+          "maximum": 1
+        },
+        "pp": {
+          "current": 1,
+          "maximum": 1
+        },
+        "exGauge": {
+          "current": 0,
+          "maximum": 100
+        }
+      },
+      "combatStats": {
+        "attack": 41000,
+        "defense": 1000,
+        "criticalRate": 15,
+        "actionSpeed": 1102.4,
+        "affinityBonus": 0,
+        "criticalDamageBonus": 50
+      },
+      "shields": {
+        "total": 0,
+        "instances": []
+      },
+      "subUnits": [],
+      "effects": [],
+      "cooldowns": []
+    },
+    {
+      "battleUnitId": "enemy:1",
+      "unitDefinitionId": "UNIT_E",
+      "side": "ENEMY",
+      "formationPosition": {
+        "column": 1,
+        "row": "FRONT"
+      },
+      "coordinate": {
+        "x": 1,
+        "y": 0
+      },
+      "combatStatus": "ACTIVE",
+      "hp": {
+        "current": 50000,
+        "maximum": 50000
+      },
+      "resources": {
+        "ap": {
+          "current": 1,
+          "maximum": 1
+        },
+        "pp": {
+          "current": 1,
+          "maximum": 1
+        },
+        "exGauge": {
+          "current": 0,
+          "maximum": 100
+        }
+      },
+      "combatStats": {
+        "attack": 30000,
+        "defense": 1000,
+        "criticalRate": 15,
+        "actionSpeed": 300,
+        "affinityBonus": 0,
+        "criticalDamageBonus": 50
+      },
+      "shields": {
+        "total": 0,
+        "instances": []
+      },
+      "subUnits": [],
+      "effects": [],
+      "cooldowns": []
+    }
+  ],
+  "actionQueue": [
+    {
+      "battleUnitId": "ally:3",
+      "reservedActionKind": "AS",
+      "actionSpeed": 1102.4
+    },
+    {
+      "battleUnitId": "ally:1",
+      "reservedActionKind": "AS",
+      "actionSpeed": 1099.7
+    },
+    {
+      "battleUnitId": "ally:2",
+      "reservedActionKind": "AS",
+      "actionSpeed": 1099.2
+    },
+    {
+      "battleUnitId": "enemy:1",
+      "reservedActionKind": "AS",
+      "actionSpeed": 300
+    }
+  ],
+  "targetResolutions": [
+    {
+      "ownerKind": "UNIT",
+      "side": "ALLY",
+      "battleUnitId": "ally:3",
+      "unitDefinitionId": "UNIT_C",
+      "skillDefinitionId": "SKL_C_AS1",
+      "skillType": "AS",
+      "sequence": "RESOLUTION",
+      "targetBindingId": "TGT_HIGHEST_ATTACK_ALLY",
+      "orderKeys": ["HIGHEST_ATTACK"],
+      "contextDependent": false,
+      "candidateUnitIds": ["ally:1", "ally:2", "ally:3"],
+      "selectedUnitIds": ["ally:1"],
+      "fallbackDepth": 0
+    },
+    {
+      "ownerKind": "UNIT",
+      "side": "ALLY",
+      "battleUnitId": "ally:2",
+      "unitDefinitionId": "UNIT_B",
+      "skillDefinitionId": "SKL_B_PS1",
+      "skillType": "PS",
+      "sequence": "RESOLUTION",
+      "targetBindingId": "TGT_TRIGGER_TARGET",
+      "orderKeys": ["HIGHEST_ATTACK"],
+      "contextDependent": true
+    },
+    {
+      "ownerKind": "MEMORY",
+      "side": "ALLY",
+      "memoryDefinitionId": "MEM_A",
+      "memoryIndex": 0,
+      "sequence": "TRIGGERED_EFFECT",
+      "triggeredEffectIndex": 0,
+      "targetBindingId": "TGT_SLOWEST_ALLY",
+      "orderKeys": ["SLOWEST"],
+      "contextDependent": false,
+      "candidateUnitIds": ["ally:2", "ally:1", "ally:3"],
+      "selectedUnitIds": ["ally:2"],
+      "fallbackDepth": 0
+    }
+  ]
+}

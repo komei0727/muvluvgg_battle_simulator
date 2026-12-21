@@ -1,0 +1,112 @@
+"""`search show` の表の出力。値は `search_show.show_candidates` の結果をそのまま写す。"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from rich.console import Console
+from rich.table import Table
+
+GEAR_SOURCE_LABELS = {
+    "CANDIDATE": "候補の上書き",
+    "PLAYER_DATA": "手持ちデータ",
+    "DEFAULT": "既定値（記録なし）",
+}
+SIDE_LABELS = {"ALLY": "味方", "ENEMY": "敵"}
+ROW_LABELS = {"FRONT": "前", "REAR": "後"}
+
+
+def _position(position: dict[str, Any]) -> str:
+    return f"{ROW_LABELS.get(position['row'], position['row'])}{position['column']}"
+
+
+def _gears(gears: list[dict[str, Any]]) -> str:
+    if not gears:
+        return "なし"
+    return ", ".join(f"{gear['stat']} {gear['tier']} {gear['grade']}" for gear in gears)
+
+
+def _number(value: Any) -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, float) and not value.is_integer():
+        return f"{value:,.2f}"
+    return f"{value:,.0f}"
+
+
+def _optional(value: Any) -> str:
+    return "既定" if value is None else str(value)
+
+
+_ENVIRONMENT_SOURCES = {"SEARCH_RECORD": "探索の記録", "CURRENT_SERVER": "今のサーバー"}
+
+
+def print_show_tables(result: dict[str, Any], console: Console | None = None) -> None:
+    console = console or Console()
+    for entry in result["candidates"]:
+        source = _ENVIRONMENT_SOURCES[entry["environment"]["source"]]
+        trial = f"seed {result['seed']} / 試行 {result['runIndex']} / 環境: {source}"
+        console.rule(f"{entry['candidateId']}（{trial}）")
+
+        units = Table(title="ユニット")
+        for column in ("位置", "ユニット", "Lv", "ランク", "ギア", "ギアの出どころ"):
+            units.add_column(column)
+        for column in ("最大HP", "攻撃", "防御", "速度", "会心率"):
+            units.add_column(column, justify="right")
+        for row in entry["units"]:
+            stats = row["combatStats"]
+            units.add_row(
+                _position(row["position"]),
+                row["displayName"],
+                _optional(row["level"]),
+                _optional(row["rank"]),
+                _gears(row["gears"]),
+                GEAR_SOURCE_LABELS.get(row["gearSource"], row["gearSource"]),
+                _number(row["maximumHp"]),
+                _number(stats["attack"]),
+                _number(stats["defense"]),
+                _number(stats["actionSpeed"]),
+                _number(stats["criticalRate"]),
+            )
+        console.print(units)
+
+        order = Table(title="はじめの行動順")
+        order.add_column("順", justify="right")
+        order.add_column("陣営")
+        order.add_column("ユニット")
+        order.add_column("速度（エンジン）", justify="right")
+        order.add_column("速度（切り捨て）", justify="right")
+        for row in entry["actionOrder"]:
+            order.add_row(
+                str(row["order"]),
+                SIDE_LABELS.get(row["side"], str(row["side"])),
+                row["displayName"],
+                # 小数点以下を丸めると、切り捨て前の差（1099.9 と 1099.1 など）が見えなくなる。
+                # 有効数字10桁は浮動小数の誤差（…0000000002）だけを落とす。
+                f"{row['actionSpeed']:.10g}",
+                str(row["flooredSpeed"]),
+            )
+        console.print(order)
+
+        if entry["targetResolutions"]:
+            targets = Table(title="能力値で対象を選ぶ指定の付与先")
+            for column in ("持ち主", "スキル", "指定", "種類", "選ばれたユニット"):
+                targets.add_column(column)
+            for row in entry["targetResolutions"]:
+                skill = row.get("skillDefinitionId") or (
+                    f"{row['memoryDefinitionId']}#{row['triggeredEffectIndex']}"
+                )
+                kind = row.get("skillType") or "メモリー"
+                targets.add_row(
+                    f"{SIDE_LABELS.get(row['side'], row['side'])} {row['owner']}",
+                    f"{skill}（{kind}）",
+                    row["targetBindingId"],
+                    ", ".join(row["orderKeys"]),
+                    "契機しだい（開始時点では解決しない）"
+                    if row["contextDependent"]
+                    else ", ".join(row["selected"] or []) or "なし",
+                )
+            console.print(targets)
+
+        for note in entry["notes"]:
+            console.print(f"[yellow]注意[/]: {note['message']}")

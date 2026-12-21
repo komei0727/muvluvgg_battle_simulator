@@ -17,6 +17,8 @@ from typing import Annotated, NoReturn
 import typer
 from pydantic import ValidationError
 
+from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
+from mlgg_lab_common.api.preview import PreviewApiError
 from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV
 from mlgg_lab_common.evaluation.identity import canonical_json
 from mlgg_lab_common.evaluation.plan import PlanError
@@ -43,6 +45,8 @@ from .search_round import (
     interactive_method,
     saved_candidates,
 )
+from .search_show import show_candidates
+from .search_show_table import print_show_tables
 from .search_space import EXERCISE_SEARCH
 
 app = typer.Typer(help="対話型の戦術演習探索を作成・実行・再開する")
@@ -64,6 +68,7 @@ SEARCH_ERRORS = (
     SearchBusyError,
     IncompatibleMethodError,
     OperationError,
+    PreviewApiError,
 )
 
 
@@ -72,6 +77,11 @@ class KindOption(StrEnum):
     PLACEMENT = "placement"
     GEAR = "gear"
     UNIT = "unit"
+
+
+class ShowFormat(StrEnum):
+    TABLE = "table"
+    JSON = "json"
 
 
 class PhaseOption(StrEnum):
@@ -219,6 +229,37 @@ def resume(
         _execute(
             directory, access_key, max_runs_per_request, max_requests, close_partial=close_partial
         )
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command()
+def show(
+    directory: Directory,
+    candidate: Annotated[list[str], typer.Argument(help="表示する candidateId。複数指定可")],
+    run_index: Annotated[
+        int, typer.Option(min=0, max=MAX_RUN_INDEX, help="乱数を合わせる試行番号")
+    ] = 0,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+    access_key: AccessKey = None,
+) -> None:
+    """候補を戦闘させずに、実効ギア・はじめの行動順・能力値順の付与先を表示する。"""
+    try:
+        with open_exercise_search(directory) as store:
+            settings = store.load_problem().execution.api
+            with CatalogClient(
+                settings.base_url,
+                timeout_seconds=settings.timeout_seconds,
+                access_key=access_key,
+            ) as client:
+                catalog = client.fetch_catalog()
+            names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
+            with settings.http_client(access_key=access_key) as transport:
+                result = show_candidates(store, candidate, run_index, transport, names)
+        if output_format is ShowFormat.JSON:
+            emit(result)
+        else:
+            print_show_tables(result)
     except SEARCH_ERRORS as error:
         abort(error)
 

@@ -49,3 +49,13 @@ export function validateExpectedRevisions(
   }
   return violations;
 }
+
+/**
+ * 再生指定（`replay`）と大量試行の期待値が名指す、実行環境の識別情報。分析ツールは戦闘を
+ * 実行せずにこれを読み、seedを固定した単発実行・プレビューの`replay`を組み立てる。
+ */
+export interface EvaluationEnvironment {
+  readonly catalogRevision: string;
+  readonly engineRevision: string;
+  readonly seedDerivationVersion: string;
+}
