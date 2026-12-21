@@ -50,9 +50,14 @@ def _opening(item: Mapping[str, Any], has_baseline: bool) -> dict[str, Any]:
             "flooredSpeed": floored_speed(entry["actionSpeed"]),
         }
 
+    def empty(order: int) -> dict[str, Any]:
+        return {"order": order} | dict.fromkeys(("side", "unitId", "actionSpeed", "flooredSpeed"))
+
     rows = [row(entry) for entry in item["candidate"]["openingOrder"]]
     if has_baseline:
         baseline = [row(entry) for entry in item["baseline"]["openingOrder"]]
+        # 編成の人数が違うと行動キューの長さも違う。長い方に合わせ、片側に無い順位は空にする。
+        rows += [empty(index + 1) for index in range(len(rows), len(baseline))]
         for index, entry in enumerate(rows):
             other = baseline[index] if index < len(baseline) else None
             entry["baseline"] = (
@@ -148,13 +153,17 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
                 header += ["基準の陣営", "基準のユニット", "基準の速度（切り捨て）"]
             rows = []
             for row in item["rows"]:
-                cells = [
-                    str(row["order"]),
-                    _SIDES.get(row["side"], row["side"]),
-                    row["unitId"],
-                    repr(row["actionSpeed"]),
-                    str(row["flooredSpeed"]),
-                ]
+                cells = (
+                    ["—", "—", "—", "—"]
+                    if row["unitId"] is None
+                    else [
+                        _SIDES.get(row["side"], row["side"]),
+                        row["unitId"],
+                        repr(row["actionSpeed"]),
+                        str(row["flooredSpeed"]),
+                    ]
+                )
+                cells.insert(0, str(row["order"]))
                 if with_baseline:
                     other = row.get("baseline")
                     cells += (

@@ -188,6 +188,32 @@ def test_the_opening_order_lines_up_the_baseline_order():
     assert second["baseline"] is None
 
 
+def test_the_opening_order_keeps_baseline_ranks_beyond_the_candidate_queue():
+    order = [{"order": 1, "side": "ALLY", "unitId": "UNIT_A", "actionSpeed": 1100.0}]
+    base = [
+        {"order": 1, "side": "ALLY", "unitId": "UNIT_A", "actionSpeed": 1100.0},
+        {"order": 2, "side": "ENEMY", "unitId": "UNIT_E", "actionSpeed": 649.0},
+    ]
+    result = inspected((trial(0, {"A": 1}, order=order), trial(0, {"A": 1}, order=base)))
+
+    view = build_view(result, "opening-order")
+
+    [entry] = view["trials"]
+    first, second = entry["rows"]
+    assert first["unitId"] == "UNIT_A"
+    # 候補にその順位のユニットが無い行は、候補側を空にして基準だけを出す。
+    assert second == {
+        "order": 2,
+        "side": None,
+        "unitId": None,
+        "actionSpeed": None,
+        "flooredSpeed": None,
+        "baseline": {"unitId": "UNIT_E", "side": "ENEMY", "flooredSpeed": 649},
+    }
+    markdown = render_markdown(view)
+    assert "| 2 | — | — | — | — | 敵 | UNIT_E | 649 |" in markdown
+
+
 def test_tables_print_every_value_without_clipping():
     result = inspected(
         (
