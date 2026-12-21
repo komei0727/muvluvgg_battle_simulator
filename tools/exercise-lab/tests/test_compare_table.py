@@ -209,3 +209,35 @@ output: {searchesDir: searches}
     assert markdown.splitlines()[2].startswith("| first | 4 |")
     assert "- screening / seed `pilot` / bestOf 2 / ブートストラップ 1,000回" in markdown
     invoke("compare", directory, "--baseline", "first", "--json", "--format", "table", code=1)
+
+
+def test_markdown_escapes_pipes_in_labels_so_the_columns_stay_aligned():
+    labels = {BASE: ["A|B"]}
+
+    line = render_markdown(
+        compare_rows(RESULT, BASELINE, labels), RESULT, warnings=[]
+    ).splitlines()[2]
+
+    assert line == r"| A\|B | 96 | 179,022,822 | — | — | — | 基準 |"
+
+
+def test_the_terminal_table_prints_labels_and_warnings_as_plain_text():
+    from io import StringIO
+
+    from rich.console import Console
+
+    from exercise_lab.compare_table import print_table
+
+    labels = {BASE: ["[/red]"], "c-882895e8064fc497bfc20162": ["[red]案"]}
+    buffer = StringIO()
+    print_table(
+        compare_rows(RESULT, BASELINE, labels),
+        RESULT,
+        warnings=["[bold]注意[/bold]"],
+        console=Console(file=buffer, width=200),
+    )
+
+    output = buffer.getvalue()
+    assert "[/red]" in output
+    assert "[red]案" in output
+    assert "[bold]注意[/bold]" in output

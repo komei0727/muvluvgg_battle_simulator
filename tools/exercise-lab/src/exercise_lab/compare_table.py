@@ -12,6 +12,7 @@ from typing import Any
 
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 NAME_PREFIX_LENGTH = 12
 _MINUS = "−"
@@ -116,6 +117,11 @@ def _round(value: float) -> int:
     return int(Decimal(repr(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def _markdown_cell(value: str) -> str:
+    # GitHub の表では `|` が列の区切りになる。ラベルに含まれても列がずれないようにする。
+    return value.replace("\\", "\\\\").replace("|", "\\|")
+
+
 def render_markdown(
     rows: Sequence[Mapping[str, Any]], result: Mapping[str, Any], *, warnings: Sequence[str]
 ) -> str:
@@ -127,7 +133,7 @@ def render_markdown(
     for row in rows:
         interval = row["interval"]
         cells = [
-            row["name"],
+            _markdown_cell(row["name"]),
             str(row["pairedRuns"]),
             _integer(row["expectedBest"]),
             _man(row["delta"]),
@@ -149,13 +155,14 @@ def print_table(
     console: Console | None = None,
 ) -> None:
     """端末向けの表。差は整数のまま出す。"""
-    table = Table(caption="\n".join(footer_lines(result, warnings)), caption_justify="left")
+    # ラベル・注記は利用者の書いた文字列なので、Rich のマークアップとして解釈させない。
+    table = Table(caption=Text("\n".join(footer_lines(result, warnings))), caption_justify="left")
     for index, header in enumerate(_header(result)):
         table.add_column(header, justify="right" if 1 <= index <= 5 else "left")
     for row in rows:
         interval = row["interval"]
         table.add_row(
-            row["name"],
+            Text(row["name"]),
             str(row["pairedRuns"]),
             _integer(row["expectedBest"]),
             _signed(row["delta"]),
