@@ -106,7 +106,8 @@ class RoundInput(Spec):
     phase: Phase = "screening"
     candidate_ids: list[str] = Field(default_factory=list, alias="candidateIds")
     proposals: list[ProposedChange] = Field(default_factory=list)
-    runs: Annotated[StrictInt, Field(gt=0)] | None = None
+    # そのフェーズの seed の試行0〜runs−1 を、どの候補にもそろえる（評価済みは再利用）。
+    runs: Annotated[StrictInt, Field(gt=0, le=MAX_RUN_INDEX + 1)] | None = None
     run_indices: list[Annotated[StrictInt, Field(ge=0, le=MAX_RUN_INDEX)]] | None = Field(
         default=None, alias="runIndices", min_length=1
     )
@@ -314,15 +315,14 @@ class _Interactive:
         default = (
             trials.screening_runs if command.phase == "screening" else trials.confirmation_runs
         )
+        # どの候補にも同じ番号の集合を要求する。完了済みの番号は共通基盤が再利用して送らない。
+        indices = (
+            tuple(range(command.runs or default))
+            if command.run_indices is None
+            else tuple(command.run_indices)
+        )
         return Allocation(
-            requests=tuple(
-                TrialRequest(
-                    cid,
-                    runs=(command.runs or default) if command.run_indices is None else None,
-                    run_indices=None if command.run_indices is None else tuple(command.run_indices),
-                )
-                for cid in candidate_ids
-            ),
+            requests=tuple(TrialRequest(cid, run_indices=indices) for cid in candidate_ids),
             seed=seed,
             reserve_runs=reserved,
         )

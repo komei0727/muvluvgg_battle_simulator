@@ -1,4 +1,7 @@
-"""変更案を試行なしで候補にし（dry-run・登録）、ラベルで候補を指せる。"""
+"""変更案を試行なしで候補にし（dry-run・登録）、ラベルで候補を指せる。
+
+ラウンドの指示は、どの候補にも同じ試行番号をそろえ、評価済みの試行を再利用する。
+"""
 
 import json
 import sqlite3
@@ -328,3 +331,157 @@ def test_a_formation_id_unusable_as_a_label_explains_why_it_is_not_found(tmp_pat
     )
     output = invoke("compare", directory, "--baseline", "c-rear", code=1, as_json=False)
     assert "起点 c-rear" in output and "c- で始めない" in output
+
+
+# -- ラウンドの試行番号のそろえ方 ---------------------------------------------------------
+
+
+def serve(server):
+    respx.post(URL + EVALUATION_PATH).mock(
+        side_effect=lambda request: httpx.Response(
+            200, content=server.post_json(EVALUATION_PATH, json.loads(request.content)).body
+        )
+    )
+
+
+def sent_indices(request):
+    return [case["runIndices"] for case in request["cases"]]
+
+
+@respx.mock
+def test_runs_align_every_candidate_to_the_same_run_indices_and_reuse_finished_ones(tmp_path):
+    directory, starts = init_search(tmp_path)
+    [entry] = invoke("search", "propose", directory, "-", payload=NEW_A)["proposals"]
+    server = FakeEvaluationServer()
+    serve(server)
+    invoke("search", "round", directory, "-", payload={"id": "pilot", "candidateIds": ["team"]})
+    assert sent_indices(server.requests[-1]) == [[0, 1]]
+
+    # 基準は試行0–1が評価済み。runs: 4 は「試行0–3をそろえる」で、基準には2–3だけを送る。
+    done = invoke(
+        "search",
+        "round",
+        directory,
+        "-",
+        payload={"id": "wide", "candidateIds": ["team", "新A"], "runs": 4},
+    )
+
+    assert sent_indices(server.requests[-1]) == [[2, 3], [0, 1, 2, 3]]
+    assert done["execution"]["candidates"] == [
+        {
+            "candidateId": starts["team"],
+            "reusedRuns": 2,
+            "sentRuns": 2,
+            "reusedRunIndices": [0, 1],
+            "sentRunIndices": [2, 3],
+        },
+        {
+            "candidateId": entry["candidateId"],
+            "reusedRuns": 0,
+            "sentRuns": 4,
+            "reusedRunIndices": [],
+            "sentRunIndices": [0, 1, 2, 3],
+        },
+    ]
+    # 再利用した2試行は予算に数えない。
+    assert done["budget"]["submitted"] == 2 + 6
+    report = invoke("compare", directory, "--baseline", "team", "--json")
+    assert report["comparisons"][0]["pairedRuns"] == 4
+
+
+@respx.mock
+def test_run_indices_that_include_finished_runs_send_only_the_rest(tmp_path):
+    directory, _starts = init_search(tmp_path)
+    server = FakeEvaluationServer()
+    serve(server)
+    invoke("search", "round", directory, "-", payload={"id": "pilot", "candidateIds": ["team"]})
+
+    done = invoke(
+        "search",
+        "round",
+        directory,
+        "-",
+        payload={"id": "more", "candidateIds": ["team"], "runIndices": [1, 5]},
+    )
+
+    assert done["execution"]["stopReason"] == "STEP_LIMIT_REACHED"
+    assert sent_indices(server.requests[-1]) == [[5]]
+
+
+@respx.mock
+def test_a_round_whose_runs_are_all_finished_sends_nothing_and_succeeds(tmp_path):
+    directory, _starts = init_search(tmp_path)
+    server = FakeEvaluationServer()
+    serve(server)
+    invoke("search", "round", directory, "-", payload={"id": "pilot", "candidateIds": ["team"]})
+
+    done = invoke(
+        "search", "round", directory, "-", payload={"id": "again", "candidateIds": ["team"]}
+    )
+
+    assert done["execution"]["stopReason"] == "ALREADY_COMPLETE"
+    assert done["execution"]["candidates"][0]["sentRuns"] == 0
+    assert len(server.requests) == 1
+    assert len(done["rounds"]) == 1
+
+
+@respx.mock
+def test_a_round_dry_run_shows_reused_and_sent_runs_without_sending(tmp_path):
+    directory, starts = init_search(tmp_path)
+    server = FakeEvaluationServer()
+    serve(server)
+    invoke("search", "round", directory, "-", payload={"id": "pilot", "candidateIds": ["team"]})
+    command = {"id": "wide", "candidateIds": ["team"], "proposals": [], "runs": 3}
+
+    plan = invoke("search", "round", directory, "-", "--dry-run", payload=command)
+
+    assert plan["dryRun"] is True
+    assert plan["execution"]["stopReason"] == "DRY_RUN"
+    assert plan["execution"]["sentRuns"] == 1
+    assert plan["execution"]["candidates"] == [
+        {
+            "candidateId": starts["team"],
+            "reusedRuns": 2,
+            "sentRuns": 1,
+            "reusedRunIndices": [0, 1],
+            "sentRunIndices": [2],
+        }
+    ]
+    assert len(server.requests) == 1
+    assert len(plan["rounds"]) == 1
+    # dry-run は指示IDを使わないので、同じ指示をそのまま実行できる。
+    done = invoke("search", "round", directory, "-", payload=command)
+    assert sent_indices(server.requests[-1]) == [[2]]
+    assert done["execution"]["roundId"] == "wide"
+
+
+@respx.mock
+def test_a_new_round_overlapping_an_open_round_stops_and_points_to_resume(tmp_path):
+    directory, _starts = init_search(tmp_path)
+    server = FakeEvaluationServer(complete_limit=1)
+    serve(server)
+    invoke(
+        "search",
+        "round",
+        directory,
+        "-",
+        "--max-requests",
+        1,
+        payload={"id": "pilot", "candidateIds": ["team"]},
+        code=2,
+    )
+    requests = len(server.requests)
+
+    for extra in ([], ["--dry-run"]):
+        stopped = invoke(
+            "search",
+            "round",
+            directory,
+            "-",
+            *extra,
+            payload={"id": "next", "candidateIds": ["team"]},
+            code=1,
+        )
+        assert stopped["execution"]["stopReason"] == "INVALID_REQUEST"
+        assert "resume" in stopped["execution"]["detail"]
+    assert len(server.requests) == requests

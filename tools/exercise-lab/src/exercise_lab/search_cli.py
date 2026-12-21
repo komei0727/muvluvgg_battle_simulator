@@ -210,13 +210,19 @@ def execute_round(
     request: Annotated[str, typer.Argument(help="ラウンド指示のJSONファイル。- は標準入力")],
     max_runs_per_request: RequestCap = 80,
     max_requests: RequestLimit = None,
+    dry_run: Annotated[
+        bool,
+        typer.Option("--dry-run", help="候補ごとに再利用する試行と送る試行を返し、送信しない"),
+    ] = False,
     access_key: AccessKey = None,
 ) -> None:
-    """候補と試行条件を受け取り、1ラウンドを実行する。"""
+    """候補と試行条件を受け取り、1ラウンドを実行する。評価済みの試行は再利用する。"""
     try:
         raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
         command = RoundInput.model_validate_json(raw)
-        _execute(directory, access_key, max_runs_per_request, max_requests, command)
+        _execute(
+            directory, access_key, max_runs_per_request, max_requests, command, dry_run=dry_run
+        )
     except SEARCH_ERRORS as error:
         abort(error)
 
@@ -320,6 +326,7 @@ def _execute(
     command: RoundInput | None = None,
     *,
     close_partial: bool = False,
+    dry_run: bool = False,
 ) -> None:
     with open_exercise_search(directory) as store:
         digest = ""
@@ -343,6 +350,7 @@ def _execute(
                     max_runs_per_request=max_runs_per_request,
                     max_requests=max_requests,
                     close_open_round=close_partial,
+                    dry_run=dry_run,
                 )
         except KeyboardInterrupt:
             payload = status_payload(store)
@@ -356,6 +364,20 @@ def _execute(
             "detail": report.detail,
             "roundsClosed": report.rounds_closed,
         }
+        if report.assignments:
+            payload["execution"]["candidates"] = [
+                {
+                    "candidateId": item.candidate_id,
+                    "reusedRuns": len(item.reused),
+                    "sentRuns": len(item.sent),
+                    "reusedRunIndices": list(item.reused),
+                    "sentRunIndices": list(item.sent),
+                }
+                for item in report.assignments
+            ]
+            payload["execution"]["sentRuns"] = sum(len(i.sent) for i in report.assignments)
+        if dry_run:
+            payload = {"dryRun": True, **payload}
         if command is not None:
             payload["execution"]["roundId"] = command.id
         else:
@@ -365,7 +387,11 @@ def _execute(
         emit(payload)
         if report.stop_reason is SearchStopReason.INVALID_REQUEST:
             raise typer.Exit(1)
-        if report.stop_reason is not SearchStopReason.STEP_LIMIT_REACHED:
+        if report.stop_reason not in (
+            SearchStopReason.STEP_LIMIT_REACHED,
+            SearchStopReason.ALREADY_COMPLETE,
+            SearchStopReason.DRY_RUN,
+        ):
             raise typer.Exit(2 if payload["openRound"] is not None else 1)
 
 

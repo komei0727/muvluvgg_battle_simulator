@@ -386,21 +386,154 @@ def test_invalid_requests_are_rejected_before_sending(tmp_path, request_, messag
     assert server.requests == []
 
 
-def test_run_indices_already_requested_for_a_candidate_are_not_reused(tmp_path):
+def test_completed_run_indices_are_reused_and_only_the_missing_ones_are_sent(tmp_path):
     method = scripted_method(
-        [],
+        [[proposed(NEXT)]],
         [
             Allocation(requests=(TrialRequest(S, run_indices=(4, 7)),)),
-            Allocation(requests=(TrialRequest(S, run_indices=(7, 8)),)),
+            Allocation(
+                requests=(TrialRequest(S, run_indices=(4, 7, 8)), TrialRequest(N, run_indices=(7,)))
+            ),
+            Allocation(finish=True),
         ],
     )
     server = FakeEvaluationServer()
     _, store, method = make_search(tmp_path, method)
     with store:
         report = run(store, method, server)
+        assert report.stop_reason is SearchStopReason.METHOD_FINISHED
+        # 予算は送った試行だけで数える（再利用した 4・7 は数えない）。
+        assert report.budget.used == 4
+    assert [index for _, index in sent_runs(server)] == [4, 7, 8, 7]
+    second = method.allocator.views[-1].candidates
+    assert sorted(o.run_index for o in second[S].observations) == [4, 7, 8]
+    assert [o.run_index for o in second[N].observations] == [7]
+
+
+def test_the_report_lists_reused_and_sent_runs_per_request(tmp_path):
+    method = scripted_method(
+        [[proposed(NEXT)]],
+        [
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1)),)),
+            Allocation(
+                requests=(TrialRequest(S, run_indices=(0, 1, 2)), TrialRequest(N, run_indices=(1,)))
+            ),
+        ],
+    )
+    _, store, method = make_search(tmp_path, method)
+    with store:
+        run(store, method, FakeEvaluationServer(), max_steps=1)
+        report = run(store, method, FakeEvaluationServer(), max_steps=1)
+    assert [(a.candidate_id, a.reused, a.sent) for a in report.assignments] == [
+        (S, (0, 1), (2,)),
+        (N, (), (1,)),
+    ]
+
+
+def test_run_indices_left_incomplete_by_a_closed_round_are_sent_again(tmp_path):
+    # 1ラウンド目は試行0だけ完了して評価が止まり、部分結果で閉じる → 1・2を送り直す。
+    method = scripted_method(
+        [],
+        [
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1, 2)),)),
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1, 2)),)),
+        ],
+    )
+    directory, store, method = make_search(tmp_path, method)
+    failing = FakeEvaluationServer(
+        complete_limit=1, script=["ok", ("status", 422, "INVALID_COMMAND", "/cases")]
+    )
+    with store:
+        report = run(store, method, failing, max_steps=1)
+        assert report.stop_reason is SearchStopReason.EVALUATION_STOPPED
+    with open_search(directory) as reopened:
+        run(reopened, method, FakeEvaluationServer(), close_open_round=True, max_steps=0)
+    server = FakeEvaluationServer()
+    with open_search(directory) as reopened:
+        report = run(reopened, method, server, max_steps=1)
+        assert report.stop_reason is SearchStopReason.STEP_LIMIT_REACHED
+    assert [index for _, index in sent_runs(server)] == [1, 2]
+    assert [(a.reused, a.sent) for a in report.assignments] == [((0,), (1, 2))]
+    assert method.allocator.views[-1].candidates[S].incomplete_run_indices == (1, 2)
+    # 送り直して完了した番号は未完了から外れる（再開して復元しても同じ）。
+    with open_search(directory) as reopened:
+        run(reopened, method, server, max_steps=1)
+    entry = method.allocator.views[-1].candidates[S]
+    assert entry.incomplete_run_indices == ()
+    assert sorted(o.run_index for o in entry.observations) == [0, 1, 2]
+
+
+def test_nothing_is_sent_when_every_requested_run_is_already_complete(tmp_path):
+    method = scripted_method(
+        [],
+        [
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1)),)),
+            Allocation(requests=(TrialRequest(S, run_indices=(1, 0)),)),
+        ],
+    )
+    _, store, method = make_search(tmp_path, method)
+    server = FakeEvaluationServer()
+    with store:
+        run(store, method, server, max_steps=1)
+        report = run(store, method, server, max_steps=1)
+        assert report.stop_reason is SearchStopReason.ALREADY_COMPLETE
+        assert len(store.rounds()) == 1
+    assert len(server.requests) == 1
+    assert [(a.reused, a.sent) for a in report.assignments] == [((0, 1), ())]
+
+
+def test_a_dry_run_reports_the_assignment_without_sending_or_saving(tmp_path):
+    method = scripted_method(
+        [[], [proposed(NEXT)]],
+        [
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1)),)),
+            Allocation(
+                requests=(TrialRequest(S, run_indices=(0, 1, 2)), TrialRequest(N, run_indices=(0,)))
+            ),
+        ],
+    )
+    _, store, method = make_search(tmp_path, method)
+    server = FakeEvaluationServer()
+    with store:
+        run(store, method, server, max_steps=1)
+        before = (len(store.rounds()), len(store.proposals()), store.latest_checkpoint().step)
+        report = run(store, method, server, max_steps=1, dry_run=True)
+        assert report.stop_reason is SearchStopReason.DRY_RUN
+        assert [(a.candidate_id, a.reused, a.sent) for a in report.assignments] == [
+            (S, (0, 1), (2,)),
+            (N, (), (0,)),
+        ]
+        assert (len(store.rounds()), len(store.proposals()), store.latest_checkpoint().step) == (
+            before
+        )
+    assert len(server.requests) == 1
+
+
+def test_a_dry_run_does_not_continue_an_open_round(tmp_path):
+    _, store, method = make_search(tmp_path)
+    server = FakeEvaluationServer(script=[("status", 422, "INVALID_COMMAND", "/cases")])
+    with store:
+        run(store, method, server)
+        report = run(store, new_method(), server, dry_run=True, submission=("next", "d"))
         assert report.stop_reason is SearchStopReason.INVALID_REQUEST
-        assert "要求済みの試行番号 [7]" in report.detail
-    assert [index for _, index in sent_runs(server)] == [4, 7]
+        assert "resume" in report.detail
+    assert len(server.requests) == 1
+
+
+def test_the_budget_counts_only_the_runs_to_send(tmp_path):
+    method = scripted_method(
+        [],
+        [
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1, 2)),)),
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1, 2, 3)),)),
+        ],
+    )
+    _, store, method = make_search(tmp_path, method, budget=4)
+    with store:
+        run(store, method, FakeEvaluationServer(), max_steps=1)
+        report = run(store, method, FakeEvaluationServer(), max_steps=1)
+        assert report.stop_reason is SearchStopReason.STEP_LIMIT_REACHED
+        assert report.budget.used == 4
 
 
 def test_a_method_that_neither_requests_nor_finishes_stops_the_search(tmp_path):
