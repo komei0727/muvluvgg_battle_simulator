@@ -11,6 +11,8 @@ from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.models import ConfigError
 
 from .compare_table import compare_rows, empty_candidate_count, print_table, render_markdown
+from .inspect_views import build_view, print_view
+from .inspect_views import render_markdown as render_view_markdown
 from .search_cli import (
     SEARCH_ERRORS,
     AccessKey,
@@ -29,6 +31,12 @@ class CompareFormat(StrEnum):
     TABLE = "table"
     MARKDOWN = "markdown"
     JSON = "json"
+
+
+class InspectView(StrEnum):
+    OPENING_ORDER = "opening-order"
+    DAMAGE_BY_UNIT = "damage-by-unit"
+    DAMAGE_BY_SKILL = "damage-by-skill"
 
 
 def compare(
@@ -91,27 +99,49 @@ def inspect(
         list[str] | None, typer.Option(help="抜粋する効果定義ID。繰り返し指定可")
     ] = None,
     event_limit: Annotated[int, typer.Option(min=0, help="種別ごとのイベント抜粋上限")] = 12,
+    view: Annotated[
+        InspectView | None,
+        typer.Option(help="表で出す見方。省くと要約全体をJSONで返す"),
+    ] = None,
+    output_format: Annotated[
+        CompareFormat | None,
+        typer.Option("--format", help="--view の出力: table（既定）・markdown・json"),
+    ] = None,
     access_key: AccessKey = None,
 ) -> None:
-    """試行を詳細再生し、スコア・行動順・対象・効果の要約をJSONで返す。"""
+    """試行を詳細再生し、スコア・行動順・対象・効果の要約をJSONで返す（--view で表）。"""
     try:
+        if view is None and output_format is not None:
+            raise ConfigError("--format は --view と一緒に指定する")
         with open_exercise_search(directory) as store:
             candidate_id, *baseline_ids = resolve_candidates(
                 store, [candidate, *([] if baseline is None else [baseline])]
             )
-            emit(
-                inspect_trials(
-                    store,
-                    candidate_id,
-                    run_index,
-                    phase,
-                    baseline_ids[0] if baseline_ids else None,
-                    evaluation_id,
-                    unit or [],
-                    effect or [],
-                    event_limit,
-                    access_key,
-                )
+            result = inspect_trials(
+                store,
+                candidate_id,
+                run_index,
+                phase,
+                baseline_ids[0] if baseline_ids else None,
+                evaluation_id,
+                unit or [],
+                effect or [],
+                event_limit,
+                access_key,
+                include_views=view is not None,
             )
+        if view is None:
+            emit(result)
+            return
+        built = build_view(result, view.value)
+        built["candidateId"] = candidate_id
+        built["baselineId"] = baseline_ids[0] if baseline_ids else None
+        chosen = output_format or CompareFormat.TABLE
+        if chosen is CompareFormat.JSON:
+            emit(built)
+        elif chosen is CompareFormat.MARKDOWN:
+            typer.echo(render_view_markdown(built))
+        else:
+            print_view(built)
     except SEARCH_ERRORS as error:
         abort(error)

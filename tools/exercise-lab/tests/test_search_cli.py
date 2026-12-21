@@ -182,3 +182,49 @@ memoryDefinitionIds: [MEM_A]
     [pair] = inspected["trials"]
     assert pair["delta"]["totalScore"] == pair["delta"]["scoreByTurn"]["1"]
     assert Path(pair["candidate"]["tracePath"]).is_file()
+    # --view を指定しない JSON には、表示用の集計を載せない（従来の出力のまま）。
+    assert "scoreByUnit" not in pair["candidate"] and "openingOrder" not in pair["candidate"]
+    view = invoke(
+        "inspect",
+        directory,
+        "--phase",
+        "confirmation",
+        "--candidate",
+        candidate,
+        "--baseline",
+        baseline,
+        "--run-index",
+        trial["runIndex"],
+        "--view",
+        "damage-by-unit",
+        "--format",
+        "json",
+    )
+    assert view["view"] == "damage-by-unit" and view["baselineId"] == baseline
+    [row] = view["rows"]
+    assert row["mean"] == view["total"]["mean"] == pair["candidate"]["result"]["totalScore"]
+    assert row["delta"] == pair["delta"]["totalScore"]
+    table = CliRunner().invoke(
+        app,
+        [
+            "inspect",
+            directory,
+            "--phase",
+            "confirmation",
+            "--candidate",
+            candidate,
+            "--run-index",
+            str(trial["runIndex"]),
+            "--view",
+            "damage-by-skill",
+            "--format",
+            "markdown",
+        ],
+    )
+    assert table.exit_code == 0, table.output
+    assert table.stdout.startswith("| 項目 | スコア | 割合 |")
+    misuse = CliRunner().invoke(
+        app,
+        ["inspect", directory, "--candidate", candidate, "--run-index", "0", "--format", "json"],
+    )
+    assert misuse.exit_code == 1 and "--view" in misuse.output

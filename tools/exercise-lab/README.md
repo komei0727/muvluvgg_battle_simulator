@@ -302,6 +302,8 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
 uv run exercise-lab compare "$search_dir" --baseline "$baseline" --phase confirmation [--format table|markdown|json]
 uv run exercise-lab inspect "$search_dir" --phase confirmation --baseline "$baseline" \
   --candidate "$candidate" --run-index "$run_index" --unit UNIT_SAYA_BUNNY
+uv run exercise-lab inspect "$search_dir" --candidate "$candidate" --run-index 0 --run-index 1 \
+  [--baseline "$baseline"] --view opening-order|damage-by-unit|damage-by-skill [--format table|markdown|json]
 ```
 
 `compare` は seed と試行番号がそろった完了試行で平均スコア差・期待日次ベスト差を計算する。
@@ -332,7 +334,18 @@ JSON は編成差分、候補の由来、最大改善・最大悪化・差分の
 `--baseline` を指定すると同じ乱数条件で基準編成も再生し、ターン別・スキル別の差分を返す。
 `--unit` と `--effect` で対象・効果の抜粋を絞り、行動順、対象選択時点の攻撃力、効果の付与先・消費者を
 ログで照合する。元の詳細イベントと状態差分は `tracePath` の JSON に保存する。
-この根拠を使って次の変更を `search round` で試し、有望な編成を確認 seed で評価する。
+
+`--view` を指定すると、よく使う見方を表で出す（`--format` は `table`（既定）・`markdown`・`json`。`compare` と同じく
+端末でない出力先でも値を切らない）。`--view` を省くと、これまでどおり要約全体を JSON で返す（内容は変わらない）。
+
+- `opening-order`: 試行ごとに、1ターン目の最初の行動キュー（はじめの行動順）。列は 順・陣営・ユニット・速度（エンジン）・
+  速度（切り捨て）。`--baseline` を指定すると、同じ順位の基準のユニットと速度を横に並べる。
+- `damage-by-unit`: ユニットごとのスコア（ダメージ）と、合計に占める割合。帰属は `scoreBySkill` と同じ規則で、
+  スキル起点はスキルの使い手、メモリー起点は「メモリー」の行にまとめる。
+- `damage-by-skill`: スキル（メモリー）ごとのスコアと割合。
+- ダメージの表は、試行を複数指定すると試行ごとの値と平均を、`--baseline` を指定すると基準の平均・割合と差を並べる。
+  平均の大きい順に並べ、最後に合計の行を置く。内訳の合計が試行のスコアと一致しないときは止める。
+  この根拠を使って次の変更を `search round` で試し、有望な編成を確認 seed で評価する。
 
 ### UIのドラフトを取り込む（`exercise-lab import-draft`）
 

@@ -26,7 +26,8 @@ speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
 
 ## Speed order constraints
 
-- Judge **only the opening speed order**: the first `actionQueues` entry of `inspect`, which
+- Judge **only the opening speed order**: `inspect --view opening-order` (the first
+  `actionQueues` entry of `inspect`), which
   already includes the opening bonuses below. The order in later cycles does not matter (units
   that ran out of AP drop out and EX skills cut in at turn end, so later cycles break any rule).
 - Read the order **cyclically**: in 1-2-3-4-5, 5 → 1 also counts as "right before". For
