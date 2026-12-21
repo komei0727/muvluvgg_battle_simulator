@@ -16,6 +16,8 @@ node --version
 pnpm install
 ```
 
+`tools/` のラボ（exercise-lab の探索など）も `mise exec -- uv run ...` で実行すること。評価APIのアクセスキー `MLGG_LAB_ACCESS_KEY` は、gitignore 対象の `mise.local.toml` に書かれたものが環境変数として渡る（キーをコマンドに書いたり、`mise.local.toml` を読んだり表示したりしない）。
+
 ## mise タスク
 
 `mise.toml` に以下のタスクが定義されている。品質チェックはこれらを使うこと。

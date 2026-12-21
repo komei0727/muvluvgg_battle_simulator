@@ -9,7 +9,8 @@
 `mlgg_lab_common.cli` の共通部が持つ。
 
 Catalogを引くコマンドの相手はローカルのdevサーバー（`apps/api/` で `mise run dev`）を
-既定にする。
+既定にする。アクセスキーを要する配備（本番）へは `--base-url` と `--access-key`
+（または環境変数 `MLGG_LAB_ACCESS_KEY`）を渡す。
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ from mlgg_lab_common.cli import (
     register_evaluation_commands,
     register_lab_schema_command,
 )
+from mlgg_lab_common.cli.commands import AccessKeyOpt
 from mlgg_lab_common.inputs.catalog import (
     DEFAULT_BASE_URL,
     Catalog,
@@ -219,10 +221,11 @@ def units(
     ] = None,
     as_yaml: Annotated[bool, typer.Option("--yaml", help="編成YAMLへ貼れる形で出す")] = False,
     base_url: Annotated[str, typer.Option("--base-url")] = DEFAULT_BASE_URL,
+    access_key: AccessKeyOpt = None,
 ) -> None:
     """Catalog のユニットを検索してIDを引く。"""
     data = _player_data_for_owned(owned, player_data)
-    catalog = _fetch_catalog(base_url)
+    catalog = _fetch_catalog(base_url, access_key)
     found = search_units(
         catalog,
         query=grep,
@@ -241,9 +244,10 @@ def memories(
     grep: Annotated[str | None, typer.Option("--grep", help="ID・表示名の部分一致")] = None,
     as_yaml: Annotated[bool, typer.Option("--yaml", help="編成YAMLへ貼れる形で出す")] = False,
     base_url: Annotated[str, typer.Option("--base-url")] = DEFAULT_BASE_URL,
+    access_key: AccessKeyOpt = None,
 ) -> None:
     """Catalog のメモリーを検索してIDを引く。"""
-    catalog = _fetch_catalog(base_url)
+    catalog = _fetch_catalog(base_url, access_key)
     found = search_memories(catalog, query=grep)
     _reject_no_match(found, grep)
     if as_yaml:
@@ -299,8 +303,8 @@ def formations(
     console.print(table)
 
 
-def _fetch_catalog(base_url: str) -> Catalog:
-    with CatalogClient(base_url) as client:
+def _fetch_catalog(base_url: str, access_key: str | None) -> Catalog:
+    with CatalogClient(base_url, access_key=access_key) as client:
         try:
             return client.fetch_catalog()
         except LabApiError as error:

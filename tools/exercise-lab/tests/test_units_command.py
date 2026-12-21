@@ -8,6 +8,7 @@ import respx
 from typer.testing import CliRunner
 
 from exercise_lab.cli import app
+from mlgg_lab_common.cli import ACCESS_KEY_ENV
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
 
 BASE_URL = "http://localhost:3000"
@@ -195,3 +196,47 @@ def test_memory_ids_stay_intact_on_one_line_on_a_narrow_terminal(monkeypatch):
 
 def _has_line_containing(output: str, needle: str) -> bool:
     return any(needle in line for line in output.splitlines())
+
+
+ACCESS_KEY = "test-access-key"
+
+
+@pytest.mark.parametrize("command", [["units"], ["memories"]])
+@respx.mock
+def test_catalog_lookup_sends_the_access_key_option(command):
+    route = respx.get(f"{BASE_URL}{CATALOG_PATH}").mock(
+        return_value=httpx.Response(200, json=CATALOG_BODY)
+    )
+
+    result = runner.invoke(app, [*command, "--base-url", BASE_URL, "--access-key", ACCESS_KEY])
+
+    assert result.exit_code == 0, result.output
+    assert route.calls.last.request.headers["Authorization"] == f"Bearer {ACCESS_KEY}"
+
+
+@pytest.mark.parametrize("command", [["units"], ["memories"]])
+@respx.mock
+def test_catalog_lookup_sends_the_access_key_from_the_environment(command, monkeypatch):
+    monkeypatch.setenv(ACCESS_KEY_ENV, ACCESS_KEY)
+    route = respx.get(f"{BASE_URL}{CATALOG_PATH}").mock(
+        return_value=httpx.Response(200, json=CATALOG_BODY)
+    )
+
+    result = runner.invoke(app, [*command, "--base-url", BASE_URL])
+
+    assert result.exit_code == 0, result.output
+    assert route.calls.last.request.headers["Authorization"] == f"Bearer {ACCESS_KEY}"
+
+
+@pytest.mark.parametrize("command", [["units"], ["memories"]])
+@respx.mock
+def test_catalog_lookup_without_an_access_key_sends_no_authorization(command, monkeypatch):
+    monkeypatch.delenv(ACCESS_KEY_ENV, raising=False)
+    route = respx.get(f"{BASE_URL}{CATALOG_PATH}").mock(
+        return_value=httpx.Response(200, json=CATALOG_BODY)
+    )
+
+    result = runner.invoke(app, [*command, "--base-url", BASE_URL])
+
+    assert result.exit_code == 0, result.output
+    assert "Authorization" not in route.calls.last.request.headers

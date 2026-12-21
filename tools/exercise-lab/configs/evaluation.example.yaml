@@ -55,6 +55,6 @@ execution:
   candidateSeed: example-candidates-1
   battleSeed: example-screening-1
   budget: { maxSubmittedRuns: 2000 }
-  api: { baseUrl: "http://localhost:3000" }
+  api: { baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }
 output:
   searchesDir: ../../data/searches
