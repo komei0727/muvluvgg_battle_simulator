@@ -1,7 +1,7 @@
 """探索の履歴・チェックポイントのSQLite保存。
 
     <searches-dir>/<search-id>/
-      search.sqlite3              # 探索問題・候補と由来・要求と評価実行の対応・推定・手法の状態
+      search.sqlite3              # 探索問題・候補と由来・ラベル・要求と評価実行の対応・推定・状態
       search.sqlite3.lock         # 実行中だけ保持する排他ロック
       evaluations/<evaluation-id>/  # 段階2の評価実行（ラウンドごとに1つ。生の対戦結果の正本）
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 import sqlite3
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
@@ -32,7 +33,7 @@ from ..search.problem import SearchProblem, dump_problem, load_problem
 
 # "MLGS"（MuvLuv GG Search）。評価実行DB（"MLGE"）と取り違えない。
 APPLICATION_ID = 0x4D4C4753
-SEARCH_STORAGE_VERSION = 2
+SEARCH_STORAGE_VERSION = 3
 DB_FILE = "search.sqlite3"
 EVALUATIONS_DIR = "evaluations"
 
@@ -95,6 +96,11 @@ CREATE TABLE checkpoints (
   created_at TEXT NOT NULL,
   states_json TEXT NOT NULL
 );
+CREATE TABLE labels (
+  label TEXT PRIMARY KEY,
+  candidate_id TEXT NOT NULL REFERENCES candidates(candidate_id),
+  created_at TEXT NOT NULL
+);
 CREATE TABLE sessions (
   session_id INTEGER PRIMARY KEY,
   started_at TEXT NOT NULL,
@@ -103,6 +109,19 @@ CREATE TABLE sessions (
   detail TEXT
 );
 """
+
+
+_LABELS_TABLE = """
+CREATE TABLE labels (
+  label TEXT PRIMARY KEY,
+  candidate_id TEXT NOT NULL REFERENCES candidates(candidate_id),
+  created_at TEXT NOT NULL
+)
+"""
+MAX_LABEL_LENGTH = 64
+# 候補ID（`c-` + 16進）と取り違えないよう、`c-` で始まるラベルは付けない。
+_CANDIDATE_ID_PREFIX = "c-"
+_UNREADABLE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class SearchStorageError(Exception):
@@ -258,6 +277,14 @@ class SqliteSearchStore:
                         db.execute(
                             "CREATE UNIQUE INDEX rounds_submission_id ON rounds (submission_id)"
                         )
+                        db.execute("PRAGMA user_version = 2")
+                        version = 2
+            if version == 2:
+                # ラベルは後から足した。既存の探索は開いたときに空の表を作る。
+                with store._transaction() as db:
+                    version = db.execute("PRAGMA user_version").fetchone()[0]
+                    if version == 2:
+                        db.execute(_LABELS_TABLE)
                         db.execute(f"PRAGMA user_version = {SEARCH_STORAGE_VERSION}")
                         version = SEARCH_STORAGE_VERSION
             if version != SEARCH_STORAGE_VERSION:
@@ -374,6 +401,11 @@ class SqliteSearchStore:
         ).fetchone()
         return None if row is None else StoredCheckpoint(row[0], json.loads(row[1]))
 
+    def labels(self) -> dict[str, str]:
+        """ラベルから候補IDへの対応。1つの候補に複数のラベルが付き得る。"""
+        rows = self._db.execute("SELECT label, candidate_id FROM labels ORDER BY rowid").fetchall()
+        return {row[0]: row[1] for row in rows}
+
     def sessions(self) -> list[StoredSession]:
         rows = self._db.execute(
             "SELECT session_id, started_at, finished_at, stop_reason, detail FROM sessions"
@@ -433,6 +465,60 @@ class SqliteSearchStore:
                         ),
                     )
             self._insert_checkpoint(db, step, states)
+
+    def register_candidate(
+        self, candidate: Candidate, origin: Origin, *, labels: Sequence[str]
+    ) -> str:
+        """試行を送らずに、候補を受理済みの提案として登録し、ラベルを付ける。
+
+        検証は呼び出し側が済ませる（違反のある候補をここへ渡さない）。既に登録済みの候補は
+        提案を重ねて残さず、ラベルだけ足す。提案の段は直近のチェックポイントの段に揃え、
+        手法の状態は変えない。
+        """
+        cid = candidate.candidate_id
+        with self._transaction() as db:
+            registered = db.execute(
+                "SELECT 1 FROM candidates WHERE candidate_id = ?", (cid,)
+            ).fetchone()
+            if registered is None:
+                row = db.execute(
+                    "SELECT step FROM checkpoints ORDER BY checkpoint_number DESC LIMIT 1"
+                ).fetchone()
+                self._insert_proposal(db, 0 if row is None else row[0], cid, candidate, origin, ())
+            self._insert_labels(db, cid, labels, move=False)
+        return cid
+
+    def add_labels(self, candidate_id: str, labels: Sequence[str]) -> None:
+        """ラベルを足す。別の候補に付いているラベルは付け替えずに止める。"""
+        with self._transaction() as db:
+            self._insert_labels(db, candidate_id, labels, move=False)
+
+    def set_label(self, label: str, candidate_id: str) -> None:
+        """ラベルを付ける。別の候補に付いていれば、この候補へ付け替える。"""
+        with self._transaction() as db:
+            self._insert_labels(db, candidate_id, [label], move=True)
+
+    def _insert_labels(
+        self, db: sqlite3.Connection, candidate_id: str, labels: Sequence[str], *, move: bool
+    ) -> None:
+        if (
+            db.execute(
+                "SELECT 1 FROM candidates WHERE candidate_id = ?", (candidate_id,)
+            ).fetchone()
+            is None
+        ):
+            raise SearchStorageError(f"候補 {candidate_id} は登録されていない")
+        for label in labels:
+            check_label(label)
+            row = db.execute("SELECT candidate_id FROM labels WHERE label = ?", (label,)).fetchone()
+            if row is not None and row[0] == candidate_id:
+                continue
+            if row is not None and not move:
+                raise SearchStorageError(f"ラベル {label} は既に候補 {row[0]} に付いている")
+            db.execute(
+                "INSERT OR REPLACE INTO labels (label, candidate_id, created_at) VALUES (?, ?, ?)",
+                (label, candidate_id, _now()),
+            )
 
     def close_round(
         self,
@@ -508,6 +594,18 @@ class SqliteSearchStore:
         db.execute(
             "INSERT INTO checkpoints (step, created_at, states_json) VALUES (?, ?, ?)",
             (step, _now(), _json(states)),
+        )
+
+
+def check_label(label: str) -> None:
+    """ラベルとして使える名前か。候補IDと取り違える名前・読めない名前を拒む。"""
+    if not label or len(label) > MAX_LABEL_LENGTH:
+        raise SearchStorageError(f"ラベルは1～{MAX_LABEL_LENGTH}文字で付ける: {label!r}")
+    if label != label.strip() or _UNREADABLE.search(label):
+        raise SearchStorageError(f"ラベルの前後の空白・制御文字は使えない: {label!r}")
+    if label.startswith(_CANDIDATE_ID_PREFIX):
+        raise SearchStorageError(
+            f"ラベル {label!r} は候補IDと紛れるため使えない（{_CANDIDATE_ID_PREFIX} で始めない）"
         )
 
 

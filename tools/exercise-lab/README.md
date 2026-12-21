@@ -98,7 +98,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                  |
 | `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                    |
 | `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                  |
-| `exercise-lab search`       | 対話型探索の作成・候補列挙・実行・再開・開始時点の確認（`search show`）   |
+| `exercise-lab search`       | 対話型探索の作成・候補の登録とラベル・実行・再開・開始時点の確認          |
 | `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する                                    |
 | `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                          |
 
@@ -193,6 +193,48 @@ JSON
 部分応答を受けた後は自動でサイズを絞り、再開時もその上限を引き継ぐ。`--max-requests` はそのコマンド内の送信回数を制限する。
 送信予算切れ等で続けられないときは `search resume --close-partial` で完了分を確定できる。
 そのラウンドが要求済みの番号は引き続き使用済みとして扱う。
+
+### 変更案を候補にする（`search propose`）とラベル
+
+```bash
+mise exec -- uv run exercise-lab search propose "$search_dir" - --dry-run <<'JSON'
+{"parent": "saya-evie-carry", "label": "新A", "note": "白奈に速度ギア", "operations": [
+  {"kind": "setGears", "index": 1, "gears": [{"stat": "ACTION_SPEED", "tier": "III", "grade": "A"}]}
+]}
+JSON
+```
+
+変更案を、試行を送らずに候補IDにする。入力は1件のオブジェクトか、その配列。`operations` はラウンド指示の
+`proposals[].operations` と同じ（上の表）。`parent` には候補IDかラベルを書く。同じ入力の前の案で付けたラベルも
+親に使える。
+
+案ごとに次を返す。
+
+- `candidateId`・`parentId`・`label`・`note`
+- `status`: `DRY_RUN`（検証だけ）、`REGISTERED`（登録した）、`ALREADY_REGISTERED`（同じ候補が登録済み。
+  ラベルだけ足した）、`REJECTED`（違反があり登録しない）
+- `evaluated`・`completedRuns`: その候補の完了済み試行があるか、その数（全 seed）
+- `problems`: 違反の理由（埋まっている枠へ動かした、許可していないギアの能力、プール外のメモリーなど）
+- `diff`: 親との差分。ユニットの枠ごとの前後（ギアは手持ちデータで解決した値）と、メモリーの前後
+
+`--dry-run` を外すと、違反の無い案を受理済みの提案として探索に保存する（試行は送らない）。違反のある案が1件でも
+あれば終了コードは `1`。保存した候補は `search candidates` に `labels` 付きで並び、ラウンド指示の `candidateIds` に書ける。
+
+ラベルは候補IDの代わりに使える名前で、次の場所で候補IDと同じように書ける。
+
+- ラウンド指示の `candidateIds` と `proposals[].parentId`
+- `search candidates --parent`・`search show`・`compare --baseline/--candidate`・`inspect --candidate/--baseline`
+
+ラベルは探索の中で一意（1つの候補に複数付けてよい）。候補IDと紛れないよう `c-` で始まる名前は使えない（64文字まで、
+前後の空白・制御文字は不可）。起点の候補には編成ID（例: `saya-evie-carry`）が自動で付く。そのため `starts` の編成IDにも同じ制約があり、ラベルにできない編成IDは `search init` が入力エラーにする。ラベルの機能より前に作った
+探索も、開いたときに表を作って起点のラベルを補う。起点のラベルを付けられなかったとき（ラベルにできない編成ID、別の候補が使っているラベル）は、`search status` の `warnings` と、その編成IDで候補を指したときのエラーに理由を出す。後から付ける・付け替えるには次を使う。
+
+```bash
+mise exec -- uv run exercise-lab search label "$search_dir" "$candidate" 新A
+```
+
+`search propose` でほかの候補に付いているラベルを指定すると違反になる（付け替えは `search label` だけが行う）。
+ラウンドの指示は、ラベルを候補IDに解決してから同定する。同じ `id` で再送するときは、その間にラベルを付け替えないこと。
 
 ### 戦闘させずに候補を確かめる（`search show`）
 
