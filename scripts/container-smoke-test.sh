@@ -7,7 +7,8 @@
 # Dockerを要求する`test:integration`/`test:e2e`/`test:load`と同じ扱い）。
 #
 # `SMOKE_IMAGE`を渡すとbuildを省き、そのimageを検証する（release-images.ymlが
-# pushする前のimageをそのまま検証するため）。
+# pushする前のimageをそのまま検証するため）。そのときは、imageへ注入した
+# `ENGINE_REVISION`を`SMOKE_ENGINE_REVISION`で渡す。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -16,9 +17,11 @@ IMAGE_TAG="${SMOKE_IMAGE:-muvluvgg-battle-simulator-api:smoke-test}"
 PROD_CONTAINER="muvluvgg-smoke-prod-catalog"
 FIXTURE_CONTAINER="muvluvgg-smoke-fixture-catalog"
 CANCEL_CONTAINER="muvluvgg-smoke-cancel"
+REVISION_CONTAINER="muvluvgg-smoke-engine-revision"
 PROD_PORT=18080
 FIXTURE_PORT=18081
 CANCEL_PORT=18082
+REVISION_PORT=18083
 FIXTURE_CATALOG_DIR="$(pwd)/apps/api/src/infrastructure/catalog/__fixtures__/runtime/valid/minimal"
 
 # `11_インフラストラクチャ設計.md`「同一ユニット重複と最大編成人数を受理する」
@@ -52,7 +55,7 @@ LARGE_BATTLE_BODY='{
 }'
 
 cleanup() {
-  docker rm -f "$PROD_CONTAINER" "$FIXTURE_CONTAINER" "$CANCEL_CONTAINER" >/dev/null 2>&1 || true
+  docker rm -f "$PROD_CONTAINER" "$FIXTURE_CONTAINER" "$CANCEL_CONTAINER" "$REVISION_CONTAINER" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -160,12 +163,78 @@ wait_for_log_match() {
   fi
 }
 
+# `GET /api/v1/evaluation-environment`の`engineRevision`を返す。大量試行APIと同じ設定で
+# 開閉するため、`EVALUATION_ENDPOINT_ENABLED=true`で起動したcontainerに対して呼ぶ。
+fetch_engine_revision() {
+  local port="$1"
+  local body
+  body=$(curl -sS -f "http://localhost:${port}/api/v1/evaluation-environment") \
+    || fail "GET /api/v1/evaluation-environment did not return 2xx on port $port"
+  printf '%s' "$body" \
+    | mise exec -- node -e 'let s="";process.stdin.on("data",(c)=>{s+=c}).on("end",()=>{process.stdout.write(JSON.parse(s).engineRevision??"")})'
+}
+
+# `engineRevision`を確かめるcontainerを起動し、readyになるまで待つ。
+start_revision_container() {
+  local image="$1"
+  docker rm -f "$REVISION_CONTAINER" >/dev/null 2>&1 || true
+  docker run -d --name "$REVISION_CONTAINER" -p "${REVISION_PORT}:8080" \
+    -e PORT=8080 \
+    -e CATALOG_PATH=/fixtures/catalog \
+    -e EVALUATION_ENDPOINT_ENABLED=true \
+    -v "${FIXTURE_CATALOG_DIR}:/fixtures/catalog:ro" \
+    "$image" >/dev/null
+  wait_for_http "http://localhost:${REVISION_PORT}/health/ready"
+}
+
+restart_revision_container() {
+  docker restart "$REVISION_CONTAINER" >/dev/null
+  wait_for_http "http://localhost:${REVISION_PORT}/health/ready"
+}
+
 if [ -z "${SMOKE_IMAGE:-}" ]; then
+  # 注入した版が出ることを確かめるため、固定の値を渡してbuildする。
+  EXPECTED_ENGINE_REVISION="smoke-test-engine-revision"
+  UNPINNED_IMAGE_TAG="${IMAGE_TAG}-unpinned"
   echo "== build (linux/amd64) =="
-  docker build --platform linux/amd64 -t "$IMAGE_TAG" .
+  docker build --platform linux/amd64 \
+    --build-arg "ENGINE_REVISION=${EXPECTED_ENGINE_REVISION}" -t "$IMAGE_TAG" .
+  echo "== build without ENGINE_REVISION (linux/amd64, cached up to the last stage) =="
+  docker build --platform linux/amd64 -t "$UNPINNED_IMAGE_TAG" .
 else
+  EXPECTED_ENGINE_REVISION="${SMOKE_ENGINE_REVISION:-}"
+  UNPINNED_IMAGE_TAG=""
+  if [ -z "$EXPECTED_ENGINE_REVISION" ]; then
+    fail "SMOKE_ENGINE_REVISION must name the ENGINE_REVISION injected into $SMOKE_IMAGE"
+  fi
   echo "== using prebuilt image $IMAGE_TAG =="
 fi
+
+echo "== run: the injected ENGINE_REVISION is served and survives a restart =="
+start_revision_container "$IMAGE_TAG"
+REVISION_BEFORE_RESTART=$(fetch_engine_revision "$REVISION_PORT")
+if [ "$REVISION_BEFORE_RESTART" != "$EXPECTED_ENGINE_REVISION" ]; then
+  fail "engineRevision: expected the injected '$EXPECTED_ENGINE_REVISION', got '$REVISION_BEFORE_RESTART'"
+fi
+echo "OK: GET /api/v1/evaluation-environment -> engineRevision $REVISION_BEFORE_RESTART"
+restart_revision_container
+REVISION_AFTER_RESTART=$(fetch_engine_revision "$REVISION_PORT")
+if [ "$REVISION_AFTER_RESTART" != "$EXPECTED_ENGINE_REVISION" ]; then
+  fail "engineRevision changed across a restart: '$REVISION_BEFORE_RESTART' -> '$REVISION_AFTER_RESTART'"
+fi
+echo "OK: engineRevision unchanged after a container restart"
+
+if [ -n "$UNPINNED_IMAGE_TAG" ]; then
+  # 値を渡さないbuildは空の`ENV`を残さず（残すと起動エラー）、起動ごとの値になる。
+  start_revision_container "$UNPINNED_IMAGE_TAG"
+  UNPINNED_REVISION=$(fetch_engine_revision "$REVISION_PORT")
+  case "$UNPINNED_REVISION" in
+    unresolved+boot.*) ;;
+    *) fail "engineRevision without ENGINE_REVISION: expected unresolved+boot.<id>, got '$UNPINNED_REVISION'" ;;
+  esac
+  echo "OK: a build without ENGINE_REVISION starts and serves $UNPINNED_REVISION"
+fi
+docker rm -f "$REVISION_CONTAINER" >/dev/null
 
 echo "== run: baked-in production Catalog (SHUTDOWN_GRACE_MS=8000, matches the production config) =="
 docker run -d --name "$PROD_CONTAINER" -p "${PROD_PORT}:8080" \
