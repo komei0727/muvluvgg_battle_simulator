@@ -332,6 +332,55 @@ def test_adjustable_gears_respect_allowed_ranges_and_resource_limits():
     assert candidate_problems(p, attack_on_b) == ["ギア資源の上限を超える（ATTACK: 2 個 > 1 個）"]
 
 
+G_SPD = Gear(stat="ACTION_SPEED", tier="III", grade="A")
+G_CRT = Gear(stat="CRITICAL_RATE", tier="II", grade="S")
+
+
+def speed_only(applies_to, **gear):
+    # UNIT_A は育成条件で攻撃力のギアを持つ。
+    return problem(
+        gear={"mode": "ADJUSTABLE", "allowedStats": ["ACTION_SPEED"], "appliesTo": applies_to}
+        | gear
+    )
+
+
+def test_allowed_ranges_apply_to_every_sent_gear_by_default():
+    assert speed_only("ALL").gear.applies_to == "ALL"
+    assert problem(gear={"mode": "ADJUSTABLE"}).gear.applies_to == "ALL"
+    problems = candidate_problems(speed_only("ALL"), ops.set_gears(START, 0, [G_ATK, G_SPD]))
+    assert problems == ["units[0]（UNIT_A）.gears[0]: 能力 ATTACK は許可されていない"]
+
+
+def test_changed_applies_the_allowed_ranges_only_to_added_or_replaced_gears():
+    p = speed_only("CHANGED")
+    # 育成条件の攻撃力のギアを残して速度を足す・置き換える・外す案は通る。
+    assert candidate_problems(p, ops.set_gears(START, 0, [G_ATK, G_SPD])) == []
+    assert candidate_problems(p, ops.set_gears(START, 0, [G_SPD])) == []
+    assert candidate_problems(p, ops.set_gears(START, 0, [])) == []
+    # 変えたギアが許可の外なら弾く（番号は送るギアの並びで示す）。
+    assert candidate_problems(p, ops.set_gears(START, 0, [G_ATK, G_CRT])) == [
+        "units[0]（UNIT_A）.gears[1]: 能力 CRITICAL_RATE は許可されていない"
+    ]
+    # 同じギアを増やした分は変えたギアとして判定する。
+    assert candidate_problems(p, ops.set_gears(START, 0, [G_ATK, G_ATK])) == [
+        "units[0]（UNIT_A）.gears[1]: 能力 ATTACK は許可されていない"
+    ]
+
+
+def test_count_limits_apply_to_every_sent_gear_whatever_applies_to_says():
+    p = speed_only(
+        "CHANGED",
+        maxGearsPerUnit=3,
+        resourceLimits=[{"stat": "ATTACK", "maxCount": 0}],
+    )
+    problems = candidate_problems(p, ops.set_gears(START, 0, [G_ATK, G_SPD, G_SPD, G_SPD]))
+    assert "units[0]（UNIT_A）: ギア 4 個が上限 3 を超える" in problems
+    assert "units[0]（UNIT_A）: 能力 ACTION_SPEED のギア 3 個が上限 3 を超える" not in problems
+    assert "ギア資源の上限を超える（ATTACK: 1 個 > 0 個）" in problems
+    too_many = candidate_problems(p, ops.set_gears(START, 0, [G_ATK] + [G_SPD] * 4))
+    assert "units[0]（UNIT_A）: 能力 ACTION_SPEED のギア 4 個が上限 3 を超える" in too_many
+
+
 def test_format_adapter_checks_run_after_the_common_constraints():
     p = problem()
     assert check_candidate(p, ADAPTER, START) == []

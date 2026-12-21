@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 from itertools import combinations, permutations, product
 from typing import Annotated, Literal, get_args
 
@@ -243,17 +245,64 @@ def _operations(
                     yield ReplaceGear(index=i, gearIndex=len(gears), gear=gear)
 
 
+# 問題の文の先頭にある枠の位置・ギアの番号（`units[2]（UNIT_X）.gears[3]: `）。
+_SLOT_PREFIX = re.compile(r"^units\[\d+\](?:（(?P<unit>[^）]+)）)?(?:\.gears\[\d+\])?: ")
+
+
+def rejection_reason(problem: str) -> str:
+    """候補の問題の文から枠の位置・ギアの番号を除き、同じ理由をまとめられる文にする。"""
+    match = _SLOT_PREFIX.match(problem)
+    if match is None:
+        return problem
+    rest = problem[match.end() :]
+    return rest if match["unit"] is None else f"{match['unit']}: {rest}"
+
+
+@dataclass
+class RejectionSummary:
+    """列挙で弾いた案の数と、理由ごとの件数・最初の例（変更の内容）。"""
+
+    count: int = 0
+    reasons: dict[str, int] = field(default_factory=dict)
+    examples: dict[str, dict] = field(default_factory=dict)
+
+    def add(self, problems: list[str], proposal: ProposedChange) -> None:
+        self.count += 1
+        for reason in dict.fromkeys(rejection_reason(p) for p in problems):
+            self.reasons[reason] = self.reasons.get(reason, 0) + 1
+            self.examples.setdefault(reason, proposal.model_dump(mode="json", by_alias=True))
+
+    def dump(self) -> dict:
+        ordered = sorted(self.reasons.items(), key=lambda item: -item[1])
+        return {
+            "count": self.count,
+            "reasons": [
+                {"reason": reason, "count": count, "example": self.examples[reason]}
+                for reason, count in ordered
+            ],
+        }
+
+
 def enumerate_candidates(
-    problem: SearchProblem, parent: Candidate, kind: CandidateKind
+    problem: SearchProblem,
+    parent: Candidate,
+    kind: CandidateKind,
+    rejected: RejectionSummary | None = None,
 ) -> Iterator[dict]:
+    """親から1操作で作れる有効な候補。`rejected` を渡すと、弾いた案をそこへ数える。"""
     seen = {parent.candidate_id}
     for change in _operations(problem, parent, kind):
         candidate = apply_operations(problem, parent, [change])
         cid = candidate.candidate_id
-        if cid in seen or check_candidate(problem, EXERCISE_SEARCH, candidate):
+        if cid in seen:
             continue
         seen.add(cid)
         proposal = ProposedChange(parentId=parent.candidate_id, operations=[change])
+        problems = check_candidate(problem, EXERCISE_SEARCH, candidate)
+        if problems:
+            if rejected is not None:
+                rejected.add(problems, proposal)
+            continue
         yield {
             "candidateId": cid,
             "candidate": dump_candidate(candidate),

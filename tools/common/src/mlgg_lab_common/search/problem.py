@@ -148,6 +148,10 @@ class GearPolicy(Spec):
     - `FIXED`: 各ユニットの育成条件のギアを使う。候補はギアを持たない（変更を拒否する）。
     - `ADJUSTABLE`: 候補が枠ごとにギアを指定できる。指定しない枠は育成条件のギアを使う。
       許可した能力・段階・等級・個数と資源制約の範囲だけを受け入れる。
+
+    `applies_to` は能力・段階・等級の許可を当てる範囲。`ALL` は送るギアすべて、`CHANGED` は
+    育成条件のギアから変えたギア（追加・置き換え）だけで、外すことは常に許す。個数・同じ能力の
+    上限・資源制約は、どちらでも送るギア全体で判定する。
     """
 
     mode: GearMode = "FIXED"
@@ -156,6 +160,8 @@ class GearPolicy(Spec):
     allowed_stats: list[GearStat] | None = Field(default=None, alias="allowedStats")
     allowed_tiers: list[GearTier] | None = Field(default=None, alias="allowedTiers")
     allowed_grades: list[GearGrade] | None = Field(default=None, alias="allowedGrades")
+    # 既定は `ALL`（既存の探索の判定を変えない）。
+    applies_to: Literal["ALL", "CHANGED"] = Field(default="ALL", alias="appliesTo")
     max_gears_per_unit: int = Field(default=MAX_GEARS, ge=0, le=MAX_GEARS, alias="maxGearsPerUnit")
     resource_limits: list[GearResourceLimit] = Field(default_factory=list, alias="resourceLimits")
 

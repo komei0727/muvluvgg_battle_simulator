@@ -67,8 +67,17 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
   会心ダメージ II C, then 属性相性 II A, smallest value first).
 - A unit the user names as fixed keeps every gear; remove it from `gear.adjustableUnitIds`
   so the lab rejects changes to it.
-- Do not set `gear.allowedStats` to `[ACTION_SPEED]`: the limit applies to the adjusted unit's
-  whole gear list, so every unit that holds attack or critical gears would be rejected.
+- To adjust only speed gears (speed order, buff targets), combine
+  `allowedStats: [ACTION_SPEED]` with `appliesTo: CHANGED` under `gear`: the allowed stats then
+  apply only to the gears a candidate adds or replaces, and removing a gear is always
+  allowed. With the default `appliesTo: ALL` the limit covers the unit's whole gear list, so
+  every unit holding attack or critical gears is rejected. Count limits (9 per unit, 3 per stat, `resourceLimits`) always
+  cover every gear sent.
+- `search candidates --parent … --kind …` reports `total` and `rejected` (count, and per reason
+  the count and one example). When it lists nothing, read `rejected.reasons` (also printed to
+  stderr as `0件。主な理由: …`) before changing the config. With no rejections either, stderr
+  says no change of that kind could be made: the move is off in `moves`/`gear`, or the parent
+  has nothing to change.
 
 ## Units without a player-data record
 

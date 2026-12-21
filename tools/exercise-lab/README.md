@@ -129,6 +129,11 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 - `gear.mode: ADJUSTABLE` で、ユニットごとにギアを付け替える。1人9枠までで、同じ能力は
   段階・等級を問わず1人につき最大3個。使用可能な能力・段階・等級は `gear` で絞れる。
   編成全体の個数制約は、`resourceLimits` を指定した場合に適用する。
+  能力・段階・等級の許可（`allowedStats`・`allowedTiers`・`allowedGrades`）を当てる範囲は `appliesTo` で選ぶ。
+  `ALL`（既定）は送るギアすべて、`CHANGED` は育成条件（手持ちデータと `trainingOverrides`）のギアから変えたギア
+  （追加・置き換え）だけで、外すことは常に許す。速度のギアだけを調整するなら `allowedStats: [ACTION_SPEED]` と
+  `appliesTo: CHANGED` を組み合わせる（`ALL` だと、攻撃力などのギアを持つユニットの案はすべて弾かれる）。
+  1人の個数・同じ能力の上限・`resourceLimits` は、`appliesTo` に関係なく送るギア全体で判定する。
 - `trainingOverrides` で、ユニット定義IDごとに育成（`level`・`rank`・`gears`・`module`）を上書きできる。
   手持ちデータを写した後に重ね、書いた項目だけが効く（書かなかった項目は手持ちデータ、無ければAPIの既定値のまま）。
   記録の無いユニットを補う用途を想定する。対象は使用可能プールのユニットに限り、値域外の値、同じ能力のギア4個以上、1項目も書かない上書きは
@@ -155,6 +160,10 @@ mise exec -- uv run exercise-lab search candidates "$search_dir" --parent "$base
 `search_dir` と `baseline` は初期化の `searchDir` と `initialCandidates[].candidateId` から取る。
 `--kind` は `memory`、`placement`、`gear`、`unit`。候補一覧の `proposal` をそのままラウンド指示に使える。
 `nextOffset` があれば次の `--offset` に使う。`--parent` と `--kind` を省くと、登録済みの編成と各枠に適用するギアを返す。
+`--parent` と `--kind` を指定したときは、有効な案の数（`total`）と、制約で弾いた案（`rejected`）も返す。
+`rejected` は弾いた数と、理由ごとの件数・例（変更の内容）を、件数の多い順に並べる。理由の文は枠の位置・ギアの番号を除いてまとめる
+（例: `UNIT_X: 能力 ATTACK は許可されていない`）。有効な案が0件のときは、標準エラーにも `0件。主な理由: …` を出す（終了コードは `0`）。弾いた案も無い（設定で無効・変える対象が無いため、
+変更を1つも作れなかった）ときは、そのことを `0件。--kind … の変更を1つも作れなかった` として出す。
 
 ```bash
 mise exec -- uv run exercise-lab search round "$search_dir" - <<JSON
