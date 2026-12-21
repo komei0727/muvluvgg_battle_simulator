@@ -7,6 +7,9 @@
 
 ARG NODE_IMAGE=node@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d
 ARG PNPM_VERSION=11.8.0
+# 戦闘実装の版（`apps/api/src`を最後に変えたcommit）。release-images.ymlが渡す。
+# 渡さないビルドでは起動時に決める（`unresolved+boot.<UUID>`）。
+ARG ENGINE_REVISION=""
 
 FROM --platform=linux/amd64 ${NODE_IMAGE} AS base
 ARG PNPM_VERSION
@@ -29,7 +32,7 @@ COPY apps/api/src ./apps/api/src
 RUN pnpm --filter api run build
 
 # `runtime`: non-root userで実行し、production依存・コンパイル済みdist・Catalogだけを含める。
-FROM base AS runtime
+FROM base AS runtime-base
 ENV NODE_ENV=production
 RUN groupadd --system --gid 1001 nodeapp \
   && useradd --system --uid 1001 --gid nodeapp --home-dir /app --shell /usr/sbin/nologin nodeapp
@@ -49,3 +52,11 @@ USER nodeapp
 EXPOSE 8080
 
 CMD ["node", "--enable-source-maps", "apps/api/dist/main.js"]
+
+# `ENGINE_REVISION`は値があるときだけ`ENV`に入れる。空文字の`ENV`は起動エラーになる
+# （`config.ts`）ため、値の有無で最終段の土台を選び、引数なしのビルドには`ENV`を残さない。
+FROM runtime-base AS runtime-revision
+FROM runtime-base AS runtime-revision-pinned
+ARG ENGINE_REVISION
+ENV ENGINE_REVISION=${ENGINE_REVISION}
+FROM runtime-revision${ENGINE_REVISION:+-pinned} AS runtime

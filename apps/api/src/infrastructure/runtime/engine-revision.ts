@@ -23,9 +23,10 @@ const DIRTY_DIGEST_LENGTH = 12;
  * 大量試行の応答が載せる`engineRevision`を起動時に一度だけ決める。
  *
  * - `ENGINE_REVISION`があればそれを使う。
- * - なければ戦闘実装のソース（このディレクトリ配下）のcommitを使い、未コミット変更が
- *   あれば差分と未追跡ファイルの内容のダイジェストを付ける — 同じcommitでも手元の変更で
- *   結果が変わり得るため、変更の有無と内容を区別できるようにする。
+ * - なければ戦闘実装のソース（このディレクトリ配下）を最後に変えたcommitを使う。`HEAD`を
+ *   使うと、ソースに関係のないcommit（`tools/`や文書）でも版が変わり、探索を続けられなく
+ *   なるため。未コミット変更があれば差分と未追跡ファイルの内容のダイジェストを付ける —
+ *   同じcommitでも手元の変更で結果が変わり得るため、変更の有無と内容を区別できるようにする。
  * - どちらも得られなければ、起動ごとに異なる`unresolved+boot.<id>`にする。固定の文字列で
  *   返すと、別々の実装で得た結果が同じ識別子のもとで再現可能に見えてしまう。
  */
@@ -36,15 +37,15 @@ export function resolveEngineRevision(options: ResolveEngineRevisionOptions): st
   const unresolved = `unresolved+boot.${options.bootId}`;
   const { git } = options;
 
-  const head = git(["rev-parse", "HEAD"])?.trim();
+  const sourceCommit = git(["log", "-1", "--format=%H", "--", "."])?.trim();
   // 追跡されていないディレクトリ（コンパイル済み`dist/`など）はcommitと対応しない。
   const tracked = git(["ls-files", "--", "."]);
   const status = git(["status", "--porcelain", "--untracked-files=all", "--", "."]);
-  if (head === undefined || head === "" || !tracked || status === undefined) {
+  if (sourceCommit === undefined || sourceCommit === "" || !tracked || status === undefined) {
     return unresolved;
   }
   if (status.trim() === "") {
-    return head;
+    return sourceCommit;
   }
 
   const diff = git(["diff", "HEAD", "--binary", "--", "."]);
@@ -58,7 +59,7 @@ export function resolveEngineRevision(options: ResolveEngineRevisionOptions): st
     hash.update("\0").update(path).update("\0");
     hash.update(readFile(path) ?? Buffer.alloc(0));
   }
-  return `${head}+dirty.${hash.digest("hex").slice(0, DIRTY_DIGEST_LENGTH)}`;
+  return `${sourceCommit}+dirty.${hash.digest("hex").slice(0, DIRTY_DIGEST_LENGTH)}`;
 }
 
 /** 戦闘実装のソースのルート（`src/`、コンパイル後は`dist/`）。 */

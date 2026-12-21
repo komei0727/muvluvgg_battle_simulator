@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 import {
+  createFileReader,
   createGitRunner,
   defaultEngineSourceDirectory,
   resolveEngineRevision,
@@ -14,7 +19,7 @@ function fakeGit(responses: Record<string, string>): GitRunner {
 }
 
 const CLEAN: Record<string, string> = {
-  "rev-parse HEAD": `${HEAD}\n`,
+  "log -1 --format=%H -- .": `${HEAD}\n`,
   "ls-files -- .": "a.ts\n",
   "status --porcelain --untracked-files=all -- .": "",
 };
@@ -37,7 +42,7 @@ describe("resolveEngineRevision", () => {
     ).toBe("image-abc");
   });
 
-  it("UT-ENGREV-002: a clean checkout is identified by its commit", () => {
+  it("UT-ENGREV-002: a clean checkout is identified by the last commit that changed the sources", () => {
     expect(resolve(fakeGit(CLEAN))).toBe(HEAD);
   });
 
@@ -62,6 +67,9 @@ describe("resolveEngineRevision", () => {
   it("UT-ENGREV-004: without git or tracked sources the revision is unique to this boot rather than a fixed placeholder", () => {
     expect(resolve(fakeGit({}))).toBe("unresolved+boot.boot-1");
     expect(resolve(fakeGit({ ...CLEAN, "ls-files -- .": "" }))).toBe("unresolved+boot.boot-1");
+    expect(resolve(fakeGit({ ...CLEAN, "log -1 --format=%H -- .": "" }))).toBe(
+      "unresolved+boot.boot-1",
+    );
   });
 
   it("UT-ENGREV-005: the real repository resolves to a commit, optionally marked dirty", () => {
@@ -72,5 +80,90 @@ describe("resolveEngineRevision", () => {
 
     // CIのcheckoutにも`.git`があるため、ここで`unresolved`になるのは配線の誤りである。
     expect(revision).toMatch(/^[0-9a-f]{40}(\+dirty\.[0-9a-f]{12})?$/);
+  });
+});
+
+describe("resolveEngineRevision against a real git repository", () => {
+  const roots: string[] = [];
+
+  afterEach(() => {
+    for (const root of roots.splice(0)) {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  /** `<root>/src`を戦闘実装のソース、`<root>/docs`をソース外とする使い捨てのリポジトリ。 */
+  function createRepository(): { root: string; source: string; commit: (path: string) => string } {
+    const root = mkdtempSync(join(tmpdir(), "engine-revision-"));
+    roots.push(root);
+    const source = join(root, "src");
+    mkdirSync(source);
+    mkdirSync(join(root, "docs"));
+    const git = (...args: string[]) =>
+      execFileSync("git", args, {
+        cwd: root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }).trim();
+    git("init", "-q");
+    let sequence = 0;
+    const commit = (path: string) => {
+      sequence += 1;
+      writeFileSync(join(root, path), `change ${String(sequence)}\n`);
+      git("add", "--", path);
+      git(
+        "-c",
+        "user.name=test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-q",
+        "-m",
+        `change ${String(sequence)}`,
+      );
+      return git("rev-parse", "HEAD");
+    };
+    return { root, source, commit };
+  }
+
+  function resolveIn(directory: string, bootId = "boot-real"): string {
+    return resolveEngineRevision({
+      git: createGitRunner(directory),
+      readFile: createFileReader(directory),
+      bootId,
+    });
+  }
+
+  it("UT-ENGREV-006: a commit outside the sources keeps the revision, a commit to the sources changes it", () => {
+    const { source, commit } = createRepository();
+    const sourceCommit = commit("src/engine.ts");
+
+    commit("docs/readme.md");
+    expect(resolveIn(source)).toBe(sourceCommit);
+
+    const nextSourceCommit = commit("src/engine.ts");
+    expect(nextSourceCommit).not.toBe(sourceCommit);
+    expect(resolveIn(source)).toBe(nextSourceCommit);
+  });
+
+  it("UT-ENGREV-007: uncommitted source changes mark the last source commit dirty, changes outside do not", () => {
+    const { root, source, commit } = createRepository();
+    const sourceCommit = commit("src/engine.ts");
+    commit("docs/readme.md");
+
+    writeFileSync(join(root, "docs/readme.md"), "edited\n");
+    expect(resolveIn(source)).toBe(sourceCommit);
+
+    writeFileSync(join(source, "engine.ts"), "edited\n");
+    expect(resolveIn(source)).toMatch(new RegExp(`^${sourceCommit}\\+dirty\\.[0-9a-f]{12}$`));
+  });
+
+  it("UT-ENGREV-008: outside any git repository the revision is unique to this boot", () => {
+    const directory = mkdtempSync(join(tmpdir(), "engine-revision-nogit-"));
+    roots.push(directory);
+
+    expect(resolveIn(directory, "boot-2")).toBe("unresolved+boot.boot-2");
   });
 });

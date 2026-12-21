@@ -51,7 +51,11 @@ jobs:
       API_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-api
       UI_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-ui
     steps:
+      # Full history: the engine revision is the last commit that changed
+      # apps/api/src, which a shallow clone cannot see.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # The smoke tests time SIGTERM handling with `mise exec -- node`.
       - uses: jdx/mise-action@v2
@@ -64,6 +68,20 @@ jobs:
           committed_at=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d%H%M%S HEAD)
           echo "sortable=${committed_at}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
+      # The engine revision changes only when the engine source does, so a pod
+      # restart or a UI-only release keeps running searches resumable
+      # (11_インフラストラクチャ設計.md「大量試行APIの実行境界」). The Catalog is
+      # matched separately by catalogRevision.
+      - name: Compute engine revision
+        id: engine
+        run: |
+          engine_revision=$(git log -1 --format=%H -- apps/api/src)
+          if [ -z "$engine_revision" ]; then
+            echo "::error::could not find the last commit that changed apps/api/src"
+            exit 1
+          fi
+          echo "revision=${engine_revision}" >> "$GITHUB_OUTPUT"
+
       # No org.opencontainers.image.source label: it links the package to this
       # public repository, and a package first created that way is Public.
       # Write access comes from each package's Manage Actions access instead.
@@ -71,8 +89,10 @@ jobs:
         id: build-api
         env:
           SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
+          ENGINE_REVISION: ${{ steps.engine.outputs.revision }}
         run: |
           docker build --platform linux/amd64 \
+            --build-arg "ENGINE_REVISION=${ENGINE_REVISION}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             -t "${API_IMAGE}:${SORTABLE_TAG}" -t "${API_IMAGE}:${GITHUB_SHA}" .
 
@@ -91,6 +111,8 @@ jobs:
       # or contains any .webp file.
       - name: Smoke-test API image
         id: smoke-api
+        env:
+          SMOKE_ENGINE_REVISION: ${{ steps.engine.outputs.revision }}
         run: SMOKE_IMAGE="${API_IMAGE}:${GITHUB_SHA}" bash scripts/container-smoke-test.sh
 
       - name: Smoke-test UI image
