@@ -1,0 +1,85 @@
+# Domain rules for exercise searches
+
+Rules confirmed in the Olga (`olga-onsen-memory-speed-20261221`) and Evie
+(`evie-organizer-speed-20261221`) searches, plus facts read from the catalog. When a rule here
+and the engine disagree, the engine (`inspect`) wins; fix this file.
+
+## Speed
+
+```
+speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
+              × (1 + sum of ACTION_SPEED gear % / 100))
+```
+
+- Lv is the link level (`levelLink.level` in the player data) unless the unit is
+  `linkExcluded`; rank and module do not change speed.
+- The game truncates the fraction. The engine sorts the unfloored value (an action queue shows
+  e.g. `1178.1899`). The two orders agree as long as the floored values differ, so **never build
+  a candidate whose floored speeds tie**.
+- ACTION_SPEED gear % (`GEAR_EFFECT_PERCENTAGE_POINTS` in
+  `apps/api/src/domain/battle/model/gear-customization-policy.ts`):
+
+  | Tier | D   | C    | B    | A    | S    |
+  | ---- | --- | ---- | ---- | ---- | ---- |
+  | II   | 1.5 | 2.62 | 3.37 | 4.49 | 5.4  |
+  | III  | 2   | 3.5  | 4.5  | 6    | 7.19 |
+
+## Speed order constraints
+
+- Judge **only the opening speed order**: the first `actionQueues` entry of `inspect`, which
+  already includes the opening bonuses below. The order in later cycles does not matter (units
+  that ran out of AP drop out and EX skills cut in at turn end, so later cycles break any rule).
+- Read the order **cyclically**: in 1-2-3-4-5, 5 → 1 also counts as "right before". For
+  example, "翠蘭 right before 沙耶" holds when 翠蘭 is the slowest and 沙耶 the fastest.
+- Leave the enemy out of the order.
+- The constraint cannot be written in the config: write it as a comment in the config and in
+  `notes.md`, and enforce it when building proposals.
+
+## Opening speed bonuses (memories)
+
+Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/memories`.
+`speed_plans.py --memory` reads the same files.
+
+| Memory                                                  | Target                            | Bonus | Lasts        |
+| ------------------------------------------------------- | --------------------------------- | ----- | ------------ |
+| お嬢様直伝マナー講座 `MEM_OJOSAMA_MANNERS`              | all allies                        | +80   | 1 action     |
+| 穏やかな日々 `MEM_PEACEFUL_DAYS`                        | AGGRESSIVE allies and CUTE allies | +70   | 1 action     |
+| 見知らぬ二人 `MEM_STRANGERS`                            | all allies                        | +30   | whole battle |
+| 世界は今、新たな道を描いて `MEM_NEW_PATH_FOR_THE_WORLD` | the slowest ally                  | +150  | whole battle |
+| `MEM_FUUKI_IINKAI`, `MEM_PYXIS_MA_SOEUR`                | all allies                        | +12   | whole battle |
+
+- An attribute filter matches the main or the sub attribute (R-ATR-04).
+- Uniform bonuses (all allies) never change the order. Per-attribute and slowest-ally bonuses
+  do, so recompute the opening order with them.
+- 穏やかな日々 also raises CUTE allies. The Olga search counted only 沙耶 and 翠蘭. Its 12
+  穏やかな日々 candidates still met the rule (翠蘭, without speed gears, stayed the slowest), but
+  エレーナ and 純夏 moved up, so their real opening orders were YJEMR or YEJMR rather than the
+  orders in their labels.
+- A passive skill that raises speed at battle start is not read by the script: add it with
+  `--bonus` and confirm with `inspect`.
+
+## Gears
+
+- 9 slots per unit; at most 3 gears of the same stat per unit, whatever the tier and grade.
+- Gears can come from the whole player-data inventory, including units outside the formation.
+- Keep non-speed gears unless the user allows otherwise. When a unit has a free slot, add the
+  speed gear there; when all 9 are full, ask which non-speed gear may go (Olga: 純夏 gave up
+  会心ダメージ II C, then 属性相性 II A, smallest value first).
+- A unit the user names as fixed keeps every gear; remove it from `gear.adjustableUnitIds`
+  so the lab rejects changes to it.
+- Do not set `gear.allowedStats` to `[ACTION_SPEED]`: the limit applies to the adjusted unit's
+  whole gear list, so every unit that holds attack or critical gears would be rejected.
+
+## Units without a player-data record
+
+A unit missing from the player data is evaluated at the link level, rank LR+5, and no gears
+(`search init` lists it in `warnings`). Tell the user, and note in the report how much of the
+damage the unit contributes, because a real record can change the result (Evie: 白奈 at Lv368
+with no gears, speed 1047, about 2% of the damage).
+
+## Trials
+
+- A trial number already evaluated for a candidate cannot be requested again in another round
+  (until ELAB-006). For extra trials use `"runs": N` (the lab picks unused numbers) or pick
+  unused indices, and give every compared candidate the same ones.
+- Screening and confirmation use different seeds (`battleSeed` and `confirmationSeed`).

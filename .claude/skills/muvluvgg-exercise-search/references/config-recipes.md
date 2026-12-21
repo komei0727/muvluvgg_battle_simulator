@@ -1,0 +1,123 @@
+# Config recipes
+
+Save configs as `tools/exercise-lab/configs/evaluation.<exercise>_<topic>.yaml` (gitignored).
+Paths are relative to the config. The schema is `exercise.search.schema.json` (generate it with
+`mise exec -- uv run exercise-lab schema`); the full field list is in
+`tools/exercise-lab/configs/evaluation.example.yaml` and the exercise-lab README.
+
+Fill in, for every recipe:
+
+- `enemy`: the exercise enemy (`exercise-lab units --category EXERCISE_ENEMY --base-url
+https://muvluvgg-battle-simulator.com`) and its position. Use the position the user plays; it
+  changes the result.
+- `starts`: formation IDs from `tools/data/inputs/formations/` (file name without `.yaml`). The
+  first one is the usual baseline.
+- Seeds: `<exercise>-<topic>-screening-1`, `-confirmation-1`, `-candidates-1`. Keep them unique
+  per search.
+- Budget: screening `32 × (candidates + baseline)` per round, plus the confirmation reserve
+  `96 × (finalists + starts)`. Ask the user before setting a budget above about 4000.
+- Write the constraints the config cannot express (speed order, fixed gears) as comments.
+
+## A. Fixed members: memories and speed order (Olga)
+
+```yaml
+# yaml-language-server: $schema=../../.schema/exercise.search.schema.json
+# <Exercise enemy>. Members and placement fixed; search memories and the speed order.
+# Speed order (enforced when building proposals): <rule, e.g. 翠蘭 right before 沙耶,
+# judged on the opening order, cyclic, enemy excluded>.
+enemy:
+  unitDefinitionId: UNIT_OLGA_ONSEN_TEX
+  position: { column: 1, row: FRONT }
+starts:
+  - saya-carry-manners
+inputs:
+  formationsDir: ../../data/inputs/formations
+  playerData: ../../data/inputs/player-data/player-data.json
+moves:
+  replaceUnits: false
+  moveUnits: false
+  replaceMemories: true
+  reorderMemories: false
+space:
+  memoryPool:
+    # The start's six memories, then the candidates, each with a one-line reason.
+    - MEM_DONT_SCORCH_ME
+    - MEM_KOI # 中央列後衛の物理与ダメージ+10.5%
+  minMemories: 6
+  maxMemories: 6
+gear:
+  mode: ADJUSTABLE
+  adjustableUnitIds: # leave out the units whose gears are fixed
+    - UNIT_ELENA_MOODMAKER
+    - UNIT_MERU_BESIDE
+objective:
+  metric: EXPECTED_DAILY_BEST
+  bestOf: 5
+trials:
+  screeningRuns: 32
+  finalists: 3
+  confirmationRuns: 96
+  confirmationSeed: olga-onsen-confirmation-1
+execution:
+  candidateSeed: olga-onsen-candidates-1
+  battleSeed: olga-onsen-screening-1
+  budget: { maxSubmittedRuns: 4000 }
+  api: { baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }
+output:
+  searchesDir: ../../data/searches
+```
+
+## B. Compare existing formations, gears adjustable (Evie)
+
+Same as A, with several `starts` and every move off:
+
+```yaml
+starts:
+  - saya-evie-carry # baseline
+  - evie-carry
+moves:
+  replaceUnits: false
+  moveUnits: false
+  replaceMemories: false
+  reorderMemories: false
+gear:
+  mode: ADJUSTABLE
+  adjustableUnitIds: [UNIT_SHIRANA_SORA, UNIT_FEE_ACTOR, UNIT_EVIE_KYONSHI]
+execution:
+  budget: { maxSubmittedRuns: 1000 }
+```
+
+Use `gear.mode: FIXED` when only the formations are compared.
+
+## C. Units and placement
+
+Same as A, with the unit moves on and a unit pool that includes every start's units:
+
+```yaml
+moves:
+  replaceUnits: true
+  moveUnits: true
+  replaceMemories: false
+  reorderMemories: false
+space:
+  unitPool:
+    - UNIT_SAYA_BUNNY
+    - UNIT_JUNKA_CHILDHOOD
+    - UNIT_EVIE_ECO # candidate, with a one-line reason
+  minUnits: 5
+  maxUnits: 5
+gear:
+  mode: FIXED
+```
+
+A replacement unit brings its own player-data record (or the no-record defaults; see
+domain-rules.md).
+
+## Checks before `search init`
+
+```bash
+mise exec -- pnpm exec prettier --check --ignore-path /dev/null tools/exercise-lab/configs/<file>.yaml
+```
+
+Run it from the repository root. Without `--ignore-path /dev/null` Prettier skips the gitignored
+config and reports success.
