@@ -117,9 +117,13 @@ mise exec -- uv run exercise-lab search round "$search_dir" work/<round-id>.json
 
 Save each instruction as `work/<round-id>.json` in the search directory. Run the command in the
 background and wait for it to finish; do not poll. Exit code `2` means it stopped unfinished:
-check `search status "$search_dir"` and continue with `search resume`. Trial numbers already
-evaluated for a candidate cannot be requested again in another round (until ELAB-006); use
-`"runs"` or fresh indices for extra trials.
+check `search status "$search_dir"` and continue with `search resume`. `"runs": N` means
+trials 0 to N−1 for every candidate in the round: already-evaluated trials are reused and only
+the missing ones are sent, so put the baseline and all new candidates in one round with the
+same `runs` (e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the new
+ones). Check the cost first with `search round --dry-run` (`execution.plannedRuns`). After a
+real round, `execution.sentRuns` is what was actually sent (retries included). A round whose
+candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`.
 
 ## 7. Judge
 

@@ -79,7 +79,8 @@ with no gears, speed 1047, about 2% of the damage).
 
 ## Trials
 
-- A trial number already evaluated for a candidate cannot be requested again in another round
-  (until ELAB-006). For extra trials use `"runs": N` (the lab picks unused numbers) or pick
-  unused indices, and give every compared candidate the same ones.
+- `"runs": N` aligns every candidate of the round on trials 0 to N−1 of the phase seed.
+  Already-evaluated trials are reused (not sent, not counted against the budget), and trials
+  left incomplete by a closed round are sent again. For extra trials raise N for all compared
+  candidates together, e.g. 32 → 64.
 - Screening and confirmation use different seeds (`battleSeed` and `confirmationSeed`).

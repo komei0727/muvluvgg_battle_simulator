@@ -18,7 +18,12 @@
 - `STEP_LIMIT_REACHED`: この実行の `max_steps` に達した
 - `INTERRUPTED`: `should_stop()` が真を返した（外部からの中断）
 - `EVALUATION_STOPPED`: 評価が完了せずに止まった。ラウンドは開いたまま残り、再開で続きを実行する
-- `INVALID_REQUEST`: 未登録の候補・使用済みの試行番号などを要求した（送信しない）
+- `INVALID_REQUEST`: 未登録の候補・不正な試行番号などを要求した（送信しない）
+- `ALREADY_COMPLETE`: 要求した試行がすべて完了済みで、送るものが無い（ラウンドを作らない）
+- `DRY_RUN`: `dry_run=True` で、割り当てまで確かめて止めた（送信も保存もしない）
+
+番号で要求した試行（`run_indices`）のうち、その候補・seedで完了済みのものは再利用して送らず、
+足りない番号（閉じたラウンドで完了しなかった番号を含む）だけを送る。
 
 どこで止まっても、確定済みのステップ・閉じたラウンドと手法の状態はDBに残る。再開は同じ関数を
 もう一度呼ぶだけでよく、開いたラウンドがあれば先にその評価を続ける。閉じたラウンドの観測は
@@ -79,6 +84,17 @@ class SearchStopReason(StrEnum):
     INTERRUPTED = "INTERRUPTED"
     EVALUATION_STOPPED = "EVALUATION_STOPPED"
     INVALID_REQUEST = "INVALID_REQUEST"
+    ALREADY_COMPLETE = "ALREADY_COMPLETE"
+    DRY_RUN = "DRY_RUN"
+
+
+@dataclass(frozen=True)
+class RunAssignment:
+    """要求1つの割り当て。`reused` は完了済みで送らない番号、`sent` は送る番号。"""
+
+    candidate_id: str
+    reused: tuple[int, ...]
+    sent: tuple[int, ...]
 
 
 @dataclass(frozen=True)
@@ -91,6 +107,8 @@ class SearchReport:
     budget: BudgetView
     # `EVALUATION_STOPPED` / `BUDGET_EXHAUSTED` で評価が止まったときの段階2の停止理由。
     evaluation_stop_reason: str | None = None
+    # 最後に割り当てた要求ごとの再利用・送信（割り当てまで進まなければ空）。
+    assignments: tuple[RunAssignment, ...] = ()
 
 
 def round_evaluation_id(round_number: int) -> str:
@@ -110,12 +128,16 @@ def run_search(
     submission: tuple[str, str] | None = None,
     max_runs_per_request: int | None = None,
     max_requests: int | None = None,
+    dry_run: bool = False,
 ) -> SearchReport:
     """探索を実行・再開する。
 
     `close_open_round=True` は、前回止まったラウンドの評価を続けずに、その時点の部分結果
     （完了分の観測と未完了の番号）で閉じて手法へ返す。評価が続けられない（入力不正・予算切れ等）
-    ラウンドを先へ進めるときに使う。未完了の番号は結果にならず、同じ候補では再利用しない。
+    ラウンドを先へ進めるときに使う。未完了の番号は結果にならず、後の要求で送り直せる。
+
+    `dry_run=True` は1ステップ分の提案・割り当て・予算の確認までを行い、送信も保存もしない。
+    開いたラウンドがあれば評価を続けずに止める。
     """
     with store.exclusive_run():
         return _SearchRun(
@@ -125,6 +147,7 @@ def run_search(
             should_stop=should_stop,
             close_open_round=close_open_round,
             submission=submission,
+            dry_run=dry_run,
         )
 
 
@@ -136,6 +159,12 @@ class _CandidateState:
     observations: list[Observation] = field(default_factory=list)
     incomplete: dict[str, list[int]] = field(default_factory=dict)
     estimate: dict[str, Any] | None = None
+
+    def add_incomplete(self, seed: str, indices: tuple[int, ...] | list[int]) -> None:
+        """未完了の番号を足し、後のラウンドで送り直して完了した番号は外す。"""
+        done = {o.run_index for o in self.observations if o.seed == seed}
+        merged = dict.fromkeys([*self.incomplete.get(seed, ()), *indices])
+        self.incomplete[seed] = [i for i in merged if i not in done]
 
 
 class _SearchRun:
@@ -248,9 +277,7 @@ class _SearchRun:
                     )
                     for index in completed
                 )
-                state.incomplete.setdefault(seeds[stored_round.round_number], []).extend(
-                    request.incomplete or ()
-                )
+                state.add_incomplete(seeds[stored_round.round_number], request.incomplete or ())
         for _round, estimated_id, estimate in self.store.estimates():
             self.candidates[estimated_id].estimate = estimate
 
@@ -285,16 +312,25 @@ class _SearchRun:
         should_stop: Callable[[], bool] | None,
         close_open_round: bool,
         submission: tuple[str, str] | None,
+        dry_run: bool = False,
     ) -> SearchReport:
-        session = self.store.start_session()
+        session = None if dry_run else self.store.start_session()
         steps = 0
         closed = 0
+        assignments: tuple[RunAssignment, ...] = ()
 
         def stop(
             reason: SearchStopReason, detail: str | None = None, evaluation: str | None = None
         ) -> SearchReport:
-            self.store.finish_session(session, reason.value, detail)
-            return SearchReport(reason, detail, steps, closed, self._budget(), evaluation)
+            if session is not None:
+                self.store.finish_session(session, reason.value, detail)
+            return SearchReport(
+                reason, detail, steps, closed, self._budget(), evaluation, assignments
+            )
+
+        def commit(recorded: list[tuple[str, Candidate, Origin, tuple[str, ...]]]) -> None:
+            if not dry_run:
+                self.store.commit_step(self.step, recorded, self._states())
 
         open_round = next((r for r in self.rounds if r.status == "OPEN"), None)
         if submission is not None:
@@ -313,8 +349,13 @@ class _SearchRun:
             elif open_round is not None:
                 return stop(
                     SearchStopReason.INVALID_REQUEST,
-                    f"{open_round.evaluation_id}: 先に resume する",
+                    f"{open_round.evaluation_id}: 進行中のラウンドがある。先に resume する",
                 )
+        if open_round is not None and dry_run:
+            return stop(
+                SearchStopReason.INVALID_REQUEST,
+                f"{open_round.evaluation_id}: 進行中のラウンドがある。先に resume する",
+            )
         if open_round is not None:
             # 停止要求があれば、開いたラウンドの評価を続けない（送信・予算消費を進めない）。
             if should_stop is not None and should_stop():
@@ -344,12 +385,9 @@ class _SearchRun:
                 return stop(
                     SearchStopReason.STEP_LIMIT_REACHED, f"この実行のステップ数上限 {max_steps}"
                 )
+            # 予算は送る試行を確定してから判定する。使い切っていても、完了済みの再利用だけで
+            # 済む要求（送るものが無い要求）は処理できる。
             budget = self._budget()
-            if budget.remaining == 0:
-                return stop(
-                    SearchStopReason.BUDGET_EXHAUSTED,
-                    f"探索全体の送信予算 {budget.total} 試行を使い切った",
-                )
 
             self.step += 1
             steps += 1
@@ -358,12 +396,12 @@ class _SearchRun:
             allocation = self.method.allocator.allocate(self._view(), self.rngs["allocator"])
 
             if allocation.finish:
-                self.store.commit_step(self.step, recorded, self._states())
+                commit(recorded)
                 if allocation.requests:
                     return stop(SearchStopReason.INVALID_REQUEST, "終了と同時に試行を要求している")
                 return stop(SearchStopReason.METHOD_FINISHED, allocation.detail)
             if not allocation.requests:
-                self.store.commit_step(self.step, recorded, self._states())
+                commit(recorded)
                 return stop(
                     SearchStopReason.METHOD_IDLE,
                     allocation.detail or "試行の要求も終了も返さなかった",
@@ -374,24 +412,37 @@ class _SearchRun:
                 else self.problem.execution.battle_seed
             )
             if not seed.strip() or allocation.reserve_runs < 0:
-                self.store.commit_step(self.step, recorded, self._states())
+                commit(recorded)
                 return stop(SearchStopReason.INVALID_REQUEST, "seed または予約試行数が不正")
+            requests, assignments, problems = self._assign(allocation, seed)
+            if problems:
+                commit(recorded)
+                return stop(SearchStopReason.INVALID_REQUEST, "; ".join(problems))
             available = max(0, budget.remaining - allocation.reserve_runs)
-            wanted = sum(
-                request.runs or len(request.run_indices or ()) for request in allocation.requests
-            )
+            # 再利用する試行は送らないので予算に数えない。
+            wanted = sum(len(request.run_indices) for request in requests)
             if wanted > available:
-                self.store.commit_step(self.step, recorded, self._states())
+                commit(recorded)
                 scope = "一次探索の" if allocation.reserve_runs else "探索全体の"
+                detail = (
+                    f"探索全体の送信予算 {budget.total} 試行を使い切った"
+                    if budget.remaining == 0
+                    else f"{scope}残り予算 {available} を超える"
+                )
                 return stop(
                     SearchStopReason.BUDGET_EXHAUSTED,
-                    f"要求した {wanted} 試行が{scope}残り予算 {available} を超える"
-                    "（送信していない）",
+                    f"送る {wanted} 試行が{detail}（送信していない）"
+                    if budget.remaining
+                    else f"{detail}（送る {wanted} 試行を送信していない）",
                 )
-            requests, problems = self._assign(allocation, seed)
-            if problems:
-                self.store.commit_step(self.step, recorded, self._states())
-                return stop(SearchStopReason.INVALID_REQUEST, "; ".join(problems))
+            if dry_run:
+                return stop(SearchStopReason.DRY_RUN, f"送る試行は {wanted}（送信していない）")
+            if not requests:
+                commit(recorded)
+                return stop(
+                    SearchStopReason.ALREADY_COMPLETE,
+                    "要求した試行はすべて完了済み（送信していない）",
+                )
             round_number = max((r.round_number for r in self.rounds), default=0) + 1
             evaluation_id = round_evaluation_id(round_number)
             self._create_round_evaluation(evaluation_id, requests, available, seed)
@@ -508,7 +559,7 @@ class _SearchRun:
             incomplete = tuple(i for i in request.run_indices if i not in set(completed))
             state = self.candidates[request.candidate_id]
             state.observations.extend(observations)
-            state.incomplete.setdefault(seed, []).extend(incomplete)
+            state.add_incomplete(seed, incomplete)
             outcomes.append(
                 RequestOutcome(
                     request_number=request.request_number,
@@ -621,10 +672,24 @@ class _SearchRun:
             state.origins.append(proposal.origin)
         return recorded
 
-    def _assign(self, allocation: Allocation, seed: str) -> tuple[list[NewRequest], list[str]]:
+    def _assign(
+        self, allocation: Allocation, seed: str
+    ) -> tuple[list[NewRequest], tuple[RunAssignment, ...], list[str]]:
+        """要求に番号を割り当て、送る要求と、要求ごとの再利用・送信を返す。
+
+        `runs` はその候補でまだ要求していない番号から割り当てる。`run_indices` はその候補・
+        seedで完了済みの番号を再利用し、残りを送る（閉じたラウンドの未完了の番号は送り直す）。
+        送る番号が1つも無い要求はラウンドに載せない。
+        """
         problems: list[str] = []
         requests: list[NewRequest] = []
+        assignments: list[RunAssignment] = []
         used = {cid: set(state.requested.get(seed, ())) for cid, state in self.candidates.items()}
+        completed = {
+            cid: {o.run_index for o in state.observations if o.seed == seed}
+            for cid, state in self.candidates.items()
+        }
+        planned: dict[str, set[int]] = {cid: set() for cid in self.candidates}
         for number, request in enumerate(allocation.requests, start=1):
             where = f"requests[{number - 1}]"
             cid = request.candidate_id
@@ -638,28 +703,45 @@ class _SearchRun:
                 if isinstance(request.runs, bool) or request.runs < 1:
                     problems.append(f"{where}: runs は1以上")
                     continue
-                indices = unused_run_indices(used[cid], request.runs)
+                indices = unused_run_indices(used[cid] | planned[cid], request.runs)
+                reused: tuple[int, ...] = ()
             else:
-                indices = tuple(request.run_indices or ())
+                wanted = tuple(request.run_indices or ())
                 bad = [
                     i
-                    for i in indices
+                    for i in wanted
                     if isinstance(i, bool) or not isinstance(i, int) or not 0 <= i <= MAX_RUN_INDEX
                 ]
-                if not indices or bad:
+                if not wanted or bad:
                     problems.append(f"{where}: 試行番号が無い・範囲外 {bad}")
                     continue
-                if len(set(indices)) != len(indices):
+                if len(set(wanted)) != len(wanted):
                     problems.append(f"{where}: 試行番号が重複している")
                     continue
-            reused = sorted(set(indices) & used[cid])
-            if reused:
-                problems.append(f"{where}: {cid} で要求済みの試行番号 {reused} を使っている")
+                reused = tuple(sorted(set(wanted) & completed[cid]))
+                indices = tuple(i for i in wanted if i not in completed[cid])
+            twice = sorted(set(indices) & planned[cid])
+            if twice:
+                problems.append(
+                    f"{where}: {cid} の試行番号 {twice} をこのラウンドで二重に要求している"
+                )
+                continue
+            # 要求済みで完了も未完了も記録されていない番号は、開いたラウンドで評価中のもの。
+            failed = set(self.candidates[cid].incomplete.get(seed, ()))
+            running = sorted(set(indices) & (used[cid] - completed[cid] - failed))
+            if running:
+                problems.append(
+                    f"{where}: {cid} の試行番号 {running} は進行中のラウンドにある。"
+                    "先に resume する"
+                )
                 continue
             if indices and max(indices) > MAX_RUN_INDEX:
                 problems.append(f"{where}: 試行番号が上限 {MAX_RUN_INDEX} を超える")
                 continue
-            used[cid].update(indices)
+            planned[cid].update(indices)
+            assignments.append(RunAssignment(cid, reused, tuple(sorted(indices))))
+            if not indices:
+                continue
             requests.append(
                 NewRequest(
                     request_number=number,
@@ -669,7 +751,7 @@ class _SearchRun:
                     run_indices=indices,
                 )
             )
-        return requests, problems
+        return requests, tuple(assignments), problems
 
     # -- 写し・状態 ----------------------------------------------------------------
 

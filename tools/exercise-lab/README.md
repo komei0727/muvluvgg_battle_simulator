@@ -179,9 +179,18 @@ JSON
 | `setGears`      | `index`、`gears`（そのユニットのギア全体）                            |
 | `replaceGear`   | `index`、`gearIndex`、`gear`。末尾の次の枠で追加し、`null` で取り外す |
 
-`runIndices` の代わりに `runs` を渡すと、候補・seed ごとに未要求の番号を小さい順から割り当てる。
-両方を省略すると `trials.screeningRuns` または `trials.confirmationRuns` を使う。比較に必要な番号をそろえるには
-`search status "$search_dir" --trials` で基準の完了番号を確認し、未評価の候補へ同じ `runIndices` を渡す。
+`runIndices` の代わりに `"runs": N` を渡すと、そのフェーズの seed の試行0〜N−1をどの候補にもそろえる。
+両方を省略すると `trials.screeningRuns` または `trials.confirmationRuns` を同じ意味で使う。
+候補ごとに、指示した番号のうち評価済みのものは再利用して送らず、足りない番号だけを送る
+（`runIndices` で評価済みの番号を含めても止めない。閉じたラウンドで完了しなかった番号は送り直す）。
+そのため、試行数の違う候補もまとめて1ラウンドに入れれば、同じ番号の集合で対応のある比較ができる。
+例: 基準が試行0–31を評価済みなら、基準と新しい候補を `"runs": 32` で指示すると、新しい候補の32試行だけを送る。
+再利用した試行は送信予算に数えず、予算は送る試行だけで判定する（予算を使い切っていても、再利用だけで済む指示は通る）。
+すべての候補がそろっていれば送信せずに `ALREADY_COMPLETE` で終わる（終了コード `0`）。
+結果の `execution.candidates` に、候補ごとの再利用数（`reusedRuns`）、送信予定数（`plannedRuns`）、
+実際に送った試行数（`sentRuns`。再送を含み、送信予算と同じ数え方）、完了数（`completedRuns`）が載る。
+`--max-requests` や予算で途中で止まると、`sentRuns` は `plannedRuns` より少なくなる。合計は `execution.plannedRuns` と `execution.sentRuns`。
+`search round --dry-run` は再利用と送信予定（`plannedRuns`・`plannedRunIndices`）だけを返し、送信も保存もしない（`stopReason: DRY_RUN`）。
 確認試行は `phase: confirmation` を使い、選んだ候補と基準を確認 seed でそろえる。
 
 探索の送信予算には部分応答・再送も含む。一次探索では、確認用に
@@ -192,7 +201,8 @@ JSON
 `search resume "$search_dir" --max-runs-per-request 20` で送信サイズをさらに絞れる。
 部分応答を受けた後は自動でサイズを絞り、再開時もその上限を引き継ぐ。`--max-requests` はそのコマンド内の送信回数を制限する。
 送信予算切れ等で続けられないときは `search resume --close-partial` で完了分を確定できる。
-そのラウンドが要求済みの番号は引き続き使用済みとして扱う。
+そのラウンドで完了しなかった番号は、次のラウンドで同じ番号を指示すれば送り直す。
+開いているラウンドがあるうちは新しいラウンドを作らず（`INVALID_REQUEST`）、先に `search resume` で続ける。
 
 ### 変更案を候補にする（`search propose`）とラベル
 
