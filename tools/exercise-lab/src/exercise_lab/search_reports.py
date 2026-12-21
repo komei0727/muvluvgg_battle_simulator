@@ -200,6 +200,17 @@ def formation_changes(problem: SearchProblem, baseline: Candidate, candidate: Ca
 def compare_candidates(
     store: SqliteSearchStore, baseline: str, candidates: Sequence[str], phase: Phase
 ) -> dict:
+    return compare_report(store, baseline, candidates, phase)[0]
+
+
+def compare_report(
+    store: SqliteSearchStore, baseline: str, candidates: Sequence[str], phase: Phase
+) -> tuple[dict, dict]:
+    """比較の集計（JSON）と、基準の全試行での期待値・1戦平均（表の基準の行に使う）。
+
+    基準の値は JSON に載せない。JSON の差・区間は対応のある試行だけから求めており、
+    基準単独の値と混ぜて読まれないようにするため。
+    """
     registered = saved_candidates(store)
     selected = list(dict.fromkeys(candidates or [cid for cid in registered if cid != baseline]))
     for cid in [baseline, *selected]:
@@ -252,6 +263,14 @@ def compare_candidates(
             row["candidateId"],
         )
     )
+    reference_scores = [trial.score for trial in reference.values()]
+    baseline_summary = {
+        "runs": len(reference_scores),
+        "expectedBest": expected_best(reference_scores, best_of=objective.best_of)
+        if len(reference_scores) >= objective.best_of
+        else None,
+        "meanScore": mean(reference_scores) if reference_scores else None,
+    }
     return {
         "baselineId": baseline,
         "baselineRuns": len(reference),
@@ -261,4 +280,4 @@ def compare_candidates(
         "rankedBy": metric,
         "bootstrapSamples": BOOTSTRAP_SAMPLES,
         "comparisons": results,
-    }
+    }, baseline_summary
