@@ -185,9 +185,12 @@ JSON
 （`runIndices` で評価済みの番号を含めても止めない。閉じたラウンドで完了しなかった番号は送り直す）。
 そのため、試行数の違う候補もまとめて1ラウンドに入れれば、同じ番号の集合で対応のある比較ができる。
 例: 基準が試行0–31を評価済みなら、基準と新しい候補を `"runs": 32` で指示すると、新しい候補の32試行だけを送る。
-再利用した試行は送信予算に数えない。すべての候補がそろっていれば送信せずに `ALREADY_COMPLETE` で終わる（終了コード `0`）。
-結果の `execution.candidates` に、候補ごとの再利用数（`reusedRuns`）と送信数（`sentRuns`）が載る。
-`search round --dry-run` は同じ内容を返して送信も保存もしない（`stopReason: DRY_RUN`、送る合計は `execution.sentRuns`）。
+再利用した試行は送信予算に数えず、予算は送る試行だけで判定する（予算を使い切っていても、再利用だけで済む指示は通る）。
+すべての候補がそろっていれば送信せずに `ALREADY_COMPLETE` で終わる（終了コード `0`）。
+結果の `execution.candidates` に、候補ごとの再利用数（`reusedRuns`）、送信予定数（`plannedRuns`）、
+実際に送った試行数（`sentRuns`。再送を含み、送信予算と同じ数え方）、完了数（`completedRuns`）が載る。
+`--max-requests` や予算で途中で止まると、`sentRuns` は `plannedRuns` より少なくなる。合計は `execution.plannedRuns` と `execution.sentRuns`。
+`search round --dry-run` は再利用と送信予定（`plannedRuns`・`plannedRunIndices`）だけを返し、送信も保存もしない（`stopReason: DRY_RUN`）。
 確認試行は `phase: confirmation` を使い、選んだ候補と基準を確認 seed でそろえる。
 
 探索の送信予算には部分応答・再送も含む。一次探索では、確認用に

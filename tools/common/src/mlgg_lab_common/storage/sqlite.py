@@ -572,6 +572,14 @@ class SqliteEvaluationRepository:
             )
         ]
 
+    def submitted_runs_by_case(self) -> dict[str, int]:
+        return dict(
+            self._db.execute(
+                "SELECT t.case_id, COUNT(*) FROM attempt_trials a"
+                " JOIN trials t USING (trial_id) GROUP BY t.case_id"
+            ).fetchall()
+        )
+
     def attempt_trials(self, attempt_id: int) -> dict[tuple[str, int], str]:
         return {
             (case_id, run_index): outcome

@@ -718,3 +718,29 @@ def test_v1_search_with_closed_round_can_be_migrated_and_continued(tmp_path):
         assert report.stop_reason == SearchStopReason.METHOD_FINISHED
         assert migrated.rounds()[1].seed == "battle-1"
         assert migrated.requests()[-1].run_indices == (3, 4)
+
+
+def test_a_request_that_only_reuses_finished_runs_succeeds_with_no_budget_left(tmp_path):
+    # 予算を使い切っていても、送るものが無い要求は止めずに処理する（dry-run も内訳を返す）。
+    method = scripted_method(
+        [],
+        [
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1)),)),
+            # dry-run は手法の状態を保存しないので、次の実行も同じ要求から始まる。
+            Allocation(requests=(TrialRequest(S, run_indices=(1, 0)),)),
+            Allocation(requests=(TrialRequest(S, run_indices=(0, 1, 2)),)),
+        ],
+    )
+    _, store, method = make_search(tmp_path, method, budget=2)
+    server = FakeEvaluationServer()
+    with store:
+        run(store, method, server, max_steps=1)
+        planned = run(store, method, server, max_steps=1, dry_run=True)
+        assert planned.stop_reason is SearchStopReason.DRY_RUN
+        assert [(a.reused, a.sent) for a in planned.assignments] == [((0, 1), ())]
+        done = run(store, method, server, max_steps=1)
+        assert done.stop_reason is SearchStopReason.ALREADY_COMPLETE
+        exceeded = run(store, method, server, max_steps=1)
+        assert exceeded.stop_reason is SearchStopReason.BUDGET_EXHAUSTED
+        assert "送る 1 試行" in exceeded.detail
+    assert len(server.requests) == 1

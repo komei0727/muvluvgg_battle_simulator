@@ -371,18 +371,23 @@ def test_runs_align_every_candidate_to_the_same_run_indices_and_reuse_finished_o
         {
             "candidateId": starts["team"],
             "reusedRuns": 2,
-            "sentRuns": 2,
             "reusedRunIndices": [0, 1],
-            "sentRunIndices": [2, 3],
+            "plannedRuns": 2,
+            "plannedRunIndices": [2, 3],
+            "sentRuns": 2,
+            "completedRuns": 2,
         },
         {
             "candidateId": entry["candidateId"],
             "reusedRuns": 0,
-            "sentRuns": 4,
             "reusedRunIndices": [],
-            "sentRunIndices": [0, 1, 2, 3],
+            "plannedRuns": 4,
+            "plannedRunIndices": [0, 1, 2, 3],
+            "sentRuns": 4,
+            "completedRuns": 4,
         },
     ]
+    assert (done["execution"]["plannedRuns"], done["execution"]["sentRuns"]) == (6, 6)
     # 再利用した2試行は予算に数えない。
     assert done["budget"]["submitted"] == 2 + 6
     report = invoke("compare", directory, "--baseline", "team", "--json")
@@ -420,6 +425,7 @@ def test_a_round_whose_runs_are_all_finished_sends_nothing_and_succeeds(tmp_path
     )
 
     assert done["execution"]["stopReason"] == "ALREADY_COMPLETE"
+    assert done["execution"]["candidates"][0]["plannedRuns"] == 0
     assert done["execution"]["candidates"][0]["sentRuns"] == 0
     assert len(server.requests) == 1
     assert len(done["rounds"]) == 1
@@ -437,14 +443,15 @@ def test_a_round_dry_run_shows_reused_and_sent_runs_without_sending(tmp_path):
 
     assert plan["dryRun"] is True
     assert plan["execution"]["stopReason"] == "DRY_RUN"
-    assert plan["execution"]["sentRuns"] == 1
+    assert plan["execution"]["plannedRuns"] == 1
+    assert "sentRuns" not in plan["execution"]
     assert plan["execution"]["candidates"] == [
         {
             "candidateId": starts["team"],
             "reusedRuns": 2,
-            "sentRuns": 1,
             "reusedRunIndices": [0, 1],
-            "sentRunIndices": [2],
+            "plannedRuns": 1,
+            "plannedRunIndices": [2],
         }
     ]
     assert len(server.requests) == 1
@@ -485,3 +492,57 @@ def test_a_new_round_overlapping_an_open_round_stops_and_points_to_resume(tmp_pa
         assert stopped["execution"]["stopReason"] == "INVALID_REQUEST"
         assert "resume" in stopped["execution"]["detail"]
     assert len(server.requests) == requests
+
+
+@respx.mock
+def test_sent_runs_report_what_was_actually_sent_not_what_was_planned(tmp_path):
+    directory, starts = init_search(tmp_path)
+    [entry] = invoke("search", "propose", directory, "-", payload=NEW_A)["proposals"]
+    server = FakeEvaluationServer(complete_limit=1)
+    serve(server)
+    command = {"id": "pilot", "candidateIds": ["team", "新A"], "runs": 3}
+
+    # 送信1回（各要求の最大2試行）で止まる → 予定は6試行、実際に送ったのは最初の要求分だけ。
+    paused = invoke(
+        "search",
+        "round",
+        directory,
+        "-",
+        "--max-requests",
+        1,
+        "--max-runs-per-request",
+        2,
+        payload=command,
+        code=2,
+    )
+
+    rows = {row["candidateId"]: row for row in paused["execution"]["candidates"]}
+    assert rows[starts["team"]]["plannedRuns"] == 3
+    sent = sum(len(case["runIndices"]) for request in server.requests for case in request["cases"])
+    assert sent == 2
+    assert sum(row["sentRuns"] for row in rows.values()) == paused["execution"]["sentRuns"] == 2
+    assert rows[entry["candidateId"]]["sentRuns"] == 0
+    assert sum(row["completedRuns"] for row in rows.values()) == 1
+    assert paused["execution"]["plannedRuns"] == 6
+
+
+@respx.mock
+def test_sent_runs_are_zero_when_the_budget_stops_the_round_before_sending(tmp_path):
+    directory, _starts = init_search(tmp_path)
+    server = FakeEvaluationServer()
+    serve(server)
+
+    stopped = invoke(
+        "search",
+        "round",
+        directory,
+        "-",
+        payload={"id": "huge", "candidateIds": ["team"], "runs": 100},
+        code=1,
+    )
+
+    assert stopped["execution"]["stopReason"] == "BUDGET_EXHAUSTED"
+    [row] = stopped["execution"]["candidates"]
+    assert (row["plannedRuns"], row["sentRuns"]) == (100, 0)
+    assert stopped["execution"]["sentRuns"] == 0
+    assert server.requests == []

@@ -34,7 +34,7 @@ from mlgg_lab_common.search.candidate import dump_candidate, effective_gears
 from mlgg_lab_common.search.method import IncompatibleMethodError
 from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblemError
-from mlgg_lab_common.search.runner import SearchStopReason, run_search
+from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_search
 from mlgg_lab_common.storage.layout import open_evaluation
 
 from .search_config import load_exercise_search_config, plan_exercise_search
@@ -365,17 +365,9 @@ def _execute(
             "roundsClosed": report.rounds_closed,
         }
         if report.assignments:
-            payload["execution"]["candidates"] = [
-                {
-                    "candidateId": item.candidate_id,
-                    "reusedRuns": len(item.reused),
-                    "sentRuns": len(item.sent),
-                    "reusedRunIndices": list(item.reused),
-                    "sentRunIndices": list(item.sent),
-                }
-                for item in report.assignments
-            ]
-            payload["execution"]["sentRuns"] = sum(len(i.sent) for i in report.assignments)
+            payload["execution"].update(
+                _assignment_payload(store, report.assignments, None if dry_run else command)
+            )
         if dry_run:
             payload = {"dryRun": True, **payload}
         if command is not None:
@@ -393,6 +385,51 @@ def _execute(
             SearchStopReason.DRY_RUN,
         ):
             raise typer.Exit(2 if payload["openRound"] is not None else 1)
+
+
+def _assignment_payload(
+    store: SqliteSearchStore,
+    assignments: tuple[RunAssignment, ...],
+    command: RoundInput | None,
+) -> dict:
+    """候補ごとの再利用・送信予定と、（実行したなら）実際に送った・完了した試行数。
+
+    送信予定（`planned*`）は割り当て時の番号で、送信の上限や予算で止まれば送らない分を含む。
+    実績（`sentRuns`）は評価実行の送信履歴から数え、再送も含む（送信予算と同じ数え方）。
+    dry-run では実績を返さない。
+    """
+    rows = [
+        {
+            "candidateId": item.candidate_id,
+            "reusedRuns": len(item.reused),
+            "reusedRunIndices": list(item.reused),
+            "plannedRuns": len(item.sent),
+            "plannedRunIndices": list(item.sent),
+        }
+        for item in assignments
+    ]
+    payload: dict = {"candidates": rows, "plannedRuns": sum(len(i.sent) for i in assignments)}
+    if command is None:
+        return payload
+    sent: dict[str, int] = defaultdict(int)
+    completed: dict[str, int] = defaultdict(int)
+    round_ = next((r for r in store.rounds() if r.submission_id == command.id), None)
+    if round_ is not None:
+        cases = {
+            request.case_id: request.candidate_id
+            for request in store.requests()
+            if request.round_number == round_.round_number
+        }
+        with open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo:
+            for case_id, count in repo.submitted_runs_by_case().items():
+                sent[cases[case_id]] += count
+            for result in repo.results():
+                completed[cases[result.case_id]] += 1
+    for row in rows:
+        row["sentRuns"] = sent[row["candidateId"]]
+        row["completedRuns"] = completed[row["candidateId"]]
+    payload["sentRuns"] = sum(sent.values())
+    return payload
 
 
 def _resolve_round(store: SqliteSearchStore, command: RoundInput) -> RoundInput:

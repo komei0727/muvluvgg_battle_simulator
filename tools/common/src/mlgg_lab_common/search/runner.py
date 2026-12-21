@@ -385,12 +385,9 @@ class _SearchRun:
                 return stop(
                     SearchStopReason.STEP_LIMIT_REACHED, f"この実行のステップ数上限 {max_steps}"
                 )
+            # 予算は送る試行を確定してから判定する。使い切っていても、完了済みの再利用だけで
+            # 済む要求（送るものが無い要求）は処理できる。
             budget = self._budget()
-            if budget.remaining == 0:
-                return stop(
-                    SearchStopReason.BUDGET_EXHAUSTED,
-                    f"探索全体の送信予算 {budget.total} 試行を使い切った",
-                )
 
             self.step += 1
             steps += 1
@@ -427,9 +424,16 @@ class _SearchRun:
             if wanted > available:
                 commit(recorded)
                 scope = "一次探索の" if allocation.reserve_runs else "探索全体の"
+                detail = (
+                    f"探索全体の送信予算 {budget.total} 試行を使い切った"
+                    if budget.remaining == 0
+                    else f"{scope}残り予算 {available} を超える"
+                )
                 return stop(
                     SearchStopReason.BUDGET_EXHAUSTED,
-                    f"送る {wanted} 試行が{scope}残り予算 {available} を超える（送信していない）",
+                    f"送る {wanted} 試行が{detail}（送信していない）"
+                    if budget.remaining
+                    else f"{detail}（送る {wanted} 試行を送信していない）",
                 )
             if dry_run:
                 return stop(SearchStopReason.DRY_RUN, f"送る試行は {wanted}（送信していない）")
