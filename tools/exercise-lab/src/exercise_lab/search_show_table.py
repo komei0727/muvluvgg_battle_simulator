@@ -38,11 +38,14 @@ def _optional(value: Any) -> str:
     return "既定" if value is None else str(value)
 
 
+_ENVIRONMENT_SOURCES = {"SEARCH_RECORD": "探索の記録", "CURRENT_SERVER": "今のサーバー"}
+
+
 def print_show_tables(result: dict[str, Any], console: Console | None = None) -> None:
     console = console or Console()
     for entry in result["candidates"]:
-        fixed = "固定" if entry["replayed"] else "固定なし"
-        trial = f"seed {result['seed']} / 試行 {result['runIndex']} / 乱数{fixed}"
+        source = _ENVIRONMENT_SOURCES[entry["environment"]["source"]]
+        trial = f"seed {result['seed']} / 試行 {result['runIndex']} / 環境: {source}"
         console.rule(f"{entry['candidateId']}（{trial}）")
 
         units = Table(title="ユニット")

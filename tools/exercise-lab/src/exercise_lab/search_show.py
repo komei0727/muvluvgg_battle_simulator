@@ -14,7 +14,11 @@ from typing import Any
 
 from mlgg_lab_common.api.client import EvaluationTransport, FailureKind
 from mlgg_lab_common.api.contracts import ExecutionEnvironment
-from mlgg_lab_common.api.preview import PreviewApiError, request_exercise_preview
+from mlgg_lab_common.api.preview import (
+    PreviewApiError,
+    request_current_environment,
+    request_exercise_preview,
+)
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, effective_gears, materialize
@@ -88,13 +92,14 @@ def preview_view(
             }
         )
         if problem.training.for_unit(slot.unit_definition_id).gears is None:
+            name = names.get(slot.unit_definition_id, slot.unit_definition_id)
+            gears = "ギアは候補の上書き" if slot.gears is not None else "ギアなし"
             notes.append(
                 {
                     "kind": "NO_RECORD",
                     "unitDefinitionId": slot.unit_definition_id,
                     "message": (
-                        f"{names.get(slot.unit_definition_id, slot.unit_definition_id)} は"
-                        "手持ちデータに記録が無く、既定の育成（ギアなし）で評価する"
+                        f"{name} は手持ちデータに記録が無く、既定の育成（{gears}）で評価する"
                     ),
                 }
             )
@@ -215,61 +220,99 @@ def show_candidates(
     if missing:
         raise ConfigError(f"候補が見つからない: {', '.join(missing)}")
     seed = problem.execution.battle_seed
-    environment = pinned_environment(store)
+    replayer = _Replayer(transport, pinned_environment(store), seed, run_index)
     entries = []
     for cid in dict.fromkeys(candidate_ids):
         candidate = registered[cid]
         match_request = EXERCISE_SEARCH.build_input(
             problem, materialize(problem, candidate)
         ).to_request()
-        preview, replay_note = _fetch(transport, match_request, environment, seed, run_index)
+        preview, environment, environment_note = replayer.fetch(match_request)
         view = preview_view(problem=problem, candidate=candidate, preview=preview, names=names)
-        if replay_note is not None:
-            view["notes"].insert(0, replay_note)
+        if environment_note is not None:
+            view["notes"].insert(0, environment_note)
         entries.append(
             {
                 "candidateId": cid,
                 "catalogRevision": preview["catalogRevision"],
-                "replayed": replay_note is None,
+                "environment": environment,
                 **view,
             }
         )
     return {"seed": seed, "runIndex": run_index, "candidates": entries}
 
 
-def _fetch(
-    transport: EvaluationTransport,
-    match_request: Mapping[str, Any],
-    environment: ExecutionEnvironment | None,
-    seed: str,
-    run_index: int,
-) -> tuple[dict[str, Any], dict[str, Any] | None]:
-    """乱数を探索の `(battleSeed, runIndex)` に固定して呼ぶ。
+class _Replayer:
+    """乱数を探索の `(battleSeed, runIndex)` に固定してプレビューを呼ぶ。
 
-    固定には実行環境の識別情報が要る。探索がまだ試行を記録していないか、記録した環境が
-    今のサーバーと違う（再配備でエンジンが変わった）ときは、乱数を固定せずに呼び、その旨を
-    注意として返す。開始時に確率で発動する効果が無ければ結果は変わらない。
+    固定には実行環境の識別情報が要る。探索が記録した最初の環境を先に使い、試行と照合できる
+    ようにする。記録が無いか、今のサーバーと違う（再配備でエンジンが変わった）ときは、今の
+    サーバーの環境を評価APIから1度だけ読み、以後の候補にも使う。
     """
-    if environment is not None:
+
+    def __init__(
+        self,
+        transport: EvaluationTransport,
+        pinned: ExecutionEnvironment | None,
+        seed: str,
+        run_index: int,
+    ) -> None:
+        self._transport = transport
+        self._pinned = pinned
+        self._current: ExecutionEnvironment | None = None
+        self._seed = seed
+        self._run_index = run_index
+
+    def fetch(
+        self, match_request: Mapping[str, Any]
+    ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any] | None]:
+        if self._current is None and self._pinned is not None:
+            try:
+                preview = self._request(match_request, self._pinned)
+            except PreviewApiError as error:
+                if (
+                    error.failure is None
+                    or error.failure.kind is not FailureKind.ENVIRONMENT_MISMATCH
+                ):
+                    raise
+            else:
+                return preview, _environment_view(self._pinned, "SEARCH_RECORD"), None
+        if self._current is None:
+            self._current = request_current_environment(
+                self._transport, match_request, self._seed, self._run_index
+            )
+        preview = self._request(match_request, self._current)
+        note = None
+        if self._pinned is not None:
+            differences = self._pinned.differences(self._current)
+            note = {
+                "kind": "ENVIRONMENT_CHANGED",
+                "differences": differences,
+                "message": (
+                    "探索が記録した実行環境が今のサーバーと違うため、今のサーバーの環境で"
+                    "乱数を固定した。記録した試行とは結果が食い違うことがある"
+                    f"（{'; '.join(differences)}）"
+                ),
+            }
+        return preview, _environment_view(self._current, "CURRENT_SERVER"), note
+
+    def _request(
+        self, match_request: Mapping[str, Any], environment: ExecutionEnvironment
+    ) -> dict[str, Any]:
         replay = {
-            "seed": seed,
-            "runIndex": run_index,
+            "seed": self._seed,
+            "runIndex": self._run_index,
             "expectedCatalogRevision": environment.catalog_revision,
             "expectedEngineRevision": environment.engine_revision,
             "expectedSeedDerivationVersion": environment.seed_derivation_version,
         }
-        try:
-            return request_exercise_preview(transport, match_request, replay), None
-        except PreviewApiError as error:
-            if error.failure is None or error.failure.kind is not FailureKind.ENVIRONMENT_MISMATCH:
-                raise
-        reason = "探索が記録した実行環境が今のサーバーと違う"
-    else:
-        reason = "探索がまだ試行を記録しておらず、実行環境の識別情報が無い"
-    return request_exercise_preview(transport, match_request, None), {
-        "kind": "NOT_REPLAYED",
-        "message": (
-            f"{reason}ため、乱数を (battleSeed, runIndex) に固定せずに開始した。"
-            "開始時に確率で発動する効果があると、結果が試行と食い違うことがある"
-        ),
+        return request_exercise_preview(self._transport, match_request, replay)
+
+
+def _environment_view(environment: ExecutionEnvironment, source: str) -> dict[str, Any]:
+    return {
+        "source": source,
+        "catalogRevision": environment.catalog_revision,
+        "engineRevision": environment.engine_revision,
+        "seedDerivationVersion": environment.seed_derivation_version,
     }

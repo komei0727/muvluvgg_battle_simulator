@@ -101,7 +101,29 @@ def test_effective_gears_carry_where_they_came_from():
 def test_a_unit_without_a_record_is_flagged():
     notes = view()["notes"]
 
-    assert [note["unitDefinitionId"] for note in notes if note["kind"] == "NO_RECORD"] == ["UNIT_C"]
+    flagged = [note for note in notes if note["kind"] == "NO_RECORD"]
+    assert [note["unitDefinitionId"] for note in flagged] == ["UNIT_C"]
+    assert "ギアなし" in flagged[0]["message"]
+
+
+def test_a_unit_without_a_record_still_reports_the_candidate_gear_override():
+    candidate = CANDIDATE.model_copy(
+        update={
+            "units": (
+                *CANDIDATE.units[:2],
+                CANDIDATE.units[2].model_copy(update={"gears": (G_SPD,)}),
+            )
+        }
+    )
+    result = view(candidate=candidate)
+
+    units = {row["unitDefinitionId"]: row for row in result["units"]}
+    assert units["UNIT_C"]["gearSource"] == "CANDIDATE"
+    assert units["UNIT_C"]["gears"] == [G_SPD.model_dump(mode="json")]
+    (note,) = [note for note in result["notes"] if note["kind"] == "NO_RECORD"]
+    assert note["unitDefinitionId"] == "UNIT_C"
+    assert "候補の上書き" in note["message"]
+    assert "ギアなし" not in note["message"]
 
 
 def test_the_opening_order_lists_engine_and_floored_speeds_for_both_sides():
@@ -258,9 +280,29 @@ output: {searchesDir: searches}
     return start["searchDir"], [row["candidateId"] for row in start["initialCandidates"]]
 
 
+def mock_evaluations(server):
+    return respx.post(URL + EVALUATION_PATH).mock(
+        side_effect=lambda request: httpx.Response(
+            200, content=server.post_json(EVALUATION_PATH, json.loads(request.content)).body
+        )
+    )
+
+
+def replay_of(server, seed, run_index):
+    return {
+        "seed": seed,
+        "runIndex": run_index,
+        "expectedCatalogRevision": server.catalog_revision,
+        "expectedEngineRevision": server.engine_revision,
+        "expectedSeedDerivationVersion": server.seed_derivation_version,
+    }
+
+
 @respx.mock
-def test_show_before_any_trial_previews_without_fixing_the_random_source(tmp_path):
+def test_show_before_any_trial_fixes_the_seed_with_the_current_server_environment(tmp_path):
     directory, (first, second) = init_search(tmp_path)
+    server = FakeEvaluationServer(engine_revision="eng-now")
+    evaluations = mock_evaluations(server)
     sent = []
 
     def preview(request):
@@ -269,14 +311,24 @@ def test_show_before_any_trial_previews_without_fixing_the_random_source(tmp_pat
         return httpx.Response(200, json=fake_preview(payload))
 
     respx.post(URL + PREVIEW_PATH).mock(side_effect=preview)
-    shown = invoke("search", "show", directory, first, second, "--format", "json")
+    shown = invoke("search", "show", directory, first, second, "--run-index", 4, "--format", "json")
 
-    assert [payload.get("replay") for payload in sent] == [None, None]
+    # 実行環境は1度だけ読み、どの候補も探索の seed と指定した試行番号で固定する。
+    assert evaluations.call_count == 1
+    probe = json.loads(evaluations.calls.last.request.content)
+    assert probe["seed"] == "pilot"
+    assert probe["cases"][0]["runIndices"] == [4]
+    assert [payload["replay"] for payload in sent] == [replay_of(server, "pilot", 4)] * 2
     assert [entry["candidateId"] for entry in shown["candidates"]] == [first, second]
-    assert shown["runIndex"] == 0
+    assert shown["runIndex"] == 4
     entry = shown["candidates"][1]
-    assert entry["replayed"] is False
-    assert entry["notes"][0]["kind"] == "NOT_REPLAYED"
+    assert entry["environment"] == {
+        "source": "CURRENT_SERVER",
+        "catalogRevision": server.catalog_revision,
+        "engineRevision": "eng-now",
+        "seedDerivationVersion": server.seed_derivation_version,
+    }
+    assert all(note["kind"] != "ENVIRONMENT_CHANGED" for note in entry["notes"])
     assert [row["displayName"] for row in entry["actionOrder"]] == ["ビー", "アー"]
     # 手持ちデータを渡していない探索では、どのユニットにも記録が無い。
     assert {row["gearSource"] for row in entry["units"]} == {"DEFAULT"}
@@ -308,35 +360,29 @@ def test_show_after_a_round_replays_the_search_seed_and_run_index(tmp_path):
     respx.post(URL + PREVIEW_PATH).mock(side_effect=preview)
     shown = invoke("search", "show", directory, first, "--run-index", 7, "--format", "json")
 
-    assert sent[0]["replay"] == {
-        "seed": "pilot",
-        "runIndex": 7,
-        "expectedCatalogRevision": server.catalog_revision,
-        "expectedEngineRevision": server.engine_revision,
-        "expectedSeedDerivationVersion": server.seed_derivation_version,
-    }
-    assert shown["candidates"][0]["replayed"] is True
-    assert all(note["kind"] != "NOT_REPLAYED" for note in shown["candidates"][0]["notes"])
+    assert sent[0]["replay"] == replay_of(server, "pilot", 7)
+    assert shown["candidates"][0]["environment"]["source"] == "SEARCH_RECORD"
+    assert all(note["kind"] != "ENVIRONMENT_CHANGED" for note in shown["candidates"][0]["notes"])
 
 
 @respx.mock
-def test_show_falls_back_when_the_server_no_longer_matches_the_recorded_environment(tmp_path):
-    directory, (first, _second) = init_search(tmp_path)
+def test_show_switches_to_the_current_environment_when_the_recorded_one_no_longer_matches(
+    tmp_path,
+):
+    directory, (first, second) = init_search(tmp_path)
     server = FakeEvaluationServer()
-    respx.post(URL + EVALUATION_PATH).mock(
-        side_effect=lambda request: httpx.Response(
-            200, content=server.post_json(EVALUATION_PATH, json.loads(request.content)).body
-        )
-    )
+    evaluations = mock_evaluations(server)
     invoke(
         "search", "round", directory, "-", input_payload={"id": "pilot", "candidateIds": [first]}
     )
+    recorded = replay_of(server, "pilot", 0)
+    server.engine_revision = "eng-redeployed"
     sent = []
 
     def preview(request):
         payload = json.loads(request.content)
         sent.append(payload)
-        if "replay" in payload:
+        if payload["replay"]["expectedEngineRevision"] != server.engine_revision:
             return httpx.Response(
                 422,
                 json={
@@ -350,15 +396,40 @@ def test_show_falls_back_when_the_server_no_longer_matches_the_recorded_environm
         return httpx.Response(200, json=fake_preview(payload))
 
     respx.post(URL + PREVIEW_PATH).mock(side_effect=preview)
-    shown = invoke("search", "show", directory, first, "--format", "json")
+    calls_before = evaluations.call_count
+    shown = invoke("search", "show", directory, first, second, "--format", "json")
 
-    assert ["replay" in payload for payload in sent] == [True, False]
-    assert shown["candidates"][0]["notes"][0]["kind"] == "NOT_REPLAYED"
+    current = replay_of(server, "pilot", 0)
+    # 記録した環境は1度だけ試し、以後は今のサーバーの環境で固定する。
+    assert [payload["replay"] for payload in sent] == [recorded, current, current]
+    assert evaluations.call_count - calls_before == 1
+    for entry in shown["candidates"]:
+        assert entry["environment"]["source"] == "CURRENT_SERVER"
+        assert entry["environment"]["engineRevision"] == "eng-redeployed"
+        note = entry["notes"][0]
+        assert note["kind"] == "ENVIRONMENT_CHANGED"
+        assert note["differences"] == ["engineRevision: 'eng-1' → 'eng-redeployed'"]
+        assert "eng-redeployed" in note["message"]
+
+
+@respx.mock
+def test_show_stops_when_the_current_environment_cannot_be_read(tmp_path):
+    directory, (first, _second) = init_search(tmp_path)
+    respx.post(URL + EVALUATION_PATH).respond(
+        404, json={"error": {"code": "ENDPOINT_DISABLED", "message": "disabled"}}
+    )
+    preview = respx.post(URL + PREVIEW_PATH)
+
+    output = invoke("search", "show", directory, first, code=1, as_json=False)
+
+    assert "ENDPOINT_UNAVAILABLE" in output
+    assert preview.call_count == 0
 
 
 @respx.mock
 def test_show_stops_on_other_preview_failures(tmp_path):
     directory, (first, _second) = init_search(tmp_path)
+    mock_evaluations(FakeEvaluationServer())
     respx.post(URL + PREVIEW_PATH).respond(
         404, json={"error": {"code": "ENDPOINT_DISABLED", "message": "disabled"}}
     )
@@ -380,6 +451,7 @@ def test_show_rejects_an_unknown_candidate(tmp_path):
 @respx.mock
 def test_show_prints_tables_by_default(tmp_path):
     directory, (_first, second) = init_search(tmp_path)
+    mock_evaluations(FakeEvaluationServer())
     respx.post(URL + PREVIEW_PATH).mock(
         side_effect=lambda request: httpx.Response(
             200, json=fake_preview(json.loads(request.content))
@@ -392,3 +464,4 @@ def test_show_prints_tables_by_default(tmp_path):
     assert "はじめの行動順" in output
     assert "1100.5" in output and "1100" in output
     assert "既定値" in output
+    assert "環境: 今のサーバー" in output

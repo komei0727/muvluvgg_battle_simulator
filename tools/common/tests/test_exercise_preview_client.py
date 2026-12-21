@@ -6,9 +6,11 @@ import pytest
 import respx
 
 from mlgg_lab_common.api.client import EvaluationHttpClient, FailureKind
+from mlgg_lab_common.api.contracts import TACTICAL_EXERCISE_CONTRACT, ExecutionEnvironment
 from mlgg_lab_common.api.preview import (
     EXERCISE_PREVIEW_PATH,
     PreviewApiError,
+    request_current_environment,
     request_exercise_preview,
 )
 
@@ -98,3 +100,53 @@ def test_an_unreadable_preview_is_rejected(body):
         request_exercise_preview(client, MATCH, None)
 
     assert caught.value.failure is None
+
+
+EVALUATION = {
+    "schemaVersion": 1,
+    "seed": "s",
+    "seedDerivationVersion": "MULBERRY32_FNV1A_SPLITMIX32_V1",
+    "catalogRevision": "cat-2",
+    "engineRevision": "eng-2",
+    "requestedRuns": 1,
+    "completedRuns": 1,
+    "partial": False,
+    "cases": [{"caseId": "environment", "runs": [{"runIndex": 3}], "incompleteRunIndices": []}],
+}
+
+
+@respx.mock
+def test_reads_the_current_environment_from_a_single_seeded_evaluation_run():
+    route = respx.post(f"{BASE}{TACTICAL_EXERCISE_CONTRACT.path}").respond(200, json=EVALUATION)
+    with EvaluationHttpClient(BASE) as client:
+        environment = request_current_environment(client, MATCH, "s", 3)
+
+    assert environment == ExecutionEnvironment(
+        catalog_revision="cat-2",
+        engine_revision="eng-2",
+        seed_derivation_version="MULBERRY32_FNV1A_SPLITMIX32_V1",
+        contract_id=TACTICAL_EXERCISE_CONTRACT.contract_id,
+    )
+    assert json.loads(route.calls.last.request.content) == {
+        "seed": "s",
+        "cases": [{"caseId": "environment", **MATCH, "runIndices": [3]}],
+    }
+
+
+@respx.mock
+def test_a_failed_environment_lookup_raises_with_its_classification():
+    respx.post(f"{BASE}{TACTICAL_EXERCISE_CONTRACT.path}").respond(
+        404, json={"error": {"code": "ENDPOINT_DISABLED", "message": "disabled"}}
+    )
+    with EvaluationHttpClient(BASE) as client, pytest.raises(PreviewApiError) as raised:
+        request_current_environment(client, MATCH, "s", 3)
+
+    assert raised.value.failure is not None
+    assert raised.value.failure.kind is FailureKind.ENDPOINT_UNAVAILABLE
+
+
+@respx.mock
+def test_an_unreadable_environment_lookup_raises():
+    respx.post(f"{BASE}{TACTICAL_EXERCISE_CONTRACT.path}").respond(200, json={"cases": []})
+    with EvaluationHttpClient(BASE) as client, pytest.raises(PreviewApiError):
+        request_current_environment(client, MATCH, "s", 3)
