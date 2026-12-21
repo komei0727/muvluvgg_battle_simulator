@@ -226,8 +226,8 @@ JSON
 - `search candidates --parent`・`search show`・`compare --baseline/--candidate`・`inspect --candidate/--baseline`
 
 ラベルは探索の中で一意（1つの候補に複数付けてよい）。候補IDと紛れないよう `c-` で始まる名前は使えない（64文字まで、
-前後の空白・制御文字は不可）。起点の候補には編成ID（例: `saya-evie-carry`）が自動で付く。ラベルの機能より前に作った
-探索も、開いたときに表を作って起点のラベルを補う。後から付ける・付け替えるには次を使う。
+前後の空白・制御文字は不可）。起点の候補には編成ID（例: `saya-evie-carry`）が自動で付く。そのため `starts` の編成IDにも同じ制約があり、ラベルにできない編成IDは `search init` が入力エラーにする。ラベルの機能より前に作った
+探索も、開いたときに表を作って起点のラベルを補う。起点のラベルを付けられなかったとき（ラベルにできない編成ID、別の候補が使っているラベル）は、`search status` の `warnings` と、その編成IDで候補を指したときのエラーに理由を出す。後から付ける・付け替えるには次を使う。
 
 ```bash
 mise exec -- uv run exercise-lab search label "$search_dir" "$candidate" 新A

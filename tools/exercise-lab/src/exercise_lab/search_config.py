@@ -6,8 +6,16 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, PositiveInt, StrictBool, ValidationError, model_validator
+from pydantic import (
+    Field,
+    PositiveInt,
+    StrictBool,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
+from mlgg_lab_common.experiments.search_store import SearchStorageError, check_label
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.inputs.resolution import load_player_data_input
 from mlgg_lab_common.inputs.sources import load_formation_entry
@@ -79,6 +87,19 @@ class ExerciseSearchConfig(Spec):
     execution: SearchExecution
     trials: SearchTrials
     output: SearchOutput
+
+    @field_validator("starts")
+    @classmethod
+    def check_starts_are_labels(cls, starts: list[str]) -> list[str]:
+        # 起点の候補には編成IDをラベルとして付けるので、ラベルにできない編成IDは受け付けない。
+        for formation_id in starts:
+            try:
+                check_label(formation_id)
+            except SearchStorageError as error:
+                raise ValueError(
+                    f"starts: 編成ID {formation_id} はラベルにできない: {error}"
+                ) from error
+        return starts
 
     @model_validator(mode="after")
     def check_settings(self) -> ExerciseSearchConfig:

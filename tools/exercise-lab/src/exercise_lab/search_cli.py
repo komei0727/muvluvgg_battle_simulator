@@ -38,7 +38,12 @@ from mlgg_lab_common.search.runner import SearchStopReason, run_search
 from mlgg_lab_common.storage.layout import open_evaluation
 
 from .search_config import load_exercise_search_config, plan_exercise_search
-from .search_labels import ensure_start_labels, labels_by_candidate, resolve_candidates
+from .search_labels import (
+    ensure_start_labels,
+    labels_by_candidate,
+    resolve_candidates,
+    start_label_problems,
+)
 from .search_propose import parse_propose_requests, propose
 from .search_round import (
     RoundInput,
@@ -465,5 +470,5 @@ def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) ->
         },
         "rounds": rounds,
         "openRound": next((row for row in rounds if row["status"] == "OPEN"), None),
-        "warnings": problem.provenance.warnings,
+        "warnings": [*problem.provenance.warnings, *start_label_problems(store)],
     }

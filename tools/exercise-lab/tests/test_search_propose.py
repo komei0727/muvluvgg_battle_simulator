@@ -272,3 +272,59 @@ def test_round_compare_and_inspect_accept_labels(tmp_path):
     ]
     assert proposal["evaluated"] is True
     assert proposal["completedRuns"] == 2
+
+
+@respx.mock
+def test_formation_ids_that_cannot_be_labels_are_rejected_when_the_search_is_created(tmp_path):
+    config = tmp_path / "evaluation.yaml"
+    config.write_text(
+        """\
+enemy: { unitDefinitionId: UNIT_E, position: { column: 1, row: FRONT } }
+starts: [c-team]
+objective: { metric: EXPECTED_DAILY_BEST }
+trials: { screeningRuns: 2, finalists: 1, confirmationRuns: 2, confirmationSeed: holdout }
+execution: { candidateSeed: gen, battleSeed: pilot, budget: { maxSubmittedRuns: 40 } }
+output: { searchesDir: searches }
+""",
+        encoding="utf-8",
+    )
+
+    output = invoke("search", "init", config, code=1, as_json=False)
+
+    assert "c-team" in output and "c- で始めない" in output
+
+
+@respx.mock
+def test_a_start_label_that_could_not_be_attached_is_reported(tmp_path):
+    directory, starts = init_search(tmp_path)
+    with sqlite3.connect(Path(directory) / "search.sqlite3") as db:
+        db.execute("DELETE FROM labels WHERE label = 'rear-team'")
+        db.execute(
+            "INSERT INTO labels VALUES ('rear-team', ?, '2026-12-21T00:00:00.000+00:00')",
+            (starts["team"],),
+        )
+
+    status = invoke("search", "status", directory)
+    assert (
+        f"起点 rear-team（{starts['rear-team']}）にラベル rear-team を付けられない: "
+        f"ラベル rear-team は既に候補 {starts['team']} に付いている"
+    ) in status["warnings"]
+
+
+@respx.mock
+def test_a_formation_id_unusable_as_a_label_explains_why_it_is_not_found(tmp_path):
+    directory, starts = init_search(tmp_path)
+    db_path = Path(directory) / "search.sqlite3"
+    with sqlite3.connect(db_path) as db:
+        db.execute(
+            "UPDATE search SET problem_json = json_set(problem_json,"
+            " '$.method.settings.starts[1]', 'c-rear')"
+        )
+
+    status = invoke("search", "status", directory)
+    assert any(
+        warning.startswith(f"起点 c-rear（{starts['rear-team']}）にラベル c-rear を付けられない")
+        for warning in status["warnings"]
+    )
+    output = invoke("compare", directory, "--baseline", "c-rear", code=1, as_json=False)
+    assert "起点 c-rear" in output and "c- で始めない" in output
