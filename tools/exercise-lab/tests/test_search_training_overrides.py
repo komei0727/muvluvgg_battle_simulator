@@ -129,6 +129,7 @@ def test_invalid_overrides_stop_search_init(tmp_path):
         "outside": ("trainingOverrides: { UNIT_Z: { level: 300 } }\n", "UNIT_Z"),
         "rank": ("trainingOverrides: { UNIT_A: { rank: 6 } }\n", "rank"),
         "level": ("trainingOverrides: { UNIT_A: { level: 0 } }\n", "level"),
+        "empty": ("trainingOverrides: { UNIT_A: {} }\n", "1項目以上"),
         "stat": (
             f"trainingOverrides: {{ UNIT_A: {{ gears: {json.dumps([SPEED] * 4)} }} }}\n",
             "同じ能力のギアは 3 個まで",

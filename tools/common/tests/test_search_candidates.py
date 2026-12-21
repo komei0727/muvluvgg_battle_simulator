@@ -435,6 +435,9 @@ def test_overrides_without_player_data_use_the_api_defaults_for_unwritten_items(
         {"gears": [G_ATK.model_dump()] * 10},
         {"gears": [G_ATK.model_dump()] * 4},
         {"unknown": 1},
+        # 何も書かない上書きは、上書きなしと区別できず強化計算だけを有効にしてしまう。
+        {},
+        {"level": None},
     ],
 )
 def test_out_of_range_overrides_are_rejected(payload):

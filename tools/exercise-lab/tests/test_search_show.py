@@ -128,6 +128,24 @@ def test_gears_from_the_training_overrides_are_labelled_as_such():
     assert GEAR_SOURCE_LABELS["TRAINING_OVERRIDE"] == "設定の補い"
 
 
+def test_a_unit_filled_in_by_the_config_without_gears_is_not_called_the_default():
+    base = problem()
+    settings = base.method.settings | {"trainingOverrides": {"UNIT_C": {"level": 368}}}
+    filled = base.model_copy(
+        update={"method": base.method.model_copy(update={"settings": settings})}
+    )
+
+    result = view(problem=filled)
+
+    units = {row["unitDefinitionId"]: row for row in result["units"]}
+    assert units["UNIT_C"]["gearSource"] == "DEFAULT"
+    (note,) = [note for note in result["notes"] if note["kind"] == "NO_RECORD"]
+    assert note["unitDefinitionId"] == "UNIT_C"
+    assert "設定（trainingOverrides）で補った育成" in note["message"]
+    assert "レベル" in note["message"] and "ギアなし" in note["message"]
+    assert "既定の育成" not in note["message"]
+
+
 def test_a_unit_without_a_record_is_flagged():
     notes = view()["notes"]
 

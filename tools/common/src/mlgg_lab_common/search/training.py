@@ -48,6 +48,10 @@ class TrainingOverride(Spec):
 
     @model_validator(mode="after")
     def check_gears_per_stat(self) -> TrainingOverride:
+        # 何も書かない上書きは上書きなしと区別できない。手持ちデータの無い探索では強化計算
+        # だけを有効にし、対象外のユニットまで評価が変わるので受け付けない。
+        if not self.written():
+            raise ValueError("育成の上書きには level・rank・gears・module のうち1項目以上を書く")
         over = [
             f"{stat} {count} 個"
             for stat, count in Counter(gear.stat for gear in self.gears or ()).items()
@@ -79,18 +83,10 @@ def training_from_player_data(
     units: dict[str, UnitTraining] = {}
     warnings: list[str] = []
     for unit_id in dict.fromkeys(unit_ids):
-        override = overrides.get(unit_id, TrainingOverride())
+        override = overrides.get(unit_id)
+        explicit = {} if override is None else override.model_dump(exclude_none=True)
         formation = FormationSpec(
-            units=[
-                FormationUnitSpec(
-                    unitDefinitionId=unit_id,
-                    position=_ANY_POSITION,
-                    level=override.level,
-                    rank=override.rank,
-                    gears=override.gears,
-                    module=override.module,
-                )
-            ],
+            units=[FormationUnitSpec(unitDefinitionId=unit_id, position=_ANY_POSITION, **explicit)],
             academyLevels=academy_levels,
         )
         applied, unit_warnings = apply_player_data(formation, data)
@@ -99,7 +95,7 @@ def training_from_player_data(
             level=resolved.level, rank=resolved.rank, gears=resolved.gears, module=resolved.module
         )
         units[unit_id] = training
-        written = override.written()
+        written = [] if override is None else override.written()
         if not written:
             warnings.extend(unit_warnings)
         elif unit_id not in data.units:

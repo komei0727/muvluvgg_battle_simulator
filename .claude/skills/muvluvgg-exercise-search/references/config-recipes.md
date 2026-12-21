@@ -128,7 +128,7 @@ trainingOverrides:
 ```
 
 The unit must be in the unit pool (or a start). `search init` stops on values out of range and
-on more than three gears of one stat, replaces the unit's "not in the player data" warning with
+on more than three gears of one stat or an override with no item written, replaces the unit's "not in the player data" warning with
 "filled in by the config", and warns when a recorded unit is overridden. `search show` labels
 these gears `設定の補い` (`TRAINING_OVERRIDE`). Without `playerData`, the overrides are
 evaluated with every academy level at 1.

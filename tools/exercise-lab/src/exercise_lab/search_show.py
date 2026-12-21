@@ -38,11 +38,18 @@ def floored_speed(speed: float) -> int:
     return math.floor(speed + _FLOOR_TOLERANCE)
 
 
+_TRAINING_LABELS = {"level": "レベル", "rank": "ランク", "module": "モジュール"}
+
+
+def _configured(problem: SearchProblem, unit_id: str) -> dict[str, Any]:
+    """探索設定の `trainingOverrides` でそのユニットに書いた項目（無ければ空）。"""
+    return problem.method.settings.get("trainingOverrides", {}).get(unit_id, {})
+
+
 def _gear_source(problem: SearchProblem, unit_id: str, override: bool) -> str:
     if override:
         return "CANDIDATE"
-    configured = problem.method.settings.get("trainingOverrides", {}).get(unit_id, {})
-    if "gears" in configured:
+    if "gears" in _configured(problem, unit_id):
         return "TRAINING_OVERRIDE"
     # 育成条件は手持ちデータから写す。手持ちに無いユニットだけギアが `None` になる。
     if problem.training.for_unit(unit_id).gears is not None:
@@ -97,12 +104,22 @@ def preview_view(
         if problem.training.for_unit(slot.unit_definition_id).gears is None:
             name = names.get(slot.unit_definition_id, slot.unit_definition_id)
             gears = "ギアは候補の上書き" if slot.gears is not None else "ギアなし"
+            filled = [
+                label
+                for key, label in _TRAINING_LABELS.items()
+                if key in _configured(problem, slot.unit_definition_id)
+            ]
+            training = (
+                f"{'・'.join(filled)}を設定（trainingOverrides）で補った育成"
+                if filled
+                else "既定の育成"
+            )
             notes.append(
                 {
                     "kind": "NO_RECORD",
                     "unitDefinitionId": slot.unit_definition_id,
                     "message": (
-                        f"{name} は手持ちデータに記録が無く、既定の育成（{gears}）で評価する"
+                        f"{name} は手持ちデータに記録が無く、{training}（{gears}）で評価する"
                     ),
                 }
             )
