@@ -169,7 +169,7 @@ def _representatives(pairs: list[tuple[SavedTrial, SavedTrial]]) -> dict:
     }
 
 
-def _formation_changes(problem: SearchProblem, baseline: Candidate, candidate: Candidate) -> dict:
+def formation_changes(problem: SearchProblem, baseline: Candidate, candidate: Candidate) -> dict:
     a, b = dump_candidate(baseline), dump_candidate(candidate)
     units = []
     for index in range(max(len(baseline.units), len(candidate.units))):
@@ -232,7 +232,7 @@ def compare_candidates(
             {
                 "candidateId": cid,
                 "origins": origins[cid],
-                "changes": _formation_changes(problem, registered[baseline], registered[cid]),
+                "changes": formation_changes(problem, registered[baseline], registered[cid]),
                 "pairedRuns": len(overlap),
                 "candidateRuns": len(candidate),
                 "meanScore": _metric(mean(a) if a else None, mean(b) if b else None, mean_interval),

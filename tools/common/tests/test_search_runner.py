@@ -572,6 +572,7 @@ def test_v1_search_with_closed_round_can_be_migrated_and_continued(tmp_path):
         run(store, method, server, max_steps=1)
         db_path = store.path
     with sqlite3.connect(db_path) as db:
+        db.execute("DROP TABLE labels")
         db.execute("DROP INDEX rounds_submission_id")
         for column in ("seed", "submission_id", "submission_digest"):
             db.execute(f"ALTER TABLE rounds DROP COLUMN {column}")
@@ -579,6 +580,7 @@ def test_v1_search_with_closed_round_can_be_migrated_and_continued(tmp_path):
 
     with open_search(directory) as migrated:
         assert migrated.rounds()[0].seed is None
+        assert migrated.labels() == {}
         report = run(migrated, new_method(), server)
         assert report.stop_reason == SearchStopReason.METHOD_FINISHED
         assert migrated.rounds()[1].seed == "battle-1"

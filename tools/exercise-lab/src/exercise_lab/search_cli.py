@@ -38,6 +38,8 @@ from mlgg_lab_common.search.runner import SearchStopReason, run_search
 from mlgg_lab_common.storage.layout import open_evaluation
 
 from .search_config import load_exercise_search_config, plan_exercise_search
+from .search_labels import ensure_start_labels, labels_by_candidate, resolve_candidates
+from .search_propose import parse_propose_requests, propose
 from .search_round import (
     RoundInput,
     confirmation_reserve,
@@ -94,6 +96,7 @@ def open_exercise_search(directory: Path) -> Iterator[SqliteSearchStore]:
     with open_search(directory) as store:
         if store.load_problem().format != EXERCISE_SEARCH.format:
             raise ConfigError(f"{directory}: 戦術演習の探索ディレクトリが必要")
+        ensure_start_labels(store)
         yield store
 
 
@@ -128,6 +131,7 @@ def init(
             plan.searches_dir, plan.problem, EXERCISE_SEARCH, search_id=search_id
         )
         with store:
+            ensure_start_labels(store)
             emit(status_payload(store))
     except SEARCH_ERRORS as error:
         abort(error)
@@ -136,7 +140,7 @@ def init(
 @app.command()
 def candidates(
     directory: Directory,
-    parent: Annotated[str | None, typer.Option(help="変更元の candidateId")] = None,
+    parent: Annotated[str | None, typer.Option(help="変更元の candidateId かラベル")] = None,
     kind: Annotated[KindOption | None, typer.Option(help="列挙する変更の種類")] = None,
     limit: Annotated[int, typer.Option(min=1)] = 50,
     offset: Annotated[int, typer.Option(min=0)] = 0,
@@ -149,9 +153,11 @@ def candidates(
             registered = saved_candidates(store)
             problem = store.load_problem()
             if parent is None:
+                labels = labels_by_candidate(store)
                 entries = (
                     {
                         "candidateId": cid,
+                        "labels": labels.get(cid, []),
                         "candidate": dump_candidate(candidate),
                         "effectiveGears": [
                             [
@@ -164,9 +170,8 @@ def candidates(
                     for cid, candidate in registered.items()
                 )
             else:
-                if parent not in registered:
-                    raise ConfigError(f"起点候補 {parent} が見つからない")
-                entries = enumerate_candidates(problem, registered[parent], kind)
+                [parent_id] = resolve_candidates(store, [parent])
+                entries = enumerate_candidates(problem, registered[parent_id], kind)
             page = list(islice(entries, offset, offset + limit + 1))
             emit(
                 {
@@ -206,10 +211,7 @@ def execute_round(
     try:
         raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
         command = RoundInput.model_validate_json(raw)
-        digest = hashlib.sha256(
-            canonical_json(command.model_dump(mode="json", by_alias=True)).encode()
-        ).hexdigest()
-        _execute(directory, access_key, max_runs_per_request, max_requests, command, digest)
+        _execute(directory, access_key, max_runs_per_request, max_requests, command)
     except SEARCH_ERRORS as error:
         abort(error)
 
@@ -236,7 +238,9 @@ def resume(
 @app.command()
 def show(
     directory: Directory,
-    candidate: Annotated[list[str], typer.Argument(help="表示する candidateId。複数指定可")],
+    candidate: Annotated[
+        list[str], typer.Argument(help="表示する candidateId かラベル。複数指定可")
+    ],
     run_index: Annotated[
         int, typer.Option(min=0, max=MAX_RUN_INDEX, help="乱数を合わせる試行番号")
     ] = 0,
@@ -255,11 +259,50 @@ def show(
                 catalog = client.fetch_catalog()
             names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
             with settings.http_client(access_key=access_key) as transport:
-                result = show_candidates(store, candidate, run_index, transport, names)
+                result = show_candidates(
+                    store, resolve_candidates(store, candidate), run_index, transport, names
+                )
         if output_format is ShowFormat.JSON:
             emit(result)
         else:
             print_show_tables(result)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("propose")
+def propose_command(
+    directory: Directory,
+    request: Annotated[str, typer.Argument(help="変更案のJSONファイル（1件か配列）。- は標準入力")],
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="検証と差分だけ返し、登録しない")
+    ] = False,
+) -> None:
+    """変更案を候補にする。違反・親との差分・評価済みかを返し、試行は送らない。"""
+    try:
+        raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
+        requests = parse_propose_requests(raw)
+        with open_exercise_search(directory) as store:
+            results = propose(store, requests, dry_run=dry_run)
+        emit({"dryRun": dry_run, "proposals": results})
+        if any(entry["status"] == "REJECTED" for entry in results):
+            raise typer.Exit(1)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("label")
+def label_command(
+    directory: Directory,
+    candidate: Annotated[str, typer.Argument(help="ラベルを付ける candidateId かラベル")],
+    label: Annotated[str, typer.Argument(help="付けるラベル。別の候補に付いていれば付け替える")],
+) -> None:
+    """候補にラベルを付ける（付け替える）。"""
+    try:
+        with open_exercise_search(directory) as store:
+            [cid] = resolve_candidates(store, [candidate])
+            store.set_label(label, cid)
+            emit({"label": label, "candidateId": cid, "labels": labels_by_candidate(store)[cid]})
     except SEARCH_ERRORS as error:
         abort(error)
 
@@ -270,11 +313,17 @@ def _execute(
     max_runs_per_request: int,
     max_requests: int | None,
     command: RoundInput | None = None,
-    digest: str = "",
     *,
     close_partial: bool = False,
 ) -> None:
     with open_exercise_search(directory) as store:
+        digest = ""
+        if command is not None:
+            # ラベルは付け替えられるので、解決した候補IDで指示を同定する。
+            command = _resolve_round(store, command)
+            digest = hashlib.sha256(
+                canonical_json(command.model_dump(mode="json", by_alias=True)).encode()
+            ).hexdigest()
         method = interactive_method(store, command)
         settings = store.load_problem().execution.api
         try:
@@ -313,6 +362,19 @@ def _execute(
             raise typer.Exit(1)
         if report.stop_reason is not SearchStopReason.STEP_LIMIT_REACHED:
             raise typer.Exit(2 if payload["openRound"] is not None else 1)
+
+
+def _resolve_round(store: SqliteSearchStore, command: RoundInput) -> RoundInput:
+    parents = resolve_candidates(store, [change.parent_id for change in command.proposals])
+    return command.model_copy(
+        update={
+            "candidate_ids": resolve_candidates(store, command.candidate_ids),
+            "proposals": [
+                change.model_copy(update={"parent_id": parent_id})
+                for change, parent_id in zip(command.proposals, parents, strict=True)
+            ],
+        }
+    )
 
 
 def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) -> dict:

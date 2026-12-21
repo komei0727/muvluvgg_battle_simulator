@@ -481,3 +481,21 @@ def test_show_prints_tables_by_default(tmp_path):
     assert "1100.5" in output and "1100" in output
     assert "既定値" in output
     assert "環境: 今のサーバー" in output
+
+
+@respx.mock
+def test_show_accepts_a_label_in_place_of_a_candidate_id(tmp_path):
+    directory, (first, second) = init_search(tmp_path)
+    mock_environment(FakeEvaluationServer())
+    respx.post(URL + PREVIEW_PATH).mock(
+        side_effect=lambda request: httpx.Response(
+            200, json=fake_preview(json.loads(request.content))
+        )
+    )
+
+    # 起点の候補には編成IDがラベルとして付いている。
+    shown = invoke("search", "show", directory, "second", first, "--format", "json")
+
+    assert [entry["candidateId"] for entry in shown["candidates"]] == [second, first]
+    output = invoke("search", "show", directory, "nobody", code=1, as_json=False)
+    assert "nobody" in output

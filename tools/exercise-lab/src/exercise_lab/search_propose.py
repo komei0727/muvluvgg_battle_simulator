@@ -1,0 +1,140 @@
+"""変更案を試行なしで候補にする（dry-run・登録・ラベル）。
+
+`round` の `proposals` と同じ操作で候補を作り、制約の違反・親との差分・評価済みかを返す。
+登録は受理済みの提案として探索DBへ残すだけで、試行は送らない。違反のある案は登録しない。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any, Literal
+
+from pydantic import Field, TypeAdapter
+
+from mlgg_lab_common.experiments.search_store import (
+    SearchStorageError,
+    SqliteSearchStore,
+    check_label,
+)
+from mlgg_lab_common.models import ConfigError, Spec
+from mlgg_lab_common.search.candidate import Candidate, Origin
+from mlgg_lab_common.search.constraints import check_candidate
+from mlgg_lab_common.search.operations import OperationError
+
+from .search_labels import resolve_candidate
+from .search_reports import formation_changes, trial_results
+from .search_round import Operation, apply_operations, saved_candidates
+from .search_space import EXERCISE_SEARCH
+
+ProposalStatus = Literal["DRY_RUN", "REGISTERED", "ALREADY_REGISTERED", "REJECTED"]
+
+
+class ProposeRequest(Spec):
+    parent: str = Field(min_length=1)
+    label: str | None = None
+    note: str | None = None
+    operations: list[Operation] = Field(min_length=1)
+
+
+PROPOSE_REQUESTS = TypeAdapter(ProposeRequest | list[ProposeRequest])
+
+
+def parse_propose_requests(raw: str) -> list[ProposeRequest]:
+    parsed = PROPOSE_REQUESTS.validate_json(raw)
+    return parsed if isinstance(parsed, list) else [parsed]
+
+
+def propose(
+    store: SqliteSearchStore, requests: Sequence[ProposeRequest], *, dry_run: bool
+) -> list[dict[str, Any]]:
+    """案ごとに候補を作って検証し、`dry_run` でなければ違反の無い案を登録する。
+
+    同じ入力の前の案で付けたラベル・作った候補は、後の案の親として使える（dry-run でも）。
+    """
+    problem = store.load_problem()
+    known: dict[str, Candidate] = dict(saved_candidates(store))
+    labels = store.labels()
+    results = []
+    for request in requests:
+        problems: list[str] = []
+        parent_id = resolve_candidate(request.parent, known, labels)
+        candidate = None
+        if parent_id is None:
+            problems.append(f"起点 {request.parent} は候補IDにもラベルにも無い")
+        else:
+            try:
+                candidate = apply_operations(problem, known[parent_id], request.operations)
+            except (ConfigError, OperationError) as error:
+                problems.append(str(error))
+            except IndexError:
+                problems.append("変更する枠が範囲外")
+        cid = None if candidate is None else candidate.candidate_id
+        if candidate is not None:
+            problems.extend(check_candidate(problem, EXERCISE_SEARCH, candidate))
+        if request.label is not None:
+            problems.extend(_label_problems(request.label, cid, labels))
+
+        completed = 0 if cid is None else _completed_runs(store, cid)
+        status: ProposalStatus
+        if problems or candidate is None or cid is None:
+            status = "REJECTED"
+        elif dry_run:
+            status = "DRY_RUN"
+        else:
+            status = "ALREADY_REGISTERED" if cid in known else "REGISTERED"
+            store.register_candidate(
+                candidate,
+                _origin(parent_id, request),
+                labels=[] if request.label is None else [request.label],
+            )
+        if status != "REJECTED" and candidate is not None and cid is not None:
+            known[cid] = candidate
+            if request.label is not None:
+                labels[request.label] = cid
+        results.append(
+            {
+                "candidateId": cid,
+                "parentId": parent_id,
+                "label": request.label,
+                "note": request.note,
+                "status": status,
+                "evaluated": completed > 0,
+                "completedRuns": completed,
+                "problems": problems,
+                "diff": None
+                if candidate is None or parent_id is None
+                else formation_changes(problem, known[parent_id], candidate),
+            }
+        )
+    return results
+
+
+def _label_problems(label: str, cid: str | None, labels: dict[str, str]) -> list[str]:
+    try:
+        check_label(label)
+    except SearchStorageError as error:
+        return [str(error)]
+    owner = labels.get(label)
+    if owner is not None and owner != cid:
+        return [f"ラベル {label} は既に候補 {owner} に付いている"]
+    return []
+
+
+def _completed_runs(store: SqliteSearchStore, cid: str) -> int:
+    return sum(1 for _ in trial_results(store, candidate_ids={cid}))
+
+
+def _origin(parent_id: str | None, request: ProposeRequest) -> Origin:
+    note: dict[str, Any] = {
+        "changes": [op.model_dump(mode="json", by_alias=True) for op in request.operations]
+    }
+    if request.label is not None:
+        note["label"] = request.label
+    if request.note is not None:
+        note["note"] = request.note
+    return Origin(
+        kind="PROPOSED",
+        parents=() if parent_id is None else (parent_id,),
+        operations=tuple(op.kind for op in request.operations),
+        note=note,
+    )
