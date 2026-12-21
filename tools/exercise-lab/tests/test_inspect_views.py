@@ -232,3 +232,95 @@ def test_tables_print_every_value_without_clipping():
     markdown = render_markdown(view)
     assert markdown.splitlines()[0].startswith("| 項目 |")
     assert "| 合計 |" in markdown
+
+
+def passive_and_poison_response():
+    """PS（`PASSIVE_ACTIVATED`）と、スキル使用に結びつかない継続ダメージのスコアを含む再生。"""
+    base = response(total=3500 + 700 + 300)
+    base["events"] += [
+        event(
+            10,
+            "PASSIVE_ACTIVATED",
+            {"actorUnitId": "ally:1", "skillDefinitionId": "SKL_A_PS2"},
+            actionId="a1",
+            skillUseId="p1",
+            sourceUnitId="ally:1",
+        ),
+        # PS のスコアは PS の skillUseId を持ち、PS の攻撃のダメージから入る
+        # （実機のトレースと同じ形）。
+        event(
+            11,
+            "DAMAGE_APPLIED",
+            {},
+            actionId="a1",
+            skillUseId="p1",
+            sourceUnitId="ally:1",
+            parentSequence=10,
+        ),
+        event(
+            12,
+            "EXERCISE_SCORE_ACCUMULATED",
+            {"totalScore": 4200},
+            actionId="a1",
+            skillUseId="p1",
+            parentSequence=11,
+        ),
+        # 毒は付与したユニット（`sourceUnitId`）の行動枠の外で、行動の開始時に入る。
+        event(13, "ACTION_STARTED", {"actorUnitId": "enemy:1", "effectiveActionType": "AS"}),
+        event(
+            14,
+            "CONTINUOUS_DAMAGE_APPLIED",
+            {"effectActionDefinitionId": "ACT_B_POISON", "continuousDamageKind": "POISON"},
+            sourceUnitId="ally:2",
+            parentSequence=13,
+        ),
+        event(15, "EXERCISE_SCORE_ACCUMULATED", {"totalScore": 4500}, parentSequence=14),
+    ]
+    return base
+
+
+def test_passive_skills_and_continuous_damage_get_their_own_skill_rows():
+    summary = _summarize(passive_and_poison_response(), set(), set(), 12)
+
+    assert summary["scoreBySkill"] == {
+        "MEM_X": 1000,
+        "SKL_B_AS1": 2000,
+        "SKL_A_PS1": 500,
+        "SKL_A_PS2": 700,
+        "CONTINUOUS_DAMAGE:UNIT_B": 300,
+    }
+    # ユニット別の帰属は変えない（PS は使い手、継続ダメージは付与したユニット）。
+    assert summary["scoreByUnit"] == {"MEMORY": 1000, "UNIT_B": 2300, "UNIT_A": 1200}
+
+
+def test_the_skill_view_labels_continuous_damage_by_the_unit_that_applied_it():
+    summary = _summarize(passive_and_poison_response(), set(), set(), 12)
+    replay = {"trial": {"runIndex": 0}, **summary}
+
+    view = build_view(inspected((replay, None)), "damage-by-skill")
+
+    rows = {row["key"]: row for row in view["rows"]}
+    assert rows["CONTINUOUS_DAMAGE:UNIT_B"]["label"] == "継続ダメージ（UNIT_B）"
+    assert rows["SKL_A_PS2"]["label"] == "SKL_A_PS2"
+    assert view["total"]["mean"] == summary["result"]["totalScore"]
+    assert "| 継続ダメージ（UNIT_B） | 300 |" in render_markdown(view)
+
+
+def test_the_opening_order_prints_the_engine_speed_like_search_show():
+    order = [{"order": 1, "side": "ALLY", "unitId": "UNIT_A", "actionSpeed": 1181.9815999999998}]
+    view = build_view(inspected((trial(0, {"A": 1}, order=order), None)), "opening-order")
+
+    # JSON は丸めない。表は `search show` と同じ書式（有効数字10桁）。
+    assert view["trials"][0]["rows"][0]["actionSpeed"] == 1181.9815999999998
+    assert "| 1 | 味方 | UNIT_A | 1181.9816 | 1181 |" in render_markdown(view)
+
+
+def test_notes_are_printed_below_the_tables():
+    view = build_view(inspected((trial(0, {"UNIT_A": 10}), None)), "damage-by-unit")
+    view["notes"] = [{"kind": "ENVIRONMENT_CHANGED", "message": "環境が違う"}]
+    out = io.StringIO()
+
+    print_view(view, console=Console(file=out, width=200))
+
+    assert out.getvalue().rstrip().endswith("注意: 環境が違う")
+    assert render_markdown(view).rstrip().endswith("- 注意: 環境が違う")

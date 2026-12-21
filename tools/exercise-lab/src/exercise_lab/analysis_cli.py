@@ -130,9 +130,13 @@ def inspect(
                 access_key,
                 include_views=view is not None,
             )
+        notes = result.pop("notes")
         if view is None:
+            for note in notes:
+                typer.echo(f"注意: {note['message']}", err=True)
             emit(result)
             return
+        result["notes"] = notes
         built = build_view(result, view.value)
         built["candidateId"] = candidate_id
         built["baselineId"] = baseline_ids[0] if baseline_ids else None

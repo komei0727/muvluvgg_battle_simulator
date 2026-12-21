@@ -19,8 +19,8 @@ from rich.text import Text
 
 from mlgg_lab_common.models import ConfigError
 
-from .search_inspect import MEMORY_KEY
-from .search_show import floored_speed
+from .search_inspect import CONTINUOUS_DAMAGE_PREFIX, MEMORY_KEY
+from .search_show import floored_speed, format_speed
 from .table_output import print_unclipped
 
 View = Literal["opening-order", "damage-by-unit", "damage-by-skill"]
@@ -34,7 +34,12 @@ def build_view(result: Mapping[str, Any], view: View) -> dict[str, Any]:
     """`inspect_trials(..., include_views=True)` の結果から、表示1つ分の値を作る（JSON と同じ）。"""
     trials = result["trials"]
     has_baseline = bool(trials) and "baseline" in trials[0]
-    base = {"view": view, "seed": result["seed"], "phase": result["phase"]}
+    base = {
+        "view": view,
+        "seed": result["seed"],
+        "phase": result["phase"],
+        "notes": list(result.get("notes", [])),
+    }
     if view == "opening-order":
         return base | {"trials": [_opening(item, has_baseline) for item in trials]}
     return base | _damage(trials, _FIELDS[view], has_baseline)
@@ -68,6 +73,14 @@ def _opening(item: Mapping[str, Any], has_baseline: bool) -> dict[str, Any]:
     return {"runIndex": item["candidate"]["trial"]["runIndex"], "rows": rows}
 
 
+def _label(key: str) -> str:
+    if key == MEMORY_KEY:
+        return "メモリー"
+    if key.startswith(CONTINUOUS_DAMAGE_PREFIX):
+        return f"継続ダメージ（{key.removeprefix(CONTINUOUS_DAMAGE_PREFIX)}）"
+    return key
+
+
 def _checked(replay: Mapping[str, Any], field: str) -> dict[str, float]:
     values = dict(replay[field])
     total = replay["result"]["totalScore"]
@@ -95,7 +108,7 @@ def _damage(trials: Sequence[Mapping[str, Any]], field: str, has_baseline: bool)
     for key in keys:
         row: dict[str, Any] = {
             "key": key,
-            "label": "メモリー" if key == MEMORY_KEY else key,
+            "label": _label(key),
             "values": {
                 str(i): values.get(key, 0) for i, values in zip(run_indices, candidate, strict=True)
             },
@@ -159,7 +172,7 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
                     else [
                         _SIDES.get(row["side"], row["side"]),
                         row["unitId"],
-                        repr(row["actionSpeed"]),
+                        format_speed(row["actionSpeed"]),
                         str(row["flooredSpeed"]),
                     ]
                 )
@@ -234,6 +247,8 @@ def print_view(view: Mapping[str, Any], *, console: Console | None = None) -> No
             # ユニット・スキルのIDは Rich のマークアップとして解釈させない。
             table.add_row(*(Text(cell) for cell in row))
         print_unclipped(console, table)
+    for note in view.get("notes", []):
+        console.print(Text(f"注意: {note['message']}"), soft_wrap=True)
 
 
 def render_markdown(view: Mapping[str, Any]) -> str:
@@ -247,4 +262,7 @@ def render_markdown(view: Mapping[str, Any]) -> str:
             *("| " + " | ".join(cell.replace("|", "\\|") for cell in row) + " |" for row in rows),
         ]
         blocks.append("\n".join([*lines, "", f"- {title}"]))
+    notes = [f"- 注意: {note['message']}" for note in view.get("notes", [])]
+    if notes:
+        blocks.append("\n".join(notes))
     return "\n\n".join(blocks)
