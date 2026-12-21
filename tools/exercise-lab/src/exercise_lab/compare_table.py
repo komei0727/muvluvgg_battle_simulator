@@ -14,6 +14,8 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from .table_output import print_unclipped
+
 NAME_PREFIX_LENGTH = 12
 _MINUS = "−"
 
@@ -34,8 +36,13 @@ def compare_rows(
     result: Mapping[str, Any],
     baseline_summary: Mapping[str, Any],
     labels: Mapping[str, Sequence[str]],
+    *,
+    omit_empty: bool = False,
 ) -> list[dict[str, Any]]:
-    """基準を先頭に、残りを候補の best-of 期待値の高い順（無いものは最後）に並べる。"""
+    """基準を先頭に、残りを候補の best-of 期待値の高い順（無いものは最後）に並べる。
+
+    `omit_empty` なら、この段階で基準と対応する試行が0件の候補を省く。
+    """
 
     def name(cid: str) -> str:
         names = labels.get(cid)
@@ -55,8 +62,11 @@ def compare_rows(
             "verdict": "基準",
         }
     ]
+    comparisons = [
+        row for row in result["comparisons"] if not (omit_empty and row["pairedRuns"] == 0)
+    ]
     ordered = sorted(
-        result["comparisons"],
+        comparisons,
         key=lambda row: (
             row["expectedBest"]["candidate"] is None,
             -(row["expectedBest"]["candidate"] or 0),
@@ -81,11 +91,23 @@ def compare_rows(
     return rows
 
 
-def footer_lines(result: Mapping[str, Any], warnings: Sequence[str]) -> list[str]:
+def empty_candidate_count(result: Mapping[str, Any]) -> int:
+    """この段階で基準と対応する試行が0件の候補の数。"""
+    return sum(1 for row in result["comparisons"] if row["pairedRuns"] == 0)
+
+
+def footer_lines(
+    result: Mapping[str, Any], warnings: Sequence[str], *, omitted: int = 0
+) -> list[str]:
     lines = [
         f"{result['phase']} / seed `{result['seed']}` / bestOf {result['bestOf']} / "
         f"ブートストラップ {result['bootstrapSamples']:,}回"
     ]
+    if omitted:
+        lines.append(
+            f"この段階で基準と対応する試行の無い候補 {omitted:,}件は省いた"
+            "（--candidate で指定すると表に出る）"
+        )
     lines.extend(f"注意: {warning}" for warning in warnings)
     return lines
 
@@ -123,7 +145,11 @@ def _markdown_cell(value: str) -> str:
 
 
 def render_markdown(
-    rows: Sequence[Mapping[str, Any]], result: Mapping[str, Any], *, warnings: Sequence[str]
+    rows: Sequence[Mapping[str, Any]],
+    result: Mapping[str, Any],
+    *,
+    warnings: Sequence[str],
+    omitted: int = 0,
 ) -> str:
     """notes.md へそのまま貼れる GitHub 形式の表。差は万単位に丸める。"""
     lines = [
@@ -143,7 +169,7 @@ def render_markdown(
         ]
         lines.append("| " + " | ".join(cells) + " |")
     lines.append("")
-    lines.extend(f"- {line}" for line in footer_lines(result, warnings))
+    lines.extend(f"- {line}" for line in footer_lines(result, warnings, omitted=omitted))
     return "\n".join(lines)
 
 
@@ -152,11 +178,15 @@ def print_table(
     result: Mapping[str, Any],
     *,
     warnings: Sequence[str],
+    omitted: int = 0,
     console: Console | None = None,
 ) -> None:
     """端末向けの表。差は整数のまま出す。"""
     # ラベル・注記は利用者の書いた文字列なので、Rich のマークアップとして解釈させない。
-    table = Table(caption=Text("\n".join(footer_lines(result, warnings))), caption_justify="left")
+    table = Table(
+        caption=Text("\n".join(footer_lines(result, warnings, omitted=omitted))),
+        caption_justify="left",
+    )
     for index, header in enumerate(_header(result)):
         table.add_column(header, justify="right" if 1 <= index <= 5 else "left")
     for row in rows:
@@ -170,4 +200,4 @@ def print_table(
             _signed(row["meanDelta"]),
             row["verdict"],
         )
-    (console or Console()).print(table)
+    print_unclipped(console or Console(), table)

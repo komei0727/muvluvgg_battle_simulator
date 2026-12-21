@@ -8,7 +8,12 @@ import respx
 from typer.testing import CliRunner
 
 from exercise_lab.cli import app
-from exercise_lab.compare_table import compare_rows, render_markdown, verdict
+from exercise_lab.compare_table import (
+    compare_rows,
+    empty_candidate_count,
+    render_markdown,
+    verdict,
+)
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
 from mlgg_lab_common.testing import FakeEvaluationServer
 
@@ -155,7 +160,7 @@ def invoke(*args, payload=None, code=0):
 def test_the_cli_prints_a_table_by_default_and_both_json_spellings_match(tmp_path):
     formations = tmp_path / "formations"
     formations.mkdir()
-    for name, column in (("first", 0), ("second", 1)):
+    for name, column in (("first", 0), ("second", 1), ("third", 2)):
         (formations / f"{name}.yaml").write_text(
             f"units: [{{unitDefinitionId: UNIT_A, position: {{column: {column}, row: REAR}}}}]\n"
             "memoryDefinitionIds: [MEM_A]\n",
@@ -165,7 +170,7 @@ def test_the_cli_prints_a_table_by_default_and_both_json_spellings_match(tmp_pat
     config.write_text(
         """\
 enemy: {unitDefinitionId: UNIT_E, position: {column: 0, row: FRONT}}
-starts: [first, second]
+starts: [first, second, third]
 inputs: {formationsDir: formations}
 objective: {metric: EXPECTED_DAILY_BEST, bestOf: 2}
 trials: {screeningRuns: 4, finalists: 1, confirmationRuns: 2, confirmationSeed: holdout}
@@ -203,11 +208,24 @@ output: {searchesDir: searches}
     legacy = invoke("compare", directory, "--baseline", "first", "--json")
     explicit = invoke("compare", directory, "--baseline", "first", "--format", "json")
     assert legacy == explicit
+    # JSON は試行の無い候補も省かない。
+    assert [row["pairedRuns"] for row in json.loads(legacy)["comparisons"]] == [4, 0]
     table = invoke("compare", directory, "--baseline", "first")
     assert "first" in table and "second" in table and "判定" in table
+    assert "third" not in table
     markdown = invoke("compare", directory, "--baseline", "first", "--format", "markdown")
     assert markdown.splitlines()[2].startswith("| first | 4 |")
+    assert "| third |" not in markdown
     assert "- screening / seed `pilot` / bestOf 2 / ブートストラップ 1,000回" in markdown
+    assert (
+        "- この段階で基準と対応する試行の無い候補 1件は省いた（--candidate で指定すると表に出る）"
+        in markdown
+    )
+    named = invoke(
+        "compare", directory, "--baseline", "first", "--candidate", "third", "--format", "markdown"
+    )
+    assert "| third | 0 | — | — | — | — | — |" in named.splitlines()
+    assert "省いた" not in named
     invoke("compare", directory, "--baseline", "first", "--json", "--format", "table", code=1)
 
 
@@ -241,3 +259,56 @@ def test_the_terminal_table_prints_labels_and_warnings_as_plain_text():
     assert "[/red]" in output
     assert "[red]案" in output
     assert "[bold]注意[/bold]" in output
+
+
+def test_rows_without_paired_runs_are_omitted_only_when_asked():
+    empty = {
+        "candidateId": "c-ffffffffffffffffffffffff",
+        "pairedRuns": 0,
+        "expectedBest": metric(None, None, None),
+        "meanScore": metric(None, None, None),
+    }
+    result = RESULT | {"comparisons": [*RESULT["comparisons"], empty]}
+
+    kept = compare_rows(result, BASELINE, {})
+    omitted = compare_rows(result, BASELINE, {}, omit_empty=True)
+
+    assert kept[-1]["candidateId"] == "c-ffffffffffffffffffffffff"
+    assert [row["candidateId"] for row in omitted] == [row["candidateId"] for row in kept[:-1]]
+    # 試行はあるが期待値の出ない候補（対応試行が bestOf 未満）は省かない。
+    assert omitted[-1]["candidateId"] == "c-000000000000000000000000"
+    assert empty_candidate_count(result) == 1
+
+
+def _render(console_options):
+    from io import StringIO
+
+    from rich.console import Console
+
+    from exercise_lab.compare_table import print_table
+
+    buffer = StringIO()
+    print_table(
+        compare_rows(RESULT, BASELINE, {}),
+        RESULT,
+        warnings=[],
+        console=Console(file=buffer, width=80, **console_options),
+    )
+    return buffer.getvalue()
+
+
+def test_the_table_is_widened_instead_of_clipped_when_the_output_is_not_a_terminal():
+    output = _render({})
+
+    assert "…" not in output
+    assert "181,733,137" in output
+    assert "[+709,436, +4,821,934]" in output
+    assert "5戦ベスト期待値" in output
+
+
+def test_a_terminal_keeps_its_own_width():
+    from rich.cells import cell_len
+
+    output = _render({"force_terminal": True, "color_system": None})
+
+    assert max(cell_len(line) for line in output.splitlines()) <= 80
