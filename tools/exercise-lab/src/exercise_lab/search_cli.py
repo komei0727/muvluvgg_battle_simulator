@@ -202,6 +202,13 @@ def candidates(
                     f"{row['reason']}（{row['count']}件）" for row in rejected.dump()["reasons"][:3]
                 )
                 print(f"0件。主な理由: {top}", file=sys.stderr)
+            elif not valid:
+                # 弾いた案も無いのは、変更そのものを作れなかったとき（設定で無効・対象が無い）。
+                print(
+                    f"0件。--kind {kind.value} の変更を1つも作れなかった"
+                    "（moves・gear の設定で無効か、親の候補に変えられる対象が無い）",
+                    file=sys.stderr,
+                )
     except SEARCH_ERRORS as error:
         abort(error)
 

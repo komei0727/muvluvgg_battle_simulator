@@ -121,3 +121,17 @@ def test_all_rejects_every_change_and_explains_why(tmp_path):
     assert counts == sorted(counts, reverse=True)
     assert stderr.startswith("0件。主な理由: ")
     assert "能力 ATTACK は許可されていない" in stderr
+
+
+@respx.mock
+def test_no_proposal_at_all_still_explains_the_empty_result(tmp_path):
+    # moves.moveUnits を有効にしていないので、配置の変更は1つも作られない（弾いた案も無い）。
+    directory = init_search(tmp_path, "CHANGED")
+
+    result = invoke("search", "candidates", directory, "--parent", "team", "--kind", "placement")
+
+    output = json.loads(result.stdout)
+    assert output["candidates"] == [] and output["total"] == 0
+    assert output["rejected"] == {"count": 0, "reasons": []}
+    assert result.stderr.startswith("0件。")
+    assert "placement" in result.stderr and "moves" in result.stderr
