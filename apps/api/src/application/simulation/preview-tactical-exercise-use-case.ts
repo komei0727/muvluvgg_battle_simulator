@@ -66,11 +66,7 @@ export class PreviewTacticalExerciseUseCase {
       mode: "TACTICAL_EXERCISE",
       turnLimit: EXERCISE_TURN_LIMIT,
     });
-    if (this.dependencies.clock.now() >= context.deadlineEpochMs) {
-      throw new ApplicationError("EXECUTION_TIMEOUT", [
-        { reason: `preview exceeded its deadline (deadlineEpochMs=${context.deadlineEpochMs})` },
-      ]);
-    }
+    this.assertWithinDeadline(context, "before the battle starts");
     try {
       const unitRoster = captureUnitRoster(prepared.battle);
       // 単発実行と同じく、このBattle専用の乱数源と記録器を1つずつ生成する。
@@ -80,16 +76,31 @@ export class PreviewTacticalExerciseUseCase {
         prepared.executionLimits.maxTotalEvents,
       );
       const opening = advanceToFirstAction(prepared.battle, random, recorder);
+      // 開始時のPS・メモリーの連鎖と対象解決は盤面しだいで長くなる。単発の演習と同じく、
+      // 期限を過ぎた計算の結果は返さない。
+      this.assertWithinDeadline(context, "after the opening turn-start processing");
       const units = [...opening.battle.allyUnits, ...opening.battle.enemyUnits];
+      const targetResolutions = previewStatTargetResolutions(units, opening.battle.definitions);
+      this.assertWithinDeadline(context, "after resolving the stat-ordered targets");
       return {
         catalogRevision: prepared.catalogRevision,
         state: captureBattleState(opening.battle),
         unitRoster,
         actionQueue: opening.actionQueue,
-        targetResolutions: previewStatTargetResolutions(units, opening.battle.definitions),
+        targetResolutions,
       };
     } catch (error) {
       throw toExecutionApplicationError(error);
+    }
+  }
+
+  private assertWithinDeadline(context: SimulationExecutionContext, stage: string): void {
+    if (this.dependencies.clock.now() >= context.deadlineEpochMs) {
+      throw new ApplicationError("EXECUTION_TIMEOUT", [
+        {
+          reason: `preview exceeded its deadline ${stage} (deadlineEpochMs=${context.deadlineEpochMs})`,
+        },
+      ]);
     }
   }
 }

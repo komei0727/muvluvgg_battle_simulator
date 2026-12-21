@@ -174,6 +174,32 @@ describe("PreviewTacticalExerciseUseCase", () => {
     expect(resolution.selectedUnitIds).toEqual(["ally:2"]);
   });
 
+  it.each([
+    ["after the opening turn-start processing", 2],
+    ["after resolving the stat-ordered targets", 3],
+  ])(
+    "UT-TEXPREVIEW-010: a deadline crossed %s fails with EXECUTION_TIMEOUT instead of returning a result",
+    (_case, crossingReading) => {
+      // 指定した回数目の読み取りから期限を過ぎた時刻を返す時計。プレビューは開始前・開始処理後・
+      // 結果を返す前の3回だけ時計を読む。
+      let readings = 0;
+      const clock = { now: () => (++readings >= crossingReading ? 100 : 0) };
+      let caught: unknown;
+      try {
+        new PreviewTacticalExerciseUseCase({ ...dependencies(previewCatalog()), clock }).execute(
+          previewCommand([SPEED_MEMORY_ID]),
+          { requestId: "test", deadlineEpochMs: 50 },
+        );
+      } catch (error) {
+        caught = error;
+      }
+
+      expect(caught).toBeInstanceOf(ApplicationError);
+      expect((caught as ApplicationError).code).toBe("EXECUTION_TIMEOUT");
+      expect(readings).toBe(crossingReading);
+    },
+  );
+
   it("UT-TEXPREVIEW-007 [R-TEX-01]: rejects an enemy formation that is not exactly one unit before loading the Catalog", () => {
     const command = previewCommand();
     let caught: unknown;
