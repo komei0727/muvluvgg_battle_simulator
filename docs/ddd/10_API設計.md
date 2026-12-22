@@ -1541,17 +1541,17 @@ BattleLogEventResponse {
 }
 ```
 
-| プロパティ             | 説明                                                                                                                |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `sequence`             | 内部イベント列と同じ1以上の連番。公開レベルによる欠番を許容する。                                                   |
-| `type`                 | `DAMAGE_APPLIED` など公開イベント種別。                                                                             |
-| `category`             | `FACT`、`TIMING`、`DIAGNOSTIC`。                                                                                    |
-| `parentSequence`       | 直接の原因イベントが公開されているかにかかわらず、元の連番を返す。                                                  |
-| `rootSequence`         | 解決スコープの起点イベント連番。                                                                                    |
-| `sourceSide`           | Memory由来イベント（`MemoryTriggered`等）だけが持つ発生源の陣営。この場合`sourceUnitId`は持たない。                 |
-| `targetUnitIds`        | 対象なしの場合は空配列。対象順を保持する。                                                                          |
-| `details`              | イベント種別ごとのJSON object。                                                                                     |
-| `stateTransitionIndex` | このイベントが所有する状態変更の `stateTransitions` 配列における0始まりのインデックス。状態変更がなければ省略する。 |
+| プロパティ             | 説明                                                                                                                   |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `sequence`             | 内部イベント列と同じ1以上の連番。公開レベルによる欠番を許容する。                                                      |
+| `type`                 | `DAMAGE_APPLIED` など公開イベント種別。                                                                                |
+| `category`             | `FACT`、`TIMING`、`DIAGNOSTIC`。                                                                                       |
+| `parentSequence`       | 直接の原因イベントが公開されているかにかかわらず、元の連番を返す。                                                     |
+| `rootSequence`         | 解決スコープの起点イベント連番。                                                                                       |
+| `sourceSide`           | メモリーの直接効果など、陣営が発生元の場合に持つ。変更対象・保持者が発生元となる派生イベントは `sourceUnitId` を使う。 |
+| `targetUnitIds`        | 対象なしの場合は空配列。対象順を保持する。                                                                             |
+| `details`              | イベント種別ごとのJSON object。                                                                                        |
+| `stateTransitionIndex` | このイベントが所有する状態変更の `stateTransitions` 配列における0始まりのインデックス。状態変更がなければ省略する。    |
 
 イベントへ状態差分本体を重複して埋め込まず、`stateTransitionIndex` で全状態履歴を参照する。これにより、イベントから変化を追跡できる要件を保ちつつレスポンスサイズを抑える。
 
@@ -1563,7 +1563,7 @@ BattleLogEventResponse {
 - ID、列挙値、計算値など構造化された情報を持つ。
 - イベント種別ごとにスキーマを定義する。
 - 共通エンベロープに存在する値を無目的に重複しない。
-- 最大の公開レベルである `DETAILED` でも、乱数の内部状態やサーバー実装情報、スタックトレース、ファイルパス、秘密情報を含めない。DIAGNOSTICカテゴリのイベント（候補除外・乱数判定・超過切り捨て）も同じ規則に従う。
+- 最大の公開レベルである `DETAILED` でも、乱数の内部状態やサーバー実装情報、スタックトレース、ファイルパス、秘密情報を含めない。DIAGNOSTICカテゴリのイベント（ステップ見送り・超過切り捨て）も同じ規則に従う。
 
 例：
 
@@ -1584,21 +1584,36 @@ BattleLogEventResponse {
     "damageType": "PHYSICAL",
     "calculatedDamage": 250,
     "shieldAbsorbed": 50,
-    "hpDamage": 200,
+    "hitPointDamage": 200,
     "defeated": false
   },
   "stateVersionBefore": 15,
-  "stateVersionAfter": 16,
-  "stateTransitionIndex": 15
+  "stateVersionAfter": 15
 }
 ```
 
-### 公開レベル
+直接ダメージによるHP減少の差分は `HIT_POINT_REDUCED` が持つ。この例の `DAMAGE_APPLIED` は実減少量を示し、同じ差分への `stateTransitionIndex` を持たない。
 
-| レベル     | 含めるもの                                                                                                                                                              |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUMMARY`  | `result`・`initialState`・`unitSummaries`（演習は `breaks` も、総力戦は `unitRoster` も）。イベントと状態差分は返さず、`finalState` は省略する。                        |
-| `DETAILED` | 全イベント。スキル、PS、各ヒット、ダメージ、シールド、効果、リソース変更に加え、候補除外・乱数判定・上限超過などの診断イベントを含む。加えて全状態差分と `finalState`。 |
+### 戦闘イベント移行後の詳細契約
+
+| 公開種別                                             | 条件                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PASSIVE_ACTIVATED`                                  | `parentSequence` は採用した契機の連番。候補の診断・採用定義位置を含めない。                                                                                                                                                                                                 |
+| `RESOURCE_CHANGED`                                   | AP・PP・EXの現在値差分を所有する。`EFFECT_ACTION` では `effectChangeKind` が必須。                                                                                                                                                                                          |
+| `TARGETS_SELECTED`、`UNIT_ATTACKED`、`EFFECT_MISSED` | 順に新たな確定結果、元ターゲット1体への攻撃後、対象IDを持たない暗闇MISSを表す。各記録単位は08を参照。                                                                                                                                                                       |
+| `EFFECT_ACTION_COMPLETED`                            | `details` の `effectActionDefinitionId`、`effectActionKind`、`targetUnitIds`、`resultKind` を維持。`REMOVE_MARKER` だけは `SKIPPED` でも `markerId`、`totalStackBefore`、`totalStackAfter`、`stackDelta`、`removedStackCount` をすべて必須とする。他の効果では5項目を禁止。 |
+| `EFFECT_APPLIED`、`EFFECT_APPLICATION_REJECTED`      | `effectKind` と `categories` が必須。`APPLY_CONTINUOUS_DAMAGE` のみ `continuousDamageKind` 必須、それ以外では禁止。                                                                                                                                                         |
+
+新形式では `details` 直下のオブジェクトと共通必須項目を維持し、同階層の `oneOf` で条件付き必須・禁止を表す。旧ログは欠落を0・固定ダメージと推定せず、分かる範囲で日本語要約を維持する。UIは表示時に新旧・不正を判別する。差分が終了値−開始値と異なる場合や、見送り時に合計が変化・実解除数が0以外の場合は当該イベントのみ汎用表示にする。
+
+**互換性の確認範囲**　B171・B172の追加項目は旧利用側の厳密な検証（`additionalProperties: false` 等）を確認してから `/api/v1`・`schemaVersion: 1` を維持する。必要ならUIを先行配布し、調整できない場合は旧v1を保ち新形式をv2で提供する。イベントの統合・廃止・列挙値変更は別途互換性を評価する。公開済みの契約をここで変更したとは扱わない。
+
+関連する決定と検証条件は[決定一覧 §10](戦闘イベント決定一覧.md#topic-10)を参照。
+
+| レベル     | 含めるもの                                                                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SUMMARY`  | `result`・`initialState`・`unitSummaries`（演習は `breaks` も、総力戦は `unitRoster` も）。イベントと状態差分は返さず、`finalState` は省略する。                    |
+| `DETAILED` | 全イベント。スキル、PS、各ヒット、ダメージ、シールド、効果、リソース変更に加え、ステップ見送り・上限超過などの診断イベントを含む。加えて全状態差分と `finalState`。 |
 
 用途は「大量実行して勝敗とユニット別集計だけを見る」（`SUMMARY`）と「効果発動を追う」（`DETAILED`）の2つしかない。既定値は `SUMMARY` とする。
 
@@ -2013,7 +2028,7 @@ GitHub Pages UIから別originのAPIを呼ぶため、M4.5でCORSをAPI契約へ
 ### ログレベルと障害
 
 1. `options` を省略するとSUMMARYになり、`events` と `stateTransitions` が空で `finalState` を持たない。`result`・`initialState`・`unitSummaries` は完全に返す。
-2. DETAILEDで各スキル、PS、ダメージ、効果に加え、候補除外理由などの診断イベントも返し、内部秘密情報は返さない。
+2. DETAILEDでも候補検出・除外の診断4種と内部秘密情報を返さない。
 3. 廃止済みの `DIAGNOSTIC` を指定すると `422 INVALID_COMMAND`（`path: /options/logLevel`）を返す。
 4. 実行保護上限到達時に不完全な成功結果を返さない。
 5. タイムアウトを敗北へ変換しない。

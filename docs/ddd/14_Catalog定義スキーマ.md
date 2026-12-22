@@ -350,7 +350,7 @@ metadata:
 | フィールド                           | 型          | 必須 | 制約                                                                                                   |
 | ------------------------------------ | ----------- | ---- | ------------------------------------------------------------------------------------------------------ |
 | `priorityAttack`                     | boolean     | ✓    | 先制攻撃なら true                                                                                      |
-| `simultaneousActivationLimited`      | boolean     | ✓    | 同一イベント（攻撃前観測は1回のスキル使用の全対象）で候補になった同時発動制限PSのうち1件だけを発動する |
+| `simultaneousActivationLimited`      | boolean     | ✓    | 同じ発動機会（攻撃前観測は1回のスキル使用の全対象）で候補になった同時発動制限PSのうち1件だけを発動する |
 | `exclusiveActivationGroupId`         | string/null | ✓    | 同タイミング排他グループ。null なら排他グループなし                                                    |
 | `accuracy.guaranteedHit`             | boolean     | ✓    | 必中なら true                                                                                          |
 | `piercing.defenseIgnoreRate`         | number      | ✓    | 防御力無視率。0〜1                                                                                     |
@@ -358,7 +358,7 @@ metadata:
 | `piercing.damageReductionIgnoreRate` | number      | ✓    | ダメージ軽減無視率。0〜1                                                                               |
 | `firstTriggerOnly`                   | boolean     | —    | PSのみ。同じ解決スコープで最初に一致した契機だけを発動判定にかける                                     |
 
-`firstTriggerOnly: true`（`R-PS-07`、Issue #831）のPSは、同じ解決スコープでtriggerが最初に一致した契機だけを発動判定にかける。`activationCondition`は候補化の時点では評価せず、発動直前確認（`R-PS-04`）で評価する。そこで不成立になった場合も発動済み集合へ入れ、同じスコープの後続の契機では発動しない。「最初に命中させた敵が元攻撃で倒れていれば、後続の命中対象へ振り替えず発動しない」を表す（`SKL_OLGA_NADYA_BOND_PS1`）。AS/EXへの宣言はCatalogロード時点で拒否する。
+`firstTriggerOnly: true`（`R-PS-07`、Issue #831）のPSは、同じ解決スコープでtriggerが最初に一致した契機だけを発動判定にかける。`activationCondition`は候補化の時点では評価せず、発動直前確認（`R-PS-04`）で評価する。検出時は仮保持し、発動機会の集約時に初回一致を確定する。直前確認で不成立でも初回は使い切り、同じスコープの後続の契機では発動しない。「最初に命中させた敵が元攻撃で倒れていれば、後続の命中対象へ振り替えず発動しない」を表す（`SKL_OLGA_NADYA_BOND_PS1`）。AS/EXへの宣言はCatalogロード時点で拒否する。
 
 `exclusiveActivationGroupId` が同一の PS が同じ event / root action で同時に候補になった場合、同一グループ内で発動できるのは1件だけとする。選択順は `R-PS-02` と `R-PS-03` に従い、選ばれなかった候補は同じ event では再候補化しない。
 
@@ -471,6 +471,15 @@ resolution:
 `CHARGE` 中の「回避と自身のパッシブスキルが使用できない」は、チャージ状態の共通ルール（`R-HIT-02`・`R-HIT-04`・`R-PS-04`）として、チャージ中の所有者に対して常に適用する。制限自体はチャージ状態の有無だけで決まる。
 
 ---
+
+### EffectSequenceの攻撃定義
+
+- 単体・複数体指定・範囲の種別と起点を定義し、スキル定義内で一意の `attackKey` で各DAMAGE参照と結ぶ。実人数から推定しない。通常は1参照1攻撃。同じ攻撃にまとめた参照は種別・起点を共有する。
+- 起点は単体の `BINDING` または選択順先頭の `FIRST_OF_BINDING`。範囲は起点の条件・優先順と全体の順が一致するときだけ全体の先頭を使える。それ以外は起点用の単体選択を定義する。適用順に並べ替える前に保存する。
+- 読込時に参照先、重複、分岐、繰り返しを解析する。同一攻撃の参照が `REPEAT` の境界をまたぐ定義は拒否する。実行ごとの `attackId` は別に採番し、並行して進む攻撃ごとに完了を判定する。
+- 同じ攻撃の分割効果でのみ `blindnessGroupKey` を指定する。省略同士は共有しない。共有定義を `skillDefinitionId`・`attackKey`・`blindnessGroupKey` で特定し、判定結果は実行をまたいで使わない。カリナEXで共有するかは実機確認待ち。
+
+関連する決定と検証条件は[決定一覧 §2](戦闘イベント決定一覧.md#topic-2)を参照。
 
 ## TargetBindingDefinition / TargetSelectorDefinition
 
@@ -812,14 +821,15 @@ target:
 | ------------------------ | ----------------- | --------------------------------------------------------------- |
 | `BINDING`                | `targetBindingId` | targetBindings で束縛した対象                                   |
 | `SELF`                   | なし              | 使用者/発動者                                                   |
-| `TRIGGER_SOURCE`         | なし              | trigger event の source                                         |
-| `TRIGGER_TARGET`         | なし              | trigger event の target                                         |
-| `TRIGGER_TARGET_SINGLE`  | なし              | `TRIGGER_TARGET`と同じ。ちょうど1体であることを実行時に検証する |
-| `TRIGGER_PRIMARY_TARGET` | なし              | trigger event の target のうち所有者から見た敵の先頭1体（後述） |
+| `TRIGGER_SOURCE`         | なし              | 発生元がUNITの場合のみ                                          |
+| `TRIGGER_TARGET`         | なし              | 契機の全対象を元の順で参照。`targetSelector` による絞り込みなし |
+| `TRIGGER_TARGET_SINGLE`  | なし              | 全経路で1体を保証する。実行時も確認                             |
+| `TRIGGER_PRIMARY_TARGET` | なし              | 元使用の実処理順で先頭の敵1体                                   |
+| `TRIGGER_UNIT`           | `TRANSFER_FROM`   | 回復リンクの転送元（`HealingTransferred.fromUnitId`）           |
 | `LAST_ACTION_TARGETS`    | なし              | 直前 action の対象                                              |
 | `LAST_DAMAGED_TARGETS`   | なし              | 直前にHP/シールドへダメージを受けた対象                         |
 
-`TRIGGER_PRIMARY_TARGET`（`R-PS-04`、Issue #831）は、契機イベントが属するスキル使用が実際にEffectActionを処理した対象を処理順（＝対象優先度順）に並べたうえで、PS所有者から見た敵の先頭1体を指す。契機イベントの`targetUnitIds`は実行されなかった分岐（`BRANCH`の選ばれなかった腕）の候補も含むため、先頭の決定には使わない（契機がスキル使用に属さない場合だけ`targetUnitIds`を使う）。元スキルが自身や味方を対象に含んでいても、その分は飛ばす。所有者から見た敵を指すため、Memoryの条件・対象では使えず`MEMORY_REQUIRES_SOURCE_UNIT`として拒否する。先頭が戦闘不能でも後続の敵へ繰り上げない。「味方が攻撃した敵単体へ追撃する」PSは、この参照を追撃先にしたうえで`activationCondition`に`TARGET_STATE`（`field: IS_ALIVE`）を置き、先頭が倒れていればPS全体を発動させない。高々1体に解決されるため、`BRANCH`の`condition`からも参照できる。
+`TRIGGER_PRIMARY_TARGET`（`R-PS-04`、Issue #831）は、契機イベントが属するスキル使用が実際にEffectActionを処理した対象を処理順（＝対象優先度順）に並べたうえで、PS所有者から見た敵の先頭1体を指す。契機イベントの`targetUnitIds`は実行されなかった分岐（`BRANCH`の選ばれなかった腕）の候補も含むため、先頭の決定には使わない。元使用または先頭の敵がなければPS全体を不発とする。元スキルが自身や味方を対象に含んでいても、その分は飛ばす。所有者から見た敵を指すため、Memoryの条件・対象では使えず`MEMORY_REQUIRES_SOURCE_UNIT`として拒否する。先頭が戦闘不能でも後続の敵へ繰り上げない。「味方が攻撃した敵単体へ追撃する」PSは、この参照を追撃先にしたうえで`activationCondition`に`TARGET_STATE`（`field: IS_ALIVE`）を置き、先頭が倒れていればPS全体を発動させない。高々1体に解決されるため、`BRANCH`の`condition`からも参照できる。
 
 ---
 
@@ -1653,7 +1663,7 @@ payload:
 | `healTiming`               | enum（省略可）         | `ON_SURVIVAL`（省略時）／`AFTER_ATTACK`        |
 | `duration`                 | DurationDefinition     | 通常は `consumption.kind=LETHAL_DAMAGE` を持つ |
 
-`DMG-006`（Issue #188、`R-INT-01` #5）で実行時へ配線した。実装するのは `trigger.lethalDamageOnly: true` だけであり（致死耐えはHPへ適用する量が確定した時点でのみ成立する）、`false` は `UNSUPPORTED_DEFENSIVE_INTERVENTION` としてCatalogロード時点で拒否する。`survivalHp`／`healAfterSurvival` は付与時点ではなく耐えた時点で評価する（`MAX_HP_RATIO` が耐えた時点の最大HPを参照するため）。
+`DMG-006`（Issue #188、`R-INT-01` #5）で実行時へ配線した。実装するのは `trigger.lethalDamageOnly: true` だけであり（致死耐えはHPへ適用する量が確定した時点でのみ成立する）、`false` は `UNSUPPORTED_DEFENSIVE_INTERVENTION` としてCatalogロード時点で拒否する。`survivalHp` は致死ダメージを耐えるときに評価する。最初に耐えたときに元の `healAfterSurvival` の式を使用記録に保持し、`healTiming` が指定する回復時点で評価する。`AFTER_ATTACK` の回復式が `MAX_HP_RATIO` を使う場合、攻撃終了後の回復処理時点の最大HPを参照する。
 
 `healTiming` は回復の時点を表す。`ON_SURVIVAL` は致死を耐えたヒットの直後、`AFTER_ATTACK` はそのヒットを含む攻撃（DAMAGE 1回）の終了後で、`healAfterSurvival` もその時点で評価する。どちらも1回の攻撃で1回だけ回復し、同じ攻撃の残りヒットで繰り返さない。原文が「全攻撃を終了してから」等と回復時点を明記する定義（`ACT_OLGA_VETERAN_PS2_DEATH_SURVIVAL`／`ACT_ROSIE_CAMPAIGN_PS2_DEATH_SURVIVAL`／`ACT_TATIANA_SAGE_PS1_DEATH_SURVIVAL`）だけが `AFTER_ATTACK` を宣言する。`healAfterSurvival: null` の定義に `healTiming` を書くとCatalogロード時に拒否する。
 
@@ -2160,8 +2170,8 @@ ratio: 0.6
 「受けたダメージの120%で反撃する」のような反撃PSは、契機になった最後の1ヒット（`LAST_DAMAGE_RECEIVED`）ではなく、**元の攻撃全体**で自身が受けた量を基礎にする。PS自身の `SUM_*` はPSの `SkillUseId` に属するため使えない。`TRIGGER_SKILL_USE_DAMAGE_*` は、PSの契機イベントが属するスキル使用の `SkillUseId` をキーに、PS所有者の与ダメージ・被ダメージ累計を読む。
 
 - 値はいずれもシールド吸収・残HP制限前の計算ダメージ（`DamageCalculated.finalDamage`）の合計で、元スキルの全DAMAGE・全ヒット・その攻撃に属するサブユニット追加・追加攻撃・追撃を含む。本人以外への被害と、PS自身の反撃（別の `SkillUseId`）は含まない。
-- PSは契機のスキル使用の効果処理が終わってから解決される（`07_戦闘ルール詳細.md` `R-ATM-01`）ため、PSが評価する時点で合計は確定している。
-- 契機がスキル使用に属さない（ターン開始等）解決では値を持たず、参照するFormulaは評価時に例外になる。AS/EXのFormula・step条件からの参照はCatalogロード時点で `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL` として拒否する。Memoryからの参照は他の `sourceResult` と同じく拒否する（R-MEM-04）。
+- 元使用の完了または中断までに計算した合計だけを使う。途中累計は使わない。確定した合計が0なら0として扱う。
+- 元の使用IDを取得できる経路がない定義は読み込み時に拒否する。条件付きの経路で使用IDがなければPS全体を不発とし、PP・CT・同時枠を消費しない。AS/EXのFormula・step条件からの参照はCatalogロード時点で `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL` として拒否する。Memoryからの参照は他の `sourceResult` と同じく拒否する（R-MEM-04）。
 
 ```yaml
 # 例: ココロPS1「受けたダメージの120%分の反撃」（SKL_KOKORO_SPORTSDAY_PS1）
@@ -2247,7 +2257,7 @@ condition:
 
 `MARKER_COUNT_SCALE`・`MARKER_COUNT`（order）・`TARGET_HAS_MARKER`はいずれも、単一の`markerId`に代えて`markerIds`（1件以上、重複不可）を指定できる。両方の指定や、どちらも無い指定はCatalogロード時点で拒否する。`markerIds`を指定した場合、所持数は列挙したマーカーのスタック数の合計になる。`TARGET_HAS_MARKER`は、列挙したマーカーを1つも所持していなければ`countCondition`に関わらず不成立とする（単一`markerId`の不所持と同じ規約）。用途は寿命の違う同名マーカーを合算して数えることである — `MarkerState`はmarkerIdごとに1インスタンス・1 Durationしか持てないため（R-EFF-10）、寿命の違うスタックはmarkerIdを分けて付与し、所持数を問う側で合計する。
 
-`SELF_MEMORY_EQUIPPED`は`ALIVE_UNIT_COUNT`と同じ`owner.side`/`ownerSide`解決規則を使う（`owner`が無いMemory評価文脈では`ownerSide`が基準）。`BattleDefinitions.memoriesBySide`（陣営ごとの装備メモリー射影）を参照するため、この文脈を配線していない評価経路（PS本体のactivation trigger等）では明確な`DomainValidationError`で隔離される — 現状は`RuntimeCounterUpdateDefinition`（`counterUpdates`）のtrigger.conditionからの利用のみ配線済み。
+`SELF_MEMORY_EQUIPPED` は `SkillRuntime` の `counterUpdates[].trigger.condition` に限定する。所有者側のメモリー一覧を直接照合する。他の箇所への指定・未定義のメモリーIDは読み込み時に拒否する。
 
 `ATTRIBUTE_ADVANTAGE`（`R-ATR-05`）は、条件を評価しているユニット自身から`target`への有利属性を、ダメージの属性倍率と同じ判定（防御側はメイン属性だけ、攻撃側はメインが有利でなければサブ属性で再判定）で問う。`TARGET_STATE.field: ATTRIBUTE`は対象のサブ属性も含む存在量化（`R-ATR-04`）のため、相性の代用にはならない。対象ごとに真偽が変わる条件として`TARGET_STATE`と同じスコープ表（後述「TARGET_HAS_EFFECT」節の表）に従う。
 
@@ -2268,7 +2278,7 @@ activationCondition:
   value: CUTE
 ```
 
-`TRIGGER_SKILL_USE_HIT`（`R-PS-04`）は、PSの契機イベントが属するスキル使用が`target`のいずれかへ1ヒット以上命中したかを問う。単位は`hitCondition`と同じで、全ヒット回避だけが不成立になる（シールド全吸収・ダメージ無効は命中）。置けるのはPSの`triggers[].condition`と`activationCondition`だけで、`counterUpdates[].trigger.condition`・resolution step・AS/EXの`activationCondition`・効果の`expiration.conditions`/`duration.counterUpdates`は`TRIGGER_SKILL_USE_HIT_REQUIRES_PS_TRIGGER`として、Memoryの評価文脈は`MEMORY_REQUIRES_SOURCE_UNIT`として拒否する。「元の攻撃の先頭対象が回避した場合は発動しない」（`SKL_JULIE_SNOW_PS2`）を表す。
+`TRIGGER_SKILL_USE_HIT`（`R-PS-04`）は、PSの契機イベントが属するスキル使用が`target`のいずれかへ1ヒット以上命中したかを問う。単位は`hitCondition`と同じで、元対象への `HitConfirmed` がなければ不成立になる（適用前の暗闇MISS・全ヒット回避は不成立、シールド全吸収・ダメージ無効は命中）。置けるのはPSの`triggers[].condition`と`activationCondition`だけで、`counterUpdates[].trigger.condition`・resolution step・AS/EXの`activationCondition`・効果の`expiration.conditions`/`duration.counterUpdates`は`TRIGGER_SKILL_USE_HIT_REQUIRES_PS_TRIGGER`として、Memoryの評価文脈は`MEMORY_REQUIRES_SOURCE_UNIT`として拒否する。「元の攻撃の先頭対象が回避した場合は発動しない」（`SKL_JULIE_SNOW_PS2`）を表す。
 
 ```yaml
 activationCondition:
@@ -2405,7 +2415,7 @@ counterUpdates:
 
 `trigger`は`TriggerDefinition`と同じ形（`eventType`/`category`/`sourceSelector`/`targetSelector`/`condition`）で、対象の更新契機を独立に判定する。`scope`は`RuntimeCounter`の所有スコープ（`BATTLE`／`BATTLE_UNIT`／`SKILL_RUNTIME`／`APPLIED_EFFECT`／`EFFECT_SEQUENCE`、`05_ドメインモデル.md`「RuntimeCounter」参照）で、`SkillDefinition.counterUpdates`は`SKILL_RUNTIME`だけを受理する。`BATTLE`／`BATTLE_UNIT`はCatalogロード時点（`createRuntimeCounterUpdateDefinition`）で明示的に拒否する（Issue #143: 当初「Catalogとして受理するが評価器が実行時に拒否する」契約だったが、未対応スコープを実行前に検出できるよう変更した）。利用するproduction定義が現れるまではFeature Complete必須対象に含めず、必要な定義を追加する際にそのproduction経路と同じTaskで実装・検証する。
 
-`resetScope`（省略可、`"RESOLUTION_SCOPE"`のみ）を宣言すると、そのcounterは「1解決スコープ（1行動、またはターン開始・終了など行動外のトップレベルイベント）の終了時に破棄される」（`R-EFF-11`）。省略時（既定）はBattle単位、つまり戦闘終了までcounterを保持する。スコープ終了時の破棄・`RuntimeCounterReset`発行・候補解決は呼び出し側（`PassiveActivationRuntime.finalizeResolutionScope`）が、そのスコープの最後の`onFactEvent`呼び出し後に必ず1回実行する。`RuntimeCounterReset`自身の候補解決が同じcounterを再生成した場合は、対象が残らなくなるまで「破棄→発行→候補解決」を繰り返すが、この反復はPS発動済みGuard（R-PS-07）を経由しないため、実装は反復回数へ決定的な上限を設けて超過時にエラーを送出する（`counterUpdates`が自身の`RuntimeCounterReset`を再生契機にする誤ったCatalog定義を検出するため）。
+`resetScope`（省略可、`"RESOLUTION_SCOPE"`のみ）を宣言すると、そのcounterは「1解決スコープ（1行動、またはターン開始・終了など行動外のトップレベルイベント）の終了時に破棄される」（`R-EFF-11`）。省略時（既定）はBattle単位、つまり戦闘終了までcounterを保持する。破棄を `RuntimeCounterReset` に記録する。全スコープで同イベントと `DamageCalculated` を更新契機に指定する定義は読み込み時に拒否する。
 
 ```yaml
 counterUpdates:
@@ -2474,7 +2484,7 @@ triggers:
 
 `ALIVE_UNIT_COUNT` は `FormulaDefinition.ALIVE_UNIT_COUNT_SCALE` が倍率計算専用（発動可否のゲーティングに使えない）だったことを受けて追加した。`excludeSelf: true` で自身を母数から除外できる（例: 「自身以外の味方が0体なら不発」は `side: ALLY, excludeSelf: true, op: GT, value: 0` を `activationCondition` に設定する）。
 
-`ALIVE_UNIT_COUNT`・`RUNTIME_COUNTER`・`TURN_NUMBER`・`SELF_MEMORY_EQUIPPED`・`POSITION_RELATION`・`RESOLUTION_PHASE`を評価できるのは、PSの発動判定（trigger条件・PSの`activationCondition`）だけである。AS/EXの`activationCondition`は行動選択時（`R-ACT-02`）にEffectStep評価器で評価され、この評価器はこれらのkindを扱えない。さらに行動選択は直前の効果結果・契機イベント・契機のスキル使用を持たないため、`LAST_RESULT`・`EVENT_PAYLOAD`も評価できない。AS/EXの`activationCondition`にこれらのkindを置くと（`AND`/`OR`/`NOT`の内側を含む）、Catalogロード時点で`ACTIVATION_CONDITION_UNEVALUABLE_KIND`として拒否する。評価できないkindの一覧は`condition-definition.ts`の`EFFECT_STEP_UNEVALUABLE_CONDITION_KINDS`（EffectStep評価器が扱わないkind。評価器はこの一覧以外のkindを処理することを型で保証する）と、それに`LAST_RESULT`・`EVENT_PAYLOAD`・`TRIGGER_SKILL_USE_DAMAGE`を足した`ACTION_SELECTION_UNEVALUABLE_CONDITION_KINDS`である。trigger専用kind・`SELECTED_TARGET_STATE`・`TRIGGER_SKILL_USE_HIT`/`TRIGGER_SKILL_USE_TARGET`・`TRIGGER_SKILL_USE_DAMAGE`は、それぞれの専用規則で拒否する。「生存している味方が5人以上の場合、このスキルは発動しない」のようなASの人数条件は、生存者を選ぶ`optional: true`のtargetBindingを宣言し、その大きさを`TARGET_SET_COUNT`で比べて書く（`TARGET_SET_COUNT`による発動可否の前例: `SKL_LYDIA_GENIUS_AS1`）。
+`ALIVE_UNIT_COUNT`・`RUNTIME_COUNTER`・`TURN_NUMBER`・`POSITION_RELATION`・`RESOLUTION_PHASE`を評価できるのは、PSの発動判定（trigger条件・PSの`activationCondition`）だけである。AS/EXの`activationCondition`は行動選択時（`R-ACT-02`）にEffectStep評価器で評価され、この評価器はこれらのkindを扱えない。さらに行動選択は直前の効果結果・契機イベント・契機のスキル使用を持たないため、`LAST_RESULT`・`EVENT_PAYLOAD`も評価できない。AS/EXの`activationCondition`にこれらのkindを置くと（`AND`/`OR`/`NOT`の内側を含む）、Catalogロード時点で`ACTIVATION_CONDITION_UNEVALUABLE_KIND`として拒否する。評価できないkindの一覧は`condition-definition.ts`の`EFFECT_STEP_UNEVALUABLE_CONDITION_KINDS`（EffectStep評価器が扱わないkind。評価器はこの一覧以外のkindを処理することを型で保証する）と、それに`LAST_RESULT`・`EVENT_PAYLOAD`・`TRIGGER_SKILL_USE_DAMAGE`を足した`ACTION_SELECTION_UNEVALUABLE_CONDITION_KINDS`である。trigger専用kind・`SELECTED_TARGET_STATE`・`TRIGGER_SKILL_USE_HIT`/`TRIGGER_SKILL_USE_TARGET`・`TRIGGER_SKILL_USE_DAMAGE`は、それぞれの専用規則で拒否する。「生存している味方が5人以上の場合、このスキルは発動しない」のようなASの人数条件は、生存者を選ぶ`optional: true`のtargetBindingを宣言し、その大きさを`TARGET_SET_COUNT`で比べて書く（`TARGET_SET_COUNT`による発動可否の前例: `SKL_LYDIA_GENIUS_AS1`）。
 
 ```yaml
 kind: ALIVE_UNIT_COUNT
@@ -2531,7 +2541,7 @@ duration:
 
 ### counterUpdates（EffectSequenceスコープ、EFF-006）
 
-`EffectSequence`は`counterUpdates`（`RuntimeCounterUpdateDefinition[]`、省略可・省略時は宣言なし扱い）を持てる（EFF-006、Issue #212）。`SkillDefinition.counterUpdates`と同じ構文だが、`scope`は常に`EFFECT_SEQUENCE`でなければならない。実行時識別子には既存の`SkillUseId`（1回の解決を一意に識別する）を再利用し、`BattleUnit.effectSequenceCounters`（`SkillUseId`→`RuntimeCounter`）が保持先となる。宣言位置は`SkillDefinition.resolution`（`kind: IMMEDIATE`）または`chargeRelease`（`kind: CHARGE`）のいずれかで、`EffectSequence`自身が解決されるたびに空のcounterから始まり、その解決が完了した時点（正常終了・中断のいずれでも）で必ず破棄・`RuntimeCounterReset`を発行する — `resetScope`はこの位置では宣言できない（`EffectSequence`は解決単位を超えて状態を持てないため、選択の余地がない）。このResetの候補は`R-ATM-01`に従い検出のみ行われ、完了イベント発行後の後段フェーズで発動する（`08_ドメインイベント.md`「RuntimeCounterイベント」の分類表）。
+`EffectSequence`は`counterUpdates`（`RuntimeCounterUpdateDefinition[]`、省略可・省略時は宣言なし扱い）を持てる（EFF-006、Issue #212）。`SkillDefinition.counterUpdates`と同じ構文だが、`scope`は常に`EFFECT_SEQUENCE`でなければならない。実行時識別子には既存の`SkillUseId`（1回の解決を一意に識別する）を再利用し、`BattleUnit.effectSequenceCounters`（`SkillUseId`→`RuntimeCounter`）が保持先となる。宣言位置は`SkillDefinition.resolution`（`kind: IMMEDIATE`）または`chargeRelease`（`kind: CHARGE`）のいずれかで、`EffectSequence`自身が解決されるたびに空のcounterから始まり、その解決が完了した時点（正常終了・中断のいずれでも）で必ず破棄・`RuntimeCounterReset`を発行する — `resetScope`はこの位置では宣言できない（`EffectSequence`は解決単位を超えて状態を持てないため、選択の余地がない）。破棄からは候補を検出しない。
 
 ```yaml
 resolution:
@@ -2607,15 +2617,15 @@ condition:
   statKinds: [ATTACK]
 ```
 
-| フィールド                  | 型       | 必須 | 制約                                                                                      |
-| --------------------------- | -------- | ---- | ----------------------------------------------------------------------------------------- |
-| `target`                    | object   | ✓    | `TargetReference`                                                                         |
-| `categories`                | string[] | ✓    | 1件以上。`BUFF` / `DEBUFF` / `STATUS` / `DAMAGE_MOD` / `SHIELD` / `SUBUNIT`               |
-| `continuousDamageKinds`     | string[] | —    | 1件以上。`FIXED` / `BURN` / `POISON`。**値ごと**に到達可能な`categories`が異なる（下表）  |
-| `statKinds`                 | string[] | —    | 1件以上。`StatKind`。`categories`が`BUFF`または`DEBUFF`を含む場合だけ指定できる           |
-| `effectActionDefinitionIds` | string[] | —    | 1件以上。一致対象を特定のEffectAction定義由来の付与へ絞る（`DMG-007`／Issue #187）        |
-| `grantedBy`                 | enum     | —    | `SELF` のみ。一致対象を「この条件を評価しているユニット自身が付与した」インスタンスへ絞る |
-| `dispellable`               | boolean  | —    | 指定時、一致対象を`duration.definition.dispellable`のこの値へ絞る（Issue #650レビュー）   |
+| フィールド                  | 型         | 必須 | 制約                                                                                     |
+| --------------------------- | ---------- | ---- | ---------------------------------------------------------------------------------------- |
+| `target`                    | object     | ✓    | `TargetReference`                                                                        |
+| `categories`                | string[]   | ✓    | 1件以上。`BUFF` / `DEBUFF` / `STATUS` / `DAMAGE_MOD` / `SHIELD` / `SUBUNIT`              |
+| `continuousDamageKinds`     | string[]   | —    | 1件以上。`FIXED` / `BURN` / `POISON`。**値ごと**に到達可能な`categories`が異なる（下表） |
+| `statKinds`                 | string[]   | —    | 1件以上。`StatKind`。`categories`が`BUFF`または`DEBUFF`を含む場合だけ指定できる          |
+| `effectActionDefinitionIds` | string[]   | —    | 1件以上。一致対象を特定のEffectAction定義由来の付与へ絞る（`DMG-007`／Issue #187）       |
+| `grantedBy`                 | 付与者指定 | —    | `SELF`。PS発動条件では回復リンクの転送元も指定できる。                                   |
+| `dispellable`               | boolean    | —    | 指定時、一致対象を`duration.definition.dispellable`のこの値へ絞る（Issue #650レビュー）  |
 
 判定は「`categories`のいずれかに一致する`AppliedEffect`を対象が1つ以上保持している」ことであり、絞り込み（`continuousDamageKinds`／`statKinds`／`dispellable`）はその一致へANDで重ねる。到達できない組み合わせ（例: `categories: [SHIELD]`に`statKinds`）はCatalogロード時点で拒否する — `EFFECT_IMMUNITY.statusKinds`と同じく「schemaは通るが実行時に一切一致しない定義」を作らせないためである。
 
@@ -2677,17 +2687,17 @@ condition:
   value: 2
 ```
 
-| フィールド                  | 型       | 必須 | 制約                                                                     |
-| --------------------------- | -------- | ---- | ------------------------------------------------------------------------ |
-| `target`                    | object   | ✓    | `TargetReference`                                                        |
-| `categories`                | string[] | ✓    | 1件以上。`TARGET_HAS_EFFECT`と同じ値集合                                 |
-| `continuousDamageKinds`     | string[] | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                 |
-| `statKinds`                 | string[] | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                 |
-| `effectActionDefinitionIds` | string[] | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（`DMG-007`／Issue #187）        |
-| `grantedBy`                 | enum     | —    | `SELF` のみ。`TARGET_HAS_EFFECT`と同じ narrowing 規約                    |
-| `dispellable`               | boolean  | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（Issue #650レビュー）           |
-| `op`                        | enum     | ✓    | `GT` / `GTE` / `LT` / `LTE` / `EQ` / `NEQ` の数値比較6種のみ（下記参照） |
-| `value`                     | integer  | ✓    | 0以上の整数（`TARGET_SET_COUNT.value`と同じ制約）                        |
+| フィールド                  | 型         | 必須 | 制約                                                                     |
+| --------------------------- | ---------- | ---- | ------------------------------------------------------------------------ |
+| `target`                    | object     | ✓    | `TargetReference`                                                        |
+| `categories`                | string[]   | ✓    | 1件以上。`TARGET_HAS_EFFECT`と同じ値集合                                 |
+| `continuousDamageKinds`     | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                 |
+| `statKinds`                 | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                 |
+| `effectActionDefinitionIds` | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（`DMG-007`／Issue #187）        |
+| `grantedBy`                 | 付与者指定 | —    | `SELF`。PS発動条件では回復リンクの転送元も指定できる。                   |
+| `dispellable`               | boolean    | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（Issue #650レビュー）           |
+| `op`                        | enum       | ✓    | `GT` / `GTE` / `LT` / `LTE` / `EQ` / `NEQ` の数値比較6種のみ（下記参照） |
+| `value`                     | integer    | ✓    | 0以上の整数（`TARGET_SET_COUNT.value`と同じ制約）                        |
 
 一致対象の判定（`categories`／`continuousDamageKinds`／`statKinds`／`effectActionDefinitionIds`／`grantedBy`／`dispellable`の意味・到達可能性検証）は`TARGET_HAS_EFFECT`と完全に同一（`applied-effect-query.ts`の`matchesQuery`を共有する）。`TARGET_HAS_EFFECT`が「一致する`AppliedEffect`が1件以上あるか」の真偽値を返すのに対し、`TARGET_EFFECT_COUNT`は一致件数を`op`/`value`で比較する。
 
@@ -2816,7 +2826,7 @@ R-EFF-12（`DYNAMIC_DURATION_ON_REAPPLY`、`M7-014`／Issue #268）: 同じ効�
 
 期間単位（`timeLimit.unit`）とownerは差し替えない。`existingRemaining` の比較が常に同じ期間単位どうしになるようにするためであり、`timeLimit` を持たない（即時効果の）durationへ `reapply` を宣言することはできない。
 
-「同じ効果」は、再付与が状態種別単位で1インスタンスへ集約される状態異常（`STUN`＝R-STS-02、`FREEZE`＝R-STS-03）だけを状態種別で、それ以外はすべて `effectActionDefinitionId` で一致させる（前者は付与元スキルを問わない）。`BLIND`（R-STS-04により複数インスタンスを独立処理）・`STEALTH`・`EVASION`・`DAMAGE_IMMUNITY` 等は集約されないため後者に含まれる — 解除・免疫判定の分類（R-STS-01の `STATUS` カテゴリ＝気絶・凍結・暗闇）とは別の区別である。一致インスタンスが複数ある場合は残り回数が最大のものと比較する。
+「同じ効果」は、再付与が状態種別単位で1インスタンスへ集約される状態異常（`STUN`＝R-STS-02、`FREEZE`＝R-STS-03）だけを状態種別で、それ以外はすべて `effectActionDefinitionId` で一致させる（前者は付与元スキルを問わない）。`BLIND`（R-STS-04により複数インスタンスを独立処理）・`STEALTH`・`EVASION`・`DAMAGE_IMMUNITY` 等は集約されないため後者に含まれる — 解除・免疫判定の分類（R-STS-01の `STATUS` カテゴリ＝気絶・凍結・暗闇・炎上・毒）とは別の区別である。一致インスタンスが複数ある場合は残り回数が最大のものと比較する。
 
 `APPLY_MARKER`（再付与は `stack.policy` が解決する、R-EFF-10）と `APPLY_STATUS` の `status: FREEZE`（再付与は新しい付与内容を一切反映しない、R-STS-03）には宣言できない。宣言しても評価されないため、`catalog-integrity.ts` が `UNSUPPORTED_DYNAMIC_DURATION_REAPPLY` としてCatalogロード時点で拒否する。
 
@@ -2851,28 +2861,32 @@ trigger:
     kind: TRUE
 ```
 
-### eventType 候補
+### 発動契機の検証と正規化
 
-v2では v1 のイベントに加えて、raw のPS条件を表現するため次を追加候補とする。
+[08のイベント定義](08_ドメインイベント.md)を基に、`domain/catalog/definitions` の型付き定義表で各種別・発行経路の直接指定可否、照合先、更新可否、分類、発生元、対象数、提供情報と提供時点を定義する。`category` は入力で省略可能。読込時に補完して内部では必須とし、矛盾は拒否する。新しい種別・区分の登録漏れを型検査で検出する。
 
-| eventType               | 用途                                                    |
-| ----------------------- | ------------------------------------------------------- |
-| `BattleStarted`         | Memoryの戦闘開始時効果                                  |
-| `TurnStarted`           | ターン開始PS/Memory                                     |
-| `TurnCompleting`        | ターン終了PS                                            |
-| `SkillUseStarting`      | スキル使用前                                            |
-| `SkillUseCompleted`     | スキル使用後                                            |
-| `UnitBeingAttacked`     | 攻撃前観測（効果処理開始前、対象ごとに1回、`R-ATM-03`） |
-| `DamageApplied`         | ダメージ適用後                                          |
-| `EffectApplied`         | 効果インスタンス追加後                                  |
-| `HealApplied`           | 回復後                                                  |
-| `CriticalHitConfirmed`  | 会心確定後                                              |
-| `ResourceChanged`       | AP/PP/EX変更後                                          |
-| `MarkerApplied`         | Marker付与後                                            |
-| `MarkerCountChanged`    | Marker数変更後                                          |
-| `ChargeStarted`         | チャージ開始後                                          |
-| `PassiveEffectReceived` | 他味方からPS効果を受けた後                              |
-| `UnitDefeated`          | 戦闘不能後                                              |
+| 表現したい条件       | 指定と制約                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 会心成立・不成立     | `CriticalCheckResolved.result` の真偽                                                                                      |
+| 実HP減少             | `DamageApplied.hitPointDamage`。`hpDamage` は受理しない                                                                    |
+| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体                                                                 |
+| 暗闇によるMISS       | `EffectMissed` の `targetSelector` は `ANY` のみ                                                                           |
+| 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                     |
+| マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う |
+
+1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。
+2. 単体限定・先頭・指定攻撃の起点を区別し、複数対象からの選び方が不明な定義を拒否する。`RuntimeCounterChanged` の単体参照ではID・所有者・スコープから全更新経路を検証する。`SYSTEM` 発生元と `NONE` 対象の `SELF` 例外は独立に許可し、代替ユニットを生成しない。
+3. `EVENT_PAYLOAD` のフィールド・型・演算子・列挙値と参照IDを検証する。更新定義、スキル種別、即時・チャージ、構造上の `isAttack` を同じ条件分岐内で照合し、成立し得ない組合せを拒否する。別のOR分岐の制約を混ぜない。
+4. 省略した反射・リンクフラグはfalse、非該当の `statusKind` は `UNKNOWN`。`NEQ`・`NOT` で不明を真にしない。ANDは偽、ORは真で短絡し、最終結果が真のときだけ成立する。`BRANCH` が不明なら両枝を飛ばし後続へ進む。発動・消費・CTは維持する。
+5. `HealingTransferred` の転送元条件はPSで `SELF`・`ALLY`・`OTHER_ALLY`・`ENEMY`、メモリーは陣営基準の `ALLY`・`ENEMY` に限る。効果対象、量、範囲の基準、`TARGET_STATE`、効果の保持・件数・マーカー条件から参照できる。戦闘不能でも値や位置を参照できるが、生存条件・適用先の制限は維持する。
+
+### マーカー・免疫の入力制約
+
+- マーカーIDは選択・解除・計算・補正・追加ヒットを含め、同じカタログの付与定義と照合する。所持条件は1以上が前提。件数比較は数値比較6種と0以上の整数に限り、`EQ 0`・`LT 0`・`LTE 0`・`LT 1` や付与上限から成立不能な条件を拒否する。
+- `decay.linkedEffects` 内の同一ID・同一 `kindKey` の重複は拒否する。特定解除は各IDの同じキーに直接解除可能な付与分が存在し得るかを検証する。免疫はID完全一致で、どの経路でも免疫対象にならないと断定できる指定を拒否する。
+- 状態異常を一つも防げない免疫への `STATUS_BLOCKED`、またはその `maxCount` が有限の `maxBlocks` を超える指定は期間制限にかかわらず拒否する。
+
+関連する決定と検証条件は[決定一覧 §4](戦闘イベント決定一覧.md#topic-4)を参照。関連する決定と検証条件は[決定一覧 §6](戦闘イベント決定一覧.md#topic-6)を参照。
 
 Memory の `BattleStarted` trigger は、編成内 Memory の API 指定順、同一 Memory 内の `triggeredEffects` 定義順で解決する。
 

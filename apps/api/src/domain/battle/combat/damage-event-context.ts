@@ -386,8 +386,8 @@ export interface DamageEventContext {
     readonly BattleUnit[] | undefined
   >;
   /**
-   * R-INT-01 #5（`APPLY_DEATH_SURVIVAL.healAfterSurvival`、DMG-006）: 致死を耐えた直後の
-   * 回復をR-HEAL-01の手順（`heal-application-service.ts`の`applyOneHealSteps`、
+   * R-INT-01 #5（`APPLY_DEATH_SURVIVAL.healAfterSurvival`、DMG-006）: `healTiming`で
+   * 指定された時点の回復をR-HEAL-01の手順（`heal-application-service.ts`の`applyOneHealSteps`、
    * HealingModifier・overheal破棄・回復リンク転送を含む）で適用する。
    * `grantSubUnitAdditionalDamageDebuff`とまったく同じ理由（`combat/`は`lifecycle/`へ
    * 依存できない、module境界）で呼び出し側が注入し、同じ「1件ごとに`yield`する」規約を持つ。
