@@ -10,6 +10,7 @@ import {
   resolveTargetsWithStealthConsumption,
   type ResolutionSource,
   type StealthConsumption,
+  type TargetSelectionDetail,
   type TriggerContext,
 } from "../targeting/target-selection-policy.js";
 import {
@@ -189,7 +190,25 @@ export interface EffectSequencePlan {
    * （`collectAttackRedirectSteps`）。手組みの計画では省略でき、その場合は向け直さない。
    */
   readonly attackRedirectSteps?: ReadonlySet<EffectStepDefinition>;
+  /**
+   * 束縛を確定させるたびに呼ぶ観測者。遅れて評価する束縛（`resolveDeferredBinding`）も
+   * 確定した時点で同じ観測者へ渡す。観測は解決に影響しない。
+   */
+  readonly selectionObserver?: TargetBindingSelectionObserver;
 }
+
+/** 束縛1件を確定させた結果。 */
+export interface TargetBindingSelection {
+  readonly targetBindingId: TargetBindingId;
+  readonly selected: readonly BattleUnit[];
+  readonly detail: TargetSelectionDetail;
+}
+
+/**
+ * 確定した束縛の選択を受け取る観測者。戦術演習のプレビューが、開始時に実際に選ばれた相手を
+ * 後から計算し直さずに返すために使う。乱数・Stealthを消費しない仮解決（`probe`）では呼ばない。
+ */
+export type TargetBindingSelectionObserver = (selection: TargetBindingSelection) => void;
 
 /**
  * R-INT-02（攻撃しない分岐）: 攻撃スキル（`containsAttack`）のACTION stepのうち、そのstepを通る
@@ -283,7 +302,7 @@ export function resolveDeferredBinding(
     );
   }
   const resolvedBindings = plan.resolvedBindings as Map<TargetBindingId, ResolvedBinding>;
-  const { units, stealthConsumption } = resolveTargetsWithStealthConsumption(
+  const { units, stealthConsumption, selection } = resolveTargetsWithStealthConsumption(
     binding.selector,
     source,
     allUnits,
@@ -293,6 +312,7 @@ export function resolveDeferredBinding(
     undefined,
     random,
   );
+  plan.selectionObserver?.({ targetBindingId, selected: units, detail: selection });
   resolvedBindings.set(targetBindingId, {
     units,
     includeDefeated: binding.selector.includeDefeated,
@@ -813,6 +833,7 @@ function resolveEffectSequence(
   random?: RandomSource,
   activationCondition?: ConditionDefinition,
   probe = false,
+  selectionObserver?: TargetBindingSelectionObserver,
 ): EffectSequencePlan {
   const conditionOnlyBindingIds = collectConditionOnlyBindingIds(
     sequence,
@@ -837,7 +858,7 @@ function resolveEffectSequence(
       continue;
     }
     // 仮解決（`probe`）は乱数（R-TGT-11）もStealth（R-TGT-08）も消費しない。
-    const { units, stealthConsumption } = probe
+    const { units, stealthConsumption, selection } = probe
       ? {
           units: resolveTargets(
             binding.selector,
@@ -848,6 +869,7 @@ function resolveEffectSequence(
             unitDefinitions,
           ),
           stealthConsumption: undefined,
+          selection: undefined,
         }
       : resolveTargetsWithStealthConsumption(
           binding.selector,
@@ -859,6 +881,13 @@ function resolveEffectSequence(
           consumedStealthEffectInstanceIds,
           random,
         );
+    if (selection !== undefined) {
+      selectionObserver?.({
+        targetBindingId: binding.targetBindingId,
+        selected: units,
+        detail: selection,
+      });
+    }
     // R-TGT-08: 条件からしか参照されない束縛（敵数カウント等）は効果の対象を決めないため、
     // 第一優先対象のステルスを消費しない。行動選択の判定（消費しない解決）とも一致する。
     if (stealthConsumption !== undefined && !conditionOnlyBindingIds.has(binding.targetBindingId)) {
@@ -941,6 +970,7 @@ function resolveEffectSequence(
     stealthConsumptions,
     deferredBindings,
     attackRedirectSteps: collectAttackRedirectSteps(sequence.steps, effectActions),
+    ...(selectionObserver !== undefined && !probe ? { selectionObserver } : {}),
   };
 }
 
@@ -1370,6 +1400,7 @@ export function resolveSkillOrder(
   triggerContext?: TriggerContext,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   random?: RandomSource,
+  selectionObserver?: TargetBindingSelectionObserver,
 ): EffectSequencePlan {
   if (skill.resolution.kind !== "IMMEDIATE") {
     throw new DomainValidationError(
@@ -1386,6 +1417,8 @@ export function resolveSkillOrder(
     unitDefinitions,
     random,
     skill.activationCondition,
+    false,
+    selectionObserver,
   );
 }
 
@@ -1436,6 +1469,7 @@ export function resolveMemoryEffectSequenceOrder(
   triggerContext?: TriggerContext,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   random?: RandomSource,
+  selectionObserver?: TargetBindingSelectionObserver,
 ): EffectSequencePlan {
   return resolveEffectSequence(
     sequence,
@@ -1445,6 +1479,9 @@ export function resolveMemoryEffectSequenceOrder(
     triggerContext,
     unitDefinitions,
     random,
+    undefined,
+    false,
+    selectionObserver,
   );
 }
 

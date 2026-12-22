@@ -113,6 +113,11 @@ import type { TriggerCandidateEvent } from "../triggering/trigger-event.js";
 import { collectEffectActionReferences } from "../../catalog/definitions/effect-step-walk.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
+import type {
+  ObservedTargetSelection,
+  TargetSelectionObserver,
+} from "../targeting/stat-target-preview.js";
+import type { TargetBindingSelectionObserver } from "../skill/skill-resolution-service.js";
 
 /**
  * `onFactEvent`が自身の`RuntimeCounterChanged`を再帰的に候補解決へ回す深さの上限
@@ -186,6 +191,11 @@ export interface PassiveActivationRuntimeContext {
    * 行動中の解決スコープでは`undefined`（既定値、いずれの`phase`とも一致しない）。
    */
   readonly resolutionPhase?: ResolutionPhase;
+  /**
+   * PS・Memoryの束縛を確定させるたびに知らせる先。戦術演習のプレビューが開始時の処理にだけ
+   * 渡す。知らせるだけで、解決・乱数・イベントには影響しない。
+   */
+  readonly targetSelectionObserver?: TargetSelectionObserver;
 }
 
 function toResourceChangeContext(
@@ -603,6 +613,34 @@ export class PassiveActivationRuntime {
   private eventTimeUnitsOf(event: BattleDomainEvent): readonly BattleUnit[] {
     this.captureEventTimeUnits();
     return this.eventTimeUnitsById.get(event.eventId) ?? this.units;
+  }
+
+  /** 観測者があれば、束縛の確定を持ち主とターン番号を添えて渡す関数を作る。 */
+  private selectionObserverFor(
+    owner: Pick<
+      ObservedTargetSelection,
+      | "ownerKind"
+      | "side"
+      | "battleUnitId"
+      | "skillDefinitionId"
+      | "memoryIndex"
+      | "triggeredEffectIndex"
+      | "sequence"
+    >,
+  ): TargetBindingSelectionObserver | undefined {
+    const observer = this.context.targetSelectionObserver;
+    if (observer === undefined) {
+      return undefined;
+    }
+    const turnNumber = this.context.turnNumber;
+    return (selection) =>
+      observer.record({
+        ...owner,
+        targetBindingId: selection.targetBindingId,
+        turnNumber,
+        selectedUnitIds: selection.selected.map((unit) => unit.battleUnitId),
+        detail: selection.detail,
+      });
   }
 
   private eventIdOf(event: TriggerCandidateEvent): DomainEventId {
@@ -1422,6 +1460,13 @@ export class PassiveActivationRuntime {
       triggerContext,
       this.context.definitions.unitDefinitions,
       this.context.random,
+      this.selectionObserverFor({
+        ownerKind: "MEMORY",
+        side: candidate.side,
+        memoryIndex: candidate.memoryIndex,
+        triggeredEffectIndex: candidate.triggeredEffectIndex,
+        sequence: "TRIGGERED_EFFECT",
+      }),
     );
     if (plan.targetUnitIds.length === 0) {
       return { interrupted: false };
@@ -1755,6 +1800,13 @@ export class PassiveActivationRuntime {
       triggerContext,
       this.context.definitions.unitDefinitions,
       this.context.random,
+      this.selectionObserverFor({
+        ownerKind: "UNIT",
+        side: ownerAfterChainedActivations.side,
+        battleUnitId: ownerAfterChainedActivations.battleUnitId,
+        skillDefinitionId: skill.skillDefinitionId,
+        sequence: "RESOLUTION",
+      }),
     );
     // ターン開始・終了など行動外の
     // トップレベルイベントから発動したPS（`actionId`を持たない）も実効果を

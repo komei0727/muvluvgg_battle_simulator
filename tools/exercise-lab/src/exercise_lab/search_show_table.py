@@ -45,6 +45,19 @@ def _optional(value: Any) -> str:
 _ENVIRONMENT_SOURCES = {"SEARCH_RECORD": "探索の記録", "CURRENT_SERVER": "今のサーバー"}
 
 
+def _selected_and_basis(row: dict[str, Any]) -> tuple[str, str]:
+    """付与先と、それがどの時点の値か。開始時に発動した指定は実際に選ばれた相手を出す。"""
+    if row["shownSelection"] == "openingSelections":
+        # 同じ指定が戦闘開始時とターン開始時の両方で発動すれば、発生順に並べる。
+        chosen = " → ".join(
+            ", ".join(selection["selected"]) or "なし" for selection in row["openingSelections"]
+        )
+        return chosen, "開始時に発動済み"
+    if row["contextDependent"]:
+        return "契機しだい（開始時点では解決しない）", "-"
+    return ", ".join(row["beforeFirstAction"]["selected"]) or "なし", "最初の行動の直前"
+
+
 def print_show_tables(result: dict[str, Any], console: Console | None = None) -> None:
     console = console or Console()
     for entry in result["candidates"]:
@@ -94,21 +107,21 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
 
         if entry["targetResolutions"]:
             targets = Table(title="能力値で対象を選ぶ指定の付与先")
-            for column in ("持ち主", "スキル", "指定", "種類", "選ばれたユニット"):
+            for column in ("持ち主", "スキル", "指定", "種類", "選ばれたユニット", "時点"):
                 targets.add_column(column)
             for row in entry["targetResolutions"]:
                 skill = row.get("skillDefinitionId") or (
                     f"{row['memoryDefinitionId']}#{row['triggeredEffectIndex']}"
                 )
                 kind = row.get("skillType") or "メモリー"
+                selected, basis = _selected_and_basis(row)
                 targets.add_row(
                     f"{SIDE_LABELS.get(row['side'], row['side'])} {row['owner']}",
                     f"{skill}（{kind}）",
                     row["targetBindingId"],
                     ", ".join(row["orderKeys"]),
-                    "契機しだい（開始時点では解決しない）"
-                    if row["contextDependent"]
-                    else ", ".join(row["selected"] or []) or "なし",
+                    selected,
+                    basis,
                 )
             print_unclipped(console, targets)
 
