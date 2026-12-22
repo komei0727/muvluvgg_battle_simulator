@@ -28,8 +28,8 @@ import { PRODUCTION_CATALOG_DIR } from "../../testing/production-unit/skill-beha
 
 /**
  * 戦闘イベント移行前に実カタログで観測した不具合を、通常戦闘・戦術演習・総力戦の最小例と
- * 横断検証の試行番号で再現する（`docs/戦闘イベント実装計画.md` 第1節）。期待値は移行前の
- * 観測であり、各不具合を解消する変更で同じ差分のうちに仕様側の期待値へ置き換える。
+ * 横断検証の試行番号で確かめる（`docs/戦闘イベント実装計画.md` 第1節）。`before the migration`の
+ * 期待値は移行前の観測であり、各不具合を解消する変更で同じ差分のうちに仕様側の期待値へ置き換える。
  */
 
 const catalog = loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR);
@@ -49,9 +49,6 @@ const CHIZURU = "UNIT_CHIZURU_DOMESTIC";
 const SURPRISE = "MEM_SURPRISE_OPERATION";
 /** 敵メモリーの付与先と同じ分類（デバフ）を、ユニットのスキルから付与する比較相手。 */
 const UNIT_DEBUFFER = "UNIT_AOI_ELEGANT";
-
-/** うるうPS3の敵側条件は陣営だけで成立し、発生元ユニットのないメモリー付与でも候補になる。 */
-const TRIGGER_SOURCE_STOP = /TRIGGER_SOURCE/;
 
 function battleInput(
   ally: readonly string[],
@@ -96,17 +93,39 @@ function uruuPs3Triggers(events: readonly BattleLogEvent[]): readonly BattleLogE
     });
 }
 
-describe("enemy memory debuff and Uruu PS3 (before the migration)", () => {
+/** うるう（`ally:1`）へ付いたデバフの付与イベント。 */
+function debuffsOnUruu(events: readonly BattleLogEvent[]): readonly BattleLogEvent[] {
+  return events.filter((event) => {
+    const { targetUnitId, categories } = detailsOf(event);
+    return (
+      event.type === "EFFECT_APPLIED" &&
+      targetUnitId === "ally:1" &&
+      Array.isArray(categories) &&
+      categories.includes("DEBUFF")
+    );
+  });
+}
+
+describe("enemy memory debuff and Uruu PS3 (決定A7)", () => {
   it(
-    "IT-AUDIT-EVT-001 [R-PS-01]: a normal battle stops with INVALID_COMMAND when the enemy memory debuffs Uruu at battle start",
+    "IT-AUDIT-EVT-001 [R-PS-01]: the enemy memory debuffs Uruu at battle start without activating PS3, and the battle completes",
     () => {
-      const outcome = runBattleEventAuditInput(
-        catalog,
-        battleInput([URUU], [CHIZURU], [SURPRISE]),
-        "DETAILED",
+      const { events } = completed(
+        runBattleEventAuditInput(catalog, battleInput([URUU], [CHIZURU], [SURPRISE]), "DETAILED"),
       );
-      expect(outcome).toMatchObject({ kind: "STOPPED", code: "INVALID_COMMAND" });
-      expect(outcome.kind === "STOPPED" && outcome.message).toMatch(TRIGGER_SOURCE_STOP);
+      const debuffs = debuffsOnUruu(events);
+      expect(debuffs.length).toBeGreaterThan(0);
+      expect(debuffs.every((event) => event.sourceUnitId === undefined)).toBe(true);
+      expect(uruuPs3Triggers(events)).toEqual([]);
+      // 発動していれば最初に付くはずの自己強化も、消費したPPの記録も残らない。
+      const traces = events.filter((event) => {
+        const { skillDefinitionId, effectActionDefinitionId } = detailsOf(event);
+        return (
+          skillDefinitionId === URUU_PS3 ||
+          String(effectActionDefinitionId).startsWith("ACT_URUU_TIMID_PS3_")
+        );
+      });
+      expect(traces).toEqual([]);
     },
     PRODUCTION_TIMEOUT_MS,
   );
@@ -129,6 +148,21 @@ describe("enemy memory debuff and Uruu PS3 (before the migration)", () => {
         expect(trigger.sourceUnitId).toBe("enemy:1");
         expect(detailsOf(trigger).targetUnitId).toBe("ally:1");
       }
+
+      // 敵メモリーとユニットの両方がデバフを付ける盤面では、ユニットの付与だけが契機になる。
+      const mixed = completed(
+        runBattleEventAuditInput(
+          catalog,
+          battleInput([URUU], [UNIT_DEBUFFER], [SURPRISE]),
+          "DETAILED",
+        ),
+      );
+      expect(debuffsOnUruu(mixed.events).some((event) => event.sourceUnitId === undefined)).toBe(
+        true,
+      );
+      const mixedTriggers = uruuPs3Triggers(mixed.events);
+      expect(mixedTriggers.length).toBeGreaterThan(0);
+      expect(mixedTriggers.every((event) => event.sourceUnitId === "enemy:1")).toBe(true);
     },
     PRODUCTION_TIMEOUT_MS,
   );
@@ -182,18 +216,18 @@ describe("enemy memory debuff and Uruu PS3 (before the migration)", () => {
   }
 
   it(
-    "IT-AUDIT-EVT-003 [R-PS-01, R-TWR-03]: a total war stops when the enemy's second formation brings the memory in mid-battle",
+    "IT-AUDIT-EVT-003 [R-PS-01, R-TWR-03]: a total war completes when the enemy's second formation brings the memory in mid-battle",
     () => {
-      const firstOnly = runTotalWar([formation(CHIZURU, ONE_HP)]);
-      expect(firstOnly).not.toBeInstanceOf(ApplicationError);
-
-      const stopped = runTotalWar([
+      const result = runTotalWar([
         formation(CHIZURU, ONE_HP),
         formation(CHIZURU, undefined, [SURPRISE]),
       ]);
-      expect(stopped).toBeInstanceOf(ApplicationError);
-      expect((stopped as ApplicationError).code).toBe("INVALID_COMMAND");
-      expect((stopped as ApplicationError).message).toMatch(TRIGGER_SOURCE_STOP);
+      if (result instanceof ApplicationError) {
+        throw result;
+      }
+      const events = result.events ?? [];
+      expect(debuffsOnUruu(events).some((event) => event.sourceUnitId === undefined)).toBe(true);
+      expect(uruuPs3Triggers(events)).toEqual([]);
     },
     PRODUCTION_TIMEOUT_MS,
   );
@@ -227,9 +261,9 @@ describe("cumulative damage counter in a tactical exercise (before the migration
   );
 });
 
-describe("cross-mode audit trials (before the migration)", () => {
+describe("cross-mode audit trials that stopped before the migration", () => {
   it(
-    "IT-AUDIT-EVT-005: a stopped trial carries its mode, formations, seeds, catalog revision and environment",
+    "IT-AUDIT-EVT-005: battle trial 50 completes, and its record carries its mode, formations, seeds, catalog revision and environment",
     () => {
       const record = auditBattleEventTrial("BATTLE", 50, { catalog, pool, environment });
       expect(record).toMatchObject({
@@ -241,7 +275,7 @@ describe("cross-mode audit trials (before the migration)", () => {
         battleSeed: BATTLE_EVENT_AUDIT_BASELINE.battleSeed,
         runIndex: 50,
         detailRetried: true,
-        detail: { kind: "STOPPED", code: "INVALID_COMMAND" },
+        detail: { kind: "COMPLETED" },
         input: {
           mode: "BATTLE",
           turnLimit: 10,
@@ -265,22 +299,22 @@ describe("cross-mode audit trials (before the migration)", () => {
     PRODUCTION_TIMEOUT_MS,
   );
 
-  function expectTotalWarTrialStops(trial: number): void {
+  function expectTotalWarTrialCompletes(trial: number): void {
     const record = auditBattleEventTrial("TOTAL_WAR", trial, { catalog, pool, environment });
-    expect(record.detail).toMatchObject({ kind: "STOPPED", code: "INVALID_COMMAND" });
-    expect(String(record.detail.message)).toMatch(TRIGGER_SOURCE_STOP);
+    expect(record.detail).toMatchObject({ kind: "COMPLETED" });
+    expect(record.summaryDifference).toBeUndefined();
     expect(record.input.mode === "TOTAL_WAR" && record.input.allies.length).toBe(3);
   }
 
   it(
-    "IT-AUDIT-EVT-006: total war trial 85 stops on the enemy memory and Uruu PS3",
-    () => expectTotalWarTrialStops(85),
+    "IT-AUDIT-EVT-006: total war trial 85 completes although an enemy memory debuffs Uruu",
+    () => expectTotalWarTrialCompletes(85),
     PRODUCTION_TIMEOUT_MS,
   );
 
   it(
-    "IT-AUDIT-EVT-007: total war trial 103 stops on the enemy memory and Uruu PS3",
-    () => expectTotalWarTrialStops(103),
+    "IT-AUDIT-EVT-007: total war trial 103 completes although an enemy memory debuffs Uruu",
+    () => expectTotalWarTrialCompletes(103),
     PRODUCTION_TIMEOUT_MS,
   );
 });

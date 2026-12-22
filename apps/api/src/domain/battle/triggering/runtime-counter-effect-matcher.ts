@@ -68,7 +68,7 @@ export function matchEffectRuntimeCounterUpdates(
         }
         const trigger = update.trigger;
         const matches =
-          matchesTriggerEventType(trigger.eventType, event.eventType) &&
+          matchesTriggerEventType(trigger.eventType, event) &&
           trigger.category === event.category &&
           evaluateSourceSelector(trigger.sourceSelector, holder, event, unitsById) &&
           evaluateTargetSelector(trigger.targetSelector, holder, event, unitsById) &&

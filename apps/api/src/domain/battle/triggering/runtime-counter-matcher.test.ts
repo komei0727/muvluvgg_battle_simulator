@@ -1126,3 +1126,41 @@ describe("DAMAGE_MAX_HP_RATIO in counterUpdates triggers (R-PS-01)", () => {
     expect(changesWith("CUTE").map((change) => change.after)).toEqual([1]);
   });
 });
+
+describe("detectRuntimeCounterUpdates: 発生元 (決定A7-1)", () => {
+  it("UT-RCOUNTER-M-021 [R-EFF-11]: メモリーによるデバフの付与ではカウンターを更新せず、ユニットによる付与では更新する", () => {
+    const skill = passiveSkillOf("SKL_PS1", [
+      {
+        kind: "INCREMENT",
+        counter: "RUNTIME_COUNTER_DEBUFF",
+        scope: "SKILL_RUNTIME",
+        trigger: {
+          eventType: "EffectApplied",
+          category: "FACT",
+          sourceSelector: "ENEMY",
+          targetSelector: "SELF",
+        },
+        amount: 1,
+      },
+    ]);
+    const holder = unit("U1", "ALLY", { row: "FRONT", column: "LEFT" }, UNIT_DEF_A);
+    const enemy = unit("U2", "ENEMY", { row: "FRONT", column: "LEFT" }, UNIT_DEF_A);
+    const debuff = {
+      eventType: "EffectApplied",
+      category: "FACT",
+      targetUnitIds: [holder.battleUnitId],
+      payload: { categories: ["DEBUFF"] },
+    } as const;
+    const changesOf = (event: TriggerCandidateEvent) =>
+      detectRuntimeCounterUpdates({
+        event,
+        units: [holder, enemy],
+        unitDefinitions: new Map([
+          [UNIT_DEF_A, unitDefinitionOf(UNIT_DEF_A, [skill.skillDefinitionId])],
+        ]),
+        skillDefinitions: new Map([[skill.skillDefinitionId, skill]]),
+      }).changes;
+    expect(changesOf({ ...debuff, sourceSide: "ENEMY" })).toEqual([]);
+    expect(changesOf({ ...debuff, sourceUnitId: enemy.battleUnitId })).toHaveLength(1);
+  });
+});

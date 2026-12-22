@@ -81,7 +81,13 @@ function candidateOf(battleUnit: BattleUnit, skill: SkillDefinition): PassiveCan
   if (trigger === undefined) {
     throw new Error("test skill must declare at least one trigger");
   }
-  return { unit: battleUnit, skillDefinition: skill, trigger, definitionIndex: 0 };
+  return {
+    unit: battleUnit,
+    skillDefinition: skill,
+    trigger,
+    definitionIndex: 0,
+    requirements: new Set(),
+  };
 }
 
 const ROOT: TriggerCandidateEvent = { eventType: "TurnStarted", category: "FACT", payload: {} };

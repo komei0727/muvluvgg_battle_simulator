@@ -76,6 +76,7 @@ export function buildPassiveChainDependencies(
         units: source.getUnits(),
         unitDefinitions: source.definitions.unitDefinitions,
         skillDefinitions: source.definitions.skillDefinitions,
+        effectActions: source.definitions.effectActions,
         activationGuard: source.getGuard(),
         turnNumber: source.turnNumber,
         ...(source.resolutionPhase !== undefined
@@ -99,6 +100,7 @@ export function buildPassiveChainDependencies(
         event,
         units: source.getUnits(),
         memoriesBySide: source.definitions.memoriesBySide ?? NO_MEMORIES,
+        effectActions: source.definitions.effectActions,
         ...(source.resolutionPhase !== undefined
           ? { resolutionPhase: source.resolutionPhase }
           : {}),

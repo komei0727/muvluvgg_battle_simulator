@@ -1,5 +1,6 @@
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { Side } from "../../shared/side.js";
+import type { SkillUseId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
 /**
@@ -7,6 +8,8 @@ import type { BattleUnitId } from "../../shared/ids.js";
  * 記録の走査を要するため、条件や対象解決が実際に参照するときだけ呼ぶ。
  */
 export interface TriggerSkillUseRecord {
+  /** 契機が属するスキル使用。スキル使用に属さない契機では`undefined`。 */
+  skillUseId(): SkillUseId | undefined;
   /** 1ヒット以上命中させた対象（全ヒット回避だけが含まれない、`hitCondition`と同じ単位）。 */
   hitUnitIds(): ReadonlySet<BattleUnitId>;
   /**

@@ -1,5 +1,25 @@
-import { substituteTriggerEventType } from "../../catalog/definitions/catalog-event-types.js";
+import {
+  isDebuffInfliction,
+  substituteTriggerEventType,
+} from "../../catalog/definitions/catalog-event-types.js";
 import type { Side } from "../../shared/side.js";
+import type { TriggerCandidateEvent } from "./trigger-event.js";
+
+type MatchedEvent = Pick<
+  TriggerCandidateEvent,
+  "eventType" | "payload" | "sourceUnitId" | "sourceSide"
+>;
+
+/**
+ * R-PS-01 #2（決定A7-1）: メモリーが直接の付与元であるデバフ・状態異常の付与は成立するが、
+ * それ自体を契機とするPS・メモリーの候補もカウンター更新も作らない。付与から派生した
+ * 再計算・失効・解除は別のイベントとして、それぞれの発生元で照合する。
+ */
+function isMemoryDebuffInfliction(event: MatchedEvent): boolean {
+  return (
+    event.sourceUnitId === undefined && event.sourceSide !== undefined && isDebuffInfliction(event)
+  );
+}
 
 /**
  * `08_ドメインイベント.md`「戦術演習イベント」／R-TEX-03 #2: ブレイクは撃破として扱う。
@@ -15,15 +35,14 @@ import type { Side } from "../../shared/side.js";
  *
  * `TriggerDefinition.eventType` を実際のイベント種別と突き合わせる箇所は、この関数
  * だけを使うこと。素の `===` が1か所でも残ると、その照合器でだけブレイクが撃破として
- * 扱われないという食い違いになる。
+ * 扱われないという食い違いになる。メモリーによるデバフ付与の除外も、全照合器へ同じに
+ * 効かせるためここで行う。
  */
-export function matchesTriggerEventType(
-  declaredEventType: string,
-  actualEventType: string,
-): boolean {
+export function matchesTriggerEventType(declaredEventType: string, event: MatchedEvent): boolean {
   return (
-    declaredEventType === actualEventType ||
-    declaredEventType === substituteTriggerEventType(actualEventType, "UNIT")
+    (declaredEventType === event.eventType ||
+      declaredEventType === substituteTriggerEventType(event.eventType, "UNIT")) &&
+    !isMemoryDebuffInfliction(event)
   );
 }
 
@@ -39,11 +58,11 @@ export function matchesTriggerEventType(
  */
 export function matchesMemoryTriggerEventType(
   declaredEventType: string,
-  event: { readonly eventType: string; readonly payload: Readonly<Record<string, unknown>> },
+  event: MatchedEvent,
   memorySide: Side,
 ): boolean {
   if (declaredEventType === event.eventType) {
-    return true;
+    return !isMemoryDebuffInfliction(event);
   }
   return (
     declaredEventType === substituteTriggerEventType(event.eventType, "MEMORY") &&

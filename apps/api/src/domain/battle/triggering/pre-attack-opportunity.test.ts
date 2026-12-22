@@ -96,6 +96,7 @@ function candidateOf(battleUnit: BattleUnit, skill: SkillDefinition): PassiveCan
     skillDefinition: skill,
     trigger: skill.triggers[0]!,
     definitionIndex: 0,
+    requirements: new Set(),
   };
 }
 

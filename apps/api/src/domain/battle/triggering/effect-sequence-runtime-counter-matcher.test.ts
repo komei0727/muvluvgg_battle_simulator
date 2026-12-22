@@ -399,3 +399,45 @@ describe("DAMAGE_MAX_HP_RATIO in EFFECT_SEQUENCE counterUpdates triggers (R-PS-0
     expect(smallHit).toHaveLength(0);
   });
 });
+
+describe("matchEffectSequenceRuntimeCounterUpdates: 発生元 (決定A7-1)", () => {
+  it("UT-RCOUNTER-SEQ-011 [R-EFF-11]: メモリーによるデバフの付与ではカウンターを更新せず、ユニットによる付与では更新する", () => {
+    const enemy = unit("enemy-1", "ENEMY");
+    const holder = unit("actor-1", "ALLY");
+    const active = new Map([
+      [
+        SKILL_USE_ID,
+        resolutionWithCounterUpdates(holder.battleUnitId, [
+          {
+            kind: "INCREMENT",
+            counter: "RUNTIME_COUNTER_SEQ_HITS",
+            scope: "EFFECT_SEQUENCE",
+            trigger: {
+              eventType: "EffectApplied",
+              category: "FACT",
+              sourceSelector: "ENEMY",
+              targetSelector: "SELF",
+            },
+            amount: 1,
+          },
+        ]),
+      ],
+    ]);
+    const debuff = {
+      eventType: "EffectApplied",
+      category: "FACT",
+      targetUnitIds: [holder.battleUnitId],
+      payload: { categories: ["DEBUFF"] },
+    } as const;
+    const units = [holder, enemy];
+    expect(
+      matchEffectSequenceRuntimeCounterUpdates(active, units, { ...debuff, sourceSide: "ENEMY" }),
+    ).toEqual([]);
+    expect(
+      matchEffectSequenceRuntimeCounterUpdates(active, units, {
+        ...debuff,
+        sourceUnitId: enemy.battleUnitId,
+      }),
+    ).toHaveLength(1);
+  });
+});
