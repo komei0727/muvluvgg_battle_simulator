@@ -125,6 +125,9 @@ describe("POST /api/v1/tactical-exercise-previews", () => {
       candidateUnitIds: ["ally:2", "ally:3", "ally:1"],
       selectedUnitIds: ["ally:2"],
       fallbackDepth: 0,
+      candidateValues: [50, 40, 10],
+      effectActionDefinitionIds: ["ACT_DEFENSE_UP"],
+      openingSelections: [],
     });
     const contextDependent = body.targetResolutions.find(
       (entry) => entry.skillDefinitionId === TRIGGER_PS_ID,
@@ -138,6 +141,10 @@ describe("POST /api/v1/tactical-exercise-previews", () => {
         memoryIndex: 0,
         triggeredEffectIndex: 0,
         sequence: "TRIGGERED_EFFECT",
+        // 開始時に実際に速度を上げた相手（付与前の最遅）。
+        openingSelections: [
+          expect.objectContaining({ turnNumber: 0, selectedUnitIds: ["ally:3"] }),
+        ],
       }),
     );
   });

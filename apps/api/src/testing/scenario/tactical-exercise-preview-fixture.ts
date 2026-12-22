@@ -21,6 +21,8 @@ const IDLE_ACTION_ID = "ACT_IDLE";
 export const SPEED_MEMORY_ID = "MEM_OPENING_SPEED";
 export const TRIGGER_PS_ID = "SKL_TRIGGER_PS";
 export const BUFF_BINDING = "TGT_HIGHEST_ATTACK_ALLY";
+export const TURN_START_PS_ID = "SKL_TURN_START_PS";
+export const TURN_START_BINDING = "TGT_LOWEST_ATTACK_ALLY";
 
 const HIGHEST_ATTACK_ALLY: TargetSelectorDefinition = {
   kind: "SELECT",
@@ -98,6 +100,46 @@ function triggerTargetPassive(): SkillDefinition {
   };
 }
 
+/**
+ * ターン開始時に攻撃力が最も低い味方1体の防御力を上げるPS。攻撃力を変えないため、
+ * 開始時の選択とプレビュー時点の選び直しが一致する。
+ */
+function turnStartPassive(): SkillDefinition {
+  const binding = createTargetBindingId(TURN_START_BINDING);
+  return {
+    ...selfEffectSkill(TURN_START_PS_ID, []),
+    skillType: "PS",
+    cost: { resource: "PP", amount: 1 },
+    triggers: [
+      {
+        eventType: "TurnStarted",
+        category: "FACT",
+        sourceSelector: "ANY",
+        targetSelector: "ANY",
+        condition: { kind: "TRUE" },
+      },
+    ] as unknown as SkillDefinition["triggers"],
+    resolution: {
+      kind: "IMMEDIATE",
+      targetBindings: [
+        {
+          targetBindingId: binding,
+          selector: { ...HIGHEST_ATTACK_ALLY, order: ["LOWEST_ATTACK"] },
+        },
+      ],
+      steps: [
+        {
+          kind: "ACTION",
+          stepCondition: { kind: "TRUE" },
+          targetCondition: { kind: "TRUE" },
+          target: { kind: "BINDING", targetBindingId: binding },
+          actions: [{ effectActionDefinitionId: createEffectActionDefinitionId(DEFENSE_UP_ID) }],
+        },
+      ],
+    },
+  };
+}
+
 /** 戦闘開始時に、2番目の味方（最遅）の速度を1行動だけ上げて最速にするメモリー。 */
 function openingSpeedMemory() {
   return createMemoryDefinition({
@@ -133,9 +175,12 @@ function openingSpeedMemory() {
 
 /**
  * 味方3体と演習敵1体。`UNIT_LEADER`が最速で`SKL_BUFF_HIGHEST_ATTACK`を使い、
- * 他の2体は攻撃力だけが違う（`tiedAttack`なら同値）。
+ * 他の2体は攻撃力だけが違う（`tiedAttack`なら同値）。`turnStartPassive`なら`UNIT_STRONG`が
+ * ターン開始時のPS（攻撃力が最も低い味方の防御力を上げる）を持つ。
  */
-export function previewCatalog(options: { readonly tiedAttack?: boolean } = {}): TestBattleCatalog {
+export function previewCatalog(
+  options: { readonly tiedAttack?: boolean; readonly turnStartPassive?: boolean } = {},
+): TestBattleCatalog {
   const idle = [createSkillDefinitionId(IDLE_SKILL_ID)];
   return new CatalogBuilder()
     .withUnit(
@@ -147,6 +192,9 @@ export function previewCatalog(options: { readonly tiedAttack?: boolean } = {}):
       unitDefinition("UNIT_STRONG", {
         baseStats: { attack: 50, actionSpeed: 20, maximumAp: 1 },
         activeSkillDefinitionIds: idle,
+        ...(options.turnStartPassive === true
+          ? { passiveSkillDefinitionIds: [createSkillDefinitionId(TURN_START_PS_ID)] }
+          : {}),
       }),
       unitDefinition("UNIT_SLOW", {
         baseStats: {
@@ -166,6 +214,7 @@ export function previewCatalog(options: { readonly tiedAttack?: boolean } = {}):
     .withSkill(
       buffHighestAttackSkill(),
       triggerTargetPassive(),
+      turnStartPassive(),
       selfEffectSkill(IDLE_SKILL_ID, [IDLE_ACTION_ID]),
     )
     .withEffectAction(

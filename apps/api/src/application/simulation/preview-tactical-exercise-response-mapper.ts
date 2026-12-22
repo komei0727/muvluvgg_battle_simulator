@@ -63,5 +63,19 @@ function toStatTargetResolutionResponseBody(
       ? { selectedUnitIds: [...resolution.selectedUnitIds] }
       : {}),
     ...(resolution.fallbackDepth !== undefined ? { fallbackDepth: resolution.fallbackDepth } : {}),
+    ...(resolution.candidateValues !== undefined
+      ? { candidateValues: [...resolution.candidateValues] }
+      : {}),
+    effectActionDefinitionIds: [...resolution.effectActionDefinitionIds],
+    // プレビューは開始時の選択を必ず観測するため、無いのは発動しなかった束縛だけである。
+    openingSelections: (resolution.openingSelections ?? []).map((selection) => ({
+      turnNumber: selection.turnNumber,
+      selectedUnitIds: [...selection.selectedUnitIds],
+      candidateUnitIds: [...selection.candidateUnitIds],
+      ...(selection.candidateValues !== undefined
+        ? { candidateValues: [...selection.candidateValues] }
+        : {}),
+      fallbackDepth: selection.fallbackDepth,
+    })),
   };
 }

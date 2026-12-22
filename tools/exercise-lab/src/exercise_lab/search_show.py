@@ -187,15 +187,40 @@ def preview_view(
                 "memoryIndex": entry["memoryIndex"],
                 "triggeredEffectIndex": entry["triggeredEffectIndex"],
             }
+        # 開始時に発動した指定は、効果が乗った後の盤面で選び直すと実際の相手とずれる。
+        # サーバーが開始時の選択を返すならそれを優先し、古いサーバー（項目なし）では
+        # 今までどおり最初の行動の直前の盤面での相手だけを出す。
+        opening = entry.get("openingSelections")
         row |= {
             "targetBindingId": entry["targetBindingId"],
             "orderKeys": entry["orderKeys"],
             "contextDependent": entry["contextDependent"],
             "selectedUnitIds": selected_ids,
             "selected": None if selected_ids is None else [name_of(uid) for uid in selected_ids],
+            "candidateUnitIds": entry.get("candidateUnitIds"),
+            "candidateValues": entry.get("candidateValues"),
+            "effectActionDefinitionIds": entry.get("effectActionDefinitionIds"),
+            "openingSelections": None
+            if opening is None
+            else [
+                {
+                    "turnNumber": selection["turnNumber"],
+                    "selectedUnitIds": selection["selectedUnitIds"],
+                    "selected": [name_of(uid) for uid in selection["selectedUnitIds"]],
+                    "candidateUnitIds": selection["candidateUnitIds"],
+                    **(
+                        {"candidateValues": selection["candidateValues"]}
+                        if "candidateValues" in selection
+                        else {}
+                    ),
+                    "fallbackDepth": selection["fallbackDepth"],
+                }
+                for selection in opening
+            ],
+            "basis": "OPENING" if opening else "BEFORE_FIRST_ACTION",
         }
         resolutions.append(row)
-        if entry["contextDependent"]:
+        if entry["contextDependent"] and not opening:
             notes.append(
                 {
                     "kind": "CONTEXT_DEPENDENT",

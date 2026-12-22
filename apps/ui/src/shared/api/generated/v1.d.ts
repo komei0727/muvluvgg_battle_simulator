@@ -13264,6 +13264,15 @@ export interface paths {
                 candidateUnitIds?: string[];
                 selectedUnitIds?: string[];
                 fallbackDepth?: number;
+                candidateValues?: number[];
+                effectActionDefinitionIds: string[];
+                openingSelections: {
+                  turnNumber: number;
+                  selectedUnitIds: string[];
+                  candidateUnitIds: string[];
+                  candidateValues?: number[];
+                  fallbackDepth: number;
+                }[];
               }[];
             };
           };

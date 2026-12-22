@@ -29,11 +29,34 @@ const exercisePreviewActionReservationResponseSchema = {
   },
 } as const;
 
+/** `10_API設計.md`「OpeningTargetSelectionResponse」。 */
+const openingTargetSelectionResponseSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["turnNumber", "selectedUnitIds", "candidateUnitIds", "fallbackDepth"],
+  properties: {
+    turnNumber: { type: "integer", minimum: 0 },
+    selectedUnitIds: { type: "array", items: { type: "string" } },
+    candidateUnitIds: { type: "array", items: { type: "string" } },
+    candidateValues: { type: "array", items: { type: "number" } },
+    fallbackDepth: { type: "integer", minimum: 0 },
+  },
+} as const;
+
 /** `10_API設計.md`「StatTargetResolutionResponse」。 */
 const statTargetResolutionResponseSchema = {
   type: "object",
   additionalProperties: false,
-  required: ["ownerKind", "side", "sequence", "targetBindingId", "orderKeys", "contextDependent"],
+  required: [
+    "ownerKind",
+    "side",
+    "sequence",
+    "targetBindingId",
+    "orderKeys",
+    "contextDependent",
+    "effectActionDefinitionIds",
+    "openingSelections",
+  ],
   properties: {
     ownerKind: { type: "string", enum: ["UNIT", "MEMORY"] },
     side: { type: "string", enum: ["ALLY", "ENEMY"] },
@@ -51,6 +74,9 @@ const statTargetResolutionResponseSchema = {
     candidateUnitIds: { type: "array", items: { type: "string" } },
     selectedUnitIds: { type: "array", items: { type: "string" } },
     fallbackDepth: { type: "integer", minimum: 0 },
+    candidateValues: { type: "array", items: { type: "number" } },
+    effectActionDefinitionIds: { type: "array", items: { type: "string" } },
+    openingSelections: { type: "array", items: openingTargetSelectionResponseSchema },
   },
 } as const;
 

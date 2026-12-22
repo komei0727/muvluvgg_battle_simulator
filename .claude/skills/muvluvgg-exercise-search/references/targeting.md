@@ -26,8 +26,16 @@ The stat is a fixed value apart from buffs, and gears move it directly.
 
 - The selector compares the value at selection time, buffs included.
 - Read the opening target with `search show` before spending trials: its `能力値で対象を選ぶ指定の付与先`
-  table lists, for every stat-ordered selector, who it picks at the start (after the battle-start
-  and turn-1 effects, before the first action). Compare the parent and the candidate there.
+  table lists, for every stat-ordered selector, who it picks. Compare the parent and the candidate there.
+  The `時点` column says which value you are reading:
+  - `開始時に発動済み`: the selector already fired at battle start or turn-1 start (an opening memory
+    such as the slowest-ally speed +150, a turn-start PS), and the unit shown is the one the engine
+    actually chose. Trust this one. Do not re-derive it from the speeds in the table: those already
+    include the buff, so the slowest there is often a different ally.
+  - `最初の行動の直前`: the selector has not fired yet; the unit shown is who it would pick on the board
+    right before the first action (after the opening effects).
+    In the JSON, `candidateValues` lists the compared stat in candidate order, so the first two give
+    the margin. `openingSelections[].candidateValues` give the margin at the moment it fired.
 - A selector whose target depends on the trigger is not resolved at the start: `search show`
   lists it as `契機しだい（開始時点では解決しない）` and adds a `CONTEXT_DEPENDENT` note (`なし`
   means the selector was resolved and found nobody, e.g. no ally below half HP). Read only those with `inspect` after a

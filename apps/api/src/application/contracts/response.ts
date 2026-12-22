@@ -548,6 +548,18 @@ export interface StatTargetResolutionResponseBody {
   readonly candidateUnitIds?: readonly string[];
   readonly selectedUnitIds?: readonly string[];
   readonly fallbackDepth?: number;
+  readonly candidateValues?: readonly number[];
+  readonly effectActionDefinitionIds: readonly string[];
+  readonly openingSelections: readonly OpeningTargetSelectionResponseBody[];
+}
+
+/** `10_API設計.md`「OpeningTargetSelectionResponse」。 */
+export interface OpeningTargetSelectionResponseBody {
+  readonly turnNumber: number;
+  readonly selectedUnitIds: readonly string[];
+  readonly candidateUnitIds: readonly string[];
+  readonly candidateValues?: readonly number[];
+  readonly fallbackDepth: number;
 }
 
 /** `10_API設計.md`「TacticalExercisePreviewResponse」。 */

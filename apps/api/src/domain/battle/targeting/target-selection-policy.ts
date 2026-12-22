@@ -769,6 +769,12 @@ function drawRandomOrder(ordered: readonly BattleUnit[], draw: TargetDraw): read
 interface ResolveTargetsCoreResult {
   readonly selected: readonly BattleUnit[];
   readonly stealthConsumption?: StealthConsumption;
+  /** 選択を決めたselector（fallbackを使った場合はそのfallback）が絞り込んで並べた候補。 */
+  readonly candidates: readonly BattleUnit[];
+  /** 選択を決めたselector。 */
+  readonly decidingSelector: TargetSelectorDefinition;
+  /** 選択を決めたselectorのfallbackの深さ（元のselectorなら0）。 */
+  readonly fallbackDepth: number;
 }
 
 const EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS: ReadonlySet<EffectInstanceId> = new Set();
@@ -1026,7 +1032,7 @@ function resolveTargetsCore(
   // として同じ評価順（kind→戦闘不能除外→filters→area→order→Stealth→count→fallback）で
   // 評価する。fallbackが自身のfallbackを持つ場合も同じ規約で連鎖する。
   if (selected.length === 0 && selector.fallback !== undefined) {
-    return resolveTargetsCore(
+    const viaFallback = resolveTargetsCore(
       selector.fallback,
       source,
       allUnits,
@@ -1036,9 +1042,13 @@ function resolveTargetsCore(
       alreadyConsumedStealthEffectInstanceIds,
       draw,
     );
+    return { ...viaFallback, fallbackDepth: viaFallback.fallbackDepth + 1 };
   }
   return {
     selected,
+    candidates: ordered,
+    decidingSelector: selector,
+    fallbackDepth: 0,
     ...(stealthResult.consumption !== undefined
       ? { stealthConsumption: stealthResult.consumption }
       : {}),
@@ -1089,7 +1099,11 @@ export function resolveTargetsWithStealthConsumption(
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
   alreadyConsumedStealthEffectInstanceIds: ReadonlySet<EffectInstanceId> = EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS,
   random?: RandomSource,
-): { readonly units: readonly BattleUnit[]; readonly stealthConsumption?: StealthConsumption } {
+): {
+  readonly units: readonly BattleUnit[];
+  readonly stealthConsumption?: StealthConsumption;
+  readonly selection: TargetSelectionDetail;
+} {
   const result = resolveTargetsCore(
     selector,
     source,
@@ -1105,7 +1119,56 @@ export function resolveTargetsWithStealthConsumption(
     ...(result.stealthConsumption !== undefined
       ? { stealthConsumption: result.stealthConsumption }
       : {}),
+    selection: {
+      candidates: result.candidates,
+      decidingSelector: result.decidingSelector,
+      fallbackDepth: result.fallbackDepth,
+    },
   };
+}
+
+/** 確定した対象選択の過程。選択を決めたselectorと、それが絞り込んで並べた候補。 */
+export interface TargetSelectionDetail {
+  readonly candidates: readonly BattleUnit[];
+  readonly decidingSelector: TargetSelectorDefinition;
+  /** 元のselectorなら0、fallbackを1段たどるごとに1増える。 */
+  readonly fallbackDepth: number;
+}
+
+const STAT_ORDER_VALUES: Readonly<Record<string, (unit: BattleUnit) => number>> = {
+  LOWEST_HP_RATIO: hitPointRatio,
+  HIGHEST_HP_RATIO: hitPointRatio,
+  HIGHEST_ATTACK: (unit) => unit.combatStats.attack,
+  LOWEST_ATTACK: (unit) => unit.combatStats.attack,
+  HIGHEST_DEFENSE: (unit) => unit.combatStats.defense,
+  LOWEST_DEFENSE: (unit) => unit.combatStats.defense,
+  HIGHEST_CRITICAL_RATE: (unit) => unit.combatStats.criticalRate,
+  LOWEST_MAX_HP: (unit) => unit.combatStats.maximumHp,
+  HIGHEST_MAX_HP: (unit) => unit.combatStats.maximumHp,
+  LOWEST_CURRENT_HP: (unit) => unit.currentHp,
+  HIGHEST_CURRENT_HP: (unit) => unit.currentHp,
+  HIGHEST_CUMULATIVE_DAMAGE_DEALT: cumulativeDamageDealtOf,
+  HIGHEST_EX_GAUGE_RATIO: exGaugeRatio,
+  FASTEST: (unit) => unit.combatStats.actionSpeed,
+  SLOWEST: (unit) => unit.combatStats.actionSpeed,
+};
+
+/**
+ * 能力値の順位で並べる`order`キーについて、比較関数が比べる値を返す。
+ * 能力値で並べないキーには`undefined`を返す。
+ */
+export function statOrderValueOf(key: string, unit: BattleUnit): number | undefined {
+  return Object.hasOwn(STAT_ORDER_VALUES, key) ? STAT_ORDER_VALUES[key]!(unit) : undefined;
+}
+
+/** selectorの`order`のうち、能力値で並べる最初のキー。無ければ`undefined`。 */
+export function firstStatOrderKey(selector: TargetSelectorDefinition): string | undefined {
+  for (const entry of selector.order) {
+    if (typeof entry === "string" && Object.hasOwn(STAT_ORDER_VALUES, entry)) {
+      return entry;
+    }
+  }
+  return undefined;
 }
 
 /** {@link probeTargetSelection}の結果。 */

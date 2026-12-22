@@ -44503,7 +44503,9 @@
                           "sequence",
                           "targetBindingId",
                           "orderKeys",
-                          "contextDependent"
+                          "contextDependent",
+                          "effectActionDefinitionIds",
+                          "openingSelections"
                         ],
                         "properties": {
                           "ownerKind": {
@@ -44568,6 +44570,59 @@
                           "fallbackDepth": {
                             "type": "integer",
                             "minimum": 0
+                          },
+                          "candidateValues": {
+                            "type": "array",
+                            "items": {
+                              "type": "number"
+                            }
+                          },
+                          "effectActionDefinitionIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "openingSelections": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "required": [
+                                "turnNumber",
+                                "selectedUnitIds",
+                                "candidateUnitIds",
+                                "fallbackDepth"
+                              ],
+                              "properties": {
+                                "turnNumber": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                },
+                                "selectedUnitIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "candidateUnitIds": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "candidateValues": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                },
+                                "fallbackDepth": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              }
+                            }
                           }
                         }
                       }

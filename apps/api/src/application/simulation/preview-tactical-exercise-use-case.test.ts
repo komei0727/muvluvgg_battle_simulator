@@ -15,11 +15,21 @@ import { formationSlot } from "../../testing/scenario/definition-builders.js";
 import {
   BUFF_BINDING,
   BUFF_SKILL_ID,
+  DEFENSE_UP_ID,
   SPEED_MEMORY_ID,
   SPEED_UP_ID,
   TRIGGER_PS_ID,
+  TURN_START_BINDING,
+  TURN_START_PS_ID,
   previewCatalog,
 } from "../../testing/scenario/tactical-exercise-preview-fixture.js";
+import { prepareBattle } from "./battle-execution.js";
+import { EXERCISE_TURN_LIMIT } from "./simulate-tactical-exercise-command.js";
+import { advanceToFirstAction } from "../../domain/battle/lifecycle/battle.js";
+import { captureBattleState } from "../../domain/battle/lifecycle/battle-state-snapshot.js";
+import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
+import type { ObservedTargetSelection } from "../../domain/battle/targeting/stat-target-preview.js";
+import { SequenceRandomSource } from "../../testing/random/sequence-random-source.js";
 
 const CONTEXT = { requestId: "test", deadlineEpochMs: Number.MAX_SAFE_INTEGER };
 
@@ -172,6 +182,104 @@ describe("PreviewTacticalExerciseUseCase", () => {
     });
     // 開幕の速度バフを受けた後の盤面で解決するため、最遅はもう3番目の枠ではない。
     expect(resolution.selectedUnitIds).toEqual(["ally:2"]);
+  });
+
+  it("UT-TEXPREVIEW-011 [R-MEM-03, R-TGT-09]: returns the unit an opening memory actually buffed, apart from the slowest after the buff", () => {
+    const resolution = preview(
+      previewCatalog(),
+      previewCommand([SPEED_MEMORY_ID]),
+    ).targetResolutions.find((entry) => entry.ownerKind === "MEMORY")!;
+
+    // 戦闘開始時は3番目の枠が最遅で、そこへ速度+100が付いた。
+    expect(resolution.openingSelections).toEqual([
+      {
+        turnNumber: 0,
+        selectedUnitIds: ["ally:3"],
+        candidateUnitIds: ["ally:3", "ally:2", "ally:1"],
+        candidateValues: [15, 20, 30],
+        fallbackDepth: 0,
+      },
+    ]);
+    // 付与後の盤面での最遅は2番目の枠になる。
+    expect(resolution.selectedUnitIds).toEqual(["ally:2"]);
+    expect(resolution.candidateUnitIds).toEqual(["ally:2", "ally:1", "ally:3"]);
+    expect(resolution.candidateValues).toEqual([20, 30, 115]);
+    expect(resolution.effectActionDefinitionIds).toEqual([SPEED_UP_ID]);
+  });
+
+  it("UT-TEXPREVIEW-012 [R-PS-05, R-TGT-09]: records a turn-start PS selection and leaves bindings that did not fire empty", () => {
+    const resolutions = preview(
+      previewCatalog({ turnStartPassive: true }),
+      previewCommand(),
+    ).targetResolutions;
+
+    const turnStart = resolutions.find((entry) => entry.skillDefinitionId === TURN_START_PS_ID)!;
+    expect(turnStart).toMatchObject({
+      battleUnitId: "ally:2",
+      skillType: "PS",
+      targetBindingId: TURN_START_BINDING,
+      effectActionDefinitionIds: [DEFENSE_UP_ID],
+      openingSelections: [
+        {
+          turnNumber: 1,
+          selectedUnitIds: ["ally:1"],
+          candidateUnitIds: ["ally:1", "ally:3", "ally:2"],
+          candidateValues: [10, 40, 50],
+          fallbackDepth: 0,
+        },
+      ],
+    });
+    // 開始時に発動しないAS・契機の来ないPSは空。
+    for (const skillId of [BUFF_SKILL_ID, TRIGGER_PS_ID]) {
+      expect(
+        resolutions.find((entry) => entry.skillDefinitionId === skillId)!.openingSelections,
+      ).toEqual([]);
+    }
+  });
+
+  it("UT-TEXPREVIEW-013 [R-TGT-09]: lists the candidate values in candidate order by the first stat key", () => {
+    const resolution = preview(previewCatalog(), previewCommand()).targetResolutions.find(
+      (entry) => entry.skillDefinitionId === BUFF_SKILL_ID,
+    )!;
+
+    expect(resolution.candidateUnitIds).toEqual(["ally:2", "ally:3", "ally:1"]);
+    expect(resolution.candidateValues).toEqual([50, 40, 10]);
+  });
+
+  it("UT-TEXPREVIEW-014 [R-MEM-03, R-PS-05]: observing the opening selections changes neither the queue, the state, the events nor the random draws", () => {
+    const catalog = previewCatalog({ turnStartPassive: true });
+    const command = previewCommand([SPEED_MEMORY_ID]);
+    const values = Array.from({ length: 200 }, (_, index) => (index % 97) / 100);
+    const openWith = (observe: boolean) => {
+      const prepared = prepareBattle(command, dependencies(catalog), {
+        mode: "TACTICAL_EXERCISE",
+        turnLimit: EXERCISE_TURN_LIMIT,
+      });
+      const random = new SequenceRandomSource(values);
+      const recorder = new EventRecorder(prepared.battle.battleId);
+      const observed: ObservedTargetSelection[] = [];
+      const opening = observe
+        ? advanceToFirstAction(prepared.battle, random, recorder, {
+            record: (selection) => observed.push(selection),
+          })
+        : advanceToFirstAction(prepared.battle, random, recorder);
+      return {
+        actionQueue: opening.actionQueue,
+        state: captureBattleState(opening.battle),
+        events: recorder.getEvents(),
+        consumed: [...random.consumedValues],
+        observed,
+      };
+    };
+
+    const plain = openWith(false);
+    const observing = openWith(true);
+
+    expect(observing.observed).toHaveLength(2);
+    expect(observing.actionQueue).toEqual(plain.actionQueue);
+    expect(observing.state).toEqual(plain.state);
+    expect(observing.events).toEqual(plain.events);
+    expect(observing.consumed).toEqual(plain.consumed);
   });
 
   it.each([
