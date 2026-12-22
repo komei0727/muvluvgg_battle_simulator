@@ -42,6 +42,7 @@ const heal = createEffectActionDefinition(
 
 const binding = (targetBindingId: string): Target => ({ kind: "BINDING", targetBindingId });
 const BASE = binding("TGT_BASE");
+const FRONT = { kind: "POSITION_ROW", row: "FRONT" };
 
 const SELECTORS: Readonly<Record<string, TargetSelectorDefinitionInput>> = {
   TGT_BASE: { kind: "SELECT", side: "ENEMY", count: 1, order: ["NEAREST"] },
@@ -53,6 +54,48 @@ const SELECTORS: Readonly<Record<string, TargetSelectorDefinitionInput>> = {
     side: "ENEMY",
     count: "ALL",
     filters: [{ kind: "EXCLUDE_RESOLVED_UNIT", reference: BASE }],
+  },
+  TGT_ALLIES: { kind: "SELECT", side: "ALLY", count: "ALL" },
+  TGT_FRONT_ONE: { kind: "SELECT", side: "ENEMY", count: 1, filters: [FRONT] },
+  TGT_FRONT_ALL: { kind: "SELECT", side: "ENEMY", count: "ALL", filters: [FRONT] },
+  TGT_ALLY_ROW: {
+    kind: "BINDING_DERIVED",
+    side: "ALLY",
+    base: BASE,
+    area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+  },
+  TGT_FRONT_ROW: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: BASE,
+    filters: [FRONT],
+    area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+  },
+  TGT_TWO_AROUND: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    count: 2,
+    base: BASE,
+    area: { kind: "ADJACENT_ORTHOGONAL", includeBase: true },
+  },
+  TGT_ROW_OR_ADJACENT: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: BASE,
+    area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+    fallback: {
+      kind: "BINDING_DERIVED",
+      side: "ENEMY",
+      base: BASE,
+      area: { kind: "ADJACENT_ORTHOGONAL" },
+    },
+  },
+  TGT_ROW_OR_OTHER: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: BASE,
+    area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+    fallback: { kind: "SELECT", side: "ENEMY", count: 1 },
   },
   TGT_ROW: {
     kind: "BINDING_DERIVED",
@@ -114,17 +157,41 @@ function attack(
   return { attackKey, attackType, origin };
 }
 
+const branch = (thenSteps: readonly Step[], elseSteps: readonly Step[] = []): Step => ({
+  kind: "BRANCH",
+  condition: { kind: "TRUE" },
+  thenSteps,
+  elseSteps,
+});
+const onlyFrontRow = (step: Step): Step => ({
+  ...step,
+  targetCondition: {
+    kind: "TARGET_STATE",
+    target: step.target!,
+    field: "POSITION_ROW",
+    op: "EQ",
+    value: "FRONT",
+  },
+});
+const ADJACENT_HIT = hit(binding("TGT_ADJACENT"), "MAIN");
+const ROW_HIT = hit(binding("TGT_ROW"), "MAIN");
+const RANGE_FROM_BASE = [attack("RANGE", binding("TGT_BASE"))];
+
 const single = (id = "TGT_BASE") => attack("SINGLE", binding(id));
 const first = (id: string) => ({ kind: "FIRST_OF_BINDING", targetBindingId: id });
 
-function build(resolution: Partial<EffectSequenceInput>, eventType?: string): CatalogIndex {
+function build(
+  resolution: Partial<EffectSequenceInput>,
+  eventType?: string,
+  targetSelector = "ANY",
+): CatalogIndex {
   const input: SkillDefinitionInput = {
     skillDefinitionId: "SKL_1",
     skillType: eventType === undefined ? "AS" : "PS",
     cost: { resource: eventType === undefined ? "AP" : "PP", amount: 1 },
     ...(eventType === undefined
       ? {}
-      : { triggers: [{ eventType, sourceSelector: "ANY", targetSelector: "ANY" }] }),
+      : { triggers: [{ eventType, sourceSelector: "ANY", targetSelector }] }),
     resolution: {
       kind: "IMMEDIATE",
       targetBindings: bindingsOf(
@@ -161,10 +228,11 @@ type Attacks = readonly [
   attacks: readonly AttackDefinitionInput[],
   steps: readonly Step[],
   eventType?: string,
+  targetSelector?: string,
 ];
 
-const rulesOf = (attacks: readonly AttackDefinitionInput[], steps: readonly Step[], on?: string) =>
-  violationsOf(() => build({ attacks, steps }, on)).map(({ rule }) => rule);
+const rulesOf = ([attacks, steps, eventType, targetSelector]: Attacks) =>
+  violationsOf(() => build({ attacks, steps }, eventType, targetSelector)).map(({ rule }) => rule);
 
 describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
   const accepted: readonly (readonly [string, ...Attacks])[] = [
@@ -229,6 +297,7 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       [attack("RANGE", { kind: "TRIGGER_TARGET_SINGLE" })],
       [hit(binding("TGT_TRIGGER_ROW"), "MAIN")],
       "EffectApplied",
+      "ENEMY",
     ],
     [
       "分岐ごとに種別が違えば攻撃を分ける",
@@ -255,11 +324,28 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       [single()],
       [{ kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN"), hit(BASE, "MAIN")] }],
     ],
+    [
+      "分岐のどちらでも起点を攻撃する",
+      RANGE_FROM_BASE,
+      [branch([hit(BASE, "MAIN"), ADJACENT_HIT], [ROW_HIT])],
+    ],
+    ["分岐の一方だけ攻撃する", RANGE_FROM_BASE, [branch([ROW_HIT])]],
+    [
+      "起点は分岐の前に攻撃済み",
+      RANGE_FROM_BASE,
+      [hit(BASE, "MAIN"), branch([ADJACENT_HIT]), onlyFrontRow(ROW_HIT)],
+    ],
+    ["起点は分岐の後に攻撃する", RANGE_FROM_BASE, [branch([ADJACENT_HIT]), hit(BASE, "MAIN")]],
+    [
+      "範囲の条件を起点の選択も満たす",
+      [attack("RANGE", binding("TGT_FRONT_ONE"))],
+      [hit(binding("TGT_FRONT_ALL"), "MAIN")],
+    ],
   ];
   it.each(accepted.map(([name, ...attacks]) => ({ name, attacks })))(
     "UT-CAT-ATK-001: $name を受理する",
-    ({ attacks: [attacks, steps, eventType] }) => {
-      expect(rulesOf(attacks, steps, eventType)).toEqual([]);
+    ({ attacks }) => {
+      expect(rulesOf(attacks)).toEqual([]);
     },
   );
 
@@ -317,6 +403,95 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       "ATTACK_ORIGIN_NOT_ATTACKED",
       [attack("RANGE", BASE)],
       [hit(binding("TGT_OTHERS"), "MAIN")],
+    ],
+    [
+      "分岐の一方では隣接だけを攻撃する",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [branch([hit(BASE, "MAIN")], [ADJACENT_HIT])],
+    ],
+    [
+      "起点への攻撃が分岐の一方にしか無い",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [branch([hit(BASE, "MAIN")]), ADJACENT_HIT],
+    ],
+    [
+      "起点への攻撃を条件付きのstepに置く",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [
+        { ...hit(BASE, "MAIN"), stepCondition: { kind: "NOT", condition: { kind: "TRUE" } } },
+        ADJACENT_HIT,
+      ],
+    ],
+    [
+      "対象ごとの条件が起点を外し得る",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [onlyFrontRow(ROW_HIT)],
+    ],
+    [
+      "抽選の片方では隣接だけを攻撃する",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [
+        {
+          kind: "RANDOM_BRANCH",
+          mode: "WEIGHTED_ONE",
+          branches: [
+            { weight: 1, steps: [ROW_HIT] },
+            { weight: 1, steps: [ADJACENT_HIT] },
+          ],
+        },
+      ],
+    ],
+    [
+      "独立した抽選で起点への攻撃だけ外れ得る",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [
+        {
+          kind: "RANDOM_BRANCH",
+          mode: "INDEPENDENT",
+          branches: [
+            { probability: 0.5, steps: [hit(BASE, "MAIN")] },
+            { probability: 0.5, steps: [ADJACENT_HIT] },
+          ],
+        },
+      ],
+    ],
+    ...(
+      [
+        ["起点と逆の陣営の全体", "TGT_ALLIES"],
+        ["起点と逆の陣営に絞った範囲", "TGT_ALLY_ROW"],
+        ["起点の選択には無い条件で絞った範囲", "TGT_FRONT_ROW"],
+        ["起点の選択には無い条件で絞った全体", "TGT_FRONT_ALL"],
+        ["人数の上限で起点が漏れ得る範囲", "TGT_TWO_AROUND"],
+        ["代替の選択が起点を含まない範囲", "TGT_ROW_OR_ADJACENT"],
+      ] as const
+    ).map(
+      ([name, id]) =>
+        [name, "ATTACK_ORIGIN_NOT_ATTACKED", RANGE_FROM_BASE, [hit(binding(id), "MAIN")]] as const,
+    ),
+    [
+      "代替の選択が起点と無関係",
+      "ATTACK_TARGET_MISMATCH",
+      RANGE_FROM_BASE,
+      [hit(binding("TGT_ROW_OR_OTHER"), "MAIN")],
+    ],
+    [
+      "契機の対象の陣営が範囲の陣営と一致しない場合がある",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      [attack("RANGE", { kind: "TRIGGER_TARGET_SINGLE" })],
+      [hit(binding("TGT_TRIGGER_ROW"), "MAIN")],
+      "EffectApplied",
+    ],
+    [
+      "複数体の選択でも対象ごとの条件が先頭を外し得る",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      [attack("MULTIPLE", first("TGT_THREE"))],
+      [onlyFrontRow(hit(binding("TGT_THREE"), "MAIN"))],
     ],
     [
       "複数体の選択を単体の起点に使う",
@@ -381,8 +556,8 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
   ];
   it.each(rejected.map(([name, rule, ...attacks]) => ({ name, rule, attacks })))(
     "UT-CAT-ATK-002: $name を $rule で拒否する",
-    ({ rule, attacks: [attacks, steps, eventType] }) => {
-      expect(rulesOf(attacks, steps, eventType)).toEqual([rule]);
+    ({ rule, attacks }) => {
+      expect(rulesOf(attacks)).toEqual([rule]);
     },
   );
 
@@ -399,6 +574,13 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
     expect(violation?.message).toContain('resolution.attacks "MAIN"');
     expect(violation?.message).toContain("resolution.steps[0].actions[0]");
     expect(violation?.message).toContain("resolution.steps[1].thenSteps[0].steps[0].actions[0]");
+  });
+
+  it("UT-CAT-ATK-007: 起点を攻撃しない経路は、その経路にある参照の位置を示す", () => {
+    const [violation] = violationsOf(() =>
+      build({ attacks: RANGE_FROM_BASE, steps: [branch([ROW_HIT], [ADJACENT_HIT])] }),
+    );
+    expect(violation?.message).toContain("resolution.steps[0].elseSteps[0].actions[0]");
   });
 
   it("UT-CAT-ATK-004: 帰属の無いDAMAGE参照は拒否せず、位置付きの未移行として報告する", () => {

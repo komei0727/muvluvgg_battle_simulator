@@ -9,6 +9,13 @@ import type { EffectActionDefinition } from "../definitions/effect-action-defini
 import type { EffectSequence } from "../definitions/effect-sequence.js";
 import type { TargetReference } from "../definitions/references.js";
 import type { TargetSelectorDefinition } from "../definitions/target-selector-definition.js";
+import type { TriggerDefinition } from "../definitions/trigger-definition.js";
+import {
+  createOriginInclusion,
+  everyInSelectorTree,
+  findRouteMissingOrigin,
+  type OriginCoverage,
+} from "./attack-origin-coverage.js";
 import type { CatalogIntegrityViolation } from "./catalog-integrity-violation.js";
 import {
   buildBindingSelectors,
@@ -85,56 +92,43 @@ function pointsAt(origin: AttackOrigin, reference: TargetReference): boolean {
   }
 }
 
-function everyInTree(
-  selector: TargetSelectorDefinition,
-  predicate: (candidate: TargetSelectorDefinition) => boolean,
-): boolean {
-  return (
-    predicate(selector) &&
-    (selector.fallback === undefined || everyInTree(selector.fallback, predicate))
-  );
-}
-
 /** 人数に上限の無い範囲（全体、または基準を含まない周囲）で、選択順の先頭を起点にできるか。 */
 const hasLeadingOrigin = (selector: TargetSelectorDefinition): boolean =>
-  everyInTree(
+  everyInSelectorTree(
     selector,
     ({ kind, count, area }) =>
       (kind === "SELECT" && count === "ALL") ||
       (kind === "BINDING_DERIVED" && count === undefined && !includesBase(area)),
   );
 
-/** 範囲攻撃の参照1件が、起点に対してどういう対象を選ぶか。`undefined`は起点と無関係な選択。 */
-function rangeCoverage(
-  origin: AttackOrigin,
+/** 参照1件が、起点に対してどういう対象を選ぶか。`undefined`は起点と無関係な選択。 */
+function coverageOf(
+  { attackType, origin }: AttackDefinition,
   target: TargetReference,
   selectors: BindingSelectors,
-): { readonly isRange: boolean; readonly hasOrigin: boolean } | undefined {
-  const selector =
-    target.kind === "BINDING" ? selectors.get(target.targetBindingId ?? "") : undefined;
+  includesOrigin: (targetBindingId: string) => boolean,
+): OriginCoverage | undefined {
+  const selector = selectors.get(target.targetBindingId ?? "");
   if (pointsAt(origin, target)) {
     if (origin.kind !== "FIRST_OF_BINDING") {
-      return { isRange: false, hasOrigin: true };
+      return "ORIGIN_ONLY";
     }
-    return selector !== undefined && hasLeadingOrigin(selector)
-      ? { isRange: true, hasOrigin: true }
+    return attackType !== "RANGE" || (selector !== undefined && hasLeadingOrigin(selector))
+      ? "INCLUDES_ORIGIN"
       : undefined;
   }
-  if (selector === undefined || origin.kind === "FIRST_OF_BINDING") {
+  if (selector === undefined || attackType !== "RANGE" || origin.kind === "FIRST_OF_BINDING") {
     return undefined;
   }
-  if (selector.kind === "BINDING_DERIVED") {
-    return selector.base !== undefined && pointsAt(origin, selector.base)
-      ? { isRange: true, hasOrigin: includesBase(selector.area) }
-      : undefined;
-  }
-  if (selector.kind !== "SELECT" || selector.count !== "ALL") {
-    return undefined;
-  }
-  const excludesOrigin = selector.filters.some(
-    (filter) => filter.kind === "EXCLUDE_RESOLVED_UNIT" && pointsAt(origin, filter.reference),
+  const isRange = everyInSelectorTree(selector, ({ kind, base, count }) =>
+    kind === "BINDING_DERIVED"
+      ? base !== undefined && pointsAt(origin, base)
+      : kind === "SELECT" && count === "ALL",
   );
-  return { isRange: true, hasOrigin: !excludesOrigin };
+  if (!isRange) {
+    return undefined;
+  }
+  return includesOrigin(target.targetBindingId ?? "") ? "INCLUDES_ORIGIN" : "MISSES_ORIGIN";
 }
 
 const describeOrigin = (origin: AttackOrigin): string =>
@@ -145,12 +139,15 @@ const describeTarget = ({ target }: LocatedActionReference): string =>
 
 /** 起点・種別と、所属する参照の対象の矛盾を1件だけ返す（後続の矛盾は最初の誤りの言い換えになるため）。 */
 function findTargetProblem(
-  { attackType, origin }: AttackDefinition,
+  attack: AttackDefinition,
   references: readonly LocatedActionReference[],
+  sequence: EffectSequence,
+  triggers: readonly TriggerDefinition[],
   selectors: BindingSelectors,
   routes: readonly TriggerRoute[],
   at: (reference: LocatedActionReference) => string,
 ): Omit<CatalogIntegrityViolation, "targetId"> | undefined {
+  const { attackType, origin } = attack;
   const mismatch = (message: string) => ({ rule: "ATTACK_TARGET_MISMATCH" as const, message });
   if (
     origin.kind === "BINDING" &&
@@ -167,52 +164,51 @@ function findTargetProblem(
   if (attackType === "SINGLE" && origin.kind === "FIRST_OF_BINDING") {
     return mismatch("a SINGLE attack cannot take its origin from a selection of several units");
   }
-  if (attackType !== "RANGE") {
-    const stray = references.find(({ target }) => !pointsAt(origin, target));
-    if (stray !== undefined) {
-      return mismatch(
-        `${at(stray)} targets ${describeTarget(stray)}, not the origin ${describeOrigin(origin)} of this ${attackType} attack`,
-      );
-    }
-    const selector =
-      origin.kind === "FIRST_OF_BINDING" ? selectors.get(origin.targetBindingId) : undefined;
-    return selector !== undefined &&
-      !everyInTree(selector, ({ count }) => typeof count === "number" && count >= 2)
-      ? mismatch(`${describeOrigin(origin)} does not select a fixed number of two or more units`)
-      : undefined;
-  }
-  let hasRange = false;
-  let hasOrigin = false;
+  const originSelector =
+    origin.kind === "FIRST_OF_BINDING" ? selectors.get(origin.targetBindingId) : undefined;
+  const includesOrigin = createOriginInclusion(sequence, triggers, origin);
+  const coverageByPath = new Map<string, OriginCoverage>();
   for (const reference of references) {
-    const coverage = rangeCoverage(origin, reference.target, selectors);
+    const coverage = coverageOf(attack, reference.target, selectors, includesOrigin);
     if (coverage === undefined) {
       return mismatch(
-        `${at(reference)} targets ${describeTarget(reference)}, which is not a range around the origin ${describeOrigin(origin)}`,
+        `${at(reference)} targets ${describeTarget(reference)}, which does not fit a ${attackType} attack with the origin ${describeOrigin(origin)}`,
       );
     }
-    hasRange ||= coverage.isRange;
-    hasOrigin ||= coverage.hasOrigin;
+    coverageByPath.set(reference.path, coverage);
   }
-  if (!hasRange) {
+  if (
+    attackType === "MULTIPLE" &&
+    originSelector !== undefined &&
+    !everyInSelectorTree(originSelector, ({ count }) => typeof count === "number" && count >= 2)
+  ) {
+    return mismatch(
+      `${describeOrigin(origin)} does not select a fixed number of two or more units`,
+    );
+  }
+  if (attackType === "RANGE" && [...coverageByPath.values()].every((c) => c === "ORIGIN_ONLY")) {
     return mismatch("a RANGE attack needs at least one reference that targets a range");
   }
-  return hasOrigin
+  const missing = findRouteMissingOrigin(sequence.steps, coverageByPath);
+  const missingReference = references.find((reference) => reference.path === missing);
+  return missingReference === undefined
     ? undefined
     : {
         rule: "ATTACK_ORIGIN_NOT_ATTACKED",
-        message: `the origin ${describeOrigin(origin)} is not targeted by any reference of this attack`,
+        message: `the origin ${describeOrigin(origin)} is not guaranteed to be attacked on the route through ${at(missingReference)}`,
       };
 }
 
 /**
  * 攻撃定義とDAMAGE参照を照合し、所属の無いDAMAGE参照を返す。`path`は定義内での
- * EffectSequenceの位置、`routes`は契機の成立し得る経路（契機の無いスキルでは空）。
+ * EffectSequenceの位置、`triggers`と`routes`は宣言された契機と、その成立し得る経路（契機の無いスキルでは空）。
  */
 export function validateSequenceAttacks(
   sequence: EffectSequence,
   path: string,
   targetId: string,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  triggers: readonly TriggerDefinition[],
   routes: readonly TriggerRoute[],
   violations: CatalogIntegrityViolation[],
 ): readonly UnattributedDamageReference[] {
@@ -263,7 +259,7 @@ export function validateSequenceAttacks(
         message: `${label}: its references sit in different REPEAT steps (${damages.map(at).join(", ")})`,
       });
     }
-    const problem = findTargetProblem(attack, damages, selectors, routes, at);
+    const problem = findTargetProblem(attack, damages, sequence, triggers, selectors, routes, at);
     if (problem !== undefined) {
       violations.push({
         targetId,

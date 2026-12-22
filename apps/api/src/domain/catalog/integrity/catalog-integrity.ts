@@ -186,7 +186,7 @@ function validateAttacks(
   violations: CatalogIntegrityViolation[],
 ): readonly UnattributedSkillDamageReference[] {
   const unattributed: UnattributedSkillDamageReference[] = [];
-  for (const { skillDefinitionId, resolution } of skills.values()) {
+  for (const { skillDefinitionId, resolution, triggers } of skills.values()) {
     const [sequence, path] =
       resolution.kind === "CHARGE"
         ? [resolution.chargeRelease, "resolution.chargeRelease"]
@@ -197,6 +197,7 @@ function validateAttacks(
       path,
       skillDefinitionId,
       effectActions,
+      triggers,
       routes,
       violations,
     )) {
@@ -211,6 +212,7 @@ function validateAttacks(
         `triggeredEffects[${position}].effectSequence`,
         memoryDefinitionId,
         effectActions,
+        [],
         [],
         violations,
       ),

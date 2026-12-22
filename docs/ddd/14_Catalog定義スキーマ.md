@@ -524,7 +524,15 @@ steps:
 | `ATTACK_CROSSES_REPEAT_BOUNDARY` | 同じ攻撃の参照を囲む `REPEAT` の並びの不一致                                                        |
 | `ATTACK_ORIGIN_NOT_SINGLE`       | 1体に定まらない束縛を指す `origin.kind: BINDING`                                                    |
 | `ATTACK_TARGET_MISMATCH`         | 種別・起点と参照の対象の矛盾（単体と宣言した範囲、別の1体を基準にした範囲、横一列の先頭の起点など） |
-| `ATTACK_ORIGIN_NOT_ATTACKED`     | 起点がどの参照の対象にも含まれない範囲攻撃                                                          |
+| `ATTACK_ORIGIN_NOT_ATTACKED`     | 起点を攻撃せずに他の対象だけを攻撃し得る定義                                                        |
+
+`ATTACK_ORIGIN_NOT_ATTACKED` は、攻撃が実行されるすべての経路で起点も攻撃されることを求める。攻撃が一度も実行されない経路は問わない。
+
+- 経路は `BRANCH`・`RANDOM_BRANCH` の腕と `stepCondition` の成否ごとに調べる。条件どうしの相関は見ず、独立に変わるものとして扱う。
+- `targetCondition`・`hitCondition` を持つ参照は起点だけを外し得るため、範囲を選んでいても起点への攻撃とは数えない。
+- 範囲の選択が起点を含むのは、人数の上限が無く、基準を含み（`includeBase`）、陣営が起点と一致し、`filters` と戦闘不能者の扱いで起点を外さない場合に限る。`filters` は起点の選択にも同じ条件があり、両方を解決開始時に選ぶときだけ認める。契機の1体の陣営は、全 `triggers` の `sourceSelector`・`targetSelector` から決まるときだけ分かるとみなす。
+- `fallback` があれば、連鎖のすべての選択が上の条件を満たす必要がある。
+- 起点が選択から適用までに戦闘不能になる場合は盤面で決まるため、読込時には検査しない。
 
 `attackKey` を持たない `DAMAGE` 参照は拒否せず、`CatalogIndex.unattributedDamageReferences` に位置付きで残し、`validate-catalog` が件数とともに表示する。
 
