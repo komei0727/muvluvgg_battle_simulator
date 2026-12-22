@@ -157,9 +157,23 @@ function attack(
   return { attackKey, attackType, origin };
 }
 
-const branch = (thenSteps: readonly Step[], elseSteps: readonly Step[] = []): Step => ({
+const LAST_HIT = { kind: "LAST_RESULT", field: "wasApplied", op: "EQ", value: true };
+const ALWAYS = { kind: "TRUE" };
+const NEVER = { kind: "NOT", condition: ALWAYS };
+const SOMETIMES = {
+  kind: "TARGET_STATE",
+  target: BASE,
+  field: "HP_RATIO",
+  op: "LT",
+  value: 0.5,
+};
+const branch = (
+  thenSteps: readonly Step[],
+  elseSteps: readonly Step[] = [],
+  condition: NonNullable<Step["condition"]> = SOMETIMES,
+): Step => ({
   kind: "BRANCH",
-  condition: { kind: "TRUE" },
+  condition,
   thenSteps,
   elseSteps,
 });
@@ -341,6 +355,68 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       [attack("RANGE", binding("TGT_FRONT_ONE"))],
       [hit(binding("TGT_FRONT_ALL"), "MAIN")],
     ],
+    [
+      "常に成立する条件のelseは実行されない",
+      RANGE_FROM_BASE,
+      [branch([ROW_HIT], [ADJACENT_HIT], ALWAYS)],
+    ],
+    [
+      "定数の組み合わせで成立しないthenは実行されない",
+      RANGE_FROM_BASE,
+      [branch([ADJACENT_HIT], [ROW_HIT], { kind: "AND", conditions: [SOMETIMES, NEVER] })],
+    ],
+    [
+      "成立しないstepの攻撃は経路に数えない",
+      RANGE_FROM_BASE,
+      [branch([ROW_HIT]), { ...ADJACENT_HIT, stepCondition: NEVER }],
+    ],
+    [
+      "必ず成立する対象ごとの条件は起点を外さない",
+      RANGE_FROM_BASE,
+      [{ ...ROW_HIT, targetCondition: { kind: "AND", conditions: [ALWAYS, ALWAYS] } }],
+    ],
+    [
+      "重み0の抽選枝は選ばれない",
+      RANGE_FROM_BASE,
+      [
+        {
+          kind: "RANDOM_BRANCH",
+          mode: "WEIGHTED_ONE",
+          branches: [
+            { weight: 1, steps: [ROW_HIT] },
+            { weight: 0, steps: [ADJACENT_HIT] },
+          ],
+        },
+      ],
+    ],
+    [
+      "確率1の独立抽選は必ず起点を攻撃する",
+      RANGE_FROM_BASE,
+      [
+        {
+          kind: "RANDOM_BRANCH",
+          mode: "INDEPENDENT",
+          branches: [
+            { probability: 1, steps: [hit(BASE, "MAIN")] },
+            { probability: 0.5, steps: [ADJACENT_HIT] },
+          ],
+        },
+      ],
+    ],
+    [
+      "確率0の独立抽選は攻撃しない",
+      RANGE_FROM_BASE,
+      [
+        {
+          kind: "RANDOM_BRANCH",
+          mode: "INDEPENDENT",
+          branches: [
+            { probability: 0.5, steps: [ROW_HIT] },
+            { probability: 0, steps: [ADJACENT_HIT] },
+          ],
+        },
+      ],
+    ],
   ];
   it.each(accepted.map(([name, ...attacks]) => ({ name, attacks })))(
     "UT-CAT-ATK-001: $name を受理する",
@@ -420,10 +496,7 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       "起点への攻撃を条件付きのstepに置く",
       "ATTACK_ORIGIN_NOT_ATTACKED",
       RANGE_FROM_BASE,
-      [
-        { ...hit(BASE, "MAIN"), stepCondition: { kind: "NOT", condition: { kind: "TRUE" } } },
-        ADJACENT_HIT,
-      ],
+      [ADJACENT_HIT, { ...hit(BASE, "MAIN"), stepCondition: LAST_HIT }],
     ],
     [
       "対象ごとの条件が起点を外し得る",
@@ -460,6 +533,12 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
           ],
         },
       ],
+    ],
+    [
+      "成立しない条件の分岐にしか起点への攻撃が無い",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      RANGE_FROM_BASE,
+      [branch([hit(BASE, "MAIN")], [], NEVER), ADJACENT_HIT],
     ],
     ...(
       [

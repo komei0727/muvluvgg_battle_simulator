@@ -4,6 +4,8 @@ import { EFFECT_STEP_ROOT_PATH, effectStepChildSteps } from "../definitions/effe
 import type { TargetSelectorDefinition } from "../definitions/target-selector-definition.js";
 import type { TriggerDefinition } from "../definitions/trigger-definition.js";
 import type { TargetReference } from "../definitions/references.js";
+import type { ConditionDefinition } from "../definitions/condition-definition.js";
+import { expandConditionBranches } from "./condition-branches.js";
 import { buildBindingSelectors, selectorTreeSome } from "./target-reference-cardinality.js";
 
 type Side = TargetSelectorDefinition["side"];
@@ -148,6 +150,11 @@ const either = (left: RouteOutcomes, right: RouteOutcomes): RouteOutcomes => ({
   missing: left.missing ?? right.missing,
 });
 
+/** 定数だけで決まる条件では、成立・不成立の一方が起こり得ない。 */
+function canBe(condition: ConditionDefinition, result: boolean): boolean {
+  return expandConditionBranches(condition, "condition", !result)?.length !== 0;
+}
+
 /** 前後の一方でも起点を攻撃すれば、その経路は起点を含む。 */
 function inOrder(left: RouteOutcomes, right: RouteOutcomes): RouteOutcomes {
   const leftOnly = right.canSkip || right.missing !== undefined ? left.missing : undefined;
@@ -157,7 +164,7 @@ function inOrder(left: RouteOutcomes, right: RouteOutcomes): RouteOutcomes {
 
 /**
  * 起点を攻撃せずに他の対象だけを攻撃し得る経路があれば、その経路の参照の位置を返す。
- * 条件どうしの相関は見ず、それぞれ独立に成否が変わるものとして扱う。
+ * 定数の条件と0・1の確率で実行されないと決まる経路は除く。条件どうしの相関は見ず、それぞれ独立に成否が変わるものとして扱う。
  */
 export function findRouteMissingOrigin(
   steps: readonly EffectStepDefinition[],
@@ -168,6 +175,9 @@ export function findRouteMissingOrigin(
 
   const stepOutcomes = (step: EffectStepDefinition, path: string): RouteOutcomes => {
     if (step.kind === "ACTION") {
+      if (!canBe(step.stepCondition, true) || !canBe(step.targetCondition, true)) {
+        return SKIPPED;
+      }
       const outcomes = step.actions
         .map((action, position): RouteOutcomes => {
           const actionPath = `${path}.actions[${position}]`;
@@ -176,22 +186,35 @@ export function findRouteMissingOrigin(
             return SKIPPED;
           }
           // 対象ごとの条件は、起点だけを外して残りの対象を攻撃させ得る。
-          const filtered =
-            step.targetCondition.kind !== "TRUE" || action.hitCondition !== undefined;
+          const filtered = canBe(step.targetCondition, false) || action.hitCondition !== undefined;
           const misses =
             coverage === "MISSES_ORIGIN" || (coverage === "INCLUDES_ORIGIN" && filtered);
           return { canSkip: filtered, missing: misses ? actionPath : undefined };
         })
         .reduce(inOrder, SKIPPED);
-      return step.stepCondition.kind === "TRUE" ? outcomes : either(outcomes, SKIPPED);
+      return canBe(step.stepCondition, false) ? either(outcomes, SKIPPED) : outcomes;
     }
     const children = effectStepChildSteps(step).map((child) =>
       outcomesOf(child.steps, `${path}.${child.pathSegment}`),
     );
-    if (step.kind === "RANDOM_BRANCH" && step.mode === "INDEPENDENT") {
-      return children.map((child) => either(child, SKIPPED)).reduce(inOrder, SKIPPED);
+    switch (step.kind) {
+      case "REPEAT":
+        return children.reduce(inOrder, SKIPPED);
+      case "BRANCH":
+        return children.filter((_, arm) => canBe(step.condition, arm === 0)).reduce(either);
+      case "RANDOM_BRANCH":
+        return step.mode === "WEIGHTED_ONE"
+          ? children.filter((_, arm) => step.branches[arm]?.weight !== 0).reduce(either)
+          : children
+              .map((child, arm) => {
+                const probability = step.branches[arm]?.probability;
+                if (probability === 0) {
+                  return SKIPPED;
+                }
+                return probability === 1 ? child : either(child, SKIPPED);
+              })
+              .reduce(inOrder, SKIPPED);
     }
-    return children.length === 0 ? SKIPPED : children.reduce(either);
   };
 
   return outcomesOf(steps, EFFECT_STEP_ROOT_PATH).missing;
