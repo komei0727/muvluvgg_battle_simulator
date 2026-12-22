@@ -63,8 +63,9 @@ export type DamageHookSteps = Generator<
 >;
 
 /**
- * R-INT-01 #5（`APPLY_DEATH_SURVIVAL.healAfterSurvival`、DMG-006）: 致死を耐えた直後の
- * 回復をR-HEAL-01の手順（`applyOneHealSteps`）で適用する。回復元・回復対象はどちらも
+ * R-INT-01 #5（`APPLY_DEATH_SURVIVAL.healAfterSurvival`、DMG-006）: `healTiming`で
+ * 指定された時点の状態で回復式を評価し、R-HEAL-01の手順（`applyOneHealSteps`）で
+ * 回復する。回復元・回復対象はどちらも
  * 耐えたユニット自身であり（R-INT-01は付与者の回復量補正を規定しない）、R-HEAL-02の
  * HealingModifier・overheal破棄・R-HEAL-04の回復リンク転送は通常の回復とまったく同じ
  * 経路をたどる。

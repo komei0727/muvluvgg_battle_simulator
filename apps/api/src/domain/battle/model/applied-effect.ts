@@ -258,9 +258,10 @@ export interface DamageLinkState {
  * R-INT-01 #5（DMG-006、Issue #188、`APPLY_DEATH_SURVIVAL`由来の付与だけが持つ）:
  * 保持者が致死ダメージを受けたとき、HPを0にせず`survivalHp`で耐える。
  *
- * `survivalHp`/`healAfterSurvival`は`ReflectState.formula`と同じ理由でCatalog payloadを
- * そのまま焼き込む（耐えた時点の最大HPを参照する`MAX_HP_RATIO`があり、付与時点の
- * 評価では実戦闘と値がずれる）。「致死ダメージ時だけ消費する」
+ * 付与時には両方の式を保持し、`survivalHp`は致死ダメージを耐えるときに、
+ * `healAfterSurvival`は`healTiming`で指定された回復時点に評価する。
+ * `AFTER_ATTACK`の回復式の`MAX_HP_RATIO`は攻撃終了後の回復処理時点の最大HPを使う。
+ * 「致死ダメージ時だけ消費する」
  * （`payload.trigger.lethalDamageOnly`）はR-EFF-07の`consumption.kind: LETHAL_DAMAGE`
  * が表すため、この状態は消費回数を持たない（`duration.consumptionRemaining`が正本）。
  */
