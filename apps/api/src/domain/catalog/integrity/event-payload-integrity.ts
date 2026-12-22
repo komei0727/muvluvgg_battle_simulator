@@ -15,6 +15,12 @@ export type PayloadCondition = Extract<
   { kind: "EVENT_PAYLOAD" | "DAMAGE_MAX_HP_RATIO" }
 >;
 
+export interface PayloadConditionSite {
+  readonly condition: PayloadCondition;
+  readonly path: string;
+  readonly negated: boolean;
+}
+
 export function isPayloadCondition(condition: { readonly kind: string }): boolean {
   return condition.kind === "EVENT_PAYLOAD" || condition.kind === "DAMAGE_MAX_HP_RATIO";
 }
@@ -116,10 +122,13 @@ function isAttackOf(skill: SkillDefinition, index: CatalogReferenceIndex): boole
  *
  * `branches`は、この条件を含んで成立し得る組の制約。複数の組に現れる条件は、どの組とも
  * 両立しないときだけ矛盾と断定する（ORの別分岐の制約を混ぜないため）。
+ *
+ * 誤記の検出のため、参照先の存在はすべての比較値に求める。イベントとの適合は条件が許す値に
+ * だけ求める — `NEQ`や`NOT`で除外する値は、発行され得ないものでも条件の成立を妨げない。
  */
 export function findPayloadReferenceProblems(
   condition: Extract<PayloadCondition, { kind: "EVENT_PAYLOAD" }>,
-  path: string,
+  { path, negated }: Omit<PayloadConditionSite, "condition">,
   eventType: string,
   branches: readonly PayloadConstraints[],
   index: CatalogReferenceIndex,
@@ -129,6 +138,7 @@ export function findPayloadReferenceProblems(
     return [];
   }
   const values = comparedValues(condition) as readonly string[];
+  const excludes = (condition.op === "NEQ") !== negated;
   const dangling = (kind: string, exists: (id: string) => boolean): readonly Finding[] =>
     values
       .filter((id) => !exists(id))
@@ -136,6 +146,12 @@ export function findPayloadReferenceProblems(
         rule: "DANGLING_REFERENCE",
         message: `${path}: ${condition.field} is compared with "${id}", which is not a ${kind} in this catalog`,
       }));
+  const counterRanges: readonly PayloadConstraints[] = excludes ? [new Map()] : branches;
+  const admittedValues = excludes
+    ? []
+    : values.filter((value) =>
+        branches.some((constraints) => admits(constraints.get(condition.field), value)),
+      );
   switch (field.reference) {
     case "EFFECT_ACTION":
       return dangling("defined EffectAction", (id) => index.effectActions.has(id));
@@ -147,7 +163,7 @@ export function findPayloadReferenceProblems(
       return values
         .filter(
           (counter) =>
-            !branches.some((constraints) =>
+            !counterRanges.some((constraints) =>
               index.counterUpdates.some(
                 (declaration) =>
                   declaration.update.counter === counter &&
@@ -160,13 +176,13 @@ export function findPayloadReferenceProblems(
         )
         .map((counter) => ({
           rule: "RUNTIME_COUNTER_UPDATE_NOT_FOUND",
-          message: `${path}: no counterUpdates declaration updates counter "${counter}" within ${describeCounterRange(branches)}`,
+          message: `${path}: no counterUpdates declaration updates counter "${counter}" within ${describeCounterRange(counterRanges)}`,
         }));
     case "SKILL":
       return [
         ...dangling("defined Skill", (id) => index.skills.has(id)),
         ...findSkillProblems(
-          values.flatMap((id) => index.skills.get(id) ?? []),
+          admittedValues.flatMap((id) => index.skills.get(id) ?? []),
           path,
           eventType,
           branches,
@@ -222,6 +238,9 @@ function findSkillProblems(
   });
   if (incompatible.length > 0) {
     return incompatible;
+  }
+  if (skills.length === 0) {
+    return [];
   }
   const contradicts = (constraints: PayloadConstraints): boolean => {
     const required = constraints.get("isAttack");

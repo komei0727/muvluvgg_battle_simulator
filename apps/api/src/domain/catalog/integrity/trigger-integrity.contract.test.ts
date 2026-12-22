@@ -509,9 +509,6 @@ describe("条件が参照するカタログID", () => {
     expect(rules(catalog(id("EQ", "SKL_AS_CHARGE")))).toEqual([
       "EVENT_PAYLOAD_RESOLUTION_KIND_MISMATCH",
     ]);
-    expect(rules(catalog(id("NEQ", "SKL_AS_ATTACK"), "ChargeReleaseCompleted"))).toEqual([
-      "EVENT_PAYLOAD_RESOLUTION_KIND_MISMATCH",
-    ]);
     expect(rules(catalog(id("EQ", "SKL_AS_CHARGE"), "ChargeReleaseCompleted"))).toEqual([]);
     expect(
       rules(catalog(id("IN", ["SKL_AS_CHARGE", "SKL_AS_ATTACK"]), "SkillUseStarting")),
@@ -555,6 +552,60 @@ describe("条件が参照するカタログID", () => {
       "RUNTIME_COUNTER_UPDATE_NOT_FOUND",
     ]);
     expect(watch(any(counter, payload("scope", "EQ", "APPLIED_EFFECT")))).toEqual([]);
+  });
+
+  it("UT-CAT-TRGC-039: 除外されるスキルIDには存在だけを求め、条件が許す値にだけ種別・解決方式を照合する", () => {
+    const starting = (condition: ConditionDefinitionInput) =>
+      rules(catalog(condition, "SkillUseStarting", [skill("SKL_OTHER_PS", "PS")]));
+    for (const excluding of [
+      id("NEQ", "SKL_OTHER_PS"),
+      not(id("EQ", "SKL_OTHER_PS")),
+      not(id("IN", ["SKL_OTHER_PS", "SKL_EX_ATTACK"])),
+      not(any(id("EQ", "SKL_OTHER_PS"), payload("isAttack", "EQ", false))),
+      all(id("IN", ["SKL_AS_ATTACK", "SKL_OTHER_PS"]), id("NEQ", "SKL_OTHER_PS")),
+    ]) {
+      expect(starting(excluding)).toEqual([]);
+    }
+    expect(rules(catalog(id("NEQ", "SKL_AS_ATTACK"), "ChargeReleaseCompleted"))).toEqual([]);
+    // 二重否定は元の比較へ戻るため、許される値として照合する。
+    for (const admitting of [
+      id("EQ", "SKL_OTHER_PS"),
+      not(id("NEQ", "SKL_OTHER_PS")),
+      not(not(id("EQ", "SKL_OTHER_PS"))),
+      id("IN", ["SKL_AS_ATTACK", "SKL_OTHER_PS"]),
+    ]) {
+      expect(starting(admitting)).toEqual(["EVENT_PAYLOAD_SKILL_TYPE_MISMATCH"]);
+    }
+  });
+
+  it("UT-CAT-TRGC-046: 発動後の条件でも、除外されるスキルIDには存在だけを求める", () => {
+    const step = (condition: ConditionDefinitionInput) =>
+      rulesOf({
+        skills: [
+          AS_ATTACK,
+          skill("SKL_OTHER_PS", "PS"),
+          ps([trigger("SkillUseStarting")], {
+            steps: [{ ...action("ACT_MARKER"), stepCondition: condition }],
+          }),
+        ],
+      });
+    expect(step(not(id("EQ", "SKL_OTHER_PS")))).toEqual([]);
+    expect(step(not(id("EQ", "SKL_MISSING")))).toEqual(["DANGLING_REFERENCE"]);
+    expect(step(id("EQ", "SKL_OTHER_PS"))).toEqual(["EVENT_PAYLOAD_SKILL_TYPE_MISMATCH"]);
+  });
+
+  it("UT-CAT-TRGC-047: 除外されるカウンターIDは更新定義の存在だけを求め、同じ分岐の範囲では絞らない", () => {
+    const skillCounter = skill("SKL_COUNTING", "AS", {
+      counterUpdates: [increment(NOTIFIED_COUNTER, trigger("DamageApplied"))],
+    });
+    const applied = payload("scope", "EQ", "APPLIED_EFFECT");
+    const watch = (counter: ConditionDefinitionInput) =>
+      rules(catalog(all(applied, counter), "RuntimeCounterChanged", [skillCounter]));
+    expect(watch(payload("counter", "NEQ", NOTIFIED_COUNTER))).toEqual([]);
+    expect(watch(not(payload("counter", "EQ", NOTIFIED_COUNTER)))).toEqual([]);
+    expect(watch(payload("counter", "NEQ", "RUNTIME_COUNTER_TYPO"))).toEqual([
+      "RUNTIME_COUNTER_UPDATE_NOT_FOUND",
+    ]);
   });
 
   it("UT-CAT-TRGC-037: 装備メモリーの条件はスキルのカウンター更新だけに許し、存在しないメモリーを拒否する", () => {

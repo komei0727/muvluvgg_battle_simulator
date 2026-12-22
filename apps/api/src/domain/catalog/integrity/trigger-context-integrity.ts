@@ -183,7 +183,7 @@ function validateResolutionPayloadConditions(
         ? [shape]
         : findPayloadReferenceProblems(
             condition,
-            entry.path,
+            entry,
             eventType,
             [payloadConstraintsOf(eventType, [])],
             index,

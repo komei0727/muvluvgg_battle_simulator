@@ -18,6 +18,7 @@ import {
   findPayloadShapeProblem,
   isPayloadCondition,
   type PayloadCondition,
+  type PayloadConditionSite,
 } from "./event-payload-integrity.js";
 import { walkDefinition } from "./definition-walk.js";
 
@@ -132,15 +133,26 @@ function canSelectorMatch(
   return hasUnit || (hasSide && selector !== "OTHER_ALLY");
 }
 
-/** 条件木の`EVENT_PAYLOAD`・`DAMAGE_MAX_HP_RATIO`を、定義内の位置とともに集める。 */
+/**
+ * 条件木の`EVENT_PAYLOAD`・`DAMAGE_MAX_HP_RATIO`を、定義内の位置とともに集める。
+ * `negated`は、奇数個の`NOT`の内側にあり、条件の成立にはその比較の不成立が要ることを表す。
+ */
 export function collectPayloadConditions(
   value: unknown,
   path: string,
-): readonly { readonly condition: PayloadCondition; readonly path: string }[] {
-  const found: { condition: PayloadCondition; path: string }[] = [];
+): readonly PayloadConditionSite[] {
+  const found: PayloadConditionSite[] = [];
+  const negationPaths: string[] = [];
   walkDefinition(value, path, (node, nodePath) => {
+    if (node["kind"] === "NOT") {
+      negationPaths.push(`${nodePath}.condition`);
+    }
     if (isPayloadCondition(node as { kind: string })) {
-      found.push({ condition: node as unknown as PayloadCondition, path: nodePath });
+      found.push({
+        condition: node as unknown as PayloadCondition,
+        path: nodePath,
+        negated: negationPaths.filter((inner) => nodePath.startsWith(inner)).length % 2 === 1,
+      });
     }
   });
   return found;
@@ -175,7 +187,7 @@ function validateTriggerCondition(
     const containing = satisfiable.filter(({ paths }) => paths.has(entry.path));
     return findPayloadReferenceProblems(
       entry.condition,
-      entry.path,
+      entry,
       eventType,
       containing.length > 0 ? containing.map(({ constraints }) => constraints) : undecided,
       index,
