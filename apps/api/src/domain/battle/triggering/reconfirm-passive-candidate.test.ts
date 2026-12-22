@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WITHOUT_TRIGGER_SKILL_USE } from "../../../testing/fixtures/passive-trigger-events.js";
 import { reconfirmPassiveCandidate } from "./reconfirm-passive-candidate.js";
 import { createEmptyPassiveActivationGuard, recordActivation } from "./passive-activation-guard.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
@@ -117,7 +118,13 @@ function candidateOf(unit: BattleUnit, skill: SkillDefinition): PassiveCandidate
   if (trigger === undefined) {
     throw new Error("test skill must declare at least one trigger");
   }
-  return { unit, skillDefinition: skill, trigger, definitionIndex: 0, requirements: new Set() };
+  return {
+    unit,
+    skillDefinition: skill,
+    trigger,
+    definitionIndex: 0,
+    ...WITHOUT_TRIGGER_SKILL_USE,
+  };
 }
 
 const READY_EVENT: TriggerCandidateEvent = {
@@ -493,10 +500,7 @@ describe("reconfirmPassiveCandidate", () => {
     ) => {
       const detected = owner("ALLY");
       const current = { ...grownMaximumHp(owner("ALLY")), ...currentOverrides };
-      const candidate: PassiveCandidate = {
-        ...candidateOf(detected, skillOf({ triggerCondition })),
-        detectionGetUnit: () => detected,
-      };
+      const candidate = candidateOf(detected, skillOf({ triggerCondition }));
       return reconfirmPassiveCandidate(
         candidate,
         current,
@@ -505,6 +509,7 @@ describe("reconfirmPassiveCandidate", () => {
           category: "FACT",
           payload,
           targetUnitIds: [detected.battleUnitId],
+          targetMaximumHp: { [detected.battleUnitId]: 100 },
         },
         createEmptyPassiveActivationGuard(),
         () => current,

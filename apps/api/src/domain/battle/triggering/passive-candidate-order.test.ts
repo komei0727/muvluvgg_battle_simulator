@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WITHOUT_TRIGGER_SKILL_USE } from "../../../testing/fixtures/passive-trigger-events.js";
 import { comparePassiveCandidates, sortPassiveCandidates } from "./passive-candidate-order.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -86,7 +87,7 @@ function candidate(
     skillDefinition: skill,
     trigger,
     definitionIndex,
-    requirements: new Set(),
+    ...WITHOUT_TRIGGER_SKILL_USE,
   };
 }
 

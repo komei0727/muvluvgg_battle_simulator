@@ -53,28 +53,21 @@ import type { TriggerEventPayload } from "../targeting/target-selection-policy.j
 export interface TriggerConditionPayloadSource extends TriggerEventPayload {
   readonly sourceUnitId?: BattleUnitId;
   readonly targetUnitIds?: readonly BattleUnitId[];
-  /** `TriggerCandidateEvent.eventTimeUnits`と同じ。最大HP比の条件の分母に使う。 */
-  readonly eventTimeUnits?: readonly BattleUnit[];
+  /** `TriggerCandidateEvent.targetMaximumHp`と同じ。最大HP比の条件の分母に使う。 */
+  readonly targetMaximumHp?: Readonly<Record<BattleUnitId, number>>;
 }
 
 /**
- * R-PS-01: 最大HP比の条件で分母の最大HPを読むユニット。明示の`eventTimeGetUnit`、
- * イベントが保持する発行時点の盤面、照合時点の盤面の順に使う。
+ * R-PS-01: 最大HP比の条件の分母。イベントが保持する発生時点の値だけを使い、無ければ現在の盤面で
+ * 代用せず`undefined`を返す。R-NUM-02に従い切り捨て後の値で揃える。
  */
-function eventTimeUnitLookup(
+function eventTimeMaximumHp(
   event: TriggerConditionPayloadSource,
-  context: RuntimeCounterLookupContext & {
-    readonly getUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
-  },
-): (battleUnitId: BattleUnitId) => BattleUnit | undefined {
-  if (context.eventTimeGetUnit !== undefined) {
-    return context.eventTimeGetUnit;
-  }
-  const eventTimeUnits = event.eventTimeUnits;
-  if (eventTimeUnits === undefined) {
-    return context.getUnit;
-  }
-  return (id) => eventTimeUnits.find((unit) => unit.battleUnitId === id) ?? context.getUnit(id);
+  battleUnitId: BattleUnitId,
+): number | undefined {
+  const recorded = event.targetMaximumHp?.[battleUnitId];
+  const maximumHp = recorded === undefined ? 0 : truncateFraction(recorded);
+  return maximumHp > 0 ? maximumHp : undefined;
 }
 
 /**
@@ -136,14 +129,6 @@ export interface RuntimeCounterLookupContext {
    * 読み続ける。
    */
   readonly runtimeCounterOwner?: BattleUnit;
-  /**
-   * `DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`だけが`getUnit`の代わりに読む、契機イベント
-   * 発行時点のユニット参照。R-PS-04の発動直前再確認が候補検出時点の盤面を渡す。
-   * どちらも「そのイベントで最大HPの何割を受けた／跨いだ」というイベント時点の事実であり、
-   * 検出から発動までの間に最大HPが変わる（R-TEX-04のブレイク強化など）と、最新の最大HPで
-   * 割り直した比率では成立済みの事実が取り消されてしまう。
-   */
-  readonly eventTimeGetUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
   readonly skillDefinitionId?: SkillDefinitionId;
   readonly effectCounters?: RuntimeCounterMap;
   readonly getUnit?: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
@@ -201,14 +186,18 @@ function resolveTargetReferenceIds(
     case "TRIGGER_TARGET":
       return event.targetUnitIds ?? [];
     case "TRIGGER_PRIMARY_TARGET": {
-      if (owner === undefined || context?.getUnit === undefined) {
+      if (
+        owner === undefined ||
+        context?.getUnit === undefined ||
+        context.triggerSkillUse === undefined
+      ) {
         throw new DomainValidationError(
           "condition.target",
-          'kind "TRIGGER_PRIMARY_TARGET" requires an owner BattleUnit and a getUnit lookup (PS trigger context only)',
+          'kind "TRIGGER_PRIMARY_TARGET" requires an owner BattleUnit, a getUnit lookup and triggerSkillUse (PS trigger context only)',
         );
       }
       const id = triggerPrimaryTargetId(
-        context.triggerSkillUse?.processedTargetUnitIds() ?? event.targetUnitIds,
+        context.triggerSkillUse.processedTargetUnitIds(),
         owner.side,
         context.getUnit,
       );
@@ -356,60 +345,35 @@ function evaluateTriggerLeafCondition(
   switch (condition.kind) {
     case "DAMAGE_MAX_HP_RATIO": {
       // R-PS-01: 被弾量fieldを`TRIGGER_TARGET`（被弾ユニット）の最大HPで割った比率を
-      // 比較する。fieldが数値でない（存在しないpayloadを指した）場合と対象を解決
-      // できない場合は不成立 — `EVENT_PAYLOAD`のリテラル比較と同じ寛容さに揃える。
-      if (context?.getUnit === undefined) {
-        throw new DomainValidationError(
-          "condition",
-          'kind "DAMAGE_MAX_HP_RATIO" requires a context with a getUnit lookup (owner + getUnit)',
-        );
-      }
+      // 比較する。fieldが数値でない（存在しないpayloadを指した）場合と、発生時点の最大HPが
+      // 無い場合は不成立とする。
       const damage = event.payload[condition.field];
       if (typeof damage !== "number") {
         return false;
       }
-      const getUnit = eventTimeUnitLookup(event, { ...context, getUnit: context.getUnit });
       return (event.targetUnitIds ?? []).some((id) => {
-        const target = getUnit(id);
-        if (target === undefined) {
-          return false;
-        }
-        // R-NUM-02: 分母は切り捨て後の最大HPで揃える（Issue #586）。
-        const maximumHp = truncateFraction(target.combatStats.maximumHp);
-        if (maximumHp <= 0) {
-          return false;
-        }
-        return compareWithOperator(damage / maximumHp, condition.op, condition.value);
+        const maximumHp = eventTimeMaximumHp(event, id);
+        return (
+          maximumHp !== undefined &&
+          compareWithOperator(damage / maximumHp, condition.op, condition.value)
+        );
       });
     }
     case "HP_RATIO_CROSSED": {
       // R-PS-01: 跨ぎはそのイベント自身の`hpBefore`/`hpAfter`だけで判定する。前回の
       // 発動状態を持たないため、回復で閾値の上へ戻った後の被弾では再び成立する。
-      // 値や対象を解決できない場合は`DAMAGE_MAX_HP_RATIO`と同じく不成立とする。
-      if (context?.getUnit === undefined) {
-        throw new DomainValidationError(
-          "condition",
-          'kind "HP_RATIO_CROSSED" requires a context with a getUnit lookup (owner + getUnit)',
-        );
-      }
+      // 値や最大HPが無い場合は`DAMAGE_MAX_HP_RATIO`と同じく不成立とする。
       const hpBefore = event.payload["hpBefore"];
       const hpAfter = event.payload["hpAfter"];
       if (typeof hpBefore !== "number" || typeof hpAfter !== "number") {
         return false;
       }
-      const getUnit = eventTimeUnitLookup(event, { ...context, getUnit: context.getUnit });
       return (event.targetUnitIds ?? []).some((id) => {
-        const target = getUnit(id);
-        if (target === undefined) {
-          return false;
-        }
-        // R-NUM-02: 分母は切り捨て後の最大HPで揃える（`DAMAGE_MAX_HP_RATIO`と同じ）。
-        const maximumHp = truncateFraction(target.combatStats.maximumHp);
-        if (maximumHp <= 0) {
-          return false;
-        }
+        const maximumHp = eventTimeMaximumHp(event, id);
         return (
-          hpBefore / maximumHp > condition.threshold && hpAfter / maximumHp <= condition.threshold
+          maximumHp !== undefined &&
+          hpBefore / maximumHp > condition.threshold &&
+          hpAfter / maximumHp <= condition.threshold
         );
       });
     }

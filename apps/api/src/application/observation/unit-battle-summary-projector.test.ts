@@ -110,6 +110,7 @@ function recordDamageApplied(recorder: EventRecorder, overrides: DamageAppliedOv
     resolutionScopeId: recorder.nextResolutionScopeId(),
     ...(overrides.sourceUnitId !== undefined ? { sourceUnitId: overrides.sourceUnitId } : {}),
     targetUnitIds: [targetUnitId],
+    targetMaximumHp: { [targetUnitId]: COMBAT_STATS.maximumHp },
     payload: {
       effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST"),
       hitIndex: 1,
@@ -159,6 +160,7 @@ function recordContinuousDamageApplied(
     ...(overrides.sourceUnitId !== undefined ? { sourceUnitId: overrides.sourceUnitId } : {}),
     ...(overrides.sourceSide !== undefined ? { sourceSide: overrides.sourceSide } : {}),
     targetUnitIds: [targetUnitId],
+    targetMaximumHp: { [targetUnitId]: COMBAT_STATS.maximumHp },
     payload: {
       effectInstanceId: createEffectInstanceId("eff-1"),
       effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_DOT"),

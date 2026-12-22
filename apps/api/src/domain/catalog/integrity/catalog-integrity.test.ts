@@ -4306,6 +4306,37 @@ describe("buildCatalogIndex", () => {
     }
   });
 
+  it.each([
+    { eventType: "DamageApplied", supported: true },
+    { eventType: "SkillUseCompleted", supported: false },
+  ])(
+    "UT-CAT-IDX-159 [R-PS-01]: a DAMAGE_MAX_HP_RATIO trigger condition on $eventType is accepted only when that event records the target's maximum HP (supported: $supported)",
+    ({ eventType, supported }) => {
+      const base = hpCrossedPassive({ eventType, inTrigger: true });
+      const skill = {
+        ...base,
+        triggers: base.triggers.map((trigger) => ({
+          ...trigger,
+          condition: {
+            kind: "DAMAGE_MAX_HP_RATIO",
+            field: "hitPointDamage",
+            op: "GTE",
+            value: 0.1,
+          } as const,
+        })),
+      };
+      const rules = (() => {
+        try {
+          buildWithPassive(skill);
+          return [];
+        } catch (error) {
+          return (error as CatalogIntegrityError).violations.map((v) => v.rule);
+        }
+      })();
+      expect(rules.includes("DAMAGE_MAX_HP_RATIO_UNSUPPORTED_EVENT")).toBe(!supported);
+    },
+  );
+
   it("UT-CAT-IDX-036 [R-EFF-11]: rejects a Skill counterUpdates trigger referencing an unknown eventType", () => {
     const defs = baseDefinitions();
     const units = [unit("UNIT_001", { passive: ["SKL_PS1"] })];

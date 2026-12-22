@@ -241,6 +241,7 @@ export function* applyConfirmedDamageSteps(
     rootEventId: context.rootEventId,
     sourceUnitId: attackerUnitId,
     targetUnitIds: [targetUnitId],
+    targetMaximumHp: { [targetUnitId]: updatedTarget.combatStats.maximumHp },
     payload: {
       effectActionDefinitionId: profile.effectActionDefinitionId,
       hitIndex: profile.hitIndex,
@@ -270,6 +271,7 @@ export function* applyConfirmedDamageSteps(
     rootEventId: context.rootEventId,
     sourceUnitId: attackerUnitId,
     targetUnitIds: [targetUnitId],
+    targetMaximumHp: { [targetUnitId]: updatedTarget.combatStats.maximumHp },
     payload: {
       effectActionDefinitionId: profile.effectActionDefinitionId,
       hitIndex: profile.hitIndex,

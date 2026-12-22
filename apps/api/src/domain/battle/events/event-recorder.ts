@@ -21,7 +21,12 @@ import {
 import type { StateDelta } from "./state-delta.js";
 import type { Side } from "../../shared/side.js";
 import type { BattleId, BattleUnitId } from "../../shared/ids.js";
-import { ExecutionGuardExceededError } from "../../shared/errors.js";
+import { DomainValidationError, ExecutionGuardExceededError } from "../../shared/errors.js";
+import {
+  capturesTargetMaximumHp,
+  type TargetMaximumHpEventType,
+} from "../../catalog/definitions/catalog-event-types.js";
+import { SkillUseHistory } from "./skill-use-history.js";
 
 /**
  * `11_インフラストラクチャ設計.md`「SimulationExecutionGuard」の「発行イベント総数」
@@ -42,7 +47,18 @@ import { ExecutionGuardExceededError } from "../../shared/errors.js";
  */
 export const DEFAULT_MAX_TOTAL_EVENTS = 1_000_000;
 
-export interface RecordEventInput<Type extends BattleDomainEventType> {
+/** 対象ごとの、イベント発生時点の最大HP。 */
+export type TargetMaximumHp = Readonly<Record<BattleUnitId, number>>;
+
+/** 発生時点の値を要するイベント（`EventDefinition.eventTimeFacts`）でだけ、それを必須にする。 */
+type EventTimeInput<Type extends BattleDomainEventType> = Type extends TargetMaximumHpEventType
+  ? { readonly targetMaximumHp: TargetMaximumHp }
+  : { readonly targetMaximumHp?: never };
+
+export type RecordEventInput<Type extends BattleDomainEventType> = EventEnvelopeInput<Type> &
+  EventTimeInput<Type>;
+
+interface EventEnvelopeInput<Type extends BattleDomainEventType> {
   readonly eventType: Type;
   readonly category: EventCategory;
   readonly turnNumber: number;
@@ -58,6 +74,28 @@ export interface RecordEventInput<Type extends BattleDomainEventType> {
   readonly targetUnitIds?: readonly BattleUnitId[];
   readonly payload: BattleDomainEventPayloadMap[Type];
   readonly stateDelta?: StateDelta;
+}
+
+/** 定義表が発生時点の最大HPを求めるイベントで、全対象の値が渡されていることを確かめる。 */
+function requireTargetMaximumHp(input: {
+  readonly eventType: BattleDomainEventType;
+  readonly targetUnitIds?: readonly BattleUnitId[];
+  readonly targetMaximumHp?: TargetMaximumHp;
+}): TargetMaximumHp | undefined {
+  if (!capturesTargetMaximumHp(input.eventType)) {
+    return undefined;
+  }
+  const { targetMaximumHp } = input;
+  if (
+    targetMaximumHp === undefined ||
+    input.targetUnitIds?.some((id) => targetMaximumHp[id] === undefined) === true
+  ) {
+    throw new DomainValidationError(
+      "targetMaximumHp",
+      `"${input.eventType}" must be recorded with the maximum HP of every target at the time it occurred`,
+    );
+  }
+  return targetMaximumHp;
 }
 
 /**
@@ -76,6 +114,13 @@ export class EventRecorder {
   private markerInstanceCounter = 0;
   private readonly recordedEvents: BattleDomainEvent[] = [];
   private readonly maxTotalEvents: number;
+  /** 使用ごとの実績。記録に成功したイベントだけを、記録と同じ順で1回ずつ渡す。 */
+  readonly skillUseHistory = new SkillUseHistory();
+  /** 発生時点の最大HP。イベント本体へ載せず、解決スコープの終了まで内部で保持する。 */
+  private readonly targetMaximumHpByScope = new Map<
+    ResolutionScopeId,
+    Map<DomainEventId, TargetMaximumHp>
+  >();
 
   constructor(battleId: BattleId, maxTotalEvents: number = DEFAULT_MAX_TOTAL_EVENTS) {
     this.battleId = battleId;
@@ -124,6 +169,7 @@ export class EventRecorder {
         `event recording exceeded the SimulationExecutionGuard total-event limit (${this.maxTotalEvents}) for this battle`,
       );
     }
+    const targetMaximumHp = requireTargetMaximumHp(input);
     this.sequenceCounter += 1;
     const eventId = createDomainEventId(`${this.battleId}:${this.sequenceCounter}`);
     const stateVersionBefore = this.stateVersionCounter;
@@ -156,7 +202,40 @@ export class EventRecorder {
     } as Extract<BattleDomainEvent, { eventType: Type }>;
 
     this.recordedEvents.push(event);
+    this.skillUseHistory.observe(event);
+    if (targetMaximumHp !== undefined) {
+      const inScope = this.targetMaximumHpByScope.get(event.resolutionScopeId);
+      if (inScope === undefined) {
+        this.targetMaximumHpByScope.set(
+          event.resolutionScopeId,
+          new Map([[eventId, targetMaximumHp]]),
+        );
+      } else {
+        inScope.set(eventId, targetMaximumHp);
+      }
+    }
     return event;
+  }
+
+  /** 最後に記録したイベントの連番。未記録なら0。 */
+  get lastSequence(): number {
+    return this.sequenceCounter;
+  }
+
+  /** `event`の発生時点の最大HP。その情報を持たない種別では`undefined`。 */
+  targetMaximumHpOf(
+    event: Pick<BattleDomainEvent, "eventId" | "resolutionScopeId">,
+  ): TargetMaximumHp | undefined {
+    return this.targetMaximumHpByScope.get(event.resolutionScopeId)?.get(event.eventId);
+  }
+
+  /**
+   * 解決スコープの全連鎖が終わった後に、判定用に保持していた情報を破棄する。記録済みの
+   * イベントは残る。
+   */
+  releaseResolutionScope(resolutionScopeId: ResolutionScopeId): void {
+    this.skillUseHistory.releaseScope(resolutionScopeId);
+    this.targetMaximumHpByScope.delete(resolutionScopeId);
   }
 
   getEvents(): readonly BattleDomainEvent[] {

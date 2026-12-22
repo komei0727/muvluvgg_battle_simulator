@@ -1,6 +1,6 @@
 import type { MemoryCandidate, MemoryCandidateGroup } from "./memory-candidate.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { RecordedTriggerEvent } from "./trigger-event.js";
 
 /**
  * `05_ドメインモデル.md`「PassiveCandidateStack」（本Issue(#21)では
@@ -10,7 +10,7 @@ import type { TriggerCandidateEvent } from "./trigger-event.js";
  * push／pop相当の操作のみを公開し、内部配列を直接操作させない。
  */
 export interface PassiveResolutionStackEntry {
-  readonly event: TriggerCandidateEvent;
+  readonly event: RecordedTriggerEvent;
   readonly candidates: PassiveCandidateGroup;
   /**
    * R-MEM-02: 同じイベントの候補グループはPS候補とMemory候補を1つのエントリとして
@@ -39,7 +39,7 @@ export interface PassiveResolutionStackEntry {
  * R-ATM-03: 攻撃前の発動機会は全対象の観測の候補を集約するため、各候補の契機イベントを持つ。
  */
 export interface PreAttackOpportunity {
-  readonly triggerEventOf: ReadonlyMap<PassiveCandidate, TriggerCandidateEvent>;
+  readonly triggerEventOf: ReadonlyMap<PassiveCandidate, RecordedTriggerEvent>;
 }
 
 /**

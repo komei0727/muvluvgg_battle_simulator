@@ -1,4 +1,9 @@
-import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
+import {
+  EventRecorder,
+  type RecordEventInput,
+  type TargetMaximumHp,
+} from "../../domain/battle/events/event-recorder.js";
+import { capturesTargetMaximumHp } from "../../domain/catalog/definitions/catalog-event-types.js";
 import { PassiveActivationRuntime } from "../../domain/battle/resolution/passive-activation-service.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import type {
@@ -13,7 +18,10 @@ import type { ResolutionPhase } from "../../domain/catalog/definitions/condition
 import type { RandomSource } from "../../domain/ports/random-source.js";
 import type { ActionId, DomainEventId, ResolutionScopeId } from "../../domain/shared/event-ids.js";
 import type { BattleUnitId } from "../../domain/shared/ids.js";
-import { createEffectActionDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import {
+  createEffectActionDefinitionId,
+  createSkillDefinitionId,
+} from "../../domain/catalog/definitions/catalog-ids.js";
 import { SequenceRandomSource } from "../random/sequence-random-source.js";
 
 /**
@@ -44,9 +52,15 @@ export interface PassiveChain {
   /**
    * 既に発行済みのイベント（実ダメージpipelineが出した`HitPointReduced`など）を
    * 契機としてPS連鎖を流す。契機イベントを手組みせず、実装が実際に出した
-   * イベントそのものを使いたい場合に用いる。
+   * イベントそのものを使いたい場合に用いる。別の記録器が発行したイベントは、この連鎖の
+   * 記録器へ同じ使用IDのまま記録し直してから流す（使用実績は記録器ごとに保持するため）。
    */
   fireRecorded(event: BattleDomainEvent, units: readonly BattleUnit[]): readonly BattleUnit[];
+  /**
+   * スキル使用の効果処理中に起きたイベントを契機とする。実経路と同じく、候補を保留して
+   * その使用の完了を記録した後に発動させる（元の使用の確定ダメージを参照するPSに要る）。
+   */
+  fireDuringSkillUse(event: BattleDomainEvent, units: readonly BattleUnit[]): readonly BattleUnit[];
   /** 発行済みイベントのうち、指定種別のものだけを発生順に返す。 */
   eventsOfType<Type extends BattleDomainEventType>(
     eventType: Type,
@@ -67,6 +81,7 @@ export interface PassiveTriggerEvent<Type extends BattleDomainEventType> {
   readonly receivedBy?: readonly BattleUnitId[];
 }
 
+const ORIGINAL_SKILL_ID = createSkillDefinitionId("SKL_TEST_TRIGGER_SOURCE");
 const RECEIVED_EFFECT_ACTION_ID = createEffectActionDefinitionId("ACT_TEST_TRIGGER_RECEIVED");
 
 export interface OpenPassiveChainOptions {
@@ -98,6 +113,11 @@ export interface OpenPassiveChainOptions {
   readonly resolutionPhase?: ResolutionPhase;
 }
 
+/** 契機を発行した時点の盤面から、対象の最大HPとして渡す値を作る。 */
+function maximumHpOf(units: readonly BattleUnit[]): TargetMaximumHp {
+  return Object.fromEntries(units.map((unit) => [unit.battleUnitId, unit.combatStats.maximumHp]));
+}
+
 /** `ActionStarted` を根に持つ行動envelopeを開き、PS連鎖を流せる状態にする。 */
 export function openPassiveChain(options: OpenPassiveChainOptions): PassiveChain {
   const battleId = createBattleId(options.battleId ?? "B_PASSIVE");
@@ -124,6 +144,52 @@ export function openPassiveChain(options: OpenPassiveChainOptions): PassiveChain
   });
   // 会心・確率抽選をすべて「外れ側」へ倒し、PSが発動したかどうかだけを観測に残す。
   const random = options.random ?? new SequenceRandomSource(new Array<number>(64).fill(0.99));
+
+  const runtimeFor = (units: readonly BattleUnit[]): PassiveActivationRuntime => {
+    const runtime = new PassiveActivationRuntime(
+      {
+        definitions: options.definitions,
+        random,
+        recorder,
+        turnNumber,
+        cycleNumber: 1,
+        resolutionScopeId,
+        rootEventId: actionStarted.eventId,
+        actionId,
+        ...(options.resolutionPhase === undefined
+          ? {}
+          : { resolutionPhase: options.resolutionPhase }),
+      },
+      units,
+    );
+    if (options.damageResults !== undefined) {
+      for (const [unitId, entry] of options.damageResults) {
+        runtime.damageResultsRegistry.set(unitId, entry);
+      }
+    }
+    return runtime;
+  };
+  const adopt = (event: BattleDomainEvent, units: readonly BattleUnit[]): BattleDomainEvent =>
+    recorder.getEvents()[event.sequence - 1]?.eventId === event.eventId
+      ? event
+      : recorder.record({
+          eventType: event.eventType,
+          category: event.category,
+          turnNumber,
+          cycleNumber: 1,
+          actionId,
+          ...(event.skillUseId === undefined ? {} : { skillUseId: event.skillUseId }),
+          resolutionScopeId,
+          parentEventId: actionStarted.eventId,
+          rootEventId: actionStarted.eventId,
+          ...(event.sourceUnitId === undefined ? {} : { sourceUnitId: event.sourceUnitId }),
+          ...(event.sourceSide === undefined ? {} : { sourceSide: event.sourceSide }),
+          ...(event.targetUnitIds === undefined ? {} : { targetUnitIds: event.targetUnitIds }),
+          ...(capturesTargetMaximumHp(event.eventType)
+            ? { targetMaximumHp: maximumHpOf(units) }
+            : {}),
+          payload: event.payload,
+        });
 
   const chain: PassiveChain = {
     recorder,
@@ -170,33 +236,43 @@ export function openPassiveChain(options: OpenPassiveChainOptions): PassiveChain
         rootEventId: actionStarted.eventId,
         ...(event.sourceUnitId === undefined ? {} : { sourceUnitId: event.sourceUnitId }),
         ...(event.targetUnitIds === undefined ? {} : { targetUnitIds: event.targetUnitIds }),
+        ...(capturesTargetMaximumHp(event.eventType)
+          ? { targetMaximumHp: maximumHpOf(units) }
+          : {}),
         payload: event.payload,
-      });
+      } as RecordEventInput<typeof event.eventType>);
       return chain.fireRecorded(recorded, units);
     },
     fireRecorded(event, units) {
-      const runtime = new PassiveActivationRuntime(
-        {
-          definitions: options.definitions,
-          random,
-          recorder,
-          turnNumber,
-          cycleNumber: 1,
-          resolutionScopeId,
-          rootEventId: actionStarted.eventId,
-          actionId,
-          ...(options.resolutionPhase === undefined
-            ? {}
-            : { resolutionPhase: options.resolutionPhase }),
-        },
-        units,
-      );
-      if (options.damageResults !== undefined) {
-        for (const [unitId, entry] of options.damageResults) {
-          runtime.damageResultsRegistry.set(unitId, entry);
-        }
+      return runtimeFor(units).onFactEvent(adopt(event, units), units).units;
+    },
+    fireDuringSkillUse(event, units) {
+      if (event.skillUseId === undefined) {
+        throw new Error(`"${event.eventType}" does not belong to a skill use`);
       }
-      return runtime.onFactEvent(event, units).units;
+      const runtime = runtimeFor(units);
+      runtime.beginEffectProcessingPhase();
+      const notified = runtime.onFactEvent(adopt(event, units), units);
+      recorder.record({
+        eventType: "SkillUseCompleted",
+        category: "FACT",
+        turnNumber,
+        cycleNumber: 1,
+        actionId,
+        skillUseId: event.skillUseId,
+        resolutionScopeId,
+        parentEventId: actionStarted.eventId,
+        rootEventId: actionStarted.eventId,
+        ...(event.sourceUnitId === undefined ? {} : { sourceUnitId: event.sourceUnitId }),
+        payload: {
+          skillDefinitionId: ORIGINAL_SKILL_ID,
+          skillType: "AS",
+          isAttack: true,
+          resolvedStepCount: 1,
+          targetUnitIds: event.targetUnitIds ?? [],
+        },
+      });
+      return runtime.drainEffectProcessingPhase(notified.lastEventId, notified.units).units;
     },
     eventsOfType<Type extends BattleDomainEventType>(eventType: Type) {
       return recorder

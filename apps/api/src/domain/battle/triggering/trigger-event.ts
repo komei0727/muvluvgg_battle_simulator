@@ -1,7 +1,7 @@
-import type { BattleUnit } from "../model/battle-unit.js";
 import type { EventCategory } from "../../catalog/definitions/catalog-enums.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
+import type { DomainEventId, SkillUseId } from "../../shared/event-ids.js";
 
 /**
  * `PassiveTriggerMatcher`が照合する任意のDomain Eventの最小形。M6時点で本番の
@@ -18,9 +18,19 @@ export interface TriggerCandidateEvent {
   readonly targetUnitIds?: readonly BattleUnitId[];
   readonly payload: Readonly<Record<string, unknown>>;
   /**
-   * イベントを照合用に受け取った時点（同じイベントの状態保守より前）の盤面。最大HP比の
-   * trigger条件（R-PS-01）はこの盤面の最大HPで判定する — 照合までに特殊失効（R-EFF-08）
-   * と再計算（R-STA-04）で最大HPが変わると、被弾時に成立した事実が取り消されるため。
+   * 対象ごとの、イベント発生時点の最大HP。最大HP比の条件（R-PS-01）はこの値だけで判定する —
+   * 照合・発動までに特殊失効（R-EFF-08）と再計算（R-STA-04）、ブレイク強化で最大HPが変わると、
+   * 被弾時に成立した事実が取り消されるため。
    */
-  readonly eventTimeUnits?: readonly BattleUnit[];
+  readonly targetMaximumHp?: Readonly<Record<BattleUnitId, number>>;
+}
+
+/**
+ * 記録済みイベントから作った発動契機。候補の親イベントと、参照する使用実績をここから引き継ぐ。
+ * `skillUseId`はイベントが持つ場合だけ設定し、他のイベントや所有者から補わない。
+ */
+export interface RecordedTriggerEvent extends TriggerCandidateEvent {
+  readonly eventId: DomainEventId;
+  readonly sequence: number;
+  readonly skillUseId?: SkillUseId;
 }

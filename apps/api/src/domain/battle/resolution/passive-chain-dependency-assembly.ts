@@ -13,7 +13,7 @@ import type {
   PassiveChainLimitViolationReason,
 } from "../model/passive-chain-limits.js";
 import type { MemoryCandidate } from "../triggering/memory-candidate.js";
-import type { TriggerCandidateEvent } from "../triggering/trigger-event.js";
+import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
@@ -35,28 +35,28 @@ export interface PassiveChainDependencySource {
   readonly resolutionPhase?: ResolutionPhase;
   readonly limits: PassiveChainLimits;
   activatePassiveCandidate: ActivatePassiveCandidate;
-  reconfirmMemoryCandidate(candidate: MemoryCandidate, event: TriggerCandidateEvent): boolean;
+  reconfirmMemoryCandidate(candidate: MemoryCandidate, event: RecordedTriggerEvent): boolean;
   activateMemoryCandidate: ActivateMemoryCandidate;
-  applyExpirationConditionsForChain(event: TriggerCandidateEvent): readonly TriggerCandidateEvent[];
+  applyExpirationConditionsForChain(event: RecordedTriggerEvent): readonly RecordedTriggerEvent[];
   applyMarkerSourceDefeatRemovalsForChain(
-    event: TriggerCandidateEvent,
-    resolveChild: (child: TriggerCandidateEvent) => PassiveChainLimitViolationReason | undefined,
+    event: RecordedTriggerEvent,
+    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined;
   applyEffectSourceDefeatRemovalsForChain(
-    event: TriggerCandidateEvent,
-    resolveChild: (child: TriggerCandidateEvent) => PassiveChainLimitViolationReason | undefined,
+    event: RecordedTriggerEvent,
+    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined;
   applyEffectRuntimeCounterUpdates(
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
     resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined;
   applyEffectSequenceRuntimeCounterUpdates(
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
     resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined;
-  toTriggerEvent(event: BattleDomainEvent): TriggerCandidateEvent;
-  /** R-PS-04: `event`が属するスキル使用の記録（命中・実際に処理した対象の順）。 */
-  triggerSkillUse(event: TriggerCandidateEvent): TriggerSkillUseRecord;
+  toTriggerEvent(event: BattleDomainEvent): RecordedTriggerEvent;
+  /** R-PS-04: `event`が属するスキル使用の、呼び出した時点までの実績。 */
+  triggerSkillUse(event: RecordedTriggerEvent): TriggerSkillUseRecord;
 }
 
 /**
@@ -70,13 +70,14 @@ export function buildPassiveChainDependencies(
   source: PassiveChainDependencySource,
 ): PassiveChainDependencies {
   return {
-    detectCandidates: (event) =>
+    detectCandidates: (event, dispatch) =>
       detectPassiveCandidates({
         event,
         units: source.getUnits(),
         unitDefinitions: source.definitions.unitDefinitions,
         skillDefinitions: source.definitions.skillDefinitions,
         effectActions: source.definitions.effectActions,
+        dispatch,
         activationGuard: source.getGuard(),
         turnNumber: source.turnNumber,
         ...(source.resolutionPhase !== undefined
@@ -84,7 +85,6 @@ export function buildPassiveChainDependencies(
           : {}),
         triggerSkillUse: source.triggerSkillUse(event),
       }),
-    triggerSkillUse: (event) => source.triggerSkillUse(event),
     getCurrentUnit: (battleUnitId) => requireUnit(source.getUnits(), battleUnitId),
     // `getCurrentUnit`（`requireUnit`）は未知のBattleUnitIdに
     // 例外を送出するため、POSITION_RELATIONの対象不在を条件不成立として決定的に

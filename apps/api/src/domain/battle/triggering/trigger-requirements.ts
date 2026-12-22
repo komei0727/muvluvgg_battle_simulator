@@ -5,15 +5,30 @@ import {
 import type { TriggerContextNeed } from "../../catalog/definitions/trigger-context-needs.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import type { BattleUnit } from "../model/battle-unit.js";
-import type { TriggerSkillUseRecord } from "../targeting/trigger-primary-target.js";
+import type { Side } from "../../shared/side.js";
+import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import {
+  triggerPrimaryTargetId,
+  type TriggerSkillUseRecord,
+} from "../targeting/trigger-primary-target.js";
 import { resolveEventSource } from "./event-source.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
+
+/**
+ * 候補検出後にどう発動するか。`IMMEDIATE`は検出の直後に発動処理へ進む経路（攻撃前の観測や、
+ * 効果処理の外で起きたイベント）、`DEFERRED`は効果処理の終了まで保留する経路（R-ATM-01）。
+ */
+export type CandidateDispatch = "IMMEDIATE" | "DEFERRED";
 
 /** 必須情報の有無を判定する時点の盤面と実績。検出時と発動直前で、それぞれの最新のものを渡す。 */
 export interface TriggerRequirementContext {
   readonly getUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined;
   readonly triggerSkillUse?: TriggerSkillUseRecord | undefined;
+  /** PSの所有者と判定の段階。元の使用の確定合計・先頭の敵はPSだけが参照できる。 */
+  readonly passive?: {
+    readonly ownerSide: Side;
+    readonly stage: CandidateDispatch | "ACTIVATION";
+  };
 }
 
 /**
@@ -49,9 +64,12 @@ function hasContext(
       return hasTargets(event, context);
     case "SINGLE_TARGET":
       return hasSingleTarget(event, context);
+    case "PRIMARY_TARGET":
+      return hasSkillUse(event, context) && hasPrimaryTarget(context);
     case "SKILL_USE":
-    case "SETTLED_SKILL_USE":
       return hasSkillUse(event, context);
+    case "SETTLED_SKILL_USE":
+      return hasSkillUse(event, context) && isSettledByActivation(context);
   }
 }
 
@@ -101,6 +119,35 @@ function hasSkillUse(event: TriggerCandidateEvent, context: TriggerRequirementCo
     throw missingContext(event, "skillUseId", "the skill use it belongs to");
   }
   return false;
+}
+
+/**
+ * R-PS-04: 元の使用が処理した対象は検出時点で固定されるため、先頭の敵が検出時にいなければ
+ * 後からも現れない。生存は最新の状態で見るため、発動直前にだけ確認する。
+ */
+function hasPrimaryTarget({
+  getUnit,
+  triggerSkillUse,
+  passive,
+}: TriggerRequirementContext): boolean {
+  if (triggerSkillUse === undefined || passive === undefined) {
+    return false;
+  }
+  const id = triggerPrimaryTargetId(
+    triggerSkillUse.processedTargetUnitIds(),
+    passive.ownerSide,
+    getUnit,
+  );
+  const target = id === undefined ? undefined : getUnit(id);
+  return target !== undefined && !(passive.stage === "ACTIVATION" && isDefeated(target));
+}
+
+/**
+ * R-SKL-08: 元の使用のダメージ合計が、発動までに確定するか。保留する候補は発動までに確定し
+ * 得るため、検出時に除くのは直ちに発動する経路だけにする。確定した0は満たしているとみなす。
+ */
+function isSettledByActivation({ triggerSkillUse, passive }: TriggerRequirementContext): boolean {
+  return triggerSkillUse?.isSettled() === true || passive?.stage === "DEFERRED";
 }
 
 function missingContext(

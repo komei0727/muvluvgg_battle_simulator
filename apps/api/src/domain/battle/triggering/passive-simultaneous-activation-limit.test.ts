@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
+import {
+  WITHOUT_TRIGGER_SKILL_USE,
+  recordedTrigger,
+} from "../../../testing/fixtures/passive-trigger-events.js";
 import { simultaneousActivationLimitGroupsOf } from "./passive-simultaneous-activation-limit.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import { createEmptyPassiveActivationGuard } from "./passive-activation-guard.js";
 import { resolvePassiveChain } from "./resolve-passive-chain.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { RecordedTriggerEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { createBattleUnitId } from "../../shared/ids.js";
@@ -86,11 +90,15 @@ function candidateOf(battleUnit: BattleUnit, skill: SkillDefinition): PassiveCan
     skillDefinition: skill,
     trigger,
     definitionIndex: 0,
-    requirements: new Set(),
+    ...WITHOUT_TRIGGER_SKILL_USE,
   };
 }
 
-const ROOT: TriggerCandidateEvent = { eventType: "TurnStarted", category: "FACT", payload: {} };
+const ROOT: RecordedTriggerEvent = recordedTrigger({
+  eventType: "TurnStarted",
+  category: "FACT",
+  payload: {},
+});
 
 /**
  * 1つの契機の候補グループ（R-PS-02/R-PS-08順）を実際の連鎖解決へ渡し、発動を開始した

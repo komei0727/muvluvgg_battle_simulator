@@ -109,6 +109,7 @@ describe("RuntimeCounter APPLIED_EFFECT scope (R-EFF-11, EFF-005)", () => {
       rootEventId: turnStarted.eventId,
       sourceUnitId: enemy.battleUnitId,
       targetUnitIds: [createBattleUnitId("HOLDER")],
+      targetMaximumHp: { [createBattleUnitId("HOLDER")]: 100 },
       payload: {
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_EFF_CURSE_HIT"),
         hitIndex: 1,

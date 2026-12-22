@@ -1000,7 +1000,10 @@ export function observeSkillUse(options: ObserveSkillUseOptions): SkillUseObserv
       // 区別するため、観測の基準線（`baseline`）へ繰り込む。
       const struck = strikeForTrigger(chain, trigger, baseline, damageResults);
       baseline = struck.units;
-      after = chain.fireRecorded(struck.triggerEvent, struck.units);
+      after =
+        trigger.event === "UnitBeingAttacked"
+          ? chain.fireRecorded(struck.triggerEvent, struck.units)
+          : chain.fireDuringSkillUse(struck.triggerEvent, struck.units);
     } else if (isRealApplication(trigger)) {
       // 契機の付与そのもの（効果・イベント）は基準線へ繰り込み、PSが起こした
       // ことだけを残す。実ダメージ契機がHP減少を基準線へ入れるのと同じ扱い。

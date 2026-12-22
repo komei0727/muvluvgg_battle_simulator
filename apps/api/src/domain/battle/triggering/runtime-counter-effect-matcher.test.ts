@@ -394,7 +394,7 @@ describe("detectEffectRuntimeCounterUpdates", () => {
 });
 
 describe("DAMAGE_MAX_HP_RATIO in APPLIED_EFFECT counterUpdates triggers (R-PS-01)", () => {
-  it("UT-RCOUNTER-EFF-011: resolves the damaged unit via getUnit and gates the match by the max-HP ratio", () => {
+  it("UT-RCOUNTER-EFF-011: reads the event-time maximum HP of the damaged unit and gates the match by the max-HP ratio", () => {
     const enemy = unit("enemy-1", "ENEMY");
     const holder = unit("holder-1", "ALLY");
     const effect = effectWithCounterUpdates("effect-1", holder, [
@@ -420,6 +420,7 @@ describe("DAMAGE_MAX_HP_RATIO in APPLIED_EFFECT counterUpdates triggers (R-PS-01
       category: "FACT",
       sourceUnitId: enemy.battleUnitId,
       targetUnitIds: [holder.battleUnitId],
+      targetMaximumHp: { [holder.battleUnitId]: 100 },
       // maximumHp 100の15% = 15 <= 20 -> 成立。
       payload: { hitPointDamage: 20 },
     };

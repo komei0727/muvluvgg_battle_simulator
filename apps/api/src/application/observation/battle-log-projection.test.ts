@@ -211,6 +211,7 @@ function recordAllEvents(): readonly BattleDomainEvent[] {
     actionId,
     skillUseId,
     resolutionScopeId: scope(),
+    targetMaximumHp: { ["enemy:1" as never]: 10 },
     payload: {
       effectActionDefinitionId: "ACT_1" as never,
       hitIndex: 1,
