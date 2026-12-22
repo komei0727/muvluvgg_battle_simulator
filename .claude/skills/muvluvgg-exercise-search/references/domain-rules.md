@@ -2,7 +2,7 @@
 
 Rules confirmed in the Olga (`olga-onsen-memory-speed-20261221`) and Evie
 (`evie-organizer-speed-20261221`) searches, plus facts read from the catalog. When a rule here
-and the engine disagree, the engine (`inspect`) wins; fix this file.
+and the engine disagree, the engine (`search show`, `inspect`) wins; fix this file.
 
 ## Speed
 
@@ -15,7 +15,8 @@ speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
   `linkExcluded`; rank and module do not change speed.
 - The game truncates the fraction. The engine sorts the unfloored value (an action queue shows
   e.g. `1178.1899`). The two orders agree as long as the floored values differ, so **never build
-  a candidate whose floored speeds tie**.
+  a candidate whose floored speeds tie**. `search show` flags such a tie among allies in its
+  notes (`FLOORED_SPEED_TIE`).
 - ACTION_SPEED gear % (`GEAR_EFFECT_PERCENTAGE_POINTS` in
   `apps/api/src/domain/battle/model/gear-customization-policy.ts`):
 
@@ -26,10 +27,10 @@ speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
 
 ## Speed order constraints
 
-- Judge **only the opening speed order**: `inspect --view opening-order` (the first
-  `actionQueues` entry of `inspect`), which
-  already includes the opening bonuses below. The order in later cycles does not matter (units
-  that ran out of AP drop out and EX skills cut in at turn end, so later cycles break any rule).
+- Judge **only the opening speed order**: the `はじめの行動順` table of `search show` (no
+  trials needed; after trials, `inspect --view opening-order` shows the same queue). It already
+  includes the opening bonuses below. The order in later cycles does not matter (units that ran
+  out of AP drop out and EX skills cut in at turn end, so later cycles break any rule).
 - Read the order **cyclically**: in 1-2-3-4-5, 5 → 1 also counts as "right before". For
   example, "翠蘭 right before 沙耶" holds when 翠蘭 is the slowest and 沙耶 the fastest.
 - Leave the enemy out of the order.
@@ -57,7 +58,7 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
   エレーナ and 純夏 moved up, so their real opening orders were YJEMR or YEJMR rather than the
   orders in their labels.
 - A passive skill that raises speed at battle start is not read by the script: add it with
-  `--bonus` and confirm with `inspect`.
+  `--bonus` and confirm with `search show`.
 
 ## Gears
 
