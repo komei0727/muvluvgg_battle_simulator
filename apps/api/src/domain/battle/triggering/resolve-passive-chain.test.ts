@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  WITHOUT_TRIGGER_SKILL_USE,
+  recordedTrigger,
+} from "../../../testing/fixtures/passive-trigger-events.js";
+import {
   resolvePassiveChain,
   resolvePendingCandidateGroups,
   type PassiveActivation,
@@ -9,7 +13,7 @@ import {
 } from "./resolve-passive-chain.js";
 import { createEmptyPassiveActivationGuard, hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { RecordedTriggerEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
@@ -95,22 +99,28 @@ function candidateOf(battleUnit: BattleUnit, skill: SkillDefinition): PassiveCan
   if (trigger === undefined) {
     throw new Error("test skill must declare at least one trigger");
   }
-  return { unit: battleUnit, skillDefinition: skill, trigger, definitionIndex: 0 };
+  return {
+    unit: battleUnit,
+    skillDefinition: skill,
+    trigger,
+    definitionIndex: 0,
+    ...WITHOUT_TRIGGER_SKILL_USE,
+  };
 }
 
-function event(eventType: string): TriggerCandidateEvent {
-  return { eventType, category: "FACT", payload: {} };
+function event(eventType: string): RecordedTriggerEvent {
+  return recordedTrigger({ eventType, category: "FACT", payload: {} });
 }
 
 const DONE: PassiveActivationCompletion = { interrupted: false };
 
 /** A resolved-effect step carrying the (possibly empty) events it produced. */
-function resolvedStep(events: readonly TriggerCandidateEvent[] = []): PassiveActivationStep {
+function resolvedStep(events: readonly RecordedTriggerEvent[] = []): PassiveActivationStep {
   return { kind: "EFFECT_RESOLVED", events };
 }
 
 /** A pre-application TIMING step (uncounted by the effects guard). */
-function timingStep(triggerEvent: TriggerCandidateEvent): PassiveActivationStep {
+function timingStep(triggerEvent: RecordedTriggerEvent): PassiveActivationStep {
   return { kind: "TIMING_EVENT", event: triggerEvent };
 }
 
@@ -171,7 +181,7 @@ describe("resolvePassiveChain", () => {
     // Records which event each candidate was actually activated against, so this
     // test also proves per-level causality: a nested candidate must be threaded
     // through the specific event that produced it, not the root event.
-    const seenEvents: Record<string, TriggerCandidateEvent> = {};
+    const seenEvents: Record<string, RecordedTriggerEvent> = {};
     const units = new Map<BattleUnitId, BattleUnit>([
       [unitA.battleUnitId, unitA],
       [unitB.battleUnitId, unitB],
@@ -940,12 +950,12 @@ describe("resolvePassiveChain", () => {
     };
     const candA = candidateOf(unitA, skillA);
     const vanishedTargetId = createBattleUnitId("GONE");
-    const rootEvent: TriggerCandidateEvent = {
+    const rootEvent = recordedTrigger({
       eventType: "ANY",
       category: "FACT",
       targetUnitIds: [vanishedTargetId],
       payload: {},
-    };
+    });
 
     const result = resolvePassiveChain(rootEvent, createEmptyPassiveActivationGuard(), {
       detectCandidates: () => [candA],
@@ -1063,7 +1073,7 @@ describe("resolvePassiveChain", () => {
   it("UT-R-PS-06-009: nested activations threaded through resolvePassiveChain record correct rootEventId/parentEventId/sequence in a real EventRecorder", () => {
     // Addresses the review request for causality verification against the real
     // event envelope (08_ドメインイベント.md), not just the minimal
-    // TriggerCandidateEvent used for trigger matching. `resolvePassiveChain`
+    // RecordedTriggerEvent used for trigger matching. `resolvePassiveChain`
     // itself does not assign DomainEventId/sequence/parentEventId/rootEventId
     // (that is EventRecorder's job, wired by #73's real EffectSequence
     // resolver) — what it must get right is threading the correct "immediate
@@ -1072,14 +1082,14 @@ describe("resolvePassiveChain", () => {
     // each fake `activate()` actually call the production `EventRecorder`.
     const recorder = new EventRecorder(createBattleId("BATTLE_1"));
     const scopeId = recorder.nextResolutionScopeId();
-    const recordedEventIdOf = new Map<TriggerCandidateEvent, DomainEventId>();
+    const recordedEventIdOf = new Map<RecordedTriggerEvent, DomainEventId>();
     // `EventRecorder.record` defaults `rootEventId` to the event's own eventId
     // when omitted, so the root call below leaves it unset and every later call
     // explicitly threads that same id through, exactly as a real nested PS
     // activation must do.
     let rootEventId: DomainEventId | undefined;
 
-    function recordAndWrap(causeEvent: TriggerCandidateEvent | undefined): TriggerCandidateEvent {
+    function recordAndWrap(causeEvent: RecordedTriggerEvent | undefined): RecordedTriggerEvent {
       const parentEventId =
         causeEvent === undefined ? undefined : recordedEventIdOf.get(causeEvent);
       const recorded = recorder.record({
@@ -1096,9 +1106,11 @@ describe("resolvePassiveChain", () => {
       // `recorded.category` widens to `domain-event.ts`'s `EventCategory` (now
       // includes DIAGNOSTIC, added for `ExtraGaugeOverflowDiscarded` in #34),
       // but this helper always records with `category: "FACT"` above, and
-      // `TriggerCandidateEvent.category` intentionally stays FACT/TIMING-only
+      // `RecordedTriggerEvent.category` intentionally stays FACT/TIMING-only
       // (DIAGNOSTIC events never trigger PS/Memory candidates).
-      const triggerEvent: TriggerCandidateEvent = {
+      const triggerEvent: RecordedTriggerEvent = {
+        eventId: recorded.eventId,
+        sequence: recorded.sequence,
         eventType: recorded.eventType,
         category: "FACT",
         payload: {},
@@ -1118,7 +1130,7 @@ describe("resolvePassiveChain", () => {
     const candC = candidateOf(unitC, skillC);
 
     const rootTriggerEvent = recordAndWrap(undefined);
-    const groupsByEvent = new Map<TriggerCandidateEvent, PassiveCandidateGroup>([
+    const groupsByEvent = new Map<RecordedTriggerEvent, PassiveCandidateGroup>([
       [rootTriggerEvent, [candA]],
     ]);
 

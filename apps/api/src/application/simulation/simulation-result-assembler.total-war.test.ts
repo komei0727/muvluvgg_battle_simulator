@@ -128,6 +128,7 @@ function recordDamage(
     resolutionScopeId: recorder.nextResolutionScopeId(),
     sourceUnitId: ALLY_1,
     targetUnitIds: [targetUnitId],
+    targetMaximumHp: { [targetUnitId]: 100 },
     payload: {
       effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST"),
       hitIndex: 1,

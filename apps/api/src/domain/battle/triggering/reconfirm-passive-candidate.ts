@@ -1,4 +1,3 @@
-import type { TriggerSkillUseRecord } from "../targeting/trigger-primary-target.js";
 import { isCoolingDown } from "../action/action-selection-policy.js";
 import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
@@ -8,6 +7,10 @@ import type { UnitDefinition } from "../../catalog/definitions/unit-definition.j
 import type { PassiveActivationGuard } from "./passive-activation-guard.js";
 import { hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
+import {
+  unmetTriggerRequirement,
+  type UnmetTriggerRequirement,
+} from "./passive-trigger-requirements.js";
 import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 
@@ -24,6 +27,7 @@ export type PassiveReconfirmationReason =
   | "OWNER_FROZEN"
   | "INSUFFICIENT_PP"
   | "COOLING_DOWN"
+  | UnmetTriggerRequirement
   | "CONDITION_NOT_MET"
   | "ALREADY_ACTIVATED";
 
@@ -47,10 +51,10 @@ export type PassiveReconfirmationResult =
  * 渡す。`units`は再確認時点の最新状態（呼び出し側が`currentUnit`と同様に
  * 都度渡す）。`unitDefinitions`（M7-001E、Issue #248）も同じ理由で、
  * `TARGET_STATE`の`UNIT_TYPE`/`ROLE`を候補検出時と同じCatalog参照表で
- * 再評価するために渡す。唯一の例外は`trigger.condition`の`RUNTIME_COUNTER`で、
- * 候補検出時点の`candidate.unit`を参照する（R-ATM-01「検出は各イベント発行時点の
- * 状態で照合する」）。`trigger.condition`の`DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`も
- * 同じ理由で、候補検出時点の盤面（`candidate.detectionGetUnit`）の最大HPで判定する。
+ * 再評価するために渡す。検出時点の値を読むのは、`trigger.condition`の`RUNTIME_COUNTER`
+ * （`candidate.unit`、R-ATM-01「検出は各イベント発行時点の状態で照合する」）と、契機の
+ * スキル使用の処理済み対象・命中（`candidate.triggerSkillUse`）の2つ。最大HP比の条件は
+ * 契機イベントが持つ発生時点の最大HPで判定する。
  */
 export function reconfirmPassiveCandidate(
   candidate: PassiveCandidate,
@@ -62,7 +66,6 @@ export function reconfirmPassiveCandidate(
   units?: readonly BattleUnit[],
   turnNumber?: number,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
-  triggerSkillUse?: TriggerSkillUseRecord,
 ): PassiveReconfirmationResult {
   if (isDefeated(currentUnit)) {
     return { ok: false, reason: "OWNER_DEFEATED" };
@@ -84,6 +87,16 @@ export function reconfirmPassiveCandidate(
   if (isCoolingDown(currentUnit, candidate.skillDefinition.skillDefinitionId)) {
     return { ok: false, reason: "COOLING_DOWN" };
   }
+  const unmet = unmetTriggerRequirement(
+    candidate.contextNeeds,
+    candidate.triggerSkillUse,
+    currentUnit.side,
+    getUnit ?? (() => undefined),
+    "ACTIVATION",
+  );
+  if (unmet !== undefined) {
+    return { ok: false, reason: unmet };
+  }
   const counterContext = {
     owner: currentUnit,
     skillDefinitionId: candidate.skillDefinition.skillDefinitionId,
@@ -92,7 +105,7 @@ export function reconfirmPassiveCandidate(
     ...(units !== undefined ? { units } : {}),
     ...(turnNumber !== undefined ? { turnNumber } : {}),
     ...(unitDefinitions !== undefined ? { unitDefinitions } : {}),
-    ...(triggerSkillUse !== undefined ? { triggerSkillUse } : {}),
+    triggerSkillUse: candidate.triggerSkillUse,
   };
   if (
     // `trigger.condition`の`RUNTIME_COUNTER`だけは候補検出時点のownerスナップショット
@@ -104,9 +117,6 @@ export function reconfirmPassiveCandidate(
     !evaluateTriggerCondition(candidate.trigger.condition, event, {
       ...counterContext,
       runtimeCounterOwner: candidate.unit,
-      ...(candidate.detectionGetUnit !== undefined
-        ? { eventTimeGetUnit: candidate.detectionGetUnit }
-        : {}),
     }) ||
     !evaluateTriggerCondition(candidate.skillDefinition.activationCondition, event, counterContext)
   ) {

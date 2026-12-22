@@ -10,7 +10,7 @@ import type {
   ResolutionScopeId,
   SkillUseId,
 } from "../../shared/event-ids.js";
-import type { TriggerCandidateEvent } from "../triggering/trigger-event.js";
+import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import type { PassiveChainLimitViolationReason } from "../model/passive-chain-limits.js";
 import {
   applyMatchedEffectRuntimeCounterUpdate,
@@ -101,7 +101,7 @@ export interface RuntimeCounterUpdateContext {
 export function applyEffectRuntimeCounterUpdates(
   context: RuntimeCounterUpdateContext,
   processedEventIds: Set<DomainEventId>,
-  event: TriggerCandidateEvent,
+  event: RecordedTriggerEvent,
   eventId: DomainEventId,
   causingSkillUseId: SkillUseId | undefined,
   resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
@@ -211,7 +211,7 @@ export function applyEffectSequenceRuntimeCounterUpdates(
   context: RuntimeCounterUpdateContext,
   processedEventIds: Set<DomainEventId>,
   activeEffectSequenceResolutions: ReadonlyMap<SkillUseId, ActiveEffectSequenceResolution>,
-  event: TriggerCandidateEvent,
+  event: RecordedTriggerEvent,
   eventId: DomainEventId,
   resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
 ): PassiveChainLimitViolationReason | undefined {

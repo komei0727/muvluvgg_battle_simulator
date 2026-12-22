@@ -1,5 +1,6 @@
 import { conditionContainsKind } from "./condition-inspection.js";
 import {
+  capturesTargetMaximumHp,
   findEventDefinition,
   resolvePayloadField,
   type EventDefinition,
@@ -92,6 +93,16 @@ export function validateTrigger(
     report(
       "HP_RATIO_CROSSED_UNSUPPORTED_EVENT",
       `${path}: an HP_RATIO_CROSSED condition reads hpBefore/hpAfter, which eventType "${trigger.eventType}" does not carry (supported: ${[...HP_RATIO_CROSSED_EVENT_TYPES].join(", ")})`,
+    );
+  }
+  // 分母の被弾時最大HPは、発生時点の値を保持するイベントにしか無い。
+  if (
+    conditionContainsKind(trigger.condition, "DAMAGE_MAX_HP_RATIO") &&
+    !capturesTargetMaximumHp(trigger.eventType)
+  ) {
+    report(
+      "DAMAGE_MAX_HP_RATIO_UNSUPPORTED_EVENT",
+      `${path}: a DAMAGE_MAX_HP_RATIO condition reads the maximum HP of the target at the time of the hit, which eventType "${trigger.eventType}" does not record`,
     );
   }
   for (const role of ["SOURCE", "TARGET"] as const) {

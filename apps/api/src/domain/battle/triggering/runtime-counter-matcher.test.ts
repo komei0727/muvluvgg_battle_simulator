@@ -1029,7 +1029,7 @@ describe("collectResolutionScopeResets", () => {
 });
 
 describe("DAMAGE_MAX_HP_RATIO in counterUpdates triggers (R-PS-01)", () => {
-  it("UT-RCOUNTER-M-015: resolves the damaged unit via getUnit and gates the increment by the max-HP ratio", () => {
+  it("UT-RCOUNTER-M-015: reads the event-time maximum HP of the damaged unit and gates the increment by the max-HP ratio", () => {
     const skill = passiveSkillOf("SKL_PS1", [
       {
         kind: "INCREMENT",
@@ -1060,6 +1060,7 @@ describe("DAMAGE_MAX_HP_RATIO in counterUpdates triggers (R-PS-01)", () => {
       category: "FACT",
       sourceUnitId: owner.battleUnitId,
       targetUnitIds: [owner.battleUnitId],
+      targetMaximumHp: { [owner.battleUnitId]: 100 },
       // maximumHp 100の15% = 15 <= 20 -> 成立。
       payload: { hitPointDamage: 20 },
     };

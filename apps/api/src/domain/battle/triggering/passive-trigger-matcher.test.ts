@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { detectPassiveCandidates } from "./passive-trigger-matcher.js";
+import {
+  detectPassiveCandidates as detect,
+  type PassiveTriggerMatchInput,
+} from "./passive-trigger-matcher.js";
+import { NO_TRIGGER_SKILL_USE } from "../targeting/trigger-primary-target.js";
 import { createEmptyPassiveActivationGuard, recordActivation } from "./passive-activation-guard.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -24,6 +28,17 @@ import type { EventSelector } from "./trigger-selector-evaluator.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+
+/** 契機のスキル使用を参照しないPSだけを扱う既定値で検出する。 */
+const detectPassiveCandidates = (
+  input: Omit<PassiveTriggerMatchInput, "effectActions" | "triggerSkillUse" | "dispatch">,
+) =>
+  detect({
+    ...input,
+    effectActions: new Map(),
+    triggerSkillUse: NO_TRIGGER_SKILL_USE,
+    dispatch: "DEFERRED",
+  });
 
 interface TriggerSpec {
   readonly eventType: string;

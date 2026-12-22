@@ -331,6 +331,7 @@ describe("R-PS-01 maximum HP at the time the hit was recorded", () => {
       cycleNumber: 0,
       resolutionScopeId: scope,
       targetUnitIds: [owner.battleUnitId],
+      targetMaximumHp: { [owner.battleUnitId]: owner.combatStats.maximumHp },
       payload: {
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_HIT"),
         hitIndex: 1,
@@ -407,6 +408,7 @@ describe("R-PS-01 maximum HP at the time the hit was recorded", () => {
       cycleNumber: 0,
       resolutionScopeId: scope,
       targetUnitIds: [owner.battleUnitId],
+      targetMaximumHp: { [owner.battleUnitId]: owner.combatStats.maximumHp },
       payload: hitBase,
     });
     const applied = recorder.record({
@@ -416,6 +418,7 @@ describe("R-PS-01 maximum HP at the time the hit was recorded", () => {
       cycleNumber: 0,
       resolutionScopeId: scope,
       targetUnitIds: [owner.battleUnitId],
+      targetMaximumHp: { [owner.battleUnitId]: owner.combatStats.maximumHp },
       payload: {
         ...hitBase,
         skillType: "AS",

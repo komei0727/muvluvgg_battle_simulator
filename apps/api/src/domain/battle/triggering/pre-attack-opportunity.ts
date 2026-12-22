@@ -1,16 +1,16 @@
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import { sortPassiveCandidates } from "./passive-candidate-order.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { RecordedTriggerEvent } from "./trigger-event.js";
 
 /** 攻撃前観測1件ぶんの候補検出結果（同時発動制限は未適用）。 */
 export interface PreAttackObservationCandidates {
-  readonly event: TriggerCandidateEvent;
+  readonly event: RecordedTriggerEvent;
   readonly candidates: PassiveCandidateGroup;
 }
 
 export interface AggregatedPreAttackCandidates {
   readonly candidates: PassiveCandidateGroup;
-  readonly triggerEventOf: ReadonlyMap<PassiveCandidate, TriggerCandidateEvent>;
+  readonly triggerEventOf: ReadonlyMap<PassiveCandidate, RecordedTriggerEvent>;
 }
 
 /**
@@ -25,7 +25,7 @@ export function aggregatePreAttackCandidates(
 ): AggregatedPreAttackCandidates {
   const seen = new Set<string>();
   const candidates: PassiveCandidate[] = [];
-  const triggerEventOf = new Map<PassiveCandidate, TriggerCandidateEvent>();
+  const triggerEventOf = new Map<PassiveCandidate, RecordedTriggerEvent>();
   for (const observation of observations) {
     for (const candidate of observation.candidates) {
       const key = `${candidate.unit.battleUnitId}::${candidate.skillDefinition.skillDefinitionId}`;

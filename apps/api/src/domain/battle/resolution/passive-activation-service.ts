@@ -39,6 +39,10 @@ import {
 } from "../skill/skill-resolution-service.js";
 import { recordPreAttackObservation, shouldObserve } from "./pre-attack-observation-service.js";
 import type { TriggerContext } from "../targeting/target-selection-policy.js";
+import {
+  NO_TRIGGER_SKILL_USE,
+  type TriggerSkillUseRecord,
+} from "../targeting/trigger-primary-target.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
@@ -109,7 +113,7 @@ import {
   type PassiveChainDependencies,
 } from "../triggering/resolve-passive-chain.js";
 import type { PassiveResolutionStackEntry } from "../triggering/passive-resolution-stack.js";
-import type { TriggerCandidateEvent } from "../triggering/trigger-event.js";
+import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import { collectEffectActionReferences } from "../../catalog/definitions/effect-step-walk.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
@@ -230,11 +234,7 @@ function toResourceChangeContext(
 export class PassiveActivationRuntime {
   private readonly context: PassiveActivationRuntimeContext;
   private units: readonly BattleUnit[];
-  /** 記録済みイベントごとの、記録時点の盤面（{@link captureEventTimeUnits}）。 */
-  private readonly eventTimeUnitsById = new Map<DomainEventId, readonly BattleUnit[]>();
-  private eventTimeCursor: number;
   private guard: PassiveActivationGuard;
-  private readonly recordedEventIdOf = new Map<TriggerCandidateEvent, DomainEventId>();
   /**
    * R-EFF-08の自己再誘発（`applyExpirationConditionsForChain`が発行した
    * `EffectExpired`/`CombatStatChanged`がさらに別の`expiration.conditions`を
@@ -253,7 +253,7 @@ export class PassiveActivationRuntime {
    * `deps.applyEffectRuntimeCounterUpdates`（PS連鎖内部の`TIMING_EVENT`/
    * `EFFECT_RESOLVED`イベントを届けるため）の両方から呼ばれる。
    * `resolvePassiveChain`の最初の`resolveEvent(initialEvent, ...)`呼び出しは
-   * `onFactEvent`が渡す同じトップレベル`event`（`TriggerCandidateEvent`化した
+   * `onFactEvent`が渡す同じトップレベル`event`（`RecordedTriggerEvent`化した
    * もの）を再び処理するため、同じ`DomainEventId`を二重に処理しないよう
    * 一度処理した`DomainEventId`を記録する（`R-EFF-08`の`applyExpirationConditions`
    * が「units変異後は対象が見つからずno-opになる」自然な冪等性で二重発行を
@@ -267,16 +267,6 @@ export class PassiveActivationRuntime {
    * 上限が機能しない）。
    */
   private readonly processedEffectRuntimeCounterEventIds = new Set<DomainEventId>();
-  /**
-   * `applyEffectRuntimeCounterUpdates`が発行する
-   * `RuntimeCounterChanged`へ、原因イベントが属するPSのSkillUseへ関連付けるための
-   * `skillUseId`を伝播するための逆引きmap。`toTriggerEvent`（原因イベントを
-   * `TriggerCandidateEvent`化するたび）に、元の`BattleDomainEvent.skillUseId`を
-   * 記録する。「同じSkillUse解決に属するイベントは同じ`skillUseId`を持つ」
-   * （`08_ドメインイベント.md`）を`AppliedEffect`スコープのcounter更新でも
-   * 満たすため。
-   */
-  private readonly skillUseIdOf = new Map<DomainEventId, SkillUseId>();
   /**
    * EFF-006: `R-EFF-11`の`EffectSequence`スコープ。`EffectSequence`
    * 自身は状態を持たないため、`applyEffectSequenceRuntimeCounterUpdates`が
@@ -333,7 +323,6 @@ export class PassiveActivationRuntime {
   constructor(context: PassiveActivationRuntimeContext, initialUnits: readonly BattleUnit[]) {
     this.context = context;
     this.units = initialUnits;
-    this.eventTimeCursor = context.recorder.getEvents().length;
     this.guard = createEmptyPassiveActivationGuard();
     this.limits =
       context.limits ?? context.definitions.executionLimits ?? DEFAULT_PASSIVE_CHAIN_LIMITS;
@@ -579,40 +568,20 @@ export class PassiveActivationRuntime {
     return this.pendingEffectProcessingFrames.length > 0 && event.category !== "TIMING";
   }
 
-  private toTriggerEvent(event: BattleDomainEvent): TriggerCandidateEvent {
-    const triggerEvent: TriggerCandidateEvent = {
+  private toTriggerEvent(event: BattleDomainEvent): RecordedTriggerEvent {
+    const targetMaximumHp = this.context.recorder.targetMaximumHpOf(event);
+    return {
+      eventId: event.eventId,
+      sequence: event.sequence,
+      ...(event.skillUseId !== undefined ? { skillUseId: event.skillUseId } : {}),
       eventType: event.eventType,
       category: event.category === "DIAGNOSTIC" ? "FACT" : event.category,
       ...(event.sourceUnitId !== undefined ? { sourceUnitId: event.sourceUnitId } : {}),
       ...(event.sourceSide !== undefined ? { sourceSide: event.sourceSide } : {}),
       ...(event.targetUnitIds !== undefined ? { targetUnitIds: event.targetUnitIds } : {}),
       payload: event.payload,
-      eventTimeUnits: this.eventTimeUnitsOf(event),
+      ...(targetMaximumHp !== undefined ? { targetMaximumHp } : {}),
     };
-    this.recordedEventIdOf.set(triggerEvent, event.eventId);
-    if (event.skillUseId !== undefined) {
-      this.skillUseIdOf.set(event.eventId, event.skillUseId);
-    }
-    return triggerEvent;
-  }
-
-  /**
-   * R-PS-01: イベントを記録した時点の盤面。1ヒットの`HitPointReduced`と`DamageApplied`のように
-   * まとめて記録してから順に通知する経路では、先のイベントの状態保守（特殊失効・再計算）が後の
-   * イベントの通知より前に盤面を変える。そこで、未通知の記録済みイベントすべてへ、最初に
-   * 盤面を受け取った時点（どの状態保守よりも前）の盤面を割り当てる。
-   */
-  private captureEventTimeUnits(): void {
-    const events = this.context.recorder.getEvents();
-    for (let index = this.eventTimeCursor; index < events.length; index += 1) {
-      this.eventTimeUnitsById.set(events[index]!.eventId, this.units);
-    }
-    this.eventTimeCursor = events.length;
-  }
-
-  private eventTimeUnitsOf(event: BattleDomainEvent): readonly BattleUnit[] {
-    this.captureEventTimeUnits();
-    return this.eventTimeUnitsById.get(event.eventId) ?? this.units;
   }
 
   /** 観測者があれば、束縛の確定を持ち主とターン番号を添えて渡す関数を作る。 */
@@ -643,74 +612,16 @@ export class PassiveActivationRuntime {
       });
   }
 
-  private eventIdOf(event: TriggerCandidateEvent): DomainEventId {
-    const eventId = this.recordedEventIdOf.get(event);
-    if (eventId === undefined) {
-      throw new DomainValidationError(
-        "event",
-        "TriggerCandidateEvent was not produced by this PassiveActivationRuntime (its DomainEventId is unknown)",
-      );
-    }
-    return eventId;
-  }
-
   /**
-   * `event`（原因イベント）が属するPSのSkillUseへ
-   * `RuntimeCounterChanged`を関連付けるための`skillUseId`。原因イベント自身が
-   * `skillUseId`を持たない場合（ターン開始・終了等の行動外トップレベル
-   * イベント）は`undefined`。
+   * R-PS-04: `event`が属するスキル使用の、現在の最終イベントまでの実績。`event`自身の連番では
+   * 区切らない — 1ヒットの複数イベントは記録し終えてから順に通知されるため、通知の時点では
+   * 後続のイベントが表す命中・処理も既に起きている。
    */
-  private skillUseIdOfCausingEvent(event: TriggerCandidateEvent): SkillUseId | undefined {
-    return this.skillUseIdOf.get(this.eventIdOf(event));
-  }
-
-  /**
-   * R-SKL-06 #4a（`hitCondition.scope: TRIGGER_SKILL_USE`）: 原因イベントが属するスキル使用が
-   * 1ヒット以上命中させた元の対象。`HitConfirmed`はMISS（回避）のヒットでは発行されず、
-   * シールド全吸収・ダメージ無効のヒットでは発行されるため、共通の命中条件（MISSだけを
-   * 不成立にする）と同じ単位になる。`HitConfirmed`は防御介入の評価より前に発行されるため、
-   * 肩代わり・引き寄せされた攻撃でも攻撃した元の対象が記録される — 攻撃の後に発動する
-   * PSは、肩代わり者ではなく元の対象へ向かう。記録済みイベントを走査するため、その条件を
-   * 持つPSの発動時だけ呼ぶ。
-   */
-  private hitUnitIdsOfCausingSkillUse(event: TriggerCandidateEvent): ReadonlySet<BattleUnitId> {
-    const skillUseId = this.skillUseIdOfCausingEvent(event);
-    const hit = new Set<BattleUnitId>();
-    if (skillUseId === undefined) {
-      return hit;
-    }
-    for (const recorded of this.context.recorder.getEvents()) {
-      if (recorded.eventType === "HitConfirmed" && recorded.skillUseId === skillUseId) {
-        hit.add(recorded.payload.targetUnitId);
-      }
-    }
-    return hit;
-  }
-
-  /**
-   * R-PS-04（`TRIGGER_PRIMARY_TARGET`）: 原因イベントが属するスキル使用が実際にEffectActionを
-   * 処理した対象を、処理した順に重複なく並べたもの。`SkillUseCompleted`の`targetUnitIds`は
-   * 実行されなかった分岐の候補も含むため、元スキルの対象優先度はこちらから読む。
-   * 原因イベントがスキル使用に属さなければ`undefined`。
-   */
-  private processedTargetUnitIdsOfCausingSkillUse(
-    event: TriggerCandidateEvent,
-  ): readonly BattleUnitId[] | undefined {
-    const skillUseId = this.skillUseIdOfCausingEvent(event);
-    if (skillUseId === undefined) {
-      return undefined;
-    }
-    const ordered: BattleUnitId[] = [];
-    for (const recorded of this.context.recorder.getEvents()) {
-      if (recorded.eventType === "EffectActionStarting" && recorded.skillUseId === skillUseId) {
-        for (const id of recorded.payload.targetUnitIds) {
-          if (!ordered.includes(id)) {
-            ordered.push(id);
-          }
-        }
-      }
-    }
-    return ordered;
+  private triggerSkillUseAsOfNow(event: RecordedTriggerEvent): TriggerSkillUseRecord {
+    const { recorder } = this.context;
+    return event.skillUseId === undefined
+      ? NO_TRIGGER_SKILL_USE
+      : recorder.skillUseHistory.recordAsOf(event.skillUseId, recorder.lastSequence);
   }
 
   /**
@@ -732,10 +643,7 @@ export class PassiveActivationRuntime {
       limits: this.limits,
       activatePassiveCandidate: (candidate, event) =>
         this.activatePassiveCandidate(candidate, event),
-      triggerSkillUse: (event) => ({
-        hitUnitIds: () => this.hitUnitIdsOfCausingSkillUse(event),
-        processedTargetUnitIds: () => this.processedTargetUnitIdsOfCausingSkillUse(event),
-      }),
+      triggerSkillUse: (event) => this.triggerSkillUseAsOfNow(event),
       reconfirmMemoryCandidate: (candidate, event) =>
         this.reconfirmMemoryCandidate(candidate, event),
       activateMemoryCandidate: (candidate, event) => this.activateMemoryCandidate(candidate, event),
@@ -904,15 +812,15 @@ export class PassiveActivationRuntime {
    * 詳細な理由は`./runtime-counter-update-service.js`（REF-063 #1）へ抽出した。
    */
   private applyEffectRuntimeCounterUpdates(
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
     resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined {
     return applyEffectRuntimeCounterUpdatesService(
       this.runtimeCounterUpdateContext(),
       this.processedEffectRuntimeCounterEventIds,
       event,
-      this.eventIdOf(event),
-      this.skillUseIdOfCausingEvent(event),
+      event.eventId,
+      event.skillUseId,
       resolveChild,
     );
   }
@@ -926,7 +834,7 @@ export class PassiveActivationRuntime {
    * はこのクラス側の責務のまま残す — 抽出先は読み取り専用でこのMapを参照する。
    */
   private applyEffectSequenceRuntimeCounterUpdates(
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
     resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined {
     return applyEffectSequenceRuntimeCounterUpdatesService(
@@ -934,7 +842,7 @@ export class PassiveActivationRuntime {
       this.processedEffectSequenceRuntimeCounterEventIds,
       this.activeEffectSequenceResolutions,
       event,
-      this.eventIdOf(event),
+      event.eventId,
       resolveChild,
     );
   }
@@ -1029,7 +937,6 @@ export class PassiveActivationRuntime {
   ): ResolutionResult {
     const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
-    this.captureEventTimeUnits();
     const triggerEvent = this.maintainStateForTopLevelEvent(event, counterUpdateDepth);
 
     // R-ATM-01: 効果処理フェーズの進行中は、状態保守だけを確定させ、
@@ -1040,7 +947,7 @@ export class PassiveActivationRuntime {
       ? this.pendingEffectProcessingFrames[this.pendingEffectProcessingFrames.length - 1]
       : undefined;
     if (deferralFrame !== undefined) {
-      const group = detectPassiveCandidateGroup(triggerEvent, this.buildDependencies());
+      const group = detectPassiveCandidateGroup(triggerEvent, this.buildDependencies(), "DEFERRED");
       const consumed = consumeFirstTriggers(this.guard, group.candidates);
       this.guard = consumed.guard;
       deferralFrame.push({ ...group, candidates: consumed.candidates });
@@ -1080,7 +987,6 @@ export class PassiveActivationRuntime {
     }
     const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
-    this.captureEventTimeUnits();
     // R-ATM-03 #1: 候補は各観測の状態保守の直後に、その時点の状態で検出する。
     const observations = events.map((event) => {
       const observation = detectPreAttackObservation(
@@ -1111,7 +1017,7 @@ export class PassiveActivationRuntime {
   private maintainStateForTopLevelEvent(
     event: BattleDomainEvent,
     counterUpdateDepth: number,
-  ): TriggerCandidateEvent {
+  ): RecordedTriggerEvent {
     const triggerEvent = this.toTriggerEvent(event);
 
     const nextDepth = counterUpdateDepth + 1;
@@ -1164,7 +1070,7 @@ export class PassiveActivationRuntime {
     // 発行された`EffectExpired`等も、この`event`自身のPS候補解決より前に
     // 自身のPS候補解決を終える（再帰depthは`RuntimeCounterChanged`と同じ
     // 上限を共有する）。
-    this.units = this.applyExpirationConditions(event, nextDepth);
+    this.units = this.applyExpirationConditions(triggerEvent, nextDepth);
 
     // R-EFF-10（M7-020）: 付与者の戦闘不能によるMarker解除も、R-EFF-08と
     // 同じ「関連するドメインイベント発行後、PS/Memory候補の抽出前」で評価する。
@@ -1211,7 +1117,7 @@ export class PassiveActivationRuntime {
    * `./expiration-marker-removal-application-service.js`（REF-063 #2）へ抽出した。
    */
   private applyExpirationConditions(
-    event: BattleDomainEvent,
+    event: RecordedTriggerEvent,
     depth: number,
   ): readonly BattleUnit[] {
     return applyExpirationConditionsService(
@@ -1272,8 +1178,8 @@ export class PassiveActivationRuntime {
    * `./expiration-marker-removal-application-service.js`（REF-063 #2）へ抽出した。
    */
   private applyExpirationConditionsForChain(
-    event: TriggerCandidateEvent,
-  ): readonly TriggerCandidateEvent[] {
+    event: RecordedTriggerEvent,
+  ): readonly RecordedTriggerEvent[] {
     const result = applyExpirationConditionsForChainService(
       this.expirationMarkerRemovalContext(),
       this.context.definitions.effectActions,
@@ -1281,7 +1187,7 @@ export class PassiveActivationRuntime {
       this.limits.maxEffectRuntimeCounterDepth,
       this.units,
       event,
-      this.eventIdOf(event),
+      event.eventId,
       (recorded) => this.toTriggerEvent(recorded),
     );
     this.units = result.units;
@@ -1294,8 +1200,8 @@ export class PassiveActivationRuntime {
    * （REF-063 #2）へ抽出した。
    */
   private applyMarkerSourceDefeatRemovalsForChain(
-    event: TriggerCandidateEvent,
-    resolveChild: (child: TriggerCandidateEvent) => PassiveChainLimitViolationReason | undefined,
+    event: RecordedTriggerEvent,
+    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined {
     return applyMarkerSourceDefeatRemovalsForChainService(
       this.expirationMarkerRemovalContext(),
@@ -1308,7 +1214,7 @@ export class PassiveActivationRuntime {
       },
       (recorded) => this.toTriggerEvent(recorded),
       event,
-      this.eventIdOf(event),
+      event.eventId,
       resolveChild,
     );
   }
@@ -1319,8 +1225,8 @@ export class PassiveActivationRuntime {
    * へ抽出した。
    */
   private applyEffectSourceDefeatRemovalsForChain(
-    event: TriggerCandidateEvent,
-    resolveChild: (child: TriggerCandidateEvent) => PassiveChainLimitViolationReason | undefined,
+    event: RecordedTriggerEvent,
+    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
   ): PassiveChainLimitViolationReason | undefined {
     return applyEffectSourceDefeatRemovalsForChainService(
       this.expirationMarkerRemovalContext(),
@@ -1333,7 +1239,7 @@ export class PassiveActivationRuntime {
       },
       (recorded) => this.toTriggerEvent(recorded),
       event,
-      this.eventIdOf(event),
+      event.eventId,
       resolveChild,
     );
   }
@@ -1383,6 +1289,9 @@ export class PassiveActivationRuntime {
       (event, currentUnits) => this.onFactEvent(event, currentUnits),
     );
     this.units = result.units;
+    // 終了処理が発行したイベントの連鎖まで解決し終えたため、このスコープの使用を参照する
+    // 候補・子の発動は残っていない。
+    this.context.recorder.releaseResolutionScope(this.context.resolutionScopeId);
     return result;
   }
 
@@ -1396,7 +1305,7 @@ export class PassiveActivationRuntime {
    */
   private reconfirmMemoryCandidate(
     candidate: MemoryCandidate,
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
   ): boolean {
     return matchesMemoryTrigger({
       trigger: candidate.triggeredEffect.trigger,
@@ -1428,9 +1337,9 @@ export class PassiveActivationRuntime {
    */
   private *activateMemoryCandidate(
     candidate: MemoryCandidate,
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
   ): Generator<PassiveActivationStep, { readonly interrupted: boolean }, unknown> {
-    const triggerEventId = this.eventIdOf(event);
+    const triggerEventId = event.eventId;
     const sequence = candidate.triggeredEffect.effectSequence;
     if (sequence.counterUpdates !== undefined && sequence.counterUpdates.length > 0) {
       // `EFFECT_SEQUENCE`スコープのRuntimeCounterは保持者ユニット
@@ -1588,11 +1497,11 @@ export class PassiveActivationRuntime {
    */
   private *activatePassiveCandidate(
     candidate: PassiveCandidate,
-    event: TriggerCandidateEvent,
+    event: RecordedTriggerEvent,
   ): Generator<PassiveActivationStep, { readonly interrupted: boolean }, unknown> {
     const skill = candidate.skillDefinition;
     const ownerId = candidate.unit.battleUnitId;
-    const triggerEventId = this.eventIdOf(event);
+    const triggerEventId = event.eventId;
     // PSも一つのSkillUse（`08_ドメインイベント.md`「同じ
     // SkillUseIdに属するイベントを関連づける。PSも一つのスキル使用として新しい
     // SkillUseIdを持つ」）。以前はEffectSequence解決直前(旧`skillUseId`採番位置)
@@ -1777,10 +1686,10 @@ export class PassiveActivationRuntime {
     // イベントの`payload`も、`resolution.steps`側の`EVENT_PAYLOAD`条件が
     // 参照できるよう素通しする（`triggers[].condition`が参照する
     // `EVENT_PAYLOAD`とは独立に、発動後の一部stepだけを条件付けられる）。
-    const processedTargetUnitIds = usesTriggerPrimaryTarget(skill)
-      ? this.processedTargetUnitIdsOfCausingSkillUse(event)
+    const processedTargetUnitIds = candidate.contextNeeds.has("PRIMARY_TARGET")
+      ? candidate.triggerSkillUse.processedTargetUnitIds()
       : undefined;
-    const triggerSkillUseId = this.skillUseIdOfCausingEvent(event);
+    const triggerSkillUseId = event.skillUseId;
     const triggerContext: TriggerContext = {
       ...(triggerSkillUseId !== undefined ? { triggerSkillUseId } : {}),
       ...(event.sourceUnitId !== undefined ? { triggerSourceUnitId: event.sourceUnitId } : {}),
@@ -1838,7 +1747,7 @@ export class PassiveActivationRuntime {
     // R-ATM-03: 前段フェーズの最後に攻撃前観測を行う（R-ATM-02 #1の表、PS行）。
     // 全対象の観測を記録してから1つの発動機会として差し出す。前段フェーズのため
     // 候補は進行中の連鎖で直ちに解決される（効果処理フェーズはこの後に始まる）。
-    const observationEvents: TriggerCandidateEvent[] = [];
+    const observationEvents: RecordedTriggerEvent[] = [];
     for (const observation of collectPreAttackObservations(
       skill.resolution.kind === "IMMEDIATE" ? skill.resolution.steps : [],
       plan.resolvedBindings,
@@ -1895,7 +1804,7 @@ export class PassiveActivationRuntime {
       ...(this.context.exercise !== undefined ? { exercise: this.context.exercise } : {}),
       ...triggerContext,
       ...(usesTriggerSkillUseHitCondition(skill)
-        ? { triggerSkillUseHitUnitIds: this.hitUnitIdsOfCausingSkillUse(event) }
+        ? { triggerSkillUseHitUnitIds: candidate.triggerSkillUse.hitUnitIds() }
         : {}),
     };
 
@@ -2154,18 +2063,6 @@ export class PassiveActivationRuntime {
 
     return { interrupted: outcome.status === "INTERRUPTED" };
   }
-}
-
-const TRIGGER_PRIMARY_TARGET_USAGE = new WeakMap<SkillDefinition, boolean>();
-
-/** 記録の走査はこの参照を持つPSの発動時だけ行う。定義は不変なので判定を覚えておく。 */
-function usesTriggerPrimaryTarget(skill: SkillDefinition): boolean {
-  let uses = TRIGGER_PRIMARY_TARGET_USAGE.get(skill);
-  if (uses === undefined) {
-    uses = JSON.stringify(skill.resolution).includes('"TRIGGER_PRIMARY_TARGET"');
-    TRIGGER_PRIMARY_TARGET_USAGE.set(skill, uses);
-  }
-  return uses;
 }
 
 function usesTriggerSkillUseHitCondition(skill: SkillDefinition): boolean {

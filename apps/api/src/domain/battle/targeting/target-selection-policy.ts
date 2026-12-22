@@ -54,7 +54,7 @@ export interface TriggerContext {
   readonly triggerTargetUnitIds?: readonly BattleUnitId[];
   /**
    * R-PS-04（`TRIGGER_PRIMARY_TARGET`）: 契機のスキル使用が実際に処理した対象を処理順に
-   * 並べたもの。無ければ`triggerTargetUnitIds`から先頭の敵を選ぶ。
+   * 並べたもの。契機がスキル使用に属さなければ持たず、契機イベントの対象では代用しない。
    */
   readonly triggerProcessedTargetUnitIds?: readonly BattleUnitId[];
   /**

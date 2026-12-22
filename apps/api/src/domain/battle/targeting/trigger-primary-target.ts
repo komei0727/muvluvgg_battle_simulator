@@ -3,9 +3,12 @@ import type { Side } from "../../shared/side.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
 /**
- * PSの契機イベントが属するスキル使用について、記録済みイベントから読み出す事実。
- * 記録の走査を要するため、条件や対象解決が実際に参照するときだけ呼ぶ。
+ * 契機のスキル使用の効果処理が終わったか。`NONE`は契機がスキル使用に属さないことを表し、
+ * 使用はあるがまだ終わっていない`UNSETTLED`と区別する（R-SKL-08）。
  */
+export type TriggerSkillUseSettlement = "NONE" | "UNSETTLED" | "SETTLED";
+
+/** PSの契機イベントが属するスキル使用の実績。 */
 export interface TriggerSkillUseRecord {
   /** 1ヒット以上命中させた対象（全ヒット回避だけが含まれない、`hitCondition`と同じ単位）。 */
   hitUnitIds(): ReadonlySet<BattleUnitId>;
@@ -14,21 +17,36 @@ export interface TriggerSkillUseRecord {
    * 実行されなかった分岐の候補は含まない。契機がスキル使用に属さなければ`undefined`。
    */
   processedTargetUnitIds(): readonly BattleUnitId[] | undefined;
+  settlement(): TriggerSkillUseSettlement;
 }
+
+/** 契機がスキル使用に属さない（使用IDを持たない）場合の実績。 */
+export const NO_TRIGGER_SKILL_USE: TriggerSkillUseRecord = {
+  hitUnitIds: () => new Set(),
+  processedTargetUnitIds: () => undefined,
+  settlement: () => "NONE",
+};
 
 /**
  * `TRIGGER_PRIMARY_TARGET`: 元スキルが実際に処理した対象（対象優先度順）のうち、
  * `ownerSide`から見た敵の先頭1体。元スキルが自身や味方を
  * 先に対象へ含んでいても、追撃が向かうのは元の攻撃対象の先頭である。戦闘不能かどうかは
  * 問わない — 先頭が倒れていることを、後続の敵への繰り上げではなく不在として扱うため。
+ * 盤面に見つからない対象も、敵かどうかを判断できないまま後続へ進めず不在とする。
  */
 export function triggerPrimaryTargetId(
-  triggerTargetUnitIds: readonly BattleUnitId[] | undefined,
+  processedTargetUnitIds: readonly BattleUnitId[] | undefined,
   ownerSide: Side,
   findUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined,
 ): BattleUnitId | undefined {
-  return (triggerTargetUnitIds ?? []).find((id) => {
+  for (const id of processedTargetUnitIds ?? []) {
     const unit = findUnit(id);
-    return unit !== undefined && unit.side !== ownerSide;
-  });
+    if (unit === undefined) {
+      return undefined;
+    }
+    if (unit.side !== ownerSide) {
+      return id;
+    }
+  }
+  return undefined;
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  capturesTargetMaximumHp,
   allowsSelfWithoutUnit,
   CANDIDATE_DIAGNOSTIC_TYPES,
   EVENT_DEFINITIONS,
@@ -62,6 +63,17 @@ describe("EVENT_DEFINITIONS (08_ドメインイベント.md)", () => {
     expect(allowsSelfWithoutUnit("PassiveResolved", "TARGET", "MEMORY")).toBe(false);
     expect(allowsSelfWithoutUnit("ActionCompleting", "TARGET", "UNIT")).toBe(false);
     expect(allowsSelfWithoutUnit("NoSuchEvent", "SOURCE", "UNIT")).toBe(false);
+  });
+
+  it("UT-CAT-EVT-006 [R-PS-01]: 発生時点の最大HPを保持するのは、HPの減少量か増減前後を対象とともに持つ被弾イベントである", () => {
+    const damaging = DEFINITIONS.filter(
+      ([, { payload }]) =>
+        payload !== undefined && "hitPointDamage" in payload && "hpBefore" in payload,
+    );
+    expect(damaging.length).toBeGreaterThan(0);
+    expect(
+      DEFINITIONS.filter(([name]) => capturesTargetMaximumHp(name)).map(([name]) => name),
+    ).toEqual(damaging.map(([name]) => name));
   });
 
   it("UT-CAT-EVT-005: 別名はUnitBeingAttackedのdamageTypeだけを集合へ読み替える", () => {

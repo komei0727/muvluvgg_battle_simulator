@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  WITHOUT_TRIGGER_SKILL_USE,
+  recordedTrigger,
+} from "../../../testing/fixtures/passive-trigger-events.js";
+import {
   detectPreAttackObservation,
   resolvePassiveChain,
   resolvePreAttackObservations,
@@ -8,7 +12,7 @@ import {
 } from "./resolve-passive-chain.js";
 import { createEmptyPassiveActivationGuard, hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { RecordedTriggerEvent } from "./trigger-event.js";
 import { aggregatePreAttackCandidates } from "./pre-attack-opportunity.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
@@ -96,20 +100,21 @@ function candidateOf(battleUnit: BattleUnit, skill: SkillDefinition): PassiveCan
     skillDefinition: skill,
     trigger: skill.triggers[0]!,
     definitionIndex: 0,
+    ...WITHOUT_TRIGGER_SKILL_USE,
   };
 }
 
-function observation(targetUnitId: string): TriggerCandidateEvent {
-  return {
+function observation(targetUnitId: string): RecordedTriggerEvent {
+  return recordedTrigger({
     eventType: "UnitBeingAttacked",
     category: "TIMING",
     targetUnitIds: [createBattleUnitId(targetUnitId)],
     payload: { targetUnitId },
-  };
+  });
 }
 
-function rootEvent(eventType: string): TriggerCandidateEvent {
-  return { eventType, category: "FACT", payload: {} };
+function rootEvent(eventType: string): RecordedTriggerEvent {
+  return recordedTrigger({ eventType, category: "FACT", payload: {} });
 }
 
 /**
@@ -118,14 +123,14 @@ function rootEvent(eventType: string): TriggerCandidateEvent {
  */
 function dependencies(options: {
   readonly units: readonly BattleUnit[];
-  readonly candidatesOf: ReadonlyMap<TriggerCandidateEvent, PassiveCandidateGroup>;
+  readonly candidatesOf: ReadonlyMap<RecordedTriggerEvent, PassiveCandidateGroup>;
   readonly stepsOf?: (skillId: string) => readonly PassiveActivationStep[];
   readonly interruptedSkillIds?: readonly string[];
 }): {
   readonly deps: PassiveChainDependencies;
-  readonly activations: { readonly skillId: string; readonly event: TriggerCandidateEvent }[];
+  readonly activations: { readonly skillId: string; readonly event: RecordedTriggerEvent }[];
 } {
-  const activations: { skillId: string; event: TriggerCandidateEvent }[] = [];
+  const activations: { skillId: string; event: RecordedTriggerEvent }[] = [];
   const unitsById = new Map<BattleUnitId, BattleUnit>(
     options.units.map((candidate) => [candidate.battleUnitId, candidate]),
   );

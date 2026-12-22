@@ -2361,6 +2361,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
         rootEventId: turnStarted.eventId,
         sourceUnitId: enemy.battleUnitId,
         targetUnitIds: [owner.battleUnitId],
+        targetMaximumHp: { [owner.battleUnitId]: owner.combatStats.maximumHp },
         payload: {
           effectActionDefinitionId: createEffectActionDefinitionId("ACT_CARRY_ZERO_HIT"),
           hitIndex: 1,
@@ -2511,6 +2512,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
         rootEventId: turnStarted.eventId,
         sourceUnitId: enemy.battleUnitId,
         targetUnitIds: [owner.battleUnitId],
+        targetMaximumHp: { [owner.battleUnitId]: owner.combatStats.maximumHp },
         payload: {
           effectActionDefinitionId: createEffectActionDefinitionId("ACT_CARRY_ZERO_HIT"),
           hitIndex: 1,
@@ -2756,6 +2758,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       rootEventId: turnStarted.eventId,
       sourceUnitId: enemy.battleUnitId,
       targetUnitIds: [ally.battleUnitId],
+      targetMaximumHp: { [ally.battleUnitId]: ally.combatStats.maximumHp },
       payload: {
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_PS_REVENGE_HIT"),
         hitIndex: 1,
@@ -4331,6 +4334,7 @@ describe("targetCondition EVENT_PAYLOAD wiring (CAP_TRIGGER_PAYLOAD_IN_RESOLUTIO
       resolutionScopeId: recorder.nextResolutionScopeId(),
       sourceUnitId: owner.battleUnitId,
       targetUnitIds: [enemyAlive.battleUnitId],
+      targetMaximumHp: { [enemyAlive.battleUnitId]: enemyAlive.combatStats.maximumHp },
       payload: {
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_UNRELATED_ATTACK"),
         hitIndex: 1,

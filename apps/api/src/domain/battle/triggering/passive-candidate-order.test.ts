@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { WITHOUT_TRIGGER_SKILL_USE } from "../../../testing/fixtures/passive-trigger-events.js";
 import { comparePassiveCandidates, sortPassiveCandidates } from "./passive-candidate-order.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -81,7 +82,13 @@ function candidate(
   if (trigger === undefined) {
     throw new Error("test skill must declare at least one trigger");
   }
-  return { unit: battleUnit, skillDefinition: skill, trigger, definitionIndex };
+  return {
+    unit: battleUnit,
+    skillDefinition: skill,
+    trigger,
+    definitionIndex,
+    ...WITHOUT_TRIGGER_SKILL_USE,
+  };
 }
 
 describe("comparePassiveCandidates", () => {

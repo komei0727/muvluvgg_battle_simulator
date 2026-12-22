@@ -504,6 +504,7 @@ export function applyOneContinuousDamage(
     ...(effect.sourceUnitId !== undefined ? { sourceUnitId: effect.sourceUnitId } : {}),
     ...(effect.sourceSide !== undefined ? { sourceSide: effect.sourceSide } : {}),
     targetUnitIds: [holder.battleUnitId],
+    targetMaximumHp: { [holder.battleUnitId]: updatedTarget.combatStats.maximumHp },
     payload: {
       effectInstanceId: effect.effectInstanceId,
       effectActionDefinitionId: effect.effectActionDefinitionId,

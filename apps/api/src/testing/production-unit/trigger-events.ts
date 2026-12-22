@@ -114,6 +114,8 @@ export function skillUseCompleted(options: {
     category: "FACT",
     sourceUnitId: createBattleUnitId(options.actor),
     targetUnitIds,
+    // 完了したスキル使用は、その対象を順に処理し終えている。
+    receivedBy: targetUnitIds,
     payload: {
       skillDefinitionId:
         options.skillDefinitionId === undefined

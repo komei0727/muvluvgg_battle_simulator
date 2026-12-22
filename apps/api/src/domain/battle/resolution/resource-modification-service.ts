@@ -13,7 +13,7 @@ import {
 } from "../skill/formula-evaluator.js";
 import type { DamageResultRegistry } from "../skill/formula-evaluator.js";
 import {
-  recordResourceChangeIfAny,
+  recordResourceChange,
   type ResourceChangeRecordContext,
 } from "./action-resolution-shared.js";
 import type { ResolvedEffectApplication } from "../skill/skill-resolution-service.js";
@@ -286,7 +286,7 @@ export function* applyModifyResourceActionSteps(
       );
     }
 
-    lastEventId = recordResourceChangeIfAny(
+    const recorded = recordResourceChange(
       context,
       target.battleUnitId,
       resource,
@@ -297,10 +297,10 @@ export function* applyModifyResourceActionSteps(
       lastEventId,
       lastEventId,
     );
-    const resourceChangedEvent = context.recorder
-      .getEvents()
-      .find((event) => event.eventId === lastEventId)!;
-    chain(resourceChangedEvent);
+    lastEventId = recorded.lastEventId;
+    if (recorded.event !== undefined) {
+      chain(recorded.event);
+    }
 
     if (reachedZeroHp) {
       // R-TEX-03 #1: 到達経路を問わないため、リソース操作によるHP0もブレイクへ回す。

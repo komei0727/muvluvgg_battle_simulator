@@ -20,13 +20,14 @@ export type TriggerContextNeed =
   | "SOURCE_UNIT"
   | "TARGETS"
   | "SINGLE_TARGET"
+  | "PRIMARY_TARGET"
   | "SKILL_USE"
   | "SETTLED_SKILL_USE";
 
 const NEED_BY_KIND: Readonly<Record<string, TriggerContextNeed>> = {
   TRIGGER_SOURCE: "SOURCE_UNIT",
   TRIGGER_TARGET: "TARGETS",
-  TRIGGER_PRIMARY_TARGET: "TARGETS",
+  TRIGGER_PRIMARY_TARGET: "PRIMARY_TARGET",
   TRIGGER_TARGET_SINGLE: "SINGLE_TARGET",
   TRIGGER_SKILL_USE_HIT: "SKILL_USE",
   TRIGGER_SKILL_USE_TARGET: "SKILL_USE",
@@ -59,6 +60,8 @@ function provides(route: TriggerRoute, need: TriggerContextNeed): boolean {
       return route.targets.every((count) => count === "ONE");
     case "SKILL_USE":
       return route.skillUse !== "NONE";
+    // 元のスキル使用が実際に処理した対象から選ぶため、効果処理が始まる前の契機では得られない。
+    case "PRIMARY_TARGET":
     case "SETTLED_SKILL_USE":
       return route.skillUse === "SETTLED" || route.skillUse === "SOMETIMES";
   }
@@ -86,11 +89,15 @@ function collectContextReferences(value: unknown, path: string): readonly Contex
   return found;
 }
 
+interface EffectActionSource {
+  readonly effectActions: ReadonlyMap<string, EffectActionDefinition>;
+}
+
 /** EffectSequenceと、そこから参照する効果定義（`hitConfirmedEffects`を含む）の参照箇所。 */
 function collectSequenceReferences(
   sequence: EffectSequence,
   path: string,
-  index: CatalogReferenceIndex,
+  index: EffectActionSource,
 ): readonly ContextReference[] {
   const actions = new Map<string, EffectActionDefinition>();
   const visit = (id: string): void => {
@@ -119,6 +126,7 @@ function collectSequenceReferences(
 const UNAVAILABLE_RULES: Readonly<Record<TriggerContextNeed, CatalogIntegrityViolation["rule"]>> = {
   SOURCE_UNIT: "TRIGGER_CONTEXT_UNAVAILABLE",
   TARGETS: "TRIGGER_CONTEXT_UNAVAILABLE",
+  PRIMARY_TARGET: "TRIGGER_CONTEXT_UNAVAILABLE",
   SKILL_USE: "TRIGGER_CONTEXT_UNAVAILABLE",
   SINGLE_TARGET: "TRIGGER_TARGET_SINGLE_NOT_GUARANTEED",
   SETTLED_SKILL_USE: "TRIGGER_SKILL_USE_DAMAGE_NEVER_SETTLED",
@@ -195,6 +203,36 @@ function validateResolutionPayloadConditions(
   }
 }
 
+/** PSの契機ごとの条件と、どの契機でも評価する発動条件・解決内容の参照箇所。 */
+function passiveReferences(skill: SkillDefinition, index: EffectActionSource) {
+  return {
+    byTrigger: skill.triggers.map((trigger, position) =>
+      collectContextReferences(trigger.condition, `triggers[${position}].condition`),
+    ),
+    shared: [
+      ...collectContextReferences(skill.activationCondition, "activationCondition"),
+      ...collectSequenceReferences(skill.resolution, "resolution", index),
+    ],
+  };
+}
+
+/**
+ * 各契機で発動するときに必要な契機情報。他の契機の条件だけが参照する情報は含めない。戦闘側が、
+ * 読込時の検査と同じ規則で実際の契機を判定するために使う。
+ */
+export function passiveContextNeeds(
+  skill: SkillDefinition,
+  effectActions: EffectActionSource["effectActions"],
+): ReadonlyMap<TriggerDefinition, ReadonlySet<TriggerContextNeed>> {
+  const { byTrigger, shared } = passiveReferences(skill, { effectActions });
+  return new Map(
+    skill.triggers.map((trigger, position) => [
+      trigger,
+      new Set([...byTrigger[position]!, ...shared].map(({ need }) => need)),
+    ]),
+  );
+}
+
 /** PSの全契機と、発動条件・解決内容が参照する契機情報を照合し、解析結果を返す。 */
 export function analyzePassiveSkill(
   skill: SkillDefinition,
@@ -203,9 +241,7 @@ export function analyzePassiveSkill(
 ): TriggerAnalysis {
   const { skillDefinitionId: targetId, triggers } = skill;
   const routesByTrigger = triggers.map((trigger) => triggerRoutes(trigger, index, targetId));
-  const conditionReferences = triggers.map((trigger, position) =>
-    collectContextReferences(trigger.condition, `triggers[${position}].condition`),
-  );
+  const { byTrigger: conditionReferences, shared: references } = passiveReferences(skill, index);
   triggers.forEach((trigger, position) => {
     reportUnavailable(
       conditionReferences[position]!,
@@ -215,10 +251,6 @@ export function analyzePassiveSkill(
       violations,
     );
   });
-  const references = [
-    ...collectContextReferences(skill.activationCondition, "activationCondition"),
-    ...collectSequenceReferences(skill.resolution, "resolution", index),
-  ];
   reportUnavailable(references, routesByTrigger.flat(), triggers, targetId, violations);
   validateResolutionPayloadConditions(
     {
