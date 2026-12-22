@@ -15,6 +15,9 @@ E[best of k] = Σ_i C(i-1, k-1) / C(n, k) · x_(i)
   (36% of n for k = 5): 32 trials act like about 12, 96 like about 35.
 - Never compare values computed from different numbers of trials; compare only on the same
   paired trial numbers. `compare` does this for you.
+- With `objective.metric: MEAN_SCORE`, every rule below (drop, rank, confirm, adopt) applies to
+  `meanScore` from `compare --format json`, not to the table's 差・95%区間・判定, which always
+  describe the expected best (see SKILL.md step 8).
 - `compare` also shows the mean score difference (`1戦平均の差`; `meanScore` in JSON). Report it
   next to the objective: a gain in the mean with an interval above zero supports a candidate
   whose best-of-5 interval still crosses zero.

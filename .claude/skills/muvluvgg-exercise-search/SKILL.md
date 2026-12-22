@@ -214,13 +214,33 @@ mise exec -- uv run exercise-lab compare "$search_dir" --baseline saya-carry-man
 ```
 
 Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95%区間 against the baseline,
-1戦平均の差, and 判定 (`上` / `下` / `判別不能`). Apply `statistics.md`:
+1戦平均の差, and 判定 (`上` / `下` / `判別不能`). 差, 95%区間 and 判定 always describe the expected
+best, whatever the objective. When the objective is the expected best (`EXPECTED_DAILY_BEST`, the
+default), apply `statistics.md` to the table:
 
 - Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
 - Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
   `confirmationSeed`, 96 paired trials.
 - Skip confirmation only when the difference is obviously large (see statistics.md), and say
   in the report that it was skipped and why.
+
+When the user asked for the mean (`objective.metric: MEAN_SCORE`), do not drop, rank, or
+confirm by the table: a candidate can raise the mean while lowering the expected best, and the
+table would mark it `下`. Read the mean difference and its interval from JSON (`rankedBy` is
+`meanScore` and the comparisons are already sorted by it):
+
+```bash
+mise exec -- uv run exercise-lab compare "$search_dir" --baseline saya-carry-manners \
+  --candidate speed-YJERM --candidate mem-koi --phase screening --format json \
+  | jq -r '.comparisons[] | [.candidateId, .pairedRuns, .meanScore.delta,
+      (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
+```
+
+Apply the same rules to `meanScore`: drop a candidate whose whole interval is below zero, send
+the top three by `meanScore.delta` to confirmation, and adopt the largest difference whose
+interval is above zero. In the report, give the mean difference with its interval as the
+result and the table's expected-best columns only as reference. Map `candidateId` to labels
+with the table or `search show`.
 
 Paste `--format markdown` into `notes.md` (differences in 万). Use `--format json` only when a
 value the table does not show is needed (representative trials, `expectedBest` details).
