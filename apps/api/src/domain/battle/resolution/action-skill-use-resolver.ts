@@ -22,7 +22,6 @@ import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import {
   collectPreAttackObservations,
-  containsAttack,
   previewSkillTargetUnitIds,
   resolveSkillOrder,
   type EffectSequencePlan,
@@ -50,6 +49,7 @@ import type {
 } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { TargetBindingDefinition } from "../../catalog/definitions/effect-sequence.js";
+import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
@@ -324,7 +324,7 @@ export function resolveSkillUse(
   // `previewSkillTargetUnitIds`がkind==="IMMEDIATE"を検証済み。CHARGEのスキルは
   // `resolveChargeStart`へ振り分けられる（チャージ開始は`SkillUseStarting`を発行せず、
   // 解放側の`resolveChargeRelease`が発行する）。
-  const isAttack = containsAttack(
+  const isAttack = sequenceContainsAttack(
     skill.resolution.kind === "IMMEDIATE" ? skill.resolution.steps : [],
     definitions.effectActions,
   );

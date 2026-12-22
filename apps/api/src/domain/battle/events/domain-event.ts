@@ -1115,7 +1115,7 @@ export interface BattleDomainEventPayloadMap {
     readonly after: number;
     readonly increasedAmount: number;
   };
-  /** R-ACT-03: EX最大値超過分を破棄した時（DIAGNOSTIC、`catalog-event-types.ts`の`DIAGNOSTIC_ONLY_EVENT_TYPES`）。 */
+  /** R-ACT-03: EX最大値超過分を破棄した時（DIAGNOSTIC、発動契機に指定できない）。 */
   readonly ExtraGaugeOverflowDiscarded: {
     readonly battleUnitId: BattleUnitId;
     /** M7-002（Issue #185）: Modifier適用前・capacity適用前の基礎量。 */

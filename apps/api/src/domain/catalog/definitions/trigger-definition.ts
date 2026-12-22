@@ -1,4 +1,5 @@
 import type { EventCategory } from "./catalog-enums.js";
+import { findEventDefinition } from "./catalog-event-types.js";
 import {
   createConditionDefinition,
   type ConditionDefinition,
@@ -18,11 +19,8 @@ const TRIGGER_ALLOWED_KEYS = [
 
 /**
  * Attested across `08_ドメインイベント.md`/`14_Catalog定義スキーマ.md` examples
- * (自身=SELF, 味方=ALLY, 敵=ENEMY, ANY, EFFECT_OWNER). `eventType` itself is
- * left as an open string: `14_Catalog定義スキーマ.md`'s eventType table only
- * lists v2 additions "in addition to v1's events", so the full closed set
- * lives outside this document and validating it is a Catalog integrity
- * concern (issue #7), not this Mapper's.
+ * (自身=SELF, 味方=ALLY, 敵=ENEMY, ANY, EFFECT_OWNER). `eventType` が契機に使えるかは
+ * Catalog全体の整合性検査（`trigger-integrity.ts`）が`catalog-event-types.ts`と照合する。
  *
  * `OTHER_ALLY` は「**他の**味方が〜した際に発動」（production 原文14件）を表す。
  * `ALLY` は所有者自身を含む陣営判定なので、これを使うと自分の行動が自分のPSを
@@ -40,7 +38,8 @@ export interface TriggerDefinition {
 
 export interface TriggerDefinitionInput {
   readonly eventType: string;
-  readonly category: string;
+  /** 省略時はイベント定義から補う。宣言した値の食い違いは整合性検査が拒否する。 */
+  readonly category?: string;
   readonly sourceSelector: string;
   readonly targetSelector: string;
   readonly condition?: ConditionDefinitionInput;
@@ -54,13 +53,14 @@ export function createTriggerDefinition(
   if (input.eventType.length === 0) {
     throw new DomainValidationError(`${path}.eventType`, "must not be empty");
   }
-  assertEnumValue(input.category, EVENT_CATEGORIES, `${path}.category`);
+  const category = input.category ?? definedCategory(input.eventType, path);
+  assertEnumValue(category, EVENT_CATEGORIES, `${path}.category`);
   assertEnumValue(input.sourceSelector, EVENT_SELECTORS, `${path}.sourceSelector`);
   assertEnumValue(input.targetSelector, EVENT_SELECTORS, `${path}.targetSelector`);
 
   return {
     eventType: input.eventType,
-    category: input.category,
+    category,
     sourceSelector: input.sourceSelector,
     targetSelector: input.targetSelector,
     condition:
@@ -68,4 +68,15 @@ export function createTriggerDefinition(
         ? { kind: "TRUE" }
         : createConditionDefinition(input.condition, `${path}.condition`, undefined),
   };
+}
+
+function definedCategory(eventType: string, path: string): EventCategory {
+  const category = findEventDefinition(eventType)?.category;
+  if (category === undefined || category === "DIAGNOSTIC") {
+    throw new DomainValidationError(
+      `${path}.eventType`,
+      `"${eventType}" has no trigger category to infer; it is not an event a trigger can reference`,
+    );
+  }
+  return category;
 }

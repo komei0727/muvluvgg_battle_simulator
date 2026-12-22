@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { containsAttack } from "../../catalog/definitions/attack-sequence.js";
 import {
   collectAttackRedirectSteps,
   collectPreAttackObservations,
-  containsAttack,
   resolveActionStepApplications,
   flattenEffectSequencePlan,
   resolveChargeReleaseOrder,

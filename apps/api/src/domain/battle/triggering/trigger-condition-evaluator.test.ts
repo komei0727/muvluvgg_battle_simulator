@@ -138,7 +138,9 @@ function marker(unit: BattleUnit, markerIdValue: string, stackCount: number): Ma
 
 describe("evaluateTriggerCondition", () => {
   it("UT-R-PS-01-001: TRUE always matches", () => {
-    expect(evaluateTriggerCondition({ kind: "TRUE" }, { payload: {} })).toBe(true);
+    expect(
+      evaluateTriggerCondition({ kind: "TRUE" }, { eventType: "TurnStarted", payload: {} }),
+    ).toBe(true);
   });
 
   it("UT-R-PS-01-002: EVENT_PAYLOAD compares a payload field with the operator", () => {
@@ -148,27 +150,31 @@ describe("evaluateTriggerCondition", () => {
       op: "GT",
       value: 0,
     };
-    expect(evaluateTriggerCondition(condition, { payload: { hpDamage: 5 } })).toBe(true);
-    expect(evaluateTriggerCondition(condition, { payload: { hpDamage: 0 } })).toBe(false);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "DamageApplied", payload: { hpDamage: 5 } }),
+    ).toBe(true);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "DamageApplied", payload: { hpDamage: 0 } }),
+    ).toBe(false);
   });
 
   it("UT-R-PS-01-003: EVENT_PAYLOAD supports EQ/NEQ/IN/CONTAINS against string and array payload fields", () => {
     expect(
       evaluateTriggerCondition(
         { kind: "EVENT_PAYLOAD", field: "status", op: "EQ", value: "FREEZE" },
-        { payload: { status: "FREEZE" } },
+        { eventType: "StatusApplied", payload: { status: "FREEZE" } },
       ),
     ).toBe(true);
     expect(
       evaluateTriggerCondition(
         { kind: "EVENT_PAYLOAD", field: "status", op: "NEQ", value: "FREEZE" },
-        { payload: { status: "STUN" } },
+        { eventType: "StatusApplied", payload: { status: "STUN" } },
       ),
     ).toBe(true);
     expect(
       evaluateTriggerCondition(
         { kind: "EVENT_PAYLOAD", field: "status", op: "IN", value: ["FREEZE", "STUN"] as never },
-        { payload: { status: "STUN" } },
+        { eventType: "StatusApplied", payload: { status: "STUN" } },
       ),
     ).toBe(true);
   });
@@ -182,19 +188,35 @@ describe("evaluateTriggerCondition", () => {
     };
     // 混在した集合（複数のDAMAGE定義＋捕捉済み追撃ライダーの型）でいずれかが一致すれば真。
     expect(
-      evaluateTriggerCondition(condition, { payload: { damageTypes: ["PHYSICAL", "EN"] } }),
+      evaluateTriggerCondition(condition, {
+        eventType: "UnitBeingAttacked",
+        payload: { damageTypes: ["PHYSICAL", "EN"] },
+      }),
     ).toBe(true);
-    expect(evaluateTriggerCondition(condition, { payload: { damageTypes: ["PHYSICAL"] } })).toBe(
-      false,
-    );
-    expect(evaluateTriggerCondition(condition, { payload: { damageTypes: [] } })).toBe(false);
+    expect(
+      evaluateTriggerCondition(condition, {
+        eventType: "UnitBeingAttacked",
+        payload: { damageTypes: ["PHYSICAL"] },
+      }),
+    ).toBe(false);
+    expect(
+      evaluateTriggerCondition(condition, {
+        eventType: "UnitBeingAttacked",
+        payload: { damageTypes: [] },
+      }),
+    ).toBe(false);
     // 実フィールド`damageType`を持つイベント（`DamageWillBeApplied`等）は従来どおり直接比較する。
-    expect(evaluateTriggerCondition(condition, { payload: { damageType: "EN" } })).toBe(true);
+    expect(
+      evaluateTriggerCondition(condition, {
+        eventType: "DamageWillBeApplied",
+        payload: { damageType: "EN" },
+      }),
+    ).toBe(true);
     // 別名は`damageType`にだけ効き、他のfieldへ複数形の推測を広げない。
     expect(
       evaluateTriggerCondition(
         { kind: "EVENT_PAYLOAD", field: "status", op: "EQ", value: "FREEZE" },
-        { payload: { statuses: ["FREEZE"] } },
+        { eventType: "StatusApplied", payload: { statuses: ["FREEZE"] } },
       ),
     ).toBe(false);
   });
@@ -206,7 +228,9 @@ describe("evaluateTriggerCondition", () => {
       op: "EQ",
       value: 1,
     };
-    expect(evaluateTriggerCondition(condition, { payload: {} })).toBe(false);
+    expect(evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: {} })).toBe(
+      false,
+    );
   });
 
   it("UT-R-PS-01-005: AND requires every sub-condition to hold", () => {
@@ -217,8 +241,12 @@ describe("evaluateTriggerCondition", () => {
         { kind: "EVENT_PAYLOAD", field: "b", op: "EQ", value: 2 },
       ],
     };
-    expect(evaluateTriggerCondition(condition, { payload: { a: 1, b: 2 } })).toBe(true);
-    expect(evaluateTriggerCondition(condition, { payload: { a: 1, b: 3 } })).toBe(false);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: { a: 1, b: 2 } }),
+    ).toBe(true);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: { a: 1, b: 3 } }),
+    ).toBe(false);
   });
 
   it("UT-R-PS-01-006: OR requires at least one sub-condition to hold", () => {
@@ -229,8 +257,12 @@ describe("evaluateTriggerCondition", () => {
         { kind: "EVENT_PAYLOAD", field: "b", op: "EQ", value: 2 },
       ],
     };
-    expect(evaluateTriggerCondition(condition, { payload: { a: 0, b: 2 } })).toBe(true);
-    expect(evaluateTriggerCondition(condition, { payload: { a: 0, b: 0 } })).toBe(false);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: { a: 0, b: 2 } }),
+    ).toBe(true);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: { a: 0, b: 0 } }),
+    ).toBe(false);
   });
 
   it("UT-R-PS-01-007: NOT inverts the inner condition", () => {
@@ -238,8 +270,12 @@ describe("evaluateTriggerCondition", () => {
       kind: "NOT",
       condition: { kind: "EVENT_PAYLOAD", field: "a", op: "EQ", value: 1 },
     };
-    expect(evaluateTriggerCondition(condition, { payload: { a: 1 } })).toBe(false);
-    expect(evaluateTriggerCondition(condition, { payload: { a: 2 } })).toBe(true);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: { a: 1 } }),
+    ).toBe(false);
+    expect(
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: { a: 2 } }),
+    ).toBe(true);
   });
 
   it("UT-R-PS-01-008: an unsupported condition kind throws a clear DomainValidationError (LAST_RESULT is EffectStep-scoped, not a trigger/activationCondition concern)", () => {
@@ -249,9 +285,9 @@ describe("evaluateTriggerCondition", () => {
       op: "EQ",
       value: "HIT",
     };
-    expect(() => evaluateTriggerCondition(condition, { payload: {} })).toThrow(
-      DomainValidationError,
-    );
+    expect(() =>
+      evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: {} }),
+    ).toThrow(DomainValidationError);
   });
 
   describe("RUNTIME_COUNTER (Issue #143)", () => {
@@ -263,16 +299,16 @@ describe("evaluateTriggerCondition", () => {
     };
 
     it("UT-R-PS-01-009: throws when no RuntimeCounterLookupContext is supplied", () => {
-      expect(() => evaluateTriggerCondition(condition, { payload: {} })).toThrow(
-        DomainValidationError,
-      );
+      expect(() =>
+        evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: {} }),
+      ).toThrow(DomainValidationError);
     });
 
     it("UT-R-PS-01-010: an absent counter defaults to value 0", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: ownerWithCounter(), skillDefinitionId: SKILL_ID },
         ),
       ).toBe(false);
@@ -282,14 +318,14 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: ownerWithCounter(1), skillDefinitionId: SKILL_ID },
         ),
       ).toBe(true);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: ownerWithCounter(0), skillDefinitionId: SKILL_ID },
         ),
       ).toBe(false);
@@ -300,21 +336,21 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           everyThird,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: ownerWithCounter(3), skillDefinitionId: SKILL_ID },
         ),
       ).toBe(true);
       expect(
         evaluateTriggerCondition(
           everyThird,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: ownerWithCounter(4), skillDefinitionId: SKILL_ID },
         ),
       ).toBe(false);
       expect(
         evaluateTriggerCondition(
           everyThird,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: ownerWithCounter(6), skillDefinitionId: SKILL_ID },
         ),
       ).toBe(true);
@@ -325,7 +361,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           {
             owner,
             skillDefinitionId: createSkillDefinitionId("SKL_OTHER"),
@@ -339,7 +375,7 @@ describe("evaluateTriggerCondition", () => {
         expect(
           evaluateTriggerCondition(
             condition,
-            { payload: {} },
+            { eventType: "TurnStarted", payload: {} },
             { owner: ownerWithCounter(), effectCounters: { [COUNTER_ID]: { value: 2, carry: 0 } } },
           ),
         ).toBe(true);
@@ -349,7 +385,7 @@ describe("evaluateTriggerCondition", () => {
         expect(
           evaluateTriggerCondition(
             condition,
-            { payload: {} },
+            { eventType: "TurnStarted", payload: {} },
             { owner: ownerWithCounter(), effectCounters: {} },
           ),
         ).toBe(false);
@@ -358,7 +394,11 @@ describe("evaluateTriggerCondition", () => {
       it("UT-R-EFF-11-009: effectCounters is isolated from the owner's skillCounters (AppliedEffect scope has no visibility into SkillRuntime scope)", () => {
         const owner = ownerWithCounter(5);
         expect(
-          evaluateTriggerCondition(condition, { payload: {} }, { owner, effectCounters: {} }),
+          evaluateTriggerCondition(
+            condition,
+            { eventType: "TurnStarted", payload: {} },
+            { owner, effectCounters: {} },
+          ),
         ).toBe(false);
       });
 
@@ -366,7 +406,7 @@ describe("evaluateTriggerCondition", () => {
         expect(
           evaluateTriggerCondition(
             condition,
-            { payload: {} },
+            { eventType: "TurnStarted", payload: {} },
             {
               owner: ownerWithCounter(0),
               skillDefinitionId: SKILL_ID,
@@ -452,7 +492,7 @@ describe("evaluateTriggerCondition", () => {
         expect(
           evaluateTriggerCondition(
             inFrontOfTriggerTarget,
-            { payload: {}, targetUnitIds: [target.battleUnitId] },
+            { eventType: "TurnStarted", payload: {}, targetUnitIds: [target.battleUnitId] },
             { owner, skillDefinitionId: SKILL_ID, getUnit },
           ),
         ).toBe(expected);
@@ -472,7 +512,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {}, sourceUnitId: source.battleUnitId },
+          { eventType: "TurnStarted", payload: {}, sourceUnitId: source.battleUnitId },
           { owner, skillDefinitionId: SKILL_ID, getUnit },
         ),
       ).toBe(true);
@@ -483,7 +523,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           inFrontOfTriggerTarget,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
         ),
       ).toBe(false);
@@ -497,7 +537,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           inFrontOfTriggerTarget,
-          { payload: {}, targetUnitIds: [defeatedTarget.battleUnitId] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [defeatedTarget.battleUnitId] },
           { owner, skillDefinitionId: SKILL_ID, getUnit },
         ),
       ).toBe(false);
@@ -508,7 +548,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           inFrontOfTriggerTarget,
-          { payload: {}, targetUnitIds: [createBattleUnitId("GONE")] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [createBattleUnitId("GONE")] },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
         ),
       ).toBe(false);
@@ -523,7 +563,11 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           inFrontOfTriggerTarget,
-          { payload: {}, targetUnitIds: [wrongColumn.battleUnitId, inFront.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: {},
+            targetUnitIds: [wrongColumn.battleUnitId, inFront.battleUnitId],
+          },
           { owner, skillDefinitionId: SKILL_ID, getUnit },
         ),
       ).toBe(true);
@@ -534,7 +578,7 @@ describe("evaluateTriggerCondition", () => {
       expect(() =>
         evaluateTriggerCondition(
           inFrontOfTriggerTarget,
-          { payload: {}, targetUnitIds: [createBattleUnitId("TARGET")] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [createBattleUnitId("TARGET")] },
           { owner, skillDefinitionId: SKILL_ID },
         ),
       ).toThrow(DomainValidationError);
@@ -543,6 +587,7 @@ describe("evaluateTriggerCondition", () => {
     it("UT-R-PS-01-021: throws when context itself is missing", () => {
       expect(() =>
         evaluateTriggerCondition(inFrontOfTriggerTarget, {
+          eventType: "TurnStarted",
           payload: {},
           targetUnitIds: [createBattleUnitId("TARGET")],
         }),
@@ -562,7 +607,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, resolutionPhase: "TURN_START" },
         ),
       ).toBe(true);
@@ -577,7 +622,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, resolutionPhase: "TURN_END" },
         ),
       ).toBe(false);
@@ -590,7 +635,7 @@ describe("evaluateTriggerCondition", () => {
         expect(
           evaluateTriggerCondition(
             condition,
-            { payload: {} },
+            { eventType: "TurnStarted", payload: {} },
             { owner, skillDefinitionId: SKILL_ID, resolutionPhase: phase },
           ),
         ).toBe(false);
@@ -609,7 +654,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID },
         ),
       ).toBe(true);
@@ -627,7 +672,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, resolutionPhase: "TURN_END" },
         ),
       ).toBe(false);
@@ -639,7 +684,9 @@ describe("evaluateTriggerCondition", () => {
         phase: "BATTLE_START",
         negate: true,
       };
-      expect(evaluateTriggerCondition(condition, { payload: {} })).toBe(true);
+      expect(evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: {} })).toBe(
+        true,
+      );
     });
   });
 
@@ -656,7 +703,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(true);
@@ -674,7 +721,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(true);
@@ -691,7 +738,7 @@ describe("evaluateTriggerCondition", () => {
       const evaluateFor = (owner: BattleUnit) =>
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         );
       expect(evaluateFor(unitAt("OWNER", "ENEMY", "FRONT", "LEFT"))).toBe(false);
@@ -716,7 +763,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {}, targetUnitIds: [target.battleUnitId] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [target.battleUnitId] },
           {
             owner,
             skillDefinitionId: SKILL_ID,
@@ -742,7 +789,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {}, targetUnitIds: [target.battleUnitId] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [target.battleUnitId] },
           {
             owner,
             skillDefinitionId: SKILL_ID,
@@ -772,7 +819,7 @@ describe("evaluateTriggerCondition", () => {
       ): boolean =>
         evaluateTriggerCondition(
           { kind: "TARGET_STATE", target: { kind: "SELF" }, field, op: "EQ", value },
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           context,
         );
 
@@ -793,7 +840,7 @@ describe("evaluateTriggerCondition", () => {
       const check = (value: string): boolean =>
         evaluateTriggerCondition(
           { kind: "TARGET_STATE", target: { kind: "SELF" }, field: "ATTRIBUTE", op: "EQ", value },
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           context,
         );
 
@@ -810,9 +857,9 @@ describe("evaluateTriggerCondition", () => {
         op: "EQ",
         value: true,
       };
-      expect(() => evaluateTriggerCondition(condition, { payload: {} })).toThrow(
-        DomainValidationError,
-      );
+      expect(() =>
+        evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: {} }),
+      ).toThrow(DomainValidationError);
     });
 
     it("UT-R-PS-01-033: resolving to an unknown/absent target does not match", () => {
@@ -827,7 +874,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
         ),
       ).toBe(false);
@@ -848,7 +895,7 @@ describe("evaluateTriggerCondition", () => {
       const check = (owner: BattleUnit): boolean =>
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         );
 
@@ -877,7 +924,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           conditionFor("UNIT_TYPE", "AGILE"),
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           {
             ...base,
             unitDefinitions,
@@ -887,7 +934,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           conditionFor("UNIT_TYPE", "PHYSICAL"),
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           {
             ...base,
             unitDefinitions,
@@ -897,7 +944,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           conditionFor("ROLE", "CONTROL"),
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           {
             ...base,
             unitDefinitions,
@@ -906,7 +953,11 @@ describe("evaluateTriggerCondition", () => {
       ).toBe(true);
       // 呼び出し側が`unitDefinitions`を渡さない場合は、黙ってfalseにせず例外で隔離する。
       expect(() =>
-        evaluateTriggerCondition(conditionFor("UNIT_TYPE", "AGILE"), { payload: {} }, base),
+        evaluateTriggerCondition(
+          conditionFor("UNIT_TYPE", "AGILE"),
+          { eventType: "TurnStarted", payload: {} },
+          base,
+        ),
       ).toThrow(DomainValidationError);
     });
   });
@@ -933,7 +984,7 @@ describe("evaluateTriggerCondition", () => {
       const check = (target: BattleUnit): boolean =>
         evaluateTriggerCondition(
           hasBuff,
-          { payload: {}, targetUnitIds: [target.battleUnitId] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [target.battleUnitId] },
           { owner: target, skillDefinitionId: SKILL_ID, getUnit: () => target },
         );
 
@@ -946,13 +997,13 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           hasBuff,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
         ),
       ).toBe(false);
-      expect(() => evaluateTriggerCondition(hasBuff, { payload: {} })).toThrow(
-        DomainValidationError,
-      );
+      expect(() =>
+        evaluateTriggerCondition(hasBuff, { eventType: "TurnStarted", payload: {} }),
+      ).toThrow(DomainValidationError);
     });
 
     it("UT-R-LNK-03-020 (DMG-007, Issue #187): narrows by effectActionDefinitionIds and grantedBy: SELF, matching only the link this owner granted (SKL_DOROTHEA_PIONEER_PS2)", () => {
@@ -977,7 +1028,7 @@ describe("evaluateTriggerCondition", () => {
         const target = unitAt("TARGET", "ENEMY", "FRONT", "LEFT", { appliedEffects: [held] });
         return evaluateTriggerCondition(
           ownLink,
-          { payload: {}, targetUnitIds: [target.battleUnitId] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [target.battleUnitId] },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => target },
         );
       };
@@ -1017,7 +1068,7 @@ describe("evaluateTriggerCondition", () => {
       const check = (owner: BattleUnit): boolean =>
         evaluateTriggerCondition(
           burnQuery,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         );
 
@@ -1050,7 +1101,7 @@ describe("evaluateTriggerCondition", () => {
       const check = (owner: BattleUnit): boolean =>
         evaluateTriggerCondition(
           atLeastTwoBuffs,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         );
 
@@ -1067,13 +1118,13 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           noTarget,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
         ),
       ).toBe(false);
-      expect(() => evaluateTriggerCondition(noTarget, { payload: {} })).toThrow(
-        DomainValidationError,
-      );
+      expect(() =>
+        evaluateTriggerCondition(noTarget, { eventType: "TurnStarted", payload: {} }),
+      ).toThrow(DomainValidationError);
     });
 
     it("UT-R-PS-01-146 (Issue #649): only effects matching the queried categories are counted, mirroring TARGET_HAS_EFFECT's classification", () => {
@@ -1083,7 +1134,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           atLeastTwoBuffs,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: oneBuffOneDebuff, skillDefinitionId: SKILL_ID, getUnit: () => oneBuffOneDebuff },
         ),
       ).toBe(false);
@@ -1103,7 +1154,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(true);
@@ -1124,7 +1175,7 @@ describe("evaluateTriggerCondition", () => {
       const evaluate = (c: ConditionDefinition): boolean =>
         evaluateTriggerCondition(
           c,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         );
 
@@ -1150,7 +1201,7 @@ describe("evaluateTriggerCondition", () => {
       const evaluate = (c: ConditionDefinition): boolean =>
         evaluateTriggerCondition(
           c,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         );
 
@@ -1170,7 +1221,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(false);
@@ -1186,7 +1237,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(false);
@@ -1203,7 +1254,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(false);
@@ -1221,7 +1272,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(true);
@@ -1232,7 +1283,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner: belowThreshold, skillDefinitionId: SKILL_ID, getUnit: () => belowThreshold },
         ),
       ).toBe(false);
@@ -1249,7 +1300,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           gteOne,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(false);
@@ -1272,14 +1323,14 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           eqZero,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(false);
       expect(
         evaluateTriggerCondition(
           lteOne,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(false);
@@ -1291,9 +1342,9 @@ describe("evaluateTriggerCondition", () => {
         target: { kind: "SELF" },
         markerId: createMarkerId("MARKER_STOIC"),
       };
-      expect(() => evaluateTriggerCondition(condition, { payload: {} })).toThrow(
-        DomainValidationError,
-      );
+      expect(() =>
+        evaluateTriggerCondition(condition, { eventType: "TurnStarted", payload: {} }),
+      ).toThrow(DomainValidationError);
     });
   });
 
@@ -1312,14 +1363,14 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, units: [owner, ally, enemy] },
         ),
       ).toBe(true);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, units: [owner, enemy] },
         ),
       ).toBe(false);
@@ -1337,7 +1388,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, units: [owner] },
         ),
       ).toBe(true);
@@ -1356,7 +1407,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, units: [owner, defeatedAlly] },
         ),
       ).toBe(false);
@@ -1375,7 +1426,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, units: [owner, enemy] },
         ),
       ).toBe(true);
@@ -1393,7 +1444,7 @@ describe("evaluateTriggerCondition", () => {
       expect(() =>
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID },
         ),
       ).toThrow(DomainValidationError);
@@ -1414,7 +1465,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, memoriesBySide },
         ),
       ).toBe(true);
@@ -1433,7 +1484,7 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, memoriesBySide },
         ),
       ).toBe(false);
@@ -1449,7 +1500,11 @@ describe("evaluateTriggerCondition", () => {
         ENEMY: [],
       };
       expect(
-        evaluateTriggerCondition(condition, { payload: {} }, { ownerSide: "ALLY", memoriesBySide }),
+        evaluateTriggerCondition(
+          condition,
+          { eventType: "TurnStarted", payload: {} },
+          { ownerSide: "ALLY", memoriesBySide },
+        ),
       ).toBe(true);
     });
 
@@ -1462,7 +1517,7 @@ describe("evaluateTriggerCondition", () => {
       expect(() =>
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID },
         ),
       ).toThrow(DomainValidationError);
@@ -1476,14 +1531,14 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, turnNumber: 1 },
         ),
       ).toBe(false);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, turnNumber: 2 },
         ),
       ).toBe(true);
@@ -1500,21 +1555,21 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, turnNumber: 2 },
         ),
       ).toBe(true);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, turnNumber: 3 },
         ),
       ).toBe(false);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID, turnNumber: 4 },
         ),
       ).toBe(true);
@@ -1526,7 +1581,7 @@ describe("evaluateTriggerCondition", () => {
       expect(() =>
         evaluateTriggerCondition(
           condition,
-          { payload: {} },
+          { eventType: "TurnStarted", payload: {} },
           { owner, skillDefinitionId: SKILL_ID },
         ),
       ).toThrow(DomainValidationError);
@@ -1545,7 +1600,11 @@ describe("evaluateTriggerCondition", () => {
     const crossed = (hpBefore: unknown, hpAfter: unknown): boolean =>
       evaluateTriggerCondition(
         condition,
-        { payload: { hpBefore, hpAfter }, targetUnitIds: [owner.battleUnitId] },
+        {
+          eventType: "TurnStarted",
+          payload: { hpBefore, hpAfter },
+          targetUnitIds: [owner.battleUnitId],
+        },
         context,
       );
 
@@ -1574,7 +1633,11 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: { hpBefore: 60, hpAfter: 40 }, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: { hpBefore: 60, hpAfter: 40 },
+            targetUnitIds: [owner.battleUnitId],
+          },
           { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
         ),
       ).toBe(false);
@@ -1600,14 +1663,22 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: { hitPointDamage: 15 }, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: { hitPointDamage: 15 },
+            targetUnitIds: [owner.battleUnitId],
+          },
           context,
         ),
       ).toBe(true);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: { hitPointDamage: 14 }, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: { hitPointDamage: 14 },
+            targetUnitIds: [owner.battleUnitId],
+          },
           context,
         ),
       ).toBe(false);
@@ -1623,21 +1694,25 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: {}, targetUnitIds: [owner.battleUnitId] },
+          { eventType: "TurnStarted", payload: {}, targetUnitIds: [owner.battleUnitId] },
           context,
         ),
       ).toBe(false);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: { hitPointDamage: "15" }, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: { hitPointDamage: "15" },
+            targetUnitIds: [owner.battleUnitId],
+          },
           context,
         ),
       ).toBe(false);
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: { hitPointDamage: 15 }, targetUnitIds: [] },
+          { eventType: "TurnStarted", payload: { hitPointDamage: 15 }, targetUnitIds: [] },
           context,
         ),
       ).toBe(false);
@@ -1648,7 +1723,11 @@ describe("evaluateTriggerCondition", () => {
       expect(() =>
         evaluateTriggerCondition(
           condition,
-          { payload: { hitPointDamage: 15 }, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: { hitPointDamage: 15 },
+            targetUnitIds: [owner.battleUnitId],
+          },
           { owner, skillDefinitionId: SKILL_ID },
         ),
       ).toThrow(DomainValidationError);
@@ -1669,7 +1748,11 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { payload: { hitPointDamage: 15 }, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: { hitPointDamage: 15 },
+            targetUnitIds: [owner.battleUnitId],
+          },
           context,
         ),
       ).toBe(true);
@@ -1686,7 +1769,7 @@ describe("evaluateTriggerCondition: ATTRIBUTE_ADVANTAGE (R-ATR-05)", () => {
     const units = [owner, target];
     return evaluateTriggerCondition(
       { kind: "ATTRIBUTE_ADVANTAGE", target: { kind: "TRIGGER_SOURCE" } },
-      { payload: {}, sourceUnitId: target.battleUnitId },
+      { eventType: "TurnStarted", payload: {}, sourceUnitId: target.battleUnitId },
       {
         owner,
         skillDefinitionId: SKILL_ID,
@@ -1711,7 +1794,7 @@ describe("evaluateTriggerCondition: ATTRIBUTE_ADVANTAGE (R-ATR-05)", () => {
     expect(
       evaluateTriggerCondition(
         { kind: "ATTRIBUTE_ADVANTAGE", target: { kind: "TRIGGER_SOURCE" } },
-        { payload: {} },
+        { eventType: "TurnStarted", payload: {} },
         { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
       ),
     ).toBe(false);
@@ -1721,7 +1804,7 @@ describe("evaluateTriggerCondition: ATTRIBUTE_ADVANTAGE (R-ATR-05)", () => {
     expect(() =>
       evaluateTriggerCondition(
         { kind: "ATTRIBUTE_ADVANTAGE", target: { kind: "TRIGGER_SOURCE" } },
-        { payload: {} },
+        { eventType: "TurnStarted", payload: {} },
         { ownerSide: "ALLY", getUnit: () => undefined },
       ),
     ).toThrow(DomainValidationError);
@@ -1747,7 +1830,7 @@ describe("evaluateTriggerCondition: SELECTED_TARGET_STATE (R-PS-09)", () => {
   const evaluate = (units: readonly BattleUnit[]) =>
     evaluateTriggerCondition(
       farthestIsCute,
-      { payload: {} },
+      { eventType: "TurnStarted", payload: {} },
       { owner, skillDefinitionId: SKILL_ID, units: [owner, ...units] },
     );
 
@@ -1773,12 +1856,16 @@ describe("evaluateTriggerCondition: SELECTED_TARGET_STATE (R-PS-09)", () => {
 
   it("UT-R-PS-09-004: throws without an owner or without the unit list", () => {
     expect(() =>
-      evaluateTriggerCondition(farthestIsCute, { payload: {} }, { ownerSide: "ALLY", units: [] }),
+      evaluateTriggerCondition(
+        farthestIsCute,
+        { eventType: "TurnStarted", payload: {} },
+        { ownerSide: "ALLY", units: [] },
+      ),
     ).toThrow(DomainValidationError);
     expect(() =>
       evaluateTriggerCondition(
         farthestIsCute,
-        { payload: {} },
+        { eventType: "TurnStarted", payload: {} },
         { owner, skillDefinitionId: SKILL_ID },
       ),
     ).toThrow(DomainValidationError);
@@ -1795,7 +1882,7 @@ describe("evaluateTriggerCondition: TRIGGER_SKILL_USE_TARGET (R-PS-04)", () => {
   const evaluate = (processed: readonly BattleUnitId[] | undefined) =>
     evaluateTriggerCondition(
       receivedBySelf,
-      { payload: {}, sourceUnitId: other.battleUnitId },
+      { eventType: "TurnStarted", payload: {}, sourceUnitId: other.battleUnitId },
       {
         owner,
         skillDefinitionId: SKILL_ID,
@@ -1819,7 +1906,7 @@ describe("evaluateTriggerCondition: TRIGGER_SKILL_USE_TARGET (R-PS-04)", () => {
     expect(() =>
       evaluateTriggerCondition(
         receivedBySelf,
-        { payload: {} },
+        { eventType: "TurnStarted", payload: {} },
         { owner, skillDefinitionId: SKILL_ID },
       ),
     ).toThrow(DomainValidationError);

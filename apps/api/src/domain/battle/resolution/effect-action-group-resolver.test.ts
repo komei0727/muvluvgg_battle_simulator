@@ -1577,6 +1577,54 @@ describe("applyEffectActionGroups", () => {
       expectCompleted(result, 1);
     });
 
+    it("UT-R-SKL-07-120: 契機の情報が無く判定できないBRANCHは、否定で包んでも両方の枝を飛ばし、後続のstepへ進む", () => {
+      const actor = unit("ACTOR", "ALLY");
+      const [thenHit, elseHit, nextHit] = ["ACT_THEN", "ACT_ELSE", "ACT_NEXT"].map((id) =>
+        damageAction(id),
+      ) as [EffectActionDefinition, EffectActionDefinition, EffectActionDefinition];
+      const effectActions = new Map(
+        [thenHit, elseHit, nextHit].map((action) => [action.effectActionDefinitionId, action]),
+      );
+      const { recorder, rootEventId } = seedRecorder();
+      const context = {
+        ...contextFor(actor, effectActions, recorder, rootEventId),
+        triggerEventPayload: { eventType: "EffectApplied", payload: {} },
+      };
+      const statusIsStun = {
+        kind: "EVENT_PAYLOAD",
+        field: "statusKind",
+        op: "EQ",
+        value: "STUN",
+      } as const;
+      const branch: EffectStepDefinition = {
+        kind: "BRANCH",
+        condition: { kind: "NOT", condition: statusIsStun },
+        thenSteps: [actionOn({ kind: "SELF" }, thenHit.effectActionDefinitionId)],
+        elseSteps: [actionOn({ kind: "SELF" }, elseHit.effectActionDefinitionId)],
+      };
+      const plan: EffectSequencePlan = {
+        stealthConsumptions: [],
+        steps: [
+          deferredStep(0, branch),
+          deferredStep(1, actionOn({ kind: "SELF" }, nextHit.effectActionDefinitionId)),
+        ],
+        targetUnitIds: [actor.battleUnitId],
+        resolvedBindings: new Map(),
+      };
+
+      applyEffectActionGroups(plan, [actor], context);
+
+      expect(
+        recorder
+          .getEvents()
+          .flatMap((event) =>
+            event.eventType === "EffectActionStarting"
+              ? [event.payload.effectActionDefinitionId]
+              : [],
+          ),
+      ).toEqual([nextHit.effectActionDefinitionId]);
+    });
+
     it("UT-R-SKL-07-103: nested BRANCH inside thenSteps resolves correctly", () => {
       const actor = unit("ACTOR", "ALLY");
       const innerHit = damageAction("ACT_INNER");

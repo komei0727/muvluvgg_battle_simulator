@@ -35,6 +35,13 @@ import { frontDirectionStep } from "../targeting/position-policy.js";
 import { matchesRelativeSideOf, resolveTargets } from "../targeting/target-selection-policy.js";
 import { hasAttributeAdvantage } from "../model/attribute-advantage.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
+import {
+  evaluateConditionLogic,
+  truthOf,
+  type LeafConditionDefinition,
+} from "../skill/condition-logic.js";
+import { evaluateEventPayloadCondition } from "../skill/event-payload-condition.js";
+import type { TriggerEventPayload } from "../targeting/target-selection-policy.js";
 
 /**
  * `PassiveTriggerMatcher`が参照する、任意イベントのpayloadだけを持つ最小形。
@@ -43,8 +50,7 @@ import { compareWithOperator } from "../skill/comparison-operator.js";
  * `sourceUnitId`/`targetUnitIds`は`POSITION_RELATION`（Issue #144）が
  * `TRIGGER_SOURCE`/`TRIGGER_TARGET`を解決するために参照する。
  */
-export interface TriggerConditionPayloadSource {
-  readonly payload: Readonly<Record<string, unknown>>;
+export interface TriggerConditionPayloadSource extends TriggerEventPayload {
   readonly sourceUnitId?: BattleUnitId;
   readonly targetUnitIds?: readonly BattleUnitId[];
   /** `TriggerCandidateEvent.eventTimeUnits`と同じ。最大HP比の条件の分母に使う。 */
@@ -333,33 +339,21 @@ export function evaluateTriggerCondition(
   event: TriggerConditionPayloadSource,
   context?: RuntimeCounterLookupContext,
 ): boolean {
+  return (
+    evaluateConditionLogic(condition, (leaf) =>
+      leaf.kind === "EVENT_PAYLOAD"
+        ? evaluateEventPayloadCondition(leaf, event)
+        : truthOf(evaluateTriggerLeafCondition(leaf, event, context)),
+    ) === "TRUE"
+  );
+}
+
+function evaluateTriggerLeafCondition(
+  condition: Exclude<LeafConditionDefinition, { kind: "EVENT_PAYLOAD" }>,
+  event: TriggerConditionPayloadSource,
+  context?: RuntimeCounterLookupContext,
+): boolean {
   switch (condition.kind) {
-    case "TRUE":
-      return true;
-    case "AND":
-      return condition.conditions.every((c) => evaluateTriggerCondition(c, event, context));
-    case "OR":
-      return condition.conditions.some((c) => evaluateTriggerCondition(c, event, context));
-    case "NOT":
-      return !evaluateTriggerCondition(condition.condition, event, context);
-    case "EVENT_PAYLOAD": {
-      const actual = event.payload[condition.field];
-      // R-ATM-03 #7（`14_Catalog定義スキーマ.md`「EVENT_PAYLOAD」の別名規約）:
-      // 攻撃前観測（`UnitBeingAttacked`）のpayloadはダメージ型の**集合**
-      // `damageTypes`であり単一値`damageType`を持たない。既存trigger定義
-      // （「ENタイプの敵から攻撃される直前」等）との互換のため`damageType`を
-      // その別名として扱い、集合のいずれかの要素で比較が成立すれば真とする。
-      // 別名は`damageType`に限る（他fieldへ複数形の推測を広げない）。
-      if (condition.field === "damageType" && actual === undefined) {
-        const damageTypes = event.payload["damageTypes"];
-        if (Array.isArray(damageTypes)) {
-          return damageTypes.some((damageType) =>
-            compareWithOperator(damageType, condition.op, condition.value),
-          );
-        }
-      }
-      return compareWithOperator(actual, condition.op, condition.value);
-    }
     case "DAMAGE_MAX_HP_RATIO": {
       // R-PS-01: 被弾量fieldを`TRIGGER_TARGET`（被弾ユニット）の最大HPで割った比率を
       // 比較する。fieldが数値でない（存在しないpayloadを指した）場合と対象を解決

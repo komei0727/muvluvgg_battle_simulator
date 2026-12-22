@@ -101,7 +101,7 @@ describe("pre-attack observation (R-ATM-03)", () => {
     expect(
       evaluateTriggerCondition(
         { kind: "EVENT_PAYLOAD", field: "damageType", op: "EQ", value: "EN" },
-        { payload: { damageTypes: observations[0]!.damageTypes } },
+        { eventType: "UnitBeingAttacked", payload: { damageTypes: observations[0]!.damageTypes } },
       ),
     ).toBe(true);
   });

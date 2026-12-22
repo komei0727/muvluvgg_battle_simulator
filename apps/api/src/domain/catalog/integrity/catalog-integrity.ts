@@ -1,3 +1,4 @@
+import { sequenceContainsAttack } from "../definitions/attack-sequence.js";
 import type {
   EffectActionDefinitionId,
   MemoryDefinitionId,
@@ -20,8 +21,19 @@ import {
   validateLinkedEffectGroupScopes,
   validateMarkerStackPolicies,
 } from "./effect-action-integrity.js";
+import {
+  buildCatalogReferenceIndex,
+  type CatalogReferenceIndex,
+} from "./catalog-reference-index.js";
 import { validateMemory } from "./memory-integrity.js";
+import { validateIdentifierReferences } from "./identifier-reference-integrity.js";
 import { validateSkill } from "./skill-integrity.js";
+import {
+  analyzeMemory,
+  analyzePassiveSkill,
+  type TriggerAnalysis,
+} from "./trigger-context-integrity.js";
+import { validateCounterUpdate, validateTrigger } from "./trigger-integrity.js";
 import { validateUnit } from "./unit-integrity.js";
 
 /**
@@ -65,6 +77,10 @@ export interface CatalogIndex {
   readonly skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly memories: ReadonlyMap<MemoryDefinitionId, MemoryDefinition>;
+  /** PSごとの契機の解析結果。読込時に1回だけ求め、戦闘側は読み取るだけにする。 */
+  readonly passiveTriggers: ReadonlyMap<SkillDefinitionId, TriggerAnalysis>;
+  /** メモリーの`triggeredEffects`と同じ順の解析結果。 */
+  readonly memoryTriggers: ReadonlyMap<MemoryDefinitionId, readonly TriggerAnalysis[]>;
 }
 
 function indexById<Id extends string, Def>(
@@ -125,6 +141,11 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     validateMemory(memory, effectActions, violations);
   }
 
+  const { passiveTriggers, memoryTriggers } = validateTriggerContracts(
+    buildCatalogReferenceIndex({ units, skills, effectActions, memories }),
+    violations,
+  );
+
   if (violations.length > 0) {
     throw new CatalogIntegrityError(violations);
   }
@@ -134,5 +155,68 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     skills: toReadonlyMap(skills),
     effectActions: toReadonlyMap(effectActions),
     memories: toReadonlyMap(memories),
+    passiveTriggers: toReadonlyMap(passiveTriggers),
+    memoryTriggers: toReadonlyMap(memoryTriggers),
   };
+}
+
+/** 全契機の宣言と、契機の情報・IDへの参照を検査する。索引が全定義を必要とするため最後に行う。 */
+function validateTriggerContracts(
+  index: CatalogReferenceIndex,
+  violations: CatalogIntegrityViolation[],
+): {
+  readonly passiveTriggers: Map<SkillDefinitionId, TriggerAnalysis>;
+  readonly memoryTriggers: Map<MemoryDefinitionId, readonly TriggerAnalysis[]>;
+} {
+  const passiveTriggers = new Map<SkillDefinitionId, TriggerAnalysis>();
+  const memoryTriggers = new Map<MemoryDefinitionId, readonly TriggerAnalysis[]>();
+  for (const counterUpdate of index.counterUpdates) {
+    validateCounterUpdate(counterUpdate, index, violations);
+  }
+  for (const effectAction of index.effectActions.values()) {
+    validateIdentifierReferences(
+      effectAction,
+      {
+        targetId: effectAction.effectActionDefinitionId,
+        isSkill: false,
+        ...(effectAction.kind === "APPLY_MARKER" ? { grantingPath: "payload" } : {}),
+      },
+      index,
+      violations,
+    );
+  }
+  for (const skill of index.skills.values()) {
+    const targetId = skill.skillDefinitionId;
+    validateIdentifierReferences(skill, { targetId, isSkill: true }, index, violations);
+    skill.triggers.forEach((trigger, position) =>
+      validateTrigger(
+        trigger,
+        { targetId, path: `triggers[${position}]`, owner: "UNIT" },
+        index,
+        violations,
+      ),
+    );
+    // 攻撃を含むかの判定を読込時に確定させ、戦闘中は同じ結果を読むだけにする。
+    sequenceContainsAttack(skill.resolution.steps, index.effectActions);
+    if (skill.resolution.kind === "CHARGE") {
+      sequenceContainsAttack(skill.resolution.chargeRelease.steps, index.effectActions);
+    }
+    if (skill.skillType === "PS") {
+      passiveTriggers.set(targetId, analyzePassiveSkill(skill, index, violations));
+    }
+  }
+  for (const memory of index.memories.values()) {
+    const targetId = memory.memoryDefinitionId;
+    validateIdentifierReferences(memory, { targetId, isSkill: false }, index, violations);
+    memory.triggeredEffects.forEach(({ trigger }, position) =>
+      validateTrigger(
+        trigger,
+        { targetId, path: `triggeredEffects[${position}].trigger`, owner: "MEMORY" },
+        index,
+        violations,
+      ),
+    );
+    memoryTriggers.set(targetId, analyzeMemory(memory, index, violations));
+  }
+  return { passiveTriggers, memoryTriggers };
 }

@@ -1,28 +1,16 @@
+import {
+  allowsSelfWithoutUnit,
+  type TriggerOwnerKind,
+} from "../../catalog/definitions/catalog-event-types.js";
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import { resolveEventSource, type EventSource } from "./event-source.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 
 export type EventSelector = TriggerDefinition["sourceSelector"];
-
-/**
- * 本番の`event-recorder.ts`は`sourceUnitId`を設定する一方、`sourceSide`は
- * どの呼び出し元も設定していない（Memory由来などIDを持たない発生源の余地として
- * envelopeにフィールドだけが残っている）。そのため`ALLY`/`ENEMY`の陣営判定は
- * `event.sourceSide`だけに頼らず、まず`sourceUnitId`を`unitsById`で引いた実際の
- * `side`を優先し、それが無い場合だけ`event.sourceSide`にフォールバックする。
- */
-function resolveSourceSide(
-  event: TriggerCandidateEvent,
-  unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
-): Side | undefined {
-  if (event.sourceUnitId !== undefined) {
-    return unitsById.get(event.sourceUnitId)?.side ?? event.sourceSide;
-  }
-  return event.sourceSide;
-}
 
 function rejectEffectOwner(
   selector: EventSelector,
@@ -54,41 +42,24 @@ function rejectOtherAllyForMemory(
 }
 
 /**
- * Issue #144 follow-up: `TurnStarted`/`TurnCompleting`の
- * ように特定のBattleUnitに帰属しないグローバルな行動外イベントは、
- * `event-recorder.ts`の発行元が`sourceUnitId`/`sourceSide`のどちらも設定
- * しない（`resolveSourceSide`が常に`undefined`を返す）。`PassiveResolved`の
- * ように`sourceUnitId`は持つが`targetUnitIds`を持たないイベント（PS解決は
- * 対象を持つとは限らない）も同様に対象へ帰属しない。production Catalogは
- * 「自身がASを使う前」（`08_ドメインイベント.md`の例）と同じ著者慣習で、
- * こうした帰属先を持たないイベントに対しても「自身のターン開始・終了時」
- * 「味方のPS解決後、自身に」を`sourceSelector`/`targetSelector: SELF`
- * （`TurnStarted`/`TurnCompleting`合計39行、`PassiveResolved`1行）で表現
- * している。他方、`SkillUseStarting`/`DamageApplied`/`PassiveActivated`など
- * 実際にunit起因のイベントは、`sourceUnitId`（対象を持つ種別は
- * `targetUnitIds`も）を必ず設定して発行される（`action-skill-use-
- * resolver.ts`/`damage-application-service.ts`/`passive-activation-
- * service.ts`確認済み）。そのため「`sourceUnitId`も`sourceSide`も持たない」
- * 「`targetUnitIds`を持たない」ことを、それぞれ発生源・対象を特定unitへ
- * 帰属できないイベントの判定に使ってよい — この場合`SELF`は「(帰属先が
- * 存在しないため)所有者自身の視点で成立する」ものとして候補化する。
- * `ALLY`/`ENEMY`はこの場合も`resolveSourceSide`が`undefined`を返すため、
- * これまで通り不成立のままにする（帰属先を持たないイベントに陣営の概念は
- * ない）。
+ * 対象の概念が無いイベントで、`targetSelector: SELF`を成立させるか。「自身のターン開始時」
+ * 「味方のPS解決後、自身に」のように書かれる契機だけを、イベント定義表が契機の種類別に許す。
+ * 選出の結果0体だったイベント（空配列）は対象が確定しているため、`SELF`も成立しない。
  */
-function isSourceUnattributed(event: TriggerCandidateEvent): boolean {
-  return event.sourceUnitId === undefined && event.sourceSide === undefined;
+function isSelfWithoutTarget(event: TriggerCandidateEvent, owner: TriggerOwnerKind): boolean {
+  return (
+    event.targetUnitIds === undefined && allowsSelfWithoutUnit(event.eventType, "TARGET", owner)
+  );
 }
 
-/** 上記`isSourceUnattributed`と対になる、`targetUnitIds`側の判定。 */
-function isTargetUnattributed(event: TriggerCandidateEvent): boolean {
-  return event.targetUnitIds === undefined || event.targetUnitIds.length === 0;
+function sourceSideOf(source: EventSource): Side | undefined {
+  return source.kind === "SYSTEM" ? undefined : source.side;
 }
 
 /**
  * R-PS-01「発生源...をConditionDefinitionで評価する」のうち`sourceSelector`部分。
- * `ALLY`/`ENEMY`はPS所有者自身を含む・含まないの区別を持たず、`resolveSourceSide`
- * が導出した発生源の陣営と所有者の`side`を比較する（自分自身か否かは`SELF`が担う）。
+ * `ALLY`/`ENEMY`はPS所有者自身を含む・含まないの区別を持たず、`resolveEventSource`
+ * が確定した発生源の陣営と所有者の`side`を比較する（自分自身か否かは`SELF`が担う）。
  *
  * `OTHER_ALLY`は`ALLY`から所有者自身を除く。「他の味方が〜した際に発動」を`ALLY`で
  * 表すと、所有者自身の行動が自分のPSを呼んでしまい、原文が明示的に除いている
@@ -105,24 +76,25 @@ export function evaluateSourceSelector(
   unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
 ): boolean {
   rejectEffectOwner(selector, "trigger.sourceSelector");
+  if (selector === "ANY") {
+    return true;
+  }
+  const source = resolveEventSource(event, unitsById);
   switch (selector) {
-    case "ANY":
-      return true;
     case "SELF":
-      return event.sourceUnitId === owner.battleUnitId || isSourceUnattributed(event);
+      return source.kind === "SYSTEM"
+        ? allowsSelfWithoutUnit(event.eventType, "SOURCE", "UNIT")
+        : source.kind === "UNIT" && source.unitId === owner.battleUnitId;
     case "ALLY":
-      return resolveSourceSide(event, unitsById) === owner.side;
-    case "OTHER_ALLY": {
-      const source =
-        event.sourceUnitId === undefined ? undefined : unitsById.get(event.sourceUnitId);
+      return sourceSideOf(source) === owner.side;
+    case "OTHER_ALLY":
       return (
-        source !== undefined &&
-        source.side === owner.side &&
-        source.battleUnitId !== owner.battleUnitId
+        source.kind === "UNIT" &&
+        source.unitId !== owner.battleUnitId &&
+        unitsById.get(source.unitId)?.side === owner.side
       );
-    }
     case "ENEMY": {
-      const side = resolveSourceSide(event, unitsById);
+      const side = sourceSideOf(source);
       return side !== undefined && side !== owner.side;
     }
   }
@@ -135,8 +107,8 @@ export function evaluateSourceSelector(
  * になる。
  *
  * - `SELF`: 「自身」に相当するBattleUnitが存在しないため、`BattleStarted`/
- *   `TurnStarted`のように発生源を特定ユニットへ帰属できないグローバルイベント
- *   （`isSourceUnattributed`、PS側と同じ判定）のときだけ成立させる。production
+ *   `TurnStarted`のようにシステム発生で、イベント定義表がメモリーの`SELF`を許す
+ *   イベントのときだけ成立させる。production
  *   Catalogの戦闘開始時Memoryはこの著者慣習（`sourceSelector: SELF`）で書かれて
  *   いる。特定ユニット起因のイベントに対しては「自身」が存在しないため不成立。
  * - `ALLY`/`ENEMY`: 発生源の陣営を`memorySide`と比較する（PS側の`owner.side`が
@@ -150,15 +122,17 @@ export function evaluateMemorySourceSelector(
 ): boolean {
   rejectEffectOwner(selector, "trigger.sourceSelector");
   rejectOtherAllyForMemory(selector, "trigger.sourceSelector");
+  if (selector === "ANY") {
+    return true;
+  }
+  const source = resolveEventSource(event, unitsById);
   switch (selector) {
-    case "ANY":
-      return true;
     case "SELF":
-      return isSourceUnattributed(event);
+      return source.kind === "SYSTEM" && allowsSelfWithoutUnit(event.eventType, "SOURCE", "MEMORY");
     case "ALLY":
-      return resolveSourceSide(event, unitsById) === memorySide;
+      return sourceSideOf(source) === memorySide;
     case "ENEMY": {
-      const side = resolveSourceSide(event, unitsById);
+      const side = sourceSideOf(source);
       return side !== undefined && side !== memorySide;
     }
   }
@@ -177,7 +151,7 @@ export function evaluateMemoryTargetSelector(
     return true;
   }
   if (selector === "SELF") {
-    return isTargetUnattributed(event);
+    return isSelfWithoutTarget(event, "MEMORY");
   }
   const targetUnitIds = event.targetUnitIds;
   if (targetUnitIds === undefined || targetUnitIds.length === 0) {
@@ -207,7 +181,7 @@ export function evaluateTargetSelector(
   if (selector === "ANY") {
     return true;
   }
-  if (selector === "SELF" && isTargetUnattributed(event)) {
+  if (selector === "SELF" && isSelfWithoutTarget(event, "UNIT")) {
     return true;
   }
   const targetUnitIds = event.targetUnitIds;

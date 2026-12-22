@@ -40,6 +40,12 @@ function unit(id: string, side: Side): BattleUnit {
   return createBattleUnit(member, side, LIMITS);
 }
 
+const SYSTEM_EVENT: TriggerCandidateEvent = {
+  eventType: "TurnStarted",
+  category: "FACT",
+  payload: {},
+};
+
 describe("evaluateSourceSelector", () => {
   const owner = unit("OWNER", "ALLY");
   const allyOther = unit("ALLY_OTHER", "ALLY");
@@ -104,7 +110,7 @@ describe("evaluateSourceSelector", () => {
     expect(
       evaluateSourceSelector("ENEMY", owner, eventFromUnit(allyOther.battleUnitId), unitsById),
     ).toBe(false);
-    expect(evaluateSourceSelector("ENEMY", owner, eventFromUnit(undefined), unitsById)).toBe(false);
+    expect(evaluateSourceSelector("ENEMY", owner, SYSTEM_EVENT, unitsById)).toBe(false);
   });
 
   it("UT-R-PS-01-114: EFFECT_OWNER throws (M7 scope, requires AppliedEffect ownership)", () => {
@@ -146,9 +152,7 @@ describe("evaluateSourceSelector", () => {
   });
 
   it("UT-R-PS-01-135: OTHER_ALLY does not match a globally-scoped event with neither sourceUnitId nor sourceSide (no source to call an ally)", () => {
-    expect(evaluateSourceSelector("OTHER_ALLY", owner, eventFromUnit(undefined), unitsById)).toBe(
-      false,
-    );
+    expect(evaluateSourceSelector("OTHER_ALLY", owner, SYSTEM_EVENT, unitsById)).toBe(false);
   });
 
   it("UT-R-PS-01-137: OTHER_ALLY requires a resolvable source BattleUnit — an event carrying only sourceSide (Memory-origin) never matches it, while ALLY still does", () => {
@@ -225,16 +229,17 @@ describe("evaluateTargetSelector", () => {
     ).toBe(false);
   });
 
-  it("UT-R-PS-01-035 (Issue #144 follow-up): SELF matches every owner for an event with no targetUnitIds at all (e.g. TurnCompleting/PassiveResolved), and ALLY/ENEMY still never match it", () => {
+  it("UT-R-PS-01-035: SELF matches every owner only for the targetless events that allow it, and ALLY/ENEMY never match a targetless event", () => {
+    const passiveResolved = { ...eventWithTargets(undefined), eventType: "PassiveResolved" };
+    expect(evaluateTargetSelector("SELF", owner, passiveResolved, unitsById)).toBe(true);
+    expect(evaluateTargetSelector("SELF", ally, passiveResolved, unitsById)).toBe(true);
+    expect(evaluateTargetSelector("ALLY", owner, passiveResolved, unitsById)).toBe(false);
+    expect(evaluateTargetSelector("ENEMY", owner, passiveResolved, unitsById)).toBe(false);
+    // 選出の結果0体だったイベントと、対象を持つはずのイベントの記録漏れは「自身」にしない。
+    expect(
+      evaluateTargetSelector("SELF", owner, { ...passiveResolved, targetUnitIds: [] }, unitsById),
+    ).toBe(false);
     expect(evaluateTargetSelector("SELF", owner, eventWithTargets(undefined), unitsById)).toBe(
-      true,
-    );
-    expect(evaluateTargetSelector("SELF", owner, eventWithTargets([]), unitsById)).toBe(true);
-    expect(evaluateTargetSelector("SELF", ally, eventWithTargets(undefined), unitsById)).toBe(true);
-    expect(evaluateTargetSelector("ALLY", owner, eventWithTargets(undefined), unitsById)).toBe(
-      false,
-    );
-    expect(evaluateTargetSelector("ENEMY", owner, eventWithTargets(undefined), unitsById)).toBe(
       false,
     );
   });

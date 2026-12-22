@@ -16,6 +16,14 @@ import {
 } from "../../catalog/definitions/references.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { compareWithOperator } from "./comparison-operator.js";
+import {
+  evaluateConditionLogic,
+  truthOf,
+  type ConditionTruth,
+  type LeafConditionDefinition,
+} from "./condition-logic.js";
+import { evaluateEventPayloadCondition } from "./event-payload-condition.js";
+import type { TriggerEventPayload } from "../targeting/target-selection-policy.js";
 import type { LastEffectActionResult } from "./last-effect-action-result.js";
 import {
   heldAttributes,
@@ -250,51 +258,53 @@ export type TriggerSkillUseDamage = Readonly<Record<TriggerSkillUseDamageField, 
 const SELF_REFERENCE: TargetReference = { kind: "SELF" };
 
 export function evaluateEffectStepCondition(
+  ...args: Parameters<typeof evaluateEffectStepConditionTruth>
+): boolean {
+  return evaluateEffectStepConditionTruth(...args) === "TRUE";
+}
+
+/** 判定不可（`UNKNOWN`）を不成立と区別する`BRANCH`のための評価。それ以外は上の真偽版を使う。 */
+export function evaluateEffectStepConditionTruth(
   condition: ConditionDefinition,
   lastResult?: LastEffectActionResult,
   targetContext?: EffectStepTargetContext,
   resolveTargetSet?: TargetSetResolver,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
-  triggerEventPayload?: Readonly<Record<string, unknown>>,
+  triggerEvent?: TriggerEventPayload,
   triggerSkillUseDamage?: TriggerSkillUseDamage,
+): ConditionTruth {
+  return evaluateConditionLogic(condition, (leaf) => {
+    if (leaf.kind !== "EVENT_PAYLOAD") {
+      return truthOf(
+        evaluateEffectStepLeafCondition(
+          leaf,
+          lastResult,
+          targetContext,
+          resolveTargetSet,
+          unitDefinitions,
+          triggerSkillUseDamage,
+        ),
+      );
+    }
+    if (triggerEvent === undefined) {
+      throw new DomainValidationError(
+        "step.condition",
+        'kind "EVENT_PAYLOAD" requires the triggering event\'s payload (CAP_TRIGGER_PAYLOAD_IN_RESOLUTION, Issue #247): only available when this resolution was reached via a PS activation whose trigger event payload the caller threads through (Catalog-authoring error otherwise, e.g. an AS/EX active skill with no triggering event)',
+      );
+    }
+    return evaluateEventPayloadCondition(leaf, triggerEvent);
+  });
+}
+
+function evaluateEffectStepLeafCondition(
+  condition: Exclude<LeafConditionDefinition, { kind: "EVENT_PAYLOAD" }>,
+  lastResult: LastEffectActionResult | undefined,
+  targetContext: EffectStepTargetContext | undefined,
+  resolveTargetSet: TargetSetResolver | undefined,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> | undefined,
+  triggerSkillUseDamage: TriggerSkillUseDamage | undefined,
 ): boolean {
   switch (condition.kind) {
-    case "TRUE":
-      return true;
-    case "AND":
-      return condition.conditions.every((c) =>
-        evaluateEffectStepCondition(
-          c,
-          lastResult,
-          targetContext,
-          resolveTargetSet,
-          unitDefinitions,
-          triggerEventPayload,
-          triggerSkillUseDamage,
-        ),
-      );
-    case "OR":
-      return condition.conditions.some((c) =>
-        evaluateEffectStepCondition(
-          c,
-          lastResult,
-          targetContext,
-          resolveTargetSet,
-          unitDefinitions,
-          triggerEventPayload,
-          triggerSkillUseDamage,
-        ),
-      );
-    case "NOT":
-      return !evaluateEffectStepCondition(
-        condition.condition,
-        lastResult,
-        targetContext,
-        resolveTargetSet,
-        unitDefinitions,
-        triggerEventPayload,
-        triggerSkillUseDamage,
-      );
     case "TRIGGER_SKILL_USE_DAMAGE": {
       if (triggerSkillUseDamage === undefined) {
         throw new DomainValidationError(
@@ -498,19 +508,6 @@ export function evaluateEffectStepCondition(
         condition.countOf === "DEFEATED" ? isDefeatedOrBreakPending(unit) : !isDefeated(unit),
       ).length;
       return compareWithOperator(matchingCount, condition.op, condition.value);
-    }
-    case "EVENT_PAYLOAD": {
-      if (triggerEventPayload === undefined) {
-        throw new DomainValidationError(
-          "step.condition",
-          'kind "EVENT_PAYLOAD" requires the triggering event\'s payload (CAP_TRIGGER_PAYLOAD_IN_RESOLUTION, Issue #247): only available when this resolution was reached via a PS activation whose trigger event payload the caller threads through (Catalog-authoring error otherwise, e.g. an AS/EX active skill with no triggering event)',
-        );
-      }
-      return compareWithOperator(
-        triggerEventPayload[condition.field],
-        condition.op,
-        condition.value,
-      );
     }
     default: {
       // 未処理のkindが`EFFECT_STEP_UNEVALUABLE_CONDITION_KINDS`と一致することを型で保証する。

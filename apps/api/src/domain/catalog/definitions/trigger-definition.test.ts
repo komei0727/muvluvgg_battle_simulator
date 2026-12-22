@@ -87,4 +87,31 @@ describe("TriggerDefinition", () => {
       ),
     ).toThrow(DomainValidationError);
   });
+
+  it("UT-CAT-TRIG-007: 省略したcategoryをイベント定義から補い、宣言した値はそのまま保つ", () => {
+    const selectors = { sourceSelector: "ANY", targetSelector: "ANY" };
+    expect(
+      createTriggerDefinition({ eventType: "DamageApplied", ...selectors }, "trigger").category,
+    ).toBe("FACT");
+    expect(
+      createTriggerDefinition({ eventType: "UnitBeingAttacked", ...selectors }, "trigger").category,
+    ).toBe("TIMING");
+    expect(
+      createTriggerDefinition(
+        { eventType: "UnitBeingAttacked", category: "FACT", ...selectors },
+        "trigger",
+      ).category,
+    ).toBe("FACT");
+  });
+
+  it("UT-CAT-TRIG-008: 分類を定められないイベント名でcategoryを省略した定義を拒否する", () => {
+    for (const eventType of ["NotARealEvent", "ActionPointConsumed", "EffectStepSkipped"]) {
+      expect(() =>
+        createTriggerDefinition(
+          { eventType, sourceSelector: "ANY", targetSelector: "ANY" },
+          "trigger",
+        ),
+      ).toThrow(/trigger\.eventType/);
+    }
+  });
 });

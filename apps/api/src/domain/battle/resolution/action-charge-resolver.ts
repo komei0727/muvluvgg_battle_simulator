@@ -21,7 +21,6 @@ import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import {
   collectPreAttackObservations,
-  containsAttack,
   resolveChargeReleaseOrder,
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
@@ -37,6 +36,7 @@ import type {
 } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
+import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -565,7 +565,7 @@ export function resolveChargeRelease(
     payload: {
       skillDefinitionId: skill.skillDefinitionId,
       skillType: skill.skillType,
-      isAttack: containsAttack(releaseSteps, definitions.effectActions),
+      isAttack: sequenceContainsAttack(releaseSteps, definitions.effectActions),
       actorUnitId,
       targetUnitIds,
       costResource: skill.cost.resource,
