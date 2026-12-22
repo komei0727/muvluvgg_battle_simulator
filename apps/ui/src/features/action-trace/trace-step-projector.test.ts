@@ -845,6 +845,28 @@ describe("projectTraceSteps keeps the application of a hit together (UI-UT-ATR-0
   });
 });
 
+describe("projectTraceSteps degrades a log with not-yet-known miss events (UI-UT-ATR-077)", () => {
+  it("UI-UT-ATR-077: 知らない攻撃・MISSのイベントは直前のステップに付属し、表示は汎用になるだけでログ全体を組み立てる", () => {
+    const steps = stepsOf(
+      actionWith([
+        hit(4, ENEMY, 1),
+        applied(5, ENEMY, 1),
+        plain(6, "UNIT_ATTACKED"),
+        plain(7, "EFFECT_MISSED"),
+        hit(8, ENEMY, 2),
+        applied(9, ENEMY, 2),
+      ]),
+    );
+    // MISSは自分のステップに分かれず、直前のヒットに付属する。後続のヒットの分割は保たれる。
+    expect(shapeOf(steps).slice(3)).toEqual([
+      ["HIT", [4, 5, 6, 7]],
+      ["HIT", [8, 9]],
+    ]);
+    const missed = formatEvent(plain(7, "EFFECT_MISSED"), ROSTER);
+    expect(missed.title).toBe("EFFECT_MISSED");
+  });
+});
+
 describe("projectTraceSteps separates follow-up buffs from the hit (UI-UT-ATR-024)", () => {
   const boundary = (from: number): readonly BattleLogEventResponse[] => [
     plain(from, "EFFECT_ACTION_COMPLETED"),
