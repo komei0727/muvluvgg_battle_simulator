@@ -886,12 +886,14 @@ describe("evaluateEffectStepCondition", () => {
       };
       expect(
         evaluateEffectStepCondition(condition, undefined, undefined, undefined, undefined, {
-          calculatedDamage: 10,
+          eventType: "DamageApplied",
+          payload: { calculatedDamage: 10 },
         }),
       ).toBe(true);
       expect(
         evaluateEffectStepCondition(condition, undefined, undefined, undefined, undefined, {
-          calculatedDamage: 11,
+          eventType: "DamageApplied",
+          payload: { calculatedDamage: 11 },
         }),
       ).toBe(false);
     });
@@ -919,7 +921,8 @@ describe("evaluateEffectStepCondition", () => {
       };
       expect(
         evaluateEffectStepCondition(condition, undefined, undefined, undefined, undefined, {
-          calculatedDamage: 5,
+          eventType: "DamageApplied",
+          payload: { calculatedDamage: 5 },
         }),
       ).toBe(true);
     });
@@ -948,7 +951,7 @@ describe("evaluateEffectStepCondition", () => {
           ctxFor(enemyAlive),
           undefined,
           undefined,
-          { calculatedDamage: 5 },
+          { eventType: "DamageApplied", payload: { calculatedDamage: 5 } },
         ),
       ).toBe(true);
       // Same alive target, but the triggering event's damage exceeds the threshold.
@@ -959,13 +962,14 @@ describe("evaluateEffectStepCondition", () => {
           ctxFor(enemyAlive),
           undefined,
           undefined,
-          { calculatedDamage: 11 },
+          { eventType: "DamageApplied", payload: { calculatedDamage: 11 } },
         ),
       ).toBe(false);
       // Damage within threshold, but this particular target is already dead.
       expect(
         evaluateEffectStepCondition(condition, undefined, ctxFor(enemyDead), undefined, undefined, {
-          calculatedDamage: 5,
+          eventType: "DamageApplied",
+          payload: { calculatedDamage: 5 },
         }),
       ).toBe(false);
     });

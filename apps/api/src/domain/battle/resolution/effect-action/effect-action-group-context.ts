@@ -15,6 +15,7 @@ import type {
   SkillDefinitionId,
   TargetBindingId,
 } from "../../../catalog/definitions/catalog-ids.js";
+import type { TriggerEventPayload } from "../../targeting/target-selection-policy.js";
 import type { SkillType } from "../../../catalog/definitions/catalog-enums.js";
 import type { DamageResultRegistry } from "../../skill/formula-evaluator.js";
 import type {
@@ -173,7 +174,7 @@ export interface EffectActionGroupContext {
    * `triggerSourceUnitId`/`triggerTargetUnitIds`と同じ理由でAS/EX使用や
    * 行動外トップレベルイベントからの解決では`undefined`のまま素通しする。
    */
-  readonly triggerEventPayload?: Readonly<Record<string, unknown>>;
+  readonly triggerEventPayload?: TriggerEventPayload;
   /**
    * R-SKL-06 #4a: このPSを発動させたスキル使用（契機イベントの`skillUseId`）が
    * 1ヒット以上命中させた元の対象（肩代わり・引き寄せの向け直し前）。`hitCondition.scope:

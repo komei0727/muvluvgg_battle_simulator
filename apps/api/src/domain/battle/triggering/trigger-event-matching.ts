@@ -1,3 +1,4 @@
+import { substituteTriggerEventType } from "../../catalog/definitions/catalog-event-types.js";
 import type { Side } from "../../shared/side.js";
 
 /**
@@ -5,6 +6,8 @@ import type { Side } from "../../shared/side.js";
  * `eventType: "UnitDefeated"` を宣言した既存の `TriggerDefinition`（「敵撃破時」契機の
  * PS・メモリー効果・RuntimeCounter更新）は、**Catalog定義を変更することなく**
  * `UnitBroken` にも照合する。
+ *
+ * 読み替えの組はイベント定義表（`catalog-event-types.ts`）が持つ。
  *
  * 対応は一方向である。`UnitBroken` を明示的に宣言したtriggerは `UnitDefeated` では
  * 発動しない — 「撃破として扱う」のはブレイク側であり、通常戦闘の撃破が演習固有の
@@ -18,10 +21,10 @@ export function matchesTriggerEventType(
   declaredEventType: string,
   actualEventType: string,
 ): boolean {
-  if (declaredEventType === actualEventType) {
-    return true;
-  }
-  return declaredEventType === "UnitDefeated" && actualEventType === "UnitBroken";
+  return (
+    declaredEventType === actualEventType ||
+    declaredEventType === substituteTriggerEventType(actualEventType, "UNIT")
+  );
 }
 
 /**
@@ -39,8 +42,11 @@ export function matchesMemoryTriggerEventType(
   event: { readonly eventType: string; readonly payload: Readonly<Record<string, unknown>> },
   memorySide: Side,
 ): boolean {
-  if (declaredEventType === "BattleStarted" && event.eventType === "FormationDeployed") {
-    return event.payload["side"] === memorySide;
+  if (declaredEventType === event.eventType) {
+    return true;
   }
-  return matchesTriggerEventType(declaredEventType, event.eventType);
+  return (
+    declaredEventType === substituteTriggerEventType(event.eventType, "MEMORY") &&
+    (event.eventType !== "FormationDeployed" || event.payload["side"] === memorySide)
+  );
 }

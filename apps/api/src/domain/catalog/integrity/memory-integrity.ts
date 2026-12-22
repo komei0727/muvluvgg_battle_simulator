@@ -33,7 +33,6 @@ import {
 } from "./effect-sequence-integrity.js";
 import { validateLastResultDataFlow } from "./last-result-data-flow.js";
 import { selectorTreeSome } from "./target-reference-cardinality.js";
-import { validateTrigger } from "./trigger-integrity.js";
 import { validateTriggerSkillUseBinding } from "./trigger-skill-use-binding-integrity.js";
 
 /**
@@ -313,7 +312,6 @@ export function validateMemory(
   violations: CatalogIntegrityViolation[],
 ): void {
   for (const triggeredEffect of memory.triggeredEffects) {
-    validateTrigger(triggeredEffect.trigger, memory.memoryDefinitionId, violations);
     validateLastResultDataFlow(
       triggeredEffect.effectSequence.steps,
       memory.memoryDefinitionId,

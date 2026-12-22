@@ -148,7 +148,7 @@ function memory(id: string): MemoryDefinition {
           eventType: "BattleStarted",
           category: "FACT",
           sourceSelector: "SELF",
-          targetSelector: "ALLY",
+          targetSelector: "ANY",
         },
         effectSequence: {
           targetBindings: [

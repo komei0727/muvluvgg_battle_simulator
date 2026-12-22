@@ -41,7 +41,6 @@ import {
   buildBindingSelectors,
   targetReferenceIsSingleUnit,
 } from "./target-reference-cardinality.js";
-import { validateTrigger } from "./trigger-integrity.js";
 import { validateTriggerSkillUseBinding } from "./trigger-skill-use-binding-integrity.js";
 
 /**
@@ -454,12 +453,6 @@ export function validateSkill(
       rule: "TRIGGER_SKILL_USE_HIT_REQUIRES_PS_TRIGGER",
       message: `a TRIGGER_SKILL_USE_HIT / TRIGGER_SKILL_USE_TARGET condition is only evaluable in a PS trigger condition or a PS activationCondition — "${skill.skillDefinitionId}" declares it elsewhere`,
     });
-  }
-  for (const trigger of skill.triggers) {
-    validateTrigger(trigger, skill.skillDefinitionId, violations);
-  }
-  for (const counterUpdate of skill.counterUpdates) {
-    validateTrigger(counterUpdate.trigger, skill.skillDefinitionId, violations);
   }
 }
 

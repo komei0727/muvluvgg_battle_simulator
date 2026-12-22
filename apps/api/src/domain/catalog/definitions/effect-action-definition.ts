@@ -41,39 +41,8 @@ import type {
  * R-INT-01 #1〜#5 and `DMG-007` (Issue #187, R-LNK-01〜03) added the
  * payload below.
  */
-export const EFFECT_ACTION_KINDS = [
-  "DAMAGE",
-  "HEAL",
-  "APPLY_CONTINUOUS_HEAL",
-  "APPLY_CONTINUOUS_DAMAGE",
-  "APPLY_STAT_MOD",
-  "APPLY_DAMAGE_MOD",
-  "APPLY_PIERCING_MOD",
-  "APPLY_HEALING_MOD",
-  "APPLY_HEALING_LINK",
-  "MODIFY_RESOURCE",
-  "MODIFY_RESOURCE_CAPACITY",
-  "APPLY_STATUS",
-  "APPLY_SHIELD",
-  "REMOVE_EFFECTS",
-  "EFFECT_IMMUNITY",
-  "APPLY_MARKER",
-  "REMOVE_MARKER",
-  "APPLY_DEATH_SURVIVAL",
-  "APPLY_TARGET_REDIRECT",
-  "APPLY_COVER",
-  "APPLY_REFLECT",
-  "APPLY_DAMAGE_LINK",
-  "APPLY_SUBUNIT",
-  "COOLDOWN_MANIPULATION",
-  "APPLY_ATTACK_DAMAGE_BONUS",
-  "APPLY_FOLLOW_UP_ATTACK",
-  "APPLY_RESOURCE_GAIN_MOD",
-  "APPLY_SKILL_POWER_MOD",
-  "APPLY_SHIELD_DAMAGE_MOD",
-  "APPLY_SKILL_POWER_BONUS",
-] as const;
-export type EffectActionKind = (typeof EFFECT_ACTION_KINDS)[number];
+export { EFFECT_ACTION_KINDS } from "./catalog-enums.js";
+export type { EffectActionKind } from "./catalog-enums.js";
 
 export type EffectActionPayload =
   | { readonly kind: "DAMAGE"; readonly payload: DamagePayload }

@@ -1449,7 +1449,7 @@ export class PassiveActivationRuntime {
     const triggerContext: TriggerContext = {
       ...(event.sourceUnitId !== undefined ? { triggerSourceUnitId: event.sourceUnitId } : {}),
       ...(event.targetUnitIds !== undefined ? { triggerTargetUnitIds: event.targetUnitIds } : {}),
-      triggerEventPayload: event.payload,
+      triggerEventPayload: { eventType: event.eventType, payload: event.payload },
     };
 
     const plan = resolveMemoryEffectSequenceOrder(
@@ -1788,7 +1788,7 @@ export class PassiveActivationRuntime {
       ...(processedTargetUnitIds !== undefined
         ? { triggerProcessedTargetUnitIds: processedTargetUnitIds }
         : {}),
-      triggerEventPayload: event.payload,
+      triggerEventPayload: { eventType: event.eventType, payload: event.payload },
     };
 
     // R-PS-05 #5: EffectSequenceをR-SKL-01〜08に従って解決する。

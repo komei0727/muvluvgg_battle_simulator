@@ -80,6 +80,7 @@ describe("findEffectsMatchingExpirationCondition", () => {
     const withEffect = { ...target, appliedEffects: [effect] };
 
     const matches = findEffectsMatchingExpirationCondition([withEffect], {
+      eventType: "UnitDefeated",
       payload: { unitId: "target-1" },
     });
 
@@ -94,6 +95,7 @@ describe("findEffectsMatchingExpirationCondition", () => {
     const withEffect = { ...target, appliedEffects: [effect] };
 
     const matches = findEffectsMatchingExpirationCondition([withEffect], {
+      eventType: "UnitDefeated",
       payload: { unitId: "someone-else" },
     });
 
@@ -118,6 +120,7 @@ describe("findEffectsMatchingExpirationCondition", () => {
     const withEffect = { ...target, appliedEffects: [effect] };
 
     const matches = findEffectsMatchingExpirationCondition([withEffect], {
+      eventType: "UnitDefeated",
       payload: { unitId: "target-1" },
     });
 
@@ -139,6 +142,7 @@ describe("findEffectsMatchingExpirationCondition", () => {
     const withEffect = { ...target, appliedEffects: [effect] };
 
     const matches = findEffectsMatchingExpirationCondition([withEffect], {
+      eventType: "UnitDefeated",
       payload: { unitId: "someone-else", sourceDefeated: true },
     });
 
@@ -156,6 +160,7 @@ describe("findEffectsMatchingExpirationCondition", () => {
     ];
 
     const matches = findEffectsMatchingExpirationCondition(units, {
+      eventType: "UnitDefeated",
       payload: { unitId: "target-1" },
     });
 
@@ -177,12 +182,18 @@ describe("findEffectsMatchingExpirationCondition", () => {
     const effect = effectWithConditions("effect-1", alive, [targetStateCondition]);
     const withEffect = { ...alive, appliedEffects: [effect] };
 
-    const notMatched = findEffectsMatchingExpirationCondition([withEffect], { payload: {} });
+    const notMatched = findEffectsMatchingExpirationCondition([withEffect], {
+      eventType: "TurnStarted",
+      payload: {},
+    });
     expect(notMatched).toHaveLength(0);
 
     const defeated = { ...alive, currentHp: 0 };
     const withDefeatedHolder = { ...defeated, appliedEffects: [effect] };
-    const matched = findEffectsMatchingExpirationCondition([withDefeatedHolder], { payload: {} });
+    const matched = findEffectsMatchingExpirationCondition([withDefeatedHolder], {
+      eventType: "TurnStarted",
+      payload: {},
+    });
     expect(matched).toEqual([
       { battleUnitId: alive.battleUnitId, effectInstanceId: effect.effectInstanceId },
     ]);
@@ -207,7 +218,10 @@ describe("findEffectsMatchingExpirationCondition", () => {
       { ...defeatedHolder, appliedEffects: [effectOnDefeated] },
     ];
 
-    const matches = findEffectsMatchingExpirationCondition(units, { payload: {} });
+    const matches = findEffectsMatchingExpirationCondition(units, {
+      eventType: "TurnStarted",
+      payload: {},
+    });
 
     expect(matches).toEqual([
       {
@@ -256,7 +270,10 @@ describe("findEffectsMatchingExpirationCondition", () => {
       const effect = effectWithCounter("effect-1", target, [condition], 3);
       const withEffect = { ...target, appliedEffects: [effect] };
 
-      const matches = findEffectsMatchingExpirationCondition([withEffect], { payload: {} });
+      const matches = findEffectsMatchingExpirationCondition([withEffect], {
+        eventType: "TurnStarted",
+        payload: {},
+      });
 
       expect(matches).toEqual([
         { battleUnitId: target.battleUnitId, effectInstanceId: effect.effectInstanceId },
@@ -274,7 +291,10 @@ describe("findEffectsMatchingExpirationCondition", () => {
       const effect = effectWithCounter("effect-1", target, [condition], 2);
       const withEffect = { ...target, appliedEffects: [effect] };
 
-      const matches = findEffectsMatchingExpirationCondition([withEffect], { payload: {} });
+      const matches = findEffectsMatchingExpirationCondition([withEffect], {
+        eventType: "TurnStarted",
+        payload: {},
+      });
 
       expect(matches).toHaveLength(0);
     });
@@ -291,7 +311,10 @@ describe("findEffectsMatchingExpirationCondition", () => {
       const atThreshold = effectWithCounter("effect-at", target, [condition], 3);
       const withEffects = { ...target, appliedEffects: [belowThreshold, atThreshold] };
 
-      const matches = findEffectsMatchingExpirationCondition([withEffects], { payload: {} });
+      const matches = findEffectsMatchingExpirationCondition([withEffects], {
+        eventType: "TurnStarted",
+        payload: {},
+      });
 
       expect(matches).toEqual([
         { battleUnitId: target.battleUnitId, effectInstanceId: atThreshold.effectInstanceId },

@@ -276,12 +276,17 @@ function eventPayloadPassiveSkill(id: string): SkillDefinition {
   });
 }
 
-function psSkill(id: string, eventType: string, category: string): SkillDefinition {
+function psSkill(
+  id: string,
+  eventType: string,
+  category: string,
+  targetSelector = "SELF",
+): SkillDefinition {
   return createSkillDefinition({
     skillDefinitionId: id,
     skillType: "PS",
     cost: { resource: "PP", amount: 1 },
-    triggers: [{ eventType, category, sourceSelector: "SELF", targetSelector: "SELF" }],
+    triggers: [{ eventType, category, sourceSelector: "SELF", targetSelector }],
     resolution: {
       kind: "IMMEDIATE",
       steps: [
@@ -916,9 +921,10 @@ function psSkillWithCondition(
     activationCondition?: ConditionDefinitionInput;
     targetCondition?: ConditionDefinitionInput;
   },
+  eventType = "TurnStarted",
 ): SkillDefinition {
   const trigger = {
-    eventType: "TurnStarted",
+    eventType,
     category: "FACT",
     sourceSelector: "SELF",
     targetSelector: "SELF",
@@ -1194,7 +1200,7 @@ describe("buildCatalogIndex", () => {
       const withAllowed: CatalogDefinitions = {
         ...defs,
         units: [unit("UNIT_001", { passive: ["SKL_PS1"] })],
-        skills: [...defs.skills, psSkill("SKL_PS1", eventType, "TIMING")],
+        skills: [...defs.skills, psSkill("SKL_PS1", eventType, "TIMING", "ANY")],
       };
       expect(buildCatalogIndex(withAllowed).skills.get("SKL_PS1" as never)).toBeDefined();
     }
@@ -1685,6 +1691,7 @@ describe("buildCatalogIndex", () => {
       effectActions: [
         ...defs.effectActions,
         markerCountScaleDamageAction("ACT_MARKER_SCALE_DAMAGE"),
+        markerAction("ACT_GRANT_MARKER"),
       ],
     };
 
@@ -3238,12 +3245,16 @@ describe("buildCatalogIndex", () => {
         {
           kind: "TARGET_HAS_MARKER",
           target: { kind: "BINDING", targetBindingId: "TGT_OTHER" },
-          markerId: "MARKER_X",
+          markerId: "MARKER_TEST",
         },
         { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"] },
       );
       expect(() =>
-        buildCatalogIndex({ ...defs, skills: [bindingSkill, exSkill("SKL_EX1", 7)] }),
+        buildCatalogIndex({
+          ...defs,
+          skills: [bindingSkill, exSkill("SKL_EX1", 7)],
+          effectActions: [...defs.effectActions, markerAction("ACT_GRANT_MARKER")],
+        }),
       ).not.toThrow();
     });
 
@@ -5433,9 +5444,9 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
         target: { kind: "TRIGGER_PRIMARY_TARGET" },
       } as const;
       for (const where of [{ activationCondition: firstEnemyHit }, { trigger: firstEnemyHit }]) {
-        expect(rulesOf(withSkill(psSkillWithCondition("SKL_PS_HIT", where), "passive"))).toEqual(
-          [],
-        );
+        expect(
+          rulesOf(withSkill(psSkillWithCondition("SKL_PS_HIT", where, "DamageApplied"), "passive")),
+        ).toEqual([]);
       }
       expect(
         rulesOf(
@@ -5458,7 +5469,9 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
       } as const;
       for (const where of [{ activationCondition: receivedBySelf }, { trigger: receivedBySelf }]) {
         expect(
-          rulesOf(withSkill(psSkillWithCondition("SKL_PS_RECEIVED", where), "passive")),
+          rulesOf(
+            withSkill(psSkillWithCondition("SKL_PS_RECEIVED", where, "DamageApplied"), "passive"),
+          ),
         ).toEqual([]);
       }
       expect(

@@ -12,6 +12,7 @@ import { selectTargetRedirect } from "../combat/defensive-intervention-policy.js
 import {
   conditionReferencesTargetSetCount,
   evaluateEffectStepCondition,
+  evaluateEffectStepConditionTruth,
   type TriggerSkillUseDamage,
 } from "../skill/effect-step-condition-evaluator.js";
 import { damageResultsFor } from "../skill/formula-evaluator.js";
@@ -1103,7 +1104,7 @@ function* resolveBranchStep(
         lastResultTargetsContext(lastResultState, box.units),
         triggerContext,
       );
-      const satisfied = evaluateEffectStepCondition(
+      const truth = evaluateEffectStepConditionTruth(
         definition.condition,
         lastResultState.current,
         undefined,
@@ -1112,7 +1113,9 @@ function* resolveBranchStep(
         context.triggerEventPayload,
         triggerSkillUseDamageOf(context),
       );
-      const chosenSteps = satisfied ? definition.thenSteps : definition.elseSteps;
+      // 判定不可ならどちらの枝も実行せず、後続のstepへ進む。
+      const chosenSteps =
+        truth === "TRUE" ? definition.thenSteps : truth === "FALSE" ? definition.elseSteps : [];
       return yield* resolveStepDefinitionList(
         chosenSteps,
         box,

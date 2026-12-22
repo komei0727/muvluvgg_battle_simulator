@@ -2881,9 +2881,28 @@ trigger:
 
 1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。
 2. 単体限定・先頭・指定攻撃の起点を区別し、複数対象からの選び方が不明な定義を拒否する。`RuntimeCounterChanged` の単体参照ではID・所有者・スコープから全更新経路を検証する。`SYSTEM` 発生元と `NONE` 対象の `SELF` 例外は独立に許可し、代替ユニットを生成しない。
-3. `EVENT_PAYLOAD` のフィールド・型・演算子・列挙値と参照IDを検証する。更新定義、スキル種別、即時・チャージ、構造上の `isAttack` を同じ条件分岐内で照合し、成立し得ない組合せを拒否する。別のOR分岐の制約を混ぜない。
+3. `EVENT_PAYLOAD` のフィールド・型・演算子・列挙値と参照IDを検証する。更新定義、スキル種別、即時・チャージ、構造上の `isAttack` を同じ条件分岐内で照合し、成立し得ない組合せを拒否する。別のOR分岐の制約を混ぜない。参照IDの存在は全比較値に求め、イベントとの適合は条件が許す値にだけ求める（`NEQ`・`NOT` で除外する値は対象外）。
 4. 省略した反射・リンクフラグはfalse、非該当の `statusKind` は `UNKNOWN`。`NEQ`・`NOT` で不明を真にしない。ANDは偽、ORは真で短絡し、最終結果が真のときだけ成立する。`BRANCH` が不明なら両枝を飛ばし後続へ進む。発動・消費・CTは維持する。
 5. `HealingTransferred` の転送元条件はPSで `SELF`・`ALLY`・`OTHER_ALLY`・`ENEMY`、メモリーは陣営基準の `ALLY`・`ENEMY` に限る。効果対象、量、範囲の基準、`TARGET_STATE`、効果の保持・件数・マーカー条件から参照できる。戦闘不能でも値や位置を参照できるが、生存条件・適用先の制限は維持する。
+
+定義表は [`catalog-event-types.ts`](../../apps/api/src/domain/catalog/definitions/catalog-event-types.ts) の `EVENT_DEFINITIONS` が唯一の正本で、読込時の検査と戦闘中の照合の両方が参照する。戦闘イベントの型との過不足は [`event-definition-conformance.ts`](../../apps/api/src/domain/battle/triggering/event-definition-conformance.ts) が型検査で検出する。違反には定義ID、条件の位置、実際の値、許容値を示す。
+
+| 違反                                          | 拒否する指定                                                                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `EVENT_NOT_TRIGGERABLE`                       | 直接指定できない種別。読み替え先があればメッセージに示す                                                     |
+| `EVENT_SELECTOR_UNMATCHABLE`                  | そのイベントの発生元・対象の持ち方では成立しない `sourceSelector`・`targetSelector`                          |
+| `EVENT_PAYLOAD_UNKNOWN_FIELD`                 | イベントが持たないフィールド                                                                                 |
+| `EVENT_PAYLOAD_TYPE_MISMATCH`                 | 型・演算子・列挙値の不一致                                                                                   |
+| `EVENT_PAYLOAD_SKILL_TYPE_MISMATCH`           | イベントと同じ分岐の `skillType` が認めない種別のスキルID                                                    |
+| `EVENT_PAYLOAD_RESOLUTION_KIND_MISMATCH`      | イベントを発行しない解決方式（即時・チャージ）のスキルID                                                     |
+| `EVENT_PAYLOAD_IS_ATTACK_CONTRADICTION`       | 同じ分岐の `isAttack` と、指定した全スキルの構造上の攻撃有無との矛盾                                         |
+| `RUNTIME_COUNTER_UPDATE_NOT_FOUND`            | 同じ分岐の `scope`・`skillDefinitionId` の範囲に更新定義が無いカウンターID                                   |
+| `TRIGGER_NEVER_SATISFIED`                     | どの分岐も同時に満たせない条件                                                                               |
+| `TRIGGER_CONTEXT_UNAVAILABLE`                 | 契機のどの経路も持たない発生元・対象・スキル使用への参照                                                     |
+| `TRIGGER_TARGET_SINGLE_NOT_GUARANTEED`        | 1体と保証できない契機での `TRIGGER_TARGET_SINGLE`                                                            |
+| `TRIGGER_SKILL_USE_DAMAGE_NEVER_SETTLED`      | 元スキル使用が確定する経路の無いPSでの合計ダメージ参照                                                       |
+| `SELF_MEMORY_EQUIPPED_OUTSIDE_COUNTER_UPDATE` | Skillの `counterUpdates[].trigger.condition` 以外に置いた `SELF_MEMORY_EQUIPPED`                             |
+| `DANGLING_REFERENCE`                          | 比較値・参照に書いたスキル・効果・メモリーの定義、またはマーカーの付与定義（`APPLY_MARKER`）がカタログに無い |
 
 ### マーカー・免疫の入力制約
 

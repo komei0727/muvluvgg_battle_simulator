@@ -32,6 +32,12 @@ export type ResolvedTargetBindings = ReadonlyMap<TargetBindingId, readonly Battl
 
 const EMPTY_RESOLVED_BINDINGS: ResolvedTargetBindings = new Map();
 
+/** 条件が読む契機のpayload。省略値と別名の解釈に種別が要るため、必ず組で受け渡す。 */
+export interface TriggerEventPayload {
+  readonly eventType: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
 /**
  * R-TGT-09/CAP_TRIGGER_CONTEXT（RES-005、Issue #172）: `selector.kind`または
  * `BINDING_DERIVED.base`が参照する`TRIGGER_SOURCE`/`TRIGGER_TARGET`の解決先。
@@ -58,7 +64,7 @@ export interface TriggerContext {
    * `passive-activation-service.ts`が候補検出へ使ったイベントの`payload`を
    * そのまま伝搬する。
    */
-  readonly triggerEventPayload?: Readonly<Record<string, unknown>>;
+  readonly triggerEventPayload?: TriggerEventPayload;
   /**
    * R-SKL-08（`TRIGGER_SKILL_USE_DAMAGE_*`）: このPSを発動させた原因イベントが属する
    * スキル使用の`SkillUseId`。元攻撃全体で与えた・受けたダメージの合計を引く鍵になる。

@@ -92,6 +92,7 @@ function hitEvent(sourceUnitId: BattleUnit["battleUnitId"]): TriggerCandidateEve
     eventType: "HitPointReduced",
     category: "FACT",
     sourceUnitId,
+    targetUnitIds: [createBattleUnitId("holder-1")],
     payload: {},
   };
 }

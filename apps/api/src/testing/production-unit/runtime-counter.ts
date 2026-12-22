@@ -236,7 +236,10 @@ export function observeCumulativeThresholdCounter(
         changes.length === 1 &&
         evaluateTriggerCondition(
           trigger.condition,
-          { payload: { counter: changes[0]!.counter, valueChanged: changes[0]!.valueChanged } },
+          {
+            eventType: "RuntimeCounterChanged",
+            payload: { counter: changes[0]!.counter, valueChanged: changes[0]!.valueChanged },
+          },
           { owner, skillDefinitionId: skill.skillDefinitionId },
         ),
     };

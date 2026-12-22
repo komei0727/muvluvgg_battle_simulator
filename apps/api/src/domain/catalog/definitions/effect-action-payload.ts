@@ -14,6 +14,7 @@ import type {
   ResourceKind,
   ResourceModifyOperation,
   StatKind,
+  StatusKind,
 } from "./catalog-enums.js";
 import type { EffectActionDefinitionId, MarkerId, SkillDefinitionId } from "./catalog-ids.js";
 import type { JsonPrimitive, MarkerCountCondition } from "./condition-definition.js";
@@ -22,32 +23,16 @@ import type { FormulaDefinition } from "./formula-definition.js";
 import type { TargetReference } from "./references.js";
 
 /**
- * `APPLY_STATUS`のstatus値。`14_Catalog定義スキーマ.md`が定義する固定enumで、
- * `catalog-enums.ts`に対応する公開型がないため、この値集合自体がkind別payloadの
- * 一部としてここに属する。
+ * `APPLY_STATUS`のstatus値。イベント定義表（`catalog-event-types.ts`）も同じ値集合を使うため、
+ * 葉モジュールの`catalog-enums.ts`が正本を持つ。
  */
-export const STATUS_KINDS = [
-  "STUN",
-  "FREEZE",
-  "BLIND",
-  "STEALTH",
-  "EVASION",
-  "DAMAGE_IMMUNITY",
-  "CRITICAL_GUARANTEE",
-  "CRITICAL_PREVENTION",
-  "GUARANTEED_HIT",
-  "HIT_EVASION",
-  "CONFUSION",
-  "DAMAGE_TO_HEAL",
-] as const;
+export { STATUS_KINDS } from "./catalog-enums.js";
 
 /**
  * TGT-004フェーズ1（Issue #167）: `AppliedEffect.statusKind`
- * （`domain/battle/model/applied-effect.ts`）が参照する公開型。`STATUS_KINDS`は
- * このファイル内のCatalog payload検証専用だったが、ドメイン層が同じ値集合を
- * 実行時状態の識別子として再利用するため、対応する型をここで公開する。
+ * （`domain/battle/model/applied-effect.ts`）が参照する公開型。
  */
-export type StatusKind = (typeof STATUS_KINDS)[number];
+export type { StatusKind } from "./catalog-enums.js";
 
 /**
  * R-STS-01「状態異常はデバフの一種とする」: `STATUS_KINDS`のうち、実行時に
@@ -576,7 +561,7 @@ export interface DamageToHealDefinition {
 }
 
 export interface ApplyStatusPayload {
-  readonly status: (typeof STATUS_KINDS)[number];
+  readonly status: StatusKind;
   readonly duration: DurationDefinition;
   readonly probability?: number;
   readonly appliesTo?: { readonly incomingActionKinds: readonly ActionKind[] };
