@@ -44,6 +44,7 @@ const GAIN_ONE = createEffectActionDefinitionId("ACT_GAIN_ONE");
 const ORIGINAL_ACTION = createEffectActionDefinitionId("ACT_ORIGINAL");
 
 const AFTER_HIT: Trigger = { eventType: "DamageApplied", category: "FACT" };
+const DEFEATED: Trigger = { eventType: "UnitDefeated", category: "FACT" };
 const BEFORE_ATTACK: Trigger = { eventType: "UnitBeingAttacked", category: "TIMING" };
 
 function gain(id: typeof GAIN_ONE, formula: object): EffectActionDefinition {
@@ -223,19 +224,31 @@ function openAttack(options: {
         },
       });
     },
-    /** 被弾を1件通知する。`withoutSkillUse`はスキル使用に属さない被弾を表す。 */
-    hit: (target: BattleUnit, damage: number, link: "WITH_USE" | "WITHOUT_USE" = "WITH_USE") => {
-      const id = link === "WITH_USE" ? skillUseId : undefined;
+    /** スキル使用に属さない撃破を1件通知する。 */
+    defeatOutsideSkillUse: (target: BattleUnit) =>
+      notify(
+        recorder.record({
+          ...envelope(undefined),
+          eventType: "UnitDefeated",
+          category: "FACT",
+          targetUnitIds: [target.battleUnitId],
+          payload: {
+            unitId: target.battleUnitId,
+            causeEventId: recorder.getEvents()[0]!.eventId,
+          },
+        }),
+      ),
+    hit: (target: BattleUnit, damage: number) => {
       recordDamageResult(
         runtime.damageResultsRegistry,
         enemy.battleUnitId,
         target.battleUnitId,
         damage,
-        id,
+        skillUseId,
       );
       notify(
         recorder.record({
-          ...envelope(id),
+          ...envelope(skillUseId),
           eventType: "DamageApplied",
           category: "FACT",
           targetUnitIds: [target.battleUnitId],
@@ -349,9 +362,9 @@ describe("契機スキル使用の確定ダメージ（R-SKL-08、R-PS-04）", (
 
   it("UT-R-SKL-08-032: 契機がスキル使用に属さなければ、消費も発動済みの記録もなく不発にする", () => {
     for (const steps of [BY_FORMULA, BY_STEP_CONDITION, BY_BRANCH]) {
-      const attack = openAttack({ triggers: [AFTER_HIT], steps });
+      const attack = openAttack({ triggers: [DEFEATED, AFTER_HIT], steps });
       attack.begin();
-      attack.hit(attack.owner, 4, "WITHOUT_USE");
+      attack.defeatOutsideSkillUse(attack.secondEnemy);
       attack.finish("COMPLETED");
       attack.drain();
       expect(attack.activations()).toBe(0);
@@ -425,7 +438,7 @@ describe("契機スキル使用の処理済み対象（R-PS-04、TRIGGER_PRIMARY
     condition: primaryAlive,
   };
 
-  it("UT-R-PS-04-028: 元の使用が処理した先頭の敵がいなければ、契機イベントの対象で代用せず不発にする", () => {
+  it("UT-R-PS-04-033: 元の使用が処理した先頭の敵がいなければ、契機イベントの対象で代用せず不発にする", () => {
     const attack = openAttack({ triggers: [AFTER_USE] });
     attack.begin();
     attack.process(attack.owner, attack.ally);
@@ -436,10 +449,10 @@ describe("契機スキル使用の処理済み対象（R-PS-04、TRIGGER_PRIMARY
     expect(attack.ownerNow()).toEqual(attack.owner);
   });
 
-  it("UT-R-PS-04-029: 契機が使用IDを持たなければ、契機イベントの対象が敵でも不発にする", () => {
-    const attack = openAttack({ triggers: [{ ...AFTER_HIT, condition: primaryAlive }] });
+  it("UT-R-PS-04-034: 契機が使用IDを持たなければ、契機イベントの対象が敵でも不発にする", () => {
+    const attack = openAttack({ triggers: [{ ...DEFEATED, condition: primaryAlive }] });
     attack.begin();
-    attack.hit(attack.enemy, 4, "WITHOUT_USE");
+    attack.defeatOutsideSkillUse(attack.enemy);
     attack.finish("COMPLETED");
     attack.drain();
     expect(attack.activations()).toBe(0);

@@ -35,7 +35,7 @@ import {
   type PassiveResolutionStack,
   type PassiveResolutionStackEntry,
 } from "./passive-resolution-stack.js";
-import type { CandidateDispatch } from "./passive-trigger-requirements.js";
+import type { CandidateDispatch } from "./trigger-requirements.js";
 import { simultaneousActivationLimitGroupsOf } from "./passive-simultaneous-activation-limit.js";
 import { aggregatePreAttackCandidates } from "./pre-attack-opportunity.js";
 import { reconfirmPassiveCandidate } from "./reconfirm-passive-candidate.js";
@@ -365,9 +365,9 @@ function consumeGroupFirstTriggers(
 /**
  * `R-ATM-01`「検出のみ即時」: `event`のPS候補とMemory候補（R-MEM-02順）を、発行時点の
  * 状態で1つのグループとして確定する。発動時機（即時／保留）の違いで検出結果が変わるのは、
- * 契機のスキル使用の確定ダメージを必要とするPSだけである（`unmetTriggerRequirement`）。同時発動制限（R-PS-03）は
- * 候補が発動を開始した時点で確定させる（`resolveTopGroup`）。呼び出し側は
- * `consumeFirstTriggers`で、検出した`firstTriggerOnly`の一致を直ちに記録する。
+ * 契機のスキル使用の確定ダメージを必要とするPSだけである（`hasRequiredTriggerContext`）。
+ * 同時発動制限（R-PS-03）は候補が発動を開始した時点で確定させる（`resolveTopGroup`）。
+ * 呼び出し側は`consumeFirstTriggers`で、検出した`firstTriggerOnly`の一致を直ちに記録する。
  */
 export function detectPassiveCandidateGroup(
   event: RecordedTriggerEvent,

@@ -7,12 +7,9 @@ import type { UnitDefinition } from "../../catalog/definitions/unit-definition.j
 import type { PassiveActivationGuard } from "./passive-activation-guard.js";
 import { hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
-import {
-  unmetTriggerRequirement,
-  type UnmetTriggerRequirement,
-} from "./passive-trigger-requirements.js";
 import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
+import { hasRequiredTriggerContext } from "./trigger-requirements.js";
 
 /**
  * R-PS-04で候補が破棄される理由。`12_テスト戦略.md`「再確認」が要求する
@@ -27,7 +24,7 @@ export type PassiveReconfirmationReason =
   | "OWNER_FROZEN"
   | "INSUFFICIENT_PP"
   | "COOLING_DOWN"
-  | UnmetTriggerRequirement
+  | "REQUIRED_CONTEXT_UNAVAILABLE"
   | "CONDITION_NOT_MET"
   | "ALREADY_ACTIVATED";
 
@@ -39,6 +36,7 @@ export type PassiveReconfirmationResult =
  * R-PS-04「発動直前確認」: 候補検出後にネストしたイベントで状態が変わりうるため、
  * 発動直前に次を再確認する。所有者が戦闘可能／気絶・凍結中でない（R-STS-02/03、
  * Issue #180）／チャージ中でない／PPを保有／クールタイムが0／
+ * 解決に必須の契機情報が現在も得られる（決定A7-2・B28）／
  * `trigger.condition`と`skillDefinition.activationCondition`が現在も成立／
  * 現在の解決スコープで未発動。いずれかを満たさなくなった候補は
  * `{ ok: false, reason }`を返す（呼び出し側が理由を観測したうえで破棄する）。
@@ -87,15 +85,14 @@ export function reconfirmPassiveCandidate(
   if (isCoolingDown(currentUnit, candidate.skillDefinition.skillDefinitionId)) {
     return { ok: false, reason: "COOLING_DOWN" };
   }
-  const unmet = unmetTriggerRequirement(
-    candidate.contextNeeds,
-    candidate.triggerSkillUse,
-    currentUnit.side,
-    getUnit ?? (() => undefined),
-    "ACTIVATION",
-  );
-  if (unmet !== undefined) {
-    return { ok: false, reason: unmet };
+  if (
+    !hasRequiredTriggerContext(candidate.requirements, event, {
+      getUnit: (id) => getUnit?.(id),
+      triggerSkillUse: candidate.triggerSkillUse,
+      passive: { ownerSide: currentUnit.side, stage: "ACTIVATION" },
+    })
+  ) {
+    return { ok: false, reason: "REQUIRED_CONTEXT_UNAVAILABLE" };
   }
   const counterContext = {
     owner: currentUnit,

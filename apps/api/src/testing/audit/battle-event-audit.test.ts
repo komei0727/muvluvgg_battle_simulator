@@ -169,7 +169,14 @@ describe("battle event audit records", () => {
   }
 
   it("UT-TESTING-EVTAUDIT-009: a stopped trial records the revision of the catalog it ran on, not the pool's", () => {
-    const catalog = withRevision(loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR), "next-rev");
+    const revised = withRevision(loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR), "next-rev");
+    // 効果定義を欠いたスナップショットは、どの編成でも最初の効果処理で停止する。
+    const catalog: BattleCatalog = {
+      loadSnapshot: (unitIds, memoryIds) => ({
+        ...revised.loadSnapshot(unitIds, memoryIds),
+        effectActions: new Map(),
+      }),
+    };
     const record = auditBattleEventTrial("BATTLE", 50, {
       catalog,
       pool,

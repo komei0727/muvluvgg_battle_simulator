@@ -68,7 +68,7 @@ export class SkillUseHistory {
 
   /**
    * `limit`以下の連番で記録された対象だけを返す実績。以後の記録で処理済み対象・命中は変わらない
-   * が、`settlement`だけは最新を返す（確定合計には検出時点の上限を適用しない、R-SKL-08）。
+   * が、`isSettled`だけは最新を返す（確定合計には検出時点の上限を適用しない、R-SKL-08）。
    */
   recordAsOf(skillUseId: SkillUseId, limit: number): TriggerSkillUseRecord {
     const entry = this.entries.get(skillUseId);
@@ -79,9 +79,10 @@ export class SkillUseHistory {
       );
     }
     return {
+      skillUseId: () => skillUseId,
       hitUnitIds: () => new Set(idsUpTo(entry.hitAt, limit)),
       processedTargetUnitIds: () => idsUpTo(entry.processedAt, limit),
-      settlement: () => (entry.settled ? "SETTLED" : "UNSETTLED"),
+      isSettled: () => entry.settled,
     };
   }
 

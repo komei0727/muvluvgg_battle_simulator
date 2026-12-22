@@ -89,6 +89,11 @@ export interface EventDefinition {
   readonly targetStates: readonly TargetInformationState[];
   readonly skillUse: TriggerSkillUseState;
   readonly eventTimeFacts?: readonly EventTimeFact[];
+  /**
+   * デバフ・状態異常の付与そのものを表すイベント。`BY_CATEGORIES`はpayloadの分類で決まる。
+   * メモリーが直接の付与元のとき、契機にもカウンター更新にも照合しない（R-PS-01 #2）。
+   */
+  readonly inflictsDebuff?: "ALWAYS" | "BY_CATEGORIES";
   /** ユニットに帰属しない発生元・対象で`SELF`の成立を許す契機の種類。 */
   readonly selfWithoutSource?: readonly TriggerOwnerKind[];
   readonly selfWithoutTarget?: readonly TriggerOwnerKind[];
@@ -863,6 +868,7 @@ export const EVENT_DEFINITIONS = {
     ...FROM_UNIT_OR_SIDE,
     ...ONE_TARGET,
     skillUse: "SETTLED",
+    inflictsDebuff: "BY_CATEGORIES",
     payload: {
       ...DURATION_FIELDS,
       effectInstanceId: RUNTIME_ID,
@@ -901,6 +907,7 @@ export const EVENT_DEFINITIONS = {
     ...FROM_UNIT_OR_SIDE,
     ...ONE_TARGET,
     skillUse: "SETTLED",
+    inflictsDebuff: "ALWAYS",
     payload: {
       effectInstanceId: RUNTIME_ID,
       battleUnitId: RUNTIME_ID,
@@ -977,6 +984,7 @@ export const EVENT_DEFINITIONS = {
     ...FROM_UNIT_OR_SIDE,
     ...ONE_TARGET,
     skillUse: "SETTLED",
+    inflictsDebuff: "ALWAYS",
     payload: {
       effectInstanceId: RUNTIME_ID,
       battleUnitId: RUNTIME_ID,
@@ -1278,6 +1286,21 @@ export function substituteTriggerEventType(
   return trigger?.kind === "FORBIDDEN" && trigger.matchedAs?.owners.includes(owner) === true
     ? trigger.matchedAs.eventType
     : undefined;
+}
+
+/** デバフ・状態異常（R-STS-01によりデバフの一種）の付与そのものを表す記録か。 */
+export function isDebuffInfliction(event: {
+  readonly eventType: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+}): boolean {
+  const inflicts = findEventDefinition(event.eventType)?.inflictsDebuff;
+  if (inflicts !== "BY_CATEGORIES") {
+    return inflicts === "ALWAYS";
+  }
+  const { categories } = event.payload;
+  return (
+    Array.isArray(categories) && (categories.includes("DEBUFF") || categories.includes("STATUS"))
+  );
 }
 
 /** ユニットに帰属しない発生元・対象のイベントで、その契機の`SELF`指定が成立し得るか。 */

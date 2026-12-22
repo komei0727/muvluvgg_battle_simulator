@@ -1,8 +1,8 @@
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
+import type { TriggerContextNeed } from "../../catalog/definitions/trigger-context-needs.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { TriggerSkillUseRecord } from "../targeting/trigger-primary-target.js";
-import type { TriggerContextNeeds } from "./passive-trigger-requirements.js";
 
 /**
  * `05_ドメインモデル.md`「PassiveCandidateStack」が保持する候補1件分。
@@ -18,12 +18,15 @@ export interface PassiveCandidate {
   readonly trigger: TriggerDefinition;
   readonly definitionIndex: number;
   /**
+   * 発動に必須の契機情報（決定B28）。何が必要かだけを運び、検出時の合否は持たない —
+   * 発動直前に最新の盤面で判定し直す。
+   */
+  readonly requirements: ReadonlySet<TriggerContextNeed>;
+  /**
    * 契機のスキル使用の実績。処理済み対象と命中は候補検出時点までの記録に固定され、保留中に
    * 同じ使用が処理した対象を含まない（R-PS-04）。発動直前の再確認と対象解決もこれを読む。
    */
   readonly triggerSkillUse: TriggerSkillUseRecord;
-  /** 発動までに満たす必要のある契機情報（`unmetTriggerRequirement`）。 */
-  readonly contextNeeds: TriggerContextNeeds;
   /**
    * R-PS-07 `firstTriggerOnly`: 検出時点で発動できない状態（クールタイム中・PP不足・
    * 気絶／凍結中）だったが、最初に一致した契機を使い切るためだけに検出結果へ残した候補。

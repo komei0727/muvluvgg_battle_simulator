@@ -1,15 +1,12 @@
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { Side } from "../../shared/side.js";
+import type { SkillUseId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-
-/**
- * 契機のスキル使用の効果処理が終わったか。`NONE`は契機がスキル使用に属さないことを表し、
- * 使用はあるがまだ終わっていない`UNSETTLED`と区別する（R-SKL-08）。
- */
-export type TriggerSkillUseSettlement = "NONE" | "UNSETTLED" | "SETTLED";
 
 /** PSの契機イベントが属するスキル使用の実績。 */
 export interface TriggerSkillUseRecord {
+  /** 契機が属するスキル使用。スキル使用に属さない契機では`undefined`。 */
+  skillUseId(): SkillUseId | undefined;
   /** 1ヒット以上命中させた対象（全ヒット回避だけが含まれない、`hitCondition`と同じ単位）。 */
   hitUnitIds(): ReadonlySet<BattleUnitId>;
   /**
@@ -17,14 +14,16 @@ export interface TriggerSkillUseRecord {
    * 実行されなかった分岐の候補は含まない。契機がスキル使用に属さなければ`undefined`。
    */
   processedTargetUnitIds(): readonly BattleUnitId[] | undefined;
-  settlement(): TriggerSkillUseSettlement;
+  /** 効果処理が完了または中断し、ダメージの合計が確定したか。スキル使用に属さなければ`false`。 */
+  isSettled(): boolean;
 }
 
 /** 契機がスキル使用に属さない（使用IDを持たない）場合の実績。 */
 export const NO_TRIGGER_SKILL_USE: TriggerSkillUseRecord = {
+  skillUseId: () => undefined,
   hitUnitIds: () => new Set(),
   processedTargetUnitIds: () => undefined,
-  settlement: () => "NONE",
+  isSettled: () => false,
 };
 
 /**

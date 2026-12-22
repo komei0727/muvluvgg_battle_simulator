@@ -548,3 +548,35 @@ describe("reconfirmPassiveCandidate", () => {
     });
   });
 });
+
+describe("reconfirmPassiveCandidate: 必須情報 (決定A7-2・B28)", () => {
+  const holder = owner("ALLY");
+  const attacker = { ...owner("ENEMY"), battleUnitId: createBattleUnitId("ATTACKER") };
+  const candidate: PassiveCandidate = {
+    ...candidateOf(holder, skillOf({ triggerCondition: { kind: "TRUE" } })),
+    requirements: new Set(["SOURCE_UNIT"]),
+  };
+  const event: TriggerCandidateEvent = {
+    eventType: "DamageApplied",
+    category: "FACT",
+    sourceUnitId: attacker.battleUnitId,
+    targetUnitIds: [holder.battleUnitId],
+    payload: {},
+  };
+  const reconfirmOn = (board: readonly BattleUnit[]) =>
+    reconfirmPassiveCandidate(candidate, holder, event, createEmptyPassiveActivationGuard(), (id) =>
+      board.find((unit) => unit.battleUnitId === id),
+    );
+
+  it("UT-R-PS-04-028: 検出後に発生元ユニットが盤面から失われた候補は、発動直前に破棄する", () => {
+    expect(reconfirmOn([holder, attacker])).toEqual({ ok: true });
+    expect(reconfirmOn([holder])).toEqual({
+      ok: false,
+      reason: "REQUIRED_CONTEXT_UNAVAILABLE",
+    });
+  });
+
+  it("UT-R-PS-04-029: 戦闘不能の発生元は盤面に残るため、必須情報の欠落として扱わない", () => {
+    expect(reconfirmOn([holder, { ...attacker, currentHp: 0 }])).toEqual({ ok: true });
+  });
+});

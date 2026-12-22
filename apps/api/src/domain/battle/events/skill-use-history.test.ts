@@ -124,9 +124,9 @@ describe("SkillUseHistory", () => {
     const record = use.history.recordAsOf(use.skillUseId, use.recorder.lastSequence);
     use.process(child, [A]);
     use.complete(child);
-    expect(record.settlement()).toBe("UNSETTLED");
+    expect(record.isSettled()).toBe(false);
     use.complete(use.skillUseId);
-    expect(record.settlement()).toBe("SETTLED");
+    expect(record.isSettled()).toBe(true);
   });
 
   it("UT-SKILL-USE-HISTORY-004 [R-PS-04]: 解決スコープの終了で、その中のスキル使用だけを破棄する", () => {

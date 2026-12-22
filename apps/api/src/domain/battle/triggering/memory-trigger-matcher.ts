@@ -1,6 +1,11 @@
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
-import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
-import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
+import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
+import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import type {
+  MemoryDefinition,
+  TriggeredEffect,
+} from "../../catalog/definitions/memory-definition.js";
+import { activationContextNeeds } from "../../catalog/definitions/trigger-context-needs.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -12,6 +17,7 @@ import {
 } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesMemoryTriggerEventType } from "./trigger-event-matching.js";
+import { hasRequiredTriggerContext } from "./trigger-requirements.js";
 
 /**
  * R-MEM-02 #1「APIリクエストで指定された Memory の順序」を保つため、両陣営の
@@ -26,17 +32,20 @@ export interface MemoryTriggerMatchInput {
   readonly event: TriggerCandidateEvent;
   readonly units: readonly BattleUnit[];
   readonly memoriesBySide: Readonly<Record<Side, readonly MemoryDefinition[]>>;
+  /** 解決内容が契機に求める情報（決定B27）を求めるために使う。 */
+  readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   /** PS側（`detectPassiveCandidates`）と同じく1解決スコープにつき1回だけ決まる値。 */
   readonly resolutionPhase?: ResolutionPhase;
   readonly turnNumber?: number;
 }
 
 export interface MemoryTriggerMatchOneInput {
-  readonly trigger: TriggerDefinition;
+  readonly triggeredEffect: TriggeredEffect;
   /** そのMemoryを編成に指定した陣営（R-MEM-04のsource side）。 */
   readonly side: Side;
   readonly event: TriggerCandidateEvent;
   readonly units: readonly BattleUnit[];
+  readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly resolutionPhase?: ResolutionPhase;
   readonly turnNumber?: number;
 }
@@ -48,27 +57,29 @@ export interface MemoryTriggerMatchOneInput {
  * 両方が同じ判定を共有するため独立した関数にする。
  */
 export function matchesMemoryTrigger(input: MemoryTriggerMatchOneInput): boolean {
-  const { trigger, side, event, units, resolutionPhase, turnNumber } = input;
+  const { triggeredEffect, side, event, units, effectActions, resolutionPhase, turnNumber } = input;
   const unitsById: ReadonlyMap<BattleUnitId, BattleUnit> = new Map(
     units.map((unit) => [unit.battleUnitId, unit] as const),
   );
   return matchesMemoryTriggerWith(
-    trigger,
+    triggeredEffect,
     side,
     event,
     units,
     unitsById,
+    effectActions,
     resolutionPhase,
     turnNumber,
   );
 }
 
 function matchesMemoryTriggerWith(
-  trigger: TriggerDefinition,
+  { trigger, effectSequence }: TriggeredEffect,
   side: Side,
   event: TriggerCandidateEvent,
   units: readonly BattleUnit[],
   unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
+  effectActions: MemoryTriggerMatchInput["effectActions"],
   resolutionPhase: ResolutionPhase | undefined,
   turnNumber: number | undefined,
 ): boolean {
@@ -82,6 +93,14 @@ function matchesMemoryTriggerWith(
     return false;
   }
   if (!evaluateMemoryTargetSelector(trigger.targetSelector, side, event, unitsById)) {
+    return false;
+  }
+  // 決定B28: 解決に必須の契機情報を得られない効果は、全体を不発にする。
+  if (
+    !hasRequiredTriggerContext(activationContextNeeds(effectSequence, effectActions), event, {
+      getUnit: (id) => unitsById.get(id),
+    })
+  ) {
     return false;
   }
   return evaluateTriggerCondition(trigger.condition, event, {
@@ -108,7 +127,7 @@ function matchesMemoryTriggerWith(
  * 並んでいる。
  */
 export function detectMemoryCandidates(input: MemoryTriggerMatchInput): MemoryCandidateGroup {
-  const { event, units, memoriesBySide, resolutionPhase, turnNumber } = input;
+  const { event, units, memoriesBySide, effectActions, resolutionPhase, turnNumber } = input;
   const unitsById: ReadonlyMap<BattleUnitId, BattleUnit> = new Map(
     units.map((unit) => [unit.battleUnitId, unit] as const),
   );
@@ -121,11 +140,12 @@ export function detectMemoryCandidates(input: MemoryTriggerMatchInput): MemoryCa
       memory.triggeredEffects.forEach((triggeredEffect, triggeredEffectIndex) => {
         if (
           !matchesMemoryTriggerWith(
-            triggeredEffect.trigger,
+            triggeredEffect,
             side,
             event,
             units,
             unitsById,
+            effectActions,
             resolutionPhase,
             turnNumber,
           )

@@ -1308,7 +1308,8 @@ export class PassiveActivationRuntime {
     event: RecordedTriggerEvent,
   ): boolean {
     return matchesMemoryTrigger({
-      trigger: candidate.triggeredEffect.trigger,
+      triggeredEffect: candidate.triggeredEffect,
+      effectActions: this.context.definitions.effectActions,
       side: candidate.side,
       event,
       units: this.units,
@@ -1686,7 +1687,7 @@ export class PassiveActivationRuntime {
     // イベントの`payload`も、`resolution.steps`側の`EVENT_PAYLOAD`条件が
     // 参照できるよう素通しする（`triggers[].condition`が参照する
     // `EVENT_PAYLOAD`とは独立に、発動後の一部stepだけを条件付けられる）。
-    const processedTargetUnitIds = candidate.contextNeeds.has("PRIMARY_TARGET")
+    const processedTargetUnitIds = candidate.requirements.has("PRIMARY_TARGET")
       ? candidate.triggerSkillUse.processedTargetUnitIds()
       : undefined;
     const triggerSkillUseId = event.skillUseId;

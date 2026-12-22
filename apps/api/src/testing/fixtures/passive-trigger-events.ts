@@ -12,5 +12,5 @@ export function recordedTrigger(event: TriggerCandidateEvent): RecordedTriggerEv
 }
 
 /** 契機のスキル使用を参照しない候補の、実績と必要情報。 */
-export const WITHOUT_TRIGGER_SKILL_USE: Pick<PassiveCandidate, "triggerSkillUse" | "contextNeeds"> =
-  { triggerSkillUse: NO_TRIGGER_SKILL_USE, contextNeeds: new Set() };
+export const WITHOUT_TRIGGER_SKILL_USE: Pick<PassiveCandidate, "triggerSkillUse" | "requirements"> =
+  { triggerSkillUse: NO_TRIGGER_SKILL_USE, requirements: new Set() };

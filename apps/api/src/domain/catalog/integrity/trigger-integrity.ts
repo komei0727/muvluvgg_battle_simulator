@@ -21,7 +21,7 @@ import {
   type PayloadCondition,
   type PayloadConditionSite,
 } from "./event-payload-integrity.js";
-import { walkDefinition } from "./definition-walk.js";
+import { walkDefinition } from "../definitions/definition-walk.js";
 
 /** R-PS-01: payloadに`hpBefore`/`hpAfter`を持ち、HPが減る向きにだけ発行されるイベント。 */
 const HP_RATIO_CROSSED_EVENT_TYPES: ReadonlySet<string> = new Set([

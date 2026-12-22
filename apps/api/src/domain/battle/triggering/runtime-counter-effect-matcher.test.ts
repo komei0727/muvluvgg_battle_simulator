@@ -435,3 +435,35 @@ describe("DAMAGE_MAX_HP_RATIO in APPLIED_EFFECT counterUpdates triggers (R-PS-01
     expect(smallHit).toHaveLength(0);
   });
 });
+
+describe("matchEffectRuntimeCounterUpdates: 発生元 (決定A7-1)", () => {
+  it("UT-RCOUNTER-EFF-012 [R-EFF-11]: メモリーによるデバフの付与ではカウンターを更新せず、ユニットによる付与では更新する", () => {
+    const enemy = unit("enemy-1", "ENEMY");
+    const holder = unit("holder-1", "ALLY");
+    const effect = effectWithCounterUpdates("effect-1", holder, [
+      {
+        kind: "INCREMENT",
+        counter: "RUNTIME_COUNTER_HIT_COUNT",
+        scope: "APPLIED_EFFECT",
+        trigger: {
+          eventType: "EffectApplied",
+          category: "FACT",
+          sourceSelector: "ENEMY",
+          targetSelector: "SELF",
+        },
+        amount: 1,
+      },
+    ]);
+    const units = [enemy, { ...holder, appliedEffects: [effect] }];
+    const debuff = {
+      eventType: "EffectApplied",
+      category: "FACT",
+      targetUnitIds: [holder.battleUnitId],
+      payload: { categories: ["DEBUFF"] },
+    } as const;
+    expect(matchEffectRuntimeCounterUpdates(units, { ...debuff, sourceSide: "ENEMY" })).toEqual([]);
+    expect(
+      matchEffectRuntimeCounterUpdates(units, { ...debuff, sourceUnitId: enemy.battleUnitId }),
+    ).toHaveLength(1);
+  });
+});

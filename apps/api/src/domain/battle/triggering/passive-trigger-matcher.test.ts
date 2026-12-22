@@ -144,6 +144,7 @@ function passiveSkillOf(
   id: string,
   trigger: TriggerSpec,
   activationCondition: ConditionDefinition = { kind: "TRUE" },
+  steps: SkillDefinition["resolution"]["steps"] = [],
 ): SkillDefinition {
   return {
     skillDefinitionId: createSkillDefinitionId(id),
@@ -160,7 +161,7 @@ function passiveSkillOf(
       },
     ],
     counterUpdates: [],
-    resolution: { kind: "IMMEDIATE", targetBindings: [], steps: [] },
+    resolution: { kind: "IMMEDIATE", targetBindings: [], steps },
     cooldown: { unit: "ACTION", count: 0 },
     traits: {
       priorityAttack: false,
@@ -848,5 +849,124 @@ describe("detectPassiveCandidates", () => {
         turnNumber: 2,
       }),
     ).toHaveLength(1);
+  });
+});
+
+describe("detectPassiveCandidates: 発生元と必須情報 (決定A7)", () => {
+  const owner = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A);
+  const enemy = unit("ENEMY", "ENEMY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_B);
+  const onSource: SkillDefinition["resolution"]["steps"] = [
+    { kind: "ACTION", target: { kind: "TRIGGER_SOURCE" }, actions: [] } as never,
+  ];
+
+  function detect(
+    skill: SkillDefinition,
+    event: Omit<TriggerCandidateEvent, "category">,
+    units: readonly BattleUnit[] = [owner, enemy],
+  ): readonly string[] {
+    return detectPassiveCandidates({
+      event: { ...event, category: "FACT" },
+      units,
+      unitDefinitions: new Map([
+        [UNIT_DEF_A, unitDefinitionOf(UNIT_DEF_A, [skill.skillDefinitionId])],
+        [UNIT_DEF_B, unitDefinitionOf(UNIT_DEF_B, [])],
+      ]),
+      skillDefinitions: new Map([[skill.skillDefinitionId, skill]]),
+      activationGuard: createEmptyPassiveActivationGuard(),
+    }).map((candidate) => candidate.skillDefinition.skillDefinitionId as string);
+  }
+
+  function fromEnemy(eventType: string): TriggerSpec {
+    return { eventType, category: "FACT", sourceSelector: "ENEMY", targetSelector: "SELF" };
+  }
+
+  const applied = (categories: readonly string[]) => ({
+    eventType: "EffectApplied",
+    targetUnitIds: [owner.battleUnitId],
+    payload: { categories },
+  });
+
+  it("UT-R-PS-01-168: メモリーによるデバフ・状態異常の付与は、陣営だけで成立する条件でも契機にならない", () => {
+    const skill = passiveSkillOf("SKL_ON_EFFECT", fromEnemy("EffectApplied"));
+    for (const categories of [["DEBUFF"], ["DEBUFF", "STATUS"]]) {
+      expect(detect(skill, { ...applied(categories), sourceSide: "ENEMY" })).toEqual([]);
+      expect(detect(skill, { ...applied(categories), sourceUnitId: enemy.battleUnitId })).toEqual([
+        "SKL_ON_EFFECT",
+      ]);
+    }
+    // 発生元を問わない条件でも、付与そのものへの反応は起こさない。
+    const any = passiveSkillOf("SKL_ANY", {
+      eventType: "EffectApplied",
+      category: "FACT",
+      sourceSelector: "ANY",
+      targetSelector: "ANY",
+    });
+    expect(detect(any, { ...applied(["DEBUFF"]), sourceSide: "ENEMY" })).toEqual([]);
+  });
+
+  it("UT-R-PS-01-169: 既存の毒への統合と気絶の延長も、メモリーによる付与なら契機にならない", () => {
+    for (const eventType of ["EffectMerged", "StunDurationChanged"]) {
+      const skill = passiveSkillOf("SKL_ON_REGRANT", fromEnemy(eventType));
+      const event = { eventType, targetUnitIds: [owner.battleUnitId], payload: {} };
+      expect(detect(skill, { ...event, sourceSide: "ENEMY" }), eventType).toEqual([]);
+      expect(detect(skill, { ...event, sourceUnitId: enemy.battleUnitId }), eventType).toEqual([
+        "SKL_ON_REGRANT",
+      ]);
+    }
+  });
+
+  it("UT-R-PS-01-170: 陣営だけで成立する他の契機と、付与から派生した変化への反応は残す", () => {
+    const onBuff = passiveSkillOf("SKL_ON_BUFF", fromEnemy("EffectApplied"));
+    expect(detect(onBuff, { ...applied(["BUFF"]), sourceSide: "ENEMY" })).toEqual(["SKL_ON_BUFF"]);
+    for (const eventType of ["CombatStatChanged", "EffectRemoved", "MarkerApplied"]) {
+      const skill = passiveSkillOf("SKL_ON_CHANGE", fromEnemy(eventType));
+      const event = { eventType, targetUnitIds: [owner.battleUnitId], payload: {} };
+      expect(detect(skill, { ...event, sourceSide: "ENEMY" }), eventType).toEqual([
+        "SKL_ON_CHANGE",
+      ]);
+    }
+  });
+
+  it("UT-R-PS-01-171: 解決に発生元ユニットが要るPSは、発生元が陣営だけなら候補にしない", () => {
+    const needsSource = passiveSkillOf(
+      "SKL_COUNTER",
+      { ...fromEnemy("UnitDefeated"), targetSelector: "ANY" },
+      { kind: "TRUE" },
+      onSource,
+    );
+    const sideOnly = passiveSkillOf("SKL_SIDE_ONLY", {
+      ...fromEnemy("UnitDefeated"),
+      targetSelector: "ANY",
+    });
+    const defeat = { eventType: "UnitDefeated", targetUnitIds: [owner.battleUnitId], payload: {} };
+    expect(detect(needsSource, { ...defeat, sourceSide: "ENEMY" })).toEqual([]);
+    expect(detect(sideOnly, { ...defeat, sourceSide: "ENEMY" })).toEqual(["SKL_SIDE_ONLY"]);
+    expect(detect(needsSource, { ...defeat, sourceUnitId: enemy.battleUnitId })).toEqual([
+      "SKL_COUNTER",
+    ]);
+    // 発生元のユニットが既に盤面に居なければ、特定できないものとして扱う。
+    expect(
+      detect(needsSource, { ...defeat, sourceUnitId: enemy.battleUnitId, sourceSide: "ENEMY" }, [
+        owner,
+      ]),
+    ).toEqual([]);
+  });
+
+  it("UT-R-PS-01-172: 必須情報の無い契機は、firstTriggerOnlyの最初の契機としても使い切らない", () => {
+    const base = passiveSkillOf(
+      "SKL_FIRST",
+      { ...fromEnemy("UnitDefeated"), targetSelector: "ANY" },
+      { kind: "TRUE" },
+      onSource,
+    );
+    const skill = { ...base, traits: { ...base.traits, firstTriggerOnly: true as const } };
+    expect(
+      detect(skill, {
+        eventType: "UnitDefeated",
+        sourceSide: "ENEMY",
+        targetUnitIds: [owner.battleUnitId],
+        payload: {},
+      }),
+    ).toEqual([]);
   });
 });

@@ -92,6 +92,7 @@ const SELF_ON_BATTLE_STARTED = {
 describe("detectMemoryCandidates", () => {
   it("UT-R-MEM-01-001: makes a triggeredEffect whose trigger matches the event a Memory candidate", () => {
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: BATTLE_STARTED,
       units: UNITS,
       memoriesBySide: {
@@ -109,6 +110,7 @@ describe("detectMemoryCandidates", () => {
 
   it("UT-R-MEM-01-002: does not make a candidate when the trigger declares a different eventType", () => {
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: BATTLE_STARTED,
       units: UNITS,
       memoriesBySide: {
@@ -126,6 +128,7 @@ describe("detectMemoryCandidates", () => {
 
   it("UT-R-MEM-01-003: does not make a candidate when the trigger condition does not hold", () => {
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: BATTLE_STARTED,
       units: UNITS,
       memoriesBySide: {
@@ -148,6 +151,7 @@ describe("detectMemoryCandidates", () => {
     const input = {
       event: BATTLE_STARTED,
       units: UNITS,
+      effectActions: new Map(),
       memoriesBySide: {
         ALLY: [memory("MEM_A", [triggeredEffect(SELF_ON_BATTLE_STARTED)])],
         ENEMY: [],
@@ -184,6 +188,7 @@ describe("detectMemoryCandidates", () => {
     ]);
 
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: allySourced,
       units: UNITS,
       memoriesBySide: { ALLY: [allySideMemory], ENEMY: [enemySideMemory] },
@@ -196,6 +201,7 @@ describe("detectMemoryCandidates", () => {
   it("UT-R-MEM-01-006: rejects a Memory trigger condition that needs an owner BattleUnit (SELF target reference)", () => {
     expect(() =>
       detectMemoryCandidates({
+        effectActions: new Map(),
         event: BATTLE_STARTED,
         units: UNITS,
         memoriesBySide: {
@@ -221,6 +227,7 @@ describe("detectMemoryCandidates", () => {
 
   it("UT-R-MEM-02-001: orders candidates by the API-declared Memory order", () => {
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: BATTLE_STARTED,
       units: UNITS,
       memoriesBySide: {
@@ -240,6 +247,7 @@ describe("detectMemoryCandidates", () => {
 
   it("UT-R-MEM-02-002: orders triggeredEffects of the same Memory by their definition order", () => {
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: BATTLE_STARTED,
       units: UNITS,
       memoriesBySide: {
@@ -258,6 +266,7 @@ describe("detectMemoryCandidates", () => {
 
   it("UT-R-MEM-02-003: orders every ALLY Memory candidate before the ENEMY ones", () => {
     const candidates = detectMemoryCandidates({
+      effectActions: new Map(),
       event: BATTLE_STARTED,
       units: UNITS,
       memoriesBySide: {
@@ -270,5 +279,53 @@ describe("detectMemoryCandidates", () => {
       ["ALLY", "MEM_A"],
       ["ENEMY", "MEM_E"],
     ]);
+  });
+});
+
+describe("detectMemoryCandidates: 発生元と必須情報 (決定A7・B28)", () => {
+  const detect = (
+    effect: TriggeredEffectInput,
+    event: Omit<TriggerCandidateEvent, "category" | "payload"> &
+      Partial<Pick<TriggerCandidateEvent, "payload">>,
+  ) =>
+    detectMemoryCandidates({
+      event: { payload: {}, ...event, category: "FACT" },
+      units: UNITS,
+      effectActions: new Map(),
+      memoriesBySide: { ALLY: [memory("MEM_A", [effect])], ENEMY: [] },
+    }).length;
+  const onEnemySource = (eventType: string) =>
+    ({ eventType, category: "FACT", sourceSelector: "ENEMY", targetSelector: "ALLY" }) as const;
+
+  it("UT-R-MEM-01-009: メモリーによるデバフの付与は、別のメモリーの契機にならない", () => {
+    const effect = triggeredEffect(onEnemySource("EffectApplied"));
+    const debuff = {
+      eventType: "EffectApplied",
+      targetUnitIds: [ALLY.battleUnitId],
+      payload: { categories: ["DEBUFF"] },
+    };
+    expect(detect(effect, { ...debuff, sourceSide: "ENEMY" })).toBe(0);
+    expect(detect(effect, { ...debuff, sourceUnitId: ENEMY.battleUnitId })).toBe(1);
+  });
+
+  it("UT-R-MEM-01-010: 契機の発生元を対象にするメモリーは、発生元ユニットの無い契機では候補にしない", () => {
+    const base = triggeredEffect(onEnemySource("UnitDefeated"));
+    const onSource: TriggeredEffectInput = {
+      ...base,
+      effectSequence: {
+        targetBindings: [],
+        steps: [
+          {
+            kind: "ACTION",
+            target: { kind: "TRIGGER_SOURCE" },
+            actions: [{ effectActionDefinitionId: "ACT_MEM_ATTACK_UP" }],
+          },
+        ],
+      },
+    };
+    const defeat = { eventType: "UnitDefeated", targetUnitIds: [ALLY.battleUnitId] };
+    expect(detect(onSource, { ...defeat, sourceSide: "ENEMY" })).toBe(0);
+    expect(detect(base, { ...defeat, sourceSide: "ENEMY" })).toBe(1);
+    expect(detect(onSource, { ...defeat, sourceUnitId: ENEMY.battleUnitId })).toBe(1);
   });
 });
