@@ -203,6 +203,8 @@ def preview_view(
         # 2つの時点の結果を時点の名前の付いた入れ物へ分けて並べ、どちらを付与先として
         # 表に出したかを `shownSelection` でそのキー名で示す。古いサーバー（開始時の項目なし）
         # では、今までどおり最初の行動の直前の盤面での相手だけを出す。
+        # 直下の `selectedUnitIds`・`selected` は既存の読み手のために残し、常に
+        # `beforeFirstAction` と同じ（最初の行動の直前の）結果を表す。
         opening = entry.get("openingSelections")
         before = (
             None
@@ -225,6 +227,8 @@ def preview_view(
             "targetBindingId": entry["targetBindingId"],
             "orderKeys": entry["orderKeys"],
             "contextDependent": entry["contextDependent"],
+            "selectedUnitIds": selected_ids,
+            "selected": None if before is None else before["selected"],
             "effectActionDefinitionIds": entry.get("effectActionDefinitionIds"),
             "openingSelections": None
             if opening is None

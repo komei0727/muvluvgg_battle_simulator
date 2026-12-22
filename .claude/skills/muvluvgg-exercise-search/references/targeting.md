@@ -36,7 +36,8 @@ The stat is a fixed value apart from buffs, and gears move it directly.
     right before the first action (after the opening effects).
   - In the JSON each time point has its own object: `openingSelections[]` (what fired at the opening)
     and `beforeFirstAction` (the re-pick right before the first action). `shownSelection` names the
-    one the table shows. Never read `beforeFirstAction` as the opening target.
+    one the table shows. Never read `beforeFirstAction`, nor the top-level `selected` /
+    `selectedUnitIds` (kept for older readers, always the same re-pick), as the opening target.
   - `candidateValues` lists the compared stat (`candidateValueKey`) in candidate order. The gap
     between the first two is the margin only when `precedingOrderKeys` is empty. When it is not
     (e.g. `SELF_LOWEST_PRIORITY` puts the user last whatever its stat), those keys decide the order

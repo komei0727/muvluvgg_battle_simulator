@@ -281,7 +281,8 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
   `最初の行動の直前` の盤面で選ぶ相手を出す。JSON では時点ごとに入れ物を分ける。開始時に実際に選んだ結果は
   `openingSelections`（発生順）、最初の行動の直前の盤面で選び直した結果は `beforeFirstAction` に入り、
   表に出した方を `shownSelection`（`openingSelections`・`beforeFirstAction`、契機しだいなら `null`）が
-  キー名で指す。どちらの入れ物も選ばれた相手・候補・候補の値 `candidateValues` を持つ。値を比べたキーは
+  キー名で指す。直下の `selectedUnitIds`・`selected` は従来どおり残し、常に `beforeFirstAction` と同じ
+  最初の行動の直前の結果を表す（開始時の付与先ではない）。どちらの入れ物も選ばれた相手・候補・候補の値 `candidateValues` を持つ。値を比べたキーは
   `candidateValueKey`、それより先に比べるキーは `precedingOrderKeys` で、これが空でなければ候補の順は先行キーが
   決めるため値の差を選択の余裕として読めない。その指定を対象にする効果は `effectActionDefinitionIds`。
   `openingSelections` を返さない古いサーバーでは、すべて `最初の行動の直前` の相手になる。

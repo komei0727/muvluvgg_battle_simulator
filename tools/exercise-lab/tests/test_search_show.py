@@ -213,6 +213,8 @@ def test_target_resolutions_show_owner_skill_kind_and_selected_units():
         "targetBindingId": "TGT_HIGHEST_ATTACK_ALLY",
         "orderKeys": ["HIGHEST_ATTACK"],
         "contextDependent": False,
+        "selectedUnitIds": ["ally:1"],
+        "selected": ["アー"],
         "effectActionDefinitionIds": ["ACT_C_DEFENSE_UP"],
         "openingSelections": [],
         "beforeFirstAction": {
@@ -231,6 +233,7 @@ def test_target_resolutions_show_owner_skill_kind_and_selected_units():
     assert rows[1]["contextDependent"] is True
     assert rows[1]["beforeFirstAction"] is None
     assert rows[1]["shownSelection"] is None
+    assert rows[1]["selected"] is None
 
 
 def test_each_selection_keeps_the_keys_compared_before_its_values():
@@ -259,10 +262,11 @@ def test_a_selector_fired_at_the_opening_reports_the_unit_it_actually_chose():
             "fallbackDepth": 0,
         }
     ]
-    # 行動直前の盤面で選び直した相手は、時点の名前の付いた別の入れ物に残す。
-    # 直下に置くと、開始時の付与先と取り違えて読まれる。
-    assert "selected" not in memory
+    # 行動直前の盤面で選び直した相手は、時点の名前の付いた入れ物に入る。
+    # 直下の `selected` は従来どおり常に行動直前の結果で、開始時の付与先ではない。
     assert memory["beforeFirstAction"]["selected"] == ["ビー"]
+    assert memory["selected"] == ["ビー"]
+    assert memory["selectedUnitIds"] == ["ally:2"]
     assert memory["beforeFirstAction"]["candidateValues"] == [1099.2, 1099.7, 1102.4]
 
 
@@ -280,6 +284,7 @@ def test_a_server_without_opening_selections_falls_back_to_the_board_before_the_
     assert memory["openingSelections"] is None
     assert "candidateValues" not in memory["beforeFirstAction"]
     assert memory["beforeFirstAction"]["selected"] == ["ビー"]
+    assert memory["selected"] == ["ビー"]
 
 
 def test_a_context_dependent_selector_that_fired_at_the_opening_is_not_noted_as_unresolved():
