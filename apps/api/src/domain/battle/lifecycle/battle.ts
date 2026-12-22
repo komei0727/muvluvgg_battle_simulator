@@ -52,6 +52,7 @@ import {
 import { closeStageHistory, openNextStage, startStageHistory } from "../model/total-war-stages.js";
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import { captureBattleUnitSnapshot } from "../events/battle-unit-snapshot.js";
+import type { TargetSelectionObserver } from "../targeting/stat-target-preview.js";
 
 export type { BattleStatus } from "../model/battle-status.js";
 
@@ -293,7 +294,12 @@ function assertExerciseInvariants(
  * `resolutionPhase: "BATTLE_START"`を渡し、`RESOLUTION_PHASE`条件を実際に評価
  * 可能にする）。READY→RUNNINGはTURN_STARTINGと異なりAP/PP回復を行わない。
  */
-export function startBattle(battle: Battle, random: RandomSource, recorder: EventRecorder): Battle {
+export function startBattle(
+  battle: Battle,
+  random: RandomSource,
+  recorder: EventRecorder,
+  targetSelectionObserver?: TargetSelectionObserver,
+): Battle {
   if (battle.status !== "READY") {
     throw new DomainValidationError(
       "battle.status",
@@ -326,6 +332,7 @@ export function startBattle(battle: Battle, random: RandomSource, recorder: Even
       rootEventId: battleStarted.eventId,
       resolutionPhase: "BATTLE_START",
       ...(battle.exercise !== undefined ? { exercise: battle.exercise } : {}),
+      ...(targetSelectionObserver !== undefined ? { targetSelectionObserver } : {}),
     },
     [...battle.allyUnits, ...battle.enemyUnits],
   );
@@ -654,7 +661,12 @@ type TurnBeginning =
  * PS/Memory解決・ターン開始の判定までを行う。行動フェーズの直前で止めるため、
  * `advanceBattle`と最初の行動直前のプレビュー（`advanceToFirstAction`）が共有する。
  */
-function beginTurn(current: Battle, random: RandomSource, recorder: EventRecorder): TurnBeginning {
+function beginTurn(
+  current: Battle,
+  random: RandomSource,
+  recorder: EventRecorder,
+  targetSelectionObserver?: TargetSelectionObserver,
+): TurnBeginning {
   const nextTurnNumber = current.turnState.currentTurn + 1;
   const deployment = deployPendingFormations(current, nextTurnNumber, random, recorder);
   const battle = deployment.battle;
@@ -746,6 +758,7 @@ function beginTurn(current: Battle, random: RandomSource, recorder: EventRecorde
       rootEventId: turnStarted.eventId,
       resolutionPhase: "TURN_START",
       ...(battle.exercise !== undefined ? { exercise: battle.exercise } : {}),
+      ...(targetSelectionObserver !== undefined ? { targetSelectionObserver } : {}),
     },
     [...recoveredAllyUnits, ...recoveredEnemyUnits],
   );
@@ -797,13 +810,21 @@ export interface FirstActionPreview {
  * 戦闘を開始し（戦闘開始時のMemory・PS）、1ターン目のTURN_STARTING（ターン開始時のMemory・PS、
  * リソース回復）まで進めて、最初の行動を取る直前で止める。`startBattle`→`advanceBattle`と同じ
  * 処理を同じ乱数源・記録器で行うため、同じ条件の戦闘の冒頭と一致する。
+ * `targetSelectionObserver`には、その間にPS・Memoryが確定させた束縛の選択を発生順に渡す
+ * （渡しても解決・乱数の消費・イベントは変わらない）。
  */
 export function advanceToFirstAction(
   battle: Battle,
   random: RandomSource,
   recorder: EventRecorder,
+  targetSelectionObserver?: TargetSelectionObserver,
 ): FirstActionPreview {
-  const beginning = beginTurn(startBattle(battle, random, recorder), random, recorder);
+  const beginning = beginTurn(
+    startBattle(battle, random, recorder, targetSelectionObserver),
+    random,
+    recorder,
+    targetSelectionObserver,
+  );
   if (beginning.kind === "COMPLETED" || beginning.awaitingDeployment) {
     return { battle: beginning.battle, actionQueue: [] };
   }

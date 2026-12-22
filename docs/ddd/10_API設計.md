@@ -1215,7 +1215,12 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
       "contextDependent": false,
       "candidateUnitIds": ["ally:2", "ally:3", "ally:1"],
       "selectedUnitIds": ["ally:2"],
-      "fallbackDepth": 0
+      "fallbackDepth": 0,
+      "candidateValues": [50, 40, 10],
+      "candidateValueKey": "HIGHEST_ATTACK",
+      "precedingOrderKeys": [],
+      "effectActionDefinitionIds": ["ACT_DEFENSE_UP"],
+      "openingSelections": []
     }
   ]
 }
@@ -1234,24 +1239,48 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 
 ### StatTargetResolutionResponse
 
-| プロパティ             | 型       | 説明                                                                                                 |
-| ---------------------- | -------- | ---------------------------------------------------------------------------------------------------- |
-| `ownerKind`            | string   | `UNIT`（ユニットのスキル）または `MEMORY`。                                                          |
-| `side`                 | string   | 所有者の陣営。`ALLY` または `ENEMY`。                                                                |
-| `battleUnitId`         | string   | `UNIT` のとき。スキルを持つユニット。                                                                |
-| `unitDefinitionId`     | string   | `UNIT` のとき。                                                                                      |
-| `skillDefinitionId`    | string   | `UNIT` のとき。                                                                                      |
-| `skillType`            | string   | `UNIT` のとき。`AS`・`EX`・`PS`。                                                                    |
-| `memoryDefinitionId`   | string   | `MEMORY` のとき。                                                                                    |
-| `memoryIndex`          | integer  | `MEMORY` のとき。陣営の `memoryDefinitionIds` の位置（0始まり）。                                    |
-| `sequence`             | string   | 束縛が属する効果列。`RESOLUTION`・`CHARGE_RELEASE`（チャージ解放）・`TRIGGERED_EFFECT`（メモリー）。 |
-| `triggeredEffectIndex` | integer  | `MEMORY` のとき。メモリーの `triggeredEffects` の位置（0始まり）。                                   |
-| `targetBindingId`      | string   | 束縛のID。                                                                                           |
-| `orderKeys`            | string[] | 元のselectorの `order`。                                                                             |
-| `contextDependent`     | boolean  | 契機の文脈を要するため解決しなかったとき `true`。                                                    |
-| `candidateUnitIds`     | string[] | 解決したとき。選択を決めたselectorが絞り込んで並べた候補（先頭ほど優先）。                           |
-| `selectedUnitIds`      | string[] | 解決したとき。選ばれたユニット。                                                                     |
-| `fallbackDepth`        | integer  | 解決したとき。選択を決めたselectorのfallbackの深さ（元のselectorなら0）。                            |
+| プロパティ                  | 型                                 | 説明                                                                                                                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ownerKind`                 | string                             | `UNIT`（ユニットのスキル）または `MEMORY`。                                                                                                                                                                                                                                             |
+| `side`                      | string                             | 所有者の陣営。`ALLY` または `ENEMY`。                                                                                                                                                                                                                                                   |
+| `battleUnitId`              | string                             | `UNIT` のとき。スキルを持つユニット。                                                                                                                                                                                                                                                   |
+| `unitDefinitionId`          | string                             | `UNIT` のとき。                                                                                                                                                                                                                                                                         |
+| `skillDefinitionId`         | string                             | `UNIT` のとき。                                                                                                                                                                                                                                                                         |
+| `skillType`                 | string                             | `UNIT` のとき。`AS`・`EX`・`PS`。                                                                                                                                                                                                                                                       |
+| `memoryDefinitionId`        | string                             | `MEMORY` のとき。                                                                                                                                                                                                                                                                       |
+| `memoryIndex`               | integer                            | `MEMORY` のとき。陣営の `memoryDefinitionIds` の位置（0始まり）。                                                                                                                                                                                                                       |
+| `sequence`                  | string                             | 束縛が属する効果列。`RESOLUTION`・`CHARGE_RELEASE`（チャージ解放）・`TRIGGERED_EFFECT`（メモリー）。                                                                                                                                                                                    |
+| `triggeredEffectIndex`      | integer                            | `MEMORY` のとき。メモリーの `triggeredEffects` の位置（0始まり）。                                                                                                                                                                                                                      |
+| `targetBindingId`           | string                             | 束縛のID。                                                                                                                                                                                                                                                                              |
+| `orderKeys`                 | string[]                           | 元のselectorの `order`。                                                                                                                                                                                                                                                                |
+| `contextDependent`          | boolean                            | 契機の文脈を要するため解決しなかったとき `true`。                                                                                                                                                                                                                                       |
+| `candidateUnitIds`          | string[]                           | 解決したとき。選択を決めたselectorが絞り込んで並べた候補（先頭ほど優先）。                                                                                                                                                                                                              |
+| `selectedUnitIds`           | string[]                           | 解決したとき。選ばれたユニット。                                                                                                                                                                                                                                                        |
+| `fallbackDepth`             | integer                            | 解決したとき。選択を決めたselectorのfallbackの深さ（元のselectorなら0）。                                                                                                                                                                                                               |
+| `candidateValues`           | number[]                           | 解決したとき。`candidateUnitIds` と同じ並びの、選択を決めたselectorの `order` のうち最初の能力値キー（`HIGHEST_*`・`LOWEST_*`・`FASTEST`・`SLOWEST`）で比べた値（比較と同じ値。HP割合・EXゲージ割合は0〜1）。そのselectorが能力値で並べないときは持たない。                             |
+| `candidateValueKey`         | string                             | `candidateValues` と同時。値を比べたキー。                                                                                                                                                                                                                                              |
+| `precedingOrderKeys`        | string[]                           | `candidateValues` と同時。選択を決めたselectorが `candidateValueKey` より先に比べるキー（パラメータ付きは `kind`）。空でなければ候補の順はこれらが先に決める（例: `SELF_LOWEST_PRIORITY` が先なら使用者自身は値に関わらず最後）ため、`candidateValues` の差を選択の余裕として読めない。 |
+| `effectActionDefinitionIds` | string[]                           | この束縛を対象にする `ACTION` step の EffectAction（分岐・繰り返しの中も含め定義順、重複なし）。PS・メモリーは `TARGETS_SELECTED` を出さないため、効果から束縛へ戻る手がかりにする。                                                                                                    |
+| `openingSelections`         | `OpeningTargetSelectionResponse[]` | 戦闘開始時と1ターン目開始時の処理（最初の行動まで）で、エンジンがこの束縛を実際に解決した結果（発生順）。発動しなかったら空。                                                                                                                                                           |
+
+`selectedUnitIds` は最初の行動の直前の盤面で選び直した結果であり、開始時に発動した PS・メモリーの付与先は、
+その効果が乗った後の盤面では別の相手になることがある（例: 最も遅い味方の速度を上げるメモリーは、上げた後の
+最遅を返す）。開始時に実際に選ばれた相手は `openingSelections` を見る。
+
+### OpeningTargetSelectionResponse
+
+エンジンが束縛を確定させた時点の記録であり、後から計算し直した値ではない。記録しても乱数の消費・戦闘の結果・
+イベントは変わらない。PS・メモリーの束縛だけを記録する（最初の行動より前に AS・EX は使われない）。
+
+| プロパティ           | 型       | 説明                                                                                         |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `turnNumber`         | integer  | 戦闘開始時は0、1ターン目開始時は1。                                                          |
+| `selectedUnitIds`    | string[] | 選ばれたユニット。                                                                           |
+| `candidateUnitIds`   | string[] | 選択を決めたselectorが絞り込んで並べた候補（先頭ほど優先、その時点の盤面）。                 |
+| `candidateValues`    | number[] | `candidateUnitIds` と同じ並びの、その時点の値（`StatTargetResolutionResponse` と同じ規則）。 |
+| `candidateValueKey`  | string   | `candidateValues` と同時。`StatTargetResolutionResponse` と同じ。                            |
+| `precedingOrderKeys` | string[] | `candidateValues` と同時。`StatTargetResolutionResponse` と同じ。                            |
+| `fallbackDepth`      | integer  | 選択を決めたselectorのfallbackの深さ。                                                       |
 
 ## 戦闘状態
 

@@ -21,6 +21,7 @@ import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { ActionReservationEntry } from "../../domain/battle/events/domain-event.js";
 import {
   previewStatTargetResolutions,
+  type ObservedTargetSelection,
   type StatTargetResolution,
 } from "../../domain/battle/targeting/stat-target-preview.js";
 
@@ -35,7 +36,10 @@ export interface PreviewTacticalExerciseResult {
   readonly unitRoster: readonly BattleUnitRosterEntry[];
   /** 1ターン目の最初の行動キュー（単発実行の最初の`ActionQueueCreated`と同じ内容）。 */
   readonly actionQueue: readonly ActionReservationEntry[];
-  /** 能力値の順位で対象を選ぶ束縛を、この時点で解決した結果。 */
+  /**
+   * 能力値の順位で対象を選ぶ束縛を、この時点で解決した結果。開始時の処理でエンジンが実際に
+   * 解決した選択（`openingSelections`）も添える。
+   */
   readonly targetResolutions: readonly StatTargetResolution[];
 }
 
@@ -75,12 +79,21 @@ export class PreviewTacticalExerciseUseCase {
         prepared.battle.battleId,
         prepared.executionLimits.maxTotalEvents,
       );
-      const opening = advanceToFirstAction(prepared.battle, random, recorder);
+      // 開始時に発動したPS・メモリーの付与先は、効果が乗った後の盤面で選び直すと実際と
+      // 食い違うため、エンジンが確定させた時点の選択を記録して返す。
+      const observed: ObservedTargetSelection[] = [];
+      const opening = advanceToFirstAction(prepared.battle, random, recorder, {
+        record: (selection) => observed.push(selection),
+      });
       // 開始時のPS・メモリーの連鎖と対象解決は盤面しだいで長くなる。単発の演習と同じく、
       // 期限を過ぎた計算の結果は返さない。
       this.assertWithinDeadline(context, "after the opening turn-start processing");
       const units = [...opening.battle.allyUnits, ...opening.battle.enemyUnits];
-      const targetResolutions = previewStatTargetResolutions(units, opening.battle.definitions);
+      const targetResolutions = previewStatTargetResolutions(
+        units,
+        opening.battle.definitions,
+        observed,
+      );
       this.assertWithinDeadline(context, "after resolving the stat-ordered targets");
       return {
         catalogRevision: prepared.catalogRevision,

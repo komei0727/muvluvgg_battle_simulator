@@ -232,7 +232,12 @@
       "contextDependent": false,
       "candidateUnitIds": ["ally:1", "ally:2", "ally:3"],
       "selectedUnitIds": ["ally:1"],
-      "fallbackDepth": 0
+      "fallbackDepth": 0,
+      "candidateValues": [3000, 2500, 2000],
+      "candidateValueKey": "HIGHEST_ATTACK",
+      "precedingOrderKeys": [],
+      "effectActionDefinitionIds": ["ACT_C_DEFENSE_UP"],
+      "openingSelections": []
     },
     {
       "ownerKind": "UNIT",
@@ -244,7 +249,9 @@
       "sequence": "RESOLUTION",
       "targetBindingId": "TGT_TRIGGER_TARGET",
       "orderKeys": ["HIGHEST_ATTACK"],
-      "contextDependent": true
+      "contextDependent": true,
+      "effectActionDefinitionIds": ["ACT_B_DEFENSE_UP"],
+      "openingSelections": []
     },
     {
       "ownerKind": "MEMORY",
@@ -258,7 +265,22 @@
       "contextDependent": false,
       "candidateUnitIds": ["ally:2", "ally:1", "ally:3"],
       "selectedUnitIds": ["ally:2"],
-      "fallbackDepth": 0
+      "fallbackDepth": 0,
+      "candidateValues": [1099.2, 1099.7, 1102.4],
+      "candidateValueKey": "SLOWEST",
+      "precedingOrderKeys": [],
+      "effectActionDefinitionIds": ["ACT_MEM_A_SPEED_UP"],
+      "openingSelections": [
+        {
+          "turnNumber": 0,
+          "selectedUnitIds": ["ally:3"],
+          "candidateUnitIds": ["ally:3", "ally:2", "ally:1"],
+          "candidateValues": [1092.4, 1099.2, 1099.7],
+          "candidateValueKey": "SLOWEST",
+          "precedingOrderKeys": [],
+          "fallbackDepth": 0
+        }
+      ]
     }
   ]
 }

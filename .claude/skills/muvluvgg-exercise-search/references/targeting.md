@@ -26,8 +26,22 @@ The stat is a fixed value apart from buffs, and gears move it directly.
 
 - The selector compares the value at selection time, buffs included.
 - Read the opening target with `search show` before spending trials: its `能力値で対象を選ぶ指定の付与先`
-  table lists, for every stat-ordered selector, who it picks at the start (after the battle-start
-  and turn-1 effects, before the first action). Compare the parent and the candidate there.
+  table lists, for every stat-ordered selector, who it picks. Compare the parent and the candidate there.
+  The `時点` column says which value you are reading:
+  - `開始時に発動済み`: the selector already fired at battle start or turn-1 start (an opening memory
+    such as the slowest-ally speed +150, a turn-start PS), and the unit shown is the one the engine
+    actually chose. Trust this one. Do not re-derive it from the speeds in the table: those already
+    include the buff, so the slowest there is often a different ally.
+  - `最初の行動の直前`: the selector has not fired yet; the unit shown is who it would pick on the board
+    right before the first action (after the opening effects).
+  - In the JSON each time point has its own object: `openingSelections[]` (what fired at the opening)
+    and `beforeFirstAction` (the re-pick right before the first action). `shownSelection` names the
+    one the table shows. Never read `beforeFirstAction`, nor the top-level `selected` /
+    `selectedUnitIds` (kept for older readers, always the same re-pick), as the opening target.
+  - `candidateValues` lists the compared stat (`candidateValueKey`) in candidate order. The gap
+    between the first two is the margin only when `precedingOrderKeys` is empty. When it is not
+    (e.g. `SELF_LOWEST_PRIORITY` puts the user last whatever its stat), those keys decide the order
+    first and the values do not tell you how far a stat must move to flip the pick.
 - A selector whose target depends on the trigger is not resolved at the start: `search show`
   lists it as `契機しだい（開始時点では解決しない）` and adds a `CONTEXT_DEPENDENT` note (`なし`
   means the selector was resolved and found nobody, e.g. no ally below half HP). Read only those with `inspect` after a

@@ -63,5 +63,35 @@ function toStatTargetResolutionResponseBody(
       ? { selectedUnitIds: [...resolution.selectedUnitIds] }
       : {}),
     ...(resolution.fallbackDepth !== undefined ? { fallbackDepth: resolution.fallbackDepth } : {}),
+    ...candidateValuesBody(resolution),
+    effectActionDefinitionIds: [...resolution.effectActionDefinitionIds],
+    // プレビューは開始時の選択を必ず観測するため、無いのは発動しなかった束縛だけである。
+    openingSelections: (resolution.openingSelections ?? []).map((selection) => ({
+      turnNumber: selection.turnNumber,
+      selectedUnitIds: [...selection.selectedUnitIds],
+      candidateUnitIds: [...selection.candidateUnitIds],
+      ...candidateValuesBody(selection),
+      fallbackDepth: selection.fallbackDepth,
+    })),
   };
+}
+
+/** 候補の値と、それを比べたキー・先行するキー。3つは揃って持つか、揃って持たない。 */
+function candidateValuesBody(source: {
+  readonly candidateValues?: readonly number[];
+  readonly candidateValueKey?: string;
+  readonly precedingOrderKeys?: readonly string[];
+}): Pick<
+  StatTargetResolutionResponseBody,
+  "candidateValues" | "candidateValueKey" | "precedingOrderKeys"
+> {
+  return source.candidateValues !== undefined &&
+    source.candidateValueKey !== undefined &&
+    source.precedingOrderKeys !== undefined
+    ? {
+        candidateValues: [...source.candidateValues],
+        candidateValueKey: source.candidateValueKey,
+        precedingOrderKeys: [...source.precedingOrderKeys],
+      }
+    : {};
 }

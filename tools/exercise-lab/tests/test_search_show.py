@@ -215,11 +215,96 @@ def test_target_resolutions_show_owner_skill_kind_and_selected_units():
         "contextDependent": False,
         "selectedUnitIds": ["ally:1"],
         "selected": ["アー"],
+        "effectActionDefinitionIds": ["ACT_C_DEFENSE_UP"],
+        "openingSelections": [],
+        "beforeFirstAction": {
+            "selectedUnitIds": ["ally:1"],
+            "selected": ["アー"],
+            "candidateUnitIds": ["ally:1", "ally:2", "ally:3"],
+            "candidateValues": [3000, 2500, 2000],
+            "candidateValueKey": "HIGHEST_ATTACK",
+            "precedingOrderKeys": [],
+            "fallbackDepth": 0,
+        },
+        "shownSelection": "beforeFirstAction",
     }
     assert rows[2]["owner"] == "MEM_A"
-    assert rows[2]["selected"] == ["ビー"]
+    assert rows[2]["beforeFirstAction"]["selected"] == ["ビー"]
     assert rows[1]["contextDependent"] is True
+    assert rows[1]["beforeFirstAction"] is None
+    assert rows[1]["shownSelection"] is None
     assert rows[1]["selected"] is None
+
+
+def test_each_selection_keeps_the_keys_compared_before_its_values():
+    preview = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    preview["targetResolutions"][0]["precedingOrderKeys"] = ["SELF_LOWEST_PRIORITY"]
+
+    [row, *_] = view(preview=preview)["targetResolutions"]
+
+    # 先行キーがあれば値の差は選択の余裕にならないので、値と一緒に残す。
+    assert row["beforeFirstAction"]["precedingOrderKeys"] == ["SELF_LOWEST_PRIORITY"]
+
+
+def test_a_selector_fired_at_the_opening_reports_the_unit_it_actually_chose():
+    [memory] = [row for row in view()["targetResolutions"] if row["ownerKind"] == "MEMORY"]
+
+    assert memory["shownSelection"] == "openingSelections"
+    assert memory["openingSelections"] == [
+        {
+            "turnNumber": 0,
+            "selectedUnitIds": ["ally:3"],
+            "selected": ["シー"],
+            "candidateUnitIds": ["ally:3", "ally:2", "ally:1"],
+            "candidateValues": [1092.4, 1099.2, 1099.7],
+            "candidateValueKey": "SLOWEST",
+            "precedingOrderKeys": [],
+            "fallbackDepth": 0,
+        }
+    ]
+    # 行動直前の盤面で選び直した相手は、時点の名前の付いた入れ物に入る。
+    # 直下の `selected` は従来どおり常に行動直前の結果で、開始時の付与先ではない。
+    assert memory["beforeFirstAction"]["selected"] == ["ビー"]
+    assert memory["selected"] == ["ビー"]
+    assert memory["selectedUnitIds"] == ["ally:2"]
+    assert memory["beforeFirstAction"]["candidateValues"] == [1099.2, 1099.7, 1102.4]
+
+
+def test_a_server_without_opening_selections_falls_back_to_the_board_before_the_first_action():
+    preview = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    for entry in preview["targetResolutions"]:
+        for field in ("openingSelections", "candidateValues", "effectActionDefinitionIds"):
+            entry.pop(field, None)
+
+    [memory] = [
+        row for row in view(preview=preview)["targetResolutions"] if row["ownerKind"] == "MEMORY"
+    ]
+
+    assert memory["shownSelection"] == "beforeFirstAction"
+    assert memory["openingSelections"] is None
+    assert "candidateValues" not in memory["beforeFirstAction"]
+    assert memory["beforeFirstAction"]["selected"] == ["ビー"]
+    assert memory["selected"] == ["ビー"]
+
+
+def test_a_context_dependent_selector_that_fired_at_the_opening_is_not_noted_as_unresolved():
+    preview = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    [trigger] = [e for e in preview["targetResolutions"] if e["contextDependent"]]
+    trigger["openingSelections"] = [
+        {
+            "turnNumber": 1,
+            "selectedUnitIds": ["ally:1"],
+            "candidateUnitIds": ["ally:1"],
+            "fallbackDepth": 0,
+        }
+    ]
+
+    result = view(preview=preview)
+
+    assert [n for n in result["notes"] if n["kind"] == "CONTEXT_DEPENDENT"] == []
+    [row] = [r for r in result["targetResolutions"] if r["contextDependent"]]
+    assert row["shownSelection"] == "openingSelections"
+    assert row["beforeFirstAction"] is None
 
 
 def test_context_dependent_selectors_are_noted():
@@ -529,6 +614,64 @@ def test_show_prints_tables_by_default(tmp_path):
     assert "1100.5" in output and "1100" in output
     assert "既定値" in output
     assert "環境: 今のサーバー" in output
+
+
+@respx.mock
+def test_show_marks_a_selection_made_at_the_opening(tmp_path):
+    directory, (_first, second) = init_search(tmp_path)
+    mock_environment(FakeEvaluationServer())
+
+    def with_opening_memory(request):
+        preview = fake_preview(json.loads(request.content))
+        preview["targetResolutions"] = [
+            {
+                "ownerKind": "MEMORY",
+                "side": "ALLY",
+                "memoryDefinitionId": "MEM_A",
+                "memoryIndex": 0,
+                "sequence": "TRIGGERED_EFFECT",
+                "triggeredEffectIndex": 0,
+                "targetBindingId": "TGT_SLOWEST_ALLY",
+                "orderKeys": ["SLOWEST"],
+                "contextDependent": False,
+                "candidateUnitIds": ["ally:1"],
+                "selectedUnitIds": ["ally:1"],
+                "fallbackDepth": 0,
+                "effectActionDefinitionIds": ["ACT_SPEED_UP"],
+                "openingSelections": [
+                    {
+                        "turnNumber": 0,
+                        "selectedUnitIds": ["ally:2"],
+                        "candidateUnitIds": ["ally:2", "ally:1"],
+                        "fallbackDepth": 0,
+                    }
+                ],
+            },
+            {
+                "ownerKind": "MEMORY",
+                "side": "ALLY",
+                "memoryDefinitionId": "MEM_A",
+                "memoryIndex": 0,
+                "sequence": "TRIGGERED_EFFECT",
+                "triggeredEffectIndex": 1,
+                "targetBindingId": "TGT_FASTEST_ALLY",
+                "orderKeys": ["FASTEST"],
+                "contextDependent": False,
+                "candidateUnitIds": ["ally:1"],
+                "selectedUnitIds": ["ally:1"],
+                "fallbackDepth": 0,
+                "effectActionDefinitionIds": [],
+                "openingSelections": [],
+            },
+        ]
+        return httpx.Response(200, json=preview)
+
+    respx.post(URL + PREVIEW_PATH).mock(side_effect=with_opening_memory)
+
+    output = invoke("search", "show", directory, second, as_json=False)
+
+    assert "開始時に発動済み" in output
+    assert "最初の行動の直前" in output
 
 
 @respx.mock
