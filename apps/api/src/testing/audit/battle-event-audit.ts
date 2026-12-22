@@ -398,8 +398,12 @@ export function auditBattleEventTrial(
   return {
     mode,
     trial,
+    // 停止した試行は結果を返さないため、実行に使ったカタログから版を読む。母集団の版は
+    // 抽選の基準であり、カタログ更新後の実行版とは一致しない。
     catalogRevision:
-      detail.kind === "COMPLETED" ? detail.result.catalogRevision : options.pool.catalogRevision,
+      detail.kind === "COMPLETED"
+        ? detail.result.catalogRevision
+        : options.catalog.loadSnapshot([], []).catalogRevision,
     environment: options.environment,
     formationSeed: trial + BATTLE_EVENT_AUDIT_BASELINE.formationSeedOffset,
     battleSeed: BATTLE_EVENT_AUDIT_BASELINE.battleSeed,
@@ -435,6 +439,7 @@ export interface CounterUpdateAudit {
 
 interface WatchedCounter {
   readonly counter: string;
+  readonly scope: string;
   readonly skillDefinitionId: string;
   readonly sourceSelector: "ENEMY" | "ANY";
 }
@@ -448,8 +453,9 @@ function details(event: BattleLogEvent): Record<string, unknown> {
  *
  * 照合対象は判定が被弾だけで決まる定義に限る: 追加条件なし、対象SELF、発生元ENEMYまたは
  * ANYの `CUMULATIVE_DAMAGE_THRESHOLD`。被弾はHPが実際に減り、その後も生存したものだけ
- * を数える（撃破時は更新しないため）。更新記録は原因の連番（`parentSequence`）と
- * カウンターIDで対応づける。
+ * を数える（撃破時は更新しないため）。カウンターはスコープ・所有者・スキルごとに独立する
+ * ため、更新記録は原因の連番（`parentSequence`）に加えて、スコープ・所有者・スキルID・
+ * カウンターIDがすべて一致するものだけを対応する更新とみなす。
  */
 export function auditCumulativeDamageCounterUpdates(
   events: readonly BattleLogEvent[],
@@ -464,7 +470,16 @@ export function auditCumulativeDamageCounterUpdates(
   const updates = new Set<string>();
   for (const event of events) {
     if (event.type === "RUNTIME_COUNTER_CHANGED" && event.parentSequence !== undefined) {
-      updates.add(`${event.parentSequence}:${String(details(event).counter)}`);
+      const payload = details(event);
+      updates.add(
+        counterUpdateKey(
+          event.parentSequence,
+          String(payload.ownerUnitId),
+          String(payload.scope),
+          String(payload.skillDefinitionId),
+          String(payload.counter),
+        ),
+      );
     }
   }
   const passiveSkillUses = new Set(
@@ -494,7 +509,14 @@ export function auditCumulativeDamageCounterUpdates(
         continue;
       }
       checked++;
-      if (!updates.has(`${event.sequence}:${watchedCounter.counter}`)) {
+      const key = counterUpdateKey(
+        event.sequence,
+        target,
+        watchedCounter.scope,
+        watchedCounter.skillDefinitionId,
+        watchedCounter.counter,
+      );
+      if (!updates.has(key)) {
         missing.push({
           damageSequence: event.sequence,
           targetUnitId: target,
@@ -507,6 +529,16 @@ export function auditCumulativeDamageCounterUpdates(
     }
   }
   return { checked, missing };
+}
+
+function counterUpdateKey(
+  causeSequence: number,
+  ownerUnitId: string,
+  scope: string,
+  skillDefinitionId: string,
+  counter: string,
+): string {
+  return JSON.stringify([causeSequence, ownerUnitId, scope, skillDefinitionId, counter]);
 }
 
 function watchedCountersByUnit(
@@ -537,6 +569,7 @@ function watchedCountersByUnit(
         ) {
           counters.push({
             counter: String(update.counter),
+            scope: update.scope,
             skillDefinitionId: String(skillId),
             sourceSelector: trigger.sourceSelector,
           });

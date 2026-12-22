@@ -1,4 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { BattleLogEvent } from "../../application/observation/battle-log-event.js";
+import type { BattleUnitRosterEntry } from "../../domain/battle/lifecycle/battle-state-snapshot.js";
+import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import {
+  createSkillDefinition,
+  type SkillDefinition,
+} from "../../domain/catalog/definitions/skill-definition.js";
+import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
+import { createBattleUnitId } from "../../domain/shared/ids.js";
+import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
+import { CatalogBuilder } from "../scenario/catalog-builder.js";
+import { unitDefinition } from "../scenario/definition-builders.js";
 import {
   allExerciseEnemyProductionUnitIds,
   allProductionMemoryIds,
@@ -7,6 +19,8 @@ import {
 import { PRODUCTION_CATALOG_DIR } from "../production-unit/skill-behaviour.js";
 import {
   BATTLE_EVENT_AUDIT_BASELINE,
+  auditBattleEventTrial,
+  auditCumulativeDamageCounterUpdates,
   drawBattleEventAuditInput,
   findFirstDifference,
   loadBattleEventAuditPool,
@@ -140,5 +154,158 @@ describe("battle event audit comparison", () => {
       "unitRoster",
       "unitSummaries",
     ]);
+  });
+});
+
+describe("battle event audit records", () => {
+  /** 実カタログの定義はそのままに、版だけを差し替えたカタログ。 */
+  function withRevision(catalog: BattleCatalog, catalogRevision: string): BattleCatalog {
+    return {
+      loadSnapshot: (unitIds, memoryIds) => ({
+        ...catalog.loadSnapshot(unitIds, memoryIds),
+        catalogRevision,
+      }),
+    };
+  }
+
+  it("UT-TESTING-EVTAUDIT-009: a stopped trial records the revision of the catalog it ran on, not the pool's", () => {
+    const catalog = withRevision(loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR), "next-rev");
+    const record = auditBattleEventTrial("BATTLE", 50, {
+      catalog,
+      pool,
+      environment: { node: "v", platform: "p", arch: "a", engineRevision: "e" },
+    });
+    expect(record.detail.kind).toBe("STOPPED");
+    expect(record.catalogRevision).toBe("next-rev");
+  });
+});
+
+describe("cumulative damage counter matching", () => {
+  const COUNTER = "CNT_SHARED";
+
+  function counterSkill(id: string): SkillDefinition {
+    return createSkillDefinition({
+      skillDefinitionId: id,
+      skillType: "PS",
+      cost: { resource: "PP", amount: 1 },
+      triggers: [
+        {
+          eventType: "RuntimeCounterChanged",
+          category: "FACT",
+          sourceSelector: "SELF",
+          targetSelector: "ANY",
+          condition: { kind: "EVENT_PAYLOAD", field: "counter", op: "EQ", value: "CNT_UNUSED" },
+        },
+      ],
+      counterUpdates: [
+        {
+          kind: "CUMULATIVE_DAMAGE_THRESHOLD",
+          counter: COUNTER,
+          scope: "SKILL_RUNTIME",
+          trigger: {
+            eventType: "DamageApplied",
+            category: "FACT",
+            sourceSelector: "ENEMY",
+            targetSelector: "SELF",
+          },
+          maxHpRatio: 0.1,
+        },
+      ],
+      resolution: {
+        kind: "IMMEDIATE",
+        steps: [
+          {
+            kind: "ACTION",
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: "ACT_UNUSED" }],
+          },
+        ],
+      },
+      cooldown: { unit: "ACTION", count: 0 },
+      traits: {},
+      metadata: { displayName: id },
+    });
+  }
+
+  const catalog = new CatalogBuilder()
+    .withUnit(
+      unitDefinition("UNIT_WATCHED", {
+        passiveSkillDefinitionIds: [createSkillDefinitionId("SKL_WATCHED")],
+      }),
+      unitDefinition("UNIT_ATTACKER"),
+    )
+    .withSkill(counterSkill("SKL_WATCHED"), counterSkill("SKL_OTHER"))
+    .build();
+
+  const roster = [
+    { battleUnitId: "ally:1", unitDefinitionId: "UNIT_WATCHED", side: "ALLY" },
+    { battleUnitId: "enemy:1", unitDefinitionId: "UNIT_ATTACKER", side: "ENEMY" },
+  ] as unknown as readonly BattleUnitRosterEntry[];
+
+  function logEvent(
+    sequence: number,
+    type: string,
+    details: Record<string, unknown>,
+    extra: Partial<BattleLogEvent> = {},
+  ): BattleLogEvent {
+    return {
+      sequence,
+      type,
+      category: "FACT",
+      turnNumber: 1,
+      cycleNumber: 1,
+      rootSequence: sequence,
+      targetUnitIds: [],
+      details,
+      stateVersionBefore: 0,
+      stateVersionAfter: 0,
+      ...extra,
+    };
+  }
+
+  const hit = logEvent(
+    1,
+    "DAMAGE_APPLIED",
+    { targetUnitId: "ally:1", hpBefore: 100, hpAfter: 90, defeated: false },
+    { sourceUnitId: createBattleUnitId("enemy:1") },
+  );
+
+  function update(
+    sequence: number,
+    ownerUnitId: string,
+    skillDefinitionId: string,
+    scope = "SKILL_RUNTIME",
+  ): BattleLogEvent {
+    return logEvent(
+      sequence,
+      "RUNTIME_COUNTER_CHANGED",
+      { ownerUnitId, scope, counter: COUNTER, skillDefinitionId },
+      { parentSequence: 1 },
+    );
+  }
+
+  it("UT-TESTING-EVTAUDIT-010: an update of the same counter name by another skill, owner or scope does not count", () => {
+    const audit = (events: readonly BattleLogEvent[]) =>
+      auditCumulativeDamageCounterUpdates([hit, ...events], roster, catalog);
+
+    expect(audit([update(2, "ally:1", "SKL_WATCHED")]).missing).toEqual([]);
+    for (const other of [
+      update(2, "ally:1", "SKL_OTHER"),
+      update(2, "enemy:1", "SKL_WATCHED"),
+      update(2, "ally:1", "SKL_WATCHED", "APPLIED_EFFECT"),
+    ]) {
+      expect(audit([other])).toEqual({
+        checked: 1,
+        missing: [
+          {
+            damageSequence: 1,
+            targetUnitId: "ally:1",
+            counter: COUNTER,
+            skillDefinitionId: "SKL_WATCHED",
+            fromPassive: false,
+          },
+        ],
+      });
+    }
   });
 });
