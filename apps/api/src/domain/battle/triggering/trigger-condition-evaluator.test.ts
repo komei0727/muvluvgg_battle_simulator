@@ -1888,6 +1888,7 @@ describe("evaluateTriggerCondition: TRIGGER_SKILL_USE_TARGET (R-PS-04)", () => {
         skillDefinitionId: SKILL_ID,
         getUnit: (id) => [owner, other].find((unit) => unit.battleUnitId === id),
         triggerSkillUse: {
+          skillUseId: () => undefined,
           hitUnitIds: () => new Set(),
           processedTargetUnitIds: () => processed,
         },

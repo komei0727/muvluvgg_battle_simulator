@@ -733,6 +733,7 @@ export class PassiveActivationRuntime {
       activatePassiveCandidate: (candidate, event) =>
         this.activatePassiveCandidate(candidate, event),
       triggerSkillUse: (event) => ({
+        skillUseId: () => this.skillUseIdOfCausingEvent(event),
         hitUnitIds: () => this.hitUnitIdsOfCausingSkillUse(event),
         processedTargetUnitIds: () => this.processedTargetUnitIdsOfCausingSkillUse(event),
       }),
@@ -1399,7 +1400,8 @@ export class PassiveActivationRuntime {
     event: TriggerCandidateEvent,
   ): boolean {
     return matchesMemoryTrigger({
-      trigger: candidate.triggeredEffect.trigger,
+      triggeredEffect: candidate.triggeredEffect,
+      effectActions: this.context.definitions.effectActions,
       side: candidate.side,
       event,
       units: this.units,

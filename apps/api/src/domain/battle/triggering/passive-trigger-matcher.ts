@@ -1,7 +1,13 @@
 import type { TriggerSkillUseRecord } from "../targeting/trigger-primary-target.js";
-import type { SkillDefinitionId, UnitDefinitionId } from "../../catalog/definitions/catalog-ids.js";
+import type {
+  EffectActionDefinitionId,
+  SkillDefinitionId,
+  UnitDefinitionId,
+} from "../../catalog/definitions/catalog-ids.js";
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
+import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
+import { activationContextNeeds } from "../../catalog/definitions/trigger-context-needs.js";
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -16,12 +22,15 @@ import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
+import { hasRequiredTriggerContext } from "./trigger-requirements.js";
 
 export interface PassiveTriggerMatchInput {
   readonly event: TriggerCandidateEvent;
   readonly units: readonly BattleUnit[];
   readonly unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>;
   readonly skillDefinitions: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
+  /** 解決内容が契機に求める情報（決定B27）を、参照先の効果定義までたどって求めるために使う。 */
+  readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly activationGuard: PassiveActivationGuard;
   /**
    * `RESOLUTION_PHASE`（Issue #144、TRIGGER_EXCLUSION_TIMING）が参照する、
@@ -56,7 +65,7 @@ function findMatchingTrigger(
 ): TriggerDefinition | undefined {
   return skill.triggers.find(
     (trigger) =>
-      matchesTriggerEventType(trigger.eventType, event.eventType) &&
+      matchesTriggerEventType(trigger.eventType, event) &&
       trigger.category === event.category &&
       evaluateSourceSelector(trigger.sourceSelector, owner, event, unitsById) &&
       evaluateTargetSelector(trigger.targetSelector, owner, event, unitsById) &&
@@ -84,7 +93,8 @@ function findMatchingTrigger(
  * #21のスコープ）。`SkillDefinition.activationCondition`（「Skill使用可否」、
  * `05_ドメインモデル.md`のSkillDefinition表）も`trigger.condition`と同じ評価器で
  * 満たされている場合だけ候補にする。クールタイム中・PP不足・気絶／凍結中のPSも
- * 候補にしない（R-PS-01 #5）。ただし`firstTriggerOnly`のPSは最初の契機を使い切るため
+ * 候補にしない（R-PS-01 #5）。解決に必須の契機情報を得られないPSも、その契機に一致しなかった
+ * ものとして候補にしない（決定A7-2）。ただし`firstTriggerOnly`のPSは最初の契機を使い切るため
  * `ineligible`付きで残す（R-PS-07）。返り値は`sortPassiveCandidates`により
  * R-PS-02/R-PS-08で順序付け済みで、入力の`units`配列順には依存しない。
  */
@@ -94,6 +104,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     units,
     unitDefinitions,
     skillDefinitions,
+    effectActions,
     activationGuard,
     resolutionPhase,
     turnNumber,
@@ -153,27 +164,39 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
         turnNumber,
         triggerSkillUse,
       );
+      if (trigger === undefined) {
+        return;
+      }
+      const requirements = activationContextNeeds(skill.resolution, effectActions);
+      if (
+        !hasRequiredTriggerContext(requirements, event, {
+          getUnit: (id) => unitsById.get(id),
+          triggerSkillUse,
+        })
+      ) {
+        return;
+      }
       // R-PS-07 `firstTriggerOnly`: 最初に一致した契機を発動判定へかけるため、発動条件は
       // 候補にした後の発動直前確認（R-PS-04）だけで評価し、不成立でもその契機を使い切る。
       if (
-        trigger !== undefined &&
-        (skill.traits.firstTriggerOnly === true ||
-          evaluateTriggerCondition(skill.activationCondition, event, {
-            owner,
-            skillDefinitionId: skill.skillDefinitionId,
-            getUnit: (id) => unitsById.get(id),
-            units,
-            unitDefinitions,
-            ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
-            ...(turnNumber !== undefined ? { turnNumber } : {}),
-            ...(triggerSkillUse !== undefined ? { triggerSkillUse } : {}),
-          }))
+        skill.traits.firstTriggerOnly === true ||
+        evaluateTriggerCondition(skill.activationCondition, event, {
+          owner,
+          skillDefinitionId: skill.skillDefinitionId,
+          getUnit: (id) => unitsById.get(id),
+          units,
+          unitDefinitions,
+          ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
+          ...(turnNumber !== undefined ? { turnNumber } : {}),
+          ...(triggerSkillUse !== undefined ? { triggerSkillUse } : {}),
+        })
       ) {
         candidates.push({
           unit: owner,
           skillDefinition: skill,
           trigger,
           definitionIndex,
+          requirements,
           detectionGetUnit: eventTimeGetUnit,
           ...(ineligible ? { ineligible: true as const } : {}),
         });

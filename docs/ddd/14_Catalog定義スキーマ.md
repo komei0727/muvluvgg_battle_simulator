@@ -2879,7 +2879,7 @@ trigger:
 | 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                     |
 | マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う |
 
-1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。
+1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。発動必須情報は解決内容（`resolution`・`effectSequence` と、そこから参照する効果定義）が参照するもので、読込時と戦闘中が同じ抽出（[`trigger-context-needs.ts`](../../apps/api/src/domain/catalog/definitions/trigger-context-needs.ts)）を使う。契機の条件と `activationCondition` の参照は、得られなければその条件が成立しないだけなので含めない。
 2. 単体限定・先頭・指定攻撃の起点を区別し、複数対象からの選び方が不明な定義を拒否する。`RuntimeCounterChanged` の単体参照ではID・所有者・スコープから全更新経路を検証する。`SYSTEM` 発生元と `NONE` 対象の `SELF` 例外は独立に許可し、代替ユニットを生成しない。
 3. `EVENT_PAYLOAD` のフィールド・型・演算子・列挙値と参照IDを検証する。更新定義、スキル種別、即時・チャージ、構造上の `isAttack` を同じ条件分岐内で照合し、成立し得ない組合せを拒否する。別のOR分岐の制約を混ぜない。参照IDの存在は全比較値に求め、イベントとの適合は条件が許す値にだけ求める（`NEQ`・`NOT` で除外する値は対象外）。
 4. 省略した反射・リンクフラグはfalse、非該当の `statusKind` は `UNKNOWN`。`NEQ`・`NOT` で不明を真にしない。ANDは偽、ORは真で短絡し、最終結果が真のときだけ成立する。`BRANCH` が不明なら両枝を飛ばし後続へ進む。発動・消費・CTは維持する。

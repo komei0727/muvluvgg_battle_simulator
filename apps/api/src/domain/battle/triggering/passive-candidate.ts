@@ -1,4 +1,5 @@
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
+import type { TriggerContextNeed } from "../../catalog/definitions/trigger-context-needs.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -16,6 +17,11 @@ export interface PassiveCandidate {
   readonly skillDefinition: SkillDefinition;
   readonly trigger: TriggerDefinition;
   readonly definitionIndex: number;
+  /**
+   * 発動に必須の契機情報（決定B28）。何が必要かだけを運び、検出時の合否は持たない —
+   * 発動直前に最新の盤面で判定し直す。
+   */
+  readonly requirements: ReadonlySet<TriggerContextNeed>;
   /**
    * 候補検出時点の盤面のユニット参照。R-PS-04の発動直前再確認が、イベント時点の事実を
    * 表す`trigger.condition`（`DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`）を検出時と同じ

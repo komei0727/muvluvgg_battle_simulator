@@ -1,6 +1,6 @@
 import type { CatalogIntegrityViolation } from "./catalog-integrity-violation.js";
 import type { CatalogReferenceIndex } from "./catalog-reference-index.js";
-import { walkDefinition, type DefinitionNode } from "./definition-walk.js";
+import { walkDefinition, type DefinitionNode } from "../definitions/definition-walk.js";
 
 /** `SELF_MEMORY_EQUIPPED`を評価できる唯一の位置。他の経路は装備メモリーを受け取らない。 */
 const SKILL_COUNTER_UPDATE_PATH = /^counterUpdates\[\d+\]\.trigger\.condition/u;

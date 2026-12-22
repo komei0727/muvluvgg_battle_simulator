@@ -69,7 +69,7 @@ function matchesUpdateTrigger(
 ): boolean {
   const trigger = update.trigger;
   return (
-    matchesTriggerEventType(trigger.eventType, event.eventType) &&
+    matchesTriggerEventType(trigger.eventType, event) &&
     trigger.category === event.category &&
     evaluateSourceSelector(trigger.sourceSelector, owner, event, unitsById) &&
     evaluateTargetSelector(trigger.targetSelector, owner, event, unitsById) &&

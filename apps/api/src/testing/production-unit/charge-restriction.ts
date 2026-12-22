@@ -632,6 +632,7 @@ export function observeOwnerCharging(
       units: [candidateOwner, enemy],
       unitDefinitions: definitions.unitDefinitions,
       skillDefinitions: definitions.skillDefinitions,
+      effectActions: definitions.effectActions,
       activationGuard: guard,
     }).filter(
       (candidate) =>
