@@ -15,6 +15,13 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -29,14 +36,21 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_YURIA_WILDCARD_EX_DAMAGE_BOOSTED" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_YURIA_WILDCARD_EX_DAMAGE_BOOSTED",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_YURIA_WILDCARD_EX_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_EX_DAMAGE", "attackKey": "MAIN" }
+              ]
             }
           ]
         },
@@ -76,12 +90,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["FARTHEST"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_YURIA_WILDCARD_AS1_BURN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_YURIA_WILDCARD_AS1_DAMAGE"] }
@@ -106,11 +127,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_YURIA_WILDCARD_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -156,12 +186,15 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_PS2_COUNTER" },
+            { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_PS2_COUNTER", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_YURIA_WILDCARD_PS2_EX_DOWN" }
           ]
         }

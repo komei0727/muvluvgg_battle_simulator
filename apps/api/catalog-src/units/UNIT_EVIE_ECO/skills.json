@@ -11,12 +11,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_EVIE_ECO_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_EVIE_ECO_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_EVIE_ECO_EX_STUN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_EVIE_ECO_EX_DAMAGE"] }
@@ -41,12 +48,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_EVIE_ECO_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_EVIE_ECO_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_EVIE_ECO_AS1_DEBUFF",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_EVIE_ECO_AS1_DAMAGE"] }
@@ -71,11 +85,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ECO_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_ECO_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

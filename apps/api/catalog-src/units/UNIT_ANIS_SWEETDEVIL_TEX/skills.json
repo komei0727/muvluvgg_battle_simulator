@@ -90,11 +90,23 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_ANIS_SWEETDEVIL_TEX_AS1_DAMAGE" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_ANIS_SWEETDEVIL_TEX_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "BRANCH",

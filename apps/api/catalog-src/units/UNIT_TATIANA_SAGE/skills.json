@@ -18,6 +18,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -27,7 +34,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TATIANA_SAGE_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_TATIANA_SAGE_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -116,6 +124,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -125,7 +145,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS1_DAZZLE",
@@ -164,7 +185,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS1_FOLLOWUP"
+                  "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS1_FOLLOWUP",
+                  "attackKey": "EXTRA"
                 },
                 {
                   "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS1_CLEAR_OMEN"
@@ -216,6 +238,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -225,7 +259,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS2_CRIT_RATE_DOWN",
@@ -268,7 +303,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS2_FOLLOWUP"
+                  "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS2_FOLLOWUP",
+                  "attackKey": "EXTRA"
                 },
                 {
                   "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS2_CLEAR_OMEN"
@@ -310,6 +346,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -319,7 +362,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS3_DAMAGE"
+              "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS3_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_TATIANA_SAGE_AS3_MARK",

@@ -11,11 +11,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_INIA_CRYSKA_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_INIA_CRYSKA_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -54,16 +63,27 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_INIA_CRYSKA_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_INIA_CRYSKA_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
-          "actions": [{ "effectActionDefinitionId": "ACT_INIA_CRYSKA_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_INIA_CRYSKA_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -104,11 +124,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_INIA_CRYSKA_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_INIA_CRYSKA_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "RANDOM_BRANCH",
@@ -176,11 +205,25 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_INIA_CRYSKA_PS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_INIA_CRYSKA_PS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -192,7 +235,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_INIA_CRYSKA_PS2_ADVANTAGE_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_INIA_CRYSKA_PS2_ADVANTAGE_DAMAGE",
+                  "attackKey": "EXTRA"
+                }
+              ]
             }
           ],
           "elseSteps": []

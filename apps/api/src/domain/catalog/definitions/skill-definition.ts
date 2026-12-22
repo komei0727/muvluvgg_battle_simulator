@@ -129,6 +129,7 @@ export interface CooldownInput {
 export interface SkillResolutionDefinitionInput {
   readonly kind: string;
   readonly targetBindings?: EffectSequenceInput["targetBindings"];
+  readonly attacks?: EffectSequenceInput["attacks"];
   readonly steps: EffectSequenceInput["steps"];
   /**
    * `05_ドメインモデル.md`「RuntimeCounter」`EffectSequence`スコープ（EFF-006、
@@ -244,6 +245,7 @@ function createCooldown(input: CooldownInput, path: string): Cooldown {
 function createSequenceInput(input: SkillResolutionDefinitionInput): EffectSequenceInput {
   return {
     ...(input.targetBindings === undefined ? {} : { targetBindings: input.targetBindings }),
+    ...(input.attacks === undefined ? {} : { attacks: input.attacks }),
     steps: input.steps,
     ...(input.counterUpdates === undefined ? {} : { counterUpdates: input.counterUpdates }),
   };
@@ -288,6 +290,13 @@ function createResolution(
       throw new DomainValidationError(
         `${path}.steps`,
         "is not supported on a CHARGE skill's own top-level EffectSequence (resolveChargeStart never resolves it; declare the EffectActions on chargeRelease instead)",
+      );
+    }
+    // 開始側はDAMAGEを解決しないため、攻撃定義も解放側だけが持てる。
+    if (sequence.attacks !== undefined) {
+      throw new DomainValidationError(
+        `${path}.attacks`,
+        "is not supported on a CHARGE skill's own top-level EffectSequence (declare the attacks on chargeRelease instead)",
       );
     }
     if (input.chargeRelease === undefined) {

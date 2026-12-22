@@ -49,12 +49,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_HARRIET_SAGE_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_HARRIET_SAGE_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_HARRIET_SAGE_AS1_MARKER",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_HARRIET_SAGE_AS1_DAMAGE"] }
@@ -73,7 +80,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_HARRIET_SAGE_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_HARRIET_SAGE_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_HARRIET_SAGE_AS1_MARKER",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_HARRIET_SAGE_AS1_DAMAGE"] }

@@ -93,11 +93,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-          "actions": [{ "effectActionDefinitionId": "ACT_NANAE_COMMANDER_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_NANAE_COMMANDER_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -209,11 +218,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["HIGHEST_ATTACK"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_ATK" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_ATK" },
-          "actions": [{ "effectActionDefinitionId": "ACT_NANAE_COMMANDER_PS2_COUNTER" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_NANAE_COMMANDER_PS2_COUNTER", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

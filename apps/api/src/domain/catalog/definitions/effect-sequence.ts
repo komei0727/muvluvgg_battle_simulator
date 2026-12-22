@@ -8,8 +8,15 @@ import {
   type ConditionDefinitionInput,
 } from "./condition-definition.js";
 import {
+  createAttackDefinitions,
+  type AttackDefinition,
+  type AttackDefinitionInput,
+} from "./attack-definition.js";
+import {
+  createAttackKey,
   createEffectActionDefinitionId,
   createTargetBindingId,
+  type AttackKey,
   type EffectActionDefinitionId,
   type TargetBindingId,
 } from "./catalog-ids.js";
@@ -197,6 +204,8 @@ export type HitConditionScope = (typeof HIT_CONDITION_SCOPES)[number];
 export interface EffectActionReference {
   readonly effectActionDefinitionId: EffectActionDefinitionId;
   readonly hitCondition?: EffectActionHitCondition;
+  /** このDAMAGEが属する攻撃（`EffectSequence.attacks`）。未指定は帰属が未移行の参照。 */
+  readonly attackKey?: AttackKey;
 }
 
 export interface EffectActionReferenceInput {
@@ -205,9 +214,14 @@ export interface EffectActionReferenceInput {
     readonly effectActionDefinitionIds?: readonly string[];
     readonly scope?: string;
   };
+  readonly attackKey?: string;
 }
 
-const EFFECT_ACTION_REFERENCE_ALLOWED_KEYS = ["effectActionDefinitionId", "hitCondition"] as const;
+const EFFECT_ACTION_REFERENCE_ALLOWED_KEYS = [
+  "effectActionDefinitionId",
+  "hitCondition",
+  "attackKey",
+] as const;
 const EFFECT_ACTION_HIT_CONDITION_ALLOWED_KEYS = ["effectActionDefinitionIds", "scope"] as const;
 
 // ---- EffectStepDefinition ----
@@ -290,9 +304,25 @@ export interface EffectStepDefinitionInput {
   readonly steps?: readonly EffectStepDefinitionInput[];
 }
 
+function createReferencedAttackKey(
+  value: string,
+  path: string,
+  attackKeys: ReadonlySet<string>,
+): AttackKey {
+  const attackKey = createAttackKey(value, path);
+  if (!attackKeys.has(attackKey)) {
+    throw new DomainValidationError(
+      path,
+      `attackKey "${attackKey}" is not declared in this EffectSequence's attacks`,
+    );
+  }
+  return attackKey;
+}
+
 function createEffectActionReference(
   input: EffectActionReferenceInput,
   path: string,
+  attackKeys: ReadonlySet<string>,
 ): EffectActionReference {
   assertKnownKeys(input, EFFECT_ACTION_REFERENCE_ALLOWED_KEYS, path);
   return {
@@ -302,6 +332,11 @@ function createEffectActionReference(
     ),
     ...(input.hitCondition !== undefined
       ? { hitCondition: createEffectActionHitCondition(input.hitCondition, `${path}.hitCondition`) }
+      : {}),
+    ...(input.attackKey !== undefined
+      ? {
+          attackKey: createReferencedAttackKey(input.attackKey, `${path}.attackKey`, attackKeys),
+        }
       : {}),
   };
 }
@@ -345,9 +380,10 @@ function createEffectStepDefinitions(
   inputs: readonly EffectStepDefinitionInput[],
   path: string,
   scope: TargetBindingScope,
+  attackKeys: ReadonlySet<string>,
 ): readonly EffectStepDefinition[] {
   return inputs.map((input, index) =>
-    createEffectStepDefinition(input, `${path}[${index}]`, scope),
+    createEffectStepDefinition(input, `${path}[${index}]`, scope, attackKeys),
   );
 }
 
@@ -355,6 +391,7 @@ export function createEffectStepDefinition(
   input: EffectStepDefinitionInput,
   path: string,
   scope: TargetBindingScope,
+  attackKeys: ReadonlySet<string> = new Set(),
 ): EffectStepDefinition {
   assertEnumValue(input.kind, EFFECT_STEP_KINDS, `${path}.kind`);
   assertKnownKeys(input, EFFECT_STEP_ALLOWED_KEYS[input.kind], path);
@@ -390,7 +427,9 @@ export function createEffectStepDefinition(
         stepCondition,
         targetCondition,
         target,
-        actions: actions.map((a, i) => createEffectActionReference(a, `${path}.actions[${i}]`)),
+        actions: actions.map((a, i) =>
+          createEffectActionReference(a, `${path}.actions[${i}]`, attackKeys),
+        ),
       };
     }
     case "BRANCH": {
@@ -408,8 +447,8 @@ export function createEffectStepDefinition(
       return {
         kind: "BRANCH",
         condition: createConditionDefinition(input.condition, `${path}.condition`, scope),
-        thenSteps: createEffectStepDefinitions(thenSteps, `${path}.thenSteps`, scope),
-        elseSteps: createEffectStepDefinitions(elseSteps, `${path}.elseSteps`, scope),
+        thenSteps: createEffectStepDefinitions(thenSteps, `${path}.thenSteps`, scope, attackKeys),
+        elseSteps: createEffectStepDefinitions(elseSteps, `${path}.elseSteps`, scope, attackKeys),
       };
     }
     case "RANDOM_BRANCH": {
@@ -424,7 +463,7 @@ export function createEffectStepDefinition(
       }
       assertNonEmptyArray(branches, `${path}.branches`);
       const createdBranches = branches.map((b, i) =>
-        createRandomBranch(b, mode, `${path}.branches[${i}]`, scope),
+        createRandomBranch(b, mode, `${path}.branches[${i}]`, scope, attackKeys),
       );
       // 個々のbranchの`weight: 0`はCatalog上有効
       // （常に不成立の分岐として許容する）が、WEIGHTED_ONE全体で1つも
@@ -453,7 +492,7 @@ export function createEffectStepDefinition(
       return {
         kind: "REPEAT",
         count: input.count,
-        steps: createEffectStepDefinitions(steps ?? [], `${path}.steps`, scope),
+        steps: createEffectStepDefinitions(steps ?? [], `${path}.steps`, scope, attackKeys),
       };
     }
   }
@@ -464,12 +503,13 @@ function createRandomBranch(
   mode: (typeof RANDOM_BRANCH_MODES)[number],
   path: string,
   scope: TargetBindingScope,
+  attackKeys: ReadonlySet<string>,
 ): RandomBranch {
   assertKnownKeys(input, RANDOM_BRANCH_ALLOWED_KEYS, path);
   // Branches may legitimately have no mechanical effect yet (`14_Catalog定義スキーマ.md` の
   // RANDOM_BRANCH例: 全枝が `steps: []`), so an empty array is valid here.
   assertArray(input.steps, `${path}.steps`);
-  const steps = createEffectStepDefinitions(input.steps, `${path}.steps`, scope);
+  const steps = createEffectStepDefinitions(input.steps, `${path}.steps`, scope, attackKeys);
 
   const result: {
     label?: string;
@@ -527,6 +567,11 @@ function createRandomBranch(
 
 export interface EffectSequence {
   readonly targetBindings: readonly TargetBindingDefinition[];
+  /**
+   * この効果列が行う攻撃。種別と起点を参照ごとに推定せず1回だけ宣言し、各DAMAGE参照が
+   * `attackKey`で所属を示す。どのstepが実行されるかに依らず、攻撃の情報を先に参照できる。
+   */
+  readonly attacks?: readonly AttackDefinition[];
   readonly steps: readonly EffectStepDefinition[];
   /**
    * `05_ドメインモデル.md`「RuntimeCounter」`EffectSequence`スコープ（EFF-006、
@@ -541,11 +586,17 @@ export interface EffectSequence {
 
 export interface EffectSequenceInput {
   readonly targetBindings?: readonly TargetBindingDefinitionInput[];
+  readonly attacks?: readonly AttackDefinitionInput[];
   readonly steps: readonly EffectStepDefinitionInput[];
   readonly counterUpdates?: readonly RuntimeCounterUpdateDefinitionInput[];
 }
 
-const EFFECT_SEQUENCE_ALLOWED_KEYS = ["targetBindings", "steps", "counterUpdates"] as const;
+const EFFECT_SEQUENCE_ALLOWED_KEYS = [
+  "targetBindings",
+  "attacks",
+  "steps",
+  "counterUpdates",
+] as const;
 
 export interface CreateEffectSequenceOptions {
   /**
@@ -616,7 +667,13 @@ export function createEffectSequence(
   } else {
     assertNonEmptyArray(input.steps, `${path}.steps`);
   }
-  const steps = createEffectStepDefinitions(input.steps, `${path}.steps`, scope);
+  const attacks = createAttackDefinitions(input.attacks ?? [], `${path}.attacks`, scope);
+  const steps = createEffectStepDefinitions(
+    input.steps,
+    `${path}.steps`,
+    scope,
+    new Set(attacks.map(({ attackKey }) => attackKey)),
+  );
   assertDeferredBindingsReferencedAsTopLevelTargets(targetBindings, steps, path);
 
   if (input.counterUpdates !== undefined) {
@@ -648,6 +705,7 @@ export function createEffectSequence(
 
   return {
     targetBindings,
+    ...(attacks.length > 0 ? { attacks } : {}),
     steps,
     ...(counterUpdates.length > 0 ? { counterUpdates } : {}),
   };

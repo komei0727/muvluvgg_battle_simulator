@@ -16,12 +16,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CLARA_SANTA_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CLARA_SANTA_EX_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_CLARA_SANTA_EX_EX_DOWN" }
           ]
         }
@@ -57,12 +64,24 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_MAIN" }
+        },
+        {
+          "attackKey": "LOWEST",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_MAIN" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CLARA_SANTA_AS1_DAMAGE_MAIN" },
+            { "effectActionDefinitionId": "ACT_CLARA_SANTA_AS1_DAMAGE_MAIN", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CLARA_SANTA_AS1_MARKER",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CLARA_SANTA_AS1_DAMAGE_MAIN"] }
@@ -72,7 +91,12 @@
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" },
-          "actions": [{ "effectActionDefinitionId": "ACT_CLARA_SANTA_AS1_DAMAGE_LOWEST" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_CLARA_SANTA_AS1_DAMAGE_LOWEST",
+              "attackKey": "LOWEST"
+            }
+          ]
         }
       ]
     },
@@ -119,12 +143,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CLARA_SANTA_AS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CLARA_SANTA_AS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CLARA_SANTA_AS2_OUTGOING_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CLARA_SANTA_AS2_DAMAGE"] }
@@ -158,11 +189,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
-          "actions": [{ "effectActionDefinitionId": "ACT_CLARA_SANTA_AS3_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_CLARA_SANTA_AS3_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -187,11 +227,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_CLARA_SANTA_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_CLARA_SANTA_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

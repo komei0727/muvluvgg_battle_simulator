@@ -11,12 +11,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_EX_POISON",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CHIYURU_NEWYEAR_EX_DAMAGE"] }
@@ -58,6 +65,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -71,7 +85,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_AS1_HEAL_BLOCK",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CHIYURU_NEWYEAR_AS1_DAMAGE"] }
@@ -101,12 +115,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_AS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_AS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CHIYURU_NEWYEAR_AS2_ATK_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CHIYURU_NEWYEAR_AS2_DAMAGE"] }

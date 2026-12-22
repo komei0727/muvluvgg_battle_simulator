@@ -7,6 +7,7 @@ import type {
 import {
   collectEffectActionReferences,
   type CatalogIndex,
+  type UnattributedSkillDamageReference,
 } from "../../../domain/catalog/integrity/catalog-integrity.js";
 import type { EffectActionDefinition } from "../../../domain/catalog/definitions/effect-action-definition.js";
 import type { MemoryDefinition } from "../../../domain/catalog/definitions/memory-definition.js";
@@ -29,6 +30,11 @@ export class InMemoryBattleCatalog implements BattleCatalog {
   constructor(catalogRevision: string, index: CatalogIndex) {
     this.catalogRevision = catalogRevision;
     this.index = index;
+  }
+
+  /** 攻撃定義への移行が済んでいないDAMAGE参照。Catalog検証CLIが報告する。 */
+  get unattributedDamageReferences(): readonly UnattributedSkillDamageReference[] {
+    return this.index.unattributedDamageReferences;
   }
 
   loadSnapshot(

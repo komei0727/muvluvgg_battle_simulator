@@ -92,6 +92,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "ALLY_FRONT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALLY_FRONT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -101,7 +113,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -125,7 +138,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS1_ALLY_DAMAGE"
+                  "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS1_ALLY_DAMAGE",
+                  "attackKey": "ALLY_FRONT"
                 },
                 {
                   "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS1_ALLY_EX_UP"
@@ -181,6 +195,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -190,7 +211,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

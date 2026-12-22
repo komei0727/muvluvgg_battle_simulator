@@ -26,6 +26,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -35,7 +42,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -99,6 +107,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_OTHER" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -108,7 +128,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS1_DAMAGE1"
+              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS1_DAMAGE1",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS1_SPD_DOWN1",
@@ -135,7 +156,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS1_DAMAGE2"
+              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS1_DAMAGE2",
+              "attackKey": "EXTRA"
             },
             {
               "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS1_SPD_DOWN2",
@@ -197,6 +219,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -206,7 +235,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS2_DAMAGE1"
+              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS2_DAMAGE1",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS2_SPD_DOWN",
@@ -222,7 +252,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS2_DAMAGE2"
+              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS2_DAMAGE2",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MIHIME_SNIPER_AS2_SPD_DOWN",
@@ -316,6 +347,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -324,7 +358,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_MIHIME_SNIPER_PS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MIHIME_SNIPER_PS2_SPD_DOWN",

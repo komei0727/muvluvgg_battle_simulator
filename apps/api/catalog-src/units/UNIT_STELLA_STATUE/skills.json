@@ -94,6 +94,13 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -106,14 +113,21 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_STELLA_STATUE_AS2_DAMAGE_BOOSTED" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_STELLA_STATUE_AS2_DAMAGE_BOOSTED",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_STELLA_STATUE_AS2_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_STELLA_STATUE_AS2_DAMAGE", "attackKey": "MAIN" }
+              ]
             }
           ]
         },
@@ -135,12 +149,19 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_TARGET_SINGLE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_TARGET" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_STELLA_STATUE_PS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_STELLA_STATUE_PS1_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_STELLA_STATUE_PS1_REMOVE_MARKER" }
           ]
         }
@@ -185,11 +206,16 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_STELLA_STATUE_PS2_COUNTER" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_STELLA_STATUE_PS2_COUNTER", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

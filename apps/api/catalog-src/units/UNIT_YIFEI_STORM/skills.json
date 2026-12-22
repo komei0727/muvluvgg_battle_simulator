@@ -16,13 +16,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_YIFEI_STORM_EX_DAMAGE_MULTI" },
-            { "effectActionDefinitionId": "ACT_YIFEI_STORM_EX_DAMAGE_FINISH" }
+            { "effectActionDefinitionId": "ACT_YIFEI_STORM_EX_DAMAGE_MULTI", "attackKey": "MAIN" },
+            { "effectActionDefinitionId": "ACT_YIFEI_STORM_EX_DAMAGE_FINISH", "attackKey": "MAIN" }
           ]
         }
       ]
@@ -48,11 +55,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_YIFEI_STORM_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_YIFEI_STORM_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -72,11 +88,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_YIFEI_STORM_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_YIFEI_STORM_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -105,11 +130,20 @@
           "selector": { "kind": "TRIGGER_TARGET" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TRIGGER_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TRIGGER_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_YIFEI_STORM_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_YIFEI_STORM_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

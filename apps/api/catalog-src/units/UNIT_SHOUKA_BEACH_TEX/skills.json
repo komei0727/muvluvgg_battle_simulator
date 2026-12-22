@@ -16,11 +16,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SHOUKA_BEACH_TEX_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SHOUKA_BEACH_TEX_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -129,6 +138,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -141,7 +157,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" },
-              "actions": [{ "effectActionDefinitionId": "ACT_SHOUKA_BEACH_TEX_AS2_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_SHOUKA_BEACH_TEX_AS2_DAMAGE",
+                  "attackKey": "MAIN"
+                }
+              ]
             },
             {
               "kind": "ACTION",

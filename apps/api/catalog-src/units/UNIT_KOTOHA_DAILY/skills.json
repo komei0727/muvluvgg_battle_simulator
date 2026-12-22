@@ -20,12 +20,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_EX_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_EX_EX_DOWN" },
             {
               "effectActionDefinitionId": "ACT_KOTOHA_DAILY_EX_EX_GAIN_DOWN_MARKER",
@@ -55,6 +62,13 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -69,14 +83,21 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS1_DAMAGE_PIERCE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS1_DAMAGE_PIERCE",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS1_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS1_DAMAGE", "attackKey": "MAIN" }
+              ]
             }
           ]
         },
@@ -127,12 +148,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_KOTOHA_DAILY_AS2_DOT",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_KOTOHA_DAILY_AS2_DAMAGE"] }
@@ -219,12 +247,15 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_PS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_KOTOHA_DAILY_PS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_KOTOHA_DAILY_PS1_FREEZE",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_KOTOHA_DAILY_PS1_DAMAGE"] }

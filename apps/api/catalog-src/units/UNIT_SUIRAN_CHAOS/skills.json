@@ -21,11 +21,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SUIRAN_CHAOS_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SUIRAN_CHAOS_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -50,12 +59,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_SUIRAN_CHAOS_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_SUIRAN_CHAOS_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_SUIRAN_CHAOS_AS1_DEBUFF",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_SUIRAN_CHAOS_AS1_DAMAGE"] }

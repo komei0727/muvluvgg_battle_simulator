@@ -18,6 +18,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -27,7 +34,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_SUIRAN_CASINO_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_SUIRAN_CASINO_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -92,6 +100,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN_MULTIPLE",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_TRIPLE" }
+        },
+        {
+          "attackKey": "MAIN_SINGLE",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_SINGLE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -122,7 +142,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS1_DAMAGE"
+                  "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS1_DAMAGE",
+                  "attackKey": "MAIN_MULTIPLE"
                 }
               ]
             }
@@ -136,7 +157,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS1_DAMAGE"
+                  "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS1_DAMAGE",
+                  "attackKey": "MAIN_SINGLE"
                 }
               ]
             }
@@ -197,6 +219,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -206,7 +235,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -280,6 +310,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -289,7 +326,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS3_DAMAGE"
+              "effectActionDefinitionId": "ACT_SUIRAN_CASINO_AS3_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

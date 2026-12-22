@@ -11,12 +11,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_MIRIAM_MAGE_EX_DOT_DEBUFF",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_MIRIAM_MAGE_EX_DAMAGE"] }
@@ -58,12 +65,24 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 3, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_THREE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_THREE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_THREE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS1_DMG_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_MIRIAM_MAGE_AS1_DAMAGE"] }
@@ -73,7 +92,9 @@
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_THREE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS1_DAMAGE_EXTRA" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS1_DAMAGE_EXTRA", "attackKey": "EXTRA" }
+          ]
         }
       ]
     },
@@ -130,11 +151,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS3_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_AS3_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -154,11 +184,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MIRIAM_MAGE_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MIRIAM_MAGE_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

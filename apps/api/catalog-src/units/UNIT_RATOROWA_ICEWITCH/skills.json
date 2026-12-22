@@ -28,16 +28,27 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
-          "actions": [{ "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -78,12 +89,19 @@
           "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_AS1_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_RATOROWA_ICEWITCH_AS1_DMG_DOWN" }
           ]
         }

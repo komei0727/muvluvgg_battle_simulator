@@ -11,6 +11,13 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -21,7 +28,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_DOROTHEA_GRACE_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_DOROTHEA_GRACE_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_DOROTHEA_GRACE_EX_STUN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_DOROTHEA_GRACE_EX_DAMAGE"] }
@@ -64,11 +71,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_DOROTHEA_GRACE_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_DOROTHEA_GRACE_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",

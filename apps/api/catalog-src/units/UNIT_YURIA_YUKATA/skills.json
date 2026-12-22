@@ -25,12 +25,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_YURIA_YUKATA_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_YURIA_YUKATA_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_YURIA_YUKATA_EX_SPEED_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_YURIA_YUKATA_EX_DAMAGE"] }
@@ -59,11 +66,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_YURIA_YUKATA_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_YURIA_YUKATA_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

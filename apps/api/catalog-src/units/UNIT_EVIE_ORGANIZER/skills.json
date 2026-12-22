@@ -11,11 +11,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "REPEAT",
@@ -63,6 +72,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -101,7 +117,9 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-              "actions": [{ "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_AS1_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_AS1_DAMAGE", "attackKey": "MAIN" }
+              ]
             }
           ]
         }
@@ -225,12 +243,15 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_PS2_ATK_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_EVIE_ORGANIZER_PS2_DAMAGE"] }

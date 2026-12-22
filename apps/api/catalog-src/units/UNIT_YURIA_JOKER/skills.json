@@ -11,13 +11,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
           "actions": [
             { "effectActionDefinitionId": "ACT_YURIA_JOKER_EX_DEF_DOWN" },
-            { "effectActionDefinitionId": "ACT_YURIA_JOKER_EX_DAMAGE" }
+            { "effectActionDefinitionId": "ACT_YURIA_JOKER_EX_DAMAGE", "attackKey": "MAIN" }
           ]
         }
       ]
@@ -59,13 +66,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
             { "effectActionDefinitionId": "ACT_YURIA_JOKER_AS1_DEF_DOWN" },
-            { "effectActionDefinitionId": "ACT_YURIA_JOKER_AS1_DAMAGE" }
+            { "effectActionDefinitionId": "ACT_YURIA_JOKER_AS1_DAMAGE", "attackKey": "MAIN" }
           ]
         },
         {
@@ -113,13 +127,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
             { "effectActionDefinitionId": "ACT_YURIA_JOKER_AS2_DEF_DOWN" },
-            { "effectActionDefinitionId": "ACT_YURIA_JOKER_AS2_DAMAGE" }
+            { "effectActionDefinitionId": "ACT_YURIA_JOKER_AS2_DAMAGE", "attackKey": "MAIN" }
           ]
         }
       ]
@@ -140,12 +161,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["LOWEST_DEFENSE"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_DEFENSE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_DEFENSE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_YURIA_JOKER_PS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_YURIA_JOKER_PS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_YURIA_JOKER_PS1_INCOMING_DMG_UP",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_YURIA_JOKER_PS1_DAMAGE"] }

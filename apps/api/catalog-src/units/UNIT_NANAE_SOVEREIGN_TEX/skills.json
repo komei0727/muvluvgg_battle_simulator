@@ -18,6 +18,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -48,7 +55,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_TEX_EX_DAMAGE"
+                  "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_TEX_EX_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             },
@@ -141,6 +149,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_2_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -160,7 +175,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_TEX_AS1_DAMAGE"
+                  "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_TEX_AS1_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             }

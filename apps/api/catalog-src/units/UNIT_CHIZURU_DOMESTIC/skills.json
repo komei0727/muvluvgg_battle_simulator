@@ -34,6 +34,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -43,7 +50,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIZURU_DOMESTIC_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIZURU_DOMESTIC_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -90,6 +98,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_TWO" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -99,7 +114,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIZURU_DOMESTIC_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIZURU_DOMESTIC_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -163,6 +179,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_MAXHP" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -172,7 +195,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIZURU_DOMESTIC_PS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIZURU_DOMESTIC_PS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

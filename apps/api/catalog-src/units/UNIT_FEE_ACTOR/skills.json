@@ -20,12 +20,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_FEE_ACTOR_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_FEE_ACTOR_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_FEE_ACTOR_EX_BURN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_FEE_ACTOR_EX_DAMAGE"] }
@@ -62,19 +69,28 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_FEE_ACTOR_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_FEE_ACTOR_AS1_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_FEE_ACTOR_AS1_AP_DOWN" }
           ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
-          "actions": [{ "effectActionDefinitionId": "ACT_FEE_ACTOR_AS1_DAMAGE_ADJACENT" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_FEE_ACTOR_AS1_DAMAGE_ADJACENT", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

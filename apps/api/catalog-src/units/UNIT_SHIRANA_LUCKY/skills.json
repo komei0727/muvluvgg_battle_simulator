@@ -25,11 +25,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -59,12 +68,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_AS1_OUTGOING_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_SHIRANA_LUCKY_AS1_DAMAGE"] }
@@ -109,11 +125,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SHIRANA_LUCKY_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

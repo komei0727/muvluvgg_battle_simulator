@@ -34,6 +34,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -43,7 +55,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_EX_DAMAGE_COLUMN"
+              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_EX_DAMAGE_COLUMN",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -68,7 +81,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_EX_DAMAGE_FOLLOWUP"
+                  "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_EX_DAMAGE_FOLLOWUP",
+                  "attackKey": "EXTRA"
                 }
               ]
             }
@@ -118,6 +132,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -138,7 +159,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -235,6 +257,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -243,7 +268,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_PS2_COUNTER"
+              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_TEX_PS2_COUNTER",
+              "attackKey": "MAIN"
             }
           ]
         },

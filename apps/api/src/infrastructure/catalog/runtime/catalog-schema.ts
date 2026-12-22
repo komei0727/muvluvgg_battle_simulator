@@ -166,6 +166,7 @@ export const skillDefinitionSchema = {
       properties: {
         kind: { enum: ["IMMEDIATE", "CHARGE"] },
         targetBindings: looseObjectArray,
+        attacks: looseObjectArray,
         steps: { type: "array", items: looseObject },
         chargeRelease: looseObject,
       },

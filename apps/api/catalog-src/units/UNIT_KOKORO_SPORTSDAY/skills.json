@@ -11,11 +11,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -50,11 +59,25 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "BACK_ROW",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_BACK_ROW" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -67,7 +90,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_BACK_ROW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_AS1_DAMAGE_BACKROW" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_AS1_DAMAGE_BACKROW",
+                  "attackKey": "BACK_ROW"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -100,11 +128,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_TWO_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TWO_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_PS1_COUNTER" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_PS1_COUNTER", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -144,16 +181,27 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_PS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_PS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_PS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KOKORO_SPORTSDAY_PS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",

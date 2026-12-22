@@ -20,12 +20,19 @@
           "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_EX_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_EX_AP_DOWN" }
           ]
         },
@@ -52,11 +59,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -102,11 +118,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -178,12 +203,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["NEAREST"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_NEAREST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_NEAREST" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_PS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_PS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_ANIS_TROUBLEMAKER_PS2_CRIT_PREVENTION",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_ANIS_TROUBLEMAKER_PS2_DAMAGE"] }

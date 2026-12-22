@@ -1,6 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { formatCatalogValidationError, validateCatalogDirectory } from "./catalog-cli.js";
+import {
+  formatCatalogValidationError,
+  formatUnattributedDamageReferences,
+  validateCatalogDirectory,
+} from "./catalog-cli.js";
 
 function fixturePath(...segments: string[]): string {
   return fileURLToPath(new URL(`../__fixtures__/${segments.join("/")}`, import.meta.url));
@@ -9,7 +13,19 @@ function fixturePath(...segments: string[]): string {
 describe("validateCatalogDirectory", () => {
   it("CT-CAT-CLI-001: reports ok=true with the catalogRevision for a valid Catalog", () => {
     const result = validateCatalogDirectory(fixturePath("runtime", "valid", "minimal"));
-    expect(result).toEqual({ ok: true, catalogRevision: "test-minimal.1" });
+    expect(result).toMatchObject({ ok: true, catalogRevision: "test-minimal.1" });
+  });
+
+  it("CT-CAT-CLI-008: lists DAMAGE references without an attackKey by skill and position while still accepting the Catalog", () => {
+    const result = validateCatalogDirectory(fixturePath("runtime", "valid", "minimal"));
+    const lines = result.ok
+      ? formatUnattributedDamageReferences(result.unattributedDamageReferences).split("\n")
+      : [];
+    expect(lines).toEqual([
+      "2 DAMAGE reference(s) without an attackKey:",
+      "  SKL_001_AS1 resolution.steps[0].actions[0] (ACT_DAMAGE_PHYSICAL_100)",
+      "  SKL_001_EX resolution.steps[0].actions[0] (ACT_DAMAGE_PHYSICAL_100)",
+    ]);
   });
 
   it("CT-CAT-CLI-002: reports ok=false with a formatted message for an invalid Catalog", () => {

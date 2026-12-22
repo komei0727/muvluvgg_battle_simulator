@@ -48,6 +48,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -72,7 +79,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MAIA_LAZY_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_MAIA_LAZY_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -126,6 +134,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -135,7 +150,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MAIA_LAZY_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_MAIA_LAZY_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -318,6 +334,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -327,7 +350,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MAIA_LAZY_AS4_DAMAGE"
+              "effectActionDefinitionId": "ACT_MAIA_LAZY_AS4_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }

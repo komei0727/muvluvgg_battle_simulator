@@ -19,6 +19,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -28,7 +35,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MEIYA_FATED_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_MEIYA_FATED_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MEIYA_FATED_EX_STUN",
@@ -79,6 +87,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -88,7 +103,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MEIYA_FATED_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_MEIYA_FATED_AS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MEIYA_FATED_AS1_DMG_DOWN",
@@ -132,6 +148,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -141,7 +164,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MEIYA_FATED_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_MEIYA_FATED_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

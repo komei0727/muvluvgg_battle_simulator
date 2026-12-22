@@ -19,6 +19,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -52,7 +59,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_KOTOHA_REBEL_EX_DAMAGE_PIERCE"
+                      "effectActionDefinitionId": "ACT_KOTOHA_REBEL_EX_DAMAGE_PIERCE",
+                      "attackKey": "MAIN"
                     }
                   ]
                 }
@@ -66,7 +74,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_KOTOHA_REBEL_EX_DAMAGE"
+                      "effectActionDefinitionId": "ACT_KOTOHA_REBEL_EX_DAMAGE",
+                      "attackKey": "MAIN"
                     }
                   ]
                 }
@@ -137,6 +146,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "COLUMN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -146,7 +167,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS1_DAMAGE1"
+              "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS1_DAMAGE1",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -158,7 +180,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS1_DAMAGE2"
+              "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS1_DAMAGE2",
+              "attackKey": "COLUMN"
             }
           ]
         },
@@ -205,6 +228,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -239,7 +269,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_3HIT_BOOSTED"
+                  "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_3HIT_BOOSTED",
+                  "attackKey": "MAIN"
                 },
                 {
                   "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_TARGET_DMG_DOWN",
@@ -273,7 +304,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_3HIT"
+                      "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_3HIT",
+                      "attackKey": "MAIN"
                     },
                     {
                       "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_TARGET_DMG_DOWN",
@@ -310,7 +342,8 @@
                       },
                       "actions": [
                         {
-                          "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_2HIT"
+                          "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_2HIT",
+                          "attackKey": "MAIN"
                         }
                       ]
                     }
@@ -324,7 +357,8 @@
                       },
                       "actions": [
                         {
-                          "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_1HIT"
+                          "effectActionDefinitionId": "ACT_KOTOHA_REBEL_AS2_DMG_1HIT",
+                          "attackKey": "MAIN"
                         }
                       ]
                     }

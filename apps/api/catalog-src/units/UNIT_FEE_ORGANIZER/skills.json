@@ -34,6 +34,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN_SINGLE",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "MAIN_RANGE",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -53,7 +65,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU"
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE_SHOUBU",
+                  "attackKey": "MAIN_SINGLE"
                 }
               ]
             },
@@ -94,7 +107,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE"
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_EX_DAMAGE",
+                  "attackKey": "MAIN_RANGE"
                 }
               ]
             }
@@ -158,6 +172,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "COLUMN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN_OTHER" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -167,7 +193,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_REMOVE_SHIELD",
@@ -185,7 +212,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN"
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_DAMAGE_COLUMN",
+              "attackKey": "COLUMN"
             },
             {
               "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS1_SPEED_DOWN",
@@ -269,6 +297,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN_SINGLE",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "MAIN_RANGE",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -288,7 +328,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE_SHOUBU"
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE_SHOUBU",
+                  "attackKey": "MAIN_SINGLE"
                 }
               ]
             },
@@ -313,7 +354,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE"
+                  "effectActionDefinitionId": "ACT_FEE_ORGANIZER_AS2_DAMAGE",
+                  "attackKey": "MAIN_RANGE"
                 }
               ]
             }
@@ -526,6 +568,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -535,7 +584,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_FEE_ORGANIZER_PS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

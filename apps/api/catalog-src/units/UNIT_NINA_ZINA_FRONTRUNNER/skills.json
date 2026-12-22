@@ -11,11 +11,23 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL", "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_NINA_ZINA_FRONTRUNNER_EX_DAMAGE" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_NINA_ZINA_FRONTRUNNER_EX_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "ACTION",
@@ -77,11 +89,23 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_NINA_ZINA_FRONTRUNNER_AS1_DAMAGE" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_NINA_ZINA_FRONTRUNNER_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -143,11 +167,23 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-          "actions": [{ "effectActionDefinitionId": "ACT_NINA_ZINA_FRONTRUNNER_AS2_DAMAGE" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_NINA_ZINA_FRONTRUNNER_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "ACTION",

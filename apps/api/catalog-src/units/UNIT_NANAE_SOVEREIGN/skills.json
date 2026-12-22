@@ -11,6 +11,13 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -28,7 +35,9 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
-              "actions": [{ "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_EX_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_EX_DAMAGE", "attackKey": "MAIN" }
+              ]
             },
             {
               "kind": "ACTION",
@@ -80,6 +89,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_2_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -92,7 +108,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_2_ENEMIES" },
-              "actions": [{ "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_AS1_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_NANAE_SOVEREIGN_AS1_DAMAGE",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": [

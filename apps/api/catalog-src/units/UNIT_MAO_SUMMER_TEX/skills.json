@@ -45,6 +45,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -57,14 +69,21 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS1_DAMAGE_BOOSTED" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS1_DAMAGE_BOOSTED",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS1_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS1_DAMAGE", "attackKey": "MAIN" }
+              ]
             }
           ]
         },
@@ -81,7 +100,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS1_HP_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS1_HP_DAMAGE",
+                  "attackKey": "EXTRA"
+                }
+              ]
             },
             {
               "kind": "ACTION",
@@ -109,11 +133,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 3, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MAO_SUMMER_TEX_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",

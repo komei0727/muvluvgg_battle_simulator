@@ -169,6 +169,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -191,7 +198,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_SHIRANA_SORA_PS1_DAMAGE_FRONT"
+                  "effectActionDefinitionId": "ACT_SHIRANA_SORA_PS1_DAMAGE_FRONT",
+                  "attackKey": "MAIN"
                 }
               ]
             }
@@ -205,7 +213,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_SHIRANA_SORA_PS1_DAMAGE_BACK"
+                  "effectActionDefinitionId": "ACT_SHIRANA_SORA_PS1_DAMAGE_BACK",
+                  "attackKey": "MAIN"
                 }
               ]
             }

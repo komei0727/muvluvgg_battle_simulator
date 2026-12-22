@@ -18,6 +18,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -27,7 +34,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAVEL_MODEL_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAVEL_MODEL_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_RAVEL_MODEL_EX_MARK",
@@ -71,6 +79,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -95,7 +110,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T3"
+                  "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T3",
+                  "attackKey": "MAIN"
                 },
                 {
                   "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_BURN",
@@ -128,7 +144,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T2"
+                      "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T2",
+                      "attackKey": "MAIN"
                     }
                   ]
                 }
@@ -157,7 +174,8 @@
                       },
                       "actions": [
                         {
-                          "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T1"
+                          "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T1",
+                          "attackKey": "MAIN"
                         }
                       ]
                     }
@@ -171,7 +189,8 @@
                       },
                       "actions": [
                         {
-                          "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T0"
+                          "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS1_DAMAGE_T0",
+                          "attackKey": "MAIN"
                         }
                       ]
                     }
@@ -213,6 +232,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -222,7 +248,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAVEL_MODEL_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -303,6 +330,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -311,7 +341,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAVEL_MODEL_PS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAVEL_MODEL_PS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_RAVEL_MODEL_PS1_MARK",

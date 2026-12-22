@@ -19,6 +19,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -39,7 +46,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -101,6 +109,13 @@
               "DEFAULT"
             ]
           }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
         }
       ],
       "steps": [
@@ -172,7 +187,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_AS1_DAMAGE"
+                  "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_AS1_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             }
@@ -356,6 +372,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -364,7 +383,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_PS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_EVIE_ORGANIZER_TEX_PS2_ATK_DOWN",
