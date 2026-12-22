@@ -386,6 +386,122 @@ function interruptedEvents(): readonly BattleLogEventResponse[] {
   ];
 }
 
+/**
+ * PSの発動前の資源・CTイベント（発動自身の使用ID）を挟む旧形式と、発動の親を契機へ直接向ける
+ * 新形式。挟まるイベントは発動自身の使用IDなので、どちらも同じ祖先の発動を数える。
+ */
+function chainedPassiveEvents(parentShape: "VIA_COST" | "TRIGGER"): BattleLogEventResponse[] {
+  const firstPs = "B:skill-use:ps-1";
+  const secondPs = "B:skill-use:ps-2";
+  const costEvents =
+    parentShape === "VIA_COST"
+      ? [
+          event({
+            sequence: 4,
+            type: "RESOURCE_CHANGED",
+            skillUseId: firstPs,
+            parentSequence: 3,
+            sourceUnitId: ALLY_2,
+          }),
+          event({
+            sequence: 5,
+            type: "PASSIVE_POINT_CONSUMED",
+            skillUseId: firstPs,
+            parentSequence: 4,
+            sourceUnitId: ALLY_2,
+          }),
+        ]
+      : [];
+  const laterCostEvents =
+    parentShape === "VIA_COST"
+      ? [
+          event({
+            sequence: 8,
+            type: "RESOURCE_CHANGED",
+            skillUseId: secondPs,
+            parentSequence: 7,
+            sourceUnitId: ENEMY,
+          }),
+          event({
+            sequence: 9,
+            type: "EXTRA_GAUGE_INCREASED",
+            skillUseId: secondPs,
+            parentSequence: 8,
+            sourceUnitId: ENEMY,
+          }),
+        ]
+      : [];
+  return [
+    event({ sequence: 1, type: "ACTION_STARTED", sourceUnitId: ALLY }),
+    event({
+      sequence: 2,
+      type: "SKILL_USE_STARTED",
+      skillUseId: MAIN,
+      parentSequence: 1,
+      sourceUnitId: ALLY,
+    }),
+    event({
+      sequence: 3,
+      type: "DAMAGE_APPLIED",
+      skillUseId: MAIN,
+      parentSequence: 2,
+      sourceUnitId: ALLY,
+      targetUnitIds: [ENEMY],
+    }),
+    ...costEvents,
+    event({
+      sequence: 6,
+      type: "PASSIVE_ACTIVATED",
+      skillUseId: firstPs,
+      parentSequence: parentShape === "VIA_COST" ? 5 : 3,
+      sourceUnitId: ALLY_2,
+    }),
+    event({
+      sequence: 7,
+      type: "DAMAGE_APPLIED",
+      skillUseId: firstPs,
+      parentSequence: 6,
+      sourceUnitId: ALLY_2,
+      targetUnitIds: [ENEMY],
+    }),
+    ...laterCostEvents,
+    event({
+      sequence: 10,
+      type: "PASSIVE_ACTIVATED",
+      skillUseId: secondPs,
+      parentSequence: parentShape === "VIA_COST" ? 9 : 7,
+      sourceUnitId: ENEMY,
+    }),
+    event({
+      sequence: 11,
+      type: "EFFECT_APPLIED",
+      skillUseId: secondPs,
+      parentSequence: 10,
+      sourceUnitId: ENEMY,
+    }),
+    event({ sequence: 12, type: "ACTION_COMPLETED", parentSequence: 1 }),
+  ];
+}
+
+describe("projectTraceSteps keeps PS depth across parent shapes (UI-UT-ATR-076)", () => {
+  it("UI-UT-ATR-076: PSの親が発動前の資源イベントでも契機でも、割り込みの深さは変わらない", () => {
+    const depthBySkillUse = (events: BattleLogEventResponse[]) =>
+      new Map(
+        stepsOf(events)
+          .filter((step) => step.kind === "ACTIVATION")
+          .map((step) => [step.skillUseId, step.interruptDepth] as const),
+      );
+    const viaCost = depthBySkillUse(chainedPassiveEvents("VIA_COST"));
+    expect(viaCost).toEqual(
+      new Map([
+        ["B:skill-use:ps-1", 1],
+        ["B:skill-use:ps-2", 2],
+      ]),
+    );
+    expect(depthBySkillUse(chainedPassiveEvents("TRIGGER"))).toEqual(viaCost);
+  });
+});
+
 describe("projectTraceSteps resolves interrupt depth (UI-UT-ATR-012)", () => {
   it("nests chained PS by their parentSequence and keeps the main skill at depth 0", () => {
     const steps = stepsOf(interruptedEvents());
@@ -726,6 +842,28 @@ describe("projectTraceSteps keeps the application of a hit together (UI-UT-ATR-0
       ["HIT", [4]],
       ["HIT", [5, 6]],
     ]);
+  });
+});
+
+describe("projectTraceSteps degrades a log with not-yet-known miss events (UI-UT-ATR-077)", () => {
+  it("UI-UT-ATR-077: 知らない攻撃・MISSのイベントは直前のステップに付属し、表示は汎用になるだけでログ全体を組み立てる", () => {
+    const steps = stepsOf(
+      actionWith([
+        hit(4, ENEMY, 1),
+        applied(5, ENEMY, 1),
+        plain(6, "UNIT_ATTACKED"),
+        plain(7, "EFFECT_MISSED"),
+        hit(8, ENEMY, 2),
+        applied(9, ENEMY, 2),
+      ]),
+    );
+    // MISSは自分のステップに分かれず、直前のヒットに付属する。後続のヒットの分割は保たれる。
+    expect(shapeOf(steps).slice(3)).toEqual([
+      ["HIT", [4, 5, 6, 7]],
+      ["HIT", [8, 9]],
+    ]);
+    const missed = formatEvent(plain(7, "EFFECT_MISSED"), ROSTER);
+    expect(missed.title).toBe("EFFECT_MISSED");
   });
 });
 

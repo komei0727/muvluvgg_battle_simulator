@@ -3,6 +3,12 @@
 // `event-presentation.ts`が持つ（formatter群の各ファイル間で循環importを避けるため）。
 import { eventSequenceOf, labelerFor, resolveDisplayName } from "./event-presentation.js";
 import { isRecord } from "../../lib/unknown-narrowing.js";
+import {
+  classifyEffectAppliedFormat,
+  classifyEffectRejectionFormat,
+  classifyMarkerRemovalFormat,
+  type EffectClassification,
+} from "./effect-log-format.js";
 import type { EventFormatter, EventPresentation, RosterIndex } from "./event-presentation.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 import type { EffectGrantLabelInput, EffectLabeler } from "../../lib/effect-display-label.js";
@@ -58,6 +64,16 @@ function durationText(details: Record<string, unknown>): string {
 
 // R-HEAL-01〜03（M7-005、Issue #184）: 表示するのは要求量(`healAmount`)ではなく
 // 実際に増えたHP量(`appliedAmount`)。破棄したoverheal分は別に添える。
+/**
+ * 新形式で継続ダメージの種別が分かる場合だけ付ける注記。旧形式では何も付けない。種別は
+ * 他の列挙値と同じく翻訳せずに出す（§12.1）。
+ */
+function continuousDamageText(classification: EffectClassification): string {
+  return classification.continuousDamageKind === undefined
+    ? ""
+    : `（継続ダメージ: ${classification.continuousDamageKind}）`;
+}
+
 function formatHealApplied(
   event: BattleLogEventResponse,
   roster: RosterIndex,
@@ -159,6 +175,10 @@ function formatEffectApplied(
   ) {
     return undefined;
   }
+  const format = classifyEffectAppliedFormat(details);
+  if (format.format === "MALFORMED") {
+    return undefined;
+  }
   const effectActionDefinitionId = details["effectActionDefinitionId"];
   const label = labelerFor(roster, labeler).grantLabel(
     grantOf(event, details, effectActionDefinitionId),
@@ -166,7 +186,7 @@ function formatEffectApplied(
   const duplicateText = details["duplicate"] ? "、重複あり" : "";
   return {
     title: event.type,
-    summary: `${resolveOrigin(event, details, roster)} → ${resolveDisplayName(roster, details["targetUnitId"])}へ効果「${label}」を付与しました${durationText(details)}${duplicateText}。`,
+    summary: `${resolveOrigin(event, details, roster)} → ${resolveDisplayName(roster, details["targetUnitId"])}へ効果「${label}」を付与しました${durationText(details)}${duplicateText}${format.format === "CURRENT" ? continuousDamageText(format) : ""}。`,
     details,
     logicalNames: [effectActionDefinitionId],
     severity: "neutral",
@@ -189,6 +209,10 @@ function formatEffectApplicationRejected(
   ) {
     return undefined;
   }
+  const format = classifyEffectRejectionFormat(details);
+  if (format.format === "MALFORMED") {
+    return undefined;
+  }
   const effectActionDefinitionId = details["effectActionDefinitionId"];
   const resolved = labelerFor(roster, labeler);
   const label = resolved.grantLabel(grantOf(event, details, effectActionDefinitionId));
@@ -198,7 +222,7 @@ function formatEffectApplicationRejected(
   const blockingDefinitionId = resolved.instanceDefinitionId(blockingInstanceId, sequence);
   return {
     title: event.type,
-    summary: `${resolveDisplayName(roster, details["battleUnitId"])}への効果「${label}」の付与が拒否されました（理由: ${details["reason"]}、拒否した効果: ${blocking}）。`,
+    summary: `${resolveDisplayName(roster, details["battleUnitId"])}への効果「${label}」の付与が拒否されました（理由: ${details["reason"]}、拒否した効果: ${blocking}）${format.format === "CURRENT" ? continuousDamageText(format) : ""}。`,
     details,
     // 拒否した免疫効果も本文では表示名にしているため、その論理名もツールチップで読めるようにする
     logicalNames: [
@@ -443,6 +467,29 @@ function formatSkillMissed(
   };
 }
 
+/**
+ * `EFFECT_ACTION_COMPLETED` のうち、解除数を持つ新形式のマーカー解除だけを要約する。旧形式・
+ * 他の効果・不正な形式は従来どおり汎用表示にする。
+ */
+function formatEffectActionCompleted(
+  event: BattleLogEventResponse,
+  roster: RosterIndex,
+): EventPresentation | undefined {
+  const details = event["details"];
+  const removal = classifyMarkerRemovalFormat(details);
+  if (removal.format !== "CURRENT") {
+    return undefined;
+  }
+  const target = resolveDisplayName(roster, removal.targetUnitId);
+  return {
+    title: event.type,
+    summary: `${target}のマーカー「${removal.markerId}」を${removal.removedStackCount}個解除しました（合計 ${removal.totalStackBefore} → ${removal.totalStackAfter}）。`,
+    details,
+    logicalNames: [removal.effectActionDefinitionId],
+    severity: "neutral",
+  };
+}
+
 // R-STS-04（Issue #183）: 回避が成立しヒットが無効化された。
 function formatEvasionActivated(
   event: BattleLogEventResponse,
@@ -464,6 +511,7 @@ export const effectEventFormatters: Readonly<Record<string, EventFormatter>> = {
   HEAL_APPLIED: formatHealApplied,
   HEALING_TRANSFERRED: formatHealingTransferred,
   EFFECT_APPLIED: formatEffectApplied,
+  EFFECT_ACTION_COMPLETED: formatEffectActionCompleted,
   EFFECT_APPLICATION_REJECTED: formatEffectApplicationRejected,
   EFFECT_EXPIRED: effectLifecycleEndFormatter("失効"),
   EFFECT_REMOVED: effectLifecycleEndFormatter("解除"),

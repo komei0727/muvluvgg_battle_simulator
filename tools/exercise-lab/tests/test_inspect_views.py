@@ -324,3 +324,61 @@ def test_notes_are_printed_below_the_tables():
 
     assert out.getvalue().rstrip().endswith("注意: 環境が違う")
     assert render_markdown(view).rstrip().endswith("- 注意: 環境が違う")
+
+
+def passive_parent_response(parent_shape):
+    """敵の攻撃を契機にした PS のスコア。
+
+    PS の親が発動前の資源イベントを経由する形と、契機を直接指す形。
+    """
+    base = response(total=3500 + 700)
+    via_cost = parent_shape == "VIA_COST"
+    base["events"] += [
+        event(20, "ACTION_STARTED", {"actorUnitId": "enemy:1", "effectiveActionType": "AS"}),
+        event(21, "DAMAGE_APPLIED", {}, actionId="a2", sourceUnitId="enemy:1", parentSequence=20),
+        *(
+            [
+                event(
+                    22, "RESOURCE_CHANGED", {}, actionId="a2", skillUseId="p9", parentSequence=21
+                ),
+                event(
+                    23,
+                    "PASSIVE_POINT_CONSUMED",
+                    {},
+                    actionId="a2",
+                    skillUseId="p9",
+                    parentSequence=22,
+                ),
+            ]
+            if via_cost
+            else []
+        ),
+        event(
+            24,
+            "PASSIVE_ACTIVATED",
+            {"actorUnitId": "ally:1", "skillDefinitionId": "SKL_A_PS9"},
+            actionId="a2",
+            skillUseId="p9",
+            sourceUnitId="ally:1",
+            parentSequence=23 if via_cost else 21,
+        ),
+        # PS 自身の攻撃を経ないスコアでも、祖先を遡る帰属が親の形で変わらないことを見る。
+        event(
+            25,
+            "EXERCISE_SCORE_ACCUMULATED",
+            {"totalScore": 4200},
+            actionId="a2",
+            skillUseId="p9",
+            parentSequence=24,
+        ),
+    ]
+    return base
+
+
+def test_score_attribution_does_not_depend_on_how_the_passive_parent_is_linked():
+    via_cost = _summarize(passive_parent_response("VIA_COST"), set(), set(), 12)
+    trigger = _summarize(passive_parent_response("TRIGGER"), set(), set(), 12)
+
+    assert via_cost["scoreBySkill"]["SKL_A_PS9"] == 700
+    assert trigger["scoreByUnit"] == via_cost["scoreByUnit"]
+    assert trigger["scoreBySkill"] == via_cost["scoreBySkill"]
