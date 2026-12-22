@@ -19,6 +19,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_3ENEMIES" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_3ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -28,7 +40,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_JULIE_SNOW_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_JULIE_SNOW_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -67,7 +80,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_JULIE_SNOW_EX_DAMAGE_FOLLOWUP"
+                  "effectActionDefinitionId": "ACT_JULIE_SNOW_EX_DAMAGE_FOLLOWUP",
+                  "attackKey": "EXTRA"
                 }
               ]
             }
@@ -121,6 +135,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -130,7 +151,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_JULIE_SNOW_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_JULIE_SNOW_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -180,6 +202,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -189,7 +223,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_JULIE_SNOW_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_JULIE_SNOW_AS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_JULIE_SNOW_AS2_DOT",
@@ -218,7 +253,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_JULIE_SNOW_AS2_FOLLOWUP"
+                  "effectActionDefinitionId": "ACT_JULIE_SNOW_AS2_FOLLOWUP",
+                  "attackKey": "EXTRA"
                 }
               ]
             }

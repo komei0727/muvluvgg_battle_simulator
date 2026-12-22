@@ -1,4 +1,7 @@
-import { CatalogIntegrityError } from "../../../domain/catalog/integrity/catalog-integrity.js";
+import {
+  CatalogIntegrityError,
+  type UnattributedSkillDamageReference,
+} from "../../../domain/catalog/integrity/catalog-integrity.js";
 import { CatalogShapeValidationError } from "./catalog-definition-mapper.js";
 import { CatalogFileContentError, loadCatalogFromDirectory } from "./catalog-file-loader.js";
 import {
@@ -52,14 +55,35 @@ export function formatCatalogValidationError(error: unknown): string {
 }
 
 export type CatalogValidationResult =
-  | { readonly ok: true; readonly catalogRevision: string }
+  | {
+      readonly ok: true;
+      readonly catalogRevision: string;
+      readonly unattributedDamageReferences: readonly UnattributedSkillDamageReference[];
+    }
   | { readonly ok: false; readonly message: string };
 
 export function validateCatalogDirectory(catalogDir: string): CatalogValidationResult {
   try {
     const catalog = loadCatalogFromDirectory(catalogDir);
-    return { ok: true, catalogRevision: catalog.catalogRevision };
+    return {
+      ok: true,
+      catalogRevision: catalog.catalogRevision,
+      unattributedDamageReferences: catalog.unattributedDamageReferences,
+    };
   } catch (error) {
     return { ok: false, message: formatCatalogValidationError(error) };
   }
+}
+
+/** 攻撃定義への移行が残っているDAMAGE参照の一覧。旧定義も読み込めるため、検証結果とは別に示す。 */
+export function formatUnattributedDamageReferences(
+  references: readonly UnattributedSkillDamageReference[],
+): string {
+  return [
+    `${references.length} DAMAGE reference(s) without an attackKey:`,
+    ...references.map(
+      ({ skillDefinitionId, path, effectActionDefinitionId }) =>
+        `  ${skillDefinitionId} ${path} (${effectActionDefinitionId})`,
+    ),
+  ].join("\n");
 }

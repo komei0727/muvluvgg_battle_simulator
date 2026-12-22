@@ -24,11 +24,20 @@
           "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MAIA_SALON_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MAIA_SALON_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -70,12 +79,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 2, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_DUAL" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_DUAL" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MAIA_SALON_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MAIA_SALON_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_MAIA_SALON_AS1_MARKER",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_MAIA_SALON_AS1_DAMAGE"] }
@@ -104,12 +120,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MAIA_SALON_AS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MAIA_SALON_AS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_MAIA_SALON_AS2_SPEED_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_MAIA_SALON_AS2_DAMAGE"] }
@@ -188,12 +211,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MAIA_SALON_PS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MAIA_SALON_PS2_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_MAIA_SALON_PS2_CLEAR_MARKER" }
           ]
         }

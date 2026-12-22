@@ -53,11 +53,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LUCIE_COMPANION_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LUCIE_COMPANION_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

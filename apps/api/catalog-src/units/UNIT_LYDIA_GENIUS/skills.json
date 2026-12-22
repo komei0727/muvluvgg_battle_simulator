@@ -45,6 +45,23 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "FALLBACK",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_FALLBACK" }
+        },
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_COLUMNS" }
+        },
+        {
+          "attackKey": "BACK_ROW",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_BACK_ROW" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -71,7 +88,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_FALLBACK" },
-              "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_GENIUS_EX_DAMAGE_FALLBACK" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_LYDIA_GENIUS_EX_DAMAGE_FALLBACK",
+                  "attackKey": "FALLBACK"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -79,12 +101,19 @@
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMNS" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_GENIUS_EX_DAMAGE_COLUMN" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_EX_DAMAGE_COLUMN", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BACK_ROW" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_GENIUS_EX_DAMAGE_BACKROW_CRIT" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_LYDIA_GENIUS_EX_DAMAGE_BACKROW_CRIT",
+              "attackKey": "BACK_ROW"
+            }
+          ]
         }
       ]
     },
@@ -123,11 +152,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_COLUMNS" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMNS" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -152,11 +190,25 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS2_DAMAGE1" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS2_DAMAGE1", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -172,7 +224,10 @@
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
               "actions": [
-                { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS2_DAMAGE2" },
+                {
+                  "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS2_DAMAGE2",
+                  "attackKey": "EXTRA"
+                },
                 {
                   "effectActionDefinitionId": "ACT_LYDIA_GENIUS_AS2_DEBUFF",
                   "hitCondition": { "effectActionDefinitionIds": ["ACT_LYDIA_GENIUS_AS2_DAMAGE2"] }
@@ -238,12 +293,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["FARTHEST"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_FARTHEST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_FARTHEST" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_PS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_PS2_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_LYDIA_GENIUS_PS2_PP_DOWN" },
             {
               "effectActionDefinitionId": "ACT_LYDIA_GENIUS_PS2_HEALING_DOWN",

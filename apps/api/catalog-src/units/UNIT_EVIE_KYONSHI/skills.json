@@ -11,12 +11,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_EVIE_KYONSHI_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_EVIE_KYONSHI_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_EVIE_KYONSHI_EX_DEBUFF",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_EVIE_KYONSHI_EX_DAMAGE"] }
@@ -46,11 +53,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 3, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_THREE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_THREE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_KYONSHI_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_KYONSHI_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -70,11 +86,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_KYONSHI_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_KYONSHI_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -94,11 +119,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 2, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_TWO" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TWO" },
-          "actions": [{ "effectActionDefinitionId": "ACT_EVIE_KYONSHI_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_EVIE_KYONSHI_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

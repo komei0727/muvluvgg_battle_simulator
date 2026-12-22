@@ -85,6 +85,21 @@ export function createTargetBindingId(value: string, path = "targetBindingId"): 
   return createPrefixedId("TargetBindingId", "TGT_", path, value);
 }
 
+/**
+ * 攻撃を1つのスキル定義の中で指し示す名前。スキル定義の外では一意でなく、実行ごとの攻撃も
+ * 識別しないため、接頭辞付きのCatalog IDとは別の字種（大文字・数字・`_`）に限定する。
+ */
+export type AttackKey = Brand<string, "AttackKey">;
+export function createAttackKey(value: string, path = "attackKey"): AttackKey {
+  if (!/^[A-Z][A-Z0-9_]*$/.test(value)) {
+    throw new DomainValidationError(
+      path,
+      `AttackKey must start with an uppercase letter and contain only uppercase letters, digits, or underscore: "${value}"`,
+    );
+  }
+  return createId("AttackKey", path, value);
+}
+
 export type MarkerId = Brand<string, "MarkerId">;
 export function createMarkerId(value: string, path = "markerId"): MarkerId {
   return createPrefixedId("MarkerId", "MARKER_", path, value);

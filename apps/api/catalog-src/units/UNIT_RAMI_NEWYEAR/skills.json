@@ -34,6 +34,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_NEAREST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -43,7 +50,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_EX_FREEZE",
@@ -59,7 +67,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_EX_FREEZE",
@@ -114,6 +123,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -123,7 +139,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -174,6 +191,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -183,7 +207,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS2_DMG_DOWN",
@@ -223,6 +248,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -232,7 +264,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS3_DAMAGE"
+              "effectActionDefinitionId": "ACT_RAMI_NEWYEAR_AS3_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }

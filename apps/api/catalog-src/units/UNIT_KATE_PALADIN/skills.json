@@ -23,6 +23,13 @@
           "selector": { "kind": "SELECT", "side": "ALLY", "count": 1, "order": ["LOWEST_HP_RATIO"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_SINGLE_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "RANDOM_BRANCH",
@@ -35,7 +42,12 @@
                 {
                   "kind": "ACTION",
                   "target": { "kind": "BINDING", "targetBindingId": "TGT_SINGLE_ENEMY" },
-                  "actions": [{ "effectActionDefinitionId": "ACT_KATE_PALADIN_EX_DAMAGE5" }]
+                  "actions": [
+                    {
+                      "effectActionDefinitionId": "ACT_KATE_PALADIN_EX_DAMAGE5",
+                      "attackKey": "MAIN"
+                    }
+                  ]
                 }
               ]
             },
@@ -86,11 +98,25 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KATE_PALADIN_AS1_DAMAGE1" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KATE_PALADIN_AS1_DAMAGE1", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "RANDOM_BRANCH",
@@ -142,7 +168,9 @@
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KATE_PALADIN_AS1_DAMAGE2" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KATE_PALADIN_AS1_DAMAGE2", "attackKey": "EXTRA" }
+          ]
         },
         {
           "kind": "RANDOM_BRANCH",
@@ -212,6 +240,13 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["HIGHEST_ATTACK"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_ATK" }
+        }
+      ],
       "steps": [
         {
           "kind": "RANDOM_BRANCH",
@@ -225,7 +260,10 @@
                   "kind": "ACTION",
                   "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_ATK" },
                   "actions": [
-                    { "effectActionDefinitionId": "ACT_KATE_PALADIN_AS2_DAMAGE" },
+                    {
+                      "effectActionDefinitionId": "ACT_KATE_PALADIN_AS2_DAMAGE",
+                      "attackKey": "MAIN"
+                    },
                     {
                       "effectActionDefinitionId": "ACT_KATE_PALADIN_AS2_STUN_TARGET",
                       "hitCondition": {
@@ -280,16 +318,27 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KATE_PALADIN_AS3_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KATE_PALADIN_AS3_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KATE_PALADIN_AS3_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KATE_PALADIN_AS3_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -304,11 +353,20 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_TARGET_SINGLE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_KATE_PALADIN_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_KATE_PALADIN_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

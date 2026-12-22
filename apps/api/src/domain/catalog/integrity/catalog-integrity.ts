@@ -11,6 +11,7 @@ import type { MemoryDefinition } from "../definitions/memory-definition.js";
 import { toReadonlyMap } from "../../shared/readonly-map.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
 import type { UnitDefinition } from "../definitions/unit-definition.js";
+import { validateSequenceAttacks, type UnattributedDamageReference } from "./attack-integrity.js";
 import {
   CatalogIntegrityError,
   type CatalogIntegrityViolation,
@@ -72,6 +73,11 @@ export interface CatalogDefinitions {
   readonly memories: readonly MemoryDefinition[];
 }
 
+/** 所属する攻撃が未移行のDAMAGE参照と、それを持つスキル。 */
+export interface UnattributedSkillDamageReference extends UnattributedDamageReference {
+  readonly skillDefinitionId: SkillDefinitionId;
+}
+
 export interface CatalogIndex {
   readonly units: ReadonlyMap<UnitDefinitionId, UnitDefinition>;
   readonly skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
@@ -81,6 +87,8 @@ export interface CatalogIndex {
   readonly passiveTriggers: ReadonlyMap<SkillDefinitionId, TriggerAnalysis>;
   /** メモリーの`triggeredEffects`と同じ順の解析結果。 */
   readonly memoryTriggers: ReadonlyMap<MemoryDefinitionId, readonly TriggerAnalysis[]>;
+  /** 攻撃定義への移行が済んでいないDAMAGE参照。旧定義も読み込めるよう、違反にはしない。 */
+  readonly unattributedDamageReferences: readonly UnattributedSkillDamageReference[];
 }
 
 function indexById<Id extends string, Def>(
@@ -146,6 +154,14 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     violations,
   );
 
+  const unattributedDamageReferences = validateAttacks(
+    skills,
+    memories,
+    effectActions,
+    passiveTriggers,
+    violations,
+  );
+
   if (violations.length > 0) {
     throw new CatalogIntegrityError(violations);
   }
@@ -157,7 +173,50 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     memories: toReadonlyMap(memories),
     passiveTriggers: toReadonlyMap(passiveTriggers),
     memoryTriggers: toReadonlyMap(memoryTriggers),
+    unattributedDamageReferences,
   };
+}
+
+/** 全EffectSequenceの攻撃定義をDAMAGE参照と照合する。起点が1体かは契機の経路に依存する。 */
+function validateAttacks(
+  skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>,
+  memories: ReadonlyMap<MemoryDefinitionId, MemoryDefinition>,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  passiveTriggers: ReadonlyMap<SkillDefinitionId, TriggerAnalysis>,
+  violations: CatalogIntegrityViolation[],
+): readonly UnattributedSkillDamageReference[] {
+  const unattributed: UnattributedSkillDamageReference[] = [];
+  for (const { skillDefinitionId, resolution } of skills.values()) {
+    const [sequence, path] =
+      resolution.kind === "CHARGE"
+        ? [resolution.chargeRelease, "resolution.chargeRelease"]
+        : [resolution, "resolution"];
+    const routes = passiveTriggers.get(skillDefinitionId)?.routesByTrigger.flat() ?? [];
+    for (const reference of validateSequenceAttacks(
+      sequence,
+      path,
+      skillDefinitionId,
+      effectActions,
+      routes,
+      violations,
+    )) {
+      unattributed.push({ skillDefinitionId, ...reference });
+    }
+  }
+  // メモリーは攻撃しない（DAMAGEを使用できない）ため、攻撃定義があれば必ず違反になる。
+  for (const { memoryDefinitionId, triggeredEffects } of memories.values()) {
+    triggeredEffects.forEach(({ effectSequence }, position) =>
+      validateSequenceAttacks(
+        effectSequence,
+        `triggeredEffects[${position}].effectSequence`,
+        memoryDefinitionId,
+        effectActions,
+        [],
+        violations,
+      ),
+    );
+  }
+  return unattributed;
 }
 
 /** 全契機の宣言と、契機の情報・IDへの参照を検査する。索引が全定義を必要とするため最後に行う。 */

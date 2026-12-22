@@ -26,12 +26,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MAO_COMMITTEE_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MAO_COMMITTEE_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_MAO_COMMITTEE_EX_DMG_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_MAO_COMMITTEE_EX_DAMAGE"] }
@@ -42,7 +49,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MAO_COMMITTEE_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_MAO_COMMITTEE_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_MAO_COMMITTEE_EX_DMG_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_MAO_COMMITTEE_EX_DAMAGE"] }
@@ -98,11 +105,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MAO_COMMITTEE_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MAO_COMMITTEE_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -191,11 +207,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_PRIMARY_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_PRIMARY_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MAO_COMMITTEE_PS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MAO_COMMITTEE_PS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

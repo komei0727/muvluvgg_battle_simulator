@@ -49,16 +49,27 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -70,7 +81,12 @@
             "op": "EQ",
             "value": "BACK"
           },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_BACKROW_BONUS" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_BACKROW_BONUS",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "ACTION",
@@ -82,7 +98,12 @@
             "op": "EQ",
             "value": "BACK"
           },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_BACKROW_BONUS" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS1_BACKROW_BONUS",
+              "attackKey": "MAIN"
+            }
+          ]
         }
       ]
     },
@@ -123,16 +144,38 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BACK_CENTER" }
+        },
+        {
+          "attackKey": "OTHERS",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_OTHERS" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BACK_CENTER" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS2_DAMAGE_CENTER" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS2_DAMAGE_CENTER",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_OTHERS" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS",
+              "attackKey": "OTHERS"
+            }
+          ]
         }
       ]
     },

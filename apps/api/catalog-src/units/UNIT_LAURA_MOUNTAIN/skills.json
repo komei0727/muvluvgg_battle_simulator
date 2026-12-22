@@ -11,12 +11,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_EX_ATKDOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_LAURA_MOUNTAIN_EX_DAMAGE"] }
@@ -41,11 +48,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -68,6 +84,13 @@
             "base": { "kind": "BINDING", "targetBindingId": "TGT_AS_TARGET" },
             "area": { "kind": "ADJACENT_ORTHOGONAL" }
           }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
         }
       ],
       "steps": [
@@ -108,7 +131,10 @@
                   "kind": "ACTION",
                   "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
                   "actions": [
-                    { "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_PS1_ADJACENT_DAMAGE" },
+                    {
+                      "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_PS1_ADJACENT_DAMAGE",
+                      "attackKey": "MAIN"
+                    },
                     { "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_PS1_ENEMY_DEBUFF" }
                   ]
                 },
@@ -192,11 +218,20 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_PRIMARY_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_PRIMARY_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_PS3_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LAURA_MOUNTAIN_PS3_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

@@ -20,11 +20,28 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
-          "actions": [{ "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_EX_DAMAGE_COLUMN" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_EX_DAMAGE_COLUMN",
+              "attackKey": "MAIN"
+            }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -39,7 +56,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-              "actions": [{ "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_EX_DAMAGE_FOLLOWUP" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_EX_DAMAGE_FOLLOWUP",
+                  "attackKey": "EXTRA"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -67,11 +89,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -172,11 +203,16 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_PS2_COUNTER" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_FLUTE_VAMPIRE_PS2_COUNTER", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

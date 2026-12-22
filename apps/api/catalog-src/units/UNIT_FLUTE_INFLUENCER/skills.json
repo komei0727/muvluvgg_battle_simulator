@@ -160,6 +160,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "ADJACENT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -169,7 +181,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FLUTE_INFLUENCER_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_FLUTE_INFLUENCER_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -181,7 +194,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_FLUTE_INFLUENCER_AS2_DAMAGE_ADJACENT"
+              "effectActionDefinitionId": "ACT_FLUTE_INFLUENCER_AS2_DAMAGE_ADJACENT",
+              "attackKey": "ADJACENT"
             }
           ]
         }

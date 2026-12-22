@@ -55,6 +55,23 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "LEFT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_LEFT" }
+        },
+        {
+          "attackKey": "CENTER",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_CENTER" }
+        },
+        {
+          "attackKey": "RIGHT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_RIGHT" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -77,7 +94,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO"
+                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO",
+                  "attackKey": "LEFT"
                 }
               ]
             }
@@ -91,7 +109,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE"
+                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE",
+                  "attackKey": "LEFT"
                 }
               ]
             }
@@ -118,7 +137,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER_SOLO"
+                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER_SOLO",
+                  "attackKey": "CENTER"
                 }
               ]
             }
@@ -132,7 +152,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER"
+                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_CENTER",
+                  "attackKey": "CENTER"
                 }
               ]
             }
@@ -159,7 +180,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO"
+                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE_SOLO",
+                  "attackKey": "RIGHT"
                 }
               ]
             }
@@ -173,7 +195,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE"
+                  "effectActionDefinitionId": "ACT_AYA_WARRIOR_EX_DAMAGE_SIDE",
+                  "attackKey": "RIGHT"
                 }
               ]
             }
@@ -211,6 +234,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -220,7 +250,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_AYA_WARRIOR_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_AYA_WARRIOR_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -332,6 +363,13 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_PRIMARY_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -340,7 +378,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -444,6 +483,14 @@
           }
         }
       ],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } },
+        {
+          "attackKey": "ADJACENT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -452,7 +499,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_COUNTER_DAMAGE"
+              "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_COUNTER_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_STUN"
@@ -467,7 +515,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_ADJACENT_DAMAGE"
+              "effectActionDefinitionId": "ACT_AYA_WARRIOR_PS3_ADJACENT_DAMAGE",
+              "attackKey": "ADJACENT"
             }
           ]
         }

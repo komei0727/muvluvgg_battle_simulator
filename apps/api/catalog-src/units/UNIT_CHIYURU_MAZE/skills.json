@@ -18,6 +18,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -27,7 +34,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -103,6 +111,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -133,7 +148,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -198,6 +214,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -207,7 +230,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -240,13 +264,21 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_PRIMARY_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_PRIMARY_TARGET" },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_PS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_CHIYURU_MAZE_PS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_CHIYURU_MAZE_PS1_POISON",

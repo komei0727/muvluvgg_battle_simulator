@@ -101,11 +101,25 @@
           "optional": true
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" }
+        },
+        {
+          "attackKey": "ADJACENT",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" },
-          "actions": [{ "effectActionDefinitionId": "ACT_ELENA_SAUNA_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_ELENA_SAUNA_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -115,7 +129,12 @@
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
-          "actions": [{ "effectActionDefinitionId": "ACT_ELENA_SAUNA_AS2_ADJACENT_DAMAGE" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_ELENA_SAUNA_AS2_ADJACENT_DAMAGE",
+              "attackKey": "ADJACENT"
+            }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -162,6 +181,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -186,7 +212,9 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_TARGET" },
-              "actions": [{ "effectActionDefinitionId": "ACT_ELENA_SAUNA_AS3_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_ELENA_SAUNA_AS3_DAMAGE", "attackKey": "MAIN" }
+              ]
             },
             {
               "kind": "ACTION",

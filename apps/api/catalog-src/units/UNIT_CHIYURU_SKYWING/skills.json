@@ -11,16 +11,30 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["RANDOM"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_RANDOM" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_RANDOM" },
-          "actions": [{ "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_RANDOM" },
-          "actions": [{ "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_EX_DAMAGE_EXTRA" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_EX_DAMAGE_EXTRA",
+              "attackKey": "MAIN"
+            }
+          ]
         }
       ]
     },
@@ -50,12 +64,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["RANDOM"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_RANDOM" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_RANDOM" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_AS1_AP_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CHIYURU_SKYWING_AS1_DAMAGE"] }
@@ -84,11 +105,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -103,12 +133,15 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_PS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_PS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_CHIYURU_SKYWING_PS1_DMG_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_CHIYURU_SKYWING_PS1_DAMAGE"] }

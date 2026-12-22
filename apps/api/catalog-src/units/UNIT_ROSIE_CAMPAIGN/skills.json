@@ -96,6 +96,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -128,7 +140,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_ROSIE_CAMPAIGN_AS1_DAMAGE"
+                  "effectActionDefinitionId": "ACT_ROSIE_CAMPAIGN_AS1_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             },
@@ -150,7 +163,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_ROSIE_CAMPAIGN_AS1_DAMAGE_IDEA"
+                      "effectActionDefinitionId": "ACT_ROSIE_CAMPAIGN_AS1_DAMAGE_IDEA",
+                      "attackKey": "EXTRA"
                     }
                   ]
                 }

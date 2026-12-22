@@ -16,11 +16,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -59,12 +68,22 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS1_DAMAGE_BASE" },
+            {
+              "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS1_DAMAGE_BASE",
+              "attackKey": "MAIN"
+            },
             {
               "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS1_DEFDOWN",
               "hitCondition": {
@@ -77,7 +96,10 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS1_DAMAGE_ADJ" },
+            {
+              "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS1_DAMAGE_ADJ",
+              "attackKey": "MAIN"
+            },
             {
               "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS1_DEFDOWN",
               "hitCondition": {
@@ -111,11 +133,20 @@
           "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_MIKOTO_SURVIVOR_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",

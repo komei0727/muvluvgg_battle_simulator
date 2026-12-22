@@ -15,11 +15,25 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -34,7 +48,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
-              "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_EX_AOE_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_EX_AOE_DAMAGE",
+                  "attackKey": "EXTRA"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -66,11 +85,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -122,11 +150,30 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "FRONT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ENEMY_FRONT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -140,12 +187,22 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS2_BONUS_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS2_BONUS_DAMAGE",
+                  "attackKey": "EXTRA"
+                }
+              ]
             },
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY_FRONT" },
-              "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS2_FRONT_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_AS2_FRONT_DAMAGE",
+                  "attackKey": "FRONT"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -170,6 +227,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -182,7 +242,12 @@
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_PS1_COUNTER_DAMAGE" }]
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_PS1_COUNTER_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
         }
       ]
     },
@@ -231,11 +296,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_CURRENT_HP" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_CURRENT_HP" },
-          "actions": [{ "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_PS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_HIIRO_FREEWOLF_TEX_PS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",

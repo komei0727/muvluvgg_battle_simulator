@@ -19,6 +19,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_HP" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_HP" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -28,7 +40,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -53,7 +66,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_MERU_FLATSPIN_EX_DAMAGE_EXTRA"
+                  "effectActionDefinitionId": "ACT_MERU_FLATSPIN_EX_DAMAGE_EXTRA",
+                  "attackKey": "EXTRA"
                 }
               ]
             }
@@ -119,6 +133,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_ATK" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -128,7 +149,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS1_AP_DOWN"
@@ -192,6 +214,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -201,7 +235,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -224,7 +259,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS2_DAMAGE_EXTRA"
+                  "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS2_DAMAGE_EXTRA",
+                  "attackKey": "EXTRA"
                 }
               ]
             }
@@ -263,6 +299,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -272,7 +315,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS3_DAMAGE"
+              "effectActionDefinitionId": "ACT_MERU_FLATSPIN_AS3_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

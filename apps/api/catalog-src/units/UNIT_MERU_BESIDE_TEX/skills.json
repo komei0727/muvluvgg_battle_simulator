@@ -19,6 +19,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_HP_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -28,7 +35,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_MERU_BESIDE_TEX_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_MERU_BESIDE_TEX_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

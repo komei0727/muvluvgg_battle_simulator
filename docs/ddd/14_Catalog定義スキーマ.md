@@ -438,6 +438,7 @@ resolution:
 | `kind`           | enum                      | ✓    | `IMMEDIATE` / `CHARGE`                                           |
 | `targetBindings` | TargetBindingDefinition[] | ✓    | 0件可。定義順で束縛する                                          |
 | `steps`          | EffectStepDefinition[]    | ✓    | `kind: IMMEDIATE` では1件以上。`kind: CHARGE` では必ず空（下記） |
+| `attacks`        | AttackDefinition[]        | —    | [攻撃定義](#effectsequenceの攻撃定義)。`DAMAGE` の所属先         |
 | `chargeRelease`  | object                    | —    | `kind: CHARGE` の場合必須                                        |
 
 ### CHARGE
@@ -475,9 +476,57 @@ resolution:
 ### EffectSequenceの攻撃定義
 
 - 単体・複数体指定・範囲の種別と起点を定義し、スキル定義内で一意の `attackKey` で各DAMAGE参照と結ぶ。実人数から推定しない。通常は1参照1攻撃。同じ攻撃にまとめた参照は種別・起点を共有する。
-- 起点は単体の `BINDING` または選択順先頭の `FIRST_OF_BINDING`。範囲は起点の条件・優先順と全体の順が一致するときだけ全体の先頭を使える。それ以外は起点用の単体選択を定義する。適用順に並べ替える前に保存する。
+- 起点は単体の `BINDING`、選択順先頭の `FIRST_OF_BINDING`、または契機が指す1体。範囲は起点の条件・優先順と全体の順が一致するときだけ全体の先頭を使える。それ以外は起点用の単体選択を定義する。適用順に並べ替える前に保存する。
 - 読込時に参照先、重複、分岐、繰り返しを解析する。同一攻撃の参照が `REPEAT` の境界をまたぐ定義は拒否する。実行ごとの `attackId` は別に採番し、並行して進む攻撃ごとに完了を判定する。
 - 同じ攻撃の分割効果でのみ `blindnessGroupKey` を指定する。省略同士は共有しない。共有定義を `skillDefinitionId`・`attackKey`・`blindnessGroupKey` で特定し、判定結果は実行をまたいで使わない。カリナEXで共有するかは実機確認待ち。
+
+```yaml
+targetBindings:
+  - targetBindingId: TGT_BASE
+    selector: { kind: SELECT, side: ENEMY, count: 1, order: [DEFAULT] }
+  - targetBindingId: TGT_ROW
+    selector:
+      kind: BINDING_DERIVED
+      side: ENEMY
+      base: { kind: BINDING, targetBindingId: TGT_BASE }
+      area: { kind: SAME_ROW_AS_BASE, includeBase: true }
+attacks:
+  - attackKey: MAIN
+    attackType: RANGE
+    origin: { kind: BINDING, targetBindingId: TGT_BASE }
+steps:
+  - kind: ACTION
+    target: { kind: BINDING, targetBindingId: TGT_ROW }
+    actions:
+      - effectActionDefinitionId: ACT_EXAMPLE_DAMAGE
+        attackKey: MAIN
+```
+
+| フィールド               | 型     | 必須     | 制約                                                                                                           |
+| ------------------------ | ------ | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `attacks[].attackKey`    | string | ✓        | 大文字で始まる大文字・数字・`_`。同じ EffectSequence 内で一意                                                  |
+| `attacks[].attackType`   | enum   | ✓        | `SINGLE` / `MULTIPLE`（人数を指定した複数体） / `RANGE`                                                        |
+| `attacks[].origin.kind`  | enum   | ✓        | `BINDING` / `FIRST_OF_BINDING` / `TRIGGER_SOURCE` / `TRIGGER_TARGET_SINGLE` / `TRIGGER_PRIMARY_TARGET`         |
+| `origin.targetBindingId` | string | 条件付き | `BINDING`・`FIRST_OF_BINDING` では必須、それ以外では指定不可                                                   |
+| `actions[].attackKey`    | string | —        | `attacks` に宣言したキー。敵味方への `DAMAGE` にだけ付ける。省略した `DAMAGE` は旧定義の未移行の参照として扱う |
+
+- 契機が指す1体を起点にする3種類は、反撃・追撃の対象を束縛へ置き換えると、契機の対象順・戦闘不能の扱い・解決時点が変わる場合に使う。複数体になり得る `TRIGGER_TARGET` は起点にできない。
+- 1つの「攻撃する」で述べられ、起点を共有する参照だけを同じ攻撃にまとめる。「さらに隣接する敵に攻撃する」のように別に述べられた攻撃は、対象が起点の周囲でも独立した攻撃とする。同時に成立しない分岐は、種別と起点が同じなら1つの攻撃を共有し、違えば攻撃を分ける。
+- 独立した周囲への攻撃で、人数の指定があれば `MULTIPLE`、無ければ `RANGE` とし、どちらも `FIRST_OF_BINDING` を使う。
+- `CHARGE` の開始側には宣言できない。Memory はDAMAGEを使えないため宣言できない。
+
+キーの重複・未定義参照、種別・起点の欠落、未宣言の束縛は定義の読み取り時に拒否する。残りはカタログ全体の検証で、攻撃定義と参照の位置を添えて報告する。
+
+| 違反                             | 拒否する指定                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `ATTACK_KEY_ON_NON_ATTACK`       | `DAMAGE` 以外、または対象が `SELF` の `DAMAGE`（HPコスト）への `attackKey`                          |
+| `UNUSED_ATTACK_DEFINITION`       | どの参照も属さない攻撃定義                                                                          |
+| `ATTACK_CROSSES_REPEAT_BOUNDARY` | 同じ攻撃の参照を囲む `REPEAT` の並びの不一致                                                        |
+| `ATTACK_ORIGIN_NOT_SINGLE`       | 1体に定まらない束縛を指す `origin.kind: BINDING`                                                    |
+| `ATTACK_TARGET_MISMATCH`         | 種別・起点と参照の対象の矛盾（単体と宣言した範囲、別の1体を基準にした範囲、横一列の先頭の起点など） |
+| `ATTACK_ORIGIN_NOT_ATTACKED`     | 起点がどの参照の対象にも含まれない範囲攻撃                                                          |
+
+`attackKey` を持たない `DAMAGE` 参照は拒否せず、`CatalogIndex.unattributedDamageReferences` に位置付きで残し、`validate-catalog` が件数とともに表示する。
 
 関連する決定と検証条件は[決定一覧 §2](戦闘イベント決定一覧.md#topic-2)を参照。
 
@@ -722,6 +771,7 @@ actions:
 | ---------------------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `effectActionDefinitionId`               | string   | ✓    | 適用するEffectAction                                                                                                                                                                                                                                                                                                |
 | `hitCondition.effectActionDefinitionIds` | string[] | —    | 1件以上。同じEffectSequenceで定義順にこの参照より前に現れる`DAMAGE`だけを指せる（後ろにしか無い：`HIT_CONDITION_WITHOUT_PRECEDING_DAMAGE`、非DAMAGE：`TYPE_MISMATCH`、未定義：`DANGLING_REFERENCE`）。適用先の対象がいずれかから1ヒット以上命中を受けた場合だけ適用し、受けていなければその対象への適用を開始しない |
+| `attackKey`                              | string   | —    | このDAMAGEが属する[攻撃定義](#effectsequenceの攻撃定義)                                                                                                                                                                                                                                                             |
 
 `hitCondition`を持つactionは、ACTIONの`targetCondition`を計画時ではなく実際の付与先（肩代わり・引き寄せ後の防御側）で評価する。分配する`HEAL`(`EVEN`)／`MODIFY_RESOURCE`(`DISTRIBUTE`)の`hitCondition`は同じACTIONのDAMAGEを参照できない（`UNSUPPORTED_HIT_CONDITION_DISTRIBUTION`）。全actionが`hitCondition`付きのACTIONは、後続の`LAST_RESULT`等に対して直前結果を確定させるstepとは扱わない（`MISSING_PRECEDING_RESULT`）。初撃だけ・追加攻撃だけ・いずれかの命中など、スキル固有の参照範囲は列挙するDAMAGEと効果の置き場所で表す（R-SKL-06「スキル固有の参照範囲」）。
 
@@ -3130,7 +3180,7 @@ Unit / Memory Markdown から Catalog v3 へ変換する際は、次をテンプ
 
 - Unit metadata: `characterName`, `characterId`, `affiliations`
 - Unit generated fields: `baseStats.affinityBonus = 0.25`, `baseStats.criticalDamageBonus = 0.5`, `extraGaugeMaximum = EX skill cost.amount`
-- Skill: `targetBindings`, `steps`
+- Skill: `targetBindings`, `attacks`, `steps`（各DAMAGE参照の `attackKey`）
 - EffectAction: `formula`, `duration`, `stacking`
 - Memory: `triggeredEffects`
 - 判断記録: raw 文のどの句が Target / Condition / Formula / Action / Duration に対応したか

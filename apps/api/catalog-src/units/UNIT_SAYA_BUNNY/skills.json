@@ -26,16 +26,32 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_NEAREST" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_OTHERS" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_NEAREST" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SAYA_BUNNY_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_OTHERS" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_EX_DAMAGE_EXTRA" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SAYA_BUNNY_EX_DAMAGE_EXTRA", "attackKey": "EXTRA" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -65,11 +81,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT1" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT1", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -82,14 +107,24 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT2_BOOSTED" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT2_BOOSTED",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT2" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS1_DAMAGE_HIT2",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ]
         },
@@ -141,6 +176,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_THREE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -163,7 +205,9 @@
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_THREE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -183,11 +227,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS3_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SAYA_BUNNY_AS3_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },

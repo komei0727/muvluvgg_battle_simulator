@@ -20,11 +20,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -58,11 +67,25 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_AS1_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -82,7 +105,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-              "actions": [{ "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_AS1_DAMAGE_EXTRA" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_AS1_DAMAGE_EXTRA",
+                  "attackKey": "EXTRA"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -105,11 +133,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -180,13 +217,31 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_TARGET_SINGLE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_TARGET_SINGLE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_TARGET" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE" },
-            { "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE_MAXHP" }
+            {
+              "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE_MAXHP",
+              "attackKey": "EXTRA"
+            }
           ]
         }
       ]

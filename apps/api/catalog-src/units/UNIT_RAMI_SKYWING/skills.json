@@ -27,6 +27,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -37,7 +44,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_RAMI_SKYWING_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_RAMI_SKYWING_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_RAMI_SKYWING_EX_ATK_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_RAMI_SKYWING_EX_DAMAGE"] }
@@ -166,12 +173,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_EX_DOWN" },
             {
               "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_EX_GAIN_DOWN_MARKER",
@@ -187,7 +201,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJ" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_DAMAGE", "attackKey": "MAIN" },
             { "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_EX_DOWN" },
             {
               "effectActionDefinitionId": "ACT_RAMI_SKYWING_AS3_EX_GAIN_DOWN_MARKER",

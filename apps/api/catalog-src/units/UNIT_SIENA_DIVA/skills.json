@@ -11,12 +11,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_SIENA_DIVA_EX_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_SIENA_DIVA_EX_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_SIENA_DIVA_EX_STUN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_SIENA_DIVA_EX_DAMAGE"] }
@@ -41,12 +48,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_SIENA_DIVA_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_SIENA_DIVA_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_SIENA_DIVA_AS1_DMG_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_SIENA_DIVA_AS1_DAMAGE"] }
@@ -71,11 +85,25 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_SIENA_DIVA_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_SIENA_DIVA_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -89,7 +117,10 @@
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
               "actions": [
-                { "effectActionDefinitionId": "ACT_SIENA_DIVA_AS2_DAMAGE_EXTRA" },
+                {
+                  "effectActionDefinitionId": "ACT_SIENA_DIVA_AS2_DAMAGE_EXTRA",
+                  "attackKey": "EXTRA"
+                },
                 {
                   "effectActionDefinitionId": "ACT_SIENA_DIVA_AS2_DMG_DOWN",
                   "hitCondition": {
@@ -129,6 +160,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "TRIGGER_TARGET_SINGLE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -139,7 +177,7 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_SIENA_DIVA_PS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_SIENA_DIVA_PS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_SIENA_DIVA_PS1_STUN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_SIENA_DIVA_PS1_DAMAGE"] }

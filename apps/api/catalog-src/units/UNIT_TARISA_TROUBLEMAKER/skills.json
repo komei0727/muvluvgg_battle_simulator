@@ -19,6 +19,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -28,7 +35,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_EX_ATK_DOWN",
@@ -82,6 +90,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -91,7 +106,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS1_CRIT_PREVENTION",
@@ -133,6 +149,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -142,7 +165,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS2_ATK_DOWN",
@@ -184,6 +208,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -193,7 +224,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS3_DAMAGE"
+              "effectActionDefinitionId": "ACT_TARISA_TROUBLEMAKER_AS3_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

@@ -25,6 +25,12 @@ import type {
   EffectStepDefinition,
   TargetBindingDefinition,
 } from "../../catalog/definitions/effect-sequence.js";
+import {
+  planAttacks,
+  settlePlannedAttack,
+  type AttackSelectionLookup,
+  type PlannedAttack,
+} from "./planned-attack.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { DamageType } from "../../catalog/definitions/catalog-enums.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
@@ -34,6 +40,7 @@ import type { SkillDefinition } from "../../catalog/definitions/skill-definition
 import { containsAttack } from "../../catalog/definitions/attack-sequence.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type {
+  AttackKey,
   EffectActionDefinitionId,
   TargetBindingId,
   UnitDefinitionId,
@@ -191,6 +198,12 @@ export interface EffectSequencePlan {
    */
   readonly attackRedirectSteps?: ReadonlySet<EffectStepDefinition>;
   /**
+   * 攻撃（`EffectSequence.attacks`）ごとの種別・起点・確定対象。`resolvedBindings`の選択結果を
+   * 参照するだけで選び直さず、遅れて評価する束縛の分は`resolveDeferredBinding`が追記する。
+   * 効果の適用順やかばう・反射の結果では変わらない。手組みの計画では省略できる。
+   */
+  readonly attacks?: Map<AttackKey, PlannedAttack>;
+  /**
    * 束縛を確定させるたびに呼ぶ観測者。遅れて評価する束縛（`resolveDeferredBinding`）も
    * 確定した時点で同じ観測者へ渡す。観測は解決に影響しない。
    */
@@ -313,10 +326,16 @@ export function resolveDeferredBinding(
     random,
   );
   plan.selectionObserver?.({ targetBindingId, selected: units, detail: selection });
-  resolvedBindings.set(targetBindingId, {
-    units,
-    includeDefeated: binding.selector.includeDefeated,
-  });
+  const resolved = { units, includeDefeated: binding.selector.includeDefeated };
+  resolvedBindings.set(targetBindingId, resolved);
+  plan.attacks?.forEach((attack, attackKey, attacks) =>
+    attacks.set(
+      attackKey,
+      settlePlannedAttack(attack, (reference) =>
+        reference.targetBindingId === targetBindingId ? resolved : undefined,
+      ),
+    ),
+  );
   plan.deferredBindings?.delete(targetBindingId);
   return stealthConsumption;
 }
@@ -811,6 +830,29 @@ function collectStructuralCandidateTargetUnitIds(
 }
 
 /**
+ * 攻撃の対象参照が、いま選び直さずに読めるか。遅れて評価する束縛はその時点まで、契機の参照は
+ * 契機の情報が無い解決（予備選出）では未確定になる。
+ */
+function isAttackSelectionSettled(
+  reference: TargetReference,
+  resolvedBindings: ReadonlyMap<TargetBindingId, ResolvedBinding>,
+  triggerContext: TriggerContext | undefined,
+): boolean {
+  switch (reference.kind) {
+    case "BINDING":
+      return resolvedBindings.has(reference.targetBindingId as TargetBindingId);
+    case "TRIGGER_SOURCE":
+      return triggerContext?.triggerSourceUnitId !== undefined;
+    case "TRIGGER_TARGET":
+    case "TRIGGER_TARGET_SINGLE":
+    case "TRIGGER_PRIMARY_TARGET":
+      return triggerContext?.triggerTargetUnitIds !== undefined;
+    default:
+      return false;
+  }
+}
+
+/**
  * `SkillResolutionService` (`05_ドメインモデル.md`)。R-SKL-01（targetBindings→
  * stepsの定義順評価、conditionによるstep単位のskip）、R-SKL-02（複数対象の定義順
  * 処理）、R-SKL-03（複数ヒットの定義順処理）、R-SKL-06（ACTION stepのcondition
@@ -963,9 +1005,15 @@ function resolveEffectSequence(
     });
   });
 
+  const lookup: AttackSelectionLookup = (reference) =>
+    isAttackSelectionSettled(reference, resolvedBindings, triggerContext)
+      ? resolveReference(reference, resolvedBindings, source, allUnits, undefined, triggerContext)
+      : undefined;
+
   return {
     steps,
     targetUnitIds,
+    attacks: planAttacks(sequence.attacks ?? [], sequence.steps, lookup),
     resolvedBindings,
     stealthConsumptions,
     deferredBindings,
@@ -1359,6 +1407,12 @@ function applyConfusionTargetRedirect(
   collectDamageTargetedBindingIds(sequence.steps, effectActions, damageBindingIds);
   if (damageBindingIds.size === 0) {
     return sequence;
+  }
+  // 起点だけに使う束縛も、攻撃と同じ陣営から選ばなければ元の対象が攻撃対象から外れる。
+  for (const { origin } of sequence.attacks ?? []) {
+    if ("targetBindingId" in origin) {
+      damageBindingIds.add(origin.targetBindingId);
+    }
   }
   const invertedBindingIds = closeOverDerivedBases(sequence.targetBindings, damageBindingIds);
   return {

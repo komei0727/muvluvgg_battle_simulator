@@ -18,6 +18,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -27,7 +34,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_EX_SPEED_DOWN",
@@ -91,6 +99,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_THREE" }
+        },
+        {
+          "attackKey": "ADJACENT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -100,7 +120,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -112,7 +133,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS1_DAMAGE_ADJACENT"
+              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS1_DAMAGE_ADJACENT",
+              "attackKey": "ADJACENT"
             }
           ]
         },
@@ -168,6 +190,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN_MULTIPLE",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_THREE" }
+        },
+        {
+          "attackKey": "MAIN_SINGLE",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -187,7 +221,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS2_DAMAGE_BOOSTED"
+                  "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS2_DAMAGE_BOOSTED",
+                  "attackKey": "MAIN_MULTIPLE"
                 }
               ]
             }
@@ -201,7 +236,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS2_DAMAGE"
+                  "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_AS2_DAMAGE",
+                  "attackKey": "MAIN_SINGLE"
                 }
               ]
             }
@@ -300,6 +336,13 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "TRIGGER_TARGET_SINGLE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -308,7 +351,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_KEI_JACKKNIFE_PS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }

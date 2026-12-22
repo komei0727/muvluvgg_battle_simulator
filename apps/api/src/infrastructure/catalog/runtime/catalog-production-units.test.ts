@@ -730,7 +730,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `IS_DEFEATED EQ true` へ移した（R-TEX-03 #9）。戦術演習のブレイクで成立する。
     // `2026-12-14.1` は新ユニット `UNIT_AYA_WARRIOR`（【辺境軍国の武人】アヤ・モノヴェ）の
     // 新規投入。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-14.1");
+    // `2026-12-22.1` は全スキルのDAMAGE参照を攻撃定義（`attacks`・`attackKey`）へ帰属させた。
+    // 対象・効果・数値は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-22.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

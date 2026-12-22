@@ -31,11 +31,20 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_COLUMN" },
-          "actions": [{ "effectActionDefinitionId": "ACT_AOI_ELEGANT_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -80,12 +89,19 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_HP" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_HP" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS1_MARKER_UKIASHI",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_AOI_ELEGANT_AS1_DAMAGE"] }
@@ -156,16 +172,27 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-          "actions": [{ "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
-          "actions": [{ "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "BRANCH",
@@ -178,7 +205,12 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
-              "actions": [{ "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS2_BONUS_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_AOI_ELEGANT_AS2_BONUS_DAMAGE",
+                  "attackKey": "MAIN"
+                }
+              ]
             }
           ],
           "elseSteps": []
@@ -226,12 +258,15 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_PS1_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_AOI_ELEGANT_PS1_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_AOI_ELEGANT_PS1_ATK_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_AOI_ELEGANT_PS1_DAMAGE"] }

@@ -11,11 +11,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL" }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ENEMIES" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LUNA_HUNGRY_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LUNA_HUNGRY_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -50,6 +59,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        },
+        {
+          "attackKey": "ADJACENT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -63,7 +84,10 @@
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
               "actions": [
-                { "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DAMAGE_CRIT" },
+                {
+                  "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DAMAGE_CRIT",
+                  "attackKey": "MAIN"
+                },
                 {
                   "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DMG_DOWN",
                   "hitCondition": {
@@ -75,14 +99,21 @@
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
-              "actions": [{ "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DAMAGE" }]
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DAMAGE",
+                  "attackKey": "ADJACENT"
+                }
+              ]
             }
           ],
           "elseSteps": [
             {
               "kind": "ACTION",
               "target": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-              "actions": [{ "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DAMAGE" }]
+              "actions": [
+                { "effectActionDefinitionId": "ACT_LUNA_HUNGRY_AS1_DAMAGE", "attackKey": "MAIN" }
+              ]
             }
           ]
         }

@@ -34,6 +34,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "ADJACENT",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -43,7 +55,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_EX_DAMAGE_MAIN"
+              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_EX_DAMAGE_MAIN",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_EX_STUN"
@@ -64,7 +77,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_EX_DAMAGE_ADJACENT"
+              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_EX_DAMAGE_ADJACENT",
+              "attackKey": "ADJACENT"
             },
             {
               "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_EX_DEF_DOWN_MARKER"
@@ -152,6 +166,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -190,7 +211,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -229,6 +251,13 @@
             "kind": "TRIGGER_TARGET",
             "side": "ENEMY"
           }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_TRIGGER_ENEMY" }
         }
       ],
       "steps": [
@@ -278,7 +307,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_PS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_NADYA_BOND_TEX_PS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }

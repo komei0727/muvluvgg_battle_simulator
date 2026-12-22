@@ -67,11 +67,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_AOI_GUARDIAN_AS2_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_AOI_GUARDIAN_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
         }
       ]
     },
@@ -114,12 +123,15 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "TRIGGER_SOURCE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_AOI_GUARDIAN_PS2_COUNTER" },
+            { "effectActionDefinitionId": "ACT_AOI_GUARDIAN_PS2_COUNTER", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_AOI_GUARDIAN_PS2_STUN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_AOI_GUARDIAN_PS2_COUNTER"] }

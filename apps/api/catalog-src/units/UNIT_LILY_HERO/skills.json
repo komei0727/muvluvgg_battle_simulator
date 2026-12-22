@@ -11,11 +11,20 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
-          "actions": [{ "effectActionDefinitionId": "ACT_LILY_HERO_EX_DAMAGE" }]
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LILY_HERO_EX_DAMAGE", "attackKey": "MAIN" }
+          ]
         },
         {
           "kind": "ACTION",
@@ -54,6 +63,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -64,16 +85,16 @@
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_HPCOST" },
-            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_FIXED" }
+            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_HPCOST", "attackKey": "MAIN" },
+            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_FIXED", "attackKey": "EXTRA" }
           ]
         },
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ADJACENT" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_HPCOST" },
-            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_FIXED" }
+            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_HPCOST", "attackKey": "MAIN" },
+            { "effectActionDefinitionId": "ACT_LILY_HERO_AS1_DAMAGE_FIXED", "attackKey": "EXTRA" }
           ]
         }
       ]
@@ -104,12 +125,19 @@
           "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
           "target": { "kind": "BINDING", "targetBindingId": "TGT_ENEMY" },
           "actions": [
-            { "effectActionDefinitionId": "ACT_LILY_HERO_AS2_DAMAGE" },
+            { "effectActionDefinitionId": "ACT_LILY_HERO_AS2_DAMAGE", "attackKey": "MAIN" },
             {
               "effectActionDefinitionId": "ACT_LILY_HERO_AS2_SPEED_DOWN",
               "hitCondition": { "effectActionDefinitionIds": ["ACT_LILY_HERO_AS2_DAMAGE"] }

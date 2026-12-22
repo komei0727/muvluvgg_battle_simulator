@@ -269,7 +269,8 @@ describe("cross-mode audit trials that stopped before the migration", () => {
       expect(record).toMatchObject({
         mode: "BATTLE",
         trial: 50,
-        catalogRevision: BATTLE_EVENT_AUDIT_BASELINE.catalogRevision,
+        // 記録するのは実行に使ったカタログの版で、抽選の基準にした版ではない。
+        catalogRevision: catalog.loadSnapshot([], []).catalogRevision,
         environment,
         formationSeed: 50 + BATTLE_EVENT_AUDIT_BASELINE.formationSeedOffset,
         battleSeed: BATTLE_EVENT_AUDIT_BASELINE.battleSeed,

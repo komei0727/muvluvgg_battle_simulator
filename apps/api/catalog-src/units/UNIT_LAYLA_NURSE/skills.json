@@ -49,6 +49,18 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "ROW",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -58,7 +70,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_LAYLA_NURSE_EX_DAMAGE_COLUMN"
+              "effectActionDefinitionId": "ACT_LAYLA_NURSE_EX_DAMAGE_COLUMN",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -70,7 +83,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_LAYLA_NURSE_EX_DAMAGE_ROW"
+              "effectActionDefinitionId": "ACT_LAYLA_NURSE_EX_DAMAGE_ROW",
+              "attackKey": "ROW"
             }
           ]
         }
@@ -113,6 +127,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -133,7 +154,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_LAYLA_NURSE_AS1_DAMAGE_PIERCE"
+                  "effectActionDefinitionId": "ACT_LAYLA_NURSE_AS1_DAMAGE_PIERCE",
+                  "attackKey": "MAIN"
                 }
               ]
             }
@@ -147,7 +169,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_LAYLA_NURSE_AS1_DAMAGE"
+                  "effectActionDefinitionId": "ACT_LAYLA_NURSE_AS1_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             }
@@ -223,6 +246,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -231,7 +257,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_LAYLA_NURSE_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_LAYLA_NURSE_PS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_LAYLA_NURSE_PS2_EX_DOWN"

@@ -19,6 +19,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -34,7 +41,8 @@
               "effectActionDefinitionId": "ACT_YUI_HEIR_EX_DEF_DOWN"
             },
             {
-              "effectActionDefinitionId": "ACT_YUI_HEIR_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_YUI_HEIR_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -70,6 +78,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -79,7 +94,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_YUI_HEIR_AS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_YUI_HEIR_AS1_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },
@@ -154,6 +170,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -184,7 +207,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_YUI_HEIR_AS2_DAMAGE_KENKI"
+                  "effectActionDefinitionId": "ACT_YUI_HEIR_AS2_DAMAGE_KENKI",
+                  "attackKey": "MAIN"
                 }
               ]
             },
@@ -256,7 +280,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_YUI_HEIR_AS2_DAMAGE"
+                  "effectActionDefinitionId": "ACT_YUI_HEIR_AS2_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             },
@@ -319,6 +344,9 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -327,7 +355,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_YUI_HEIR_PS1_DAMAGE"
+              "effectActionDefinitionId": "ACT_YUI_HEIR_PS1_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_YUI_HEIR_PS1_DMG_DOWN",
@@ -395,6 +424,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -404,7 +440,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_YUI_HEIR_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_YUI_HEIR_PS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         },

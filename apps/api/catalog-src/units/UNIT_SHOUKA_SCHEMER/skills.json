@@ -26,6 +26,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -35,7 +42,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_EX_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_EX_REMOVE_BUFF",
@@ -132,6 +140,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST_ATK" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -141,7 +156,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS2_ATK_DOWN",
@@ -184,6 +200,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -205,7 +228,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS3_DAMAGE_VS_ATTACK_DEBUFF"
+                  "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS3_DAMAGE_VS_ATTACK_DEBUFF",
+                  "attackKey": "MAIN"
                 }
               ]
             }
@@ -219,7 +243,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS3_DAMAGE"
+                  "effectActionDefinitionId": "ACT_SHOUKA_SCHEMER_AS3_DAMAGE",
+                  "attackKey": "MAIN"
                 }
               ]
             }

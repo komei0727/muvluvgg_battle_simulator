@@ -1,0 +1,491 @@
+import { describe, expect, it } from "vitest";
+import { createEffectActionDefinition } from "../definitions/effect-action-definition-factory.js";
+import type { EffectSequenceInput } from "../definitions/effect-sequence.js";
+import type { AttackDefinitionInput } from "../definitions/attack-definition.js";
+import { createMemoryDefinition } from "../definitions/memory-definition.js";
+import {
+  createSkillDefinition,
+  type SkillDefinitionInput,
+} from "../definitions/skill-definition.js";
+import type { TargetSelectorDefinitionInput } from "../definitions/target-selector-definition.js";
+import {
+  buildCatalogIndex,
+  CatalogIntegrityError,
+  type CatalogIndex,
+  type CatalogIntegrityViolation,
+} from "./catalog-integrity.js";
+
+type Step = EffectSequenceInput["steps"][number];
+type Target = NonNullable<Step["target"]>;
+
+const damage = createEffectActionDefinition(
+  {
+    effectActionDefinitionId: "ACT_HIT",
+    kind: "DAMAGE",
+    payload: {
+      damageType: "PHYSICAL",
+      formula: { kind: "SKILL_POWER", power: 1 },
+      hitCount: 3,
+      critical: { mode: "NORMAL" },
+    },
+  },
+  "effectAction",
+);
+const heal = createEffectActionDefinition(
+  {
+    effectActionDefinitionId: "ACT_HEAL",
+    kind: "HEAL",
+    payload: { formula: { kind: "CONSTANT", value: 1 }, distribution: "NONE", overheal: "DISCARD" },
+  },
+  "effectAction",
+);
+
+const binding = (targetBindingId: string): Target => ({ kind: "BINDING", targetBindingId });
+const BASE = binding("TGT_BASE");
+
+const SELECTORS: Readonly<Record<string, TargetSelectorDefinitionInput>> = {
+  TGT_BASE: { kind: "SELECT", side: "ENEMY", count: 1, order: ["NEAREST"] },
+  TGT_OTHER: { kind: "SELECT", side: "ENEMY", count: 1, order: ["LOWEST_HP_RATIO"] },
+  TGT_THREE: { kind: "SELECT", side: "ENEMY", count: 3 },
+  TGT_ALL: { kind: "SELECT", side: "ENEMY", count: "ALL" },
+  TGT_OTHERS: {
+    kind: "SELECT",
+    side: "ENEMY",
+    count: "ALL",
+    filters: [{ kind: "EXCLUDE_RESOLVED_UNIT", reference: BASE }],
+  },
+  TGT_ROW: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: BASE,
+    area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+  },
+  TGT_ADJACENT: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: BASE,
+    area: { kind: "ADJACENT_ORTHOGONAL" },
+  },
+  TGT_ADJACENT_TWO: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    count: 2,
+    base: BASE,
+    order: ["ADJACENT_DIRECTION"],
+    area: { kind: "ADJACENT_ORTHOGONAL" },
+  },
+  TGT_COLUMN_OTHER: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: BASE,
+    area: { kind: "SAME_COLUMN_AS_BASE" },
+  },
+};
+const TRIGGER_SELECTORS: Readonly<Record<string, TargetSelectorDefinitionInput>> = {
+  TGT_TRIGGER: { kind: "TRIGGER_TARGET", side: "ENEMY" },
+  TGT_TRIGGER_ROW: {
+    kind: "BINDING_DERIVED",
+    side: "ENEMY",
+    base: { kind: "TRIGGER_TARGET" },
+    area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+  },
+};
+
+const bindingsOf = (selectors: Readonly<Record<string, TargetSelectorDefinitionInput>>) =>
+  Object.entries(selectors).map(([targetBindingId, selector]) => ({
+    targetBindingId,
+    selector,
+    optional: true,
+  }));
+
+function hit(target: Target, attackKey?: string, effectActionDefinitionId = "ACT_HIT"): Step {
+  return {
+    kind: "ACTION",
+    target,
+    actions: [{ effectActionDefinitionId, ...(attackKey === undefined ? {} : { attackKey }) }],
+  };
+}
+
+function attack(
+  attackType: string,
+  origin: AttackDefinitionInput["origin"],
+  attackKey = "MAIN",
+): AttackDefinitionInput {
+  return { attackKey, attackType, origin };
+}
+
+const single = (id = "TGT_BASE") => attack("SINGLE", binding(id));
+const first = (id: string) => ({ kind: "FIRST_OF_BINDING", targetBindingId: id });
+
+function build(resolution: Partial<EffectSequenceInput>, eventType?: string): CatalogIndex {
+  const input: SkillDefinitionInput = {
+    skillDefinitionId: "SKL_1",
+    skillType: eventType === undefined ? "AS" : "PS",
+    cost: { resource: eventType === undefined ? "AP" : "PP", amount: 1 },
+    ...(eventType === undefined
+      ? {}
+      : { triggers: [{ eventType, sourceSelector: "ANY", targetSelector: "ANY" }] }),
+    resolution: {
+      kind: "IMMEDIATE",
+      targetBindings: bindingsOf(
+        eventType === undefined ? SELECTORS : { ...SELECTORS, ...TRIGGER_SELECTORS },
+      ),
+      steps: [],
+      ...resolution,
+    },
+    cooldown: { unit: "ACTION", count: 0 },
+    traits: {},
+    metadata: { displayName: "1" },
+  };
+  return buildCatalogIndex({
+    units: [],
+    skills: [createSkillDefinition(input)],
+    effectActions: [damage, heal],
+    memories: [],
+  });
+}
+
+function violationsOf(run: () => unknown): readonly CatalogIntegrityViolation[] {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof CatalogIntegrityError) {
+      return error.violations;
+    }
+    throw error;
+  }
+  return [];
+}
+
+type Attacks = readonly [
+  attacks: readonly AttackDefinitionInput[],
+  steps: readonly Step[],
+  eventType?: string,
+];
+
+const rulesOf = (attacks: readonly AttackDefinitionInput[], steps: readonly Step[], on?: string) =>
+  violationsOf(() => build({ attacks, steps }, on)).map(({ rule }) => rule);
+
+describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
+  const accepted: readonly (readonly [string, ...Attacks])[] = [
+    ["単体", [single()], [hit(BASE, "MAIN")]],
+    [
+      "複数体指定は選択順の先頭が起点",
+      [attack("MULTIPLE", first("TGT_THREE"))],
+      [hit(binding("TGT_THREE"), "MAIN")],
+    ],
+    [
+      "全体は同じ選択の先頭を起点にできる",
+      [attack("RANGE", first("TGT_ALL"))],
+      [hit(binding("TGT_ALL"), "MAIN")],
+    ],
+    [
+      "全体でも起点だけ条件が違えば専用の単体選択",
+      [attack("RANGE", BASE)],
+      [hit(binding("TGT_ALL"), "MAIN")],
+    ],
+    ["横一列は基準の1体が起点", [attack("RANGE", BASE)], [hit(binding("TGT_ROW"), "MAIN")]],
+    [
+      "起点と隣接対象の2参照を1攻撃にまとめる",
+      [attack("RANGE", BASE)],
+      [hit(BASE, "MAIN"), hit(binding("TGT_ADJACENT_TWO"), "MAIN")],
+    ],
+    [
+      "隣接だけの独立した攻撃は隣接の先頭が起点",
+      [single(), attack("RANGE", first("TGT_ADJACENT"), "ADJACENT")],
+      [hit(BASE, "MAIN"), hit(binding("TGT_ADJACENT"), "ADJACENT")],
+    ],
+    [
+      "同じ縦列のもう1体は盤面が2行なので単体",
+      [single("TGT_COLUMN_OTHER")],
+      [hit(binding("TGT_COLUMN_OTHER"), "MAIN")],
+    ],
+    [
+      "発動元への反撃",
+      [attack("SINGLE", { kind: "TRIGGER_SOURCE" })],
+      [hit({ kind: "TRIGGER_SOURCE" }, "MAIN")],
+      "DamageApplied",
+    ],
+    [
+      "元使用の主対象への追撃",
+      [attack("SINGLE", { kind: "TRIGGER_PRIMARY_TARGET" })],
+      [hit({ kind: "TRIGGER_PRIMARY_TARGET" }, "MAIN")],
+      "SkillUseCompleted",
+    ],
+    [
+      "契機の対象が必ず1体のイベント",
+      [attack("SINGLE", { kind: "TRIGGER_TARGET_SINGLE" })],
+      [hit({ kind: "TRIGGER_TARGET" }, "MAIN")],
+      "EffectApplied",
+    ],
+    [
+      "契機の対象を選び直した束縛",
+      [single("TGT_TRIGGER")],
+      [hit(binding("TGT_TRIGGER"), "MAIN")],
+      "DamageApplied",
+    ],
+    [
+      "契機の対象を基準にした範囲",
+      [attack("RANGE", { kind: "TRIGGER_TARGET_SINGLE" })],
+      [hit(binding("TGT_TRIGGER_ROW"), "MAIN")],
+      "EffectApplied",
+    ],
+    [
+      "分岐ごとに種別が違えば攻撃を分ける",
+      [attack("SINGLE", BASE, "MAIN_SINGLE"), attack("RANGE", BASE, "MAIN_RANGE")],
+      [
+        {
+          kind: "BRANCH",
+          condition: { kind: "TRUE" },
+          thenSteps: [hit(BASE, "MAIN_SINGLE")],
+          elseSteps: [hit(binding("TGT_ROW"), "MAIN_RANGE")],
+        },
+      ],
+    ],
+    [
+      "通常stepと分岐をまたぐ同じ攻撃",
+      [single()],
+      [
+        hit(BASE, "MAIN"),
+        { kind: "BRANCH", condition: { kind: "TRUE" }, thenSteps: [hit(BASE, "MAIN")] },
+      ],
+    ],
+    [
+      "同じ繰り返しの中の2参照",
+      [single()],
+      [{ kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN"), hit(BASE, "MAIN")] }],
+    ],
+  ];
+  it.each(accepted.map(([name, ...attacks]) => ({ name, attacks })))(
+    "UT-CAT-ATK-001: $name を受理する",
+    ({ attacks: [attacks, steps, eventType] }) => {
+      expect(rulesOf(attacks, steps, eventType)).toEqual([]);
+    },
+  );
+
+  const rejected: readonly (readonly [string, string, ...Attacks])[] = [
+    [
+      "単体の攻撃が別の対象へ向かう",
+      "ATTACK_TARGET_MISMATCH",
+      [single()],
+      [hit(binding("TGT_OTHER"), "MAIN")],
+    ],
+    [
+      "範囲の参照を単体と宣言",
+      "ATTACK_TARGET_MISMATCH",
+      [single()],
+      [hit(binding("TGT_ROW"), "MAIN")],
+    ],
+    [
+      "全体選択を複数体指定と宣言",
+      "ATTACK_TARGET_MISMATCH",
+      [attack("MULTIPLE", first("TGT_ALL"))],
+      [hit(binding("TGT_ALL"), "MAIN")],
+    ],
+    [
+      "複数体指定を範囲と宣言",
+      "ATTACK_TARGET_MISMATCH",
+      [attack("RANGE", first("TGT_THREE"))],
+      [hit(binding("TGT_THREE"), "MAIN")],
+    ],
+    [
+      "単体だけの攻撃を範囲と宣言",
+      "ATTACK_TARGET_MISMATCH",
+      [attack("RANGE", BASE)],
+      [hit(BASE, "MAIN")],
+    ],
+    [
+      "別の1体を基準にした範囲",
+      "ATTACK_TARGET_MISMATCH",
+      [attack("RANGE", binding("TGT_OTHER"))],
+      [hit(binding("TGT_ROW"), "MAIN")],
+    ],
+    [
+      "横一列の先頭を起点にする",
+      "ATTACK_TARGET_MISMATCH",
+      [attack("RANGE", first("TGT_ROW"))],
+      [hit(binding("TGT_ROW"), "MAIN")],
+    ],
+    [
+      "起点がどの参照の対象にも入らない",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      [attack("RANGE", BASE)],
+      [hit(binding("TGT_ADJACENT"), "MAIN")],
+    ],
+    [
+      "起点の1体を除いた全体選択",
+      "ATTACK_ORIGIN_NOT_ATTACKED",
+      [attack("RANGE", BASE)],
+      [hit(binding("TGT_OTHERS"), "MAIN")],
+    ],
+    [
+      "複数体の選択を単体の起点に使う",
+      "ATTACK_ORIGIN_NOT_SINGLE",
+      [attack("SINGLE", binding("TGT_THREE"))],
+      [hit(binding("TGT_THREE"), "MAIN")],
+    ],
+    [
+      "対象が複数になり得る契機の束縛",
+      "ATTACK_ORIGIN_NOT_SINGLE",
+      [single("TGT_TRIGGER")],
+      [hit(binding("TGT_TRIGGER"), "MAIN")],
+      "SkillUseCompleted",
+    ],
+    [
+      "対象が複数になり得る契機の直接参照",
+      "TRIGGER_TARGET_SINGLE_NOT_GUARANTEED",
+      [attack("SINGLE", { kind: "TRIGGER_TARGET_SINGLE" })],
+      [hit({ kind: "TRIGGER_TARGET" }, "MAIN")],
+      "SkillUseCompleted",
+    ],
+    [
+      "攻撃でない効果への指定",
+      "ATTACK_KEY_ON_NON_ATTACK",
+      [single()],
+      [hit(BASE, "MAIN"), hit(BASE, "MAIN", "ACT_HEAL")],
+    ],
+    [
+      "HPコスト（自身へのDAMAGE）への指定",
+      "ATTACK_KEY_ON_NON_ATTACK",
+      [single()],
+      [hit(BASE, "MAIN"), hit({ kind: "SELF" }, "MAIN")],
+    ],
+    ["参照の無い攻撃定義", "UNUSED_ATTACK_DEFINITION", [single()], [hit(BASE)]],
+    [
+      "繰り返しの内外にまたがる",
+      "ATTACK_CROSSES_REPEAT_BOUNDARY",
+      [single()],
+      [hit(BASE, "MAIN"), { kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN")] }],
+    ],
+    [
+      "別々の繰り返しにまたがる",
+      "ATTACK_CROSSES_REPEAT_BOUNDARY",
+      [single()],
+      [
+        { kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN")] },
+        { kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN")] },
+      ],
+    ],
+    [
+      "入れ子の繰り返しにまたがる",
+      "ATTACK_CROSSES_REPEAT_BOUNDARY",
+      [single()],
+      [
+        {
+          kind: "REPEAT",
+          count: 2,
+          steps: [hit(BASE, "MAIN"), { kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN")] }],
+        },
+      ],
+    ],
+  ];
+  it.each(rejected.map(([name, rule, ...attacks]) => ({ name, rule, attacks })))(
+    "UT-CAT-ATK-002: $name を $rule で拒否する",
+    ({ rule, attacks: [attacks, steps, eventType] }) => {
+      expect(rulesOf(attacks, steps, eventType)).toEqual([rule]);
+    },
+  );
+
+  it("UT-CAT-ATK-003: 違反は攻撃定義とDAMAGE参照の位置を示す", () => {
+    const branch: Step = {
+      kind: "BRANCH",
+      condition: { kind: "TRUE" },
+      thenSteps: [{ kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN")] }],
+    };
+    const [violation] = violationsOf(() =>
+      build({ attacks: [single()], steps: [hit(BASE, "MAIN"), branch] }),
+    );
+    expect(violation?.targetId).toBe("SKL_1");
+    expect(violation?.message).toContain('resolution.attacks "MAIN"');
+    expect(violation?.message).toContain("resolution.steps[0].actions[0]");
+    expect(violation?.message).toContain("resolution.steps[1].thenSteps[0].steps[0].actions[0]");
+  });
+
+  it("UT-CAT-ATK-004: 帰属の無いDAMAGE参照は拒否せず、位置付きの未移行として報告する", () => {
+    const index = build({
+      attacks: [single()],
+      steps: [
+        hit(BASE, "MAIN"),
+        { kind: "REPEAT", count: 2, steps: [hit(binding("TGT_OTHER"))] },
+        hit(BASE, undefined, "ACT_HEAL"),
+        hit({ kind: "SELF" }),
+      ],
+    });
+    expect(index.unattributedDamageReferences).toEqual([
+      {
+        skillDefinitionId: "SKL_1",
+        path: "resolution.steps[1].steps[0].actions[0]",
+        effectActionDefinitionId: "ACT_HIT",
+      },
+    ]);
+  });
+
+  it("UT-CAT-ATK-005: チャージ解放側の攻撃も同じ規則で検査する", () => {
+    const charge = (steps: readonly Step[]) =>
+      buildCatalogIndex({
+        units: [],
+        skills: [
+          createSkillDefinition({
+            skillDefinitionId: "SKL_1",
+            skillType: "EX",
+            cost: { resource: "EX_GAUGE", amount: 1 },
+            resolution: {
+              kind: "CHARGE",
+              steps: [],
+              chargeRelease: {
+                targetBindings: bindingsOf(SELECTORS),
+                attacks: [single()],
+                steps,
+              },
+            },
+            cooldown: { unit: "ACTION", count: 0 },
+            traits: {},
+            metadata: { displayName: "1" },
+          }),
+        ],
+        effectActions: [damage],
+        memories: [],
+      });
+    expect(violationsOf(() => charge([hit(BASE, "MAIN")]))).toEqual([]);
+    const [violation] = violationsOf(() => charge([hit(binding("TGT_OTHER"), "MAIN")]));
+    expect(violation?.message).toContain("resolution.chargeRelease.steps[0].actions[0]");
+  });
+
+  it("UT-CAT-ATK-006: 攻撃を持てないメモリーの攻撃定義を拒否する", () => {
+    const memory = createMemoryDefinition({
+      memoryDefinitionId: "MEM_1",
+      triggeredEffects: [
+        {
+          trigger: { eventType: "TurnStarted", sourceSelector: "ANY", targetSelector: "ANY" },
+          effectSequence: {
+            targetBindings: [
+              {
+                targetBindingId: "TGT_ALL",
+                selector: { kind: "SELECT", side: "ENEMY", count: "ALL" },
+              },
+            ],
+            attacks: [attack("RANGE", first("TGT_ALL"))],
+            steps: [hit(binding("TGT_ALL"), undefined, "ACT_MARK")],
+          },
+        },
+      ],
+      metadata: { displayName: "1" },
+    });
+    const marker = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_MARK",
+        kind: "APPLY_MARKER",
+        payload: {
+          markerId: "MARKER_1",
+          stack: { policy: "ADD", max: null },
+          duration: { dispellable: false, linkedEffectGroupId: null },
+        },
+      },
+      "effectAction",
+    );
+    const violations = violationsOf(() =>
+      buildCatalogIndex({ units: [], skills: [], effectActions: [marker], memories: [memory] }),
+    );
+    expect(violations.map(({ rule }) => rule)).toEqual(["UNUSED_ATTACK_DEFINITION"]);
+  });
+});

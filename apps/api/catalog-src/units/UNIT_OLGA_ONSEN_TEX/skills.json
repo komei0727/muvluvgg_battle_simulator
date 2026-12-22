@@ -34,6 +34,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -55,7 +62,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_EX_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_EX_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -106,6 +114,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "BRANCH",
@@ -127,7 +142,8 @@
               },
               "actions": [
                 {
-                  "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_DAMAGE_1"
+                  "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_DAMAGE_1",
+                  "attackKey": "MAIN"
                 },
                 {
                   "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_SHIELD_VULN_1",
@@ -159,7 +175,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_DAMAGE_2"
+                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_DAMAGE_2",
+                      "attackKey": "MAIN"
                     },
                     {
                       "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_SHIELD_VULN_2",
@@ -179,7 +196,8 @@
                   },
                   "actions": [
                     {
-                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_DAMAGE_3"
+                      "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_DAMAGE_3",
+                      "attackKey": "MAIN"
                     },
                     {
                       "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS1_SHIELD_VULN_3",
@@ -232,6 +250,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -241,7 +266,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
             },
             {
               "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS2_YUZAME_MARKER",
@@ -397,6 +423,9 @@
           }
         }
       ],
+      "attacks": [
+        { "attackKey": "MAIN", "attackType": "RANGE", "origin": { "kind": "TRIGGER_SOURCE" } }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -406,7 +435,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_PS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }

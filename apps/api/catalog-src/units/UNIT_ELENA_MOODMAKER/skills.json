@@ -307,6 +307,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -316,7 +323,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_AS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_AS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
@@ -431,6 +439,13 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL_ENEMIES" }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -451,7 +466,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_PS2_DAMAGE"
+              "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_PS2_DAMAGE",
+              "attackKey": "MAIN"
             }
           ]
         }
