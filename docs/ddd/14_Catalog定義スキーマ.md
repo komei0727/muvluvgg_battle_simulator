@@ -2170,8 +2170,13 @@ ratio: 0.6
 「受けたダメージの120%で反撃する」のような反撃PSは、契機になった最後の1ヒット（`LAST_DAMAGE_RECEIVED`）ではなく、**元の攻撃全体**で自身が受けた量を基礎にする。PS自身の `SUM_*` はPSの `SkillUseId` に属するため使えない。`TRIGGER_SKILL_USE_DAMAGE_*` は、PSの契機イベントが属するスキル使用の `SkillUseId` をキーに、PS所有者の与ダメージ・被ダメージ累計を読む。
 
 - 値はいずれもシールド吸収・残HP制限前の計算ダメージ（`DamageCalculated.finalDamage`）の合計で、元スキルの全DAMAGE・全ヒット・その攻撃に属するサブユニット追加・追加攻撃・追撃を含む。本人以外への被害と、PS自身の反撃（別の `SkillUseId`）は含まない。
-- 元使用の完了または中断までに計算した合計だけを使う。途中累計は使わない。確定した合計が0なら0として扱う。
-- 元の使用IDを取得できる経路がない定義は読み込み時に拒否する。条件付きの経路で使用IDがなければPS全体を不発とし、PP・CT・同時枠を消費しない。AS/EXのFormula・step条件からの参照はCatalogロード時点で `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL` として拒否する。Memoryからの参照は他の `sourceResult` と同じく拒否する（R-MEM-04）。
+- AS/EXのFormula・step条件からの参照はCatalogロード時点で `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL` として拒否する。Memoryからの参照は他の `sourceResult` と同じく拒否する（R-MEM-04）。
+
+**元のスキル使用の確定時点（A11-8、B27〜28）**　Formulaの `TRIGGER_SKILL_USE_DAMAGE_DEALT`・`TRIGGER_SKILL_USE_DAMAGE_RECEIVED` と、step条件の `TRIGGER_SKILL_USE_DAMAGE` には同じ規則を適用する。参照先の効果定義や入れ子の `stepCondition`・`BRANCH.condition` にだけ参照がある場合も、確定合計をPS全体の発動に必須とする。
+
+1. **読込時**　各triggerの発行経路と通常の発動時点（R-ATM-01〜03）を照合する。元の `SkillUseId` があり、かつ発動直前までにその使用が完了または中断する経路が一つもないPS定義を拒否する。`UnitBeingAttacked` だけを契機とするPSは使用IDがあっても攻撃前に発動するため拒否する。成立可能な経路もある場合は読み込み、実際の経路で判定する。
+2. **候補検出時**　元の使用IDがない場合や、元の使用が終わる前に発動する経路は候補から除外する。`DamageApplied` など効果処理中に検出し、通常の保留で完了・中断後に発動する候補は残す。この時点で途中累計を保存して使わない。
+3. **発動直前**　採用した契機の使用IDに対応する合計が未確定ならPS全体を不発とする。PP・CT・同時枠を消費せず、確定待ちのために発動を延期しない。確定した合計が0なら数値0として使う。未確定を0や条件の `UNKNOWN` に置き換えない。
 
 ```yaml
 # 例: ココロPS1「受けたダメージの120%分の反撃」（SKL_KOKORO_SPORTSDAY_PS1）
@@ -2306,7 +2311,7 @@ triggers:
     condition: { kind: TRIGGER_SKILL_USE_TARGET, target: { kind: SELF } }
 ```
 
-`TRIGGER_SKILL_USE_DAMAGE`（`R-SKL-08`）は、`sourceResult: TRIGGER_SKILL_USE_DAMAGE_*`と同じ合計（前述「`TRIGGER_SKILL_USE_DAMAGE_*`」節）を`value`と比べる。「攻撃で与えたダメージが10以下の場合」を契機の1ヒット（`EVENT_PAYLOAD`の`calculatedDamage`）ではなく元の攻撃全体で判定するために使う。置けるのはPSのresolution step（`stepCondition`・`BRANCH.condition`）だけで、trigger条件・`activationCondition`・`counterUpdates`・効果の`expiration.conditions`は元攻撃の効果処理中に評価され得て合計が確定していないため、AS/EXのstepは契機のスキル使用を持たないため、いずれもCatalogロード時点で`TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL`として拒否する。
+`TRIGGER_SKILL_USE_DAMAGE`（`R-SKL-08`）は、前述の `TRIGGER_SKILL_USE_DAMAGE_*` と同じ確定合計を `value` と比べる。例えば「攻撃で与えたダメージが10以下の場合」は元のスキル使用全体で判定する。PSのresolution step（`stepCondition`・`BRANCH.condition`）だけに置ける。PSでも前述の「元のスキル使用の確定時点」の検査を通す。trigger条件・`activationCondition`・`counterUpdates`・効果の`expiration.conditions`・AS/EXのstepへの指定はCatalogロード時点で `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL` として拒否する。
 
 ```yaml
 # 例: タリサPS1「与えたダメージが10以下の場合、負けん気を3つ解除する」（SKL_TARISA_TROUBLEMAKER_PS1）
