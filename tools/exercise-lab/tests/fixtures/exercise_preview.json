@@ -234,6 +234,8 @@
       "selectedUnitIds": ["ally:1"],
       "fallbackDepth": 0,
       "candidateValues": [3000, 2500, 2000],
+      "candidateValueKey": "HIGHEST_ATTACK",
+      "precedingOrderKeys": [],
       "effectActionDefinitionIds": ["ACT_C_DEFENSE_UP"],
       "openingSelections": []
     },
@@ -265,6 +267,8 @@
       "selectedUnitIds": ["ally:2"],
       "fallbackDepth": 0,
       "candidateValues": [1099.2, 1099.7, 1102.4],
+      "candidateValueKey": "SLOWEST",
+      "precedingOrderKeys": [],
       "effectActionDefinitionIds": ["ACT_MEM_A_SPEED_UP"],
       "openingSelections": [
         {
@@ -272,6 +276,8 @@
           "selectedUnitIds": ["ally:3"],
           "candidateUnitIds": ["ally:3", "ally:2", "ally:1"],
           "candidateValues": [1092.4, 1099.2, 1099.7],
+          "candidateValueKey": "SLOWEST",
+          "precedingOrderKeys": [],
           "fallbackDepth": 0
         }
       ]

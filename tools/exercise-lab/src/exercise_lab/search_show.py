@@ -62,6 +62,18 @@ def _gear_source(problem: SearchProblem, unit_id: str, override: bool) -> str:
     return "DEFAULT"
 
 
+_CANDIDATE_VALUE_FIELDS = ("candidateValues", "candidateValueKey", "precedingOrderKeys")
+
+
+def _candidate_values(source: dict[str, Any]) -> dict[str, Any]:
+    """候補の値と、それを比べたキー・先に比べるキー。サーバーが返した項目だけを写す。
+
+    `precedingOrderKeys` が空でなければ候補の順はそれらが先に決めるので、値の差は
+    選択の余裕にならない。
+    """
+    return {field: source[field] for field in _CANDIDATE_VALUE_FIELDS if field in source}
+
+
 def preview_view(
     *,
     problem: SearchProblem,
@@ -188,17 +200,31 @@ def preview_view(
                 "triggeredEffectIndex": entry["triggeredEffectIndex"],
             }
         # 開始時に発動した指定は、効果が乗った後の盤面で選び直すと実際の相手とずれる。
-        # サーバーが開始時の選択を返すならそれを優先し、古いサーバー（項目なし）では
-        # 今までどおり最初の行動の直前の盤面での相手だけを出す。
+        # 2つの時点の結果を時点の名前の付いた入れ物へ分けて並べ、どちらを付与先として
+        # 表に出したかを `shownSelection` でそのキー名で示す。古いサーバー（開始時の項目なし）
+        # では、今までどおり最初の行動の直前の盤面での相手だけを出す。
         opening = entry.get("openingSelections")
+        before = (
+            None
+            if selected_ids is None
+            else {
+                "selectedUnitIds": selected_ids,
+                "selected": [name_of(uid) for uid in selected_ids],
+                "candidateUnitIds": entry.get("candidateUnitIds"),
+                **_candidate_values(entry),
+                "fallbackDepth": entry.get("fallbackDepth"),
+            }
+        )
+        if opening:
+            shown = "openingSelections"
+        elif before is not None:
+            shown = "beforeFirstAction"
+        else:
+            shown = None
         row |= {
             "targetBindingId": entry["targetBindingId"],
             "orderKeys": entry["orderKeys"],
             "contextDependent": entry["contextDependent"],
-            "selectedUnitIds": selected_ids,
-            "selected": None if selected_ids is None else [name_of(uid) for uid in selected_ids],
-            "candidateUnitIds": entry.get("candidateUnitIds"),
-            "candidateValues": entry.get("candidateValues"),
             "effectActionDefinitionIds": entry.get("effectActionDefinitionIds"),
             "openingSelections": None
             if opening is None
@@ -208,16 +234,13 @@ def preview_view(
                     "selectedUnitIds": selection["selectedUnitIds"],
                     "selected": [name_of(uid) for uid in selection["selectedUnitIds"]],
                     "candidateUnitIds": selection["candidateUnitIds"],
-                    **(
-                        {"candidateValues": selection["candidateValues"]}
-                        if "candidateValues" in selection
-                        else {}
-                    ),
+                    **_candidate_values(selection),
                     "fallbackDepth": selection["fallbackDepth"],
                 }
                 for selection in opening
             ],
-            "basis": "OPENING" if opening else "BEFORE_FIRST_ACTION",
+            "beforeFirstAction": before,
+            "shownSelection": shown,
         }
         resolutions.append(row)
         if entry["contextDependent"] and not opening:

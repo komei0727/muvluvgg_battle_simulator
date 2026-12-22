@@ -1,6 +1,6 @@
 import {
   createMemoryResolutionSource,
-  firstStatOrderKey,
+  firstStatOrderIndex,
   probeTargetSelection,
   statOrderValueOf,
   type ResolutionSource,
@@ -58,10 +58,18 @@ export interface StatTargetResolution {
   /** 選択を決めたselectorのfallbackの深さ（元のselectorなら0）。 */
   readonly fallbackDepth?: number;
   /**
-   * `candidateUnitIds`と同じ並びの、選択を決めたselectorの最初の能力値キーで比べた値。
-   * そのselectorが能力値で並べない場合は持たない。
+   * `candidateUnitIds`と同じ並びの、選択を決めたselectorの最初の能力値キー
+   * （`candidateValueKey`）で比べた値。そのselectorが能力値で並べない場合は持たない。
    */
   readonly candidateValues?: readonly number[];
+  /** `candidateValues`を比べたキー。`candidateValues`と同時に持つ。 */
+  readonly candidateValueKey?: string;
+  /**
+   * 選択を決めたselectorが`candidateValueKey`より先に比べるキー（パラメータ付きは`kind`）。
+   * 空でなければ候補の順はこれらが先に決めるため、`candidateValues`の差は選択の余裕にならない。
+   * `candidateValues`と同時に持つ。
+   */
+  readonly precedingOrderKeys?: readonly string[];
   /** この束縛を対象にするACTION stepのEffectAction（定義順・重複なし）。 */
   readonly effectActionDefinitionIds: readonly EffectActionDefinitionId[];
   /**
@@ -79,6 +87,8 @@ export interface OpeningTargetSelection {
   readonly candidateUnitIds: readonly BattleUnitId[];
   /** `candidateUnitIds`と同じ並びの、解決した時点の値（{@link StatTargetResolution.candidateValues}と同じ規則）。 */
   readonly candidateValues?: readonly number[];
+  readonly candidateValueKey?: string;
+  readonly precedingOrderKeys?: readonly string[];
   readonly fallbackDepth: number;
 }
 
@@ -102,13 +112,30 @@ export interface TargetSelectionObserver {
   record(selection: ObservedTargetSelection): void;
 }
 
-/** 選択を決めたselectorの最初の能力値キーで、候補の値を並べる。 */
+interface CandidateValues {
+  readonly candidateValues: readonly number[];
+  readonly candidateValueKey: string;
+  readonly precedingOrderKeys: readonly string[];
+}
+
+/**
+ * 選択を決めたselectorの最初の能力値キーで、候補の値を並べる。それより先に比べるキーも返し、
+ * 値の差が選択の余裕として読めるか（先行キーが無いか）を利用者が判断できるようにする。
+ */
 function candidateValuesOf(
   selector: TargetSelectorDefinition,
   candidates: readonly BattleUnit[],
-): readonly number[] | undefined {
-  const key = firstStatOrderKey(selector);
-  return key === undefined ? undefined : candidates.map((unit) => statOrderValueOf(key, unit)!);
+): Partial<CandidateValues> {
+  const index = firstStatOrderIndex(selector);
+  if (index < 0) {
+    return {};
+  }
+  const key = selector.order[index] as string;
+  return {
+    candidateValues: candidates.map((unit) => statOrderValueOf(key, unit)!),
+    candidateValueKey: key,
+    precedingOrderKeys: selector.order.slice(0, index).map(orderKeyOf),
+  };
 }
 
 /**
@@ -118,15 +145,11 @@ function candidateValuesOf(
 export function toOpeningTargetSelection(
   observed: ObservedTargetSelection,
 ): OpeningTargetSelection {
-  const candidateValues = candidateValuesOf(
-    observed.detail.decidingSelector,
-    observed.detail.candidates,
-  );
   return {
     turnNumber: observed.turnNumber,
     selectedUnitIds: observed.selectedUnitIds,
     candidateUnitIds: observed.detail.candidates.map((unit) => unit.battleUnitId),
-    ...(candidateValues !== undefined ? { candidateValues } : {}),
+    ...candidateValuesOf(observed.detail.decidingSelector, observed.detail.candidates),
     fallbackDepth: observed.detail.fallbackDepth,
   };
 }
@@ -224,6 +247,8 @@ interface SequenceOwner {
     | "selectedUnitIds"
     | "fallbackDepth"
     | "candidateValues"
+    | "candidateValueKey"
+    | "precedingOrderKeys"
     | "effectActionDefinitionIds"
     | "openingSelections"
   >;
@@ -327,16 +352,15 @@ function resolveSequence(
     );
     resolved.set(binding.targetBindingId, probe.selected);
     if (hasStatOrder(binding.selector)) {
-      const candidateValues = candidateValuesOf(
-        selectorAtDepth(binding.selector, probe.fallbackDepth),
-        probe.candidates,
-      );
       results.push({
         ...base,
         candidateUnitIds: probe.candidates.map((unit) => unit.battleUnitId),
         selectedUnitIds: probe.selected.map((unit) => unit.battleUnitId),
         fallbackDepth: probe.fallbackDepth,
-        ...(candidateValues !== undefined ? { candidateValues } : {}),
+        ...candidateValuesOf(
+          selectorAtDepth(binding.selector, probe.fallbackDepth),
+          probe.candidates,
+        ),
       });
     }
   }

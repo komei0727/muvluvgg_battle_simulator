@@ -39,6 +39,8 @@ const openingTargetSelectionResponseSchema = {
     selectedUnitIds: { type: "array", items: { type: "string" } },
     candidateUnitIds: { type: "array", items: { type: "string" } },
     candidateValues: { type: "array", items: { type: "number" } },
+    candidateValueKey: { type: "string" },
+    precedingOrderKeys: { type: "array", items: { type: "string" } },
     fallbackDepth: { type: "integer", minimum: 0 },
   },
 } as const;
@@ -75,6 +77,8 @@ const statTargetResolutionResponseSchema = {
     selectedUnitIds: { type: "array", items: { type: "string" } },
     fallbackDepth: { type: "integer", minimum: 0 },
     candidateValues: { type: "array", items: { type: "number" } },
+    candidateValueKey: { type: "string" },
+    precedingOrderKeys: { type: "array", items: { type: "string" } },
     effectActionDefinitionIds: { type: "array", items: { type: "string" } },
     openingSelections: { type: "array", items: openingTargetSelectionResponseSchema },
   },

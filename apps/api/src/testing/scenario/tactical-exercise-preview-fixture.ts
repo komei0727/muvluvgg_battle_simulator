@@ -37,13 +37,17 @@ const HIGHEST_ATTACK_ALLY: TargetSelectorDefinition = {
  * 攻撃力が最も高い味方1体へ防御力を上げるAS。攻撃力を変えない効果にするのは、
  * プレビューから実際の発動までの間に選択の基準が動かないようにするためである。
  */
-function buffHighestAttackSkill(): SkillDefinition {
+function buffHighestAttackSkill(selfLast: boolean): SkillDefinition {
   const binding = createTargetBindingId(BUFF_BINDING);
+  // 自身を後回しにしてから攻撃力の低い順に並べると、候補の攻撃力は単調に並ばない。
+  const selector: TargetSelectorDefinition = selfLast
+    ? { ...HIGHEST_ATTACK_ALLY, order: ["SELF_LOWEST_PRIORITY", "LOWEST_ATTACK"] }
+    : HIGHEST_ATTACK_ALLY;
   return {
     ...selfEffectSkill(BUFF_SKILL_ID, []),
     resolution: {
       kind: "IMMEDIATE",
-      targetBindings: [{ targetBindingId: binding, selector: HIGHEST_ATTACK_ALLY }],
+      targetBindings: [{ targetBindingId: binding, selector }],
       steps: [
         {
           kind: "ACTION",
@@ -176,10 +180,15 @@ function openingSpeedMemory() {
 /**
  * 味方3体と演習敵1体。`UNIT_LEADER`が最速で`SKL_BUFF_HIGHEST_ATTACK`を使い、
  * 他の2体は攻撃力だけが違う（`tiedAttack`なら同値）。`turnStartPassive`なら`UNIT_STRONG`が
- * ターン開始時のPS（攻撃力が最も低い味方の防御力を上げる）を持つ。
+ * ターン開始時のPS（攻撃力が最も低い味方の防御力を上げる）を持つ。`selfLastBuff`なら
+ * `SKL_BUFF_HIGHEST_ATTACK`の付与先を「自身を後回し→攻撃力の低い順」で選ぶ。
  */
 export function previewCatalog(
-  options: { readonly tiedAttack?: boolean; readonly turnStartPassive?: boolean } = {},
+  options: {
+    readonly tiedAttack?: boolean;
+    readonly turnStartPassive?: boolean;
+    readonly selfLastBuff?: boolean;
+  } = {},
 ): TestBattleCatalog {
   const idle = [createSkillDefinitionId(IDLE_SKILL_ID)];
   return new CatalogBuilder()
@@ -212,7 +221,7 @@ export function previewCatalog(
       }),
     )
     .withSkill(
-      buffHighestAttackSkill(),
+      buffHighestAttackSkill(options.selfLastBuff === true),
       triggerTargetPassive(),
       turnStartPassive(),
       selfEffectSkill(IDLE_SKILL_ID, [IDLE_ACTION_ID]),

@@ -213,24 +213,40 @@ def test_target_resolutions_show_owner_skill_kind_and_selected_units():
         "targetBindingId": "TGT_HIGHEST_ATTACK_ALLY",
         "orderKeys": ["HIGHEST_ATTACK"],
         "contextDependent": False,
-        "selectedUnitIds": ["ally:1"],
-        "selected": ["アー"],
-        "candidateUnitIds": ["ally:1", "ally:2", "ally:3"],
-        "candidateValues": [3000, 2500, 2000],
         "effectActionDefinitionIds": ["ACT_C_DEFENSE_UP"],
         "openingSelections": [],
-        "basis": "BEFORE_FIRST_ACTION",
+        "beforeFirstAction": {
+            "selectedUnitIds": ["ally:1"],
+            "selected": ["アー"],
+            "candidateUnitIds": ["ally:1", "ally:2", "ally:3"],
+            "candidateValues": [3000, 2500, 2000],
+            "candidateValueKey": "HIGHEST_ATTACK",
+            "precedingOrderKeys": [],
+            "fallbackDepth": 0,
+        },
+        "shownSelection": "beforeFirstAction",
     }
     assert rows[2]["owner"] == "MEM_A"
-    assert rows[2]["selected"] == ["ビー"]
+    assert rows[2]["beforeFirstAction"]["selected"] == ["ビー"]
     assert rows[1]["contextDependent"] is True
-    assert rows[1]["selected"] is None
+    assert rows[1]["beforeFirstAction"] is None
+    assert rows[1]["shownSelection"] is None
+
+
+def test_each_selection_keeps_the_keys_compared_before_its_values():
+    preview = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    preview["targetResolutions"][0]["precedingOrderKeys"] = ["SELF_LOWEST_PRIORITY"]
+
+    [row, *_] = view(preview=preview)["targetResolutions"]
+
+    # 先行キーがあれば値の差は選択の余裕にならないので、値と一緒に残す。
+    assert row["beforeFirstAction"]["precedingOrderKeys"] == ["SELF_LOWEST_PRIORITY"]
 
 
 def test_a_selector_fired_at_the_opening_reports_the_unit_it_actually_chose():
     [memory] = [row for row in view()["targetResolutions"] if row["ownerKind"] == "MEMORY"]
 
-    assert memory["basis"] == "OPENING"
+    assert memory["shownSelection"] == "openingSelections"
     assert memory["openingSelections"] == [
         {
             "turnNumber": 0,
@@ -238,11 +254,16 @@ def test_a_selector_fired_at_the_opening_reports_the_unit_it_actually_chose():
             "selected": ["シー"],
             "candidateUnitIds": ["ally:3", "ally:2", "ally:1"],
             "candidateValues": [1092.4, 1099.2, 1099.7],
+            "candidateValueKey": "SLOWEST",
+            "precedingOrderKeys": [],
             "fallbackDepth": 0,
         }
     ]
-    # 行動直前の盤面で選び直した相手は、そのまま別に残す。
-    assert memory["selected"] == ["ビー"]
+    # 行動直前の盤面で選び直した相手は、時点の名前の付いた別の入れ物に残す。
+    # 直下に置くと、開始時の付与先と取り違えて読まれる。
+    assert "selected" not in memory
+    assert memory["beforeFirstAction"]["selected"] == ["ビー"]
+    assert memory["beforeFirstAction"]["candidateValues"] == [1099.2, 1099.7, 1102.4]
 
 
 def test_a_server_without_opening_selections_falls_back_to_the_board_before_the_first_action():
@@ -255,10 +276,10 @@ def test_a_server_without_opening_selections_falls_back_to_the_board_before_the_
         row for row in view(preview=preview)["targetResolutions"] if row["ownerKind"] == "MEMORY"
     ]
 
-    assert memory["basis"] == "BEFORE_FIRST_ACTION"
+    assert memory["shownSelection"] == "beforeFirstAction"
     assert memory["openingSelections"] is None
-    assert memory["candidateValues"] is None
-    assert memory["selected"] == ["ビー"]
+    assert "candidateValues" not in memory["beforeFirstAction"]
+    assert memory["beforeFirstAction"]["selected"] == ["ビー"]
 
 
 def test_a_context_dependent_selector_that_fired_at_the_opening_is_not_noted_as_unresolved():
@@ -277,7 +298,8 @@ def test_a_context_dependent_selector_that_fired_at_the_opening_is_not_noted_as_
 
     assert [n for n in result["notes"] if n["kind"] == "CONTEXT_DEPENDENT"] == []
     [row] = [r for r in result["targetResolutions"] if r["contextDependent"]]
-    assert row["basis"] == "OPENING"
+    assert row["shownSelection"] == "openingSelections"
+    assert row["beforeFirstAction"] is None
 
 
 def test_context_dependent_selectors_are_noted():

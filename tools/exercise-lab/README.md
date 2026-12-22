@@ -278,8 +278,12 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
 - **付与先:** 能力値の順位で対象を選ぶ指定（`HIGHEST_*`・`LOWEST_*`・`FASTEST`・`SLOWEST`）が誰を選ぶか。
   戦闘開始時・1ターン目開始時に発動した指定は、エンジンが実際に選んだ相手を `開始時に発動済み` として出す
   （効果が乗った後の盤面で選び直すと別の相手になることがあるため）。発動していない指定は
-  `最初の行動の直前` の盤面で選ぶ相手を出す。JSON では `basis`（`OPENING`・`BEFORE_FIRST_ACTION`）、
-  開始時の選択 `openingSelections`、候補の値 `candidateValues`、その指定を対象にする効果 `effectActionDefinitionIds` を持つ。
+  `最初の行動の直前` の盤面で選ぶ相手を出す。JSON では時点ごとに入れ物を分ける。開始時に実際に選んだ結果は
+  `openingSelections`（発生順）、最初の行動の直前の盤面で選び直した結果は `beforeFirstAction` に入り、
+  表に出した方を `shownSelection`（`openingSelections`・`beforeFirstAction`、契機しだいなら `null`）が
+  キー名で指す。どちらの入れ物も選ばれた相手・候補・候補の値 `candidateValues` を持つ。値を比べたキーは
+  `candidateValueKey`、それより先に比べるキーは `precedingOrderKeys` で、これが空でなければ候補の順は先行キーが
+  決めるため値の差を選択の余裕として読めない。その指定を対象にする効果は `effectActionDefinitionIds`。
   `openingSelections` を返さない古いサーバーでは、すべて `最初の行動の直前` の相手になる。
 - **前提の注意:** 記録のないユニット、切り捨て後の速度が同じ味方の組（実機とエンジンで順が割れるおそれがある）、
   発動の契機で対象が決まるため開始時点では解決しない指定。

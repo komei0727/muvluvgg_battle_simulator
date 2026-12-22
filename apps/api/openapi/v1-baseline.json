@@ -44577,6 +44577,15 @@
                               "type": "number"
                             }
                           },
+                          "candidateValueKey": {
+                            "type": "string"
+                          },
+                          "precedingOrderKeys": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
                           "effectActionDefinitionIds": {
                             "type": "array",
                             "items": {
@@ -44615,6 +44624,15 @@
                                   "type": "array",
                                   "items": {
                                     "type": "number"
+                                  }
+                                },
+                                "candidateValueKey": {
+                                  "type": "string"
+                                },
+                                "precedingOrderKeys": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
                                   }
                                 },
                                 "fallbackDepth": {

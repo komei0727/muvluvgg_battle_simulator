@@ -47,7 +47,7 @@ _ENVIRONMENT_SOURCES = {"SEARCH_RECORD": "探索の記録", "CURRENT_SERVER": "�
 
 def _selected_and_basis(row: dict[str, Any]) -> tuple[str, str]:
     """付与先と、それがどの時点の値か。開始時に発動した指定は実際に選ばれた相手を出す。"""
-    if row.get("basis") == "OPENING":
+    if row["shownSelection"] == "openingSelections":
         # 同じ指定が戦闘開始時とターン開始時の両方で発動すれば、発生順に並べる。
         chosen = " → ".join(
             ", ".join(selection["selected"]) or "なし" for selection in row["openingSelections"]
@@ -55,7 +55,7 @@ def _selected_and_basis(row: dict[str, Any]) -> tuple[str, str]:
         return chosen, "開始時に発動済み"
     if row["contextDependent"]:
         return "契機しだい（開始時点では解決しない）", "-"
-    return ", ".join(row["selected"] or []) or "なし", "最初の行動の直前"
+    return ", ".join(row["beforeFirstAction"]["selected"]) or "なし", "最初の行動の直前"
 
 
 def print_show_tables(result: dict[str, Any], console: Console | None = None) -> None:

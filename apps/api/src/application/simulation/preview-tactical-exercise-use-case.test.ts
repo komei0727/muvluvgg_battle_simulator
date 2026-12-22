@@ -197,6 +197,8 @@ describe("PreviewTacticalExerciseUseCase", () => {
         selectedUnitIds: ["ally:3"],
         candidateUnitIds: ["ally:3", "ally:2", "ally:1"],
         candidateValues: [15, 20, 30],
+        candidateValueKey: "SLOWEST",
+        precedingOrderKeys: [],
         fallbackDepth: 0,
       },
     ]);
@@ -225,6 +227,8 @@ describe("PreviewTacticalExerciseUseCase", () => {
           selectedUnitIds: ["ally:1"],
           candidateUnitIds: ["ally:1", "ally:3", "ally:2"],
           candidateValues: [10, 40, 50],
+          candidateValueKey: "LOWEST_ATTACK",
+          precedingOrderKeys: [],
           fallbackDepth: 0,
         },
       ],
@@ -244,6 +248,21 @@ describe("PreviewTacticalExerciseUseCase", () => {
 
     expect(resolution.candidateUnitIds).toEqual(["ally:2", "ally:3", "ally:1"]);
     expect(resolution.candidateValues).toEqual([50, 40, 10]);
+    expect(resolution.candidateValueKey).toBe("HIGHEST_ATTACK");
+    expect(resolution.precedingOrderKeys).toEqual([]);
+  });
+
+  it("UT-TEXPREVIEW-015 [R-TGT-09]: names the order keys compared before the candidate values, so their gaps are not read as margins", () => {
+    const resolution = preview(
+      previewCatalog({ selfLastBuff: true }),
+      previewCommand(),
+    ).targetResolutions.find((entry) => entry.skillDefinitionId === BUFF_SKILL_ID)!;
+
+    // 使用者自身（ally:1）は攻撃力が最も低くても後回しで最後に並ぶ。
+    expect(resolution.candidateUnitIds).toEqual(["ally:3", "ally:2", "ally:1"]);
+    expect(resolution.candidateValues).toEqual([40, 50, 10]);
+    expect(resolution.candidateValueKey).toBe("LOWEST_ATTACK");
+    expect(resolution.precedingOrderKeys).toEqual(["SELF_LOWEST_PRIORITY"]);
   });
 
   it("UT-TEXPREVIEW-014 [R-MEM-03, R-PS-05]: observing the opening selections changes neither the queue, the state, the events nor the random draws", () => {

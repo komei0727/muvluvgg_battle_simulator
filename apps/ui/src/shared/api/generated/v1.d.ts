@@ -13265,12 +13265,16 @@ export interface paths {
                 selectedUnitIds?: string[];
                 fallbackDepth?: number;
                 candidateValues?: number[];
+                candidateValueKey?: string;
+                precedingOrderKeys?: string[];
                 effectActionDefinitionIds: string[];
                 openingSelections: {
                   turnNumber: number;
                   selectedUnitIds: string[];
                   candidateUnitIds: string[];
                   candidateValues?: number[];
+                  candidateValueKey?: string;
+                  precedingOrderKeys?: string[];
                   fallbackDepth: number;
                 }[];
               }[];

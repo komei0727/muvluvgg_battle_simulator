@@ -34,8 +34,13 @@ The stat is a fixed value apart from buffs, and gears move it directly.
     include the buff, so the slowest there is often a different ally.
   - `最初の行動の直前`: the selector has not fired yet; the unit shown is who it would pick on the board
     right before the first action (after the opening effects).
-    In the JSON, `candidateValues` lists the compared stat in candidate order, so the first two give
-    the margin. `openingSelections[].candidateValues` give the margin at the moment it fired.
+  - In the JSON each time point has its own object: `openingSelections[]` (what fired at the opening)
+    and `beforeFirstAction` (the re-pick right before the first action). `shownSelection` names the
+    one the table shows. Never read `beforeFirstAction` as the opening target.
+  - `candidateValues` lists the compared stat (`candidateValueKey`) in candidate order. The gap
+    between the first two is the margin only when `precedingOrderKeys` is empty. When it is not
+    (e.g. `SELF_LOWEST_PRIORITY` puts the user last whatever its stat), those keys decide the order
+    first and the values do not tell you how far a stat must move to flip the pick.
 - A selector whose target depends on the trigger is not resolved at the start: `search show`
   lists it as `契機しだい（開始時点では解決しない）` and adds a `CONTEXT_DEPENDENT` note (`なし`
   means the selector was resolved and found nobody, e.g. no ally below half HP). Read only those with `inspect` after a

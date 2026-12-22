@@ -1161,14 +1161,11 @@ export function statOrderValueOf(key: string, unit: BattleUnit): number | undefi
   return Object.hasOwn(STAT_ORDER_VALUES, key) ? STAT_ORDER_VALUES[key]!(unit) : undefined;
 }
 
-/** selectorの`order`のうち、能力値で並べる最初のキー。無ければ`undefined`。 */
-export function firstStatOrderKey(selector: TargetSelectorDefinition): string | undefined {
-  for (const entry of selector.order) {
-    if (typeof entry === "string" && Object.hasOwn(STAT_ORDER_VALUES, entry)) {
-      return entry;
-    }
-  }
-  return undefined;
+/** selectorの`order`のうち、能力値で並べる最初のキーの位置。無ければ-1。 */
+export function firstStatOrderIndex(selector: TargetSelectorDefinition): number {
+  return selector.order.findIndex(
+    (entry) => typeof entry === "string" && Object.hasOwn(STAT_ORDER_VALUES, entry),
+  );
 }
 
 /** {@link probeTargetSelection}の結果。 */

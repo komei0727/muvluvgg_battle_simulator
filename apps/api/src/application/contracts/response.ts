@@ -549,6 +549,8 @@ export interface StatTargetResolutionResponseBody {
   readonly selectedUnitIds?: readonly string[];
   readonly fallbackDepth?: number;
   readonly candidateValues?: readonly number[];
+  readonly candidateValueKey?: string;
+  readonly precedingOrderKeys?: readonly string[];
   readonly effectActionDefinitionIds: readonly string[];
   readonly openingSelections: readonly OpeningTargetSelectionResponseBody[];
 }
@@ -559,6 +561,8 @@ export interface OpeningTargetSelectionResponseBody {
   readonly selectedUnitIds: readonly string[];
   readonly candidateUnitIds: readonly string[];
   readonly candidateValues?: readonly number[];
+  readonly candidateValueKey?: string;
+  readonly precedingOrderKeys?: readonly string[];
   readonly fallbackDepth: number;
 }
 

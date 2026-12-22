@@ -126,6 +126,8 @@ describe("POST /api/v1/tactical-exercise-previews", () => {
       selectedUnitIds: ["ally:2"],
       fallbackDepth: 0,
       candidateValues: [50, 40, 10],
+      candidateValueKey: "HIGHEST_ATTACK",
+      precedingOrderKeys: [],
       effectActionDefinitionIds: ["ACT_DEFENSE_UP"],
       openingSelections: [],
     });
