@@ -469,7 +469,7 @@ function formatSkillMissed(
 
 /**
  * `EFFECT_ACTION_COMPLETED` のうち、解除数を持つ新形式のマーカー解除だけを要約する。旧形式・
- * 他の効果・不正な形式は従来どおり汎用表示にする。対象ごとに発行されるため対象は1体。
+ * 他の効果・不正な形式は従来どおり汎用表示にする。
  */
 function formatEffectActionCompleted(
   event: BattleLogEventResponse,
@@ -477,23 +477,15 @@ function formatEffectActionCompleted(
 ): EventPresentation | undefined {
   const details = event["details"];
   const removal = classifyMarkerRemovalFormat(details);
-  if (
-    removal.format !== "CURRENT" ||
-    !isRecord(details) ||
-    typeof details["effectActionDefinitionId"] !== "string"
-  ) {
+  if (removal.format !== "CURRENT") {
     return undefined;
   }
-  const targetUnitIds = details["targetUnitIds"];
-  const target =
-    Array.isArray(targetUnitIds) && typeof targetUnitIds[0] === "string"
-      ? resolveDisplayName(roster, targetUnitIds[0])
-      : "-";
+  const target = resolveDisplayName(roster, removal.targetUnitId);
   return {
     title: event.type,
     summary: `${target}のマーカー「${removal.markerId}」を${removal.removedStackCount}個解除しました（合計 ${removal.totalStackBefore} → ${removal.totalStackAfter}）。`,
     details,
-    logicalNames: [details["effectActionDefinitionId"]],
+    logicalNames: [removal.effectActionDefinitionId],
     severity: "neutral",
   };
 }

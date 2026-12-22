@@ -230,6 +230,12 @@ describe("EFFECT_ACTION_COMPLETED of REMOVE_MARKER across log formats (B173, B17
         removedStackCount: 1,
       },
     ],
+    ["a missing target", { ...removal, targetUnitIds: undefined }],
+    ["an empty target list", { ...removal, targetUnitIds: [] }],
+    ["more than one target", { ...removal, targetUnitIds: ["enemy:1", "enemy:2"] }],
+    ["a target that is not a unit id", { ...removal, targetUnitIds: [1] }],
+    ["a missing result kind", { ...removal, resultKind: undefined }],
+    ["a missing effect action id", { ...removal, effectActionDefinitionId: undefined }],
   ])("falls back to the generic display for %s", (_label, changed) => {
     const details = Object.fromEntries(
       Object.entries({ ...legacy, ...changed }).filter(([, value]) => value !== undefined),

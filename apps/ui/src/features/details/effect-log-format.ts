@@ -88,6 +88,9 @@ export function classifyEffectRejectionFormat(details: unknown): LogFormat<Effec
 
 /** `REMOVE_MARKER` の解除操作1回の集計（決定一覧 B171）。 */
 export interface MarkerRemovalTotals {
+  /** 完了イベントは解除対象ごとに発行されるため、対象は常に1体。 */
+  readonly targetUnitId: string;
+  readonly effectActionDefinitionId: string;
   readonly markerId: string;
   readonly totalStackBefore: number;
   readonly totalStackAfter: number;
@@ -107,6 +110,8 @@ const MARKER_REMOVAL_KEYS = [
  * `EFFECT_ACTION_COMPLETED` のマーカー解除集計。`REMOVE_MARKER` 以外は集計を1項目も
  * 持たなければ旧形式と同じ扱い（追加項目なし）、1項目でもあれば不正。`REMOVE_MARKER` は
  * 5項目すべて無ければ旧形式、すべて揃い値が整合すれば新形式、それ以外は不正とする。
+ * `REMOVE_MARKER` は、従来の必須情報（効果アクションID・結果種別・対象1体）が欠けていれば
+ * 集計の有無にかかわらず不正とする（決定一覧 B174）。複数対象を先頭の1体へ帰属させない。
  *
  * 単一の完了イベント内で確かめられる関係（差分＝終了値−開始値、見送りなら合計が変わらず
  * 解除数0）が崩れていれば不正とする（決定一覧 B175）。値を補正して表示しない。
@@ -119,6 +124,17 @@ export function classifyMarkerRemovalFormat(details: unknown): LogFormat<MarkerR
   if (details["effectActionKind"] !== "REMOVE_MARKER") {
     return present.length === 0 ? LEGACY : MALFORMED;
   }
+  const { effectActionDefinitionId, resultKind, targetUnitIds } = details;
+  if (
+    typeof effectActionDefinitionId !== "string" ||
+    typeof resultKind !== "string" ||
+    !Array.isArray(targetUnitIds) ||
+    targetUnitIds.length !== 1 ||
+    typeof targetUnitIds[0] !== "string"
+  ) {
+    return MALFORMED;
+  }
+  const targetUnitId: string = targetUnitIds[0];
   if (present.length === 0) {
     return LEGACY;
   }
@@ -135,13 +151,15 @@ export function classifyMarkerRemovalFormat(details: unknown): LogFormat<MarkerR
     return MALFORMED;
   }
   if (
-    details["resultKind"] === "SKIPPED" &&
+    resultKind === "SKIPPED" &&
     (totalStackBefore !== totalStackAfter || removedStackCount !== 0)
   ) {
     return MALFORMED;
   }
   return {
     format: "CURRENT",
+    targetUnitId,
+    effectActionDefinitionId,
     markerId,
     totalStackBefore,
     totalStackAfter,
