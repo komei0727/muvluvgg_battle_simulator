@@ -576,7 +576,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
     });
     // 攻撃力1000・防御力500の盤面で威力2%＝ちょうど10ダメージ（条件は `LTE 10`）。
     const struck = strikeForCondition(chain, board.units, 0.02, 10, damageResults);
-    const after = chain.fireRecorded(struck.triggerEvent, struck.units);
+    const after = chain.fireDuringSkillUse(struck.triggerEvent, struck.units);
 
     const heldBefore = board.units
       .find((unit) => unit.battleUnitId === "ally:subject")!
@@ -674,7 +674,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
     // 攻撃力が+5%されているため、威力1%で 550 × 1% ＝ 5ダメージ（条件は `LTE 10`）。
     const struck = strikeForCondition(chain, baseline, 0.01, 5, damageResults);
     const eventsBefore = chain.recorder.getEvents().length;
-    const after = chain.fireRecorded(struck.triggerEvent, struck.units);
+    const after = chain.fireDuringSkillUse(struck.triggerEvent, struck.units);
 
     // 発動で「負けん気」は2→3になり、`REMOVE_MARKER` の `count: 3` が3つの付与分を
     // 古い順に外す。各付与分の攻撃力バフ（前提の2件＋この発動が付けた1件）が連動する。
@@ -765,7 +765,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
     });
     const struck = strikeForCondition(chain, baseline, 0.02, 10, damageResults);
     const eventsBefore = chain.recorder.getEvents().length;
-    const after = chain.fireRecorded(struck.triggerEvent, struck.units);
+    const after = chain.fireDuringSkillUse(struck.triggerEvent, struck.units);
 
     const emitted = chain.recorder.getEvents().slice(eventsBefore);
     const indexOf = (predicate: (event: BattleDomainEvent) => boolean) =>

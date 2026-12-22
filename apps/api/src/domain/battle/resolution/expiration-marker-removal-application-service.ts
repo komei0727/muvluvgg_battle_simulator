@@ -12,7 +12,7 @@ import { removeMarkers, removeMarkersSteps } from "../effects/marker-removal-ser
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { TriggerCandidateEvent } from "../triggering/trigger-event.js";
+import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import type { PassiveChainLimitViolationReason } from "../model/passive-chain-limits.js";
 import type { ActionId, DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -77,7 +77,7 @@ export function applyExpirationConditions(
   context: ExpirationMarkerRemovalContext,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   units: readonly BattleUnit[],
-  event: BattleDomainEvent,
+  event: RecordedTriggerEvent,
   depth: number,
   maxEffectRuntimeCounterDepth: number,
   onFactEventForPassiveChain: (
@@ -207,13 +207,13 @@ export function applyEffectSourceDefeatRemovals(
 
 export interface ChainExpirationConditionsResult {
   readonly units: readonly BattleUnit[];
-  readonly events: readonly TriggerCandidateEvent[];
+  readonly events: readonly RecordedTriggerEvent[];
 }
 
 /**
  * R-EFF-08: `event`に対して`expiration.conditions`が成立した効果インスタンスを
  * 即時に失効させ、新たに発行されたイベント（`EffectExpired`・
- * `CombatStatChanged`等）を`TriggerCandidateEvent`として返す。`resolveEvent`
+ * `CombatStatChanged`等）を`RecordedTriggerEvent`として返す。`resolveEvent`
  * （`triggering/resolve-passive-chain.ts`）が`deps.applyExpirationConditions`
  * として呼び出し、返されたイベントそれぞれを自身へ再帰させて候補解決する。
  * これは`applyExpirationConditions`（上記、トップレベルの`event`専用）を
@@ -235,9 +235,9 @@ export function applyExpirationConditionsForChain(
   chainDepth: ChainExpirationDepthState,
   maxEffectRuntimeCounterDepth: number,
   units: readonly BattleUnit[],
-  event: TriggerCandidateEvent,
+  event: RecordedTriggerEvent,
   eventId: DomainEventId,
-  toTriggerEvent: (event: BattleDomainEvent) => TriggerCandidateEvent,
+  toTriggerEvent: (event: BattleDomainEvent) => RecordedTriggerEvent,
 ): ChainExpirationConditionsResult {
   const matches = findEffectsMatchingExpirationCondition(units, event);
   if (matches.length === 0) {
@@ -304,10 +304,10 @@ export function applyMarkerSourceDefeatRemovalsForChain(
   maxEffectRuntimeCounterDepth: number,
   getUnits: () => readonly BattleUnit[],
   setUnits: (units: readonly BattleUnit[]) => void,
-  toTriggerEvent: (event: BattleDomainEvent) => TriggerCandidateEvent,
-  event: TriggerCandidateEvent,
+  toTriggerEvent: (event: BattleDomainEvent) => RecordedTriggerEvent,
+  event: RecordedTriggerEvent,
   eventId: DomainEventId,
-  resolveChild: (child: TriggerCandidateEvent) => PassiveChainLimitViolationReason | undefined,
+  resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
 ): PassiveChainLimitViolationReason | undefined {
   const seeds = findMarkersRemovedOnSourceDefeat(getUnits(), event);
   if (seeds.length === 0) {
@@ -369,10 +369,10 @@ export function applyEffectSourceDefeatRemovalsForChain(
   maxEffectRuntimeCounterDepth: number,
   getUnits: () => readonly BattleUnit[],
   setUnits: (units: readonly BattleUnit[]) => void,
-  toTriggerEvent: (event: BattleDomainEvent) => TriggerCandidateEvent,
-  event: TriggerCandidateEvent,
+  toTriggerEvent: (event: BattleDomainEvent) => RecordedTriggerEvent,
+  event: RecordedTriggerEvent,
   eventId: DomainEventId,
-  resolveChild: (child: TriggerCandidateEvent) => PassiveChainLimitViolationReason | undefined,
+  resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
 ): PassiveChainLimitViolationReason | undefined {
   const seeds = findEffectsRemovedOnSourceDefeat(getUnits(), event);
   if (seeds.length === 0) {

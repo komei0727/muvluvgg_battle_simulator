@@ -75,6 +75,12 @@ export type EventTriggerUse =
       };
     };
 
+/**
+ * 発生後に変わり得るため、発行側が発生時点の値を渡し、記録側がイベントIDに結び付けて保持する
+ * 情報。イベント本体（公開ログ）には含めない。
+ */
+export type EventTimeFact = "TARGET_MAXIMUM_HP";
+
 export interface EventDefinition {
   readonly category: EventCategory | "DIAGNOSTIC";
   readonly trigger: EventTriggerUse;
@@ -82,6 +88,7 @@ export interface EventDefinition {
   readonly targets: readonly EventTargetCount[];
   readonly targetStates: readonly TargetInformationState[];
   readonly skillUse: TriggerSkillUseState;
+  readonly eventTimeFacts?: readonly EventTimeFact[];
   /**
    * デバフ・状態異常の付与そのものを表すイベント。`BY_CATEGORIES`はpayloadの分類で決まる。
    * メモリーが直接の付与元のとき、契機にもカウンター更新にも照合しない（R-PS-01 #2）。
@@ -103,6 +110,9 @@ const ALLOWED = { kind: "ALLOWED" } as const;
 const OBSERVATION_ONLY = { kind: "FORBIDDEN", reason: "OBSERVATION_ONLY" } as const;
 const INTERNAL_TIMING = { kind: "FORBIDDEN", reason: "INTERNAL_TIMING" } as const;
 const RETIRING = { kind: "FORBIDDEN", reason: "RETIRING" } as const;
+
+/** 被弾時の最大HPを分母にする契機条件（`DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`）が読む。 */
+const WITH_TARGET_MAXIMUM_HP = { eventTimeFacts: ["TARGET_MAXIMUM_HP"] } as const;
 
 const NO_TARGET = { targets: ["NONE"], targetStates: ["NONE"] } as const;
 const ONE_TARGET = { targets: ["ONE"], targetStates: ["CONFIRMED"] } as const;
@@ -680,6 +690,7 @@ export const EVENT_DEFINITIONS = {
     ...FACT,
     ...FROM_UNIT,
     ...ONE_TARGET,
+    ...WITH_TARGET_MAXIMUM_HP,
     skillUse: "SETTLED",
     payload: {
       effectActionDefinitionId: EFFECT_ACTION_ID,
@@ -694,6 +705,7 @@ export const EVENT_DEFINITIONS = {
     ...FACT,
     ...FROM_UNIT,
     ...ONE_TARGET,
+    ...WITH_TARGET_MAXIMUM_HP,
     skillUse: "SETTLED",
     payload: {
       ...DAMAGE_ABSORPTION_FIELDS,
@@ -794,6 +806,7 @@ export const EVENT_DEFINITIONS = {
     ...FACT,
     ...FROM_UNIT_OR_SIDE,
     ...ONE_TARGET,
+    ...WITH_TARGET_MAXIMUM_HP,
     skillUse: "NONE",
     payload: {
       ...DAMAGE_ABSORPTION_FIELDS,
@@ -1229,6 +1242,19 @@ export const EVENT_DEFINITIONS = {
 } as const satisfies Readonly<Record<string, EventDefinition>>;
 
 export type DefinedEventType = keyof typeof EVENT_DEFINITIONS;
+
+/** 発行時に、対象ごとの最大HPを渡さなければならないイベント。 */
+export type TargetMaximumHpEventType = {
+  [T in DefinedEventType]: (typeof EVENT_DEFINITIONS)[T] extends {
+    readonly eventTimeFacts: readonly EventTimeFact[];
+  }
+    ? T
+    : never;
+}[DefinedEventType];
+
+export function capturesTargetMaximumHp(eventType: string): boolean {
+  return findEventDefinition(eventType)?.eventTimeFacts?.includes("TARGET_MAXIMUM_HP") === true;
+}
 
 /**
  * 候補の検出・抑止の診断記録。戦闘で起きた出来事ではないため、イベント定義表に入れず、

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { recordedTrigger } from "../../../testing/fixtures/passive-trigger-events.js";
 import {
   createEmptyPassiveResolutionStack,
   depthOf,
@@ -10,17 +11,17 @@ import {
 } from "./passive-resolution-stack.js";
 import type { MemoryCandidate } from "./memory-candidate.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { RecordedTriggerEvent } from "./trigger-event.js";
 
-const EVENT_A: TriggerCandidateEvent = { eventType: "EVENT_A", category: "FACT", payload: {} };
-const EVENT_B: TriggerCandidateEvent = { eventType: "EVENT_B", category: "FACT", payload: {} };
+const EVENT_A = recordedTrigger({ eventType: "EVENT_A", category: "FACT", payload: {} });
+const EVENT_B = recordedTrigger({ eventType: "EVENT_B", category: "FACT", payload: {} });
 
 const CANDIDATE_1 = { id: 1 } as unknown as PassiveCandidate;
 const CANDIDATE_2 = { id: 2 } as unknown as PassiveCandidate;
 const CANDIDATE_3 = { id: 3 } as unknown as PassiveCandidate;
 
 function entry(
-  event: TriggerCandidateEvent,
+  event: RecordedTriggerEvent,
   candidates: readonly PassiveCandidate[],
   memoryCandidates: readonly MemoryCandidate[] = [],
 ): PassiveResolutionStackEntry {

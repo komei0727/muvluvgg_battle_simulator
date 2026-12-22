@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "./event-recorder.js";
-import { createBattleId } from "../../shared/ids.js";
-import { ExecutionGuardExceededError } from "../../shared/errors.js";
+import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
+import { createEffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
+import { DomainValidationError, ExecutionGuardExceededError } from "../../shared/errors.js";
 
 const BATTLE_ID = createBattleId("battle-1");
 
@@ -177,5 +178,47 @@ describe("EventRecorder", () => {
     record();
     expect(() => record()).toThrow(ExecutionGuardExceededError);
     expect(r.getEvents()).toHaveLength(2);
+  });
+
+  describe("発生時点の最大HP（R-PS-01）", () => {
+    const target = createBattleUnitId("TARGET");
+    const reduced = (r: EventRecorder, targetMaximumHp: Record<string, number>) =>
+      r.record({
+        eventType: "HitPointReduced",
+        category: "FACT",
+        turnNumber: 1,
+        cycleNumber: 0,
+        resolutionScopeId: r.nextResolutionScopeId(),
+        targetUnitIds: [target],
+        targetMaximumHp,
+        payload: {
+          effectActionDefinitionId: createEffectActionDefinitionId("ACT_HIT"),
+          hitIndex: 1,
+          targetUnitId: target,
+          hitPointDamage: 10,
+          hpBefore: 100,
+          hpAfter: 90,
+        },
+      });
+
+    it("UT-EVENT-RECORDER-007: イベントIDに結び付けて保持し、イベント本体へは載せず、解決スコープの終了で破棄する", () => {
+      const r = recorder();
+      const first = reduced(r, { [target]: 200 });
+      const second = reduced(r, { [target]: 300 });
+      expect(first).not.toHaveProperty("targetMaximumHp");
+      expect(r.targetMaximumHpOf(first)).toEqual({ [target]: 200 });
+      expect(r.targetMaximumHpOf(second)).toEqual({ [target]: 300 });
+      r.releaseResolutionScope(first.resolutionScopeId);
+      expect(r.targetMaximumHpOf(first)).toBeUndefined();
+      expect(r.targetMaximumHpOf(second)).toEqual({ [target]: 300 });
+      expect(r.getEvents()).toEqual([first, second]);
+    });
+
+    it("UT-EVENT-RECORDER-008: 対象の値が欠けた記録は拒否し、連番も実績も進めない", () => {
+      const r = recorder();
+      expect(() => reduced(r, {})).toThrow(DomainValidationError);
+      expect(r.lastSequence).toBe(0);
+      expect(r.getEvents()).toEqual([]);
+    });
   });
 });

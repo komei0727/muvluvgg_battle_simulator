@@ -427,15 +427,15 @@ export function resolveReference(
     return { units: [unit], includeDefeated: false };
   }
   if (reference.kind === "TRIGGER_PRIMARY_TARGET") {
-    if (triggerContext?.triggerTargetUnitIds === undefined) {
+    if (triggerContext?.triggerProcessedTargetUnitIds === undefined) {
       throw new DomainValidationError(
         "target.kind",
-        'kind "TRIGGER_PRIMARY_TARGET" requires a triggerContext.triggerTargetUnitIds (only available when a trigger event caused this resolution)',
+        'kind "TRIGGER_PRIMARY_TARGET" requires a triggerContext.triggerProcessedTargetUnitIds (only available when an event of a skill use caused this resolution)',
       );
     }
     const owner = requireSourceUnit(source, 'target reference kind "TRIGGER_PRIMARY_TARGET"');
     const id = triggerPrimaryTargetId(
-      triggerContext.triggerProcessedTargetUnitIds ?? triggerContext.triggerTargetUnitIds,
+      triggerContext.triggerProcessedTargetUnitIds,
       owner.side,
       (unitId) => findUnitById(allUnits, unitId),
     );
@@ -1146,9 +1146,12 @@ function resolveObservableTargetUnitIds(
   if (reference.kind === "TRIGGER_SOURCE" && triggerContext?.triggerSourceUnitId === undefined) {
     return [];
   }
+  if (reference.kind === "TRIGGER_TARGET" && triggerContext?.triggerTargetUnitIds === undefined) {
+    return [];
+  }
   if (
-    (reference.kind === "TRIGGER_TARGET" || reference.kind === "TRIGGER_PRIMARY_TARGET") &&
-    triggerContext?.triggerTargetUnitIds === undefined
+    reference.kind === "TRIGGER_PRIMARY_TARGET" &&
+    triggerContext?.triggerProcessedTargetUnitIds === undefined
   ) {
     return [];
   }

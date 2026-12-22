@@ -1594,7 +1594,6 @@ describe("evaluateTriggerCondition", () => {
       threshold: 0.5,
       direction: "DOWN",
     };
-    // maximumHp 100（unitAt fixture）。
     const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
     const context = { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner };
     const crossed = (hpBefore: unknown, hpAfter: unknown): boolean =>
@@ -1604,6 +1603,7 @@ describe("evaluateTriggerCondition", () => {
           eventType: "TurnStarted",
           payload: { hpBefore, hpAfter },
           targetUnitIds: [owner.battleUnitId],
+          targetMaximumHp: { [owner.battleUnitId]: 100 },
         },
         context,
       );
@@ -1627,9 +1627,10 @@ describe("evaluateTriggerCondition", () => {
       expect(crossed(55, 48)).toBe(true);
     });
 
-    it("UT-R-PS-01-157: missing or non-number hpBefore/hpAfter and an unresolvable target are not matches", () => {
+    it("UT-R-PS-01-157: missing or non-number hpBefore/hpAfter and an event without its event-time maximum HP are not matches", () => {
       expect(crossed(undefined, 40)).toBe(false);
       expect(crossed(60, "40")).toBe(false);
+      // 所有者の現在の最大HP（100）で代用すると成立して見える。
       expect(
         evaluateTriggerCondition(
           condition,
@@ -1638,7 +1639,7 @@ describe("evaluateTriggerCondition", () => {
             payload: { hpBefore: 60, hpAfter: 40 },
             targetUnitIds: [owner.battleUnitId],
           },
-          { owner, skillDefinitionId: SKILL_ID, getUnit: () => undefined },
+          context,
         ),
       ).toBe(false);
     });
@@ -1654,7 +1655,7 @@ describe("evaluateTriggerCondition", () => {
 
     it("UT-R-PS-01-138: compares the event's damage field against the TRIGGER_TARGET's maximum HP (GTE boundary is inclusive)", () => {
       const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
-      // maximumHp 100 (unitAt fixture): 15ダメージ = ちょうど15% -> 成立、14 -> 不成立。
+      // 発生時点の最大HP 100: 15ダメージ = ちょうど15% -> 成立、14 -> 不成立。
       const context = {
         owner,
         skillDefinitionId: SKILL_ID,
@@ -1667,6 +1668,7 @@ describe("evaluateTriggerCondition", () => {
             eventType: "TurnStarted",
             payload: { hitPointDamage: 15 },
             targetUnitIds: [owner.battleUnitId],
+            targetMaximumHp: { [owner.battleUnitId]: 100 },
           },
           context,
         ),
@@ -1678,6 +1680,7 @@ describe("evaluateTriggerCondition", () => {
             eventType: "TurnStarted",
             payload: { hitPointDamage: 14 },
             targetUnitIds: [owner.battleUnitId],
+            targetMaximumHp: { [owner.battleUnitId]: 100 },
           },
           context,
         ),
@@ -1694,7 +1697,12 @@ describe("evaluateTriggerCondition", () => {
       expect(
         evaluateTriggerCondition(
           condition,
-          { eventType: "TurnStarted", payload: {}, targetUnitIds: [owner.battleUnitId] },
+          {
+            eventType: "TurnStarted",
+            payload: {},
+            targetUnitIds: [owner.battleUnitId],
+            targetMaximumHp: { [owner.battleUnitId]: 100 },
+          },
           context,
         ),
       ).toBe(false);
@@ -1705,6 +1713,7 @@ describe("evaluateTriggerCondition", () => {
             eventType: "TurnStarted",
             payload: { hitPointDamage: "15" },
             targetUnitIds: [owner.battleUnitId],
+            targetMaximumHp: { [owner.battleUnitId]: 100 },
           },
           context,
         ),
@@ -1718,31 +1727,23 @@ describe("evaluateTriggerCondition", () => {
       ).toBe(false);
     });
 
-    it("UT-R-PS-01-140: throws when no context with a getUnit lookup is supplied", () => {
-      const owner = ownerWithCounter();
-      expect(() =>
+    it("UT-R-PS-01-140: the current board never stands in for a missing event-time maximum HP", () => {
+      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
+      expect(
         evaluateTriggerCondition(
           condition,
           {
             eventType: "TurnStarted",
-            payload: { hitPointDamage: 15 },
+            payload: { hitPointDamage: 100 },
             targetUnitIds: [owner.battleUnitId],
           },
-          { owner, skillDefinitionId: SKILL_ID },
+          { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
-      ).toThrow(DomainValidationError);
+      ).toBe(false);
     });
 
-    it("UT-R-PS-01-142 (Issue #586, R-NUM-02): the boundary is exactly hit against the truncated maximum HP even when combatStats.maximumHp is fractional", () => {
-      const owner = {
-        ...unitAt("OWNER", "ALLY", "FRONT", "LEFT"),
-        combatStats: { ...unitAt("OWNER", "ALLY", "FRONT", "LEFT").combatStats, maximumHp: 100.5 },
-      };
-      const context = {
-        owner,
-        skillDefinitionId: SKILL_ID,
-        getUnit: () => owner,
-      };
+    it("UT-R-PS-01-142 (Issue #586, R-NUM-02): the boundary is exactly hit against the truncated event-time maximum HP even when it is fractional", () => {
+      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
       // 切り捨て後の最大HP100に対し15ダメージ＝ちょうど15%（GTE 0.15は成立）。
       // 分母を切り捨て前の100.5のまま使うと15/100.5≒0.1492…となり不成立になる。
       expect(
@@ -1752,8 +1753,9 @@ describe("evaluateTriggerCondition", () => {
             eventType: "TurnStarted",
             payload: { hitPointDamage: 15 },
             targetUnitIds: [owner.battleUnitId],
+            targetMaximumHp: { [owner.battleUnitId]: 100.5 },
           },
-          context,
+          { owner, skillDefinitionId: SKILL_ID, getUnit: () => owner },
         ),
       ).toBe(true);
     });
@@ -1891,6 +1893,7 @@ describe("evaluateTriggerCondition: TRIGGER_SKILL_USE_TARGET (R-PS-04)", () => {
           skillUseId: () => undefined,
           hitUnitIds: () => new Set(),
           processedTargetUnitIds: () => processed,
+          isSettled: () => false,
         },
       },
     );

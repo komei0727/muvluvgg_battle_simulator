@@ -1028,6 +1028,7 @@ describe("assembleSimulationResult", () => {
       resolutionScopeId: recorder.nextResolutionScopeId(),
       sourceUnitId: ATTACKER,
       targetUnitIds: [DEFENDER],
+      targetMaximumHp: { [DEFENDER]: 100 },
       payload: {
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_HIT"),
         hitIndex: 1,
@@ -1046,6 +1047,7 @@ describe("assembleSimulationResult", () => {
       resolutionScopeId: recorder.nextResolutionScopeId(),
       sourceUnitId: ATTACKER,
       targetUnitIds: [DEFENDER],
+      targetMaximumHp: { [DEFENDER]: 100 },
       payload: {
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_HIT"),
         hitIndex: 1,

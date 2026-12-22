@@ -22,7 +22,7 @@ import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
-import { hasRequiredTriggerContext } from "./trigger-requirements.js";
+import { hasRequiredTriggerContext, type CandidateDispatch } from "./trigger-requirements.js";
 
 export interface PassiveTriggerMatchInput {
   readonly event: TriggerCandidateEvent;
@@ -32,6 +32,9 @@ export interface PassiveTriggerMatchInput {
   /** 解決内容が契機に求める情報（決定B27）を、参照先の効果定義までたどって求めるために使う。 */
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly activationGuard: PassiveActivationGuard;
+  /** R-PS-04: `event`が属するスキル使用の、検出時点までの実績。候補がそのまま引き継ぐ。 */
+  readonly triggerSkillUse: TriggerSkillUseRecord;
+  readonly dispatch: CandidateDispatch;
   /**
    * `RESOLUTION_PHASE`（Issue #144、TRIGGER_EXCLUSION_TIMING）が参照する、
    * 現在の解決スコープのroot/ancestorイベントが属するBattle/Turn phase。
@@ -47,22 +50,15 @@ export interface PassiveTriggerMatchInput {
    * へ渡すため、専用フィールドを持たない。
    */
   readonly turnNumber?: number;
-  /** R-PS-04: `event`が属するスキル使用の記録（`TRIGGER_SKILL_USE_HIT`・`TRIGGER_PRIMARY_TARGET`用）。 */
-  readonly triggerSkillUse?: TriggerSkillUseRecord;
 }
 
 function findMatchingTrigger(
   skill: SkillDefinition,
   owner: BattleUnit,
-  event: TriggerCandidateEvent,
-  units: readonly BattleUnit[],
+  input: PassiveTriggerMatchInput,
   unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
-  eventTimeGetUnit: (battleUnitId: BattleUnitId) => BattleUnit | undefined,
-  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
-  resolutionPhase: ResolutionPhase | undefined,
-  turnNumber: number | undefined,
-  triggerSkillUse: TriggerSkillUseRecord | undefined,
 ): TriggerDefinition | undefined {
+  const { event, units, unitDefinitions, resolutionPhase, turnNumber, triggerSkillUse } = input;
   return skill.triggers.find(
     (trigger) =>
       matchesTriggerEventType(trigger.eventType, event) &&
@@ -73,12 +69,11 @@ function findMatchingTrigger(
         owner,
         skillDefinitionId: skill.skillDefinitionId,
         getUnit: (id) => unitsById.get(id),
-        eventTimeGetUnit,
         units,
         unitDefinitions,
+        triggerSkillUse,
         ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
         ...(turnNumber !== undefined ? { turnNumber } : {}),
-        ...(triggerSkillUse !== undefined ? { triggerSkillUse } : {}),
       }),
   );
 }
@@ -109,14 +104,9 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     resolutionPhase,
     turnNumber,
     triggerSkillUse,
+    dispatch,
   } = input;
   const unitsById = new Map(units.map((unit) => [unit.battleUnitId, unit] as const));
-  // R-PS-01: 最大HP比の判定はイベント発行時点の盤面を使う。保持していない経路では照合時点の盤面。
-  const eventTimeById =
-    event.eventTimeUnits === undefined
-      ? unitsById
-      : new Map(event.eventTimeUnits.map((unit) => [unit.battleUnitId, unit] as const));
-  const eventTimeGetUnit = (id: BattleUnitId) => eventTimeById.get(id) ?? unitsById.get(id);
   const candidates: PassiveCandidate[] = [];
 
   for (const owner of units) {
@@ -152,18 +142,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
       if (ineligible && skill.traits.firstTriggerOnly !== true) {
         return;
       }
-      const trigger = findMatchingTrigger(
-        skill,
-        owner,
-        event,
-        units,
-        unitsById,
-        eventTimeGetUnit,
-        unitDefinitions,
-        resolutionPhase,
-        turnNumber,
-        triggerSkillUse,
-      );
+      const trigger = findMatchingTrigger(skill, owner, input, unitsById);
       if (trigger === undefined) {
         return;
       }
@@ -172,6 +151,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
         !hasRequiredTriggerContext(requirements, event, {
           getUnit: (id) => unitsById.get(id),
           triggerSkillUse,
+          passive: { ownerSide: owner.side, stage: dispatch },
         })
       ) {
         return;
@@ -188,7 +168,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           unitDefinitions,
           ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
           ...(turnNumber !== undefined ? { turnNumber } : {}),
-          ...(triggerSkillUse !== undefined ? { triggerSkillUse } : {}),
+          triggerSkillUse,
         })
       ) {
         candidates.push({
@@ -197,7 +177,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           trigger,
           definitionIndex,
           requirements,
-          detectionGetUnit: eventTimeGetUnit,
+          triggerSkillUse,
           ...(ineligible ? { ineligible: true as const } : {}),
         });
       }

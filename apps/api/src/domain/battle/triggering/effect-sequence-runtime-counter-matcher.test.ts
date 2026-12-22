@@ -353,7 +353,7 @@ describe("applyMatchedEffectSequenceRuntimeCounterUpdate", () => {
 });
 
 describe("DAMAGE_MAX_HP_RATIO in EFFECT_SEQUENCE counterUpdates triggers (R-PS-01)", () => {
-  it("UT-RCOUNTER-SEQ-010: resolves the damaged unit via getUnit and gates the match by the max-HP ratio", () => {
+  it("UT-RCOUNTER-SEQ-010: reads the event-time maximum HP of the damaged unit and gates the match by the max-HP ratio", () => {
     const actor = unit("actor-1", "ALLY");
     const resolution = resolutionWithCounterUpdates(actor.battleUnitId, [
       {
@@ -381,6 +381,7 @@ describe("DAMAGE_MAX_HP_RATIO in EFFECT_SEQUENCE counterUpdates triggers (R-PS-0
       category: "FACT",
       sourceUnitId: actor.battleUnitId,
       targetUnitIds: [actor.battleUnitId],
+      targetMaximumHp: { [actor.battleUnitId]: 100 },
       // maximumHp 100の15% = 15 <= 20 -> 成立。
       payload: { hitPointDamage: 20 },
     };

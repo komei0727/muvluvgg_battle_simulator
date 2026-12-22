@@ -38,6 +38,8 @@ function provides(route: TriggerRoute, need: TriggerContextNeed): boolean {
       return route.targets.every((count) => count === "ONE");
     case "SKILL_USE":
       return route.skillUse !== "NONE";
+    // 元のスキル使用が実際に処理した対象から選ぶため、効果処理が始まる前の契機では得られない。
+    case "PRIMARY_TARGET":
     case "SETTLED_SKILL_USE":
       return route.skillUse === "SETTLED" || route.skillUse === "SOMETIMES";
   }
@@ -46,6 +48,7 @@ function provides(route: TriggerRoute, need: TriggerContextNeed): boolean {
 const UNAVAILABLE_RULES: Readonly<Record<TriggerContextNeed, CatalogIntegrityViolation["rule"]>> = {
   SOURCE_UNIT: "TRIGGER_CONTEXT_UNAVAILABLE",
   TARGETS: "TRIGGER_CONTEXT_UNAVAILABLE",
+  PRIMARY_TARGET: "TRIGGER_CONTEXT_UNAVAILABLE",
   SKILL_USE: "TRIGGER_CONTEXT_UNAVAILABLE",
   SINGLE_TARGET: "TRIGGER_TARGET_SINGLE_NOT_GUARANTEED",
   SETTLED_SKILL_USE: "TRIGGER_SKILL_USE_DAMAGE_NEVER_SETTLED",

@@ -16,6 +16,7 @@ import {
 import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { PassiveActivationRuntime } from "../../domain/battle/resolution/passive-activation-service.js";
 import { createEmptyPassiveActivationGuard } from "../../domain/battle/triggering/passive-activation-guard.js";
+import { NO_TRIGGER_SKILL_USE } from "../../domain/battle/targeting/trigger-primary-target.js";
 import { detectPassiveCandidates } from "../../domain/battle/triggering/passive-trigger-matcher.js";
 import { reconfirmPassiveCandidate } from "../../domain/battle/triggering/reconfirm-passive-candidate.js";
 import type { TriggerCandidateEvent } from "../../domain/battle/triggering/trigger-event.js";
@@ -634,6 +635,8 @@ export function observeOwnerCharging(
       skillDefinitions: definitions.skillDefinitions,
       effectActions: definitions.effectActions,
       activationGuard: guard,
+      triggerSkillUse: NO_TRIGGER_SKILL_USE,
+      dispatch: "IMMEDIATE",
     }).filter(
       (candidate) =>
         candidate.skillDefinition.skillDefinitionId === options.passiveSkillDefinitionId,

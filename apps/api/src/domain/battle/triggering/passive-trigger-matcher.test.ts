@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { detectPassiveCandidates } from "./passive-trigger-matcher.js";
+import {
+  detectPassiveCandidates as detect,
+  type PassiveTriggerMatchInput,
+} from "./passive-trigger-matcher.js";
+import { NO_TRIGGER_SKILL_USE } from "../targeting/trigger-primary-target.js";
 import { createEmptyPassiveActivationGuard, recordActivation } from "./passive-activation-guard.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -24,6 +28,17 @@ import type { EventSelector } from "./trigger-selector-evaluator.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+
+/** 契機のスキル使用を参照しないPSだけを扱う既定値で検出する。 */
+const detectPassiveCandidates = (
+  input: Omit<PassiveTriggerMatchInput, "effectActions" | "triggerSkillUse" | "dispatch">,
+) =>
+  detect({
+    ...input,
+    effectActions: new Map(),
+    triggerSkillUse: NO_TRIGGER_SKILL_USE,
+    dispatch: "DEFERRED",
+  });
 
 interface TriggerSpec {
   readonly eventType: string;
@@ -177,7 +192,6 @@ describe("detectPassiveCandidates", () => {
     const skillDefinitions = new Map([[skill.skillDefinitionId, skill]]);
 
     const candidates = detectPassiveCandidates({
-      effectActions: new Map(),
       event: {
         eventType: "UnitBroken",
         category: "FACT",
@@ -204,7 +218,6 @@ describe("detectPassiveCandidates", () => {
     const owner = unit("OWNER", "ALLY", { column: "LEFT", row: "FRONT" }, UNIT_DEF_A);
 
     const candidates = detectPassiveCandidates({
-      effectActions: new Map(),
       event: {
         eventType: "UnitDefeated",
         category: "FACT",
@@ -259,7 +272,6 @@ describe("detectPassiveCandidates", () => {
 
     const guard = createEmptyPassiveActivationGuard();
     const turnCandidates = detectPassiveCandidates({
-      effectActions: new Map(),
       event: turnEvent,
       units: [owner],
       unitDefinitions,
@@ -267,7 +279,6 @@ describe("detectPassiveCandidates", () => {
       activationGuard: guard,
     });
     const effectCandidates = detectPassiveCandidates({
-      effectActions: new Map(),
       event: effectEvent,
       units: [owner],
       unitDefinitions,
@@ -313,7 +324,6 @@ describe("detectPassiveCandidates", () => {
     const guard = createEmptyPassiveActivationGuard();
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event: freezeEvent,
         units: [owner],
         unitDefinitions,
@@ -323,7 +333,6 @@ describe("detectPassiveCandidates", () => {
     ).toHaveLength(1);
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event: stunEvent,
         units: [owner],
         unitDefinitions,
@@ -364,7 +373,6 @@ describe("detectPassiveCandidates", () => {
       payload: {},
     };
     const candidates = detectPassiveCandidates({
-      effectActions: new Map(),
       event,
       units: [owner],
       unitDefinitions,
@@ -400,7 +408,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -438,7 +445,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -473,7 +479,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -501,7 +506,6 @@ describe("detectPassiveCandidates", () => {
     };
     const detect = (owner: BattleUnit) =>
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -552,7 +556,6 @@ describe("detectPassiveCandidates", () => {
         currentPp: 0,
       });
       const candidates = detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -563,7 +566,6 @@ describe("detectPassiveCandidates", () => {
       expect(candidates[0]?.ineligible).toBe(true);
       expect(
         detectPassiveCandidates({
-          effectActions: new Map(),
           event,
           units: [{ ...owner, currentPp: 3 }],
           unitDefinitions,
@@ -596,7 +598,6 @@ describe("detectPassiveCandidates", () => {
     };
 
     const candidates = detectPassiveCandidates({
-      effectActions: new Map(),
       event,
       units: [allyOwner, enemyOwner],
       unitDefinitions,
@@ -633,7 +634,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event: blockedEvent,
         units: [owner],
         unitDefinitions,
@@ -643,7 +643,6 @@ describe("detectPassiveCandidates", () => {
     ).toHaveLength(0);
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event: allowedEvent,
         units: [owner],
         unitDefinitions,
@@ -662,7 +661,6 @@ describe("detectPassiveCandidates", () => {
     };
     expect(() =>
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions: new Map(),
@@ -711,7 +709,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event: eventTargetingInFront,
         units: [owner, allyInFront, allyElsewhere],
         unitDefinitions,
@@ -721,7 +718,6 @@ describe("detectPassiveCandidates", () => {
     ).toHaveLength(1);
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event: eventTargetingElsewhere,
         units: [owner, allyInFront, allyElsewhere],
         unitDefinitions,
@@ -756,7 +752,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner, target],
         unitDefinitions,
@@ -766,7 +761,6 @@ describe("detectPassiveCandidates", () => {
     ).toHaveLength(1);
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner, target],
         unitDefinitions,
@@ -799,7 +793,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner, ally],
         unitDefinitions,
@@ -809,7 +802,6 @@ describe("detectPassiveCandidates", () => {
     ).toHaveLength(1);
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -839,7 +831,6 @@ describe("detectPassiveCandidates", () => {
 
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -850,7 +841,6 @@ describe("detectPassiveCandidates", () => {
     ).toHaveLength(0);
     expect(
       detectPassiveCandidates({
-        effectActions: new Map(),
         event,
         units: [owner],
         unitDefinitions,
@@ -882,7 +872,6 @@ describe("detectPassiveCandidates: 発生元と必須情報 (決定A7)", () => {
         [UNIT_DEF_B, unitDefinitionOf(UNIT_DEF_B, [])],
       ]),
       skillDefinitions: new Map([[skill.skillDefinitionId, skill]]),
-      effectActions: new Map(),
       activationGuard: createEmptyPassiveActivationGuard(),
     }).map((candidate) => candidate.skillDefinition.skillDefinitionId as string);
   }

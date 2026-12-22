@@ -30,6 +30,7 @@ function check(
         skillUseId: () => (skillUseId === undefined ? undefined : createSkillUseId(skillUseId)),
         hitUnitIds: () => new Set(),
         processedTargetUnitIds: () => undefined,
+        isSettled: () => true,
       },
     },
   );

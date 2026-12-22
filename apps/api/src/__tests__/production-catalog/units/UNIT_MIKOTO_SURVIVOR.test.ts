@@ -641,6 +641,9 @@ describe("production Catalog UNIT_MIKOTO_SURVIVOR (【ナチュラルボーン�
         rootEventId: chain.rootEventId,
         sourceUnitId: createBattleUnitId("enemy:front"),
         targetUnitIds: [createBattleUnitId("ally:subject")],
+        targetMaximumHp: {
+          [createBattleUnitId("ally:subject")]: board.subject.combatStats.maximumHp,
+        },
         payload: {
           effectActionDefinitionId: createEffectActionDefinitionId("ACT_TEST_CUMULATIVE_HIT"),
           hitIndex: 1,

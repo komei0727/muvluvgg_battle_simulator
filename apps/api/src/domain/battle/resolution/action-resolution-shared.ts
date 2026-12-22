@@ -13,7 +13,11 @@ import type {
   SkillUseId,
 } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { ResourceChangeReason } from "../events/domain-event.js";
+import type {
+  BattleDomainEvent,
+  BattleDomainEventType,
+  ResourceChangeReason,
+} from "../events/domain-event.js";
 import type { ResourceKind } from "../../catalog/definitions/catalog-enums.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -245,8 +249,39 @@ export function recordResourceChangeIfAny(
   parentEventId: DomainEventId,
   causeEventId: DomainEventId,
 ): DomainEventId {
+  return recordResourceChange(
+    context,
+    actorUnitId,
+    resource,
+    before,
+    after,
+    baseDelta,
+    reason,
+    parentEventId,
+    causeEventId,
+  ).lastEventId;
+}
+
+/** 記録の結果。`event`は新しく発行したイベントで、変化が無ければ持たない。 */
+export interface RecordedChange<Type extends BattleDomainEventType> {
+  readonly lastEventId: DomainEventId;
+  readonly event?: Extract<BattleDomainEvent, { eventType: Type }>;
+}
+
+/** `recordResourceChangeIfAny`のうち、発行したイベントを直ちに使う呼び出し側のための形。 */
+export function recordResourceChange(
+  context: ResourceChangeRecordContext,
+  actorUnitId: BattleUnitId,
+  resource: ResourceKind,
+  before: number,
+  after: number,
+  baseDelta: number,
+  reason: ResourceChangeReason,
+  parentEventId: DomainEventId,
+  causeEventId: DomainEventId,
+): RecordedChange<"ResourceChanged"> {
   if (before === after) {
-    return parentEventId;
+    return { lastEventId: parentEventId };
   }
   const field =
     resource === "AP" ? "ap" : resource === "PP" ? "pp" : resource === "HP" ? "hp" : "extraGauge";
@@ -273,7 +308,7 @@ export function recordResourceChangeIfAny(
     },
     stateDelta: { units: { [actorUnitId]: { [field]: { before, after } } } },
   });
-  return event.eventId;
+  return { lastEventId: event.eventId, event };
 }
 
 /**
