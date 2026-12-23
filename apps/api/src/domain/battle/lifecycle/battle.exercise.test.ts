@@ -7,6 +7,7 @@ import {
   CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY,
   SUBUNIT_PROVIDER_ATTACK_KEY,
   effectKindKeyFromDefinitionId,
+  type AppliedEffect,
 } from "../model/applied-effect.js";
 import { createTurnLimit } from "../model/turn-limit.js";
 import { createHitPoint } from "../model/resource-gauge.js";
@@ -22,6 +23,7 @@ import { createEffectInstanceId } from "../../shared/event-ids.js";
 import {
   createEffectActionDefinitionId,
   createMemoryDefinitionId,
+  createRuntimeCounterId,
   createSkillDefinitionId,
   createTargetBindingId,
   createUnitDefinitionId,
@@ -30,7 +32,9 @@ import {
 } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
+import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
 import type { DurationDefinition } from "../../catalog/definitions/duration-definition.js";
+import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import type { Side } from "../../shared/side.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
@@ -2097,5 +2101,284 @@ describe("break enhancement as an activation trigger (R-TEX-06 #6, R-PS-01)", ()
     const enemy = afterTurn.enemyUnits[0]!;
     expect(enemy.combatStats).toEqual(enemy.baseCombatStats);
     expectStateRestoration(initialState, recorder, afterTurn);
+  });
+});
+
+/**
+ * R-ATM-01「最大HPの変化と現在HPの調整」。最大HP1200（うち+200は最大HPの変化で失効する
+ * 効果）の敵をブレイクさせ、保留中に回復させる。強化で最大HPは1400になり、失効で1200へ戻る。
+ */
+describe("the maximum HP change and the current HP adjustment settle as one (R-ATM-01, R-ACTN-03)", () => {
+  const MAXIMUM_HP_BUFF = createEffectActionDefinitionId("ACT_MAXIMUM_HP_UP");
+  const WITNESS = createEffectActionDefinitionId("ACT_WITNESS");
+  const RECOVER = createEffectActionDefinitionId("ACT_RECOVER");
+  const REACTION = createEffectActionDefinitionId("ACT_REACTION");
+  const ADJUSTMENTS = createRuntimeCounterId("CNT_ADJUSTMENTS");
+  const EXPIRATIONS = createRuntimeCounterId("CNT_EXPIRATIONS");
+
+  const payloadIs = (field: string, value: string | number): ConditionDefinition => ({
+    kind: "EVENT_PAYLOAD",
+    field,
+    op: "EQ",
+    value,
+  });
+  const allOf = (...conditions: readonly ConditionDefinition[]): ConditionDefinition => ({
+    kind: "AND",
+    conditions,
+  });
+  const on = (eventType: string, condition: ConditionDefinition): TriggerDefinition => ({
+    eventType,
+    category: "FACT",
+    sourceSelector: "ANY",
+    targetSelector: "ANY",
+    condition,
+  });
+
+  function statMod(
+    effectActionDefinitionId: EffectActionDefinitionId,
+    stat: "MAXIMUM_HP" | "DEFENSE",
+    value: number,
+    duration: DurationDefinition,
+  ): EffectActionDefinition {
+    return {
+      effectActionDefinitionId,
+      kind: "APPLY_STAT_MOD",
+      payload: {
+        stat,
+        valueType: "FIXED",
+        formula: { kind: "CONSTANT", value },
+        stacking: { mode: "STACKABLE", max: null },
+        duration,
+      },
+      metadata: { tags: [] },
+    };
+  }
+
+  function held(
+    effectActionDefinitionId: EffectActionDefinitionId,
+    magnitude: number,
+    definition: DurationDefinition,
+  ): AppliedEffect {
+    return {
+      effectInstanceId: createEffectInstanceId(`HELD_${effectActionDefinitionId}`),
+      effectActionDefinitionId,
+      kindKey: effectKindKeyFromDefinitionId(effectActionDefinitionId),
+      categories: ["BUFF"],
+      duplicate: true,
+      sourceUnitId: createBattleUnitId("enemy:1"),
+      targetUnitId: createBattleUnitId("enemy:1"),
+      magnitude,
+      duration: { definition, counters: {} },
+      appliedTurnNumber: 1,
+    };
+  }
+
+  function breakAfterRecovering(recoveredHp: number) {
+    const onAdjustment = allOf(payloadIs("resource", "HP"), payloadIs("before", recoveredHp));
+    // どちらの効果も現在HPの調整を数える定義で、失効の有無だけが違う。
+    const counting: DurationDefinition = {
+      dispellable: false,
+      linkedEffectGroupId: null,
+      counterUpdates: [
+        {
+          kind: "INCREMENT",
+          counter: ADJUSTMENTS,
+          scope: "APPLIED_EFFECT",
+          trigger: on("ResourceChanged", onAdjustment),
+          amount: 1,
+        },
+      ],
+    };
+    const expiring: DurationDefinition = {
+      ...counting,
+      expiration: { conditions: [payloadIs("stat", "MAXIMUM_HP")] },
+    };
+    const onEither: SkillDefinition = {
+      ...passiveOn("SKL_ON_EITHER", "CombatStatChanged", REACTION),
+      // クールタイムではなく、発動回数の規則（R-PS-07）で1回に収まることを見る。
+      cooldown: { unit: "TURN", count: 0 },
+      counterUpdates: [
+        {
+          kind: "INCREMENT",
+          counter: EXPIRATIONS,
+          scope: "SKILL_RUNTIME",
+          trigger: on("EffectExpired", { kind: "TRUE" }),
+          amount: 1,
+        },
+      ],
+      triggers: [
+        on(
+          "CombatStatChanged",
+          allOf(payloadIs("stat", "MAXIMUM_HP"), payloadIs("reason", "BREAK_ENHANCEMENT")),
+        ),
+        // 最大HPの変化が起こした失効を反映した盤面でだけ成立する。
+        on(
+          "ResourceChanged",
+          allOf(onAdjustment, {
+            kind: "RUNTIME_COUNTER",
+            counter: EXPIRATIONS,
+            op: "GTE",
+            value: 1,
+          }),
+        ),
+      ],
+    };
+
+    const attack = breakingAttackerDefinitions({
+      damagePerHit: 110,
+      hitCount: 1,
+      allyPassive: onEither,
+      extraEffectActions: [
+        enemyBuffAction("ACT_REACTION"),
+        statMod(MAXIMUM_HP_BUFF, "MAXIMUM_HP", 200, expiring),
+        statMod(WITNESS, "DEFENSE", 1, counting),
+        {
+          effectActionDefinitionId: RECOVER,
+          kind: "MODIFY_RESOURCE",
+          payload: {
+            resource: "HP",
+            operation: "ADD",
+            formula: { kind: "CONSTANT", value: recoveredHp },
+          },
+          metadata: { tags: [] },
+        },
+      ],
+    });
+    const attackerId = createUnitDefinitionId("UNIT_001");
+    const skill = attack.activeSkillsByUnit.get(attackerId)![0]!;
+    if (skill.resolution.kind !== "IMMEDIATE") {
+      throw new Error("the attack resolves immediately");
+    }
+    const damageStep = skill.resolution.steps[0]!;
+    const recoverStep = {
+      ...damageStep,
+      actions: [{ effectActionDefinitionId: RECOVER }],
+    } as typeof damageStep;
+    const recovering: SkillDefinition = {
+      ...skill,
+      resolution: {
+        ...skill.resolution,
+        steps: recoveredHp > 0 ? [damageStep, recoverStep] : [damageStep],
+      },
+    };
+
+    const candidateDiagnostics = new CandidateDiagnostics({ catalogRevision: "rev" });
+    const { baseCombatStats } = unit("enemy:1", "ENEMY", "UNIT_002");
+    const result = exerciseBattleWith(
+      {
+        ...attack,
+        activeSkillsByUnit: new Map([[attackerId, [recovering]]]),
+        skillDefinitions: new Map(
+          [recovering, onEither].map((each) => [each.skillDefinitionId, each]),
+        ),
+        candidateDiagnostics,
+      },
+      {
+        baseCombatStats: { ...baseCombatStats, maximumHp: 1000 },
+        combatStats: { ...baseCombatStats, maximumHp: 1200, defense: 11 },
+        currentHp: createHitPoint(100, 1200),
+        appliedEffects: [held(MAXIMUM_HP_BUFF, 200, expiring), held(WITNESS, 1, counting)],
+      },
+    );
+
+    const events = result.recorder.getEvents();
+    const types = events.map(({ eventType }) => eventType);
+    const revivedAt = types.indexOf("UnitRevived");
+    expectStateRestoration(result.initialState, result.recorder, result.afterTurn);
+    return {
+      /** ブレイクの開始から復活までに記録された、強化とその反応。 */
+      settled: events.slice(types.indexOf("UnitBroken") + 1, revivedAt),
+      detected: candidateDiagnostics
+        .report()
+        .entries.filter(({ kind }) => kind === "PassiveCandidateDetected")
+        .map(({ cause, trigger }) => [cause.eventId, trigger.eventId]),
+      activations: events.flatMap((event, index) =>
+        event.eventType === "PassiveActivated"
+          ? [
+              {
+                triggerEventId: (event.payload as { triggerEventId: string }).triggerEventId,
+                afterRevival: index > revivedAt,
+              },
+            ]
+          : [],
+      ),
+    };
+  }
+
+  /** 最大HP・現在HPの変化と失効だけを、記録順に取り出す。 */
+  function hpHistory(settled: readonly BattleDomainEvent[]): readonly unknown[] {
+    return settled.flatMap((event): readonly unknown[] => {
+      if (event.eventType === "EffectExpired") {
+        return ["EffectExpired"];
+      }
+      const { stat, resource, before, after } = event.payload as {
+        stat?: string;
+        resource?: string;
+        before?: number;
+        after?: number;
+      };
+      return stat === "MAXIMUM_HP" || resource === "HP" ? [[stat ?? resource, before, after]] : [];
+    });
+  }
+
+  function adjustmentCounts(settled: readonly BattleDomainEvent[]): readonly BattleDomainEvent[] {
+    return settled.filter(
+      (event) =>
+        event.eventType === "RuntimeCounterChanged" &&
+        (event.payload as { counter: string }).counter === ADJUSTMENTS,
+    );
+  }
+
+  it("UT-R-ATM-01-012 [R-ATM-01, R-ACTN-03, R-EFF-08, R-EFF-11, R-TEX-06]: both changes are recorded back to back, then answered in that order on the board each one leaves behind", () => {
+    const { settled, detected, activations } = breakAfterRecovering(600);
+
+    expect(hpHistory(settled)).toEqual([
+      ["MAXIMUM_HP", 1200, 1400],
+      ["HP", 600, 700],
+      "EffectExpired",
+      ["MAXIMUM_HP", 1400, 1200],
+    ]);
+    const maximumHpChanged = settled[0]!;
+    const currentHpChanged = settled[1]!;
+    expect(currentHpChanged.sequence).toBe(maximumHpChanged.sequence + 1);
+    expect(currentHpChanged.payload).toMatchObject({ before: 600, after: 700, delta: 100 });
+
+    // 失効した効果は現在HPの調整を数えず、残っている効果は1回だけ数える（B14）。
+    const counted = adjustmentCounts(settled);
+    expect(counted.map((event) => event.payload)).toMatchObject([
+      { effectInstanceId: `HELD_${WITNESS}`, before: 0, after: 1 },
+    ]);
+    expect(counted[0]!.parentEventId).toBe(currentHpChanged.eventId);
+
+    // 独立した2つの発動機会として検出し、発動は復活の後に1回だけ起きる。
+    expect(detected).toEqual([
+      [maximumHpChanged.eventId, maximumHpChanged.eventId],
+      [currentHpChanged.eventId, currentHpChanged.eventId],
+    ]);
+    expect(activations).toEqual([{ triggerEventId: maximumHpChanged.eventId, afterRevival: true }]);
+  });
+
+  it("UT-R-ATM-01-013 [R-ATM-01, R-ACTN-03]: a current HP left above the maximum by the expiration is cut as a separate change", () => {
+    const { settled } = breakAfterRecovering(1100);
+
+    expect(hpHistory(settled)).toEqual([
+      ["MAXIMUM_HP", 1200, 1400],
+      ["HP", 1100, 1283],
+      "EffectExpired",
+      ["MAXIMUM_HP", 1400, 1200],
+      ["HP", 1283, 1200],
+    ]);
+  });
+
+  it("UT-R-ATM-01-014 [R-ATM-01, R-ACTN-03]: a current HP of 0 is not adjusted, so nothing is recorded or answered for it", () => {
+    const { settled, detected } = breakAfterRecovering(0);
+
+    expect(hpHistory(settled)).toEqual([
+      ["MAXIMUM_HP", 1200, 1400],
+      "EffectExpired",
+      ["MAXIMUM_HP", 1400, 1200],
+    ]);
+    expect(adjustmentCounts(settled)).toEqual([]);
+    expect(detected).toEqual([[settled[0]!.eventId, settled[0]!.eventId]]);
   });
 });

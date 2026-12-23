@@ -281,7 +281,7 @@ export function* recalculateSingleCombatStatSteps(
       : unit,
   );
   if (change.stat === "MAXIMUM_HP") {
-    // R-ACTN-03: 現在HPの調整は最大HPの変化と一体なので、通知の前に確定する。通知を挟むと、
+    // R-ATM-01: 現在HPの調整は最大HPの変化と一体なので、通知の前に確定する。通知を挟むと、
     // それに反応した失効が最大HPを変えて調整が失われ、HP割合も崩れて観測される。
     const raised = raiseCurrentHpByMaximumHpIncrease(
       context,
