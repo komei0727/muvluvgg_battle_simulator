@@ -5,11 +5,14 @@ import type {
   PositionRow,
   Role,
   UnitType,
-  ComparisonOperator,
   Side,
 } from "./catalog-enums.js";
 import { createMarkerId, type MarkerId } from "./catalog-ids.js";
-import type { MarkerCountCondition } from "./marker-count-condition.js";
+import { createMarkerCountCondition, type MarkerCountCondition } from "./marker-count-condition.js";
+import {
+  NUMERIC_COMPARISON_OPERATORS,
+  type NumericComparisonOperator,
+} from "./numeric-comparison.js";
 import {
   createTargetReference,
   type TargetBindingScope,
@@ -26,12 +29,6 @@ import {
   assertNonEmptyArray,
 } from "../../shared/validate.js";
 
-const MARKER_COUNT_CONDITION_ALLOWED_KEYS = ["op", "value"] as const;
-
-// HAS_MARKER.countConditionとHP_RATIOは常に数値比較のため、
-// `compareNumeric`（target-selection-policy.ts）が実装しないIN/CONTAINSは
-// Catalogロード時点で拒否する（ComparisonOperator全体ではなく数値比較のみ許可）。
-const COMPARISON_OPERATORS = ["GT", "GTE", "LT", "LTE", "EQ", "NEQ"] as const;
 const SIDES = ["ALLY", "ENEMY", "ALL"] as const;
 const ATTRIBUTES = ["AGGRESSIVE", "SHY", "CUTE", "SMART", "COMICAL", "CLEVER"] as const;
 const UNIT_TYPES = ["PHYSICAL", "ENERGY", "AGILE"] as const;
@@ -157,7 +154,7 @@ export type TargetFilterDefinition =
       readonly markerId: MarkerId;
       readonly countCondition?: MarkerCountCondition;
     }
-  | { readonly kind: "HP_RATIO"; readonly op: ComparisonOperator; readonly value: number }
+  | { readonly kind: "HP_RATIO"; readonly op: NumericComparisonOperator; readonly value: number }
   /**
    * TARGET_EXCLUDE_RESOLVED_UNIT（TGT-002）: `reference`（SELF/BINDING）が指す
    * 解決済みユニット集合に含まれる候補を除外する（例:「自身を除く味方全体」、
@@ -280,29 +277,22 @@ export function createTargetFilterDefinition(
         requireStringField(input.markerId, `${path}.markerId`),
         `${path}.markerId`,
       );
-      if (input.countCondition === undefined) {
-        return { kind: "HAS_MARKER", markerId };
-      }
-      assertKnownKeys(
-        input.countCondition,
-        MARKER_COUNT_CONDITION_ALLOWED_KEYS,
-        `${path}.countCondition`,
-      );
-      const op = requireStringField(input.countCondition.op, `${path}.countCondition.op`);
-      assertEnumValue(op, COMPARISON_OPERATORS, `${path}.countCondition.op`);
-      if (input.countCondition.value === undefined) {
-        throw new DomainValidationError(`${path}.countCondition.value`, "is required");
-      }
-      assertFinite(input.countCondition.value, `${path}.countCondition.value`);
       return {
         kind: "HAS_MARKER",
         markerId,
-        countCondition: { op, value: input.countCondition.value },
+        ...(input.countCondition !== undefined
+          ? {
+              countCondition: createMarkerCountCondition(
+                input.countCondition,
+                `${path}.countCondition`,
+              ),
+            }
+          : {}),
       };
     }
     case "HP_RATIO": {
       const op = requireStringField(input.op, `${path}.op`);
-      assertEnumValue(op, COMPARISON_OPERATORS, `${path}.op`);
+      assertEnumValue(op, NUMERIC_COMPARISON_OPERATORS, `${path}.op`);
       if (input.value === undefined) {
         throw new DomainValidationError(`${path}.value`, "is required");
       }

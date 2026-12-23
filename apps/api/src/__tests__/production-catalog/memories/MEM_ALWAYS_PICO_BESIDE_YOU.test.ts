@@ -151,7 +151,7 @@ describe("production Catalog MEM_ALWAYS_PICO_BESIDE_YOU (お傍にいるのは�
       (unit) => unit.battleUnitId === "ally:BACK_CENTER",
     );
 
-    const marker = backCenter?.markerStates[0];
+    const marker = backCenter?.markers.grants[0];
     expect(marker?.markerId).toBe(MARKER_ID);
     expect(marker?.sourceUnitId).toBeUndefined();
     // 「1行動の間」は攻撃力バフだけに掛かる修飾で、「三ツ星」自体には期間の指定が

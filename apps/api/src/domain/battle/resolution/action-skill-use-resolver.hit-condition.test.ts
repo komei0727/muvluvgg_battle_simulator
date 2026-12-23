@@ -669,7 +669,7 @@ describe("actions[].hitCondition via resolveSkillUse (R-SKL-06 #4a)", () => {
 
       for (const enemyId of ["enemy:1", "enemy:2"]) {
         const enemy = units.find((u) => u.battleUnitId === enemyId)!;
-        expect(enemy.markerStates).toHaveLength(1);
+        expect(enemy.markers.grants).toHaveLength(1);
         expect(
           enemy.appliedEffects.filter(
             (e) => e.effectActionDefinitionId === child.effectActionDefinitionId,

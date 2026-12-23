@@ -5,9 +5,8 @@ import { DomainValidationError } from "../../shared/errors.js";
  * マーカー所持数を問う定義（`MARKER_COUNT_SCALE`・`MARKER_COUNT` order・
  * `TARGET_HAS_MARKER`）が参照するマーカー。`markerId`か`markerIds`のどちらか一方だけを持つ。
  *
- * `markerIds`は寿命の違う同名マーカーを合算して数えるためにある。`MarkerState`は
- * markerIdごとに1インスタンス・1 Durationしか持てないため、寿命の違うスタックは
- * markerIdを分けるしかなく、所持数を問う側がそれらを合計する（R-EFF-10）。
+ * `markerIds`は、解除や連動の範囲を分けるためにmarkerIdを分けて付与したスタックを、
+ * 所持数を問う側で合算して1つの概念として数えるためにある（R-EFF-10）。
  */
 export type MarkerReference =
   | { readonly markerId: MarkerId; readonly markerIds?: undefined }

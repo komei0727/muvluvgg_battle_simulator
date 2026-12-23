@@ -661,6 +661,91 @@ describe("条件が参照するカタログID", () => {
     }
   });
 
+  it("UT-CAT-TRGC-052 [R-EFF-10]: 付与上限から成立しないと断定できる所持数の比較を、3種類の所持条件すべてで拒否する", () => {
+    const grantOf = (id: string, markerId: string, policy: string, max: number | null) =>
+      effect(id, "APPLY_MARKER", { markerId, stack: { policy, max }, duration: FIXED_DURATION });
+    const effectActions = [
+      grantOf("ACT_CAPPED_3", "MARKER_CAPPED", "ADD", 3),
+      grantOf("ACT_CAPPED_8", "MARKER_CAPPED", "ADD", 8),
+      grantOf("ACT_SINGLE", "MARKER_SINGLE", "REPLACE", null),
+      grantOf("ACT_MIXED_CAPPED", "MARKER_MIXED", "ADD", 2),
+      grantOf("ACT_MIXED_OPEN", "MARKER_MIXED", "ADD", null),
+    ];
+    const holds = (ids: object, op: string, value: number) =>
+      ({
+        kind: "TARGET_HAS_MARKER",
+        target: { kind: "SELF" },
+        ...ids,
+        countCondition: { op, value },
+      }) as ConditionDefinitionInput;
+    const rulesFor = (condition: ConditionDefinitionInput) =>
+      rulesOf({ effectActions, skills: [ps([trigger("DamageApplied", condition)])] });
+    const capped = { markerId: "MARKER_CAPPED" };
+    const single = { markerId: "MARKER_SINGLE" };
+    const both = { markerIds: ["MARKER_CAPPED", "MARKER_SINGLE"] };
+    const open = { markerIds: ["MARKER_CAPPED", "MARKER_MIXED"] };
+    for (const condition of [
+      holds(capped, "GTE", 8),
+      holds(capped, "EQ", 8),
+      holds(single, "LTE", 1),
+      holds(both, "GTE", 9),
+      holds(open, "GTE", 99),
+    ]) {
+      expect(rulesFor(condition), JSON.stringify(condition)).toEqual([]);
+    }
+    for (const condition of [
+      holds(capped, "GT", 8),
+      holds(capped, "GTE", 9),
+      not(holds(capped, "EQ", 9)),
+      holds(single, "NEQ", 1),
+      holds(single, "GTE", 2),
+      holds(both, "GT", 9),
+    ]) {
+      expect(rulesFor(condition), JSON.stringify(condition)).toEqual([
+        "MARKER_COUNT_CONDITION_NEVER_SATISFIED",
+      ]);
+    }
+
+    const damageMod = effect("ACT_GUARD", "APPLY_DAMAGE_MOD", {
+      direction: "INCOMING",
+      damageType: null,
+      formula: { kind: "CONSTANT", value: -0.1 },
+      condition: {
+        kind: "UNIT_HAS_MARKER",
+        unit: "OPPONENT",
+        ...capped,
+        countCondition: { op: "GT", value: 8 },
+      },
+      stacking: { mode: "STACKABLE" },
+      duration: FIXED_DURATION,
+    });
+    const violations = violationsOf({ effectActions: [...effectActions, damageMod] });
+    expect(rules(violations)).toEqual(["MARKER_COUNT_CONDITION_NEVER_SATISFIED"]);
+    expect(violations[0]).toMatchObject({ targetId: "ACT_GUARD" });
+    expect(violations[0]!.message).toContain("payload.condition.countCondition");
+
+    const selecting = skill("SKL_SELECTING", "AS", {
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [
+          {
+            targetBindingId: "TGT_MAIN",
+            selector: {
+              kind: "SELECT",
+              side: "ENEMY",
+              count: 1,
+              filters: [{ kind: "HAS_MARKER", ...capped, countCondition: { op: "GTE", value: 9 } }],
+            },
+          },
+        ],
+        steps: [action("ACT_DAMAGE", ENEMY_REFERENCE)],
+      },
+    });
+    expect(rulesOf({ effectActions, skills: [selecting] })).toEqual([
+      "MARKER_COUNT_CONDITION_NEVER_SATISFIED",
+    ]);
+  });
+
   it("UT-CAT-TRGC-038: マーカーを参照する条件・対象選択・解除・計算は、すべてのIDに付与定義を要求する", () => {
     const holds = (ids: object) =>
       ({ kind: "TARGET_HAS_MARKER", target: { kind: "SELF" }, ...ids }) as ConditionDefinitionInput;

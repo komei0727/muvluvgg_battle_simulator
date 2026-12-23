@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../../domain/battle/model/marker-holdings.js";
 /**
  * 意図的な横断テスト（`12_テスト戦略.md`の co-location 規約における `<module>.test.ts`
  * 命名の例外）。`testing/fixtures/`の各ビルダーは単体では意味を持たず、共有ヘルパとして
@@ -193,7 +194,10 @@ describe("initialSnapshotFor", () => {
       battleUnitId: "ally:marked",
       unitDefinitionId: "UNIT_TEST_FIXTURE",
     });
-    const withMarker = { ...marked, markerStates: [testMarker(marked, "MARKER_TEST_FIXTURE")] };
+    const withMarker = {
+      ...marked,
+      markers: markerHoldingsOf([testMarker(marked, "MARKER_TEST_FIXTURE")]),
+    };
     const snapshot = initialSnapshotFor([bare, withMarker], {
       include: ["effects", "markers"],
       status: "READY",

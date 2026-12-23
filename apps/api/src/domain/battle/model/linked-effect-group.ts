@@ -43,7 +43,7 @@ export function linkedGroupMemberKey(member: LinkedGroupMember): LinkedGroupMemb
  * `seeds`（既に失効・解除が確定したインスタンス）から、同じグループへ属する
  * 未失効インスタンスを種別を問わずすべて収集する（BFS）。グループは
  * `linkedEffectGroupId`という値だけで識別され、どのユニットの`appliedEffects`／
- * `markerStates`に保持されているかは問わない — グループは特定ユニットへ閉じない
+ * `markers`に保持されているかは問わない — グループは特定ユニットへ閉じない
  * （`14_Catalog定義スキーマ.md`のスキーマ自体にユニット単位の制約がない）。
  * 呼び出し側（`linked-group-cascade.ts`経由の`duration-expiry-service.ts`／
  * `marker-removal-service.ts`／`effect-removal-service.ts`／
@@ -139,7 +139,7 @@ export function latestLinkedParentAnchor(
     duration.linkedGroupSkillUseId === skillUseId;
   let latest: EffectDurationState | undefined;
   for (const duration of [
-    ...holder.markerStates.map((marker) => marker.duration),
+    ...holder.markers.grants.map((marker) => marker.duration),
     ...holder.appliedEffects.map((effect) => effect.duration),
   ]) {
     if (
@@ -220,7 +220,7 @@ function holdsLinkedParent(holder: BattleUnit, anchor: string): boolean {
   const isParent = (duration: EffectDurationState): boolean =>
     duration.definition.linkedEffectGroupRole === "PARENT" && duration.linkedGroupAnchor === anchor;
   return (
-    holder.markerStates.some((marker) => isParent(marker.duration)) ||
+    holder.markers.grants.some((marker) => isParent(marker.duration)) ||
     holder.appliedEffects.some((effect) => isParent(effect.duration))
   );
 }
@@ -281,7 +281,7 @@ export function collectLinkedGroupCascade(
         unit.battleUnitId,
       );
     }
-    for (const marker of unit.markerStates) {
+    for (const marker of unit.markers.grants) {
       register(
         { kind: "MARKER", markerInstanceId: marker.markerInstanceId },
         marker.duration,

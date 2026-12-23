@@ -7,6 +7,7 @@ import {
   type MarkerSource,
   type MarkerState,
 } from "../model/marker-state.js";
+import { changeMarkers, markerStackTotal } from "../model/marker-holdings.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { findLinkedGroupAnchor } from "../model/linked-effect-group.js";
 import { toMarkerSnapshot } from "../events/state-delta.js";
@@ -52,11 +53,19 @@ export type ApplyMarkerRequest = MarkerSource & {
   readonly decay?: MarkerStackDecayDefinition;
 };
 
-export interface ApplyMarkerResult {
-  readonly units: readonly BattleUnit[];
-  readonly markerState: MarkerState;
-  readonly lastEventId: DomainEventId;
-}
+/** 見送り（`SKIPPED`）は盤面もイベントも変えないため、付与分を返さない。 */
+export type ApplyMarkerResult =
+  | {
+      readonly resultKind: "APPLIED";
+      readonly units: readonly BattleUnit[];
+      readonly markerState: MarkerState;
+      readonly lastEventId: DomainEventId;
+    }
+  | {
+      readonly resultKind: "SKIPPED";
+      readonly units: readonly BattleUnit[];
+      readonly lastEventId: DomainEventId;
+    };
 
 /**
  * `08_ドメインイベント.md`「Memoryイベントは`sourceUnitId`を持たず、`sourceSide`を
@@ -85,7 +94,7 @@ function actionTurnDurationOf(
  * Marker1件単位で適用する。同じ`markerId`でも付与ごとに別の`MarkerState`を持ち、
  * 付与元・期限・連動グループの付与キーを付与分ごとに保持する。
  * - 既存Markerが無い場合: いずれの方針でもスタック1の新規インスタンスを作り
- *   `MarkerApplied`を発行する。
+ *   `MarkerApplied`を発行する。逓減で0になり除去を待つ付与分は既存に数えない。
  * - `ADD`: 既存の付与分には触れず、新しい付与分を1インスタンス追加する。
  *   `stack.max`は同じ`markerId`の付与分の合計で判定し、到達済みなら付与分を作らず
  *   イベントも発行しない。
@@ -103,14 +112,20 @@ export function applyMarker(
   parentEventId: DomainEventId,
 ): ApplyMarkerResult {
   const target = requireUnit(units, request.targetUnitId);
-  const sameMarker = target.markerStates.filter((marker) => marker.markerId === request.markerId);
-  const existing = sameMarker.at(-1);
-  if (existing !== undefined && request.stackPolicy === "ADD") {
-    const heldTotal = sameMarker.reduce((total, marker) => total + marker.stackCount, 0);
-    if (request.stackMax !== null && heldTotal >= request.stackMax) {
-      return { units, markerState: existing, lastEventId: parentEventId };
-    }
+  const heldTotal = markerStackTotal(target.markers, request.markerId);
+  if (
+    heldTotal !== undefined &&
+    (request.stackPolicy === "KEEP_EXISTING" ||
+      (request.stackPolicy === "ADD" && request.stackMax !== null && heldTotal >= request.stackMax))
+  ) {
+    return { resultKind: "SKIPPED", units, lastEventId: parentEventId };
   }
+  const existing =
+    heldTotal !== undefined && request.stackPolicy !== "ADD"
+      ? target.markers.grants.findLast(
+          (marker) => marker.markerId === request.markerId && marker.stackCount > 0,
+        )
+      : undefined;
   const grantContext = {
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
@@ -118,7 +133,7 @@ export function applyMarker(
     linkedGroupGrantOrder: context.recorder.getEvents().length,
   };
 
-  if (existing === undefined || request.stackPolicy === "ADD") {
+  if (existing === undefined) {
     // R-EFF-09: `SKILL_USE`範囲の子Markerは、紐づく親の付与分の識別子を持つ。
     const childAnchor = findLinkedGroupAnchor(
       target,
@@ -138,7 +153,7 @@ export function applyMarker(
     );
     const nextUnits = units.map((unit) =>
       unit.battleUnitId === request.targetUnitId
-        ? { ...unit, markerStates: [...unit.markerStates, markerState] }
+        ? { ...unit, markers: changeMarkers(unit.markers, { added: [markerState] }) }
         : unit,
     );
     const timeLimit = request.durationDefinition.timeLimit;
@@ -195,11 +210,7 @@ export function applyMarker(
         },
       },
     });
-    return { units: nextUnits, markerState, lastEventId: applied.eventId };
-  }
-
-  if (request.stackPolicy === "KEEP_EXISTING") {
-    return { units, markerState: existing, lastEventId: parentEventId };
+    return { resultKind: "APPLIED", units: nextUnits, markerState, lastEventId: applied.eventId };
   }
 
   const stackBefore = existing.stackCount;
@@ -245,12 +256,7 @@ export function applyMarker(
 
   const nextUnits = units.map((unit) =>
     unit.battleUnitId === request.targetUnitId
-      ? {
-          ...unit,
-          markerStates: unit.markerStates.map((marker) =>
-            marker.markerInstanceId === existing.markerInstanceId ? nextMarker : marker,
-          ),
-        }
+      ? { ...unit, markers: changeMarkers(unit.markers, { updated: [nextMarker] }) }
       : unit,
   );
 
@@ -294,5 +300,10 @@ export function applyMarker(
     },
   });
 
-  return { units: nextUnits, markerState: nextMarker, lastEventId: updated.eventId };
+  return {
+    resultKind: "APPLIED",
+    units: nextUnits,
+    markerState: nextMarker,
+    lastEventId: updated.eventId,
+  };
 }

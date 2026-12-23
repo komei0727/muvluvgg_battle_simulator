@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 
 import { removeEffects, removeEffectsSteps } from "./effect-removal-service.js";
@@ -501,7 +502,11 @@ describe("removeEffects (R-EFF-02)", () => {
         },
       },
     };
-    const withBoth = { ...target, appliedEffects: [parent], markerStates: [childMarker] };
+    const withBoth = {
+      ...target,
+      appliedEffects: [parent],
+      markers: markerHoldingsOf([childMarker]),
+    };
     const { recorder, rootEventId } = createRoot();
 
     const result = removeEffects(
@@ -514,7 +519,7 @@ describe("removeEffects (R-EFF-02)", () => {
     );
 
     expect(result.units[0]!.appliedEffects).toHaveLength(0);
-    expect(result.units[0]!.markerStates).toHaveLength(0);
+    expect(result.units[0]!.markers.grants).toHaveLength(0);
     // R-EFF-02 #3「解除数」はcascade分を含めない — Markerも同様。
     expect(result.removedCount).toBe(1);
     const cascadeEvents = recorder
@@ -565,7 +570,11 @@ describe("removeEffects (R-EFF-02)", () => {
         },
       },
     };
-    const withBoth = { ...target, appliedEffects: [parent], markerStates: [childMarker] };
+    const withBoth = {
+      ...target,
+      appliedEffects: [parent],
+      markers: markerHoldingsOf([childMarker]),
+    };
     const { recorder, rootEventId } = createRoot();
 
     const steps = removeEffectsSteps(

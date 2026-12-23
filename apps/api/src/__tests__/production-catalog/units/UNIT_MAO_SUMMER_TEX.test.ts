@@ -541,7 +541,7 @@ describe("production Catalog UNIT_MAO_SUMMER_TEX (【真夏の風紀委員長】
     // 親自身も同じ行動終了で消えている（`MarkerState` は `appliedEffects` とは
     // 別に持たれるため、上の `expired`／`remaining` には現れない）。
     const after = cascaded.units.find((unit) => unit.battleUnitId === "ally:subject")!;
-    expect(after.markerStates).toEqual([]);
+    expect(after.markers.grants).toEqual([]);
     expect(after.appliedEffects).toEqual([]);
   });
 

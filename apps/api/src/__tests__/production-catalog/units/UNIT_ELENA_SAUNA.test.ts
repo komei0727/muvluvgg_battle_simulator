@@ -495,7 +495,7 @@ describe("production Catalog UNIT_ELENA_SAUNA (【ととのう頑張り屋】エ
       { effectActionDefinitionId: BUFF_REMOVAL, target: "SELF" },
     ]);
     const subject = unitIn(dispelled, SUBJECT_ID);
-    expect(subject.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
+    expect(subject.markers.grants.map((marker) => marker.markerId)).toEqual([YUAGARI]);
     expect(subject.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_ELENA_SAUNA_PS1_SELF_GUARD",
     ]);

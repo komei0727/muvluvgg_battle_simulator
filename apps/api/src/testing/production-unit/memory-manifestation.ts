@@ -266,7 +266,7 @@ export interface MemoryGrant {
 
 /**
  * Memory 1件が配ったMarkerを、Marker単位でまとめた観測結果。Markerは
- * `appliedEffects`ではなく`markerStates`へ載るため、`MemoryGrant`とは別に持つ。
+ * `appliedEffects`ではなく`markers`へ載るため、`MemoryGrant`とは別に持つ。
  */
 export interface MemoryMarkerGrant {
   readonly markerId: string;
@@ -623,7 +623,7 @@ function markersOf(units: readonly BattleUnit[]): readonly MemoryMarkerGrant[] {
     { unitIds: string[]; stackCount: number; stackMax: number | null; sourceSide: Side }
   >();
   for (const unit of units) {
-    for (const marker of unit.markerStates) {
+    for (const marker of unit.markers.grants) {
       const id = marker.markerId as string;
       if (marker.sourceSide === undefined) {
         throw new Error(`memory-derived marker "${id}" has no sourceSide (R-MEM-04)`);

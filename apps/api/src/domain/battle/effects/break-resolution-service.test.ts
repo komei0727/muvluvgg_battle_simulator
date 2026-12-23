@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -226,7 +227,10 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
         // R-MEM-04: メモリー由来の付与は`sourceUnitId`を持たず`sourceSide`だけを持つ。
         effect("eff-memory", enemyId, ATTACK_BUFF.effectActionDefinitionId, {}, "ENEMY"),
       ],
-      markerStates: [marker("mk-unit", enemyId), marker("mk-memory", enemyId, {}, "ENEMY")],
+      markers: markerHoldingsOf([
+        marker("mk-unit", enemyId),
+        marker("mk-memory", enemyId, {}, "ENEMY"),
+      ]),
     });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -234,7 +238,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
 
     const revived = result.units.find((candidate) => candidate.battleUnitId === enemyId)!;
     expect(revived.appliedEffects.map((e) => e.effectInstanceId)).toEqual(["eff-memory"]);
-    expect(revived.markerStates.map((m) => m.markerInstanceId)).toEqual(["mk-memory"]);
+    expect(revived.markers.grants.map((m) => m.markerInstanceId)).toEqual(["mk-memory"]);
     const removed = recorder.getEvents().filter((event) => event.eventType === "EffectRemoved");
     expect(removed).toHaveLength(1);
     expect(recorder.getEvents().filter((e) => e.eventType === "MarkerRemoved")).toHaveLength(1);
@@ -251,12 +255,12 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
           duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
         }),
       ],
-      markerStates: [
+      markers: markerHoldingsOf([
         marker("mk-dispellable", enemyId),
         marker("mk-undispellable", enemyId, {
           duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
         }),
-      ],
+      ]),
     });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -264,7 +268,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
 
     const revived = result.units.find((candidate) => candidate.battleUnitId === enemyId)!;
     expect(revived.appliedEffects.map((e) => e.effectInstanceId)).toEqual(["eff-undispellable"]);
-    expect(revived.markerStates.map((m) => m.markerInstanceId)).toEqual(["mk-undispellable"]);
+    expect(revived.markers.grants.map((m) => m.markerInstanceId)).toEqual(["mk-undispellable"]);
     expect(
       recorder
         .getEvents()
@@ -304,7 +308,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
           },
         }),
       ],
-      markerStates: [
+      markers: markerHoldingsOf([
         marker("mk-parent", enemyId, {
           duration: {
             definition: {
@@ -314,7 +318,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
             },
           },
         }),
-      ],
+      ]),
     });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -324,7 +328,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
     // 子だけが残る（`CHILD`単独ではカスケードの起点にならない）。
     const revived = result.units.find((candidate) => candidate.battleUnitId === enemyId)!;
     expect(revived.appliedEffects.map((e) => e.effectInstanceId)).toEqual(["eff-lone-child"]);
-    expect(revived.markerStates).toHaveLength(0);
+    expect(revived.markers.grants).toHaveLength(0);
     // 子は自身の資格では解除されず親に巻き込まれただけなので、R-EFF-09どおり
     // 連動として観測できる（親は直接解除のまま）。子を先に、親を最後に発行する。
     expect(
@@ -363,12 +367,12 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
           duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
         }),
       ],
-      markerStates: [
+      markers: markerHoldingsOf([
         marker("mk-ally-granted", enemyId, {
           sourceUnitId: allyId,
           duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
         }),
-      ],
+      ]),
     });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -376,7 +380,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
 
     const revived = result.units.find((candidate) => candidate.battleUnitId === enemyId)!;
     expect(revived.appliedEffects.map((e) => e.effectInstanceId)).toEqual(["eff-ally-granted"]);
-    expect(revived.markerStates.map((m) => m.markerInstanceId)).toEqual(["mk-ally-granted"]);
+    expect(revived.markers.grants.map((m) => m.markerInstanceId)).toEqual(["mk-ally-granted"]);
     expect(recorder.getEvents().some((e) => e.eventType === "EffectRemoved")).toBe(false);
     expect(recorder.getEvents().some((e) => e.eventType === "MarkerRemoved")).toBe(false);
   });
@@ -392,7 +396,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
           sourceUnitId: enemyId,
         }),
       ],
-      markerStates: [marker("mk-on-ally", allyId, { sourceUnitId: enemyId })],
+      markers: markerHoldingsOf([marker("mk-on-ally", allyId, { sourceUnitId: enemyId })]),
     });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -400,7 +404,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
 
     const afterAlly = result.units.find((candidate) => candidate.battleUnitId === allyId)!;
     expect(afterAlly.appliedEffects).toHaveLength(1);
-    expect(afterAlly.markerStates).toHaveLength(1);
+    expect(afterAlly.markers.grants).toHaveLength(1);
     expect(recorder.getEvents().some((e) => e.eventType === "EffectRemoved")).toBe(false);
     expect(recorder.getEvents().some((e) => e.eventType === "MarkerRemoved")).toBe(false);
   });

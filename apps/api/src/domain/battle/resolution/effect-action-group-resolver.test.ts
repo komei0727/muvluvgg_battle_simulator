@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import {
   applyEffectActionGroups,
@@ -561,7 +562,7 @@ describe("applyEffectActionGroups", () => {
       const result = applyEffectActionGroups(plan, [actor, defeatedEnemy], context);
 
       const target = result.units.find((u) => u.battleUnitId === defeatedEnemy.battleUnitId)!;
-      expect(target.markerStates).toHaveLength(0);
+      expect(target.markers.grants).toHaveLength(0);
       expect(recorder.getEvents().some((e) => e.eventType === "MarkerApplied")).toBe(false);
 
       const completed = recorder
@@ -643,7 +644,7 @@ describe("applyEffectActionGroups", () => {
       const result = applyEffectActionGroups(plan, [actor, defeatedEnemy], context);
 
       const target = result.units.find((u) => u.battleUnitId === defeatedEnemy.battleUnitId)!;
-      expect(target.markerStates).toHaveLength(1);
+      expect(target.markers.grants).toHaveLength(1);
       expect(recorder.getEvents().some((e) => e.eventType === "MarkerRemoved")).toBe(false);
 
       const completed = recorder
@@ -708,7 +709,7 @@ describe("applyEffectActionGroups", () => {
       const result = applyEffectActionGroups(plan, [actor, enemy], context);
 
       const target = result.units.find((u) => u.battleUnitId === enemy.battleUnitId)!;
-      expect(target.markerStates).toHaveLength(1);
+      expect(target.markers.grants).toHaveLength(1);
       const completed = recorder
         .getEvents()
         .find((e) => e.eventType === "EffectActionCompleted") as Extract<
@@ -780,7 +781,7 @@ describe("applyEffectActionGroups", () => {
       );
 
       const holder = second.units.find((u) => u.battleUnitId === ally.battleUnitId)!;
-      expect(holder.markerStates).toHaveLength(1);
+      expect(holder.markers.grants).toHaveLength(1);
       expect(holder.appliedEffects).toHaveLength(1);
       const childResults = recorder
         .getEvents()
@@ -849,7 +850,7 @@ describe("applyEffectActionGroups", () => {
         );
 
         const holder = result.units.find((u) => u.battleUnitId === ally.battleUnitId)!;
-        expect(holder.markerStates).toHaveLength(1);
+        expect(holder.markers.grants).toHaveLength(1);
         expect(holder.appliedEffects).toHaveLength(1);
         const resultsOf = (id: string) =>
           recorder
@@ -916,9 +917,9 @@ describe("applyEffectActionGroups", () => {
         contextFor(actor, effectActions, recorder, rootEventId),
       );
 
-      expect(result.units.find((u) => u.battleUnitId === ally.battleUnitId)!.markerStates).toEqual(
-        [],
-      );
+      expect(
+        result.units.find((u) => u.battleUnitId === ally.battleUnitId)!.markers.grants,
+      ).toEqual([]);
     });
 
     it("UT-R-EFF-09-041 [R-EFF-09, R-EFF-10]: a CHILD granted after the recorded PARENT grant was removed in the same skill use is skipped, and does not fall back to an older grant", () => {
@@ -993,7 +994,7 @@ describe("applyEffectActionGroups", () => {
       );
 
       const holder = result.units.find((u) => u.battleUnitId === ally.battleUnitId)!;
-      expect(holder.markerStates).toEqual([]);
+      expect(holder.markers.grants).toEqual([]);
       expect(holder.appliedEffects).toEqual([]);
       const childResults = recorder
         .getEvents()
@@ -1064,7 +1065,7 @@ describe("applyEffectActionGroups", () => {
       );
 
       const holder = result.units.find((u) => u.battleUnitId === ally.battleUnitId)!;
-      expect(holder.markerStates).toEqual([]);
+      expect(holder.markers.grants).toEqual([]);
       expect(holder.appliedEffects.map((e) => e.effectActionDefinitionId)).toEqual([
         effectParent.effectActionDefinitionId,
         child.effectActionDefinitionId,
@@ -1220,10 +1221,10 @@ describe("applyEffectActionGroups", () => {
       );
 
       const holder = result.units.find((u) => u.battleUnitId === ally.battleUnitId)!;
-      expect(holder.markerStates).toHaveLength(1);
+      expect(holder.markers.grants).toHaveLength(1);
       expect(holder.appliedEffects).toHaveLength(1);
       expect(holder.appliedEffects[0]!.duration.linkedGroupAnchor).toBe(
-        `M:${holder.markerStates[0]!.markerInstanceId}`,
+        `M:${holder.markers.grants[0]!.markerInstanceId}`,
       );
     });
 
@@ -1344,7 +1345,7 @@ describe("applyEffectActionGroups", () => {
       const result = applyEffectActionGroups(plan, [actor, grantedEnemy], context);
 
       const target = result.units.find((u) => u.battleUnitId === grantedEnemy.battleUnitId)!;
-      expect(target.markerStates).toHaveLength(0);
+      expect(target.markers.grants).toHaveLength(0);
       expect(recorder.getEvents().some((e) => e.eventType === "MarkerRemoved")).toBe(true);
 
       const completed = recorder
@@ -2014,7 +2015,7 @@ describe("applyEffectActionGroups", () => {
 
       const markerTargets = new Set(
         result.units
-          .filter((u) => u.markerStates.some((m) => m.markerId === markerId))
+          .filter((u) => u.markers.grants.some((m) => m.markerId === markerId))
           .map((u) => u.battleUnitId),
       );
       expect(markerTargets).toEqual(new Set([enemy1.battleUnitId, enemy2.battleUnitId]));
@@ -2541,7 +2542,7 @@ describe("applyEffectActionGroups", () => {
           u.battleUnitId === enemyA.battleUnitId
             ? {
                 ...u,
-                markerStates: [
+                markers: markerHoldingsOf([
                   {
                     markerInstanceId: createMarkerInstanceId("MARKER_INSTANCE_1"),
                     markerId,
@@ -2552,7 +2553,7 @@ describe("applyEffectActionGroups", () => {
                     decayingStackCount: 0,
                     duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
                   },
-                ],
+                ]),
               }
             : u,
         );
@@ -2589,9 +2590,9 @@ describe("applyEffectActionGroups", () => {
         duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
       });
       const enemyABase = unit("ENEMY_A", "ENEMY");
-      const enemyA = { ...enemyABase, markerStates: [markerState(enemyABase)] };
+      const enemyA = { ...enemyABase, markers: markerHoldingsOf([markerState(enemyABase)]) };
       const enemyBBase = unit("ENEMY_B", "ENEMY");
-      const enemyB = { ...enemyBBase, markerStates: [markerState(enemyBBase)] };
+      const enemyB = { ...enemyBBase, markers: markerHoldingsOf([markerState(enemyBBase)]) };
       const conditionalHit = damageAction("ACT_CONDITIONAL_HIT");
       const effectActions = new Map([[conditionalHit.effectActionDefinitionId, conditionalHit]]);
 
@@ -4635,7 +4636,7 @@ describe("resolveEffectSequencePlan: R-TGT-08 Stealth consumption (TGT-004, Issu
     const result = applyEffectActionGroups(plan, [actor, enemy], context);
 
     const target = result.units.find((u) => u.battleUnitId === enemy.battleUnitId)!;
-    expect(target.markerStates).toHaveLength(0);
+    expect(target.markers.grants).toHaveLength(0);
     expect(recorder.getEvents().some((e) => e.eventType === "EffectApplicationRejected")).toBe(
       true,
     );

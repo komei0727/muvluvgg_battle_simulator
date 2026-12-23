@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
@@ -187,7 +188,7 @@ describe("DAMAGE bonusHits via resolveSkillUse (R-SKL-03)", () => {
         combatStats: { attack: 50, defense: 20, maximumHp: 10_000 },
       }),
       appliedEffects: [shield],
-      markerStates: [scar],
+      markers: markerHoldingsOf([scar]),
     };
     const battleDefinitions = definitions();
     const recorder = new EventRecorder(createBattleId("B_BONUS_HITS"));
@@ -221,6 +222,6 @@ describe("DAMAGE bonusHits via resolveSkillUse (R-SKL-03)", () => {
     expect(markerRemovedIndex).toBeGreaterThan(hitStartIndices[0]!);
     expect(markerRemovedIndex).toBeLessThan(hitStartIndices[1]!);
     const enemyAfter = result.units.find((unit) => unit.battleUnitId === ENEMY)!;
-    expect(enemyAfter.markerStates).toHaveLength(0);
+    expect(enemyAfter.markers.grants).toHaveLength(0);
   });
 });

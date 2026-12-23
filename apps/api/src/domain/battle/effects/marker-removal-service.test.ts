@@ -1,18 +1,15 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
-import { applyMarker } from "./marker-apply-service.js";
+import { grantMarker, testMarker } from "../../../testing/fixtures/markers.js";
 import {
   emitMarkerDurationChangedEvents,
-  emitMarkerStackDecayedEvents,
   reduceMarkerStack,
   reduceMarkerStackSteps,
   removeAllMarkerGrantsSteps,
   removeMarkers,
   type MarkerRemovalSeed,
 } from "./marker-removal-service.js";
-import {
-  decayActionMarkerStacks,
-  decrementActionMarkerDurations,
-} from "../model/marker-duration.js";
+import { decrementActionMarkerDurations } from "../model/marker-duration.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { MarkerState } from "../model/marker-state.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
@@ -151,7 +148,7 @@ describe("removeMarkers", () => {
     const context = baseContext(recorder, rootEventId);
     const markerId = createMarkerId("MARKER_TEST");
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, target],
       {
@@ -181,7 +178,7 @@ describe("removeMarkers", () => {
     );
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
     const events = recorder.getEvents();
     expect(events[events.length - 1]!.eventType).toBe("MarkerRemoved");
     expect(events[events.length - 1]!.payload).toMatchObject({
@@ -201,7 +198,7 @@ describe("removeMarkers", () => {
     let units: readonly BattleUnit[] = [source, target];
     let lastEventId: DomainEventId = rootEventId;
     for (let i = 0; i < 5; i += 1) {
-      const granted = applyMarker(
+      const granted = grantMarker(
         context,
         units,
         {
@@ -230,9 +227,9 @@ describe("removeMarkers", () => {
     );
 
     expect(result.changed).toBe(true);
-    const grantsBefore = units.find((u) => u.battleUnitId === target.battleUnitId)!.markerStates;
+    const grantsBefore = units.find((u) => u.battleUnitId === target.battleUnitId)!.markers.grants;
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates.map((marker) => marker.markerInstanceId)).toEqual(
+    expect(nextTarget.markers.grants.map((marker) => marker.markerInstanceId)).toEqual(
       grantsBefore.slice(3).map((marker) => marker.markerInstanceId),
     );
     const emitted = recorder.getEvents().slice(before);
@@ -253,7 +250,7 @@ describe("removeMarkers", () => {
     const context = baseContext(recorder, rootEventId);
     const markerId = createMarkerId("MARKER_MAKENKI");
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, target],
       {
@@ -280,7 +277,7 @@ describe("removeMarkers", () => {
 
     expect(result.changed).toBe(true);
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
     expect(
       recorder
         .getEvents()
@@ -303,7 +300,7 @@ describe("removeMarkers", () => {
       linkedEffectGroupScope: "SKILL_USE",
     };
     const grant = (units: readonly BattleUnit[], holder: BattleUnit, skillUseId: string) =>
-      applyMarker(
+      grantMarker(
         {
           ...baseContext(recorder, rootEventId),
           skillUseId: createSkillUseId(skillUseId),
@@ -360,13 +357,13 @@ describe("removeMarkers", () => {
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
     const nextOther = result.units.find((u) => u.battleUnitId === other.battleUnitId)!;
-    expect(nextTarget.markerStates.map((m) => m.duration.linkedGroupSkillUseId)).toEqual([
+    expect(nextTarget.markers.grants.map((m) => m.duration.linkedGroupSkillUseId)).toEqual([
       createSkillUseId("SU_2"),
     ]);
     expect(nextTarget.appliedEffects.map((e) => e.effectInstanceId)).toEqual([
       createEffectInstanceId("child-2"),
     ]);
-    expect(nextOther.markerStates).toHaveLength(1);
+    expect(nextOther.markers.grants).toHaveLength(1);
     expect(nextOther.appliedEffects).toHaveLength(1);
   });
 
@@ -384,8 +381,8 @@ describe("removeMarkers", () => {
       stackMax: null,
       durationDefinition: BATTLE_DURATION,
     };
-    const first = applyMarker(context, [source, target], request, rootEventId);
-    const second = applyMarker(context, first.units, request, first.lastEventId);
+    const first = grantMarker(context, [source, target], request, rootEventId);
+    const second = grantMarker(context, first.units, request, first.lastEventId);
 
     const steps = removeAllMarkerGrantsSteps(
       context,
@@ -402,7 +399,7 @@ describe("removeMarkers", () => {
 
     expect(step.value.changed).toBe(true);
     expect(
-      step.value.units.find((u) => u.battleUnitId === target.battleUnitId)!.markerStates,
+      step.value.units.find((u) => u.battleUnitId === target.battleUnitId)!.markers.grants,
     ).toHaveLength(0);
   });
 
@@ -440,7 +437,7 @@ describe("removeMarkers", () => {
       linkedEffectGroupRole: role,
     });
 
-    const grantedParent = applyMarker(
+    const grantedParent = grantMarker(
       context,
       [source, target],
       {
@@ -453,7 +450,7 @@ describe("removeMarkers", () => {
       },
       rootEventId,
     );
-    const grantedChild = applyMarker(
+    const grantedChild = grantMarker(
       context,
       grantedParent.units,
       {
@@ -483,7 +480,7 @@ describe("removeMarkers", () => {
     );
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
     const events = recorder.getEvents();
     const removedEvents = events.filter((e) => e.eventType === "MarkerRemoved");
     expect(removedEvents).toHaveLength(2);
@@ -504,7 +501,7 @@ describe("removeMarkers", () => {
       linkedEffectGroupRole: role,
     });
 
-    const grantedParent = applyMarker(
+    const grantedParent = grantMarker(
       context,
       [source, target],
       {
@@ -517,7 +514,7 @@ describe("removeMarkers", () => {
       },
       rootEventId,
     );
-    const grantedChild = applyMarker(
+    const grantedChild = grantMarker(
       context,
       grantedParent.units,
       {
@@ -547,7 +544,7 @@ describe("removeMarkers", () => {
     );
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates.map((m) => m.markerId)).toEqual([parentMarkerId]);
+    expect(nextTarget.markers.grants.map((m) => m.markerId)).toEqual([parentMarkerId]);
   });
 
   it("UT-R-EFF-09-015 (R-EFF-09 cross-type, M7-013): removing a PARENT MarkerState cascades to the CHILD AppliedEffects sharing its linkedEffectGroupId, emitting EffectExpired before MarkerRemoved", () => {
@@ -562,7 +559,7 @@ describe("removeMarkers", () => {
       linkedEffect("child-2", target, definition.effectActionDefinitionId),
     ];
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, { ...target, appliedEffects: childEffects }],
       {
@@ -598,7 +595,7 @@ describe("removeMarkers", () => {
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
     expect(nextTarget.appliedEffects).toHaveLength(0);
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
 
     const events = recorder
       .getEvents()
@@ -646,7 +643,7 @@ describe("removeMarkers", () => {
       },
     });
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, { ...target, appliedEffects: [parentEffect] }],
       {
@@ -679,7 +676,7 @@ describe("removeMarkers", () => {
     );
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
     expect(nextTarget.appliedEffects.map((e) => e.effectInstanceId)).toEqual([
       parentEffect.effectInstanceId,
     ]);
@@ -711,7 +708,7 @@ describe("removeMarkers", () => {
     );
     const childEffect = linkedEffect("effect-child", target, definition.effectActionDefinitionId);
 
-    const grantedChildMarker = applyMarker(
+    const grantedChildMarker = grantMarker(
       context,
       [source, { ...target, appliedEffects: [parentEffect, childEffect] }],
       {
@@ -728,7 +725,7 @@ describe("removeMarkers", () => {
       },
       rootEventId,
     );
-    const grantedParentMarker = applyMarker(
+    const grantedParentMarker = grantMarker(
       context,
       grantedChildMarker.units,
       {
@@ -763,7 +760,7 @@ describe("removeMarkers", () => {
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
     expect(nextTarget.appliedEffects).toHaveLength(0);
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
 
     const removalOrder = recorder
       .getEvents()
@@ -802,7 +799,7 @@ describe("removeMarkers", () => {
         observations.push({
           eventType: event.eventType,
           parentMarkerPresent: unitsForChain.some((u) =>
-            u.markerStates.some((m) => m.markerId === parentMarkerId),
+            u.markers.grants.some((m) => m.markerId === parentMarkerId),
           ),
         });
         return unitsForChain;
@@ -810,7 +807,7 @@ describe("removeMarkers", () => {
     };
     const parentMarkerId = createMarkerId("MARKER_PARENT");
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, { ...target, appliedEffects: [childEffect] }],
       {
@@ -868,7 +865,7 @@ describe("removeMarkers", () => {
     const childEffect = linkedEffect("child-1", target, definition.effectActionDefinitionId);
     const parentMarkerId = createMarkerId("MARKER_PARENT");
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, { ...target, appliedEffects: [childEffect] }],
       {
@@ -901,7 +898,7 @@ describe("removeMarkers", () => {
       observed.push({
         eventTypes: step.value.events.map((event) => event.eventType),
         parentMarkerPresent: step.value.units.some((u) =>
-          u.markerStates.some((m) => m.markerId === parentMarkerId),
+          u.markers.grants.some((m) => m.markerId === parentMarkerId),
         ),
       });
       step = steps.next(step.value.units);
@@ -926,7 +923,7 @@ describe("removeMarkers", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
     const markerId = createMarkerId("MARKER_STACKED");
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, target],
       {
@@ -941,7 +938,12 @@ describe("removeMarkers", () => {
     );
     const units = granted.units.map((u) =>
       u.battleUnitId === target.battleUnitId
-        ? { ...u, markerStates: u.markerStates.map((marker) => ({ ...marker, stackCount: 3 })) }
+        ? {
+            ...u,
+            markers: markerHoldingsOf(
+              u.markers.grants.map((marker) => ({ ...marker, stackCount: 3 })),
+            ),
+          }
         : u,
     );
     const lastEventId = granted.lastEventId;
@@ -967,8 +969,72 @@ describe("removeMarkers", () => {
     expect(
       step.value.units
         .find((u) => u.battleUnitId === target.battleUnitId)!
-        .markerStates.map((m) => m.stackCount),
+        .markers.grants.map((m) => m.stackCount),
     ).toEqual([2]);
+  });
+});
+
+describe("逓減で0になり除去を待つ付与分とREMOVE_MARKER", () => {
+  const markerId = createMarkerId("MARKER_TEST");
+
+  function removalOn(stackCounts: readonly number[], count: number | undefined) {
+    const base = unit("target-1");
+    const target = {
+      ...base,
+      markers: markerHoldingsOf(
+        stackCounts.map((stackCount, index) =>
+          testMarker(base, markerId, { stackCount, markerInstanceId: `MI_${index}` }),
+        ),
+      ),
+    };
+    const { recorder, rootEventId } = seedRecorder();
+    const context = baseContext(recorder, rootEventId);
+    const args = [context, [target], target.battleUnitId, markerId] as const;
+    let result;
+    if (count !== undefined) {
+      result = reduceMarkerStack(...args, count, NO_EFFECT_ACTIONS, rootEventId);
+    } else {
+      const steps = removeAllMarkerGrantsSteps(...args, NO_EFFECT_ACTIONS, rootEventId);
+      let step = steps.next();
+      while (!step.done) {
+        step = steps.next(step.value.units);
+      }
+      result = step.value;
+    }
+    return {
+      changed: result.changed,
+      left: result.units[0]!.markers.grants.map((marker) => [
+        marker.markerInstanceId,
+        marker.stackCount,
+      ]),
+      removedIds: recorder
+        .getEvents()
+        .flatMap((event) =>
+          event.eventType === "MarkerRemoved" ? [event.payload.markerInstanceId] : [],
+        ),
+    };
+  }
+
+  it("UT-R-EFF-10-063 [R-EFF-10]: 全解除・個数指定とも1スタック以上の付与分だけを直接解除する", () => {
+    expect(removalOn([0, 1, 2], undefined)).toEqual({
+      changed: true,
+      left: [["MI_0", 0]],
+      removedIds: ["MI_1", "MI_2"],
+    });
+    expect(removalOn([0, 1, 2], 2)).toEqual({
+      changed: true,
+      left: [
+        ["MI_0", 0],
+        ["MI_2", 1],
+      ],
+      removedIds: ["MI_1"],
+    });
+  });
+
+  it("UT-R-EFF-10-064 [R-EFF-10]: 0スタックの付与分しか無ければ未所持として何も解除しない", () => {
+    const untouched = { changed: false, left: [["MI_0", 0]], removedIds: [] };
+    expect(removalOn([0], undefined)).toEqual(untouched);
+    expect(removalOn([0], 1)).toEqual(untouched);
   });
 });
 
@@ -985,7 +1051,7 @@ describe("action-boundary Marker duration decrement + removal", () => {
       timeLimit: { unit: "ACTION", count: 1, owner: "EFFECT_TARGET" },
     };
 
-    const granted = applyMarker(
+    const granted = grantMarker(
       context,
       [source, target],
       {
@@ -1025,115 +1091,10 @@ describe("action-boundary Marker duration decrement + removal", () => {
     const result = removeMarkers(context, decrement.units, seeds, NO_EFFECT_ACTIONS, afterEmit);
 
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(0);
+    expect(nextTarget.markers.grants).toHaveLength(0);
     const events = recorder.getEvents();
     expect(events.some((e) => e.eventType === "MarkerUpdated")).toBe(true);
     const removedEvent = events.find((e) => e.eventType === "MarkerRemoved")!;
     expect(removedEvent.payload).toMatchObject({ reason: "TIME_LIMIT" });
-  });
-
-  // MARKER_STACK_DECAY_OVER_TIME（Issue #674）: `decay`宣言付きのADDで積んだ
-  // スタックだけが行動ごとに減る。非逓減のADDで積み増した分は巻き込まれない。
-  it("UT-R-EFF-10-040 [R-EFF-10]: decayActionMarkerStacks reduces only the decaying grant, leaving the non-decaying grant untouched", () => {
-    const source = unit("source-1");
-    const target = unit("target-1");
-    const { recorder, rootEventId } = seedRecorder();
-    const context = baseContext(recorder, rootEventId);
-    const markerId = createMarkerId("MARKER_FIGHTING_SPIRIT");
-
-    const decaying = applyMarker(
-      context,
-      [source, target],
-      {
-        markerId,
-        sourceUnitId: source.battleUnitId,
-        targetUnitId: target.battleUnitId,
-        stackPolicy: "ADD",
-        stackMax: null,
-        durationDefinition: { dispellable: false, linkedEffectGroupId: null },
-        decay: { unit: "ACTION", amount: 1 },
-      },
-      rootEventId,
-    );
-    const skillGranted = applyMarker(
-      context,
-      decaying.units,
-      {
-        markerId,
-        sourceUnitId: source.battleUnitId,
-        targetUnitId: target.battleUnitId,
-        stackPolicy: "ADD",
-        stackMax: null,
-        durationDefinition: { dispellable: false, linkedEffectGroupId: null },
-      },
-      decaying.lastEventId,
-    );
-    const decay = decayActionMarkerStacks(skillGranted.units, target.battleUnitId);
-
-    expect(decay.changes).toEqual([
-      expect.objectContaining({
-        markerInstanceId: decaying.markerState.markerInstanceId,
-        stackBefore: 1,
-        stackAfter: 0,
-      }),
-    ]);
-    const nextTarget = decay.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    const nonDecaying = nextTarget.markerStates.find(
-      (m) => m.markerInstanceId === skillGranted.markerState.markerInstanceId,
-    )!;
-    expect(nonDecaying.stackCount).toBe(1);
-
-    // 逓減対象が尽きた後は、非逓減の残りスタックへ触れない（再度呼んでも無変化）。
-    const secondDecay = decayActionMarkerStacks(decay.units, target.battleUnitId);
-    expect(secondDecay.changes).toHaveLength(0);
-  });
-
-  it("UT-R-EFF-10-041: a MarkerState reaching 0 stacks via decay is removed with reason STACK_DECAY", () => {
-    const source = unit("source-1");
-    const target = unit("target-1");
-    const { recorder, rootEventId } = seedRecorder();
-    const context = baseContext(recorder, rootEventId);
-    const markerId = createMarkerId("MARKER_FIGHTING_SPIRIT");
-
-    const granted = applyMarker(
-      context,
-      [source, target],
-      {
-        markerId,
-        sourceUnitId: source.battleUnitId,
-        targetUnitId: target.battleUnitId,
-        stackPolicy: "ADD",
-        stackMax: null,
-        durationDefinition: { dispellable: false, linkedEffectGroupId: null },
-        decay: { unit: "ACTION", amount: 1 },
-      },
-      rootEventId,
-    );
-
-    const decay = decayActionMarkerStacks(granted.units, target.battleUnitId);
-    expect(decay.changes).toHaveLength(1);
-    expect(decay.changes[0]!.stackAfter).toBe(0);
-
-    const afterEmit = emitMarkerStackDecayedEvents(
-      context,
-      decay.units,
-      decay.changes,
-      granted.lastEventId,
-    );
-    const seeds: readonly MarkerRemovalSeed[] = decay.changes
-      .filter((change) => change.stackAfter === 0)
-      .map((change) => ({
-        battleUnitId: change.battleUnitId,
-        markerInstanceId: change.markerInstanceId,
-        reason: "STACK_DECAY",
-      }));
-    const result = removeMarkers(context, decay.units, seeds, NO_EFFECT_ACTIONS, afterEmit);
-
-    const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(0);
-    const events = recorder.getEvents();
-    expect(events.some((e) => e.eventType === "MarkerUpdated")).toBe(true);
-    const removedEvent = events.find((e) => e.eventType === "MarkerRemoved")!;
-    expect(removedEvent.payload).toMatchObject({ reason: "STACK_DECAY" });
   });
 });

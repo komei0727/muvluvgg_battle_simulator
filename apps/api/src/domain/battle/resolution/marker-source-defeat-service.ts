@@ -51,7 +51,7 @@ export function findMarkersRemovedOnSourceDefeat(
   }
   const seeds: MarkerRemovalSeed[] = [];
   for (const unit of units) {
-    for (const marker of unit.markerStates) {
+    for (const marker of unit.markers.grants) {
       if (
         marker.duration.definition.removeOnSourceDefeated === true &&
         marker.sourceUnitId === defeatedUnitId

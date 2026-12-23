@@ -664,7 +664,7 @@ filters:
 | `AFFILIATION`           | `affiliationId`               | 所属一致                                                                                                                                                                                                                                                                    |
 | `CHARACTER`             | `characterId`                 | キャラクター一致                                                                                                                                                                                                                                                            |
 | `UNIT_DEFINITION`       | `unitDefinitionId`            | 衣装/バージョン単位（`unitDefinitionId`）の一致。`CHARACTER`と異なり同一キャラクターの別バリアントを区別する（Issue #674）                                                                                                                                                  |
-| `HAS_MARKER`            | `markerId`, `countCondition?` | Marker所持（`countCondition`（`op`/`value`）で所持数のしきい値も指定できる）                                                                                                                                                                                                |
+| `HAS_MARKER`            | `markerId`, `countCondition?` | Marker所持（`countCondition`（`op`/`value`）で所持数のしきい値も指定できる。制約は「Marker所持数の比較」）                                                                                                                                                                  |
 | `HP_RATIO`              | `op`, `value`                 | HP割合比較                                                                                                                                                                                                                                                                  |
 | `EXCLUDE_RESOLVED_UNIT` | `reference`                   | `reference`（`SELF`/`BINDING`）が指す解決済みユニットを除外する                                                                                                                                                                                                             |
 | `MARKER_IN_AREA`        | `area`, `markerId`            | 候補自身を基準にした`area`内に指定Markerの所持者がいるか（`area`は`ADJACENT_ORTHOGONAL`/`DIRECTLY_AHEAD_OF_BASE`/`BEHIND_BASE`/`SAME_ROW_AS_BASE`/`SAME_COLUMN_AS_BASE`の5 kindのみ許可。下記`AreaDefinition`の`SINGLE`/`ALL`/`ROW`/`COLUMN`はCatalogロード時点で拒否する） |
@@ -1219,14 +1219,14 @@ payload:
 | `EFFECT_OWNER` | 補正を保持しているユニット（`INCOMING`なら防御側、`OUTGOING`なら攻撃側） |
 | `OPPONENT`     | そのヒットの相手（`INCOMING`なら攻撃側、`OUTGOING`なら攻撃対象）         |
 
-| `kind`                | フィールド                            | 意味                                                      |
-| --------------------- | ------------------------------------- | --------------------------------------------------------- |
-| `TRUE`                | —                                     | 常に成立                                                  |
-| `AND` / `OR`          | `conditions[]`                        | 論理合成（非空）                                          |
-| `NOT`                 | `condition`                           | 否定                                                      |
-| `UNIT_STATE`          | `unit`, `field`, `op`, `value`        | 指定ユニットの状態比較                                    |
-| `UNIT_HAS_MARKER`     | `unit`, `markerId`, `countCondition?` | 指定ユニットのMarker所持（`countCondition`省略で1つ以上） |
-| `HP_RATIO_COMPARISON` | `left`, `op`, `right`, `evaluation?`  | 2体のHP割合同士の比較                                     |
+| `kind`                | フィールド                            | 意味                                                                                                  |
+| --------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `TRUE`                | —                                     | 常に成立                                                                                              |
+| `AND` / `OR`          | `conditions[]`                        | 論理合成（非空）                                                                                      |
+| `NOT`                 | `condition`                           | 否定                                                                                                  |
+| `UNIT_STATE`          | `unit`, `field`, `op`, `value`        | 指定ユニットの状態比較                                                                                |
+| `UNIT_HAS_MARKER`     | `unit`, `markerId`, `countCondition?` | 指定ユニットのMarker所持（`countCondition`省略で1つ以上。未所持なら`countCondition`に関わらず不成立） |
+| `HP_RATIO_COMPARISON` | `left`, `op`, `right`, `evaluation?`  | 2体のHP割合同士の比較                                                                                 |
 
 `UNIT_STATE.field` は `TARGET_STATE.field` の部分集合（`IS_ALIVE` / `HP_RATIO` / `ATTRIBUTE` / `POSITION_ROW` / `POSITION_COLUMN` / `RESOURCE_AP` / `RESOURCE_PP` / `RESOURCE_EX_GAUGE`）とする。ダメージ解決時点（`domain/battle/combat`）ではCatalogの `unitDefinitions` を引けないため、`UNIT_TYPE` / `ROLE` と、状態異常追跡を要する `HAS_STATUS` は受理しない（受理しても評価できない「効かない定義」を作らないため）。`ATTRIBUTE`は`TARGET_STATE.field`と同じくメイン属性・サブ属性への存在量化として評価する（R-ATR-04、Issue #687）。
 
@@ -2320,6 +2320,12 @@ condition:
 
 `MARKER_COUNT_SCALE`・`MARKER_COUNT`（order）・`TARGET_HAS_MARKER`はいずれも、単一の`markerId`に代えて`markerIds`（1件以上、重複不可）を指定できる。両方の指定や、どちらも無い指定はCatalogロード時点で拒否する。`markerIds`を指定した場合、所持数は列挙したマーカーのスタック数の合計になる。`TARGET_HAS_MARKER`は、列挙したマーカーを1つも所持していなければ`countCondition`に関わらず不成立とする（単一`markerId`の不所持と同じ規約）。用途は寿命の違う同名マーカーを合算して数えることである — `MarkerState`はmarkerIdごとに1インスタンス・1 Durationしか持てないため（R-EFF-10）、寿命の違うスタックはmarkerIdを分けて付与し、所持数を問う側で合計する。
 
+**Marker所持数の比較**: `TARGET_HAS_MARKER`・`UNIT_HAS_MARKER`・`HAS_MARKER`（filter）の`countCondition`は同じ制約に従う。
+
+- `op`は数値比較の6種（`GT`／`GTE`／`LT`／`LTE`／`EQ`／`NEQ`）、`value`は0以上の整数だけを指定できる。
+- いずれも所持を前提とする。所持していては成立し得ない`EQ 0`・`LT 0`・`LTE 0`・`LT 1`は定義の構築時に拒否する。未所持を条件にする場合は`NOT`で所持条件を否定する。
+- 対象Markerを付与する`APPLY_MARKER`から分かる最大の所持数でも成立しない比較は、Catalogロード時に`MARKER_COUNT_CONDITION_NEVER_SATISFIED`で拒否する。最大の所持数は、`ADD`があればその`stack.max`の最大値（上限なしの`ADD`があれば検査しない）、`ADD`が無ければ1とし、`markerIds`では列挙したMarkerの分を合計する。
+
 `SELF_MEMORY_EQUIPPED` は `SkillRuntime` の `counterUpdates[].trigger.condition` に限定する。所有者側のメモリー一覧を直接照合する。他の箇所への指定・未定義のメモリーIDは読み込み時に拒否する。
 
 `ATTRIBUTE_ADVANTAGE`（`R-ATR-05`）は、条件を評価しているユニット自身から`target`への有利属性を、ダメージの属性倍率と同じ判定（防御側はメイン属性だけ、攻撃側はメインが有利でなければサブ属性で再判定）で問う。`TARGET_STATE.field: ATTRIBUTE`は対象のサブ属性も含む存在量化（`R-ATR-04`）のため、相性の代用にはならない。対象ごとに真偽が変わる条件として`TARGET_STATE`と同じスコープ表（後述「TARGET_HAS_EFFECT」節の表）に従う。
@@ -2964,7 +2970,7 @@ trigger:
 
 ### マーカー・免疫の入力制約
 
-- マーカーIDは選択・解除・計算・補正・追加ヒットを含め、同じカタログの付与定義と照合する。所持条件は1以上が前提。件数比較は数値比較6種と0以上の整数に限り、`EQ 0`・`LT 0`・`LTE 0`・`LT 1` や付与上限から成立不能な条件を拒否する。
+- マーカーIDは選択・解除・計算・補正・追加ヒットを含め、同じカタログの付与定義と照合する。所持条件は1以上が前提で、件数比較の制約はConditionDefinitionの「Marker所持数の比較」に従う。
 - `decay.linkedEffects` 内の同一ID・同一 `kindKey` の重複は拒否する。特定解除は各IDの同じキーに直接解除可能な付与分が存在し得るかを検証する。免疫はID完全一致で、どの経路でも免疫対象にならないと断定できる指定を拒否する。
 - 状態異常を一つも防げない免疫への `STATUS_BLOCKED`、またはその `maxCount` が有限の `maxBlocks` を超える指定は期間制限にかかわらず拒否する。
 

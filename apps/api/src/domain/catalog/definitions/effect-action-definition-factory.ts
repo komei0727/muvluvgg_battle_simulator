@@ -1,4 +1,5 @@
 import { createMarkerReference } from "./marker-reference.js";
+import { createMarkerCountCondition } from "./marker-count-condition.js";
 import { STAT_KINDS } from "./catalog-enums.js";
 import type {
   ActionKind,
@@ -366,8 +367,6 @@ const DAMAGE_MOD_CONDITION_ALLOWED_KEYS: Record<
   HP_RATIO_COMPARISON: ["kind", "left", "op", "right", "evaluation"],
 };
 
-const MARKER_COUNT_CONDITION_ALLOWED_KEYS = ["op", "value"] as const;
-
 const SHIELD_DECAY_ALLOWED_KEYS = ["unit", "ratio", "owner"] as const;
 const SHIELD_DECAY_UNITS = ["ACTION"] as const;
 
@@ -504,24 +503,19 @@ function createDamageModCondition(
         requireField(input["markerId"] as string | undefined, `${path}.markerId`),
         `${path}.markerId`,
       );
-      const countCondition = input["countCondition"] as
-        | { readonly op: string; readonly value: number }
-        | undefined;
-      if (countCondition === undefined) {
-        return { kind: "UNIT_HAS_MARKER", unit, markerId };
-      }
-      assertKnownKeys(
-        countCondition,
-        MARKER_COUNT_CONDITION_ALLOWED_KEYS,
-        `${path}.countCondition`,
-      );
-      assertEnumValue(countCondition.op, COMPARISON_OPERATORS, `${path}.countCondition.op`);
-      assertFinite(countCondition.value, `${path}.countCondition.value`);
+      const countCondition = input["countCondition"];
       return {
         kind: "UNIT_HAS_MARKER",
         unit,
         markerId,
-        countCondition: { op: countCondition.op, value: countCondition.value },
+        ...(countCondition !== undefined
+          ? {
+              countCondition: createMarkerCountCondition(
+                countCondition as { readonly op?: unknown; readonly value?: unknown },
+                `${path}.countCondition`,
+              ),
+            }
+          : {}),
       };
     }
     case "HP_RATIO_COMPARISON": {

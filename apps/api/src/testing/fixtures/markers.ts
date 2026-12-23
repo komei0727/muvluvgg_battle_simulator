@@ -1,5 +1,9 @@
 import { createMarkerId } from "../../domain/catalog/definitions/catalog-ids.js";
 import { createMarkerInstanceId } from "../../domain/shared/event-ids.js";
+import {
+  applyMarker,
+  type ApplyMarkerResult,
+} from "../../domain/battle/effects/marker-apply-service.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import type { MarkerState } from "../../domain/battle/model/marker-state.js";
 
@@ -29,4 +33,17 @@ export function testMarker(
     duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
     decayingStackCount: 0,
   };
+}
+
+/** `applyMarker`で付与または更新が成立する前提の準備・検証用。見送られたら失敗させる。 */
+export function grantMarker(
+  ...args: Parameters<typeof applyMarker>
+): Extract<ApplyMarkerResult, { resultKind: "APPLIED" }> {
+  const result = applyMarker(...args);
+  if (result.resultKind !== "APPLIED") {
+    throw new Error(
+      `expected marker "${args[2].markerId}" to be granted, got ${result.resultKind}`,
+    );
+  }
+  return result;
 }

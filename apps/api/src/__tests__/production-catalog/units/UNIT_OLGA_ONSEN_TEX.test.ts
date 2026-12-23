@@ -615,7 +615,7 @@ describe("production Catalog UNIT_OLGA_ONSEN_TEX (戦術演習敵【湯けむり
       unitDefeated({ unit: SUBJECT_ID, defeatedBy: "enemy:front" }),
       granted.map((unit) => (unit.battleUnitId === SUBJECT_ID ? { ...unit, currentHp: 0 } : unit)),
     );
-    expect(unitIn(afterDefeat, "enemy:front").markerStates).toEqual([]);
+    expect(unitIn(afterDefeat, "enemy:front").markers.grants).toEqual([]);
   });
 
   it("IT-UNIT-OLGA-ONSEN-TEX-006 [R-EFF-07]: AS2の被ダメージ減少は「湯冷め」状態の敵の攻撃だけを軽減し、その3ヒットで消える。湯冷めでない敵の攻撃では回数が減らない", () => {

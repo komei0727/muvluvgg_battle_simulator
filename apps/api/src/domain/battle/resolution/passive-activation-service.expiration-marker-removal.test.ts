@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -558,7 +559,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     const holderWithKouyou: BattleUnit = {
       ...holder,
       combatStats: { ...holder.combatStats, criticalRate: -0.25 },
-      markerStates: [kouyouMarker(granter.battleUnitId, holder.battleUnitId)],
+      markers: markerHoldingsOf([kouyouMarker(granter.battleUnitId, holder.battleUnitId)]),
       appliedEffects: [critDownEffect(granter.battleUnitId, holder.battleUnitId)],
     };
     const definitions = definitionsOf(
@@ -577,7 +578,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     const updatedUnits = runtime.onFactEvent(unitDefeated, [granter, holderWithKouyou]).units;
 
     const updatedHolder = updatedUnits.find((u) => u.battleUnitId === holder.battleUnitId)!;
-    expect(updatedHolder.markerStates).toHaveLength(0);
+    expect(updatedHolder.markers.grants).toHaveLength(0);
     expect(updatedHolder.appliedEffects).toHaveLength(0);
     expect(updatedHolder.combatStats.criticalRate).toBe(0);
 
@@ -620,7 +621,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     });
     const holderWithKouyou: BattleUnit = {
       ...holder,
-      markerStates: [kouyouMarker(granter.battleUnitId, holder.battleUnitId)],
+      markers: markerHoldingsOf([kouyouMarker(granter.battleUnitId, holder.battleUnitId)]),
     };
     const definitions = definitionsOf(
       definitionsWith([holderUnitDefinitionId, [skill.skillDefinitionId]]),
@@ -654,7 +655,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     });
     const holderWithKouyou: BattleUnit = {
       ...holder,
-      markerStates: [kouyouMarker(granter.battleUnitId, holder.battleUnitId)],
+      markers: markerHoldingsOf([kouyouMarker(granter.battleUnitId, holder.battleUnitId)]),
     };
     const definitions = definitionsOf(
       definitionsWith([granterUnitDefinitionId, []], [holderUnitDefinitionId, []]),
@@ -677,7 +678,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     ]).units;
 
     const updatedHolder = updatedUnits.find((u) => u.battleUnitId === holder.battleUnitId)!;
-    expect(updatedHolder.markerStates).toHaveLength(1);
+    expect(updatedHolder.markers.grants).toHaveLength(1);
     expect(recorder.getEvents().some((e) => e.eventType === "MarkerRemoved")).toBe(false);
   });
 
@@ -718,7 +719,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     const holderWithKouyou: BattleUnit = {
       ...holder,
       combatStats: { ...holder.combatStats, criticalRate: -0.25 },
-      markerStates: [kouyouMarker(granter.battleUnitId, holder.battleUnitId)],
+      markers: markerHoldingsOf([kouyouMarker(granter.battleUnitId, holder.battleUnitId)]),
       appliedEffects: [critDownEffect(granter.battleUnitId, holder.battleUnitId)],
     };
     const definitions = definitionsOf(
@@ -741,7 +742,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     const updatedUnits = runtime.onFactEvent(unitBroken, [granter, holderWithKouyou]).units;
 
     const updatedHolder = updatedUnits.find((u) => u.battleUnitId === holder.battleUnitId)!;
-    expect(updatedHolder.markerStates).toHaveLength(0);
+    expect(updatedHolder.markers.grants).toHaveLength(0);
     expect(updatedHolder.appliedEffects).toHaveLength(0);
     expect(updatedHolder.combatStats.criticalRate).toBe(0);
 
@@ -807,7 +808,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     const holder = unit("HOLDER", "ALLY", { unitDefinitionId: holderUnitDefinitionId });
     const holderWithKouyou: BattleUnit = {
       ...holder,
-      markerStates: [kouyouMarker(granter.battleUnitId, holder.battleUnitId)],
+      markers: markerHoldingsOf([kouyouMarker(granter.battleUnitId, holder.battleUnitId)]),
     };
     const definitions = definitionsOf(
       definitionsWith(
@@ -840,7 +841,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     expect(events.some((e) => e.eventType === "UnitDefeated")).toBe(true);
 
     const updatedHolder = updatedUnits.find((u) => u.battleUnitId === holder.battleUnitId)!;
-    expect(updatedHolder.markerStates).toHaveLength(0);
+    expect(updatedHolder.markers.grants).toHaveLength(0);
     const markerRemoved = events.find((e) => e.eventType === "MarkerRemoved")!;
     expect(markerRemoved.payload).toMatchObject({
       markerId: "MARKER_KOUYOU",
@@ -920,7 +921,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
     });
     const holderWithKouyou: BattleUnit = {
       ...holder,
-      markerStates: [kouyouMarker(granter.battleUnitId, holder.battleUnitId)],
+      markers: markerHoldingsOf([kouyouMarker(granter.battleUnitId, holder.battleUnitId)]),
       appliedEffects: [critDownEffect(granter.battleUnitId, holder.battleUnitId)],
     };
     const definitions = definitionsOf(
@@ -976,7 +977,7 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
 
     // 最終状態ではMarkerも子効果も残らない。
     const updatedHolder = updatedUnits.find((u) => u.battleUnitId === holder.battleUnitId)!;
-    expect(updatedHolder.markerStates).toHaveLength(0);
+    expect(updatedHolder.markers.grants).toHaveLength(0);
     expect(
       updatedHolder.appliedEffects.filter((e) => e.effectActionDefinitionId === CRIT_DOWN_ID),
     ).toHaveLength(0);

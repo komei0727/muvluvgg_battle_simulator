@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyMarker } from "./marker-apply-service.js";
+import { grantMarker, testMarker } from "../../../testing/fixtures/markers.js";
+import { markerHoldingsOf, markerStackTotal } from "../model/marker-holdings.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { EventRecorder } from "../events/event-recorder.js";
@@ -73,7 +75,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const result = applyMarker(
+    const result = grantMarker(
       context,
       [source, target],
       {
@@ -90,7 +92,7 @@ describe("applyMarker", () => {
     expect(result.markerState.stackCount).toBe(1);
     expect(result.markerState.markerId).toBe(markerId);
     const nextTarget = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(1);
+    expect(nextTarget.markers.grants).toHaveLength(1);
     const events = recorder.getEvents();
     expect(events).toHaveLength(2);
     expect(events[1]!.eventType).toBe("MarkerApplied");
@@ -120,12 +122,12 @@ describe("applyMarker", () => {
       } satisfies DurationDefinition,
     };
 
-    const first = applyMarker(context, [source, otherSource, target], permanent, rootEventId);
-    const second = applyMarker(context, first.units, timed, first.lastEventId);
+    const first = grantMarker(context, [source, otherSource, target], permanent, rootEventId);
+    const second = grantMarker(context, first.units, timed, first.lastEventId);
 
     const nextTarget = second.units.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(2);
-    const [older, newer] = nextTarget.markerStates;
+    expect(nextTarget.markers.grants).toHaveLength(2);
+    const [older, newer] = nextTarget.markers.grants;
     expect(older!.markerInstanceId).not.toBe(newer!.markerInstanceId);
     expect(older!.stackCount).toBe(1);
     expect(older!.sourceUnitId).toBe(source.battleUnitId);
@@ -148,7 +150,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const result = applyMarker(
+    const result = grantMarker(
       context,
       [source, target],
       {
@@ -174,7 +176,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const decaying = applyMarker(
+    const decaying = grantMarker(
       context,
       [source, target],
       {
@@ -189,7 +191,7 @@ describe("applyMarker", () => {
       rootEventId,
     );
 
-    const nonDecaying = applyMarker(
+    const nonDecaying = grantMarker(
       context,
       decaying.units,
       {
@@ -203,9 +205,8 @@ describe("applyMarker", () => {
       decaying.lastEventId,
     );
 
-    const markers = nonDecaying.units.find(
-      (u) => u.battleUnitId === target.battleUnitId,
-    )!.markerStates;
+    const markers = nonDecaying.units.find((u) => u.battleUnitId === target.battleUnitId)!.markers
+      .grants;
     expect(markers.map((marker) => marker.decayingStackCount)).toEqual([1, 0]);
     expect(nonDecaying.markerState.decay).toBeUndefined();
   });
@@ -237,8 +238,8 @@ describe("applyMarker", () => {
     };
 
     // 非逓減1 + 逓減1 = 上限2まで積む。
-    const nonDecaying = applyMarker(context, [source, target], nonDecayingRequest, rootEventId);
-    const decaying = applyMarker(
+    const nonDecaying = grantMarker(context, [source, target], nonDecayingRequest, rootEventId);
+    const decaying = grantMarker(
       context,
       nonDecaying.units,
       decayingRequest,
@@ -247,7 +248,7 @@ describe("applyMarker", () => {
     const decayingOf = (units: readonly BattleUnit[]) =>
       units
         .find((u) => u.battleUnitId === target.battleUnitId)!
-        .markerStates.map((marker) => marker.decayingStackCount);
+        .markers.grants.map((marker) => marker.decayingStackCount);
     expect(decayingOf(decaying.units)).toEqual([0, 1]);
 
     // 合計が上限に達した状態の逓減ADDは付与分を作らないため、逓減対象も増えない。
@@ -280,8 +281,8 @@ describe("applyMarker", () => {
     }
 
     const nextTarget = current.find((u) => u.battleUnitId === target.battleUnitId)!;
-    expect(nextTarget.markerStates).toHaveLength(3);
-    expect(nextTarget.markerStates.every((marker) => marker.stackCount === 1)).toBe(true);
+    expect(nextTarget.markers.grants).toHaveLength(3);
+    expect(nextTarget.markers.grants.every((marker) => marker.stackCount === 1)).toBe(true);
   });
 
   it("UT-R-EFF-10-004: KEEP_EXISTING does not change an existing MarkerState and emits no event", () => {
@@ -290,7 +291,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const first = applyMarker(
+    const first = grantMarker(
       context,
       [source, target],
       {
@@ -319,7 +320,8 @@ describe("applyMarker", () => {
       first.lastEventId,
     );
 
-    expect(second.markerState.stackCount).toBe(1);
+    expect(second.resultKind).toBe("SKIPPED");
+    expect(second.units).toBe(first.units);
     expect(recorder.getEvents()).toHaveLength(eventsAfterFirst);
     expect(second.lastEventId).toBe(first.lastEventId);
   });
@@ -330,7 +332,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const result = applyMarker(
+    const result = grantMarker(
       context,
       [source, target],
       {
@@ -366,7 +368,7 @@ describe("applyMarker", () => {
       durationDefinition: actionDuration,
     };
 
-    const first = applyMarker(
+    const first = grantMarker(
       { ...baseContext(recorder, rootEventId), actionId: createActionId("A_1") },
       [source, target],
       request,
@@ -376,23 +378,24 @@ describe("applyMarker", () => {
       u.battleUnitId === target.battleUnitId
         ? {
             ...u,
-            markerStates: u.markerStates.map((marker) => ({
-              ...marker,
-              duration: { ...marker.duration, timeLimitRemaining: 1 },
-            })),
+            markers: markerHoldingsOf(
+              u.markers.grants.map((marker) => ({
+                ...marker,
+                duration: { ...marker.duration, timeLimitRemaining: 1 },
+              })),
+            ),
           }
         : u,
     );
-    const refreshed = applyMarker(
+    const refreshed = grantMarker(
       { ...baseContext(recorder, rootEventId), actionId: createActionId("A_2") },
       worn,
       request,
       first.lastEventId,
     );
 
-    const markers = refreshed.units.find(
-      (u) => u.battleUnitId === target.battleUnitId,
-    )!.markerStates;
+    const markers = refreshed.units.find((u) => u.battleUnitId === target.battleUnitId)!.markers
+      .grants;
     expect(markers).toHaveLength(1);
     expect(markers[0]!.markerInstanceId).toBe(first.markerState.markerInstanceId);
     expect(refreshed.markerState.stackCount).toBe(1);
@@ -412,7 +415,7 @@ describe("applyMarker", () => {
       linkedEffectGroupId: null,
       timeLimit: { unit: "ACTION", count: 3 },
     };
-    const first = applyMarker(
+    const first = grantMarker(
       context,
       [source, target],
       {
@@ -432,7 +435,7 @@ describe("applyMarker", () => {
       linkedEffectGroupId: null,
       timeLimit: { unit: "TURN", count: 1 },
     };
-    const replaced = applyMarker(
+    const replaced = grantMarker(
       context,
       grown.units,
       {
@@ -447,7 +450,7 @@ describe("applyMarker", () => {
     );
 
     expect(
-      replaced.units.find((u) => u.battleUnitId === target.battleUnitId)!.markerStates,
+      replaced.units.find((u) => u.battleUnitId === target.battleUnitId)!.markers.grants,
     ).toHaveLength(1);
     expect(replaced.markerState.markerInstanceId).toBe(first.markerState.markerInstanceId);
     expect(replaced.markerState.stackCount).toBe(1);
@@ -469,12 +472,12 @@ describe("applyMarker", () => {
       durationDefinition: BATTLE_DURATION,
     };
 
-    const first = applyMarker(context, [source, target], request, rootEventId);
+    const first = grantMarker(context, [source, target], request, rootEventId);
     const second = applyMarker(context, first.units, request, first.lastEventId);
 
-    expect(second.markerState).toBe(first.markerState);
+    expect(second.resultKind).toBe("SKIPPED");
     expect(
-      second.units.find((u) => u.battleUnitId === target.battleUnitId)!.markerStates,
+      second.units.find((u) => u.battleUnitId === target.battleUnitId)!.markers.grants,
     ).toHaveLength(1);
   });
 
@@ -496,20 +499,21 @@ describe("applyMarker", () => {
       } satisfies DurationDefinition,
     };
 
-    const first = applyMarker(
+    const first = grantMarker(
       { ...baseContext(recorder, rootEventId), skillUseId: createSkillUseId("SU_1") },
       [source, target],
       request,
       rootEventId,
     );
-    const second = applyMarker(
+    const second = grantMarker(
       { ...baseContext(recorder, rootEventId), skillUseId: createSkillUseId("SU_2") },
       first.units,
       request,
       first.lastEventId,
     );
 
-    const markers = second.units.find((u) => u.battleUnitId === target.battleUnitId)!.markerStates;
+    const markers = second.units.find((u) => u.battleUnitId === target.battleUnitId)!.markers
+      .grants;
     expect(markers.map((marker) => marker.duration.linkedGroupSkillUseId)).toEqual([
       createSkillUseId("SU_1"),
       createSkillUseId("SU_2"),
@@ -521,7 +525,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const result = applyMarker(
+    const result = grantMarker(
       context,
       [target],
       {
@@ -558,7 +562,7 @@ describe("applyMarker", () => {
     const { recorder, rootEventId } = seedRecorder();
     const context = baseContext(recorder, rootEventId);
 
-    const fromMemory = applyMarker(
+    const fromMemory = grantMarker(
       context,
       [source, target],
       {
@@ -571,7 +575,7 @@ describe("applyMarker", () => {
       },
       rootEventId,
     );
-    const fromUnit = applyMarker(
+    const fromUnit = grantMarker(
       context,
       fromMemory.units,
       {
@@ -588,10 +592,107 @@ describe("applyMarker", () => {
     // 付与元は付与分ごとに持ち、後の付与で前の付与分の付与元を上書きしない。
     const [memoryGrant, unitGrant] = fromUnit.units.find(
       (u) => u.battleUnitId === target.battleUnitId,
-    )!.markerStates;
+    )!.markers.grants;
     expect(memoryGrant!.sourceSide).toBe("ALLY");
     expect(memoryGrant!.sourceUnitId).toBeUndefined();
     expect(unitGrant!.sourceUnitId).toBe(source.battleUnitId);
     expect(unitGrant!.sourceSide).toBeUndefined();
+  });
+
+  it("UT-R-EFF-10-061 [R-EFF-10]: 逓減で0になり除去を待つ付与分は既存に数えず、どの付与方法でも新しいIDの付与分を作る", () => {
+    const source = unit("source-1");
+    const waiting = {
+      ...testMarker(source, markerId, { markerInstanceId: "MI_WAITING" }),
+      stackCount: 0,
+    };
+    for (const stackPolicy of ["ADD", "KEEP_EXISTING", "REFRESH", "REPLACE"] as const) {
+      const target = { ...unit("target-1"), markers: markerHoldingsOf([waiting]) };
+      const { recorder, rootEventId } = seedRecorder();
+      const granted = grantMarker(
+        baseContext(recorder, rootEventId),
+        [source, target],
+        {
+          markerId,
+          sourceUnitId: source.battleUnitId,
+          targetUnitId: target.battleUnitId,
+          stackPolicy,
+          stackMax: 1,
+          durationDefinition: BATTLE_DURATION,
+        },
+        rootEventId,
+      );
+      expect(recorder.getEvents().at(-1)!.eventType, stackPolicy).toBe("MarkerApplied");
+      expect(granted.markerState.markerInstanceId).not.toBe("MI_WAITING");
+      const { markers } = granted.units[1]!;
+      expect(markers.grants).toEqual([waiting, granted.markerState]);
+      expect(markerStackTotal(markers, markerId)).toBe(1);
+    }
+  });
+
+  it("UT-R-EFF-10-068 [R-EFF-10]: 除去を待つ付与分のほうが新しくても、REFRESH・REPLACEは1スタック以上ある付与分を更新する", () => {
+    const source = unit("source-1");
+    const active = testMarker(source, markerId, { markerInstanceId: "MI_ACTIVE" });
+    const waiting = testMarker(source, markerId, { markerInstanceId: "MI_WAITING", stackCount: 0 });
+    for (const stackPolicy of ["REFRESH", "REPLACE"] as const) {
+      const target = { ...unit("target-1"), markers: markerHoldingsOf([active, waiting]) };
+      const { recorder, rootEventId } = seedRecorder();
+      const granted = grantMarker(
+        baseContext(recorder, rootEventId),
+        [source, target],
+        {
+          markerId,
+          sourceUnitId: source.battleUnitId,
+          targetUnitId: target.battleUnitId,
+          stackPolicy,
+          stackMax: null,
+          durationDefinition: BATTLE_DURATION,
+        },
+        rootEventId,
+      );
+      expect(granted.markerState.markerInstanceId, stackPolicy).toBe("MI_ACTIVE");
+      expect(granted.units[1]!.markers.grants[1]).toEqual(waiting);
+    }
+  });
+
+  it("UT-R-EFF-10-062 [R-EFF-10]: ADDの上限は今回の付与定義のものを使い、上限の異なる付与は順番で最終値が変わる", () => {
+    const source = unit("source-1");
+    const other = {
+      ...unit("other-1"),
+      markers: markerHoldingsOf([testMarker(source, markerId, { stackCount: 9 })]),
+    };
+    const finalTotal = (held: number, limits: readonly (number | null)[]): number | undefined => {
+      const { recorder, rootEventId } = seedRecorder();
+      let units: readonly BattleUnit[] = [
+        source,
+        other,
+        {
+          ...unit("target-1"),
+          markers: markerHoldingsOf([testMarker(source, markerId, { stackCount: held })]),
+        },
+      ];
+      for (const stackMax of limits) {
+        units = applyMarker(
+          baseContext(recorder, rootEventId),
+          units,
+          {
+            markerId,
+            sourceUnitId: source.battleUnitId,
+            targetUnitId: units[2]!.battleUnitId,
+            stackPolicy: "ADD",
+            stackMax,
+            durationDefinition: BATTLE_DURATION,
+          },
+          rootEventId,
+        ).units;
+      }
+      // 別の保持者が同じマーカーを上限以上持っていても、判定にも合計にも混ざらない。
+      expect(units[1]).toBe(other);
+      return markerStackTotal(units[2]!.markers, markerId);
+    };
+    expect(finalTotal(2, [2, 4])).toBe(3);
+    expect(finalTotal(2, [4, 2])).toBe(3);
+    expect(finalTotal(1, [2, 4])).toBe(3);
+    expect(finalTotal(1, [4, 2])).toBe(2);
+    expect(finalTotal(5, [null, null])).toBe(7);
   });
 });

@@ -5,7 +5,7 @@ import type { ActiveCharge } from "./charge-state.js";
 import type { CooldownMap } from "./cooldown-state.js";
 import type { RuntimeCounterMap } from "./runtime-counter-state.js";
 import type { AppliedEffect } from "./applied-effect.js";
-import type { MarkerState } from "./marker-state.js";
+import { NO_MARKERS, type MarkerHoldings } from "./marker-holdings.js";
 import {
   createActionPoint,
   createExtraGauge,
@@ -120,7 +120,7 @@ export interface BattleUnit {
   /** `05_ドメインモデル.md`「AppliedEffect」(R-EFF-01): 個別管理される全効果インスタンス。付与順を保持する。 */
   readonly appliedEffects: readonly AppliedEffect[];
   /** `05_ドメインモデル.md`「MarkerState」(R-EFF-10): 同じmarkerIdにつき対象ごとに1インスタンス。付与順を保持する。 */
-  readonly markerStates: readonly MarkerState[];
+  readonly markers: MarkerHoldings;
 }
 
 export interface BattleUnitResourceLimits {
@@ -163,7 +163,7 @@ export function createBattleUnit(
     baseMaximumExtraGauge: limits.maximumExtraGauge,
     cooldowns: {},
     appliedEffects: [],
-    markerStates: [],
+    markers: NO_MARKERS,
   };
 }
 

@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { applyDamageAction, type DamageEventContext } from "./damage-application-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -1136,7 +1137,7 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
     // 攻撃者が「湯冷め」状態。
     const attacker: BattleUnit = {
       ...holder,
-      markerStates: [
+      markers: markerHoldingsOf([
         {
           markerInstanceId: createMarkerInstanceId("MARKER_INSTANCE_YUZAME"),
           markerId: createMarkerId("MARKER_YUZAME"),
@@ -1147,7 +1148,7 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
           decayingStackCount: 0,
           duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
         },
-      ],
+      ]),
     };
     const baseTarget = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 1000 });
     const guardDefinitionId = createEffectActionDefinitionId("ACT_YUZAME_GUARD");

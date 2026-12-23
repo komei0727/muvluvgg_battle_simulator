@@ -1,6 +1,7 @@
 import { recalculateCombatStatsSteps } from "./combat-stat-recalculation-service.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
+import { changeMarkers } from "../model/marker-holdings.js";
 import { toEffectSnapshot, toMarkerSnapshot } from "../events/state-delta.js";
 import { linkedGroupMemberKey, type LinkedGroupMemberKey } from "../model/linked-effect-group.js";
 import type { LinkedGroupInstances, LinkedGroupMember } from "../model/linked-effect-group.js";
@@ -221,7 +222,7 @@ function memberOrderKey(units: readonly BattleUnit[]): (member: LinkedGroupMembe
       effectIndex.set(key, effectIndex.size);
       roleByKey.set(key, effect.duration.definition.linkedEffectGroupRole);
     }
-    for (const marker of unit.markerStates) {
+    for (const marker of unit.markers.grants) {
       const key = linkedGroupMemberKey({
         kind: "MARKER",
         markerInstanceId: marker.markerInstanceId,
@@ -339,7 +340,7 @@ export function* removeGroupMembersSteps(
     const holder = working.find((unit) =>
       member.kind === "EFFECT"
         ? unit.appliedEffects.some((effect) => effect.effectInstanceId === member.effectInstanceId)
-        : unit.markerStates.some((marker) => marker.markerInstanceId === member.markerInstanceId),
+        : unit.markers.grants.some((marker) => marker.markerInstanceId === member.markerInstanceId),
     );
     if (holder === undefined) {
       // Already removed by an earlier step in this same batch (e.g. a
@@ -349,16 +350,14 @@ export function* removeGroupMembersSteps(
     const target = requireUnit(working, holder.battleUnitId);
 
     if (member.kind === "MARKER") {
-      const targetMarker = target.markerStates.find(
+      const targetMarker = target.markers.grants.find(
         (marker) => marker.markerInstanceId === member.markerInstanceId,
       )!;
       working = working.map((unit) =>
         unit.battleUnitId === target.battleUnitId
           ? {
               ...unit,
-              markerStates: unit.markerStates.filter(
-                (marker) => marker.markerInstanceId !== member.markerInstanceId,
-              ),
+              markers: changeMarkers(unit.markers, { removed: [member.markerInstanceId] }),
             }
           : unit,
       );

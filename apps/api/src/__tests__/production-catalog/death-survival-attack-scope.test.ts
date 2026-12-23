@@ -230,10 +230,10 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
       ),
     );
     expect(hpOf(observed.units)).toBe(2501);
-    expect(holderOf(observed.units).markerStates.map((marker) => marker.markerId)).toEqual(
+    expect(holderOf(observed.units).markers.grants.map((marker) => marker.markerId)).toEqual(
       holderOf(
         holderWith("UNIT_TATIANA_SAGE", ["ACT_TATIANA_SAGE_PS1_PRUDENCE_MARK"], 88).units,
-      ).markerStates.map((marker) => marker.markerId),
+      ).markers.grants.map((marker) => marker.markerId),
     );
   });
 

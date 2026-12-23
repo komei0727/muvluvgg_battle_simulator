@@ -3,7 +3,7 @@ import {
   findEffectsRemovedOnSourceDefeat,
   findMarkersRemovedOnSourceDefeat,
 } from "./marker-source-defeat-service.js";
-import { applyMarker } from "../effects/marker-apply-service.js";
+import { grantMarker as grantMarkerFromSource } from "../../../testing/fixtures/markers.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
@@ -100,7 +100,7 @@ function grantMarker(options: {
   readonly rootEventId: DomainEventId;
 }): { readonly units: readonly BattleUnit[]; readonly markerInstanceId: string } {
   const context = baseContext(options.recorder, options.rootEventId);
-  const granted = applyMarker(
+  const granted = grantMarkerFromSource(
     context,
     options.units,
     {

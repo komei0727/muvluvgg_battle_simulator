@@ -12,8 +12,10 @@ import {
   shieldDecayPools,
 } from "../combat/shield-policy.js";
 import {
-  decayActionMarkerStacks,
+  applyMarkerStackDecay,
+  planMarkerStackDecay,
   decrementActionMarkerDurations,
+  type MarkerStackDecayChange,
 } from "../model/marker-duration.js";
 import {
   emitEffectDurationReducedEvents,
@@ -22,7 +24,7 @@ import {
 } from "../effects/duration-expiry-service.js";
 import {
   emitMarkerDurationChangedEvents,
-  emitMarkerStackDecayedEvents,
+  recordMarkerStackDecayed,
   removeMarkers,
   type MarkerRemovalSeed,
 } from "../effects/marker-removal-service.js";
@@ -379,81 +381,60 @@ export function recordActionCompletion(
     }
   }
 
-  // `MARKER_STACK_DECAY_OVER_TIME`（Issue #674）: 同じCOMPLETINGタイミングで、
-  // `APPLY_MARKER.decay`を宣言した付与で積まれたスタック（`decayingStackCount`）を
-  // 段階的に減らす。`SHIELD_DECAY_OVER_TIME`と同じく、変化そのものは`MarkerUpdated`
-  // （既存の`policy`なし統合に第3のケースとして相乗り）で表し、0になった
-  // インスタンスは`TIME_LIMIT`と同じ経路（`removeMarkers`、`reason: STACK_DECAY`）で
-  // 除去する。
-  const markerStackDecay = decayActionMarkerStacks(working, context.actorUnitId);
-  if (markerStackDecay.changes.length > 0) {
-    working = markerStackDecay.units;
-    const stackDecayEventsStart = recorder.getEvents().length;
-    lastEventId = emitMarkerStackDecayedEvents(
-      removalContext,
-      working,
-      markerStackDecay.changes,
-      lastEventId,
-    );
-    for (const event of recorder.getEvents().slice(stackDecayEventsStart)) {
-      notify(event);
+  // `MARKER_STACK_DECAY_OVER_TIME`: 同じCOMPLETINGタイミングで、`APPLY_MARKER.decay`を
+  // 宣言した付与で積まれたスタック（`decayingStackCount`）を減らす。対象と予定数を先に
+  // 固定し、付与分ごとに「減少→`MarkerUpdated`→PS/Memoryへの通知」を終えてから次へ進む
+  // — まとめて減らしてから通知すると、1件目の記録に反応するPSが後の分まで減った盤面を見る。
+  const stackDecays: MarkerStackDecayChange[] = [];
+  for (const planned of planMarkerStackDecay(working, context.actorUnitId)) {
+    const decay = applyMarkerStackDecay(working, planned, context.actorUnitId);
+    if (decay === undefined) {
+      continue;
     }
-
-    // `MARKER_STACK_DECAY_OVER_TIME.linkedEffects`（Issue #673レビュー対応）:
-    // 「Markerのスタック1個につき固定量のAppliedEffectを1個重複付与する」設計
-    // （`UNIT_HIIRO_FREEWOLF`の「闘志」）のため、逓減で失ったスタック数と同じ数だけ
-    // 宣言された各`EffectActionDefinitionId`についてもインスタンスを解除する
-    // （IDごとに独立、`REMOVE_EFFECTS`の`SPECIFIC_EFFECT`と同じ「付与順の先頭から
-    // `maxRemovals`件」規則。`matchesCriteria`がkindKey単位で一致判定するため、
-    // ここで名指ししたIDと同じ`kindKey`を共有する他の定義由来のインスタンスも
-    // 対象に含む）。`linkedEffectGroupId`（R-EFF-09）はMarker全体を丸ごと連動
-    // させる仕組みでスタック単位の部分連動を表せないため、この専用経路で扱う。
-    for (const change of markerStackDecay.changes) {
-      const decayedAmount = change.stackBefore - change.stackAfter;
-      if (decayedAmount <= 0) {
-        continue;
-      }
-      const holder = requireUnit(working, change.battleUnitId);
-      const marker = holder.markerStates.find(
-        (candidate) => candidate.markerInstanceId === change.markerInstanceId,
-      );
-      for (const effectActionDefinitionId of marker?.decay?.linkedEffects ?? []) {
-        const linkedRemoval = removeEffects(
-          removalContext,
-          working,
-          change.battleUnitId,
-          {
-            categories: ["SPECIFIC_EFFECT"],
-            effectActionDefinitionIds: [effectActionDefinitionId],
-            maxRemovals: decayedAmount,
-          },
-          context.effectActions,
-          lastEventId,
-        );
-        working = linkedRemoval.units;
-        lastEventId = linkedRemoval.lastEventId;
-      }
-    }
-
-    const stackDecaySeeds: MarkerRemovalSeed[] = markerStackDecay.changes
-      .filter((change) => change.stackAfter === 0)
-      .map((change) => ({
-        battleUnitId: change.battleUnitId,
-        markerInstanceId: change.markerInstanceId,
-        reason: "STACK_DECAY",
-      }));
-    if (stackDecaySeeds.length > 0) {
-      const stackDecayRemoval = removeMarkers(
+    working = decay.units;
+    stackDecays.push(decay.change);
+    const updated = recordMarkerStackDecayed(removalContext, decay.change, lastEventId);
+    lastEventId = updated.eventId;
+    notify(updated);
+  }
+  // `decay.linkedEffects`: 逓減で実際に失ったスタック数と同じ数だけ、宣言された各
+  // `EffectActionDefinitionId`のインスタンスを付与順の先頭から解除する（`REMOVE_EFFECTS`の
+  // `SPECIFIC_EFFECT`と同じ規則で、`kindKey`を共有する他の定義由来のインスタンスも含む）。
+  // 解除する定義は減らした時点の宣言、解除するインスタンスは現在の盤面から選ぶ — 通知中に
+  // マーカーが消えたり上書きされたりしても、成立済みの逓減に対応する解除は行うため。
+  for (const { battleUnitId, before, after } of stackDecays) {
+    for (const effectActionDefinitionId of before.decay?.linkedEffects ?? []) {
+      const linkedRemoval = removeEffects(
         removalContext,
         working,
-        stackDecaySeeds,
+        battleUnitId,
+        {
+          categories: ["SPECIFIC_EFFECT"],
+          effectActionDefinitionIds: [effectActionDefinitionId],
+          maxRemovals: before.stackCount - after.stackCount,
+        },
         context.effectActions,
         lastEventId,
       );
-      working = stackDecayRemoval.units;
-      lastEventId = stackDecayRemoval.lastEventId;
+      working = linkedRemoval.units;
+      lastEventId = linkedRemoval.lastEventId;
     }
   }
+  const stackDecayRemoval = removeMarkers(
+    removalContext,
+    working,
+    stackDecays
+      .filter(({ after }) => after.stackCount === 0)
+      .map(({ battleUnitId, after }) => ({
+        battleUnitId,
+        markerInstanceId: after.markerInstanceId,
+        reason: "STACK_DECAY",
+      })),
+    context.effectActions,
+    lastEventId,
+  );
+  working = stackDecayRemoval.units;
+  lastEventId = stackDecayRemoval.lastEventId;
 
   const actionCompleted = recorder.record({
     eventType: "ActionCompleted",

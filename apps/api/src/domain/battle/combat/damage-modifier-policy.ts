@@ -5,12 +5,11 @@ import type {
   DamageModUnitReference,
 } from "../../catalog/definitions/effect-action-payload.js";
 import type { JsonPrimitive } from "../../catalog/definitions/condition-definition.js";
-import type { MarkerId } from "../../catalog/definitions/catalog-ids.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
-import { markerStackTotal } from "../model/marker-state.js";
+import { satisfiesMarkerCondition } from "../model/marker-holdings.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import {
   heldAttributes,
@@ -109,11 +108,6 @@ function stateFieldValue(unit: BattleUnit, field: DamageModStateField): JsonPrim
   }
 }
 
-/** R-EFF-10: 同じmarkerIdの全付与分の合計。未所持は0スタック扱い。 */
-function markerStackCount(unit: BattleUnit, markerId: MarkerId): number {
-  return markerStackTotal(unit.markerStates, markerId) ?? 0;
-}
-
 function referencedUnit(
   reference: DamageModUnitReference,
   owner: BattleUnit,
@@ -182,19 +176,11 @@ export function evaluateDamageModCondition(
         condition.value,
       );
     }
-    case "UNIT_HAS_MARKER": {
-      const unit = referencedUnit(condition.unit, owner, opponent);
-      const stackCount = markerStackCount(unit, condition.markerId);
-      // `countCondition`未指定は「1つ以上所持」（`ConditionDefinition`の
-      // `TARGET_HAS_MARKER`と同じ規約）。
-      return condition.countCondition === undefined
-        ? stackCount > 0
-        : compareWithOperator(
-            stackCount,
-            condition.countCondition.op,
-            condition.countCondition.value,
-          );
-    }
+    case "UNIT_HAS_MARKER":
+      return satisfiesMarkerCondition(
+        referencedUnit(condition.unit, owner, opponent).markers,
+        condition,
+      );
     case "HP_RATIO_COMPARISON":
       return compareWithOperator(
         comparedHitPointRatio(

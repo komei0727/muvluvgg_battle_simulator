@@ -1,5 +1,9 @@
 import { createMarkerReference, type MarkerReference } from "./marker-reference.js";
-import type { MarkerCountCondition } from "./marker-count-condition.js";
+import { createMarkerCountCondition, type MarkerCountCondition } from "./marker-count-condition.js";
+import {
+  NUMERIC_COMPARISON_OPERATORS,
+  type NumericComparisonOperator,
+} from "./numeric-comparison.js";
 import {
   CONTINUOUS_DAMAGE_KINDS,
   STAT_KINDS,
@@ -54,13 +58,6 @@ export const COMPARISON_OPERATORS = [
   "IN",
   "CONTAINS",
 ] as const;
-
-// Issue #649: `TARGET_EFFECT_COUNT.op`は常に数値比較のため、`compareWithOperator`
-// （comparison-operator.ts）が`IN`/`CONTAINS`へ与える`expected`/`actual`はどちらも
-// 配列になり得ず必ず不成立になる（`target-selector-definition.ts`の
-// `MARKER_COUNT_CONDITION`と同じ理由・同じ形）。schemaは通るが実行時に一切一致しない
-// 定義を作らせないため、数値比較6種だけをCatalogロード時点で許可する。
-const NUMERIC_COMPARISON_OPERATORS = ["GT", "GTE", "LT", "LTE", "EQ", "NEQ"] as const;
 
 const TARGET_STATE_FIELDS = [
   "IS_ALIVE",
@@ -360,7 +357,6 @@ const CONDITION_ALLOWED_KEYS: Record<ConditionKind, readonly string[]> = {
   TRIGGER_SKILL_USE_TARGET: ["kind", "target"],
   TRIGGER_SKILL_USE_DAMAGE: ["kind", "field", "op", "value"],
 };
-const MARKER_COUNT_CONDITION_ALLOWED_KEYS = ["op", "value"] as const;
 const SIDES = ["ALLY", "ENEMY", "ALL"] as const;
 
 /** `14_Catalog定義スキーマ.md`「POSITION_RELATION」（M6、Issue #144）。「目の前」を候補とする。 */
@@ -546,7 +542,7 @@ export type ConditionDefinition =
       readonly grantedBy?: "SELF";
       /** Issue #650レビュー: `TARGET_HAS_EFFECT.dispellable`と同じnarrowing。 */
       readonly dispellable?: boolean;
-      readonly op: ComparisonOperator;
+      readonly op: NumericComparisonOperator;
       readonly value: number;
     }
   | {
@@ -716,8 +712,11 @@ function createTargetStateComparison(
   return { field, value };
 }
 
-/** Issue #649: `TARGET_EFFECT_COUNT.op`用。`NUMERIC_COMPARISON_OPERATORS`の理由を参照。 */
-function createNumericOperator(input: ConditionDefinitionInput, path: string): ComparisonOperator {
+/** 件数の比較に配列用の`IN`/`CONTAINS`を許すと、実行時に必ず不成立になる定義が読み込めてしまう。 */
+function createNumericOperator(
+  input: ConditionDefinitionInput,
+  path: string,
+): NumericComparisonOperator {
   const op = requireField(input, "op", path);
   assertEnumValue(op, NUMERIC_COMPARISON_OPERATORS, `${path}.op`);
   return op;
@@ -902,24 +901,18 @@ export function createConditionDefinition(
     }
     case "TARGET_HAS_MARKER": {
       const target = requireField(input, "target", path);
-      const result: ConditionDefinition = {
+      return {
         kind: "TARGET_HAS_MARKER",
         target: createTargetReference(target, `${path}.target`, scope),
         ...createMarkerReference(input, path),
-      };
-      if (input.countCondition === undefined) {
-        return result;
-      }
-      assertKnownKeys(
-        input.countCondition,
-        MARKER_COUNT_CONDITION_ALLOWED_KEYS,
-        `${path}.countCondition`,
-      );
-      assertEnumValue(input.countCondition.op, COMPARISON_OPERATORS, `${path}.countCondition.op`);
-      assertFinite(input.countCondition.value, `${path}.countCondition.value`);
-      return {
-        ...result,
-        countCondition: { op: input.countCondition.op, value: input.countCondition.value },
+        ...(input.countCondition !== undefined
+          ? {
+              countCondition: createMarkerCountCondition(
+                input.countCondition,
+                `${path}.countCondition`,
+              ),
+            }
+          : {}),
       };
     }
     case "EVENT_PAYLOAD":

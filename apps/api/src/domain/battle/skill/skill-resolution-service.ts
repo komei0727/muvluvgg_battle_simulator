@@ -1,6 +1,6 @@
 import type { RandomSource } from "../../ports/random-source.js";
 import { triggerPrimaryTargetId } from "../targeting/trigger-primary-target.js";
-import { heldMarkerStackTotal } from "../model/marker-state.js";
+import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { Side } from "../../shared/side.js";
 import {
@@ -507,7 +507,7 @@ function hitCountOf(
   if (bonusHits === undefined) {
     return effectAction.payload.hitCount;
   }
-  const stacks = heldMarkerStackTotal(target.markerStates, bonusHits) ?? 0;
+  const stacks = referencedMarkerStacks(target.markers, bonusHits);
   return effectAction.payload.hitCount + Math.min(stacks * bonusHits.perStack, bonusHits.max);
 }
 

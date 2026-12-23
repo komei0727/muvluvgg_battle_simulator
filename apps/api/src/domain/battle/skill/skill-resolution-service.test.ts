@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { containsAttack } from "../../catalog/definitions/attack-sequence.js";
 import {
@@ -260,14 +261,14 @@ describe("resolveSkillOrder", () => {
       "ENEMY_1",
       "ENEMY",
       { column: "LEFT", row: "FRONT" },
-      { markerStates: [marker(scar, "ENEMY_1", 3), marker(scarTemp, "ENEMY_1", 2)] },
+      { markers: markerHoldingsOf([marker(scar, "ENEMY_1", 3), marker(scarTemp, "ENEMY_1", 2)]) },
     );
     // 12スタックは上限9で止まる → 10ヒット。
     const saturated = unit(
       "ENEMY_2",
       "ENEMY",
       { column: "CENTER", row: "FRONT" },
-      { markerStates: [marker(scar, "ENEMY_2", 12)] },
+      { markers: markerHoldingsOf([marker(scar, "ENEMY_2", 12)]) },
     );
     const bare = unit("ENEMY_3", "ENEMY", { column: "RIGHT", row: "FRONT" });
     const base = damageAction("ACT_SCAR_HITS", 1);

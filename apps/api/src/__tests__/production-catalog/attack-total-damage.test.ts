@@ -253,7 +253,7 @@ function fightingSpiritAfter(skillDefinitionId: string, defense: number): number
     skillDefinitionId,
   );
   const subject = run.units.find((unit) => unit.battleUnitId === SUBJECT_ID);
-  return (subject?.markerStates ?? [])
+  return (subject?.markers.grants ?? [])
     .filter((marker) => marker.markerId === FIGHTING_SPIRIT)
     .reduce((total, marker) => total + marker.stackCount, 0);
 }

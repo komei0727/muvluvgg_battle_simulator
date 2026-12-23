@@ -580,7 +580,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
 
     const heldBefore = board.units
       .find((unit) => unit.battleUnitId === "ally:subject")!
-      .markerStates.map((marker) => marker.markerInstanceId);
+      .markers.grants.map((marker) => marker.markerInstanceId);
     const markerEvents = chain.recorder
       .getEvents()
       .filter(
@@ -615,7 +615,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
     expect(
       after
         .find((unit) => unit.battleUnitId === "ally:subject")!
-        .markerStates.filter((marker) => marker.markerId === FIGHTING_SPIRIT),
+        .markers.grants.filter((marker) => marker.markerId === FIGHTING_SPIRIT),
     ).toHaveLength(3);
   });
 
@@ -660,7 +660,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
     ]);
     const before = baseline.find((unit) => unit.battleUnitId === "ally:subject")!;
     expect(atkUpsOf(baseline)).toHaveLength(2);
-    expect(before.markerStates.map((marker) => marker.stackCount)).toEqual([1, 1]);
+    expect(before.markers.grants.map((marker) => marker.stackCount)).toEqual([1, 1]);
     expect(before.combatStats.attack).toBeCloseTo(1000 * (1 + 0.025 * 2), 9);
 
     const damageResults: DamageResultRegistry = new Map();
@@ -679,7 +679,7 @@ describe("production Catalog UNIT_TARISA_TROUBLEMAKER (【天真爛漫トラブ�
     // 発動で「負けん気」は2→3になり、`REMOVE_MARKER` の `count: 3` が3つの付与分を
     // 古い順に外す。各付与分の攻撃力バフ（前提の2件＋この発動が付けた1件）が連動する。
     const holder = after.find((unit) => unit.battleUnitId === "ally:subject")!;
-    expect(holder.markerStates).toEqual([]);
+    expect(holder.markers.grants).toEqual([]);
     expect(holder.appliedEffects).toEqual([]);
     expect(holder.combatStats.attack).toBe(1000);
 

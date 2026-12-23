@@ -1,4 +1,5 @@
-import { heldMarkerStackTotal } from "../model/marker-state.js";
+import { satisfiesMarkerCondition } from "../model/marker-holdings.js";
+import { compareNumbers } from "../../catalog/definitions/numeric-comparison.js";
 import { hasAttributeAdvantage } from "../model/attribute-advantage.js";
 import {
   EFFECT_STEP_UNEVALUABLE_CONDITION_KINDS,
@@ -33,7 +34,7 @@ import {
   type BattleUnit,
 } from "../model/battle-unit.js";
 import {
-  countMatchingEffects,
+  satisfiesEffectCount,
   heldStatusKinds,
   holdsMatchingEffect,
 } from "../model/applied-effect-query.js";
@@ -392,20 +393,7 @@ function evaluateEffectStepLeafCondition(
     case "TARGET_HAS_MARKER": {
       if (targetContext !== undefined) {
         const candidates = resolveConditionTargets(condition.target, targetContext);
-        return candidates.some((unit) => {
-          const stackTotal = heldMarkerStackTotal(unit.markerStates, condition);
-          if (stackTotal === undefined) {
-            return false;
-          }
-          if (condition.countCondition === undefined) {
-            return true;
-          }
-          return compareWithOperator(
-            stackTotal,
-            condition.countCondition.op,
-            condition.countCondition.value,
-          );
-        });
+        return candidates.some((unit) => satisfiesMarkerCondition(unit.markers, condition));
       }
       // TARGET_STATEの分岐と同じ理由・同じ形（BRANCH step-wide scope、
       // Issue #230）: 高々1体にしか解決されないことをpreflightが保証する場合に
@@ -419,21 +407,7 @@ function evaluateEffectStepLeafCondition(
           );
         }
         const unit = candidates[0];
-        if (unit === undefined) {
-          return false;
-        }
-        const stackTotal = heldMarkerStackTotal(unit.markerStates, condition);
-        if (stackTotal === undefined) {
-          return false;
-        }
-        if (condition.countCondition === undefined) {
-          return true;
-        }
-        return compareWithOperator(
-          stackTotal,
-          condition.countCondition.op,
-          condition.countCondition.value,
-        );
+        return unit !== undefined && satisfiesMarkerCondition(unit.markers, condition);
       }
       throw new DomainValidationError(
         "step.condition",
@@ -471,9 +445,7 @@ function evaluateEffectStepLeafCondition(
       // 0体はカウント0として扱う（`TARGET_SET_COUNT`が空集合を0件として扱うのと同じ）。
       if (targetContext !== undefined) {
         const candidates = resolveConditionTargets(condition.target, targetContext);
-        return candidates.some((unit) =>
-          compareWithOperator(countMatchingEffects(unit, condition), condition.op, condition.value),
-        );
+        return candidates.some((unit) => satisfiesEffectCount(unit, condition));
       }
       if (resolveTargetSet !== undefined) {
         const candidates = resolveTargetSet(condition.target);
@@ -484,8 +456,9 @@ function evaluateEffectStepLeafCondition(
           );
         }
         const unit = candidates[0];
-        const count = unit !== undefined ? countMatchingEffects(unit, condition) : 0;
-        return compareWithOperator(count, condition.op, condition.value);
+        return unit !== undefined
+          ? satisfiesEffectCount(unit, condition)
+          : compareNumbers(0, condition.op, condition.value);
       }
       throw new DomainValidationError(
         "step.condition",

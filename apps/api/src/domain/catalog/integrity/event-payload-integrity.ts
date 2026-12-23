@@ -158,7 +158,9 @@ export function findPayloadReferenceProblems(
     case "MEMORY":
       return dangling("defined Memory", (id) => index.memories.has(id));
     case "MARKER":
-      return dangling("marker granted by any APPLY_MARKER", (id) => index.grantedMarkerIds.has(id));
+      return dangling("marker granted by any APPLY_MARKER", (id) =>
+        index.markerStackLimits.has(id),
+      );
     case "COUNTER":
       return values
         .filter(

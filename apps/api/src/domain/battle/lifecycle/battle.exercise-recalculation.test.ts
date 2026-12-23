@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { advanceBattle, createBattle, startBattle, type Battle } from "./battle.js";
 import { captureBattleState } from "./battle-state-snapshot.js";
@@ -370,7 +371,7 @@ function advanceBrokenEnemy(situation: Situation, overrides: Partial<CombatStats
         combatStats,
         currentHp: createHitPoint(combatStats.maximumHp, combatStats.maximumHp),
         appliedEffects: situation.effects ?? [],
-        markerStates: situation.markers ?? [],
+        markers: markerHoldingsOf(situation.markers ?? []),
       },
     ],
   };

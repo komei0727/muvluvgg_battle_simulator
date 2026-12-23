@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { resolveTargets, resolveTargetsWithStealthConsumption } from "./target-selection-policy.js";
 import {
@@ -1212,7 +1213,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
         {
-          markerStates: [marker(markerId)],
+          markers: markerHoldingsOf([marker(markerId)]),
         },
       );
       const unmarked = unit("UNMARKED", "ENEMY", { column: "RIGHT", row: "FRONT" });
@@ -1234,7 +1235,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
         {
-          markerStates: [marker(markerId, 2)],
+          markers: markerHoldingsOf([marker(markerId, 2)]),
         },
       );
       const oneStack = unit(
@@ -1242,7 +1243,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "RIGHT", row: "FRONT" },
         {
-          markerStates: [marker(markerId, 1)],
+          markers: markerHoldingsOf([marker(markerId, 1)]),
         },
       );
 
@@ -1267,17 +1268,17 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
         {
-          markerStates: [
+          markers: markerHoldingsOf([
             marker(markerId, 1),
             { ...marker(markerId, 1), markerInstanceId: createMarkerInstanceId("mi-second") },
-          ],
+          ]),
         },
       );
       const oneGrant = unit(
         "ONE_GRANT",
         "ENEMY",
         { column: "RIGHT", row: "FRONT" },
-        { markerStates: [marker(markerId, 1)] },
+        { markers: markerHoldingsOf([marker(markerId, 1)]) },
       );
 
       const filtered = resolveTargets(
@@ -1473,7 +1474,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
         {
-          markerStates: [marker(markerId)],
+          markers: markerHoldingsOf([marker(markerId)]),
         },
       );
       const leftBack = unit("LEFT_BACK", "ENEMY", { column: "LEFT", row: "BACK" });
@@ -1510,7 +1511,7 @@ describe("resolveTargets", () => {
         "DEFEATED_TAGGED",
         "ENEMY",
         { column: "LEFT", row: "BACK" },
-        { currentHp: 0, markerStates: [marker(markerId)] },
+        { currentHp: 0, markers: markerHoldingsOf([marker(markerId)]) },
       );
       const leftFront = unit("LEFT_FRONT", "ENEMY", { column: "LEFT", row: "FRONT" });
       const rightFront = unit("RIGHT_FRONT", "ENEMY", { column: "RIGHT", row: "FRONT" });
@@ -2145,7 +2146,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
         {
-          markerStates: [marker(markerId, 1)],
+          markers: markerHoldingsOf([marker(markerId, 1)]),
         },
       );
       const many = unit(
@@ -2153,7 +2154,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "RIGHT", row: "FRONT" },
         {
-          markerStates: [marker(markerId, 5)],
+          markers: markerHoldingsOf([marker(markerId, 5)]),
         },
       );
 
@@ -2194,7 +2195,7 @@ describe("resolveTargets", () => {
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
         {
-          markerStates: [marker(markerId, 1)],
+          markers: markerHoldingsOf([marker(markerId, 1)]),
         },
       );
       const bare = unit("BARE", "ENEMY", { column: "RIGHT", row: "FRONT" });
@@ -2224,13 +2225,13 @@ describe("resolveTargets", () => {
         "SPLIT",
         "ENEMY",
         { column: "LEFT", row: "FRONT" },
-        { markerStates: [marker(scar, 3), marker(scarTemp, 2)] },
+        { markers: markerHoldingsOf([marker(scar, 3), marker(scarTemp, 2)]) },
       );
       const single = unit(
         "SINGLE",
         "ENEMY",
         { column: "RIGHT", row: "FRONT" },
-        { markerStates: [marker(scar, 4)] },
+        { markers: markerHoldingsOf([marker(scar, 4)]) },
       );
 
       const targets = resolveTargets(

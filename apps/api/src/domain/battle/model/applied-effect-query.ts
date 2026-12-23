@@ -1,3 +1,7 @@
+import {
+  compareNumbers,
+  isComparisonSettled,
+} from "../../catalog/definitions/numeric-comparison.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
 import type { StatusKind } from "../../catalog/definitions/effect-action-payload.js";
 import type { AppliedEffect } from "./applied-effect.js";
@@ -100,7 +104,7 @@ function matchesQuery(
 /**
  * 対象が照会条件に一致する`AppliedEffect`を1つ以上保持しているか（存在量化）。
  * 評価時点の`unit.appliedEffects`だけを読むため、直前のstepやPS連鎖が付与・解除した
- * 結果がそのまま反映される（`TARGET_HAS_MARKER`が`markerStates`を読むのと同じ規約）。
+ * 結果がそのまま反映される（`TARGET_HAS_MARKER`が合計表を読むのと同じ規約）。
  *
  * `Marker`は`AppliedEffect`ではないため対象外である（`TARGET_HAS_MARKER`が担い、
  * `condition-definition.ts`の`TARGET_HAS_EFFECT_CATEGORIES`が`MARKER`を拒否する）。
@@ -119,18 +123,25 @@ export function holdsMatchingEffect(
 }
 
 /**
- * Issue #649: 対象が照会条件に一致する`AppliedEffect`をいくつ保持しているか
- * （`holdsMatchingEffect`の個数版）。`evaluatorUnitId`の意味は`holdsMatchingEffect`
- * と同じ。`op`/`value`との比較は呼び出し側（`compareWithOperator`を持つevaluator）
- * が行う（`TARGET_HAS_EFFECT`/`heldStatusKinds`と同じ役割分担）。
+ * 照会条件に一致する`AppliedEffect`の数が`op`/`value`の比較を満たすか
+ * （`holdsMatchingEffect`の個数版）。`evaluatorUnitId`の意味は`holdsMatchingEffect`と
+ * 同じ。結果が決まった時点で数えるのをやめるため、件数そのものは返さない。
  */
-export function countMatchingEffects(
+export function satisfiesEffectCount(
   unit: BattleUnit,
   query: TargetEffectCountQuery,
   evaluatorUnitId?: BattleUnitId,
-): number {
-  return unit.appliedEffects.filter((effect) => matchesQuery(effect, query, evaluatorUnitId))
-    .length;
+): boolean {
+  let count = 0;
+  for (const effect of unit.appliedEffects) {
+    if (isComparisonSettled(count, query.op, query.value)) {
+      break;
+    }
+    if (matchesQuery(effect, query, evaluatorUnitId)) {
+      count += 1;
+    }
+  }
+  return compareNumbers(count, query.op, query.value);
 }
 
 /**

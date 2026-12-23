@@ -301,7 +301,7 @@ describe("原文「X%ガード」の自身へのガードは独立倍率（R-DMG
     expect(
       afterShoubu
         .find((unit) => unit.battleUnitId === HOLDER)!
-        .markerStates.map((marker) => String(marker.markerId)),
+        .markers.grants.map((marker) => String(marker.markerId)),
     ).toContain("MARKER_FEE_ORGANIZER_SHOUBU");
 
     // ドロテア自身の行動でPS1のCT（1行動）が明けた後、「勝負」状態でない別のフィーの

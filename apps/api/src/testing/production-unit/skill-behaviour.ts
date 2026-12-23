@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../../domain/battle/model/marker-holdings.js";
 import { fileURLToPath } from "node:url";
 import {
   isExUsable,
@@ -254,11 +255,13 @@ function boardUnit(
   }
   return {
     ...unit,
-    markerStates: spec.markers.map((marker, index) =>
-      testMarker(unit, marker.markerId, {
-        ...(marker.stackCount === undefined ? {} : { stackCount: marker.stackCount }),
-        markerInstanceId: `MARKER_INSTANCE_${spec.id}_${index}`,
-      }),
+    markers: markerHoldingsOf(
+      spec.markers.map((marker, index) =>
+        testMarker(unit, marker.markerId, {
+          ...(marker.stackCount === undefined ? {} : { stackCount: marker.stackCount }),
+          markerInstanceId: `MARKER_INSTANCE_${spec.id}_${index}`,
+        }),
+      ),
     ),
   };
 }
@@ -475,7 +478,7 @@ function effectSummaries(units: readonly BattleUnit[]): readonly ObservedEffect[
 function markerSummaries(units: readonly BattleUnit[]): readonly ObservedMarker[] {
   return units.flatMap((unit) => {
     const totals = new Map<string, number>();
-    for (const marker of unit.markerStates) {
+    for (const marker of unit.markers.grants) {
       totals.set(marker.markerId, (totals.get(marker.markerId) ?? 0) + marker.stackCount);
     }
     return [...totals].map(([markerId, stackCount]) => ({

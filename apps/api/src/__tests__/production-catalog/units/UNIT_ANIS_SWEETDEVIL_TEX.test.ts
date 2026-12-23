@@ -624,7 +624,9 @@ describe("production Catalog UNIT_ANIS_SWEETDEVIL_TEX (【渚のスイートデ�
     // 被弾500 → 回復475（攻撃力1000×47.5%）で、差し引き5000-500+475=4975。
     expect(subject.currentHp).toBe(4975);
     // 汐風は1つだけ剥がれる（3→2）。
-    expect(subject.markerStates.find((marker) => marker.markerId === SHIOKAZE)?.stackCount).toBe(2);
+    expect(subject.markers.grants.find((marker) => marker.markerId === SHIOKAZE)?.stackCount).toBe(
+      2,
+    );
   });
 
   it("IT-UNIT-ANIS-SWEETDEVIL-TEX-006: 単騎の演習敵ではEXの味方分岐が自身へ解決され、1抽選につきEXゲージが2加算される", () => {
@@ -733,7 +735,7 @@ describe("production Catalog UNIT_ANIS_SWEETDEVIL_TEX (【渚のスイートデ�
     const subject = second.units.find((unit) => unit.battleUnitId === "ally:subject")!;
     // 汐風は解除されないまま3+3＝6個まで増える（`stack ADD` / `max: null`、付与分ごとの
     // インスタンス — R-EFF-10）。
-    expect(subject.markerStates.filter((marker) => marker.markerId === SHIOKAZE)).toHaveLength(6);
+    expect(subject.markers.grants.filter((marker) => marker.markerId === SHIOKAZE)).toHaveLength(6);
     // 軽減は上書きではなく別インスタンスで、消費回数もそれぞれ3のまま独立している。
     expect(
       reductionsOf(second.units).map((effect) => ({

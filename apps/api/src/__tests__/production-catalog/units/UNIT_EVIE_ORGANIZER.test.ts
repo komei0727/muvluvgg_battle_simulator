@@ -697,7 +697,7 @@ describe("production Catalog UNIT_EVIE_ORGANIZER (【理想求める運営委員
     // (1000-500)×0.9（被ダメージ10%減少） = 450。シールド6000は割れず、子はすべて残る。
     const chipped = strike(shielded, 1, "B_EVIE_ORGANIZER_SHIELD_CHIP");
     expect(chipped.expirations).toEqual([]);
-    expect(subjectIn(chipped.units).markerStates.map((marker) => marker.markerId)).toEqual([
+    expect(subjectIn(chipped.units).markers.grants.map((marker) => marker.markerId)).toEqual([
       TEISATSU,
     ]);
 
@@ -726,7 +726,7 @@ describe("production Catalog UNIT_EVIE_ORGANIZER (【理想求める運営委員
       },
     ]);
     expect(subjectIn(broken.units).appliedEffects).toEqual([]);
-    expect(subjectIn(broken.units).markerStates).toEqual([]);
+    expect(subjectIn(broken.units).markers.grants).toEqual([]);
   });
 
   it("IT-UNIT-EVIE-ORGANIZER-006 [R-TGT-08] (R-TGT-08): PS3のステルスは敵の対象選択を他の味方へ逸らした1回で消費される。消費は子だけの失効なので、シールド・「偵察」・被ダメージ減少は残る", () => {
@@ -783,6 +783,6 @@ describe("production Catalog UNIT_EVIE_ORGANIZER (【理想求める運営委員
       "ACT_EVIE_ORGANIZER_PS3_SHIELD",
       "ACT_EVIE_ORGANIZER_PS3_DMG_DOWN",
     ]);
-    expect(afterAttack.markerStates.map((marker) => marker.markerId)).toEqual([TEISATSU]);
+    expect(afterAttack.markers.grants.map((marker) => marker.markerId)).toEqual([TEISATSU]);
   });
 });

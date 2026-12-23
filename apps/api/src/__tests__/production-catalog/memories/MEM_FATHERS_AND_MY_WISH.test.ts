@@ -67,7 +67,7 @@ describe("production Catalog MEM_FATHERS_AND_MY_WISH (父さんの、そして�
 
     // 「闘志」は付与分ごとに別インスタンスで持ち、各付与分がバフ1組の親になる（R-EFF-10）。
     const grantsOf = (unit: (typeof others)[number] | undefined) =>
-      (unit?.markerStates ?? [])
+      (unit?.markers.grants ?? [])
         .filter((marker) => marker.markerId === FIGHTING_SPIRIT)
         .map((marker) => [marker.stackCount, marker.decayingStackCount]);
     expect(grantsOf(hiiro)).toEqual([
@@ -87,7 +87,7 @@ describe("production Catalog MEM_FATHERS_AND_MY_WISH (父さんの、そして�
     // 敵側には一切付与されない。
     expect(
       observed.started.enemyUnits.some((unit) =>
-        unit.markerStates.some((marker) => marker.markerId === FIGHTING_SPIRIT),
+        unit.markers.grants.some((marker) => marker.markerId === FIGHTING_SPIRIT),
       ),
     ).toBe(false);
   });
@@ -98,11 +98,11 @@ describe("production Catalog MEM_FATHERS_AND_MY_WISH (父さんの、そして�
       (unit) => unit.battleUnitId === "enemy:FRONT_LEFT",
     );
     expect(
-      hiiro?.markerStates.filter((marker) => marker.markerId === FIGHTING_SPIRIT),
+      hiiro?.markers.grants.filter((marker) => marker.markerId === FIGHTING_SPIRIT),
     ).toHaveLength(4);
     expect(
       observed.started.allyUnits.some((unit) =>
-        unit.markerStates.some((marker) => marker.markerId === FIGHTING_SPIRIT),
+        unit.markers.grants.some((marker) => marker.markerId === FIGHTING_SPIRIT),
       ),
     ).toBe(false);
   });
@@ -116,7 +116,7 @@ describe("production Catalog MEM_FATHERS_AND_MY_WISH (父さんの、そして�
     expect(observed.grants).toEqual([]);
     expect(
       observed.started.allyUnits.some((unit) =>
-        unit.markerStates.some((marker) => marker.markerId === FIGHTING_SPIRIT),
+        unit.markers.grants.some((marker) => marker.markerId === FIGHTING_SPIRIT),
       ),
     ).toBe(false);
   });
