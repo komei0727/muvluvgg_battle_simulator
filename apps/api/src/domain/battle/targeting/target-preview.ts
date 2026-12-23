@@ -9,6 +9,7 @@ import type { BattleUnit } from "../model/battle-unit.js";
 import {
   matchesRelativeSideOf,
   previewTargetOutcomes,
+  targetDependencyKey,
   type ResolutionSource,
   type TargetOutcome,
 } from "./target-selection-policy.js";
@@ -62,13 +63,6 @@ export function collectBindingReferenceIds(value: unknown, collected: Set<Target
 interface PreviewBranch {
   readonly selections: ReadonlyMap<TargetBindingId, readonly BattleUnit[]>;
   readonly consumed: ReadonlySet<EffectInstanceId>;
-}
-
-function branchKey({ selections, consumed }: PreviewBranch): string {
-  return JSON.stringify([
-    [...selections].map(([id, units]) => [id, units.map((unit) => unit.battleUnitId)]),
-    [...consumed].sort(),
-  ]);
 }
 
 function sameOrder(a: readonly BattleUnit[], b: readonly BattleUnit[]): boolean {
@@ -151,63 +145,64 @@ function previewUnknown(selectable: readonly BattleUnit[]): TargetPreview {
 }
 
 /**
- * 1つの対象指定で個別に調べる結果の数の上限。抽選した対象を後続が参照すると、あり得る結果は
+ * 先行する結果を1通りずつ区別して調べる数の上限。抽選した対象を後続が参照すると、あり得る結果は
  * 抽選の数だけ掛け合わされ、束縛数に上限が無い定義では時間もメモリも際限なく増える。
  */
-const MAX_EXAMINED_OUTCOMES = 512;
+const MAX_JOINT_OUTCOMES = 2048;
 
-function bindingReferencesOf(selector: TargetSelectorDefinition): ReadonlySet<TargetBindingId> {
+/** 抽選どうしの組み合わせを保たずに調べ直すときの、対象指定1件あたりの上限。 */
+const MAX_INDEPENDENT_OUTCOMES = 32768;
+
+function bindingReferencesOf(selector: unknown): ReadonlySet<TargetBindingId> {
   const references = new Set<TargetBindingId>();
   collectBindingReferenceIds(selector, references);
   return references;
 }
 
 /**
- * 先行する指定のあり得る結果。上限以内なら1通りずつ持つ（`merged: false`）。
- *
- * まとめた後（`merged: true`）は、選択ごとに、どの結果でも消費済みのステルスだけを持つ分岐と、
- * どれかの結果で消費済みのステルスを全て持つ分岐の2つで代表する。選択が左右されるのは先頭の候補に
- * 未消費のステルスが残るかどうかだけなので、間のどの消費状態でも結果はこの2つのどちらかになる。
+ * 先行する指定のあり得る結果を、指定どうしの組み合わせを保たずに表したもの。実際にあり得る
+ * 組み合わせを必ず含むため、ここから求めた対象数の下限と上限は本確定でも必ず守られる。
  */
-interface PreviewState {
-  readonly branches: readonly PreviewBranch[];
-  readonly merged: boolean;
-  /** まとめたことで、どの対象になるかを持たなくなった指定。 */
-  readonly unknown: ReadonlySet<TargetBindingId>;
+interface IndependentState {
+  /** 指定ごとのあり得る選択。無い指定は、何が選ばれるか分からない。 */
+  readonly variants: ReadonlyMap<TargetBindingId, readonly (readonly BattleUnit[])[]>;
+  /**
+   * どの結果でも消費済みのステルスと、どれかの結果で消費済みのステルス。選択が左右されるのは
+   * 先頭の候補に未消費のステルスが残るかどうかだけなので、間のどの消費状態でも、結果は
+   * この2つのどちらかと同じになる。
+   */
+  readonly consumed: readonly ReadonlySet<EffectInstanceId>[];
 }
 
-/** 選択を残したまま、消費状態を「確実に消費済み」と「消費済みの可能性がある」の両端で代表する。 */
-function boundConsumption(branches: readonly PreviewBranch[]): readonly PreviewBranch[] {
-  const certain = [...branches[0]!.consumed].filter((id) =>
-    branches.every(({ consumed }) => consumed.has(id)),
-  );
-  const possible = branches.flatMap(({ consumed }) => [...consumed]);
-  const bounded = new Map<string, PreviewBranch>();
-  for (const { selections } of branches) {
-    for (const consumed of [new Set(certain), new Set(possible)]) {
-      const branch = { selections, consumed };
-      bounded.set(branchKey(branch), branch);
-    }
+/** 後続の指定が参照するのは選択の先頭（範囲の基準）と集合（除外）だけである。 */
+function distinctSelections(
+  selections: Iterable<readonly BattleUnit[]>,
+): readonly (readonly BattleUnit[])[] {
+  const distinct = new Map<string, readonly BattleUnit[]>();
+  for (const units of selections) {
+    const ids = units.map((unit) => unit.battleUnitId);
+    distinct.set(JSON.stringify([ids[0], [...ids].sort()]), units);
   }
-  return [...bounded.values()];
+  return [...distinct.values()];
 }
 
-/** どの分岐でも同じ選択だけを残し、分岐を高々2つにする。 */
-function mergeBranches({ branches, unknown }: PreviewState): PreviewState {
-  const [first, ...rest] = branches;
-  const common = new Map<TargetBindingId, readonly BattleUnit[]>();
-  const lost = new Set(unknown);
-  for (const [id, units] of first!.selections) {
-    if (rest.every(({ selections }) => sameOrder(selections.get(id)!, units))) {
-      common.set(id, units);
-    } else {
-      lost.add(id);
-    }
-  }
+function consumptionBounds(
+  sets: readonly ReadonlySet<EffectInstanceId>[],
+): readonly ReadonlySet<EffectInstanceId>[] {
+  const possible = new Set(sets.flatMap((set) => [...set]));
+  const certain = new Set([...possible].filter((id) => sets.every((set) => set.has(id))));
+  return certain.size === possible.size ? [certain] : [certain, possible];
+}
+
+function separateBranches(branches: readonly PreviewBranch[]): IndependentState {
   return {
-    branches: boundConsumption(branches.map(({ consumed }) => ({ selections: common, consumed }))),
-    merged: true,
-    unknown: lost,
+    variants: new Map(
+      [...branches[0]!.selections.keys()].map((id) => [
+        id,
+        distinctSelections(branches.map(({ selections }) => selections.get(id)!)),
+      ]),
+    ),
+    consumed: consumptionBounds(branches.map(({ consumed }) => consumed)),
   };
 }
 
@@ -218,9 +213,9 @@ function mergeBranches({ branches, unknown }: PreviewState): PreviewState {
  * - ステルスの消費予定は後続の指定へ反映する。`stealthExempt`（条件だけが参照する束縛）は
  *   消費しないため予定に加えない。
  * - 抽選は結果を仮定せず、あり得る結果ごとに分けて後続を求める。どの結果でも同じ対象を同じ順で
- *   選ぶ指定だけを`PREVIEW`とする。
- * - 結果の数が上限を超えたら先行する結果をまとめる。まとめて分からなくなった選択を参照する指定は、
- *   対象数を広めの範囲で表した`UNDETERMINED`とし、確定していない対象を`PREVIEW`にはしない。
+ *   選ぶ指定だけを`PREVIEW`とする。後続の指定から見て同じになる結果は1つにまとめる。
+ * - 結果の数が上限を超えたら、抽選どうしの組み合わせを保たない広めの結果へ置き換える。対象数は
+ *   実際より広い範囲になり得るが、下限は必ず保証でき、確定していない対象を`PREVIEW`にはしない。
  */
 export function previewTargetBindings(
   bindings: readonly TargetBindingDefinition[],
@@ -230,10 +225,50 @@ export function previewTargetBindings(
   stealthExempt: ReadonlySet<TargetBindingId>,
 ): ReadonlyMap<TargetBindingId, TargetPreview> {
   const previews = new Map<TargetBindingId, TargetPreview>();
-  let state: PreviewState = {
-    branches: [{ selections: new Map(), consumed: new Set() }],
-    merged: false,
-    unknown: new Set(),
+  let joint: readonly PreviewBranch[] | undefined = [
+    { selections: new Map(), consumed: new Set() },
+  ];
+  let independent: IndependentState = { variants: new Map(), consumed: [new Set()] };
+
+  const dependencyKey = (
+    selectors: readonly TargetSelectorDefinition[],
+    selections: PreviewBranch["selections"],
+  ) =>
+    JSON.stringify(
+      selectors.map((selector) =>
+        targetDependencyKey(selector, source, allUnits, selections, unitDefinitions),
+      ),
+    );
+
+  /** `selector`が参照する指定のあり得る選択の組み合わせ。結果が同じになる組は1つにまとめる。 */
+  const combineVariants = (
+    selector: TargetSelectorDefinition,
+  ): readonly PreviewBranch["selections"][] | undefined => {
+    let combined: readonly PreviewBranch["selections"][] = [new Map()];
+    for (const id of bindingReferencesOf(selector)) {
+      const known = independent.variants.get(id);
+      if (known === undefined) {
+        return undefined;
+      }
+      // この指定から見て同じになる選択を先に除き、掛け合わせる数を減らす。
+      const variants = [
+        ...new Map(
+          known.map((units) => [dependencyKey([selector], new Map([[id, units]])), units] as const),
+        ).values(),
+      ];
+      if (combined.length * variants.length > MAX_INDEPENDENT_OUTCOMES) {
+        return undefined;
+      }
+      const next = new Map<string, PreviewBranch["selections"]>();
+      for (const selections of combined) {
+        for (const units of variants) {
+          const extended = new Map([...selections, [id, units] as const]);
+          next.set(dependencyKey([selector], extended), extended);
+        }
+      }
+      combined = [...next.values()];
+    }
+    return combined;
   };
 
   bindings.forEach(({ targetBindingId, selector, evaluation }, index) => {
@@ -241,90 +276,120 @@ export function previewTargetBindings(
       previews.set(targetBindingId, previewUnknown(selectableUnits(selector, source, allUnits)));
       return;
     }
-    const references = bindingReferencesOf(selector);
-    // 後続が参照しない選択まで持ち越すと、抽選の結果の数だけ分岐が残ってしまう。
-    const referencedLater = new Set<TargetBindingId>();
-    collectBindingReferenceIds(
-      bindings.slice(index + 1).map((binding) => binding.selector),
-      referencedLater,
-    );
+    // 遅れて評価する指定の結果は先行する選択によらず未確定のため、何を参照するかは問わない。
+    const laterSelectors = bindings
+      .slice(index + 1)
+      .filter((binding) => binding.evaluation !== "ON_FIRST_REFERENCE")
+      .map((binding) => binding.selector)
+      .filter((later) => bindingReferencesOf(later).size > 0);
+    const referencedLater = bindingReferencesOf(laterSelectors);
     const plansConsumption = !stealthExempt.has(targetBindingId);
 
-    /** 全分岐での結果を求める。`limit`を超えたら途中で打ち切り、`undefined`を返す。 */
-    const examine = (branches: readonly PreviewBranch[], limit: number) => {
+    /** 全分岐での結果を順に渡す。`limit`を超えたら途中で打ち切り、`undefined`を返す。 */
+    const examine = (
+      branches: readonly PreviewBranch[],
+      limit: number,
+      visit: (outcome: TargetOutcome, branch: PreviewBranch) => void,
+    ): TargetPreview | undefined => {
       const accumulator = new PreviewAccumulator();
-      const next = new Map<string, PreviewBranch>();
       let examined = 0;
       for (const branch of branches) {
-        for (const outcome of previewTargetOutcomes(
+        const outcomes = previewTargetOutcomes(
           selector,
           source,
           allUnits,
           branch.selections,
           unitDefinitions,
           branch.consumed,
-        )) {
+        );
+        for (const outcome of outcomes) {
           examined += 1;
           if (examined > limit) {
             return undefined;
           }
           accumulator.add(outcome);
-          const { selected, stealthConsumption } = outcome;
-          const following: PreviewBranch = {
-            selections: new Map(
-              [...branch.selections, [targetBindingId, selected] as const].filter(([id]) =>
-                referencedLater.has(id),
-              ),
-            ),
+          const { stealthConsumption } = outcome;
+          visit(outcome, {
+            selections: branch.selections,
             consumed:
               stealthConsumption === undefined || !plansConsumption
                 ? branch.consumed
                 : new Set([...branch.consumed, stealthConsumption.effectInstanceId]),
-          };
-          next.set(branchKey(following), following);
+          });
         }
       }
-      return { preview: accumulator.preview(), branches: [...next.values()], examined };
+      return accumulator.preview();
     };
 
-    const referencesUnknown = () => [...references].some((id) => state.unknown.has(id));
-    let result = referencesUnknown() ? undefined : examine(state.branches, MAX_EXAMINED_OUTCOMES);
-    if (result === undefined) {
-      state = mergeBranches(state);
-      // まとめた分岐は高々2つなので、1回の抽選で選び得る組み合わせの分しか調べない。
-      result = referencesUnknown() ? undefined : examine(state.branches, Number.POSITIVE_INFINITY);
+    if (joint !== undefined) {
+      const next = new Map<string, PreviewBranch>();
+      const preview = examine(
+        joint,
+        MAX_JOINT_OUTCOMES,
+        ({ selected }, { selections, consumed }) => {
+          const following = new Map(
+            [...selections, [targetBindingId, selected] as const].filter(([id]) =>
+              referencedLater.has(id),
+            ),
+          );
+          next.set(
+            JSON.stringify([dependencyKey(laterSelectors, following), [...consumed].sort()]),
+            { selections: following, consumed },
+          );
+        },
+      );
+      if (preview !== undefined) {
+        previews.set(targetBindingId, preview);
+        joint = [...next.values()];
+        return;
+      }
+      independent = separateBranches(joint);
+      joint = undefined;
     }
-    if (result === undefined) {
-      const selectable = selectableUnits(selector, source, allUnits);
-      previews.set(targetBindingId, previewUnknown(selectable));
-      const stealthIds = plansConsumption
-        ? selectable.flatMap((unit) =>
-            unit.appliedEffects
-              .filter((effect) => effect.statusKind === "STEALTH")
-              .map((effect) => effect.effectInstanceId),
-          )
-        : [];
-      state = {
-        branches: boundConsumption([
-          ...state.branches,
-          ...state.branches.map(({ selections, consumed }) => ({
-            selections,
-            consumed: new Set([...consumed, ...stealthIds]),
-          })),
-        ]),
-        merged: true,
-        unknown: new Set([...state.unknown, targetBindingId]),
+
+    const combined = combineVariants(selector);
+    const selected: (readonly BattleUnit[])[] = [];
+    const consumed: ReadonlySet<EffectInstanceId>[] = [];
+    const preview =
+      combined === undefined
+        ? undefined
+        : examine(
+            combined.flatMap((selections) =>
+              independent.consumed.map((set) => ({ selections, consumed: set })),
+            ),
+            MAX_INDEPENDENT_OUTCOMES,
+            (outcome, branch) => {
+              selected.push(outcome.selected);
+              consumed.push(branch.consumed);
+            },
+          );
+    if (preview !== undefined) {
+      previews.set(targetBindingId, preview);
+      independent = {
+        variants: referencedLater.has(targetBindingId)
+          ? new Map([...independent.variants, [targetBindingId, distinctSelections(selected)]])
+          : independent.variants,
+        consumed: consumptionBounds(consumed),
       };
       return;
     }
-    previews.set(targetBindingId, result.preview);
-    state = {
-      ...state,
-      branches: state.merged ? boundConsumption(result.branches) : result.branches,
+
+    const selectable = selectableUnits(selector, source, allUnits);
+    previews.set(targetBindingId, previewUnknown(selectable));
+    const stealthIds = selectable.flatMap((unit) =>
+      unit.appliedEffects
+        .filter((effect) => effect.statusKind === "STEALTH")
+        .map((effect) => effect.effectInstanceId),
+    );
+    independent = {
+      ...independent,
+      consumed: consumptionBounds([
+        ...independent.consumed,
+        ...(plansConsumption
+          ? independent.consumed.map((set) => new Set([...set, ...stealthIds]))
+          : []),
+      ]),
     };
-    if (result.examined > MAX_EXAMINED_OUTCOMES) {
-      state = mergeBranches(state);
-    }
   });
   return previews;
 }

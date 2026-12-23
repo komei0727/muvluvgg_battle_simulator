@@ -1193,6 +1193,72 @@ export function previewTargetOutcomes(
   ];
 }
 
+/** 解決済みの束縛を当てはめた後に残る条件。真偽が決まれば`boolean`、未解決の束縛次第なら式になる。 */
+type ResidualFilter = boolean | string;
+
+function residualFilter(
+  filter: TargetFilterDefinition,
+  candidate: BattleUnit,
+  ctx: FilterContext,
+): ResidualFilter {
+  switch (filter.kind) {
+    case "EXCLUDE_RESOLVED_UNIT":
+      return filter.reference.kind === "BINDING" &&
+        !ctx.resolvedBindings.has(filter.reference.targetBindingId as TargetBindingId)
+        ? `-${filter.reference.targetBindingId}`
+        : matchesFilter(filter, candidate, ctx);
+    case "AND":
+    case "OR": {
+      // ANDは偽、ORは真が1つでもあれば残りに関係なく決まる。
+      const deciding = filter.kind === "OR";
+      const residuals = filter.conditions.map((condition) =>
+        residualFilter(condition, candidate, ctx),
+      );
+      if (residuals.includes(deciding)) {
+        return deciding;
+      }
+      const open = [...new Set(residuals.filter((residual) => typeof residual === "string"))];
+      return open.length === 0 ? !deciding : `${filter.kind}(${open.sort().join()})`;
+    }
+    case "NOT": {
+      const residual = residualFilter(filter.condition, candidate, ctx);
+      return typeof residual === "boolean" ? !residual : `NOT(${residual})`;
+    }
+    default:
+      return matchesFilter(filter, candidate, ctx);
+  }
+}
+
+/**
+ * `resolvedBindings`のうち`selector`（代替の指定を含む）の結果を左右する情報だけを表すキー。
+ * キーが同じなら、未解決の束縛が何に決まってもこの指定の結果は同じになる。
+ */
+export function targetDependencyKey(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
+): string {
+  const ctx: FilterContext = { source, allUnits, resolvedBindings, unitDefinitions };
+  const { side, base, filters, fallback } = selector;
+  const candidates = allUnits
+    .filter((unit) => side === undefined || matchesRelativeSideOf(unit, source.side, side))
+    .map((unit) => residualFilter({ kind: "AND", conditions: filters }, unit, ctx));
+  let baseKey: string | null = null;
+  if (base?.kind === "BINDING") {
+    const units = resolvedBindings.get(base.targetBindingId as TargetBindingId);
+    baseKey = units === undefined ? "?" : `=${units[0]?.battleUnitId ?? ""}`;
+  }
+  return JSON.stringify([
+    baseKey,
+    candidates,
+    fallback === undefined
+      ? null
+      : targetDependencyKey(fallback, source, allUnits, resolvedBindings, unitDefinitions),
+  ]);
+}
+
 /** 確定した対象選択の過程。選択を決めたselectorと、それが絞り込んで並べた候補。 */
 export interface TargetSelectionDetail {
   readonly candidates: readonly BattleUnit[];

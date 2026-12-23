@@ -296,46 +296,8 @@ describe("previewTargetBindings", () => {
       reference: { kind: "BINDING" as const, targetBindingId },
     }));
 
-    it("UT-R-ATM-02-020 [R-ATM-02, R-TGT-11]: seven referenced draws of one from six complete, keep every draw's exact count, and leave only what depends on them undetermined", () => {
-      const previews = preview(
-        [
-          ...draws,
-          binding("TGT_OTHERS", { count: "ALL", filters: excludingDraws }),
-          binding("TGT_ALLY", { side: "ALLY" }),
-        ],
-        units,
-      );
-
-      expect(previews.slice(0, 7)).toEqual(
-        draws.map(() => ({
-          status: "UNDETERMINED",
-          allyCount: { minimum: 0, maximum: 0 },
-          enemyCount: { minimum: 1, maximum: 1 },
-        })),
-      );
-      expect(previews[7]).toMatchObject({
-        status: "UNDETERMINED",
-        allyCount: { minimum: 0, maximum: 0 },
-        enemyCount: { minimum: 0, maximum: 6 },
-      });
-      expect(previews[8]).toEqual({ status: "PREVIEW", targetUnitIds: ids("ACTOR") });
-    });
-
-    it("UT-R-ATM-02-021 [R-ATM-02, R-TGT-08]: past the limit, the confirmation on the same board still agrees with every previewed selection and count range", () => {
-      const others = binding("TGT_OTHERS", { filters: excludingDraws });
-      const bindings = [
-        ...draws,
-        others,
-        binding("TGT_NEAREST"),
-        binding("TGT_AROUND", {
-          kind: "BINDING_DERIVED",
-          base: { kind: "BINDING", targetBindingId: createTargetBindingId("TGT_NEAREST") },
-          area: { kind: "ADJACENT_ORTHOGONAL" },
-          count: "ALL",
-        }),
-        binding("TGT_LAST", { count: 2 }),
-        binding("TGT_ALLY", { side: "ALLY" }),
-      ];
+    /** 乱数を変えた本確定が、どれも予備選出の対象と人数の範囲に収まることを確かめる。 */
+    function expectConfirmationsToAgree(bindings: readonly TargetBindingDefinition[]): void {
       const previews = preview(bindings, units);
       // 線形合同法による再現可能な乱数列。
       let seed = 1;
@@ -358,6 +320,92 @@ describe("previewTargetBindings", () => {
           expect(enemies).toBeLessThanOrEqual(expected.enemyCount.maximum);
         });
       }
+    }
+
+    it("UT-R-ATM-02-020 [R-ATM-02, R-TGT-11]: seven referenced draws of one from six complete, keep every draw's exact count, and leave only what depends on them undetermined", () => {
+      const previews = preview(
+        [
+          ...draws,
+          binding("TGT_OTHERS", { count: "ALL", filters: excludingDraws }),
+          binding("TGT_ALLY", { side: "ALLY" }),
+        ],
+        units,
+      );
+
+      expect(previews.slice(0, 7)).toEqual(
+        draws.map(() => ({
+          status: "UNDETERMINED",
+          allyCount: { minimum: 0, maximum: 0 },
+          enemyCount: { minimum: 1, maximum: 1 },
+        })),
+      );
+      // 7回とも同じ1体なら5体、6体すべてが選ばれれば0体が残る。
+      expect(previews[7]).toEqual({
+        status: "UNDETERMINED",
+        allyCount: { minimum: 0, maximum: 0 },
+        enemyCount: { minimum: 0, maximum: 5 },
+      });
+      expect(previews[8]).toEqual({ status: "PREVIEW", targetUnitIds: ids("ACTOR") });
+    });
+
+    it("UT-R-ATM-02-021 [R-ATM-02, R-TGT-08]: past the limit, the confirmation on the same board still agrees with every previewed selection and count range", () => {
+      const others = binding("TGT_OTHERS", { filters: excludingDraws });
+      const bindings = [
+        ...draws,
+        others,
+        binding("TGT_NEAREST"),
+        binding("TGT_AROUND", {
+          kind: "BINDING_DERIVED",
+          base: { kind: "BINDING", targetBindingId: createTargetBindingId("TGT_NEAREST") },
+          area: { kind: "ADJACENT_ORTHOGONAL" },
+          count: "ALL",
+        }),
+        binding("TGT_LAST", { count: 2 }),
+        binding("TGT_ALLY", { side: "ALLY" }),
+      ];
+      expectConfirmationsToAgree(bindings);
+    });
+
+    const enemyRange = (minimum: number, maximum: number) => ({
+      status: "UNDETERMINED",
+      allyCount: { minimum: 0, maximum: 0 },
+      enemyCount: { minimum, maximum },
+    });
+
+    it("UT-R-ATM-02-022 [R-ATM-02, R-TGT-11]: two targets chosen after excluding four draws of one from six are certain to be two, because at most four units are excluded", () => {
+      expect(
+        preview(
+          [
+            ...draws.slice(0, 4),
+            binding("TGT_REST", { count: 2, filters: excludingDraws.slice(0, 4) }),
+          ],
+          units,
+        )[4],
+      ).toEqual(enemyRange(2, 2));
+    });
+
+    it("UT-R-ATM-02-023 [R-ATM-02, R-TGT-11]: selections that need different draws keep the guaranteed number of targets even when their joint outcomes exceed the limit", () => {
+      const pairs = [0, 2, 4].map((first) => excludingDraws.slice(first, first + 2));
+      const others = pairs.map((filters, i) => binding(`TGT_PAIR_${i}`, { count: "ALL", filters }));
+      const drawnPair = binding("TGT_DRAWN_PAIR", {
+        count: "ALL",
+        filters: [
+          {
+            kind: "OR",
+            conditions: pairs[0]!.map((condition) => ({ kind: "NOT" as const, condition })),
+          },
+        ],
+      });
+      const bindings = [...draws, ...others, drawnPair];
+      const previews = preview(bindings, units);
+
+      expect(previews.slice(7)).toEqual([
+        enemyRange(4, 5),
+        enemyRange(4, 5),
+        enemyRange(4, 5),
+        enemyRange(1, 2),
+      ]);
+      expectConfirmationsToAgree(bindings);
     });
   });
 });
