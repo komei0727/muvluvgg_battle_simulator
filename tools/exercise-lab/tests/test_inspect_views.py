@@ -115,6 +115,42 @@ def test_the_trace_is_summarized_by_unit_and_the_opening_order():
     ]
 
 
+def test_a_memory_target_selection_is_attributed_to_the_memory_and_not_to_the_acting_unit():
+    body = response()
+    body["events"].append(
+        event(
+            10,
+            "TARGETS_SELECTED",
+            {
+                "memoryDefinitionId": "MEM_X",
+                "triggeredEffectIndex": 1,
+                "bindings": [{"targetBindingId": "TGT_ALLY", "selectedTargetUnitIds": ["ally:1"]}],
+                "attacks": [],
+            },
+            actionId="a1",
+            skillUseId="s3",
+        )
+    )
+
+    rows = _summarize(body, set(), set(), 12)["targetSelections"]["events"]
+
+    assert [
+        {
+            key: row.get(key)
+            for key in ("skillId", "memoryId", "triggeredEffectIndex", "actorUnitId")
+        }
+        for row in rows
+    ] == [
+        {
+            "skillId": None,
+            "memoryId": "MEM_X",
+            "triggeredEffectIndex": 1,
+            "actorUnitId": None,
+        }
+    ]
+    assert rows[0]["bindings"] == [{"bindingId": "TGT_ALLY", "targetUnitIds": ["UNIT_A"]}]
+
+
 def trial(run_index, by_unit, by_skill=None, order=None):
     total = sum(by_unit.values())
     return {

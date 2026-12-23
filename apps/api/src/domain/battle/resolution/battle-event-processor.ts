@@ -146,6 +146,10 @@ export class BattleEventProcessor {
   /** 記録済みイベントを、照合と因果関係の引き継ぎに使う形へ変換する。 */
   toTriggerEvent(event: BattleDomainEvent): RecordedTriggerEvent {
     const targetMaximumHp = this.context.recorder.targetMaximumHpOf(event);
+    const undeterminedTargets =
+      "targetSelections" in event.payload
+        ? event.payload.targetSelections.filter((entry) => entry.status === "UNDETERMINED")
+        : [];
     return {
       eventId: event.eventId,
       sequence: event.sequence,
@@ -155,6 +159,7 @@ export class BattleEventProcessor {
       ...(event.sourceUnitId !== undefined ? { sourceUnitId: event.sourceUnitId } : {}),
       ...(event.sourceSide !== undefined ? { sourceSide: event.sourceSide } : {}),
       ...(event.targetUnitIds !== undefined ? { targetUnitIds: event.targetUnitIds } : {}),
+      ...(undeterminedTargets.length > 0 ? { undeterminedTargets } : {}),
       payload: event.payload,
       ...(targetMaximumHp !== undefined ? { targetMaximumHp } : {}),
     };

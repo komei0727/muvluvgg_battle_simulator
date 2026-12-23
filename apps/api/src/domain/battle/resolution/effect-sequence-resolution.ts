@@ -1,10 +1,11 @@
-import { expireEffects, expireEffectsSteps } from "../effects/duration-expiry-service.js";
+import { expireEffectsSteps } from "../effects/duration-expiry-service.js";
 import {
   resolveDeferredBinding,
   type EffectSequencePlan,
   type EffectStepPlan,
 } from "../skill/skill-resolution-service.js";
-import type { StealthConsumption } from "../targeting/target-selection-policy.js";
+import { confirmTargetSelectionSteps } from "./target-selection-recorder.js";
+import type { LinkedGroupCascadeStep } from "../effects/linked-group-cascade.js";
 import type { TargetBindingId } from "../../catalog/definitions/catalog-ids.js";
 import { emptySubUnitAdditionLedger } from "../combat/damage-event-context.js";
 import { releasePendingSubUnitAdditionsSteps } from "./effect-action/damage-effect-action.js";
@@ -89,9 +90,7 @@ export interface EffectActionGroupsResult {
  *   付与と同じEffectAction内で同期失効まで進めると、`EffectApplied`を契機とする
  *   PS/Memoryが「付与直後（シールドが存在する）」状態を一度も観測できない
  *
- * `stealthConsumptions`の失効（この関数の少し上）と同じ2経路の規約を持つ:
- * callbackがあればそれが除去1件ごとに通知し、無ければイベント列を
- * `EFFECT_RESOLVED`としてyieldしてdriverへ委ねる。
+ * 反応の解決は、遅れて確定した対象のステルス消費と同じく`yieldCascadeSteps`でdriverへ委ねる。
  */
 function* sweepDepletedShields(
   box: UnitsBox,
@@ -120,11 +119,6 @@ function* sweepDepletedShields(
   if (seeds.length === 0) {
     return parentEventId;
   }
-  // 除去1件ごとに`EFFECT_RESOLVED`として`yield`し、driver
-  // （AS/EX・チャージ解放は`applyEffectActionGroups`、PS/Memory自身の解決は
-  // `PassiveChainResolver`）に即時連鎖の解決を委ねる。
-  // `expireEffects`（同期wrapper）はステップを読み捨てるだけで通知しないため、
-  // ここでcallbackを渡しても連鎖は起きず、driverの`units`も更新されない。
   const steps = expireEffectsSteps(
     eventContextOf(context),
     box.units,
@@ -132,15 +126,7 @@ function* sweepDepletedShields(
     context.definitions.effectActions,
     parentEventId,
   );
-  let step = steps.next();
-  while (!step.done) {
-    // driverが`box.units`を書き換える前に、このステップ時点の状態を反映しておく。
-    box.units = step.value.units;
-    yield { kind: "EFFECT_RESOLVED", events: step.value.events };
-    step = steps.next(box.units);
-  }
-  box.units = step.value.units;
-  return step.value.lastEventId;
+  return (yield* yieldCascadeSteps(steps, box)).lastEventId;
 }
 
 /**
@@ -177,50 +163,23 @@ function triggerContextOf(context: EffectActionGroupContext) {
 }
 
 /**
- * R-TGT-08「ステルス」（TGT-004、Issue #167）: 対象選択で第一優先対象として選ばれ、候補順の
- * 末尾へ移動されたStealth所持者（`AppliedEffect.statusKind === "STEALTH"`）を消費する
- * （`EffectExpired`/reason:"CONSUMPTION"）。`expireEffects`は`linkedEffectGroupId`カスケード・
- * CombatStat再計算も扱うため、Stealthがlinked groupの一員でもR-EFF-09のカスケードが働く。
- * `context.onFactEventForPassiveChain`が未指定の場合（PS自身のEffectSequenceが
- * `passive-activation-service.ts`から`yield*`で委譲されている経路）は、同期callbackで子PS連鎖を
- * 駆動できないため、消費で発生したイベント列を`EFFECT_RESOLVED`としてyieldし、driverに子PS
- * 連鎖の処理を委ねる。`box`は共有可変オブジェクトのため、yieldで一時停止している間にdriverが
- * `box.units`を書き換えれば、resume後の後続処理は自然に最新の`units`を参照する。
+ * 失効の処理列を、1件ごとに`EFFECT_RESOLVED`として`yield`しながら進める。反応の解決はdriver
+ * （AS/EX・チャージ解放は`applyEffectActionGroups`、PS/Memory自身の解決は`PassiveChainResolver`）が
+ * 担い、`box`を通じて反応後の盤面が次の処理へ渡る。
  */
-function* expireStealthConsumptions(
-  consumptions: readonly StealthConsumption[],
+function* yieldCascadeSteps<Result extends { readonly units: readonly BattleUnit[] }>(
+  steps: Generator<LinkedGroupCascadeStep, Result, readonly BattleUnit[] | undefined>,
   box: UnitsBox,
-  context: EffectActionGroupContext,
-  parentEventId: DomainEventId,
-): Generator<EffectResolutionStep, DomainEventId, void> {
-  if (consumptions.length === 0) {
-    return parentEventId;
+): Generator<EffectResolutionStep, Result, void> {
+  let step = steps.next();
+  while (!step.done) {
+    // driverが`box.units`を書き換える前に、このステップ時点の状態を反映しておく。
+    box.units = step.value.units;
+    yield { kind: "EFFECT_RESOLVED", events: step.value.events };
+    step = steps.next(box.units);
   }
-  const innerEventsStart = context.recorder.getEvents().length;
-  const expiry = expireEffects(
-    {
-      ...eventContextOf(context),
-      ...(context.onFactEventForPassiveChain !== undefined
-        ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-        : {}),
-    },
-    box.units,
-    consumptions.map((consumption) => ({
-      battleUnitId: consumption.battleUnitId,
-      effectInstanceId: consumption.effectInstanceId,
-      reason: "CONSUMPTION",
-    })),
-    context.definitions.effectActions,
-    parentEventId,
-  );
-  box.units = expiry.units;
-  if (context.onFactEventForPassiveChain === undefined) {
-    const innerEvents = context.recorder.getEvents().slice(innerEventsStart);
-    if (innerEvents.length > 0) {
-      yield { kind: "EFFECT_RESOLVED", events: innerEvents };
-    }
-  }
-  return expiry.lastEventId;
+  box.units = step.value.units;
+  return step.value;
 }
 
 export function* resolveEffectSequencePlan(
@@ -310,10 +269,8 @@ export function* resolveEffectSequencePlan(
       });
       lastEventId = skillMissed.eventId;
     }
-    // ステルス消費と同じ理由（`onFactEventForPassiveChain`未指定 =
-    // PS自身のEffectSequenceが`yield*`委譲されている経路）:
-    // `BlindnessCheckResolved`/`SkillMissed`もFACTイベントとしてPS/Memory即時
-    // 連鎖の契機になり得るため、同じ二分岐でdriverへ委ねる。
+    // PS自身のEffectSequence（`yield*`委譲）は`onFactEventForPassiveChain`を持たないため、
+    // PS/Memory即時連鎖の契機になり得るこれらのイベントもdriverへ委ねる。
     if (context.onFactEventForPassiveChain !== undefined) {
       for (const event of context.recorder.getEvents().slice(innerEventsStart)) {
         box.units = context.onFactEventForPassiveChain(event, box.units);
@@ -326,15 +283,6 @@ export function* resolveEffectSequencePlan(
       return { units: box.units, outcome: { status: "COMPLETED", resolvedEffectCount: 0 } };
     }
   }
-
-  // R-TGT-08「ステルス」（TGT-004、Issue #167）: targetBindings解決時に第一優先対象として
-  // 選ばれたStealth所持者を、実際のstep解決を始める前に一括で消費する。
-  lastEventId = yield* expireStealthConsumptions(
-    plan.stealthConsumptions,
-    box,
-    context,
-    lastEventId,
-  );
 
   // 中断で抜けた場合の未解決数。`undefined`なら最後まで解決し切ったことを表す。
   // 中断の`return`を分岐ごとに書くと、step間で中断した
@@ -364,7 +312,7 @@ export function* resolveEffectSequencePlan(
       step.definition.kind === "ACTION" &&
       step.definition.target.kind === "BINDING"
     ) {
-      const stealthConsumption = resolveDeferredBinding(
+      const confirmation = resolveDeferredBinding(
         plan,
         step.definition.target.targetBindingId as TargetBindingId,
         resolutionSourceOf(context, box),
@@ -373,13 +321,21 @@ export function* resolveEffectSequencePlan(
         context.definitions.unitDefinitions,
         context.random,
       );
-      if (stealthConsumption !== undefined) {
-        lastEventId = yield* expireStealthConsumptions(
-          [stealthConsumption],
-          box,
-          context,
+      if (confirmation !== undefined) {
+        const steps = confirmTargetSelectionSteps(
+          eventContextOf(context),
+          {
+            owner: context.memoryEffect ?? {
+              skillDefinitionId: requireSkillDefinitionId(context),
+            },
+            envelope: sourceEnvelopeOf(context),
+          },
+          box.units,
+          confirmation,
+          context.definitions.effectActions,
           lastEventId,
         );
+        lastEventId = (yield* yieldCascadeSteps(steps, box)).lastEventId;
       }
     }
 

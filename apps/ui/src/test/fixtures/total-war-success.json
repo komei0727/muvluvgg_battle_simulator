@@ -538,6 +538,13 @@
         "isAttack": true,
         "actorUnitId": "ally:1",
         "targetUnitIds": ["enemy:1"],
+        "targetSelections": [
+          {
+            "status": "PREVIEW",
+            "targetUnitIds": ["enemy:1"],
+            "targetBindingId": "TGT_1"
+          }
+        ],
         "costResource": "AP",
         "costAmount": 1
       },
@@ -563,7 +570,8 @@
             "targetBindingId": "TGT_1",
             "selectedTargetUnitIds": ["enemy:1"]
           }
-        ]
+        ],
+        "attacks": []
       },
       "stateVersionBefore": 8,
       "stateVersionAfter": 8,
@@ -1264,6 +1272,13 @@
         "isAttack": true,
         "actorUnitId": "ally:1",
         "targetUnitIds": ["enemy:2"],
+        "targetSelections": [
+          {
+            "status": "PREVIEW",
+            "targetUnitIds": ["enemy:2"],
+            "targetBindingId": "TGT_1"
+          }
+        ],
         "costResource": "AP",
         "costAmount": 1
       },
@@ -1289,7 +1304,8 @@
             "targetBindingId": "TGT_1",
             "selectedTargetUnitIds": ["enemy:2"]
           }
-        ]
+        ],
+        "attacks": []
       },
       "stateVersionBefore": 17,
       "stateVersionAfter": 17,

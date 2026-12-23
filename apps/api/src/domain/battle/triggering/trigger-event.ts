@@ -2,6 +2,7 @@ import type { EventCategory } from "../../catalog/definitions/catalog-enums.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import type { DomainEventId, SkillUseId } from "../../shared/event-ids.js";
+import type { UndeterminedTargets } from "../targeting/target-preview.js";
 
 /**
  * `PassiveTriggerMatcher`が照合する任意のDomain Eventの最小形。M6時点で本番の
@@ -15,7 +16,13 @@ export interface TriggerCandidateEvent {
   readonly category: EventCategory;
   readonly sourceUnitId?: BattleUnitId;
   readonly sourceSide?: Side;
+  /** 分かっている対象だけを持つ。予備選出で未確定の指定は`undeterminedTargets`が表す。 */
   readonly targetUnitIds?: readonly BattleUnitId[];
+  /**
+   * 予備選出で全員または順序を決められなかった対象指定ごとの対象数。空・省略なら
+   * `targetUnitIds`が対象の全員を表す。
+   */
+  readonly undeterminedTargets?: readonly UndeterminedTargets[] | undefined;
   readonly payload: Readonly<Record<string, unknown>>;
   /**
    * 対象ごとの、イベント発生時点の最大HP。最大HP比の条件（R-PS-01）はこの値だけで判定する —
@@ -23,6 +30,15 @@ export interface TriggerCandidateEvent {
    * 被弾時に成立した事実が取り消されるため。
    */
   readonly targetMaximumHp?: Readonly<Record<BattleUnitId, number>>;
+}
+
+/** `targetUnitIds`のほかにも対象があり得るか。 */
+export function mayHaveUnknownTargets(
+  event: Pick<TriggerCandidateEvent, "undeterminedTargets">,
+): boolean {
+  return (event.undeterminedTargets ?? []).some(
+    ({ allyCount, enemyCount }) => allyCount.maximum + enemyCount.maximum > 0,
+  );
 }
 
 /**

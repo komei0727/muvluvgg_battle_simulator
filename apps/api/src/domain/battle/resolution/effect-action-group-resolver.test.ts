@@ -3762,77 +3762,7 @@ describe("applyEffectActionGroups", () => {
   });
 });
 
-describe("resolveEffectSequencePlan: R-TGT-08 Stealth consumption (TGT-004, Issue #167, Phase 2: AppliedEffect-based)", () => {
-  it("UT-SKILL-RESOLUTION-SERVICE-013 [R-TGT-08]: a plan.stealthConsumptions entry is applied before the first step, expiring the AppliedEffect and emitting EffectExpired(reason:CONSUMPTION)", () => {
-    const actor = unit("ACTOR", "ALLY");
-    const stealthDefinitionId = createEffectActionDefinitionId("ACT_STEALTH_TEST");
-    const stealthInstance: AppliedEffect = {
-      effectInstanceId: createEffectInstanceId("ei-stealth-1"),
-      effectActionDefinitionId: stealthDefinitionId,
-      kindKey: effectKindKeyFromDefinitionId(stealthDefinitionId),
-      duplicate: true,
-      sourceUnitId: createBattleUnitId("HOLDER"),
-      targetUnitId: createBattleUnitId("HOLDER"),
-      magnitude: 0,
-      categories: ["BUFF"],
-      statusKind: "STEALTH",
-      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
-      appliedTurnNumber: 1,
-    };
-    const holder = unit("HOLDER", "ENEMY", { appliedEffects: [stealthInstance] });
-    const attack = damageAction("ACT_ATTACK");
-    const effectActions = new Map([[attack.effectActionDefinitionId, attack]]);
-    const { recorder, rootEventId } = seedRecorder();
-    const context = contextFor(actor, effectActions, recorder, rootEventId);
-    const plan: EffectSequencePlan = {
-      stealthConsumptions: [
-        { battleUnitId: holder.battleUnitId, effectInstanceId: stealthInstance.effectInstanceId },
-      ],
-      steps: [singleActionStep(0, true, holder.battleUnitId, attack.effectActionDefinitionId)],
-      targetUnitIds: [holder.battleUnitId],
-      resolvedBindings: new Map(),
-    };
-
-    const before = recorder.getEvents().length;
-    const result = applyEffectActionGroups(plan, [actor, holder], context);
-    const emitted = recorder
-      .getEvents()
-      .slice(before)
-      .map((e) => e.eventType);
-
-    expect(emitted[0]).toBe("EffectExpired");
-    expect(recorder.getEvents()[before]!.payload).toMatchObject({
-      effectInstanceId: stealthInstance.effectInstanceId,
-      reason: "CONSUMPTION",
-    });
-    const nextHolder = result.units.find((u) => u.battleUnitId === holder.battleUnitId)!;
-    expect(nextHolder.appliedEffects).toHaveLength(0);
-  });
-
-  it("UT-SKILL-RESOLUTION-SERVICE-014 [R-TGT-08]: an empty plan.stealthConsumptions emits no EffectExpired", () => {
-    const actor = unit("ACTOR", "ALLY");
-    const enemy = unit("ENEMY", "ENEMY");
-    const attack = damageAction("ACT_ATTACK");
-    const effectActions = new Map([[attack.effectActionDefinitionId, attack]]);
-    const { recorder, rootEventId } = seedRecorder();
-    const context = contextFor(actor, effectActions, recorder, rootEventId);
-    const plan: EffectSequencePlan = {
-      stealthConsumptions: [],
-      steps: [singleActionStep(0, true, enemy.battleUnitId, attack.effectActionDefinitionId)],
-      targetUnitIds: [enemy.battleUnitId],
-      resolvedBindings: new Map(),
-    };
-
-    const before = recorder.getEvents().length;
-    applyEffectActionGroups(plan, [actor, enemy], context);
-    const emitted = recorder
-      .getEvents()
-      .slice(before)
-      .map((e) => e.eventType);
-
-    expect(emitted).not.toContain("EffectExpired");
-  });
-
+describe("resolveEffectSequencePlan: REMOVE_EFFECTS lifecycle", () => {
   // --- M7-001 (Issue #181): REMOVE_EFFECTS (R-EFF-02) real lifecycle wiring ---
 
   function removeEffectsAction(

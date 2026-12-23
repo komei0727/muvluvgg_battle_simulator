@@ -38,6 +38,11 @@ import type {
 import type { RuntimeCounterScope } from "../../catalog/definitions/runtime-counter-update-definition.js";
 import type { BattleId, BattleUnitId } from "../../shared/ids.js";
 import type {
+  ConfirmedAttackTargets,
+  ConfirmedTargetBinding,
+} from "../targeting/confirmed-targets.js";
+import type { PreviewedTargetSelection } from "../targeting/target-preview.js";
+import type {
   ConditionDefinition,
   ConditionKind,
 } from "../../catalog/definitions/condition-definition.js";
@@ -109,10 +114,10 @@ export type EffectiveActionType = "AS" | "EX" | "WAIT" | "CHARGE_RELEASE";
  */
 export type ActionReservationRemovalReason = "DEFEATED" | "INELIGIBLE";
 
-export interface TargetBindingSelection {
-  readonly targetBindingId: string;
-  readonly selectedTargetUnitIds: readonly BattleUnitId[];
-}
+/** 対象を確定した効果列の持ち主。メモリーは所有スキルを持たない（R-MEM-04）。 */
+export type TargetSelectionOwner =
+  | { readonly skillDefinitionId: SkillDefinitionId }
+  | { readonly memoryDefinitionId: MemoryDefinitionId; readonly triggeredEffectIndex: number };
 
 export interface ActionOrderEntry {
   readonly battleUnitId: BattleUnitId;
@@ -157,10 +162,19 @@ export interface BattleDomainEventPayloadMap {
     readonly consumedResource: ResourceKind;
     readonly consumedAmount: number;
   };
-  readonly TargetsSelected: {
-    readonly skillDefinitionId: SkillDefinitionId;
-    readonly bindings: readonly TargetBindingSelection[];
-  };
+  /** 本確定のたびに、新しく確定した分だけを記録する。遅れて評価する束縛は初回参照の直前に加える。 */
+  readonly TargetsSelected:
+    | {
+        readonly skillDefinitionId: SkillDefinitionId;
+        readonly bindings: readonly ConfirmedTargetBinding[];
+        readonly attacks: readonly ConfirmedAttackTargets[];
+      }
+    | {
+        readonly memoryDefinitionId: MemoryDefinitionId;
+        readonly triggeredEffectIndex: number;
+        readonly bindings: readonly ConfirmedTargetBinding[];
+        readonly attacks: readonly ConfirmedAttackTargets[];
+      };
   readonly SkillUseStarting: {
     readonly skillDefinitionId: SkillDefinitionId;
     /**
@@ -177,7 +191,9 @@ export interface BattleDomainEventPayloadMap {
      */
     readonly isAttack: boolean;
     readonly actorUnitId: BattleUnitId;
+    /** 予備選出で全員と順序が分かった対象だけを持つ。残りは`targetSelections`が表す。 */
     readonly targetUnitIds: readonly BattleUnitId[];
+    readonly targetSelections: readonly PreviewedTargetSelection[];
     readonly costResource: ResourceKind;
     readonly costAmount: number;
   };
@@ -982,6 +998,8 @@ export interface BattleDomainEventPayloadMap {
     readonly skillDefinitionId: SkillDefinitionId;
     readonly chargeStartActionId: ActionId;
     readonly releaseActionId: ActionId;
+    /** 直前の`SkillUseStarting`と同じ予備選出の結果。 */
+    readonly targetSelections: readonly PreviewedTargetSelection[];
   };
   /**
    * R-SKL-05: チャージ効果のEffectSequenceとそのPS/Memory連鎖が解決し終わった後。

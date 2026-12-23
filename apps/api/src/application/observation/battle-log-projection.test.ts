@@ -86,7 +86,7 @@ function recordAllEvents(): readonly BattleDomainEvent[] {
     actionId,
     skillUseId,
     resolutionScopeId: scope(),
-    payload: { skillDefinitionId: "SKL_1" as never, bindings: [] },
+    payload: { skillDefinitionId: "SKL_1" as never, bindings: [], attacks: [] },
   });
   recorder.record({
     eventType: "SkillUseStarting",
@@ -102,6 +102,7 @@ function recordAllEvents(): readonly BattleDomainEvent[] {
       isAttack: true,
       actorUnitId: "ally:1" as never,
       targetUnitIds: [],
+      targetSelections: [],
       costResource: "AP",
       costAmount: 1,
     },

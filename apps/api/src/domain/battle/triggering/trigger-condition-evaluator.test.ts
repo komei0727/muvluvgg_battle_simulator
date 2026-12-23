@@ -1922,3 +1922,57 @@ describe("evaluateTriggerCondition: TRIGGER_SKILL_USE_TARGET (R-PS-04)", () => {
     ).toThrow(DomainValidationError);
   });
 });
+
+describe("evaluateTriggerCondition: 予備選出で未確定の対象 (決定B59)", () => {
+  const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
+  const enemy = unitAt("ENEMY", "ENEMY", "FRONT", "LEFT");
+  const isDefeatedTarget: ConditionDefinition = {
+    kind: "TARGET_STATE",
+    target: { kind: "TRIGGER_TARGET" },
+    field: "IS_ALIVE",
+    op: "EQ",
+    value: false,
+  };
+  const evaluate = (
+    condition: ConditionDefinition,
+    maximumEnemies: number,
+    targetUnitIds: readonly BattleUnitId[] = [],
+  ) =>
+    evaluateTriggerCondition(
+      condition,
+      {
+        eventType: "SkillUseStarting",
+        payload: {},
+        targetUnitIds,
+        undeterminedTargets: [
+          {
+            allyCount: { minimum: 0, maximum: 0 },
+            enemyCount: { minimum: 0, maximum: maximumEnemies },
+          },
+        ],
+      },
+      {
+        owner,
+        skillDefinitionId: SKILL_ID,
+        getUnit: (id) => [owner, enemy].find((unit) => unit.battleUnitId === id),
+      },
+    );
+
+  it("UT-R-PS-01-183: a condition no known target satisfies stays unknown while an undetermined target may satisfy it, so neither it nor its negation holds", () => {
+    expect(evaluate(isDefeatedTarget, 1, [enemy.battleUnitId])).toBe(false);
+    expect(evaluate({ kind: "NOT", condition: isDefeatedTarget }, 1, [enemy.battleUnitId])).toBe(
+      false,
+    );
+    // 未確定の指定が0体にしかならなければ、判明した対象だけで否定できる。
+    expect(evaluate({ kind: "NOT", condition: isDefeatedTarget }, 0, [enemy.battleUnitId])).toBe(
+      true,
+    );
+  });
+
+  it("UT-R-PS-01-184: a known target that satisfies the condition is enough, and conditions on other references are unaffected", () => {
+    const alive: ConditionDefinition = { ...isDefeatedTarget, value: true };
+    expect(evaluate(alive, 1, [enemy.battleUnitId])).toBe(true);
+    const ownerDefeated: ConditionDefinition = { ...isDefeatedTarget, target: { kind: "SELF" } };
+    expect(evaluate({ kind: "NOT", condition: ownerDefeated }, 1)).toBe(true);
+  });
+});

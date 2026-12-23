@@ -10,7 +10,7 @@ import type {
   SkillUseId,
 } from "../../../shared/event-ids.js";
 import type { EventRecorder } from "../../events/event-recorder.js";
-import type { BattleDomainEvent } from "../../events/domain-event.js";
+import type { BattleDomainEvent, TargetSelectionOwner } from "../../events/domain-event.js";
 import type {
   SkillDefinitionId,
   TargetBindingId,
@@ -73,6 +73,8 @@ export interface EffectActionGroupContext {
    * （`requireActorUnit`）Memoryからは到達しない。
    */
   readonly skillDefinitionId?: SkillDefinitionId;
+  /** R-MEM-04: Memory由来の解決だけが持つ、`TargetsSelected`へ載せる効果の持ち主。 */
+  readonly memoryEffect?: TargetSelectionOwner;
   /**
    * FACT/TIMINGイベント確定直後にPS即時連鎖を解決するフック
    * （未指定ならPS解決を行わない）。`applyDamageAction`/`applyCooldownManipulationAction`

@@ -18,11 +18,12 @@ import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import {
   collectPreAttackObservations,
-  previewSkillTargetUnitIds,
+  initialTargetConfirmation,
+  previewSkillTargets,
   resolveSkillOrder,
-  type EffectSequencePlan,
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
+import { confirmTargetSelection } from "./target-selection-recorder.js";
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
 import { isActivationConditionMet } from "../action/action-selection-policy.js";
 import {
@@ -37,34 +38,11 @@ import {
 } from "../effects/duration-expiry-service.js";
 import type { ActionId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { TargetBindingDefinition } from "../../catalog/definitions/effect-sequence.js";
 import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
-import type { BattleUnitId } from "../../shared/ids.js";
-
-/**
- * `08_ドメインイベント.md`「TargetsSelected」payload: targetBindingごとの解決対象。
- * 実際に効果を解決する`plan`の束縛をそのまま写す — 対象を計算し直すと、抽選
- * （R-TGT-11）・混乱の陣営反転（R-CFS-01）・ステルス消費（R-TGT-08）の結果が
- * 実際の対象と食い違いうる。
- */
-export function bindingSelectionsOf(
-  targetBindings: readonly TargetBindingDefinition[],
-  resolvedBindings: EffectSequencePlan["resolvedBindings"],
-): readonly { targetBindingId: string; selectedTargetUnitIds: readonly BattleUnitId[] }[] {
-  // R-SKL-01: 遅れて評価するbindingは開始時点では選択が確定していないため載せない。
-  return targetBindings
-    .filter((binding) => binding.evaluation !== "ON_FIRST_REFERENCE")
-    .map((binding) => ({
-      targetBindingId: binding.targetBindingId,
-      selectedTargetUnitIds: (resolvedBindings.get(binding.targetBindingId)?.units ?? []).map(
-        (unit) => unit.battleUnitId,
-      ),
-    }));
-}
 
 /**
  * `06_戦闘状態遷移.md` のRESOURCE_CONSUMING〜COMPLETINGのうちAS/EXが共有する
@@ -142,7 +120,7 @@ export function resolveSkillUse(
   // （`TargetsSelected`）はスキル使用前のPSと発動条件の再確認を経た後に行う — 先に確定すると、
   // 開始前PSが変えた盤面（全回復した味方など）を効果の対象が反映せず、中断したスキルでも
   // 抽選の乱数やStealthを消費してしまう。
-  const preliminaryTargetUnitIds = previewSkillTargetUnitIds(
+  const preview = previewSkillTargets(
     skill,
     requireUnit(working, actorUnitId),
     working,
@@ -162,7 +140,26 @@ export function resolveSkillUse(
     skill.resolution.counterUpdates ?? [],
   );
 
-  // `previewSkillTargetUnitIds`がkind==="IMMEDIATE"を検証済み。CHARGEのスキルは
+  // 失効・期間減算の記録に使う、このスキル使用の文脈。
+  const eventContext = withExerciseResolution(
+    {
+      recorder,
+      turnNumber,
+      cycleNumber,
+      actionId,
+      skillUseId,
+      resolutionScopeId: actionScope,
+      rootEventId,
+      onFactEventForPassiveChain: (
+        event: BattleDomainEvent,
+        unitsForChain: readonly BattleUnit[],
+      ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
+    },
+    exercise,
+    definitions.effectActions,
+  );
+
+  // `previewSkillTargets`がkind==="IMMEDIATE"を検証済み。CHARGEのスキルは
   // `resolveChargeStart`へ振り分けられる（チャージ開始は`SkillUseStarting`を発行せず、
   // 解放側の`resolveChargeRelease`が発行する）。
   const isAttack = sequenceContainsAttack(
@@ -180,13 +177,14 @@ export function resolveSkillUse(
     parentEventId: lastEventId,
     rootEventId,
     sourceUnitId: actorUnitId,
-    targetUnitIds: preliminaryTargetUnitIds,
+    targetUnitIds: preview.targetUnitIds,
     payload: {
       skillDefinitionId: skill.skillDefinitionId,
       skillType: skill.skillType,
       isAttack,
       actorUnitId,
-      targetUnitIds: preliminaryTargetUnitIds,
+      targetUnitIds: preview.targetUnitIds,
+      targetSelections: preview.selections,
       costResource: skill.cost.resource,
       costAmount: skill.cost.amount,
     },
@@ -219,15 +217,16 @@ export function resolveSkillUse(
         skill,
         reason: preflightFailure,
         skillUseId,
-        targetUnitIds: preliminaryTargetUnitIds,
+        targetUnitIds: preview.targetUnitIds,
         parentEventId,
       },
       working,
     );
   }
 
-  // 対象の確定（R-SKL-01 #1）は再確認を通過した最新の盤面で行う。`TargetsSelected` の
-  // payloadは実際に効果を解決する`plan`の束縛をそのまま写す。
+  // 対象の確定（R-SKL-01 #1）は再確認を通過した最新の盤面で行う。記録は実際に効果を解決する
+  // `plan`の選択をそのまま写す — 選び直すと、抽選・混乱の陣営反転・ステルス消費の結果が
+  // 実際の対象と食い違いうる。
   const actorBeforeTargeting = requireUnit(working, actorUnitId);
   const plan = resolveSkillOrder(
     skill,
@@ -239,26 +238,18 @@ export function resolveSkillUse(
     random,
   );
   const targetUnitIds = plan.targetUnitIds;
-  const targetsSelected = recorder.record({
-    eventType: "TargetsSelected",
-    category: "FACT",
-    turnNumber,
-    cycleNumber,
-    actionId,
-    skillUseId,
-    resolutionScopeId: actionScope,
-    parentEventId: skillUseStarting.eventId,
-    rootEventId,
-    sourceUnitId: actorUnitId,
-    targetUnitIds,
-    payload: {
-      skillDefinitionId: skill.skillDefinitionId,
-      bindings:
-        skill.resolution.kind === "IMMEDIATE"
-          ? bindingSelectionsOf(skill.resolution.targetBindings, plan.resolvedBindings)
-          : [],
+  const targetSelection = confirmTargetSelection(
+    eventContext,
+    {
+      owner: { skillDefinitionId: skill.skillDefinitionId },
+      envelope: { sourceUnitId: actorUnitId },
     },
-  });
+    working,
+    initialTargetConfirmation(plan),
+    definitions.effectActions,
+    skillUseStarting.eventId,
+  );
+  working = targetSelection.units;
 
   // R-SKL-04 #4: 使用したスキルへクールタイムを設定し、現在の行動IDを設定
   // スコープとして記録する（SkillUseStarting発行後、SkillUseStarted発行前）。
@@ -271,7 +262,7 @@ export function resolveSkillUse(
     { actionId, turnNumber, cycleNumber, resolutionScopeId: actionScope, actorUnitId },
     actorBeforeCooldown.cooldowns,
     skill,
-    targetsSelected.eventId,
+    targetSelection.targetsSelectedEventId,
     rootEventId,
   );
   const actorWithCooldown = { ...actorBeforeCooldown, cooldowns: cooldownResult.cooldowns };
@@ -411,21 +402,7 @@ export function resolveSkillUse(
   // 完了イベントより前に置くのは、完了を契機にする後段フェーズのPS（保留分を含む）へ
   // 補正を持ち越さないため。中断で打ち切った使用もスキルの終了として扱う。
   const grantScopeEnd = endGrantingSkillUseDurations(
-    withExerciseResolution(
-      {
-        recorder,
-        turnNumber,
-        cycleNumber,
-        actionId,
-        skillUseId,
-        resolutionScopeId: actionScope,
-        rootEventId,
-        onFactEventForPassiveChain: (event, unitsForChain) =>
-          passiveRuntime.onFactEvent(event, unitsForChain).units,
-      },
-      exercise,
-      definitions.effectActions,
-    ),
+    eventContext,
     working,
     skillUseId,
     definitions.effectActions,
@@ -542,15 +519,7 @@ export function resolveSkillUse(
       // `terminalEvent.eventId`を親に使う）との一貫性のため。
       const reducedEventsStart = recorder.getEvents().length;
       const skillUseDurationLastEventId = emitEffectDurationReducedEvents(
-        {
-          recorder,
-          turnNumber,
-          cycleNumber,
-          actionId,
-          skillUseId,
-          resolutionScopeId: actionScope,
-          rootEventId,
-        },
+        eventContext,
         working,
         skillUseDurationDecrement.changes,
         skillUseCompleted.eventId,
@@ -570,21 +539,7 @@ export function resolveSkillUse(
         // 通知は`expireEffects`が1インスタンスの失効ごとに行う
         // （R-EFF-09カスケードで巻き込まれた子効果・子Markerを含む）。
         const skillUseExpiry = expireEffects(
-          withExerciseResolution(
-            {
-              recorder,
-              turnNumber,
-              cycleNumber,
-              actionId,
-              skillUseId,
-              resolutionScopeId: actionScope,
-              rootEventId,
-              onFactEventForPassiveChain: (event, unitsForChain) =>
-                passiveRuntime.onFactEvent(event, unitsForChain).units,
-            },
-            exercise,
-            definitions.effectActions,
-          ),
+          eventContext,
           working,
           skillUseExpirySeeds,
           definitions.effectActions,

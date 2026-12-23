@@ -12,7 +12,7 @@ import {
   type TriggerSkillUseRecord,
 } from "../targeting/trigger-primary-target.js";
 import { resolveEventSource } from "./event-source.js";
-import type { TriggerCandidateEvent } from "./trigger-event.js";
+import { mayHaveUnknownTargets, type TriggerCandidateEvent } from "./trigger-event.js";
 
 /**
  * 候補検出後にどう発動するか。`IMMEDIATE`は検出の直後に発動処理へ進む経路（攻撃前の観測や、
@@ -83,7 +83,10 @@ function hasSourceUnit(event: TriggerCandidateEvent, context: TriggerRequirement
   return context.getUnit(event.sourceUnitId) !== undefined;
 }
 
-/** 選出結果が0体（空配列）の契機は対象が確定しているため、対象の概念が無い契機とは区別する。 */
+/**
+ * 選出結果が0体（空配列）の契機は対象が確定しているため、対象の概念が無い契機とは区別する。
+ * 予備選出で未確定の対象が残る契機は、対象の全員を参照できない（決定B57・B58）。
+ */
 function hasTargets(event: TriggerCandidateEvent, context: TriggerRequirementContext): boolean {
   if (event.targetUnitIds === undefined) {
     const targets: readonly EventTargetCount[] =
@@ -93,7 +96,10 @@ function hasTargets(event: TriggerCandidateEvent, context: TriggerRequirementCon
     }
     return false;
   }
-  return event.targetUnitIds.every((id) => context.getUnit(id) !== undefined);
+  return (
+    !mayHaveUnknownTargets(event) &&
+    event.targetUnitIds.every((id) => context.getUnit(id) !== undefined)
+  );
 }
 
 /** 1体に決まることは読込時に全経路で保証済みのため、複数体の記録は整合性違反とする。 */

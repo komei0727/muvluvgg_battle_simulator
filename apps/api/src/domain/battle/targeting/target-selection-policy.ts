@@ -13,7 +13,7 @@ import {
   type BattleUnit,
 } from "../model/battle-unit.js";
 import { frontDirectionStep, manhattanDistance } from "./position-policy.js";
-import type { Side } from "../../shared/side.js";
+import { opponentOf, type Side } from "../../shared/side.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
 import type { Side as SelectorSide, UnitType } from "../../catalog/definitions/catalog-enums.js";
@@ -107,7 +107,7 @@ export function matchesRelativeSideOf(
   if (side === "ALL") {
     return true;
   }
-  const opposite: Side = actorSide === "ALLY" ? "ENEMY" : "ALLY";
+  const opposite = opponentOf(actorSide);
   const absoluteSide = side === "ALLY" ? actorSide : opposite;
   return unit.side === absoluteSide;
 }
@@ -1095,6 +1095,168 @@ export function resolveTargetsWithStealthConsumption(
       fallbackDepth: result.fallbackDepth,
     },
   };
+}
+
+/** 予備選出であり得る選択結果1通り。 */
+export interface TargetOutcome {
+  /** 2体以上の候補からの抽選で決まった結果か。 */
+  readonly drawn: boolean;
+  readonly selected: readonly BattleUnit[];
+  readonly stealthConsumption?: StealthConsumption;
+}
+
+/** `units`から`size`体を選ぶ組み合わせ。並びは元の順を保つ。 */
+function* combinations(
+  units: readonly BattleUnit[],
+  size: number,
+): Generator<readonly BattleUnit[], void> {
+  if (size === 0) {
+    yield [];
+    return;
+  }
+  for (let i = 0; i + size <= units.length; i += 1) {
+    for (const rest of combinations(units.slice(i + 1), size - 1)) {
+      yield [units[i]!, ...rest];
+    }
+  }
+}
+
+/**
+ * 抽選（R-TGT-11）で並べた候補からあり得る選択結果。後続の指定が参照するのは選択の先頭（範囲の
+ * 基準）と集合（除外）だけのため、先頭でない対象の順序違いは区別しない。
+ */
+function* drawnOutcomes(
+  ordered: readonly BattleUnit[],
+  selector: TargetSelectorDefinition,
+  consumed: ReadonlySet<EffectInstanceId>,
+): Generator<TargetOutcome, void> {
+  const size =
+    selector.count === undefined || selector.count === "ALL"
+      ? ordered.length
+      : Math.min(selector.count, ordered.length);
+  const without = (units: readonly BattleUnit[], unit: BattleUnit) =>
+    units.filter((candidate) => candidate !== unit);
+  for (const first of ordered) {
+    const rest = without(ordered, first);
+    const { consumption } = applyStealthRedirect([first, ...rest], selector, consumed);
+    if (consumption === undefined) {
+      for (const others of combinations(rest, size - 1)) {
+        yield { drawn: true, selected: [first, ...others] };
+      }
+      continue;
+    }
+    // 抽選で先頭に来たステルス所持者は末尾へ回り、残りの候補の誰かが先頭になる。
+    const tail = size === ordered.length ? [first] : [];
+    for (const chosen of combinations(rest, size - tail.length)) {
+      for (const head of chosen) {
+        yield {
+          drawn: true,
+          selected: [head, ...without(chosen, head), ...tail],
+          stealthConsumption: consumption,
+        };
+      }
+    }
+  }
+}
+
+/**
+ * 乱数もステルスも消費せずに、`resolveTargetsWithStealthConsumption`が選び得る結果を列挙する。
+ * 抽選が無い、または候補が1体以下なら結果は1通りに定まる。
+ */
+export function previewTargetOutcomes(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
+  consumed: ReadonlySet<EffectInstanceId> = EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS,
+): readonly TargetOutcome[] {
+  const { selected, stealthConsumption, candidates, decidingSelector } = resolveTargetsCore(
+    selector,
+    source,
+    allUnits,
+    resolvedBindings,
+    undefined,
+    unitDefinitions,
+    consumed,
+    PROBE_DRAW,
+  );
+  if (decidingSelector.order.includes("RANDOM") && candidates.length > 1) {
+    return [...drawnOutcomes(candidates, decidingSelector, consumed)];
+  }
+  return [
+    {
+      drawn: false,
+      selected,
+      ...(stealthConsumption !== undefined ? { stealthConsumption } : {}),
+    },
+  ];
+}
+
+/** 解決済みの束縛を当てはめた後に残る条件。真偽が決まれば`boolean`、未解決の束縛次第なら式になる。 */
+type ResidualFilter = boolean | string;
+
+function residualFilter(
+  filter: TargetFilterDefinition,
+  candidate: BattleUnit,
+  ctx: FilterContext,
+): ResidualFilter {
+  switch (filter.kind) {
+    case "EXCLUDE_RESOLVED_UNIT":
+      return filter.reference.kind === "BINDING" &&
+        !ctx.resolvedBindings.has(filter.reference.targetBindingId as TargetBindingId)
+        ? `-${filter.reference.targetBindingId}`
+        : matchesFilter(filter, candidate, ctx);
+    case "AND":
+    case "OR": {
+      // ANDは偽、ORは真が1つでもあれば残りに関係なく決まる。
+      const deciding = filter.kind === "OR";
+      const residuals = filter.conditions.map((condition) =>
+        residualFilter(condition, candidate, ctx),
+      );
+      if (residuals.includes(deciding)) {
+        return deciding;
+      }
+      const open = [...new Set(residuals.filter((residual) => typeof residual === "string"))];
+      return open.length === 0 ? !deciding : `${filter.kind}(${open.sort().join()})`;
+    }
+    case "NOT": {
+      const residual = residualFilter(filter.condition, candidate, ctx);
+      return typeof residual === "boolean" ? !residual : `NOT(${residual})`;
+    }
+    default:
+      return matchesFilter(filter, candidate, ctx);
+  }
+}
+
+/**
+ * `resolvedBindings`のうち`selector`（代替の指定を含む）の結果を左右する情報だけを表すキー。
+ * キーが同じなら、未解決の束縛が何に決まってもこの指定の結果は同じになる。
+ */
+export function targetDependencyKey(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
+): string {
+  const ctx: FilterContext = { source, allUnits, resolvedBindings, unitDefinitions };
+  const { side, base, filters, fallback } = selector;
+  const candidates = allUnits
+    .filter((unit) => side === undefined || matchesRelativeSideOf(unit, source.side, side))
+    .map((unit) => residualFilter({ kind: "AND", conditions: filters }, unit, ctx));
+  let baseKey: string | null = null;
+  if (base?.kind === "BINDING") {
+    const units = resolvedBindings.get(base.targetBindingId as TargetBindingId);
+    baseKey = units === undefined ? "?" : `=${units[0]?.battleUnitId ?? ""}`;
+  }
+  return JSON.stringify([
+    baseKey,
+    candidates,
+    fallback === undefined
+      ? null
+      : targetDependencyKey(fallback, source, allUnits, resolvedBindings, unitDefinitions),
+  ]);
 }
 
 /** 確定した対象選択の過程。選択を決めたselectorと、それが絞り込んで並べた候補。 */

@@ -41,7 +41,7 @@ import type { TriggerContext } from "../targeting/target-selection-policy.js";
 import { isBreakPending, isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
+import type { BattleDomainEvent, TargetSelectionOwner } from "../events/domain-event.js";
 import type { PassiveActivationDeferral, ResolutionResult } from "./resolution-result.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
@@ -88,7 +88,15 @@ import type {
   ObservedTargetSelection,
   TargetSelectionObserver,
 } from "../targeting/stat-target-preview.js";
-import type { TargetBindingSelectionObserver } from "../skill/skill-resolution-service.js";
+import {
+  initialTargetConfirmation,
+  type EffectSequencePlan,
+  type TargetBindingSelectionObserver,
+} from "../skill/skill-resolution-service.js";
+import {
+  confirmTargetSelectionSteps,
+  type TargetSelectionSource,
+} from "./target-selection-recorder.js";
 
 /**
  * `11_インフラストラクチャ設計.md`「SimulationExecutionGuard」の既定値。
@@ -768,6 +776,16 @@ export class PassiveActivationRuntime {
     // 同じ`effectSequenceId`と`sourceSide`を引き継ぐ」: 1件のMemory解決を識別する
     // 実行時IDとして、PSと同じく`SkillUseId`を採番して全イベントへ伝播させる。
     const skillUseId = this.context.recorder.nextSkillUseId();
+    const memoryEffect: TargetSelectionOwner = {
+      memoryDefinitionId: candidate.memoryDefinitionId,
+      triggeredEffectIndex: candidate.triggeredEffectIndex,
+    };
+    yield* this.confirmTargets(
+      { owner: memoryEffect, envelope: { sourceSide: candidate.side } },
+      plan,
+      skillUseId,
+      triggerEventId,
+    );
     const memoryTriggered = this.context.recorder.record({
       eventType: "MemoryTriggered",
       category: "FACT",
@@ -801,6 +819,7 @@ export class PassiveActivationRuntime {
       definitions: this.context.definitions,
       // R-MEM-04: 使用者BattleUnitを持たず、Memoryを指定した陣営をsource sideとする。
       sourceSide: candidate.side,
+      memoryEffect,
       random: this.context.random,
       recorder: this.context.recorder,
       turnNumber: this.context.turnNumber,
@@ -872,6 +891,33 @@ export class PassiveActivationRuntime {
     yield { kind: "COMPLETION_EVENT", event: this.toTriggerEvent(memoryResolved) };
 
     return { interrupted: false };
+  }
+
+  /** PS・メモリーの本確定（R-ATM-02 #1）。前段のため、ステルスの失効への反応はその場で解決する。 */
+  private *confirmTargets(
+    source: TargetSelectionSource,
+    plan: EffectSequencePlan,
+    skillUseId: SkillUseId,
+    parentEventId: DomainEventId,
+  ): Generator<PassiveActivationStep, DomainEventId, unknown> {
+    const steps = confirmTargetSelectionSteps(
+      this.removalContext(skillUseId),
+      source,
+      this.units,
+      initialTargetConfirmation(plan),
+      this.context.definitions.effectActions,
+      parentEventId,
+    );
+    let step = steps.next();
+    while (!step.done) {
+      this.units = step.value.units;
+      for (const event of step.value.events) {
+        yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(event) };
+      }
+      step = steps.next(this.units);
+    }
+    this.units = step.value.units;
+    return step.value.lastEventId;
   }
 
   /**
@@ -990,23 +1036,91 @@ export class PassiveActivationRuntime {
       triggerEventPayload: { eventType: event.eventType, payload: event.payload },
     };
 
-    // R-PS-05 #5: EffectSequenceをR-SKL-01〜08に従って解決する。
-    const plan = resolveSkillOrder(
-      skill,
-      ownerAfterChainedActivations,
-      this.units,
-      this.context.definitions.effectActions,
-      triggerContext,
-      this.context.definitions.unitDefinitions,
-      this.context.random,
-      this.selectionObserverFor({
-        ownerKind: "UNIT",
-        side: ownerAfterChainedActivations.side,
-        battleUnitId: ownerAfterChainedActivations.battleUnitId,
-        skillDefinitionId: skill.skillDefinitionId,
-        sequence: "RESOLUTION",
-      }),
+    // EFF-006: このPS自身のEffectSequence解決を開始する前に登録する
+    // （`SkillUseStarting`相当のTIMINGはPSには無いため、前段フェーズの対象の確定
+    // 以降に発行される全イベントを対象にできるようにする）。
+    this.beginEffectSequenceResolution(
+      skillUseId,
+      ownerId,
+      skill.skillDefinitionId,
+      skill.resolution.counterUpdates ?? [],
     );
+
+    // 前段の連鎖で所有者が戦闘不能になっていれば、対象を確定せず（抽選もステルス消費もせず）に
+    // `PassiveInterrupted`で終える。
+    let interrupted = isDefeated(ownerAfterChainedActivations);
+    let plan: EffectSequencePlan | undefined;
+    if (!interrupted) {
+      // R-PS-05 #5: EffectSequenceをR-SKL-01〜08に従って解決する。
+      plan = resolveSkillOrder(
+        skill,
+        ownerAfterChainedActivations,
+        this.units,
+        this.context.definitions.effectActions,
+        triggerContext,
+        this.context.definitions.unitDefinitions,
+        this.context.random,
+        this.selectionObserverFor({
+          ownerKind: "UNIT",
+          side: ownerAfterChainedActivations.side,
+          battleUnitId: ownerAfterChainedActivations.battleUnitId,
+          skillDefinitionId: skill.skillDefinitionId,
+          sequence: "RESOLUTION",
+        }),
+      );
+      lastEventId = yield* this.confirmTargets(
+        {
+          owner: { skillDefinitionId: skill.skillDefinitionId },
+          envelope: { sourceUnitId: ownerId },
+        },
+        plan,
+        skillUseId,
+        lastEventId,
+      );
+
+      // R-ATM-03: 前段フェーズの最後に攻撃前観測を行う（R-ATM-02 #1の表、PS行）。
+      // 全対象の観測を記録してから1つの発動機会として差し出す。前段フェーズのため
+      // 候補は進行中の連鎖で直ちに解決される（効果処理フェーズはこの後に始まる）。
+      const observationEvents: RecordedTriggerEvent[] = [];
+      for (const observation of collectPreAttackObservations(
+        skill.resolution.kind === "IMMEDIATE" ? skill.resolution.steps : [],
+        plan.resolvedBindings,
+        ownerAfterChainedActivations,
+        this.units,
+        this.context.definitions.effectActions,
+        triggerContext,
+      )) {
+        if (!shouldObserve(this.units, observation.targetUnitId)) {
+          continue;
+        }
+        const recorded = recordPreAttackObservation(
+          {
+            recorder: this.context.recorder,
+            turnNumber: this.context.turnNumber,
+            cycleNumber: this.context.cycleNumber,
+            ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
+            skillUseId,
+            resolutionScopeId: this.context.resolutionScopeId,
+            rootEventId: this.context.rootEventId,
+            skillDefinitionId: skill.skillDefinitionId,
+            skillType: skill.skillType,
+            attackerUnitId: ownerId,
+          },
+          observation,
+          lastEventId,
+        );
+        lastEventId = recorded.eventId;
+        observationEvents.push(this.toTriggerEvent(recorded));
+      }
+      if (observationEvents.length > 0) {
+        yield { kind: "PRE_ATTACK_OBSERVATIONS", events: observationEvents };
+        // R-ATM-03 #5: PS所有者が戦闘不能になった場合は効果処理フェーズへ進まずに
+        // `PassiveInterrupted`で終える。
+        const owner = this.units.find((unit) => unit.battleUnitId === ownerId);
+        interrupted = owner === undefined || isDefeated(owner);
+      }
+    }
+
     // ターン開始・終了など行動外の
     // トップレベルイベントから発動したPS（`actionId`を持たない）も実効果を
     // 解決できる。`EffectActionGroupContext`以下は`actionId`を任意にして
@@ -1023,59 +1137,6 @@ export class PassiveActivationRuntime {
     // ことで、`PassiveChainResolver`が管理する発動済み集合と実行ガードへ参加し、
     // 各EffectAction/step境界で子PS連鎖を完全に解決してから次へ進むように
     // なる。
-    // EFF-006: このPS自身のEffectSequence解決を開始する前に登録する
-    // （`SkillUseStarting`相当のTIMINGはPSには無いため、前段フェーズの攻撃前観測
-    // 以降に発行される全イベントを対象にできるようにする）。
-    this.beginEffectSequenceResolution(
-      skillUseId,
-      ownerId,
-      skill.skillDefinitionId,
-      skill.resolution.counterUpdates ?? [],
-    );
-
-    // R-ATM-03: 前段フェーズの最後に攻撃前観測を行う（R-ATM-02 #1の表、PS行）。
-    // 全対象の観測を記録してから1つの発動機会として差し出す。前段フェーズのため
-    // 候補は進行中の連鎖で直ちに解決される（効果処理フェーズはこの後に始まる）。
-    const observationEvents: RecordedTriggerEvent[] = [];
-    for (const observation of collectPreAttackObservations(
-      skill.resolution.kind === "IMMEDIATE" ? skill.resolution.steps : [],
-      plan.resolvedBindings,
-      ownerAfterChainedActivations,
-      this.units,
-      this.context.definitions.effectActions,
-      triggerContext,
-    )) {
-      if (!shouldObserve(this.units, observation.targetUnitId)) {
-        continue;
-      }
-      const recorded = recordPreAttackObservation(
-        {
-          recorder: this.context.recorder,
-          turnNumber: this.context.turnNumber,
-          cycleNumber: this.context.cycleNumber,
-          ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-          skillUseId,
-          resolutionScopeId: this.context.resolutionScopeId,
-          rootEventId: this.context.rootEventId,
-          skillDefinitionId: skill.skillDefinitionId,
-          skillType: skill.skillType,
-          attackerUnitId: ownerId,
-        },
-        observation,
-        lastEventId,
-      );
-      lastEventId = recorded.eventId;
-      observationEvents.push(this.toTriggerEvent(recorded));
-    }
-    let observationInterrupted = false;
-    if (observationEvents.length > 0) {
-      yield { kind: "PRE_ATTACK_OBSERVATIONS", events: observationEvents };
-      // R-ATM-03 #5: PS所有者が戦闘不能になった場合は効果処理フェーズへ進まずに
-      // `PassiveInterrupted`で終える。
-      const owner = this.units.find((unit) => unit.battleUnitId === ownerId);
-      observationInterrupted = owner === undefined || isDefeated(owner);
-    }
-
     const groupContext: EffectActionGroupContext = {
       definitions: this.context.definitions,
       actorUnitId: ownerId,
@@ -1100,13 +1161,14 @@ export class PassiveActivationRuntime {
     // R-TEX-06 #8: PSのEffectSequenceも`R-ATM-02`の3フェーズを持つため、攻撃前観測
     // （前段フェーズ、R-ATM-03）の後・効果処理フェーズの開始と同じ位置でブレイク保留
     // フレームを開く。観測の候補解決で所有者が戦闘不能になった場合
-    // （`observationInterrupted`）も開く — 対で必ず閉じるほうが単純であり、その場合は
+    // （`interrupted`）も開く — 対で必ず閉じるほうが単純であり、その場合は
     // 保留が1件も入らないまま空のフレームを閉じるだけになる。
     this.breakDeferral?.beginEffectProcessing();
     const box: UnitsBox = { units: this.units };
-    const generator = observationInterrupted
-      ? undefined
-      : resolveEffectSequencePlan(plan, box, groupContext);
+    const generator =
+      plan === undefined || interrupted
+        ? undefined
+        : resolveEffectSequencePlan(plan, box, groupContext);
     let step = generator?.next() ?? {
       done: true as const,
       value: {

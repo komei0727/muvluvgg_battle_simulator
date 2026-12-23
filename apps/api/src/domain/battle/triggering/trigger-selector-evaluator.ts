@@ -5,7 +5,7 @@ import {
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import type { Side } from "../../shared/side.js";
+import { opponentOf, type Side } from "../../shared/side.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { resolveEventSource, type EventSource } from "./event-source.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
@@ -138,6 +138,29 @@ export function evaluateMemorySourceSelector(
   }
 }
 
+/**
+ * 予備選出で未確定の指定のうち、`side`のユニットを`count`体以上対象にすると確実に言えるものが
+ * あるか。別々の指定は同じユニットを選び得るため、指定をまたいで体数を足さない（決定B60）。
+ */
+function certainlyTargets(event: TriggerCandidateEvent, side: Side, count: number): boolean {
+  return (event.undeterminedTargets ?? []).some(
+    ({ allyCount, enemyCount }) => (side === "ALLY" ? allyCount : enemyCount).minimum >= count,
+  );
+}
+
+function matchesSideSelector(
+  selector: "ALLY" | "ENEMY",
+  viewpoint: Side,
+  event: TriggerCandidateEvent,
+  unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
+): boolean {
+  const side = selector === "ALLY" ? viewpoint : opponentOf(viewpoint);
+  return (
+    (event.targetUnitIds ?? []).some((id) => unitsById.get(id)?.side === side) ||
+    certainlyTargets(event, side, 1)
+  );
+}
+
 /** 上記`evaluateMemorySourceSelector`と対になる`targetSelector`版。 */
 export function evaluateMemoryTargetSelector(
   selector: EventSelector,
@@ -153,22 +176,12 @@ export function evaluateMemoryTargetSelector(
   if (selector === "SELF") {
     return isSelfWithoutTarget(event, "MEMORY");
   }
-  const targetUnitIds = event.targetUnitIds;
-  if (targetUnitIds === undefined || targetUnitIds.length === 0) {
-    return false;
-  }
-  return targetUnitIds.some((id) => {
-    const target = unitsById.get(id);
-    if (target === undefined) {
-      return false;
-    }
-    return selector === "ALLY" ? target.side === memorySide : target.side !== memorySide;
-  });
+  return matchesSideSelector(selector, memorySide, event, unitsById);
 }
 
 /**
  * R-PS-01「...対象...をConditionDefinitionで評価する」のうち`targetSelector`部分。
- * `targetUnitIds`は複数持ちうるため、いずれか1件が条件を満たせば候補にする。
+ * 対象は複数持ちうるため、いずれか1件が条件を満たせば候補にする。
  * `OTHER_ALLY`は`sourceSelector`側と同じく、味方のうち所有者自身を除く。
  */
 export function evaluateTargetSelector(
@@ -181,24 +194,19 @@ export function evaluateTargetSelector(
   if (selector === "ANY") {
     return true;
   }
-  if (selector === "SELF" && isSelfWithoutTarget(event, "UNIT")) {
-    return true;
+  const targetUnitIds = event.targetUnitIds ?? [];
+  switch (selector) {
+    case "SELF":
+      // 未確定の対象が所有者自身かは、体数だけでは言えない。
+      return isSelfWithoutTarget(event, "UNIT") || targetUnitIds.includes(owner.battleUnitId);
+    case "OTHER_ALLY":
+      return (
+        targetUnitIds.some(
+          (id) => id !== owner.battleUnitId && unitsById.get(id)?.side === owner.side,
+        ) || certainlyTargets(event, owner.side, 2)
+      );
+    case "ALLY":
+    case "ENEMY":
+      return matchesSideSelector(selector, owner.side, event, unitsById);
   }
-  const targetUnitIds = event.targetUnitIds;
-  if (targetUnitIds === undefined || targetUnitIds.length === 0) {
-    return false;
-  }
-  return targetUnitIds.some((id) => {
-    if (selector === "SELF") {
-      return id === owner.battleUnitId;
-    }
-    const target = unitsById.get(id);
-    if (target === undefined) {
-      return false;
-    }
-    if (selector === "OTHER_ALLY") {
-      return target.side === owner.side && id !== owner.battleUnitId;
-    }
-    return selector === "ALLY" ? target.side === owner.side : target.side !== owner.side;
-  });
 }

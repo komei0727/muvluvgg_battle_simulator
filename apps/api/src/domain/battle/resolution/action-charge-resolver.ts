@@ -15,24 +15,28 @@ import {
   startAction,
   statusBlockingBody,
 } from "./action-start-resolver.js";
-import { bindingSelectionsOf } from "./action-skill-use-resolver.js";
 import { applyEffectActionGroups } from "./effect-action-group-resolver.js";
 import type { ReservedActionKind } from "../action/action-queue.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import {
   collectPreAttackObservations,
+  initialTargetConfirmation,
+  previewSkillTargets,
   resolveChargeReleaseOrder,
+  type EffectSequencePlan,
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
+import { confirmTargetSelection } from "./target-selection-recorder.js";
 import { endGrantingSkillUseDurations } from "../effects/duration-expiry-service.js";
-import type { ActionId, ResolutionScopeId } from "../../shared/event-ids.js";
+import type { ActionId, DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import type { BattleDomainEvent } from "../events/domain-event.js";
 import { emptyFollowUpAttackCapture } from "../combat/damage-application-service.js";
 
 /**
@@ -234,17 +238,15 @@ export function resolveChargeRelease(
     return completeAction(started, held.event.eventId, held.units);
   }
 
-  const plan = resolveChargeReleaseOrder(
+  // R-ATM-02 #1（チャージ解放行）: 解放の前段で発行する2件には、副作用なしで1回だけ求めた予備対象を
+  // 載せる。選び直すと、`SkillUseStarting`の連鎖が変えた盤面の対象を本確定のように見せてしまう。
+  const preview = previewSkillTargets(
     skill,
-    // 継続回復で使用者自身のHP・combatStatsが変わりうるため、対象選択はこの
-    // 時点の最新状態から行う。
     requireUnit(working, actorUnitId),
     working,
     definitions.effectActions,
     definitions.unitDefinitions,
-    random,
   );
-  const targetUnitIds = plan.targetUnitIds;
 
   const skillUseId = recorder.nextSkillUseId();
   // EFF-006/Issue #212: `resolveSkillUse`と同様、この解決が宣言する
@@ -257,32 +259,26 @@ export function resolveChargeRelease(
       skill.resolution.chargeRelease.counterUpdates ?? [],
     );
   }
-  const targetsSelected = recorder.record({
-    eventType: "TargetsSelected",
-    category: "FACT",
-    turnNumber,
-    cycleNumber,
-    actionId,
-    skillUseId,
-    resolutionScopeId: actionScope,
-    parentEventId: started.lastEventId,
-    rootEventId,
-    sourceUnitId: actorUnitId,
-    targetUnitIds,
-    payload: {
-      skillDefinitionId: skill.skillDefinitionId,
-      // `plan`(直前の`resolveChargeReleaseOrder`呼び出し)が既にkind==="CHARGE"を検証済み。
-      bindings:
-        skill.resolution.kind === "CHARGE"
-          ? bindingSelectionsOf(
-              skill.resolution.chargeRelease.targetBindings,
-              plan.resolvedBindings,
-            )
-          : [],
+  // 失効・期間終了の記録に使う、この解放の文脈。
+  const eventContext = withExerciseResolution(
+    {
+      recorder,
+      turnNumber,
+      cycleNumber,
+      actionId,
+      skillUseId,
+      resolutionScopeId: actionScope,
+      rootEventId,
+      onFactEventForPassiveChain: (
+        event: BattleDomainEvent,
+        unitsForChain: readonly BattleUnit[],
+      ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
-  });
+    exercise,
+    definitions.effectActions,
+  );
 
-  // R-ATM-02 #1（チャージ解放行）: 解放は元ASの攻撃そのものであるため、AS/EX経路と
+  // 解放は元ASの攻撃そのものであるため、AS/EX経路と
   // 同じ`SkillUseStarting`を解放の前段で発行し、「アクティブスキルで攻撃する前」の
   // PSを解放の直前に発動させる（チャージ開始は攻撃しないため発行しない）。保持者
   // 自身はまだチャージ中であり、自身のPSはR-SKL-05により候補にならない。解放は
@@ -297,16 +293,17 @@ export function resolveChargeRelease(
     actionId,
     skillUseId,
     resolutionScopeId: actionScope,
-    parentEventId: targetsSelected.eventId,
+    parentEventId: started.lastEventId,
     rootEventId,
     sourceUnitId: actorUnitId,
-    targetUnitIds,
+    targetUnitIds: preview.targetUnitIds,
     payload: {
       skillDefinitionId: skill.skillDefinitionId,
       skillType: skill.skillType,
       isAttack: sequenceContainsAttack(releaseSteps, definitions.effectActions),
       actorUnitId,
-      targetUnitIds,
+      targetUnitIds: preview.targetUnitIds,
+      targetSelections: preview.selections,
       costResource: skill.cost.resource,
       costAmount: 0,
     },
@@ -324,12 +321,13 @@ export function resolveChargeRelease(
     parentEventId: skillUseStarting.eventId,
     rootEventId,
     sourceUnitId: actorUnitId,
-    targetUnitIds,
+    targetUnitIds: preview.targetUnitIds,
     payload: {
       actorUnitId,
       skillDefinitionId: skill.skillDefinitionId,
       chargeStartActionId: charge.startedActionId,
       releaseActionId: actionId,
+      targetSelections: preview.selections,
     },
     // `06_戦闘状態遷移.md`「チャージ効果発動」: `ChargeReleased`はトリガー
     // (#1)を示すだけで、チャージ状態を終了する状態差分(#4)は効果解決後に発行する
@@ -344,76 +342,111 @@ export function resolveChargeRelease(
   // 届けるとともに、`working`を最新化する。
   working = passiveRuntime.onFactEvent(chargeReleased, working).units;
 
-  // R-ATM-03: 前段フェーズの最後に攻撃前観測を行う（R-ATM-02 #1の表、チャージ解放行）。
-  const observation = emitPreAttackObservations(
-    {
-      recorder,
-      turnNumber,
-      cycleNumber,
-      actionId,
-      skillUseId,
-      resolutionScopeId: actionScope,
-      rootEventId,
-      skillDefinitionId: skill.skillDefinitionId,
-      skillType: skill.skillType,
-      attackerUnitId: actorUnitId,
-    },
-    collectPreAttackObservations(
-      releaseSteps,
-      plan.resolvedBindings,
-      requireUnit(working, actorUnitId),
+  // R-ATM-02 #1（チャージ解放行）: 使用前と解放の両方の連鎖を終えた盤面で対象を本確定する。
+  // 連鎖で使用者が戦闘不能になっていれば、対象を確定せず（抽選もステルス消費もせず）に中断する。
+  const actorBeforeTargeting = requireUnit(working, actorUnitId);
+  let targetUnitIds = preview.targetUnitIds;
+  let prepared:
+    | { readonly plan: EffectSequencePlan; readonly lastEventId: DomainEventId }
+    | undefined;
+  if (!isDefeated(actorBeforeTargeting)) {
+    const plan = resolveChargeReleaseOrder(
+      skill,
+      actorBeforeTargeting,
       working,
       definitions.effectActions,
-    ),
-    working,
-    actorUnitId,
-    // R-FUP-01 #2: チャージ解放の攻撃にも追撃ライダーが相乗りするため、その型を含める。
-    definitions.effectActions,
-    chargeReleased.eventId,
-    (events, unitsForChain) =>
-      passiveRuntime.onPreAttackObservations(events, unitsForChain, events[0]!.eventId).units,
-  );
-  working = observation.units;
+      definitions.unitDefinitions,
+      random,
+    );
+    targetUnitIds = plan.targetUnitIds;
+    const targetSelection = confirmTargetSelection(
+      eventContext,
+      {
+        owner: { skillDefinitionId: skill.skillDefinitionId },
+        envelope: { sourceUnitId: actorUnitId },
+      },
+      working,
+      initialTargetConfirmation(plan),
+      definitions.effectActions,
+      chargeReleased.eventId,
+    );
+    working = targetSelection.units;
 
-  // R-ATM-02 #2: ここから効果処理フェーズ（AS/EX経路と同じ規約）。候補の発動は
-  // `ChargeReleaseCompleted`/`ChargeReleaseInterrupted`発行後の後段フェーズまで保留する。
-  passiveRuntime.beginEffectProcessingPhase();
-  // R-ATM-03 #5: 攻撃前観測で使用者が戦闘不能になったなら効果処理フェーズへ進まない。
-  const effectResult = observation.interrupted
-    ? {
-        units: working,
-        outcome: {
-          status: "INTERRUPTED" as const,
-          reason: "ACTOR_DEFEATED" as const,
-          resolvedEffectCount: 0,
-          unresolvedEffectCount: 0,
-        },
-      }
-    : applyEffectActionGroups(plan, working, {
-        definitions,
-        actorUnitId,
-        random,
+    // R-ATM-03: 前段フェーズの最後に攻撃前観測を行う。
+    const observation = emitPreAttackObservations(
+      {
         recorder,
         turnNumber,
         cycleNumber,
         actionId,
         skillUseId,
-        actionScope,
+        resolutionScopeId: actionScope,
         rootEventId,
-        parentEventId: observation.lastEventId,
         skillDefinitionId: skill.skillDefinitionId,
-        onFactEventForPassiveChain: (event, unitsForChain) =>
-          passiveRuntime.onFactEvent(event, unitsForChain).units,
-        // R-FUP-01 #2〜#3: 解放の攻撃もAS/EXと同じく追撃ライダーを捕捉し、DAMAGE区間の
-        // 終わりで追撃を解決する（解放直前に発動した追撃系PSのバフが解放攻撃へ乗る）。
-        followUpAttackCapture: emptyFollowUpAttackCapture(),
-        // R-SKL-08: `action-skill-use-resolver.ts`と
-        // 同じ理由で、この行動専用の`passiveRuntime`が持つregistryをチャージ解放
-        // 自身のEffectSequenceにも使い回す。
-        damageResults: passiveRuntime.damageResultsRegistry,
-        // R-TEX-02: 戦術演習だけが持つ演習状態をDAMAGE経路へ運ぶ。
-        ...(exercise !== undefined ? { exercise } : {}),
-      });
+        skillType: skill.skillType,
+        attackerUnitId: actorUnitId,
+      },
+      collectPreAttackObservations(
+        releaseSteps,
+        plan.resolvedBindings,
+        requireUnit(working, actorUnitId),
+        working,
+        definitions.effectActions,
+      ),
+      working,
+      actorUnitId,
+      // R-FUP-01 #2: チャージ解放の攻撃にも追撃ライダーが相乗りするため、その型を含める。
+      definitions.effectActions,
+      targetSelection.lastEventId,
+      (events, unitsForChain) =>
+        passiveRuntime.onPreAttackObservations(events, unitsForChain, events[0]!.eventId).units,
+    );
+    working = observation.units;
+    if (!observation.interrupted) {
+      prepared = { plan, lastEventId: observation.lastEventId };
+    }
+  }
+
+  // R-ATM-02 #2: ここから効果処理フェーズ（AS/EX経路と同じ規約）。候補の発動は
+  // `ChargeReleaseCompleted`/`ChargeReleaseInterrupted`発行後の後段フェーズまで保留する。
+  passiveRuntime.beginEffectProcessingPhase();
+  // R-ATM-03 #5: 前段の連鎖で使用者が戦闘不能になったなら効果処理フェーズへ進まない。
+  const effectResult =
+    prepared === undefined
+      ? {
+          units: working,
+          outcome: {
+            status: "INTERRUPTED" as const,
+            reason: "ACTOR_DEFEATED" as const,
+            resolvedEffectCount: 0,
+            unresolvedEffectCount: 0,
+          },
+        }
+      : applyEffectActionGroups(prepared.plan, working, {
+          definitions,
+          actorUnitId,
+          random,
+          recorder,
+          turnNumber,
+          cycleNumber,
+          actionId,
+          skillUseId,
+          actionScope,
+          rootEventId,
+          parentEventId: prepared.lastEventId,
+          skillDefinitionId: skill.skillDefinitionId,
+          onFactEventForPassiveChain: (event, unitsForChain) =>
+            passiveRuntime.onFactEvent(event, unitsForChain).units,
+          // R-FUP-01 #2〜#3: 解放の攻撃もAS/EXと同じく追撃ライダーを捕捉し、DAMAGE区間の
+          // 終わりで追撃を解決する（解放直前に発動した追撃系PSのバフが解放攻撃へ乗る）。
+          followUpAttackCapture: emptyFollowUpAttackCapture(),
+          // R-SKL-08: `action-skill-use-resolver.ts`と
+          // 同じ理由で、この行動専用の`passiveRuntime`が持つregistryをチャージ解放
+          // 自身のEffectSequenceにも使い回す。
+          damageResults: passiveRuntime.damageResultsRegistry,
+          // R-TEX-02: 戦術演習だけが持つ演習状態をDAMAGE経路へ運ぶ。
+          ...(exercise !== undefined ? { exercise } : {}),
+        });
   // R-TEX-06 #5: 効果処理フェーズ末尾で保留ブレイクを解決する（`EffectSequence`
   // スコープの`RuntimeCounterReset`より前・完了イベントの発行前）。R-FUP-01の追撃は
   // `applyEffectActionGroups`の内側（DAMAGE区間の終わり）で解決済みである。
@@ -436,21 +469,7 @@ export function resolveChargeRelease(
   // 「このスキル中のみ」の効果と、解放の攻撃前観測を契機に付与された「その攻撃だけ」の
   // 効果を、AS/EX経路と同じく効果処理の末尾・完了イベントの前で消す。中断でも行う。
   working = endGrantingSkillUseDurations(
-    withExerciseResolution(
-      {
-        recorder,
-        turnNumber,
-        cycleNumber,
-        actionId,
-        skillUseId,
-        resolutionScopeId: actionScope,
-        rootEventId,
-        onFactEventForPassiveChain: (event, unitsForChain) =>
-          passiveRuntime.onFactEvent(event, unitsForChain).units,
-      },
-      exercise,
-      definitions.effectActions,
-    ),
+    eventContext,
     working,
     skillUseId,
     definitions.effectActions,

@@ -1,7 +1,16 @@
 import type { RandomSource } from "../../ports/random-source.js";
+import {
+  collectBindingReferenceIds,
+  previewTargetBindings,
+  type PreviewedTargetSelection,
+} from "../targeting/target-preview.js";
 import { triggerPrimaryTargetId } from "../targeting/trigger-primary-target.js";
 import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import type {
+  ConfirmedAttackTargets,
+  ConfirmedTargetBinding,
+} from "../targeting/confirmed-targets.js";
 import type { Side } from "../../shared/side.js";
 import {
   createMemoryResolutionSource,
@@ -27,6 +36,7 @@ import type {
 } from "../../catalog/definitions/effect-sequence.js";
 import {
   planAttacks,
+  newlyConfirmedTargets,
   settlePlannedAttack,
   type AttackSelectionLookup,
   type PlannedAttack,
@@ -150,6 +160,8 @@ export type EffectStepPlan = ActionStepPlan | DeferredStepPlan;
 export interface ResolvedBinding {
   readonly units: readonly BattleUnit[];
   readonly includeDefeated: boolean;
+  /** 対象を決めたfallbackの段数。元のselectorで決まったなら省略する。 */
+  readonly fallbackDepth?: number;
 }
 
 /**
@@ -181,8 +193,8 @@ export interface EffectSequencePlan {
    * 第一優先対象として選ばれ、候補順の末尾へ移動されたStealth所持者
    * （`AppliedEffect.statusKind === "STEALTH"`、フェーズ2でMarkerStateベースから
    * 移行）。実際の失効・`EffectExpired`（reason:"CONSUMPTION"）発行は
-   * `resolveEffectSequencePlan`（`effect-action-group-resolver.ts`）が
-   * stepsの解決を開始する前に一括で行う — `EventRecorder`を持たないこの
+   * `confirmTargetSelectionSteps`（`resolution/target-selection-recorder.ts`）が
+   * `TargetsSelected`の記録に続けて行う — `EventRecorder`を持たないこの
    * 計画関数自身は`appliedEffects`を変更しない。
    */
   readonly stealthConsumptions: readonly StealthConsumption[];
@@ -290,10 +302,49 @@ export function collectAttackRedirectSteps(
   return collected;
 }
 
+function toResolvedBinding(
+  units: readonly BattleUnit[],
+  { includeDefeated }: TargetSelectorDefinition,
+  fallbackDepth: number,
+): ResolvedBinding {
+  return { units, includeDefeated, ...(fallbackDepth > 0 ? { fallbackDepth } : {}) };
+}
+
+/** 1回の対象確定で新しく決まった分。以前に確定した束縛・起点・対象は含めない。 */
+export interface TargetConfirmation {
+  readonly targetUnitIds: readonly BattleUnitId[];
+  readonly bindings: readonly ConfirmedTargetBinding[];
+  readonly attacks: readonly ConfirmedAttackTargets[];
+  readonly stealthConsumptions: readonly StealthConsumption[];
+}
+
+function toConfirmedBinding(
+  targetBindingId: TargetBindingId,
+  { units, fallbackDepth }: ResolvedBinding,
+): ConfirmedTargetBinding {
+  return {
+    targetBindingId,
+    selectedTargetUnitIds: units.map((unit) => unit.battleUnitId),
+    ...(fallbackDepth !== undefined ? { fallbackDepth } : {}),
+  };
+}
+
+/** 解決開始時の本確定で決まった、計画全体の対象。 */
+export function initialTargetConfirmation(plan: EffectSequencePlan): TargetConfirmation {
+  return {
+    targetUnitIds: plan.targetUnitIds,
+    bindings: [...plan.resolvedBindings].map(([id, resolved]) => toConfirmedBinding(id, resolved)),
+    attacks: [...(plan.attacks?.values() ?? [])].flatMap((attack) =>
+      newlyConfirmedTargets(undefined, attack),
+    ),
+    stealthConsumptions: plan.stealthConsumptions,
+  };
+}
+
 /**
  * R-SKL-01: 遅れて評価するbindingをその時点の盤面で評価し、`plan.resolvedBindings`へ
- * 固定する。既に評価済み、または遅延bindingでなければ何もしない。発生したStealthの消費
- * （R-TGT-08）は呼び出し側が失効させる。
+ * 固定して、新しく確定した分を返す。既に評価済み、または遅延bindingでなければ何もしない。
+ * 記録と、発生したStealthの消費（R-TGT-08）は呼び出し側が行う。
  */
 export function resolveDeferredBinding(
   plan: EffectSequencePlan,
@@ -303,7 +354,7 @@ export function resolveDeferredBinding(
   triggerContext?: TriggerContext,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   random?: RandomSource,
-): StealthConsumption | undefined {
+): TargetConfirmation | undefined {
   const binding = plan.deferredBindings?.get(targetBindingId);
   if (binding === undefined) {
     return undefined;
@@ -326,18 +377,23 @@ export function resolveDeferredBinding(
     random,
   );
   plan.selectionObserver?.({ targetBindingId, selected: units, detail: selection });
-  const resolved = { units, includeDefeated: binding.selector.includeDefeated };
+  const resolved = toResolvedBinding(units, binding.selector, selection.fallbackDepth);
   resolvedBindings.set(targetBindingId, resolved);
-  plan.attacks?.forEach((attack, attackKey, attacks) =>
-    attacks.set(
-      attackKey,
-      settlePlannedAttack(attack, (reference) =>
-        reference.targetBindingId === targetBindingId ? resolved : undefined,
-      ),
-    ),
-  );
+  const attacks: ConfirmedAttackTargets[] = [];
+  plan.attacks?.forEach((attack, attackKey, planned) => {
+    const settled = settlePlannedAttack(attack, (reference) =>
+      reference.targetBindingId === targetBindingId ? resolved : undefined,
+    );
+    planned.set(attackKey, settled);
+    attacks.push(...newlyConfirmedTargets(attack, settled));
+  });
   plan.deferredBindings?.delete(targetBindingId);
-  return stealthConsumption;
+  return {
+    targetUnitIds: units.map((unit) => unit.battleUnitId),
+    bindings: [toConfirmedBinding(targetBindingId, resolved)],
+    attacks,
+    stealthConsumptions: stealthConsumption === undefined ? [] : [stealthConsumption],
+  };
 }
 
 /**
@@ -937,10 +993,10 @@ function resolveEffectSequence(
       consumedStealthEffectInstanceIds.add(stealthConsumption.effectInstanceId);
     }
     resolvedBindingUnits.set(binding.targetBindingId, units);
-    resolvedBindings.set(binding.targetBindingId, {
-      units,
-      includeDefeated: binding.selector.includeDefeated,
-    });
+    resolvedBindings.set(
+      binding.targetBindingId,
+      toResolvedBinding(units, binding.selector, selection?.fallbackDepth ?? 0),
+    );
   }
 
   const steps: EffectStepPlan[] = [];
@@ -1163,26 +1219,6 @@ function resolveObservableTargetUnitIds(
     undefined,
     triggerContext,
   ).units.map((unit) => unit.battleUnitId);
-}
-
-/** 値の中の`TargetReference.kind: BINDING`を、構造を問わずすべて集める。 */
-function collectBindingReferenceIds(value: unknown, collected: Set<TargetBindingId>): void {
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      collectBindingReferenceIds(item, collected);
-    }
-    return;
-  }
-  if (value === null || typeof value !== "object") {
-    return;
-  }
-  const record = value as Record<string, unknown>;
-  if (record["kind"] === "BINDING" && typeof record["targetBindingId"] === "string") {
-    collected.add(record["targetBindingId"] as TargetBindingId);
-  }
-  for (const child of Object.values(record)) {
-    collectBindingReferenceIds(child, collected);
-  }
 }
 
 /** `ACTION` stepの対象と、そのstepが適用する効果のpayloadが参照する束縛（分岐・反復の内側を含む）。 */
@@ -1458,35 +1494,94 @@ export function resolveSkillOrder(
   );
 }
 
+/** 予備選出の結果。 */
+export interface SkillTargetPreview {
+  /** 対象の全員と順序が分かる指定の対象だけを、stepの定義順に重複を除いて並べたもの。 */
+  readonly targetUnitIds: readonly BattleUnitId[];
+  /** stepが対象にする指定ごとの結果（初出順）。 */
+  readonly selections: readonly PreviewedTargetSelection[];
+}
+
+/** 効果の適用先になり得る対象参照を、条件評価も乱数消費も行わずに定義順で集める。 */
+function collectStepTargets(step: EffectStepDefinition): readonly TargetReference[] {
+  switch (step.kind) {
+    case "ACTION":
+      return [step.target];
+    case "BRANCH":
+      return [...step.thenSteps, ...step.elseSteps].flatMap(collectStepTargets);
+    case "RANDOM_BRANCH":
+      return step.branches.flatMap((branch) => branch.steps.flatMap(collectStepTargets));
+    case "REPEAT":
+      return step.steps.flatMap(collectStepTargets);
+  }
+}
+
 /**
- * R-ATM-02 #1「予備対象」: `SkillUseStarting` の `targetUnitIds` に載せる対象を、
- * `resolveSkillOrder` と同じ規則のまま副作用なしに求める（乱数・Stealthを消費しない）。
- * 実際の対象はスキル使用前のPSと発動条件の再確認を経た後に `resolveSkillOrder` で確定する。
+ * R-ATM-02 #1「予備選出」: `SkillUseStarting`（チャージ解放では`ChargeReleased`も）に載せる対象を、
+ * 本確定と同じ規則のまま副作用なしに求める（乱数・Stealthを消費しない）。実際の対象は使用前の
+ * 連鎖を経た盤面で`resolveSkillOrder`／`resolveChargeReleaseOrder`が確定する。
  */
-export function previewSkillTargetUnitIds(
+export function previewSkillTargets(
   skill: SkillDefinition,
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
-): readonly BattleUnitId[] {
-  if (skill.resolution.kind !== "IMMEDIATE") {
-    throw new DomainValidationError(
-      "skill.resolution.kind",
-      `kind "${skill.resolution.kind}" is not supported by previewSkillTargetUnitIds`,
-    );
-  }
-  return resolveEffectSequence(
-    applyConfusionTargetRedirect(skill.resolution, skill, actor, effectActions),
+): SkillTargetPreview {
+  const { resolution } = skill;
+  const isRelease = resolution.kind === "CHARGE";
+  const sequence = applyConfusionTargetRedirect(
+    isRelease ? resolution.chargeRelease : resolution,
+    skill,
+    actor,
+    effectActions,
+  );
+  const bindings = previewTargetBindings(
+    sequence.targetBindings,
     actor,
     allUnits,
-    effectActions,
-    undefined,
     unitDefinitions,
-    undefined,
-    skill.activationCondition,
-    true,
-  ).targetUnitIds;
+    collectConditionOnlyBindingIds(
+      sequence,
+      effectActions,
+      isRelease ? undefined : skill.activationCondition,
+    ),
+  );
+  const deferredBindingIds = new Set(
+    sequence.targetBindings
+      .filter((binding) => binding.evaluation === "ON_FIRST_REFERENCE")
+      .map((binding) => binding.targetBindingId),
+  );
+  const selections = new Map<TargetBindingId | undefined, PreviewedTargetSelection>();
+  for (const step of sequence.steps) {
+    // 開始前に不成立と分かるstepの対象は含めない（本確定の計画と同じ）。
+    if (
+      isEagerActionStep(step, deferredBindingIds) &&
+      !evaluateEffectStepCondition(step.stepCondition)
+    ) {
+      continue;
+    }
+    for (const target of collectStepTargets(step)) {
+      if (target.kind === "SELF") {
+        selections.set(undefined, { status: "PREVIEW", targetUnitIds: [actor.battleUnitId] });
+      } else if (target.kind === "BINDING") {
+        const targetBindingId = target.targetBindingId as TargetBindingId;
+        const preview = bindings.get(targetBindingId);
+        if (preview !== undefined) {
+          selections.set(targetBindingId, { ...preview, targetBindingId });
+        }
+      }
+    }
+  }
+  const listed = [...selections.values()];
+  return {
+    targetUnitIds: [
+      ...new Set(
+        listed.flatMap((entry) => (entry.status === "PREVIEW" ? entry.targetUnitIds : [])),
+      ),
+    ],
+    selections: listed,
+  };
 }
 
 /**

@@ -527,6 +527,13 @@
         "isAttack": true,
         "actorUnitId": "ally:1",
         "targetUnitIds": ["enemy:1"],
+        "targetSelections": [
+          {
+            "status": "PREVIEW",
+            "targetUnitIds": ["enemy:1"],
+            "targetBindingId": "TGT_1"
+          }
+        ],
         "costResource": "AP",
         "costAmount": 1
       },
@@ -552,7 +559,8 @@
             "targetBindingId": "TGT_1",
             "selectedTargetUnitIds": ["enemy:1"]
           }
-        ]
+        ],
+        "attacks": []
       },
       "stateVersionBefore": 10,
       "stateVersionAfter": 10,

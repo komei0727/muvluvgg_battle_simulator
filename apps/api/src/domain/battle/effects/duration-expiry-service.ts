@@ -266,7 +266,7 @@ export function expireEffects(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): ExpireEffectsResult {
-  return driveExpirySteps(
+  return driveCascadeSteps(
     context,
     expireEffectsSteps(context, units, seeds, effectActions, parentEventId),
   );
@@ -277,10 +277,10 @@ export function expireEffects(
  * 再計算、または減算イベント列）ごとに、次へ進む前に`onFactEventForPassiveChain`へ通知する。
  * callbackが無い呼び出し側は、記録されたイベント列を自分でまとめて扱う。
  */
-function driveExpirySteps(
+export function driveCascadeSteps<Result>(
   context: ExpireEffectsContext,
-  steps: Generator<LinkedGroupCascadeStep, ExpireEffectsResult, readonly BattleUnit[] | undefined>,
-): ExpireEffectsResult {
+  steps: Generator<LinkedGroupCascadeStep, Result, readonly BattleUnit[] | undefined>,
+): Result {
   let step = steps.next();
   while (!step.done) {
     let currentUnits = step.value.units;
@@ -340,7 +340,7 @@ export function settleGrantScopeDecrement(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): ExpireEffectsResult {
-  return driveExpirySteps(
+  return driveCascadeSteps(
     context,
     settleGrantScopeDecrementSteps(context, units, decrement, effectActions, parentEventId),
   );

@@ -74,6 +74,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       "ResourceChanged",
       "CooldownStarted",
       "PassiveActivated",
+      "TargetsSelected",
       "PassiveResolved",
     ]);
 
@@ -3459,7 +3460,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
   });
 
   describe("R-TGT-08 Stealth consumption inside a PS's own EffectSequence (TGT-004)", () => {
-    it("UT-R-TGT-08-009: a Stealth AppliedEffect consumed by a PS's own targetBindings redirect (not the AS/EX callback path) still reaches the PS chain — a watcher PS triggered by the resulting EffectExpired(CONSUMPTION) is detected there and activates once the parent's effect processing completed (R-ATM-01)", () => {
+    it("UT-R-TGT-08-009: a Stealth AppliedEffect consumed by a PS's own targetBindings redirect (not the AS/EX callback path) still reaches the PS chain — a watcher PS triggered by the resulting EffectExpired(CONSUMPTION) activates there, before the parent's effect processing starts (R-ATM-01, R-ATM-02)", () => {
       const parentUnitDefinitionId = createUnitDefinitionId("UNIT_PARENT_STEALTH");
       const watcherUnitDefinitionId = createUnitDefinitionId("UNIT_WATCHER_STEALTH");
       const enemyBindingId = createTargetBindingId("TGT_ENEMY");
@@ -3617,14 +3618,13 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       const parentResolvedIndex = events.findIndex(
         (e) => e.eventType === "PassiveResolved" && e.sourceUnitId === parentOwner.battleUnitId,
       );
+      // 消費は対象の確定に続く前段フェーズで起きるため、watcherは親PSの効果処理より先に発動する。
       expect(watcherActivatedIndex).toBeGreaterThan(expiredIndex);
-      // R-ATM-01: 消費の`EffectExpired`はPS/Memoryへ届くが、watcherの発動は
-      // 親PSの効果処理（最初のEffectActionを含む）が完了した後になる。
+      expect(parentActionStartingIndex).toBeGreaterThan(watcherActivatedIndex);
       expect(parentActionStartingIndex).toBeLessThan(parentResolvedIndex);
-      expect(watcherActivatedIndex).toBeGreaterThan(parentResolvedIndex);
     });
 
-    it("UT-R-EFF-09-008 [R-EFF-09, R-TGT-08] (R-EFF-09): a Stealth holder whose AppliedEffect is PARENT-role in a linkedEffectGroupId cascades its CHILD-role sibling first, and both resulting EffectExpired events reach the PS chain in order via the same PS-own-EffectSequence path", () => {
+    it("UT-R-EFF-09-008 [R-EFF-09, R-TGT-08] (R-EFF-09): a Stealth holder whose AppliedEffect is PARENT-role in a linkedEffectGroupId cascades its CHILD-role sibling first, and each resulting EffectExpired is reacted to before the next removal and before the PS's own effect processing", () => {
       const parentUnitDefinitionId = createUnitDefinitionId("UNIT_PARENT_STEALTH_LINK");
       const cascadeWatcherUnitDefinitionId = createUnitDefinitionId("UNIT_WATCHER_CASCADE");
       const consumptionWatcherUnitDefinitionId = createUnitDefinitionId("UNIT_WATCHER_CONSUMPTION");
@@ -3872,14 +3872,12 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       const parentResolvedIndex = events.findIndex(
         (e) => e.eventType === "PassiveResolved" && e.sourceUnitId === parentOwner.battleUnitId,
       );
-      // 両方のEffectExpired（カスケード・消費）は、その事後PS連鎖が走るより前に
-      // 一括で記録済み（`expireEffects`が両方を返す前に記録する）。R-ATM-01により
-      // どちらのwatcherも保留キューへ入り、親PSの効果処理完了後にイベント発生順
-      // （カスケード → 消費）で発動する。
-      expect(cascadeWatcherActivatedIndex).toBeGreaterThan(consumptionIndex);
-      expect(consumptionWatcherActivatedIndex).toBeGreaterThan(cascadeWatcherActivatedIndex);
+      // R-EFF-09: 1件の失効ごとに反応を解決してから次へ進むため、カスケードのwatcherは
+      // 消費の失効より先に発動する。どちらも前段フェーズなので親PSの効果処理より前になる。
+      expect(cascadeWatcherActivatedIndex).toBeLessThan(consumptionIndex);
+      expect(consumptionWatcherActivatedIndex).toBeGreaterThan(consumptionIndex);
+      expect(parentActionStartingIndex).toBeGreaterThan(consumptionWatcherActivatedIndex);
       expect(parentActionStartingIndex).toBeLessThan(parentResolvedIndex);
-      expect(cascadeWatcherActivatedIndex).toBeGreaterThan(parentResolvedIndex);
     });
   });
 

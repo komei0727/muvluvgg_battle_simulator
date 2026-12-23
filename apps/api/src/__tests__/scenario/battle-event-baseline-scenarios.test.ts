@@ -322,16 +322,16 @@ describe("charge release: target confirmation and the pre-use chain", () => {
       return [];
     });
 
-  it("SCN-BTL-055 [R-SKL-05, R-TGT-01]: before the migration, an immediate use confirms targets after the pre-use stealth, but a charge release confirms them first", () => {
+  it("SCN-BTL-055 [R-SKL-05, R-TGT-01]: an immediate use and a charge release both confirm their targets after the pre-use stealth, so neither attacks the unit it hides", () => {
     const immediate = run(immediateAttack, 1);
     assertBattleInvariants(immediate);
     expect(timeline(immediate)).toEqual(["STEALTH(enemy:1)", "HIT(enemy:2)"]);
 
     const charged = run(chargeAttack, 1);
     assertBattleInvariants(charged);
-    expect(timeline(charged)).toEqual(["STEALTH(enemy:1)", "HIT(enemy:1)"]);
+    expect(timeline(charged)).toEqual(["STEALTH(enemy:1)", "HIT(enemy:2)"]);
     expect(findChargeReleaseTargetOrders(charged.events)).toMatchObject([
-      { skillDefinitionId: "SKL_SINGLE", targetsBeforePreUse: true },
+      { skillDefinitionId: "SKL_SINGLE", targetsBeforePreUse: false },
     ]);
   });
 });

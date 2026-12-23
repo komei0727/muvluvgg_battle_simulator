@@ -117,6 +117,8 @@ const WITH_TARGET_MAXIMUM_HP = { eventTimeFacts: ["TARGET_MAXIMUM_HP"] } as cons
 const NO_TARGET = { targets: ["NONE"], targetStates: ["NONE"] } as const;
 const ONE_TARGET = { targets: ["ONE"], targetStates: ["CONFIRMED"] } as const;
 const MANY_TARGETS = { targets: ["MANY"], targetStates: ["CONFIRMED"] } as const;
+/** 本確定の前に発行するため、予備選出の結果だけを持つ。 */
+const PREVIEWED_TARGETS = { targets: ["MANY"], targetStates: ["PREVIEW", "UNDETERMINED"] } as const;
 
 const FROM_UNIT = { source: ["UNIT"] } as const;
 const FROM_UNIT_OR_SIDE = { source: ["UNIT", "SIDE"] } as const;
@@ -327,8 +329,7 @@ export const EVENT_DEFINITIONS = {
   SkillUseStarting: {
     ...TIMING,
     ...FROM_UNIT,
-    targets: ["MANY"],
-    targetStates: ["PREVIEW", "UNDETERMINED"],
+    ...PREVIEWED_TARGETS,
     skillUse: "UNSETTLED",
     // チャージは解放の直前に発行するため、両方の解決方式で成立する。
     skills: ACTION_SKILLS,
@@ -338,6 +339,7 @@ export const EVENT_DEFINITIONS = {
       isAttack: BOOLEAN,
       actorUnitId: RUNTIME_ID,
       targetUnitIds: UNCOMPARABLE,
+      targetSelections: UNCOMPARABLE,
       costResource: enumOf(RESOURCE_VALUES),
       costAmount: NUMBER,
     },
@@ -462,10 +464,10 @@ export const EVENT_DEFINITIONS = {
   ChargeReleased: {
     ...FACT,
     ...FROM_UNIT,
-    ...MANY_TARGETS,
+    ...PREVIEWED_TARGETS,
     skillUse: "UNSETTLED",
     skills: CHARGE_SKILLS,
-    payload: CHARGE_RELEASE_FIELDS,
+    payload: { ...CHARGE_RELEASE_FIELDS, targetSelections: UNCOMPARABLE },
   },
   ChargeReleaseCompleted: {
     ...FACT,
