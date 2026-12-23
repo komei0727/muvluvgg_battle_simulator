@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   capturesTargetMaximumHp,
   allowsSelfWithoutUnit,
+  canCauseActivation,
   CANDIDATE_DIAGNOSTIC_TYPES,
   EVENT_DEFINITIONS,
   findEventDefinition,
@@ -86,5 +87,34 @@ describe("EVENT_DEFINITIONS (08_ドメインイベント.md)", () => {
       anyElement: false,
     });
     expect(resolvePayloadField("ReflectedDamageGenerated", "damageTypes")).toBeUndefined();
+  });
+
+  it("UT-CAT-EVT-007 [R-PS-01, R-MEM-01]: 発動の原因になれるのは、契機にできる種別・経路と、所有者の種類ごとの読み替え先を持つイベントだけである", () => {
+    const none = {};
+    for (const [name, { trigger }] of DEFINITIONS) {
+      if (trigger.kind !== "FORBIDDEN") {
+        continue;
+      }
+      for (const owner of ["UNIT", "MEMORY"] as const) {
+        expect(canCauseActivation({ eventType: name, payload: none }, owner), name).toBe(
+          trigger.matchedAs?.owners.includes(owner) === true,
+        );
+      }
+    }
+    expect(canCauseActivation({ eventType: "UnitBroken", payload: none }, "UNIT")).toBe(true);
+    expect(canCauseActivation({ eventType: "FormationDeployed", payload: none }, "UNIT")).toBe(
+      false,
+    );
+    expect(canCauseActivation({ eventType: "FormationDeployed", payload: none }, "MEMORY")).toBe(
+      true,
+    );
+    const resourceChanged = (reason: string) =>
+      canCauseActivation({ eventType: "ResourceChanged", payload: { reason } }, "UNIT");
+    expect(["EFFECT_ACTION", "EX_GAIN"].map(resourceChanged)).toEqual([true, true]);
+    expect(["TURN_RECOVERY", "SKILL_COST", "WAIT_COST"].map(resourceChanged)).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 });

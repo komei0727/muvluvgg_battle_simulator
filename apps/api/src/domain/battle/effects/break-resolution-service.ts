@@ -155,8 +155,12 @@ function baseCombatStatsDelta(
  *    （R-TEX-03 #2。照合側は`trigger-event-matching.ts`）。
  * 3. 自身の非メモリー由来かつ解除可能な効果・マーカーを解除する（R-TEX-05 #2）。
  * 4. 原基準値からブレイク強化を再計算して`baseCombatStats`を書き換え、R-STA-04の
- *    既存の再計算で戦闘中ステータスへ合成する（R-TEX-04 #4）。
+ *    既存の再計算で戦闘中ステータスへ合成する（R-TEX-04 #4）。変化した項目ごとの
+ *    `CombatStatChanged`も候補検出へ渡す。
  * 5. 強化後の最大HPまで全回復し`UnitRevived`を発行する（R-TEX-05 #3／#5）。
+ *
+ * 候補の発動は`UnitRevived`まで待つ（R-TEX-06 #1）。効果処理の内側ではそのフェーズの保留
+ * フレームが、効果処理の外では呼び出し側が開く`activationDeferralForBreak`が受け止める。
  *
  * 回復（R-HEAL系）の経路は一切使わない（R-TEX-05 #4）— 回復量補正・回復リンク転送・
  * 回復契機トリガーのいずれも発生させないため、`HealApplied`ではなく`UnitRevived`が
@@ -235,6 +239,7 @@ export function* resolveBreakSteps(
 
   // R-STA-04: 基礎側が動いたので、残存効果（メモリー由来）の割合・固定値補正を
   // 強化後の基礎値へ合成し直す。差分は既存の`CombatStatChanged`が所有する。
+  const recalculationEventsStart = context.recorder.getEvents().length;
   const recalculation = yield* recalculateCombatStatsSteps(
     context,
     working,
@@ -246,6 +251,15 @@ export function* resolveBreakSteps(
   );
   working = recalculation.units;
   lastEventId = recalculation.lastEventId;
+
+  // R-TEX-06 #6: 強化で変化した項目も、解除と同じく復活前の盤面で候補を検出する。
+  const enhancementEvents = context.recorder.getEvents().slice(recalculationEventsStart);
+  if (enhancementEvents.length > 0) {
+    const injectedAfterEnhancement = yield { events: enhancementEvents, units: working };
+    if (injectedAfterEnhancement !== undefined) {
+      working = injectedAfterEnhancement;
+    }
+  }
 
   // R-TEX-05 #3: 強化後の最大HPまで全回復する。R-NUM-02に従い、全精度で保持される
   // `combatStats.maximumHp`をHPゲージ境界で整数化する（他のHP適用経路と同じ規約）。

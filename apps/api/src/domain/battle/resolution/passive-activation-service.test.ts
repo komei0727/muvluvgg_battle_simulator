@@ -1321,7 +1321,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     expect(unitDefeatedEvents).toHaveLength(1);
   });
 
-  it("UT-R-DMG-05-006 (R-DMG-05 #4): inside a PS's OWN EffectSequence (no onFactEventForPassiveChain), a child PS reacting to DamageWillBeApplied that defeats the target cancels the parent's hit — the TIMING event's chain resolves before damage calculation, not after the hit completed", () => {
+  it("UT-R-DMG-05-006 [R-DMG-05, R-ATM-04]: inside a PS's own EffectSequence, DamageWillBeApplied never starts another PS, so the parent's hit runs through damage calculation and application untouched", () => {
     const parentUnitDefinitionId = createUnitDefinitionId("UNIT_PARENT_WBA");
     const childUnitDefinitionId = createUnitDefinitionId("UNIT_CHILD_WBA");
     const enemyUnitDefinitionId = createUnitDefinitionId("UNIT_ENEMY_WBA");
@@ -1358,9 +1358,8 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
         ],
       },
     };
-    // 子PS: 親のヒットの`DamageWillBeApplied`（R-DMG-05 #4のTIMINGイベント）に
-    // 反応し、致死ダメージで対象を戦闘不能にする。親のこのヒットは、
-    // 「TIMINGイベント後の再検証」に従って取り消されなければならない。
+    // `DamageWillBeApplied`は観測専用であり、契機に宣言した定義は読込で拒否される。
+    // 読込を通さず渡しても、このPSは発動しない。
     const childSkill: SkillDefinition = {
       ...passiveSkillOf("SKL_CHILD_WBA"),
       triggers: [
@@ -1455,11 +1454,9 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
             (event.payload as { effectActionDefinitionId?: string }).effectActionDefinitionId ?? "",
         );
 
-    // 親のヒットは`DamageWillBeApplied`まで到達している。
-    expect(actionIdOf("DamageWillBeApplied")).toContain(parentDamage.effectActionDefinitionId);
-    // が、その連鎖が対象を倒したため、親のダメージ計算・適用は起きない。
-    expect(actionIdOf("DamageCalculated")).toEqual([childDamage.effectActionDefinitionId]);
-    expect(actionIdOf("DamageApplied")).toEqual([childDamage.effectActionDefinitionId]);
+    for (const eventType of ["DamageWillBeApplied", "DamageCalculated", "DamageApplied"]) {
+      expect(actionIdOf(eventType)).toEqual([parentDamage.effectActionDefinitionId]);
+    }
     expect(events.filter((event) => event.eventType === "UnitDefeated")).toHaveLength(1);
 
     const updatedEnemy = result.units.find((u) => u.battleUnitId === enemy.battleUnitId)!;

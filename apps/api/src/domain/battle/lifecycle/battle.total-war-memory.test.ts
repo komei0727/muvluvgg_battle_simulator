@@ -457,6 +457,52 @@ describe("Memory scope in TOTAL_WAR (R-TWR-05)", () => {
     expect(triggered[1]!.parentEventId).toBe(enemyDeployed!.eventId);
   });
 
+  it("UT-R-TWR-05-011 [R-TWR-05, R-PS-01]: a deployment never activates a BattleStarted PS, neither of the formation that deploys nor of the survivor", () => {
+    const base = definitions();
+    const battleStartPs: SkillDefinition = {
+      ...REACTION_STRIKE_PS,
+      // 戦闘開始時はまだPPが回復していない。
+      cost: { resource: "PP", amount: 0 },
+      triggers: [{ ...REACTION_STRIKE_PS.triggers[0]!, eventType: "BattleStarted" }],
+    };
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    run(
+      totalWar(
+        [
+          {
+            units: [
+              unit("ally:1", "ALLY", { unitDefinitionId: REACTOR_UNIT, stats: { attack: 999 } }),
+            ],
+          },
+        ],
+        [
+          { units: [fragile("enemy:1", "ENEMY")] },
+          {
+            units: [
+              unit("enemy:2", "ENEMY", {
+                unitDefinitionId: REACTOR_UNIT,
+                stats: { defense: 5000 },
+              }),
+            ],
+            memories: [memory("MEM_E2", "BattleStarted")],
+          },
+        ],
+        { ...base, skillDefinitions: new Map([[REACTION_PS_ID, battleStartPs]]) },
+      ),
+      2,
+      recorder,
+    );
+
+    const events = recorder.getEvents();
+    const activatedTurns = events
+      .filter(({ eventType }) => eventType === "PassiveActivated")
+      .map(({ turnNumber }) => turnNumber);
+    const deployed = events.find(({ eventType }) => eventType === "FormationDeployed");
+    expect(deployed?.turnNumber).toBeGreaterThan(Math.max(...activatedTurns));
+    expect(activatedTurns).toHaveLength(1);
+    expect(memoryTriggers(events)).toEqual(["MEM_E2"]);
+  });
+
   it("UT-R-TWR-05-009: a formation wiped inside the deployment scope is detected before TurnStarted, so a last formation's loss ends the battle there and its turn-start memory never activates", () => {
     const recorder = new EventRecorder(createBattleId("B_1"));
     const battle = totalWar(

@@ -11,6 +11,7 @@ import {
 import { createTurnLimit } from "../model/turn-limit.js";
 import { createHitPoint } from "../model/resource-gauge.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
+import { CandidateDiagnostics } from "../model/candidate-diagnostics.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -1873,6 +1874,170 @@ describe("break resolution notifies the defeat trigger before the removal on eve
     expectDefeatTriggerDetectedOnBreak(
       runWith(capacityDrop, passiveOn("SKL_MAX_HP_DROP", "TurnStarted", MAX_HP_DROP)),
       { eventType: "PassiveResolved", skillDefinitionId: "SKL_MAX_HP_DROP" },
+    );
+  });
+});
+
+/**
+ * 決定A3-2: ブレイク強化による能力値の変化も、付与・失効・解除と同じく項目ごとに独立した
+ * 発動機会になる。候補は変化の時点で検出し、発動はブレイク復活の後まで待つ。
+ */
+describe("break enhancement as an activation trigger (R-TEX-06 #6, R-PS-01)", () => {
+  const STAT_BUFF = createEffectActionDefinitionId("ACT_ON_STAT_CHANGED");
+  const LETHAL = createEffectActionDefinitionId("ACT_LETHAL");
+  const ON_STAT: SkillDefinition = (() => {
+    const passive = passiveOn("SKL_ON_ENHANCED", "CombatStatChanged", STAT_BUFF);
+    return {
+      ...passive,
+      triggers: [
+        {
+          ...passive.triggers[0]!,
+          condition: {
+            kind: "EVENT_PAYLOAD",
+            field: "reason",
+            op: "EQ",
+            value: "BREAK_ENHANCEMENT",
+          },
+        },
+      ],
+    };
+  })();
+
+  function expectActivatedAfterRevival(
+    definitions: BattleDefinitions,
+    enemyOverrides: Partial<BattleUnit> = {},
+  ): void {
+    const candidateDiagnostics = new CandidateDiagnostics({
+      catalogRevision: "rev",
+      filter: { eventTypes: ["CombatStatChanged"] },
+    });
+    const { recorder, afterTurn, initialState } = exerciseBattleWith(
+      { ...definitions, candidateDiagnostics },
+      enemyOverrides,
+    );
+    const events = recorder.getEvents();
+    const types = events.map(({ eventType }) => eventType);
+    const enhanced = events.filter(
+      (event) =>
+        event.eventType === "CombatStatChanged" &&
+        (event.payload as { reason: string }).reason === "BREAK_ENHANCEMENT",
+    );
+    // 最大HP・攻撃力・防御力・会心率。行動速度は10→10.5を切り捨てるため変化しない。
+    expect(enhanced.map((event) => (event.payload as { stat: string }).stat)).toEqual([
+      "MAXIMUM_HP",
+      "ATTACK",
+      "DEFENSE",
+      "CRITICAL_RATE",
+    ]);
+    expect(
+      candidateDiagnostics
+        .report()
+        .entries.filter(({ kind }) => kind === "PassiveCandidateDetected")
+        .map(({ cause, trigger }) => [cause.eventId, trigger.eventId]),
+    ).toEqual(enhanced.map(({ eventId }) => [eventId, eventId]));
+    // 二重発行・撃破との重複がなく、発動はすべて復活の後に1回だけ起きる。
+    expect(types.filter((type) => type === "UnitBroken")).toHaveLength(1);
+    expect(types).not.toContain("UnitDefeated");
+    const activated = events.filter(
+      (event) =>
+        event.eventType === "PassiveActivated" &&
+        (event.payload as { skillDefinitionId: string }).skillDefinitionId === "SKL_ON_ENHANCED",
+    );
+    expect(activated.map((event) => event.payload)).toMatchObject([
+      { triggerEventId: enhanced[0]!.eventId },
+    ]);
+    expect(events.indexOf(activated[0]!)).toBeGreaterThan(types.indexOf("UnitRevived"));
+    expect(
+      afterTurn.enemyUnits[0]!.appliedEffects.map((effect) => effect.effectActionDefinitionId),
+    ).toEqual([STAT_BUFF]);
+    expectStateRestoration(initialState, recorder, afterTurn);
+  }
+
+  function passiveDefinitions(
+    passives: readonly SkillDefinition[],
+    lethal: EffectActionDefinition,
+  ): BattleDefinitions {
+    const unitDefinitions = new DefaultUnitDefinitionMap();
+    const allyUnitDefinitionId = createUnitDefinitionId("UNIT_001");
+    unitDefinitions.set(allyUnitDefinitionId, {
+      ...unitDefinitions.get(allyUnitDefinitionId)!,
+      passiveSkillDefinitionIds: passives.map(({ skillDefinitionId }) => skillDefinitionId),
+    });
+    return {
+      activeSkillsByUnit: new Map(),
+      exSkillByUnit: new Map(),
+      effectActions: new Map<EffectActionDefinitionId, EffectActionDefinition>([
+        [LETHAL, lethal],
+        [STAT_BUFF, enemyBuffAction("ACT_ON_STAT_CHANGED")],
+      ]),
+      unitDefinitions,
+      skillDefinitions: new Map(passives.map((passive) => [passive.skillDefinitionId, passive])),
+    };
+  }
+
+  it("UT-R-TEX-06-014 [R-TEX-06, R-PS-01, R-ATM-01] (AS path): each enhanced stat is its own opportunity, and the PS activates after the revival", () => {
+    expectActivatedAfterRevival(
+      breakingAttackerDefinitions({
+        damagePerHit: 110,
+        hitCount: 1,
+        allyPassive: ON_STAT,
+        extraEffectActions: [enemyBuffAction("ACT_ON_STAT_CHANGED")],
+      }),
+    );
+  });
+
+  it("UT-R-TEX-06-015 [R-TEX-06, R-PS-01, R-ATM-01] (PS chain path): a break inside a PS's own effect processing notifies the same opportunities", () => {
+    expectActivatedAfterRevival(
+      passiveDefinitions([passiveOn("SKL_DRAIN", "TurnStarted", LETHAL), ON_STAT], {
+        effectActionDefinitionId: LETHAL,
+        kind: "MODIFY_RESOURCE",
+        payload: {
+          resource: "HP",
+          operation: "ADD",
+          formula: { kind: "CONSTANT", value: -1000 },
+        },
+        metadata: { tags: [] },
+      }),
+    );
+  });
+
+  it("UT-R-TEX-06-016 [R-TEX-06, R-PS-01, R-ATM-01] (outside effect processing): a break by continuous damage holds the same opportunities until the revival", () => {
+    const duration = {
+      timeLimit: { unit: "ACTION", count: 1 },
+      dispellable: true,
+      linkedEffectGroupId: null,
+    } as const;
+    expectActivatedAfterRevival(
+      passiveDefinitions([ON_STAT], {
+        effectActionDefinitionId: LETHAL,
+        kind: "APPLY_CONTINUOUS_DAMAGE",
+        payload: {
+          continuousDamageKind: "FIXED",
+          damageType: "PHYSICAL",
+          formula: { kind: "CONSTANT", value: 500 },
+          timing: { eventType: "ActionStarted", targetSelector: "EFFECT_OWNER" },
+          duration,
+        },
+        metadata: { tags: [] },
+      }),
+      {
+        appliedEffects: [
+          {
+            effectInstanceId: createEffectInstanceId("EFFECT_LETHAL_DOT"),
+            effectActionDefinitionId: LETHAL,
+            kindKey: effectKindKeyFromDefinitionId(LETHAL),
+            categories: ["DEBUFF"],
+            duplicate: true,
+            sourceUnitId: createBattleUnitId("ally:1"),
+            targetUnitId: createBattleUnitId("enemy:1"),
+            magnitude: 500,
+            continuousDamage: { continuousDamageKind: "FIXED", damageType: "PHYSICAL" },
+            snapshot: { [CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY]: 1000 },
+            duration: { definition: duration, timeLimitRemaining: 1 },
+            appliedTurnNumber: 1,
+          },
+        ],
+      },
     );
   });
 });
