@@ -171,7 +171,10 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: { kind: "CHARGE", skillDefinitionId: "SKL_MIRIAM_MAGE_AS2", phase: "START" },
     expected: {
       charge: "SKL_MIRIAM_MAGE_AS2",
-      resources: [{ unitId: "ally:subject", resource: "AP", delta: -2 }],
+      resources: [
+        { unitId: "ally:subject", resource: "AP", delta: -2 },
+        { unitId: "ally:subject", resource: "EX_GAUGE", delta: 2 },
+      ],
       cooldowns: [
         { unitId: "ally:subject", skillDefinitionId: "SKL_MIRIAM_MAGE_AS2", remaining: 2 },
       ],
@@ -392,6 +395,8 @@ describe("production Catalog UNIT_MIRIAM_MAGE (【元気印の大魔導士】ミ
       },
       startEventTypes: [
         "ActionStarted",
+        "ResourceChanged",
+        "ResourceChanged",
         "CooldownStarted",
         "ChargeStarted",
         "ActionCompleting",

@@ -1,11 +1,8 @@
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import type { LinkedGroupCascadeContext } from "../effects/linked-group-cascade.js";
 import {
-  composeResourceGainRate,
-  consumePp,
-  increaseExGauge,
-  recordExtraGaugeOverflowDiscardedIfAny,
-  recordResourceChangeIfAny,
+  payResources,
+  recordPayment,
   requireUnit,
   type ResourceChangeRecordContext,
 } from "./action-resolution-shared.js";
@@ -600,6 +597,19 @@ export class PassiveActivationRuntime {
   }
 
   /**
+   * R-ACT-04: 行動開始（`ActionStarted`）と、それに伴う消費・EXゲージ獲得を発行順に解決する。
+   * 効果処理フェーズの外で呼ぶため、開いている保留フレームは無い。
+   */
+  resolveActionStart(
+    events: readonly BattleDomainEvent[],
+    units: readonly BattleUnit[],
+  ): readonly BattleUnit[] {
+    this.units = units;
+    this.resolver.resolveStartEvents(events.map((event) => this.toTriggerEvent(event)));
+    return this.units;
+  }
+
+  /**
    * R-ATM-03: トップレベルの攻撃（AS/EX使用・チャージ解放）の攻撃前観測を、全対象ぶん
    * まとめて1つの発動機会として解決する。前段フェーズのイベントのため保留はしない。
    */
@@ -886,93 +896,15 @@ export class PassiveActivationRuntime {
     const resourceCtx = toResourceChangeContext(this.context, skillUseId);
 
     // R-PS-05 #2: PPを消費し、消費量と同量だけEXゲージを増やす（R-ACT-03/超過切り捨て）。
-    const ownerBefore = requireUnit(this.units, ownerId);
-    this.units = consumePp(this.units, ownerId, skill.cost.amount);
-    const ownerAfterPp = requireUnit(this.units, ownerId);
-    let lastEventId = recordResourceChangeIfAny(
-      resourceCtx,
+    const payment = payResources(
+      this.units,
       ownerId,
-      "PP",
-      ownerBefore.currentPp,
-      ownerAfterPp.currentPp,
-      ownerAfterPp.currentPp - ownerBefore.currentPp,
-      "SKILL_COST",
-      triggerEventId,
-      triggerEventId,
-    );
-    if (ownerBefore.currentPp !== ownerAfterPp.currentPp) {
-      const consumed = this.context.recorder.record({
-        eventType: "PassivePointConsumed",
-        category: "FACT",
-        turnNumber: this.context.turnNumber,
-        cycleNumber: this.context.cycleNumber,
-        ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-        skillUseId,
-        resolutionScopeId: this.context.resolutionScopeId,
-        parentEventId: lastEventId,
-        rootEventId: this.context.rootEventId,
-        sourceUnitId: ownerId,
-        payload: {
-          actorUnitId: ownerId,
-          skillDefinitionId: skill.skillDefinitionId,
-          before: ownerBefore.currentPp,
-          after: ownerAfterPp.currentPp,
-          consumedAmount: skill.cost.amount,
-        },
-      });
-      lastEventId = consumed.eventId;
-    }
-
-    const resourceGainRate = composeResourceGainRate(
-      requireUnit(this.units, ownerId),
-      "EX_GAUGE",
+      { resource: "PP", amount: skill.cost.amount },
       "PS",
       this.context.definitions.effectActions,
     );
-    const exGain = increaseExGauge(this.units, ownerId, skill.cost.amount, resourceGainRate);
-    this.units = exGain.units;
-    lastEventId = recordResourceChangeIfAny(
-      resourceCtx,
-      ownerId,
-      "EX_GAUGE",
-      exGain.before,
-      exGain.after,
-      exGain.baseDelta,
-      "EX_GAIN",
-      lastEventId,
-      triggerEventId,
-    );
-    if (exGain.after !== exGain.before) {
-      const increased = this.context.recorder.record({
-        eventType: "ExtraGaugeIncreased",
-        category: "FACT",
-        turnNumber: this.context.turnNumber,
-        cycleNumber: this.context.cycleNumber,
-        ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-        skillUseId,
-        resolutionScopeId: this.context.resolutionScopeId,
-        parentEventId: lastEventId,
-        rootEventId: this.context.rootEventId,
-        sourceUnitId: ownerId,
-        payload: {
-          battleUnitId: ownerId,
-          causeResource: "PP",
-          before: exGain.before,
-          after: exGain.after,
-          increasedAmount: exGain.after - exGain.before,
-        },
-      });
-      lastEventId = increased.eventId;
-    }
-    lastEventId = recordExtraGaugeOverflowDiscardedIfAny(
-      resourceCtx,
-      ownerId,
-      exGain.baseDelta,
-      exGain.requestedAmount,
-      exGain.after - exGain.before,
-      exGain.discardedAmount,
-      lastEventId,
-    );
+    this.units = payment.units;
+    const paid = recordPayment(resourceCtx, payment, "SKILL_COST", triggerEventId);
 
     // R-PS-05 #3: クールタイムを設定する。
     const ownerAfterResources = requireUnit(this.units, ownerId);
@@ -988,15 +920,15 @@ export class PassiveActivationRuntime {
       },
       ownerAfterResources.cooldowns,
       skill,
-      lastEventId,
+      triggerEventId,
       this.context.rootEventId,
     );
     this.units = this.units.map((unit) =>
       unit.battleUnitId === ownerId ? { ...unit, cooldowns: cooldownResult.cooldowns } : unit,
     );
-    lastEventId = cooldownResult.lastEventId;
 
-    // R-PS-05 #4: 発動済み集合への登録とPP消費後に`PassiveActivated`を発行する。
+    // R-PS-05 #4: 発動済み集合への登録とPP消費後に`PassiveActivated`を発行する。親は契機とし、
+    // 直前に記録した資源・クールタイムのイベントとは兄弟になる。
     const passiveActivated = this.context.recorder.record({
       eventType: "PassiveActivated",
       category: "FACT",
@@ -1005,21 +937,25 @@ export class PassiveActivationRuntime {
       ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
       skillUseId,
       resolutionScopeId: this.context.resolutionScopeId,
-      parentEventId: lastEventId,
+      parentEventId: triggerEventId,
       rootEventId: this.context.rootEventId,
       sourceUnitId: ownerId,
       payload: {
         actorUnitId: ownerId,
         skillDefinitionId: skill.skillDefinitionId,
-        ppBefore: ownerBefore.currentPp,
-        ppAfter: ownerAfterPp.currentPp,
-        exBefore: exGain.before,
-        exAfter: exGain.after,
+        ppBefore: payment.before.currentPp,
+        ppAfter: payment.after.currentPp,
+        exBefore: payment.before.currentExtraGauge,
+        exAfter: payment.after.currentExtraGauge,
         triggerEventId,
       },
     });
-    lastEventId = passiveActivated.eventId;
-    yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(passiveActivated) };
+    let lastEventId: DomainEventId = passiveActivated.eventId;
+    yield {
+      kind: "ACTIVATION_STARTED",
+      resourceEvents: paid.events.map((recorded) => this.toTriggerEvent(recorded)),
+      event: this.toTriggerEvent(passiveActivated),
+    };
     // 上記の候補解決で`ownerId`自身の状態が変わりうるため、`resolveSkillOrder`
     // へ渡す`actor`スナップショットを最新の`this.units`から取り直す
     // （クールタイム設定直後の古いスナップショットのままだと、直前の連鎖が

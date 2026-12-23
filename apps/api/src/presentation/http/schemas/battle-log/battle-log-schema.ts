@@ -1583,6 +1583,12 @@ const resourceChangedDetailsSchema = {
   },
 } as const;
 
+/**
+ * 新しい戦闘では発行しないが、保存済みのログには残る種別。v1の公開スキーマから外すと旧ログを
+ * 読む利用者の契約が壊れるため、variantだけを残す。
+ */
+export const LEGACY_LOG_EVENT_TYPES = ["PASSIVE_POINT_CONSUMED", "EXTRA_GAUGE_INCREASED"] as const;
+
 const passivePointConsumedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -1725,7 +1731,10 @@ const skillUseInterruptedDetailsSchema = {
   properties: {
     actorUnitId: { type: "string" },
     skillDefinitionId: { type: "string" },
-    reason: { type: "string", enum: ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"] },
+    reason: {
+      type: "string",
+      enum: ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET", "STUNNED", "FROZEN"],
+    },
     resolvedEffectCount: { type: "integer", minimum: 0 },
     unresolvedEffectCount: {
       type: "integer",
@@ -2677,7 +2686,8 @@ const EVENT_DETAILS_SCHEMA_BY_TYPE: Readonly<Record<string, object>> = {
  * 一意に排他となるため（`details`の形が複数variant間で重複していても）、
  * `oneOf`が「複数一致で失敗」になることはない。
  *
- * この`oneOf`は「今のAPI v1が発行し得る種別の全量」を文書化したものであり、
+ * この`oneOf`は「今のAPI v1が発行し得る種別の全量」（と旧ログだけに残る
+ * `LEGACY_LOG_EVENT_TYPES`）を文書化したものであり、
  * ワイヤー契約としての閉じた集合ではない。`10_API設計.md`「バージョニング」は
  * 新しいイベント種別の追加を後方互換な変更と定めており、実行時schemaの`type`は
  * `{ type: "string" }` のまま（このファイル冒頭の`battleLogEventResponseSchema`）。

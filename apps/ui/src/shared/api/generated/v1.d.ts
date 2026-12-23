@@ -2497,7 +2497,11 @@ export interface paths {
                       actorUnitId: string;
                       skillDefinitionId: string;
                       /** @enum {string} */
-                      reason: "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
+                      reason:
+                        | "ACTOR_DEFEATED"
+                        | "ACTIVATION_CONDITION_UNMET"
+                        | "STUNNED"
+                        | "FROZEN";
                       resolvedEffectCount: number;
                       /** @description Exact count of unprocessed effect units left within the ACTION step that was actually open at the moment of interruption. Each remaining hit of a DAMAGE EffectAction counts as 1; each remaining application (one target x one EffectAction) of a non-DAMAGE EffectAction also counts as 1 (non-DAMAGE EffectActions always resolve to exactly one hit per application). Steps, branches, or REPEAT iterations not yet entered (including an unresolved RANDOM_BRANCH selection) always contribute 0 rather than an estimate, so INTERRUPTED with unresolvedEffectCount: 0 is a valid combination. */
                       unresolvedEffectCount: number;
@@ -6434,7 +6438,11 @@ export interface paths {
                       actorUnitId: string;
                       skillDefinitionId: string;
                       /** @enum {string} */
-                      reason: "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
+                      reason:
+                        | "ACTOR_DEFEATED"
+                        | "ACTIVATION_CONDITION_UNMET"
+                        | "STUNNED"
+                        | "FROZEN";
                       resolvedEffectCount: number;
                       /** @description Exact count of unprocessed effect units left within the ACTION step that was actually open at the moment of interruption. Each remaining hit of a DAMAGE EffectAction counts as 1; each remaining application (one target x one EffectAction) of a non-DAMAGE EffectAction also counts as 1 (non-DAMAGE EffectActions always resolve to exactly one hit per application). Steps, branches, or REPEAT iterations not yet entered (including an unresolved RANDOM_BRANCH selection) always contribute 0 rather than an estimate, so INTERRUPTED with unresolvedEffectCount: 0 is a valid combination. */
                       unresolvedEffectCount: number;
@@ -10609,7 +10617,11 @@ export interface paths {
                       actorUnitId: string;
                       skillDefinitionId: string;
                       /** @enum {string} */
-                      reason: "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
+                      reason:
+                        | "ACTOR_DEFEATED"
+                        | "ACTIVATION_CONDITION_UNMET"
+                        | "STUNNED"
+                        | "FROZEN";
                       resolvedEffectCount: number;
                       /** @description Exact count of unprocessed effect units left within the ACTION step that was actually open at the moment of interruption. Each remaining hit of a DAMAGE EffectAction counts as 1; each remaining application (one target x one EffectAction) of a non-DAMAGE EffectAction also counts as 1 (non-DAMAGE EffectActions always resolve to exactly one hit per application). Steps, branches, or REPEAT iterations not yet entered (including an unresolved RANDOM_BRANCH selection) always contribute 0 rather than an estimate, so INTERRUPTED with unresolvedEffectCount: 0 is a valid combination. */
                       unresolvedEffectCount: number;

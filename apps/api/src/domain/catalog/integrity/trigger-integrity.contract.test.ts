@@ -198,7 +198,6 @@ describe("発動契機に指定できるイベント", () => {
     "UnitBroken",
     "FormationDeployed",
     "FormationDefeated",
-    "PassivePointConsumed",
   ])(
     "UT-CAT-TRGC-001: 直接指定できない%sをPS・メモリー・カウンター更新のいずれでも拒否する",
     (eventType) => {
@@ -221,6 +220,8 @@ describe("発動契機に指定できるイベント", () => {
   it("UT-CAT-TRGC-002: 廃止した契機名と候補の診断記録は、分類を宣言しても契機と認めない", () => {
     for (const eventType of [
       "ActionPointConsumed",
+      "PassivePointConsumed",
+      "ExtraGaugeIncreased",
       "ExtraGaugeConsumed",
       "TargetBindingsResolved",
       "ChargeReleaseReady",

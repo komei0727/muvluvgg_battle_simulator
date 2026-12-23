@@ -1,23 +1,18 @@
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import {
-  composeResourceGainRate,
-  consumeAp,
-  consumeExGaugeFully,
-  finalizeAction,
-  increaseExGauge,
-  recordExtraGaugeOverflowDiscardedIfAny,
-  recordResourceChangeIfAny,
+  payResources,
   requireUnit,
   type ActionResolutionResult,
 } from "./action-resolution-shared.js";
-import { recordActionCompletion, recordCooldownStart } from "./action-completion.js";
+import { recordCooldownStart } from "./action-completion.js";
 import {
-  completeActionIfActorDefeatedAtStart,
-  fireContinuousHealsOnActionStart,
-} from "./continuous-heal-service.js";
+  completeAction,
+  interruptBeforeBody,
+  startAction,
+  statusBlockingBody,
+} from "./action-start-resolver.js";
 import { applyEffectActionGroups } from "./effect-action-group-resolver.js";
 import { emptyFollowUpAttackCapture } from "../combat/damage-application-service.js";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { ReservedActionKind } from "../action/action-queue.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
@@ -38,16 +33,9 @@ import {
   emitEffectDurationReducedEvents,
   endGrantingSkillUseDurations,
   expireEffects,
-  expireEffectsSteps,
   type ExpirationSeed,
 } from "../effects/duration-expiry-service.js";
-import type {
-  ActionId,
-  DomainEventId,
-  EffectInstanceId,
-  ResolutionScopeId,
-  SkillUseId,
-} from "../../shared/event-ids.js";
+import type { ActionId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { TargetBindingDefinition } from "../../catalog/definitions/effect-sequence.js";
 import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";
@@ -56,7 +44,6 @@ import type { RandomSource } from "../../ports/random-source.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import type { DepletedAbsorberReason } from "../combat/damage-application-service.js";
 
 /**
  * `08_ドメインイベント.md`「TargetsSelected」payload: targetBindingごとの解決対象。
@@ -101,206 +88,54 @@ export function resolveSkillUse(
   exercise?: ExerciseRuntime,
 ): ActionResolutionResult {
   const actorUnitId = actor.battleUnitId;
-  // R-ACT-03: ASは消費APと同量、EXは増加なし。
-  let working =
-    effectiveActionType === "EX"
-      ? consumeExGaugeFully(units, actorUnitId)
-      : consumeAp(units, actorUnitId, skill.cost.amount);
-  const actorAfterCost = requireUnit(working, actorUnitId);
-
-  const exGain =
-    effectiveActionType === "AS"
-      ? increaseExGauge(
-          working,
-          actorUnitId,
-          skill.cost.amount,
-          composeResourceGainRate(actorAfterCost, "EX_GAUGE", "AS", definitions.effectActions),
-        )
-      : undefined;
-  if (exGain !== undefined) {
-    working = exGain.units;
-  }
-  const actorAfterExGain = requireUnit(working, actorUnitId);
-
-  const actionStarted = recorder.record({
-    eventType: "ActionStarted",
-    category: "FACT",
-    turnNumber,
-    cycleNumber,
-    actionId,
-    resolutionScopeId: actionScope,
-    sourceUnitId: actorUnitId,
-    payload: {
-      actorUnitId,
-      reservedActionType,
-      effectiveActionType,
-      apBefore: actor.currentAp,
-      apAfter: actorAfterCost.currentAp,
-      exBefore: actor.currentExtraGauge,
-      exAfter: actorAfterExGain.currentExtraGauge,
-    },
-  });
-
-  // Issue #34 (R-PS-07): PS発動済み集合を1解決スコープ（=1行動）ごとに破棄する
-  // ため、`PassiveActivationRuntime`もこの行動専用に1つだけ生成する。
-  const passiveRuntime = new PassiveActivationRuntime(
+  const { started, completed } = startAction(
     {
+      actorUnitId,
+      effectiveActionType,
       definitions,
       random,
       recorder,
       turnNumber,
       cycleNumber,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
       actionId,
-      ...(exercise !== undefined ? { exercise } : {}),
-    },
-    working,
-  );
-
-  const resourceChangeContext = {
-    recorder,
-    turnNumber,
-    cycleNumber,
-    actionId,
-    resolutionScopeId: actionScope,
-    rootEventId: actionStarted.eventId,
-  };
-  // R-ACT-04: 消費を先に適用し、その後に増加を適用する（両方とも変化量0では発行しない）。
-  let lastEventId =
-    effectiveActionType === "EX"
-      ? recordResourceChangeIfAny(
-          resourceChangeContext,
-          actorUnitId,
-          "EX_GAUGE",
-          actor.currentExtraGauge,
-          actorAfterCost.currentExtraGauge,
-          actorAfterCost.currentExtraGauge - actor.currentExtraGauge,
-          "SKILL_COST",
-          actionStarted.eventId,
-          actionStarted.eventId,
-        )
-      : recordResourceChangeIfAny(
-          resourceChangeContext,
-          actorUnitId,
-          "AP",
-          actor.currentAp,
-          actorAfterCost.currentAp,
-          actorAfterCost.currentAp - actor.currentAp,
-          "SKILL_COST",
-          actionStarted.eventId,
-          actionStarted.eventId,
-        );
-  if (exGain !== undefined) {
-    lastEventId = recordResourceChangeIfAny(
-      resourceChangeContext,
-      actorUnitId,
-      "EX_GAUGE",
-      exGain.before,
-      exGain.after,
-      exGain.baseDelta,
-      "EX_GAIN",
-      lastEventId,
-      actionStarted.eventId,
-    );
-    lastEventId = recordExtraGaugeOverflowDiscardedIfAny(
-      resourceChangeContext,
-      actorUnitId,
-      exGain.baseDelta,
-      exGain.requestedAmount,
-      exGain.after - exGain.before,
-      exGain.discardedAmount,
-      lastEventId,
-    );
-  }
-
-  // R-HEAL-03（M7-005、Issue #184）: 保持者自身の`ActionStarted`を契機とする
-  // 継続回復を、スキル本体の解決（対象選択・EffectSequence）より前に発火させる。
-  const continuousHeal = fireContinuousHealsOnActionStart(
-    working,
-    actorUnitId,
-    {
-      ...resourceChangeContext,
-      effectActions: definitions.effectActions,
-      // R-TEX-02 #5: 継続回復が敵HPを戻した分をスコアから減算する。
-      ...(exercise !== undefined ? { exercise } : {}),
-      // R-DOT-01（DMG-008、Issue #189）: 同じ走査で解決する継続ダメージ。
-      // 固定継続ダメージがシールドを枯渇させた場合の失効（R-SHD-01第3項）は、
-      // `effect-action-group-resolver.ts`のヒット処理とまったく同じ
-      // `expireEffectsSteps`経由で行う（R-EFF-09カスケードとCombatStat再計算を共有する）。
-      continuousDamage: {
-        effectActions: definitions.effectActions,
-        // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
-        ...(exercise !== undefined
-          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
-          : {}),
-        expireDepletedAbsorbers: (
-          targetUnitId: BattleUnitId,
-          depletedEffectInstanceIds: readonly EffectInstanceId[],
-          expiryReason: DepletedAbsorberReason,
-          unitsForExpiry: readonly BattleUnit[],
-          expiryParentEventId: DomainEventId,
-        ) =>
-          expireEffectsSteps(
-            withExerciseResolution(
-              {
-                recorder,
-                turnNumber,
-                cycleNumber,
-                actionId,
-                resolutionScopeId: actionScope,
-                rootEventId: actionStarted.eventId,
-              },
-              exercise,
-              definitions.effectActions,
-            ),
-            unitsForExpiry,
-            depletedEffectInstanceIds.map((effectInstanceId) => ({
-              battleUnitId: targetUnitId,
-              effectInstanceId,
-              reason: expiryReason,
-            })),
-            definitions.effectActions,
-            expiryParentEventId,
-          ),
-      },
-    },
-    lastEventId,
-    (event, unitsForChain) => passiveRuntime.onFactEvent(event, unitsForChain).units,
-  );
-  working = continuousHeal.units;
-  lastEventId = continuousHeal.lastEventId;
-
-  // START_EVENT #4（`06_戦闘状態遷移.md`）: 継続回復と
-  // その`HealApplied`起点のPS連鎖で行動者が戦闘不能になった場合、本体を実行せず
-  // `COMPLETING`へ進む。
-  const interrupted = completeActionIfActorDefeatedAtStart(
-    working,
-    actorUnitId,
-    recorder,
-    {
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      turnNumber,
-      cycleNumber,
-      actorUnitId,
-      effectActions: definitions.effectActions,
+      actionScope,
       exercise,
-      onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
-        unitsForChain: readonly BattleUnit[],
-      ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
-    effectiveActionType,
-    continuousHeal.lastEventId,
-    actionScope,
-    actionStarted.eventId,
-    (completedEventId) => passiveRuntime.finalizeResolutionScope(completedEventId).units,
+    units,
+    {
+      reservedActionType,
+      // R-ACT-03: ASは消費APと同量のEXゲージを得る。EXは増加なし。
+      payment: payResources(
+        units,
+        actorUnitId,
+        {
+          resource: effectiveActionType === "EX" ? "EX_GAUGE" : "AP",
+          amount: skill.cost.amount,
+        },
+        effectiveActionType === "AS" ? "AS" : undefined,
+        definitions.effectActions,
+      ),
+    },
   );
-  if (interrupted !== undefined) {
-    return interrupted;
+  if (completed !== undefined) {
+    return completed;
+  }
+  const { rootEventId, passiveRuntime, lastEventId } = started;
+  let working = started.units;
+
+  const blockedBy = statusBlockingBody(started);
+  if (blockedBy !== undefined) {
+    return interruptBeforeBody(
+      started,
+      {
+        skill,
+        reason: blockedBy,
+        skillUseId: recorder.nextSkillUseId(),
+        targetUnitIds: [],
+        parentEventId: lastEventId,
+      },
+      working,
+    );
   }
 
   // R-ATM-02 #1: `SkillUseStarting` には副作用なしで求めた予備対象を載せる。対象の確定
@@ -343,7 +178,7 @@ export function resolveSkillUse(
     skillUseId,
     resolutionScopeId: actionScope,
     parentEventId: lastEventId,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     targetUnitIds: preliminaryTargetUnitIds,
     payload: {
@@ -363,9 +198,7 @@ export function resolveSkillUse(
   // は起きない）。発動条件は選択後の行動開始時処理（継続ダメージ・ブレイク復活を含む）も
   // 反映した盤面で見る — 選択時点の判定だけで進めると、封じたはずのスキルが本体まで実行される。
   const actorAfterPreSkillChain = requireUnit(working, actorUnitId);
-  const preflightFailure: PreStartInterruptionReason | undefined = isDefeated(
-    actorAfterPreSkillChain,
-  )
+  const preflightFailure = isDefeated(actorAfterPreSkillChain)
     ? "ACTOR_DEFEATED"
     : !isActivationConditionMet(
           skill,
@@ -377,25 +210,19 @@ export function resolveSkillUse(
       ? "ACTIVATION_CONDITION_UNMET"
       : undefined;
   if (preflightFailure !== undefined) {
-    return interruptBeforeSkillUseStarted(
+    const parentEventId = recorder.getEvents().at(-1)?.eventId ?? skillUseStarting.eventId;
+    // スキル使用前のPS連鎖の結果は`passiveRuntime`へ同期済みのため、その状態から続ける。
+    working = passiveRuntime.finalizeEffectSequenceResolution(skillUseId);
+    return interruptBeforeBody(
+      started,
       {
-        actorUnitId,
         skill,
-        effectiveActionType,
-        recorder,
-        turnNumber,
-        cycleNumber,
-        actionId,
-        skillUseId,
-        actionScope,
-        rootEventId: actionStarted.eventId,
-        definitions,
-        exercise,
-        targetUnitIds: preliminaryTargetUnitIds,
         reason: preflightFailure,
+        skillUseId,
+        targetUnitIds: preliminaryTargetUnitIds,
+        parentEventId,
       },
-      passiveRuntime,
-      recorder.getEvents().at(-1)?.eventId ?? skillUseStarting.eventId,
+      working,
     );
   }
 
@@ -421,7 +248,7 @@ export function resolveSkillUse(
     skillUseId,
     resolutionScopeId: actionScope,
     parentEventId: skillUseStarting.eventId,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     targetUnitIds,
     payload: {
@@ -445,7 +272,7 @@ export function resolveSkillUse(
     actorBeforeCooldown.cooldowns,
     skill,
     targetsSelected.eventId,
-    actionStarted.eventId,
+    rootEventId,
   );
   const actorWithCooldown = { ...actorBeforeCooldown, cooldowns: cooldownResult.cooldowns };
   working = working.map((u) => (u.battleUnitId === actorUnitId ? actorWithCooldown : u));
@@ -459,7 +286,7 @@ export function resolveSkillUse(
     skillUseId,
     resolutionScopeId: actionScope,
     parentEventId: cooldownResult.lastEventId,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     targetUnitIds,
     payload: {
@@ -481,7 +308,7 @@ export function resolveSkillUse(
       actionId,
       skillUseId,
       resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
+      rootEventId,
       skillDefinitionId: skill.skillDefinitionId,
       skillType: skill.skillType,
       attackerUnitId: actorUnitId,
@@ -516,7 +343,7 @@ export function resolveSkillUse(
     actionId,
     skillUseId,
     actionScope,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     // 効果処理フェーズは前段フェーズの続きであり、その終端は最後の攻撃前観測
     // （R-ATM-03）になる。観測が1件も無ければ`SkillUseStarted`のままである。
     parentEventId: observation.lastEventId,
@@ -592,7 +419,7 @@ export function resolveSkillUse(
         actionId,
         skillUseId,
         resolutionScopeId: actionScope,
-        rootEventId: actionStarted.eventId,
+        rootEventId,
         onFactEventForPassiveChain: (event, unitsForChain) =>
           passiveRuntime.onFactEvent(event, unitsForChain).units,
       },
@@ -625,7 +452,7 @@ export function resolveSkillUse(
           skillUseId,
           resolutionScopeId: actionScope,
           parentEventId: skillUseStarted.eventId,
-          rootEventId: actionStarted.eventId,
+          rootEventId,
           sourceUnitId: actorUnitId,
           targetUnitIds,
           payload: {
@@ -645,7 +472,7 @@ export function resolveSkillUse(
           skillUseId,
           resolutionScopeId: actionScope,
           parentEventId: skillUseStarted.eventId,
-          rootEventId: actionStarted.eventId,
+          rootEventId,
           sourceUnitId: actorUnitId,
           targetUnitIds,
           payload: {
@@ -722,7 +549,7 @@ export function resolveSkillUse(
           actionId,
           skillUseId,
           resolutionScopeId: actionScope,
-          rootEventId: actionStarted.eventId,
+          rootEventId,
         },
         working,
         skillUseDurationDecrement.changes,
@@ -751,7 +578,7 @@ export function resolveSkillUse(
               actionId,
               skillUseId,
               resolutionScopeId: actionScope,
-              rootEventId: actionStarted.eventId,
+              rootEventId,
               onFactEventForPassiveChain: (event, unitsForChain) =>
                 passiveRuntime.onFactEvent(event, unitsForChain).units,
             },
@@ -768,103 +595,5 @@ export function resolveSkillUse(
     }
   }
 
-  const completion = recordActionCompletion(
-    recorder,
-    {
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      turnNumber,
-      cycleNumber,
-      actorUnitId,
-      effectActions: definitions.effectActions,
-      exercise,
-      // `ActionCompleting`/Cooldown更新/`ActionCompleted`
-      // 自身もこの行動専用の`passiveRuntime`へ接続し、それらを契機とする
-      // counter更新・PS候補も（あれば）`finalizeResolutionScope`より前に
-      // 解決されるようにする。
-      onFactEventForPassiveChain: (event, unitsForChain) =>
-        passiveRuntime.onFactEvent(event, unitsForChain).units,
-    },
-    effectiveActionType,
-    skillUseCompleted.eventId,
-    working,
-  );
-
-  return finalizeAction(passiveRuntime, completion, actionScope, actionStarted.eventId);
-}
-
-type PreStartInterruptionReason = "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
-
-interface PreStartInterruptionContext {
-  readonly reason: PreStartInterruptionReason;
-  readonly actorUnitId: BattleUnitId;
-  readonly skill: SkillDefinition;
-  readonly effectiveActionType: "AS" | "EX";
-  readonly recorder: EventRecorder;
-  readonly turnNumber: number;
-  readonly cycleNumber: number;
-  readonly actionId: ActionId;
-  readonly skillUseId: SkillUseId;
-  readonly actionScope: ResolutionScopeId;
-  readonly rootEventId: DomainEventId;
-  readonly definitions: BattleDefinitions;
-  readonly exercise: ExerciseRuntime | undefined;
-  readonly targetUnitIds: readonly BattleUnitId[];
-}
-
-/**
- * `SkillUseStarted` より前の中断。クールタイム設定・効果処理を行わず、どの効果も
- * 未開始のため解決済み・未解決とも0になる。完了イベントとしては `SkillUseInterrupted`
- * を発行し、完了契機のPSや `SKILL_USE` 単位の期間減算を走らせない。
- */
-function interruptBeforeSkillUseStarted(
-  context: PreStartInterruptionContext,
-  passiveRuntime: PassiveActivationRuntime,
-  parentEventId: DomainEventId,
-): ActionResolutionResult {
-  const { recorder, actorUnitId, skill } = context;
-  // スキル使用前のPS連鎖の結果は`passiveRuntime`へ同期済みのため、その状態から続ける。
-  let working = passiveRuntime.finalizeEffectSequenceResolution(context.skillUseId);
-  const skillUseInterrupted = recorder.record({
-    eventType: "SkillUseInterrupted",
-    category: "FACT",
-    turnNumber: context.turnNumber,
-    cycleNumber: context.cycleNumber,
-    actionId: context.actionId,
-    skillUseId: context.skillUseId,
-    resolutionScopeId: context.actionScope,
-    parentEventId,
-    rootEventId: context.rootEventId,
-    sourceUnitId: actorUnitId,
-    targetUnitIds: context.targetUnitIds,
-    payload: {
-      actorUnitId,
-      skillDefinitionId: skill.skillDefinitionId,
-      reason: context.reason,
-      resolvedEffectCount: 0,
-      unresolvedEffectCount: 0,
-    },
-  });
-  working = passiveRuntime.onFactEvent(skillUseInterrupted, working).units;
-
-  const completion = recordActionCompletion(
-    recorder,
-    {
-      actionId: context.actionId,
-      resolutionScopeId: context.actionScope,
-      rootEventId: context.rootEventId,
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      actorUnitId,
-      effectActions: context.definitions.effectActions,
-      exercise: context.exercise,
-      onFactEventForPassiveChain: (event, unitsForChain) =>
-        passiveRuntime.onFactEvent(event, unitsForChain).units,
-    },
-    context.effectiveActionType,
-    skillUseInterrupted.eventId,
-    working,
-  );
-  return finalizeAction(passiveRuntime, completion, context.actionScope, context.rootEventId);
+  return completeAction(started, skillUseCompleted.eventId, working);
 }

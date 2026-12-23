@@ -71,9 +71,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     expect(eventTypes).toEqual([
       "TurnStarted",
       "ResourceChanged",
-      "PassivePointConsumed",
       "ResourceChanged",
-      "ExtraGaugeIncreased",
       "CooldownStarted",
       "PassiveActivated",
       "PassiveResolved",

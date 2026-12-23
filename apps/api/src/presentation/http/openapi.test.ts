@@ -23,6 +23,7 @@ import {
   battleLogEventResponseSchema,
   exerciseBattleLogEventResponseDocSchema,
   EXERCISE_ONLY_EVENT_TYPES,
+  LEGACY_LOG_EVENT_TYPES,
   totalWarBattleLogEventResponseDocSchema,
   TOTAL_WAR_ONLY_EVENT_TYPES,
   runtimeCounterChangedDetailsSchema,
@@ -1267,17 +1268,20 @@ describe("OpenAPI document", () => {
     ).toBe(true);
   });
 
-  it("API-OPENAPI-024 (regression: COOLDOWN_*/CHARGE_*/ACTION_QUEUE_REORDERED were silently unvalidated): the per-endpoint event unions together declare exactly one variant per BattleDomainEventType, so a newly-added domain event type fails this test (not silently) until its OpenAPI details schema is added", () => {
+  it("API-OPENAPI-024 (regression: COOLDOWN_*/CHARGE_*/ACTION_QUEUE_REORDERED were silently unvalidated): the per-endpoint event unions together declare exactly one variant per BattleDomainEventType plus the legacy-log types, so a newly-added domain event type fails this test (not silently) until its OpenAPI details schema is added", () => {
     // `BATTLE_DOMAIN_EVENT_TYPES` is a mapped type over `BattleDomainEventType`,
     // so it gains a compile error (missing or excess key) whenever
     // `BattleDomainEventPayloadMap` changes. Using it as the event-type roster
     // keeps this test from drifting the way `EVENT_DETAILS_SCHEMA_BY_TYPE` did,
     // without maintaining a second exhaustive list here.
-    const expectedTypes = new Set(
-      Object.keys(BATTLE_DOMAIN_EVENT_TYPES).map((eventType) =>
-        eventType.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase(),
-      ),
+    const emittedTypes = Object.keys(BATTLE_DOMAIN_EVENT_TYPES).map((eventType) =>
+      eventType.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase(),
     );
+    // 旧ログ専用の種別は、もう発行しないからこそ別枠で公開し続ける。
+    expect(
+      emittedTypes.filter((type) => (LEGACY_LOG_EVENT_TYPES as readonly string[]).includes(type)),
+    ).toEqual([]);
+    const expectedTypes = new Set<string>([...emittedTypes, ...LEGACY_LOG_EVENT_TYPES]);
 
     const declaredTypesOf = (docSchema: {
       readonly oneOf: readonly { readonly properties: object }[];

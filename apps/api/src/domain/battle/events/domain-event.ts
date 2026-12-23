@@ -1099,22 +1099,6 @@ export interface BattleDomainEventPayloadMap {
     readonly after: number;
     readonly reason: ResourceCapacityChangeReason;
   };
-  /** R-PS-05 #2: PP消費の内訳（`ResourceChanged`の子イベント、`stateDelta`は持たない）。 */
-  readonly PassivePointConsumed: {
-    readonly actorUnitId: BattleUnitId;
-    readonly skillDefinitionId: SkillDefinitionId;
-    readonly before: number;
-    readonly after: number;
-    readonly consumedAmount: number;
-  };
-  /** R-ACT-03: AP・PP消費による増加の内訳（`ResourceChanged`の子イベント）。 */
-  readonly ExtraGaugeIncreased: {
-    readonly battleUnitId: BattleUnitId;
-    readonly causeResource: "AP" | "PP";
-    readonly before: number;
-    readonly after: number;
-    readonly increasedAmount: number;
-  };
   /** R-ACT-03: EX最大値超過分を破棄した時（DIAGNOSTIC、発動契機に指定できない）。 */
   readonly ExtraGaugeOverflowDiscarded: {
     readonly battleUnitId: BattleUnitId;
@@ -1183,8 +1167,11 @@ export interface BattleDomainEventPayloadMap {
   readonly SkillUseInterrupted: {
     readonly actorUnitId: BattleUnitId;
     readonly skillDefinitionId: SkillDefinitionId;
-    /** `ACTIVATION_CONDITION_UNMET`: スキル使用前のPS連鎖までに発動条件が崩れた（EXECUTING #3）。 */
-    readonly reason: "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET";
+    /**
+     * `ACTIVATION_CONDITION_UNMET`: スキル使用前のPS連鎖までに発動条件が崩れた（EXECUTING #3）。
+     * `STUNNED`・`FROZEN`: 行動開始時の処理を終えた時点で気絶・凍結していた（R-ACT-01）。
+     */
+    readonly reason: "ACTOR_DEFEATED" | "ACTIVATION_CONDITION_UNMET" | "STUNNED" | "FROZEN";
     readonly resolvedEffectCount: number;
     readonly unresolvedEffectCount: number;
   };
@@ -1805,8 +1792,6 @@ export const BATTLE_DOMAIN_EVENT_TYPES: Readonly<Record<BattleDomainEventType, t
   TurnCompleted: true,
   BattleCompleted: true,
   ResourceChanged: true,
-  PassivePointConsumed: true,
-  ExtraGaugeIncreased: true,
   ExtraGaugeOverflowDiscarded: true,
   PassiveActivated: true,
   PassiveResolved: true,

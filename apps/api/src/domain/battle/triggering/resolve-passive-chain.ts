@@ -51,7 +51,7 @@ export interface PassiveActivationCompletion {
 
 /**
  * PSの発動処理（#34/#73が実装）が`PassiveChainResolver`へ差し出す、1件分の途中
- * 経過。`R-ATM-02`の3フェーズ（前段・効果処理・後段）に対応して4種類ある。
+ * 経過。`R-ATM-02`の3フェーズ（前段・効果処理・後段）に対応する。
  *
  * - `TIMING_EVENT`: `EffectActionStarting`・`UnitBeingAttacked`・
  *   `DamageWillBeApplied`のような、EffectActionが実際に解決する前に発行される
@@ -94,6 +94,15 @@ export interface PassiveActivationCompletion {
  */
 export type PassiveActivationStep =
   | { readonly kind: "TIMING_EVENT"; readonly event: RecordedTriggerEvent }
+  /**
+   * R-PS-05 #2〜#4: PSの発動開始。消費とEXゲージ獲得（`resourceEvents`）への反応は、
+   * `PassiveActivated`の連鎖を終えてから・PSの対象を確定する前に解決する。
+   */
+  | {
+      readonly kind: "ACTIVATION_STARTED";
+      readonly resourceEvents: readonly RecordedTriggerEvent[];
+      readonly event: RecordedTriggerEvent;
+    }
   /**
    * R-ATM-03: 1回のスキル使用の攻撃前観測（`UnitBeingAttacked`）を全対象ぶんまとめて
    * 差し出す。前段フェーズのイベントのため`TIMING_EVENT`と同じく即時に解決するが、
@@ -205,6 +214,11 @@ export interface PassiveChainDependencies {
 export interface OpportunityRoute {
   /** 保留先のフレーム。`undefined`なら直ちに解決する。 */
   readonly frameFor: (event: RecordedTriggerEvent) => PendingOpportunityFrame | undefined;
+  /**
+   * 保留先のフレームを、元のスキル使用の効果処理より前に解放するか。元の使用の実績はまだ
+   * 確定しないため、確定合計を必須とする候補（決定A7-2）は即時の経路と同じく不発にする。
+   */
+  readonly releasesBeforeEffects?: true;
 }
 
 /** PS/メモリーの前段・後段フェーズのイベント（R-ATM-02 #1・#3）。 */
@@ -276,6 +290,24 @@ export class PassiveChainResolver {
   }
 
   /**
+   * R-ACT-04: 一組で確定済みの開始イベント群を、発行順に1件ずつ連鎖の終わりまで解決する。
+   * 全件の状態更新と候補検出を先に済ませるため、先のイベントの連鎖で前提が崩れた後の候補は
+   * 発動直前確認で落ちる。
+   */
+  resolveStartEvents(events: readonly RecordedTriggerEvent[]): void {
+    this.drain(this.holdStartEvents(events));
+  }
+
+  private holdStartEvents(events: readonly RecordedTriggerEvent[]): PendingOpportunityFrame {
+    const frame = new PendingOpportunityFrame();
+    const route: OpportunityRoute = { frameFor: () => frame, releasesBeforeEffects: true };
+    for (const event of events) {
+      this.resolveEvent(event, route);
+    }
+    return frame;
+  }
+
+  /**
    * R-ATM-03: 1回の攻撃スキル使用の攻撃前観測を1つの発動機会として解決する。
    *
    * 1. 観測ごとに状態更新を確定させ、その直後の状態で候補を検出する — 全観測の更新を先に
@@ -330,7 +362,9 @@ export class PassiveChainResolver {
   ): ProcessedEvent {
     return this.deps.processEvent(event, {
       dispatchOf: (dispatched) =>
-        this.frameFor(dispatched, route) === undefined ? "IMMEDIATE" : "DEFERRED",
+        this.frameFor(dispatched, route) === undefined || route.releasesBeforeEffects === true
+          ? "IMMEDIATE"
+          : "DEFERRED",
       cause,
       resolveCaused: (caused) => this.resolveEvent(caused, route),
       getActivationGuard: () => this.guard,
@@ -609,6 +643,12 @@ export class PassiveChainResolver {
       case "TIMING_EVENT":
         this.resolveEvent(step.event, IMMEDIATE_CHAIN_ROUTE);
         return;
+      case "ACTIVATION_STARTED": {
+        const held = this.holdStartEvents(step.resourceEvents);
+        this.resolveEvent(step.event, IMMEDIATE_CHAIN_ROUTE);
+        this.drain(held);
+        return;
+      }
       case "PRE_ATTACK_OBSERVATIONS":
         this.resolvePreAttackObservations(step.events, IMMEDIATE_CHAIN_ROUTE);
         return;
