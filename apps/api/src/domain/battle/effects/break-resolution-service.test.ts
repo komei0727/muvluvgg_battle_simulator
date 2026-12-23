@@ -496,7 +496,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
     expect(units[0]!.combatStats.attack).toBeCloseTo(160);
   });
 
-  it("UT-R-TEX-06-018 [R-TEX-06, R-ATM-01]: every change of the enhancement is notified before the next one is recorded, even when a stat was stale and the HP had recovered while the break was pending", () => {
+  it("UT-R-TEX-06-018 [R-TEX-06, R-ATM-01]: each enhanced stat is notified before the next one is recorded, even when another stat was stale", () => {
     const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", {
       // 防御力の現在値が残存効果と食い違っていても、最大HPの強化とまとめて直さない。
@@ -511,11 +511,13 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
     while (!step.done) {
       const { events, units } = step.value;
       // 通知の時点で、これより後の変化は記録にも盤面にも現れていない。
-      expect(events).toEqual([recorder.getEvents().at(-1)]);
+      expect(events).toEqual(recorder.getEvents().slice(-events.length));
       const { maximumHp, attack, defense, criticalRate } = units[0]!.combatStats;
-      const { stat, resource } = events[0]!.payload as { stat?: string; resource?: string };
       notified.push([
-        stat ?? resource ?? events[0]!.eventType,
+        events.map((event) => {
+          const { stat, resource } = event.payload as { stat?: string; resource?: string };
+          return stat ?? resource ?? event.eventType;
+        }),
         maximumHp,
         units[0]!.currentHp,
         attack,
@@ -526,14 +528,73 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
     }
 
     expect(notified).toEqual([
-      ["UnitBroken", 1000, 500, 100, 45, 0.1],
-      ["MAXIMUM_HP", 1200, 500, 100, 45, 0.1],
-      ["HP", 1200, 600, 100, 45, 0.1],
-      ["ATTACK", 1200, 600, 120, 45, 0.1],
-      ["DEFENSE", 1200, 600, 120, 60, 0.1],
-      ["CRITICAL_RATE", 1200, 600, 120, 60, 0.11],
-      ["UnitRevived", 1200, 1200, 120, 60, 0.11],
+      [["UnitBroken"], 1000, 500, 100, 45, 0.1],
+      // 現在HPの調整は最大HPの変化と一体で、割合が崩れた盤面を通知しない。
+      [["MAXIMUM_HP", "HP"], 1200, 600, 100, 45, 0.1],
+      [["ATTACK"], 1200, 600, 120, 45, 0.1],
+      [["DEFENSE"], 1200, 600, 120, 60, 0.1],
+      [["CRITICAL_RATE"], 1200, 600, 120, 60, 0.11],
+      [["UnitRevived"], 1200, 1200, 120, 60, 0.11],
     ]);
+  });
+
+  it("UT-R-TEX-06-019 [R-TEX-06, R-ACTN-03]: the current HP follows the enhanced maximum before anything reacts to it, so an effect expiring on that change cannot cancel the adjustment", () => {
+    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const enemyId = createBattleUnitId("enemy-1");
+    const maximumHpBuff: EffectActionDefinition = {
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_MAX_HP_UP"),
+      kind: "APPLY_STAT_MOD",
+      payload: {
+        stat: "MAXIMUM_HP",
+        valueType: "FIXED",
+        formula: { kind: "CONSTANT", value: 200 },
+        stacking: { mode: "STACKABLE", max: null },
+        duration: { dispellable: false, linkedEffectGroupId: null },
+      },
+      metadata: { tags: [] },
+    };
+    const enemy = unit("enemy-1", "ENEMY", {
+      combatStats: { ...ENEMY_BASE_STATS, maximumHp: 1200 },
+      currentHp: createHitPoint(600, 1200),
+      appliedEffects: [
+        effect("eff-max-hp", enemyId, maximumHpBuff.effectActionDefinitionId, {
+          magnitude: 200,
+          duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
+        }),
+      ],
+    });
+    const { ctx, recorder, rootEventId } = context(exercise);
+    const steps = resolveBreakSteps(
+      ctx,
+      [enemy],
+      enemyId,
+      new Map([[maximumHpBuff.effectActionDefinitionId, maximumHpBuff]]),
+      rootEventId,
+    );
+
+    let step = steps.next();
+    while (!step.done) {
+      let { units } = step.value;
+      if ((step.value.events[0]!.payload as { stat?: string }).stat === "MAXIMUM_HP") {
+        expect(units[0]!.combatStats.maximumHp).toBe(1400);
+        expect(units[0]!.currentHp).toBe(700);
+        // この変化に反応した失効が、最大HPを1200へ戻す。
+        units = units.map((candidate) => ({
+          ...candidate,
+          appliedEffects: [],
+          combatStats: { ...candidate.combatStats, maximumHp: 1200 },
+        }));
+      }
+      step = steps.next(units);
+    }
+
+    const events = recorder.getEvents();
+    const adjusted = events.filter((event) => event.eventType === "ResourceChanged");
+    expect(adjusted.map((event) => event.payload)).toMatchObject([
+      { resource: "HP", before: 600, after: 700 },
+    ]);
+    const revived = events.find((event) => event.eventType === "UnitRevived")!;
+    expect(revived.stateDelta?.units?.[enemyId]?.hp).toEqual({ before: 700, after: 1200 });
   });
 
   it("UT-R-TEX-06-001: keeps AP/PP/EX gauges, cooldowns, charge and runtime counters across the break", () => {

@@ -240,7 +240,7 @@ function recordCombatStatChange(
 }
 
 /**
- * `field`の1項目だけを再計算し、記録した変化を1件ごとに`yield`する。他の項目は現在値が
+ * `field`の1項目だけを再計算し、その変化を`yield`する。他の項目は現在値が
  * 残存効果と食い違っていても触れない。まとめて記録すると、先の変化が起こすカウンター更新・
  * 失効が、記録上はそれより前にある変化の候補判定へ反映されてしまうためである。
  *
@@ -267,41 +267,43 @@ export function* recalculateSingleCombatStatSteps(
   if (change === undefined) {
     return { units, lastEventId: parentEventId };
   }
+  const eventsStart = context.recorder.getEvents().length;
+  let lastEventId = recordCombatStatChange(
+    context,
+    targetUnitId,
+    change,
+    parentEventId,
+    reason,
+  ).eventId;
   let working: readonly BattleUnit[] = units.map((unit) =>
     unit.battleUnitId === targetUnitId
       ? { ...unit, combatStats: { ...unit.combatStats, [field]: change.after } }
       : unit,
   );
-  const changed = recordCombatStatChange(context, targetUnitId, change, parentEventId, reason);
-  working = (yield { events: [changed], units: working }) ?? working;
-  if (change.stat !== "MAXIMUM_HP") {
-    return { units: working, lastEventId: changed.eventId };
+  if (change.stat === "MAXIMUM_HP") {
+    // R-ACTN-03: 現在HPの調整は最大HPの変化と一体なので、通知の前に確定する。通知を挟むと、
+    // それに反応した失効が最大HPを変えて調整が失われ、HP割合も崩れて観測される。
+    const raised = raiseCurrentHpByMaximumHpIncrease(
+      context,
+      working,
+      targetUnitId,
+      change.before,
+      lastEventId,
+    );
+    const clamped = yield* recalculateResourceCapacitiesSteps(
+      context,
+      raised.units,
+      targetUnitId,
+      effectActions,
+      raised.lastEventId,
+      reason,
+    );
+    working = clamped.units;
+    lastEventId = clamped.lastEventId;
   }
-
-  // 現在HPを新しい上限へ合わせる（R-ACTN-03）。上昇時の割合維持と低下時の切り下げは
-  // 同時に起きないため、記録は多くて1件になる。
-  const eventsStart = context.recorder.getEvents().length;
-  const raised = raiseCurrentHpByMaximumHpIncrease(
-    context,
-    working,
-    targetUnitId,
-    change.before,
-    changed.eventId,
-  );
-  const clamped = yield* recalculateResourceCapacitiesSteps(
-    context,
-    raised.units,
-    targetUnitId,
-    effectActions,
-    raised.lastEventId,
-    reason,
-  );
-  working = clamped.units;
-  const adjustments = context.recorder.getEvents().slice(eventsStart);
-  if (adjustments.length > 0) {
-    working = (yield { events: adjustments, units: working }) ?? working;
-  }
-  return { units: working, lastEventId: clamped.lastEventId };
+  const events = context.recorder.getEvents().slice(eventsStart);
+  working = (yield { events, units: working }) ?? working;
+  return { units: working, lastEventId };
 }
 
 /**

@@ -158,7 +158,7 @@ function baseCombatStatsDelta(
  *    （R-TEX-03 #2。照合側は`trigger-event-matching.ts`）。
  * 3. 自身の非メモリー由来かつ解除可能な効果・マーカーを解除する（R-TEX-05 #2）。
  * 4. 原基準値からブレイク強化を再計算して`baseCombatStats`を書き換え、R-STA-04の
- *    再計算で戦闘中ステータスへ合成する（R-TEX-04 #4）。1項目ごとに、記録した変化の
+ *    再計算で戦闘中ステータスへ合成する（R-TEX-04 #4）。1項目ごとに、その変化の
  *    状態更新・候補検出を終えてから次の項目へ進む。
  * 5. 強化後の最大HPまで全回復し`UnitRevived`を発行する（R-TEX-05 #3／#5）。
  *
@@ -241,7 +241,7 @@ export function* resolveBreakSteps(
   // R-STA-04: 基礎側が動くので、残存効果（メモリー由来など）の割合・固定値補正を強化後の
   // 基礎値へ合成し直す。差分は既存の`CombatStatChanged`が所有する。
   //
-  // 1項目ずつ強化し、記録した変化ごとに、それが起こすカウンター更新・失効と候補検出
+  // 1項目ずつ強化し、その変化が起こすカウンター更新・失効と候補検出
   // （R-TEX-06 #6）を終えてから次へ進む。発動は復活まで保留されるため間に挟まらない。
   for (const field of COMBAT_STAT_FIELDS) {
     working = working.map((unit) =>
