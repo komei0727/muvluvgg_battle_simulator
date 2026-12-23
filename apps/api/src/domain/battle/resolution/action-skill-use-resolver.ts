@@ -649,7 +649,7 @@ export function resolveSkillUse(
   // TGT-004フェーズ3（Issue #167、08_ドメインイベント.md
   // 「イベント発行と処理」の順序契約）: 原因イベント（`SkillUseCompleted`）
   // 自身のPS/Memory候補は、他の子イベントより先に解決しなければならない
-  // （前倒しできる明示的な例外は`RuntimeCounterChanged`のみ）。そのため
+  // （直接の`RuntimeCounterChanged`だけは同じ発動機会へ入る）。そのため
   // `SKILL_USE`単位期間減算より先に、後段フェーズ（保留キュー →
   // `SkillUseCompleted`自身の候補）を完了させる。
   // ただし、この連鎖解決前のunitsスナップショット（`preCompletionChainWorking`）

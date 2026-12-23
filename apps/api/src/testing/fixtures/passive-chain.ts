@@ -43,6 +43,10 @@ export interface StubbedChainDependencies extends Omit<
     event: RecordedTriggerEvent,
     dispatch: CandidateDispatch,
   ) => PassiveCandidateGroup;
+  /** `event`に直接伴うカウンター更新。その候補を`event`と同じ発動機会へ加える。 */
+  readonly directUpdatesOf?: (event: RecordedTriggerEvent) => readonly RecordedTriggerEvent[];
+  /** `event`から派生し、別の発動機会になるイベント。 */
+  readonly derivedEventsOf?: (event: RecordedTriggerEvent) => readonly RecordedTriggerEvent[];
   readonly detectMemoryCandidates?: (event: RecordedTriggerEvent) => MemoryCandidateGroup;
   readonly reconfirmMemoryCandidate?: (
     candidate: MemoryCandidate,
@@ -61,7 +65,7 @@ export type StubbedChainResult =
     }
   | { readonly ok: false; readonly reason: PassiveChainLimitViolationReason };
 
-const IMMEDIATE_ROUTE: OpportunityRoute = { scope: "CHAIN", frameFor: () => undefined };
+const IMMEDIATE_ROUTE: OpportunityRoute = { frameFor: () => undefined };
 
 /** `event`1件を直ちに解決する。 */
 export function resolvePassiveChain(
@@ -104,18 +108,43 @@ function run(
   const {
     detectCandidates,
     detectMemoryCandidates,
+    directUpdatesOf,
+    derivedEventsOf,
     reconfirmMemoryCandidate,
     activateMemory,
     limits,
     ...rest
   } = deps;
+  const opportunityOf = (
+    event: RecordedTriggerEvent,
+    triggers: readonly RecordedTriggerEvent[],
+    dispatch: CandidateDispatch,
+  ): ActivationOpportunity => ({
+    event,
+    candidates: triggers.flatMap((triggerEvent) =>
+      detectCandidates(triggerEvent, dispatch).map((candidate) => ({ ...candidate, triggerEvent })),
+    ),
+    memoryCandidates: triggers.flatMap((triggerEvent) =>
+      (detectMemoryCandidates?.(triggerEvent) ?? []).map((candidate) => ({
+        ...candidate,
+        triggerEvent,
+      })),
+    ),
+  });
   const resolver = new PassiveChainResolver(
     {
       ...rest,
-      processEvent: (event, { dispatch }) => ({
-        event,
-        candidates: detectCandidates(event, dispatch),
-        memoryCandidates: detectMemoryCandidates?.(event) ?? [],
+      // 実際の共通手順と同じく、直接更新への候補を原因より先に検出する。
+      processEvent: (event, { dispatchOf }) => ({
+        preceding: [],
+        origin: opportunityOf(
+          event,
+          [...(directUpdatesOf?.(event) ?? []), event],
+          dispatchOf(event),
+        ),
+        derived: (derivedEventsOf?.(event) ?? []).map((derived) =>
+          opportunityOf(derived, [derived], dispatchOf(derived)),
+        ),
       }),
       reconfirmMemoryCandidate: (candidate, event) =>
         reconfirmMemoryCandidate?.(candidate, event) === false

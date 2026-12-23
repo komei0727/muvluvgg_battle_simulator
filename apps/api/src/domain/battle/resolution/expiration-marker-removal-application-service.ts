@@ -4,19 +4,25 @@ import {
   findMarkersRemovedOnSourceDefeat,
 } from "./marker-source-defeat-service.js";
 import {
-  expireEffects,
-  expireEffectsSteps,
-  type ExpirationSeed,
-} from "../effects/duration-expiry-service.js";
+  NO_EFFECT_INSTANCE_IDS,
+  NO_MARKER_INSTANCE_IDS,
+  collectLinkedGroupCascade,
+  type LinkedGroupInstances,
+} from "../model/linked-effect-group.js";
+import { expireEffectsSteps, type ExpirationSeed } from "../effects/duration-expiry-service.js";
 import type { LinkedGroupCascadeStep } from "../effects/linked-group-cascade.js";
 import { removeMarkersSteps } from "../effects/marker-removal-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { EventProcessingScope } from "../triggering/resolve-passive-chain.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
-import type { ActionId, DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
+import type {
+  ActionId,
+  DomainEventId,
+  EffectInstanceId,
+  ResolutionScopeId,
+} from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 
@@ -33,6 +39,12 @@ export interface ExpirationMarkerRemovalContext {
   readonly rootEventId: DomainEventId;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly executionGuard: ResolutionExecutionGuard;
+  /**
+   * 失効が確定し、順番を待っている効果（連動分を含む）。成立済みの失効条件は後続のどの
+   * イベントでも成立し続けるため、記録しておかないと、子の失効が発行したイベントで親が
+   * 先に失効し、子→親の順（R-EFF-09）が崩れる。
+   */
+  readonly pendingRemovals: Set<EffectInstanceId>;
   getUnits(): readonly BattleUnit[];
   setUnits(units: readonly BattleUnit[]): void;
 }
@@ -43,17 +55,17 @@ export type RemovalEventHandler = (recorded: BattleDomainEvent) => void;
 /**
  * R-EFF-08: `event`に対して`expiration.conditions`が成立した効果を失効させる。
  *
- * 通知の単位は経路で異なる。`ACTION`は1インスタンスの失効ごとに通知し（R-EFF-09）、`CHAIN`は
- * 全インスタンスを失効させてから通知する。連鎖中の失効に反応する候補が見る盤面を変えると発動
- * 結果も変わるため、経路の共通化では差を保存する。
+ * 1インスタンスの失効ごとに盤面へ反映して通知する（R-EFF-09・決定B15）。まとめて失効させると、
+ * 子の失効を契機に親の存在を条件とするPSが、既に消えた親を見て候補から漏れる。
  */
 export function applyExpirationConditions(
   context: ExpirationMarkerRemovalContext,
   event: RecordedTriggerEvent,
-  scope: EventProcessingScope,
   onRemoved: RemovalEventHandler,
 ): void {
-  const matches = findEffectsMatchingExpirationCondition(context.getUnits(), event);
+  const matches = findEffectsMatchingExpirationCondition(context.getUnits(), event).filter(
+    (match) => !context.pendingRemovals.has(match.effectInstanceId),
+  );
   if (matches.length === 0) {
     return;
   }
@@ -62,24 +74,9 @@ export function applyExpirationConditions(
     effectInstanceId: match.effectInstanceId,
     reason: "EXPIRATION_CONDITION",
   }));
-  context.executionGuard.withinRemoval("expiration.conditions", () => {
-    if (scope === "ACTION") {
-      expireStepByStep(context, seeds, event.eventId, onRemoved);
-      return;
-    }
-    const eventsStart = context.recorder.getEvents().length;
-    const expiry = expireEffects(
-      context,
-      context.getUnits(),
-      seeds,
-      context.effectActions,
-      event.eventId,
-    );
-    context.setUnits(expiry.units);
-    for (const recorded of context.recorder.getEvents().slice(eventsStart)) {
-      onRemoved(recorded);
-    }
-  });
+  context.executionGuard.withinRemoval("expiration.conditions", () =>
+    expireStepByStep(context, seeds, event.eventId, onRemoved),
+  );
 }
 
 /**
@@ -100,10 +97,24 @@ export function applyMarkerSourceDefeatRemovals(
     return;
   }
   context.executionGuard.withinRemoval("removeOnSourceDefeated", () =>
-    driveRemovalSteps(
+    whilePending(
       context,
-      removeMarkersSteps(context, context.getUnits(), seeds, context.effectActions, event.eventId),
-      onRemoved,
+      {
+        effectInstanceIds: NO_EFFECT_INSTANCE_IDS,
+        markerInstanceIds: new Set(seeds.map((seed) => seed.markerInstanceId)),
+      },
+      () =>
+        driveRemovalSteps(
+          context,
+          removeMarkersSteps(
+            context,
+            context.getUnits(),
+            seeds,
+            context.effectActions,
+            event.eventId,
+          ),
+          onRemoved,
+        ),
     ),
   );
 }
@@ -132,11 +143,41 @@ function expireStepByStep(
   parentEventId: DomainEventId,
   onRemoved: RemovalEventHandler,
 ): void {
-  driveRemovalSteps(
+  whilePending(
     context,
-    expireEffectsSteps(context, context.getUnits(), seeds, context.effectActions, parentEventId),
-    onRemoved,
+    {
+      effectInstanceIds: new Set(seeds.map((seed) => seed.effectInstanceId)),
+      markerInstanceIds: NO_MARKER_INSTANCE_IDS,
+    },
+    () =>
+      driveRemovalSteps(
+        context,
+        expireEffectsSteps(
+          context,
+          context.getUnits(),
+          seeds,
+          context.effectActions,
+          parentEventId,
+        ),
+        onRemoved,
+      ),
   );
+}
+
+/** `seeds`とその連動分を、`run`が1件ずつ失効させ終えるまで順番待ちとして記録する。 */
+function whilePending(
+  context: ExpirationMarkerRemovalContext,
+  seeds: LinkedGroupInstances,
+  run: () => void,
+): void {
+  const cascade = collectLinkedGroupCascade(context.getUnits(), seeds);
+  const added = [...cascade.effectInstanceIds].filter((id) => !context.pendingRemovals.has(id));
+  added.forEach((id) => context.pendingRemovals.add(id));
+  try {
+    run();
+  } finally {
+    added.forEach((id) => context.pendingRemovals.delete(id));
+  }
 }
 
 function driveRemovalSteps(

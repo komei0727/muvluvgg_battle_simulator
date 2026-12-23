@@ -312,7 +312,27 @@ describe("cumulative damage counter matching", () => {
             fromPassive: false,
           },
         ],
+        duplicated: [],
       });
     }
+  });
+
+  it("UT-TESTING-EVTAUDIT-011: more updates for one cause than the matching definitions are reported as duplicated", () => {
+    const audit = auditCumulativeDamageCounterUpdates(
+      [hit, update(2, "ally:1", "SKL_WATCHED"), update(3, "ally:1", "SKL_WATCHED")],
+      roster,
+      catalog,
+    );
+    expect(audit.missing).toEqual([]);
+    expect(audit.duplicated).toEqual([
+      {
+        causeSequence: 1,
+        ownerUnitId: "ally:1",
+        counter: COUNTER,
+        skillDefinitionId: "SKL_WATCHED",
+        recorded: 2,
+        defined: 1,
+      },
+    ]);
   });
 });

@@ -15,7 +15,12 @@ import {
   NO_TRIGGER_SKILL_USE,
   type TriggerSkillUseRecord,
 } from "../targeting/trigger-primary-target.js";
-import type { ActivationOpportunity } from "../triggering/activation-opportunity.js";
+import type {
+  ActivationOpportunity,
+  ProcessedEvent,
+  TriggeredMemoryCandidate,
+  TriggeredPassiveCandidate,
+} from "../triggering/activation-opportunity.js";
 import type { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-scope.js";
 import type { ActiveEffectSequenceResolution } from "../triggering/effect-sequence-runtime-counter-matcher.js";
 import type { MemoryCandidateGroup } from "../triggering/memory-candidate.js";
@@ -29,11 +34,12 @@ import {
   applyExpirationConditions,
   applyMarkerSourceDefeatRemovals,
   type ExpirationMarkerRemovalContext,
+  type RemovalEventHandler,
 } from "./expiration-marker-removal-application-service.js";
 import {
-  applyEffectRuntimeCounterUpdates,
-  applyEffectSequenceRuntimeCounterUpdates,
-  skillRuntimeCounterUpdateSteps,
+  applyCounterUpdate,
+  matchCounterUpdates,
+  type MatchedCounterUpdate,
   type RuntimeCounterUpdateContext,
 } from "./runtime-counter-update-service.js";
 
@@ -55,29 +61,60 @@ export interface BattleEventProcessorContext {
   setUnits(units: readonly BattleUnit[]): void;
 }
 
+/** 検出した候補を集めている途中の発動機会。候補は後の段階の更新からも加わる。 */
+interface OpportunityDraft {
+  readonly event: RecordedTriggerEvent;
+  /** 診断に残す発動機会の原因。攻撃前観測の集約では最初の観測。 */
+  readonly cause: RecordedTriggerEvent;
+  readonly candidates: TriggeredPassiveCandidate[];
+  readonly memoryCandidates: TriggeredMemoryCandidate[];
+}
+
+/** 1つのイベントが起こすカウンター更新。対象はイベントの記録直後に列挙済み。 */
+interface CounterUpdateBatch {
+  readonly cause: RecordedTriggerEvent;
+  readonly updates: readonly MatchedCounterUpdate[];
+  /** 原因からの因果の深さ。原因自身の更新が1。 */
+  readonly depth: number;
+  /**
+   * 更新への反応を加える発動機会。更新が起こした更新（二次以降）は、同じ親から生じたものを
+   * まとめて別の機会にするため、最初に記録した時点で作る（決定B11）。
+   */
+  readonly draft?: OpportunityDraft;
+}
+
+/** 1回の`process`が集めている、派生した発動機会と次の段階の更新。 */
+interface CascadeState {
+  readonly options: EventProcessingOptions;
+  /** 契機の発行順。記録と同時に加えるため並べ替えない（決定B14補足②）。 */
+  readonly derived: OpportunityDraft[];
+  nextStage: CounterUpdateBatch[];
+}
+
 /**
  * 記録済みイベント1件に対する状態更新と候補検出の共通手順（決定B1・B2）。通常行動・PS・
  * メモリーのどの経路が発行したイベントも同じ手順を通る。即時に発動するか保留するかは決めず、
  * 発動機会を制御側（`PassiveChainResolver`）へ返す。
  *
  * 手順は`08_ドメインイベント.md`「イベント発行と処理」に従う。
- * 1. カウンター更新（R-EFF-11: SkillRuntime → AppliedEffect → EffectSequence）
- * 2. 特殊失効（R-EFF-08）— 更新後のカウンター値を読むため、1の後に置く
- * 3. 付与者の戦闘不能による解除（R-EFF-10: Marker → AppliedEffect）
- * 4. PS・メモリー候補の検出（R-PS-01・R-MEM-01）
+ * 1. 直接のカウンター更新（R-EFF-11）。1件ごとに特殊失効（R-EFF-08）を反映してから、
+ *    その更新への候補を検出する。
+ * 2. 原因自身による特殊失効と、付与者の戦闘不能による解除（R-EFF-08・R-EFF-10）
+ * 3. 原因へのPS・メモリー候補の検出（R-PS-01・R-MEM-01）
+ * 4. 二次以降のカウンター更新。更新が起こした更新を、因果の段階ごとに適用する。
  *
- * 1〜3が発行したイベントは、4より前に`resolveCaused`で制御側へ渡す。
+ * 1・3の候補は1つの発動機会に集約し、1・4の失効・再計算と4の更新への反応は別の機会に分ける。
+ * 途中で発動は始めない。2の解除だけは更新を伴わなければ1件ごとに`resolveCaused`で制御側へ渡す。
  */
 export class BattleEventProcessor {
   private readonly context: BattleEventProcessorContext;
   private readonly counterContext: RuntimeCounterUpdateContext;
   private readonly removalContext: ExpirationMarkerRemovalContext;
   /**
-   * カウンター更新を済ませたイベント。加算は冪等でないため、同じイベントが再び届いても更新は
-   * 1回に限る。2つのスコープは別々の対象を持つため独立して記録する。
+   * カウンター更新の対象を列挙したイベント。加算は冪等でないため、同じイベントが再び届いても
+   * 更新は1回に限る（決定B13）。候補検出は省略しない。
    */
-  private readonly appliedEffectCounterEventIds = new Set<DomainEventId>();
-  private readonly effectSequenceCounterEventIds = new Set<DomainEventId>();
+  private readonly counterUpdatedEventIds = new Set<DomainEventId>();
 
   constructor(context: BattleEventProcessorContext) {
     this.context = context;
@@ -96,6 +133,7 @@ export class BattleEventProcessor {
       ...shared,
       effectActions: context.definitions.effectActions,
       executionGuard: context.executionGuard,
+      pendingRemovals: new Set(),
     };
   }
 
@@ -116,73 +154,151 @@ export class BattleEventProcessor {
     };
   }
 
-  process(event: RecordedTriggerEvent, options: EventProcessingOptions): ActivationOpportunity {
-    this.maintainState(event, options);
+  process(event: RecordedTriggerEvent, options: EventProcessingOptions): ProcessedEvent {
+    const origin = openDraft(event, options.cause);
+    const state: CascadeState = { options, derived: [], nextStage: [] };
+    const direct = this.matchUpdates(event);
+    if (direct.length > 0) {
+      this.applyBatch({ cause: event, updates: direct, depth: 1, draft: origin }, state);
+    }
+    const preceding = this.removeByCause(event, options, direct.length > 0);
+    this.detectInto(origin, event, options);
+    while (state.nextStage.length > 0) {
+      const stage = state.nextStage;
+      state.nextStage = [];
+      for (const batch of stage) {
+        this.applyBatch(batch, state);
+      }
+    }
     return {
-      event,
-      candidates: this.detectPassives(event, options),
-      memoryCandidates: this.detectMemories(event, options),
+      preceding,
+      origin: toOpportunity(origin),
+      derived: state.derived.filter(hasCandidates).map(toOpportunity),
     };
   }
 
-  /**
-   * `event`を原因とするSkillRuntimeカウンターの更新。1件ごとに`yield`するため、呼び出し側は
-   * その連鎖を終えてから再開する。
-   */
-  skillRuntimeCounterUpdates(
-    event: RecordedTriggerEvent,
-    skillUseId?: SkillUseId,
-  ): Generator<BattleDomainEvent, void, unknown> {
-    return skillRuntimeCounterUpdateSteps(
-      this.counterContext,
-      this.context.definitions,
+  /** `event`が起こす更新を、記録直後の盤面から一度だけ列挙する。 */
+  private matchUpdates(event: RecordedTriggerEvent): readonly MatchedCounterUpdate[] {
+    if (this.counterUpdatedEventIds.has(event.eventId)) {
+      return NO_UPDATES;
+    }
+    this.counterUpdatedEventIds.add(event.eventId);
+    const { definitions, activeEffectSequenceResolutions } = this.context;
+    return matchCounterUpdates(
+      this.context.getUnits(),
+      definitions,
+      activeEffectSequenceResolutions,
       event,
-      skillUseId,
     );
   }
 
-  private maintainState(
-    event: RecordedTriggerEvent,
-    { scope, resolveCaused }: EventProcessingOptions,
-  ): void {
-    const { executionGuard, activeEffectSequenceResolutions } = this.context;
-    const onRemoved = (recorded: BattleDomainEvent): void =>
-      resolveCaused(this.toTriggerEvent(recorded));
-    const onCounterChanged = (recorded: BattleDomainEvent): void =>
-      executionGuard.withinCounterUpdate(() => onRemoved(recorded));
-
-    if (scope === "ACTION") {
-      // 連鎖が発行したイベントのSkillRuntime更新は、PSの発動・完了イベントに限って発動処理が
-      // 行う。ここで全イベントへ広げると、これまで進まなかったカウンターが進み発動結果が変わる。
-      for (const recorded of this.skillRuntimeCounterUpdates(event)) {
-        onCounterChanged(recorded);
+  /**
+   * 1つのイベントが起こす更新を定義順に適用する。更新1件ごとに、次の段階の対象を決め、
+   * 特殊失効を反映し、その時点の値で候補を検出する。失効したインスタンスへの残りの更新は
+   * 適用も記録もしない（決定B14）。
+   */
+  private applyBatch(batch: CounterUpdateBatch, state: CascadeState): void {
+    const { cause, updates, depth } = batch;
+    this.context.executionGuard.checkCounterUpdateDepth(depth);
+    let { draft } = batch;
+    for (const update of updates) {
+      const recorded = applyCounterUpdate(this.counterContext, cause, update);
+      if (recorded === undefined) {
+        continue;
       }
+      const changed = this.toTriggerEvent(recorded);
+      if (draft === undefined) {
+        draft = openDraft(changed);
+        state.derived.push(draft);
+      }
+      this.scheduleUpdates(changed, depth, state);
+      this.expireByCounterChange(changed, depth, state);
+      this.detectInto(draft, changed, state.options);
     }
-    applyEffectRuntimeCounterUpdates(
-      this.counterContext,
-      this.appliedEffectCounterEventIds,
-      event,
-      event.eventId,
-      event.skillUseId,
-      onCounterChanged,
-    );
-    applyEffectSequenceRuntimeCounterUpdates(
-      this.counterContext,
-      this.effectSequenceCounterEventIds,
-      activeEffectSequenceResolutions,
-      event,
-      event.eventId,
-      onCounterChanged,
-    );
-    applyExpirationConditions(this.removalContext, event, scope, onRemoved);
+  }
+
+  /** カウンター更新`event`が起こす更新を、次の段階へ送る。 */
+  private scheduleUpdates(event: RecordedTriggerEvent, depth: number, state: CascadeState): void {
+    const updates = this.matchUpdates(event);
+    if (updates.length > 0) {
+      state.nextStage.push({ cause: event, updates, depth: depth + 1 });
+    }
+  }
+
+  /**
+   * カウンター更新が成立させた特殊失効と、その失効・再計算が成立させた特殊失効。1件ごとに
+   * 盤面へ反映して候補を検出し、項目ごとに独立した発動機会として後へ回す（決定B14補足①・B15）。
+   * 失効・再計算に直接伴う更新も、次の失効へ進む前に適用する。後の段階へ送ると、連動して
+   * 失効する親がその更新を受けられず、候補も親が消えた盤面で判定される。
+   */
+  private expireByCounterChange(
+    event: RecordedTriggerEvent,
+    depth: number,
+    state: CascadeState,
+  ): void {
+    applyExpirationConditions(this.removalContext, event, (recorded) => {
+      const removed = this.toTriggerEvent(recorded);
+      const draft = openDraft(removed);
+      state.derived.push(draft);
+      const updates = this.matchUpdates(removed);
+      if (updates.length > 0) {
+        this.applyBatch({ cause: removed, updates, depth: depth + 1, draft }, state);
+      }
+      this.expireByCounterChange(removed, depth, state);
+      this.detectInto(draft, removed, state.options);
+    });
+  }
+
+  /**
+   * 原因イベント自身が成立させた失効と、付与者の戦闘不能による解除。
+   *
+   * 更新を伴わなければ、1件ごとに制御側へ渡して連鎖を終えてから次へ進む（R-EFF-09）。更新を
+   * 伴う場合は、更新の途中に発動を挟まないよう発動機会として集め、原因の機会より先に返す。
+   */
+  private removeByCause(
+    event: RecordedTriggerEvent,
+    options: EventProcessingOptions,
+    holdsActivations: boolean,
+  ): readonly ActivationOpportunity[] {
+    const held: ActivationOpportunity[] = [];
+    const hold = (caused: RecordedTriggerEvent): void => {
+      // 集約の原因（攻撃前の最初の観測）は、解除への反応には引き継がない。
+      const { dispatchOf, getActivationGuard } = options;
+      const processed = this.process(caused, {
+        dispatchOf,
+        getActivationGuard,
+        resolveCaused: hold,
+      });
+      held.push(...processed.preceding, processed.origin, ...processed.derived);
+    };
+    const resolveCaused = holdsActivations ? hold : options.resolveCaused;
+    const onRemoved: RemovalEventHandler = (recorded) =>
+      resolveCaused(this.toTriggerEvent(recorded));
+    applyExpirationConditions(this.removalContext, event, onRemoved);
     applyMarkerSourceDefeatRemovals(this.removalContext, event, onRemoved);
     applyEffectSourceDefeatRemovals(this.removalContext, event, onRemoved);
+    return held;
+  }
+
+  private detectInto(
+    draft: OpportunityDraft,
+    trigger: RecordedTriggerEvent,
+    options: EventProcessingOptions,
+  ): void {
+    for (const candidate of this.detectPassives(trigger, draft, options)) {
+      draft.candidates.push({ ...candidate, triggerEvent: trigger });
+    }
+    for (const candidate of this.detectMemories(trigger, draft)) {
+      draft.memoryCandidates.push({ ...candidate, triggerEvent: trigger });
+    }
   }
 
   private detectPassives(
     event: RecordedTriggerEvent,
-    { dispatch, cause, getActivationGuard }: EventProcessingOptions,
+    draft: OpportunityDraft,
+    { dispatchOf, getActivationGuard }: EventProcessingOptions,
   ): PassiveCandidateGroup {
+    const { cause } = draft;
     const { definitions, turnNumber, resolutionPhase, diagnostics } = this.context;
     const candidates = detectPassiveCandidates({
       event,
@@ -190,7 +306,7 @@ export class BattleEventProcessor {
       unitDefinitions: definitions.unitDefinitions,
       skillDefinitions: definitions.skillDefinitions,
       effectActions: definitions.effectActions,
-      dispatch,
+      dispatch: dispatchOf(draft.event),
       activationGuard: getActivationGuard(),
       turnNumber,
       ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
@@ -201,7 +317,7 @@ export class BattleEventProcessor {
               diagnostics.passiveSuppressed(candidate, event, {
                 stage: "DETECTION",
                 reason,
-                ...(cause !== undefined ? { cause } : {}),
+                cause,
                 ...(missingContext !== undefined ? { missingContext } : {}),
               }),
           }
@@ -217,7 +333,7 @@ export class BattleEventProcessor {
 
   private detectMemories(
     event: RecordedTriggerEvent,
-    { cause }: EventProcessingOptions,
+    { cause }: OpportunityDraft,
   ): MemoryCandidateGroup {
     const { definitions, turnNumber, resolutionPhase, diagnostics } = this.context;
     const candidates = detectMemoryCandidates({
@@ -236,7 +352,7 @@ export class BattleEventProcessor {
                 ...("missingContext" in mismatch
                   ? { missingContext: mismatch.missingContext }
                   : {}),
-                ...(cause !== undefined ? { cause } : {}),
+                cause,
               }),
           }
         : {}),
@@ -260,4 +376,25 @@ export class BattleEventProcessor {
       ? NO_TRIGGER_SKILL_USE
       : recorder.skillUseHistory.recordAsOf(event.skillUseId, recorder.lastSequence);
   }
+}
+
+const NO_UPDATES: readonly MatchedCounterUpdate[] = [];
+
+function openDraft(
+  event: RecordedTriggerEvent,
+  cause: RecordedTriggerEvent = event,
+): OpportunityDraft {
+  return { event, cause, candidates: [], memoryCandidates: [] };
+}
+
+function hasCandidates({ candidates, memoryCandidates }: OpportunityDraft): boolean {
+  return candidates.length > 0 || memoryCandidates.length > 0;
+}
+
+function toOpportunity({
+  event,
+  candidates,
+  memoryCandidates,
+}: OpportunityDraft): ActivationOpportunity {
+  return { event, candidates, memoryCandidates };
 }

@@ -9,6 +9,8 @@ import {
   PendingOpportunityFrame,
   resolvesMemoryCandidatesFirst,
   type ActivationOpportunity,
+  type ProcessedEvent,
+  type TriggeredPassiveCandidate,
 } from "./activation-opportunity.js";
 import {
   precedingRef,
@@ -28,7 +30,10 @@ import {
 } from "./passive-activation-guard.js";
 import type { PassiveCandidate } from "./passive-candidate.js";
 import { simultaneousActivationLimitGroupsOf } from "./passive-simultaneous-activation-limit.js";
-import { aggregatePreAttackCandidates } from "./pre-attack-opportunity.js";
+import {
+  aggregateMemoryCandidates,
+  aggregatePassiveCandidates,
+} from "./opportunity-aggregation.js";
 import { reconfirmPassiveCandidate } from "./reconfirm-passive-candidate.js";
 import type { RecordedTriggerEvent } from "./trigger-event.js";
 import type { CandidateDispatch } from "./trigger-requirements.js";
@@ -67,9 +72,8 @@ export interface PassiveActivationCompletion {
  *   `EFFECT_RESOLVED`と同じく検出のみ即時・発動は保留するが、効果解決数Guardの
  *   対象ではない — Guardが数えるのは「EffectSequenceが実際に解決した効果」であり、
  *   これらはフェーズ境界の後始末として発行されるためである。該当するのは
- *   `EffectSequence`スコープの`RuntimeCounterReset`（EFF-006）、完了イベント直前の
- *   `RuntimeCounterChanged`、そして戦術演習で保留したブレイクの解決が発行する全
- *   イベント（`UnitBroken`・解除の`EffectRemoved`／`MarkerRemoved`・強化の
+ *   「このスキル中のみ」の効果の期間減算と失効、そして戦術演習で保留したブレイクの
+ *   解決が発行する全イベント（`UnitBroken`・解除の`EffectRemoved`／`MarkerRemoved`・強化の
  *   `CombatStatChanged`・`UnitRevived`。`R-TEX-06` #5／#6）である。後者も同じく
  *   効果ではなくフェーズ末尾の処理であり、その候補は完了イベント自身の候補より前に
  *   後段フェーズで発動する。
@@ -116,21 +120,18 @@ export interface PassiveActivation {
   next(): IteratorResult<PassiveActivationStep, PassiveActivationCompletion>;
 }
 
-/**
- * イベントを発行した経路。`ACTION`は通常の行動・行動外のトップレベルイベント、`CHAIN`は
- * PS/メモリーの発動が発行したイベントを表す。
- */
-export type EventProcessingScope = "ACTION" | "CHAIN";
-
 export interface EventProcessingOptions {
-  readonly scope: EventProcessingScope;
-  readonly dispatch: CandidateDispatch;
+  /**
+   * イベントの発動機会を直ちに解決するか保留するか。状態更新が発行したイベントは原因と別の
+   * 機会になり得るため、イベントごとに決める。
+   */
+  readonly dispatchOf: (event: RecordedTriggerEvent) => CandidateDispatch;
   /** 発動機会の原因。攻撃前観測の集約だけが、`event`と異なる最初の観測を渡す。 */
   readonly cause?: RecordedTriggerEvent;
   /**
-   * 状態更新が新たに発行したイベントを、`event`自身の候補を検出する前に制御側へ渡す。
-   * 戻った時点でそのイベントの処理（即時なら連鎖の解決まで）が終わっているため、
-   * 続きの更新は最新の状態から進む（R-EFF-09・R-EFF-11）。
+   * カウンター更新を伴わない失効・解除が発行したイベントを、`event`自身の候補を検出する前に
+   * 制御側へ渡す。戻った時点でそのイベントの処理（即時なら連鎖の解決まで）が終わっているため、
+   * 続きの解除は最新の状態から進む（R-EFF-09）。
    */
   readonly resolveCaused: (caused: RecordedTriggerEvent) => void;
   /** `resolveCaused`の連鎖が発動を記録し得るため、候補を検出する時点で読み直す。 */
@@ -144,7 +145,7 @@ export interface EventProcessingOptions {
 export type ProcessRecordedEvent = (
   event: RecordedTriggerEvent,
   options: EventProcessingOptions,
-) => ActivationOpportunity;
+) => ProcessedEvent;
 
 /** `POSITION_RELATION`等の対象解決用。対象不在を条件不成立として扱うため、例外を投げない。 */
 export type FindBattleUnit = (battleUnitId: BattleUnitId) => BattleUnit | undefined;
@@ -197,13 +198,12 @@ export interface PassiveChainDependencies {
  * 子イベントにも、原因イベントと同じ経路を使う。
  */
 export interface OpportunityRoute {
-  readonly scope: EventProcessingScope;
   /** 保留先のフレーム。`undefined`なら直ちに解決する。 */
   readonly frameFor: (event: RecordedTriggerEvent) => PendingOpportunityFrame | undefined;
 }
 
 /** PS/メモリーの前段・後段フェーズのイベント（R-ATM-02 #1・#3）。 */
-const IMMEDIATE_CHAIN_ROUTE: OpportunityRoute = { scope: "CHAIN", frameFor: () => undefined };
+const IMMEDIATE_CHAIN_ROUTE: OpportunityRoute = { frameFor: () => undefined };
 
 /**
  * PS・メモリー連鎖の制御側（決定B2）。1解決スコープに1つ作り、通常行動・連鎖・保留解除の
@@ -254,21 +254,18 @@ export class PassiveChainResolver {
   }
 
   /**
-   * イベント1件の状態更新と候補検出を済ませ、`route`に従って直ちに解決するか保留する
-   * （R-ATM-01）。
+   * イベント1件の状態更新と候補検出を済ませ、生じた発動機会を`route`に従って直ちに解決するか
+   * 保留する（R-ATM-01）。即時・保留とも、元の機会とその連鎖を終えてから派生した機会へ進む
+   * （決定B11補足①・B14補足①）。
    */
   resolveEvent(event: RecordedTriggerEvent, route: OpportunityRoute): void {
-    const frame = route.frameFor(event);
-    if (frame !== undefined) {
-      frame.register(this.detect(event, route, "DEFERRED"));
-      return;
-    }
     if (event.eventType === "UnitBeingAttacked") {
       // R-ATM-03: 単独で届いた攻撃前観測も、対象1件の発動機会として同じ規則で解決する。
       this.resolvePreAttackObservations([event], route);
       return;
     }
-    this.resolveOpportunity(this.detect(event, route, "IMMEDIATE"));
+    const { preceding, origin, derived } = this.process(event, route);
+    this.deliver(this.settleAll(preceding, [origin], derived), route);
   }
 
   /**
@@ -276,8 +273,10 @@ export class PassiveChainResolver {
    *
    * 1. 観測ごとに状態更新を確定させ、その直後の状態で候補を検出する — 全観測の更新を先に
    *    済ませると、観測ごとに進むcounterを条件にする候補を取りこぼす。
-   * 2. 全観測の候補を集約し、R-PS-02/R-PS-08順の1つの発動機会として解決する。
+   * 2. 全観測と直接のカウンター更新へのPS候補を集約し、R-PS-02/R-PS-08順の1つの発動機会
+   *    として解決する。
    * 3. Memory候補は観測ごとに、PS候補の後で発行順に解決する（R-MEM-02）。
+   * 4. 二次更新・特殊失効への反応は攻撃前の機会に含めず、最後に解決する（決定B12）。
    */
   resolvePreAttackObservations(
     events: readonly RecordedTriggerEvent[],
@@ -287,31 +286,24 @@ export class PassiveChainResolver {
     if (first === undefined) {
       return;
     }
-    const observations = events.map((event) => this.detect(event, route, "IMMEDIATE", first));
-    const { diagnostics } = this.deps;
-    const aggregated = aggregatePreAttackCandidates(
-      observations,
-      diagnostics === undefined
-        ? undefined
-        : (duplicate, trigger, kept, keptTrigger) =>
-            diagnostics.passiveSuppressed(duplicate, trigger, {
-              stage: "AGGREGATION",
-              reason: "DUPLICATE_IN_OPPORTUNITY",
-              cause: first,
-              preceding: precedingRef(kept, keptTrigger.eventId),
-            }),
-    );
-    this.resolveOpportunity({
+    const observed = events.map((event) => this.process(event, route, first));
+    const passives: ActivationOpportunity = {
       event: first,
-      candidates: aggregated.candidates,
+      candidates: observed.flatMap(({ origin }) => origin.candidates),
       memoryCandidates: [],
-      preAttackTriggerEventOf: aggregated.triggerEventOf,
-    });
-    for (const observation of observations) {
-      if (observation.memoryCandidates.length > 0) {
-        this.resolveOpportunity({ ...observation, candidates: [] });
-      }
-    }
+      isPreAttack: true,
+    };
+    const memories = observed.flatMap(({ origin }) =>
+      origin.memoryCandidates.length > 0 ? [{ ...origin, candidates: [] }] : [],
+    );
+    this.deliver(
+      this.settleAll(
+        observed.flatMap(({ preceding }) => preceding),
+        [passives, ...memories],
+        observed.flatMap(({ derived }) => derived),
+      ),
+      route,
+    );
   }
 
   /**
@@ -324,24 +316,77 @@ export class PassiveChainResolver {
     }
   }
 
-  private detect(
+  private process(
     event: RecordedTriggerEvent,
     route: OpportunityRoute,
-    dispatch: CandidateDispatch,
     cause: RecordedTriggerEvent = event,
-  ): ActivationOpportunity {
-    const detected = this.deps.processEvent(event, {
-      scope: route.scope,
-      dispatch,
+  ): ProcessedEvent {
+    return this.deps.processEvent(event, {
+      dispatchOf: (dispatched) =>
+        route.frameFor(dispatched) === undefined ? "IMMEDIATE" : "DEFERRED",
       cause,
       resolveCaused: (caused) => this.resolveEvent(caused, route),
       getActivationGuard: () => this.guard,
     });
-    return { ...detected, candidates: this.consumeFirstTriggers(detected, cause) };
   }
 
   /**
-   * R-PS-07 `firstTriggerOnly`: 同じ解決スコープで最初に一致した契機を、検出した時点で記録する。
+   * 発動・保留へ進む前に、全機会の候補を確定する。初回一致（R-PS-07）は元の機会から先に
+   * 確定する — 派生した機会のイベントは、元の機会のイベントより後に発行されているため。
+   */
+  private settleAll(
+    preceding: readonly ActivationOpportunity[],
+    origins: readonly ActivationOpportunity[],
+    derived: readonly ActivationOpportunity[],
+  ): readonly ActivationOpportunity[] {
+    const settledOrigins = origins.map((origin) => this.settle(origin));
+    if (preceding.length === 0 && derived.length === 0) {
+      return settledOrigins;
+    }
+    return [
+      ...preceding.map((opportunity) => this.settle(opportunity)),
+      ...settledOrigins,
+      ...derived.map((opportunity) => this.settle(opportunity)),
+    ];
+  }
+
+  private settle(opportunity: ActivationOpportunity): ActivationOpportunity {
+    const { deps } = this;
+    const { diagnostics } = deps;
+    const candidates = aggregatePassiveCandidates(
+      opportunity.candidates,
+      deps.getCurrentUnit,
+      diagnostics === undefined
+        ? undefined
+        : (duplicate, kept) =>
+            diagnostics.passiveSuppressed(duplicate, duplicate.triggerEvent, {
+              stage: "AGGREGATION",
+              reason: "DUPLICATE_IN_OPPORTUNITY",
+              cause: opportunity.event,
+              preceding: precedingRef(kept, kept.triggerEvent.eventId),
+            }),
+    );
+    return {
+      ...opportunity,
+      candidates: this.consumeFirstTriggers(candidates, opportunity.event),
+      memoryCandidates: aggregateMemoryCandidates(opportunity.memoryCandidates),
+    };
+  }
+
+  private deliver(opportunities: readonly ActivationOpportunity[], route: OpportunityRoute): void {
+    for (const opportunity of opportunities) {
+      const frame = route.frameFor(opportunity.event);
+      if (frame === undefined) {
+        this.resolveOpportunity(opportunity);
+      } else {
+        frame.register(opportunity);
+      }
+    }
+  }
+
+  /**
+   * R-PS-07 `firstTriggerOnly`: 同じ解決スコープで最初に一致した契機を、発動機会の集約を
+   * 終えた時点で確定する。
    * - 最初の一致で発動できない状態（`ineligible`）なら、その契機を使い切る — 発動済みとして
    *   記録し、候補から外す。先に解決される候補の連鎖で発動できる状態へ戻っても発動しない。
    * - 発動できる最初の一致は候補として残し（保留されれば解決時に再確認する）、最初の一致として
@@ -349,9 +394,9 @@ export class PassiveChainResolver {
    * - 最初の一致が記録済みの後続の一致は候補から外す。最初の記録を書き換えない。
    */
   private consumeFirstTriggers(
-    { event, candidates }: ActivationOpportunity,
+    candidates: readonly TriggeredPassiveCandidate[],
     cause: RecordedTriggerEvent,
-  ): readonly PassiveCandidate[] {
+  ): readonly TriggeredPassiveCandidate[] {
     if (!candidates.some((candidate) => candidate.skillDefinition.traits.firstTriggerOnly)) {
       return candidates;
     }
@@ -360,14 +405,11 @@ export class PassiveChainResolver {
       if (candidate.skillDefinition.traits.firstTriggerOnly !== true) {
         return true;
       }
+      const { triggerEvent } = candidate;
       const unitId = candidate.unit.battleUnitId;
       const skillId = candidate.skillDefinition.skillDefinitionId;
-      if (
-        hasFirstMatch(seen, unitId, skillId) ||
-        hasActivated(seen, unitId, skillId) ||
-        hasFirstMatch(this.guard, unitId, skillId)
-      ) {
-        this.suppressPassive(candidate, event, {
+      if (hasFirstMatch(seen, unitId, skillId) || hasActivated(seen, unitId, skillId)) {
+        this.suppressPassive(candidate, triggerEvent, {
           stage: "FIRST_MATCH",
           reason: "FIRST_TRIGGER_CONSUMED",
           cause,
@@ -375,10 +417,10 @@ export class PassiveChainResolver {
         return false;
       }
       this.guard = recordFirstMatch(this.guard, unitId, skillId);
-      this.deps.diagnostics?.rememberConsumedTrigger(candidate, event);
+      this.deps.diagnostics?.rememberConsumedTrigger(candidate, triggerEvent);
       if (candidate.ineligible !== undefined) {
         this.guard = recordActivation(this.guard, unitId, skillId);
-        this.suppressPassive(candidate, event, {
+        this.suppressPassive(candidate, triggerEvent, {
           stage: "FIRST_MATCH",
           reason: candidate.ineligible,
           cause,
@@ -411,13 +453,13 @@ export class PassiveChainResolver {
   }
 
   private resolvePassiveCandidate(
-    candidate: PassiveCandidate,
+    candidate: TriggeredPassiveCandidate,
     opportunity: ActivationOpportunity,
     claimedLimitGroups: Map<string, PrecedingCandidateRef>,
   ): void {
     const { deps } = this;
-    const { event: cause, preAttackTriggerEventOf } = opportunity;
-    const triggerEvent = preAttackTriggerEventOf?.get(candidate) ?? cause;
+    const { event: cause } = opportunity;
+    const { triggerEvent } = candidate;
     const limitGroups = simultaneousActivationLimitGroupsOf(candidate);
     const claimedGroup = limitGroups.find((group) => claimedLimitGroups.has(group));
     if (claimedGroup !== undefined) {
@@ -467,7 +509,7 @@ export class PassiveChainResolver {
     for (const group of limitGroups) {
       claimedLimitGroups.set(group, precedingRef(candidate, triggerEvent.eventId));
     }
-    this.recordStartedActivation(candidate, preAttackTriggerEventOf !== undefined);
+    this.recordStartedActivation(candidate, opportunity.isPreAttack === true);
     deps.diagnostics?.rememberConsumedTrigger(candidate, triggerEvent);
     const activated: PassiveCandidate = { ...candidate, unit: currentUnit };
     if (this.drive(deps.activate(activated, triggerEvent)).interrupted) {
@@ -482,23 +524,26 @@ export class PassiveChainResolver {
   private resolveMemoryCandidates({ event, memoryCandidates }: ActivationOpportunity): void {
     const { deps } = this;
     for (const candidate of memoryCandidates) {
-      const mismatch = deps.reconfirmMemoryCandidate(candidate, event);
+      const { triggerEvent } = candidate;
+      const mismatch = deps.reconfirmMemoryCandidate(candidate, triggerEvent);
       if (mismatch !== undefined) {
-        deps.diagnostics?.memorySuppressed(candidate, event, {
+        deps.diagnostics?.memorySuppressed(candidate, triggerEvent, {
           stage: "RECONFIRMATION",
           reason:
             mismatch.reason === "REQUIRED_CONTEXT_UNAVAILABLE"
               ? mismatch.reason
               : "CONDITION_NOT_MET",
+          cause: event,
           ...("missingContext" in mismatch ? { missingContext: mismatch.missingContext } : {}),
         });
         continue;
       }
-      const { suppressed } = this.drive(deps.activateMemory(candidate, event));
+      const { suppressed } = this.drive(deps.activateMemory(candidate, triggerEvent));
       if (suppressed !== undefined) {
-        deps.diagnostics?.memorySuppressed(candidate, event, {
+        deps.diagnostics?.memorySuppressed(candidate, triggerEvent, {
           stage: "TARGET_SELECTION",
           reason: suppressed,
+          cause: event,
         });
       }
     }
@@ -515,7 +560,7 @@ export class PassiveChainResolver {
    */
   private drive(activation: PassiveActivation): PassiveActivationCompletion {
     const frame = new PendingOpportunityFrame();
-    const deferredRoute: OpportunityRoute = { scope: "CHAIN", frameFor: () => frame };
+    const deferredRoute: OpportunityRoute = { frameFor: () => frame };
     this.reactionScopes.push(createEmptyPassiveActivationGuard());
     try {
       for (let step = activation.next(); ; step = activation.next()) {

@@ -4434,13 +4434,13 @@ describe("resolveActionPhase", () => {
     expect(dResult.currentHp).toBe(0);
   });
 
-  it("UT-R-ORD-01-006: re-evaluates remaining reservations after finalizeResolutionScope's own RuntimeCounterReset chain, not just after each removal's immediate PS chain", () => {
+  it("UT-R-ORD-01-006: re-evaluates remaining reservations after the chain that finalizeResolutionScope raises by expiring effects granted in the removal scope, not just after each removal's immediate PS chain", () => {
     const startedActionIdB = createActionId("B_TEST:action:1");
     const startedActionIdD = createActionId("B_TEST:action:2");
     const stunnerUnitDefinitionId = createUnitDefinitionId("UNIT_ALLY_STUNNER_ORD_6");
-    const counterSkillDefinitionId = createSkillDefinitionId("SKL_PS_COUNTER_ON_REMOVAL_ORD_6");
-    const stunOnResetSkillDefinitionId = createSkillDefinitionId("SKL_PS_STUN_D_ON_RESET_ORD_6");
-    const counterId = createRuntimeCounterId("RUNTIME_COUNTER_REMOVAL_TRACKER_ORD_6");
+    const grantSkillDefinitionId = createSkillDefinitionId("SKL_PS_GRANT_ON_REMOVAL_ORD_6");
+    const stunOnExpirySkillDefinitionId = createSkillDefinitionId("SKL_PS_STUN_D_ON_EXPIRY_ORD_6");
+    const scopedBuffActionId = createEffectActionDefinitionId("ACT_SCOPED_BUFF_ORD_6");
     const stunBActionId = createEffectActionDefinitionId("ACT_STUN_B_ORD_6");
     const stunDActionId = createEffectActionDefinitionId("ACT_STUN_D_ORD_6");
 
@@ -4484,33 +4484,49 @@ describe("resolveActionPhase", () => {
         },
       },
     };
-    // This PS never activates on its own (no triggers) — it exists purely to
-    // register a SKILL_RUNTIME counter that increments whenever any
-    // ActionReservationRemoved fires, and discards (emitting
-    // RuntimeCounterReset) only once `finalizeResolutionScope()` runs.
-    const counterSkill: SkillDefinition = {
-      skillDefinitionId: counterSkillDefinitionId,
+    // 予約除去に反応し、付与した解決スコープの終了時に失効する効果を自身へ付与する。
+    // 失効は除去への連鎖を終えた後の`finalizeResolutionScope()`でだけ起きる。
+    const scopedBuffAction: EffectActionDefinition = {
+      kind: "APPLY_STATUS",
+      effectActionDefinitionId: scopedBuffActionId,
+      metadata: { tags: [] },
+      payload: {
+        status: "STEALTH",
+        duration: {
+          timeLimit: { unit: "ACTION", count: 1, countGrantAction: true },
+          dispellable: true,
+          linkedEffectGroupId: null,
+        },
+      },
+    };
+    const grantSkill: SkillDefinition = {
+      skillDefinitionId: grantSkillDefinitionId,
       skillType: "PS",
       cost: { resource: "PP", amount: 1 },
       activationCondition: { kind: "TRUE" },
-      triggers: [],
-      counterUpdates: [
+      triggers: [
         {
-          kind: "INCREMENT",
-          counter: counterId,
-          scope: "SKILL_RUNTIME",
-          trigger: {
-            eventType: "ActionReservationRemoved",
-            category: "FACT",
-            sourceSelector: "ANY",
-            targetSelector: "ANY",
-            condition: { kind: "TRUE" },
-          },
-          amount: 1,
-          resetScope: "RESOLUTION_SCOPE",
+          eventType: "ActionReservationRemoved",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "ANY",
+          condition: { kind: "TRUE" },
         },
       ],
-      resolution: { kind: "IMMEDIATE", targetBindings: [], steps: [] },
+      counterUpdates: [],
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [],
+        steps: [
+          {
+            kind: "ACTION",
+            stepCondition: { kind: "TRUE" },
+            targetCondition: { kind: "TRUE" },
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: scopedBuffActionId }],
+          },
+        ],
+      },
       cooldown: { unit: "ACTION", count: 0 },
       traits: {
         priorityAttack: false,
@@ -4519,12 +4535,11 @@ describe("resolveActionPhase", () => {
         accuracy: { guaranteedHit: false },
         piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
       },
-      metadata: { displayName: "SKL_PS_COUNTER_ON_REMOVAL_ORD_6", tags: [] },
+      metadata: { displayName: "SKL_PS_GRANT_ON_REMOVAL_ORD_6", tags: [] },
     };
-    // Reacts to RuntimeCounterReset (only emitted by finalizeResolutionScope
-    // discarding the counter above) by stunning D (low HP ratio) — this is
-    // what newly makes D ineligible, and only after the inner removal loop
-    // has already settled on "no more direct candidates" for B alone.
+    // Reacts to that expiry by stunning D (low HP ratio) — this is what newly
+    // makes D ineligible, and only after the inner removal loop has already
+    // settled on "no more direct candidates" for B alone.
     const stunDAction: EffectActionDefinition = {
       kind: "APPLY_STATUS",
       effectActionDefinitionId: stunDActionId,
@@ -4538,18 +4553,23 @@ describe("resolveActionPhase", () => {
         },
       },
     };
-    const stunOnResetSkill: SkillDefinition = {
-      skillDefinitionId: stunOnResetSkillDefinitionId,
+    const stunOnExpirySkill: SkillDefinition = {
+      skillDefinitionId: stunOnExpirySkillDefinitionId,
       skillType: "PS",
       cost: { resource: "PP", amount: 1 },
       activationCondition: { kind: "TRUE" },
       triggers: [
         {
-          eventType: "RuntimeCounterReset",
+          eventType: "EffectExpired",
           category: "FACT",
           sourceSelector: "ANY",
           targetSelector: "ANY",
-          condition: { kind: "TRUE" },
+          condition: {
+            kind: "EVENT_PAYLOAD",
+            field: "effectActionDefinitionId",
+            op: "EQ",
+            value: scopedBuffActionId,
+          },
         },
       ],
       counterUpdates: [],
@@ -4576,7 +4596,7 @@ describe("resolveActionPhase", () => {
         accuracy: { guaranteedHit: false },
         piercing: { defenseIgnoreRate: 0, shieldIgnoreRate: 0, damageReductionIgnoreRate: 0 },
       },
-      metadata: { displayName: "SKL_PS_STUN_D_ON_RESET_ORD_6", tags: [] },
+      metadata: { displayName: "SKL_PS_STUN_D_ON_EXPIRY_ORD_6", tags: [] },
     };
 
     const stunnerAlly = {
@@ -4600,7 +4620,7 @@ describe("resolveActionPhase", () => {
     };
     // D: low HP ratio (0.5); still eligible (unimpeded charge) when the
     // cycle's queue is built and when B's own removal chain settles, only
-    // stunned once finalizeResolutionScope's RuntimeCounterReset chain runs.
+    // stunned once finalizeResolutionScope's expiry chain runs.
     const allyD = {
       ...unit("ALLY_D", "ALLY", {
         actionSpeed: 5,
@@ -4619,6 +4639,7 @@ describe("resolveActionPhase", () => {
       effectActions: new Map([
         [stunBActionId, stunBAction],
         [stunDActionId, stunDAction],
+        [scopedBuffActionId, scopedBuffAction],
       ]),
       unitDefinitions: new DefaultUnitDefinitionMap([
         [
@@ -4644,12 +4665,12 @@ describe("resolveActionPhase", () => {
             },
             extraGaugeMaximum: 10,
             activeSkillDefinitionIds: [],
-            passiveSkillDefinitionIds: [counterSkillDefinitionId, stunOnResetSkillDefinitionId],
+            passiveSkillDefinitionIds: [grantSkillDefinitionId, stunOnExpirySkillDefinitionId],
             extraSkillDefinitionId: createSkillDefinitionId("SKL_EX_DEFAULT"),
             metadata: {
-              displayName: "AllyStunnerResetChain",
-              characterName: "AllyStunnerResetChain",
-              characterId: "CHAR_ALLY_STUNNER_RESET_CHAIN",
+              displayName: "AllyStunnerExpiryChain",
+              characterName: "AllyStunnerExpiryChain",
+              characterId: "CHAR_ALLY_STUNNER_EXPIRY_CHAIN",
               affiliations: [],
               tags: [],
             },
@@ -4657,8 +4678,8 @@ describe("resolveActionPhase", () => {
         ],
       ]),
       skillDefinitions: new Map([
-        [counterSkillDefinitionId, counterSkill],
-        [stunOnResetSkillDefinitionId, stunOnResetSkill],
+        [grantSkillDefinitionId, grantSkill],
+        [stunOnExpirySkillDefinitionId, stunOnExpirySkill],
       ]),
     };
     const random = new SequenceRandomSource([]);
@@ -4676,10 +4697,9 @@ describe("resolveActionPhase", () => {
     );
 
     const events = ctx.recorder.getEvents();
-    expect(events.some((e) => e.eventType === "RuntimeCounterReset")).toBe(true);
     const removedEvents = events.filter((e) => e.eventType === "ActionReservationRemoved");
     // Both B (stunned directly) and D (stunned only once
-    // finalizeResolutionScope's own RuntimeCounterReset chain runs, strictly
+    // finalizeResolutionScope's own expiry chain runs, strictly
     // after the inner removal loop already found no more direct candidates
     // from B's removal alone) are removed as INELIGIBLE.
     expect(removedEvents.map((e) => e.sourceUnitId).sort()).toEqual(
@@ -4688,21 +4708,16 @@ describe("resolveActionPhase", () => {
     for (const event of removedEvents) {
       expect(event.payload).toMatchObject({ reason: "INELIGIBLE" });
     }
-    // Issue #180: Dの除去は、無関係な旧いBの
-    // 除去イベントを親に持たない。また`RuntimeCounterReset`自身がPSを発動させ
-    // （D自身へのSTUN付与とそれに伴う`ChargeCancelled`まで連鎖する）ため、
-    // その連鎖より前の`RuntimeCounterReset`自身でもなく、連鎖まで含めた実際の
-    // 終端イベント——すなわちDの除去イベントの直前に記録されたイベント——を
-    // 親に持つ。この「直前に記録されたイベントと一致する」という不変条件は、
-    // `finalizeResolutionScope`が返す`lastEventId`がPS連鎖の終端まで正しく
-    // 反映していない限り成立しない。
+    // Dの除去は、無関係な旧いBの除去イベントではなく、`finalizeResolutionScope`が
+    // 最後に記録したイベント（この場合は失効）を親に持つ。
     const bRemovedEvent = removedEvents.find((e) => e.sourceUnitId === allyB.battleUnitId)!;
     const dRemovedEvent = removedEvents.find((e) => e.sourceUnitId === allyD.battleUnitId)!;
-    const resetEvent = events.find((e) => e.eventType === "RuntimeCounterReset")!;
-    const dRemovedIndex = events.indexOf(dRemovedEvent);
-    expect(dRemovedEvent.parentEventId).toBe(events[dRemovedIndex - 1]!.eventId);
-    expect(dRemovedEvent.parentEventId).not.toBe(resetEvent.eventId);
-    expect(dRemovedEvent.parentEventId).not.toBe(bRemovedEvent.eventId);
+    const expiredEvent = events.find(
+      (e) =>
+        e.eventType === "EffectExpired" &&
+        e.payload.effectActionDefinitionId === scopedBuffActionId,
+    )!;
+    expect(dRemovedEvent.parentEventId).toBe(expiredEvent.eventId);
     // D never executed: no wrongful STUNNED-branch WAIT that would have
     // drained its non-full (3 of 10) EX gauge (R-STS-02/Q-BTL-06 only allow
     // full-gauge consumption).

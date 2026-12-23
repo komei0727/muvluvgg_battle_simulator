@@ -84,9 +84,15 @@ function cycleNumberOf(event: BattleLogEventResponse): number {
   return numberOf(event["cycleNumber"]) ?? 0;
 }
 
-/** グループをsequence昇順に走査し、最初に見つかった`skillDefinitionId`を返す。 */
+/**
+ * グループをsequence昇順に走査し、最初に見つかった`skillDefinitionId`を返す。カウンター更新は
+ * 原因の使用IDを引き継ぐが、持つスキルIDはカウンターの所有元のため対象にしない。
+ */
 function skillDefinitionIdOf(events: readonly BattleLogEventResponse[]): string | undefined {
   for (const event of events) {
+    if (event["type"] === "RUNTIME_COUNTER_CHANGED") {
+      continue;
+    }
     const found = stringOf(detailsOf(event)["skillDefinitionId"]);
     if (found !== undefined) {
       return found;

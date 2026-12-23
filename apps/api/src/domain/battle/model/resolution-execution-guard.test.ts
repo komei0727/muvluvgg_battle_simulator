@@ -50,20 +50,16 @@ describe("ResolutionExecutionGuard (決定B8)", () => {
       reasonOf(() =>
         guard.withinOpportunity(() =>
           guard.withinOpportunity(() =>
-            guard.withinCounterUpdate(() =>
-              guard.withinCounterUpdate(() =>
-                guard.withinRemoval("expiration.conditions", () =>
-                  guard.withinRemoval("expiration.conditions", () => undefined),
-                ),
-              ),
+            guard.withinRemoval("expiration.conditions", () =>
+              guard.withinRemoval("expiration.conditions", () => guard.checkCounterUpdateDepth(2)),
             ),
           ),
         ),
       ),
     ).toBeUndefined();
-    const nestCounter = (levels: number): void =>
-      guard.withinCounterUpdate(() => (levels > 1 ? nestCounter(levels - 1) : undefined));
-    expect(() => nestCounter(3)).toThrow(/RuntimeCounterChanged self-triggering recursion/);
+    expect(() => guard.checkCounterUpdateDepth(3)).toThrow(
+      /RuntimeCounterChanged self-triggering recursion/,
+    );
   });
 
   it("UT-GUARD-019 [R-EFF-08]: 失効の自己再生成は、発行元の定義名を添えて通知する", () => {

@@ -112,7 +112,7 @@ export function matchEffectSequenceRuntimeCounterUpdates(
 
 /**
  * `matchEffectSequenceRuntimeCounterUpdates`が確定した1件を、呼び出し時点の`units`
- * （先行`RuntimeCounterChanged`の候補解決を経た最新状態でありうる）に対して適用する。
+ * （先行する更新と特殊失効を反映した最新状態でありうる）に対して適用する。
  * actorが同じバッチの先行ステップで既に戦闘不能等でユニットとして消えている
  * 異常系は`runtime-counter-matcher.ts`の`applyMatchedRuntimeCounterUpdate`と同じく
  * 例外にする（`EffectSequence`のactorはユニットが消えることはない前提のため、

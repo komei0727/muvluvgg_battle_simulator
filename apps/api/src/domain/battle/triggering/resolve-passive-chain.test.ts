@@ -383,7 +383,7 @@ describe("resolvePassiveChain", () => {
     expect(order).toEqual(["SKL_PARENT", "SKL_CHILD"]);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.interruptedCandidates).toEqual([candParent]);
+      expect(result.interruptedCandidates).toMatchObject([candParent]);
     }
   });
 
@@ -639,11 +639,14 @@ describe("resolvePassiveChain", () => {
     const owner = unit("A");
     // 各グループは2効果しか解決しない（上限5の未満）。3グループで合計6となり、
     // 3グループ目の途中で上限を超える。
-    const groups = ["E1", "E2", "E3"].map((eventType) => ({
-      event: event(eventType),
-      candidates: [candidateOf(owner, skillOf(`SKL_${eventType}`))],
-      memoryCandidates: [],
-    }));
+    const groups = ["E1", "E2", "E3"].map((eventType) => {
+      const triggerEvent = event(eventType);
+      return {
+        event: triggerEvent,
+        candidates: [{ ...candidateOf(owner, skillOf(`SKL_${eventType}`)), triggerEvent }],
+        memoryCandidates: [],
+      };
+    });
 
     const activated: string[] = [];
     const result = resolvePendingOpportunities(groups, createEmptyPassiveActivationGuard(), {
@@ -666,11 +669,14 @@ describe("resolvePassiveChain", () => {
 
   it("UT-GUARD-013 [R-ATM-02] (R-ATM-02): the same pending queue completes when its total stays within the limit, so the shared counter does not over-trigger", () => {
     const owner = unit("A");
-    const groups = ["E1", "E2"].map((eventType) => ({
-      event: event(eventType),
-      candidates: [candidateOf(owner, skillOf(`SKL_${eventType}`))],
-      memoryCandidates: [],
-    }));
+    const groups = ["E1", "E2"].map((eventType) => {
+      const triggerEvent = event(eventType);
+      return {
+        event: triggerEvent,
+        candidates: [{ ...candidateOf(owner, skillOf(`SKL_${eventType}`)), triggerEvent }],
+        memoryCandidates: [],
+      };
+    });
 
     const activated: string[] = [];
     const result = resolvePendingOpportunities(groups, createEmptyPassiveActivationGuard(), {
@@ -845,7 +851,7 @@ describe("resolvePassiveChain", () => {
 
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.interruptedCandidates).toEqual([{ ...candA, unit: unitA }]);
+      expect(result.interruptedCandidates).toMatchObject([{ ...candA, unit: unitA }]);
       expect(
         hasActivated(result.activationGuard, unitB.battleUnitId, skillB.skillDefinitionId),
       ).toBe(true);

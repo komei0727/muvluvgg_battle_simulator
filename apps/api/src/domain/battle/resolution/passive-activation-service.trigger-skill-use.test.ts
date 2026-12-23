@@ -571,7 +571,7 @@ describe("実績の保持期間（R-PS-04、R-SKL-08）", () => {
     expect(child.activatedSkills()).toEqual([PASSIVE, ALLY_PASSIVE]);
   });
 
-  it("UT-R-PS-04-032: 解決スコープの終了処理が起こした連鎖まで実績を保持し、その後に残さない", () => {
+  it("UT-R-PS-04-032: 解決スコープを閉じるまで実績を保持し、RuntimeCounterResetへの反応を起こさずに破棄する", () => {
     const attack = openAttack({
       triggers: [{ eventType: "RuntimeCounterReset", category: "FACT" }],
       counterUpdates: [
@@ -590,16 +590,6 @@ describe("実績の保持期間（R-PS-04、R-SKL-08）", () => {
           resetScope: "RESOLUTION_SCOPE",
         },
       ],
-      allyPassive: {
-        triggers: [
-          {
-            eventType: "PassiveResolved",
-            category: "FACT",
-            condition: { kind: "TRIGGER_SKILL_USE_TARGET", target: { kind: "TRIGGER_SOURCE" } },
-          },
-        ],
-        steps: [actionStep(GAIN_ONE)],
-      },
     });
     attack.begin();
     attack.hit(attack.owner, 4);
@@ -608,8 +598,8 @@ describe("実績の保持期間（R-PS-04、R-SKL-08）", () => {
     expect(attack.activations()).toBe(0);
     expect(attack.recorder.skillUseHistory.heldSkillUseCount).toBe(1);
     attack.closeScope();
-    // 終了処理のリセットでOWNERのPSが、その完了でALLY_2のPSが発動する。
-    expect(attack.activatedSkills()).toEqual([PASSIVE, ALLY_PASSIVE]);
+    expect(attack.recorder.getEvents().at(-1)!.eventType).toBe("RuntimeCounterReset");
+    expect(attack.activatedSkills()).toEqual([]);
     expect(attack.recorder.skillUseHistory.heldSkillUseCount).toBe(0);
     const hit = attack.recorder.getEvents().find((event) => event.eventType === "DamageApplied")!;
     expect(attack.recorder.targetMaximumHpOf(hit)).toBeUndefined();
