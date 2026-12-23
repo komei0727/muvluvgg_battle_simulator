@@ -72,9 +72,13 @@ function setup(
     readonly currentPp?: number;
     readonly effects?: readonly AppliedEffect[];
     readonly counts?: false;
+    readonly triggers?: SkillDefinition["triggers"];
   } = {},
 ) {
-  const counting = countingSkill();
+  const counting = {
+    ...countingSkill(),
+    ...(overrides.triggers !== undefined ? { triggers: overrides.triggers } : {}),
+  };
   const skill = overrides.counts === false ? { ...counting, counterUpdates: [] } : counting;
   const definitions: BattleDefinitions = {
     ...definitionsOf(
@@ -184,6 +188,69 @@ describe("BattleEventProcessor (決定B1・B2)", () => {
       caused.map(({ eventType }) => eventType),
     );
     expect(processed.derived).toEqual([]);
+  });
+
+  it("UT-R-EFF-11-047 [R-EFF-09, R-EFF-11, R-PS-01]: 更新による連動失効では、子の失効への候補を親が残っている盤面で検出する", () => {
+    const linkedEffect = (
+      id: string,
+      definition: Partial<AppliedEffect["duration"]["definition"]>,
+    ): AppliedEffect => {
+      const actionId = createEffectActionDefinitionId(`ACT_${id}`);
+      return {
+        effectInstanceId: createEffectInstanceId(id),
+        effectActionDefinitionId: actionId,
+        kindKey: effectKindKeyFromDefinitionId(actionId),
+        duplicate: true,
+        sourceUnitId: createBattleUnitId("COUNTING"),
+        targetUnitId: createBattleUnitId("COUNTING"),
+        magnitude: 0,
+        categories: ["BUFF"],
+        duration: {
+          definition: { dispellable: true, linkedEffectGroupId: "GROUP_LINKED", ...definition },
+          counters: {},
+        },
+        appliedTurnNumber: 1,
+      };
+    };
+    const child = linkedEffect("EFFECT_CHILD", { linkedEffectGroupRole: "CHILD" });
+    const parent = linkedEffect("EFFECT_PARENT", {
+      linkedEffectGroupRole: "PARENT",
+      counterUpdates: [
+        {
+          kind: "INCREMENT",
+          counter: COUNTER,
+          scope: "APPLIED_EFFECT",
+          trigger: ON_TURN_STARTED,
+          amount: 1,
+        },
+      ],
+      expiration: {
+        conditions: [{ kind: "RUNTIME_COUNTER", counter: COUNTER, op: "GTE", value: 1 }],
+      },
+    });
+    const { process } = setup({
+      counts: false,
+      effects: [parent, child],
+      triggers: [
+        {
+          ...ON_TURN_STARTED,
+          eventType: "EffectExpired",
+          condition: {
+            kind: "TARGET_EFFECT_COUNT",
+            target: { kind: "TRIGGER_TARGET" },
+            categories: ["BUFF"],
+            op: "EQ",
+            value: 1,
+          },
+        },
+      ],
+    });
+
+    const { derived } = process();
+
+    expect(
+      derived.map(({ event, candidates }) => [event.payload.effectInstanceId, candidates.length]),
+    ).toEqual([["EFFECT_CHILD", 1]]);
   });
 
   it("UT-DIAG-005 (決定A11-10): 検出した候補に、一致した発動条件の定義内の位置を添える", () => {

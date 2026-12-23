@@ -3,6 +3,12 @@ import {
   findEffectsRemovedOnSourceDefeat,
   findMarkersRemovedOnSourceDefeat,
 } from "./marker-source-defeat-service.js";
+import {
+  NO_EFFECT_INSTANCE_IDS,
+  NO_MARKER_INSTANCE_IDS,
+  collectLinkedGroupCascade,
+  type LinkedGroupInstances,
+} from "../model/linked-effect-group.js";
 import { expireEffectsSteps, type ExpirationSeed } from "../effects/duration-expiry-service.js";
 import type { LinkedGroupCascadeStep } from "../effects/linked-group-cascade.js";
 import { removeMarkersSteps } from "../effects/marker-removal-service.js";
@@ -11,7 +17,12 @@ import type { ResolutionExecutionGuard } from "../model/resolution-execution-gua
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
-import type { ActionId, DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
+import type {
+  ActionId,
+  DomainEventId,
+  EffectInstanceId,
+  ResolutionScopeId,
+} from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 
@@ -28,6 +39,12 @@ export interface ExpirationMarkerRemovalContext {
   readonly rootEventId: DomainEventId;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly executionGuard: ResolutionExecutionGuard;
+  /**
+   * 失効が確定し、順番を待っている効果（連動分を含む）。成立済みの失効条件は後続のどの
+   * イベントでも成立し続けるため、記録しておかないと、子の失効が発行したイベントで親が
+   * 先に失効し、子→親の順（R-EFF-09）が崩れる。
+   */
+  readonly pendingRemovals: Set<EffectInstanceId>;
   getUnits(): readonly BattleUnit[];
   setUnits(units: readonly BattleUnit[]): void;
 }
@@ -46,7 +63,9 @@ export function applyExpirationConditions(
   event: RecordedTriggerEvent,
   onRemoved: RemovalEventHandler,
 ): void {
-  const matches = findEffectsMatchingExpirationCondition(context.getUnits(), event);
+  const matches = findEffectsMatchingExpirationCondition(context.getUnits(), event).filter(
+    (match) => !context.pendingRemovals.has(match.effectInstanceId),
+  );
   if (matches.length === 0) {
     return;
   }
@@ -78,10 +97,24 @@ export function applyMarkerSourceDefeatRemovals(
     return;
   }
   context.executionGuard.withinRemoval("removeOnSourceDefeated", () =>
-    driveRemovalSteps(
+    whilePending(
       context,
-      removeMarkersSteps(context, context.getUnits(), seeds, context.effectActions, event.eventId),
-      onRemoved,
+      {
+        effectInstanceIds: NO_EFFECT_INSTANCE_IDS,
+        markerInstanceIds: new Set(seeds.map((seed) => seed.markerInstanceId)),
+      },
+      () =>
+        driveRemovalSteps(
+          context,
+          removeMarkersSteps(
+            context,
+            context.getUnits(),
+            seeds,
+            context.effectActions,
+            event.eventId,
+          ),
+          onRemoved,
+        ),
     ),
   );
 }
@@ -110,11 +143,41 @@ function expireStepByStep(
   parentEventId: DomainEventId,
   onRemoved: RemovalEventHandler,
 ): void {
-  driveRemovalSteps(
+  whilePending(
     context,
-    expireEffectsSteps(context, context.getUnits(), seeds, context.effectActions, parentEventId),
-    onRemoved,
+    {
+      effectInstanceIds: new Set(seeds.map((seed) => seed.effectInstanceId)),
+      markerInstanceIds: NO_MARKER_INSTANCE_IDS,
+    },
+    () =>
+      driveRemovalSteps(
+        context,
+        expireEffectsSteps(
+          context,
+          context.getUnits(),
+          seeds,
+          context.effectActions,
+          parentEventId,
+        ),
+        onRemoved,
+      ),
   );
+}
+
+/** `seeds`とその連動分を、`run`が1件ずつ失効させ終えるまで順番待ちとして記録する。 */
+function whilePending(
+  context: ExpirationMarkerRemovalContext,
+  seeds: LinkedGroupInstances,
+  run: () => void,
+): void {
+  const cascade = collectLinkedGroupCascade(context.getUnits(), seeds);
+  const added = [...cascade.effectInstanceIds].filter((id) => !context.pendingRemovals.has(id));
+  added.forEach((id) => context.pendingRemovals.add(id));
+  try {
+    run();
+  } finally {
+    added.forEach((id) => context.pendingRemovals.delete(id));
+  }
 }
 
 function driveRemovalSteps(

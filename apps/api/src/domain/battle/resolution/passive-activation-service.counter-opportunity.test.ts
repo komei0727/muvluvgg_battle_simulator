@@ -31,6 +31,7 @@ import { PassiveActivationRuntime } from "./passive-activation-service.js";
 const HITS = createRuntimeCounterId("RUNTIME_COUNTER_OPP_HITS");
 const FOLLOW = createRuntimeCounterId("RUNTIME_COUNTER_OPP_FOLLOW");
 const CURSE = createRuntimeCounterId("RUNTIME_COUNTER_OPP_CURSE");
+const PARENT_FOLLOW = createRuntimeCounterId("RUNTIME_COUNTER_OPP_PARENT_FOLLOW");
 const HOLDER = createBattleUnitId("HOLDER");
 const ENEMY = createBattleUnitId("ENEMY");
 
@@ -86,7 +87,7 @@ function ps(
 
 function effectWithCounter(
   id: string,
-  definition: Pick<AppliedEffect["duration"]["definition"], "counterUpdates" | "expiration">,
+  definition: Partial<AppliedEffect["duration"]["definition"]>,
 ): AppliedEffect {
   const actionId = createEffectActionDefinitionId(`ACT_${id}`);
   return {
@@ -578,5 +579,62 @@ describe("カウンター更新と発動機会 (決定A6・B10〜B15)", () => {
     expect(changes(FOLLOW)).toEqual([[0, 1]]);
     expect(changes(HITS)).toEqual([[0, 1]]);
     expect(activations()).toEqual([["SKL_EXPIRED", "EffectExpired"]]);
+  });
+
+  it("UT-R-EFF-11-046 [R-EFF-08, R-EFF-09, R-EFF-11]: 連動失効では、子の失効に直接伴う更新を、親を含めてすべて適用してから親を失効させる", () => {
+    const linked = (role: "PARENT" | "CHILD") => ({
+      linkedEffectGroupId: "GROUP_CURSE",
+      linkedEffectGroupRole: role,
+    });
+    const childExpired = on("EffectExpired", {
+      kind: "EVENT_PAYLOAD",
+      field: "cascaded",
+      op: "EQ",
+      value: true,
+    });
+    const child = effectWithCounter("EFFECT_CHILD", linked("CHILD"));
+    const parent = effectWithCounter("EFFECT_PARENT", {
+      ...linked("PARENT"),
+      counterUpdates: [
+        increment(CURSE, 1, on("DamageApplied"), "APPLIED_EFFECT"),
+        increment(PARENT_FOLLOW, 1, childExpired, "APPLIED_EFFECT"),
+      ],
+      expiration: {
+        conditions: [{ kind: "RUNTIME_COUNTER", counter: CURSE, op: "GTE", value: 1 }],
+      },
+    });
+    const { hit, notify, changes, activations, recorder } = setup([
+      {
+        id: "HOLDER",
+        effects: [parent, child],
+        skills: [
+          ps(
+            "SKL_CHILD_EXPIRED",
+            [
+              on("EffectExpired", {
+                kind: "AND",
+                conditions: [
+                  { kind: "EVENT_PAYLOAD", field: "cascaded", op: "EQ", value: true },
+                  counterIs(FOLLOW, 1),
+                ],
+              }),
+            ],
+            { counterUpdates: [increment(FOLLOW, 1, childExpired)] },
+          ),
+        ],
+      },
+    ]);
+
+    notify(hit());
+
+    expect(changes(PARENT_FOLLOW)).toEqual([[0, 1]]);
+    expect(
+      recorder
+        .getEvents()
+        .flatMap((event) =>
+          event.eventType === "EffectExpired" ? [event.payload.effectInstanceId as string] : [],
+        ),
+    ).toEqual(["EFFECT_CHILD", "EFFECT_PARENT"]);
+    expect(activations()).toEqual([["SKL_CHILD_EXPIRED", "EffectExpired"]]);
   });
 });
