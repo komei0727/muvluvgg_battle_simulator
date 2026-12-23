@@ -48,6 +48,9 @@ const STAT_FIELD: Readonly<Record<StatKind, keyof CombatStats>> = {
   ACTION_SPEED: "actionSpeed",
 };
 
+/** 再計算が`CombatStatChanged`を発行する順の、戦闘中ステータスの全項目。 */
+export const COMBAT_STAT_FIELDS: readonly (keyof CombatStats)[] = Object.values(STAT_FIELD);
+
 export interface StatChange {
   readonly stat: StatKind;
   readonly before: number;

@@ -30,6 +30,7 @@ import {
 } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
+import type { DurationDefinition } from "../../catalog/definitions/duration-definition.js";
 import type { Side } from "../../shared/side.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
@@ -2039,5 +2040,62 @@ describe("break enhancement as an activation trigger (R-TEX-06 #6, R-PS-01)", ()
         ],
       },
     );
+  });
+
+  it("UT-R-TEX-06-017 [R-TEX-06, R-EFF-08] (event order): the state changes caused by one enhanced stat are settled and recorded before the next stat is enhanced", () => {
+    const duration: DurationDefinition = {
+      dispellable: false,
+      linkedEffectGroupId: null,
+      expiration: {
+        conditions: [
+          {
+            kind: "EVENT_PAYLOAD",
+            field: "stat",
+            op: "EQ",
+            value: "MAXIMUM_HP",
+          },
+        ],
+      },
+    };
+    const buff = enemyBuffAction("ACT_UNTIL_MAXIMUM_HP_CHANGES");
+    const { recorder, afterTurn, initialState } = exerciseBattleWith(
+      breakingAttackerDefinitions({ damagePerHit: 110, hitCount: 1, extraEffectActions: [buff] }),
+      {
+        combatStats: { ...unit("enemy:1", "ENEMY", "UNIT_002").combatStats, attack: 11 },
+        appliedEffects: [
+          {
+            effectInstanceId: createEffectInstanceId("EFFECT_UNTIL_MAXIMUM_HP_CHANGES"),
+            effectActionDefinitionId: buff.effectActionDefinitionId,
+            kindKey: effectKindKeyFromDefinitionId(buff.effectActionDefinitionId),
+            categories: ["BUFF"],
+            duplicate: true,
+            sourceUnitId: createBattleUnitId("enemy:1"),
+            targetUnitId: createBattleUnitId("enemy:1"),
+            magnitude: 0.1,
+            duration: { definition: duration },
+            appliedTurnNumber: 1,
+          },
+        ],
+      },
+    );
+
+    const relevant = recorder
+      .getEvents()
+      .filter(({ eventType }) => ["CombatStatChanged", "EffectExpired"].includes(eventType))
+      .map((event) => {
+        const { stat, reason } = event.payload as { stat?: string; reason: string };
+        return [event.eventType, stat, reason];
+      });
+    expect(relevant).toEqual([
+      ["CombatStatChanged", "MAXIMUM_HP", "BREAK_ENHANCEMENT"],
+      ["EffectExpired", undefined, "EXPIRATION_CONDITION"],
+      ["CombatStatChanged", "ATTACK", "EFFECT_EXPIRED"],
+      ["CombatStatChanged", "ATTACK", "BREAK_ENHANCEMENT"],
+      ["CombatStatChanged", "DEFENSE", "BREAK_ENHANCEMENT"],
+      ["CombatStatChanged", "CRITICAL_RATE", "BREAK_ENHANCEMENT"],
+    ]);
+    const enemy = afterTurn.enemyUnits[0]!;
+    expect(enemy.combatStats).toEqual(enemy.baseCombatStats);
+    expectStateRestoration(initialState, recorder, afterTurn);
   });
 });
