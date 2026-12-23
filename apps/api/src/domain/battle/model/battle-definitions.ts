@@ -8,6 +8,7 @@ import type { SkillDefinition } from "../../catalog/definitions/skill-definition
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type { Side } from "../../shared/side.js";
+import type { CandidateDiagnostics } from "./candidate-diagnostics.js";
 import type { PassiveChainLimits } from "./passive-chain-limits.js";
 
 /**
@@ -44,6 +45,11 @@ export interface BattleDefinitions {
    * 既存の唯一の運搬役を使う。省略時は`DEFAULT_PASSIVE_CHAIN_LIMITS`。
    */
   readonly executionLimits?: PassiveChainLimits;
+  /**
+   * テスト・デバッグで有効にした戦闘だけが持つ候補診断の記録先（決定B29）。`executionLimits`と
+   * 同じ理由でここへ同乗させる。省略すると診断用のデータを一切作らない。
+   */
+  readonly candidateDiagnostics?: CandidateDiagnostics;
 }
 
 /** `memoriesBySide`未指定（Memoryなしの戦闘）の既定値。 */

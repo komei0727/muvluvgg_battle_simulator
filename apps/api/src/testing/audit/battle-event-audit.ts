@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { ApplicationError } from "../../application/contracts/application-error.js";
 import type { BattleLogEvent } from "../../application/observation/battle-log-event.js";
+import type { BattleExecutionDependencies } from "../../application/simulation/battle-execution.js";
 import type {
   FormationInput,
   LogLevel,
@@ -186,6 +187,12 @@ export type AuditRunOutcome =
   | { readonly kind: "COMPLETED"; readonly result: AuditedResult }
   | { readonly kind: "STOPPED"; readonly code: string; readonly message: string };
 
+/** 既定の構成から変えて実行したい依存。候補診断の有無や実行上限を比べるために使う。 */
+export type AuditExecutionOverrides = Pick<
+  BattleExecutionDependencies,
+  "candidateDiagnostics" | "executionLimits"
+>;
+
 /**
  * 監査入力を実ユースケースで1回実行する。乱数は実行ごとに作り直し、ID・時計は固定する。
  * ユースケースが返す `ApplicationError` は停止として返し、それ以外の例外は投げ直す。
@@ -194,12 +201,14 @@ export function runBattleEventAuditInput(
   catalog: BattleCatalog,
   input: BattleEventAuditInput,
   logLevel: LogLevel,
+  overrides: AuditExecutionOverrides = {},
 ): AuditRunOutcome {
   const dependencies = {
     battleCatalog: catalog,
     battleIdGenerator: new FixedBattleIdGenerator([BATTLE_EVENT_AUDIT_BASELINE.battleId]),
     randomSourceFactory: battleEventAuditRandomSourceFactory(input.trial),
     clock: new ManualClock(BATTLE_EVENT_AUDIT_BASELINE.clockStartMs),
+    ...overrides,
   };
   const context = {
     requestId: `battle-event-audit-${input.mode}-${input.trial}`,

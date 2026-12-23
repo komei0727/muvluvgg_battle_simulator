@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  resolvePassiveChain,
+  resolvePreAttackObservations,
+  type StubbedChainDependencies,
+} from "../../../testing/fixtures/passive-chain.js";
+import {
   WITHOUT_TRIGGER_SKILL_USE,
   recordedTrigger,
 } from "../../../testing/fixtures/passive-trigger-events.js";
-import {
-  detectPreAttackObservation,
-  resolvePassiveChain,
-  resolvePreAttackObservations,
-  type PassiveActivationStep,
-  type PassiveChainDependencies,
-} from "./resolve-passive-chain.js";
+import type { PassiveActivationStep } from "./resolve-passive-chain.js";
 import { createEmptyPassiveActivationGuard, hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import type { RecordedTriggerEvent } from "./trigger-event.js";
@@ -127,14 +126,14 @@ function dependencies(options: {
   readonly stepsOf?: (skillId: string) => readonly PassiveActivationStep[];
   readonly interruptedSkillIds?: readonly string[];
 }): {
-  readonly deps: PassiveChainDependencies;
+  readonly deps: StubbedChainDependencies;
   readonly activations: { readonly skillId: string; readonly event: RecordedTriggerEvent }[];
 } {
   const activations: { skillId: string; event: RecordedTriggerEvent }[] = [];
   const unitsById = new Map<BattleUnitId, BattleUnit>(
     options.units.map((candidate) => [candidate.battleUnitId, candidate]),
   );
-  const deps: PassiveChainDependencies = {
+  const deps: StubbedChainDependencies = {
     detectCandidates: (event) => options.candidatesOf.get(event) ?? [],
     getCurrentUnit: (id) => unitsById.get(id)!,
     activate: function* (candidate, event) {
@@ -198,7 +197,7 @@ describe("pre-attack opportunity resolution", () => {
     });
 
     const result = resolvePreAttackObservations(
-      [first, second].map((event) => detectPreAttackObservation(event, deps)),
+      [first, second],
       createEmptyPassiveActivationGuard(),
       deps,
     );
@@ -237,11 +236,7 @@ describe("pre-attack opportunity resolution", () => {
       candidatesOf: new Map([[target, [fastCover, slowCover]]]),
     });
 
-    resolvePreAttackObservations(
-      [detectPreAttackObservation(target, deps)],
-      createEmptyPassiveActivationGuard(),
-      deps,
-    );
+    resolvePreAttackObservations([target], createEmptyPassiveActivationGuard(), deps);
 
     expect(activations.map((a) => a.skillId)).toEqual(["SKL_SLOW_COVER"]);
   });
@@ -264,11 +259,7 @@ describe("pre-attack opportunity resolution", () => {
       interruptedSkillIds: ["SKL_FAST_COVER"],
     });
 
-    resolvePreAttackObservations(
-      [detectPreAttackObservation(target, deps)],
-      createEmptyPassiveActivationGuard(),
-      deps,
-    );
+    resolvePreAttackObservations([target], createEmptyPassiveActivationGuard(), deps);
 
     expect(activations.map((a) => a.skillId)).toEqual(["SKL_FAST_COVER"]);
   });
@@ -382,7 +373,7 @@ describe("pre-attack opportunity resolution", () => {
     });
 
     const observed = resolvePreAttackObservations(
-      [detectPreAttackObservation(asObservation, deps)],
+      [asObservation],
       createEmptyPassiveActivationGuard(),
       deps,
     );
@@ -448,7 +439,7 @@ describe("pre-attack opportunity resolution", () => {
     const guardian = unit("GUARDIAN", 10);
     const cover: PassiveCandidate = {
       ...candidateOf(guardian, skillOf("SKL_COVER", { firstTriggerOnly: true })),
-      ineligible: true,
+      ineligible: "INSUFFICIENT_PP",
     };
     const critical = rootEvent("CriticalHitOccurred");
     const { deps, activations } = dependencies({
@@ -480,7 +471,7 @@ describe("pre-attack opportunity resolution", () => {
     });
     const ineligibleCover: PassiveCandidate = {
       ...candidateOf(guardian, coverSkill),
-      ineligible: true,
+      ineligible: "INSUFFICIENT_PP",
     };
     const eligibleCover = candidateOf(guardian, coverSkill);
     const otherLimited = candidateOf(

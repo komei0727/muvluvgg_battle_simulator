@@ -3,6 +3,20 @@ import type { ResolutionPhase } from "../../catalog/definitions/condition-defini
 import type { UnitDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type { BattleUnitId } from "../../shared/ids.js";
+import type { PrecedingCandidateRef } from "../model/candidate-diagnostics.js";
+import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
+import {
+  PendingOpportunityFrame,
+  resolvesMemoryCandidatesFirst,
+  type ActivationOpportunity,
+} from "./activation-opportunity.js";
+import {
+  precedingRef,
+  type CandidateDiagnosticScope,
+  type CandidateSuppressionDetail,
+} from "./candidate-diagnostic-scope.js";
+import type { MemoryCandidate } from "./memory-candidate.js";
+import type { MemoryTriggerMismatch } from "./memory-trigger-matcher.js";
 import {
   createEmptyPassiveActivationGuard,
   hasActivated,
@@ -12,34 +26,12 @@ import {
   recordFirstMatch,
   type PassiveActivationGuard,
 } from "./passive-activation-guard.js";
-import type {
-  PassiveChainLimits,
-  PassiveChainLimitViolationReason,
-} from "../model/passive-chain-limits.js";
-import {
-  checkEffectRuntimeCounterDepth,
-  checkEffectsResolvedCount,
-  checkPassiveDepth,
-} from "../model/passive-chain-limits.js";
-import type { MemoryCandidate, MemoryCandidateGroup } from "./memory-candidate.js";
-import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
-import {
-  createEmptyPassiveResolutionStack,
-  depthOf,
-  peekTop,
-  popTop,
-  pushCandidateGroups,
-  resolvesMemoryCandidatesFirst,
-  withTopCandidates,
-  withTopMemoryCandidates,
-  type PassiveResolutionStack,
-  type PassiveResolutionStackEntry,
-} from "./passive-resolution-stack.js";
-import type { CandidateDispatch } from "./trigger-requirements.js";
+import type { PassiveCandidate } from "./passive-candidate.js";
 import { simultaneousActivationLimitGroupsOf } from "./passive-simultaneous-activation-limit.js";
 import { aggregatePreAttackCandidates } from "./pre-attack-opportunity.js";
 import { reconfirmPassiveCandidate } from "./reconfirm-passive-candidate.js";
 import type { RecordedTriggerEvent } from "./trigger-event.js";
+import type { CandidateDispatch } from "./trigger-requirements.js";
 
 /** 1件のPS発動処理が完了した時点の結果。 */
 export interface PassiveActivationCompletion {
@@ -48,10 +40,12 @@ export interface PassiveActivationCompletion {
    * （Skill中断接続: 呼び出し側が`PassiveInterrupted`等へ変換できるよう、中断した
    * candidateを結果へ集約するだけに留める）。 */
   readonly interrupted: boolean;
+  /** 対象が0件のため、イベントを発行せずに終えた（Memoryのみ、R-MEM-01）。候補診断だけが読む。 */
+  readonly suppressed?: "NO_TARGETS";
 }
 
 /**
- * PSの発動処理（#34/#73が実装）が`resolvePassiveChain`へ差し出す、1件分の途中
+ * PSの発動処理（#34/#73が実装）が`PassiveChainResolver`へ差し出す、1件分の途中
  * 経過。`R-ATM-02`の3フェーズ（前段・効果処理・後段）に対応して4種類ある。
  *
  * - `TIMING_EVENT`: `EffectActionStarting`・`UnitBeingAttacked`・
@@ -60,7 +54,7 @@ export interface PassiveActivationCompletion {
  *   フェーズで発行されるFACTイベント（`PassiveActivated`・`MemoryTriggered`・
  *   完了イベント後の`SKILL_USE`単位期間減算など）。まだ効果は解決して
  *   いない（PSの反応でEffectAction自体が中断・再計算されうる）ため、効果解決数
- *   Guardをカウントしない。`resolvePassiveChain`はイベントを即座に候補解決し、
+ *   Guardをカウントしない。`PassiveChainResolver`はイベントを即座に候補解決し、
  *   `.next()`で再開する。
  * - `EFFECT_RESOLVED`: 1つのEffectAction/EffectStepの解決完了と、それが発行した
  *   事後ドメインイベント（`events`、0件以上、発生順、`DamageCalculated`・
@@ -108,13 +102,13 @@ export type PassiveActivationStep =
 
 /**
  * PSの発動処理は、上記`PassiveActivationStep`を`yield`するジェネレータとして
- * 提供される。`resolvePassiveChain`は`yield`のたびに効果解決数Guardを確認した
+ * 提供される。`PassiveChainResolver`は`yield`のたびに効果解決数Guardを確認した
  * 直後、その`events`それぞれについて`R-ATM-01`の解決コンテキストに従った処理
  * （前段・後段フェーズなら即時解決、効果処理フェーズなら状態保守のみ即時で
  * 候補は保留）を行ってから`.next()`で再開する。全stepを解決し終えたら`return`で
  * `PassiveActivationCompletion`を返す。
  *
- * `resolvePassiveChain`が実際に呼び出すのは`next()`だけなので、標準の`Generator`
+ * `PassiveChainResolver`が実際に呼び出すのは`next()`だけなので、標準の`Generator`
  * 全体ではなく、この最小限のプル型イテレータ形状だけを契約とする。`function*`で
  * 実装したジェネレータはそのままこの形へ構造的に適合する。
  */
@@ -122,996 +116,491 @@ export interface PassiveActivation {
   next(): IteratorResult<PassiveActivationStep, PassiveActivationCompletion>;
 }
 
-/** `dispatch`は、検出した候補を直ちに発動させるか、効果処理の終了まで保留するかを表す。 */
-export type DetectPassiveCandidates = (
-  event: RecordedTriggerEvent,
-  dispatch: CandidateDispatch,
-) => PassiveCandidateGroup;
-/** R-MEM-01: `event`に対するMemory候補（R-MEM-02順に並んでいることを期待する）。 */
-export type DetectMemoryCandidates = (event: RecordedTriggerEvent) => MemoryCandidateGroup;
 /**
- * `08_ドメインイベント.md`「発動直前の再確認」Memory候補: trigger conditionが
- * 現在も成立しているかを候補処理の直前に再評価する（PS候補の
- * `reconfirmPassiveCandidate`に対応）。「対象候補が1件以上存在する」は
- * 実際にEffectSequenceの対象解決を行う`activateMemory`側でしか判定できないため、
- * 発動処理が対象0件を検出した時点でイベントを発行せずに終える契約とする。
+ * イベントを発行した経路。`ACTION`は通常の行動・行動外のトップレベルイベント、`CHAIN`は
+ * PS/メモリーの発動が発行したイベントを表す。
  */
-export type ReconfirmMemoryCandidate = (
-  candidate: MemoryCandidate,
-  event: RecordedTriggerEvent,
-) => boolean;
-export type ActivateMemoryCandidate = (
-  candidate: MemoryCandidate,
-  event: RecordedTriggerEvent,
-) => PassiveActivation;
-export type GetCurrentBattleUnit = (battleUnitId: BattleUnitId) => BattleUnit;
+export type EventProcessingScope = "ACTION" | "CHAIN";
+
+export interface EventProcessingOptions {
+  readonly scope: EventProcessingScope;
+  readonly dispatch: CandidateDispatch;
+  /** 発動機会の原因。攻撃前観測の集約だけが、`event`と異なる最初の観測を渡す。 */
+  readonly cause?: RecordedTriggerEvent;
+  /**
+   * 状態更新が新たに発行したイベントを、`event`自身の候補を検出する前に制御側へ渡す。
+   * 戻った時点でそのイベントの処理（即時なら連鎖の解決まで）が終わっているため、
+   * 続きの更新は最新の状態から進む（R-EFF-09・R-EFF-11）。
+   */
+  readonly resolveCaused: (caused: RecordedTriggerEvent) => void;
+  /** `resolveCaused`の連鎖が発動を記録し得るため、候補を検出する時点で読み直す。 */
+  readonly getActivationGuard: () => PassiveActivationGuard;
+}
+
 /**
- * `POSITION_RELATION`（Issue #144）の対象解決専用の安全なlookup。
- * `GetCurrentBattleUnit`（`getCurrentUnit`、本番実装は`requireUnit`）は未知の
- * `BattleUnitId`に対して例外を送出する契約だが、R-PS-01/Issue #144は「対象不在」を
- * 条件不成立として決定的に候補破棄する契約（`evaluateTriggerCondition`の
- * `POSITION_RELATION`分岐参照）のため、両者を混用してはならない。
+ * 記録済みイベント1件の状態更新と候補検出（決定B1・B2）。即時に発動するか保留するかは
+ * 決めず、発動機会を返すところまでを担う。具象は`resolution`側にあるため関数として受け取る。
  */
+export type ProcessRecordedEvent = (
+  event: RecordedTriggerEvent,
+  options: EventProcessingOptions,
+) => ActivationOpportunity;
+
+/** `POSITION_RELATION`等の対象解決用。対象不在を条件不成立として扱うため、例外を投げない。 */
 export type FindBattleUnit = (battleUnitId: BattleUnitId) => BattleUnit | undefined;
+
 export type ActivatePassiveCandidate = (
   candidate: PassiveCandidate,
   event: RecordedTriggerEvent,
 ) => PassiveActivation;
+export type ActivateMemoryCandidate = (
+  candidate: MemoryCandidate,
+  event: RecordedTriggerEvent,
+) => PassiveActivation;
+
+/**
+ * `08_ドメインイベント.md`「発動直前の再確認」Memory候補: trigger conditionが現在も成立するか。
+ * 成立すれば`undefined`を返す。対象の有無は対象解決を行う発動処理側だけが判定できる
+ * （`PassiveActivationCompletion.suppressed`）。
+ */
+export type ReconfirmMemoryCandidate = (
+  candidate: MemoryCandidate,
+  event: RecordedTriggerEvent,
+) => MemoryTriggerMismatch | undefined;
 
 export interface PassiveChainDependencies {
-  /** 呼び出し側が`detectPassiveCandidates`（#19）等具体的な検出処理を閉じ込める。
-   * 返り値はR-PS-02/R-PS-08順にソート済みであることを期待する（`sortPassiveCandidates`
-   * の契約と同じ）。同時発動制限（R-PS-03）は本関数が適用するため、呼び出し側では
-   * 適用不要。 */
-  readonly detectCandidates: DetectPassiveCandidates;
-  readonly getCurrentUnit: GetCurrentBattleUnit;
-  /**
-   * `POSITION_RELATION`（Issue #144）の再確認（R-PS-04）が候補検出時と同じ対象
-   * 解決を使うために渡す。未指定時は`reconfirmPassiveCandidate`へ渡さず、
-   * `POSITION_RELATION`を参照するtriggerの再確認はcontext不足として例外になる
-   * （`evaluateTriggerCondition`の既存契約と同じ）。
+  readonly processEvent: ProcessRecordedEvent;
+  /** 候補の所有者の最新状態。未知のIDは整合性違反として例外にする。 */
+  readonly getCurrentUnit: (battleUnitId: BattleUnitId) => BattleUnit;
+  readonly activate: ActivatePassiveCandidate;
+  readonly reconfirmMemoryCandidate: ReconfirmMemoryCandidate;
+  readonly activateMemory: ActivateMemoryCandidate;
+  /** 解決スコープの全入口で共有する（決定B8）。 */
+  readonly executionGuard: ResolutionExecutionGuard;
+  /** 候補診断が有効な戦闘だけが渡す。判定には使わない。 */
+  readonly diagnostics?: CandidateDiagnosticScope;
+  /*
+   * 以下は発動直前確認（R-PS-04）を候補検出時と同じ文脈で評価するための参照。省略すると、
+   * それを必要とする条件の評価が例外になる（`evaluateTriggerCondition`の契約）。
    */
   readonly findUnit?: FindBattleUnit;
-  readonly activate: ActivatePassiveCandidate;
-  /**
-   * R-MEM-01/02（Issue #179）: 同じイベントのMemory候補。未指定ならMemory候補を
-   * 一切持たない（M6までの挙動と同じ）。
-   */
-  readonly detectMemoryCandidates?: DetectMemoryCandidates;
-  readonly reconfirmMemoryCandidate?: ReconfirmMemoryCandidate;
-  readonly activateMemory?: ActivateMemoryCandidate;
-  readonly limits: PassiveChainLimits;
-  /**
-   * `RESOLUTION_PHASE`（Issue #144、TRIGGER_EXCLUSION_TIMING）を候補検出時と
-   * 同一の値で再確認（R-PS-04）するために`reconfirmPassiveCandidate`へそのまま
-   * 渡す。1解決スコープの全体を通じて固定（呼び出し側が決める）。
-   */
-  readonly resolutionPhase?: ResolutionPhase;
-  /**
-   * `ALIVE_UNIT_COUNT`（RES-004、Issue #171）の再確認（R-PS-04）が候補検出時と
-   * 同じ生存数母集団を使うために渡す。`findUnit`/`getCurrentUnit`と同様、
-   * 呼び出し側の可変な`units`を都度読み直す関数として渡す（`resolveTopGroup`は
-   * PS連鎖の途中で何度も呼ばれるため、固定配列だと再確認のたびに古い状態を
-   * 参照してしまう）。未指定時は`ALIVE_UNIT_COUNT`を参照するactivationCondition
-   * の再確認がthrowする（`evaluateTriggerCondition`の既存契約と同じ）。
-   */
+  /** 連鎖の途中で盤面が変わるため、都度読み直す関数として渡す。 */
   readonly getAllUnits?: () => readonly BattleUnit[];
-  /**
-   * `TURN_NUMBER`（RES-004、Issue #171）を候補検出時と同一の値で再確認
-   * （R-PS-04）するために`reconfirmPassiveCandidate`へそのまま渡す。
-   * `resolutionPhase`と同様、1解決スコープの全体を通じて固定。
-   */
-  readonly turnNumber?: number;
-  /**
-   * `TARGET_STATE`の`UNIT_TYPE`/`ROLE`（M7-001E、Issue #248、
-   * `CAP_TARGET_STATE_EXTENDED_FIELD`）を候補検出時と同じCatalog参照表で
-   * 再確認（R-PS-04）するために`reconfirmPassiveCandidate`へそのまま渡す。
-   * 未指定時はこれらを参照するtrigger/activationConditionの再確認がthrowする
-   * （`evaluateTriggerCondition`の既存契約と同じ）。
-   */
   readonly unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>;
+  readonly resolutionPhase?: ResolutionPhase;
+  readonly turnNumber?: number;
+}
+
+/**
+ * イベントの発動機会をどこへ渡すか。保留先は制御側が明示し、解決側は開いているフレームを
+ * 探さない — 子の連鎖が親のフレームへ登録・排出することを防ぐ（決定B7）。状態更新が発行した
+ * 子イベントにも、原因イベントと同じ経路を使う。
+ */
+export interface OpportunityRoute {
+  readonly scope: EventProcessingScope;
+  /** 保留先のフレーム。`undefined`なら直ちに解決する。 */
+  readonly frameFor: (event: RecordedTriggerEvent) => PendingOpportunityFrame | undefined;
+}
+
+/** PS/メモリーの前段・後段フェーズのイベント（R-ATM-02 #1・#3）。 */
+const IMMEDIATE_CHAIN_ROUTE: OpportunityRoute = { scope: "CHAIN", frameFor: () => undefined };
+
+/**
+ * PS・メモリー連鎖の制御側（決定B2）。1解決スコープに1つ作り、通常行動・連鎖・保留解除の
+ * すべての入口が同じインスタンスを通る。記録済みイベントごとの状態更新と候補検出は
+ * `PassiveChainDependencies.processEvent`へ任せ、発動機会の即時解決・保留、攻撃前観測の集約、
+ * 発動直前確認、深さ優先の連鎖だけを扱う。
+ *
+ * - R-PS-03: 同時発動制限は候補が発動を開始した時点で発動機会ごとに占有する。発動直前確認で
+ *   不成立になった候補は占有せず、次の候補が繰り上がる。
+ * - R-PS-04: 候補を処理する直前に必ず最新状態で再確認する。派生した連鎖から戻った次の候補も、
+ *   保留フレームから取り出した候補も同じ経路を通る。
+ * - R-PS-05 #1 / R-PS-07: 発動の記録はPP消費・イベント発行より先に行い、再入を防ぐ。
+ * - R-PS-06 / R-ATM-01〜02: 派生した発動機会へ入るときだけ再帰し、同じ機会の候補はループで
+ *   進める（決定B16）。
+ *
+ * 上限の超過は`ResolutionExecutionGuard`が例外で通知し、解決全体を打ち切る。
+ */
+export class PassiveChainResolver {
+  private readonly deps: PassiveChainDependencies;
+  private guard: PassiveActivationGuard;
+  private readonly interrupted: PassiveCandidate[] = [];
   /**
-   * R-EFF-08（`expiration.conditions`）は
-   * 「関連するドメインイベント発行後、PS/Memory候補抽出前に評価する」契約
-   * のため、トップレベルの`event`だけでなく、PS連鎖の内部で発行される
-   * `TIMING_EVENT`/`EFFECT_RESOLVED`の各イベント（`PassiveActivated`・
-   * `EffectActionStarting`・`DamageApplied`等）に対しても同じ契約を満たす
-   * 必要がある。呼び出し側（`combat/`/`effects/`へ依存できない`triggering/`の
-   * 代わりに`lifecycle/PassiveActivationRuntime`）が注入する。`event`に対して
-   * 特殊失効条件が成立した効果があれば失効させ、その結果新たに発行された
-   * イベント（`EffectExpired`・`CombatStatChanged`等）を返す。未指定、または
-   * 該当なしの場合は空配列を返す契約とする。
+   * R-PS-07の反応スコープ。PS/Memoryの発動ごとに1つ積み、その発動に派生する連鎖の間だけ
+   * 開いている。攻撃前の発動機会から発動したPSは、解決スコープの`guard`ではなく最も内側の
+   * 反応スコープへ記録する（開いた反応スコープが無ければ`guard`へ記録する — 行動中の
+   * AS/EX・チャージ解放への反応）。閉じた反応スコープの記録は親へ合流させ、最も外側が
+   * 閉じたら破棄する。これにより、同じ連鎖に派生した攻撃から同じPSへ戻る循環は防ぎつつ、
+   * 独立した次の攻撃（ターン開始時の別の先制攻撃など）では同じPSが再び発動できる。
    */
-  readonly applyExpirationConditions?: (
-    event: RecordedTriggerEvent,
-  ) => readonly RecordedTriggerEvent[];
+  private readonly reactionScopes: PassiveActivationGuard[] = [];
+
+  constructor(
+    deps: PassiveChainDependencies,
+    initialGuard: PassiveActivationGuard = createEmptyPassiveActivationGuard(),
+  ) {
+    this.deps = deps;
+    this.guard = initialGuard;
+  }
+
+  /** R-PS-07: この解決スコープの発動済み集合。 */
+  get activationGuard(): PassiveActivationGuard {
+    return this.guard;
+  }
+
+  /** R-SKL-01: 使用者の戦闘不能で中断したPS。中断しても連鎖全体は続ける。 */
+  get interruptedCandidates(): readonly PassiveCandidate[] {
+    return this.interrupted;
+  }
+
   /**
-   * R-EFF-10（`MARKER_REMOVAL_ON_SOURCE_DEATH`、M7-020、Issue #279）:
-   * `duration.removeOnSourceDefeated`を宣言したMarkerを、その付与者が戦闘不能に
-   * なった`UnitDefeated`に対して解除する。`applyExpirationConditions`（R-EFF-08）
-   * と同じ理由でPS連鎖内部の各イベントへも届ける必要がある — PS自身の
-   * EffectSequenceが与えたダメージによる`UnitDefeated`は`onFactEvent`を経由
-   * しないため。
+   * イベント1件の状態更新と候補検出を済ませ、`route`に従って直ちに解決するか保留する
+   * （R-ATM-01）。
+   */
+  resolveEvent(event: RecordedTriggerEvent, route: OpportunityRoute): void {
+    const frame = route.frameFor(event);
+    if (frame !== undefined) {
+      frame.register(this.detect(event, route, "DEFERRED"));
+      return;
+    }
+    if (event.eventType === "UnitBeingAttacked") {
+      // R-ATM-03: 単独で届いた攻撃前観測も、対象1件の発動機会として同じ規則で解決する。
+      this.resolvePreAttackObservations([event], route);
+      return;
+    }
+    this.resolveOpportunity(this.detect(event, route, "IMMEDIATE"));
+  }
+
+  /**
+   * R-ATM-03: 1回の攻撃スキル使用の攻撃前観測を1つの発動機会として解決する。
    *
-   * `applyExpirationConditions`のようにイベント配列を
-   * まとめて返す形にはできない。Marker解除はR-EFF-09のカスケードで
-   * linked group全体（子`AppliedEffect`→親`MarkerState`）を巻き込むため、
-   * 全メンバーを除去してから配列を返すと、最初の子`EffectExpired`をPS/Memoryへ
-   * 渡す時点で親Markerが既に消えている。R-EFF-09「各インスタンスの失効イベント
-   * （と、それに続くCombatStat再計算）は、次のインスタンスへ進む前にPS/Memoryの
-   * 即時連鎖へ渡す」に反し、親Markerを条件にするPS/Memoryが同じ`UnitDefeated`でも
-   * トップレベル経路では発動しPS連鎖内部経路では発動しない、という差を生む。
-   * そのため`applyEffectRuntimeCounterUpdates`と同じ`resolveChild`形にし、
-   * 1メンバーの除去を記録するたびにその候補連鎖を完全に解決してから次のメンバーへ
-   * 進む。`resolveChild`が返すviolationはそのまま返し、以降のメンバーは処理しない。
-   * 未指定、または該当なしの場合は`undefined`を返す契約とする。
+   * 1. 観測ごとに状態更新を確定させ、その直後の状態で候補を検出する — 全観測の更新を先に
+   *    済ませると、観測ごとに進むcounterを条件にする候補を取りこぼす。
+   * 2. 全観測の候補を集約し、R-PS-02/R-PS-08順の1つの発動機会として解決する。
+   * 3. Memory候補は観測ごとに、PS候補の後で発行順に解決する（R-MEM-02）。
    */
-  readonly applyMarkerSourceDefeatRemovals?: (
-    event: RecordedTriggerEvent,
-    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-  ) => PassiveChainLimitViolationReason | undefined;
-  /**
-   * R-EFF-10（`APPLY_SHIELD`拡張、Issue #660）: `applyMarkerSourceDefeatRemovals`と
-   * 同じ契機（`duration.removeOnSourceDefeated`を宣言した付与者の戦闘不能）を
-   * `AppliedEffect`（Shield等）へ適用する。`MarkerState`と独立した別の機構だが、
-   * PS連鎖内部イベントへも同じ理由で届ける必要がある点・`resolveChild`形を取る点は
-   * 同じ。未指定、または該当なしの場合は`undefined`を返す契約とする。
-   */
-  readonly applyEffectSourceDefeatRemovals?: (
-    event: RecordedTriggerEvent,
-    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-  ) => PassiveChainLimitViolationReason | undefined;
-  /**
-   * `R-EFF-11`（`AppliedEffect`スコープ、EFF-005/Issue #162）の
-   * `counterUpdates`更新も、`applyExpirationConditions`と同じ理由で
-   * トップレベルの`event`だけでなくPS連鎖内部の各イベント（PS自身がyieldする
-   * `PassiveActivated`・`EffectActionStarting`、PS効果由来の`DamageApplied`等、
-   * `onFactEvent`を経由しないイベント）に対しても届ける必要がある。`event`に
-   * 一致する`AppliedEffect`スコープの`counterUpdates`を検出し、マッチした
-   * 各エントリを1件ずつ更新・記録するたびに`resolveChild`（＝`resolveEvent`
-   * 自身への再帰）を呼び出し、その`RuntimeCounterChanged`の候補連鎖を完全に
-   * 解決してから次のエントリを適用する（複数の
-   * `AppliedEffect`が同じイベントへ一致する場合、最初の`RuntimeCounterChanged`が
-   * 誘発したPSが後続effectを解除・変更しうるため、全件を先にバッチ更新して
-   * から返すと後続の`before`/`after`が候補解決前の古い状態になってしまう —
-   * `SkillRuntime`側の`detectAndRecordRuntimeCounterChanges`と同じ「1件ずつ
-   * record→候補解決→次へ」の順序をこの経路でも守る）。`resolveChild`が返す
-   * violationはそのまま返し、以降のエントリは処理しない。`event`自身の
-   * `expiration.conditions`評価・候補抽出より前に呼ぶ（R-EFF-11「原因イベントの
-   * 状態変更確定後、PS/Memory候補抽出前にcounter更新を決定する」）。未指定、
-   * またはマッチなしの場合は`undefined`を返す契約とする。
-   */
-  readonly applyEffectRuntimeCounterUpdates?: (
-    event: RecordedTriggerEvent,
-    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-  ) => PassiveChainLimitViolationReason | undefined;
-  /**
-   * EFF-006/Issue #212: `R-EFF-11`の`EffectSequence`スコープ版。`applyEffectRuntimeCounterUpdates`
-   * （`AppliedEffect`スコープ）と同じ理由・同じ契約（`event`に一致する現在進行中の
-   * EffectSequence解決のcounterUpdatesを検出・記録し、1件ずつ`resolveChild`で
-   * 候補連鎖を完全に解決してから次へ進む）。`state.effectRuntimeCounterDepth`を
-   * `applyEffectRuntimeCounterUpdates`と共有する（自己再誘発の上限はスコープを
-   * 問わず1つの決定的な上限を設ければ十分なため、`ChainState`を分割しない）。
-   */
-  readonly applyEffectSequenceRuntimeCounterUpdates?: (
-    event: RecordedTriggerEvent,
-    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-  ) => PassiveChainLimitViolationReason | undefined;
-}
-
-export type PassiveChainResult =
-  | {
-      readonly ok: true;
-      readonly activationGuard: PassiveActivationGuard;
-      readonly interruptedCandidates: readonly PassiveCandidate[];
+  resolvePreAttackObservations(
+    events: readonly RecordedTriggerEvent[],
+    route: OpportunityRoute,
+  ): void {
+    const first = events[0];
+    if (first === undefined) {
+      return;
     }
-  | {
-      readonly ok: false;
-      readonly reason: PassiveChainLimitViolationReason;
-    };
-
-/**
- * R-PS-07 `firstTriggerOnly`: 同じ解決スコープで最初に一致した契機を、検出した時点で記録する。
- * - 最初の一致で発動できない状態（`ineligible`）なら、その契機を使い切る — 発動済みとして
- *   記録し、候補から外す。先に解決される候補の連鎖で発動できる状態へ戻っても発動しない。
- * - 発動できる最初の一致は候補として残し（保留されれば解決時に再確認する）、最初の一致として
- *   記録する。発動済みとはしないため、保留中の最初の候補の発動直前確認を妨げない。
- * - 最初の一致が記録済みの後続の一致は候補から外す。最初の記録を書き換えない。
- */
-export function consumeFirstTriggers(
-  guard: PassiveActivationGuard,
-  candidates: PassiveCandidateGroup,
-  seen: PassiveActivationGuard = guard,
-): { readonly guard: PassiveActivationGuard; readonly candidates: PassiveCandidateGroup } {
-  let recorded = guard;
-  const kept: PassiveCandidate[] = [];
-  for (const candidate of candidates) {
-    if (candidate.skillDefinition.traits.firstTriggerOnly !== true) {
-      kept.push(candidate);
-      continue;
-    }
-    const unitId = candidate.unit.battleUnitId;
-    const skillId = candidate.skillDefinition.skillDefinitionId;
-    if (
-      hasFirstMatch(seen, unitId, skillId) ||
-      hasActivated(seen, unitId, skillId) ||
-      hasFirstMatch(recorded, unitId, skillId)
-    ) {
-      continue;
-    }
-    recorded = recordFirstMatch(recorded, unitId, skillId);
-    if (candidate.ineligible === true) {
-      recorded = recordActivation(recorded, unitId, skillId);
-      continue;
-    }
-    kept.push(candidate);
-  }
-  return { guard: recorded, candidates: kept };
-}
-
-/**
- * `consumeFirstTriggers`を連鎖の状態へ適用する。照合は開いている反応スコープを含む発動済み
- * 集合で行い、記録は解決スコープ（`state.guard`）へ行う。
- */
-function consumeGroupFirstTriggers(
-  group: PassiveResolutionStackEntry,
-  state: ChainState,
-): PassiveResolutionStackEntry {
-  const consumed = consumeFirstTriggers(state.guard, group.candidates, effectiveGuard(state));
-  state.guard = consumed.guard;
-  return { ...group, candidates: consumed.candidates };
-}
-
-/**
- * `R-ATM-01`「検出のみ即時」: `event`のPS候補とMemory候補（R-MEM-02順）を、発行時点の
- * 状態で1つのグループとして確定する。発動時機（即時／保留）の違いで検出結果が変わるのは、
- * 契機のスキル使用の確定ダメージを必要とするPSだけである（`hasRequiredTriggerContext`）。
- * 同時発動制限（R-PS-03）は候補が発動を開始した時点で確定させる（`resolveTopGroup`）。
- * 呼び出し側は`consumeFirstTriggers`で、検出した`firstTriggerOnly`の一致を直ちに記録する。
- */
-export function detectPassiveCandidateGroup(
-  event: RecordedTriggerEvent,
-  deps: PassiveChainDependencies,
-  dispatch: CandidateDispatch,
-): PassiveResolutionStackEntry {
-  return {
-    event,
-    candidates: deps.detectCandidates(event, dispatch),
-    memoryCandidates: detectMemoryCandidateGroup(event, deps),
-  };
-}
-
-/**
- * R-MEM-01: Memory候補の検出。R-PS-03の同時発動制限はPS専用（R-MEM-01「Memory
- * triggeredEffects はPP、クールタイム、先制攻撃、1解決スコープ1回制限を持たない」）
- * のため適用しない。
- */
-function detectMemoryCandidateGroup(
-  event: RecordedTriggerEvent,
-  deps: PassiveChainDependencies,
-): MemoryCandidateGroup {
-  return deps.detectMemoryCandidates?.(event) ?? [];
-}
-
-/** `resolvePassiveChain`の再帰呼び出し全体で共有する可変状態。 */
-interface ChainState {
-  guard: PassiveActivationGuard;
-  effectsResolved: number;
-  readonly interruptedCandidates: PassiveCandidate[];
-  /** `05_ドメインモデル.md`「PassiveCandidateStack」（本Issueでは「PassiveResolutionStack」）。
-   * 制御フロー自体はJSの呼び出しスタックによる再帰で駆動するが、各階層で
-   * push/popし、観測可能な状態として保つ。 */
-  stack: PassiveResolutionStack;
-  /**
-   * `deps.applyEffectRuntimeCounterUpdates`から
-   * `resolveChild`（`resolveEvent`自身への再帰）が呼ばれている間、増加させたまま
-   * 保つ深さカウンタ。呼び出しが返った直後（`resolveChild`による再帰的候補解決を
-   * 待たずに）減算すると、`RuntimeCounterChanged`を自身の`counterUpdates.trigger`
-   * に持つ誤ったCatalog定義がPS連鎖内部（`onFactEvent`を経由しない`resolveEvent`
-   * 自身の再帰）で無限に自己再生成した場合にこの上限が機能しない（各呼び出しの
-   * 深さが常に1へ戻ってしまうため）。`state`（`resolvePassiveChain`の再帰全体で
-   * 共有する可変状態）に持たせることで、`resolveEvent`の実際のJS呼び出し
-   * スタックの深さと一致させる。
-   */
-  effectRuntimeCounterDepth: number;
-  /**
-   * `R-ATM-01`の保留キュー。1回のスキル効果処理（＝`driveSteps`の1回の呼び出し）
-   * につき1フレームを積み、その効果処理中に検出した候補グループをイベント発生順に
-   * 保持する。配列末尾が現在進行中の効果処理のフレーム。フレームが無い（＝効果処理の
-   * 外）なら候補は従来どおり即時解決する。
-   *
-   * ネストした発動（保留キュー排出中に発動したPS/Memory）は自分のフレームを持ち、
-   * その効果処理中の候補は自分のフレームへ入る。これにより`R-ATM-02`の
-   * 「自分の後段フェーズを終えてから親のキューの次の候補へ進む」深さ優先が
-   * 効果処理単位で保たれる。
-   */
-  readonly pendingFrames: PassiveResolutionStackEntry[][];
-  /**
-   * R-PS-07の反応スコープ。PS/Memoryの発動（`driveSteps`の1回の呼び出し）ごとに1つ積み、
-   * その発動に派生する連鎖の間だけ開いている。攻撃前の発動機会から発動したPSは、
-   * 解決スコープの`guard`ではなく最も内側の反応スコープへ記録する（開いた反応
-   * スコープが無ければ`guard`へ記録する — 行動中のAS/EX・チャージ解放への反応）。
-   * 閉じた反応スコープの記録は親の反応スコープへ合流させ、最も外側が閉じたら破棄する。
-   * これにより、同じ連鎖に派生した攻撃から同じPSへ戻る循環は防ぎつつ、独立した
-   * 次の攻撃（ターン開始時の別の先制攻撃など）では同じPSが再び発動できる。
-   */
-  readonly reactionScopes: PassiveActivationGuard[];
-}
-
-/** R-PS-07: 解決スコープの発動済み集合と、開いている全反応スコープの記録の和。 */
-function effectiveGuard(state: ChainState): PassiveActivationGuard {
-  return state.reactionScopes.length === 0
-    ? state.guard
-    : mergeActivationGuards(state.guard, ...state.reactionScopes);
-}
-
-/**
- * 攻撃前の発動機会から発動したPSを、最も内側の反応スコープ（無ければ`guard`）へ記録する。
- * `firstTriggerOnly`のPSは解決スコープ単位の制限（R-PS-07）を保つため、成功時も
- * 不成立時と同じく`guard`へ記録する。
- */
-function recordPreAttackActivation(state: ChainState, candidate: PassiveCandidate): void {
-  const innermost = state.reactionScopes.length - 1;
-  const scope = state.reactionScopes[innermost];
-  if (scope === undefined || candidate.skillDefinition.traits.firstTriggerOnly === true) {
-    state.guard = recordActivation(
-      state.guard,
-      candidate.unit.battleUnitId,
-      candidate.skillDefinition.skillDefinitionId,
+    const observations = events.map((event) => this.detect(event, route, "IMMEDIATE", first));
+    const { diagnostics } = this.deps;
+    const aggregated = aggregatePreAttackCandidates(
+      observations,
+      diagnostics === undefined
+        ? undefined
+        : (duplicate, trigger, kept, keptTrigger) =>
+            diagnostics.passiveSuppressed(duplicate, trigger, {
+              stage: "AGGREGATION",
+              reason: "DUPLICATE_IN_OPPORTUNITY",
+              cause: first,
+              preceding: precedingRef(kept, keptTrigger.eventId),
+            }),
     );
-    return;
-  }
-  state.reactionScopes[innermost] = recordActivation(
-    scope,
-    candidate.unit.battleUnitId,
-    candidate.skillDefinition.skillDefinitionId,
-  );
-}
-
-/**
- * `R-ATM-01`「状態保守はこれまでどおりイベントごとに即時確定する」: `event`に対する
- * RuntimeCounter更新（R-EFF-11）・特殊失効（R-EFF-08）・付与者戦闘不能によるMarker
- * 解除（R-EFF-10）を、候補検出より前にその場で確定させる。
- *
- * `deps.applyEffectRuntimeCounterUpdates`（R-EFF-11、
- * `AppliedEffect`スコープ）を`deps.applyExpirationConditions`（R-EFF-08）より
- * 先に呼ぶ — counter更新は特殊失効条件評価・候補抽出より前に確定させる
- * （R-EFF-11「原因イベントの状態変更確定後、PS/Memory候補抽出前にcounter
- * 更新を決定する」）。`deps.applyEffectSequenceRuntimeCounterUpdates`
- * （EFF-006/Issue #212、`EffectSequence`スコープ）も同じ理由・同じ順序で呼ぶ。
- *
- * 状態保守が新たに発行したイベント（`RuntimeCounterChanged`・`EffectExpired`・
- * `CombatStatChanged`等）は`handleCausedEvent`へ渡す。渡し先は`event`自身と同じ
- * 解決コンテキストであり（即時なら`resolveEvent`、保留なら`deferEvent`）、
- * どちらの場合も`event`自身の候補より前に処理される（`08_ドメインイベント.md`
- * 「イベント発行と処理」手順3〜5、`RuntimeCounterChanged`のpre-matching例外）。
- */
-function maintainState(
-  event: RecordedTriggerEvent,
-  state: ChainState,
-  deps: PassiveChainDependencies,
-  handleCausedEvent: (caused: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-): PassiveChainLimitViolationReason | undefined {
-  if (deps.applyEffectRuntimeCounterUpdates !== undefined) {
-    // 深さは`resolveChild`が実際に呼ばれた分だけ増減する
-    // （`deps.applyEffectRuntimeCounterUpdates`がマッチなしで`undefined`を返す
-    // 呼び出しではカウントしない）。ここを`resolveEvent`呼び出しそのものに
-    // 巻き付けると、AppliedEffect counterと無関係な通常のPS連鎖の深さも誤って
-    // カウントしてしまう。
-    const violation = deps.applyEffectRuntimeCounterUpdates(event, (child) => {
-      state.effectRuntimeCounterDepth += 1;
-      try {
-        const depthCheck = checkEffectRuntimeCounterDepth(
-          state.effectRuntimeCounterDepth,
-          deps.limits,
-        );
-        if (!depthCheck.ok) {
-          return depthCheck.reason;
-        }
-        return handleCausedEvent(child);
-      } finally {
-        state.effectRuntimeCounterDepth -= 1;
-      }
-    });
-    if (violation !== undefined) {
-      return violation;
-    }
-  }
-
-  if (deps.applyEffectSequenceRuntimeCounterUpdates !== undefined) {
-    // EFF-006/Issue #212: 上の`applyEffectRuntimeCounterUpdates`（`AppliedEffect`
-    // スコープ）と同じ深さGuard・同じ理由で`resolveChild`ベースにする。
-    const violation = deps.applyEffectSequenceRuntimeCounterUpdates(event, (child) => {
-      state.effectRuntimeCounterDepth += 1;
-      try {
-        const depthCheck = checkEffectRuntimeCounterDepth(
-          state.effectRuntimeCounterDepth,
-          deps.limits,
-        );
-        if (!depthCheck.ok) {
-          return depthCheck.reason;
-        }
-        return handleCausedEvent(child);
-      } finally {
-        state.effectRuntimeCounterDepth -= 1;
-      }
-    });
-    if (violation !== undefined) {
-      return violation;
-    }
-  }
-
-  if (deps.applyExpirationConditions !== undefined) {
-    for (const causedEvent of deps.applyExpirationConditions(event)) {
-      const violation = handleCausedEvent(causedEvent);
-      if (violation !== undefined) {
-        return violation;
-      }
-    }
-  }
-
-  // M7-020（Issue #279）: R-EFF-10の付与者戦闘不能によるMarker解除。R-EFF-08の
-  // 後に呼ぶ（トップレベルの`onFactEvent`と同じ順序）。
-  // 除去は1メンバーずつ`resolveChild`で処理してから次へ進む
-  // （`deps.applyMarkerSourceDefeatRemovals`のコメント参照）。
-  if (deps.applyMarkerSourceDefeatRemovals !== undefined) {
-    const violation = deps.applyMarkerSourceDefeatRemovals(event, (child) =>
-      handleCausedEvent(child),
-    );
-    if (violation !== undefined) {
-      return violation;
-    }
-  }
-
-  // Issue #660: R-EFF-10の付与者戦闘不能によるAppliedEffect（Shield等）解除。
-  // Marker版と独立した機構だが同じ順序（Marker版の直後）で呼ぶ。
-  if (deps.applyEffectSourceDefeatRemovals !== undefined) {
-    const violation = deps.applyEffectSourceDefeatRemovals(event, (child) =>
-      handleCausedEvent(child),
-    );
-    if (violation !== undefined) {
-      return violation;
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * 検出済みの候補グループをスタック先頭へ積んで完全に解決してからpopする。
- * PS深度Guard（`R-ATM-02`「深度はネストした発動＝保留キュー排出の入れ子の
- * 深さと読み替える」）はpush直後、候補処理を始める前に確認する。
- */
-function resolveCandidateGroup(
-  group: PassiveResolutionStackEntry,
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  state.stack = pushCandidateGroups(state.stack, [{ ...group, claimedLimitGroups: new Set() }]);
-
-  const depthCheck = checkPassiveDepth(depthOf(state.stack), deps.limits);
-  if (!depthCheck.ok) {
-    return depthCheck.reason;
-  }
-
-  const violation = resolveTopGroup(state, deps);
-  state.stack = popTop(state.stack);
-  return violation;
-}
-
-/**
- * `R-ATM-01`の即時解決コンテキスト（行動外トップレベルイベント、前段・後段
- * フェーズ）: `event`の状態保守を確定させ、その候補グループを検出して直ちに
- * 解決する。状態保守が発行した子イベントも同じ即時コンテキストで再帰する。
- */
-function resolveEvent(
-  event: RecordedTriggerEvent,
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  if (event.eventType === "UnitBeingAttacked") {
-    // R-ATM-03: 単独で届いた攻撃前観測も、対象1件の発動機会として同じ規則で解決する。
-    return resolvePreAttackOpportunity([event], state, deps);
-  }
-  const violation = maintainState(event, state, deps, (caused) =>
-    resolveEvent(caused, state, deps),
-  );
-  if (violation !== undefined) {
-    return violation;
-  }
-  const group = consumeGroupFirstTriggers(
-    detectPassiveCandidateGroup(event, deps, "IMMEDIATE"),
-    state,
-  );
-  return resolveCandidateGroup(group, state, deps);
-}
-
-/**
- * R-ATM-03: 1回の攻撃スキル使用の攻撃前観測を1つの発動機会として解決する。
- *
- * 1. 観測ごとに状態保守を確定させ、その時点の候補を検出する（同時発動制限は未適用）。
- * 2. 全観測の候補を`aggregatePreAttackCandidates`で集約し、R-PS-02/R-PS-08順の
- *    1グループとして解決する。同時発動制限は発動の開始時に確定させ
- *    （`resolveTopGroup`）、発動直前確認で不成立になった候補の代わりに次の候補が
- *    繰り上がる。除外した候補が後続対象の観測で復活することはない。
- * 3. Memory候補は観測ごとに、PS候補の後で発行順に解決する（R-MEM-02）。
- */
-function resolvePreAttackOpportunity(
-  events: readonly RecordedTriggerEvent[],
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  const observations: PassiveResolutionStackEntry[] = [];
-  for (const event of events) {
-    const violation = maintainState(event, state, deps, (caused) =>
-      resolveEvent(caused, state, deps),
-    );
-    if (violation !== undefined) {
-      return violation;
-    }
-    observations.push(consumeGroupFirstTriggers(detectPreAttackObservation(event, deps), state));
-  }
-  return resolveDetectedPreAttackOpportunity(observations, state, deps);
-}
-
-/**
- * R-ATM-03 #1: 攻撃前観測1件の候補を、その観測の状態保守を確定させた直後の状態で
- * 検出する。同時発動制限は発動機会全体で適用するため、ここでは適用しない。
- */
-export function detectPreAttackObservation(
-  event: RecordedTriggerEvent,
-  deps: PassiveChainDependencies,
-): PassiveResolutionStackEntry {
-  return detectPassiveCandidateGroup(event, deps, "IMMEDIATE");
-}
-
-/** 観測ごとに検出済みの候補を、1つの攻撃前の発動機会として集約・解決する。 */
-function resolveDetectedPreAttackOpportunity(
-  observations: readonly PassiveResolutionStackEntry[],
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  const first = observations[0];
-  if (first === undefined) {
-    return undefined;
-  }
-  const aggregated = aggregatePreAttackCandidates(observations);
-  const violation = resolveCandidateGroup(
-    {
-      event: first.event,
+    this.resolveOpportunity({
+      event: first,
       candidates: aggregated.candidates,
       memoryCandidates: [],
-      preAttackOpportunity: { triggerEventOf: aggregated.triggerEventOf },
-    },
-    state,
-    deps,
-  );
-  if (violation !== undefined) {
-    return violation;
-  }
-  for (const observation of observations) {
-    if (observation.memoryCandidates.length === 0) {
-      continue;
+      preAttackTriggerEventOf: aggregated.triggerEventOf,
+    });
+    for (const observation of observations) {
+      if (observation.memoryCandidates.length > 0) {
+        this.resolveOpportunity({ ...observation, candidates: [] });
+      }
     }
-    const memoryViolation = resolveCandidateGroup(
-      { event: observation.event, candidates: [], memoryCandidates: observation.memoryCandidates },
-      state,
-      deps,
+  }
+
+  /**
+   * `R-ATM-02` #3の後段フェーズ: フレームの保留分を登録順に解決する。状態更新と候補検出は
+   * 登録時に確定済みのため、ここでは再実行しない（決定B7）。
+   */
+  drain(frame: PendingOpportunityFrame): void {
+    for (let next = frame.takeNext(); next !== undefined; next = frame.takeNext()) {
+      this.resolveOpportunity(next);
+    }
+  }
+
+  private detect(
+    event: RecordedTriggerEvent,
+    route: OpportunityRoute,
+    dispatch: CandidateDispatch,
+    cause: RecordedTriggerEvent = event,
+  ): ActivationOpportunity {
+    const detected = this.deps.processEvent(event, {
+      scope: route.scope,
+      dispatch,
+      cause,
+      resolveCaused: (caused) => this.resolveEvent(caused, route),
+      getActivationGuard: () => this.guard,
+    });
+    return { ...detected, candidates: this.consumeFirstTriggers(detected, cause) };
+  }
+
+  /**
+   * R-PS-07 `firstTriggerOnly`: 同じ解決スコープで最初に一致した契機を、検出した時点で記録する。
+   * - 最初の一致で発動できない状態（`ineligible`）なら、その契機を使い切る — 発動済みとして
+   *   記録し、候補から外す。先に解決される候補の連鎖で発動できる状態へ戻っても発動しない。
+   * - 発動できる最初の一致は候補として残し（保留されれば解決時に再確認する）、最初の一致として
+   *   記録する。発動済みとはしないため、保留中の最初の候補の発動直前確認を妨げない。
+   * - 最初の一致が記録済みの後続の一致は候補から外す。最初の記録を書き換えない。
+   */
+  private consumeFirstTriggers(
+    { event, candidates }: ActivationOpportunity,
+    cause: RecordedTriggerEvent,
+  ): readonly PassiveCandidate[] {
+    if (!candidates.some((candidate) => candidate.skillDefinition.traits.firstTriggerOnly)) {
+      return candidates;
+    }
+    const seen = this.effectiveGuard();
+    return candidates.filter((candidate) => {
+      if (candidate.skillDefinition.traits.firstTriggerOnly !== true) {
+        return true;
+      }
+      const unitId = candidate.unit.battleUnitId;
+      const skillId = candidate.skillDefinition.skillDefinitionId;
+      if (
+        hasFirstMatch(seen, unitId, skillId) ||
+        hasActivated(seen, unitId, skillId) ||
+        hasFirstMatch(this.guard, unitId, skillId)
+      ) {
+        this.suppressPassive(candidate, event, {
+          stage: "FIRST_MATCH",
+          reason: "FIRST_TRIGGER_CONSUMED",
+          cause,
+        });
+        return false;
+      }
+      this.guard = recordFirstMatch(this.guard, unitId, skillId);
+      this.deps.diagnostics?.rememberConsumedTrigger(candidate, event);
+      if (candidate.ineligible !== undefined) {
+        this.guard = recordActivation(this.guard, unitId, skillId);
+        this.suppressPassive(candidate, event, {
+          stage: "FIRST_MATCH",
+          reason: candidate.ineligible,
+          cause,
+        });
+        return false;
+      }
+      return true;
+    });
+  }
+
+  private resolveOpportunity(opportunity: ActivationOpportunity): void {
+    this.deps.executionGuard.withinOpportunity(() => {
+      if (resolvesMemoryCandidatesFirst(opportunity)) {
+        // R-MEM-02 #3: PS候補の再確認（R-PS-04）と対象選択は、Memoryの効果を反映した状態で行う。
+        this.resolveMemoryCandidates(opportunity);
+        this.resolvePassiveCandidates(opportunity);
+      } else {
+        this.resolvePassiveCandidates(opportunity);
+        this.resolveMemoryCandidates(opportunity);
+      }
+    });
+  }
+
+  private resolvePassiveCandidates(opportunity: ActivationOpportunity): void {
+    // R-PS-03: この発動機会で発動を開始した候補が占有した同時発動制限グループ。
+    const claimedLimitGroups = new Map<string, PrecedingCandidateRef>();
+    for (const candidate of opportunity.candidates) {
+      this.resolvePassiveCandidate(candidate, opportunity, claimedLimitGroups);
+    }
+  }
+
+  private resolvePassiveCandidate(
+    candidate: PassiveCandidate,
+    opportunity: ActivationOpportunity,
+    claimedLimitGroups: Map<string, PrecedingCandidateRef>,
+  ): void {
+    const { deps } = this;
+    const { event: cause, preAttackTriggerEventOf } = opportunity;
+    const triggerEvent = preAttackTriggerEventOf?.get(candidate) ?? cause;
+    const limitGroups = simultaneousActivationLimitGroupsOf(candidate);
+    const claimedGroup = limitGroups.find((group) => claimedLimitGroups.has(group));
+    if (claimedGroup !== undefined) {
+      // 除外した候補は発動済みとして記録しない。
+      const preceding = claimedLimitGroups.get(claimedGroup);
+      this.suppressPassive(candidate, triggerEvent, {
+        stage: "SIMULTANEOUS_LIMIT",
+        reason: "SIMULTANEOUS_LIMIT_CLAIMED",
+        cause,
+        ...(preceding !== undefined ? { preceding } : {}),
+      });
+      return;
+    }
+
+    const { battleUnitId } = candidate.unit;
+    const { skillDefinitionId, traits } = candidate.skillDefinition;
+    const currentUnit = deps.getCurrentUnit(battleUnitId);
+    const reconfirmation = reconfirmPassiveCandidate(
+      candidate,
+      currentUnit,
+      triggerEvent,
+      this.effectiveGuard(),
+      deps.findUnit,
+      deps.resolutionPhase,
+      deps.getAllUnits?.(),
+      deps.turnNumber,
+      deps.unitDefinitions,
     );
-    if (memoryViolation !== undefined) {
-      return memoryViolation;
+    if (!reconfirmation.ok) {
+      if (traits.firstTriggerOnly === true) {
+        // R-PS-07: 最初の契機が不成立なら、同じ解決スコープの後続の契機では発動しない。
+        this.guard = recordActivation(this.guard, battleUnitId, skillDefinitionId);
+      }
+      this.suppressPassive(candidate, triggerEvent, {
+        stage: "RECONFIRMATION",
+        reason: reconfirmation.reason,
+        cause,
+        ...(reconfirmation.missingContext !== undefined
+          ? { missingContext: reconfirmation.missingContext }
+          : {}),
+      });
+      return;
     }
-  }
-  return undefined;
-}
 
-/**
- * `R-ATM-01`の保留コンテキスト（効果処理フェーズ）: 状態保守は即時に確定させ、
- * 候補グループは検出だけ行って現在の効果処理のフレームへイベント発生順に積む。
- * 状態保守が発行した子イベントも同じ保留コンテキストで再帰するため、キュー内では
- * 子イベントの候補が原因イベントの候補より前に並ぶ（`08_ドメインイベント.md`
- * 「イベント発行と処理」手順3）。
- *
- * フレームが1つも積まれていない場合（効果処理の外から誤って呼ばれた場合）は
- * 即時解決へ委ねる — 保留先が無いまま候補を捨てないための防御。
- */
-function deferEvent(
-  event: RecordedTriggerEvent,
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  const violation = maintainState(event, state, deps, (caused) => deferEvent(caused, state, deps));
-  if (violation !== undefined) {
-    return violation;
-  }
-  const frame = state.pendingFrames[state.pendingFrames.length - 1];
-  const group = consumeGroupFirstTriggers(
-    detectPassiveCandidateGroup(event, deps, frame === undefined ? "IMMEDIATE" : "DEFERRED"),
-    state,
-  );
-  if (frame === undefined) {
-    return resolveCandidateGroup(group, state, deps);
-  }
-  frame.push(group);
-  return undefined;
-}
-
-/**
- * `R-ATM-02` #3の後段フェーズ: 現在の効果処理フレームの保留候補を、イベント発生順に
- * 解決する。1件解決する間に発動したPS/Memoryは自分のフレームを持つため、このループが
- * 見るのは常に当該効果処理が積んだ分だけである。
- */
-function drainPendingFrame(
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  const frame = state.pendingFrames[state.pendingFrames.length - 1];
-  if (frame === undefined) {
-    return undefined;
-  }
-  for (let group = frame.shift(); group !== undefined; group = frame.shift()) {
-    const violation = resolveCandidateGroup(group, state, deps);
-    if (violation !== undefined) {
-      return violation;
-    }
-  }
-  return undefined;
-}
-
-/**
- * スタック先頭グループの候補を先頭から順に処理する。R-PS-04の再確認は候補を
- * 処理する直前に必ず行うため、ネストした解決から戻った直後の次候補も、保留キューから
- * 取り出した候補もここを通る。後者にとってはこの再確認が「検出から発動までの間に
- * 効果処理の残り全体が挟まる」ことへの唯一の防波堤になる（`R-ATM-01`）。
- */
-function resolveTopGroup(
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  const top = peekTop(state.stack);
-  if (top === undefined) {
-    return undefined;
-  }
-  if (resolvesMemoryCandidatesFirst(top) && top.memoryCandidates.length > 0) {
-    // R-MEM-02 #3: Memory候補を使い切ってからPS候補へ進む。PS候補の再確認
-    // （R-PS-04）と対象選択は、Memoryの効果を反映した状態で行われる。
-    const violation = resolveTopMemoryGroup(state, deps);
-    if (violation !== undefined) {
-      return violation;
-    }
-    return resolveTopGroup(state, deps);
-  }
-  const [next, ...restCandidates] = top.candidates;
-  if (next === undefined) {
-    // R-MEM-02: PS候補が先のイベントでは、PS候補を使い切ってからMemory候補へ進む。
-    return resolveTopMemoryGroup(state, deps);
-  }
-  state.stack = withTopCandidates(state.stack, restCandidates);
-
-  const opportunity = top.preAttackOpportunity;
-  const triggerEvent = opportunity?.triggerEventOf.get(next) ?? top.event;
-  const limitGroups = simultaneousActivationLimitGroupsOf(next);
-  const claimed = top.claimedLimitGroups;
-  if (claimed !== undefined && limitGroups.some((g) => claimed.has(g))) {
-    // R-PS-03: 同じ契機（攻撃前は発動機会）で同時発動制限グループを既に占有された候補は
-    // 除外する（発動済みとしては記録しない）。
-    return resolveTopGroup(state, deps);
-  }
-
-  const currentUnit = deps.getCurrentUnit(next.unit.battleUnitId);
-  const reconfirmation = reconfirmPassiveCandidate(
-    next,
-    currentUnit,
-    triggerEvent,
-    effectiveGuard(state),
-    deps.findUnit,
-    deps.resolutionPhase,
-    deps.getAllUnits?.(),
-    deps.turnNumber,
-    deps.unitDefinitions,
-  );
-  if (!reconfirmation.ok && next.skillDefinition.traits.firstTriggerOnly === true) {
-    // R-PS-07 `firstTriggerOnly`: 最初の契機が不成立なら、同じ解決スコープの後続の契機では
-    // 発動しない。発動済み集合へ入れて後続の候補を`ALREADY_ACTIVATED`で破棄させる。
-    state.guard = recordActivation(
-      state.guard,
-      currentUnit.battleUnitId,
-      next.skillDefinition.skillDefinitionId,
-    );
-  }
-  if (reconfirmation.ok) {
-    const activatedCandidate: PassiveCandidate = { ...next, unit: currentUnit };
     // R-PS-03 / R-PS-05 #1: 占有と発動済みの記録はPP消費・イベント発行より先に確定させる。
     // 発動を開始した後は、効果が適用されなかったり中断しても占有したままにする。
     for (const group of limitGroups) {
-      claimed?.add(group);
+      claimedLimitGroups.set(group, precedingRef(candidate, triggerEvent.eventId));
     }
-    if (opportunity === undefined) {
-      state.guard = recordActivation(
-        state.guard,
-        currentUnit.battleUnitId,
-        next.skillDefinition.skillDefinitionId,
-      );
-    } else {
-      recordPreAttackActivation(state, activatedCandidate);
-    }
-    const generator = deps.activate(activatedCandidate, triggerEvent);
-    const violation = driveActivation(activatedCandidate, generator, state, deps);
-    if (violation !== undefined) {
-      return violation;
+    this.recordStartedActivation(candidate, preAttackTriggerEventOf !== undefined);
+    deps.diagnostics?.rememberConsumedTrigger(candidate, triggerEvent);
+    const activated: PassiveCandidate = { ...candidate, unit: currentUnit };
+    if (this.drive(deps.activate(activated, triggerEvent)).interrupted) {
+      this.interrupted.push(activated);
     }
   }
 
-  return resolveTopGroup(state, deps);
-}
-
-/**
- * R-MEM-01/02: スタック先頭グループのMemory候補を先頭から順に処理する。PS候補と
- * 異なり発動済み集合（R-PS-07）・PP・クールタイムを持たないため、`08_ドメイン
- * イベント.md`「発動直前の再確認」のMemory候補側（trigger conditionが現在も成立
- * すること）だけを`deps.reconfirmMemoryCandidate`で確認する。1件のMemory解決から
- * 生じたイベントは`driveSteps`（PSと共通）が処理するため、その効果処理中に生じた
- * 候補グループはそのMemory発動自身の保留キューへ入り、`MemoryResolved`の後・
- * 未処理の親Memory候補（Memory先のイベントでは親PS候補も）より前に解決される
- * （R-MEM-02の後半、`R-ATM-02`と同じ規約）。
- */
-function resolveTopMemoryGroup(
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  const top = peekTop(state.stack);
-  if (top === undefined) {
-    return undefined;
-  }
-  const [next, ...restCandidates] = top.memoryCandidates;
-  if (next === undefined) {
-    return undefined;
-  }
-  state.stack = withTopMemoryCandidates(state.stack, restCandidates);
-
-  const activateMemory = deps.activateMemory;
-  if (activateMemory !== undefined && (deps.reconfirmMemoryCandidate?.(next, top.event) ?? true)) {
-    const violation = driveSteps(activateMemory(next, top.event), state, deps, undefined);
-    if (violation !== undefined) {
-      return violation;
-    }
-  }
-
-  return resolveTopMemoryGroup(state, deps);
-}
-
-/**
- * `generator`を完了まで駆動する。`TIMING_EVENT`はGuardをカウントせずそのまま
- * 即時の候補解決へ回す。`EFFECT_RESOLVED`は受け取った直後に効果解決数Guardを
- * 確認してから、`events`を発生順に`deferEvent`で処理する（状態保守は即時、
- * 候補は保留キューへ）。
- */
-function driveActivation(
-  candidate: PassiveCandidate,
-  generator: PassiveActivation,
-  state: ChainState,
-  deps: PassiveChainDependencies,
-): PassiveChainLimitViolationReason | undefined {
-  return driveSteps(generator, state, deps, candidate);
-}
-
-/**
- * PS発動（`candidate`あり）とMemory発動（`candidate`なし）で共通の駆動ループ。
- * Memory発動は使用者ユニットを持たないため中断（R-SKL-01）の集約対象にならない。
- *
- * `R-ATM-01`: この1回の呼び出しが「1回のスキル効果処理」に対応するため、入口で
- * 保留フレームを1つ積み、出口で必ず取り除く。`COMPLETION_EVENT`（完了イベント）を
- * 受け取った時点でそのフレームを排出し、続いて完了イベント自身の候補を解決する
- * （キューの末尾に積んであるため、排出の最後がそれになる）。完了イベントを
- * `yield`せずに終わった発動（対象0件のMemory等）が保留分を残した場合も、
- * `R-ATM-02`「中断時も保留分は解決する」と同じ理由で完了時に排出する。
- */
-function driveSteps(
-  generator: PassiveActivation,
-  state: ChainState,
-  deps: PassiveChainDependencies,
-  candidate: PassiveCandidate | undefined,
-): PassiveChainLimitViolationReason | undefined {
-  state.pendingFrames.push([]);
-  state.reactionScopes.push(createEmptyPassiveActivationGuard());
-  try {
-    while (true) {
-      const step = generator.next();
-      if (step.done) {
-        const violation = drainPendingFrame(state, deps);
-        if (violation !== undefined) {
-          return violation;
-        }
-        if (step.value.interrupted && candidate !== undefined) {
-          state.interruptedCandidates.push(candidate);
-        }
-        return undefined;
-      }
-
-      if (step.value.kind === "TIMING_EVENT") {
-        const violation = resolveEvent(step.value.event, state, deps);
-        if (violation !== undefined) {
-          return violation;
-        }
+  /**
+   * R-MEM-01/02: Memory候補はPP・クールタイム・発動済み集合・同時発動制限を持たないため、
+   * trigger conditionが現在も成立することだけを発動直前に確認する。
+   */
+  private resolveMemoryCandidates({ event, memoryCandidates }: ActivationOpportunity): void {
+    const { deps } = this;
+    for (const candidate of memoryCandidates) {
+      const mismatch = deps.reconfirmMemoryCandidate(candidate, event);
+      if (mismatch !== undefined) {
+        deps.diagnostics?.memorySuppressed(candidate, event, {
+          stage: "RECONFIRMATION",
+          reason:
+            mismatch.reason === "REQUIRED_CONTEXT_UNAVAILABLE"
+              ? mismatch.reason
+              : "CONDITION_NOT_MET",
+          ...("missingContext" in mismatch ? { missingContext: mismatch.missingContext } : {}),
+        });
         continue;
       }
-
-      if (step.value.kind === "PRE_ATTACK_OBSERVATIONS") {
-        const violation = resolvePreAttackOpportunity(step.value.events, state, deps);
-        if (violation !== undefined) {
-          return violation;
-        }
-        continue;
-      }
-
-      if (step.value.kind === "DEFERRED_EVENT" || step.value.kind === "COMPLETION_EVENT") {
-        const violation = deferEvent(step.value.event, state, deps);
-        if (violation !== undefined) {
-          return violation;
-        }
-        if (step.value.kind === "COMPLETION_EVENT") {
-          const drained = drainPendingFrame(state, deps);
-          if (drained !== undefined) {
-            return drained;
-          }
-        }
-        continue;
-      }
-
-      state.effectsResolved += 1;
-      const effectsCheck = checkEffectsResolvedCount(state.effectsResolved, deps.limits);
-      if (!effectsCheck.ok) {
-        return effectsCheck.reason;
-      }
-
-      for (const event of step.value.events) {
-        // 効果処理フェーズの内部でも、TIMINGイベント（`UnitBeingAttacked`・
-        // `DamageWillBeApplied`）は現行どおり即時解決する — これらを発動契機から
-        // 外すのは`R-ATM-04`（後続Issue）の担当であり、保留対象は`R-ATM-01`が
-        // 名指しするFACTイベントに限る。PS/Memory自身のEffectSequence解決では
-        // ヒット内部のTIMINGイベントもFACTイベントと同じ`EFFECT_RESOLVED`へ
-        // まとめて渡ってくる（`effect-action-handler.ts`の`cursor`）ため、
-        // トップレベル経路（`PassiveActivationRuntime.onFactEvent`）と同じ
-        // カテゴリ判定をここでも行い、両経路の挙動を一致させる。
-        const violation =
-          event.category === "TIMING"
-            ? resolveEvent(event, state, deps)
-            : deferEvent(event, state, deps);
-        if (violation !== undefined) {
-          return violation;
-        }
+      const { suppressed } = this.drive(deps.activateMemory(candidate, event));
+      if (suppressed !== undefined) {
+        deps.diagnostics?.memorySuppressed(candidate, event, {
+          stage: "TARGET_SELECTION",
+          reason: suppressed,
+        });
       }
     }
-  } finally {
-    state.pendingFrames.pop();
-    closeReactionScope(state);
   }
-}
 
-/** R-PS-07: 最も内側の反応スコープを閉じ、記録を親の反応スコープへ合流させる。 */
-function closeReactionScope(state: ChainState): void {
-  const closed = state.reactionScopes.pop();
-  const parentIndex = state.reactionScopes.length - 1;
-  const parent = state.reactionScopes[parentIndex];
-  if (closed !== undefined && parent !== undefined) {
-    state.reactionScopes[parentIndex] = mergeActivationGuards(parent, closed);
-  }
-}
-
-/**
- * `05_ドメインモデル.md`「PassiveCandidateStack」（本Issueでは「PassiveResolutionStack」）
- * が表す、PS即時連鎖の解決アルゴリズム本体。
- *
- * - R-PS-03: 同時発動制限は候補が発動を開始した時点で契機ごとに占有する。発動直前確認で
- *   不成立になった候補は占有せず、同じ契機の次の候補が繰り上がる。
- * - R-PS-04: 候補を処理する直前に必ず`reconfirmPassiveCandidate`で再確認する。
- *   ネストした解決から親グループへ戻った直後の次候補も同じ経路を通るため、
- *   「TIMINGイベント後に親処理の前提を再検証する」不変条件を満たす。
- * - R-PS-05 #1 / R-PS-07: 発動直前に`recordActivation`でguardへ記録し、再入を防ぐ。
- * - R-PS-06 / R-ATM-01〜02: `activate`が`yield`するイベントのうち、前段・後段
- *   フェーズのもの（`TIMING_EVENT`）はその候補連鎖を完全に解決してから`yield`元の
- *   ジェネレータを再開する。効果処理フェーズのもの（`EFFECT_RESOLVED`・
- *   `DEFERRED_EVENT`）は状態保守だけを即時に確定させ、候補はその発動自身の
- *   保留キューへ積んで`COMPLETION_EVENT`（完了イベント）の後に解決する。
- *   これにより「1回のスキル効果処理の途中に他のスキル効果処理を開始しない」
- *   （R-ATM-01）を保ちつつ、深さ優先（新しい候補を既存の未処理候補より先に処理する）
- *   を効果処理単位で維持する。
- * - 効果解決数Guardは`EFFECT_RESOLVED`を受け取るたびに、その`events`を処理する
- *   前に直ちにカウント・判定する。これにより、各PSの効果が次のPSを即座に誘発し
- *   続ける再帰的な連鎖でもGuardが機能する（イベント処理より後にカウントする
- *   設計だと、カウントへ到達する前に連鎖が深くなり続け、深度Guardにしか頼れ
- *   なくなる）。`TIMING_EVENT`（EffectAction解決前のTIMINGイベント、まだ効果が
- *   解決していないためPSの反応でEffectAction自体が中断・再計算されうる）は
- *   カウントしない。TIMINGイベントに反応したPS自身の効果は、そのPS自身の
- *   `EFFECT_RESOLVED`で別途カウントされるため、未解決のTIMINGイベント連鎖で
- *   カウントを回避することはできない。
- *
- * イベント因果関係について: 採番と記録は`EventRecorder`（`battle/events`）の責務である。
- * 本関数が保証するのは、どのイベントを「直近の原因」として各階層の`activate`へ渡すか
- * （ネストした候補には常にそれを生んだ具体的なイベントを渡し、rootイベントへ遡らせない）
- * だけで、発動側はそのイベントの`eventId`を子イベントの`parentEventId`に使う。
- */
-export function resolvePassiveChain(
-  initialEvent: RecordedTriggerEvent,
-  initialGuard: PassiveActivationGuard = createEmptyPassiveActivationGuard(),
-  deps: PassiveChainDependencies,
-): PassiveChainResult {
-  return runChain(initialGuard, (state) => resolveEvent(initialEvent, state, deps));
-}
-
-/**
- * `R-ATM-02` #3の後段フェーズを、トップレベルの効果処理（AS/EX使用・チャージ解放。
- * `applyEffectActionGroups`が同期callbackでイベントを届けるため`PassiveActivation`
- * ジェネレータを持たない経路）から駆動するための入口。呼び出し側が効果処理中に
- * 検出・保留しておいた候補グループを**キュー1本まるごと**受け取り、
- * `resolvePassiveChain`と同じ解決規約（R-PS-02〜08・R-MEM-02・実行ガード）で
- * イベント発生順に発動させる。
- *
- * 1グループずつ別々の`runChain`へ渡してはならない。`R-ATM-02`「PS深度・効果解決数の
- * 実行ガードは従来どおり1解決スコープ単位で数える」を満たすには、効果解決数
- * （`ChainState.effectsResolved`）と深度をキュー全体で共有する必要がある — グループ
- * ごとに`ChainState`を作り直すと、各グループが上限未満でも合計が上限を超える連鎖を
- * ガードが検出できない。生成器駆動の経路（`driveSteps`の`drainPendingFrame`）が
- * 1つの`ChainState`で自分のキューを排出しているのと同じ粒度に揃える。
- *
- * 状態保守（R-EFF-08/10/11）は候補を保留した時点で確定済みのため、ここでは
- * 再度行わない。R-PS-04の発動直前確認は`resolveTopGroup`が候補ごとに行うため、
- * 保留中に前提が崩れた候補はこの入口を通ってから破棄される。
- */
-export function resolvePendingCandidateGroups(
-  groups: readonly PassiveResolutionStackEntry[],
-  initialGuard: PassiveActivationGuard,
-  deps: PassiveChainDependencies,
-): PassiveChainResult {
-  return runChain(initialGuard, (state) => {
-    for (const group of groups) {
-      const violation = resolveCandidateGroup(group, state, deps);
-      if (violation !== undefined) {
-        return violation;
+  /**
+   * PS/Memoryの発動1件を完了まで進める。
+   *
+   * `R-ATM-01`: 1回の呼び出しが「1回のスキル効果処理」に対応するため、自分の保留フレームを
+   * 開き、効果処理フェーズのイベントの発動機会をそこへ登録する。`COMPLETION_EVENT`を受け取ると
+   * フレームを排出する — 完了イベント自身の候補は末尾に登録されるため最後に発動する
+   * （`R-ATM-02` #3）。完了イベントを差し出さずに終わった発動が残した保留分も、「中断時も
+   * 保留分は解決する」と同じ理由で完了時に排出する。
+   */
+  private drive(activation: PassiveActivation): PassiveActivationCompletion {
+    const frame = new PendingOpportunityFrame();
+    const deferredRoute: OpportunityRoute = { scope: "CHAIN", frameFor: () => frame };
+    this.reactionScopes.push(createEmptyPassiveActivationGuard());
+    try {
+      for (let step = activation.next(); ; step = activation.next()) {
+        if (step.done === true) {
+          this.drain(frame);
+          return step.value;
+        }
+        this.handleStep(step.value, frame, deferredRoute);
       }
+    } finally {
+      this.closeReactionScope();
     }
-    return undefined;
-  });
-}
-
-/**
- * R-ATM-03: トップレベルの攻撃（AS/EX使用・チャージ解放）の攻撃前観測を、全対象ぶん
- * まとめて1つの発動機会として解決する入口。呼び出し側は観測ごとに状態保守を確定させた
- * 直後に`detectPreAttackObservation`で候補を検出し、その結果を発行順に渡す
- * （全観測の状態保守を先に済ませてから検出すると、観測ごとに進むcounterなどを
- * 条件にする候補を取りこぼす）。状態保守は検出時に確定済みのため、ここでは再度行わない。
- */
-export function resolvePreAttackObservations(
-  observations: readonly PassiveResolutionStackEntry[],
-  initialGuard: PassiveActivationGuard,
-  deps: PassiveChainDependencies,
-): PassiveChainResult {
-  return runChain(initialGuard, (state) =>
-    resolveDetectedPreAttackOpportunity(observations, state, deps),
-  );
-}
-
-function runChain(
-  initialGuard: PassiveActivationGuard,
-  run: (state: ChainState) => PassiveChainLimitViolationReason | undefined,
-): PassiveChainResult {
-  const state: ChainState = {
-    guard: initialGuard,
-    effectsResolved: 0,
-    interruptedCandidates: [],
-    stack: createEmptyPassiveResolutionStack(),
-    effectRuntimeCounterDepth: 0,
-    pendingFrames: [],
-    reactionScopes: [],
-  };
-
-  const violation = run(state);
-  if (violation !== undefined) {
-    return { ok: false, reason: violation };
   }
-  return {
-    ok: true,
-    activationGuard: state.guard,
-    interruptedCandidates: state.interruptedCandidates,
-  };
+
+  private handleStep(
+    step: PassiveActivationStep,
+    frame: PendingOpportunityFrame,
+    deferredRoute: OpportunityRoute,
+  ): void {
+    switch (step.kind) {
+      case "TIMING_EVENT":
+        this.resolveEvent(step.event, IMMEDIATE_CHAIN_ROUTE);
+        return;
+      case "PRE_ATTACK_OBSERVATIONS":
+        this.resolvePreAttackObservations(step.events, IMMEDIATE_CHAIN_ROUTE);
+        return;
+      case "DEFERRED_EVENT":
+        this.resolveEvent(step.event, deferredRoute);
+        return;
+      case "COMPLETION_EVENT":
+        this.resolveEvent(step.event, deferredRoute);
+        this.drain(frame);
+        return;
+      case "EFFECT_RESOLVED":
+        this.deps.executionGuard.countResolvedEffect();
+        for (const event of step.events) {
+          // 保留対象は`R-ATM-01`が名指しするFACTイベントに限り、効果処理の内部で発行された
+          // TIMINGイベントは直ちに解決する（トップレベルの効果処理と同じ区分）。
+          this.resolveEvent(
+            event,
+            event.category === "TIMING" ? IMMEDIATE_CHAIN_ROUTE : deferredRoute,
+          );
+        }
+    }
+  }
+
+  /** R-PS-07: 解決スコープの発動済み集合と、開いている全反応スコープの記録の和。 */
+  private effectiveGuard(): PassiveActivationGuard {
+    return this.reactionScopes.length === 0
+      ? this.guard
+      : mergeActivationGuards(this.guard, ...this.reactionScopes);
+  }
+
+  /**
+   * R-PS-05 #1 / R-PS-07: 発動を記録する。攻撃前の発動機会から発動したPSは最も内側の
+   * 反応スコープ（無ければ解決スコープ）へ記録する。`firstTriggerOnly`のPSは解決スコープ
+   * 単位の制限を保つため、常に解決スコープへ記録する。
+   */
+  private recordStartedActivation(candidate: PassiveCandidate, isPreAttack: boolean): void {
+    const { battleUnitId } = candidate.unit;
+    const { skillDefinitionId, traits } = candidate.skillDefinition;
+    const innermost = this.reactionScopes.length - 1;
+    const scope = this.reactionScopes[innermost];
+    if (!isPreAttack || scope === undefined || traits.firstTriggerOnly === true) {
+      this.guard = recordActivation(this.guard, battleUnitId, skillDefinitionId);
+      return;
+    }
+    this.reactionScopes[innermost] = recordActivation(scope, battleUnitId, skillDefinitionId);
+  }
+
+  /** R-PS-07: 最も内側の反応スコープを閉じ、記録を親の反応スコープへ合流させる。 */
+  private closeReactionScope(): void {
+    const closed = this.reactionScopes.pop();
+    const parentIndex = this.reactionScopes.length - 1;
+    const parent = this.reactionScopes[parentIndex];
+    if (closed !== undefined && parent !== undefined) {
+      this.reactionScopes[parentIndex] = mergeActivationGuards(parent, closed);
+    }
+  }
+
+  private suppressPassive(
+    candidate: PassiveCandidate,
+    trigger: RecordedTriggerEvent,
+    detail: CandidateSuppressionDetail,
+  ): void {
+    this.deps.diagnostics?.passiveSuppressed(candidate, trigger, detail);
+  }
 }

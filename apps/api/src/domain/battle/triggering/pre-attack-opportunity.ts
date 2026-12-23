@@ -13,6 +13,14 @@ export interface AggregatedPreAttackCandidates {
   readonly triggerEventOf: ReadonlyMap<PassiveCandidate, RecordedTriggerEvent>;
 }
 
+/** 候補診断が有効な戦闘だけが渡す、重複として外した候補の通知先。 */
+export type DuplicateCandidateObserver = (
+  duplicate: PassiveCandidate,
+  trigger: RecordedTriggerEvent,
+  kept: PassiveCandidate,
+  keptTrigger: RecordedTriggerEvent,
+) => void;
+
 /**
  * R-ATM-03: 1回の攻撃スキル使用について、全対象の攻撃前観測の候補を1つの発動機会へ
  * 集約する。同じ`BattleUnitId + SkillDefinitionId`が複数の対象に一致した場合は、
@@ -22,17 +30,25 @@ export interface AggregatedPreAttackCandidates {
  */
 export function aggregatePreAttackCandidates(
   observations: readonly PreAttackObservationCandidates[],
+  onDuplicate?: DuplicateCandidateObserver,
 ): AggregatedPreAttackCandidates {
-  const seen = new Set<string>();
+  const kept = new Map<string, PassiveCandidate>();
   const candidates: PassiveCandidate[] = [];
   const triggerEventOf = new Map<PassiveCandidate, RecordedTriggerEvent>();
   for (const observation of observations) {
     for (const candidate of observation.candidates) {
       const key = `${candidate.unit.battleUnitId}::${candidate.skillDefinition.skillDefinitionId}`;
-      if (seen.has(key)) {
+      const first = kept.get(key);
+      if (first !== undefined) {
+        onDuplicate?.(
+          candidate,
+          observation.event,
+          first,
+          triggerEventOf.get(first) ?? observation.event,
+        );
         continue;
       }
-      seen.add(key);
+      kept.set(key, candidate);
       candidates.push(candidate);
       triggerEventOf.set(candidate, observation.event);
     }

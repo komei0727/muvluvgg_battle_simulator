@@ -534,7 +534,7 @@ describe("removeEffects (R-EFF-02)", () => {
 
   it("UT-R-EFF-09-027 (R-EFF-09 通知順序): removeEffectsSteps yields one step per removed member, so a caller without a callback (a PS resolving its own EffectSequence) can drive the same granularity", () => {
     // R-EFF-09「この規約は評価経路を問わない」: 同期callbackを渡せない呼び出し側
-    // （進行中の`resolvePassiveChain`の内側）は、ステップごとの`yield`から同じ粒度を
+    // （進行中の連鎖の内側）は、ステップごとの`yield`から同じ粒度を
     // 得る。子を観測する時点で親がまだ残っていることが規約の要点。
     const buffDef = statModDefinition("ACT_ATK_UP");
     const target = unit("target-1");

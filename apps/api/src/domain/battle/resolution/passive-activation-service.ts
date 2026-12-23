@@ -39,10 +39,6 @@ import {
 } from "../skill/skill-resolution-service.js";
 import { recordPreAttackObservation, shouldObserve } from "./pre-attack-observation-service.js";
 import type { TriggerContext } from "../targeting/target-selection-policy.js";
-import {
-  NO_TRIGGER_SKILL_USE,
-  type TriggerSkillUseRecord,
-} from "../targeting/trigger-primary-target.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
@@ -56,29 +52,13 @@ import type {
   SkillUseId,
 } from "../../shared/event-ids.js";
 import type { RandomSource } from "../../ports/random-source.js";
-import { DomainValidationError, ExecutionGuardExceededError } from "../../shared/errors.js";
-import { matchesMemoryTrigger } from "../triggering/memory-trigger-matcher.js";
+import { DomainValidationError } from "../../shared/errors.js";
+import {
+  findMemoryTriggerMismatch,
+  type MemoryTriggerMismatch,
+} from "../triggering/memory-trigger-matcher.js";
 import type { MemoryCandidate } from "../triggering/memory-candidate.js";
-import {
-  applyMatchedRuntimeCounterUpdate,
-  matchRuntimeCounterUpdates,
-} from "../triggering/runtime-counter-matcher.js";
 import type { ActiveEffectSequenceResolution } from "../triggering/effect-sequence-runtime-counter-matcher.js";
-import {
-  applyEffectRuntimeCounterUpdates as applyEffectRuntimeCounterUpdatesService,
-  applyEffectSequenceRuntimeCounterUpdates as applyEffectSequenceRuntimeCounterUpdatesService,
-  type RuntimeCounterUpdateContext,
-} from "./runtime-counter-update-service.js";
-import {
-  applyEffectSourceDefeatRemovals as applyEffectSourceDefeatRemovalsService,
-  applyEffectSourceDefeatRemovalsForChain as applyEffectSourceDefeatRemovalsForChainService,
-  applyExpirationConditions as applyExpirationConditionsService,
-  applyExpirationConditionsForChain as applyExpirationConditionsForChainService,
-  applyMarkerSourceDefeatRemovals as applyMarkerSourceDefeatRemovalsService,
-  applyMarkerSourceDefeatRemovalsForChain as applyMarkerSourceDefeatRemovalsForChainService,
-  type ChainExpirationDepthState,
-  type ExpirationMarkerRemovalContext,
-} from "./expiration-marker-removal-application-service.js";
 import {
   beginEffectSequenceResolution as beginEffectSequenceResolutionService,
   finalizeEffectSequenceResolution as finalizeEffectSequenceResolutionService,
@@ -86,33 +66,22 @@ import {
   finalizeResolutionScope as finalizeResolutionScopeService,
   type ResolutionScopeLifecycleContext,
 } from "./resolution-scope-lifecycle-service.js";
-import {
-  buildPassiveChainDependencies,
-  type PassiveChainDependencySource,
-} from "./passive-chain-dependency-assembly.js";
 import type { RuntimeCounterUpdateDefinition } from "../../catalog/definitions/runtime-counter-update-definition.js";
 import type { SkillDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import {
-  createEmptyPassiveActivationGuard,
-  type PassiveActivationGuard,
-} from "../triggering/passive-activation-guard.js";
-import type {
-  PassiveChainLimits,
-  PassiveChainLimitViolationReason,
-} from "../model/passive-chain-limits.js";
+import type { PassiveChainLimits } from "../model/passive-chain-limits.js";
+import { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
+import { BattleEventProcessor } from "./battle-event-processor.js";
+import { PendingOpportunityFrame } from "../triggering/activation-opportunity.js";
+import { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-scope.js";
 import type { PassiveCandidate } from "../triggering/passive-candidate.js";
 import {
-  detectPassiveCandidateGroup,
-  detectPreAttackObservation,
-  consumeFirstTriggers,
-  resolvePassiveChain,
-  resolvePendingCandidateGroups,
-  resolvePreAttackObservations,
+  PassiveChainResolver,
+  type OpportunityRoute,
+  type PassiveActivationCompletion,
   type PassiveActivationStep,
   type PassiveChainDependencies,
 } from "../triggering/resolve-passive-chain.js";
-import type { PassiveResolutionStackEntry } from "../triggering/passive-resolution-stack.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import { collectEffectActionReferences } from "../../catalog/definitions/effect-step-walk.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
@@ -122,25 +91,6 @@ import type {
   TargetSelectionObserver,
 } from "../targeting/stat-target-preview.js";
 import type { TargetBindingSelectionObserver } from "../skill/skill-resolution-service.js";
-
-/**
- * `onFactEvent`が自身の`RuntimeCounterChanged`を再帰的に候補解決へ回す深さの上限
- * （M6完了条件「実行ガードがPS深度とイベント数を監視する」）。
- * `RuntimeCounterChanged`を自身の`counterUpdates.trigger`に
- * 持つCatalog定義は、更新→発行→候補解決の都度また同じcounterを更新しうるため、
- * この再帰は`PassiveChainLimits`（1解決スコープ単位のPS深度・効果解決数）にも
- * `EventRecorder`の総イベント数Guardにも到達する前にJSの呼び出しスタックを
- * 使い尽くしうる。決定的な`ExecutionGuardExceededError`として早期に検出する。
- * `onFactEvent`の再帰（`SKILL_RUNTIME`スコープ・トップレベルの`AppliedEffect`
- * スコープ）専用のカウンタで、`resolveEvent`自身の再帰を守る
- * `PassiveChainLimits.maxEffectRuntimeCounterDepth`（PS連鎖内部の`AppliedEffect`
- * スコープ）とは別の経路だが、上限値そのものは同じ
- * `maxEffectRuntimeCounterDepth`を共有する（`11_インフラストラクチャ設計.md`
- * 「SimulationExecutionGuard」が「両スコープで共有」と定める1つのつまみ）。
- * この定数はその既定値であり、上限判定自体は`this.limits`（設定で上書き可能）
- * を読む。
- */
-const MAX_RUNTIME_COUNTER_UPDATE_RECURSION_DEPTH = 10;
 
 /**
  * `11_インフラストラクチャ設計.md`「SimulationExecutionGuard」の既定値。
@@ -168,7 +118,7 @@ export const DEFAULT_PASSIVE_CHAIN_LIMITS: PassiveChainLimits = {
    * 引き上げる。
    */
   maxEffectsPerScope: 500,
-  maxEffectRuntimeCounterDepth: MAX_RUNTIME_COUNTER_UPDATE_RECURSION_DEPTH,
+  maxEffectRuntimeCounterDepth: 10,
 };
 
 /** `PassiveActivationRuntime`が1解決スコープ分の発動処理を行うために必要な依存。 */
@@ -218,58 +168,18 @@ function toResourceChangeContext(
 }
 
 /**
- * `05_ドメインモデル.md`「PassiveCandidateStack」の発動処理側（#34/#73が実装する
- * `ActivatePassiveCandidate`）。1解決スコープ（1行動、またはターン開始・終了
- * などの行動外トップレベルイベント）ごとに1つ生成し、`onFactEvent`をそのスコープ
- * 内で起きるFACT/TIMINGイベントの都度呼び出す。R-PS-07（1解決スコープ1回制限、
- * `guard`）と、それに乗る`units`の最新状態をこのインスタンスが保持する。
- *
- * R-SKL-06（ACTION step内の1EffectAction単位での即時PS解決、PS発動条件・対象・
- * action定義順の完成）は#73のスコープ。本実装は`resolveSkillOrder`が計画した
- * PSのEffectSequence全体を`applyEffectActionGroups`で一括適用し、そこから
- * 発生したイベントを`resolvePassiveChain`へ一度にyieldする（R-PS-06の入れ子
- * 解決自体は`resolvePassiveChain`（#21）の既存機構でそのまま働く。#73は
- * このyield粒度を1EffectAction単位まで細かくする）。
+ * PS・メモリーの発動処理と、通常行動から見た連鎖の入口。1解決スコープ（1行動、または
+ * ターン開始・終了などの行動外トップレベルイベント）ごとに1つ生成し、`onFactEvent`を
+ * そのスコープ内で起きるFACT/TIMINGイベントの都度呼び出す。`units`の最新状態を保持し、
+ * 状態更新と候補検出は`BattleEventProcessor`、発動機会の解決は`PassiveChainResolver`へ任せる。
+ * どちらも1つだけ作るため、R-PS-07の発動済み集合と実行上限はスコープの全入口で共有される。
  */
 export class PassiveActivationRuntime {
   private readonly context: PassiveActivationRuntimeContext;
   private units: readonly BattleUnit[];
-  private guard: PassiveActivationGuard;
-  /**
-   * R-EFF-08の自己再誘発（`applyExpirationConditionsForChain`が発行した
-   * `EffectExpired`/`CombatStatChanged`がさらに別の`expiration.conditions`を
-   * 成立させ続ける）を検出する再帰深度。`RuntimeCounterChanged`の再帰とは
-   * 独立した別の自己再誘発経路のため、専用のカウンタで管理する（上限値は
-   * 同じ`maxEffectRuntimeCounterDepth`を共有する）。`applyMarkerSourceDefeatRemovalsForChain`
-   * と共有する可変の保持先のため、`./expiration-marker-removal-application-service.js`
-   * が定義する`ChainExpirationDepthState`をそのまま使う。
-   */
-  private readonly chainExpirationDepth: ChainExpirationDepthState = { depth: 0 };
-  /**
-   * `applyEffectRuntimeCounterUpdates`は`onFactEvent`の
-   * トップレベル呼び出し（`event`自身の状態変更を確定させ、原因となった
-   * `RuntimeCounterChanged`を`onFactEvent`へ再帰させ`SkillRuntime`counter検出
-   * 等を含む完全な扱いを与えるため）と、`resolvePassiveChain`へ注入する
-   * `deps.applyEffectRuntimeCounterUpdates`（PS連鎖内部の`TIMING_EVENT`/
-   * `EFFECT_RESOLVED`イベントを届けるため）の両方から呼ばれる。
-   * `resolvePassiveChain`の最初の`resolveEvent(initialEvent, ...)`呼び出しは
-   * `onFactEvent`が渡す同じトップレベル`event`（`RecordedTriggerEvent`化した
-   * もの）を再び処理するため、同じ`DomainEventId`を二重に処理しないよう
-   * 一度処理した`DomainEventId`を記録する（`R-EFF-08`の`applyExpirationConditions`
-   * が「units変異後は対象が見つからずno-opになる」自然な冪等性で二重発行を
-   * 避けるのと異なり、counter加算は同じeventに対して毎回マッチしうるため
-   * 明示的なガードが必要）。自己再誘発の再帰深度は、PS連鎖内部の経路については
-   * `resolvePassiveChain`側の`ChainState.effectRuntimeCounterDepth`
-   * （`resolve-passive-chain.ts`）が、トップレベルの経路については
-   * `onFactEvent`自身の`counterUpdateDepth`が、それぞれ独立に管理する
-   * （このクラス側に単一のインスタンスフィールドを持たせると、
-   * `resolveChild`による再帰的候補解決を待たずに呼び出しごとへリセットされ、
-   * 上限が機能しない）。
-   */
-  private readonly processedEffectRuntimeCounterEventIds = new Set<DomainEventId>();
   /**
    * EFF-006: `R-EFF-11`の`EffectSequence`スコープ。`EffectSequence`
-   * 自身は状態を持たないため、`applyEffectSequenceRuntimeCounterUpdates`が
+   * 自身は状態を持たないため、`BattleEventProcessor`のカウンター更新が
    * `units`だけからcounterUpdates定義を再発見できない（`AppliedEffect`の
    * `units[].appliedEffects[]`、`SkillRuntime`の`SkillDefinition.counterUpdates`
    * と異なる）。呼び出し側（`action-skill-use-resolver.ts`／
@@ -282,12 +192,6 @@ export class PassiveActivationRuntime {
     SkillUseId,
     ActiveEffectSequenceResolution
   >();
-  /**
-   * `processedEffectRuntimeCounterEventIds`と同じ理由の別スコープ用ガード
-   * （`AppliedEffect`と`EffectSequence`は別々のマッチング対象を持つため、
-   * 同じeventIdでも独立に二重処理を防ぐ必要がある）。
-   */
-  private readonly processedEffectSequenceRuntimeCounterEventIds = new Set<DomainEventId>();
   /**
    * R-SKL-08: `DAMAGE_DEALT_RATIO`/`DAMAGE_RECEIVED_RATIO`
    * が参照する「同じ解決スコープ内の直前DAMAGE結果」。このクラス自体が
@@ -302,30 +206,56 @@ export class PassiveActivationRuntime {
    */
   private readonly damageResults: DamageResultRegistry = new Map();
   /**
-   * `R-ATM-01`の保留キュー（トップレベルの効果処理フェーズ用）。AS/EX使用・
-   * チャージ解放は`applyEffectActionGroups`が同期callback（`onFactEventForPassiveChain`
-   * →`onFactEvent`）でイベントを届けるため、`resolvePassiveChain`のジェネレータ
-   * 駆動（PS/Memory自身の解決）とは別にこちら側でフレームを持つ。
-   * `beginEffectProcessingPhase`で1つ積み、`drainEffectProcessingPhase`で取り出す。
-   * 配列にしているのは対称な呼び出しをネストしても壊れないようにするためで、
-   * 実際の運用では深さ1しか使わない。
+   * `R-ATM-01`の保留フレーム（トップレベルの効果処理フェーズ用）。AS/EX使用・チャージ解放・
+   * ブレイク待ちが`beginEffectProcessingPhase`等で開き、`drainEffectProcessingPhase`で
+   * 閉じて排出する。PS/Memory自身の効果処理は`PassiveChainResolver`が別のフレームを開くため、
+   * ここへは登録も排出もしない。
    */
-  private readonly pendingEffectProcessingFrames: PassiveResolutionStackEntry[][] = [];
-
+  private readonly openFrames: PendingOpportunityFrame[] = [];
+  private readonly processor: BattleEventProcessor;
+  private readonly resolver: PassiveChainResolver;
   /**
-   * `11_インフラストラクチャ設計.md`「SimulationExecutionGuard」「上限値は設定から
-   * 受け取る」の解決順。呼び出し側が明示した`context.limits`（PS連鎖の単体テストが
-   * 極小値を注入する経路）を最優先し、次に戦闘単位の運用設定
-   * （`BattleDefinitions.executionLimits`、`SIMULATION_MAX_*`由来）、最後に既定値。
+   * トップレベルのイベントの経路（`R-ATM-01`）: 効果処理フェーズの進行中に届いたFACTイベントは
+   * 開いているフレームへ保留し、TIMINGイベントとフェーズ外のイベントは直ちに解決する。
    */
-  private readonly limits: PassiveChainLimits;
+  private readonly actionRoute: OpportunityRoute = {
+    scope: "ACTION",
+    frameFor: (event) =>
+      event.category === "TIMING" ? undefined : this.openFrames[this.openFrames.length - 1],
+  };
 
   constructor(context: PassiveActivationRuntimeContext, initialUnits: readonly BattleUnit[]) {
     this.context = context;
     this.units = initialUnits;
-    this.guard = createEmptyPassiveActivationGuard();
-    this.limits =
-      context.limits ?? context.definitions.executionLimits ?? DEFAULT_PASSIVE_CHAIN_LIMITS;
+    // 上限の解決順: 呼び出し側の明示（単体テスト）→ 戦闘単位の運用設定 → 既定値。
+    const executionGuard = new ResolutionExecutionGuard(
+      context.limits ?? context.definitions.executionLimits ?? DEFAULT_PASSIVE_CHAIN_LIMITS,
+    );
+    const { candidateDiagnostics } = context.definitions;
+    const diagnostics =
+      candidateDiagnostics === undefined
+        ? undefined
+        : new CandidateDiagnosticScope(candidateDiagnostics, context.resolutionScopeId);
+    this.processor = new BattleEventProcessor({
+      definitions: context.definitions,
+      recorder: context.recorder,
+      turnNumber: context.turnNumber,
+      cycleNumber: context.cycleNumber,
+      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+      resolutionScopeId: context.resolutionScopeId,
+      rootEventId: context.rootEventId,
+      ...(context.resolutionPhase !== undefined
+        ? { resolutionPhase: context.resolutionPhase }
+        : {}),
+      executionGuard,
+      activeEffectSequenceResolutions: this.activeEffectSequenceResolutions,
+      ...(diagnostics !== undefined ? { diagnostics } : {}),
+      getUnits: () => this.units,
+      setUnits: (units) => {
+        this.units = units;
+      },
+    });
+    this.resolver = new PassiveChainResolver(this.chainDependencies(executionGuard, diagnostics));
   }
 
   /** `action-skill-use-resolver.ts`/`action-charge-resolver.ts`が自身のEffectSequenceへも同じregistryを渡すための公開アクセサ。 */
@@ -372,7 +302,7 @@ export class PassiveActivationRuntime {
    * `drainEffectProcessingPhase`を必ず対で呼ぶ。
    */
   beginEffectProcessingPhase(): void {
-    this.pendingEffectProcessingFrames.push([]);
+    this.openFrames.push(new PendingOpportunityFrame());
     // R-TEX-03 #5: ブレイク保留フレームは`R-ATM-01`の保留キューと同じ寿命・同じ
     // 入れ子を持つ（`05_ドメインモデル.md`「BreakResolutionService」）ため、同じ位置で
     // 開く。閉じるのは`drainEffectProcessingPhase`ではなく`resolveDeferredBreak`
@@ -391,7 +321,7 @@ export class PassiveActivationRuntime {
   activationDeferralForBreak(): PassiveActivationDeferral {
     return {
       begin: () => {
-        this.pendingEffectProcessingFrames.push([]);
+        this.openFrames.push(new PendingOpportunityFrame());
       },
       drain: (cursor, units) => this.drainEffectProcessingPhase(cursor, units),
     };
@@ -450,11 +380,10 @@ export class PassiveActivationRuntime {
   /**
    * `resolveDeferredBreak`のPS/Memory自身のEffectSequence版。generator駆動の経路
    * であるため、各stepのイベントを`DEFERRED_EVENT`として`yield`し、進行中の
-   * `driveSteps`の保留キューへ参加させる（`R-ATM-01`）。
+   * 発動自身の保留フレームへ参加させる（`R-ATM-01`）。
    *
-   * `this.onFactEvent`を再帰させてはならない — 新しい`resolvePassiveChain`を起こして
-   * 進行中の連鎖のguard/stackを上書きしてしまう（`applyMarkerSourceDefeatRemovalsForChain`
-   * と同じ制約）。`EFFECT_RESOLVED`ではなく`DEFERRED_EVENT`を使うのは、ブレイク解決が
+   * `this.onFactEvent`を再帰させてはならない — トップレベルの経路で処理され、この発動の
+   * 保留フレームを通らずに候補が発動してしまう。`EFFECT_RESOLVED`ではなく`DEFERRED_EVENT`を使うのは、ブレイク解決が
    * 効果解決数Guardの数える「実際に解決した効果」ではなく効果処理フェーズ境界の処理で
    * あり、同じ位置の`EffectSequence`スコープ`RuntimeCounterReset`と同じ扱いになる
    * ためである。
@@ -534,54 +463,28 @@ export class PassiveActivationRuntime {
     if (units !== undefined) {
       this.units = units;
     }
-    const frame = this.pendingEffectProcessingFrames.pop();
-    if (frame === undefined || frame.length === 0) {
+    const frame = this.openFrames.pop();
+    if (frame === undefined) {
       return { units: this.units, lastEventId: cursor };
     }
-    const eventsStart = this.context.recorder.getEvents().length;
-    // フレームは既に取り外してあるため、この解決中に発動したPS/Memoryが
-    // `onFactEvent`を経由することがあっても親のキューへ積まれることはない
-    // （それぞれの発動は`resolvePassiveChain`側の自分のフレームを持つ）。
-    // キューは1回の呼び出しでまとめて渡す — グループごとに解決を分けると
-    // 効果解決数Guardがグループ単位でリセットされ、各グループが上限未満でも
-    // 合計が上限を超える連鎖を検出できなくなる（`R-ATM-02`「実行ガードは
-    // 従来どおり1解決スコープ単位で数える」）。
-    const result = resolvePendingCandidateGroups(frame, this.guard, this.buildDependencies());
-    if (!result.ok) {
-      throw new ExecutionGuardExceededError(
-        `PS chain resolution exceeded its execution guard: ${result.reason}`,
-      );
-    }
-    this.guard = result.activationGuard;
-    const recordedEvents = this.context.recorder.getEvents();
-    const last =
-      recordedEvents.length > eventsStart ? recordedEvents[recordedEvents.length - 1] : undefined;
-    return { units: this.units, lastEventId: last?.eventId ?? cursor };
+    return this.resolveFrom(cursor, () => this.resolver.drain(frame));
   }
 
   /**
-   * `R-ATM-01`: 効果処理フェーズが進行中で、かつ`event`がFACTイベントであれば
-   * 発動を保留する。`DIAGNOSTIC`は`toTriggerEvent`がFACTとして扱う分類のため
-   * 同じく保留対象とする。
+   * `run`が発行した最後のイベントを因果カーソルとして返す。何も発行しなければ`cursor`のまま。
+   * 記録全体の末尾は使わない — 複数のイベントを先に記録してから1件ずつ渡す呼び出し側では、
+   * `cursor`より後の無関係なイベントが既に記録されているため。
    */
-  private defersActivationOf(event: BattleDomainEvent): boolean {
-    return this.pendingEffectProcessingFrames.length > 0 && event.category !== "TIMING";
+  private resolveFrom(cursor: DomainEventId, run: () => void): ResolutionResult {
+    const eventsStart = this.context.recorder.getEvents().length;
+    run();
+    const recorded = this.context.recorder.getEvents();
+    const last = recorded.length > eventsStart ? recorded[recorded.length - 1] : undefined;
+    return { units: this.units, lastEventId: last?.eventId ?? cursor };
   }
 
   private toTriggerEvent(event: BattleDomainEvent): RecordedTriggerEvent {
-    const targetMaximumHp = this.context.recorder.targetMaximumHpOf(event);
-    return {
-      eventId: event.eventId,
-      sequence: event.sequence,
-      ...(event.skillUseId !== undefined ? { skillUseId: event.skillUseId } : {}),
-      eventType: event.eventType,
-      category: event.category === "DIAGNOSTIC" ? "FACT" : event.category,
-      ...(event.sourceUnitId !== undefined ? { sourceUnitId: event.sourceUnitId } : {}),
-      ...(event.sourceSide !== undefined ? { sourceSide: event.sourceSide } : {}),
-      ...(event.targetUnitIds !== undefined ? { targetUnitIds: event.targetUnitIds } : {}),
-      payload: event.payload,
-      ...(targetMaximumHp !== undefined ? { targetMaximumHp } : {}),
-    };
+    return this.processor.toTriggerEvent(event);
   }
 
   /** 観測者があれば、束縛の確定を持ち主とターン番号を添えて渡す関数を作る。 */
@@ -612,239 +515,27 @@ export class PassiveActivationRuntime {
       });
   }
 
-  /**
-   * R-PS-04: `event`が属するスキル使用の、現在の最終イベントまでの実績。`event`自身の連番では
-   * 区切らない — 1ヒットの複数イベントは記録し終えてから順に通知されるため、通知の時点では
-   * 後続のイベントが表す命中・処理も既に起きている。
-   */
-  private triggerSkillUseAsOfNow(event: RecordedTriggerEvent): TriggerSkillUseRecord {
-    const { recorder } = this.context;
-    return event.skillUseId === undefined
-      ? NO_TRIGGER_SKILL_USE
-      : recorder.skillUseHistory.recordAsOf(event.skillUseId, recorder.lastSequence);
-  }
-
-  /**
-   * `resolvePassiveChain`/`resolvePendingCandidateGroups`へ注入する
-   * `PassiveChainDependencies`の組み立て。実装・詳細な理由は
-   * `./passive-chain-dependency-assembly.js`（REF-063 #3）へ抽出した。
-   * `activatePassiveCandidate`/`reconfirmMemoryCandidate`/`activateMemoryCandidate`
-   * （PS/Memory発動連鎖そのもの）はこのクラス側の責務のまま残る。
-   */
-  private buildDependencies(): PassiveChainDependencies {
-    const source: PassiveChainDependencySource = {
-      getUnits: () => this.units,
-      getGuard: () => this.guard,
-      definitions: this.context.definitions,
-      turnNumber: this.context.turnNumber,
-      ...(this.context.resolutionPhase !== undefined
-        ? { resolutionPhase: this.context.resolutionPhase }
-        : {}),
-      limits: this.limits,
-      activatePassiveCandidate: (candidate, event) =>
-        this.activatePassiveCandidate(candidate, event),
-      triggerSkillUse: (event) => this.triggerSkillUseAsOfNow(event),
+  /** 連鎖の制御側へ注入する、共通手順・発動処理・発動直前確認の文脈。 */
+  private chainDependencies(
+    executionGuard: ResolutionExecutionGuard,
+    diagnostics: CandidateDiagnosticScope | undefined,
+  ): PassiveChainDependencies {
+    const { definitions, turnNumber, resolutionPhase } = this.context;
+    return {
+      processEvent: (event, options) => this.processor.process(event, options),
+      getCurrentUnit: (battleUnitId) => requireUnit(this.units, battleUnitId),
+      activate: (candidate, event) => this.activatePassiveCandidate(candidate, event),
       reconfirmMemoryCandidate: (candidate, event) =>
         this.reconfirmMemoryCandidate(candidate, event),
-      activateMemoryCandidate: (candidate, event) => this.activateMemoryCandidate(candidate, event),
-      applyExpirationConditionsForChain: (event) => this.applyExpirationConditionsForChain(event),
-      applyMarkerSourceDefeatRemovalsForChain: (event, resolveChild) =>
-        this.applyMarkerSourceDefeatRemovalsForChain(event, resolveChild),
-      applyEffectSourceDefeatRemovalsForChain: (event, resolveChild) =>
-        this.applyEffectSourceDefeatRemovalsForChain(event, resolveChild),
-      applyEffectRuntimeCounterUpdates: (event, resolveChild) =>
-        this.applyEffectRuntimeCounterUpdates(event, resolveChild),
-      applyEffectSequenceRuntimeCounterUpdates: (event, resolveChild) =>
-        this.applyEffectSequenceRuntimeCounterUpdates(event, resolveChild),
-      toTriggerEvent: (event) => this.toTriggerEvent(event),
+      activateMemory: (candidate, event) => this.activateMemoryCandidate(candidate, event),
+      executionGuard,
+      ...(diagnostics !== undefined ? { diagnostics } : {}),
+      findUnit: (battleUnitId) => this.units.find((unit) => unit.battleUnitId === battleUnitId),
+      getAllUnits: () => this.units,
+      unitDefinitions: definitions.unitDefinitions,
+      ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
+      turnNumber,
     };
-    return buildPassiveChainDependencies(source);
-  }
-
-  /**
-   * `08_ドメインイベント.md`「イベント発行と処理」#3（M6最小実装）:
-   * 原因イベントに起因する`RuntimeCounter`更新（`counterUpdates`、`SKILL_RUNTIME`
-   * スコープ）を検出し、`RuntimeCounterChanged`を発行する。発行したイベントの
-   * 候補解決は呼び出し側の責務とする（`state.guard`/stackを共有できるかどうかは
-   * 呼び出し元のコンテキストに依存するため、ここではguardに触れない）。
-   *
-   * 同一原因
-   * イベントで複数counterが変化する場合、「units反映→record→(呼び出し側の)
-   * 候補解決」を1件ずつ行うため、このメソッドをgeneratorにし、1件`record`
-   * するたびに`yield`して呼び出し側へ制御を返す。呼び出し側（`onFactEvent`の
-   * 再帰呼び出し／`activatePassiveCandidate`の`TIMING_EVENT`）が`for...of`で
-   * その候補解決を終えてから次の`.next()`を呼ぶため、後続counterの
-   * `this.units`反映は先行するcounterの候補解決が完了した後になる。
-   *
-   * マッチする`counterUpdates`定義の集合と順序（`matchRuntimeCounterUpdates`）は
-   * 原因イベント直後の`this.units`から一度だけ確定し、以降のPS連鎖による状態
-   * 変化でこの集合を再評価（追加・除外）しない（R-EFF-11「原因イベントの状態
-   * 変更確定後、PS/Memory候補抽出前にcounter更新を決定する」）。同じcounterを
-   * 更新する複数定義も、配列上の別エントリとして区別されるため両方適用される
-   * （processed済み判定によって2件目以降が失われない）。各エントリの
-   * `before`/`after`/`carry`だけは`applyMatchedRuntimeCounterUpdate`が適用時点の
-   * `this.units`（＝直前の候補解決後の最新状態）から計算し直す — マッチング
-   * 確定時の値をそのまま使うと、先行counterの候補解決（PS連鎖）がまだ処理して
-   * いない後続counterの変更を古い値で上書きしてしまう（修正前の不具合）。
-   */
-  private *detectAndRecordRuntimeCounterChanges(
-    causingEvent: BattleDomainEvent,
-    skillUseId?: SkillUseId,
-  ): Generator<BattleDomainEvent, void, unknown> {
-    const triggerEvent = this.toTriggerEvent(causingEvent);
-    const matched = matchRuntimeCounterUpdates({
-      event: triggerEvent,
-      units: this.units,
-      unitDefinitions: this.context.definitions.unitDefinitions,
-      skillDefinitions: this.context.definitions.skillDefinitions,
-      ...(this.context.definitions.memoriesBySide !== undefined
-        ? { memoriesBySide: this.context.definitions.memoriesBySide }
-        : {}),
-    });
-    for (const entry of matched) {
-      const result = applyMatchedRuntimeCounterUpdate(entry, this.units, triggerEvent);
-      this.units = result.units;
-      const change = result.change;
-      if (change === undefined) {
-        continue;
-      }
-
-      const carryChanged = change.carry !== change.carryBefore;
-      const recorded = this.context.recorder.record({
-        eventType: "RuntimeCounterChanged",
-        category: "FACT",
-        turnNumber: this.context.turnNumber,
-        cycleNumber: this.context.cycleNumber,
-        ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-        ...(skillUseId !== undefined ? { skillUseId } : {}),
-        resolutionScopeId: this.context.resolutionScopeId,
-        parentEventId: causingEvent.eventId,
-        rootEventId: this.context.rootEventId,
-        sourceUnitId: change.ownerUnitId,
-        // Q-CAT-EFF-21: 原因イベント（`CUMULATIVE_DAMAGE_THRESHOLD`なら
-        // 被弾したOTHER_ALLY等）が実際の対象を持つ場合はそのまま引き継ぐ。
-        // これにより`TRIGGER_TARGET`がこのcounter更新自身を契機とするPSの
-        // 解決stepからも解決可能になる（`payload`はownerUnitIdのみのまま据え置く）。
-        ...(causingEvent.targetUnitIds !== undefined
-          ? { targetUnitIds: causingEvent.targetUnitIds }
-          : {}),
-        payload: {
-          ownerUnitId: change.ownerUnitId,
-          scope: "SKILL_RUNTIME",
-          counter: change.counter,
-          skillDefinitionId: change.skillDefinitionId,
-          before: change.before,
-          after: change.after,
-          carry: change.carry,
-          // `value`が変化していない（carryのみの
-          // 変化の）更新でもこのイベント自体は発行する（追跡性のため）ので、
-          // 閾値到達時だけ発動すべきPSはこのフィールドで絞り込む契約とする。
-          valueChanged: change.valueChanged,
-        },
-        stateDelta: {
-          units: {
-            [change.ownerUnitId]: {
-              // `value`(公開値)が変化した場合と、エントリを初めて作った場合だけ
-              // `skillCounters`を持つ。既存エントリのcarryのみの変化では公開値の
-              // stateDeltaを持たせない（「変更した項目だけを持つ」契約、carryは
-              // `skillCounterCarry`側に独立して持つ）。
-              ...(change.valueChanged || change.valueEntryCreated
-                ? {
-                    skillCounters: {
-                      [change.skillDefinitionId]: {
-                        [change.counter]: { before: change.before, after: change.after },
-                      },
-                    },
-                  }
-                : {}),
-              ...(carryChanged
-                ? {
-                    skillCounterCarry: {
-                      [change.skillDefinitionId]: {
-                        // `captureBattleState`は
-                        // carryが0のcounterをキーごと省略するため（`0`は
-                        // デフォルト値扱い）、carryがちょうど0へ戻った場合も
-                        // `after: 0`ではなく`undefined`（キー削除）にして
-                        // 独立Reducerの復元結果を実状態と一致させる。
-                        [change.counter]: {
-                          before: change.carryBefore,
-                          after: change.carry === 0 ? undefined : change.carry,
-                        },
-                      },
-                    },
-                  }
-                : {}),
-            },
-          },
-        },
-      });
-      yield recorded;
-    }
-  }
-
-  /**
-   * `applyEffectRuntimeCounterUpdates`/`applyEffectSequenceRuntimeCounterUpdates`
-   * （`./runtime-counter-update-service.js`、EFF-005/EFF-006）へ渡す共通
-   * envelope。`getUnits`/`setUnits`は`this.units`への読み書きを外側から行う
-   * アクセサ — `resolveChild`（呼び出し元の候補解決）が`this.units`へ及ぼす
-   * 副作用を、同じ呼び出し内の後続エントリが読み直せるようにする
-   * （`buildDependencies()`の他アクセサと同じ理由）。
-   */
-  private runtimeCounterUpdateContext(): RuntimeCounterUpdateContext {
-    return {
-      recorder: this.context.recorder,
-      turnNumber: this.context.turnNumber,
-      cycleNumber: this.context.cycleNumber,
-      ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-      resolutionScopeId: this.context.resolutionScopeId,
-      rootEventId: this.context.rootEventId,
-      getUnits: () => this.units,
-      setUnits: (units) => {
-        this.units = units;
-      },
-    };
-  }
-
-  /**
-   * `08_ドメインイベント.md`「イベント発行と処理」#3（EFF-005。`onFactEvent`専用から
-   * `resolvePassiveChain`共通経路へ拡張）: `SkillRuntime`スコープの
-   * `detectAndRecordRuntimeCounterChanges`の`AppliedEffect`スコープ版。実装・
-   * 詳細な理由は`./runtime-counter-update-service.js`（REF-063 #1）へ抽出した。
-   */
-  private applyEffectRuntimeCounterUpdates(
-    event: RecordedTriggerEvent,
-    resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
-  ): PassiveChainLimitViolationReason | undefined {
-    return applyEffectRuntimeCounterUpdatesService(
-      this.runtimeCounterUpdateContext(),
-      this.processedEffectRuntimeCounterEventIds,
-      event,
-      event.eventId,
-      event.skillUseId,
-      resolveChild,
-    );
-  }
-
-  /**
-   * `08_ドメインイベント.md`「イベント発行と処理」#3（EFF-006）:
-   * `applyEffectRuntimeCounterUpdates`（`AppliedEffect`スコープ）の
-   * `EffectSequence`スコープ版。実装・詳細な理由は`./runtime-counter-update-service.js`
-   * （REF-063 #1）へ抽出した。`this.activeEffectSequenceResolutions`の登録・削除
-   * （`beginEffectSequenceResolution`／`finalizeEffectSequenceResolution(Steps)`）
-   * はこのクラス側の責務のまま残す — 抽出先は読み取り専用でこのMapを参照する。
-   */
-  private applyEffectSequenceRuntimeCounterUpdates(
-    event: RecordedTriggerEvent,
-    resolveChild: (recorded: BattleDomainEvent) => PassiveChainLimitViolationReason | undefined,
-  ): PassiveChainLimitViolationReason | undefined {
-    return applyEffectSequenceRuntimeCounterUpdatesService(
-      this.runtimeCounterUpdateContext(),
-      this.processedEffectSequenceRuntimeCounterEventIds,
-      this.activeEffectSequenceResolutions,
-      event,
-      event.eventId,
-      resolveChild,
-    );
   }
 
   /**
@@ -905,76 +596,25 @@ export class PassiveActivationRuntime {
 
   /**
    * `applyDamageAction`等が確定させたFACT/TIMINGイベントの都度呼び出す
-   * トップレベルのエントリーポイント。PS発動で変化した`units`をそのまま返す。
+   * トップレベルのエントリーポイント。状態更新と候補検出を済ませ、`R-ATM-01`に従って
+   * 直ちに解決するか、開いている効果処理フェーズのフレームへ保留する。
    *
-   * このメソッドは常に新しい`resolvePassiveChain`呼び出し（新しい`ChainState`・
-   * guardスナップショット）を起こすため、既に別の`resolvePassiveChain`呼び出しが
-   * 進行中の文脈（`activatePassiveCandidate`のgenerator本体など）から呼び出しては
-   * ならない — 進行中の呼び出しが完了した際に`this.guard`を上書きし、この
-   * メソッド内で記録した発動をロストする。
-   * そのような文脈では代わりに`PassiveActivationStep`を`yield`し、進行中の
-   * `driveActivation`が共有する`state`（guard/stack）へ正しく参加させること。
+   * PS/Memoryの発動処理（`activatePassiveCandidate`等のgenerator本体）から呼び出してはならない。
+   * 連鎖が発行したイベントは`PassiveActivationStep`として`yield`し、その発動自身の保留
+   * フレームと反応スコープへ参加させる。
    *
-   * 戻り値は`ResolutionResult`——`units`に加え、この呼び出し
-   * 自身が発行・解決した反応連鎖まで含めた実際の終端`DomainEventId`を
-   * `lastEventId`として明示的に返す（`finalizeResolutionScope`と同じ`recorder`
-   * 末尾読み取りパターン）。カーソルを必要としない大多数の呼び出し側は
-   * `.units`だけを取り出せばよい。
-   *
-   * `recorder.getEvents()`の単純な末尾ではなく、
-   * この呼び出し自身が開始した時点からの差分だけを見る——呼び出し側が複数の
-   * イベントを先に一括で`record`してから1件ずつ`onFactEvent`へ渡す経路
-   * （`action-completion.ts`の期間/Marker更新など）では、対象`event`より後の
-   * 無関係な後続イベントが呼び出し前から既に`recorder`に存在し得るため、単純な
-   * 末尾は他エントリの終端イベントを誤って返してしまう。この呼び出し中に何も
-   * 追加されなければ（新規のPS/Memory連鎖・counter更新が無い、産業上最も
-   * 多いケース）、`event`自身を`lastEventId`として返す。
+   * 戻り値の`lastEventId`は、この呼び出しが発行・解決した連鎖まで含めた終端イベント。
    */
-  onFactEvent(
-    event: BattleDomainEvent,
-    units: readonly BattleUnit[],
-    counterUpdateDepth = 0,
-  ): ResolutionResult {
-    const eventsStart = this.context.recorder.getEvents().length;
+  onFactEvent(event: BattleDomainEvent, units: readonly BattleUnit[]): ResolutionResult {
     this.units = units;
-    const triggerEvent = this.maintainStateForTopLevelEvent(event, counterUpdateDepth);
-
-    // R-ATM-01: 効果処理フェーズの進行中は、状態保守だけを確定させ、
-    // 候補は検出して保留キューへ積む（発動は`drainEffectProcessingPhase`）。
-    // 状態保守が発行した子イベントもこの`onFactEvent`へ再帰しているため、
-    // キュー内では子イベントの候補が`event`自身の候補より前に並ぶ。
-    const deferralFrame = this.defersActivationOf(event)
-      ? this.pendingEffectProcessingFrames[this.pendingEffectProcessingFrames.length - 1]
-      : undefined;
-    if (deferralFrame !== undefined) {
-      const group = detectPassiveCandidateGroup(triggerEvent, this.buildDependencies(), "DEFERRED");
-      const consumed = consumeFirstTriggers(this.guard, group.candidates);
-      this.guard = consumed.guard;
-      deferralFrame.push({ ...group, candidates: consumed.candidates });
-      const deferredEvents = this.context.recorder.getEvents();
-      const lastDeferred =
-        deferredEvents.length > eventsStart ? deferredEvents[deferredEvents.length - 1] : undefined;
-      return { units: this.units, lastEventId: lastDeferred?.eventId ?? event.eventId };
-    }
-
-    const result = resolvePassiveChain(triggerEvent, this.guard, this.buildDependencies());
-    if (!result.ok) {
-      throw new ExecutionGuardExceededError(
-        `PS chain resolution exceeded its execution guard: ${result.reason}`,
-      );
-    }
-    this.guard = result.activationGuard;
-    const recordedEvents = this.context.recorder.getEvents();
-    const last =
-      recordedEvents.length > eventsStart ? recordedEvents[recordedEvents.length - 1] : undefined;
-    return { units: this.units, lastEventId: last?.eventId ?? event.eventId };
+    return this.resolveFrom(event.eventId, () =>
+      this.resolver.resolveEvent(this.toTriggerEvent(event), this.actionRoute),
+    );
   }
 
   /**
    * R-ATM-03: トップレベルの攻撃（AS/EX使用・チャージ解放）の攻撃前観測を、全対象ぶん
-   * まとめて1つの発動機会として解決する。各観測の状態保守は`onFactEvent`と同じく
-   * 発行順に確定させ、候補は全観測を通して集約・選択する（`resolvePreAttackObservations`）。
-   * 前段フェーズのイベントのため保留はしない。
+   * まとめて1つの発動機会として解決する。前段フェーズのイベントのため保留はしない。
    */
   onPreAttackObservations(
     events: readonly BattleDomainEvent[],
@@ -985,262 +625,12 @@ export class PassiveActivationRuntime {
     if (last === undefined) {
       return { units, lastEventId: cursor };
     }
-    const eventsStart = this.context.recorder.getEvents().length;
     this.units = units;
-    // R-ATM-03 #1: 候補は各観測の状態保守の直後に、その時点の状態で検出する。
-    const observations = events.map((event) => {
-      const observation = detectPreAttackObservation(
-        this.maintainStateForTopLevelEvent(event, 0),
-        this.buildDependencies(),
-      );
-      const consumed = consumeFirstTriggers(this.guard, observation.candidates);
-      this.guard = consumed.guard;
-      return { ...observation, candidates: consumed.candidates };
-    });
-    const result = resolvePreAttackObservations(observations, this.guard, this.buildDependencies());
-    if (!result.ok) {
-      throw new ExecutionGuardExceededError(
-        `PS chain resolution exceeded its execution guard: ${result.reason}`,
-      );
-    }
-    this.guard = result.activationGuard;
-    const recordedEvents = this.context.recorder.getEvents();
-    const lastRecorded =
-      recordedEvents.length > eventsStart ? recordedEvents[recordedEvents.length - 1] : undefined;
-    return { units: this.units, lastEventId: lastRecorded?.eventId ?? last.eventId };
-  }
-
-  /**
-   * `onFactEvent`の候補検出より前の状態保守（RuntimeCounter更新・特殊失効・付与者
-   * 戦闘不能による解除）を`event`について確定させ、照合用のイベントを返す。
-   */
-  private maintainStateForTopLevelEvent(
-    event: BattleDomainEvent,
-    counterUpdateDepth: number,
-  ): RecordedTriggerEvent {
-    const triggerEvent = this.toTriggerEvent(event);
-
-    const nextDepth = counterUpdateDepth + 1;
-    for (const recorded of this.detectAndRecordRuntimeCounterChanges(event)) {
-      if (nextDepth > this.limits.maxEffectRuntimeCounterDepth) {
-        throw new ExecutionGuardExceededError(
-          `RuntimeCounterChanged self-triggering recursion exceeded ${this.limits.maxEffectRuntimeCounterDepth} rounds; a counterUpdates definition likely re-triggers itself from the RuntimeCounterChanged event it causes (infinite regeneration)`,
-        );
-      }
-      this.units = this.onFactEvent(recorded, this.units, nextDepth).units;
-    }
-
-    // EFF-005: `AppliedEffect`スコープの
-    // counter更新も、上の`SKILL_RUNTIME`スコープと同じくR-EFF-08
-    // （`applyExpirationConditions`）より先に確定させる — 更新後の値をそのまま
-    // `expiration.conditions`が読めるようにする（R-EFF-11の同じ規則）。
-    // `applyEffectRuntimeCounterUpdates`自身が`processedEffectRuntimeCounterEventIds`
-    // で二重処理を防ぐため、後続の`resolvePassiveChain`（`deps.
-    // applyEffectRuntimeCounterUpdates`が同じ`triggerEvent`を再度処理しようと
-    // しても）安全にno-opになる。`resolveChild`はこの再帰的`onFactEvent`
-    // 呼び出し自体であり、record 1件ごとにその候補連鎖を完全に解決してから
-    // 次のエントリへ進む。
-    this.applyEffectRuntimeCounterUpdates(triggerEvent, (recorded) => {
-      if (nextDepth > this.limits.maxEffectRuntimeCounterDepth) {
-        throw new ExecutionGuardExceededError(
-          `RuntimeCounterChanged self-triggering recursion exceeded ${this.limits.maxEffectRuntimeCounterDepth} rounds; a DurationDefinition.counterUpdates definition likely re-triggers itself from the RuntimeCounterChanged event it causes (infinite regeneration)`,
-        );
-      }
-      this.units = this.onFactEvent(recorded, this.units, nextDepth).units;
-      return undefined;
-    });
-
-    // EFF-006: `EffectSequence`スコープも同じ理由・同じ順序
-    // （`applyExpirationConditions`より先）で確定させる。
-    this.applyEffectSequenceRuntimeCounterUpdates(triggerEvent, (recorded) => {
-      if (nextDepth > this.limits.maxEffectRuntimeCounterDepth) {
-        throw new ExecutionGuardExceededError(
-          `RuntimeCounterChanged self-triggering recursion exceeded ${this.limits.maxEffectRuntimeCounterDepth} rounds; an EffectSequence.counterUpdates definition likely re-triggers itself from the RuntimeCounterChanged event it causes (infinite regeneration)`,
-        );
-      }
-      this.units = this.onFactEvent(recorded, this.units, nextDepth).units;
-      return undefined;
-    });
-
-    // R-EFF-08は「関連するドメインイベント発行後、
-    // PS/Memory候補の抽出前に評価する」ことを要求する。`onFactEvent`はFACT/
-    // TIMINGイベントの都度呼ばれる唯一の共通経路（`ActionCompleted`だけでなく
-    // `DamageApplied`/`UnitDefeated`/`TurnCompleted`等すべて）のため、ここで
-    // 評価すれば個別の呼び出し元ごとに配線し直す必要がない。失効で新たに
-    // 発行された`EffectExpired`等も、この`event`自身のPS候補解決より前に
-    // 自身のPS候補解決を終える（再帰depthは`RuntimeCounterChanged`と同じ
-    // 上限を共有する）。
-    this.units = this.applyExpirationConditions(triggerEvent, nextDepth);
-
-    // R-EFF-10（M7-020）: 付与者の戦闘不能によるMarker解除も、R-EFF-08と
-    // 同じ「関連するドメインイベント発行後、PS/Memory候補の抽出前」で評価する。
-    // R-EFF-08の後に置くのは、`expiration.conditions`を持つ`AppliedEffect`が
-    // 同じ`UnitDefeated`を観測する既存の順序を変えないため（両者は独立した機構で、
-    // どちらが先でも解除結果自体は変わらない — 先行する側が発行したイベントは
-    // 後続側の評価前に`onFactEvent`へ再帰して完全に解決される）。
-    this.units = this.applyMarkerSourceDefeatRemovals(event, nextDepth);
-
-    // R-EFF-10（APPLY_SHIELD拡張、Issue #660）: 同じ契機のAppliedEffect版。
-    // Marker版と独立した機構だが同じ評価タイミング・同じ深さカウンタを共有する。
-    this.units = this.applyEffectSourceDefeatRemovals(event, nextDepth);
-
-    // 上記はトップレベルの`event`しかカバーせず、
-    // PS連鎖の内部（`activatePassiveCandidate`が直接yieldする`PassiveActivated`・
-    // `EffectActionStarting`等）は`onFactEvent`を経由しないため見落とされていた。
-    // `resolvePassiveChain`（`resolve-passive-chain.ts`の`resolveEvent`）へ
-    // `applyExpirationConditionsForChain`を`deps.applyExpirationConditions`として
-    // 注入し、PS連鎖内部の各イベントに対しても候補抽出直前に同じ評価を行う。
-    // トップレベルの`event`自身は上の呼び出しで既に失効済みのため、
-    // `resolveEvent`側の評価は該当なし（no-op）になる — 二重発行はしない。
-    return triggerEvent;
-  }
-
-  /**
-   * `applyExpirationConditions`/`applyMarkerSourceDefeatRemovals`とその
-   * `ForChain`版（`./expiration-marker-removal-application-service.js`、
-   * REF-063 #2）へ渡す共通envelope。
-   */
-  private expirationMarkerRemovalContext(): ExpirationMarkerRemovalContext {
-    return {
-      recorder: this.context.recorder,
-      turnNumber: this.context.turnNumber,
-      cycleNumber: this.context.cycleNumber,
-      ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-      resolutionScopeId: this.context.resolutionScopeId,
-      rootEventId: this.context.rootEventId,
-    };
-  }
-
-  /**
-   * R-EFF-08: `event`に対して`expiration.conditions`が成立した効果インスタンスを
-   * 即時に失効させる（トップレベルの`onFactEvent`専用）。実装・詳細な理由は
-   * `./expiration-marker-removal-application-service.js`（REF-063 #2）へ抽出した。
-   */
-  private applyExpirationConditions(
-    event: RecordedTriggerEvent,
-    depth: number,
-  ): readonly BattleUnit[] {
-    return applyExpirationConditionsService(
-      this.expirationMarkerRemovalContext(),
-      this.context.definitions.effectActions,
-      this.units,
-      event,
-      depth,
-      this.limits.maxEffectRuntimeCounterDepth,
-      (newEvent, unitsForChain) => this.onFactEvent(newEvent, unitsForChain, depth).units,
-    );
-  }
-
-  /**
-   * R-EFF-10（`MARKER_REMOVAL_ON_SOURCE_DEATH`、M7-020）: `event`が
-   * `UnitDefeated`のとき、`duration.removeOnSourceDefeated`を宣言し付与者が
-   * その戦闘不能ユニットであるMarkerを即時に解除する。実装・詳細な理由は
-   * `./expiration-marker-removal-application-service.js`（REF-063 #2）へ抽出した。
-   */
-  private applyMarkerSourceDefeatRemovals(
-    event: BattleDomainEvent,
-    depth: number,
-  ): readonly BattleUnit[] {
-    return applyMarkerSourceDefeatRemovalsService(
-      this.expirationMarkerRemovalContext(),
-      this.context.definitions.effectActions,
-      this.units,
-      event,
-      depth,
-      this.limits.maxEffectRuntimeCounterDepth,
-      (newEvent, unitsForChain) => this.onFactEvent(newEvent, unitsForChain, depth).units,
-    );
-  }
-
-  /**
-   * R-EFF-10（`APPLY_SHIELD`拡張、Issue #660）: `event`が`UnitDefeated`のとき、
-   * `duration.removeOnSourceDefeated`を宣言し付与者がその戦闘不能ユニットである
-   * Shield等の`AppliedEffect`を即時に失効させる。実装・詳細な理由は
-   * `./expiration-marker-removal-application-service.js`へ抽出した。
-   */
-  private applyEffectSourceDefeatRemovals(
-    event: BattleDomainEvent,
-    depth: number,
-  ): readonly BattleUnit[] {
-    return applyEffectSourceDefeatRemovalsService(
-      this.expirationMarkerRemovalContext(),
-      this.context.definitions.effectActions,
-      this.units,
-      event,
-      depth,
-      this.limits.maxEffectRuntimeCounterDepth,
-      (newEvent, unitsForChain) => this.onFactEvent(newEvent, unitsForChain, depth).units,
-    );
-  }
-
-  /**
-   * R-EFF-08: `applyExpirationConditions`のPS連鎖内部版。実装・詳細な理由は
-   * `./expiration-marker-removal-application-service.js`（REF-063 #2）へ抽出した。
-   */
-  private applyExpirationConditionsForChain(
-    event: RecordedTriggerEvent,
-  ): readonly RecordedTriggerEvent[] {
-    const result = applyExpirationConditionsForChainService(
-      this.expirationMarkerRemovalContext(),
-      this.context.definitions.effectActions,
-      this.chainExpirationDepth,
-      this.limits.maxEffectRuntimeCounterDepth,
-      this.units,
-      event,
-      event.eventId,
-      (recorded) => this.toTriggerEvent(recorded),
-    );
-    this.units = result.units;
-    return result.events;
-  }
-
-  /**
-   * R-EFF-10（M7-020）: `applyMarkerSourceDefeatRemovals`のPS連鎖内部版。
-   * 実装・詳細な理由は`./expiration-marker-removal-application-service.js`
-   * （REF-063 #2）へ抽出した。
-   */
-  private applyMarkerSourceDefeatRemovalsForChain(
-    event: RecordedTriggerEvent,
-    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-  ): PassiveChainLimitViolationReason | undefined {
-    return applyMarkerSourceDefeatRemovalsForChainService(
-      this.expirationMarkerRemovalContext(),
-      this.context.definitions.effectActions,
-      this.chainExpirationDepth,
-      this.limits.maxEffectRuntimeCounterDepth,
-      () => this.units,
-      (units) => {
-        this.units = units;
-      },
-      (recorded) => this.toTriggerEvent(recorded),
-      event,
-      event.eventId,
-      resolveChild,
-    );
-  }
-
-  /**
-   * R-EFF-10（`APPLY_SHIELD`拡張、Issue #660）: `applyEffectSourceDefeatRemovals`の
-   * PS連鎖内部版。実装・詳細な理由は`./expiration-marker-removal-application-service.js`
-   * へ抽出した。
-   */
-  private applyEffectSourceDefeatRemovalsForChain(
-    event: RecordedTriggerEvent,
-    resolveChild: (child: RecordedTriggerEvent) => PassiveChainLimitViolationReason | undefined,
-  ): PassiveChainLimitViolationReason | undefined {
-    return applyEffectSourceDefeatRemovalsForChainService(
-      this.expirationMarkerRemovalContext(),
-      this.context.definitions.effectActions,
-      this.chainExpirationDepth,
-      this.limits.maxEffectRuntimeCounterDepth,
-      () => this.units,
-      (units) => {
-        this.units = units;
-      },
-      (recorded) => this.toTriggerEvent(recorded),
-      event,
-      event.eventId,
-      resolveChild,
+    return this.resolveFrom(last.eventId, () =>
+      this.resolver.resolvePreAttackObservations(
+        events.map((event) => this.toTriggerEvent(event)),
+        this.actionRoute,
+      ),
     );
   }
 
@@ -1306,8 +696,8 @@ export class PassiveActivationRuntime {
   private reconfirmMemoryCandidate(
     candidate: MemoryCandidate,
     event: RecordedTriggerEvent,
-  ): boolean {
-    return matchesMemoryTrigger({
+  ): MemoryTriggerMismatch | undefined {
+    return findMemoryTriggerMismatch({
       triggeredEffect: candidate.triggeredEffect,
       effectActions: this.context.definitions.effectActions,
       side: candidate.side,
@@ -1339,7 +729,7 @@ export class PassiveActivationRuntime {
   private *activateMemoryCandidate(
     candidate: MemoryCandidate,
     event: RecordedTriggerEvent,
-  ): Generator<PassiveActivationStep, { readonly interrupted: boolean }, unknown> {
+  ): Generator<PassiveActivationStep, PassiveActivationCompletion, unknown> {
     const triggerEventId = event.eventId;
     const sequence = candidate.triggeredEffect.effectSequence;
     if (sequence.counterUpdates !== undefined && sequence.counterUpdates.length > 0) {
@@ -1379,7 +769,7 @@ export class PassiveActivationRuntime {
       }),
     );
     if (plan.targetUnitIds.length === 0) {
-      return { interrupted: false };
+      return { interrupted: false, suppressed: "NO_TARGETS" };
     }
 
     // `08_ドメインイベント.md`「MemoryTriggered から発生するEffectSequenceイベントは、
@@ -1434,7 +824,7 @@ export class PassiveActivationRuntime {
     };
     // R-TEX-06 #8: MemoryのEffectSequenceも`R-ATM-02`の3フェーズを持つため、ここから
     // 効果処理フェーズとしてブレイク保留フレームを開く。`R-ATM-01`の保留キュー側の
-    // 対応するフレームは`resolve-passive-chain.ts`の`driveSteps`が持つ。
+    // 対応するフレームは`PassiveChainResolver`が持つ。
     this.breakDeferral?.beginEffectProcessing();
     const box: UnitsBox = { units: this.units };
     const generator = resolveEffectSequencePlan(plan, box, groupContext);
@@ -1494,12 +884,12 @@ export class PassiveActivationRuntime {
 
   /**
    * R-PS-05「発動と再入防止」#2-6。発動済み集合への追加（#1）は
-   * `resolvePassiveChain`（`resolveTopGroup`）が本関数を呼ぶ前に済ませている。
+   * `PassiveChainResolver`が本関数を呼ぶ前に済ませている。
    */
   private *activatePassiveCandidate(
     candidate: PassiveCandidate,
     event: RecordedTriggerEvent,
-  ): Generator<PassiveActivationStep, { readonly interrupted: boolean }, unknown> {
+  ): Generator<PassiveActivationStep, PassiveActivationCompletion, unknown> {
     const skill = candidate.skillDefinition;
     const ownerId = candidate.unit.battleUnitId;
     const triggerEventId = event.eventId;
@@ -1647,19 +1037,13 @@ export class PassiveActivationRuntime {
       },
     });
     lastEventId = passiveActivated.eventId;
-    // `PassiveActivated`はこれまで直接record
-    // するだけで`onFactEvent`を経由しておらず、これに反応するPS（例:「パッシブ
-    // スキルをN回使用するたびに発動」のRuntimeCounter更新）が検出されなかった。
-    // ただし本メソッドは常に進行中の`resolvePassiveChain`（`driveActivation`）の
-    // 内側から呼ばれるため、`this.onFactEvent()`を再帰呼び出しすると新しい
-    // `resolvePassiveChain`が別のguardスナップショットから走り、進行中の呼び出し
-    // が完了した際に発動記録を上書きしてしまう（R-PS-07違反）。counter更新自体は
-    // guard/stackに触れないため直接検出・記録し、候補解決は`TIMING_EVENT`として
-    // yieldして進行中の`driveActivation`が共有する`state`へ正しく参加させる
+    // 連鎖が発行したイベントのうち、SkillRuntimeカウンターを更新するのは発動と完了の
+    // イベントだけである（「パッシブスキルをN回使用するたびに発動」等）。更新は
+    // ここで記録し、候補解決は`TIMING_EVENT`としてyieldして進行中の連鎖へ渡す
     // （`RuntimeCounterChanged`→`PassiveActivated`の順。前者の候補解決を後者より
     // 先に完了させる「複合処理と状態差分の所有」のpre-matching例外と同じ順序）。
-    const runtimeCounterChanges = this.detectAndRecordRuntimeCounterChanges(
-      passiveActivated,
+    const runtimeCounterChanges = this.processor.skillRuntimeCounterUpdates(
+      this.toTriggerEvent(passiveActivated),
       skillUseId,
     );
     for (const changed of runtimeCounterChanges) {
@@ -1731,8 +1115,7 @@ export class PassiveActivationRuntime {
     // その子PSが解決される時点では後続EffectAction Bも適用済みになり
     // （「親A→子PS→親B」ではなく「親A→親B→子PS」）、R-PS-06の親処理復帰契約に
     // 反していた。`resolveEffectSequencePlan`（generator）へ`yield*`委譲する
-    // ことで、`resolvePassiveChain`の`driveActivation`が管理する共有state
-    // （PassiveResolutionStack・深度Guard・効果解決数Guard）へ正しく参加し、
+    // ことで、`PassiveChainResolver`が管理する発動済み集合と実行ガードへ参加し、
     // 各EffectAction/step境界で子PS連鎖を完全に解決してから次へ進むように
     // なる。
     // EFF-006: このPS自身のEffectSequence解決を開始する前に登録する
@@ -1832,7 +1215,7 @@ export class PassiveActivationRuntime {
       },
     };
     while (!step.done) {
-      // このyieldをresolvePassiveChainが処理する前に、ここまでの状態変化
+      // このyieldを`PassiveChainResolver`が処理する前に、ここまでの状態変化
       // （box.units）を`this.units`へ反映し、子PSの候補検出・発動が最新状態を
       // 見られるようにする。
       this.units = box.units;
@@ -1870,10 +1253,10 @@ export class PassiveActivationRuntime {
     // EFF-006: このPS自身のEffectSequence解決が完了した時点で、
     // そのcounterを直ちに破棄する（`resolveEffectSequencePlan`が中断で終わった
     // 場合も含め、必ず1回だけ呼ぶ）。PS連鎖内部（このgenerator自身が
-    // `driveActivation`に駆動されている）から呼んでいるため、
+    // `PassiveChainResolver`に駆動されている）から呼んでいるため、
     // `finalizeEffectSequenceResolution`（トップレベル専用、内部で
     // `this.onFactEvent`を再帰させる）ではなく、`finalizeEffectSequenceResolutionSteps`
-    // を`yield*`委譲し、`driveActivation`が共有するstateへ正しく候補解決させる。
+    // を`yield*`委譲し、進行中の連鎖の中で候補を解決させる。
     // `EffectSequence`スコープのResetは効果処理の末尾（完了イベント発行前）に
     // 発行されるため、候補は検出のみ行い発動は後段フェーズへ回す
     // （`R-ATM-02`、`08_ドメインイベント.md`「RuntimeCounterイベント」の分類表）。
@@ -1961,13 +1344,13 @@ export class PassiveActivationRuntime {
     // `PassiveResolved`/`PassiveInterrupted`もPS発動契機にできる契約
     // （08_ドメインイベント.md「同じSkillUseIdに属するイベント」節、
     // 「味方のPS解決後」を条件とするPS等）を満たすため、`COMPLETION_EVENT`として
-    // yieldし進行中の`driveActivation`が共有するstateへ候補解決させる。
+    // yieldし進行中の連鎖の中で候補を解決させる。
     // `RuntimeCounterChanged`（`terminalCounterChanges`）は`08_ドメインイベント.md`
     // が明示する唯一の前倒し例外のため、引き続き`terminalEvent`自身より先に
     // 保留キューへ積む（R-ATM-01の保留コンテキストでは「先に解決する」が
     // 「キュー内で前に並べる」へ読み替わる）。
-    const terminalCounterChanges = this.detectAndRecordRuntimeCounterChanges(
-      terminalEvent,
+    const terminalCounterChanges = this.processor.skillRuntimeCounterUpdates(
+      this.toTriggerEvent(terminalEvent),
       skillUseId,
     );
     for (const changed of terminalCounterChanges) {

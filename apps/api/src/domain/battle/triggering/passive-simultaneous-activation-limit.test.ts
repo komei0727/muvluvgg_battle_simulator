@@ -6,7 +6,7 @@ import {
 import { simultaneousActivationLimitGroupsOf } from "./passive-simultaneous-activation-limit.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import { createEmptyPassiveActivationGuard } from "./passive-activation-guard.js";
-import { resolvePassiveChain } from "./resolve-passive-chain.js";
+import { resolvePassiveChain } from "../../../testing/fixtures/passive-chain.js";
 import type { RecordedTriggerEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";

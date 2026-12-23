@@ -327,7 +327,7 @@ export interface DamageEventContext {
    * が指定されていれば（AS/EX・チャージ解放）`applyDamageActionSteps`がこのgeneratorを
    * 同期的に駆動しステップごとに通知する。未指定（PS自身のEffectSequence解決）なら
    * `applyDamageActionSteps`自身が`yield`し、呼び出し元
-   * （`resolveOneEffectActionApplication`）が`driveActivation`の共有stateへ正しく参加させる。
+   * （`resolveOneEffectActionApplication`）が進行中の連鎖（`PassiveChainResolver`）へ参加させる。
    * `.next()`へ渡す値は、そのyield中にPS連鎖が変化させた最新の`units`（変化が無ければ
    * 渡さない）。
    */

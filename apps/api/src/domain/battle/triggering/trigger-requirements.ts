@@ -32,24 +32,24 @@ export interface TriggerRequirementContext {
 }
 
 /**
- * 決定A7-2・B28: 発動に必須の契機情報がすべて得られるか。候補検出時と発動直前の両方から呼ぶ
+ * 決定A7-2・B28: 発動に必須の契機情報のうち、得られない最初の1件。候補検出時と発動直前の両方から呼ぶ
  * — 検出後に盤面が変わるため、検出時の合否は使い回さない。
  *
- * `false`は「この経路では仕様上参照できない」ことを表し、呼び出し側はPS・メモリーの効果全体を
- * 不発にする。経路上必ず持つはずの情報が欠けている場合は、記録側の不具合を不発として隠さない
+ * 返した情報は「この経路では仕様上参照できない」ことを表し、呼び出し側はPS・メモリーの効果全体を
+ * 不発にする。`undefined`ならすべて得られる。経路上必ず持つはずの情報が欠けている場合は、記録側の不具合を不発として隠さない
  * よう、整合性違反として止める。
  */
-export function hasRequiredTriggerContext(
+export function findMissingTriggerContext(
   needs: ReadonlySet<TriggerContextNeed>,
   event: TriggerCandidateEvent,
   context: TriggerRequirementContext,
-): boolean {
+): TriggerContextNeed | undefined {
   for (const need of needs) {
     if (!hasContext(need, event, context)) {
-      return false;
+      return need;
     }
   }
-  return true;
+  return undefined;
 }
 
 function hasContext(

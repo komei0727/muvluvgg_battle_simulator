@@ -8,12 +8,17 @@ import type { ResolutionPhase } from "../../catalog/definitions/condition-defini
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import { activationContextNeeds } from "../../catalog/definitions/trigger-context-needs.js";
+import type { TriggerContextNeed } from "../../catalog/definitions/trigger-context-needs.js";
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { isCoolingDown } from "../action/action-selection-policy.js";
 import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
+import type {
+  CandidateSuppressionReason,
+  PassiveIneligibilityReason,
+} from "../model/candidate-diagnostics.js";
 import { sortPassiveCandidates } from "./passive-candidate-order.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import type { PassiveActivationGuard } from "./passive-activation-guard.js";
@@ -22,7 +27,17 @@ import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
-import { hasRequiredTriggerContext, type CandidateDispatch } from "./trigger-requirements.js";
+import { findMissingTriggerContext, type CandidateDispatch } from "./trigger-requirements.js";
+
+/** イベント種別・分類が一致したPSのうち、検出時に候補から外したもの。 */
+export interface PassiveDetectionSuppression {
+  readonly unit: BattleUnit;
+  readonly skillDefinition: SkillDefinition;
+  readonly reason: CandidateSuppressionReason;
+  /** 除外より前に一致した発動条件。一致を調べる前に外した場合は持たない。 */
+  readonly trigger?: TriggerDefinition;
+  readonly missingContext?: TriggerContextNeed;
+}
 
 export interface PassiveTriggerMatchInput {
   readonly event: TriggerCandidateEvent;
@@ -50,6 +65,36 @@ export interface PassiveTriggerMatchInput {
    * へ渡すため、専用フィールドを持たない。
    */
   readonly turnNumber?: number;
+  /** 候補診断が有効な戦闘だけが渡す。判定には関与しない。 */
+  readonly onSuppressed?: (suppression: PassiveDetectionSuppression) => void;
+}
+
+/** 所有者の状態だけで決まる、PSを一切発動できない理由。 */
+function ownerSuspension(owner: BattleUnit): "OWNER_DEFEATED" | "OWNER_CHARGING" | undefined {
+  if (isDefeated(owner)) {
+    return "OWNER_DEFEATED";
+  }
+  return owner.charge !== undefined ? "OWNER_CHARGING" : undefined;
+}
+
+/**
+ * R-PS-03: 今発動できないPSは同時発動制限の選考に加えない。加えると枠を取り、
+ * 発動直前確認で破棄されたときに発動できる下位の候補まで巻き添えで除外される。
+ */
+function ineligibilityOf(
+  owner: BattleUnit,
+  skill: SkillDefinition,
+): PassiveIneligibilityReason | undefined {
+  if (isStunned(owner)) {
+    return "OWNER_STUNNED";
+  }
+  if (isFrozen(owner)) {
+    return "OWNER_FROZEN";
+  }
+  if (owner.currentPp < skill.cost.amount) {
+    return "INSUFFICIENT_PP";
+  }
+  return isCoolingDown(owner, skill.skillDefinitionId) ? "COOLING_DOWN" : undefined;
 }
 
 function findMatchingTrigger(
@@ -105,62 +150,83 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     turnNumber,
     triggerSkillUse,
     dispatch,
+    onSuppressed,
   } = input;
   const unitsById = new Map(units.map((unit) => [unit.battleUnitId, unit] as const));
   const candidates: PassiveCandidate[] = [];
+  const suppress = (
+    unit: BattleUnit,
+    skill: SkillDefinition,
+    reason: CandidateSuppressionReason,
+    detail: Pick<PassiveDetectionSuppression, "trigger" | "missingContext"> = {},
+  ): void => {
+    if (onSuppressed !== undefined && declaresTriggerFor(skill, event)) {
+      onSuppressed({ unit, skillDefinition: skill, reason, ...detail });
+    }
+  };
 
   for (const owner of units) {
-    if (isDefeated(owner) || owner.charge !== undefined) {
+    const suspension = ownerSuspension(owner);
+    if (suspension !== undefined && onSuppressed === undefined) {
       continue;
     }
-    // R-PS-03: 今発動できないPSは同時発動制限の選考に加えない。加えると枠を取り、
-    // 発動直前確認で破棄されたときに発動できる下位の候補まで巻き添えで除外される。
-    const ownerIncapacitated = isStunned(owner) || isFrozen(owner);
     const unitDefinition = unitDefinitions.get(owner.unitDefinitionId);
     if (unitDefinition === undefined) {
+      if (suspension !== undefined) {
+        // 診断が無効なら定義を引かずに飛ばす所有者のため、診断のためだけに止めない。
+        continue;
+      }
       throw new DomainValidationError(
         "unitDefinitions",
         `no UnitDefinition found for unitDefinitionId "${owner.unitDefinitionId}" (battleUnitId "${owner.battleUnitId}")`,
       );
     }
     unitDefinition.passiveSkillDefinitionIds.forEach((skillDefinitionId, definitionIndex) => {
-      if (hasActivated(activationGuard, owner.battleUnitId, skillDefinitionId)) {
+      const skill = skillDefinitions.get(skillDefinitionId);
+      if (suspension !== undefined) {
+        if (skill !== undefined) {
+          suppress(owner, skill, suspension);
+        }
         return;
       }
-      const skill = skillDefinitions.get(skillDefinitionId);
+      if (hasActivated(activationGuard, owner.battleUnitId, skillDefinitionId)) {
+        if (skill !== undefined) {
+          suppress(owner, skill, "ALREADY_ACTIVATED");
+        }
+        return;
+      }
       if (skill === undefined) {
         throw new DomainValidationError(
           "skillDefinitions",
           `no SkillDefinition found for skillDefinitionId "${skillDefinitionId}"`,
         );
       }
-      const ineligible =
-        ownerIncapacitated ||
-        owner.currentPp < skill.cost.amount ||
-        isCoolingDown(owner, skillDefinitionId);
+      const ineligible = ineligibilityOf(owner, skill);
       // R-PS-07 `firstTriggerOnly`: 発動できなくても最初の一致は契機を使い切るため候補に残す。
-      if (ineligible && skill.traits.firstTriggerOnly !== true) {
+      if (ineligible !== undefined && skill.traits.firstTriggerOnly !== true) {
+        suppress(owner, skill, ineligible);
         return;
       }
       const trigger = findMatchingTrigger(skill, owner, input, unitsById);
       if (trigger === undefined) {
+        suppress(owner, skill, "TRIGGER_NOT_MET");
         return;
       }
       const requirements = activationContextNeeds(skill.resolution, effectActions);
-      if (
-        !hasRequiredTriggerContext(requirements, event, {
-          getUnit: (id) => unitsById.get(id),
-          triggerSkillUse,
-          passive: { ownerSide: owner.side, stage: dispatch },
-        })
-      ) {
+      const missingContext = findMissingTriggerContext(requirements, event, {
+        getUnit: (id) => unitsById.get(id),
+        triggerSkillUse,
+        passive: { ownerSide: owner.side, stage: dispatch },
+      });
+      if (missingContext !== undefined) {
+        suppress(owner, skill, "REQUIRED_CONTEXT_UNAVAILABLE", { trigger, missingContext });
         return;
       }
       // R-PS-07 `firstTriggerOnly`: 最初に一致した契機を発動判定へかけるため、発動条件は
       // 候補にした後の発動直前確認（R-PS-04）だけで評価し、不成立でもその契機を使い切る。
       if (
-        skill.traits.firstTriggerOnly === true ||
-        evaluateTriggerCondition(skill.activationCondition, event, {
+        skill.traits.firstTriggerOnly !== true &&
+        !evaluateTriggerCondition(skill.activationCondition, event, {
           owner,
           skillDefinitionId: skill.skillDefinitionId,
           getUnit: (id) => unitsById.get(id),
@@ -171,18 +237,28 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
           triggerSkillUse,
         })
       ) {
-        candidates.push({
-          unit: owner,
-          skillDefinition: skill,
-          trigger,
-          definitionIndex,
-          requirements,
-          triggerSkillUse,
-          ...(ineligible ? { ineligible: true as const } : {}),
-        });
+        suppress(owner, skill, "ACTIVATION_CONDITION_NOT_MET", { trigger });
+        return;
       }
+      candidates.push({
+        unit: owner,
+        skillDefinition: skill,
+        trigger,
+        definitionIndex,
+        requirements,
+        triggerSkillUse,
+        ...(ineligible !== undefined ? { ineligible } : {}),
+      });
     });
   }
 
   return sortPassiveCandidates(candidates);
+}
+
+/** 契機になり得ないイベントの不一致まで診断へ残すと、判断に関係した除外が埋もれるため絞る。 */
+function declaresTriggerFor(skill: SkillDefinition, event: TriggerCandidateEvent): boolean {
+  return skill.triggers.some(
+    (trigger) =>
+      trigger.category === event.category && matchesTriggerEventType(trigger.eventType, event),
+  );
 }

@@ -191,8 +191,8 @@ export function removeEffects(
  * `removeEffects`と同じ除去バッチを、1メンバーの除去ごとに`yield`するgeneratorとして
  * 返す。R-EFF-09の「各インスタンスの失効イベントは次のインスタンスへ進む前に
  * PS/Memoryの即時連鎖へ渡す」を、`onFactEventForPassiveChain`を使えない呼び出し側
- * （進行中の`resolvePassiveChain`の内側 — 新しい`resolvePassiveChain`を起こすと
- * guard/stackを上書きしてしまう）が満たすために必要になる。
+ * （PS/Memory自身の発動処理 — 進行中の連鎖の保留フレームへ参加する必要がある）が
+ * 満たすために必要になる。
  */
 export function* removeEffectsSteps(
   context: RemoveEffectsContext,

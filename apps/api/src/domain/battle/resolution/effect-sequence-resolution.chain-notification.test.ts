@@ -39,7 +39,7 @@ const removeBuffs: EffectActionDefinition = {
 
 /**
  * driverを模して、`yield`のたびにそのイベントを記録し、**その処理中に子連鎖が発行した
- * イベント**を1件recorderへ積む。実際の`resolvePassiveChain`が候補連鎖を解決する間に
+ * イベント**を1件recorderへ積む。実際の`PassiveChainResolver`が候補連鎖を解決する間に
  * 起きることの最小再現。
  */
 function driveWithChildChain(

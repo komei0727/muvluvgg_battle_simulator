@@ -1,11 +1,12 @@
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import type { TriggerContextNeed } from "../../catalog/definitions/trigger-context-needs.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
+import type { PassiveIneligibilityReason } from "../model/candidate-diagnostics.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { TriggerSkillUseRecord } from "../targeting/trigger-primary-target.js";
 
 /**
- * `05_ドメインモデル.md`「PassiveCandidateStack」が保持する候補1件分。
+ * `05_ドメインモデル.md`「発動機会と保留フレーム」が保持する候補1件分。
  * `unit`/`skillDefinition`は発動処理（#21以降）がそのまま使えるよう、IDではなく
  * 解決済みの参照を持つ。`trigger`は`skillDefinition.triggers`のうち実際に
  * マッチした1件（R-PS-04の再確認が同じ条件を再評価できるようにするため）。
@@ -29,10 +30,10 @@ export interface PassiveCandidate {
   readonly triggerSkillUse: TriggerSkillUseRecord;
   /**
    * R-PS-07 `firstTriggerOnly`: 検出時点で発動できない状態（クールタイム中・PP不足・
-   * 気絶／凍結中）だったが、最初に一致した契機を使い切るためだけに検出結果へ残した候補。
+   * 気絶／凍結中）だったが、最初に一致した契機を使い切るためだけに検出結果へ残した候補の、発動できない理由。
    * 連鎖側（`consumeFirstTriggers`）が発動済みとして記録し、候補グループからは外す。
    */
-  readonly ineligible?: true;
+  readonly ineligible?: PassiveIneligibilityReason;
 }
 
 /** R-PS-01 #4「条件を満たしたPSを同じイベントの候補グループにする」の結果。 */

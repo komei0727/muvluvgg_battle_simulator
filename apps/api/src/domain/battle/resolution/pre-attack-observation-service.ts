@@ -108,7 +108,7 @@ export interface PreAttackObservationResult {
  *
  * PS/Memory自身のEffectSequence解決（generator経路）は同期callbackを呼べない
  * ため、この関数ではなく`recordPreAttackObservation`／`shouldObserve`を直接使い、
- * 進行中の`resolvePassiveChain`へ`PRE_ATTACK_OBSERVATIONS`としてyieldする。
+ * 進行中の`PassiveChainResolver`へ`PRE_ATTACK_OBSERVATIONS`としてyieldする。
  */
 export function emitPreAttackObservations(
   context: PreAttackObservationContext,

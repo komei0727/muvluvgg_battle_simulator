@@ -121,7 +121,7 @@ function* sweepDepletedShields(
   }
   // 除去1件ごとに`EFFECT_RESOLVED`として`yield`し、driver
   // （AS/EX・チャージ解放は`applyEffectActionGroups`、PS/Memory自身の解決は
-  // `passive-activation-service.ts`の`driveActivation`）に即時連鎖の解決を委ねる。
+  // `PassiveChainResolver`）に即時連鎖の解決を委ねる。
   // `expireEffects`（同期wrapper）はステップを読み捨てるだけで通知しないため、
   // ここでcallbackを渡しても連鎖は起きず、driverの`units`も更新されない。
   const steps = expireEffectsSteps(
@@ -161,14 +161,9 @@ function* sweepDepletedShields(
  * 決して導出しない。
  *
  * PSの`EffectSequence`自身の解決（`passive-activation-service.ts`）
- * はこのgeneratorへ`yield*`委譲することで、`resolvePassiveChain`の
- * `driveActivation`が管理する共有state（PassiveResolutionStack・深度Guard・
- * 効果解決数Guard・`interruptedCandidates`）へ正しく参加する。「親A→子PS→親B」
- * の順序（R-PS-06）と、深度/効果解決数Guardのnesting全体での一貫性の両方を
- * 満たすには、PSの`EffectSequence`自身の解決を`resolvePassiveChain`と切り離した
- * 別経路（同期callbackや、独立した`resolvePassiveChain`の再帰呼び出し）で
- * 行ってはならない — 後者は各呼び出しがstack/depth/effectsResolvedを
- * ゼロから開始してしまい、Guardが実効的にnesting全体を見なくなる。
+ * はこのgeneratorへ`yield*`委譲することで、進行中の`PassiveChainResolver`の連鎖へ
+ * 参加する。同期callbackで解決してはならない — その発動自身の保留フレームと
+ * 反応スコープを通らず、「親A→子PS→親B」の順序（R-PS-06）が崩れる。
  */
 /** 遅延bindingの評価に渡す契機の文脈（`resolveRawStep`の対象解決と同じ組み立て）。 */
 function triggerContextOf(context: EffectActionGroupContext) {

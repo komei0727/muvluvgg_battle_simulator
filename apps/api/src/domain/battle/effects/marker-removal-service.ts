@@ -250,8 +250,8 @@ function orderMarkerRemovalBatch(
  * generatorとして返す。
  *
  * M7-020（Issue #279）: `onFactEventForPassiveChain`を
- * 使えない呼び出し側（進行中の`resolvePassiveChain`の内側 — 新しい
- * `resolvePassiveChain`を起こすとguard/stackを上書きしてしまう）が、
+ * 使えない呼び出し側（PS/Memory自身の発動処理 — 進行中の連鎖の
+ * 保留フレームへ参加する必要がある）が、
  * R-EFF-09の「各インスタンスの失効イベントは次のインスタンスへ進む前に
  * PS/Memoryの即時連鎖へ渡す」契約を満たすために必要になる。呼び出し側は
  * 各yieldの直後にそのステップのイベントを解決し、`.next(updatedUnits)`で

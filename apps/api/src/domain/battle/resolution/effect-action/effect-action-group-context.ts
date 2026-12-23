@@ -79,8 +79,8 @@ export interface EffectActionGroupContext {
    * のヒット単位フックへそのまま素通しされる。step/action単位のイベントに
    * ついては`applyEffectActionGroups`（同期API）だけがこれを使う —
    * `resolveEffectSequencePlan`（PSのEffectSequence自身の解決が`yield*`で
-   * 委譲するgenerator）はこのフィールドを無視し、代わりに`resolvePassiveChain`の
-   * `driveActivation`が共有stateで即時連鎖を解決する。
+   * 委譲するgenerator）はこのフィールドを無視し、代わりに`PassiveChainResolver`が
+   * `yield`されたイベントから連鎖を解決する。
    */
   readonly onFactEventForPassiveChain?: (
     event: BattleDomainEvent,
@@ -195,7 +195,7 @@ export interface EffectActionGroupContext {
  * generatorのyield/resume境界をまたいで共有するための可変箱
  * （`PassiveActivationRuntime.units`と同じ役割）。子PSがこの解決の途中で
  * 発動してunitsを書き換えた場合、次のyield再開時にその変更を反映できる
- * ようにする（generatorの`.next(value)`引数は`resolvePassiveChain`側が使わない
+ * ようにする（generatorの`.next(value)`引数は`PassiveChainResolver`側が使わない
  * ため、closure越しの共有可変状態として持つ）。
  */
 export interface UnitsBox {
@@ -203,10 +203,10 @@ export interface UnitsBox {
 }
 
 /**
- * `resolvePassiveChain`が期待する`PassiveActivationStep`
+ * `PassiveChainResolver`が期待する`PassiveActivationStep`
  * （`triggering/resolve-passive-chain.ts`）と同型だが、`TriggerCandidateEvent`
  * ではなく完全な`BattleDomainEvent`を運ぶ。`passive-activation-service.ts`が
- * `toTriggerEvent`で変換しながら`resolvePassiveChain`へそのまま`yield`できる。
+ * `toTriggerEvent`で変換しながら`PassiveChainResolver`へそのまま`yield`できる。
  */
 export type EffectResolutionStep =
   | { readonly kind: "TIMING_EVENT"; readonly event: BattleDomainEvent }

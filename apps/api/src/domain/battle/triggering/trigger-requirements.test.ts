@@ -5,7 +5,7 @@ import { createSkillUseId } from "../../shared/event-ids.js";
 import { createBattleUnitId } from "../../shared/ids.js";
 import { testBattleUnit } from "../../../testing/fixtures/index.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
-import { hasRequiredTriggerContext } from "./trigger-requirements.js";
+import { findMissingTriggerContext } from "./trigger-requirements.js";
 
 const position = { column: "LEFT", row: "FRONT" } as const;
 const A = testBattleUnit({
@@ -21,7 +21,7 @@ function check(
   event: Partial<TriggerCandidateEvent> & Pick<TriggerCandidateEvent, "eventType">,
   skillUseId?: string,
 ): boolean {
-  return hasRequiredTriggerContext(
+  const missing = findMissingTriggerContext(
     new Set([need]),
     { category: "FACT", payload: {}, ...event },
     {
@@ -34,9 +34,10 @@ function check(
       },
     },
   );
+  return missing === undefined;
 }
 
-describe("hasRequiredTriggerContext (決定B28)", () => {
+describe("findMissingTriggerContext (決定B28)", () => {
   it("UT-R-PS-01-173: 発生元ユニットは、盤面のユニットへ特定できる場合だけ満たす", () => {
     expect(check("SOURCE_UNIT", { eventType: "DamageApplied", sourceUnitId: A.battleUnitId })).toBe(
       true,
