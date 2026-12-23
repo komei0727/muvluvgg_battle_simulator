@@ -118,7 +118,7 @@ function statMod(
 
 describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
   it("UT-R-STA-04-010: with no AppliedEffect, combatStats equals baseCombatStats unchanged", () => {
-    const result = computeCombatStats(unit(), new Map());
+    const result = computeCombatStats(unit(), new Map(), undefined);
     expect(result.combatStats).toEqual(BASE_COMBAT_STATS);
     expect(result.changedStats).toEqual([]);
   });
@@ -127,7 +127,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const def = statModDefinition("ACT_ATK_UP", "ATTACK", "RATIO");
     const target = unit({ appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.2)] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.attack).toBeCloseTo(120);
     expect(result.changedStats).toContainEqual({ stat: "ATTACK", before: 100, after: 120 });
@@ -147,7 +151,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
       appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.2)],
     });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.maximumHp).toBeCloseTo(48417.12);
     // ゲージ最大値（0方向切り捨て）は48417 — 二重丸めの48416ではない。
@@ -174,6 +182,7 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
         [high.effectActionDefinitionId, high],
         [low.effectActionDefinitionId, low],
       ]),
+      undefined,
     );
 
     // 100 × (1 + 0.35)。両方が有効なら135ではなく170になる。
@@ -196,6 +205,7 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
         [first.effectActionDefinitionId, first],
         [second.effectActionDefinitionId, second],
       ]),
+      undefined,
     );
 
     expect(result.combatStats.attack).toBeCloseTo(170);
@@ -210,7 +220,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
       ],
     });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.attack).toBeCloseTo(130);
   });
@@ -219,7 +233,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const def = statModDefinition("ACT_ATK_FIXED", "ATTACK", "FIXED");
     const target = unit({ appliedEffects: [statMod(def.effectActionDefinitionId, true, 15)] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.attack).toBeCloseTo(115);
   });
@@ -230,7 +248,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const def = statModDefinition("ACT_CRIT_UP", "CRITICAL_RATE", "FIXED");
     const target = unit({ appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.01)] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.criticalRate).toBeCloseTo(0.11);
   });
@@ -246,7 +268,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
       ],
     });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.criticalRate).toBeCloseTo(0.175);
   });
@@ -264,7 +290,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
       ],
     });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.criticalRate).toBeCloseTo(-0.65);
   });
@@ -275,7 +305,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const def = statModDefinition("ACT_CRIT_DMG_UP", "CRITICAL_DAMAGE_BONUS", "FIXED");
     const target = unit({ appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.1)] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.criticalDamageBonus).toBeCloseTo(0.6);
   });
@@ -284,7 +318,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const def = statModDefinition("ACT_AFFINITY_UP", "AFFINITY_BONUS", "FIXED");
     const target = unit({ appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.1)] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.affinityBonus).toBeCloseTo(0.35);
   });
@@ -305,6 +343,7 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
         [atk.effectActionDefinitionId, atk],
         [def.effectActionDefinitionId, def],
       ]),
+      undefined,
     );
 
     expect(result.combatStats.attack).toBeCloseTo(120);
@@ -317,7 +356,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const strong = statMod(def.effectActionDefinitionId, false, 0.3);
     const target = unit({ appliedEffects: [weak, strong] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.attack).toBeCloseTo(130);
     expect(result.isEffectiveByInstance.get(strong.effectInstanceId)).toBe(true);
@@ -330,10 +373,14 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const strong = statMod(def.effectActionDefinitionId, false, 0.3);
     const definitions = new Map([[def.effectActionDefinitionId, def]]);
 
-    const before = computeCombatStats(unit({ appliedEffects: [weak, strong] }), definitions);
+    const before = computeCombatStats(
+      unit({ appliedEffects: [weak, strong] }),
+      definitions,
+      undefined,
+    );
     expect(before.combatStats.attack).toBeCloseTo(130);
 
-    const after = computeCombatStats(unit({ appliedEffects: [weak] }), definitions);
+    const after = computeCombatStats(unit({ appliedEffects: [weak] }), definitions, undefined);
     expect(after.combatStats.attack).toBeCloseTo(110);
     expect(after.isEffectiveByInstance.get(weak.effectInstanceId)).toBe(true);
   });
@@ -351,7 +398,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     };
     const target = unit({ appliedEffects: [statMod(def.effectActionDefinitionId, true, 999)] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats).toEqual(BASE_COMBAT_STATS);
   });
@@ -364,7 +415,11 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     // `appliedEffects` is already empty.
     const target = unit({ combatStats: { ...BASE_COMBAT_STATS, attack: 120 }, appliedEffects: [] });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     expect(result.combatStats.attack).toBe(100);
     expect(result.changedStats).toContainEqual({ stat: "ATTACK", before: 120, after: 100 });
@@ -389,6 +444,7 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
         [ratio.effectActionDefinitionId, ratio],
         [capacity.effectActionDefinitionId, capacity],
       ]),
+      undefined,
     );
 
     expect(result.combatStats.maximumHp).toBeCloseTo(1700);
@@ -411,6 +467,7 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     const result = computeCombatStats(
       target,
       new Map([[capacity.effectActionDefinitionId, capacity]]),
+      undefined,
     );
 
     expect(result.combatStats).toEqual(BASE_COMBAT_STATS);
@@ -451,7 +508,11 @@ describe("computeCombatStats — 戦術演習ブレイク強化後の割合バ�
       appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.15)],
     });
 
-    const result = computeCombatStats(target, new Map([[def.effectActionDefinitionId, def]]));
+    const result = computeCombatStats(
+      target,
+      new Map([[def.effectActionDefinitionId, def]]),
+      undefined,
+    );
 
     // exercise未指定なら従来どおり: 120 × 1.15 = 138。
     expect(result.combatStats.attack).toBeCloseTo(138);
@@ -522,6 +583,8 @@ describe("recalculateCombatStats — CombatStatChanged/EffectiveEffectChanged配
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       beforeUnits,
       afterUnits,
@@ -555,6 +618,8 @@ describe("recalculateCombatStats — CombatStatChanged/EffectiveEffectChanged配
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       beforeUnits,
       afterUnits,
@@ -585,6 +650,8 @@ describe("recalculateCombatStats — CombatStatChanged/EffectiveEffectChanged配
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       beforeUnits,
       afterUnits,
@@ -623,6 +690,8 @@ describe("recalculateCombatStats — CombatStatChanged/EffectiveEffectChanged配
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       beforeUnits,
       afterUnits,
@@ -670,6 +739,8 @@ describe("recalculateCombatStats — ResourceCapacityChanged配線（G-09）", (
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       beforeUnits,
       afterUnits,
@@ -712,6 +783,8 @@ describe("recalculateCombatStats — ResourceCapacityChanged配線（G-09）", (
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       afterUnits,
       afterUnits,
@@ -746,6 +819,8 @@ describe("recalculateCombatStats — ResourceCapacityChanged配線（G-09）", (
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       beforeUnits,
       [raised],
@@ -790,6 +865,8 @@ describe("recalculateCombatStats — ResourceCapacityChanged配線（G-09）", (
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       [raised],
       [raised],
@@ -815,6 +892,8 @@ describe("recalculateCombatStats — ResourceCapacityChanged配線（G-09）", (
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       [unit()],
       [target],
@@ -860,6 +939,8 @@ describe("recalculateCombatStats — 最大HP上昇時のHP割合維持（R-ACTN
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       [beforeUnit],
       [afterUnit],
@@ -980,4 +1061,37 @@ describe("recalculateCombatStats — 最大HP上昇時のHP割合維持（R-ACTN
     expect(updated.combatStats.maximumHp).toBe(1500);
     expect(updated.currentHp).toBe(900);
   });
+
+  it.each([
+    ["raise", 0.5, 1500],
+    ["drop", -0.5, 500],
+  ])(
+    "UT-R-ATM-01-016 [R-ATM-01]: a maximum HP %s keeps its HP adjustment ahead of the other stats changed together",
+    (_name, magnitude, after) => {
+      const attackUp = statModDefinition("ACT_ATK_UP", "ATTACK", "RATIO");
+      const { events } = recalc(
+        unit(),
+        unit({
+          appliedEffects: [
+            statMod(attackUp.effectActionDefinitionId, true, 0.5),
+            statMod(maxHpUp.effectActionDefinitionId, true, magnitude),
+          ],
+        }),
+        new Map([
+          [attackUp.effectActionDefinitionId, attackUp],
+          [maxHpUp.effectActionDefinitionId, maxHpUp],
+        ]),
+      );
+      const changes = events
+        .filter(({ eventType }) => eventType !== "TurnStarted")
+        .map(({ eventType, payload }) => ({
+          eventType,
+          ...(payload as { stat?: string; after: number }),
+        }));
+      const maximumHp = changes.findIndex(({ stat }) => stat === "MAXIMUM_HP");
+
+      expect(changes).toHaveLength(3);
+      expect(changes[maximumHp + 1]).toMatchObject({ eventType: "ResourceChanged", after });
+    },
+  );
 });

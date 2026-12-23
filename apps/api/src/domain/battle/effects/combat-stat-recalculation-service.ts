@@ -7,11 +7,11 @@ import {
 } from "../model/effective-effect-selector.js";
 import {
   composeResourceCapacity,
-  raiseCurrentHpByMaximumHpIncrease,
+  adjustCurrentHpToMaximumHp,
   recalculateResourceCapacitiesSteps,
 } from "./resource-capacity-recalculation-service.js";
 import { toEffectSnapshot, type EffectSnapshot, type ValueChange } from "../events/state-delta.js";
-import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
+import { isDefeated, requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { AppliedEffect, EffectKindKey } from "../model/applied-effect.js";
 import type { CombatStats } from "../model/starting-combat-stats.js";
 import type { EventRecorder } from "../events/event-recorder.js";
@@ -91,7 +91,7 @@ export interface ComputeCombatStatsResult {
 export function computeCombatStats(
   unit: BattleUnit,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  exercise?: ExerciseRuntime,
+  exercise: ExerciseRuntime | undefined,
 ): ComputeCombatStatsResult {
   const byStat = new Map<StatKind, { ratio: StatEffect[]; fixed: StatEffect[] }>();
 
@@ -187,8 +187,8 @@ export interface RecalculateContext {
    * 0へ切り下げたときのブレイク解決に必要。この2つはここでは読まず、そのまま
    * `ResourceCapacityRecalculateContext`へ渡すだけである。
    */
-  readonly exercise?: ExerciseRuntime;
-  readonly resolveBreak?: ResolveBreakHook;
+  readonly exercise: ExerciseRuntime | undefined;
+  readonly resolveBreak: ResolveBreakHook | undefined;
   /** ブレイク解決の各stepをPS/Memory即時連鎖へ渡すcallback（同期wrapperが使う）。 */
   readonly onFactEventForPassiveChain?: (
     event: BattleDomainEvent,
@@ -283,7 +283,7 @@ export function* recalculateSingleCombatStatSteps(
   if (change.stat === "MAXIMUM_HP") {
     // R-ATM-01: 現在HPの調整は最大HPの変化と一体なので、通知の前に確定する。通知を挟むと、
     // それに反応した失効が最大HPを変えて調整が失われ、HP割合も崩れて観測される。
-    const raised = raiseCurrentHpByMaximumHpIncrease(
+    const adjusted = adjustCurrentHpToMaximumHp(
       context,
       working,
       targetUnitId,
@@ -292,11 +292,12 @@ export function* recalculateSingleCombatStatSteps(
     );
     const clamped = yield* recalculateResourceCapacitiesSteps(
       context,
-      raised.units,
+      adjusted.units,
       targetUnitId,
       effectActions,
-      raised.lastEventId,
+      adjusted.lastEventId,
       reason,
+      { wasDefeated: isDefeated(target), eventsStart },
     );
     working = clamped.units;
     lastEventId = clamped.lastEventId;
@@ -332,6 +333,7 @@ export function* recalculateCombatStatsSteps(
   RecalculateCombatStatsResult,
   readonly BattleUnit[] | undefined
 > {
+  const eventsStart = context.recorder.getEvents().length;
   const beforeTarget = requireUnit(beforeUnits, targetUnitId);
   const target = requireUnit(units, targetUnitId);
   const newInstanceIds = new Set(
@@ -412,31 +414,29 @@ export function* recalculateCombatStatsSteps(
       lastEventId,
       reason,
     ).eventId;
-  }
-
-  // R-ACTN-03: 最大HPの上昇は変更直前のHP割合を維持するよう現在HPも増やす。
-  // `APPLY_STAT_MOD(MAXIMUM_HP)`と`MODIFY_RESOURCE_CAPACITY(resource: HP)`はどちらも
-  // ここで`MAXIMUM_HP`の変化へ合流するため、両者を同じ規則で扱える。変化した場合に
-  // だけ呼ぶので、最大HPが変わらない再計算で現在HPが再加算されることはない。
-  const maximumHpChange = changedStats.find((change) => change.stat === "MAXIMUM_HP");
-  if (maximumHpChange !== undefined) {
-    const raised = raiseCurrentHpByMaximumHpIncrease(
-      context,
-      nextUnits,
-      targetUnitId,
-      maximumHpChange.before,
-      lastEventId,
-    );
-    nextUnits = raised.units;
-    lastEventId = raised.lastEventId;
+    if (change.stat === "MAXIMUM_HP") {
+      // R-ACTN-03: 最大HPの上昇は変更直前のHP割合を維持するよう現在HPも増やす。
+      // `APPLY_STAT_MOD(MAXIMUM_HP)`と`MODIFY_RESOURCE_CAPACITY(resource: HP)`はどちらも
+      // ここで`MAXIMUM_HP`の変化へ合流するため、両者を同じ規則で扱える。変化した場合に
+      // だけ呼ぶので、最大HPが変わらない再計算で現在HPが再加算されることはない。
+      // R-ATM-01: 他のstatの変化を間に挟まず、最大HPの変化の直後に調整する。
+      const adjusted = adjustCurrentHpToMaximumHp(
+        context,
+        nextUnits,
+        targetUnitId,
+        change.before,
+        lastEventId,
+      );
+      nextUnits = adjusted.units;
+      lastEventId = adjusted.lastEventId;
+    }
   }
 
   // G-09（M7-002A／Issue #255）: R-STA-04の再計算契機はCombatStatだけでなく
   // AP/PP/EXゲージの上限にも等しく効く。別のフックにすると呼び出し漏れた経路で
   // だけ上限が基準へ戻らず、`createActionPoint`等の不変条件違反として後から
   // 実行時例外になるため、同じ関数から必ず続けて再合成する。
-  // `CombatStatChanged`（HP上限を含む）を先に出してから呼ぶ — HPの現在値clampは
-  // 確定後の`combatStats.maximumHp`を基準にする。
+  // HP0への到達（ブレイク・戦闘不能）は、全ての変化を記録した後にここで判定する。
   const capacityResult = yield* recalculateResourceCapacitiesSteps(
     context,
     nextUnits,
@@ -444,6 +444,7 @@ export function* recalculateCombatStatsSteps(
     effectActions,
     lastEventId,
     reason,
+    { wasDefeated: isDefeated(target), eventsStart },
   );
   nextUnits = capacityResult.units;
   lastEventId = capacityResult.lastEventId;

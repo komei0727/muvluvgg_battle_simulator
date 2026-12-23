@@ -9,6 +9,7 @@ import {
   type LinkedGroupCascadeResult,
   type LinkedGroupCascadeStep,
   type LinkedGroupRemoval,
+  type RemovalRecordContext,
 } from "./linked-group-cascade.js";
 import { collectLinkedGroupCascade } from "../model/linked-effect-group.js";
 import {
@@ -33,9 +34,49 @@ import type { BattleUnitId } from "../../shared/ids.js";
  * 除去バッチをそのまま`linked-group-cascade.ts`へ委譲するため、そちらの契約
  * （`onFactEventForPassiveChain`を含む）をそのまま引き継ぐ。
  */
-export interface BreakResolutionContext extends LinkedGroupCascadeContext {
+export interface BreakResolutionContext extends Omit<
+  LinkedGroupCascadeContext,
+  "exercise" | "resolveBreak"
+> {
   /** R-TEX-03 #4／R-TEX-04 #4: ブレイク回数の正本と、強化の基準になる原基準値。 */
   readonly exercise: ExerciseRuntime;
+}
+
+/** 再計算を伴う処理が要る、演習の原基準値（R-TEX-04 #4）とブレイク解決（R-TEX-03）の組。 */
+export type ExerciseResolution = Pick<LinkedGroupCascadeContext, "exercise" | "resolveBreak">;
+
+/**
+ * 失効・解除・再計算の文脈`base`へ演習の状態を加える、唯一の組み立て。片方だけが伝播すると、
+ * その経路でだけ割合補正の基準値が狂うか、敵が戦闘不能として観測されるため、必ず組で渡す。
+ */
+export function withExerciseResolution<
+  T extends RemovalRecordContext & Pick<LinkedGroupCascadeContext, "onFactEventForPassiveChain">,
+>(
+  base: T,
+  exercise: ExerciseRuntime | undefined,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+): NoInfer<T> & ExerciseResolution {
+  if (exercise === undefined) {
+    return { ...base, exercise, resolveBreak: undefined };
+  }
+  return {
+    ...base,
+    exercise,
+    // R-TEX-03 #2: `defeatSource`（各シームが渡す「その経路の`UnitDefeated`と同じ
+    // 発生源」）を必ず転送する。落とすと`UnitBroken`が発生源を持たないイベントになり、
+    // `sourceSelector: SELF`の撃破トリガーが`isSourceUnattributed`のグローバル扱いで
+    // 撃破していない味方まで発動させてしまう（`trigger-selector-evaluator.ts`）。
+    // R-TEX-03 #5: 保留か即時かの判断は`deferOrResolveBreakSteps`が1か所で行う。
+    resolveBreak: (targetUnitId, units, causeEventId, defeatSource) =>
+      deferOrResolveBreakSteps(
+        { ...base, exercise },
+        units,
+        targetUnitId,
+        effectActions,
+        causeEventId,
+        defeatSource,
+      ),
+  };
 }
 
 /**
@@ -163,7 +204,8 @@ function baseCombatStatsDelta(
  * 5. 強化後の最大HPまで全回復し`UnitRevived`を発行する（R-TEX-05 #3／#5）。
  *
  * 候補の発動は`UnitRevived`まで待つ（R-TEX-06 #1）。効果処理の内側ではそのフェーズの保留
- * フレームが、効果処理の外では呼び出し側が開く`activationDeferralForBreak`が受け止める。
+ * フレームが、効果処理の外では継続ダメージの`activationDeferralForBreak`か、
+ * `PassiveChainResolver`がブレイク解決中に開くフレームが受け止める。
  *
  * 回復（R-HEAL系）の経路は一切使わない（R-TEX-05 #4）— 回復量補正・回復リンク転送・
  * 回復契機トリガーのいずれも発生させないため、`HealApplied`ではなく`UnitRevived`が
@@ -182,6 +224,8 @@ export function* resolveBreakSteps(
   defeatSource: BreakDefeatSource = {},
 ): Generator<LinkedGroupCascadeStep, LinkedGroupCascadeResult, readonly BattleUnit[] | undefined> {
   let working = units;
+  // 解決中の敵は既にHP0なので、解除・強化の再計算が新たなブレイクへ到達することはない。
+  const recalculationContext: LinkedGroupCascadeContext = { ...context, resolveBreak: undefined };
   const broken = context.exercise.recordBreak();
 
   const brokenEvent = context.recorder.record({
@@ -221,7 +265,7 @@ export function* resolveBreakSteps(
   }
 
   const removed = yield* removeGroupMembersSteps(
-    context,
+    recalculationContext,
     working,
     breakRemovals(requireUnit(working, targetUnitId)),
     effectActions,
@@ -250,7 +294,7 @@ export function* resolveBreakSteps(
         : unit,
     );
     const recalculation = yield* recalculateSingleCombatStatSteps(
-      context,
+      recalculationContext,
       working,
       targetUnitId,
       field,

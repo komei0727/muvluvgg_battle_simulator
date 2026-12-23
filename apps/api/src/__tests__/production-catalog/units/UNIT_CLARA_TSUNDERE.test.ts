@@ -599,7 +599,11 @@ describe("production Catalog UNIT_CLARA_TSUNDERE (【正々堂々なミス・ツ
       new Set(held("ACT_CLARA_TSUNDERE_AS2_DEF_DOWN").map((effect) => effect.sourceUnitId)),
     ).toEqual(new Set(["ally:subject", "ally:clara2"]));
 
-    const composed = computeCombatStats(target, board.definitions.effectActions).combatStats;
+    const composed = computeCombatStats(
+      target,
+      board.definitions.effectActions,
+      undefined,
+    ).combatStats;
     // 攻撃力にはAS2しか効かない。2体が付与しても`NON_STACKABLE`の最強選択で-20%。
     expect(composed.attack).toBeCloseTo(target.baseCombatStats.attack * (1 - 0.2), 10);
     // 防御力にはAS2（重複なし、-20%が1件分）とPS1（原文に「重複可」、-30%が2件分）が

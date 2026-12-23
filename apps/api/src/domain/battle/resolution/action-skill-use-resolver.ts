@@ -1,3 +1,4 @@
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import {
   composeResourceGainRate,
   consumeAp,
@@ -242,14 +243,18 @@ export function resolveSkillUse(
           expiryParentEventId: DomainEventId,
         ) =>
           expireEffectsSteps(
-            {
-              recorder,
-              turnNumber,
-              cycleNumber,
-              actionId,
-              resolutionScopeId: actionScope,
-              rootEventId: actionStarted.eventId,
-            },
+            withExerciseResolution(
+              {
+                recorder,
+                turnNumber,
+                cycleNumber,
+                actionId,
+                resolutionScopeId: actionScope,
+                rootEventId: actionStarted.eventId,
+              },
+              exercise,
+              definitions.effectActions,
+            ),
             unitsForExpiry,
             depletedEffectInstanceIds.map((effectInstanceId) => ({
               battleUnitId: targetUnitId,
@@ -282,6 +287,7 @@ export function resolveSkillUse(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       onFactEventForPassiveChain: (
         event: BattleDomainEvent,
         unitsForChain: readonly BattleUnit[],
@@ -384,6 +390,7 @@ export function resolveSkillUse(
         actionScope,
         rootEventId: actionStarted.eventId,
         definitions,
+        exercise,
         targetUnitIds: preliminaryTargetUnitIds,
         reason: preflightFailure,
       },
@@ -577,17 +584,21 @@ export function resolveSkillUse(
   // 完了イベントより前に置くのは、完了を契機にする後段フェーズのPS（保留分を含む）へ
   // 補正を持ち越さないため。中断で打ち切った使用もスキルの終了として扱う。
   const grantScopeEnd = endGrantingSkillUseDurations(
-    {
-      recorder,
-      turnNumber,
-      cycleNumber,
-      actionId,
-      skillUseId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      onFactEventForPassiveChain: (event, unitsForChain) =>
-        passiveRuntime.onFactEvent(event, unitsForChain).units,
-    },
+    withExerciseResolution(
+      {
+        recorder,
+        turnNumber,
+        cycleNumber,
+        actionId,
+        skillUseId,
+        resolutionScopeId: actionScope,
+        rootEventId: actionStarted.eventId,
+        onFactEventForPassiveChain: (event, unitsForChain) =>
+          passiveRuntime.onFactEvent(event, unitsForChain).units,
+      },
+      exercise,
+      definitions.effectActions,
+    ),
     working,
     skillUseId,
     definitions.effectActions,
@@ -732,17 +743,21 @@ export function resolveSkillUse(
         // 通知は`expireEffects`が1インスタンスの失効ごとに行う
         // （R-EFF-09カスケードで巻き込まれた子効果・子Markerを含む）。
         const skillUseExpiry = expireEffects(
-          {
-            recorder,
-            turnNumber,
-            cycleNumber,
-            actionId,
-            skillUseId,
-            resolutionScopeId: actionScope,
-            rootEventId: actionStarted.eventId,
-            onFactEventForPassiveChain: (event, unitsForChain) =>
-              passiveRuntime.onFactEvent(event, unitsForChain).units,
-          },
+          withExerciseResolution(
+            {
+              recorder,
+              turnNumber,
+              cycleNumber,
+              actionId,
+              skillUseId,
+              resolutionScopeId: actionScope,
+              rootEventId: actionStarted.eventId,
+              onFactEventForPassiveChain: (event, unitsForChain) =>
+                passiveRuntime.onFactEvent(event, unitsForChain).units,
+            },
+            exercise,
+            definitions.effectActions,
+          ),
           working,
           skillUseExpirySeeds,
           definitions.effectActions,
@@ -763,6 +778,7 @@ export function resolveSkillUse(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       // `ActionCompleting`/Cooldown更新/`ActionCompleted`
       // 自身もこの行動専用の`passiveRuntime`へ接続し、それらを契機とする
       // counter更新・PS候補も（あれば）`finalizeResolutionScope`より前に
@@ -793,6 +809,7 @@ interface PreStartInterruptionContext {
   readonly actionScope: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
   readonly definitions: BattleDefinitions;
+  readonly exercise: ExerciseRuntime | undefined;
   readonly targetUnitIds: readonly BattleUnitId[];
 }
 
@@ -841,6 +858,7 @@ function interruptBeforeSkillUseStarted(
       cycleNumber: context.cycleNumber,
       actorUnitId,
       effectActions: context.definitions.effectActions,
+      exercise: context.exercise,
       onFactEventForPassiveChain: (event, unitsForChain) =>
         passiveRuntime.onFactEvent(event, unitsForChain).units,
     },

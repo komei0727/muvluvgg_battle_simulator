@@ -133,6 +133,8 @@ function baseContext(recorder: EventRecorder, rootEventId: DomainEventId) {
     cycleNumber: 0,
     resolutionScopeId: recorder.nextResolutionScopeId(),
     rootEventId,
+    exercise: undefined,
+    resolveBreak: undefined,
   };
 }
 

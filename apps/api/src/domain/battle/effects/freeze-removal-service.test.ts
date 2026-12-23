@@ -133,6 +133,8 @@ const context = (
   cycleNumber: 0,
   resolutionScopeId: recorder.nextResolutionScopeId(),
   rootEventId,
+  exercise: undefined,
+  resolveBreak: undefined,
 });
 
 describe("removeFreezeEffect (R-STS-03/R-EFF-09)", () => {
@@ -249,6 +251,8 @@ describe("removeFreezeEffect (R-STS-03/R-EFF-09)", () => {
           });
           return units;
         },
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       [target],
       target.battleUnitId,

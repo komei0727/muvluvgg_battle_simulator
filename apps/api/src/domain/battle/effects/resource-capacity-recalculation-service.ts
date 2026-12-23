@@ -5,7 +5,12 @@ import {
   createPassivePoint,
   truncateFraction,
 } from "../model/resource-gauge.js";
-import { isDefeated, requireUnit, type BattleUnit } from "../model/battle-unit.js";
+import {
+  isDefeated,
+  markBreakPending,
+  requireUnit,
+  type BattleUnit,
+} from "../model/battle-unit.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import {
   GAUGE_CAPACITY_RESOURCES,
@@ -169,13 +174,13 @@ export interface ResourceCapacityRecalculateContext {
    * R-TEX-03 #1: `MAXIMUM_HP`上限の低下で現在HPが0へ切り下げられる経路も「到達経路を
    * 問わない」HP0到達である。演習状態がある場合は戦闘不能ではなくブレイクとして解決する。
    */
-  readonly exercise?: ExerciseRuntime;
+  readonly exercise: ExerciseRuntime | undefined;
   /**
    * `exercise`とセットで注入する`BreakResolutionService`。`effects/`同士の相互import
    * （`break-resolution-service.ts`は`combat-stat-recalculation-service.ts`経由で
    * このモジュールへ依存する）を避けるため、直接importせずhookとして受け取る。
    */
-  readonly resolveBreak?: ResolveBreakHook;
+  readonly resolveBreak: ResolveBreakHook | undefined;
   /**
    * ブレイク解決の各stepを、次へ進む前にPS/Memoryの即時連鎖へ渡すためのcallback
    * （`LinkedGroupCascadeContext`と同じ役割・同じ形）。generatorを自分で駆動しない
@@ -224,6 +229,56 @@ function withClampedCurrentValue(
   }
 }
 
+/** 上限を超えた現在値を上限まで切り下げ、`ResourceChanged`を発行する。 */
+function lowerCurrentValueToMaximum(
+  context: ResourceCapacityRecalculateContext,
+  unit: BattleUnit,
+  resource: ResourceKind,
+  maximum: number,
+  parentEventId: DomainEventId,
+): { readonly unit: BattleUnit; readonly lastEventId: DomainEventId } {
+  const { battleUnitId } = unit;
+  const before = unit[CURRENT_VALUE_FIELD[resource]];
+  const event = context.recorder.record({
+    eventType: "ResourceChanged",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+    ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    resolutionScopeId: context.resolutionScopeId,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    sourceUnitId: battleUnitId,
+    payload: {
+      battleUnitId,
+      resource,
+      before,
+      after: maximum,
+      delta: maximum - before,
+      // 上限打ち止めそのものが原因の変化であり、`RESOURCE_GAIN_MOD`のような
+      // Modifierは介在しないため基礎量は最終量と一致する。
+      baseDelta: maximum - before,
+      reason: "EFFECT_ACTION",
+      causeEventId: parentEventId,
+    },
+    stateDelta: {
+      units: { [battleUnitId]: { [RESOURCE_DELTA_FIELD[resource]]: { before, after: maximum } } },
+    },
+  });
+  return {
+    unit: withClampedCurrentValue(unit, resource, maximum, maximum),
+    lastEventId: event.eventId,
+  };
+}
+
+/** 上限の再計算より前に済ませたHPの調整。HP0への到達はそれを含めた再計算全体で判定する。 */
+export interface PrecedingHpAdjustment {
+  readonly wasDefeated: boolean;
+  /** この再計算が記録した最初のイベントの位置。 */
+  readonly eventsStart: number;
+}
+
 /**
  * G-09（M7-002A／Issue #255）: R-STA-04の再計算フックのリソース上限側。
  * `recalculateCombatStats`がCombatStatを確定させた直後に、同じ契機
@@ -249,11 +304,13 @@ export function* recalculateResourceCapacitiesSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   reason: ResourceCapacityChangeReason,
+  precedingHpAdjustment?: PrecedingHpAdjustment,
 ): Generator<
   { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
   RecalculateResourceCapacitiesResult,
   readonly BattleUnit[] | undefined
 > {
+  const eventsStart = precedingHpAdjustment?.eventsStart ?? context.recorder.getEvents().length;
   const target = requireUnit(units, targetUnitId);
   const { changedCapacities, ...capacities } = computeResourceCapacities(target, effectActions);
   let updated: BattleUnit = changedCapacities.length > 0 ? { ...target, ...capacities } : target;
@@ -295,9 +352,9 @@ export function* recalculateResourceCapacitiesSteps(
 
   // AP/PP/EXは上限が上がっても現在値を追随させない（R-ACT-04: 変化させるのは
   // 明示的なリソース操作・ターン開始回復だけ）。HPの上昇時の割合維持は呼び出し元が
-  // 先に`raiseCurrentHpByMaximumHpIncrease`で済ませている。ここでは下がった場合だけ
+  // 先に`adjustCurrentHpToMaximumHp`で済ませている。ここでは下がった場合だけ
   // 可動域へ収める。
-  const wasDefeated = isDefeated(updated);
+  const wasDefeated = precedingHpAdjustment?.wasDefeated ?? isDefeated(updated);
   for (const resource of [...GAUGE_CAPACITY_RESOURCES, "HP"] as const) {
     const maximum =
       resource === "HP"
@@ -307,35 +364,9 @@ export function* recalculateResourceCapacitiesSteps(
     if (before <= maximum) {
       continue;
     }
-    updated = withClampedCurrentValue(updated, resource, maximum, maximum);
-    const event = context.recorder.record({
-      eventType: "ResourceChanged",
-      category: "FACT",
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
-      resolutionScopeId: context.resolutionScopeId,
-      parentEventId: lastEventId,
-      rootEventId: context.rootEventId,
-      sourceUnitId: targetUnitId,
-      payload: {
-        battleUnitId: targetUnitId,
-        resource,
-        before,
-        after: maximum,
-        delta: maximum - before,
-        // 上限打ち止めそのものが原因の変化であり、`RESOURCE_GAIN_MOD`のような
-        // Modifierは介在しないため基礎量は最終量と一致する。
-        baseDelta: maximum - before,
-        reason: "EFFECT_ACTION",
-        causeEventId: lastEventId,
-      },
-      stateDelta: {
-        units: { [targetUnitId]: { [RESOURCE_DELTA_FIELD[resource]]: { before, after: maximum } } },
-      },
-    });
-    lastEventId = event.eventId;
+    const lowered = lowerCurrentValueToMaximum(context, updated, resource, maximum, lastEventId);
+    updated = lowered.unit;
+    lastEventId = lowered.lastEventId;
   }
 
   if (!wasDefeated && isDefeated(updated)) {
@@ -346,7 +377,18 @@ export function* recalculateResourceCapacitiesSteps(
         context.resolveBreak,
         "resourceCapacityRecalculateContext.resolveBreak",
       );
-      const clamped = units.map((u) => (u.battleUnitId === targetUnitId ? updated : u));
+      // R-TEX-06 #4.3: 到達を表すイベントの通知でも、HP0の敵を戦闘不能として観測させない。
+      const pending = markBreakPending(updated);
+      let clamped = units.map((u) => (u.battleUnitId === targetUnitId ? pending : u));
+      if (context.exercise?.deferredBreaks.isDeferring !== true) {
+        // 効果処理の外ではその場でブレイクを解決する。到達までの記録を先に渡し、
+        // それらの候補検出を`UnitBroken`の記録より前に終える（R-ATM-01）。
+        const injected = yield {
+          events: context.recorder.getEvents().slice(eventsStart),
+          units: clamped,
+        };
+        clamped = [...(injected ?? clamped)];
+      }
       // この経路の`UnitDefeated`と同じ発生源（上限を変えた効果の保持者自身）。
       // 自身を発生源にすると`sourceSelector`の照合では落ちるが（`break-deferral.ts`）、
       // R-TEX-10 #2のブレイク履歴はこの値をユニットへの帰属として公開する。現状この
@@ -453,7 +495,7 @@ export function raiseCurrentResourceByCapacityIncrease(
  * 戦闘不能（現在HP0）のユニットはこの増加で復活しない。上限が下がる場合は
  * `recalculateResourceCapacitiesSteps`の切り下げだけを行い、割合では縮めない。
  */
-export function raiseCurrentHpByMaximumHpIncrease(
+function raiseCurrentHpByMaximumHpIncrease(
   context: ResourceCapacityRecalculateContext,
   units: readonly BattleUnit[],
   targetUnitId: BattleUnitId,
@@ -503,6 +545,38 @@ export function raiseCurrentHpByMaximumHpIncrease(
     units: units.map((u) => (u.battleUnitId === targetUnitId ? updated : u)),
     lastEventId: event.eventId,
   };
+}
+
+/**
+ * R-ATM-01「最大HPの変化と現在HPの調整」: 最大HPの変化を記録した直後に呼び、上昇なら割合維持の
+ * 増加、低下なら切り下げを行う。最大HPの変化と一体の調整なので、間に他の変化を挟まない。
+ */
+export function adjustCurrentHpToMaximumHp(
+  context: ResourceCapacityRecalculateContext,
+  units: readonly BattleUnit[],
+  targetUnitId: BattleUnitId,
+  previousMaximumHp: number,
+  parentEventId: DomainEventId,
+): RecalculateResourceCapacitiesResult {
+  const target = requireUnit(units, targetUnitId);
+  const maximum = truncateFraction(target.combatStats.maximumHp);
+  if (target.currentHp <= maximum) {
+    return raiseCurrentHpByMaximumHpIncrease(
+      context,
+      units,
+      targetUnitId,
+      previousMaximumHp,
+      parentEventId,
+    );
+  }
+  const { unit, lastEventId } = lowerCurrentValueToMaximum(
+    context,
+    target,
+    "HP",
+    maximum,
+    parentEventId,
+  );
+  return { units: units.map((u) => (u.battleUnitId === targetUnitId ? unit : u)), lastEventId };
 }
 
 /**

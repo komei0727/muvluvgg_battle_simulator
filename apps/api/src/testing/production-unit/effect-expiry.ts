@@ -249,6 +249,7 @@ export function observeEffectExpiry(options: EffectExpiryOptions): EffectExpiryO
           cycleNumber: 1,
           actorUnitId: createBattleUnitId(step.actor),
           effectActions: options.definitions.effectActions,
+          exercise: undefined,
         },
         "AS",
         actionStarted.eventId,
@@ -274,6 +275,8 @@ export function observeEffectExpiry(options: EffectExpiryOptions): EffectExpiryO
           cycleNumber: 0,
           resolutionScopeId,
           rootEventId: turnCompleting.eventId,
+          exercise: undefined,
+          resolveBreak: undefined,
         };
         const lastEventId = emitEffectDurationReducedEvents(
           eventContext,
@@ -359,7 +362,15 @@ export function expireInstance(options: {
     throw new Error(`"${options.unitId}" holds no "${options.effectActionDefinitionId}" to expire`);
   }
   const result = expireEffects(
-    { recorder, turnNumber: 1, cycleNumber: 1, resolutionScopeId, rootEventId: seed.eventId },
+    {
+      recorder,
+      turnNumber: 1,
+      cycleNumber: 1,
+      resolutionScopeId,
+      rootEventId: seed.eventId,
+      exercise: undefined,
+      resolveBreak: undefined,
+    },
     options.units,
     [
       {

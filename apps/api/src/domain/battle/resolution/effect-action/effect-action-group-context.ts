@@ -1,7 +1,7 @@
 import type { BattleDefinitions } from "../../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../../model/exercise-runtime.js";
 import type { ResolveBreakHook } from "../../events/break-resolution.js";
-import { deferOrResolveBreakSteps } from "../../effects/break-resolution-service.js";
+import { withExerciseResolution } from "../../effects/break-resolution-service.js";
 import type { ResolvedBinding } from "../../skill/skill-resolution-service.js";
 import type {
   ActionId,
@@ -233,8 +233,8 @@ export interface EffectResolutionEventContext {
    * `exercise`と`resolveBreak`は必ず組で運ぶ — 片方だけが伝播すると、その経路でだけ
    * 敵が戦闘不能として観測される（`requireResolveBreak`が実行時に検出する）。
    */
-  readonly exercise?: ExerciseRuntime;
-  readonly resolveBreak?: ResolveBreakHook;
+  readonly exercise: ExerciseRuntime | undefined;
+  readonly resolveBreak: ResolveBreakHook | undefined;
   /** R-EFF-09: `EffectActionGroupContext.linkedGroupGrants`を付与サービスへ素通しする。 */
   readonly linkedGroupGrants?: Map<string, string | null>;
 }
@@ -242,7 +242,7 @@ export interface EffectResolutionEventContext {
 /**
  * PSがターン開始・終了など行動外から発動した場合は`actionId`自体を持たない。
  *
- * R-TEX-03: 演習では`BreakResolutionService`のhookをここで**一度だけ**組み立てる。
+ * R-TEX-03: 演習では`BreakResolutionService`のhookをここで（`withExerciseResolution`）**一度だけ**組み立てる。
  * `effects/`の除去・再計算経路（`LinkedGroupCascadeContext`→`RecalculateContext`→
  * `ResourceCapacityRecalculateContext`）はこのコンテキストを素通しで受け取るため、
  * 個々の呼び出し側が配線を思い出す必要が無い。
@@ -263,30 +263,7 @@ export function eventContextOf(context: EffectActionGroupContext): EffectResolut
       ? { linkedGroupGrants: context.linkedGroupGrants }
       : {}),
   };
-  const exercise = context.exercise;
-  if (exercise === undefined) {
-    return base;
-  }
-  return {
-    ...base,
-    exercise,
-    // R-TEX-03 #2: `defeatSource`（各シームが渡す「その経路の`UnitDefeated`と同じ
-    // 発生源」）を必ず転送する。落とすと`UnitBroken`が発生源を持たないイベントになり、
-    // `sourceSelector: SELF`の撃破トリガーが`isSourceUnattributed`のグローバル扱いで
-    // 撃破していない味方まで発動させてしまう（`trigger-selector-evaluator.ts`）。
-    // R-TEX-03 #5: 保留か即時かの判断は`deferOrResolveBreakSteps`が1か所で行う。
-    // 到達検出3経路（通常ヒット・`MODIFY_RESOURCE`・最大HP減少クランプ）はいずれも
-    // このhookを通るため、経路ごとに保留の有無を意識する必要がない。
-    resolveBreak: (targetUnitId, units, causeEventId, defeatSource) =>
-      deferOrResolveBreakSteps(
-        { ...base, exercise },
-        units,
-        targetUnitId,
-        context.definitions.effectActions,
-        causeEventId,
-        defeatSource,
-      ),
-  };
+  return withExerciseResolution(base, context.exercise, context.definitions.effectActions);
 }
 
 /**

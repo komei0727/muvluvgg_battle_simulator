@@ -442,7 +442,7 @@ describe("production Catalog UNIT_YIFEI_STORM (【暴風小隊長】崔亦菲)",
     const subjectOf = (units: readonly BattleUnit[]) =>
       units.find((unit) => unit.battleUnitId === board.subject.battleUnitId)!;
     const statsOf = (units: readonly BattleUnit[]) =>
-      computeCombatStats(subjectOf(units), board.definitions.effectActions).combatStats;
+      computeCombatStats(subjectOf(units), board.definitions.effectActions, undefined).combatStats;
 
     const { units } = rideStandInAttack({
       attackerUnitId: "enemy:front",
@@ -477,7 +477,11 @@ describe("production Catalog UNIT_YIFEI_STORM (【暴風小隊長】崔亦菲)",
       subject.appliedEffects.filter((effect) => effect.effectActionDefinitionId === id).length;
     expect(countOf("ACT_YIFEI_STORM_PS2_CRIT_UP")).toBe(2);
     expect(countOf("ACT_YIFEI_STORM_PS2_DEF_UP")).toBe(2);
-    const effective = computeCombatStats(subject, board.definitions.effectActions).combatStats;
+    const effective = computeCombatStats(
+      subject,
+      board.definitions.effectActions,
+      undefined,
+    ).combatStats;
     expect(effective.criticalRate).toBeCloseTo(subject.baseCombatStats.criticalRate + 0.15, 10);
     expect(effective.defense).toBe(Math.floor(subject.baseCombatStats.defense * 1.15));
   });

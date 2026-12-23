@@ -57,9 +57,8 @@ export function repeatedStatModGrant(
       (effect) => effect.effectActionDefinitionId === options.effectActionDefinitionId,
     ).length,
     baseValue: holder.baseCombatStats[options.stat],
-    effectiveValue: computeCombatStats(holder, board.definitions.effectActions).combatStats[
-      options.stat
-    ],
+    effectiveValue: computeCombatStats(holder, board.definitions.effectActions, undefined)
+      .combatStats[options.stat],
   };
 }
 

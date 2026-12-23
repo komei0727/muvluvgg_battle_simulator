@@ -637,7 +637,11 @@ describe("production Catalog UNIT_INIA_CRYSKA (【スカーレット・ツイン
     expect(activatedPassiveSkillIds(chain)).toEqual(["SKL_INIA_CRYSKA_PS3"]);
     const multiplierOf = (id: string) => {
       const unit = units.find((u) => u.battleUnitId === id)!;
-      const stats = computeCombatStats(unit, board.definitions.effectActions).combatStats;
+      const stats = computeCombatStats(
+        unit,
+        board.definitions.effectActions,
+        undefined,
+      ).combatStats;
       // メイン属性で有利な組（シャイ→キュート）での倍率。
       return resolveAttributeMultiplier(
         "SHY",

@@ -55,12 +55,20 @@ export interface LinkedGroupCascadeContext {
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
   /**
-   * R-TEX-03: 除去に伴うCombatStat再計算がHP上限を下げ、現在HPが0へ切り下げられた
-   * 場合のブレイク解決。ここでは読まず`recalculateCombatStats`へそのまま渡す。
+   * R-TEX-04 #4: 除去に伴うCombatStat再計算が割合補正の基準にする原基準値と、
+   * R-TEX-03 #5: その再計算がHP上限を下げて現在HPが0へ切り下げられた場合のブレイク解決。
+   * 省略を許すと、渡し忘れた経路だけ割合補正が強化後の基礎値を基準にしてしまうため、
+   * 演習でない戦闘でも`undefined`を明示させる。`withExerciseResolution`が両方を組み立てる。
    */
-  readonly exercise?: ExerciseRuntime;
-  readonly resolveBreak?: ResolveBreakHook;
+  readonly exercise: ExerciseRuntime | undefined;
+  readonly resolveBreak: ResolveBreakHook | undefined;
 }
+
+/** 除去を伴わない記録（期間・消費・スタックの減算）だけを行う処理が必要とする因果関係。 */
+export type RemovalRecordContext = Omit<
+  LinkedGroupCascadeContext,
+  "onFactEventForPassiveChain" | "exercise" | "resolveBreak"
+>;
 
 /**
  * `eventsStart`以降に記録されたイベントを順に`onFactEventForPassiveChain`へ渡し、
@@ -327,7 +335,7 @@ export function* removeGroupMembersSteps(
   let lastEventId = parentEventId;
 
   for (const { member, reason, cascaded } of removals) {
-    const stepEventsStart = context.recorder.getEvents().length;
+    let notifiedCount = context.recorder.getEvents().length;
     const holder = working.find((unit) =>
       member.kind === "EFFECT"
         ? unit.appliedEffects.some((effect) => effect.effectInstanceId === member.effectInstanceId)
@@ -452,7 +460,7 @@ export function* removeGroupMembersSteps(
             });
       lastEventId = removed.eventId;
 
-      const recalculation = yield* recalculateCombatStatsSteps(
+      const steps = recalculateCombatStatsSteps(
         {
           recorder: context.recorder,
           turnNumber: context.turnNumber,
@@ -461,8 +469,8 @@ export function* removeGroupMembersSteps(
           ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
           resolutionScopeId: context.resolutionScopeId,
           rootEventId: context.rootEventId,
-          ...(context.exercise !== undefined ? { exercise: context.exercise } : {}),
-          ...(context.resolveBreak !== undefined ? { resolveBreak: context.resolveBreak } : {}),
+          exercise: context.exercise,
+          resolveBreak: context.resolveBreak,
         },
         beforeRemovalUnits,
         working,
@@ -471,12 +479,23 @@ export function* removeGroupMembersSteps(
         lastEventId,
         effectEventType === "EffectExpired" ? "EFFECT_EXPIRED" : "EFFECT_REMOVED",
       );
-      working = recalculation.units;
-      lastEventId = recalculation.lastEventId;
+      // 再計算が途中で差し出すのは最大HPの低下が起こすブレイクだけ。この除去が先に記録した
+      // 未通知のイベントも一緒に渡し、記録順の通知と、1件1回の通知を保つ。
+      let step = steps.next();
+      while (step.done !== true) {
+        const injected = yield {
+          events: context.recorder.getEvents().slice(notifiedCount),
+          units: step.value.units,
+        };
+        notifiedCount = context.recorder.getEvents().length;
+        step = steps.next(injected ?? step.value.units);
+      }
+      working = step.value.units;
+      lastEventId = step.value.lastEventId;
     }
 
     const injected = yield {
-      events: context.recorder.getEvents().slice(stepEventsStart),
+      events: context.recorder.getEvents().slice(notifiedCount),
       units: working,
     };
     if (injected !== undefined) {

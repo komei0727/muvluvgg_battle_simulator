@@ -1,3 +1,4 @@
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { resolveActionPhase } from "../resolution/action-phase-resolver.js";
 import { createActionQueue } from "../action/action-queue.js";
 import { PassiveActivationRuntime } from "../resolution/passive-activation-service.js";
@@ -954,6 +955,19 @@ export function advanceBattle(
     units: readonly BattleUnit[],
   ): readonly BattleUnit[] => turnEndPassiveRuntime.onFactEvent(event, units).units;
 
+  const turnEndRemovalContext = withExerciseResolution(
+    {
+      recorder,
+      turnNumber: nextTurnNumber,
+      cycleNumber: 0,
+      resolutionScopeId: turnEndScope,
+      rootEventId: turnCompleting.eventId,
+      onFactEventForPassiveChain: turnEndPassiveChain,
+    },
+    battle.exercise,
+    battle.definitions.effectActions,
+  );
+
   // R-SKL-04 TURN_ENDING #2-4: PS連鎖完了後の現在状態から対象を再取得し、
   // ターン単位クールタイムを全ユニットで1減らす（現在のターンで設定された
   // ものを除く）。
@@ -979,13 +993,7 @@ export function advanceBattle(
   if (turnDurationDecrement.changes.length > 0) {
     const reducedEventsStart = recorder.getEvents().length;
     lastTurnEndEventId = emitEffectDurationReducedEvents(
-      {
-        recorder,
-        turnNumber: nextTurnNumber,
-        cycleNumber: 0,
-        resolutionScopeId: turnEndScope,
-        rootEventId: turnCompleting.eventId,
-      },
+      turnEndRemovalContext,
       turnEndUnits,
       turnDurationDecrement.changes,
       lastTurnEndEventId,
@@ -1001,14 +1009,7 @@ export function advanceBattle(
       }));
     if (seeds.length > 0) {
       const expiry = expireEffects(
-        {
-          recorder,
-          turnNumber: nextTurnNumber,
-          cycleNumber: 0,
-          resolutionScopeId: turnEndScope,
-          rootEventId: turnCompleting.eventId,
-          onFactEventForPassiveChain: turnEndPassiveChain,
-        },
+        turnEndRemovalContext,
         turnEndUnits,
         seeds,
         battle.definitions.effectActions,
@@ -1027,13 +1028,7 @@ export function advanceBattle(
   if (turnMarkerDurationDecrement.changes.length > 0) {
     const markerUpdatedEventsStart = recorder.getEvents().length;
     lastTurnEndEventId = emitMarkerDurationChangedEvents(
-      {
-        recorder,
-        turnNumber: nextTurnNumber,
-        cycleNumber: 0,
-        resolutionScopeId: turnEndScope,
-        rootEventId: turnCompleting.eventId,
-      },
+      turnEndRemovalContext,
       turnEndUnits,
       turnMarkerDurationDecrement.changes,
       lastTurnEndEventId,
@@ -1049,14 +1044,7 @@ export function advanceBattle(
       }));
     if (markerSeeds.length > 0) {
       const markerRemoval = removeMarkers(
-        {
-          recorder,
-          turnNumber: nextTurnNumber,
-          cycleNumber: 0,
-          resolutionScopeId: turnEndScope,
-          rootEventId: turnCompleting.eventId,
-          onFactEventForPassiveChain: turnEndPassiveChain,
-        },
+        turnEndRemovalContext,
         turnEndUnits,
         markerSeeds,
         battle.definitions.effectActions,

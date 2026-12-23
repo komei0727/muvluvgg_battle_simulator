@@ -4,6 +4,7 @@ import {
   orderGroupRemovals,
   removeGroupMembers,
   removeGroupMembersSteps,
+  type LinkedGroupCascadeContext,
   type LinkedGroupCascadeStep,
   type LinkedGroupRemoval,
 } from "./linked-group-cascade.js";
@@ -14,41 +15,16 @@ import {
 } from "../model/linked-effect-group.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyOf, type AppliedEffect } from "../model/applied-effect.js";
-import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type {
   DamageModDirection,
   EffectImmunityCategory,
 } from "../../catalog/definitions/catalog-enums.js";
-import type {
-  ActionId,
-  DomainEventId,
-  ResolutionScopeId,
-  SkillUseId,
-} from "../../shared/event-ids.js";
+import type { DomainEventId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
-export interface RemoveEffectsContext {
-  readonly recorder: EventRecorder;
-  readonly turnNumber: number;
-  readonly cycleNumber: number;
-  readonly actionId?: ActionId;
-  readonly skillUseId?: SkillUseId;
-  readonly resolutionScopeId: ResolutionScopeId;
-  readonly rootEventId: DomainEventId;
-  /**
-   * 1インスタンスの除去ごと（カスケード分もseed分も）に、
-   * 次へ進む前にPS/Memoryの即時連鎖へ通知する。詳細は
-   * `linked-group-cascade.ts`の`LinkedGroupCascadeContext`を参照。未指定なら
-   * 通知せず、呼び出し側がイベント列をまとめて扱う（従来どおりの挙動）。
-   */
-  readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
-    units: readonly BattleUnit[],
-  ) => readonly BattleUnit[];
-}
+export type RemoveEffectsContext = LinkedGroupCascadeContext;
 
 /**
  * R-EFF-02「解除」の解除条件。`categories`（`SPECIFIC_EFFECT`を含みうる）と

@@ -276,7 +276,7 @@ export interface DamageEventContext {
    * `ExerciseScoreAccumulated`を発行する。未指定なら通常戦闘であり、スコア計上も
    * イベント発行も一切行わない。
    */
-  readonly exercise?: ExerciseRuntime;
+  readonly exercise?: ExerciseRuntime | undefined;
   /**
    * R-TEX-03: 演習の敵ユニットのHPが0へ到達したとき、戦闘不能に代えてブレイク・復活を
    * 解決する`BreakResolutionService`。`removeFreezeEffect`等とまったく同じ理由
@@ -286,7 +286,7 @@ export interface DamageEventContext {
    * 落ちる代わりに明確な例外になる（`requireResolveBreak`）— 配線漏れが
    * 「その経路だけ演習が終了する」という形で潜伏しないようにするためである。
    */
-  readonly resolveBreak?: ResolveBreakHook;
+  readonly resolveBreak?: ResolveBreakHook | undefined;
   /**
    * R-ACTN-01 #2: このヒット列を解決した対象が`TargetSelectorDefinition.includeDefeated:
    * true`で選択された場合`true`。未指定（`false`扱い）なら、これまでどおり参照時点で既に

@@ -124,6 +124,8 @@ const context = (
   cycleNumber: 0,
   resolutionScopeId: recorder.nextResolutionScopeId(),
   rootEventId,
+  exercise: undefined,
+  resolveBreak: undefined,
 });
 
 describe("removeEffects (R-EFF-02)", () => {

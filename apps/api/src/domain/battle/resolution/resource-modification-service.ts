@@ -46,9 +46,9 @@ export interface ModifyResourceEventContext extends ResourceChangeRecordContext 
    * `MODIFY_RESOURCE(resource: HP)`で敵のHPが0へ落ちたときも戦闘不能ではなく
    * ブレイクとして解決する。未指定なら通常戦闘。
    */
-  readonly exercise?: ExerciseRuntime;
+  readonly exercise?: ExerciseRuntime | undefined;
   /** `exercise`とセットで注入する`BreakResolutionService`（`damage-event-context.ts`と同じ契約）。 */
-  readonly resolveBreak?: ResolveBreakHook;
+  readonly resolveBreak?: ResolveBreakHook | undefined;
 }
 
 export interface ApplyModifyResourceActionResult {

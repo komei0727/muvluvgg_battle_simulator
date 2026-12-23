@@ -10,19 +10,16 @@ import {
   type LinkedGroupInstances,
 } from "../model/linked-effect-group.js";
 import { expireEffectsSteps, type ExpirationSeed } from "../effects/duration-expiry-service.js";
-import type { LinkedGroupCascadeStep } from "../effects/linked-group-cascade.js";
+import type {
+  LinkedGroupCascadeContext,
+  LinkedGroupCascadeStep,
+} from "../effects/linked-group-cascade.js";
 import { removeMarkersSteps } from "../effects/marker-removal-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
-import type { EventRecorder } from "../events/event-recorder.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
-import type {
-  ActionId,
-  DomainEventId,
-  EffectInstanceId,
-  ResolutionScopeId,
-} from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 
@@ -30,13 +27,10 @@ import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog
  * イベントを契機とする失効・解除に共通する因果関係と、解決スコープの最新状態。
  * `onRemoved`（候補連鎖の解決）が盤面を変えるため、1件ごとに`getUnits`で読み直す。
  */
-export interface ExpirationMarkerRemovalContext {
-  readonly recorder: EventRecorder;
-  readonly turnNumber: number;
-  readonly cycleNumber: number;
-  readonly actionId?: ActionId;
-  readonly resolutionScopeId: ResolutionScopeId;
-  readonly rootEventId: DomainEventId;
+export interface ExpirationMarkerRemovalContext extends Omit<
+  LinkedGroupCascadeContext,
+  "onFactEventForPassiveChain"
+> {
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly executionGuard: ResolutionExecutionGuard;
   /**

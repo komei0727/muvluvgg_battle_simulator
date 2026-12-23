@@ -3,33 +3,22 @@ import {
   cascadedOnlyRemovals,
   orderGroupRemovals,
   removeGroupMembersSteps,
+  type LinkedGroupCascadeContext,
 } from "./linked-group-cascade.js";
 import { NO_MARKER_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
-import type { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type {
-  ActionId,
-  DomainEventId,
-  EffectInstanceId,
-  ResolutionScopeId,
-  SkillUseId,
-} from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
-export interface RemoveFreezeStepsContext {
-  readonly recorder: EventRecorder;
-  readonly turnNumber: number;
-  readonly cycleNumber: number;
-  readonly actionId?: ActionId;
-  readonly skillUseId?: SkillUseId;
-  readonly resolutionScopeId: ResolutionScopeId;
-  readonly rootEventId: DomainEventId;
-}
+export type RemoveFreezeStepsContext = Omit<
+  LinkedGroupCascadeContext,
+  "onFactEventForPassiveChain"
+>;
 
 export interface RemoveFreezeContext extends RemoveFreezeStepsContext {
   /**
@@ -126,7 +115,7 @@ export function* removeFreezeEffectSteps(
     // Already removed earlier in this same cascade batch.
     return { units: working, lastEventId };
   }
-  const stepEventsStart = context.recorder.getEvents().length;
+  let notifiedCount = context.recorder.getEvents().length;
   const target = requireUnit(working, holder.battleUnitId);
   const targetEffect = target.appliedEffects.find(
     (effect) => effect.effectInstanceId === freezeEffectInstanceId,
@@ -177,7 +166,7 @@ export function* removeFreezeEffectSteps(
   });
   lastEventId = recorded.eventId;
 
-  const recalculation = yield* recalculateCombatStatsSteps(
+  const steps = recalculateCombatStatsSteps(
     {
       recorder: context.recorder,
       turnNumber: context.turnNumber,
@@ -186,6 +175,8 @@ export function* removeFreezeEffectSteps(
       ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
       resolutionScopeId: context.resolutionScopeId,
       rootEventId: context.rootEventId,
+      exercise: context.exercise,
+      resolveBreak: context.resolveBreak,
     },
     beforeRemovalUnits,
     working,
@@ -194,15 +185,25 @@ export function* removeFreezeEffectSteps(
     lastEventId,
     "EFFECT_EXPIRED",
   );
-  working = recalculation.units;
-  lastEventId = recalculation.lastEventId;
+  // `removeGroupMembersSteps`と同じく、再計算の途中で差し出す分には未通知の記録を添える。
+  let step = steps.next();
+  while (step.done !== true) {
+    const injectedDuringBreak = yield {
+      events: context.recorder.getEvents().slice(notifiedCount),
+      units: step.value.units,
+    };
+    notifiedCount = context.recorder.getEvents().length;
+    step = steps.next(injectedDuringBreak ?? step.value.units);
+  }
+  working = step.value.units;
+  lastEventId = step.value.lastEventId;
 
   // 凍結自身の`FreezeRemoved`とそれに続く`CombatStatChanged`も
   // カスケードの各ステップと同じ粒度で`yield`する — まとめて最後に通知すると、
   // 最初のステップをtriggerにするPSが既に後続ステップまで完了した状態を見てしまう。
   // 呼び出し側が`.next()`へ渡す値は、このyield中にPS連鎖が変化させた最新の`units`。
   const injected = yield {
-    events: context.recorder.getEvents().slice(stepEventsStart),
+    events: context.recorder.getEvents().slice(notifiedCount),
     units: working,
   };
   if (injected !== undefined) {

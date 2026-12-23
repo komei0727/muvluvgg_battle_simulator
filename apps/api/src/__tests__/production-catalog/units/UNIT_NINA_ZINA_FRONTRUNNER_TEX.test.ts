@@ -886,6 +886,8 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       units,
       findMarkersRemovedOnSourceDefeat(units, {
@@ -988,6 +990,8 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
           cycleNumber: 0,
           resolutionScopeId: recorder.nextResolutionScopeId(),
           rootEventId,
+          exercise: undefined,
+          resolveBreak: undefined,
         },
         units,
         findMarkersRemovedOnSourceDefeat(units, {

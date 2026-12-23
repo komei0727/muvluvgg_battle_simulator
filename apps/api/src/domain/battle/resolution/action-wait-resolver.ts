@@ -1,3 +1,4 @@
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import {
   composeResourceGainRate,
   consumeAp,
@@ -240,14 +241,18 @@ export function resolveWait(
           expiryParentEventId: DomainEventId,
         ) =>
           expireEffectsSteps(
-            {
-              recorder,
-              turnNumber,
-              cycleNumber,
-              actionId,
-              resolutionScopeId: actionScope,
-              rootEventId: actionStarted.eventId,
-            },
+            withExerciseResolution(
+              {
+                recorder,
+                turnNumber,
+                cycleNumber,
+                actionId,
+                resolutionScopeId: actionScope,
+                rootEventId: actionStarted.eventId,
+              },
+              exercise,
+              definitions.effectActions,
+            ),
             unitsForExpiry,
             depletedEffectInstanceIds.map((effectInstanceId) => ({
               battleUnitId: targetUnitId,
@@ -280,6 +285,7 @@ export function resolveWait(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       onFactEventForPassiveChain: (
         event: BattleDomainEvent,
         unitsForChain: readonly BattleUnit[],
@@ -346,6 +352,7 @@ export function resolveWait(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       onFactEventForPassiveChain: (event, unitsForChain) =>
         passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
