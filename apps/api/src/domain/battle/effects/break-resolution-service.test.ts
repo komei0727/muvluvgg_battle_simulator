@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { deferOrResolveBreakSteps, resolveBreak } from "./break-resolution-service.js";
+import {
+  deferOrResolveBreakSteps,
+  resolveBreak,
+  resolveBreakSteps,
+} from "./break-resolution-service.js";
 import {
   createBattleUnit,
   isDefeated,
@@ -490,6 +494,46 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
     // 強化後基礎値(140)に対して掛けた 140×1.2=168 ではない。
     expect(units[0]!.baseCombatStats.attack).toBe(140);
     expect(units[0]!.combatStats.attack).toBeCloseTo(160);
+  });
+
+  it("UT-R-TEX-06-018 [R-TEX-06, R-ATM-01]: every change of the enhancement is notified before the next one is recorded, even when a stat was stale and the HP had recovered while the break was pending", () => {
+    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const enemy = unit("enemy-1", "ENEMY", {
+      // 防御力の現在値が残存効果と食い違っていても、最大HPの強化とまとめて直さない。
+      combatStats: { ...ENEMY_BASE_STATS, defense: 45 },
+      currentHp: createHitPoint(500, 1000),
+    });
+    const { ctx, recorder, rootEventId } = context(exercise);
+    const steps = resolveBreakSteps(ctx, [enemy], enemy.battleUnitId, EFFECT_ACTIONS, rootEventId);
+
+    const notified: unknown[][] = [];
+    let step = steps.next();
+    while (!step.done) {
+      const { events, units } = step.value;
+      // 通知の時点で、これより後の変化は記録にも盤面にも現れていない。
+      expect(events).toEqual([recorder.getEvents().at(-1)]);
+      const { maximumHp, attack, defense, criticalRate } = units[0]!.combatStats;
+      const { stat, resource } = events[0]!.payload as { stat?: string; resource?: string };
+      notified.push([
+        stat ?? resource ?? events[0]!.eventType,
+        maximumHp,
+        units[0]!.currentHp,
+        attack,
+        defense,
+        criticalRate,
+      ]);
+      step = steps.next(units);
+    }
+
+    expect(notified).toEqual([
+      ["UnitBroken", 1000, 500, 100, 45, 0.1],
+      ["MAXIMUM_HP", 1200, 500, 100, 45, 0.1],
+      ["HP", 1200, 600, 100, 45, 0.1],
+      ["ATTACK", 1200, 600, 120, 45, 0.1],
+      ["DEFENSE", 1200, 600, 120, 60, 0.1],
+      ["CRITICAL_RATE", 1200, 600, 120, 60, 0.11],
+      ["UnitRevived", 1200, 1200, 120, 60, 0.11],
+    ]);
   });
 
   it("UT-R-TEX-06-001: keeps AP/PP/EX gauges, cooldowns, charge and runtime counters across the break", () => {
