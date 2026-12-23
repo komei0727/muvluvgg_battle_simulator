@@ -273,4 +273,91 @@ describe("previewTargetBindings", () => {
       }
     }
   });
+
+  describe("draws whose combinations exceed the branch limit", () => {
+    const REAR_LEFT: FormationPosition = { column: "LEFT", row: "BACK" };
+    const REAR_CENTER: FormationPosition = { column: "CENTER", row: "BACK" };
+    const REAR_RIGHT: FormationPosition = { column: "RIGHT", row: "BACK" };
+    /** ステルスを持つAとC、持たない4体の敵6体。 */
+    const units = [
+      ACTOR,
+      stealthyA,
+      b,
+      unit("C", "ENEMY", FRONT_RIGHT, true),
+      unit("D", "ENEMY", REAR_LEFT),
+      unit("E", "ENEMY", REAR_CENTER),
+      unit("F", "ENEMY", REAR_RIGHT),
+    ];
+    const draws = Array.from({ length: 7 }, (_, i) =>
+      binding(`TGT_DRAW_${i}`, { order: ["RANDOM"] }),
+    );
+    const excludingDraws = draws.map(({ targetBindingId }) => ({
+      kind: "EXCLUDE_RESOLVED_UNIT" as const,
+      reference: { kind: "BINDING" as const, targetBindingId },
+    }));
+
+    it("UT-R-ATM-02-020 [R-ATM-02, R-TGT-11]: seven referenced draws of one from six complete, keep every draw's exact count, and leave only what depends on them undetermined", () => {
+      const previews = preview(
+        [
+          ...draws,
+          binding("TGT_OTHERS", { count: "ALL", filters: excludingDraws }),
+          binding("TGT_ALLY", { side: "ALLY" }),
+        ],
+        units,
+      );
+
+      expect(previews.slice(0, 7)).toEqual(
+        draws.map(() => ({
+          status: "UNDETERMINED",
+          allyCount: { minimum: 0, maximum: 0 },
+          enemyCount: { minimum: 1, maximum: 1 },
+        })),
+      );
+      expect(previews[7]).toMatchObject({
+        status: "UNDETERMINED",
+        allyCount: { minimum: 0, maximum: 0 },
+        enemyCount: { minimum: 0, maximum: 6 },
+      });
+      expect(previews[8]).toEqual({ status: "PREVIEW", targetUnitIds: ids("ACTOR") });
+    });
+
+    it("UT-R-ATM-02-021 [R-ATM-02, R-TGT-08]: past the limit, the confirmation on the same board still agrees with every previewed selection and count range", () => {
+      const others = binding("TGT_OTHERS", { filters: excludingDraws });
+      const bindings = [
+        ...draws,
+        others,
+        binding("TGT_NEAREST"),
+        binding("TGT_AROUND", {
+          kind: "BINDING_DERIVED",
+          base: { kind: "BINDING", targetBindingId: createTargetBindingId("TGT_NEAREST") },
+          area: { kind: "ADJACENT_ORTHOGONAL" },
+          count: "ALL",
+        }),
+        binding("TGT_LAST", { count: 2 }),
+        binding("TGT_ALLY", { side: "ALLY" }),
+      ];
+      const previews = preview(bindings, units);
+      // 線形合同法による再現可能な乱数列。
+      let seed = 1;
+      const nextValue = () => {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      };
+
+      for (let trial = 0; trial < 300; trial += 1) {
+        const values = Array.from({ length: 7 * 5 }, nextValue);
+        commit(bindings, units, values).forEach((selected, i) => {
+          const expected = previews[i]!;
+          const selectedIds = selected.map((target) => target.battleUnitId);
+          if (expected.status === "PREVIEW") {
+            expect(selectedIds).toEqual(expected.targetUnitIds);
+            return;
+          }
+          const enemies = selected.filter((target) => target.side === "ENEMY").length;
+          expect(enemies).toBeGreaterThanOrEqual(expected.enemyCount.minimum);
+          expect(enemies).toBeLessThanOrEqual(expected.enemyCount.maximum);
+        });
+      }
+    });
+  });
 });
