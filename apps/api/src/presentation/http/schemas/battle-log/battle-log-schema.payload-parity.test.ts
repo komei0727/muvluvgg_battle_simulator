@@ -6,6 +6,7 @@ import { BATTLE_DOMAIN_EVENT_TYPES } from "../../../../domain/battle/events/doma
 import {
   battleLogEventResponseDocSchema,
   exerciseBattleLogEventResponseDocSchema,
+  LEGACY_LOG_EVENT_TYPES,
   totalWarBattleLogEventResponseDocSchema,
 } from "./battle-log-schema.js";
 
@@ -245,7 +246,8 @@ describe("battle-log event schema ⇄ domain event payload parity (REF-051 / Iss
       ...collectVariants(battleLogEventResponseDocSchema),
       ...collectVariants(exerciseBattleLogEventResponseDocSchema),
       ...collectVariants(totalWarBattleLogEventResponseDocSchema),
-    ];
+      // 旧ログ専用の種別は対応するpayloadを持たない（新しい戦闘では発行しない）。
+    ].filter(({ upperType }) => !(LEGACY_LOG_EVENT_TYPES as readonly string[]).includes(upperType));
     expect(variants.length).toBeGreaterThan(0);
 
     const mismatches = variants

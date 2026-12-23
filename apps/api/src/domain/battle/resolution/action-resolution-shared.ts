@@ -350,3 +350,129 @@ export function recordExtraGaugeOverflowDiscardedIfAny(
   });
   return event.eventId;
 }
+
+/** 1回の消費と、それに伴うEXゲージ獲得。状態へ反映済みで、記録はまだしていない。 */
+export interface ResourcePayment {
+  readonly units: readonly BattleUnit[];
+  readonly before: BattleUnit;
+  readonly after: BattleUnit;
+  /** 消費だけを反映した使用者。記録する消費と獲得の境目になる。 */
+  readonly afterCost: BattleUnit;
+  readonly resource: "AP" | "PP" | "EX_GAUGE";
+  readonly exGain?: ExGaugeIncreaseApplication;
+}
+
+export interface PaymentCost {
+  /** `EX_GAUGE`は`amount`によらず全量を消費する（R-ACT-03）。 */
+  readonly resource: "AP" | "PP" | "EX_GAUGE";
+  readonly amount: number;
+}
+
+/**
+ * R-ACT-03 / R-ACT-04: 消費とEXゲージ獲得を一組で確定する。記録と連鎖はこの後に行うため、
+ * 行動開始・PS発動への反応は必ず両方を反映した状態を観測する。
+ */
+export function payResources(
+  units: readonly BattleUnit[],
+  actorUnitId: BattleUnitId,
+  cost: PaymentCost,
+  /** EXゲージの獲得経路。獲得の無い消費（EX・無消費の待機）では渡さない。 */
+  gainSource: ResourceGainSource | undefined,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+): ResourcePayment {
+  const { resource, amount } = cost;
+  const paid =
+    resource === "EX_GAUGE"
+      ? consumeExGaugeFully(units, actorUnitId)
+      : resource === "PP"
+        ? consumePp(units, actorUnitId, amount)
+        : consumeAp(units, actorUnitId, amount);
+  const before = requireUnit(units, actorUnitId);
+  const afterCost = requireUnit(paid, actorUnitId);
+  if (gainSource === undefined) {
+    return { units: paid, before, afterCost, after: afterCost, resource };
+  }
+  const exGain = increaseExGauge(
+    paid,
+    actorUnitId,
+    amount,
+    composeResourceGainRate(afterCost, "EX_GAUGE", gainSource, effectActions),
+  );
+  return {
+    units: exGain.units,
+    before,
+    afterCost,
+    after: requireUnit(exGain.units, actorUnitId),
+    resource,
+    exGain,
+  };
+}
+
+export interface RecordedPayment {
+  /** 発行した`ResourceChanged`（消費 → 獲得）。変化量0のものは含まない。 */
+  readonly events: readonly BattleDomainEvent[];
+  readonly lastEventId: DomainEventId;
+}
+
+/**
+ * R-ACT-04: 確定済みの消費 → EXゲージ獲得 → 超過破棄を記録する。消費は`causeEventId`
+ * （行動開始、またはPSの契機）の子、獲得と超過破棄は消費の子になる。獲得が全量破棄されて
+ * `ResourceChanged`が出なくても、超過破棄の親は消費のままである。
+ */
+export function recordPayment(
+  context: ResourceChangeRecordContext,
+  payment: ResourcePayment,
+  reason: "SKILL_COST" | "WAIT_COST",
+  causeEventId: DomainEventId,
+): RecordedPayment {
+  const { before, afterCost, resource, exGain } = payment;
+  const actorUnitId = before.battleUnitId;
+  const levelOf = (unit: BattleUnit): number =>
+    resource === "AP"
+      ? unit.currentAp
+      : resource === "PP"
+        ? unit.currentPp
+        : unit.currentExtraGauge;
+  const consumed = recordResourceChange(
+    context,
+    actorUnitId,
+    resource,
+    levelOf(before),
+    levelOf(afterCost),
+    levelOf(afterCost) - levelOf(before),
+    reason,
+    causeEventId,
+    causeEventId,
+  );
+  if (exGain === undefined) {
+    return { events: eventsOf(consumed), lastEventId: consumed.lastEventId };
+  }
+  const gained = recordResourceChange(
+    context,
+    actorUnitId,
+    "EX_GAUGE",
+    exGain.before,
+    exGain.after,
+    exGain.baseDelta,
+    "EX_GAIN",
+    consumed.lastEventId,
+    causeEventId,
+  );
+  const overflowEventId = recordExtraGaugeOverflowDiscardedIfAny(
+    context,
+    actorUnitId,
+    exGain.baseDelta,
+    exGain.requestedAmount,
+    exGain.after - exGain.before,
+    exGain.discardedAmount,
+    consumed.lastEventId,
+  );
+  return {
+    events: [...eventsOf(consumed), ...eventsOf(gained)],
+    lastEventId: exGain.discardedAmount > 0 ? overflowEventId : gained.lastEventId,
+  };
+}
+
+function eventsOf(change: RecordedChange<"ResourceChanged">): readonly BattleDomainEvent[] {
+  return change.event === undefined ? [] : [change.event];
+}

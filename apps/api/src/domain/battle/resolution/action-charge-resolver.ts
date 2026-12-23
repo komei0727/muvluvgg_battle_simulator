@@ -3,20 +3,20 @@ import { isActivationConditionMet } from "../action/action-selection-policy.js";
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
 import type { StateDelta } from "../events/state-delta.js";
 import {
-  consumeAp,
-  consumeExGaugeFully,
-  finalizeAction,
+  payResources,
   requireUnit,
   type ActionResolutionResult,
 } from "./action-resolution-shared.js";
-import { recordActionCompletion, recordCooldownStart } from "./action-completion.js";
+import { recordCooldownStart } from "./action-completion.js";
 import {
-  completeActionIfActorDefeatedAtStart,
-  fireContinuousHealsOnActionStart,
-} from "./continuous-heal-service.js";
+  completeAction,
+  holdChargeWhileFrozen,
+  interruptBeforeBody,
+  startAction,
+  statusBlockingBody,
+} from "./action-start-resolver.js";
 import { bindingSelectionsOf } from "./action-skill-use-resolver.js";
 import { applyEffectActionGroups } from "./effect-action-group-resolver.js";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { ReservedActionKind } from "../action/action-queue.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
@@ -25,35 +25,20 @@ import {
   resolveChargeReleaseOrder,
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
-import {
-  endGrantingSkillUseDurations,
-  expireEffectsSteps,
-} from "../effects/duration-expiry-service.js";
-import type {
-  ActionId,
-  DomainEventId,
-  EffectInstanceId,
-  ResolutionScopeId,
-} from "../../shared/event-ids.js";
-import type { BattleUnitId } from "../../shared/ids.js";
+import { endGrantingSkillUseDurations } from "../effects/duration-expiry-service.js";
+import type { ActionId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnit } from "../model/battle-unit.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
-import {
-  emptyFollowUpAttackCapture,
-  type DepletedAbsorberReason,
-} from "../combat/damage-application-service.js";
+import { emptyFollowUpAttackCapture } from "../combat/damage-application-service.js";
 
 /**
  * `06_戦闘状態遷移.md`「チャージ開始」: 元スキルのコストはRESOURCE_CONSUMINGで
- * 既に消費済みとして扱い、`ActionStarted`直後にクールタイムを設定し、ユニットを
- * チャージ中にする。気絶・凍結によるキャンセル/保持はStunned/Frozenが未実装
- * （M7）のため対象外。チャージ開始自体は予約種別(AS/EX)と同じeffectiveActionType
- * として完了する（R-ACT-03「チャージ開始時に元スキルのコストを消費済み」）。
+ * 消費し、行動開始時の処理を終えてからクールタイムを設定してユニットをチャージ中にする。
+ * チャージ開始自体は予約種別(AS/EX)と同じeffectiveActionTypeとして完了する（R-ACT-03）。
  */
 export function resolveChargeStart(
   actor: BattleUnit,
@@ -71,203 +56,66 @@ export function resolveChargeStart(
   exercise?: ExerciseRuntime,
 ): ActionResolutionResult {
   const actorUnitId = actor.battleUnitId;
-  let working =
-    effectiveActionType === "EX"
-      ? consumeExGaugeFully(units, actorUnitId)
-      : consumeAp(units, actorUnitId, skill.cost.amount);
-  const actorAfterCost = requireUnit(working, actorUnitId);
-  const stateDeltaEntry =
-    effectiveActionType === "EX"
-      ? { extraGauge: { before: actor.currentExtraGauge, after: actorAfterCost.currentExtraGauge } }
-      : { ap: { before: actor.currentAp, after: actorAfterCost.currentAp } };
-
-  const actionStarted = recorder.record({
-    eventType: "ActionStarted",
-    category: "FACT",
-    turnNumber,
-    cycleNumber,
-    actionId,
-    resolutionScopeId: actionScope,
-    sourceUnitId: actorUnitId,
-    payload: {
-      actorUnitId,
-      reservedActionType,
-      effectiveActionType,
-      apBefore: actor.currentAp,
-      apAfter: actorAfterCost.currentAp,
-      exBefore: actor.currentExtraGauge,
-      exAfter: actorAfterCost.currentExtraGauge,
-    },
-    stateDelta: { units: { [actorUnitId]: stateDeltaEntry } },
-  });
-
-  // Issue #184: `PassiveActivationRuntime`の生成を
-  // R-HEAL-03の継続回復発火より前へ移し、`HealApplied`もAS/EX経路と同じFACT
-  // イベント連鎖へ流す。この時点の`working`はコスト消費を適用済みで、
-  // `ChargeStarted`より前に状態を変えるのは継続回復とクールタイム設定だけの
-  // ため、生成位置を早めても観測できる差はない。
-  const passiveRuntime = new PassiveActivationRuntime(
+  const { started, completed } = startAction(
     {
+      actorUnitId,
+      effectiveActionType,
       definitions,
       random,
       recorder,
       turnNumber,
       cycleNumber,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
       actionId,
-      ...(exercise !== undefined ? { exercise } : {}),
-    },
-    working,
-  );
-
-  // R-HEAL-03（M7-005、Issue #184）: チャージ開始も1つの行動であるため、保持者
-  // 自身の`ActionStarted`を契機とする継続回復を行動本体より前に発火させる。
-  const continuousHeal = fireContinuousHealsOnActionStart(
-    working,
-    actorUnitId,
-    {
-      recorder,
-      turnNumber,
-      cycleNumber,
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      effectActions: definitions.effectActions,
-      // R-TEX-02 #5: 継続回復が敵HPを戻した分をスコアから減算する。
-      ...(exercise !== undefined ? { exercise } : {}),
-      // R-DOT-01（DMG-008、Issue #189）: 同じ走査で解決する継続ダメージ。
-      continuousDamage: {
-        effectActions: definitions.effectActions,
-        // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
-        ...(exercise !== undefined
-          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
-          : {}),
-        expireDepletedAbsorbers: (
-          targetUnitId: BattleUnitId,
-          depletedEffectInstanceIds: readonly EffectInstanceId[],
-          expiryReason: DepletedAbsorberReason,
-          unitsForExpiry: readonly BattleUnit[],
-          expiryParentEventId: DomainEventId,
-        ) =>
-          expireEffectsSteps(
-            withExerciseResolution(
-              {
-                recorder,
-                turnNumber,
-                cycleNumber,
-                actionId,
-                resolutionScopeId: actionScope,
-                rootEventId: actionStarted.eventId,
-              },
-              exercise,
-              definitions.effectActions,
-            ),
-            unitsForExpiry,
-            depletedEffectInstanceIds.map((effectInstanceId) => ({
-              battleUnitId: targetUnitId,
-              effectInstanceId,
-              reason: expiryReason,
-            })),
-            definitions.effectActions,
-            expiryParentEventId,
-          ),
-      },
-    },
-    actionStarted.eventId,
-    (event, unitsForChain) => passiveRuntime.onFactEvent(event, unitsForChain).units,
-  );
-  working = continuousHeal.units;
-
-  // START_EVENT #4（`06_戦闘状態遷移.md`）: 継続回復と
-  // その`HealApplied`起点のPS連鎖で行動者が戦闘不能になった場合、本体を実行せず
-  // `COMPLETING`へ進む。
-  const interrupted = completeActionIfActorDefeatedAtStart(
-    working,
-    actorUnitId,
-    recorder,
-    {
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      turnNumber,
-      cycleNumber,
-      actorUnitId,
-      effectActions: definitions.effectActions,
+      actionScope,
       exercise,
-      onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
-        unitsForChain: readonly BattleUnit[],
-      ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
-    effectiveActionType,
-    continuousHeal.lastEventId,
-    actionScope,
-    actionStarted.eventId,
-    (completedEventId) => passiveRuntime.finalizeResolutionScope(completedEventId).units,
+    units,
+    {
+      reservedActionType,
+      // R-ACT-03: チャージ開始も通常のAS・EXと同じ規則で消費し、ASならEXゲージを得る。
+      payment: payResources(
+        units,
+        actorUnitId,
+        {
+          resource: effectiveActionType === "EX" ? "EX_GAUGE" : "AP",
+          amount: skill.cost.amount,
+        },
+        effectiveActionType === "AS" ? "AS" : undefined,
+        definitions.effectActions,
+      ),
+    },
   );
-  if (interrupted !== undefined) {
-    return interrupted;
+  if (completed !== undefined) {
+    return completed;
   }
+  const { rootEventId, passiveRuntime } = started;
+  let working = started.units;
 
-  // R-ACT-02（選択後の再確認）: チャージ開始は`SkillUseStarting`を発行しないため、行動開始時処理
-  // （継続ダメージ・ブレイク復活を含む）を経た直後に発動条件を確認し直す。崩れていれば
-  // クールタイム設定とチャージ開始の前に`SkillUseInterrupted`で中断する。チャージ開始は
-  // `SkillUseId`を持たないため、中断イベントのためだけに採番する。
-  if (
-    !isActivationConditionMet(
+  // R-ACT-02（選択後の再確認）: チャージ開始は`SkillUseStarting`を発行しないため、行動開始時の
+  // 処理を終えた直後に状態異常と発動条件を確認し直す。
+  const reason =
+    statusBlockingBody(started) ??
+    (isActivationConditionMet(
       skill,
       requireUnit(working, actorUnitId),
       working,
       definitions.unitDefinitions,
       evaluateActivationCondition,
     )
-  ) {
-    const skillUseInterrupted = recorder.record({
-      eventType: "SkillUseInterrupted",
-      category: "FACT",
-      turnNumber,
-      cycleNumber,
-      actionId,
-      skillUseId: recorder.nextSkillUseId(),
-      resolutionScopeId: actionScope,
-      parentEventId: continuousHeal.lastEventId,
-      rootEventId: actionStarted.eventId,
-      sourceUnitId: actorUnitId,
-      targetUnitIds: [],
-      payload: {
-        actorUnitId,
-        skillDefinitionId: skill.skillDefinitionId,
-        reason: "ACTIVATION_CONDITION_UNMET",
-        resolvedEffectCount: 0,
-        unresolvedEffectCount: 0,
-      },
-    });
-    working = passiveRuntime.onFactEvent(skillUseInterrupted, working).units;
-    const interruptedCompletion = recordActionCompletion(
-      recorder,
+      ? undefined
+      : "ACTIVATION_CONDITION_UNMET");
+  if (reason !== undefined) {
+    // チャージ開始は`SkillUseId`を持たないため、中断イベントのためだけに採番する。
+    return interruptBeforeBody(
+      started,
       {
-        actionId,
-        resolutionScopeId: actionScope,
-        rootEventId: actionStarted.eventId,
-        turnNumber,
-        cycleNumber,
-        actorUnitId,
-        effectActions: definitions.effectActions,
-        exercise,
-        onFactEventForPassiveChain: (event, unitsForChain) =>
-          passiveRuntime.onFactEvent(event, unitsForChain).units,
+        skill,
+        reason,
+        skillUseId: recorder.nextSkillUseId(),
+        targetUnitIds: [],
+        parentEventId: started.lastEventId,
       },
-      effectiveActionType,
-      skillUseInterrupted.eventId,
       working,
-    );
-    return finalizeAction(
-      passiveRuntime,
-      interruptedCompletion,
-      actionScope,
-      actionStarted.eventId,
     );
   }
 
@@ -277,8 +125,8 @@ export function resolveChargeStart(
     { actionId, turnNumber, cycleNumber, resolutionScopeId: actionScope, actorUnitId },
     requireUnit(working, actorUnitId).cooldowns,
     skill,
-    continuousHeal.lastEventId,
-    actionStarted.eventId,
+    started.lastEventId,
+    rootEventId,
   );
 
   const chargingUnit: BattleUnit = {
@@ -296,7 +144,7 @@ export function resolveChargeStart(
     actionId,
     resolutionScopeId: actionScope,
     parentEventId: cooldownResult.lastEventId,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     // このイベントには外部の対象がなく、チャージを
     // 開始した本人自身が観測対象であるため、`targetUnitIds`へ自分自身を含める
@@ -320,32 +168,8 @@ export function resolveChargeStart(
     },
   });
 
-  // チャージ開始も`ChargeStarted`（例: Harriet PS2
-  // 「ALLYがチャージ開始した時」）と`ActionCompleting`/Cooldown更新/
-  // `ActionCompleted`を発動タイミングとするPS/counter更新を持ちうるため、上で
-  // 生成した`passiveRuntime`へ接続する。
   working = passiveRuntime.onFactEvent(chargeStarted, working).units;
-
-  const completion = recordActionCompletion(
-    recorder,
-    {
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      turnNumber,
-      cycleNumber,
-      actorUnitId,
-      effectActions: definitions.effectActions,
-      exercise,
-      onFactEventForPassiveChain: (event, unitsForChain) =>
-        passiveRuntime.onFactEvent(event, unitsForChain).units,
-    },
-    effectiveActionType,
-    chargeStarted.eventId,
-    working,
-  );
-
-  return finalizeAction(passiveRuntime, completion, actionScope, actionStarted.eventId);
+  return completeAction(started, chargeStarted.eventId, working);
 }
 
 /**
@@ -377,135 +201,37 @@ export function resolveChargeRelease(
   }
   const skill = charge.skill;
 
-  const actionStarted = recorder.record({
-    eventType: "ActionStarted",
-    category: "FACT",
-    turnNumber,
-    cycleNumber,
-    actionId,
-    resolutionScopeId: actionScope,
-    sourceUnitId: actorUnitId,
-    payload: {
-      actorUnitId,
-      reservedActionType,
-      effectiveActionType: "CHARGE_RELEASE",
-      apBefore: actor.currentAp,
-      apAfter: actor.currentAp,
-      exBefore: actor.currentExtraGauge,
-      exAfter: actor.currentExtraGauge,
-    },
-  });
-
-  // AS/EX（`resolveSkillUse`）と同様、この行動専用の
-  // `PassiveActivationRuntime`を生成し、チャージ解放の効果解決から発行される
-  // イベントからもPS即時連鎖を解決できるようにする（従来欠落していた）。
-  // Issue #184: 生成をR-HEAL-03の継続回復発火より
-  // 前へ移し、`HealApplied`もAS/EX経路と同じFACTイベント連鎖へ流す。チャージ
-  // 発動はコストを消費しないため、この時点の`units`は呼び出し時点のままである。
-  const passiveRuntime = new PassiveActivationRuntime(
+  const { started, completed } = startAction(
     {
+      actorUnitId,
+      effectiveActionType: "CHARGE_RELEASE",
       definitions,
       random,
       recorder,
       turnNumber,
       cycleNumber,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
       actionId,
-      ...(exercise !== undefined ? { exercise } : {}),
-    },
-    units,
-  );
-
-  // R-HEAL-03（M7-005、Issue #184）: チャージ発動も1つの行動であるため、保持者
-  // 自身の`ActionStarted`を契機とする継続回復を、対象選択・効果解決より前に
-  // 発火させる。
-  const continuousHeal = fireContinuousHealsOnActionStart(
-    units,
-    actorUnitId,
-    {
-      recorder,
-      turnNumber,
-      cycleNumber,
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      effectActions: definitions.effectActions,
-      // R-TEX-02 #5: 継続回復が敵HPを戻した分をスコアから減算する。
-      ...(exercise !== undefined ? { exercise } : {}),
-      // R-DOT-01（DMG-008、Issue #189）: 同じ走査で解決する継続ダメージ。
-      continuousDamage: {
-        effectActions: definitions.effectActions,
-        // R-TEX-02 #3: 継続ダメージも敵HPへ向かう分をスコアへ計上する。
-        // R-TEX-03 #5: 継続ダメージで到達したブレイクの候補は復活の後に発動させる。
-        ...(exercise !== undefined
-          ? { exercise, passiveActivationDeferral: passiveRuntime.activationDeferralForBreak() }
-          : {}),
-        expireDepletedAbsorbers: (
-          targetUnitId: BattleUnitId,
-          depletedEffectInstanceIds: readonly EffectInstanceId[],
-          expiryReason: DepletedAbsorberReason,
-          unitsForExpiry: readonly BattleUnit[],
-          expiryParentEventId: DomainEventId,
-        ) =>
-          expireEffectsSteps(
-            withExerciseResolution(
-              {
-                recorder,
-                turnNumber,
-                cycleNumber,
-                actionId,
-                resolutionScopeId: actionScope,
-                rootEventId: actionStarted.eventId,
-              },
-              exercise,
-              definitions.effectActions,
-            ),
-            unitsForExpiry,
-            depletedEffectInstanceIds.map((effectInstanceId) => ({
-              battleUnitId: targetUnitId,
-              effectInstanceId,
-              reason: expiryReason,
-            })),
-            definitions.effectActions,
-            expiryParentEventId,
-          ),
-      },
-    },
-    actionStarted.eventId,
-    (event, unitsForChain) => passiveRuntime.onFactEvent(event, unitsForChain).units,
-  );
-  let working = continuousHeal.units;
-
-  // START_EVENT #4（`06_戦闘状態遷移.md`）: 継続回復と
-  // その`HealApplied`起点のPS連鎖で行動者が戦闘不能になった場合、本体を実行せず
-  // `COMPLETING`へ進む。
-  const interrupted = completeActionIfActorDefeatedAtStart(
-    working,
-    actorUnitId,
-    recorder,
-    {
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      turnNumber,
-      cycleNumber,
-      actorUnitId,
-      effectActions: definitions.effectActions,
+      actionScope,
       exercise,
-      onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
-        unitsForChain: readonly BattleUnit[],
-      ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
-    "CHARGE_RELEASE",
-    continuousHeal.lastEventId,
-    actionScope,
-    actionStarted.eventId,
-    (completedEventId) => passiveRuntime.finalizeResolutionScope(completedEventId).units,
+    units,
+    { reservedActionType },
   );
-  if (interrupted !== undefined) {
-    return interrupted;
+  if (completed !== undefined) {
+    return completed;
+  }
+  const { rootEventId, passiveRuntime } = started;
+  let working = started.units;
+
+  // R-SKL-05: 行動開始時の処理で気絶しチャージを失っていれば、気絶がその後に解除されていても
+  // 解放しない。凍結してチャージが残っていれば次の行動機会へ延期し、延期を記録した後の連鎖で
+  // 凍結が解けても同じ行動の中では解放しない。
+  if (requireUnit(working, actorUnitId).charge === undefined) {
+    return completeAction(started, started.lastEventId, working);
+  }
+  const held = holdChargeWhileFrozen(started, working, started.lastEventId);
+  if (held !== undefined) {
+    return completeAction(started, held.event.eventId, held.units);
   }
 
   const plan = resolveChargeReleaseOrder(
@@ -539,8 +265,8 @@ export function resolveChargeRelease(
     actionId,
     skillUseId,
     resolutionScopeId: actionScope,
-    parentEventId: continuousHeal.lastEventId,
-    rootEventId: actionStarted.eventId,
+    parentEventId: started.lastEventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     targetUnitIds,
     payload: {
@@ -572,7 +298,7 @@ export function resolveChargeRelease(
     skillUseId,
     resolutionScopeId: actionScope,
     parentEventId: targetsSelected.eventId,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     targetUnitIds,
     payload: {
@@ -596,7 +322,7 @@ export function resolveChargeRelease(
     skillUseId,
     resolutionScopeId: actionScope,
     parentEventId: skillUseStarting.eventId,
-    rootEventId: actionStarted.eventId,
+    rootEventId,
     sourceUnitId: actorUnitId,
     targetUnitIds,
     payload: {
@@ -627,7 +353,7 @@ export function resolveChargeRelease(
       actionId,
       skillUseId,
       resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
+      rootEventId,
       skillDefinitionId: skill.skillDefinitionId,
       skillType: skill.skillType,
       attackerUnitId: actorUnitId,
@@ -673,7 +399,7 @@ export function resolveChargeRelease(
         actionId,
         skillUseId,
         actionScope,
-        rootEventId: actionStarted.eventId,
+        rootEventId,
         parentEventId: observation.lastEventId,
         skillDefinitionId: skill.skillDefinitionId,
         onFactEventForPassiveChain: (event, unitsForChain) =>
@@ -718,7 +444,7 @@ export function resolveChargeRelease(
         actionId,
         skillUseId,
         resolutionScopeId: actionScope,
-        rootEventId: actionStarted.eventId,
+        rootEventId,
         onFactEventForPassiveChain: (event, unitsForChain) =>
           passiveRuntime.onFactEvent(event, unitsForChain).units,
       },
@@ -800,7 +526,7 @@ export function resolveChargeRelease(
           skillUseId,
           resolutionScopeId: actionScope,
           parentEventId: chargeReleased.eventId,
-          rootEventId: actionStarted.eventId,
+          rootEventId,
           sourceUnitId: actorUnitId,
           targetUnitIds,
           ...(chargeClosingStateDelta === undefined ? {} : { stateDelta: chargeClosingStateDelta }),
@@ -823,7 +549,7 @@ export function resolveChargeRelease(
           skillUseId,
           resolutionScopeId: actionScope,
           parentEventId: chargeReleased.eventId,
-          rootEventId: actionStarted.eventId,
+          rootEventId,
           sourceUnitId: actorUnitId,
           targetUnitIds,
           ...(chargeClosingStateDelta === undefined ? {} : { stateDelta: chargeClosingStateDelta }),
@@ -843,30 +569,6 @@ export function resolveChargeRelease(
   working = passiveRuntime.onFactEvent(chargeReleaseFinished, working).units;
   working = passiveRuntime.drainEffectProcessingPhase(chargeReleaseFinished.eventId, working).units;
 
-  const completion = recordActionCompletion(
-    recorder,
-    {
-      actionId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      turnNumber,
-      cycleNumber,
-      actorUnitId,
-      effectActions: definitions.effectActions,
-      exercise,
-      // `ActionCompleting`/Cooldown更新/`ActionCompleted`
-      // 自身もこの行動専用の`passiveRuntime`へ接続し、それらを契機とする
-      // counter更新・PS候補も（あれば）`finalizeResolutionScope`より前に
-      // 解決されるようにする。
-      onFactEventForPassiveChain: (event, unitsForChain) =>
-        passiveRuntime.onFactEvent(event, unitsForChain).units,
-    },
-    "CHARGE_RELEASE",
-    chargeReleaseFinished.eventId,
-    working,
-    // チャージ終了の状態差分は `ChargeReleaseCompleted`/`ChargeReleaseInterrupted`
-    // が既に所有している。ここで再度渡すと独立Reducerが同じ差分を二重適用する。
-  );
-
-  return finalizeAction(passiveRuntime, completion, actionScope, actionStarted.eventId);
+  // チャージ終了の状態差分は完了イベントが所有済みのため、行動完了側へは渡さない。
+  return completeAction(started, chargeReleaseFinished.eventId, working);
 }

@@ -12,13 +12,7 @@ import { isExUsable, selectAsCandidate } from "../action/action-selection-policy
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
-import {
-  activeStatusEffect,
-  isDefeated,
-  isFrozen,
-  isStunned,
-  type BattleUnit,
-} from "../model/battle-unit.js";
+import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { CompletionCheckResult } from "../outcome/completion-checkpoint.js";
@@ -119,12 +113,8 @@ function resolveOneAction(
     );
   }
 
-  // R-ACT-01 #2/R-SKL-05: 凍結中は待機し、発動待ちのチャージがあれば維持
-  // する（キャンセルしない、解除後の次の行動機会に発動）。`ChargeHeldByFreeze`は
-  // `ActionWaited`自身のPS/Memory連鎖が解決した後・`ActionCompleting`より前の
-  // 時点（`onWaitEstablished`フック）で、その時点の最新`units`から判定して
-  // 記録する——呼び出し前の`actor`スナップショット
-  // を参照すると、連鎖中にチャージが変化した場合を見逃す。
+  // R-ACT-01 #2/R-SKL-05: 凍結中は待機し、発動待ちのチャージがあれば維持する（キャンセルせず、
+  // 解除後の次の行動機会に発動する）。維持の記録は待機側が確定時の状態から行う。
   if (isFrozen(actor)) {
     return resolveWait(
       actor,
@@ -140,31 +130,6 @@ function resolveOneAction(
       actionId,
       actionScope,
       exercise,
-      (context) => {
-        const currentActor = requireUnit(context.units, context.actorUnitId);
-        const freezeEffect = activeStatusEffect(currentActor, "FREEZE");
-        if (currentActor.charge === undefined || freezeEffect === undefined) {
-          return undefined;
-        }
-        return context.recorder.record({
-          eventType: "ChargeHeldByFreeze",
-          category: "FACT",
-          turnNumber: context.turnNumber,
-          cycleNumber: context.cycleNumber,
-          actionId: context.actionId,
-          resolutionScopeId: context.resolutionScopeId,
-          parentEventId: context.parentEventId,
-          rootEventId: context.rootEventId,
-          sourceUnitId: context.actorUnitId,
-          targetUnitIds: [context.actorUnitId],
-          payload: {
-            actorUnitId: context.actorUnitId,
-            skillDefinitionId: currentActor.charge.skill.skillDefinitionId,
-            startedActionId: currentActor.charge.startedActionId,
-            freezeEffectInstanceId: freezeEffect.effectInstanceId,
-          },
-        });
-      },
     );
   }
 

@@ -377,7 +377,7 @@ export const EVENT_DEFINITIONS = {
     payload: {
       actorUnitId: RUNTIME_ID,
       skillDefinitionId: SKILL_ID,
-      reason: enumOf(["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]),
+      reason: enumOf(["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET", "STUNNED", "FROZEN"]),
       resolvedEffectCount: NUMBER,
       unresolvedEffectCount: NUMBER,
     },
@@ -1104,20 +1104,6 @@ export const EVENT_DEFINITIONS = {
       after: NUMBER,
       reason: enumOf(STAT_CHANGE_REASON_VALUES),
     },
-  },
-  PassivePointConsumed: {
-    category: "FACT",
-    trigger: RETIRING,
-    ...FROM_UNIT,
-    ...NO_TARGET,
-    skillUse: "UNSETTLED",
-  },
-  ExtraGaugeIncreased: {
-    category: "FACT",
-    trigger: RETIRING,
-    ...FROM_UNIT,
-    ...NO_TARGET,
-    skillUse: "UNSETTLED",
   },
   ExtraGaugeOverflowDiscarded: {
     category: "DIAGNOSTIC",
