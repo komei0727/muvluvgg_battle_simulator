@@ -2200,7 +2200,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     expect(lastEventId).toBe(turnStarted.eventId);
   });
 
-  it("UT-R-EFF-11-003 (review re-fix): a resetScope counter whose own counterUpdates re-triggers on the RuntimeCounterReset it causes makes finalizeResolutionScope throw a deterministic error instead of looping forever", () => {
+  it("UT-R-EFF-11-003 [R-EFF-11]: RuntimeCounterResetは観測専用のため、それを契機に書いたPS・カウンター更新があっても、スコープ終了の破棄は1回で終わる", () => {
     const unitDefinitionId = createUnitDefinitionId("UNIT_PS_RESET_LOOP_OWNER");
     const counterId = createRuntimeCounterId("RUNTIME_COUNTER_SELF_REGEN");
     const skill: SkillDefinition = {
@@ -2210,7 +2210,14 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       activationCondition: { kind: "TRUE" },
       triggers: [
         {
-          eventType: "TurnStarted",
+          eventType: "BattleStarted",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "ANY",
+          condition: { kind: "TRUE" },
+        },
+        {
+          eventType: "RuntimeCounterReset",
           category: "FACT",
           sourceSelector: "ANY",
           targetSelector: "ANY",
@@ -2233,8 +2240,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
           resetScope: "RESOLUTION_SCOPE",
         },
         {
-          // このcounterの再生成契機が、自身がRESOLUTION_SCOPE終了時に発行する
-          // `RuntimeCounterReset`自身になっている（悪意/誤りのあるCatalog定義）。
+          // Catalogの読込では拒否される契機。破棄の記録が照合に回らないことを確かめる。
           kind: "INCREMENT",
           counter: counterId,
           scope: "SKILL_RUNTIME",
@@ -2273,9 +2279,16 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     );
     runtime.onFactEvent(turnStarted, [owner]);
 
-    expect(() => runtime.finalizeResolutionScope(turnStarted.eventId)).toThrow(
-      /exceeded .* discard\/emit\/resolve rounds/,
-    );
+    const { units, lastEventId } = runtime.finalizeResolutionScope(turnStarted.eventId);
+
+    const events = recorder.getEvents();
+    expect(events.map((event) => event.eventType)).toEqual([
+      "TurnStarted",
+      "RuntimeCounterChanged",
+      "RuntimeCounterReset",
+    ]);
+    expect(lastEventId).toBe(events.at(-1)!.eventId);
+    expect(units[0]!.skillCounters?.[skill.skillDefinitionId]).toEqual({});
   });
 
   it("UT-R-EFF-11-030 [R-EFF-11]: a counter whose damage stays below the threshold (carry-only updates) still reconstructs to the real state — the first update materializes the counter at 0, so its StateDelta carries that 0 alongside the carry", () => {
@@ -2991,7 +3004,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     ]);
   });
 
-  it("review fix: multiple RuntimeCounter updates caused by the same event are applied one at a time — a PS reacting to the first RuntimeCounterChanged cannot observe a second counter's not-yet-emitted value", () => {
+  it("multiple RuntimeCounter updates caused by the same event all finish before any PS activates — a PS detected on the first change is reconfirmed against the second counter's final value", () => {
     const unitDefinitionId = createUnitDefinitionId("UNIT_PS_SEQUENTIAL_COUNTERS_OWNER");
     const counterA = createRuntimeCounterId("RUNTIME_COUNTER_SEQ_A");
     const counterB = createRuntimeCounterId("RUNTIME_COUNTER_SEQ_B");
@@ -2999,9 +3012,8 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       skillDefinitionId: createSkillDefinitionId("SKL_PS_SEQUENTIAL_COUNTERS"),
       skillType: "PS",
       cost: { resource: "PP", amount: 1 },
-      // 修正前は`counterA`の変化に反応する候補解決の
-      // 時点で`counterB`（後続counter）が既に更新済みだったため、この
-      // RUNTIME_COUNTER条件（`counterB == 0`）が偽になり発動しなかった。
+      // `counterA`の更新直後の検出では真だが、発動前の再確認では`counterB`も
+      // 更新済みのため偽になる。
       activationCondition: { kind: "RUNTIME_COUNTER", counter: counterB, op: "EQ", value: 0 },
       triggers: [
         {
@@ -3070,11 +3082,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       .filter((e) => e.eventType === "RuntimeCounterChanged");
     expect(counterChangedEvents.map((e) => e.payload.counter)).toEqual([counterA, counterB]);
 
-    // The PS reacting to counterA's change activated, proving its RUNTIME_COUNTER
-    // condition observed counterB still at 0 (not yet emitted) at that moment.
-    const activatedEvents = recorder.getEvents().filter((e) => e.eventType === "PassiveActivated");
-    expect(activatedEvents).toHaveLength(1);
-    expect(activatedEvents[0]?.payload.skillDefinitionId).toBe(skill.skillDefinitionId);
+    expect(recorder.getEvents().some((e) => e.eventType === "PassiveActivated")).toBe(false);
 
     const finalOwner = updatedUnits.find((u) => u.battleUnitId === owner.battleUnitId)!;
     expect(finalOwner.skillCounters?.[skill.skillDefinitionId]).toEqual({
@@ -3169,17 +3177,13 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     expect((caught as Error).message).toMatch(/self-triggering recursion exceeded/);
   });
 
-  it("review re-fix: a PS chain reacting to the first RuntimeCounterChanged that mutates the still-pending second counter is not clobbered by a stale pre-computed value", () => {
+  it("a PS chain reacting to the first RuntimeCounterChanged runs after the second counter is updated, and its own update builds on that value", () => {
     const unitDefinitionId = createUnitDefinitionId("UNIT_PS_COUNTER_RACE_OWNER");
     const counterA = createRuntimeCounterId("RUNTIME_COUNTER_RACE_A");
     const counterB = createRuntimeCounterId("RUNTIME_COUNTER_RACE_B");
     const mutatorSkillId = createSkillDefinitionId("SKL_PS_COUNTER_RACE_MUTATOR");
-    // counterAとcounterBは同じ原因イベント
-    // (TurnStarted)で一括検出される対象だが、counterAのRuntimeCounterChanged
-    // に反応するPS連鎖(mutatorSkill)が、まだ処理されていないcounterBを
-    // "先に"別経路(自身のPassiveActivatedをtriggerとするcounterUpdates)で
-    // 変化させる。修正前は、TurnStarted起点で事前計算したcounterBの
-    // change.after(=1)で、mutatorが書き込んだ値(10)を上書きしてしまっていた。
+    // counterAとcounterBは同じ原因イベント(TurnStarted)で更新される。counterAの変化に
+    // 反応するmutatorSkillは、自身のPassiveActivatedを契機にcounterBも更新する。
     const originalSkill: SkillDefinition = {
       skillDefinitionId: createSkillDefinitionId("SKL_PS_COUNTER_RACE_ORIGINAL"),
       skillType: "PS",
@@ -3214,9 +3218,7 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
           amount: 1,
         },
         {
-          // mutatorSkillの発動(counterAの変化に反応)で、counterBを"横から"
-          // 大きく書き換える。このcounterUpdates自体はTurnStartedにはマッチ
-          // しないため、最初の一括検出には含まれない。
+          // TurnStartedには一致しないため、最初の列挙には含まれない。
           kind: "INCREMENT",
           counter: counterB,
           scope: "SKILL_RUNTIME",
@@ -3300,14 +3302,9 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
     const counterBChanges = recorder
       .getEvents()
       .filter((e) => e.eventType === "RuntimeCounterChanged" && e.payload.counter === counterB);
-    // First: mutatorSkill's PassiveActivated-triggered write (0 -> 10).
-    // Second: originalSkill's TurnStarted-triggered entry, applied against
-    // the now-current state (10 -> 11) at the point the outer generator
-    // reaches it, not the stale pre-computed (0 -> 1) snapshot taken before
-    // the mutator ran.
     expect(counterBChanges.map((e) => e.payload)).toMatchObject([
-      { before: 0, after: 10 },
-      { before: 10, after: 11 },
+      { before: 0, after: 1 },
+      { before: 1, after: 11 },
     ]);
 
     const finalOwner = updatedUnits.find((u) => u.battleUnitId === owner.battleUnitId)!;

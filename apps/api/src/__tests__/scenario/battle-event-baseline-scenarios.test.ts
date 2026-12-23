@@ -25,8 +25,8 @@ import { assertBattleInvariants, runScenario } from "../../testing/scenario/run-
 
 /**
  * 戦闘イベント移行前の通常処理とPS連鎖の差を、合成カタログの最小例で固定する
- * （`docs/戦闘イベント実装計画.md` 第1節）。期待値は移行前の観測であり、各差分を
- * 解消する変更で同じ差分のうちに仕様側の期待値へ置き換える。
+ * （`docs/戦闘イベント実装計画.md` 第1節）。`before the migration`の期待値は移行前の観測であり、
+ * 各差分を解消する変更で同じ差分のうちに仕様側の期待値へ置き換える。
  */
 
 function action(input: EffectActionDefinitionInput): EffectActionDefinition {
@@ -182,7 +182,7 @@ describe("cumulative damage counter: an AS hit and a PS hit of the same amount",
     return { catalog, result };
   }
 
-  it("SCN-BTL-054 [R-EFF-11]: before the migration, only the AS hit records a counter update; the audit reports the PS hit", () => {
+  it("SCN-BTL-054 [R-EFF-11]: the same damage from an AS and from a PS records one counter update each, and the audit finds nothing missing or duplicated", () => {
     const { catalog, result } = run();
     assertBattleInvariants(result);
 
@@ -190,25 +190,16 @@ describe("cumulative damage counter: an AS hit and a PS hit of the same amount",
     expect(
       hits.map((hit) => (detailsOf(hit).hpBefore as number) - (detailsOf(hit).hpAfter as number)),
     ).toEqual([1000, 1000]);
-    const [asHit, psHit] = hits;
     const updatesFor = (hit: BattleLogEvent) =>
       events(result, "RUNTIME_COUNTER_CHANGED").filter(
         (event) => event.parentSequence === hit.sequence && detailsOf(event).counter === COUNTER,
       );
-    expect(updatesFor(asHit!)).toHaveLength(1);
-    expect(updatesFor(psHit!)).toHaveLength(0);
+    expect(hits.map((hit) => updatesFor(hit).length)).toEqual([1, 1]);
 
     const audit = auditCumulativeDamageCounterUpdates(result.events, result.unitRoster, catalog);
     expect(audit.checked).toBe(2);
-    expect(audit.missing).toEqual([
-      {
-        damageSequence: psHit!.sequence,
-        targetUnitId: "enemy:1",
-        counter: COUNTER,
-        skillDefinitionId: "SKL_COUNTER_OWNER",
-        fromPassive: true,
-      },
-    ]);
+    expect(audit.missing).toEqual([]);
+    expect(audit.duplicated).toEqual([]);
   });
 });
 

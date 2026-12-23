@@ -9,10 +9,11 @@ export interface PassiveChainLimits {
   readonly maxPassiveDepth: number;
   readonly maxEffectsPerScope: number;
   /**
-   * `RuntimeCounterChanged`の候補解決へ再帰する深さの上限（R-EFF-11、全スコープ共通）。
+   * カウンター更新が次の更新を起こす因果の深さの上限（R-EFF-11、全スコープ共通）。原因から
+   * 直接の更新を1と数える。
    * `RuntimeCounterChanged`を自身の`counterUpdates.trigger`に持つ誤ったCatalog定義は、
    * 更新→発行→更新を候補の発動なしに繰り返すため、PS深度・効果解決数・総イベント数の
-   * どの上限よりも先に呼び出しスタックを使い尽くし得る。
+   * どの上限にも当たらずに終わらない。
    */
   readonly maxEffectRuntimeCounterDepth: number;
 }

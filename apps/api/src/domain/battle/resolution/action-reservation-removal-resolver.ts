@@ -40,7 +40,7 @@ export interface ReservationRemovalResult extends ResolutionResult {
  * 2. `ActionReservationRemoved`を発行する。
  * 3. そのPS/Memory連鎖を`onFactEvent`で解決する。
  * 4. `finalizeResolutionScope()`で解決スコープを終了する。
- * 5. 終了時イベント（`RuntimeCounterReset`）の連鎖も含む最新状態で、残る
+ * 5. 終了時の失効（付与した解決スコープ限りの効果）の連鎖も含む最新状態で、残る
  *    `remaining`全体を再検証する。
  * 6. 除去対象がなくなるまで、新しい`resolutionScopeId`と独立した
  *    `PassiveActivationRuntime`で1から反復する。
@@ -68,9 +68,9 @@ export interface ReservationRemovalResult extends ResolutionResult {
  * 最新の`working`から1件ずつ再判定し、`remaining`は毎回ちょうど1件ずつ減るため
  * 無限ループにはならない。
  *
- * `finalizeResolutionScope()`自体も`resetScope: RESOLUTION_SCOPE`のcounter
- * 破棄・`RuntimeCounterReset`発行とその候補解決を行うため、残存予約の生死・
- * 適格性を変えうる——次の除去対象の判定は、この連鎖後の最新`working`に対して
+ * `finalizeResolutionScope()`自体も、このスコープ限りの効果を失効させてその候補を
+ * 解決するため、残存予約の生死・適格性を変えうる——次の除去対象の判定は、この連鎖後の
+ * 最新`working`に対して
  * 必ず行う。
  *
  * 因果カーソル（`lastEventId`）は、`onFactEvent`が返す直前の除去の

@@ -233,9 +233,9 @@ describe("enemy memory debuff and Uruu PS3 (決定A7)", () => {
   );
 });
 
-describe("cumulative damage counter in a tactical exercise (before the migration)", () => {
+describe("cumulative damage counter in a tactical exercise", () => {
   it(
-    "IT-AUDIT-EVT-004 [R-EFF-11]: the audit finds PS hits on the exercise enemy without a counter update, while AS hits have one",
+    "IT-AUDIT-EVT-004 [R-EFF-11]: every PS and AS hit on the exercise enemy records exactly one counter update",
     () => {
       const result = completed(
         runBattleEventAuditInput(
@@ -250,12 +250,9 @@ describe("cumulative damage counter in a tactical exercise (before the migration
         ),
       );
       const audit = auditCumulativeDamageCounterUpdates(result.events, result.unitRoster, catalog);
-      expect(audit.missing.length).toBeGreaterThan(0);
-      expect(audit.checked).toBeGreaterThan(audit.missing.length);
-      expect(audit.missing.every((entry) => entry.fromPassive)).toBe(true);
-      expect(new Set(audit.missing.map((entry) => entry.skillDefinitionId))).toEqual(
-        new Set(["SKL_ROSIE_CAMPAIGN_TEX_PS1"]),
-      );
+      expect(audit.checked).toBeGreaterThan(0);
+      expect(audit.missing).toEqual([]);
+      expect(audit.duplicated).toEqual([]);
     },
     PRODUCTION_TIMEOUT_MS,
   );

@@ -62,7 +62,6 @@ import type { ActiveEffectSequenceResolution } from "../triggering/effect-sequen
 import {
   beginEffectSequenceResolution as beginEffectSequenceResolutionService,
   finalizeEffectSequenceResolution as finalizeEffectSequenceResolutionService,
-  finalizeEffectSequenceResolutionSteps as finalizeEffectSequenceResolutionStepsService,
   finalizeResolutionScope as finalizeResolutionScopeService,
   type ResolutionScopeLifecycleContext,
 } from "./resolution-scope-lifecycle-service.js";
@@ -185,7 +184,7 @@ export class PassiveActivationRuntime {
    * と異なる）。呼び出し側（`action-skill-use-resolver.ts`／
    * `action-charge-resolver.ts`／`activatePassiveCandidate`自身）が
    * `beginEffectSequenceResolution`で1回の解決の開始を登録し、
-   * `finalizeEffectSequenceResolution`（またはPS連鎖内部用のgenerator版）で
+   * `finalizeEffectSequenceResolution`で
    * その終了時にこのMapからエントリ自体を削除する。
    */
   private readonly activeEffectSequenceResolutions = new Map<
@@ -219,7 +218,6 @@ export class PassiveActivationRuntime {
    * 開いているフレームへ保留し、TIMINGイベントとフェーズ外のイベントは直ちに解決する。
    */
   private readonly actionRoute: OpportunityRoute = {
-    scope: "ACTION",
     frameFor: (event) =>
       event.category === "TIMING" ? undefined : this.openFrames[this.openFrames.length - 1],
   };
@@ -385,7 +383,7 @@ export class PassiveActivationRuntime {
    * `this.onFactEvent`を再帰させてはならない — トップレベルの経路で処理され、この発動の
    * 保留フレームを通らずに候補が発動してしまう。`EFFECT_RESOLVED`ではなく`DEFERRED_EVENT`を使うのは、ブレイク解決が
    * 効果解決数Guardの数える「実際に解決した効果」ではなく効果処理フェーズ境界の処理で
-   * あり、同じ位置の`EffectSequence`スコープ`RuntimeCounterReset`と同じ扱いになる
+   * あり、同じ位置の「このPS中のみ」の補正の失効と同じ扱いになる
    * ためである。
    */
   private *resolveDeferredBreakSteps(
@@ -539,7 +537,7 @@ export class PassiveActivationRuntime {
   }
 
   /**
-   * `beginEffectSequenceResolution`/`finalizeEffectSequenceResolution(Steps)`/
+   * `beginEffectSequenceResolution`/`finalizeEffectSequenceResolution`/
    * `finalizeResolutionScope`（`./resolution-scope-lifecycle-service.js`、
    * REF-063 #3）へ渡す共通envelope。
    */
@@ -555,43 +553,27 @@ export class PassiveActivationRuntime {
   }
 
   /**
-   * EFF-006: `EffectSequence`は状態を持たないため、1回の解決が
-   * 完了した時点で必ずそのcounterを破棄する。実装・詳細な理由は
-   * `./resolution-scope-lifecycle-service.js`（REF-063 #3）へ抽出した。
-   */
-  private *finalizeEffectSequenceResolutionSteps(
-    skillUseId: SkillUseId,
-  ): Generator<BattleDomainEvent, void, void> {
-    yield* finalizeEffectSequenceResolutionStepsService(
-      this.resolutionScopeLifecycleContext(),
-      this.activeEffectSequenceResolutions,
-      () => this.units,
-      (units) => {
-        this.units = units;
-      },
-      skillUseId,
-    );
-  }
-
-  /**
-   * EFF-006: `finalizeEffectSequenceResolutionSteps`のトップレベル
-   * 版。呼び出し側（AS/EX使用・チャージ解放）が、1つのEffectSequenceの解決
-   * （`applyEffectActionGroups`の戻り）を受け取った直後に必ず1回呼ぶ。実装・
-   * 詳細な理由は`./resolution-scope-lifecycle-service.js`（REF-063 #3）へ抽出した
-   * （PS連鎖内部からはこのメソッドを呼んではならない、代わりに
-   * `finalizeEffectSequenceResolutionSteps`を`yield*`委譲すること）。
+   * EFF-006: `EffectSequence`は状態を持たないため、1回の解決が完了した時点で必ずその
+   * counterを破棄する。AS/EX使用・チャージ解放の呼び出し側が、効果処理の終了後に必ず1回呼ぶ。
    */
   finalizeEffectSequenceResolution(skillUseId: SkillUseId): readonly BattleUnit[] {
-    return finalizeEffectSequenceResolutionService(
+    this.discardEffectSequenceCounters(skillUseId, this.context.rootEventId);
+    return this.units;
+  }
+
+  private discardEffectSequenceCounters(
+    skillUseId: SkillUseId,
+    cursor: DomainEventId,
+  ): DomainEventId {
+    const { units, lastEventId } = finalizeEffectSequenceResolutionService(
       this.resolutionScopeLifecycleContext(),
       this.activeEffectSequenceResolutions,
-      () => this.units,
-      (units) => {
-        this.units = units;
-      },
+      this.units,
       skillUseId,
-      (event, units) => this.onFactEvent(event, units).units,
+      cursor,
     );
+    this.units = units;
+    return lastEventId;
   }
 
   /**
@@ -676,10 +658,9 @@ export class PassiveActivationRuntime {
       this.context.definitions.skillDefinitions,
       this.units,
       scopeCursor,
-      (event, currentUnits) => this.onFactEvent(event, currentUnits),
     );
     this.units = result.units;
-    // 終了処理が発行したイベントの連鎖まで解決し終えたため、このスコープの使用を参照する
+    // 付与スコープの期間減算への反応まで解決し終えたため、このスコープの使用を参照する
     // 候補・子の発動は残っていない。
     this.context.recorder.releaseResolutionScope(this.context.resolutionScopeId);
     return result;
@@ -1037,19 +1018,6 @@ export class PassiveActivationRuntime {
       },
     });
     lastEventId = passiveActivated.eventId;
-    // 連鎖が発行したイベントのうち、SkillRuntimeカウンターを更新するのは発動と完了の
-    // イベントだけである（「パッシブスキルをN回使用するたびに発動」等）。更新は
-    // ここで記録し、候補解決は`TIMING_EVENT`としてyieldして進行中の連鎖へ渡す
-    // （`RuntimeCounterChanged`→`PassiveActivated`の順。前者の候補解決を後者より
-    // 先に完了させる「複合処理と状態差分の所有」のpre-matching例外と同じ順序）。
-    const runtimeCounterChanges = this.processor.skillRuntimeCounterUpdates(
-      this.toTriggerEvent(passiveActivated),
-      skillUseId,
-    );
-    for (const changed of runtimeCounterChanges) {
-      yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(changed) };
-      lastEventId = changed.eventId;
-    }
     yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(passiveActivated) };
     // 上記の候補解決で`ownerId`自身の状態が変わりうるため、`resolveSkillOrder`
     // へ渡す`actor`スナップショットを最新の`this.units`から取り直す
@@ -1250,20 +1218,9 @@ export class PassiveActivationRuntime {
     // 解決する。
     lastEventId = yield* this.resolveDeferredBreakSteps(skillUseId, lastEventId);
 
-    // EFF-006: このPS自身のEffectSequence解決が完了した時点で、
-    // そのcounterを直ちに破棄する（`resolveEffectSequencePlan`が中断で終わった
-    // 場合も含め、必ず1回だけ呼ぶ）。PS連鎖内部（このgenerator自身が
-    // `PassiveChainResolver`に駆動されている）から呼んでいるため、
-    // `finalizeEffectSequenceResolution`（トップレベル専用、内部で
-    // `this.onFactEvent`を再帰させる）ではなく、`finalizeEffectSequenceResolutionSteps`
-    // を`yield*`委譲し、進行中の連鎖の中で候補を解決させる。
-    // `EffectSequence`スコープのResetは効果処理の末尾（完了イベント発行前）に
-    // 発行されるため、候補は検出のみ行い発動は後段フェーズへ回す
-    // （`R-ATM-02`、`08_ドメインイベント.md`「RuntimeCounterイベント」の分類表）。
-    for (const recorded of this.finalizeEffectSequenceResolutionSteps(skillUseId)) {
-      yield { kind: "DEFERRED_EVENT", event: this.toTriggerEvent(recorded) };
-      lastEventId = recorded.eventId;
-    }
+    // EFF-006: このPS自身のEffectSequence解決が完了した時点で、中断で終わった場合も含めて
+    // そのcounterを破棄する。破棄の記録は観測専用のため、候補の解決には回さない。
+    lastEventId = this.discardEffectSequenceCounters(skillUseId, lastEventId);
 
     // `timeLimit.countGrantSkillUse`: 「このPS中のみ」の補正は完了イベントの前に消す
     // （AS/EXの`resolveSkillUse`と同じ位置）。候補は検出だけ行い発動は後段フェーズへ回す。
@@ -1345,19 +1302,8 @@ export class PassiveActivationRuntime {
     // （08_ドメインイベント.md「同じSkillUseIdに属するイベント」節、
     // 「味方のPS解決後」を条件とするPS等）を満たすため、`COMPLETION_EVENT`として
     // yieldし進行中の連鎖の中で候補を解決させる。
-    // `RuntimeCounterChanged`（`terminalCounterChanges`）は`08_ドメインイベント.md`
-    // が明示する唯一の前倒し例外のため、引き続き`terminalEvent`自身より先に
-    // 保留キューへ積む（R-ATM-01の保留コンテキストでは「先に解決する」が
-    // 「キュー内で前に並べる」へ読み替わる）。
-    const terminalCounterChanges = this.processor.skillRuntimeCounterUpdates(
-      this.toTriggerEvent(terminalEvent),
-      skillUseId,
-    );
-    for (const changed of terminalCounterChanges) {
-      yield { kind: "DEFERRED_EVENT", event: this.toTriggerEvent(changed) };
-    }
     // TGT-004フェーズ3（08_ドメインイベント.md
-    // 「イベント発行と処理」の順序契約）: `RuntimeCounterChanged`以外の子イベント
+    // 「イベント発行と処理」の順序契約）: 直接の`RuntimeCounterChanged`以外の子イベント
     // （`SKILL_USE`単位期間減算）は、原因イベント（`terminalEvent`＝
     // `PassiveResolved`）自身のPS/Memory候補解決より後でなければならない。
     // そのためSKILL_USE単位減算はこの`yield`より後で行う。ただし、この連鎖

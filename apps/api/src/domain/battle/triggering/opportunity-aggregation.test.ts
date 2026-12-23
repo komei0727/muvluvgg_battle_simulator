@@ -12,7 +12,7 @@ import type { PassiveActivationStep } from "./resolve-passive-chain.js";
 import { createEmptyPassiveActivationGuard, hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import type { RecordedTriggerEvent } from "./trigger-event.js";
-import { aggregatePreAttackCandidates } from "./pre-attack-opportunity.js";
+import { aggregatePassiveCandidates } from "./opportunity-aggregation.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { toGlobalCoordinate } from "../model/global-coordinate.js";
@@ -149,30 +149,131 @@ function dependencies(options: {
   return { deps, activations };
 }
 
-describe("aggregatePreAttackCandidates", () => {
-  it("UT-R-ATM-03-012 [R-ATM-03]: 同じユニット・PSが複数対象に一致しても1件にまとめ、最初に一致した観測を契機にする", () => {
+describe("aggregatePassiveCandidates", () => {
+  const at = (sequence: number, targetUnitId = "T1"): RecordedTriggerEvent => ({
+    ...observation(targetUnitId),
+    sequence,
+  });
+
+  it("UT-R-ATM-03-012 [R-ATM-03, R-PS-02]: 同じユニット・PSが複数のイベントに一致しても、検出順によらず発行連番が最小の候補だけを残す", () => {
     const fast = unit("FAST", 30);
     const slow = unit("SLOW", 10);
     const fastCover = candidateOf(fast, skillOf("SKL_FAST"));
     const slowCover = candidateOf(slow, skillOf("SKL_SLOW"));
-    const first = observation("T1");
-    const second = observation("T2");
+    const first = at(1);
+    const second = at(2, "T2");
+    const later = { ...slowCover, triggerEvent: second };
+    const earlier = { ...slowCover, triggerEvent: first };
+    const duplicates: unknown[] = [];
 
-    const aggregated = aggregatePreAttackCandidates([
-      { event: first, candidates: [slowCover] },
-      { event: second, candidates: [fastCover, { ...slowCover }] },
-    ]);
+    const aggregated = aggregatePassiveCandidates(
+      [later, { ...fastCover, triggerEvent: second }, earlier],
+      (id) => (id === fast.battleUnitId ? fast : slow),
+      (duplicate, kept) => duplicates.push([duplicate, kept]),
+    );
 
-    expect(aggregated.candidates.map((c) => c.skillDefinition.skillDefinitionId)).toEqual([
-      "SKL_FAST",
-      "SKL_SLOW",
+    expect(
+      aggregated.map((c) => [c.skillDefinition.skillDefinitionId, c.triggerEvent.sequence]),
+    ).toEqual([
+      ["SKL_FAST", 2],
+      ["SKL_SLOW", 1],
     ]);
-    expect(aggregated.triggerEventOf.get(aggregated.candidates[0]!)).toBe(second);
-    expect(aggregated.triggerEventOf.get(aggregated.candidates[1]!)).toBe(first);
+    expect(duplicates).toEqual([[later, earlier]]);
+  });
+
+  it("UT-R-PS-02-007 [R-PS-02]: 検出の間に行動速度が変わっても、同じユニットのPSは定義順に並べる", () => {
+    const before = unit("OWNER", 30);
+    const after = unit("OWNER", 5);
+    const other = unit("OTHER", 10);
+    const definedSecond = { ...candidateOf(before, skillOf("SKL_2ND")), definitionIndex: 1 };
+    const definedFirst = candidateOf(after, skillOf("SKL_1ST"));
+
+    const aggregated = aggregatePassiveCandidates(
+      [
+        { ...definedSecond, triggerEvent: at(1) },
+        { ...definedFirst, triggerEvent: at(2) },
+        { ...candidateOf(other, skillOf("SKL_OTHER")), triggerEvent: at(2) },
+      ],
+      (id) => (id === other.battleUnitId ? other : after),
+    );
+
+    expect(aggregated.map((c) => c.skillDefinition.skillDefinitionId)).toEqual([
+      "SKL_OTHER",
+      "SKL_1ST",
+      "SKL_2ND",
+    ]);
   });
 });
 
 describe("pre-attack opportunity resolution", () => {
+  it("UT-R-ATM-03-015 [R-ATM-03, R-PS-07, R-EFF-11]: 直接のカウンター更新に反応したPSも攻撃ごとに発動し、派生した機会のPSは解決スコープで1回だけ発動する", () => {
+    const attackerA = unit("ATTACKER_A", 40);
+    const attackerB = unit("ATTACKER_B", 30);
+    const guardian = unit("GUARDIAN", 10);
+    const attackA = candidateOf(attackerA, skillOf("SKL_ATTACK_A", { priorityAttack: true }));
+    const attackB = candidateOf(attackerB, skillOf("SKL_ATTACK_B", { priorityAttack: true }));
+    const onDirect = candidateOf(guardian, skillOf("SKL_DIRECT"));
+    const onDerived = candidateOf(guardian, skillOf("SKL_DERIVED"));
+    const turnStarted = rootEvent("TurnStarted");
+    const attacks = ["SKL_ATTACK_A", "SKL_ATTACK_B"].map((skillId) => ({
+      skillId,
+      observed: observation("T1"),
+      direct: rootEvent("RuntimeCounterChanged"),
+      derived: rootEvent("EffectExpired"),
+    }));
+    const { deps, activations } = dependencies({
+      units: [attackerA, attackerB, guardian],
+      candidatesOf: new Map<RecordedTriggerEvent, PassiveCandidateGroup>([
+        [turnStarted, [attackA, attackB]],
+        ...attacks.flatMap(({ direct, derived }) => [
+          [direct, [onDirect]] as const,
+          [derived, [onDerived]] as const,
+        ]),
+      ]),
+      stepsOf: (skillId) =>
+        attacks
+          .filter((attack) => attack.skillId === skillId)
+          .map(({ observed }) => ({ kind: "PRE_ATTACK_OBSERVATIONS", events: [observed] })),
+    });
+
+    resolvePassiveChain(turnStarted, createEmptyPassiveActivationGuard(), {
+      ...deps,
+      directUpdatesOf: (event) =>
+        attacks.filter(({ observed }) => observed === event).map(({ direct }) => direct),
+      derivedEventsOf: (event) =>
+        attacks.filter(({ observed }) => observed === event).map(({ derived }) => derived),
+    });
+
+    expect(activations.map((a) => a.skillId)).toEqual([
+      "SKL_ATTACK_A",
+      "SKL_DIRECT",
+      "SKL_DERIVED",
+      "SKL_ATTACK_B",
+      "SKL_DIRECT",
+    ]);
+  });
+
+  it("UT-R-PS-07-014 [R-PS-07, R-EFF-11]: 元の機会で発動できない最初の一致は、派生した機会の一致へ振り替えない", () => {
+    const guardian = unit("GUARDIAN", 10);
+    const cover = candidateOf(guardian, skillOf("SKL_COVER", { firstTriggerOnly: true }));
+    const cause = rootEvent("DamageApplied");
+    const expired = rootEvent("EffectExpired");
+    const { deps, activations } = dependencies({
+      units: [guardian],
+      candidatesOf: new Map<RecordedTriggerEvent, PassiveCandidateGroup>([
+        [cause, [{ ...cover, ineligible: "INSUFFICIENT_PP" }]],
+        [expired, [cover]],
+      ]),
+    });
+
+    resolvePassiveChain(cause, createEmptyPassiveActivationGuard(), {
+      ...deps,
+      derivedEventsOf: (event) => (event === cause ? [expired] : []),
+    });
+
+    expect(activations).toEqual([]);
+  });
+
   it("UT-R-PS-03-008 [R-PS-03, R-ATM-03]: 範囲攻撃の全対象を通して同時発動制限PSは1つだけ発動し、後の対象にだけ一致する速い候補が選ばれる", () => {
     const fast = unit("FAST", 30);
     const slow = unit("SLOW", 10);

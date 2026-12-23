@@ -21,6 +21,7 @@ import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-t
 import type { BattleUnitRosterEntry } from "../../domain/battle/lifecycle/battle-state-snapshot.js";
 import {
   createMemoryDefinitionId,
+  createSkillDefinitionId,
   createUnitDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
 import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
@@ -425,7 +426,7 @@ export function auditBattleEventTrial(
     counterUpdates:
       detail.kind === "COMPLETED"
         ? auditCumulativeDamageCounterUpdates(events, roster, options.catalog)
-        : { checked: 0, missing: [] },
+        : { checked: 0, missing: [], duplicated: [] },
     chargeReleaseTargetOrders: findChargeReleaseTargetOrders(events),
   };
 }
@@ -444,6 +445,18 @@ export interface MissingCounterUpdate {
 export interface CounterUpdateAudit {
   readonly checked: number;
   readonly missing: readonly MissingCounterUpdate[];
+  /** 1つの原因に対し、一致し得る更新定義の数を超えて記録された更新。 */
+  readonly duplicated: readonly DuplicatedCounterUpdate[];
+}
+
+/** 更新記録が定義数を超えた、原因と更新先の組。 */
+export interface DuplicatedCounterUpdate {
+  readonly causeSequence: number;
+  readonly ownerUnitId: string;
+  readonly counter: string;
+  readonly skillDefinitionId: string;
+  readonly recorded: number;
+  readonly defined: number;
 }
 
 interface WatchedCounter {
@@ -471,9 +484,10 @@ export function auditCumulativeDamageCounterUpdates(
   roster: readonly BattleUnitRosterEntry[],
   catalog: BattleCatalog,
 ): CounterUpdateAudit {
+  const duplicated = findDuplicatedCounterUpdates(events, roster, catalog);
   const watched = watchedCountersByUnit(roster, catalog);
   if (watched.size === 0) {
-    return { checked: 0, missing: [] };
+    return { checked: 0, missing: [], duplicated };
   }
   const sideByUnit = new Map(roster.map((entry) => [String(entry.battleUnitId), entry.side]));
   const updates = new Set<string>();
@@ -537,7 +551,66 @@ export function auditCumulativeDamageCounterUpdates(
       }
     }
   }
-  return { checked, missing };
+  return { checked, missing, duplicated };
+}
+
+/**
+ * スキルのカウンター更新のうち、1つの原因イベントに対する記録が更新定義の数を超えるものを
+ * 列挙する。同じカウンターを同じイベント種別で更新する定義は複数あり得るため、2件以上という
+ * だけでは重複とみなさない。効果のカウンターはスキルIDを持たないため、インスタンスの定義を
+ * ログから特定できず対象にしない。
+ */
+function findDuplicatedCounterUpdates(
+  events: readonly BattleLogEvent[],
+  roster: readonly BattleUnitRosterEntry[],
+  catalog: BattleCatalog,
+): readonly DuplicatedCounterUpdate[] {
+  const recordedByKey = new Map<string, Omit<DuplicatedCounterUpdate, "defined">>();
+  for (const event of events) {
+    if (event.type !== "RUNTIME_COUNTER_CHANGED" || event.parentSequence === undefined) {
+      continue;
+    }
+    const payload = details(event);
+    if (payload.scope !== "SKILL_RUNTIME") {
+      continue;
+    }
+    const target = {
+      causeSequence: event.parentSequence,
+      ownerUnitId: String(payload.ownerUnitId),
+      counter: String(payload.counter),
+      skillDefinitionId: String(payload.skillDefinitionId),
+    };
+    const key = JSON.stringify(Object.values(target));
+    recordedByKey.set(key, {
+      ...target,
+      recorded: (recordedByKey.get(key)?.recorded ?? 0) + 1,
+    });
+  }
+  const repeated = [...recordedByKey.values()].filter(({ recorded }) => recorded > 1);
+  if (repeated.length === 0) {
+    return [];
+  }
+  const skills = catalog.loadSnapshot(
+    [...new Set(roster.map((entry) => entry.unitDefinitionId))],
+    [],
+  ).skills;
+  const typeBySequence = new Map(events.map((event) => [event.sequence, event.type]));
+  return repeated.flatMap((entry) => {
+    const causeType = typeBySequence.get(entry.causeSequence);
+    const defined = (
+      skills.get(createSkillDefinitionId(entry.skillDefinitionId))?.counterUpdates ?? []
+    ).filter(
+      (update) =>
+        String(update.counter) === entry.counter &&
+        toLogEventType(update.trigger.eventType) === causeType,
+    ).length;
+    return entry.recorded > defined ? [{ ...entry, defined }] : [];
+  });
+}
+
+/** ログの種別は、ドメインイベント名を大文字のスネークケースにしたもの。 */
+function toLogEventType(eventType: string): string {
+  return eventType.replace(/(?<=[a-z])(?=[A-Z])/g, "_").toUpperCase();
 }
 
 function counterUpdateKey(
@@ -653,6 +726,7 @@ export interface BattleEventAuditModeSummary {
     readonly checked: number;
     readonly missing: number;
     readonly missingFromPassive: number;
+    readonly duplicated: number;
     readonly trialsWithMissing: readonly number[];
     readonly skillDefinitionIds: readonly string[];
   };
@@ -679,6 +753,7 @@ export function summarizeBattleEventAudit(
       checked: records.reduce((sum, record) => sum + record.counterUpdates.checked, 0),
       missing: missing.length,
       missingFromPassive: missing.filter((entry) => entry.fromPassive).length,
+      duplicated: records.reduce((sum, record) => sum + record.counterUpdates.duplicated.length, 0),
       trialsWithMissing: trialsWhere((record) => record.counterUpdates.missing.length > 0),
       skillDefinitionIds: [...new Set(missing.map((entry) => entry.skillDefinitionId))].sort(),
     },

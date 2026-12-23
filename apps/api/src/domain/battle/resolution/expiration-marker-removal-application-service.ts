@@ -3,18 +3,13 @@ import {
   findEffectsRemovedOnSourceDefeat,
   findMarkersRemovedOnSourceDefeat,
 } from "./marker-source-defeat-service.js";
-import {
-  expireEffects,
-  expireEffectsSteps,
-  type ExpirationSeed,
-} from "../effects/duration-expiry-service.js";
+import { expireEffectsSteps, type ExpirationSeed } from "../effects/duration-expiry-service.js";
 import type { LinkedGroupCascadeStep } from "../effects/linked-group-cascade.js";
 import { removeMarkersSteps } from "../effects/marker-removal-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { EventProcessingScope } from "../triggering/resolve-passive-chain.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import type { ActionId, DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -43,14 +38,12 @@ export type RemovalEventHandler = (recorded: BattleDomainEvent) => void;
 /**
  * R-EFF-08: `event`に対して`expiration.conditions`が成立した効果を失効させる。
  *
- * 通知の単位は経路で異なる。`ACTION`は1インスタンスの失効ごとに通知し（R-EFF-09）、`CHAIN`は
- * 全インスタンスを失効させてから通知する。連鎖中の失効に反応する候補が見る盤面を変えると発動
- * 結果も変わるため、経路の共通化では差を保存する。
+ * 1インスタンスの失効ごとに盤面へ反映して通知する（R-EFF-09・決定B15）。まとめて失効させると、
+ * 子の失効を契機に親の存在を条件とするPSが、既に消えた親を見て候補から漏れる。
  */
 export function applyExpirationConditions(
   context: ExpirationMarkerRemovalContext,
   event: RecordedTriggerEvent,
-  scope: EventProcessingScope,
   onRemoved: RemovalEventHandler,
 ): void {
   const matches = findEffectsMatchingExpirationCondition(context.getUnits(), event);
@@ -62,24 +55,9 @@ export function applyExpirationConditions(
     effectInstanceId: match.effectInstanceId,
     reason: "EXPIRATION_CONDITION",
   }));
-  context.executionGuard.withinRemoval("expiration.conditions", () => {
-    if (scope === "ACTION") {
-      expireStepByStep(context, seeds, event.eventId, onRemoved);
-      return;
-    }
-    const eventsStart = context.recorder.getEvents().length;
-    const expiry = expireEffects(
-      context,
-      context.getUnits(),
-      seeds,
-      context.effectActions,
-      event.eventId,
-    );
-    context.setUnits(expiry.units);
-    for (const recorded of context.recorder.getEvents().slice(eventsStart)) {
-      onRemoved(recorded);
-    }
-  });
+  context.executionGuard.withinRemoval("expiration.conditions", () =>
+    expireStepByStep(context, seeds, event.eventId, onRemoved),
+  );
 }
 
 /**

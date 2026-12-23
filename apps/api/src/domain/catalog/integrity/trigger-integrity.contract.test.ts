@@ -276,6 +276,35 @@ describe("発動契機に指定できるイベント", () => {
     });
     expect(rulesOf({ skills: [withSequence] })).toEqual(["EVENT_NOT_TRIGGERABLE"]);
   });
+
+  it("UT-R-EFF-11-022 [R-EFF-11]: RuntimeCounterResetは、どのスコープのカウンター更新の契機にも指定できない", () => {
+    const onReset = trigger("RuntimeCounterReset");
+    const effectScoped = effect("ACT_COUNTING", "APPLY_STAT_MOD", {
+      stat: "ATTACK",
+      valueType: "FIXED",
+      formula: { kind: "CONSTANT", value: 1 },
+      stacking: { mode: "STACKABLE" },
+      duration: {
+        ...FIXED_DURATION,
+        timeLimit: { unit: "TURN", count: 1 },
+        counterUpdates: [increment(NOTIFIED_COUNTER, onReset, "APPLIED_EFFECT")],
+      },
+    });
+    const sequenceScoped = skill("SKL_AS", "AS", {
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [ENEMY_BINDING],
+        steps: [action("ACT_DAMAGE", ENEMY_REFERENCE)],
+        counterUpdates: [increment(NOTIFIED_COUNTER, onReset, "EFFECT_SEQUENCE")],
+      },
+    });
+    const skillScoped = ps([trigger("TurnStarted")], {
+      counterUpdates: [{ ...increment(NOTIFIED_COUNTER, onReset), resetScope: "RESOLUTION_SCOPE" }],
+    });
+    expect(rulesOf({ effectActions: [effectScoped] })).toEqual(["EVENT_NOT_TRIGGERABLE"]);
+    expect(rulesOf({ skills: [sequenceScoped] })).toEqual(["EVENT_NOT_TRIGGERABLE"]);
+    expect(rulesOf({ skills: [skillScoped] })).toEqual(["EVENT_NOT_TRIGGERABLE"]);
+  });
 });
 
 describe("発生元・対象の選択子", () => {

@@ -14,7 +14,9 @@ import {
 } from "../../catalog/definitions/catalog-ids.js";
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
-import { createBattleId } from "../../shared/ids.js";
+import { createEffectInstanceId } from "../../shared/event-ids.js";
+import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
+import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { CandidateDiagnostics } from "../model/candidate-diagnostics.js";
@@ -22,7 +24,6 @@ import { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js
 import { EventRecorder } from "../events/event-recorder.js";
 import { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-scope.js";
 import { createEmptyPassiveActivationGuard } from "../triggering/passive-activation-guard.js";
-import type { EventProcessingScope } from "../triggering/resolve-passive-chain.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import { BattleEventProcessor } from "./battle-event-processor.js";
 
@@ -69,9 +70,12 @@ function setup(
   overrides: {
     readonly definitions?: Partial<BattleDefinitions>;
     readonly currentPp?: number;
+    readonly effects?: readonly AppliedEffect[];
+    readonly counts?: false;
   } = {},
 ) {
-  const skill = countingSkill();
+  const counting = countingSkill();
+  const skill = overrides.counts === false ? { ...counting, counterUpdates: [] } : counting;
   const definitions: BattleDefinitions = {
     ...definitionsOf(
       new Map([[UNIT_ID, unitDefinitionOf(UNIT_ID, [skill.skillDefinitionId])]]),
@@ -80,7 +84,13 @@ function setup(
     ...overrides.definitions,
   };
   let units: readonly BattleUnit[] = [
-    unit("COUNTING", "ALLY", { unitDefinitionId: UNIT_ID, currentPp: overrides.currentPp ?? 3 }),
+    {
+      ...unit("COUNTING", "ALLY", {
+        unitDefinitionId: UNIT_ID,
+        currentPp: overrides.currentPp ?? 3,
+      }),
+      appliedEffects: overrides.effects ?? [],
+    },
   ];
   const recorder = new EventRecorder(createBattleId("B_PROCESSOR"));
   const turnStarted = recordTurnStarted(recorder);
@@ -104,10 +114,9 @@ function setup(
       units = next;
     },
   });
-  const process = (scope: EventProcessingScope, caused: RecordedTriggerEvent[] = []) =>
+  const process = (caused: RecordedTriggerEvent[] = []) =>
     processor.process(processor.toTriggerEvent(turnStarted), {
-      scope,
-      dispatch: "IMMEDIATE",
+      dispatchOf: () => "IMMEDIATE",
       resolveCaused: (event) => caused.push(event),
       getActivationGuard: createEmptyPassiveActivationGuard,
     });
@@ -116,37 +125,71 @@ function setup(
 }
 
 describe("BattleEventProcessor (決定B1・B2)", () => {
-  it("UT-R-EFF-11-031 [R-EFF-11, R-PS-01]: カウンター更新を記録して制御側へ渡した後、発動せずに候補を返す", () => {
+  it("UT-R-EFF-11-031 [R-EFF-11, R-PS-01]: 直接のカウンター更新を適用し、発動せずに候補を原因の機会へまとめて返す", () => {
     const { skill, process, counterValue, recorder } = setup();
     const caused: RecordedTriggerEvent[] = [];
 
-    const opportunity = process("ACTION", caused);
+    const processed = process(caused);
 
-    expect(caused.map(({ eventType }) => eventType)).toEqual(["RuntimeCounterChanged"]);
+    expect(caused).toEqual([]);
     expect(counterValue()).toBe(1);
-    expect(opportunity.candidates.map((c) => c.skillDefinition.skillDefinitionId)).toEqual([
-      skill.skillDefinitionId,
-    ]);
+    expect(
+      processed.origin.candidates.map((c) => [
+        c.skillDefinition.skillDefinitionId,
+        c.triggerEvent.eventType,
+      ]),
+    ).toEqual([[skill.skillDefinitionId, "TurnStarted"]]);
+    expect([processed.preceding, processed.derived]).toEqual([[], []]);
     expect(recorder.getEvents().map(({ eventType }) => eventType)).toEqual([
       "TurnStarted",
       "RuntimeCounterChanged",
     ]);
   });
 
-  it("UT-R-EFF-11-032 [R-EFF-11]: 連鎖が発行したイベントのSkillRuntimeカウンターは、発動処理の個別更新へ任せる", () => {
-    const { process, counterValue } = setup();
+  it("UT-R-EFF-11-032 [R-EFF-08, R-EFF-09, R-EFF-11]: 原因自身による失効は、カウンター更新が無ければ1件ずつ制御側へ渡し、あれば発動させずに原因より前の機会として返す", () => {
+    const actionId = createEffectActionDefinitionId("ACT_EXPIRING");
+    const expiring: AppliedEffect = {
+      effectInstanceId: createEffectInstanceId("EFFECT_EXPIRING"),
+      effectActionDefinitionId: actionId,
+      kindKey: effectKindKeyFromDefinitionId(actionId),
+      duplicate: true,
+      sourceUnitId: createBattleUnitId("COUNTING"),
+      targetUnitId: createBattleUnitId("COUNTING"),
+      magnitude: 0,
+      categories: ["BUFF"],
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: null,
+          // 原因（TurnStarted）だけに成立し、更新イベントには成立しない。
+          expiration: {
+            conditions: [{ kind: "EVENT_PAYLOAD", field: "turnNumber", op: "EQ", value: 1 }],
+          },
+        },
+        counters: {},
+      },
+      appliedTurnNumber: 1,
+    };
+
+    const withoutUpdate = setup({ effects: [expiring], counts: false });
     const caused: RecordedTriggerEvent[] = [];
+    expect(withoutUpdate.process(caused).preceding).toEqual([]);
+    expect(caused.map(({ eventType }) => eventType)).toEqual(["EffectExpired"]);
 
-    process("CHAIN", caused);
-
-    expect(caused).toEqual([]);
-    expect(counterValue()).toBeUndefined();
+    const withUpdate = setup({ effects: [expiring] });
+    const held: RecordedTriggerEvent[] = [];
+    const processed = withUpdate.process(held);
+    expect(held).toEqual([]);
+    expect(processed.preceding.map(({ event }) => event.eventType)).toEqual(
+      caused.map(({ eventType }) => eventType),
+    );
+    expect(processed.derived).toEqual([]);
   });
 
   it("UT-DIAG-005 (決定A11-10): 検出した候補に、一致した発動条件の定義内の位置を添える", () => {
     const { process, diagnostics } = setup();
 
-    process("CHAIN");
+    process();
 
     expect(diagnostics.report().entries).toMatchObject([
       {
@@ -184,9 +227,9 @@ describe("BattleEventProcessor (決定B1・B2)", () => {
       },
     });
 
-    const opportunity = process("CHAIN");
+    const { origin } = process();
 
-    expect(opportunity.memoryCandidates).toEqual([]);
+    expect(origin.memoryCandidates).toEqual([]);
     expect(diagnostics.report().entries).toMatchObject([
       { kind: "PassiveCandidateSuppressed", stage: "DETECTION", reason: "INSUFFICIENT_PP" },
       {

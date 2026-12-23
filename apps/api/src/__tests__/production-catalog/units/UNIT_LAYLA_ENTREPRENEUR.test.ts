@@ -552,13 +552,11 @@ describe("production Catalog UNIT_LAYLA_ENTREPRENEUR (【戦うアントレプ�
 
     expect(cycle).toEqual([
       // AS2の4会心（カウンタ3,4,5,6）＋ PS2自身の会心1。発動は1回だけ（R-PS-07）で、
-      // 発動後のカウンタは0へ戻る。PS2自身の会心は`PassiveActivated`後のPS連鎖内部で
-      // 発行されるため、`SKILL_RUNTIME`のcounterUpdatesには届かない（連鎖内部へ
-      // 届くのは`AppliedEffect`／`EffectSequence`スコープだけ）。
-      { criticalHits: 5, activations: 1, counterAfter: 0 },
-      // 次の発動には改めて4会心が要る。AS1の2会心（カウンタ1,2）では届かない —
+      // `PassiveActivated`でカウンタは0へ戻り、その後のPS2自身の会心が1を加える。
+      { criticalHits: 5, activations: 1, counterAfter: 1 },
+      // AS1の2会心（カウンタ2,3）では4へ届かない —
       // 余剰を繰り越す旧`modulo`モデルなら6→7,8で4の倍数に達して発動していた。
-      { criticalHits: 2, activations: 0, counterAfter: 2 },
+      { criticalHits: 2, activations: 0, counterAfter: 3 },
     ]);
   });
 
@@ -573,8 +571,9 @@ describe("production Catalog UNIT_LAYLA_ENTREPRENEUR (【戦うアントレプ�
 
     expect(cycle).toEqual([
       // 敵横一列2体×12ヒット＝24会心。4到達は4ヒット目で、その後20会心が続いても
-      // 発動は1回（R-PS-07）。余剰20会心は繰り越さずカウンタは0へ戻る。
-      { criticalHits: 25, activations: 1, counterAfter: 0 },
+      // 発動は1回（R-PS-07）。余剰20会心は繰り越さず、0へ戻した後のPS2自身の
+      // 会心1だけが残る。
+      { criticalHits: 25, activations: 1, counterAfter: 1 },
     ]);
   });
 

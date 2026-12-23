@@ -363,4 +363,24 @@ describe("projectSkillTimeline", () => {
       ["INTERRUPTED", 4],
     ]);
   });
+
+  it("UI-UT-SKT-012: a counter update inside a memory's use does not name the use after the skill that owns the counter", () => {
+    const view = projectSkillTimeline([
+      event({
+        sequence: 1,
+        type: "MEMORY_TRIGGERED",
+        skillUseId: "su-memory",
+        details: { memoryDefinitionId: "MEM_A" },
+      }),
+      event({
+        sequence: 2,
+        type: "RUNTIME_COUNTER_CHANGED",
+        skillUseId: "su-memory",
+        sourceUnitId: CASTER,
+        details: { ownerUnitId: CASTER, skillDefinitionId: "SKL_COUNTER_OWNER" },
+      }),
+    ]);
+
+    expect(view.instances).toEqual([]);
+  });
 });

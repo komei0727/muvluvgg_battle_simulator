@@ -26,8 +26,8 @@ export class ResolutionLimitExceededError extends ExecutionGuardExceededError {
  * 連鎖を検出できない。
  *
  * - 効果解決数は累積し、減らさない。
- * - 深度は入れ子へ入る間だけ増やす。`counterUpdateDepth`と`removalDepth`は、連鎖の深さとは
- *   別の再帰（イベントが自分自身の契機を再生成する定義）を数えるため、互いに独立させる。
+ * - 発動機会と失効の深度は入れ子へ入る間だけ増やす。カウンター更新と失効の深度は、連鎖の
+ *   深さとは別の再帰（イベントが自分自身の契機を再生成する定義）を数えるため、互いに独立させる。
  *
  * PSの発動回数の制限（R-PS-07）は戦闘ルールであり、ここでは扱わない。
  */
@@ -35,7 +35,6 @@ export class ResolutionExecutionGuard {
   private readonly limits: PassiveChainLimits;
   private effectsResolved = 0;
   private opportunityDepth = 0;
-  private counterUpdateDepth = 0;
   private removalDepth = 0;
 
   constructor(limits: PassiveChainLimits) {
@@ -60,18 +59,15 @@ export class ResolutionExecutionGuard {
     }
   }
 
-  /** カウンター更新1件が発行した`RuntimeCounterChanged`の処理。 */
-  withinCounterUpdate(run: () => void): void {
-    this.counterUpdateDepth += 1;
-    try {
-      assertWithinLimit(
-        checkEffectRuntimeCounterDepth(this.counterUpdateDepth, this.limits),
-        `RuntimeCounterChanged self-triggering recursion exceeded ${this.limits.maxEffectRuntimeCounterDepth} rounds; a counterUpdates definition likely re-triggers itself from the RuntimeCounterChanged event it causes`,
-      );
-      run();
-    } finally {
-      this.counterUpdateDepth -= 1;
-    }
+  /**
+   * カウンター更新の因果の深さ（原因から直接の更新が1、その更新が起こした更新が2）。更新は
+   * 段階ごとに適用して再帰しないため、呼び出しの入れ子ではなく深さを受け取る（決定B13補足②）。
+   */
+  checkCounterUpdateDepth(depth: number): void {
+    assertWithinLimit(
+      checkEffectRuntimeCounterDepth(depth, this.limits),
+      `RuntimeCounterChanged self-triggering recursion exceeded ${this.limits.maxEffectRuntimeCounterDepth} rounds; a counterUpdates definition likely re-triggers itself from the RuntimeCounterChanged event it causes`,
+    );
   }
 
   /** イベントを契機とする効果・マーカーの失効と、それが発行したイベントの処理。 */

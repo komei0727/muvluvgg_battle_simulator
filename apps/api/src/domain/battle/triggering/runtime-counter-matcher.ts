@@ -234,7 +234,7 @@ export function matchRuntimeCounterUpdates(
 
 /**
  * `matchRuntimeCounterUpdates`が確定した1件の`MatchedRuntimeCounterUpdate`を、
- * 呼び出し時点の`units`（先行`RuntimeCounterChanged`の候補解決を経た最新状態
+ * 呼び出し時点の`units`（先行する更新と特殊失効を反映した最新状態
  * でありうる）に対して適用する。`before`/`after`/`carry`は
  * 常にこの時点の実状態から計算するため、マッチングを確定した時点の状態とは
  * 異なりうる。
@@ -304,10 +304,9 @@ export function applyMatchedRuntimeCounterUpdate(
  * 変化があった件数分だけ`RuntimeCounterChanged`を発行する。
  *
  * `matchRuntimeCounterUpdates`＋`applyMatchedRuntimeCounterUpdate`の単純な
- * 合成（マッチングを1回確定し、`input.units`から順に適用するだけ）。PS連鎖の
- * 候補解決を挟まず1回で結果がほしい呼び出し側（テスト、集計）向けに残す。
- * `PassiveActivationRuntime`のように各`RuntimeCounterChanged`の候補解決を
- * 挟む必要がある呼び出し側は、代わりに2つの関数を個別に使う。
+ * 合成（マッチングを1回確定し、`input.units`から順に適用するだけ）。1回で結果が
+ * ほしい呼び出し側（テスト、集計）向けに残す。`BattleEventProcessor`のように更新
+ * 1件ごとに特殊失効と候補検出を挟む呼び出し側は、2つの関数を個別に使う。
  *
  * `Battle`／`BattleUnit`スコープは`createRuntimeCounterUpdateDefinition`
  * （Catalogロード時点）が既に拒否するため、ここへ到達するのは`SKILL_RUNTIME`

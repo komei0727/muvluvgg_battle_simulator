@@ -534,7 +534,7 @@ describe("RuntimeCounter APPLIED_EFFECT scope (R-EFF-11, EFF-005)", () => {
     expect(withInjectedDepth).toBeLessThan(withCodeDefault);
   });
 
-  it("UT-R-EFF-11-019: a second AppliedEffect counter that matches the same causing event is applied against state updated by the first counter's own candidate chain, not a stale pre-computed value", () => {
+  it("UT-R-EFF-11-019: direct AppliedEffect counter updates of one causing event all apply before the secondary update they cause, and neither overwrites the other", () => {
     const enemy = unit("ENEMY", "ENEMY", { unitDefinitionId: enemyUnitDefinitionId });
     const counterA = createRuntimeCounterId("RUNTIME_COUNTER_EFF_RACE_A");
     const counterB = createRuntimeCounterId("RUNTIME_COUNTER_EFF_RACE_B");
@@ -571,11 +571,9 @@ describe("RuntimeCounter APPLIED_EFFECT scope (R-EFF-11, EFF-005)", () => {
       },
       appliedTurnNumber: 1,
     };
-    // `effectB`はDamageAppliedへ直接一致するcounterB
-    // 更新（+1）に加えて、`effectA`のRuntimeCounterChanged（counterA）に反応して
-    // "横から"counterBを大きく書き換える2件目のcounterUpdatesを持つ。修正前は
-    // DamageApplied起点で一括計算したcounterBのbefore/after(0->1)を使っていた
-    // ため、この横からの書き換え(0->10)を上書きしてしまっていた。
+    // `effectB`は`DamageApplied`へ直接一致する更新（+1）に加えて、`effectA`の
+    // `RuntimeCounterChanged`に一致する二次更新（+10）を同じcounterへ持つ。`effectA`は先に
+    // 列挙されるため、連鎖ごとに適用すると二次更新が`effectB`の直接更新より先になる。
     const effectB: AppliedEffect = {
       effectInstanceId: createEffectInstanceId("effect-race-b"),
       effectActionDefinitionId: createEffectActionDefinitionId("ACT_EFF_RACE_B"),
@@ -646,14 +644,9 @@ describe("RuntimeCounter APPLIED_EFFECT scope (R-EFF-11, EFF-005)", () => {
     const counterBChanges = recorder
       .getEvents()
       .filter((e) => e.eventType === "RuntimeCounterChanged" && e.payload.counter === counterB);
-    // First: effectB's RuntimeCounterChanged-triggered "side" write (0 -> 10),
-    // resolved as part of counterA's own candidate chain. Second: effectB's
-    // DamageApplied-triggered entry, applied against the now-current state
-    // (10 -> 11) once the outer loop reaches it — not the stale
-    // pre-computed (0 -> 1) snapshot taken before the side write ran.
     expect(counterBChanges.map((e) => e.payload)).toMatchObject([
-      { before: 0, after: 10 },
-      { before: 10, after: 11 },
+      { before: 0, after: 1 },
+      { before: 1, after: 11 },
     ]);
   });
 });
@@ -663,9 +656,7 @@ describe("RuntimeCounter EFFECT_SEQUENCE scope (R-EFF-11, EFF-006)", () => {
   const hitCounterId = createRuntimeCounterId("RUNTIME_COUNTER_SEQ_HITS");
   const skillDefinitionId = createSkillDefinitionId("SKL_SEQ_AS");
 
-  function sequenceCounterUpdates(
-    eventType = "EffectActionCompleted",
-  ): readonly RuntimeCounterUpdateDefinition[] {
+  function sequenceCounterUpdates(): readonly RuntimeCounterUpdateDefinition[] {
     return [
       createRuntimeCounterUpdateDefinition(
         {
@@ -673,7 +664,7 @@ describe("RuntimeCounter EFFECT_SEQUENCE scope (R-EFF-11, EFF-006)", () => {
           counter: "RUNTIME_COUNTER_SEQ_HITS",
           scope: "EFFECT_SEQUENCE",
           trigger: {
-            eventType,
+            eventType: "EffectActionCompleted",
             category: "FACT",
             sourceSelector: "SELF",
             targetSelector: "ANY",
@@ -815,61 +806,6 @@ describe("RuntimeCounter EFFECT_SEQUENCE scope (R-EFF-11, EFF-006)", () => {
     };
     const after = applyStateDelta(before, reset.stateDelta!);
     expect(after.units[actor.battleUnitId]!.effectSequenceCounters).toBeUndefined();
-  });
-
-  it("UT-R-EFF-11-022 (EFF-006): a counterUpdates entry that re-triggers off RuntimeCounterReset cannot regenerate the counter, because finalize deletes the active resolution before emitting Reset (single Reset event, no loop, no ExecutionGuardExceededError)", () => {
-    const actor = unit("ACTOR", "ALLY", { unitDefinitionId: actorUnitDefinitionId });
-    const definitions = definitionsOf(
-      new Map([[actorUnitDefinitionId, unitDefinitionOf(actorUnitDefinitionId, [])]]),
-      new Map(),
-    );
-    const recorder = new EventRecorder(createBattleId("B_1"));
-    const turnStarted = recordTurnStarted(recorder);
-    const runtime = new PassiveActivationRuntime(
-      contextOf(recorder, definitions, turnStarted, createActionId("B_1:action:1")),
-      [actor],
-    );
-
-    const skillUseId = recorder.nextSkillUseId();
-    const selfRetriggeringUpdates: readonly RuntimeCounterUpdateDefinition[] = [
-      ...sequenceCounterUpdates("EffectActionCompleted"),
-      createRuntimeCounterUpdateDefinition(
-        {
-          kind: "INCREMENT",
-          counter: "RUNTIME_COUNTER_SEQ_HITS",
-          scope: "EFFECT_SEQUENCE",
-          // Deliberately tries to re-trigger itself off the very
-          // RuntimeCounterReset that discards it (Catalog author error).
-          trigger: {
-            eventType: "RuntimeCounterReset",
-            category: "FACT",
-            sourceSelector: "SELF",
-            targetSelector: "ANY",
-          },
-          amount: 1,
-        },
-        "counterUpdates[1]",
-      ),
-    ];
-    runtime.beginEffectSequenceResolution(
-      skillUseId,
-      actor.battleUnitId,
-      skillDefinitionId,
-      selfRetriggeringUpdates,
-    );
-    const completed = actionCompletedEvent(recorder, turnStarted, actor, skillUseId);
-    runtime.onFactEvent(completed, [actor]);
-
-    const finalUnits = runtime.finalizeEffectSequenceResolution(skillUseId);
-
-    // The active resolution (and its counterUpdates) is deleted from the
-    // registry before RuntimeCounterReset is emitted/resolved, so the
-    // self-retriggering entry finds nothing to match against — exactly one
-    // Reset fires and the counter stays discarded.
-    const finalizedActor = finalUnits.find((u) => u.battleUnitId === actor.battleUnitId)!;
-    expect(finalizedActor.effectSequenceCounters).toBeUndefined();
-    const resetEvents = recorder.getEvents().filter((e) => e.eventType === "RuntimeCounterReset");
-    expect(resetEvents).toHaveLength(1);
   });
 
   it("UT-R-EFF-11-023 (EFF-006): a PS's own EffectSequence counterUpdates increments once per EffectActionCompleted, and a second PS whose trigger is RuntimeCounterChanged (scope EFFECT_SEQUENCE) activates as a full PS candidate once the threshold is reached, entirely inside the PS-chain-internal path", () => {
