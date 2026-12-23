@@ -1,3 +1,4 @@
+import { canCauseActivation } from "../../catalog/definitions/catalog-event-types.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import { NO_MEMORIES } from "../model/battle-definitions.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -100,7 +101,8 @@ interface CascadeState {
  * 1. 直接のカウンター更新（R-EFF-11）。1件ごとに特殊失効（R-EFF-08）を反映してから、
  *    その更新への候補を検出する。
  * 2. 原因自身による特殊失効と、付与者の戦闘不能による解除（R-EFF-08・R-EFF-10）
- * 3. 原因へのPS・メモリー候補の検出（R-PS-01・R-MEM-01）
+ * 3. 原因へのPS・メモリー候補の検出（R-PS-01・R-MEM-01）。発動の原因になり得ない観測専用
+ *    イベントでは照合しない。
  * 4. 二次以降のカウンター更新。更新が起こした更新を、因果の段階ごとに適用する。
  *
  * 1・3の候補は1つの発動機会に集約し、1・4の失効・再計算と4の更新への反応は別の機会に分ける。
@@ -285,11 +287,15 @@ export class BattleEventProcessor {
     trigger: RecordedTriggerEvent,
     options: EventProcessingOptions,
   ): void {
-    for (const candidate of this.detectPassives(trigger, draft, options)) {
-      draft.candidates.push({ ...candidate, triggerEvent: trigger });
+    if (canCauseActivation(trigger, "UNIT")) {
+      for (const candidate of this.detectPassives(trigger, draft, options)) {
+        draft.candidates.push({ ...candidate, triggerEvent: trigger });
+      }
     }
-    for (const candidate of this.detectMemories(trigger, draft)) {
-      draft.memoryCandidates.push({ ...candidate, triggerEvent: trigger });
+    if (canCauseActivation(trigger, "MEMORY")) {
+      for (const candidate of this.detectMemories(trigger, draft)) {
+        draft.memoryCandidates.push({ ...candidate, triggerEvent: trigger });
+      }
     }
   }
 

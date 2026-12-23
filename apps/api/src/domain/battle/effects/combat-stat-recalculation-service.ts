@@ -48,6 +48,9 @@ const STAT_FIELD: Readonly<Record<StatKind, keyof CombatStats>> = {
   ACTION_SPEED: "actionSpeed",
 };
 
+/** 再計算が`CombatStatChanged`を発行する順の、戦闘中ステータスの全項目。 */
+export const COMBAT_STAT_FIELDS: readonly (keyof CombatStats)[] = Object.values(STAT_FIELD);
+
 export interface StatChange {
   readonly stat: StatKind;
   readonly before: number;
@@ -198,6 +201,111 @@ export interface RecalculateCombatStatsResult {
   readonly lastEventId: DomainEventId;
 }
 
+function recordCombatStatChange(
+  context: RecalculateContext,
+  targetUnitId: BattleUnitId,
+  change: StatChange,
+  parentEventId: DomainEventId,
+  reason: CombatStatChangeReason,
+): BattleDomainEvent {
+  return context.recorder.record({
+    eventType: "CombatStatChanged",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+    ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    resolutionScopeId: context.resolutionScopeId,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    sourceUnitId: targetUnitId,
+    targetUnitIds: [targetUnitId],
+    payload: {
+      battleUnitId: targetUnitId,
+      stat: change.stat,
+      before: change.before,
+      after: change.after,
+      reason,
+    },
+    stateDelta: {
+      units: {
+        [targetUnitId]: {
+          combatStats: {
+            [STAT_FIELD[change.stat]]: { before: change.before, after: change.after },
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * `field`の1項目だけを再計算し、その変化を`yield`する。他の項目は現在値が
+ * 残存効果と食い違っていても触れない。まとめて記録すると、先の変化が起こすカウンター更新・
+ * 失効が、記録上はそれより前にある変化の候補判定へ反映されてしまうためである。
+ *
+ * 効果の増減は扱わない（`EffectiveEffectChanged`を発行しない）。基礎値の変化だけを
+ * 反映する経路（ブレイク強化）で使う。
+ */
+export function* recalculateSingleCombatStatSteps(
+  context: RecalculateContext,
+  units: readonly BattleUnit[],
+  targetUnitId: BattleUnitId,
+  field: keyof CombatStats,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  parentEventId: DomainEventId,
+  reason: CombatStatChangeReason,
+): Generator<
+  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  RecalculateCombatStatsResult,
+  readonly BattleUnit[] | undefined
+> {
+  const target = requireUnit(units, targetUnitId);
+  const change = computeCombatStats(target, effectActions, context.exercise).changedStats.find(
+    ({ stat }) => STAT_FIELD[stat] === field,
+  );
+  if (change === undefined) {
+    return { units, lastEventId: parentEventId };
+  }
+  const eventsStart = context.recorder.getEvents().length;
+  let lastEventId = recordCombatStatChange(
+    context,
+    targetUnitId,
+    change,
+    parentEventId,
+    reason,
+  ).eventId;
+  let working: readonly BattleUnit[] = units.map((unit) =>
+    unit.battleUnitId === targetUnitId
+      ? { ...unit, combatStats: { ...unit.combatStats, [field]: change.after } }
+      : unit,
+  );
+  if (change.stat === "MAXIMUM_HP") {
+    // R-ATM-01: 現在HPの調整は最大HPの変化と一体なので、通知の前に確定する。通知を挟むと、
+    // それに反応した失効が最大HPを変えて調整が失われ、HP割合も崩れて観測される。
+    const raised = raiseCurrentHpByMaximumHpIncrease(
+      context,
+      working,
+      targetUnitId,
+      change.before,
+      lastEventId,
+    );
+    const clamped = yield* recalculateResourceCapacitiesSteps(
+      context,
+      raised.units,
+      targetUnitId,
+      effectActions,
+      raised.lastEventId,
+      reason,
+    );
+    working = clamped.units;
+    lastEventId = clamped.lastEventId;
+  }
+  const events = context.recorder.getEvents().slice(eventsStart);
+  working = (yield { events, units: working }) ?? working;
+  return { units: working, lastEventId };
+}
+
 /**
  * R-STA-02〜04・R-EFF-05: 対象ユニットのCombatStatを再計算し、実際に変化した
  * statごとに`CombatStatChanged`を、重複なしグループの採用対象が変わった
@@ -297,35 +405,13 @@ export function* recalculateCombatStatsSteps(
       : units;
 
   for (const change of changedStats) {
-    const field = STAT_FIELD[change.stat];
-    const event = context.recorder.record({
-      eventType: "CombatStatChanged",
-      category: "FACT",
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
-      resolutionScopeId: context.resolutionScopeId,
-      parentEventId: lastEventId,
-      rootEventId: context.rootEventId,
-      sourceUnitId: targetUnitId,
-      targetUnitIds: [targetUnitId],
-      payload: {
-        battleUnitId: targetUnitId,
-        stat: change.stat,
-        before: change.before,
-        after: change.after,
-        reason,
-      },
-      stateDelta: {
-        units: {
-          [targetUnitId]: {
-            combatStats: { [field]: { before: change.before, after: change.after } },
-          },
-        },
-      },
-    });
-    lastEventId = event.eventId;
+    lastEventId = recordCombatStatChange(
+      context,
+      targetUnitId,
+      change,
+      lastEventId,
+      reason,
+    ).eventId;
   }
 
   // R-ACTN-03: 最大HPの上昇は変更直前のHP割合を維持するよう現在HPも増やす。

@@ -48,7 +48,9 @@ function memoryOf(
   };
 }
 
-function countingSkill(): SkillDefinition {
+function countingSkill(
+  counterTrigger: SkillDefinition["triggers"][number] = ON_TURN_STARTED,
+): SkillDefinition {
   return {
     ...passiveSkillOf("SKL_COUNTING", {
       ppCost: 1,
@@ -59,7 +61,7 @@ function countingSkill(): SkillDefinition {
         kind: "INCREMENT",
         counter: COUNTER,
         scope: "SKILL_RUNTIME",
-        trigger: ON_TURN_STARTED,
+        trigger: counterTrigger,
         amount: 1,
       },
     ],
@@ -73,10 +75,11 @@ function setup(
     readonly effects?: readonly AppliedEffect[];
     readonly counts?: false;
     readonly triggers?: SkillDefinition["triggers"];
+    readonly counterTrigger?: SkillDefinition["triggers"][number];
   } = {},
 ) {
   const counting = {
-    ...countingSkill(),
+    ...countingSkill(overrides.counterTrigger),
     ...(overrides.triggers !== undefined ? { triggers: overrides.triggers } : {}),
   };
   const skill = overrides.counts === false ? { ...counting, counterUpdates: [] } : counting;
@@ -118,12 +121,18 @@ function setup(
       units = next;
     },
   });
-  const process = (caused: RecordedTriggerEvent[] = []) =>
-    processor.process(processor.toTriggerEvent(turnStarted), {
-      dispatchOf: () => "IMMEDIATE",
-      resolveCaused: (event) => caused.push(event),
-      getActivationGuard: createEmptyPassiveActivationGuard,
-    });
+  const process = (
+    caused: RecordedTriggerEvent[] = [],
+    overrides: Partial<RecordedTriggerEvent> = {},
+  ) =>
+    processor.process(
+      { ...processor.toTriggerEvent(turnStarted), ...overrides },
+      {
+        dispatchOf: () => "IMMEDIATE",
+        resolveCaused: (event) => caused.push(event),
+        getActivationGuard: createEmptyPassiveActivationGuard,
+      },
+    );
   const counterValue = () => units[0]!.skillCounters?.[skill.skillDefinitionId]?.[COUNTER]?.value;
   return { skill, process, counterValue, diagnostics, recorder };
 }
@@ -252,6 +261,50 @@ describe("BattleEventProcessor (決定B1・B2)", () => {
       derived.map(({ event, candidates }) => [event.payload.effectInstanceId, candidates.length]),
     ).toEqual([["EFFECT_CHILD", 1]]);
   });
+
+  it.each([
+    ["ResourcesRecovered", "FACT", {}],
+    ["ResourceChanged", "FACT", { reason: "TURN_RECOVERY" }],
+    ["ActionQueueCreated", "FACT", {}],
+    ["ActionQueueReordered", "FACT", {}],
+    ["CooldownStarted", "FACT", {}],
+    ["BattleCompleted", "FACT", {}],
+    ["DamageCalculated", "FACT", {}],
+    ["EffectDurationReduced", "FACT", {}],
+    ["UnitRevived", "FACT", {}],
+    ["ExerciseScoreAccumulated", "FACT", {}],
+    ["ExerciseScoreDeducted", "FACT", {}],
+    ["FormationDefeated", "FACT", {}],
+    ["EffectStepStarting", "TIMING", {}],
+    ["EffectActionStarting", "TIMING", {}],
+    ["DamageWillBeApplied", "TIMING", {}],
+  ] as const)(
+    "UT-R-PS-01-177-%s [R-PS-01, R-MEM-01, R-EFF-11]: 契機にできないイベントではPS・メモリーを照合せず、カウンター更新だけを行う",
+    (eventType, category, payload) => {
+      const trigger = { ...ON_TURN_STARTED, eventType, category };
+      const { process, diagnostics, counterValue } = setup({
+        triggers: [trigger],
+        counterTrigger: trigger,
+        definitions: {
+          memoriesBySide: {
+            ALLY: [
+              memoryOf("MEM_OBSERVER", [
+                { trigger, effectSequence: { targetBindings: [], steps: [] } },
+              ]),
+            ],
+            ENEMY: [],
+          },
+        },
+      });
+
+      const { origin } = process([], { eventType, category, payload });
+
+      expect(origin.candidates).toEqual([]);
+      expect(origin.memoryCandidates).toEqual([]);
+      expect(diagnostics.report().entries).toEqual([]);
+      expect(counterValue()).toBe(1);
+    },
+  );
 
   it("UT-DIAG-005 (決定A11-10): 検出した候補に、一致した発動条件の定義内の位置を添える", () => {
     const { process, diagnostics } = setup();

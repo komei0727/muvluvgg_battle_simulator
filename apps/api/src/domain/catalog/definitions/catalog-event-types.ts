@@ -1288,6 +1288,29 @@ export function substituteTriggerEventType(
     : undefined;
 }
 
+/**
+ * `event`が`owner`側（PSまたはメモリー）の発動の原因になり得るか。成り立たないイベントを契機に
+ * 宣言した定義は読込で拒否されるため、候補を照合する必要が無い。カウンター更新・特殊失効・
+ * 使用実績は発動と別に扱い、この判定では省かない（`08_ドメインイベント.md`「発行経路と照合先」）。
+ */
+export function canCauseActivation(
+  event: { readonly eventType: string; readonly payload: Readonly<Record<string, unknown>> },
+  owner: TriggerOwnerKind,
+): boolean {
+  const trigger = findEventDefinition(event.eventType)?.trigger;
+  if (trigger === undefined) {
+    return true;
+  }
+  if (trigger.kind === "FORBIDDEN") {
+    return trigger.matchedAs?.owners.includes(owner) === true;
+  }
+  const { routes } = trigger;
+  return (
+    routes === undefined ||
+    Object.hasOwn(routes.skillUseByValue, String(event.payload[routes.field]))
+  );
+}
+
 /** デバフ・状態異常（R-STS-01によりデバフの一種）の付与そのものを表す記録か。 */
 export function isDebuffInfliction(event: {
   readonly eventType: string;
