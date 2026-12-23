@@ -13,6 +13,7 @@ import type { DomainEventId } from "../../shared/event-ids.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { resolveDarkness } from "../combat/hit-policy.js";
 import {
+  eventContextOf,
   findActorUnit,
   isActorDefeated,
   requireSkillDefinitionId,
@@ -125,15 +126,7 @@ function* sweepDepletedShields(
   // `expireEffects`（同期wrapper）はステップを読み捨てるだけで通知しないため、
   // ここでcallbackを渡しても連鎖は起きず、driverの`units`も更新されない。
   const steps = expireEffectsSteps(
-    {
-      recorder: context.recorder,
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      skillUseId: context.skillUseId,
-      resolutionScopeId: context.actionScope,
-      rootEventId: context.rootEventId,
-    },
+    eventContextOf(context),
     box.units,
     seeds,
     context.definitions.effectActions,
@@ -206,13 +199,7 @@ function* expireStealthConsumptions(
   const innerEventsStart = context.recorder.getEvents().length;
   const expiry = expireEffects(
     {
-      recorder: context.recorder,
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      skillUseId: context.skillUseId,
-      resolutionScopeId: context.actionScope,
-      rootEventId: context.rootEventId,
+      ...eventContextOf(context),
       ...(context.onFactEventForPassiveChain !== undefined
         ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
         : {}),

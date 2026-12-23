@@ -120,6 +120,7 @@ function setup(
     setUnits: (next) => {
       units = next;
     },
+    exercise: undefined,
   });
   const process = (
     caused: RecordedTriggerEvent[] = [],

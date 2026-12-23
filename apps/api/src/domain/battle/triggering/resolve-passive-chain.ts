@@ -178,6 +178,11 @@ export interface PassiveChainDependencies {
   readonly activateMemory: ActivateMemoryCandidate;
   /** 解決スコープの全入口で共有する（決定B8）。 */
   readonly executionGuard: ResolutionExecutionGuard;
+  /**
+   * 効果処理の外でその場で解決しているブレイク（R-TEX-03 #5）が、まだ復活を終えていないか。
+   * 戦術演習だけが渡す。その間の発動機会は復活の後まで保留する（R-TEX-06 #1）。
+   */
+  readonly isBreakResolving?: () => boolean;
   /** 候補診断が有効な戦闘だけが渡す。判定には使わない。 */
   readonly diagnostics?: CandidateDiagnosticScope;
   /*
@@ -234,6 +239,8 @@ export class PassiveChainResolver {
    * 独立した次の攻撃（ターン開始時の別の先制攻撃など）では同じPSが再び発動できる。
    */
   private readonly reactionScopes: PassiveActivationGuard[] = [];
+  /** ブレイク解決中の発動機会。経路が保留先を持つ場合はそちらを使い、ここへは登録しない。 */
+  private breakHold: PendingOpportunityFrame | undefined;
 
   constructor(
     deps: PassiveChainDependencies,
@@ -323,7 +330,7 @@ export class PassiveChainResolver {
   ): ProcessedEvent {
     return this.deps.processEvent(event, {
       dispatchOf: (dispatched) =>
-        route.frameFor(dispatched) === undefined ? "IMMEDIATE" : "DEFERRED",
+        this.frameFor(dispatched, route) === undefined ? "IMMEDIATE" : "DEFERRED",
       cause,
       resolveCaused: (caused) => this.resolveEvent(caused, route),
       getActivationGuard: () => this.guard,
@@ -373,9 +380,27 @@ export class PassiveChainResolver {
     };
   }
 
+  private frameFor(
+    event: RecordedTriggerEvent,
+    route: OpportunityRoute,
+  ): PendingOpportunityFrame | undefined {
+    const frame = route.frameFor(event);
+    if (frame !== undefined || this.deps.isBreakResolving?.() !== true) {
+      return frame;
+    }
+    this.breakHold ??= new PendingOpportunityFrame();
+    return this.breakHold;
+  }
+
   private deliver(opportunities: readonly ActivationOpportunity[], route: OpportunityRoute): void {
+    if (this.breakHold !== undefined && this.deps.isBreakResolving?.() !== true) {
+      // 復活のイベントが届いた。ブレイク解決中の機会を、復活への反応より先に記録順で発動する。
+      const held = this.breakHold;
+      this.breakHold = undefined;
+      this.drain(held);
+    }
     for (const opportunity of opportunities) {
-      const frame = route.frameFor(opportunity.event);
+      const frame = this.frameFor(opportunity.event, route);
       if (frame === undefined) {
         this.resolveOpportunity(opportunity);
       } else {

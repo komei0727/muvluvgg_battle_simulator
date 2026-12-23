@@ -26,6 +26,7 @@ import {
   removeMarkers,
   type MarkerRemovalSeed,
 } from "../effects/marker-removal-service.js";
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { removeEffects } from "../effects/effect-removal-service.js";
 import type {
   ActionId,
@@ -38,6 +39,7 @@ import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { StateDelta } from "../events/state-delta.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
@@ -51,6 +53,8 @@ export interface ActionCompletionContext {
   readonly actorUnitId: BattleUnitId;
   /** R-EFF-04: 行動単位効果の残り回数減算・失効・CombatStat再計算に使うEffectActionDefinitionの参照表。 */
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
+  /** R-TEX-04 #4: 失効・解除に伴う再計算の基準値。演習でない戦闘でも明示させる。 */
+  readonly exercise: ExerciseRuntime | undefined;
   /**
    * `ActionCompleting`/`CooldownReduced`/
    * `CooldownCompleted`/`ActionCompleted`を、呼び出し元が保有する
@@ -93,6 +97,21 @@ export function recordActionCompletion(
   units: readonly BattleUnit[],
   closingStateDelta?: StateDelta,
 ): ActionCompletionResult {
+  const removalContext = withExerciseResolution(
+    {
+      recorder,
+      turnNumber: context.turnNumber,
+      cycleNumber: context.cycleNumber,
+      actionId: context.actionId,
+      resolutionScopeId: context.resolutionScopeId,
+      rootEventId: context.rootEventId,
+      ...(context.onFactEventForPassiveChain !== undefined
+        ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
+        : {}),
+    },
+    context.exercise,
+    context.effectActions,
+  );
   let working = units;
   const notify = (event: BattleDomainEvent): void => {
     if (context.onFactEventForPassiveChain !== undefined) {
@@ -198,17 +217,7 @@ export function recordActionCompletion(
   );
   if (actionScopedConsumptionSeeds.length > 0) {
     const expiry = expireEffects(
-      {
-        recorder,
-        turnNumber: context.turnNumber,
-        cycleNumber: context.cycleNumber,
-        actionId: context.actionId,
-        resolutionScopeId: context.resolutionScopeId,
-        rootEventId: context.rootEventId,
-        ...(context.onFactEventForPassiveChain !== undefined
-          ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-          : {}),
-      },
+      removalContext,
       working,
       actionScopedConsumptionSeeds,
       context.effectActions,
@@ -232,14 +241,7 @@ export function recordActionCompletion(
     working = durationDecrement.units;
     const reducedEventsStart = recorder.getEvents().length;
     lastEventId = emitEffectDurationReducedEvents(
-      {
-        recorder,
-        turnNumber: context.turnNumber,
-        cycleNumber: context.cycleNumber,
-        actionId: context.actionId,
-        resolutionScopeId: context.resolutionScopeId,
-        rootEventId: context.rootEventId,
-      },
+      removalContext,
       working,
       durationDecrement.changes,
       lastEventId,
@@ -260,17 +262,7 @@ export function recordActionCompletion(
       // （カスケードで巻き込まれた子効果・子Markerを含む）。ここでまとめて
       // 通知すると、子の`EffectExpired`をtriggerにするPSが親の除去済み状態を見る。
       const expiry = expireEffects(
-        {
-          recorder,
-          turnNumber: context.turnNumber,
-          cycleNumber: context.cycleNumber,
-          actionId: context.actionId,
-          resolutionScopeId: context.resolutionScopeId,
-          rootEventId: context.rootEventId,
-          ...(context.onFactEventForPassiveChain !== undefined
-            ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-            : {}),
-        },
+        removalContext,
         working,
         seeds,
         context.effectActions,
@@ -315,14 +307,7 @@ export function recordActionCompletion(
       working = decay.units;
       const decayEventsStart = recorder.getEvents().length;
       lastEventId = emitShieldConsumed(
-        {
-          recorder,
-          turnNumber: context.turnNumber,
-          cycleNumber: context.cycleNumber,
-          actionId: context.actionId,
-          resolutionScopeId: context.resolutionScopeId,
-          rootEventId: context.rootEventId,
-        },
+        removalContext,
         requireUnit(working, holderId),
         decay.change,
         "DECAY",
@@ -334,17 +319,7 @@ export function recordActionCompletion(
 
       if (decay.change.depletedEffectInstanceIds.length > 0) {
         const expiry = expireEffects(
-          {
-            recorder,
-            turnNumber: context.turnNumber,
-            cycleNumber: context.cycleNumber,
-            actionId: context.actionId,
-            resolutionScopeId: context.resolutionScopeId,
-            rootEventId: context.rootEventId,
-            ...(context.onFactEventForPassiveChain !== undefined
-              ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-              : {}),
-          },
+          removalContext,
           working,
           decay.change.depletedEffectInstanceIds.map((effectInstanceId) => ({
             battleUnitId: holderId,
@@ -372,14 +347,7 @@ export function recordActionCompletion(
     working = markerDurationDecrement.units;
     const markerUpdatedEventsStart = recorder.getEvents().length;
     lastEventId = emitMarkerDurationChangedEvents(
-      {
-        recorder,
-        turnNumber: context.turnNumber,
-        cycleNumber: context.cycleNumber,
-        actionId: context.actionId,
-        resolutionScopeId: context.resolutionScopeId,
-        rootEventId: context.rootEventId,
-      },
+      removalContext,
       working,
       markerDurationDecrement.changes,
       lastEventId,
@@ -400,17 +368,7 @@ export function recordActionCompletion(
       // 1インスタンスの除去ごとに行う（cross-typeカスケードで巻き込まれた
       // `AppliedEffect`を含む）。
       const markerRemoval = removeMarkers(
-        {
-          recorder,
-          turnNumber: context.turnNumber,
-          cycleNumber: context.cycleNumber,
-          actionId: context.actionId,
-          resolutionScopeId: context.resolutionScopeId,
-          rootEventId: context.rootEventId,
-          ...(context.onFactEventForPassiveChain !== undefined
-            ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-            : {}),
-        },
+        removalContext,
         working,
         markerSeeds,
         context.effectActions,
@@ -432,14 +390,7 @@ export function recordActionCompletion(
     working = markerStackDecay.units;
     const stackDecayEventsStart = recorder.getEvents().length;
     lastEventId = emitMarkerStackDecayedEvents(
-      {
-        recorder,
-        turnNumber: context.turnNumber,
-        cycleNumber: context.cycleNumber,
-        actionId: context.actionId,
-        resolutionScopeId: context.resolutionScopeId,
-        rootEventId: context.rootEventId,
-      },
+      removalContext,
       working,
       markerStackDecay.changes,
       lastEventId,
@@ -468,17 +419,7 @@ export function recordActionCompletion(
       );
       for (const effectActionDefinitionId of marker?.decay?.linkedEffects ?? []) {
         const linkedRemoval = removeEffects(
-          {
-            recorder,
-            turnNumber: context.turnNumber,
-            cycleNumber: context.cycleNumber,
-            actionId: context.actionId,
-            resolutionScopeId: context.resolutionScopeId,
-            rootEventId: context.rootEventId,
-            ...(context.onFactEventForPassiveChain !== undefined
-              ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-              : {}),
-          },
+          removalContext,
           working,
           change.battleUnitId,
           {
@@ -503,17 +444,7 @@ export function recordActionCompletion(
       }));
     if (stackDecaySeeds.length > 0) {
       const stackDecayRemoval = removeMarkers(
-        {
-          recorder,
-          turnNumber: context.turnNumber,
-          cycleNumber: context.cycleNumber,
-          actionId: context.actionId,
-          resolutionScopeId: context.resolutionScopeId,
-          rootEventId: context.rootEventId,
-          ...(context.onFactEventForPassiveChain !== undefined
-            ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-            : {}),
-        },
+        removalContext,
         working,
         stackDecaySeeds,
         context.effectActions,

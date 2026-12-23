@@ -2,6 +2,8 @@ import { canCauseActivation } from "../../catalog/definitions/catalog-event-type
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import { NO_MEMORIES } from "../model/battle-definitions.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import type { ExerciseRuntime } from "../model/exercise-runtime.js";
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
@@ -54,6 +56,8 @@ export interface BattleEventProcessorContext {
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
   readonly resolutionPhase?: ResolutionPhase;
+  /** R-TEX-04 #4: 失効・解除に伴う再計算の基準値。演習でない戦闘でも明示させる。 */
+  readonly exercise: ExerciseRuntime | undefined;
   readonly executionGuard: ResolutionExecutionGuard;
   /** 進行中のEffectSequence。登録・削除は解決スコープのライフサイクル管理側が行う。 */
   readonly activeEffectSequenceResolutions: ReadonlyMap<SkillUseId, ActiveEffectSequenceResolution>;
@@ -132,7 +136,7 @@ export class BattleEventProcessor {
     };
     this.counterContext = shared;
     this.removalContext = {
-      ...shared,
+      ...withExerciseResolution(shared, context.exercise, context.definitions.effectActions),
       effectActions: context.definitions.effectActions,
       executionGuard: context.executionGuard,
       pendingRemovals: new Set(),

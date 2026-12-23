@@ -532,6 +532,8 @@ describe("production Catalog UNIT_KOTOHA_DAILY (【歩む先に新たな日常�
         cycleNumber: 1,
         resolutionScopeId: scope,
         rootEventId: seed.eventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       afterEx,
       [

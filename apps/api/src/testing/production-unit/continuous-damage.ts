@@ -199,7 +199,7 @@ export function observeContinuousDamage(
             parentEventId: DomainEventId,
           ) =>
             expireEffectsSteps(
-              eventContext,
+              { ...eventContext, exercise: undefined, resolveBreak: undefined },
               unitsForExpiry,
               depletedEffectInstanceIds.map((effectInstanceId) => ({
                 battleUnitId: targetUnitId,

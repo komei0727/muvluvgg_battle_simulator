@@ -1352,7 +1352,7 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
   ): number {
     const holder = unitOf(units, battleUnitId);
     return (
-      computeCombatStats(holder, definitions.effectActions).combatStats.attack /
+      computeCombatStats(holder, definitions.effectActions, undefined).combatStats.attack /
       holder.baseCombatStats.attack
     );
   }

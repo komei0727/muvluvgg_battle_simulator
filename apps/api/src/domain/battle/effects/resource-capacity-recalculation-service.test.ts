@@ -290,6 +290,8 @@ describe("recalculateResourceCapacities defeat detection (R-TEX-03)", () => {
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId: seed.eventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       [broken],
       broken.battleUnitId,

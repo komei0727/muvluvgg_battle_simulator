@@ -727,6 +727,8 @@ export function observeMemoryEffectRemoval(
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
+        exercise: undefined,
+        resolveBreak: undefined,
       },
       units,
       targetUnitId,

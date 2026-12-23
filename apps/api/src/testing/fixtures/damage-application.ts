@@ -437,6 +437,8 @@ export function testConsumeEffectDuration(
       cycleNumber: 1,
       resolutionScopeId: recorder.nextResolutionScopeId(),
       rootEventId: parentEventId,
+      exercise: undefined,
+      resolveBreak: undefined,
     };
     let lastEventId = emitEffectConsumptionChangedEvents(
       eventContext,

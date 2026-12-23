@@ -1137,6 +1137,8 @@ describe("applyEffectActionGroups", () => {
           cycleNumber: 0,
           resolutionScopeId: recorder.nextResolutionScopeId(),
           rootEventId: rootEventId as never,
+          exercise: undefined,
+          resolveBreak: undefined,
         },
         second.units,
         [

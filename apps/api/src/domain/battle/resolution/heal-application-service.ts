@@ -42,7 +42,7 @@ export interface HealEventContext {
    * `ExerciseScoreDeducted`を発行する。未指定なら通常戦闘であり、減算もイベント発行も
    * 一切行わない。
    */
-  readonly exercise?: ExerciseRuntime;
+  readonly exercise?: ExerciseRuntime | undefined;
   readonly onFactEventForPassiveChain?: (
     event: BattleDomainEvent,
     units: readonly BattleUnit[],

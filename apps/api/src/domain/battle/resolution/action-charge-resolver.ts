@@ -1,3 +1,4 @@
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { isActivationConditionMet } from "../action/action-selection-policy.js";
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
 import type { StateDelta } from "../events/state-delta.js";
@@ -151,14 +152,18 @@ export function resolveChargeStart(
           expiryParentEventId: DomainEventId,
         ) =>
           expireEffectsSteps(
-            {
-              recorder,
-              turnNumber,
-              cycleNumber,
-              actionId,
-              resolutionScopeId: actionScope,
-              rootEventId: actionStarted.eventId,
-            },
+            withExerciseResolution(
+              {
+                recorder,
+                turnNumber,
+                cycleNumber,
+                actionId,
+                resolutionScopeId: actionScope,
+                rootEventId: actionStarted.eventId,
+              },
+              exercise,
+              definitions.effectActions,
+            ),
             unitsForExpiry,
             depletedEffectInstanceIds.map((effectInstanceId) => ({
               battleUnitId: targetUnitId,
@@ -190,6 +195,7 @@ export function resolveChargeStart(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       onFactEventForPassiveChain: (
         event: BattleDomainEvent,
         unitsForChain: readonly BattleUnit[],
@@ -249,6 +255,7 @@ export function resolveChargeStart(
         cycleNumber,
         actorUnitId,
         effectActions: definitions.effectActions,
+        exercise,
         onFactEventForPassiveChain: (event, unitsForChain) =>
           passiveRuntime.onFactEvent(event, unitsForChain).units,
       },
@@ -329,6 +336,7 @@ export function resolveChargeStart(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       onFactEventForPassiveChain: (event, unitsForChain) =>
         passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
@@ -441,14 +449,18 @@ export function resolveChargeRelease(
           expiryParentEventId: DomainEventId,
         ) =>
           expireEffectsSteps(
-            {
-              recorder,
-              turnNumber,
-              cycleNumber,
-              actionId,
-              resolutionScopeId: actionScope,
-              rootEventId: actionStarted.eventId,
-            },
+            withExerciseResolution(
+              {
+                recorder,
+                turnNumber,
+                cycleNumber,
+                actionId,
+                resolutionScopeId: actionScope,
+                rootEventId: actionStarted.eventId,
+              },
+              exercise,
+              definitions.effectActions,
+            ),
             unitsForExpiry,
             depletedEffectInstanceIds.map((effectInstanceId) => ({
               battleUnitId: targetUnitId,
@@ -480,6 +492,7 @@ export function resolveChargeRelease(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       onFactEventForPassiveChain: (
         event: BattleDomainEvent,
         unitsForChain: readonly BattleUnit[],
@@ -697,17 +710,21 @@ export function resolveChargeRelease(
   // 「このスキル中のみ」の効果と、解放の攻撃前観測を契機に付与された「その攻撃だけ」の
   // 効果を、AS/EX経路と同じく効果処理の末尾・完了イベントの前で消す。中断でも行う。
   working = endGrantingSkillUseDurations(
-    {
-      recorder,
-      turnNumber,
-      cycleNumber,
-      actionId,
-      skillUseId,
-      resolutionScopeId: actionScope,
-      rootEventId: actionStarted.eventId,
-      onFactEventForPassiveChain: (event, unitsForChain) =>
-        passiveRuntime.onFactEvent(event, unitsForChain).units,
-    },
+    withExerciseResolution(
+      {
+        recorder,
+        turnNumber,
+        cycleNumber,
+        actionId,
+        skillUseId,
+        resolutionScopeId: actionScope,
+        rootEventId: actionStarted.eventId,
+        onFactEventForPassiveChain: (event, unitsForChain) =>
+          passiveRuntime.onFactEvent(event, unitsForChain).units,
+      },
+      exercise,
+      definitions.effectActions,
+    ),
     working,
     skillUseId,
     definitions.effectActions,
@@ -836,6 +853,7 @@ export function resolveChargeRelease(
       cycleNumber,
       actorUnitId,
       effectActions: definitions.effectActions,
+      exercise,
       // `ActionCompleting`/Cooldown更新/`ActionCompleted`
       // 自身もこの行動専用の`passiveRuntime`へ接続し、それらを契機とする
       // counter更新・PS候補も（あれば）`finalizeResolutionScope`より前に

@@ -592,6 +592,8 @@ describe("production Catalog UNIT_SUIRAN_CASINO (【恥じらうカジノラビ�
           actionId: currentActionId,
           resolutionScopeId: recorder.nextResolutionScopeId(),
           rootEventId: recorder.getEvents()[0]!.eventId,
+          exercise: undefined,
+          resolveBreak: undefined,
         },
         units,
         seeds,

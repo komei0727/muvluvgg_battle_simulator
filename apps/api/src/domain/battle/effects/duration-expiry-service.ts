@@ -2,15 +2,16 @@ import {
   cascadedOnlyRemovals,
   orderGroupRemovals,
   removeGroupMembersSteps,
+  type LinkedGroupCascadeContext,
   type LinkedGroupCascadeStep,
   type LinkedGroupRemoval,
+  type RemovalRecordContext,
 } from "./linked-group-cascade.js";
 import { NO_MARKER_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
-import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent, EffectExpirationReason } from "../events/domain-event.js";
+import type { EffectExpirationReason } from "../events/domain-event.js";
 import {
   decrementGrantingSkillUseDurations,
   type ConsumptionChange,
@@ -19,34 +20,10 @@ import {
 } from "../model/applied-effect-duration.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type {
-  ActionId,
-  DomainEventId,
-  EffectInstanceId,
-  ResolutionScopeId,
-  SkillUseId,
-} from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
-export interface ExpireEffectsContext {
-  readonly recorder: EventRecorder;
-  readonly turnNumber: number;
-  readonly cycleNumber: number;
-  readonly actionId?: ActionId;
-  readonly skillUseId?: SkillUseId;
-  readonly resolutionScopeId: ResolutionScopeId;
-  readonly rootEventId: DomainEventId;
-  /**
-   * 1インスタンスの除去ごと（カスケード分もseed分も）に、
-   * 次へ進む前にPS/Memoryの即時連鎖へ通知する。詳細は
-   * `linked-group-cascade.ts`の`LinkedGroupCascadeContext`を参照。未指定なら
-   * 通知せず、呼び出し側がイベント列をまとめて扱う（従来どおりの挙動）。
-   */
-  readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
-    units: readonly BattleUnit[],
-  ) => readonly BattleUnit[];
-}
+export type ExpireEffectsContext = LinkedGroupCascadeContext;
 
 /**
  * R-EFF-04/06/07/08: 効果インスタンスが自身の時間制限・消費・特殊失効条件に
@@ -77,7 +54,7 @@ export interface ExpireEffectsResult {
  * 差し替えて構築する。`changes`が空の場合は`parentEventId`をそのまま返す。
  */
 export function emitEffectDurationReducedEvents(
-  context: ExpireEffectsContext,
+  context: RemovalRecordContext,
   units: readonly BattleUnit[],
   changes: readonly EffectDurationChange[],
   parentEventId: DomainEventId,
@@ -146,7 +123,7 @@ export function emitEffectDurationReducedEvents(
  * 差し替えて構築する。`changes`が空の場合は`parentEventId`をそのまま返す。
  */
 export function emitEffectConsumptionChangedEvents(
-  context: ExpireEffectsContext,
+  context: RemovalRecordContext,
   units: readonly BattleUnit[],
   changes: readonly ConsumptionChange[],
   parentEventId: DomainEventId,

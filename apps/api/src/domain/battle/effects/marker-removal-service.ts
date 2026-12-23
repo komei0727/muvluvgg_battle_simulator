@@ -3,46 +3,23 @@ import {
   orderGroupRemovals,
   removeGroupMembers,
   removeGroupMembersSteps,
+  type LinkedGroupCascadeContext,
   type LinkedGroupCascadeStep,
   type LinkedGroupRemoval,
+  type RemovalRecordContext,
 } from "./linked-group-cascade.js";
 import { NO_EFFECT_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toMarkerSnapshot } from "../events/state-delta.js";
-import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent, MarkerRemovalReason } from "../events/domain-event.js";
+import type { MarkerRemovalReason } from "../events/domain-event.js";
 import type { MarkerDurationChange, MarkerStackDecayChange } from "../model/marker-duration.js";
 import type { MarkerState } from "../model/marker-state.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId, MarkerId } from "../../catalog/definitions/catalog-ids.js";
-import type {
-  ActionId,
-  DomainEventId,
-  MarkerInstanceId,
-  ResolutionScopeId,
-  SkillUseId,
-} from "../../shared/event-ids.js";
+import type { DomainEventId, MarkerInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
-export interface RemoveMarkersContext {
-  readonly recorder: EventRecorder;
-  readonly turnNumber: number;
-  readonly cycleNumber: number;
-  readonly actionId?: ActionId;
-  readonly skillUseId?: SkillUseId;
-  readonly resolutionScopeId: ResolutionScopeId;
-  readonly rootEventId: DomainEventId;
-  /**
-   * 1インスタンスの除去ごと（カスケード分もseed分も）に、
-   * 次へ進む前にPS/Memoryの即時連鎖へ通知する。詳細は
-   * `linked-group-cascade.ts`の`LinkedGroupCascadeContext`を参照。未指定なら
-   * 通知せず、呼び出し側がイベント列をまとめて扱う（従来どおりの挙動）。
-   */
-  readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
-    units: readonly BattleUnit[],
-  ) => readonly BattleUnit[];
-}
+export type RemoveMarkersContext = LinkedGroupCascadeContext;
 
 /**
  * `duration-expiry-service.ts`の`emitEffectDurationReducedEvents`と同じ役割の
@@ -50,7 +27,7 @@ export interface RemoveMarkersContext {
  * （`policy`省略）へ統合する（`domain-event.ts`の`MarkerUpdated`コメント参照）。
  */
 export function emitMarkerDurationChangedEvents(
-  context: RemoveMarkersContext,
+  context: RemovalRecordContext,
   units: readonly BattleUnit[],
   changes: readonly MarkerDurationChange[],
   parentEventId: DomainEventId,
@@ -115,7 +92,7 @@ export function emitMarkerDurationChangedEvents(
  * （逓減はDurationではなくスタック数そのものの変化のため）。
  */
 export function emitMarkerStackDecayedEvents(
-  context: RemoveMarkersContext,
+  context: RemovalRecordContext,
   units: readonly BattleUnit[],
   changes: readonly MarkerStackDecayChange[],
   parentEventId: DomainEventId,

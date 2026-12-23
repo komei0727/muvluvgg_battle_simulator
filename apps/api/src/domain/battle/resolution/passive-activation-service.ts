@@ -1,3 +1,5 @@
+import { withExerciseResolution } from "../effects/break-resolution-service.js";
+import type { LinkedGroupCascadeContext } from "../effects/linked-group-cascade.js";
 import {
   composeResourceGainRate,
   consumePp,
@@ -39,7 +41,7 @@ import {
 } from "../skill/skill-resolution-service.js";
 import { recordPreAttackObservation, shouldObserve } from "./pre-attack-observation-service.js";
 import type { TriggerContext } from "../targeting/target-selection-policy.js";
-import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import { isBreakPending, isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
@@ -245,6 +247,7 @@ export class PassiveActivationRuntime {
       ...(context.resolutionPhase !== undefined
         ? { resolutionPhase: context.resolutionPhase }
         : {}),
+      exercise: context.exercise,
       executionGuard,
       activeEffectSequenceResolutions: this.activeEffectSequenceResolutions,
       ...(diagnostics !== undefined ? { diagnostics } : {}),
@@ -415,6 +418,15 @@ export class PassiveActivationRuntime {
     return step.value.lastEventId;
   }
 
+  /** この解決スコープで行う失効・解除・再計算の文脈。 */
+  private removalContext(skillUseId?: SkillUseId): LinkedGroupCascadeContext {
+    return withExerciseResolution(
+      toResourceChangeContext(this.context, skillUseId),
+      this.context.exercise,
+      this.context.definitions.effectActions,
+    );
+  }
+
   /**
    * `resolveBreakSteps`が要求する因果関係コンテキスト。`onFactEventForPassiveChain`は
    * 渡さない — 両方の呼び出し側が自分でstepを駆動し、それぞれの経路に合った方法
@@ -430,16 +442,7 @@ export class PassiveActivationRuntime {
      */
     skillUseId: SkillUseId,
   ): BreakResolutionContext {
-    return {
-      recorder: this.context.recorder,
-      turnNumber: this.context.turnNumber,
-      cycleNumber: this.context.cycleNumber,
-      ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-      skillUseId,
-      resolutionScopeId: this.context.resolutionScopeId,
-      rootEventId: this.context.rootEventId,
-      exercise,
-    };
+    return { ...toResourceChangeContext(this.context, skillUseId), exercise };
   }
 
   /**
@@ -527,6 +530,8 @@ export class PassiveActivationRuntime {
         this.reconfirmMemoryCandidate(candidate, event),
       activateMemory: (candidate, event) => this.activateMemoryCandidate(candidate, event),
       executionGuard,
+      isBreakResolving: () =>
+        this.breakDeferral?.isDeferring === false && this.units.some(isBreakPending),
       ...(diagnostics !== undefined ? { diagnostics } : {}),
       findUnit: (battleUnitId) => this.units.find((unit) => unit.battleUnitId === battleUnitId),
       getAllUnits: () => this.units,
@@ -636,11 +641,7 @@ export class PassiveActivationRuntime {
     if (this.context.actionId === undefined) {
       const settled = settleGrantScopeDecrement(
         {
-          recorder: this.context.recorder,
-          turnNumber: this.context.turnNumber,
-          cycleNumber: this.context.cycleNumber,
-          resolutionScopeId: this.context.resolutionScopeId,
-          rootEventId: this.context.rootEventId,
+          ...this.removalContext(),
           onFactEventForPassiveChain: (event, unitsForChain) =>
             this.onFactEvent(event, unitsForChain).units,
         },
@@ -1226,15 +1227,7 @@ export class PassiveActivationRuntime {
     // （AS/EXの`resolveSkillUse`と同じ位置）。候補は検出だけ行い発動は後段フェーズへ回す。
     // 1インスタンスの失効ごとに保留キューへ検出させてから次へ進む（R-ATM-01）。
     const grantScopeSteps = settleGrantScopeDecrementSteps(
-      {
-        recorder: this.context.recorder,
-        turnNumber: this.context.turnNumber,
-        cycleNumber: this.context.cycleNumber,
-        ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-        skillUseId,
-        resolutionScopeId: this.context.resolutionScopeId,
-        rootEventId: this.context.rootEventId,
-      },
+      this.removalContext(skillUseId),
       this.units,
       decrementGrantingSkillUseDurations(this.units, skillUseId),
       this.context.definitions.effectActions,
@@ -1342,15 +1335,7 @@ export class PassiveActivationRuntime {
         this.units = skillUseDurationDecrement.units;
         const reducedEventsStart = this.context.recorder.getEvents().length;
         lastEventId = emitEffectDurationReducedEvents(
-          {
-            recorder: this.context.recorder,
-            turnNumber: this.context.turnNumber,
-            cycleNumber: this.context.cycleNumber,
-            ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-            skillUseId,
-            resolutionScopeId: this.context.resolutionScopeId,
-            rootEventId: this.context.rootEventId,
-          },
+          this.removalContext(skillUseId),
           this.units,
           skillUseDurationDecrement.changes,
           terminalEvent.eventId,
@@ -1369,15 +1354,7 @@ export class PassiveActivationRuntime {
         if (skillUseExpirySeeds.length > 0) {
           const expiryEventsStart = this.context.recorder.getEvents().length;
           const skillUseExpiry = expireEffects(
-            {
-              recorder: this.context.recorder,
-              turnNumber: this.context.turnNumber,
-              cycleNumber: this.context.cycleNumber,
-              ...(this.context.actionId !== undefined ? { actionId: this.context.actionId } : {}),
-              skillUseId,
-              resolutionScopeId: this.context.resolutionScopeId,
-              rootEventId: this.context.rootEventId,
-            },
+            this.removalContext(skillUseId),
             this.units,
             skillUseExpirySeeds,
             this.context.definitions.effectActions,
