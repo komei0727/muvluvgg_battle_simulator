@@ -209,9 +209,8 @@ export type SteppedEffectActionHandler<TKind extends EffectActionKind> = (
  *
  * callbackがある経路（AS/EX・チャージ解放）はそのステップのイベントをその場で
  * 同期通知し、無い経路（PS自身のEffectSequence解決）は`EFFECT_RESOLVED`として
- * driverへ`yield`する — 後者は新しい`resolvePassiveChain`を起こせない（進行中の
- * guard/stackを上書きしてしまう）ため、`resolvePassiveChain`自身に1ステップずつ
- * 解決させる。まとめて除去してからイベント列を渡すと、経路によって同じ除去で
+ * driverへ`yield`する — 後者は進行中の連鎖の保留フレームへ参加する必要があるため、
+ * `PassiveChainResolver`に1ステップずつ解決させる。まとめて除去してからイベント列を渡すと、経路によって同じ除去で
  * PSが発動したりしなかったりする差が生まれる。
  */
 export function* driveRemovalSteps<TResult extends { readonly units: readonly BattleUnit[] }>(

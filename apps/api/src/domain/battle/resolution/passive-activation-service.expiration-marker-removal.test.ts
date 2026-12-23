@@ -33,13 +33,8 @@ import {
 } from "../../../testing/fixtures/passive-activation-runtime.js";
 
 /**
- * `passive-activation-service.test.ts`（観点分割、REF-050／REF-063 #2）から
- * 失効条件（R-EFF-08）・マーカー除去（R-EFF-10）の観点だけを切り出した。実装は
- * `./expiration-marker-removal-application-service.js`へ抽出済みだが、
- * `applyExpirationConditions`/`applyMarkerSourceDefeatRemovals`とその
- * `ForChain`版は`PassiveActivationRuntime`のprivate methodのままのため、
- * ここでは`PassiveActivationRuntime`の公開APIを経由して検証する
- * （移動前と同じテスト形）。
+ * 失効条件（R-EFF-08）・マーカー除去（R-EFF-10）の観点。通常経路と連鎖経路の両方を通すため、
+ * `PassiveActivationRuntime`の公開APIを経由して検証する。
  */
 describe("R-EFF-08 (expiration.conditions)", () => {
   const STAT_MOD_ID = createEffectActionDefinitionId("ACT_CURSE_ATK_DOWN");

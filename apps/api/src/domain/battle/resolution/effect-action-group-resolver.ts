@@ -28,9 +28,8 @@ export {
  * 同期API。`resolveEffectSequencePlan`（EffectSequence走査、
  * `effect-sequence-resolution.ts`）を駆動し、yieldのたびに
  * `context.onFactEventForPassiveChain`（提供されていれば）を呼んでPS即時連鎖を
- * 同期的に解決する。これらの呼び出し元は`resolvePassiveChain`の`driveActivation`
- * に自身がnestingされることはない（PS発動の起点であり、候補ではない）ため、
- * 各yieldごとに独立した`resolvePassiveChain`呼び出し（`PassiveActivationRuntime.onFactEvent`）
+ * 同期的に解決する。これらの呼び出し元はPS発動の起点であり、連鎖の内側に入れ子に
+ * ならないため、yieldごとにトップレベルの入口（`PassiveActivationRuntime.onFactEvent`）
  * で解決してよい。PSの`EffectSequence`自身の解決は`resolveEffectSequencePlan`へ
  * `yield*`委譲する別経路を使う（`passive-activation-service.ts`）。
  *

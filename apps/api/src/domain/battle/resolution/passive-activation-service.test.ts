@@ -3509,8 +3509,8 @@ describe("PassiveActivationRuntime.onFactEvent", () => {
       // watcherPS: EffectExpired(reason: CONSUMPTION)に反応する。Stealth消費が
       // `context.onFactEventForPassiveChain`未指定（PS自身のEffectSequenceが
       // `yield*`委譲される経路）でも、他のEffectAction内部イベントと同様
-      // `EFFECT_RESOLVED`としてyieldされ、`resolvePassiveChain`/`driveActivation`
-      // 側のdriverが子PS連鎖を処理できることを検証する。
+      // `EFFECT_RESOLVED`としてyieldされ、`PassiveChainResolver`
+      // が子PS連鎖を処理できることを検証する。
       const watcherSkill: SkillDefinition = {
         ...passiveSkillOf("SKL_WATCHER_CONSUMPTION"),
         cooldown: { unit: "TURN", count: 0 },
@@ -4386,7 +4386,7 @@ describe("targetCondition EVENT_PAYLOAD wiring (CAP_TRIGGER_PAYLOAD_IN_RESOLUTIO
 /**
  * R-HEAL-04 #4/#6（`M7-005-HEAL-LINK`・
  * PS自身のEffectSequence解決は`onFactEventForPassiveChain`を
- * 渡さず、`driveActivation`がgeneratorの`yield`境界ごとに子PS連鎖を解決する。
+ * 渡さず、`PassiveChainResolver`がgeneratorの`yield`境界ごとに子PS連鎖を解決する。
  * HEALが`HealApplied`と各`HealingTransferred`で`yield`しないと、HEAL EffectAction
  * 全体（転送を含む）を適用し終えてからまとめてyieldすることになり、`HealApplied`
  * 起点の子PSが転送後のHPを観測してしまう。この経路を実driverで通す回帰テスト。

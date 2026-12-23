@@ -3,14 +3,17 @@ import {
   WITHOUT_TRIGGER_SKILL_USE,
   recordedTrigger,
 } from "../../../testing/fixtures/passive-trigger-events.js";
+import type {
+  PassiveActivation,
+  PassiveActivationCompletion,
+  PassiveActivationStep,
+} from "./resolve-passive-chain.js";
 import {
   resolvePassiveChain,
-  resolvePendingCandidateGroups,
-  type PassiveActivation,
-  type PassiveActivationCompletion,
-  type PassiveActivationStep,
-  type PassiveChainDependencies,
-} from "./resolve-passive-chain.js";
+  resolvePendingOpportunities,
+  resolvePreAttackObservations,
+  type StubbedChainDependencies,
+} from "../../../testing/fixtures/passive-chain.js";
 import { createEmptyPassiveActivationGuard, hasActivated } from "./passive-activation-guard.js";
 import type { PassiveCandidate, PassiveCandidateGroup } from "./passive-candidate.js";
 import type { RecordedTriggerEvent } from "./trigger-event.js";
@@ -27,7 +30,13 @@ import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { EventRecorder } from "../events/event-recorder.js";
-import type { DomainEventId } from "../../shared/event-ids.js";
+import {
+  createDomainEventId,
+  createResolutionScopeId,
+  type DomainEventId,
+} from "../../shared/event-ids.js";
+import { CandidateDiagnostics } from "../model/candidate-diagnostics.js";
+import { CandidateDiagnosticScope } from "./candidate-diagnostic-scope.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
 
 const LIMITS = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
@@ -637,7 +646,7 @@ describe("resolvePassiveChain", () => {
     }));
 
     const activated: string[] = [];
-    const result = resolvePendingCandidateGroups(groups, createEmptyPassiveActivationGuard(), {
+    const result = resolvePendingOpportunities(groups, createEmptyPassiveActivationGuard(), {
       detectCandidates: () => [],
       getCurrentUnit: () => owner,
       activate: function* (candidate) {
@@ -664,7 +673,7 @@ describe("resolvePassiveChain", () => {
     }));
 
     const activated: string[] = [];
-    const result = resolvePendingCandidateGroups(groups, createEmptyPassiveActivationGuard(), {
+    const result = resolvePendingOpportunities(groups, createEmptyPassiveActivationGuard(), {
       detectCandidates: () => [],
       getCurrentUnit: () => owner,
       activate: function* (candidate) {
@@ -690,7 +699,7 @@ describe("resolvePassiveChain", () => {
     const detectedEventTypes: string[] = [];
     const postApplicationEvents = [event("DamageCalculated"), event("DamageApplied")];
 
-    function run(limits: PassiveChainDependencies["limits"]) {
+    function run(limits: StubbedChainDependencies["limits"]) {
       return resolvePassiveChain(event("ROOT"), createEmptyPassiveActivationGuard(), {
         detectCandidates: (evt) => {
           detectedEventTypes.push(evt.eventType);
@@ -767,7 +776,7 @@ describe("resolvePassiveChain", () => {
     const startingEvent = event("EffectActionStarting");
     const activatedSkillIds: string[] = [];
 
-    function run(limits: PassiveChainDependencies["limits"]) {
+    function run(limits: StubbedChainDependencies["limits"]) {
       return resolvePassiveChain(rootEvent, createEmptyPassiveActivationGuard(), {
         detectCandidates: (evt) => {
           if (evt.eventType === rootEvent.eventType) {
@@ -1357,5 +1366,198 @@ describe("resolvePassiveChain", () => {
 
     expect(result.ok).toBe(true);
     expect(order).toEqual(["MEM_LIVE"]);
+  });
+});
+
+describe("PassiveChainResolver: 保留フレームと実行ガード（決定B7・B8・B16）", () => {
+  /** 候補を発動させると、対応表の処理段階を順に差し出す。 */
+  function scripted(options: {
+    readonly candidatesOf: ReadonlyMap<RecordedTriggerEvent, PassiveCandidateGroup>;
+    readonly stepsOf?: ReadonlyMap<string, readonly PassiveActivationStep[]>;
+    readonly currentUnitOf?: (candidateUnit: BattleUnit) => BattleUnit;
+    readonly maxPassiveDepth?: number;
+    readonly diagnostics?: CandidateDiagnostics;
+  }) {
+    const order: string[] = [];
+    const units = new Map<BattleUnitId, BattleUnit>(
+      [...options.candidatesOf.values()].flat().map(({ unit: u }) => [u.battleUnitId, u] as const),
+    );
+    const deps: StubbedChainDependencies = {
+      detectCandidates: (evt) => options.candidatesOf.get(evt) ?? [],
+      getCurrentUnit: (id) => {
+        const found = units.get(id)!;
+        return options.currentUnitOf?.(found) ?? found;
+      },
+      activate: function* (candidate) {
+        const skillId = candidate.skillDefinition.skillDefinitionId;
+        order.push(skillId);
+        yield* options.stepsOf?.get(skillId) ?? [];
+        order.push(`/${skillId}`);
+        return DONE;
+      },
+      limits: { ...GENEROUS_LIMITS, maxPassiveDepth: options.maxPassiveDepth ?? 10 },
+      ...(options.diagnostics !== undefined
+        ? {
+            diagnostics: new CandidateDiagnosticScope(
+              options.diagnostics,
+              createResolutionScopeId("B:scope:1"),
+            ),
+          }
+        : {}),
+    };
+    return { order, deps };
+  }
+
+  function namedEvent(eventType: string, sequence: number): RecordedTriggerEvent {
+    return { ...event(eventType), sequence, eventId: createDomainEventId(`B:${sequence}`) };
+  }
+
+  it("UT-R-ATM-01-011 [R-ATM-01, R-ATM-02, R-PS-06]: 親の保留中に発動した子は自分の保留分だけを排出し、親の保留分は親の完了イベントまで残る", () => {
+    const root = event("ROOT");
+    const parentEffect = event("PARENT_EFFECT");
+    const parentTiming = event("PARENT_TIMING");
+    const parentDone = event("PARENT_DONE");
+    const childEffect = event("CHILD_EFFECT");
+    const childDone = event("CHILD_DONE");
+    const one = (id: string) => [candidateOf(unit(id), skillOf(`SKL_${id}`))];
+    const { order, deps } = scripted({
+      candidatesOf: new Map([
+        [root, one("PARENT")],
+        [parentEffect, one("ON_PARENT_EFFECT")],
+        [parentTiming, one("CHILD")],
+        [parentDone, one("ON_PARENT_DONE")],
+        [childEffect, one("ON_CHILD_EFFECT")],
+        [childDone, one("ON_CHILD_DONE")],
+      ]),
+      stepsOf: new Map<string, readonly PassiveActivationStep[]>([
+        [
+          "SKL_PARENT",
+          [
+            { kind: "DEFERRED_EVENT", event: parentEffect },
+            timingStep(parentTiming),
+            { kind: "COMPLETION_EVENT", event: parentDone },
+          ],
+        ],
+        [
+          "SKL_CHILD",
+          [
+            { kind: "DEFERRED_EVENT", event: childEffect },
+            { kind: "COMPLETION_EVENT", event: childDone },
+          ],
+        ],
+      ]),
+    });
+
+    resolvePassiveChain(root, createEmptyPassiveActivationGuard(), deps);
+
+    expect(order.map((entry) => entry.replace("SKL_", ""))).toEqual([
+      "PARENT",
+      "CHILD",
+      "ON_CHILD_EFFECT",
+      "/ON_CHILD_EFFECT",
+      "ON_CHILD_DONE",
+      "/ON_CHILD_DONE",
+      "/CHILD",
+      "ON_PARENT_EFFECT",
+      "/ON_PARENT_EFFECT",
+      "ON_PARENT_DONE",
+      "/ON_PARENT_DONE",
+      "/PARENT",
+    ]);
+  });
+
+  it("UT-GUARD-020 [R-PS-06]: 同じ発動機会の候補は何件でも深度1のまま順に発動し、派生した機会だけが深度を進める", () => {
+    const root = event("ROOT");
+    const derived = event("DERIVED");
+    const ids = Array.from({ length: 200 }, (_, index) => `SKL_${index}`);
+    const many = ids.map((id) => candidateOf(unit(id), skillOf(id)));
+    const wide = scripted({ candidatesOf: new Map([[root, many]]), maxPassiveDepth: 1 });
+
+    expect(resolvePassiveChain(root, createEmptyPassiveActivationGuard(), wide.deps).ok).toBe(true);
+    expect(wide.order.filter((entry) => !entry.startsWith("/"))).toEqual(ids);
+
+    const deep = scripted({
+      candidatesOf: new Map([
+        [root, many.slice(0, 1)],
+        [derived, many.slice(1, 2)],
+      ]),
+      stepsOf: new Map([["SKL_0", [timingStep(derived)]]]),
+      maxPassiveDepth: 1,
+    });
+    expect(resolvePassiveChain(root, createEmptyPassiveActivationGuard(), deep.deps)).toEqual({
+      ok: false,
+      reason: "MAX_PASSIVE_DEPTH_EXCEEDED",
+    });
+  });
+
+  it("UT-DIAG-007 (決定B29): 保留後のPP不足と同時枠の占有を、段階・理由・先行候補の契機で区別する", () => {
+    const root = namedEvent("ROOT", 7);
+    const limited = { simultaneousActivationLimited: true };
+    const poor = unit("POOR");
+    const diagnostics = new CandidateDiagnostics({ catalogRevision: "rev" });
+    const { order, deps } = scripted({
+      candidatesOf: new Map([
+        [
+          root,
+          [
+            candidateOf(poor, skillOf("SKL_POOR", limited)),
+            candidateOf(unit("FIRST"), skillOf("SKL_FIRST", limited)),
+            candidateOf(unit("SECOND"), skillOf("SKL_SECOND", limited)),
+          ],
+        ],
+      ]),
+      currentUnitOf: (u) => (u.battleUnitId === poor.battleUnitId ? { ...u, currentPp: 0 } : u),
+      diagnostics,
+    });
+
+    resolvePassiveChain(root, createEmptyPassiveActivationGuard(), deps);
+
+    expect(order).toEqual(["SKL_FIRST", "/SKL_FIRST"]);
+    expect(diagnostics.report().entries).toMatchObject([
+      {
+        kind: "PassiveCandidateSuppressed",
+        stage: "RECONFIRMATION",
+        subject: { skillDefinitionId: "SKL_POOR" },
+        reason: "INSUFFICIENT_PP",
+      },
+      {
+        kind: "PassiveCandidateSuppressed",
+        stage: "SIMULTANEOUS_LIMIT",
+        subject: { skillDefinitionId: "SKL_SECOND" },
+        reason: "SIMULTANEOUS_LIMIT_CLAIMED",
+        precedingCandidate: {
+          battleUnitId: "FIRST",
+          skillDefinitionId: "SKL_FIRST",
+          triggerEventId: root.eventId,
+        },
+      },
+    ]);
+  });
+
+  it("UT-DIAG-008 (決定B29・B31) [R-ATM-03]: 攻撃前観測の集約では、最初の観測を原因、候補ごとの観測を契機として記録する", () => {
+    const first = namedEvent("UnitBeingAttacked", 11);
+    const second = namedEvent("UnitBeingAttacked", 12);
+    const guardian = candidateOf(unit("GUARDIAN"), skillOf("SKL_GUARD"));
+    const diagnostics = new CandidateDiagnostics({ catalogRevision: "rev" });
+    const { order, deps } = scripted({
+      candidatesOf: new Map([
+        [first, [guardian]],
+        [second, [{ ...guardian }]],
+      ]),
+      diagnostics,
+    });
+
+    resolvePreAttackObservations([first, second], createEmptyPassiveActivationGuard(), deps);
+
+    expect(order).toEqual(["SKL_GUARD", "/SKL_GUARD"]);
+    expect(diagnostics.report().entries).toMatchObject([
+      {
+        stage: "AGGREGATION",
+        reason: "DUPLICATE_IN_OPPORTUNITY",
+        cause: { sequence: 11 },
+        trigger: { sequence: 12 },
+        precedingCandidate: { triggerEventId: first.eventId },
+      },
+    ]);
   });
 });

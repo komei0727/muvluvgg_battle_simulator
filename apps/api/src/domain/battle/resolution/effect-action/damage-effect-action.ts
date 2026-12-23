@@ -282,7 +282,7 @@ function damageResultKind(
  * `applyDamageActionSteps`は`context.onFactEventForPassiveChain`未指定
  * （= PS自身のEffectSequence解決）の場合のみ凍結解除のlinkedEffectGroupカスケードの
  * ステップを`yield`しうる。そのステップをこのハンドラ自身の`EFFECT_RESOLVED`として
- * そのまま`yield`し、`driveActivation`の共有stateへ正しく参加させる — ここで消費した分だけ
+ * そのまま`yield`し、進行中の連鎖（`PassiveChainResolver`）へ参加させる — ここで消費した分だけ
  * 内部イベントの捕捉位置を前進させ、二重処理を防ぐ。
  *
  * `yield`するのはカスケード自身のイベントだけではなく未通知イベント全体である —
@@ -470,7 +470,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
   while (!damageStep.done) {
     // このカスケードステップの`units`を`box.units`へ反映してから`yield`する
     // （`passive-activation-service.ts`の`this.units = box.units`と同じsync-out）。
-    // これにより、この`yield`を処理する`driveActivation`側の子PS候補検出・発動が
+    // これにより、この`yield`を処理する`PassiveChainResolver`側の子PS候補検出・発動が
     // この時点の正しい中間状態を参照できる。
     box.units = damageStep.value.units;
     yield { kind: "EFFECT_RESOLVED", events: cursor.takePending() };

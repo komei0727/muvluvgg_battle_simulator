@@ -852,7 +852,7 @@ export function* applyDamageActionSteps(
  * 連鎖driverを持たない。ここでは`yield`された値を単に読み捨てて`.next()`する —
  * 全ての既存呼び出し元・テストと完全に同じ振る舞いを保つ。production経路
  * （`effect-action-group-resolver.ts`）はこのwrapperではなく`applyDamageActionSteps`を
- * 直接駆動し、各`yield`を`EFFECT_RESOLVED`として`driveActivation`の共有stateへ
+ * 直接駆動し、各`yield`を`EFFECT_RESOLVED`として進行中の連鎖（`PassiveChainResolver`）へ
  * 参加させる。
  */
 export function applyDamageAction(

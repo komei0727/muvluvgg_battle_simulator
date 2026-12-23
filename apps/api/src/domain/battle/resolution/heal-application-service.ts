@@ -117,7 +117,7 @@ export function evaluateHealFormula(
  * （AS/EX・チャージ発動・継続回復）はその場で同期的に連鎖を解決するため何も
  * `yield`しない。callbackを持たない経路（PS自身のEffectSequence解決）だけが
  * 連鎖境界ごとに`yield`し、`effect-action-group-resolver.ts`がそれを
- * `EFFECT_RESOLVED`として`driveActivation`へ中継する — これが無いと、HEAL
+ * `EFFECT_RESOLVED`として`PassiveChainResolver`へ中継する — これが無いと、HEAL
  * EffectAction全体（転送を含む）を適用し終えてからまとめてyieldすることになり、
  * `HealApplied`起点の子PSが転送後のHPを観測してしまう。
  */

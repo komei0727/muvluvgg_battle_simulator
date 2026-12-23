@@ -5,7 +5,10 @@ import type {
   MemoryDefinition,
   TriggeredEffect,
 } from "../../catalog/definitions/memory-definition.js";
-import { activationContextNeeds } from "../../catalog/definitions/trigger-context-needs.js";
+import {
+  activationContextNeeds,
+  type TriggerContextNeed,
+} from "../../catalog/definitions/trigger-context-needs.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -17,7 +20,7 @@ import {
 } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesMemoryTriggerEventType } from "./trigger-event-matching.js";
-import { hasRequiredTriggerContext } from "./trigger-requirements.js";
+import { findMissingTriggerContext } from "./trigger-requirements.js";
 
 /**
  * R-MEM-02 #1「APIリクエストで指定された Memory の順序」を保つため、両陣営の
@@ -37,6 +40,26 @@ export interface MemoryTriggerMatchInput {
   /** PS側（`detectPassiveCandidates`）と同じく1解決スコープにつき1回だけ決まる値。 */
   readonly resolutionPhase?: ResolutionPhase;
   readonly turnNumber?: number;
+  /** 候補診断が有効な戦闘だけが渡す。判定には関与しない。 */
+  readonly onSuppressed?: (suppression: MemoryDetectionSuppression) => void;
+}
+
+/** 照合が成立しない理由。`EVENT_MISMATCH`は契機になり得ないイベントを表す。 */
+export type MemoryTriggerMismatch =
+  | { readonly reason: "EVENT_MISMATCH" }
+  | { readonly reason: "TRIGGER_NOT_MET" }
+  | {
+      readonly reason: "REQUIRED_CONTEXT_UNAVAILABLE";
+      readonly missingContext: TriggerContextNeed;
+    };
+
+const EVENT_MISMATCH: MemoryTriggerMismatch = { reason: "EVENT_MISMATCH" };
+const TRIGGER_NOT_MET: MemoryTriggerMismatch = { reason: "TRIGGER_NOT_MET" };
+
+/** イベント種別・分類が一致したメモリー効果のうち、検出時に候補から外したもの。 */
+export interface MemoryDetectionSuppression {
+  readonly candidate: MemoryCandidate;
+  readonly mismatch: Exclude<MemoryTriggerMismatch, { readonly reason: "EVENT_MISMATCH" }>;
 }
 
 export interface MemoryTriggerMatchOneInput {
@@ -54,14 +77,16 @@ export interface MemoryTriggerMatchOneInput {
  * R-MEM-01 #3「`TriggerDefinition.eventType` と `ConditionDefinition` を評価する」の
  * 1件分。`detectMemoryCandidates`（候補化）と、`08_ドメインイベント.md`「発動直前の
  * 再確認」Memory候補「trigger conditionが現在も成立」（`PassiveActivationRuntime`）の
- * 両方が同じ判定を共有するため独立した関数にする。
+ * 両方が同じ判定を共有するため独立した関数にする。成立すれば`undefined`を返す。
  */
-export function matchesMemoryTrigger(input: MemoryTriggerMatchOneInput): boolean {
+export function findMemoryTriggerMismatch(
+  input: MemoryTriggerMatchOneInput,
+): MemoryTriggerMismatch | undefined {
   const { triggeredEffect, side, event, units, effectActions, resolutionPhase, turnNumber } = input;
   const unitsById: ReadonlyMap<BattleUnitId, BattleUnit> = new Map(
     units.map((unit) => [unit.battleUnitId, unit] as const),
   );
-  return matchesMemoryTriggerWith(
+  return findMismatchWith(
     triggeredEffect,
     side,
     event,
@@ -73,7 +98,7 @@ export function matchesMemoryTrigger(input: MemoryTriggerMatchOneInput): boolean
   );
 }
 
-function matchesMemoryTriggerWith(
+function findMismatchWith(
   { trigger, effectSequence }: TriggeredEffect,
   side: Side,
   event: TriggerCandidateEvent,
@@ -82,28 +107,29 @@ function matchesMemoryTriggerWith(
   effectActions: MemoryTriggerMatchInput["effectActions"],
   resolutionPhase: ResolutionPhase | undefined,
   turnNumber: number | undefined,
-): boolean {
+): MemoryTriggerMismatch | undefined {
   if (
     !matchesMemoryTriggerEventType(trigger.eventType, event, side) ||
     trigger.category !== event.category
   ) {
-    return false;
+    return EVENT_MISMATCH;
   }
   if (!evaluateMemorySourceSelector(trigger.sourceSelector, side, event, unitsById)) {
-    return false;
+    return TRIGGER_NOT_MET;
   }
   if (!evaluateMemoryTargetSelector(trigger.targetSelector, side, event, unitsById)) {
-    return false;
+    return TRIGGER_NOT_MET;
   }
   // 決定B28: 解決に必須の契機情報を得られない効果は、全体を不発にする。
-  if (
-    !hasRequiredTriggerContext(activationContextNeeds(effectSequence, effectActions), event, {
-      getUnit: (id) => unitsById.get(id),
-    })
-  ) {
-    return false;
+  const missingContext = findMissingTriggerContext(
+    activationContextNeeds(effectSequence, effectActions),
+    event,
+    { getUnit: (id) => unitsById.get(id) },
+  );
+  if (missingContext !== undefined) {
+    return { reason: "REQUIRED_CONTEXT_UNAVAILABLE", missingContext };
   }
-  return evaluateTriggerCondition(trigger.condition, event, {
+  const conditionMet = evaluateTriggerCondition(trigger.condition, event, {
     // R-MEM-04: Memoryは所有ユニットを持たないため、相対陣営の基準だけを渡す。
     ownerSide: side,
     getUnit: (id) => unitsById.get(id),
@@ -111,6 +137,7 @@ function matchesMemoryTriggerWith(
     ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
     ...(turnNumber !== undefined ? { turnNumber } : {}),
   });
+  return conditionMet ? undefined : TRIGGER_NOT_MET;
 }
 
 /**
@@ -127,7 +154,8 @@ function matchesMemoryTriggerWith(
  * 並んでいる。
  */
 export function detectMemoryCandidates(input: MemoryTriggerMatchInput): MemoryCandidateGroup {
-  const { event, units, memoriesBySide, effectActions, resolutionPhase, turnNumber } = input;
+  const { event, units, memoriesBySide, effectActions, resolutionPhase, turnNumber, onSuppressed } =
+    input;
   const unitsById: ReadonlyMap<BattleUnitId, BattleUnit> = new Map(
     units.map((unit) => [unit.battleUnitId, unit] as const),
   );
@@ -138,27 +166,34 @@ export function detectMemoryCandidates(input: MemoryTriggerMatchInput): MemoryCa
     memoriesBySide[side].forEach((memory, memoryIndex) => {
       // R-MEM-02 #2: 同一Memory内は`triggeredEffects`の定義順。
       memory.triggeredEffects.forEach((triggeredEffect, triggeredEffectIndex) => {
+        const mismatch = findMismatchWith(
+          triggeredEffect,
+          side,
+          event,
+          units,
+          unitsById,
+          effectActions,
+          resolutionPhase,
+          turnNumber,
+        );
         if (
-          !matchesMemoryTriggerWith(
-            triggeredEffect,
-            side,
-            event,
-            units,
-            unitsById,
-            effectActions,
-            resolutionPhase,
-            turnNumber,
-          )
+          mismatch !== undefined &&
+          (onSuppressed === undefined || mismatch.reason === "EVENT_MISMATCH")
         ) {
           return;
         }
-        candidates.push({
+        const candidate: MemoryCandidate = {
           side,
           memoryDefinitionId: memory.memoryDefinitionId,
           memoryIndex,
           triggeredEffectIndex,
           triggeredEffect,
-        });
+        };
+        if (mismatch === undefined) {
+          candidates.push(candidate);
+        } else {
+          onSuppressed?.({ candidate, mismatch });
+        }
       });
     });
   }

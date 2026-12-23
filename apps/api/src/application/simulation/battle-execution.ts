@@ -23,6 +23,7 @@ import {
 import { DEFAULT_PASSIVE_CHAIN_LIMITS } from "../../domain/battle/resolution/passive-activation-service.js";
 import type { PassiveChainLimits } from "../../domain/battle/model/passive-chain-limits.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
+import type { CandidateDiagnostics } from "../../domain/battle/model/candidate-diagnostics.js";
 import type { BattleDefinitions } from "../../domain/battle/model/battle-definitions.js";
 import type { BattleMode } from "../../domain/battle/model/exercise-runtime.js";
 import { createBattleUnitsFromParty } from "../../domain/battle/model/battle-unit.js";
@@ -54,6 +55,8 @@ export interface BattleExecutionDependencies {
   readonly clock: Clock;
   /** 省略時は{@link DEFAULT_SIMULATION_EXECUTION_LIMITS}。 */
   readonly executionLimits?: SimulationExecutionLimits;
+  /** テスト・デバッグだけが渡すPS・メモリー候補診断の記録先（決定B29）。本番の構成では渡さない。 */
+  readonly candidateDiagnostics?: CandidateDiagnostics;
 }
 
 /**
@@ -191,9 +194,10 @@ function buildBattleDefinitions(
   snapshot: BattleCatalogSnapshot,
   command: FormationPairCommand,
   executionLimits: SimulationExecutionLimits,
+  candidateDiagnostics: CandidateDiagnostics | undefined,
 ): BattleDefinitions {
   return {
-    ...buildSharedBattleDefinitions(snapshot, executionLimits),
+    ...buildSharedBattleDefinitions(snapshot, executionLimits, candidateDiagnostics),
     memoriesBySide: buildMemoriesBySide(command, snapshot.memories),
   };
 }
@@ -205,6 +209,7 @@ function buildBattleDefinitions(
 export function buildSharedBattleDefinitions(
   snapshot: BattleCatalogSnapshot,
   executionLimits: SimulationExecutionLimits,
+  candidateDiagnostics?: CandidateDiagnostics,
 ): BattleDefinitions {
   return {
     activeSkillsByUnit: buildActiveSkillsByUnit(snapshot.units, snapshot.skills),
@@ -213,6 +218,7 @@ export function buildSharedBattleDefinitions(
     unitDefinitions: snapshot.units,
     skillDefinitions: snapshot.skills,
     executionLimits,
+    ...(candidateDiagnostics !== undefined ? { candidateDiagnostics } : {}),
   };
 }
 
@@ -323,7 +329,7 @@ export function prepareBattle(
       allyUnits,
       enemyUnits,
       createTurnLimit(options.turnLimit),
-      buildBattleDefinitions(snapshot, command, executionLimits),
+      buildBattleDefinitions(snapshot, command, executionLimits, dependencies.candidateDiagnostics),
       options.mode,
     );
     return { battle, catalogRevision: snapshot.catalogRevision, executionLimits };

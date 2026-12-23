@@ -82,7 +82,7 @@ function isEffectiveNow(unit: BattleUnit, effectInstanceId: EffectInstanceId): b
  * Issue #183: カスケードの各ステップを記録した
  * 直後に`yield`するgenerator — AS/EXの同期callback（`removeFreezeEffect`）と、
  * PS自身のEffectSequence解決（`resolveOneEffectActionApplication`が
- * `driveActivation`の共有stateへ`yield*`相当で参加する必要がある経路、
+ * 進行中の`PassiveChainResolver`の連鎖へ`yield*`相当で参加する必要がある経路、
  * `combat/damage-application-service.ts`の`applyDamageActionSteps`）の
  * どちらからも同じ実装を再利用できるよう、通知方法（同期callback or
  * generator yield）を持たない。呼び出し側が各yieldの直後に

@@ -10,7 +10,7 @@ import { eventContextOf, requireActorUnit } from "./effect-action-group-context.
  * R-HEAL-04 #4/#6: `applyHealActionSteps`は`context.onFactEventForPassiveChain`未指定
  * （＝PS自身のEffectSequence解決）の場合だけ、`HealApplied`／各`HealingTransferred`の
  * 直後に連鎖境界を`yield`する。DAMAGEの凍結カスケードと同じ形でそれを`EFFECT_RESOLVED`
- * として中継し、`driveActivation`が子PS連鎖をその場で解決してから転送へ進めるようにする —
+ * として中継し、`PassiveChainResolver`が子PS連鎖をその場で解決してから転送へ進めるようにする —
  * これが無いと、HEAL EffectAction全体（転送を含む）を適用し終えてからまとめてyieldする
  * ことになり、`HealApplied`起点の子PSが転送後のHPを観測してしまう。消費した分だけ
  * 内部イベントの捕捉位置を前進させ、二重処理を防ぐ。

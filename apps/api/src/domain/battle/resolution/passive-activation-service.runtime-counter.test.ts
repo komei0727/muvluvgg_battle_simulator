@@ -156,11 +156,8 @@ describe("RuntimeCounter APPLIED_EFFECT scope (R-EFF-11, EFF-005)", () => {
       [hitCounterId]: { value: 1, carry: 0 },
     });
 
-    // この`hit1`は`onFactEvent`のトップレベル呼び出しと
-    // `resolvePassiveChain`が注入する`deps.applyEffectRuntimeCounterUpdates`の
-    // 両方から`resolveEvent`経由で到達しうる — `processedEffectRuntimeCounterEventIds`
-    // ガードにより二重加算されず、`RuntimeCounterChanged`はちょうど1件だけ
-    // 発行されることを明示的に固定する。
+    // 同じイベントでの更新は1回に限るため二重加算されず、`RuntimeCounterChanged`は
+    // ちょうど1件だけ発行される。
     const runtimeCounterChangedEvents = recorder
       .getEvents()
       .filter((e) => e.eventType === "RuntimeCounterChanged");
@@ -443,11 +440,9 @@ describe("RuntimeCounter APPLIED_EFFECT scope (R-EFF-11, EFF-005)", () => {
             {
               // このcounterの再更新契機が、自身の変化で発行される
               // `RuntimeCounterChanged`自身になっている（誤ったCatalog定義）。
-              // PS自身のEffectSequenceが発行した`DamageApplied`（chain内部、
-              // `onFactEvent`を経由しない）から誘発されるため、`onFactEvent`の
-              // `counterUpdateDepth`は一切増加しない — `resolveEvent`自身の
-              // 再帰専用ガード（`ChainState.effectRuntimeCounterDepth`）が
-              // 正しく機能しなければ、この再帰は無限に続く。
+              // PS自身のEffectSequenceが発行した`DamageApplied`（連鎖の内側）から
+              // 誘発される。通常経路と共有する深度の上限が連鎖の内側でも
+              // 機能しなければ、この再帰は無限に続く。
               kind: "INCREMENT",
               counter: selfRegenCounterId,
               scope: "APPLIED_EFFECT",

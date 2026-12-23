@@ -573,6 +573,7 @@ describe("reconfirmPassiveCandidate: 必須情報 (決定A7-2・B28)", () => {
     expect(reconfirmOn([holder])).toEqual({
       ok: false,
       reason: "REQUIRED_CONTEXT_UNAVAILABLE",
+      missingContext: "SOURCE_UNIT",
     });
   });
 

@@ -563,7 +563,7 @@ describe("detectPassiveCandidates", () => {
         activationGuard: createEmptyPassiveActivationGuard(),
       });
       expect(candidates).toHaveLength(1);
-      expect(candidates[0]?.ineligible).toBe(true);
+      expect(candidates[0]?.ineligible).toBe("INSUFFICIENT_PP");
       expect(
         detectPassiveCandidates({
           event,

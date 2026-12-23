@@ -38,9 +38,7 @@ export interface DeferredBreak {
  * R-TEX-03 #5の保留の記録・取り出し・破棄を閉じ込めた、効果処理フェーズごとの
  * フレームスタック。
  *
- * 寿命と入れ子は`R-ATM-01`の保留キュー（`resolve-passive-chain.ts`の
- * `ChainState.pendingFrames`／`PassiveActivationRuntime.pendingEffectProcessingFrames`）
- * と同一にする（`05_ドメインモデル.md`「BreakResolutionService」）— 1回のスキル効果
+ * 寿命と入れ子は`R-ATM-01`の保留フレーム（`PendingOpportunityFrame`）と同一にする（`05_ドメインモデル.md`「BreakResolutionService」）— 1回のスキル効果
  * 処理につき1フレームを積み、ネストしたPS/MemoryのEffectSequenceは自分のフレームを
  * 持ち（R-TEX-06 #8）、フレームはその効果処理の末尾で必ず取り外す（同 #7: 中断でも
  * 解決せずに破棄することはない）。
