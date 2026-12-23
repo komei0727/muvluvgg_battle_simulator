@@ -81,6 +81,8 @@ interface CounterUpdateBatch {
    * まとめて別の機会にするため、最初に記録した時点で作る（決定B11）。
    */
   readonly draft?: OpportunityDraft;
+  /** 原因が失効・再計算のとき、すべての更新を終えた時点で原因自身への候補も検出する。 */
+  readonly detectsCause?: true;
 }
 
 /** 1回の`process`が集めている、派生した発動機会と次の段階の更新。 */
@@ -214,28 +216,31 @@ export class BattleEventProcessor {
       this.expireByCounterChange(changed, depth, state);
       this.detectInto(draft, changed, state.options);
     }
+    if (batch.detectsCause && draft !== undefined) {
+      this.detectInto(draft, cause, state.options);
+    }
   }
 
+  /** `event`が起こす更新を次の段階へ送る。更新がなければ`false`を返す。 */
   private scheduleUpdates(
     event: RecordedTriggerEvent,
     depth: number,
     state: CascadeState,
-    draft?: OpportunityDraft,
-  ): void {
+    ownOpportunity?: Required<Pick<CounterUpdateBatch, "draft" | "detectsCause">>,
+  ): boolean {
     const updates = this.matchUpdates(event);
-    if (updates.length > 0) {
-      state.nextStage.push({
-        cause: event,
-        updates,
-        depth: depth + 1,
-        ...(draft !== undefined ? { draft } : {}),
-      });
+    if (updates.length === 0) {
+      return false;
     }
+    state.nextStage.push({ cause: event, updates, depth: depth + 1, ...ownOpportunity });
+    return true;
   }
 
   /**
    * カウンター更新が成立させた特殊失効と、その失効・再計算が成立させた特殊失効。1件ごとに
    * 盤面へ反映して候補を検出し、項目ごとに独立した発動機会として後へ回す（決定B14補足①・B15）。
+   * 失効・再計算が直接の更新を伴う場合、その候補は更新後の値で判定するため、次の段階で
+   * 更新を終えるまで検出を待つ（決定B13補足③）。
    */
   private expireByCounterChange(
     event: RecordedTriggerEvent,
@@ -246,9 +251,14 @@ export class BattleEventProcessor {
       const removed = this.toTriggerEvent(recorded);
       const draft = openDraft(removed);
       state.derived.push(draft);
-      this.scheduleUpdates(removed, depth, state, draft);
+      const awaitsUpdates = this.scheduleUpdates(removed, depth, state, {
+        draft,
+        detectsCause: true,
+      });
       this.expireByCounterChange(removed, depth, state);
-      this.detectInto(draft, removed, state.options);
+      if (!awaitsUpdates) {
+        this.detectInto(draft, removed, state.options);
+      }
     });
   }
 

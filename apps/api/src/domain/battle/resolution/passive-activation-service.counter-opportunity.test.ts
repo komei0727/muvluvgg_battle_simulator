@@ -541,4 +541,42 @@ describe("カウンター更新と発動機会 (決定A6・B10〜B15)", () => {
     expect(changed.parentEventId).toBe(event.eventId);
     expect(changed.skillUseId).toBe(event.skillUseId);
   });
+
+  it("UT-R-EFF-11-045 [R-EFF-08, R-EFF-11, R-PS-01]: カウンター更新による失効への候補は、失効に直接伴う更新の後、その二次更新の前の値で判定する", () => {
+    const curse = effectWithCounter("EFFECT_CURSE", {
+      counterUpdates: [increment(CURSE, 1, on("DamageApplied"), "APPLIED_EFFECT")],
+      expiration: {
+        conditions: [{ kind: "RUNTIME_COUNTER", counter: CURSE, op: "GTE", value: 1 }],
+      },
+    });
+    const { hit, notify, changes, activations } = setup([
+      {
+        id: "HOLDER",
+        effects: [curse],
+        skills: [
+          ps(
+            "SKL_EXPIRED",
+            [
+              on("EffectExpired", {
+                kind: "AND",
+                conditions: [counterIs(FOLLOW, 1), counterIs(HITS, 0)],
+              }),
+            ],
+            {
+              counterUpdates: [
+                increment(FOLLOW, 1, on("EffectExpired")),
+                increment(HITS, 1, onCounter(FOLLOW)),
+              ],
+            },
+          ),
+        ],
+      },
+    ]);
+
+    notify(hit());
+
+    expect(changes(FOLLOW)).toEqual([[0, 1]]);
+    expect(changes(HITS)).toEqual([[0, 1]]);
+    expect(activations()).toEqual([["SKL_EXPIRED", "EffectExpired"]]);
+  });
 });
