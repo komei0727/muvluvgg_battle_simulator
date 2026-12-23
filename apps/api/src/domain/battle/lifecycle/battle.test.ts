@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { advanceBattle, createBattle, startBattle } from "./battle.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -1047,7 +1048,7 @@ describe("advanceBattle", () => {
     const allyWithGroup = {
       ...ally,
       appliedEffects: [childEffect],
-      markerStates: [parentMarker],
+      markers: markerHoldingsOf([parentMarker]),
     };
 
     let battle = startBattle(
@@ -1067,7 +1068,7 @@ describe("advanceBattle", () => {
     battle = advanceBattle(battle, NO_RANDOM(), turn2Recorder);
 
     // Marker（親）とAppliedEffect（子）の両方が消えている。
-    expect(battle.allyUnits[0]!.markerStates).toHaveLength(0);
+    expect(battle.allyUnits[0]!.markers.grants).toHaveLength(0);
     expect(battle.allyUnits[0]!.appliedEffects).toHaveLength(0);
 
     const events = turn2Recorder.getEvents();

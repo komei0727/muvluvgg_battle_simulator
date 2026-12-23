@@ -440,7 +440,7 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
       { effectActionDefinitionId: BUFF_REMOVAL, target: "SELF" },
     ]);
     const subject = unitIn(dispelled, SUBJECT_ID);
-    expect(subject.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
+    expect(subject.markers.grants.map((marker) => marker.markerId)).toEqual([YUAGARI]);
     expect(subject.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD",
     ]);
@@ -452,7 +452,7 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
       { effectActionDefinitionId: "ACT_ELENA_SAUNA_TEX_PS1_ROW_GUARD", target: "SELF" },
     ]);
     const before = unitIn(units, SUBJECT_ID);
-    expect(before.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
+    expect(before.markers.grants.map((marker) => marker.markerId)).toEqual([YUAGARI]);
     expect(before.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD",
       "ACT_ELENA_SAUNA_TEX_PS1_ROW_GUARD",
@@ -478,7 +478,7 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
     );
 
     expect(recorder.getEvents().some((event) => event.eventType === "UnitRevived")).toBe(true);
-    expect(revived.markerStates.map((marker) => marker.markerId)).toEqual([YUAGARI]);
+    expect(revived.markers.grants.map((marker) => marker.markerId)).toEqual([YUAGARI]);
     expect(revived.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD",
     ]);

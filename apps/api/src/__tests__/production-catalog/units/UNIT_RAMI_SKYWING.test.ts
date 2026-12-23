@@ -572,7 +572,7 @@ describe("production Catalog UNIT_RAMI_SKYWING (【穹を駆ける不屈の翼�
         return {
           activated: activatedPassiveSkillIds(chain),
           damage: observed.calculated.finalDamage,
-          shissei: attacker.markerStates.filter((marker) => marker.markerId === SHISSEI).length,
+          shissei: attacker.markers.grants.filter((marker) => marker.markerId === SHISSEI).length,
         };
       };
 
@@ -710,7 +710,7 @@ describe("production Catalog UNIT_RAMI_SKYWING (【穹を駆ける不屈の翼�
         ),
       );
       const cleared = afterDefeat.find((unit) => unit.battleUnitId === "enemy:front")!;
-      expect(cleared.markerStates.map((marker) => marker.markerId)).toEqual([SHISSEI]);
+      expect(cleared.markers.grants.map((marker) => marker.markerId)).toEqual([SHISSEI]);
       expect(definitionIdsOf(cleared)).toEqual(["ACT_RAMI_SKYWING_EX_ATK_DOWN"]);
     },
     TIMEOUT_MS,

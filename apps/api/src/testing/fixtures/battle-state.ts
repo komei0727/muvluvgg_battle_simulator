@@ -78,8 +78,8 @@ export function initialSnapshotFor(
           ...(include.has("effects") && unit.appliedEffects.length > 0
             ? { effects: unit.appliedEffects.map((effect) => toEffectSnapshot(effect, true)) }
             : {}),
-          ...(include.has("markers") && unit.markerStates.length > 0
-            ? { markers: unit.markerStates.map((marker) => toMarkerSnapshot(marker)) }
+          ...(include.has("markers") && unit.markers.grants.length > 0
+            ? { markers: unit.markers.grants.map((marker) => toMarkerSnapshot(marker)) }
             : {}),
         };
         return [unit.battleUnitId, body];

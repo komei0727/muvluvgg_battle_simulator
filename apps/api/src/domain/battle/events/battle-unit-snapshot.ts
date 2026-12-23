@@ -103,8 +103,8 @@ export function captureBattleUnitSnapshot(unit: BattleUnit): BattleUnitSnapshot 
           ),
         }
       : {}),
-    ...(unit.markerStates.length > 0
-      ? { markers: unit.markerStates.map((marker) => toMarkerSnapshot(marker)) }
+    ...(unit.markers.grants.length > 0
+      ? { markers: unit.markers.grants.map((marker) => toMarkerSnapshot(marker)) }
       : {}),
   };
 }

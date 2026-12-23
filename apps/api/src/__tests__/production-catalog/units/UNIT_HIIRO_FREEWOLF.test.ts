@@ -1,6 +1,6 @@
+import { markerStackTotal } from "../../../domain/battle/model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { createMarkerId } from "../../../domain/catalog/definitions/catalog-ids.js";
-import { markerStackTotal } from "../../../domain/battle/model/marker-state.js";
 import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
 import {
   unexecutedEffectActionIds,
@@ -521,7 +521,7 @@ describe("production Catalog UNIT_HIIRO_FREEWOLF (【疾走する自由の孤狼
     // 積み上がるだけで、旧`MARKER_COUNT_SCALE`実装のような+12%/+9%への過剰計上はない）。
     const afterTwo = applyPrecedingActions(board, [...ONE_AS1_SELF_GRANT, ...ONE_AS1_SELF_GRANT]);
     const subjectAfterTwo = afterTwo.find((unit) => unit.battleUnitId === SUBJECT_ID)!;
-    expect(markerStackTotal(subjectAfterTwo.markerStates, createMarkerId(FIGHTING_SPIRIT))).toBe(2);
+    expect(markerStackTotal(subjectAfterTwo.markers, createMarkerId(FIGHTING_SPIRIT))).toBe(2);
     expect(subjectAfterTwo.combatStats.attack).toBe(BOARD_COMBAT_STATS.attack * 1.08);
     expect(subjectAfterTwo.combatStats.criticalDamageBonus).toBeCloseTo(
       BOARD_COMBAT_STATS.criticalDamageBonus + 2 * 0.03,
@@ -532,9 +532,7 @@ describe("production Catalog UNIT_HIIRO_FREEWOLF (【疾走する自由の孤狼
     const eightGrants = Array.from({ length: 8 }, () => ONE_AS1_SELF_GRANT).flat();
     const afterEight = applyPrecedingActions(board, eightGrants);
     const subjectAfterEight = afterEight.find((unit) => unit.battleUnitId === SUBJECT_ID)!;
-    expect(markerStackTotal(subjectAfterEight.markerStates, createMarkerId(FIGHTING_SPIRIT))).toBe(
-      8,
-    );
+    expect(markerStackTotal(subjectAfterEight.markers, createMarkerId(FIGHTING_SPIRIT))).toBe(8);
     expect(subjectAfterEight.combatStats.attack).toBe(BOARD_COMBAT_STATS.attack * 1.32);
     expect(subjectAfterEight.combatStats.criticalDamageBonus).toBeCloseTo(
       BOARD_COMBAT_STATS.criticalDamageBonus + 8 * 0.03,
@@ -546,9 +544,7 @@ describe("production Catalog UNIT_HIIRO_FREEWOLF (【疾走する自由の孤狼
     const nineGrants = Array.from({ length: 9 }, () => ONE_AS1_SELF_GRANT).flat();
     const afterNine = applyPrecedingActions(board, nineGrants);
     const subjectAfterNine = afterNine.find((unit) => unit.battleUnitId === SUBJECT_ID)!;
-    expect(markerStackTotal(subjectAfterNine.markerStates, createMarkerId(FIGHTING_SPIRIT))).toBe(
-      8,
-    );
+    expect(markerStackTotal(subjectAfterNine.markers, createMarkerId(FIGHTING_SPIRIT))).toBe(8);
     expect(subjectAfterNine.combatStats.attack).toBe(subjectAfterEight.combatStats.attack);
     expect(subjectAfterNine.combatStats.criticalDamageBonus).toBeCloseTo(
       subjectAfterEight.combatStats.criticalDamageBonus,

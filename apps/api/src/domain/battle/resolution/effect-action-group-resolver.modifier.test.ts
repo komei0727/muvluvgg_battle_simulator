@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { applyEffectActionGroups } from "./effect-action-group-resolver.js";
 import type { EffectSequencePlan } from "../skill/skill-resolution-service.js";
@@ -643,11 +644,11 @@ describe("APPLY_DAMAGE_MOD consumption.onlyWhenConditionMet (R-EFF-07)", () => {
     const baseTarget = unit("TARGET", "ENEMY");
     const actor: BattleUnit =
       options.actorMarked === true
-        ? { ...baseActor, markerStates: [markerOn(baseActor)] }
+        ? { ...baseActor, markers: markerHoldingsOf([markerOn(baseActor)]) }
         : baseActor;
     const target: BattleUnit =
       options.targetMarked === true
-        ? { ...baseTarget, markerStates: [markerOn(baseTarget)] }
+        ? { ...baseTarget, markers: markerHoldingsOf([markerOn(baseTarget)]) }
         : baseTarget;
     const granted: readonly EffectActionDefinition[] =
       "kind" in modifiers ? [modifiers] : modifiers;

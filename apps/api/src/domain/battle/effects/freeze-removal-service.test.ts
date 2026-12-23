@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { removeFreezeEffect } from "./freeze-removal-service.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -334,7 +335,7 @@ describe("removeFreezeEffect (R-STS-03/R-EFF-09)", () => {
       },
     };
     const baseTarget = unit("target-1", [freeze]);
-    const target = { ...baseTarget, markerStates: [childMarker] };
+    const target = { ...baseTarget, markers: markerHoldingsOf([childMarker]) };
     const { recorder, rootEventId } = createRoot();
 
     const result = removeFreezeEffect(
@@ -349,7 +350,7 @@ describe("removeFreezeEffect (R-STS-03/R-EFF-09)", () => {
 
     const updated = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
     expect(updated.appliedEffects).toHaveLength(0);
-    expect(updated.markerStates).toHaveLength(0);
+    expect(updated.markers.grants).toHaveLength(0);
 
     const relevantEvents = recorder
       .getEvents()

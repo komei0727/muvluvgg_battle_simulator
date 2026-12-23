@@ -682,7 +682,7 @@ describe("production Catalog UNIT_EVIE_ORGANIZER_TEX (【理想求める運営�
         "ACT_EVIE_ORGANIZER_TEX_PS3_SHIELD",
       ].sort(),
     );
-    expect(twice.markerStates.map((marker) => [marker.markerId, marker.stackCount])).toEqual([
+    expect(twice.markers.grants.map((marker) => [marker.markerId, marker.stackCount])).toEqual([
       [TEISATSU, 1],
     ]);
 
@@ -721,7 +721,7 @@ describe("production Catalog UNIT_EVIE_ORGANIZER_TEX (【理想求める運営�
       ["ACT_EVIE_ORGANIZER_TEX_PS3_SHIELD", 200],
       ["ACT_EVIE_ORGANIZER_TEX_PS3_DMG_DOWN", -0.1],
     ]);
-    expect(after.markerStates.map((marker) => marker.markerId)).toEqual([TEISATSU]);
+    expect(after.markers.grants.map((marker) => marker.markerId)).toEqual([TEISATSU]);
   });
 
   it("IT-UNIT-EVIE-ORGANIZER-TEX-005 [R-TEX-05]: ブレイクからの復活でシールドと連動する被ダメージ減少は解除されるが、自身以外解除不可の「偵察」は残る", () => {
@@ -754,6 +754,6 @@ describe("production Catalog UNIT_EVIE_ORGANIZER_TEX (【理想求める運営�
 
     expect(recorder.getEvents().some((event) => event.eventType === "UnitRevived")).toBe(true);
     expect(revived.appliedEffects).toEqual([]);
-    expect(revived.markerStates.map((marker) => marker.markerId)).toEqual([TEISATSU]);
+    expect(revived.markers.grants.map((marker) => marker.markerId)).toEqual([TEISATSU]);
   });
 });

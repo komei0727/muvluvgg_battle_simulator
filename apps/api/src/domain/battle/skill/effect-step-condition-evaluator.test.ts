@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import {
   conditionReferencesTargetSetCount,
@@ -371,10 +372,10 @@ describe("evaluateEffectStepCondition", () => {
       );
     });
 
-    it("UT-R-SKL-06-019: TARGET_HAS_MARKER checks `current`'s own markerStates", () => {
+    it("UT-R-SKL-06-019: TARGET_HAS_MARKER checks `current`'s own markers", () => {
       const markerId = createMarkerId("MARKER_UKIASHI");
       const withMarker = unit("t1", "UNIT_PHYSICAL", {
-        markerStates: [
+        markers: markerHoldingsOf([
           buildInitialMarkerState(
             createMarkerInstanceId("mi-1"),
             markerId,
@@ -388,7 +389,7 @@ describe("evaluateEffectStepCondition", () => {
             },
             { turnNumber: 1 },
           ),
-        ],
+        ]),
       });
       const withoutMarker = unit("t2", "UNIT_PHYSICAL");
       const actor = unit("actor", "UNIT_PHYSICAL");
@@ -409,7 +410,7 @@ describe("evaluateEffectStepCondition", () => {
       const markerId = createMarkerId("MARKER_OMEN");
       const actor = unit("actor", "UNIT_PHYSICAL");
       const twoStacks = unit("t1", "UNIT_PHYSICAL", {
-        markerStates: [
+        markers: markerHoldingsOf([
           {
             ...buildInitialMarkerState(
               createMarkerInstanceId("mi-1"),
@@ -426,10 +427,10 @@ describe("evaluateEffectStepCondition", () => {
             ),
             stackCount: 2,
           },
-        ],
+        ]),
       });
       const oneStack = unit("t2", "UNIT_PHYSICAL", {
-        markerStates: [
+        markers: markerHoldingsOf([
           buildInitialMarkerState(
             createMarkerInstanceId("mi-2"),
             markerId,
@@ -443,7 +444,7 @@ describe("evaluateEffectStepCondition", () => {
             },
             { turnNumber: 1 },
           ),
-        ],
+        ]),
       });
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
@@ -476,7 +477,7 @@ describe("evaluateEffectStepCondition", () => {
         stackCount,
       });
       const target = unit("t1", "UNIT_PHYSICAL", {
-        markerStates: [markerOf("mi-1", scar, 3), markerOf("mi-2", scarTemp, 1)],
+        markers: markerHoldingsOf([markerOf("mi-1", scar, 3), markerOf("mi-2", scarTemp, 1)]),
       });
       const condition = (value: number): ConditionDefinition => ({
         kind: "TARGET_HAS_MARKER",
@@ -637,7 +638,7 @@ describe("evaluateEffectStepCondition", () => {
     it("UT-R-SKL-06-047: TARGET_HAS_MARKER evaluates the single unit resolveTargetSet resolves, including countCondition, when no EffectStepTargetContext is given (BRANCH scope)", () => {
       const markerId = createMarkerId("MARKER_CURSE");
       const marked = unit("enemy", "UNIT_PHYSICAL", {
-        markerStates: [
+        markers: markerHoldingsOf([
           {
             ...buildInitialMarkerState(
               createMarkerInstanceId("mi-1"),
@@ -654,7 +655,7 @@ describe("evaluateEffectStepCondition", () => {
             ),
             stackCount: 4,
           },
-        ],
+        ]),
       });
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",

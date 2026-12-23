@@ -2,7 +2,7 @@ import {
   triggerPrimaryTargetId,
   type TriggerSkillUseRecord,
 } from "../targeting/trigger-primary-target.js";
-import { heldMarkerStackTotal } from "../model/marker-state.js";
+import { satisfiesMarkerCondition } from "../model/marker-holdings.js";
 import type { SkillDefinitionId, UnitDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
@@ -26,7 +26,7 @@ import {
 } from "../model/battle-unit.js";
 import { truncateFraction } from "../model/resource-gauge.js";
 import {
-  countMatchingEffects,
+  satisfiesEffectCount,
   heldStatusKinds,
   holdsMatchingEffect,
 } from "../model/applied-effect-query.js";
@@ -89,7 +89,7 @@ function eventTimeMaximumHp(
  *   より優先する（両方渡ることは呼び出し側の設計上想定しないが、優先順位は
  *   決定的にする）。どちらも指定しない場合は評価できずthrowする。
  * - `getUnit`: `POSITION_RELATION`/`TARGET_STATE`/`TARGET_HAS_MARKER`がevent由来の
- *   BattleUnitIdから対象の`globalCoordinate`/生存状態/`markerStates`/その他
+ *   BattleUnitIdから対象の`globalCoordinate`/生存状態/`markers`/その他
  *   フィールドを解決するための参照先。未指定時はいずれも評価できずthrowする
  *   （`RUNTIME_COUNTER`と同じ隔離方針）。
  * - `resolutionPhase`: 呼び出し側（`PassiveActivationRuntime`等）が1解決スコープ
@@ -316,7 +316,7 @@ function matchesTargetState(
  * フィールドのみ）に対応する評価器。R-EFF-08（`expiration.conditions`）も同じ
  * 評価器を再利用する — `context.owner`は`AppliedEffect`のholderユニットを渡す
  * （PS発動条件と異なり、R-EFF-08では効果インスタンスごとにholderが変わる）。
- * `TARGET_HAS_MARKER`（`BattleUnit.markerStates`）／`ALIVE_UNIT_COUNT`（`context.units`
+ * `TARGET_HAS_MARKER`（`BattleUnit.markers`）／`ALIVE_UNIT_COUNT`（`context.units`
  * を相対陣営でフィルタ）／`TURN_NUMBER`（`context.turnNumber`）はRES-004
  * （Issue #171、`CAP_PASSIVE_ACTIVATION_CONDITION`）が対応する。`TARGET_STATE`の
  * うち`UNIT_TYPE`/`ROLE`/`HAS_STATUS`はCatalog参照や状態異常追跡を前提とするため
@@ -463,14 +463,7 @@ function evaluateTriggerLeafCondition(
       const { owner, getUnit } = context;
       return resolveTargetReferenceIds(condition.target, owner, event, context).some((id) => {
         const target = getUnit(id);
-        return (
-          target !== undefined &&
-          compareWithOperator(
-            countMatchingEffects(target, condition, owner?.battleUnitId),
-            condition.op,
-            condition.value,
-          )
-        );
+        return target !== undefined && satisfiesEffectCount(target, condition, owner?.battleUnitId);
       });
     }
     case "TARGET_HAS_MARKER": {
@@ -484,21 +477,7 @@ function evaluateTriggerLeafCondition(
       const targetUnitIds = resolveTargetReferenceIds(condition.target, owner, event, context);
       return targetUnitIds.some((id) => {
         const target = getUnit(id);
-        if (target === undefined) {
-          return false;
-        }
-        const stackTotal = heldMarkerStackTotal(target.markerStates, condition);
-        if (stackTotal === undefined) {
-          return false;
-        }
-        if (condition.countCondition === undefined) {
-          return true;
-        }
-        return compareWithOperator(
-          stackTotal,
-          condition.countCondition.op,
-          condition.countCondition.value,
-        );
+        return target !== undefined && satisfiesMarkerCondition(target.markers, condition);
       });
     }
     case "ATTRIBUTE_ADVANTAGE": {

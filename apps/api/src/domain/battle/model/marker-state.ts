@@ -6,16 +6,12 @@ import type { Side } from "../../shared/side.js";
 import type { MarkerId } from "../../catalog/definitions/catalog-ids.js";
 import type { DurationDefinition } from "../../catalog/definitions/duration-definition.js";
 import type { MarkerStackDecayDefinition } from "../../catalog/definitions/effect-action-payload.js";
-import {
-  referencedMarkerIds,
-  type MarkerReference,
-} from "../../catalog/definitions/marker-reference.js";
 
 /**
  * `05_ドメインモデル.md`「MarkerState」/R-EFF-10: ユニットへ付与された固有状態
  * （raw固有スタック、専用印、条件参照用状態）を汎用Markerとして表す。
  * 同じ`markerId`でも付与ごとに別のインスタンス（付与分）を持ち、付与元・期限を
- * 付与分ごとに保持する（所持数は`markerStackTotal`で合計する）。`duration`は`AppliedEffect`と同じ
+ * 付与分ごとに保持する（所持数は`marker-holdings.ts`の合計表で読む）。`duration`は`AppliedEffect`と同じ
  * `EffectDurationState`を再利用する（`DurationDefinition`のtimeLimit/
  * consumption/expiration/linkedEffectGroupがMarkerにもそのまま適用される、
  * R-EFF-09「同じlinkedEffectGroupIdを持つAppliedEffectとMarkerStateは親子連動
@@ -43,7 +39,7 @@ export interface MarkerState {
    * 積まれたスタックのうち、まだ逓減されていない数。同じ`markerId`へ`decay`未宣言の
    * `APPLY_MARKER`（例: スキル側が付与する非逓減スタック）が積み増しても
    * `stackCount`だけが増え、この値は変化しない — 逓減対象を`stackCount`全体ではなく
-   * この値までに限定する（`decayActionMarkerStacks`、`marker-duration.ts`）。
+   * この値までに限定する（`applyMarkerStackDecay`、`marker-duration.ts`）。
    * `stackCount`を超えることはない（クランプは`marker-apply-service.ts`が担う）。
    */
   readonly decayingStackCount: number;
@@ -127,40 +123,4 @@ export function buildInitialMarkerState(
 export function clampMarkerStack(stackCount: number, stackMax: number | null): number {
   const floored = Math.max(0, stackCount);
   return stackMax === null ? floored : Math.min(floored, stackMax);
-}
-
-/**
- * R-EFF-10: 同じ`markerId`の全付与分のスタック数合計。付与分は付与ごとに別インスタンス
- * のため、所持数は常に合計で読む。1つも所持しなければ`undefined`。
- */
-export function markerStackTotal(
-  markerStates: readonly MarkerState[],
-  markerId: MarkerId,
-): number | undefined {
-  let total: number | undefined;
-  for (const state of markerStates) {
-    if (state.markerId === markerId) {
-      total = (total ?? 0) + state.stackCount;
-    }
-  }
-  return total;
-}
-
-/**
- * 参照マーカー（単一または`markerIds`による複数）のスタック数合計。いずれも
- * 所持していなければ`undefined`を返す — `TARGET_HAS_MARKER`は不所持を
- * `countCondition`に関わらず不成立とするため、0スタックと区別する必要がある。
- */
-export function heldMarkerStackTotal(
-  markerStates: readonly MarkerState[],
-  reference: MarkerReference,
-): number | undefined {
-  let total: number | undefined;
-  for (const markerId of referencedMarkerIds(reference)) {
-    const held = markerStackTotal(markerStates, markerId);
-    if (held !== undefined) {
-      total = (total ?? 0) + held;
-    }
-  }
-  return total;
 }

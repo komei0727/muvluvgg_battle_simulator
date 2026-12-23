@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import {
   damageResultsFor,
@@ -283,7 +284,7 @@ describe("evaluateFormula", () => {
 
   it("UT-R-NUM-04-009: MARKER_COUNT_SCALE reads the target's MarkerState.stackCount at evaluation time", () => {
     const skillSource = unitAt("U_SOURCE", "ALLY", {
-      markerStates: [marker(unitAt("U_SOURCE", "ALLY"), "MARKER_MOCHI", 3)],
+      markers: markerHoldingsOf([marker(unitAt("U_SOURCE", "ALLY"), "MARKER_MOCHI", 3)]),
     });
     const ctx = context({ skillSource, allUnits: [skillSource] });
     const formula: FormulaDefinition = {
@@ -311,11 +312,11 @@ describe("evaluateFormula", () => {
     const skillSource = unitAt("U_SOURCE", "ALLY");
     const withMarkers = {
       ...skillSource,
-      markerStates: [
+      markers: markerHoldingsOf([
         marker(skillSource, "MARKER_SCAR", 3),
         marker(skillSource, "MARKER_SCAR_TEMP", 2),
         marker(skillSource, "MARKER_OTHER", 5),
-      ],
+      ]),
     };
     const ctx = context({ skillSource: withMarkers, allUnits: [withMarkers] });
     const formula = (markerIds: readonly string[]): FormulaDefinition => ({
@@ -334,7 +335,7 @@ describe("evaluateFormula", () => {
     const skillSource = unitAt("U_SOURCE", "ALLY");
     const withMarker = {
       ...skillSource,
-      markerStates: [marker(skillSource, "MARKER_MOCHI", 20)],
+      markers: markerHoldingsOf([marker(skillSource, "MARKER_MOCHI", 20)]),
     };
     const ctx = context({ skillSource: withMarker, allUnits: [withMarker] });
     const formula: FormulaDefinition = {
@@ -633,7 +634,10 @@ describe("evaluateFormula", () => {
 
   it("UT-R-NUM-04-026: nested SUM/CLAMP/MARKER_COUNT_SCALE composition never rounds an intermediate value", () => {
     const skillSource = unitAt("U_SOURCE", "ALLY");
-    const withMarker = { ...skillSource, markerStates: [marker(skillSource, "MARKER_MOCHI", 7)] };
+    const withMarker = {
+      ...skillSource,
+      markers: markerHoldingsOf([marker(skillSource, "MARKER_MOCHI", 7)]),
+    };
     const ctx = context({ skillSource: withMarker, allUnits: [withMarker] });
     const formula: FormulaDefinition = {
       kind: "SUM",

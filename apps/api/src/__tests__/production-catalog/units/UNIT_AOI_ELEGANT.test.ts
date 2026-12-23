@@ -601,7 +601,7 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
       },
     ]);
     const holderBefore = granted.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(holderBefore.markerStates.map((marker) => marker.markerId)).toEqual([KOUYOU]);
+    expect(holderBefore.markers.grants.map((marker) => marker.markerId)).toEqual([KOUYOU]);
     expect(holderBefore.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_AOI_ELEGANT_AS1_KOUYOU_CRIT_DOWN",
       "ACT_AOI_ELEGANT_AS1_KOUYOU_DOT",
@@ -625,7 +625,7 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
     );
 
     const holder = after.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(holder.markerStates).toEqual([]);
+    expect(holder.markers.grants).toEqual([]);
     expect(holder.appliedEffects).toEqual([]);
     // 派生ステータスが古いまま残っていないこと — 子効果の失効が再計算まで通る。
     expect(holder.combatStats.criticalRate).toBe(BASE_CRITICAL_RATE);
@@ -726,7 +726,7 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
     // 「浮足」を受け取ったのは既定順の先頭である敵前列だけ。
     expect(
       granted
-        .filter((unit) => unit.markerStates.some((marker) => marker.markerId === UKIASHI))
+        .filter((unit) => unit.markers.grants.some((marker) => marker.markerId === UKIASHI))
         .map((unit) => unit.battleUnitId),
     ).toEqual(["enemy:front"]);
 
@@ -801,12 +801,12 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
       ...KOUYOU_CHILD_ACTION_IDS,
     ]);
     // 2回の付与は付与分ごとに別インスタンスとして持つ（R-EFF-10）。
-    expect(holderBefore.markerStates.map((marker) => [marker.markerId, marker.stackCount])).toEqual(
-      [
-        [KOUYOU, 1],
-        [KOUYOU, 1],
-      ],
-    );
+    expect(
+      holderBefore.markers.grants.map((marker) => [marker.markerId, marker.stackCount]),
+    ).toEqual([
+      [KOUYOU, 1],
+      [KOUYOU, 1],
+    ]);
     expect(holderBefore.combatStats.criticalRate).toBeCloseTo(BASE_CRITICAL_RATE - 0.25, 9);
 
     const chain = openPassiveChain({
@@ -818,7 +818,7 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
     const after = chain.fire(turnStarted({ turnNumber: 1 }), baseline);
 
     const holder = after.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(holder.markerStates.map((marker) => marker.markerId)).toEqual([UKIASHI]);
+    expect(holder.markers.grants.map((marker) => marker.markerId)).toEqual([UKIASHI]);
     // 残るのはPS2自身が同じ発動で配ったデバフ2件だけ。
     expect(holder.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       "ACT_AOI_ELEGANT_PS2_CRIT_RATE_DOWN",

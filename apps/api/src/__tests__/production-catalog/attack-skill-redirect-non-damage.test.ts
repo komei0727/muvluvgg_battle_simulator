@@ -98,7 +98,7 @@ function useAs1(enemies: readonly BoardUnitSpec[], options: { readonly teisatsu:
 }
 
 function chumokuStacks(unit: BattleUnit): number {
-  return unit.markerStates
+  return unit.markers.grants
     .filter((marker) => marker.markerId === CHUMOKU)
     .reduce((sum, marker) => sum + marker.stackCount, 0);
 }

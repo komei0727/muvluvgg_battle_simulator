@@ -13,6 +13,7 @@ import {
   type EffectActionOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
+import { markerStackTotal } from "../../model/marker-holdings.js";
 import { eventContextOf, requireMarkerSource } from "./effect-action-group-context.js";
 
 /**
@@ -46,11 +47,7 @@ export const resolveApplyMarker: EffectActionHandler<"APPLY_MARKER"> = (
     startingEventId,
   );
   // `stack.max`到達のADD・既存維持のKEEP_EXISTINGは付与分を作らず、イベントも発行しない。
-  return completeGrant(
-    input,
-    granted,
-    granted.lastEventId === startingEventId ? "SKIPPED" : "APPLIED",
-  );
+  return completeGrant(input, granted, granted.resultKind);
 };
 
 /**
@@ -76,10 +73,7 @@ export const resolveRemoveMarker: SteppedEffectActionHandler<"REMOVE_MARKER"> = 
   // 所持判定は先行イベントのPS連鎖を反映した`box.units`から取る — 上の通知で対象の
   // Markerが既に解除されていた場合、この解除はno-op（SKIPPED）になる。
   const target = requireUnit(box.units, application.targetUnitId);
-  const holdsMarker = target.markerStates.some(
-    (marker) => marker.markerId === effectAction.payload.markerId,
-  );
-  if (!holdsMarker) {
+  if (markerStackTotal(target.markers, effectAction.payload.markerId) === undefined) {
     return settledOutcome(input, startingEventId, "SKIPPED");
   }
 

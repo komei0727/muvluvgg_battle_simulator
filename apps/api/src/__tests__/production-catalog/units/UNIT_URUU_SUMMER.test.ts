@@ -668,7 +668,7 @@ describe("production Catalog UNIT_URUU_SUMMER (【夏色シャイガール】波
     expect(
       units
         .find((unit) => unit.battleUnitId === "enemy:front")!
-        .markerStates.map((marker) => marker.markerId),
+        .markers.grants.map((marker) => marker.markerId),
     ).toEqual([SHIOSAI]);
     const probe = observeDamageProbe({
       units,
@@ -703,7 +703,7 @@ describe("production Catalog UNIT_URUU_SUMMER (【夏色シャイガール】波
     expect(debuffed.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toContain(
       "ACT_URUU_SUMMER_PS1_DEF_DOWN",
     );
-    expect(debuffed.markerStates.map((marker) => marker.markerId)).toEqual([PS1_DEF_DOWN_MARKER]);
+    expect(debuffed.markers.grants.map((marker) => marker.markerId)).toEqual([PS1_DEF_DOWN_MARKER]);
 
     // 付与者（うるう）が倒れると、親Markerが `SOURCE_DEFEATED` で解除され、
     // 同じ `linkedEffectGroupId` を持つ防御デバフも連動して失効する。
@@ -714,7 +714,7 @@ describe("production Catalog UNIT_URUU_SUMMER (【夏色シャイガール】波
       ),
     );
     const cleared = afterDefeat.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(cleared.markerStates).toEqual([]);
+    expect(cleared.markers.grants).toEqual([]);
     expect(cleared.appliedEffects.map((effect) => effect.effectActionDefinitionId)).not.toContain(
       "ACT_URUU_SUMMER_PS1_DEF_DOWN",
     );

@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../../../domain/battle/model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import {
   effectKindKeyFromDefinitionId,
@@ -843,7 +844,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
       battleId,
     });
     const scarred = units.find((unit) =>
-      unit.markerStates.some((marker) => marker.markerId === SCAR_TEMP),
+      unit.markers.grants.some((marker) => marker.markerId === SCAR_TEMP),
     )!;
     return { board, holder: holder!, units, scarred };
   }
@@ -870,7 +871,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     const enemyAfter = attacked[0]!;
     expect(enemyAfter.currentHp).toBe(5000 - 500 - 265);
 
-    const scarTemp = enemyAfter.markerStates.find((marker) => marker.markerId === SCAR_TEMP);
+    const scarTemp = enemyAfter.markers.grants.find((marker) => marker.markerId === SCAR_TEMP);
     expect(scarTemp).toMatchObject({
       stackCount: 1,
       sourceUnitId: board.subject.battleUnitId,
@@ -921,7 +922,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     );
 
     const after = removed.units.find((unit) => unit.battleUnitId === scarred.battleUnitId)!;
-    expect(after.markerStates.some((marker) => marker.markerId === SCAR_TEMP)).toBe(false);
+    expect(after.markers.grants.some((marker) => marker.markerId === SCAR_TEMP)).toBe(false);
     expect(scarTempDebuffsOf(after)).toEqual([]);
     expect(after.combatStats.attack).toBe(1000);
   });
@@ -934,13 +935,15 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     )!.battleUnitId;
     const other: BattleUnit = {
       ...units.find((unit) => unit.battleUnitId === otherId)!,
-      markerStates: scarred.markerStates
-        .filter((marker) => marker.markerId === SCAR_TEMP)
-        .map((marker) => ({
-          ...marker,
-          markerInstanceId: createMarkerInstanceId(`${marker.markerInstanceId}:other`),
-          targetUnitId: createBattleUnitId(otherId),
-        })),
+      markers: markerHoldingsOf(
+        scarred.markers.grants
+          .filter((marker) => marker.markerId === SCAR_TEMP)
+          .map((marker) => ({
+            ...marker,
+            markerInstanceId: createMarkerInstanceId(`${marker.markerInstanceId}:other`),
+            targetUnitId: createBattleUnitId(otherId),
+          })),
+      ),
       appliedEffects: scarTempDebuffsOf(scarred).map((effect) => ({
         ...effect,
         effectInstanceId: createEffectInstanceId(`${effect.effectInstanceId}:other`),
@@ -948,7 +951,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
       })),
     };
     const board = units.map((unit) => (unit.battleUnitId === otherId ? other : unit));
-    const seedMarker = scarred.markerStates.find((marker) => marker.markerId === SCAR_TEMP)!;
+    const seedMarker = scarred.markers.grants.find((marker) => marker.markerId === SCAR_TEMP)!;
 
     const cascade = collectLinkedGroupCascade(board, {
       effectInstanceIds: new Set(),
@@ -985,7 +988,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
       },
     ]);
     const debuffed = units.find((unit) =>
-      unit.markerStates.some(
+      unit.markers.grants.some(
         (marker) => marker.markerId === "MARKER_NINA_ZINA_FRONTRUNNER_EX_DEBUFF",
       ),
     )!;
@@ -1057,7 +1060,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     ).units.find((unit) => unit.battleUnitId === debuffed.battleUnitId)!;
 
     expect(exDebuffsOf(after)).toEqual([]);
-    expect(after.markerStates).toEqual([]);
+    expect(after.markers.grants).toEqual([]);
     expect(after.combatStats.attack).toBe(1000);
   });
 
@@ -1134,7 +1137,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
       },
     ]);
     const guarded = units.find((unit) =>
-      unit.markerStates.some(
+      unit.markers.grants.some(
         (marker) => marker.markerId === "MARKER_NINA_ZINA_FRONTRUNNER_PS1_GUARD",
       ),
     )!;
@@ -1155,11 +1158,13 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
         ? unit
         : {
             ...unit,
-            markerStates: guarded.markerStates.map((marker) => ({
-              ...marker,
-              markerInstanceId: createMarkerInstanceId(`${marker.markerInstanceId}:other`),
-              targetUnitId: createBattleUnitId(otherId),
-            })),
+            markers: markerHoldingsOf(
+              guarded.markers.grants.map((marker) => ({
+                ...marker,
+                markerInstanceId: createMarkerInstanceId(`${marker.markerInstanceId}:other`),
+                targetUnitId: createBattleUnitId(otherId),
+              })),
+            ),
             appliedEffects: guardEffects.map((effect) => ({
               ...effect,
               effectInstanceId: createEffectInstanceId(`${effect.effectInstanceId}:other`),
@@ -1167,7 +1172,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
             })),
           },
     );
-    const seedMarker = guarded.markerStates[0]!;
+    const seedMarker = guarded.markers.grants[0]!;
 
     const cascade = collectLinkedGroupCascade(withOther, {
       effectInstanceIds: new Set(),

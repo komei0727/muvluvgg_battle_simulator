@@ -129,7 +129,7 @@ function breakRemovals(target: BattleUnit): readonly LinkedGroupRemoval[] {
       seedEffectInstanceIds.add(effect.effectInstanceId);
     }
   }
-  for (const marker of target.markerStates) {
+  for (const marker of target.markers.grants) {
     if (!isExemptFromBreakRemoval(marker)) {
       seedMarkerInstanceIds.add(marker.markerInstanceId);
     }
@@ -154,7 +154,7 @@ function breakRemovals(target: BattleUnit): readonly LinkedGroupRemoval[] {
       cascaded,
     });
   }
-  for (const marker of target.markerStates) {
+  for (const marker of target.markers.grants) {
     if (isMemoryGranted(marker) || !group.markerInstanceIds.has(marker.markerInstanceId)) {
       continue;
     }

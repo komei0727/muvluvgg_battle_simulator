@@ -1,4 +1,9 @@
-import { heldMarkerStackTotal, markerStackTotal } from "../model/marker-state.js";
+import {
+  markerStackTotal,
+  referencedMarkerStacks,
+  satisfiesMarkerCondition,
+} from "../model/marker-holdings.js";
+import { compareNumbers } from "../../catalog/definitions/numeric-comparison.js";
 import type { MarkerReference } from "../../catalog/definitions/marker-reference.js";
 import {
   cumulativeDamageDealtOf,
@@ -167,28 +172,6 @@ function lookupUnitDefinition(
   return definition;
 }
 
-/** HP_RATIO filter/MARKER countConditionが使う数値比較（`domain/battle/targeting`は`domain/battle/skill`のcomparison-operator.tsへ依存できないため独立実装する）。 */
-function compareNumeric(
-  actual: number,
-  op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ",
-  expected: number,
-): boolean {
-  switch (op) {
-    case "GT":
-      return actual > expected;
-    case "GTE":
-      return actual >= expected;
-    case "LT":
-      return actual < expected;
-    case "LTE":
-      return actual <= expected;
-    case "EQ":
-      return actual === expected;
-    case "NEQ":
-      return actual !== expected;
-  }
-}
-
 interface FilterContext {
   readonly source: ResolutionSource;
   readonly allUnits: readonly BattleUnit[];
@@ -256,26 +239,10 @@ function matchesFilter(
       );
     case "UNIT_DEFINITION":
       return candidate.unitDefinitionId === filter.unitDefinitionId;
-    case "HAS_MARKER": {
-      const stackTotal = markerStackTotal(candidate.markerStates, filter.markerId);
-      if (stackTotal === undefined) {
-        return false;
-      }
-      if (filter.countCondition === undefined) {
-        return true;
-      }
-      return compareNumeric(
-        stackTotal,
-        filter.countCondition.op as "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ",
-        filter.countCondition.value,
-      );
-    }
+    case "HAS_MARKER":
+      return satisfiesMarkerCondition(candidate.markers, filter);
     case "HP_RATIO":
-      return compareNumeric(
-        hitPointRatio(candidate),
-        filter.op as "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ",
-        filter.value,
-      );
+      return compareNumbers(hitPointRatio(candidate), filter.op, filter.value);
     case "EXCLUDE_RESOLVED_UNIT": {
       const excluded = resolveExcludeReferenceUnits(
         filter.reference,
@@ -285,15 +252,13 @@ function matchesFilter(
       return !excluded.some((unit) => unit.battleUnitId === candidate.battleUnitId);
     }
     case "MARKER_IN_AREA": {
-      // 戦闘不能者にもmarkerStatesは残るため、明示的な
+      // 戦闘不能者にもマーカーは残るため、明示的な
       // includeDefeated指定がない限り、所在判定の対象からも除外する
       // （候補自身の戦闘不能除外はR-TGT-01 #2/R-TGT-09 #2で既に済んでいる）。
       const areaPool = applyArea(filter.area, candidate, ctx.allUnits).filter(
         (unit) => !isDefeated(unit),
       );
-      return areaPool.some((unit) =>
-        unit.markerStates.some((state) => state.markerId === filter.markerId),
-      );
+      return areaPool.some((unit) => markerStackTotal(unit.markers, filter.markerId) !== undefined);
     }
     case "AND":
       return filter.conditions.every((condition) => matchesFilter(condition, candidate, ctx));
@@ -500,8 +465,7 @@ function compareMarkerCount(reference: MarkerReference, direction: "ASC" | "DESC
   const sign = direction === "ASC" ? 1 : -1;
   return (a: BattleUnit, b: BattleUnit): number =>
     sign *
-    ((heldMarkerStackTotal(a.markerStates, reference) ?? 0) -
-      (heldMarkerStackTotal(b.markerStates, reference) ?? 0));
+    (referencedMarkerStacks(a.markers, reference) - referencedMarkerStacks(b.markers, reference));
 }
 
 /** TARGET_ORDER_UNITTYPE_OR_SELF_EXCLUDEテーマ: 指定unitTypeを優先する。 */

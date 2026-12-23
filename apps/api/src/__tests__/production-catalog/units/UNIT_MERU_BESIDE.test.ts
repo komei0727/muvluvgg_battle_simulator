@@ -1118,7 +1118,7 @@ describe("production Catalog UNIT_MERU_BESIDE (【隣歩む想い】桃園める
     expect(before.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toContain(
       "ACT_MERU_BESIDE_PS1_ATK_UP",
     );
-    expect(after.markerStates.map((marker) => [marker.markerId, marker.stackCount])).toEqual([
+    expect(after.markers.grants.map((marker) => [marker.markerId, marker.stackCount])).toEqual([
       [MAGOKORO, 1],
       [MAGOKORO_TIMED, 1],
     ]);

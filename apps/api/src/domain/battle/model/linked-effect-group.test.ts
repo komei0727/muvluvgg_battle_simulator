@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "./marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import {
   NO_EFFECT_INSTANCE_IDS,
@@ -179,8 +180,8 @@ describe("collectLinkedGroupCascade", () => {
     const parentB = holderScoped(marker("marker-b", targetB, "GROUP_SCAR_TEMP", "PARENT"));
     const childB = holderScoped(effect("child-b", targetB, "GROUP_SCAR_TEMP", "CHILD"));
     const units = [
-      { ...targetA, appliedEffects: [childA], markerStates: [parentA] },
-      { ...targetB, appliedEffects: [childB], markerStates: [parentB] },
+      { ...targetA, appliedEffects: [childA], markers: markerHoldingsOf([parentA]) },
+      { ...targetB, appliedEffects: [childB], markers: markerHoldingsOf([parentB]) },
     ];
 
     const result = collectLinkedGroupCascade(units, markerSeeds(parentA));
@@ -206,7 +207,11 @@ describe("collectLinkedGroupCascade", () => {
     // 別グループ: BATTLE範囲で、IDがたまたま「GROUP_A@ally:1」。
     const unrelatedChild = effect("battle-child", target, "GROUP_A@ally:1", "CHILD");
     const units = [
-      { ...target, appliedEffects: [unrelatedChild], markerStates: [holderScopedParent] },
+      {
+        ...target,
+        appliedEffects: [unrelatedChild],
+        markers: markerHoldingsOf([holderScopedParent]),
+      },
     ];
 
     const result = collectLinkedGroupCascade(units, markerSeeds(holderScopedParent));
@@ -314,7 +319,7 @@ describe("collectLinkedGroupCascade", () => {
     const link2 = anyHolderScoped(effect("link-2", ally, "GROUP_GUARD", "CHILD"), "use-2");
     const units = [
       { ...self, appliedEffects: [shield1, immunity1, shield2] },
-      { ...ally, appliedEffects: [link1, link2], markerStates: [allyImmunity1] },
+      { ...ally, appliedEffects: [link1, link2], markers: markerHoldingsOf([allyImmunity1]) },
     ];
 
     expect(collectLinkedGroupCascade(units, effectSeeds(shield1))).toEqual({
@@ -353,7 +358,7 @@ describe("collectLinkedGroupCascade", () => {
       {
         ...target,
         appliedEffects: [childEffect, otherChild, unrelated],
-        markerStates: [parentMarker],
+        markers: markerHoldingsOf([parentMarker]),
       },
     ];
 
@@ -369,7 +374,9 @@ describe("collectLinkedGroupCascade", () => {
     const target = unit("target-1");
     const parentEffect = effect("parent-effect", target, "GROUP_A", "PARENT");
     const childMarker = marker("marker-child", target, "GROUP_A", "CHILD");
-    const units = [{ ...target, appliedEffects: [parentEffect], markerStates: [childMarker] }];
+    const units = [
+      { ...target, appliedEffects: [parentEffect], markers: markerHoldingsOf([childMarker]) },
+    ];
 
     const result = collectLinkedGroupCascade(units, effectSeeds(parentEffect));
 
@@ -385,7 +392,11 @@ describe("collectLinkedGroupCascade", () => {
     const childEffect = effect("child-effect", target, "GROUP_A", "CHILD");
     const siblingEffect = effect("sibling-effect", target, "GROUP_A", "CHILD");
     const units = [
-      { ...target, appliedEffects: [childEffect, siblingEffect], markerStates: [parentMarker] },
+      {
+        ...target,
+        appliedEffects: [childEffect, siblingEffect],
+        markers: markerHoldingsOf([parentMarker]),
+      },
     ];
 
     const result = collectLinkedGroupCascade(units, effectSeeds(childEffect));
@@ -400,7 +411,9 @@ describe("collectLinkedGroupCascade", () => {
     const target = unit("target-1");
     const legacyMarker = marker("marker-legacy", target, "GROUP_A");
     const legacyEffect = effect("effect-legacy", target, "GROUP_A");
-    const units = [{ ...target, appliedEffects: [legacyEffect], markerStates: [legacyMarker] }];
+    const units = [
+      { ...target, appliedEffects: [legacyEffect], markers: markerHoldingsOf([legacyMarker]) },
+    ];
 
     const fromMarker = collectLinkedGroupCascade(units, markerSeeds(legacyMarker));
     const fromEffect = collectLinkedGroupCascade(units, effectSeeds(legacyEffect));
@@ -419,8 +432,8 @@ describe("collectLinkedGroupCascade", () => {
     const parentMarker = marker("marker-parent", targetA, "GROUP_A", "PARENT");
     const childMarker = marker("marker-child", targetB, "GROUP_A", "CHILD");
     const units = [
-      { ...targetA, markerStates: [parentMarker] },
-      { ...targetB, markerStates: [childMarker] },
+      { ...targetA, markers: markerHoldingsOf([parentMarker]) },
+      { ...targetB, markers: markerHoldingsOf([childMarker]) },
     ];
 
     const result = collectLinkedGroupCascade(units, markerSeeds(parentMarker));

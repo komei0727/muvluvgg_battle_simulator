@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { composeDamageModifiers } from "./damage-modifier-policy.js";
 import type { AppliedEffect, DamageModifierState } from "../model/applied-effect.js";
@@ -258,7 +259,7 @@ describe("composeDamageModifiers (R-DMG-04, R-DMG-03)", () => {
     const plainAttacker = unitAt("U_ATK", "ALLY");
     const markedAttacker = {
       ...plainAttacker,
-      markerStates: [markerOn(plainAttacker, "MARKER_UKIASHI")],
+      markers: markerHoldingsOf([markerOn(plainAttacker, "MARKER_UKIASHI")]),
     };
     expect(compose(markedAttacker, guarded).incomingMultiplier).toBeCloseTo(0.6);
     expect(compose(plainAttacker, guarded).incomingMultiplier).toBe(1);
@@ -280,15 +281,46 @@ describe("composeDamageModifiers (R-DMG-04, R-DMG-03)", () => {
     const attacker = unitAt("U_ATK", "ALLY");
     const twoGrants = {
       ...attacker,
-      markerStates: [
+      markers: markerHoldingsOf([
         markerOn(attacker, "MARKER_UKIASHI"),
         {
           ...markerOn(attacker, "MARKER_UKIASHI"),
           markerInstanceId: createMarkerInstanceId("MI_2"),
         },
-      ],
+      ]),
     };
     expect(compose(twoGrants, guarded).incomingMultiplier).toBeCloseTo(0.6);
+  });
+
+  it("UT-R-DMG-04-021 [R-DMG-04, R-EFF-10]: UNIT_HAS_MARKERは所持を前提とし、未所持なら「2未満」のような比較でも成立しない", () => {
+    const markerId = createMarkerId("MARKER_UKIASHI");
+    const defender = unitAt("U_DEF", "ENEMY");
+    const attacker = unitAt("U_ATK", "ALLY");
+    const guarded = holding(
+      defender,
+      damageMod(defender, -0.4, {
+        direction: "INCOMING",
+        damageType: null,
+        condition: {
+          kind: "UNIT_HAS_MARKER",
+          unit: "OPPONENT",
+          markerId,
+          countCondition: { op: "LT", value: 2 },
+        },
+      }),
+    );
+    const multiplierAt = (stackCount: number) =>
+      compose(
+        {
+          ...attacker,
+          markers: markerHoldingsOf([{ ...markerOn(attacker, "MARKER_UKIASHI"), stackCount }]),
+        },
+        guarded,
+      ).incomingMultiplier;
+    expect(compose(attacker, guarded).incomingMultiplier).toBe(1);
+    expect(multiplierAt(0)).toBe(1);
+    expect(multiplierAt(1)).toBeCloseTo(0.6);
+    expect(multiplierAt(2)).toBe(1);
   });
 
   it("UT-R-DMG-04-008: an HP_RATIO_COMPARISON condition compares the two units in this hit", () => {
@@ -416,7 +448,10 @@ describe("composeDamageModifiers (R-DMG-04, R-DMG-03)", () => {
     const first = gated(-0.25);
     const second = gated(-0.25);
     const stronger = gated(-0.4);
-    const withAttackerMarker = { ...attacker, markerStates: [markerOn(attacker, "MARKER_YUZAME")] };
+    const withAttackerMarker = {
+      ...attacker,
+      markers: markerHoldingsOf([markerOn(attacker, "MARKER_YUZAME")]),
+    };
 
     const tied = compose(withAttackerMarker, holding(unitAt("U_DEF", "ENEMY"), first, second));
     // 同じ強さなら先に付与した1件だけが効き、消費もその1件だけ。
@@ -539,7 +574,7 @@ describe("composeDamageModifiers — guard (R-DMG-09)", () => {
     expect(unmet.conditionMetIncomingEffectInstanceIds).toEqual([]);
 
     const met = compose(
-      { ...attacker, markerStates: [markerOn(attacker, "MARKER_YUZAME")] },
+      { ...attacker, markers: markerHoldingsOf([markerOn(attacker, "MARKER_YUZAME")]) },
       holder,
     );
     expect(met.guardMultiplier).toBe(0.7);

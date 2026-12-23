@@ -436,7 +436,7 @@ describe("production Catalog UNIT_LAYLA_NURSE_TEX (破壊：レイラ・ジェ�
   it("IT-UNIT-LAYLA-NURSE-TEX-005 [R-EFF-09, R-EFF-10]: the ATK debuff and healing link are removed together with the KANSATSU marker when Layla (the grantor) is defeated", () => {
     const { board, units } = boardWithKansatsuGranted();
     const enemyBefore = units.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(enemyBefore.markerStates.map((marker) => marker.markerId)).toEqual([KANSATSU]);
+    expect(enemyBefore.markers.grants.map((marker) => marker.markerId)).toEqual([KANSATSU]);
     expect(
       [...enemyBefore.appliedEffects.map((effect) => effect.effectActionDefinitionId)].sort(),
     ).toEqual([ATK_DOWN_ID, HEALING_LINK_ID].sort());
@@ -454,7 +454,7 @@ describe("production Catalog UNIT_LAYLA_NURSE_TEX (破壊：レイラ・ジェ�
     );
 
     const enemyAfter = afterDefeat.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(enemyAfter.markerStates).toEqual([]);
+    expect(enemyAfter.markers.grants).toEqual([]);
     const remainingActionIds = enemyAfter.appliedEffects.map(
       (effect) => effect.effectActionDefinitionId,
     );

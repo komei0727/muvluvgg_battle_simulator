@@ -1,3 +1,4 @@
+import { NO_MARKERS, markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
@@ -1144,7 +1145,9 @@ describe("evaluateTriggerCondition", () => {
   describe("TARGET_HAS_MARKER (RES-004, Issue #171: CAP_PASSIVE_ACTIVATION_CONDITION)", () => {
     it("UT-R-PS-01-039: matches when the resolved target has any stack of the marker", () => {
       const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", {
-        markerStates: [marker(unitAt("OWNER", "ALLY", "FRONT", "LEFT"), "MARKER_STOIC", 1)],
+        markers: markerHoldingsOf([
+          marker(unitAt("OWNER", "ALLY", "FRONT", "LEFT"), "MARKER_STOIC", 1),
+        ]),
       });
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
@@ -1164,7 +1167,10 @@ describe("evaluateTriggerCondition", () => {
       const self = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
       const owner = {
         ...self,
-        markerStates: [marker(self, "MARKER_SCAR", 3), marker(self, "MARKER_SCAR_TEMP", 1)],
+        markers: markerHoldingsOf([
+          marker(self, "MARKER_SCAR", 3),
+          marker(self, "MARKER_SCAR_TEMP", 1),
+        ]),
       };
       const condition = (value: number): ConditionDefinition => ({
         kind: "TARGET_HAS_MARKER",
@@ -1187,10 +1193,10 @@ describe("evaluateTriggerCondition", () => {
       const self = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
       const owner = {
         ...self,
-        markerStates: [
+        markers: markerHoldingsOf([
           marker(self, "MARKER_SCAR", 1),
           { ...marker(self, "MARKER_SCAR", 1), markerInstanceId: createMarkerInstanceId("MI_2") },
-        ],
+        ]),
       };
       const condition = (value: number): ConditionDefinition => ({
         kind: "TARGET_HAS_MARKER",
@@ -1211,7 +1217,7 @@ describe("evaluateTriggerCondition", () => {
 
     it("UT-R-PS-01-153: markerIds does not match when the target holds none of the listed markers, even for an LT countCondition", () => {
       const self = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
-      const owner = { ...self, markerStates: [marker(self, "MARKER_OTHER", 1)] };
+      const owner = { ...self, markers: markerHoldingsOf([marker(self, "MARKER_OTHER", 1)]) };
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
         target: { kind: "SELF" },
@@ -1228,7 +1234,7 @@ describe("evaluateTriggerCondition", () => {
     });
 
     it("UT-R-PS-01-040: does not match when the resolved target lacks the marker entirely", () => {
-      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", { markerStates: [] });
+      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", { markers: NO_MARKERS });
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
         target: { kind: "SELF" },
@@ -1245,7 +1251,7 @@ describe("evaluateTriggerCondition", () => {
 
     it("UT-R-PS-01-041: does not match a different markerId held by the same target", () => {
       const self = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
-      const owner = { ...self, markerStates: [marker(self, "MARKER_OTHER", 1)] };
+      const owner = { ...self, markers: markerHoldingsOf([marker(self, "MARKER_OTHER", 1)]) };
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
         target: { kind: "SELF" },
@@ -1262,7 +1268,7 @@ describe("evaluateTriggerCondition", () => {
 
     it("UT-R-PS-01-042: countCondition compares the marker's stackCount instead of only checking presence", () => {
       const self = unitAt("OWNER", "ALLY", "FRONT", "LEFT");
-      const owner = { ...self, markerStates: [marker(self, "MARKER_KYOCHO", 2)] };
+      const owner = { ...self, markers: markerHoldingsOf([marker(self, "MARKER_KYOCHO", 2)]) };
       const condition: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
         target: { kind: "SELF" },
@@ -1278,7 +1284,7 @@ describe("evaluateTriggerCondition", () => {
       ).toBe(true);
       const belowThreshold = {
         ...self,
-        markerStates: [marker(self, "MARKER_KYOCHO", 1)],
+        markers: markerHoldingsOf([marker(self, "MARKER_KYOCHO", 1)]),
       };
       expect(
         evaluateTriggerCondition(
@@ -1290,7 +1296,7 @@ describe("evaluateTriggerCondition", () => {
     });
 
     it("UT-R-PS-01-043: an absent marker is false with countCondition regardless of op/value (presence gates first)", () => {
-      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", { markerStates: [] });
+      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", { markers: NO_MARKERS });
       const gteOne: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
         target: { kind: "SELF" },
@@ -1307,7 +1313,7 @@ describe("evaluateTriggerCondition", () => {
     });
 
     it("UT-R-PS-01-143: an absent marker stays false even for countCondition operators that a stackCount of 0 would satisfy (EQ 0, LTE 1)", () => {
-      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", { markerStates: [] });
+      const owner = unitAt("OWNER", "ALLY", "FRONT", "LEFT", { markers: NO_MARKERS });
       const eqZero: ConditionDefinition = {
         kind: "TARGET_HAS_MARKER",
         target: { kind: "SELF" },

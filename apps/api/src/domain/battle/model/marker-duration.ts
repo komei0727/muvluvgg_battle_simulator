@@ -1,5 +1,6 @@
 import type { MarkerState } from "./marker-state.js";
-import type { BattleUnit } from "./battle-unit.js";
+import { changeMarkers } from "./marker-holdings.js";
+import { requireUnit, type BattleUnit } from "./battle-unit.js";
 import type { ActionId, MarkerInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { isSkippedAtGrantTurnEnd } from "./applied-effect-duration.js";
@@ -45,8 +46,8 @@ function decrementDurations(
 ): DecrementMarkerDurationsResult {
   const changes: MarkerDurationChange[] = [];
   const nextUnits = units.map((battleUnit) => {
-    let changedInUnit = false;
-    const nextMarkers = battleUnit.markerStates.map((marker) => {
+    const updated: MarkerState[] = [];
+    for (const marker of battleUnit.markers.grants) {
       const timeLimit = marker.duration.definition.timeLimit;
       if (
         timeLimit?.unit !== unit ||
@@ -55,7 +56,7 @@ function decrementDurations(
         wasGrantedInCurrentScope(marker) ||
         !isEligible(marker)
       ) {
-        return marker;
+        continue;
       }
       const before = marker.duration.timeLimitRemaining;
       const after = before - 1;
@@ -66,10 +67,11 @@ function decrementDurations(
         before,
         after,
       });
-      changedInUnit = true;
-      return { ...marker, duration: { ...marker.duration, timeLimitRemaining: after } };
-    });
-    return changedInUnit ? { ...battleUnit, markerStates: nextMarkers } : battleUnit;
+      updated.push({ ...marker, duration: { ...marker.duration, timeLimitRemaining: after } });
+    }
+    return updated.length > 0
+      ? { ...battleUnit, markers: changeMarkers(battleUnit.markers, { updated }) }
+      : battleUnit;
   });
   return { units: nextUnits, changes };
 }
@@ -117,72 +119,96 @@ function resolveMarkerStackDecayOwnerUnitId(marker: MarkerState): BattleUnitId |
   return owner === "EFFECT_SOURCE" ? (marker.sourceUnitId ?? "BATTLE") : marker.targetUnitId;
 }
 
-export interface MarkerStackDecayChange {
-  readonly battleUnitId: BattleUnitId;
-  readonly markerInstanceId: MarkerInstanceId;
-  readonly stackBefore: number;
-  readonly stackAfter: number;
+function isDecayDue(marker: MarkerState, actingUnitId: BattleUnitId): boolean {
+  if (marker.decay === undefined || marker.decayingStackCount <= 0) {
+    return false;
+  }
+  const owner = resolveMarkerStackDecayOwnerUnitId(marker);
+  return owner === "BATTLE" || owner === actingUnitId;
 }
 
-export interface DecayMarkerStacksResult {
-  readonly units: readonly BattleUnit[];
-  readonly changes: readonly MarkerStackDecayChange[];
+/** 逓減を始める時点で確定した、1つの付与分が失う予定のスタック数。 */
+export interface PlannedMarkerStackDecay {
+  readonly battleUnitId: BattleUnitId;
+  readonly markerInstanceId: MarkerInstanceId;
+  readonly amount: number;
 }
 
 /**
- * `SHIELD_DECAY_OVER_TIME`の`decayActionShields`（`shield-policy.ts`）と同じ
- * COMPLETING契機のMarker版。`decay`を宣言した付与分のうち逓減対象（`decayingStackCount`）
- * だけを、同じ保持者・同じ`markerId`ごとに`decay.amount`スタック分、付与の古い順に減らす
- * — 同じMarkerの`decay`未宣言の付与分（例: スキル側の非逓減スタック）は巻き込まない。
- * 1回の逓減量は、対象になる付与分のうち最も新しい付与の`decay.amount`を使う。
+ * `MARKER_STACK_DECAY_OVER_TIME`: `decay`を宣言した付与分のうち逓減対象
+ * （`decayingStackCount`）だけを、同じ保持者・同じ`markerId`ごとに`decay.amount`スタック分、
+ * 付与の古い順に割り当てる — 同じMarkerの`decay`未宣言の付与分（例: スキル側の非逓減
+ * スタック）は巻き込まない。1回の逓減量は、対象になる付与分のうち最も新しい付与の
+ * `decay.amount`を使う。
  *
- * `decrementDurations`と同じく、0になったインスタンスをこの関数自身は除去しない
- * （呼び出し側が`removeMarkers`へ`reason: "STACK_DECAY"`のseedとして渡す）。
+ * 対象と予定数をここで固定するのは、逓減の途中で反応したPSが付与分を解除しても、
+ * その予定数を残りの付与分へ振り替えないため（R-EFF-10）。
  */
-export function decayActionMarkerStacks(
+export function planMarkerStackDecay(
   units: readonly BattleUnit[],
   actingUnitId: BattleUnitId,
-): DecayMarkerStacksResult {
-  const changes: MarkerStackDecayChange[] = [];
-  const nextUnits = units.map((battleUnit) => {
-    const eligible = battleUnit.markerStates.filter((marker) => {
-      if (marker.decay === undefined || marker.decayingStackCount <= 0) {
-        return false;
-      }
-      const owner = resolveMarkerStackDecayOwnerUnitId(marker);
-      return owner === "BATTLE" || owner === actingUnitId;
+): readonly PlannedMarkerStackDecay[] {
+  return units.flatMap(({ battleUnitId, markers }) => {
+    const due = markers.grants.filter((marker) => isDecayDue(marker, actingUnitId));
+    const remaining = new Map(due.map((marker) => [marker.markerId, marker.decay!.amount]));
+    return due.flatMap((marker) => {
+      const budget = remaining.get(marker.markerId)!;
+      const amount = Math.min(budget, marker.decayingStackCount, marker.stackCount);
+      remaining.set(marker.markerId, budget - amount);
+      return amount > 0
+        ? [{ battleUnitId, markerInstanceId: marker.markerInstanceId, amount }]
+        : [];
     });
-    if (eligible.length === 0) {
-      return battleUnit;
-    }
-    const budgetByMarkerId = new Map<MarkerState["markerId"], number>();
-    for (const marker of eligible) {
-      budgetByMarkerId.set(marker.markerId, marker.decay!.amount);
-    }
-    const eligibleIds = new Set(eligible.map((marker) => marker.markerInstanceId));
-    const nextMarkers = battleUnit.markerStates.map((marker) => {
-      const budget = budgetByMarkerId.get(marker.markerId) ?? 0;
-      if (!eligibleIds.has(marker.markerInstanceId) || budget <= 0) {
-        return marker;
-      }
-      const step = Math.min(budget, marker.decayingStackCount, marker.stackCount);
-      budgetByMarkerId.set(marker.markerId, budget - step);
-      const stackAfter = marker.stackCount - step;
-      changes.push({
-        battleUnitId: battleUnit.battleUnitId,
-        markerInstanceId: marker.markerInstanceId,
-        stackBefore: marker.stackCount,
-        stackAfter,
-      });
-      return {
-        ...marker,
-        stackCount: stackAfter,
-        decayingStackCount: marker.decayingStackCount - step,
-      };
-    });
-    return { ...battleUnit, markerStates: nextMarkers };
   });
-  return { units: nextUnits, changes };
+}
+
+/**
+ * 1つの付与分で実際に起きた逓減。後から付与分が消えたり上書きされたりしても、減らした
+ * 時点の連動設定（`before.decay.linkedEffects`）で連動解除できるよう前後を両方持つ。
+ */
+export interface MarkerStackDecayChange {
+  readonly battleUnitId: BattleUnitId;
+  readonly before: MarkerState;
+  readonly after: MarkerState;
+}
+
+/**
+ * 予定した1件を最新の盤面へ適用する。同じ付与分が途中で上書きされていれば逓減条件を
+ * 確かめ直し、予定数・現在の逓減対象数・現在のスタック数の最小値だけを減らす。付与分が
+ * 消えている、または逓減の対象でなくなっていれば`undefined`。
+ *
+ * 0になった付与分はここでは除去しない（所持判定からは合計表により直ちに外れる）。
+ * 呼び出し側が`removeMarkers`へ`reason: "STACK_DECAY"`のseedとして渡す。
+ */
+export function applyMarkerStackDecay(
+  units: readonly BattleUnit[],
+  planned: PlannedMarkerStackDecay,
+  actingUnitId: BattleUnitId,
+): { readonly units: readonly BattleUnit[]; readonly change: MarkerStackDecayChange } | undefined {
+  const { battleUnitId } = planned;
+  const before = requireUnit(units, battleUnitId).markers.grants.find(
+    (marker) => marker.markerInstanceId === planned.markerInstanceId,
+  );
+  if (before === undefined || !isDecayDue(before, actingUnitId)) {
+    return undefined;
+  }
+  const amount = Math.min(planned.amount, before.decayingStackCount, before.stackCount);
+  if (amount <= 0) {
+    return undefined;
+  }
+  const after: MarkerState = {
+    ...before,
+    stackCount: before.stackCount - amount,
+    decayingStackCount: before.decayingStackCount - amount,
+  };
+  return {
+    units: units.map((unit) =>
+      unit.battleUnitId === battleUnitId
+        ? { ...unit, markers: changeMarkers(unit.markers, { updated: [after] }) }
+        : unit,
+    ),
+    change: { battleUnitId, before, after },
+  };
 }
 
 /**

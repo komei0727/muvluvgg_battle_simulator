@@ -511,7 +511,9 @@ describe("production Catalog UNIT_YIFEI_STORM (【暴風小隊長】崔亦菲)",
     });
 
     const nominated = units
-      .filter((unit) => unit.markerStates.some((marker) => String(marker.markerId) === NOMINATION))
+      .filter((unit) =>
+        unit.markers.grants.some((marker) => String(marker.markerId) === NOMINATION),
+      )
       .map((unit) => unit.battleUnitId);
     expect(nominated).toEqual(["enemy:left"]);
     const ps1 = recorder

@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { calculateDamage, type DamageCalculationInput } from "./damage-calculator.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
@@ -251,7 +252,7 @@ describe("calculateDamage", () => {
 
   it("UT-DAMAGE-CALCULATOR-004 (R-NUM-04): a damageModifiers entry can use any FormulaKind now, not just CONSTANT (e.g. MARKER_COUNT_SCALE)", () => {
     const skillSource = unitAt("U_ATTACKER", "ALLY", {
-      markerStates: [
+      markers: markerHoldingsOf([
         {
           markerInstanceId: createMarkerInstanceId("MARKER_INSTANCE_1"),
           markerId: createMarkerId("MARKER_MOCHI"),
@@ -262,7 +263,7 @@ describe("calculateDamage", () => {
           decayingStackCount: 0,
           duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
         },
-      ],
+      ]),
     });
     const target = unitAt("U_TARGET", "ENEMY");
     const result = calculateDamage(

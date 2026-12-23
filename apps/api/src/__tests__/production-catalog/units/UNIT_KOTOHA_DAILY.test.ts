@@ -462,7 +462,7 @@ describe("production Catalog UNIT_KOTOHA_DAILY (【歩む先に新たな日常�
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
     const debuffed = applyPrecedingActions(board, EX_GAIN_DOWN_PRECEDING);
     const before = debuffed.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(before.markerStates.map((marker) => marker.markerId)).toEqual([EX_GAIN_DOWN_MARKER]);
+    expect(before.markers.grants.map((marker) => marker.markerId)).toEqual([EX_GAIN_DOWN_MARKER]);
     expect(before.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toContain(
       "ACT_KOTOHA_DAILY_EX_EX_GAIN_DOWN",
     );
@@ -479,7 +479,7 @@ describe("production Catalog UNIT_KOTOHA_DAILY (【歩む先に新たな日常�
       ),
     );
     const cleared = afterDefeat.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(cleared.markerStates).toEqual([]);
+    expect(cleared.markers.grants).toEqual([]);
     expect(cleared.appliedEffects.map((effect) => effect.effectActionDefinitionId)).not.toContain(
       "ACT_KOTOHA_DAILY_EX_EX_GAIN_DOWN",
     );
@@ -506,7 +506,7 @@ describe("production Catalog UNIT_KOTOHA_DAILY (【歩む先に新たな日常�
       units
         .filter(
           (unit) =>
-            unit.markerStates.some((marker) => marker.markerId === EX_GAIN_DOWN_MARKER) &&
+            unit.markers.grants.some((marker) => marker.markerId === EX_GAIN_DOWN_MARKER) &&
             unit.appliedEffects.some(
               (effect) => effect.effectActionDefinitionId === "ACT_KOTOHA_DAILY_EX_EX_GAIN_DOWN",
             ),
@@ -515,7 +515,7 @@ describe("production Catalog UNIT_KOTOHA_DAILY (【歩む先に新たな日常�
     expect(holdersOf(afterEx)).toEqual(["enemy:front", "enemy:left"]);
 
     const front = afterEx.find((unit) => unit.battleUnitId === "enemy:front")!;
-    const marker = front.markerStates.find((state) => state.markerId === EX_GAIN_DOWN_MARKER)!;
+    const marker = front.markers.grants.find((state) => state.markerId === EX_GAIN_DOWN_MARKER)!;
     const scope = recorder.nextResolutionScopeId();
     const seed = recorder.record({
       eventType: "TurnStarted",

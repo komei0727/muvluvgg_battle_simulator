@@ -800,7 +800,7 @@ describe("production Catalog UNIT_FEE_ORGANIZER_TEX (【心弾む運営委員】
       { effectActionDefinitionId: EX_GAIN_UP, target: "SELF" },
     ]);
     const before = unitIn(units, SUBJECT_ID);
-    expect(before.markerStates.map((marker) => marker.markerId)).toEqual([SHOUBU]);
+    expect(before.markers.grants.map((marker) => marker.markerId)).toEqual([SHOUBU]);
     expect(before.appliedEffects.map((effect) => effect.effectActionDefinitionId)).toEqual([
       EX_GAIN_UP,
     ]);
@@ -825,7 +825,7 @@ describe("production Catalog UNIT_FEE_ORGANIZER_TEX (【心弾む運営委員】
     );
 
     expect(recorder.getEvents().some((event) => event.eventType === "UnitRevived")).toBe(true);
-    expect(revived.markerStates).toEqual([]);
+    expect(revived.markers.grants).toEqual([]);
     expect(revived.appliedEffects).toEqual([]);
   });
   it("IT-UNIT-FEE-ORGANIZER-TEX-007 [R-PS-01, R-PS-04, R-TEX-04, R-TEX-06]: HP45%から一撃でブレイクしても、跨ぎは被弾時点の最大HPで判定し、ブレイク復活の後にPS2が発動して「勝負」が付く", () => {

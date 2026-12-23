@@ -461,7 +461,11 @@ describe("production Catalog UNIT_SIENA_OFFSTAGE (【舞台を降りた元歌姫
       releaseSteps: 1,
       // 「チャージ中」を表す `APPLY_MARKER` は `charge` 状態と重複するため除去済み。
       chargeMarkerEffectActionIds: [],
-      afterStart: { charge: "SKL_SIENA_OFFSTAGE_AS1", markerStates: 0, appliedEffects: 0 },
+      afterStart: {
+        charge: "SKL_SIENA_OFFSTAGE_AS1",
+        markerStates: 0,
+        appliedEffects: 0,
+      },
       startEventTypes: [
         "ActionStarted",
         "ResourceChanged",

@@ -870,10 +870,10 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
       },
     ]);
     const scarredId = units.find((unit) =>
-      unit.markerStates.some((marker) => marker.markerId === SCAR),
+      unit.markers.grants.some((marker) => marker.markerId === SCAR),
     )!.battleUnitId;
     const scarredBefore = units.find((unit) => unit.battleUnitId === scarredId)!;
-    expect(scarredBefore.markerStates).toHaveLength(2);
+    expect(scarredBefore.markers.grants).toHaveLength(2);
     expect(scarredBefore.appliedEffects).toHaveLength(4);
     // 攻撃力は原基準値1000から2つ分の刻痕で16%低下する。
     expect(scarredBefore.combatStats.attack).toBe(840);
@@ -898,7 +898,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
       rootEventId,
     ).units.find((unit) => unit.battleUnitId === scarredId)!;
 
-    expect(after.markerStates).toEqual([]);
+    expect(after.markers.grants).toEqual([]);
     expect(after.appliedEffects).toEqual([]);
     expect(after.combatStats.attack).toBe(1000);
   });
@@ -928,7 +928,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
       },
     ]);
     const debuffed = units.find((unit) =>
-      unit.markerStates.some(
+      unit.markers.grants.some(
         (marker) => marker.markerId === "MARKER_NINA_ZINA_FRONTRUNNER_TEX_EX_DEBUFF",
       ),
     )!;
@@ -1003,7 +1003,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
       ).units.find((unit) => unit.battleUnitId === debuffed.battleUnitId)!;
 
       expect(exDebuffsOf(after)).toEqual([]);
-      expect(after.markerStates).toEqual([]);
+      expect(after.markers.grants).toEqual([]);
       expect(after.combatStats.attack).toBe(1000);
     },
   );

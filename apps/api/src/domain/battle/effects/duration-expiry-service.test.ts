@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import {
   emitEffectConsumptionChangedEvents,
@@ -467,7 +468,11 @@ describe("expireEffects", () => {
         },
       },
     };
-    const withBoth = { ...target, appliedEffects: [parent], markerStates: [childMarker] };
+    const withBoth = {
+      ...target,
+      appliedEffects: [parent],
+      markers: markerHoldingsOf([childMarker]),
+    };
     const { recorder, rootEventId } = createRoot();
 
     const result = expireEffects(
@@ -486,7 +491,7 @@ describe("expireEffects", () => {
 
     const updated = result.units.find((u) => u.battleUnitId === target.battleUnitId)!;
     expect(updated.appliedEffects).toHaveLength(0);
-    expect(updated.markerStates).toHaveLength(0);
+    expect(updated.markers.grants).toHaveLength(0);
 
     const cascadeEvents = recorder
       .getEvents()

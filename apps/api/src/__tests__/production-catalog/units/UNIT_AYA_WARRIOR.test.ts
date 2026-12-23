@@ -587,7 +587,7 @@ describe("production Catalog UNIT_AYA_WARRIOR (【辺境軍国の武人】アヤ
     });
     const subject = unitIn(struck.units, SUBJECT_ID);
     expect(subject.appliedEffects).toEqual([]);
-    expect(subject.markerStates).toEqual([]);
+    expect(subject.markers.grants).toEqual([]);
   });
 
   it("IT-UNIT-AYA-WARRIOR-005 [R-EFF-02, R-EFF-09]: シールドを解除されると「武心」も連動して消える", () => {
@@ -598,7 +598,7 @@ describe("production Catalog UNIT_AYA_WARRIOR (【辺境軍国の武人】アヤ
     ]);
     const subject = unitIn(dispelled, SUBJECT_ID);
     expect(subject.appliedEffects).toEqual([]);
-    expect(subject.markerStates).toEqual([]);
+    expect(subject.markers.grants).toEqual([]);
   });
 
   it("IT-UNIT-AYA-WARRIOR-006 [R-EFF-09]: シールドが残っている間は「武心」も残る", () => {
@@ -615,7 +615,7 @@ describe("production Catalog UNIT_AYA_WARRIOR (【辺境軍国の武人】アヤ
       battleId: "B_AYA_WARRIOR_SHIELD_HOLD",
     });
     const subject = unitIn(struck.units, SUBJECT_ID);
-    expect(subject.markerStates.map((marker) => marker.markerId)).toEqual([BUSHIN]);
+    expect(subject.markers.grants.map((marker) => marker.markerId)).toEqual([BUSHIN]);
   });
   it("IT-UNIT-AYA-WARRIOR-007 [R-ATM-03, R-INT-01, R-DMG-04]: 敵の実際の攻撃で、PS1が攻撃をアヤへ引き寄せ、攻撃者の与ダメージを25%減らす", () => {
     // アヤを後列に置き、敵の単体攻撃が前列の味方へ向かう盤面にする。攻撃役の敵には
@@ -658,7 +658,7 @@ describe("production Catalog UNIT_AYA_WARRIOR (【辺境軍国の武人】アヤ
       },
     ]);
     expect(unitIn(used.units, "ally:front").currentHp).toBe(5000);
-    expect(unitIn(used.units, SUBJECT_ID).markerStates.map((marker) => marker.markerId)).toEqual([
+    expect(unitIn(used.units, SUBJECT_ID).markers.grants.map((marker) => marker.markerId)).toEqual([
       BUSHIN,
     ]);
   });

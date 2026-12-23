@@ -153,7 +153,7 @@ function markersOf(
       throw new Error(`no unit "${unitId}" on the board`);
     }
     // 同じ`markerId`でも付与分ごとに別インスタンスを持つため、所持数は合計で読む（R-EFF-10）。
-    for (const marker of unit.markerStates) {
+    for (const marker of unit.markers.grants) {
       const key = `${unitId}/${marker.markerId}`;
       markers[key] = (markers[key] ?? 0) + marker.stackCount;
     }

@@ -377,7 +377,7 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
     );
 
     const enemyAfter = result.units.find((unit) => unit.battleUnitId === enemy.battleUnitId)!;
-    const marker = enemyAfter.markerStates.find(
+    const marker = enemyAfter.markers.grants.find(
       (state) => state.markerId === createMarkerId("MARKER_TEST_SCAR_TEMP"),
     );
     expect(marker?.stackCount).toBe(1);

@@ -11,7 +11,8 @@ import {
 import { NO_EFFECT_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toMarkerSnapshot } from "../events/state-delta.js";
-import type { MarkerRemovalReason } from "../events/domain-event.js";
+import type { BattleDomainEvent, MarkerRemovalReason } from "../events/domain-event.js";
+import { changeMarkers } from "../model/marker-holdings.js";
 import type { MarkerDurationChange, MarkerStackDecayChange } from "../model/marker-duration.js";
 import type { MarkerState } from "../model/marker-state.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -35,7 +36,7 @@ export function emitMarkerDurationChangedEvents(
   let lastEventId = parentEventId;
   for (const change of changes) {
     const holder = requireUnit(units, change.battleUnitId);
-    const marker = holder.markerStates.find(
+    const marker = holder.markers.grants.find(
       (candidate) => candidate.markerInstanceId === change.markerInstanceId,
     )!;
     const updated = context.recorder.record({
@@ -91,56 +92,46 @@ export function emitMarkerDurationChangedEvents(
  * Duration残り回数（`remainingBefore`/`remainingAfter`）も運ばない
  * （逓減はDurationではなくスタック数そのものの変化のため）。
  */
-export function emitMarkerStackDecayedEvents(
+export function recordMarkerStackDecayed(
   context: RemovalRecordContext,
-  units: readonly BattleUnit[],
-  changes: readonly MarkerStackDecayChange[],
+  { battleUnitId, before, after }: MarkerStackDecayChange,
   parentEventId: DomainEventId,
-): DomainEventId {
-  let lastEventId = parentEventId;
-  for (const change of changes) {
-    const holder = requireUnit(units, change.battleUnitId);
-    const marker = holder.markerStates.find(
-      (candidate) => candidate.markerInstanceId === change.markerInstanceId,
-    )!;
-    const updated = context.recorder.record({
-      eventType: "MarkerUpdated",
-      category: "FACT",
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
-      resolutionScopeId: context.resolutionScopeId,
-      parentEventId: lastEventId,
-      rootEventId: context.rootEventId,
-      sourceUnitId: change.battleUnitId,
-      targetUnitIds: [change.battleUnitId],
-      payload: {
-        markerInstanceId: change.markerInstanceId,
-        markerId: marker.markerId,
-        targetUnitId: marker.targetUnitId,
-        ...(marker.sourceUnitId !== undefined ? { sourceUnitId: marker.sourceUnitId } : {}),
-        ...(marker.sourceSide !== undefined ? { sourceSide: marker.sourceSide } : {}),
-        stackBefore: change.stackBefore,
-        stackAfter: change.stackAfter,
-        linkedEffectGroupId: marker.duration.definition.linkedEffectGroupId,
-      },
-      stateDelta: {
-        units: {
-          [change.battleUnitId]: {
-            markers: {
-              [change.markerInstanceId]: {
-                before: { ...toMarkerSnapshot(marker), stackCount: change.stackBefore },
-                after: toMarkerSnapshot(marker),
-              },
+): BattleDomainEvent {
+  return context.recorder.record({
+    eventType: "MarkerUpdated",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+    ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    resolutionScopeId: context.resolutionScopeId,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    sourceUnitId: battleUnitId,
+    targetUnitIds: [battleUnitId],
+    payload: {
+      markerInstanceId: after.markerInstanceId,
+      markerId: after.markerId,
+      targetUnitId: after.targetUnitId,
+      ...(after.sourceUnitId !== undefined ? { sourceUnitId: after.sourceUnitId } : {}),
+      ...(after.sourceSide !== undefined ? { sourceSide: after.sourceSide } : {}),
+      stackBefore: before.stackCount,
+      stackAfter: after.stackCount,
+      linkedEffectGroupId: after.duration.definition.linkedEffectGroupId,
+    },
+    stateDelta: {
+      units: {
+        [battleUnitId]: {
+          markers: {
+            [after.markerInstanceId]: {
+              before: toMarkerSnapshot(before),
+              after: toMarkerSnapshot(after),
             },
           },
         },
       },
-    });
-    lastEventId = updated.eventId;
-  }
-  return lastEventId;
+    },
+  });
 }
 
 /** `duration-expiry-service.ts`の`ExpirationSeedReason`と同じ役割のMarker版。 */
@@ -315,6 +306,16 @@ function driveStepsWithCallback(
 }
 
 /**
+ * `REMOVE_MARKER`が直接解除する付与分。逓減で0になった付与分は、逓減した側が原因を添えて
+ * 除去するのを待っているため選ばない。
+ */
+function removableGrants(holder: BattleUnit, markerId: MarkerId): readonly MarkerState[] {
+  return holder.markers.grants.filter(
+    (marker) => marker.markerId === markerId && marker.stackCount > 0,
+  );
+}
+
+/**
  * R-EFF-10: `count`を持たない`REMOVE_MARKER`。対象が保持する同じ`markerId`の付与分を
  * すべて1つの除去バッチとして除去する（各付与分の連動グループへR-EFF-09のカスケード）。
  * 対象Markerを所持しない場合はno-op。
@@ -327,9 +328,7 @@ export function* removeAllMarkerGrantsSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, ReduceMarkerStackResult, readonly BattleUnit[] | undefined> {
-  const grants = requireUnit(units, targetUnitId).markerStates.filter(
-    (marker) => marker.markerId === markerId,
-  );
+  const grants = removableGrants(requireUnit(units, targetUnitId), markerId);
   if (grants.length === 0) {
     return { units, lastEventId: parentEventId, changed: false };
   }
@@ -364,9 +363,7 @@ export function* reduceMarkerStackSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, ReduceMarkerStackResult, readonly BattleUnit[] | undefined> {
-  const grants = requireUnit(units, targetUnitId).markerStates.filter(
-    (marker) => marker.markerId === markerId,
-  );
+  const grants = removableGrants(requireUnit(units, targetUnitId), markerId);
   if (grants.length === 0) {
     return { units, lastEventId: parentEventId, changed: false };
   }
@@ -408,7 +405,7 @@ export function* reduceMarkerStackSteps(
   if (partial === undefined) {
     return { units: currentUnits, lastEventId, changed: true };
   }
-  const existing = requireUnit(currentUnits, targetUnitId).markerStates.find(
+  const existing = requireUnit(currentUnits, targetUnitId).markers.grants.find(
     (marker) => marker.markerInstanceId === partial.grant.markerInstanceId,
   );
   if (existing === undefined) {
@@ -422,9 +419,7 @@ export function* reduceMarkerStackSteps(
     unit.battleUnitId === targetUnitId
       ? {
           ...unit,
-          markerStates: unit.markerStates.map((marker) =>
-            marker.markerInstanceId === existing.markerInstanceId ? nextMarker : marker,
-          ),
+          markers: changeMarkers(unit.markers, { updated: [nextMarker] }),
         }
       : unit,
   );

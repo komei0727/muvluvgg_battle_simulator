@@ -1,4 +1,4 @@
-import { heldMarkerStackTotal } from "../model/marker-state.js";
+import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type {
   FormulaDefinition,
   StatRatioStat,
@@ -478,7 +478,7 @@ export function evaluateFormula(
       return lastResultValue(context, formula.sourceResult, `${path}.sourceResult`) * formula.ratio;
     case "MARKER_COUNT_SCALE": {
       const target = resolveSourceUnit(formula.target, context, `${path}.target`);
-      const stackCount = heldMarkerStackTotal(target.markerStates, formula) ?? 0;
+      const stackCount = referencedMarkerStacks(target.markers, formula);
       return scaleUpToCap(stackCount * formula.perStack, formula.max);
     }
     case "HP_RATIO_SCALE": {

@@ -25,8 +25,11 @@ export interface CatalogReferenceIndex {
   readonly skills: ReadonlyMap<string, SkillDefinition>;
   readonly effectActions: ReadonlyMap<string, EffectActionDefinition>;
   readonly memories: ReadonlyMap<string, MemoryDefinition>;
-  /** `APPLY_MARKER`の付与定義があるマーカー。 */
-  readonly grantedMarkerIds: ReadonlySet<string>;
+  /**
+   * `APPLY_MARKER`の付与定義があるマーカーと、1体が保持し得るスタック数の上限。
+   * 上限の無い`ADD`が1つでもあれば`Infinity`。
+   */
+  readonly markerStackLimits: ReadonlyMap<string, number>;
   readonly counterUpdates: readonly CounterUpdateDeclaration[];
   /** スキルと同じユニットが持つ全スキル（自身を含む）。所有ユニットの無いスキルは載らない。 */
   readonly skillsOfSameOwner: ReadonlyMap<string, ReadonlySet<string>>;
@@ -63,6 +66,22 @@ export function effectCounterUpdates(
   }));
 }
 
+/** `ADD`以外の付与方法は1スタックの付与分を1つだけ保持するため、上限は1になる。 */
+function markerStackLimitsOf(
+  effectActions: Iterable<EffectActionDefinition>,
+): ReadonlyMap<string, number> {
+  const limits = new Map<string, number>();
+  for (const action of effectActions) {
+    if (action.kind !== "APPLY_MARKER") {
+      continue;
+    }
+    const { markerId, stack } = action.payload;
+    const limit = stack.policy === "ADD" ? (stack.max ?? Number.POSITIVE_INFINITY) : 1;
+    limits.set(markerId, Math.max(limits.get(markerId) ?? 1, limit));
+  }
+  return limits;
+}
+
 export function buildCatalogReferenceIndex(definitions: {
   readonly units: ReadonlyMap<string, UnitDefinition>;
   readonly skills: ReadonlyMap<string, SkillDefinition>;
@@ -87,11 +106,7 @@ export function buildCatalogReferenceIndex(definitions: {
     skills,
     effectActions,
     memories,
-    grantedMarkerIds: new Set(
-      [...effectActions.values()].flatMap((action) =>
-        action.kind === "APPLY_MARKER" ? [action.payload.markerId] : [],
-      ),
-    ),
+    markerStackLimits: markerStackLimitsOf(effectActions.values()),
     counterUpdates: [
       ...[...skills.values()].flatMap(skillCounterUpdates),
       ...[...effectActions.values()].flatMap(effectCounterUpdates),

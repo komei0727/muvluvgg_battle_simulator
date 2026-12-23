@@ -1,3 +1,4 @@
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { applyDamageAction, type DamageEventContext } from "./damage-application-service.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
@@ -714,7 +715,7 @@ describe("applyDamageAction", () => {
     const target = {
       ...unit("TARGET", "ENEMY", { defense: 10, maximumHp: 100 }),
       appliedEffects: [parentEffect, childEffect],
-      markerStates: [childMarker],
+      markers: markerHoldingsOf([childMarker]),
     };
     const random = new SequenceRandomSource([]);
     const baseContext = damageEventContext();
@@ -746,7 +747,7 @@ describe("applyDamageAction", () => {
                 (effect) => effect.effectInstanceId === parentEffect.effectInstanceId,
               ) ?? false,
             childMarkerPresent:
-              holder?.markerStates.some(
+              holder?.markers.grants.some(
                 (marker) => marker.markerInstanceId === childMarker.markerInstanceId,
               ) ?? false,
           });
@@ -757,7 +758,7 @@ describe("applyDamageAction", () => {
 
     const updatedTarget = result.units.find((u) => u.battleUnitId === parentId)!;
     expect(updatedTarget.appliedEffects).toHaveLength(0);
-    expect(updatedTarget.markerStates).toHaveLength(0);
+    expect(updatedTarget.markers.grants).toHaveLength(0);
 
     const cascadeObservations = observations.filter(
       (o) => o.eventType === "EffectExpired" || o.eventType === "MarkerRemoved",

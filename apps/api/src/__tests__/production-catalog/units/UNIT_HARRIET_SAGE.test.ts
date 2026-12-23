@@ -579,7 +579,7 @@ describe("production Catalog UNIT_HARRIET_SAGE (【憎まれ口の大賢者】�
       },
     ]);
     const afterExpiry = expiry.units.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(afterExpiry.markerStates).toHaveLength(2);
+    expect(afterExpiry.markers.grants).toHaveLength(2);
     expect(afterExpiry.appliedEffects).toHaveLength(3);
 
     // 全カース消去は各付与分の子へ連動し、他由来でない両低下が全て外れる。
@@ -587,7 +587,7 @@ describe("production Catalog UNIT_HARRIET_SAGE (【憎まれ口の大賢者】�
       { effectActionDefinitionId: "ACT_HARRIET_SAGE_AS1_REMOVE_CURSE", target: "ENEMY" },
     ]);
     const holder = cleared.find((unit) => unit.battleUnitId === "enemy:front")!;
-    expect(holder.markerStates).toEqual([]);
+    expect(holder.markers.grants).toEqual([]);
     expect(holder.appliedEffects).toEqual([]);
     expect(holder.combatStats.attack).toBe(1000);
   });

@@ -496,7 +496,7 @@ export function observeChargeLifecycle(
     ),
     afterStart: {
       charge: chargerAfterStart.charge?.skill.skillDefinitionId ?? null,
-      markerStates: chargerAfterStart.markerStates.length,
+      markerStates: chargerAfterStart.markers.grants.length,
       appliedEffects: chargerAfterStart.appliedEffects.length,
     },
     startEventTypes: startEvents.map((event) => event.eventType),

@@ -46,11 +46,8 @@ function unitOf(units: readonly BattleUnit[], battleUnitId: string): BattleUnit 
   return units.find((unit) => unit.battleUnitId === battleUnitId)!;
 }
 
-function grantsOf(
-  unit: BattleUnit,
-  markerId: string,
-): readonly BattleUnit["markerStates"][number][] {
-  return unit.markerStates.filter((marker) => marker.markerId === markerId);
+function grantsOf(unit: BattleUnit, markerId: string): BattleUnit["markers"]["grants"] {
+  return unit.markers.grants.filter((marker) => marker.markerId === markerId);
 }
 
 function effectIdsOf(unit: BattleUnit): readonly string[] {
