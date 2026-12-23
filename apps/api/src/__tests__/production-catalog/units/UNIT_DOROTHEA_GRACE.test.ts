@@ -33,7 +33,16 @@ import {
 
 const UNIT_DEFINITION_ID = "UNIT_DOROTHEA_GRACE";
 
-const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [UNIT_DEFINITION_ID]);
+/**
+ * EXが解除する自身のデバフの付与元。このユニット自身が付与できるデバフは気絶だけで、気絶中は
+ * スキルを使用できない（R-ACT-01）ため、行動を妨げないデバフを別ユニットの実定義から借りる。
+ */
+const DEBUFF_SUPPLIER = "UNIT_DOROTHEA_PIONEER";
+
+const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
+  UNIT_DEFINITION_ID,
+  DEBUFF_SUPPLIER,
+]);
 
 /** (SKL_ID, 原文の該当句, 前提盤面, 期待する振る舞い)。 */
 const BEHAVIOURS: readonly SkillBehaviourCase[] = [
@@ -518,8 +527,10 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     skillDefinitionId: "SKL_DOROTHEA_GRACE_EX",
     intent: "同上: 自身がデバフを保持していれば、攻撃の前にそれを全解除する",
     use: { kind: "ACTIVE", skillDefinitionId: "SKL_DOROTHEA_GRACE_EX" },
-    // 解除対象は手組みの`AppliedEffect`ではなく、同ユニットの実定義（AS1の気絶）で作る。
-    precedingActions: [{ effectActionDefinitionId: "ACT_DOROTHEA_GRACE_AS1_STUN", target: "SELF" }],
+    // 解除対象は手組みの`AppliedEffect`ではなく、実定義の防御力低下で作る。
+    precedingActions: [
+      { effectActionDefinitionId: "ACT_DOROTHEA_PIONEER_AS2_DEF_DOWN", target: "SELF" },
+    ],
     expected: {
       actions: [
         {
@@ -542,10 +553,9 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
       effectsRemoved: [
         {
           unitId: "ally:subject",
-          effectActionDefinitionId: "ACT_DOROTHEA_GRACE_AS1_STUN",
-          magnitude: 0,
-          timeLimit: { unit: "ACTION", count: 1 },
-          statusKind: "STUN",
+          effectActionDefinitionId: "ACT_DOROTHEA_PIONEER_AS2_DEF_DOWN",
+          magnitude: -0.05,
+          timeLimit: { unit: "ACTION", count: 2 },
         },
       ],
     },

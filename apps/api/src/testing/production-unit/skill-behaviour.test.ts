@@ -40,14 +40,15 @@ describe("production-unit skill behaviour harness", () => {
       snapshot,
       unitDefinitionId: UNIT_DEFINITION_ID,
       use: { kind: "ACTIVE", skillDefinitionId: EX_SKILL_ID },
-      precedingActions: [{ effectActionDefinitionId: SELF_STUN_ID, target: "SELF" }],
+      // 気絶中はEXの本体へ進めない（R-ACT-01）ため、行動を妨げない効果を前提に使う。
+      precedingActions: [{ effectActionDefinitionId: SELF_GUARD_ID, target: "SELF" }],
     });
 
     const executed = collectedExecutedActionIds();
     // 観測対象のスキル使用で適用されたActionは数える。
     expect(executed.has(EX_DAMAGE_ID)).toBe(true);
     // 前提でしか実行していないActionは数えない。
-    expect(executed.has(SELF_STUN_ID)).toBe(false);
+    expect(executed.has(SELF_GUARD_ID)).toBe(false);
   });
 
   it("UT-SKILL-BEHAVIOUR-002: two preceding actions grant effects with distinct runtime instance IDs", () => {

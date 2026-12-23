@@ -120,7 +120,10 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: { kind: "CHARGE", skillDefinitionId: "SKL_SIENA_OFFSTAGE_AS1", phase: "START" },
     expected: {
       charge: "SKL_SIENA_OFFSTAGE_AS1",
-      resources: [{ unitId: "ally:subject", resource: "AP", delta: -2 }],
+      resources: [
+        { unitId: "ally:subject", resource: "AP", delta: -2 },
+        { unitId: "ally:subject", resource: "EX_GAUGE", delta: 2 },
+      ],
       cooldowns: [
         { unitId: "ally:subject", skillDefinitionId: "SKL_SIENA_OFFSTAGE_AS1", remaining: 2 },
       ],
@@ -461,6 +464,8 @@ describe("production Catalog UNIT_SIENA_OFFSTAGE (【舞台を降りた元歌姫
       afterStart: { charge: "SKL_SIENA_OFFSTAGE_AS1", markerStates: 0, appliedEffects: 0 },
       startEventTypes: [
         "ActionStarted",
+        "ResourceChanged",
+        "ResourceChanged",
         "CooldownStarted",
         "ChargeStarted",
         "ActionCompleting",

@@ -4,15 +4,9 @@ import {
   applyOneContinuousDamage,
   type ContinuousDamageEventContext,
 } from "./continuous-damage-service.js";
-import { recordActionCompletion, type ActionCompletionContext } from "./action-completion.js";
-import type {
-  ActionResolutionResult,
-  ResolvableEffectiveActionType,
-} from "./action-resolution-shared.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
-import type { EventRecorder } from "../events/event-recorder.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import type { DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 
 /**
  * R-HEAL-03（M7-005、Issue #184）が実装対象とする`APPLY_CONTINUOUS_HEAL`の
@@ -31,16 +25,28 @@ export interface FireContinuousHealsResult {
 }
 
 /**
- * `06_戦闘状態遷移.md`「START_EVENT：行動開始時処理」#2「継続ダメージなど、行動開始を
- * 契機とする効果を**定義順**に解決する」が対象とする`EffectActionDefinition.kind`。
- * 継続回復（R-HEAL-03、M7-005）と継続ダメージ（R-DOT-01、DMG-008）を1回の走査で
- * 付与順のまま解決するために共有する — 種別ごとに別々の走査へ分けると、保持者が
- * 両方を持つ場合の解決順が付与順ではなく種別順になってしまう。
+ * R-HEAL-03 / R-DOT-01: `ActionStarted`の発行時点で保持者が持つ、行動開始時の継続効果を
+ * 付与順に固定する。行動開始の連鎖で付与されたものは次の行動から発火し、解除されたものは
+ * 発火時の有効性確認で落ちる。継続回復と継続ダメージを1つの列にするのは、種別ごとに走査すると
+ * 両方を持つ保持者の解決順が付与順でなく種別順になるためである。
  */
-const ACTION_START_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
-  "APPLY_CONTINUOUS_HEAL",
-  "APPLY_CONTINUOUS_DAMAGE",
-]);
+export function actionStartContinuousEffectIds(
+  owner: BattleUnit,
+  effectActions: HealEventContext["effectActions"],
+): readonly EffectInstanceId[] {
+  return owner.appliedEffects
+    .filter((effect) => {
+      const definition = effectActions.get(effect.effectActionDefinitionId);
+      return (
+        definition !== undefined &&
+        (definition.kind === "APPLY_CONTINUOUS_HEAL" ||
+          definition.kind === "APPLY_CONTINUOUS_DAMAGE") &&
+        definition.payload.timing.eventType === SUPPORTED_CONTINUOUS_HEAL_TIMING.eventType &&
+        definition.payload.timing.targetSelector === SUPPORTED_CONTINUOUS_HEAL_TIMING.targetSelector
+      );
+    })
+    .map((effect) => effect.effectInstanceId);
+}
 
 /**
  * R-HEAL-03 継続回復（M7-005、Issue #184）: 保持者の`ActionStarted`を契機に、
@@ -65,6 +71,8 @@ const ACTION_START_CONTINUOUS_KINDS: ReadonlySet<string> = new Set([
 export function fireContinuousHealsOnActionStart(
   units: readonly BattleUnit[],
   ownerId: BattleUnitId,
+  /** `ActionStarted`の発行時点で`actionStartContinuousEffectIds`が固定したインスタンス。 */
+  firingInstanceIds: readonly EffectInstanceId[],
   context: Omit<HealEventContext, "parentEventId" | "sourceUnitId"> & {
     /**
      * R-DOT-01（DMG-008、Issue #189）: 同じ走査で解決する継続ダメージ用のcontext。
@@ -81,33 +89,6 @@ export function fireContinuousHealsOnActionStart(
 ): FireContinuousHealsResult {
   let working = units;
   let lastEventId = parentEventId;
-
-  const owner = working.find((u) => u.battleUnitId === ownerId);
-  if (owner === undefined) {
-    return { units: working, lastEventId };
-  }
-
-  // 発火中の連鎖で保持者のappliedEffectsが変化しうるため、発火対象は
-  // 開始時点のインスタンスID列で固定する（R-TGT-10と同じ「定義順評価」規約）。
-  const firingInstanceIds = owner.appliedEffects
-    .filter((effect) => {
-      const definition = context.effectActions.get(effect.effectActionDefinitionId);
-      if (definition === undefined || !ACTION_START_CONTINUOUS_KINDS.has(definition.kind)) {
-        return false;
-      }
-      // 継続回復・継続ダメージとも、実装済みの`timing`は保持者自身の
-      // `ActionStarted`だけである（R-HEAL-03／R-DOT-01）。
-      const timing =
-        definition.kind === "APPLY_CONTINUOUS_HEAL" || definition.kind === "APPLY_CONTINUOUS_DAMAGE"
-          ? definition.payload.timing
-          : undefined;
-      return (
-        timing !== undefined &&
-        timing.eventType === SUPPORTED_CONTINUOUS_HEAL_TIMING.eventType &&
-        timing.targetSelector === SUPPORTED_CONTINUOUS_HEAL_TIMING.targetSelector
-      );
-    })
-    .map((effect) => effect.effectInstanceId);
 
   for (const effectInstanceId of firingInstanceIds) {
     const currentOwner = working.find((u) => u.battleUnitId === ownerId);
@@ -212,50 +193,4 @@ export function fireContinuousHealsOnActionStart(
   }
 
   return { units: working, lastEventId };
-}
-
-/**
- * `06_戦闘状態遷移.md`「START_EVENT：行動開始時処理」#4:
- * 「行動者が戦闘不能になった場合は、本体スキルを実行せず`COMPLETING`へ進む」。
- * 同書のシナリオ#8「行動開始時の継続ダメージで行動者が戦闘不能になり、本体スキルを
- * 実行しない」がこの契約の代表例である。
- *
- * M7-005（Issue #184）以前は行動開始時に解決される効果自体が存在しなかったため
- * この分岐へ到達する経路がなかったが、R-HEAL-03の継続回復とその`HealApplied`起点の
- * PS連鎖（#3）が行動者を戦闘不能にしうるようになったため、4つの行動経路すべてが
- * 発火直後にこれを判定する必要がある。
- *
- * 戦闘不能でなければ`undefined`を返し、呼び出し側は通常どおり本体（EXECUTING）へ
- * 進む。戦闘不能なら本体を実行せず`ActionCompleting`〜`ActionCompleted`だけを
- * 記録した`ActionResolutionResult`を返す — 行動自体は「解決済み」として完了させ、
- * 予約やキューへ宙ぶらりんのまま残さない。
- */
-export function completeActionIfActorDefeatedAtStart(
-  units: readonly BattleUnit[],
-  actorUnitId: BattleUnitId,
-  recorder: EventRecorder,
-  completionContext: ActionCompletionContext,
-  effectiveActionType: ResolvableEffectiveActionType,
-  triggeringEventId: DomainEventId,
-  actionScope: ResolutionScopeId,
-  rootEventId: DomainEventId,
-  finalizeResolutionScope: (completedEventId: DomainEventId) => readonly BattleUnit[],
-): ActionResolutionResult | undefined {
-  const actor = units.find((u) => u.battleUnitId === actorUnitId);
-  if (actor === undefined || !isDefeated(actor)) {
-    return undefined;
-  }
-  const completion = recordActionCompletion(
-    recorder,
-    completionContext,
-    effectiveActionType,
-    triggeringEventId,
-    units,
-  );
-  return {
-    units: finalizeResolutionScope(completion.completedEventId),
-    actionScope,
-    rootEventId,
-    completedEventId: completion.completedEventId,
-  };
 }

@@ -9371,7 +9371,12 @@
                                   },
                                   "reason": {
                                     "type": "string",
-                                    "enum": ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]
+                                    "enum": [
+                                      "ACTOR_DEFEATED",
+                                      "ACTIVATION_CONDITION_UNMET",
+                                      "STUNNED",
+                                      "FROZEN"
+                                    ]
                                   },
                                   "resolvedEffectCount": {
                                     "type": "integer",
@@ -22568,7 +22573,12 @@
                                   },
                                   "reason": {
                                     "type": "string",
-                                    "enum": ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]
+                                    "enum": [
+                                      "ACTOR_DEFEATED",
+                                      "ACTIVATION_CONDITION_UNMET",
+                                      "STUNNED",
+                                      "FROZEN"
+                                    ]
                                   },
                                   "resolvedEffectCount": {
                                     "type": "integer",
@@ -36693,7 +36703,12 @@
                                   },
                                   "reason": {
                                     "type": "string",
-                                    "enum": ["ACTOR_DEFEATED", "ACTIVATION_CONDITION_UNMET"]
+                                    "enum": [
+                                      "ACTOR_DEFEATED",
+                                      "ACTIVATION_CONDITION_UNMET",
+                                      "STUNNED",
+                                      "FROZEN"
+                                    ]
                                   },
                                   "resolvedEffectCount": {
                                     "type": "integer",
