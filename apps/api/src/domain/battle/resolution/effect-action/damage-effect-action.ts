@@ -322,6 +322,12 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
     {
       ...eventContextOf(context),
       parentEventId: startingEventId,
+      ...(input.attack?.execution !== undefined
+        ? {
+            attackId: input.attack.execution.attackId,
+            interception: { targetUnitIds: input.attack.execution.interceptedTargetUnitIds },
+          }
+        : {}),
       skillDefinitionId: requireSkillDefinitionId(context),
       // R-CFS-02（DMG-009）: 混乱はASの攻撃だけに働く。
       ...(skillType !== undefined ? { skillType } : {}),
@@ -681,6 +687,10 @@ export function* releasePendingSubUnitAdditionsSteps(
         const attackStart = originScopes[0]?.startHitPointRatios;
         const entryContext: DamageEventContext = {
           ...damageContext,
+          ...(origin?.attackId !== undefined ? { attackId: origin.attackId } : {}),
+          ...(entry.intercepted !== undefined
+            ? { interception: { targetUnitIds: new Set(entry.intercepted ? [targetUnitId] : []) } }
+            : {}),
           ...(attackStart !== undefined ? { attackStartHitPointRatios: attackStart } : {}),
           attackDeathSurvivals: entrySurvivals,
           // 別の攻撃が使い、まだ精算していない耐えは、ここで新たに耐える場合も除く。先行する

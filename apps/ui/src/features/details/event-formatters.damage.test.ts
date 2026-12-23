@@ -1055,3 +1055,34 @@ describe("contract mismatch fallback (UI-AC-011)", () => {
     expect(presentation.severity).toBe("neutral");
   });
 });
+
+describe("UNIT_ATTACKED (R-ATM-03)", () => {
+  const attacked = (details: Record<string, unknown>) =>
+    formatEvent(
+      event({
+        type: "UNIT_ATTACKED",
+        sourceUnitId: "ally:1",
+        targetUnitIds: ["enemy:1"],
+        details,
+      }),
+      rosterIndex,
+    );
+
+  it("UI-UT-DMG-034: names the attacker, the attack type and the original target", () => {
+    const presentation = attacked({
+      skillDefinitionId: "SKL_1",
+      targetUnitId: "enemy:1",
+      skillType: "AS",
+      attackId: "B:attack:1",
+      attackType: "RANGE",
+    });
+
+    expect(presentation.summary).toBe("エーの攻撃（RANGE）が終わりました（元の対象: ビー）。");
+    expect(presentation.logicalNames).toEqual(["SKL_1"]);
+    expect(presentation.severity).toBe("neutral");
+  });
+
+  it("falls back to the generic presentation when the payload is malformed", () => {
+    expect(attacked({ targetUnitId: "enemy:1" }).summary).not.toContain("攻撃（");
+  });
+});

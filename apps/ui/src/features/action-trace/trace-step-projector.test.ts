@@ -845,8 +845,8 @@ describe("projectTraceSteps keeps the application of a hit together (UI-UT-ATR-0
   });
 });
 
-describe("projectTraceSteps degrades a log with not-yet-known miss events (UI-UT-ATR-077)", () => {
-  it("UI-UT-ATR-077: 知らない攻撃・MISSのイベントは直前のステップに付属し、表示は汎用になるだけでログ全体を組み立てる", () => {
+describe("projectTraceSteps attaches attack completions and not-yet-known miss events (UI-UT-ATR-077)", () => {
+  it("UI-UT-ATR-077: 攻撃の完了と知らないMISSのイベントは直前のステップに付属し、後続のヒットの分割とログ全体の組み立てを保つ", () => {
     const steps = stepsOf(
       actionWith([
         hit(4, ENEMY, 1),

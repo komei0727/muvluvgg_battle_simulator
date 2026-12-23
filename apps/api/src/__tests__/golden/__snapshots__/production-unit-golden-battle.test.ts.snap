@@ -4,8 +4,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ANIS_SWEETDEVIL compl
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 648,
-  "eventSequenceHash": "sha256:383eec3c9db8ff5f",
+  "eventCount": 659,
+  "eventSequenceHash": "sha256:2e445aa50a9cc2f1",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 12,
     "ACTION_COMPLETING": 12,
@@ -42,6 +42,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ANIS_SWEETDEVIL compl
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -54,8 +55,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ANIS_TROUBLEMAKER com
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 136,
-  "eventSequenceHash": "sha256:135c24808495b3a6",
+  "eventCount": 139,
+  "eventSequenceHash": "sha256:45b927da9dd96d79",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -90,6 +91,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ANIS_TROUBLEMAKER com
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -102,8 +104,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AOI_ELEGANT completes
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 366,
-  "eventSequenceHash": "sha256:310754f1f826469a",
+  "eventCount": 374,
+  "eventSequenceHash": "sha256:8b326c03f174d2cd",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -141,6 +143,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AOI_ELEGANT completes
     "SKILL_USE_STARTING": 6,
     "TARGETS_SELECTED": 10,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 8,
     "UNIT_BEING_ATTACKED": 8,
     "UNIT_DEFEATED": 1,
   },
@@ -153,8 +156,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AOI_GUARDIAN complete
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1766,
-  "eventSequenceHash": "sha256:2abd7934f244754e",
+  "eventCount": 1799,
+  "eventSequenceHash": "sha256:493e73e1bbb5ef5f",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -194,6 +197,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AOI_GUARDIAN complete
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 33,
     "UNIT_BEING_ATTACKED": 33,
   },
   "outcome": "ALLY_LOSE",
@@ -205,8 +209,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AYA_WARRIOR completes
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 74,
-  "eventSequenceHash": "sha256:e730c7565560e810",
+  "eventCount": 77,
+  "eventSequenceHash": "sha256:24591b27d8fa3746",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 2,
     "ACTION_COMPLETING": 2,
@@ -237,6 +241,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_AYA_WARRIOR completes
     "SKILL_USE_STARTING": 2,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -249,8 +254,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_MAZE complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 107,
-  "eventSequenceHash": "sha256:6781661cffcc5ea2",
+  "eventCount": 110,
+  "eventSequenceHash": "sha256:5458bf6763c0b2e0",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -278,6 +283,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_MAZE complete
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -290,8 +296,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_NEWYEAR compl
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 339,
-  "eventSequenceHash": "sha256:e96600c2ea6c0e06",
+  "eventCount": 346,
+  "eventSequenceHash": "sha256:e5202945397bcfe9",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -330,6 +336,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_NEWYEAR compl
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 12,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -342,8 +349,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_SKYWING compl
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 113,
-  "eventSequenceHash": "sha256:60ef2a44b7c38045",
+  "eventCount": 118,
+  "eventSequenceHash": "sha256:6bae5628b618757e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -369,6 +376,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIYURU_SKYWING compl
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -381,8 +389,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIZURU_DOMESTIC comp
 {
   "completedTurn": 4,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 1073,
-  "eventSequenceHash": "sha256:9ea4cd55831d755f",
+  "eventCount": 1106,
+  "eventSequenceHash": "sha256:d74236faac1abebe",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 35,
     "ACTION_COMPLETING": 35,
@@ -427,6 +435,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CHIZURU_DOMESTIC comp
     "TURN_COMPLETED": 3,
     "TURN_COMPLETING": 3,
     "TURN_STARTED": 4,
+    "UNIT_ATTACKED": 33,
     "UNIT_BEING_ATTACKED": 33,
     "UNIT_DEFEATED": 1,
   },
@@ -439,8 +448,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CLARA_SANTA completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 322,
-  "eventSequenceHash": "sha256:933b94d11d7309f4",
+  "eventCount": 335,
+  "eventSequenceHash": "sha256:6d87953fa93ad571",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 9,
     "ACTION_COMPLETING": 9,
@@ -479,6 +488,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CLARA_SANTA completes
     "SKILL_USE_STARTING": 9,
     "TARGETS_SELECTED": 11,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 13,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -491,8 +501,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CLARA_TSUNDERE comple
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 85,
-  "eventSequenceHash": "sha256:e61cc4b0f7be3097",
+  "eventCount": 86,
+  "eventSequenceHash": "sha256:5a1f0519ecc809ab",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -522,6 +532,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_CLARA_TSUNDERE comple
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 4,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 1,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -534,8 +545,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_DOROTHEA_GRACE comple
 {
   "completedTurn": 2,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 411,
-  "eventSequenceHash": "sha256:e08c7936b0df65e4",
+  "eventCount": 419,
+  "eventSequenceHash": "sha256:6ade3b2954d9f04e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 14,
     "ACTION_COMPLETING": 14,
@@ -574,6 +585,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_DOROTHEA_GRACE comple
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 8,
     "UNIT_BEING_ATTACKED": 8,
     "UNIT_DEFEATED": 1,
   },
@@ -586,8 +598,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_DOROTHEA_PIONEER comp
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 92,
-  "eventSequenceHash": "sha256:2c6510b6b53b9cda",
+  "eventCount": 95,
+  "eventSequenceHash": "sha256:a4a779855397188d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -620,6 +632,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_DOROTHEA_PIONEER comp
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -632,8 +645,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ELENA_MOODMAKER compl
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 510,
-  "eventSequenceHash": "sha256:e7ae9721f1f36e7f",
+  "eventCount": 525,
+  "eventSequenceHash": "sha256:c8f6da0f91efb747",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 17,
     "ACTION_COMPLETING": 17,
@@ -668,6 +681,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ELENA_MOODMAKER compl
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 15,
     "UNIT_BEING_ATTACKED": 15,
     "UNIT_DEFEATED": 1,
   },
@@ -680,8 +694,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ELENA_SAUNA completes
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 2027,
-  "eventSequenceHash": "sha256:a84053b11fbc6cb7",
+  "eventCount": 2053,
+  "eventSequenceHash": "sha256:e2ac569d112ba406",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -723,6 +737,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ELENA_SAUNA completes
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 26,
     "UNIT_BEING_ATTACKED": 38,
   },
   "outcome": "ALLY_LOSE",
@@ -734,8 +749,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_ECO completes a 
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1015,
-  "eventSequenceHash": "sha256:54703b34310fade7",
+  "eventCount": 1049,
+  "eventSequenceHash": "sha256:41cd9d2911194c4b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 47,
     "ACTION_COMPLETING": 47,
@@ -771,6 +786,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_ECO completes a 
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 34,
     "UNIT_BEING_ATTACKED": 34,
   },
   "outcome": "ALLY_LOSE",
@@ -782,8 +798,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_KYONSHI complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 114,
-  "eventSequenceHash": "sha256:b9b807cc7df9e482",
+  "eventCount": 117,
+  "eventSequenceHash": "sha256:a373208adf689dc3",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -816,6 +832,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_KYONSHI complete
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -828,8 +845,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_ORGANIZER comple
 {
   "completedTurn": 4,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 1648,
-  "eventSequenceHash": "sha256:7017eb65c1646449",
+  "eventCount": 1691,
+  "eventSequenceHash": "sha256:37c33a488a8d165b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 32,
     "ACTION_COMPLETING": 32,
@@ -871,6 +888,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_EVIE_ORGANIZER comple
     "TURN_COMPLETED": 3,
     "TURN_COMPLETING": 3,
     "TURN_STARTED": 4,
+    "UNIT_ATTACKED": 43,
     "UNIT_BEING_ATTACKED": 55,
     "UNIT_DEFEATED": 1,
   },
@@ -883,8 +901,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_ACTOR completes a
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 173,
-  "eventSequenceHash": "sha256:4821b5599cfa1f71",
+  "eventCount": 178,
+  "eventSequenceHash": "sha256:70e20105c5256a5b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -917,6 +935,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_ACTOR completes a
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -929,8 +948,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_BATH completes a 
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 48,
-  "eventSequenceHash": "sha256:9398c60d4dc36854",
+  "eventCount": 49,
+  "eventSequenceHash": "sha256:7d00068d8165985b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -957,6 +976,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_BATH completes a 
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 1,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 1,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -969,8 +989,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_ORGANIZER complet
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 189,
-  "eventSequenceHash": "sha256:c5be563b3dfb9850",
+  "eventCount": 194,
+  "eventSequenceHash": "sha256:bfc659f42c5f289c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1008,6 +1028,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FEE_ORGANIZER complet
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -1020,8 +1041,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FLUTE_INFLUENCER comp
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1740,
-  "eventSequenceHash": "sha256:3013b32ea2b06456",
+  "eventCount": 1776,
+  "eventSequenceHash": "sha256:76695ff96cdb656d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 52,
     "ACTION_COMPLETING": 52,
@@ -1058,6 +1079,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FLUTE_INFLUENCER comp
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 36,
     "UNIT_BEING_ATTACKED": 36,
   },
   "outcome": "ALLY_LOSE",
@@ -1069,8 +1091,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FLUTE_VAMPIRE complet
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 282,
-  "eventSequenceHash": "sha256:d31da4d52e5b1b23",
+  "eventCount": 289,
+  "eventSequenceHash": "sha256:da088050130fcece",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 6,
     "ACTION_COMPLETING": 6,
@@ -1109,6 +1131,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_FLUTE_VAMPIRE complet
     "SKILL_USE_STARTING": 6,
     "TARGETS_SELECTED": 11,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -1121,8 +1144,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_HARRIET_SAGE complete
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1960,
-  "eventSequenceHash": "sha256:996c61dc617e8f27",
+  "eventCount": 1984,
+  "eventSequenceHash": "sha256:d19d2b4f3c5b7949",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 48,
     "ACTION_COMPLETING": 48,
@@ -1163,6 +1186,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_HARRIET_SAGE complete
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 24,
     "UNIT_BEING_ATTACKED": 24,
   },
   "outcome": "ALLY_LOSE",
@@ -1174,8 +1198,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_HIIRO_FREEWOLF comple
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 188,
-  "eventSequenceHash": "sha256:70da513490e9703c",
+  "eventCount": 193,
+  "eventSequenceHash": "sha256:99f752a286abcf6a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 2,
     "ACTION_COMPLETING": 2,
@@ -1212,6 +1236,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_HIIRO_FREEWOLF comple
     "SKILL_USE_STARTING": 2,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -1224,8 +1249,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_HIIRO_LONEWOLF comple
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 122,
-  "eventSequenceHash": "sha256:8c70b7fd3928e2d9",
+  "eventCount": 126,
+  "eventSequenceHash": "sha256:fdefb40e242dce90",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1259,6 +1284,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_HIIRO_LONEWOLF comple
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 4,
     "UNIT_BEING_ATTACKED": 4,
     "UNIT_DEFEATED": 1,
   },
@@ -1271,8 +1297,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_INIA_CRYSKA completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 147,
-  "eventSequenceHash": "sha256:f2a11a2cdefdecba",
+  "eventCount": 152,
+  "eventSequenceHash": "sha256:61cce3ebffb77033",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -1301,6 +1327,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_INIA_CRYSKA completes
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 6,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -1313,8 +1340,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_JULIE_SNOW completes 
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 171,
-  "eventSequenceHash": "sha256:e0f5af99700d72c7",
+  "eventCount": 174,
+  "eventSequenceHash": "sha256:fd088b1e5d2c9144",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1351,6 +1378,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_JULIE_SNOW completes 
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -1363,8 +1391,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_JUNKA_CHILDHOOD compl
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 175,
-  "eventSequenceHash": "sha256:409957b79f09ce06",
+  "eventCount": 180,
+  "eventSequenceHash": "sha256:1598cf00dc3e58f6",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1399,6 +1427,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_JUNKA_CHILDHOOD compl
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -1411,8 +1440,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KARINA_DOWNER complet
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 351,
-  "eventSequenceHash": "sha256:2fc6a5ff99dd3e8a",
+  "eventCount": 362,
+  "eventSequenceHash": "sha256:d420085cca43d8ca",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 11,
     "ACTION_COMPLETING": 11,
@@ -1450,6 +1479,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KARINA_DOWNER complet
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -1462,8 +1492,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KATE_PALADIN complete
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 266,
-  "eventSequenceHash": "sha256:faee4958edc58c19",
+  "eventCount": 273,
+  "eventSequenceHash": "sha256:16a37bb8948331fd",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 6,
     "ACTION_COMPLETING": 6,
@@ -1496,6 +1526,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KATE_PALADIN complete
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -1508,8 +1539,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KEI_JACKKNIFE complet
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 340,
-  "eventSequenceHash": "sha256:261cb7a42e8a76b8",
+  "eventCount": 351,
+  "eventSequenceHash": "sha256:e54ea3e583b97651",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 11,
     "ACTION_COMPLETING": 11,
@@ -1548,6 +1579,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KEI_JACKKNIFE complet
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -1560,8 +1592,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOKORO_SPORTSDAY comp
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 73,
-  "eventSequenceHash": "sha256:18c98efd10b902fe",
+  "eventCount": 76,
+  "eventSequenceHash": "sha256:9d1693b3346b380d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -1589,6 +1621,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOKORO_SPORTSDAY comp
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -1601,8 +1634,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOTOHA_DAILY complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 204,
-  "eventSequenceHash": "sha256:a5a4241988d74033",
+  "eventCount": 209,
+  "eventSequenceHash": "sha256:4840b6fd9edd68ec",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -1636,6 +1669,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOTOHA_DAILY complete
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -1648,8 +1682,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOTOHA_REBEL complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 324,
-  "eventSequenceHash": "sha256:ed5c38653f6ca71d",
+  "eventCount": 334,
+  "eventSequenceHash": "sha256:bc8b08aac7d8b200",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -1688,6 +1722,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KOTOHA_REBEL complete
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 9,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 10,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -1700,8 +1735,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LAURA_MOUNTAIN comple
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 158,
-  "eventSequenceHash": "sha256:7cbf3a60000d1b8c",
+  "eventCount": 161,
+  "eventSequenceHash": "sha256:399eddc96badd183",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1739,6 +1774,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LAURA_MOUNTAIN comple
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -1751,8 +1787,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LAYLA_ENTREPRENEUR co
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 142,
-  "eventSequenceHash": "sha256:27dff579569ddfbf",
+  "eventCount": 145,
+  "eventSequenceHash": "sha256:8ade56557a91bed4",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1787,6 +1823,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LAYLA_ENTREPRENEUR co
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -1799,8 +1836,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LAYLA_NURSE completes
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 361,
-  "eventSequenceHash": "sha256:91aabe9ffab539b8",
+  "eventCount": 372,
+  "eventSequenceHash": "sha256:257042bb5fc26633",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 9,
     "ACTION_COMPLETING": 9,
@@ -1840,6 +1877,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LAYLA_NURSE completes
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -1852,8 +1890,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LILY_HERO completes a
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 127,
-  "eventSequenceHash": "sha256:7d246b8899b7846d",
+  "eventCount": 133,
+  "eventSequenceHash": "sha256:b83236e2dbc7aa42",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -1882,6 +1920,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LILY_HERO completes a
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 4,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 6,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -1894,8 +1933,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LILY_SINGER completes
 {
   "completedTurn": 4,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 903,
-  "eventSequenceHash": "sha256:ea7c7622ac1c031e",
+  "eventCount": 928,
+  "eventSequenceHash": "sha256:8604f0b436d64d87",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 33,
     "ACTION_COMPLETING": 33,
@@ -1933,6 +1972,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LILY_SINGER completes
     "TURN_COMPLETED": 3,
     "TURN_COMPLETING": 3,
     "TURN_STARTED": 4,
+    "UNIT_ATTACKED": 25,
     "UNIT_BEING_ATTACKED": 25,
     "UNIT_DEFEATED": 1,
   },
@@ -1945,8 +1985,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_COMPANION compl
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1570,
-  "eventSequenceHash": "sha256:6a18de3f45e2c9ca",
+  "eventCount": 1586,
+  "eventSequenceHash": "sha256:84eaf8e44b09ab5c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 48,
     "ACTION_COMPLETING": 48,
@@ -1985,6 +2025,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_COMPANION compl
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 16,
     "UNIT_BEING_ATTACKED": 16,
   },
   "outcome": "ALLY_LOSE",
@@ -1996,8 +2037,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_MAID completes 
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 338,
-  "eventSequenceHash": "sha256:568b4db98eed6125",
+  "eventCount": 345,
+  "eventSequenceHash": "sha256:4c67841cfdf0216b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 8,
     "ACTION_COMPLETING": 8,
@@ -2037,6 +2078,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_MAID completes 
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -2049,8 +2091,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUNA_HUNGRY completes
 {
   "completedTurn": 2,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 454,
-  "eventSequenceHash": "sha256:b65d8fccc73c7506",
+  "eventCount": 470,
+  "eventSequenceHash": "sha256:1c70ecc2c3952433",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 16,
     "ACTION_COMPLETING": 16,
@@ -2087,6 +2129,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUNA_HUNGRY completes
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 16,
     "UNIT_BEING_ATTACKED": 16,
     "UNIT_DEFEATED": 1,
   },
@@ -2099,8 +2142,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LYDIA_GENIUS complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 233,
-  "eventSequenceHash": "sha256:99a8b82bfc51cd72",
+  "eventCount": 242,
+  "eventSequenceHash": "sha256:f859b14d00c84b0e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -2136,6 +2179,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LYDIA_GENIUS complete
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 9,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -2148,8 +2192,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LYDIA_SUMMER complete
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 346,
-  "eventSequenceHash": "sha256:3505d4945f9e27af",
+  "eventCount": 357,
+  "eventSequenceHash": "sha256:a9a64d46d79fd9f3",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 11,
     "ACTION_COMPLETING": 11,
@@ -2187,6 +2231,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LYDIA_SUMMER complete
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -2199,8 +2244,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAIA_LAZY completes a
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 165,
-  "eventSequenceHash": "sha256:b6f34e9d57a07577",
+  "eventCount": 168,
+  "eventSequenceHash": "sha256:22df10dbd03e48dc",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -2234,6 +2279,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAIA_LAZY completes a
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -2246,8 +2292,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAIA_SALON completes 
 {
   "completedTurn": 5,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 1970,
-  "eventSequenceHash": "sha256:6da9773eddbb9e48",
+  "eventCount": 2012,
+  "eventSequenceHash": "sha256:eec303bb8f07eb18",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 38,
     "ACTION_COMPLETING": 38,
@@ -2290,6 +2336,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAIA_SALON completes 
     "TURN_COMPLETED": 4,
     "TURN_COMPLETING": 4,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 42,
     "UNIT_BEING_ATTACKED": 42,
     "UNIT_DEFEATED": 1,
   },
@@ -2302,8 +2349,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAO_COMMITTEE complet
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 145,
-  "eventSequenceHash": "sha256:0e409cb350522bd3",
+  "eventCount": 147,
+  "eventSequenceHash": "sha256:6b7dcc696d19a09a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 6,
     "ACTION_COMPLETING": 6,
@@ -2336,6 +2383,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAO_COMMITTEE complet
     "SKILL_USE_STARTING": 6,
     "TARGETS_SELECTED": 6,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 2,
     "UNIT_BEING_ATTACKED": 2,
     "UNIT_DEFEATED": 1,
   },
@@ -2348,8 +2396,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAO_SUMMER completes 
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 134,
-  "eventSequenceHash": "sha256:c068fbd201d3bdff",
+  "eventCount": 138,
+  "eventSequenceHash": "sha256:f3dd265931f7d27a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -2381,6 +2429,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MAO_SUMMER completes 
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 4,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -2393,8 +2442,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MEIYA_FATED completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 58,
-  "eventSequenceHash": "sha256:8733465e28a9f5a0",
+  "eventCount": 59,
+  "eventSequenceHash": "sha256:edf3f0b6847d1b95",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -2427,6 +2476,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MEIYA_FATED completes
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 2,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 1,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -2439,8 +2489,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MERU_BESIDE completes
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 2054,
-  "eventSequenceHash": "sha256:03164eb52ce46611",
+  "eventCount": 2062,
+  "eventSequenceHash": "sha256:f8c4e1d72704b966",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 48,
     "ACTION_COMPLETING": 48,
@@ -2476,6 +2526,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MERU_BESIDE completes
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 8,
     "UNIT_BEING_ATTACKED": 8,
   },
   "outcome": "ALLY_LOSE",
@@ -2487,8 +2538,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MERU_FLATSPIN complet
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 59,
-  "eventSequenceHash": "sha256:a2c49566290ebb4a",
+  "eventCount": 60,
+  "eventSequenceHash": "sha256:5342f529c84e2b09",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -2521,6 +2572,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MERU_FLATSPIN complet
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 2,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 1,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -2533,8 +2585,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MERU_SIRIUS completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 68,
-  "eventSequenceHash": "sha256:ac9f552eb49fd67a",
+  "eventCount": 70,
+  "eventSequenceHash": "sha256:8033081b396f3d27",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -2561,6 +2613,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MERU_SIRIUS completes
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 1,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 2,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -2573,8 +2626,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MIHIME_SNIPER complet
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 111,
-  "eventSequenceHash": "sha256:c8e68671d6ea9484",
+  "eventCount": 114,
+  "eventSequenceHash": "sha256:2787b51c00f0b8c9",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -2606,6 +2659,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MIHIME_SNIPER complet
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -2618,8 +2672,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MIKOTO_SURVIVOR compl
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 177,
-  "eventSequenceHash": "sha256:9bc683e4f10dac65",
+  "eventCount": 180,
+  "eventSequenceHash": "sha256:f8ac4fbda50fdf2d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -2656,6 +2710,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MIKOTO_SURVIVOR compl
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -2668,8 +2723,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MIRIAM_MAGE completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 160,
-  "eventSequenceHash": "sha256:1ea4dc00b8f479e7",
+  "eventCount": 165,
+  "eventSequenceHash": "sha256:37ef88551e584ecf",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -2707,6 +2762,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_MIRIAM_MAGE completes
     "SKILL_USE_STARTING": 4,
     "TARGETS_SELECTED": 4,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -2719,8 +2775,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NADYA_SUCCESSOR compl
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 634,
-  "eventSequenceHash": "sha256:2770ec81b7b669b1",
+  "eventCount": 648,
+  "eventSequenceHash": "sha256:600fc6812f2b338c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 13,
     "ACTION_COMPLETING": 13,
@@ -2758,6 +2814,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NADYA_SUCCESSOR compl
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 14,
     "UNIT_BEING_ATTACKED": 14,
     "UNIT_DEFEATED": 1,
   },
@@ -2770,8 +2827,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NANAE_COMMANDER compl
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 118,
-  "eventSequenceHash": "sha256:29ac3bc6bfdb9e6b",
+  "eventCount": 121,
+  "eventSequenceHash": "sha256:01e2e08db089affe",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 4,
     "ACTION_COMPLETING": 4,
@@ -2804,6 +2861,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NANAE_COMMANDER compl
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -2816,8 +2874,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NANAE_SOVEREIGN compl
 {
   "completedTurn": 3,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 512,
-  "eventSequenceHash": "sha256:ac941810f9a6ed0f",
+  "eventCount": 521,
+  "eventSequenceHash": "sha256:3e960755642ab7da",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 23,
     "ACTION_COMPLETING": 23,
@@ -2849,6 +2907,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NANAE_SOVEREIGN compl
     "TURN_COMPLETED": 2,
     "TURN_COMPLETING": 2,
     "TURN_STARTED": 3,
+    "UNIT_ATTACKED": 9,
     "UNIT_BEING_ATTACKED": 23,
     "UNIT_DEFEATED": 1,
   },
@@ -2861,8 +2920,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NINA_ZINA_FRONTRUNNER
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 278,
-  "eventSequenceHash": "sha256:565e357d5d8360e0",
+  "eventCount": 285,
+  "eventSequenceHash": "sha256:4b93255c0557f41e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -2899,6 +2958,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NINA_ZINA_FRONTRUNNER
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 9,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -2911,8 +2971,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NOEL_RUMBLE completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 270,
-  "eventSequenceHash": "sha256:78a5c797f03fa30a",
+  "eventCount": 277,
+  "eventSequenceHash": "sha256:7d8867be799c28b7",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -2945,6 +3005,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NOEL_RUMBLE completes
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 14,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -2957,8 +3018,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_NADYA_BOND compl
 {
   "completedTurn": 3,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 1021,
-  "eventSequenceHash": "sha256:48e71e14b538584f",
+  "eventCount": 1037,
+  "eventSequenceHash": "sha256:304d6abf2ceda931",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 23,
     "ACTION_COMPLETING": 23,
@@ -3004,6 +3065,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_NADYA_BOND compl
     "TURN_COMPLETED": 2,
     "TURN_COMPLETING": 2,
     "TURN_STARTED": 3,
+    "UNIT_ATTACKED": 16,
     "UNIT_BEING_ATTACKED": 16,
     "UNIT_DEFEATED": 1,
   },
@@ -3016,8 +3078,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_ONSEN completes 
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 109,
-  "eventSequenceHash": "sha256:1a73ee5fb432edc8",
+  "eventCount": 112,
+  "eventSequenceHash": "sha256:de882edc88e8c903",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -3047,6 +3109,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_ONSEN completes 
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -3059,8 +3122,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_VETERAN complete
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 735,
-  "eventSequenceHash": "sha256:aac0620488279404",
+  "eventCount": 748,
+  "eventSequenceHash": "sha256:4742c075d6323c4b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 15,
     "ACTION_COMPLETING": 15,
@@ -3105,6 +3168,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_VETERAN complete
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 13,
     "UNIT_BEING_ATTACKED": 17,
     "UNIT_DEFEATED": 1,
   },
@@ -3117,8 +3181,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_NEWYEAR complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 159,
-  "eventSequenceHash": "sha256:d2043d594374c1f6",
+  "eventCount": 164,
+  "eventSequenceHash": "sha256:b2f804a12426e883",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -3154,6 +3218,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_NEWYEAR complete
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 6,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -3166,8 +3231,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_SKYWING complete
 {
   "completedTurn": 4,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 820,
-  "eventSequenceHash": "sha256:fb86cb0c34cd659c",
+  "eventCount": 829,
+  "eventSequenceHash": "sha256:65af2beac0ecd1cb",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 25,
     "ACTION_COMPLETING": 25,
@@ -3210,6 +3275,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_SKYWING complete
     "TURN_COMPLETED": 3,
     "TURN_COMPLETING": 3,
     "TURN_STARTED": 4,
+    "UNIT_ATTACKED": 9,
     "UNIT_BEING_ATTACKED": 9,
     "UNIT_DEFEATED": 1,
   },
@@ -3222,8 +3288,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_UNYIELDING compl
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 202,
-  "eventSequenceHash": "sha256:ad124f15e99c9f4e",
+  "eventCount": 206,
+  "eventSequenceHash": "sha256:ce697246b15cde24",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 4,
     "ACTION_COMPLETING": 4,
@@ -3260,6 +3326,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAMI_UNYIELDING compl
     "SKILL_USE_STARTING": 4,
     "TARGETS_SELECTED": 10,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 4,
     "UNIT_BEING_ATTACKED": 4,
     "UNIT_DEFEATED": 1,
   },
@@ -3272,8 +3339,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RATOROWA_ICEWITCH com
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 986,
-  "eventSequenceHash": "sha256:8bf8d7a9e29d4d25",
+  "eventCount": 1014,
+  "eventSequenceHash": "sha256:d39e0573b9c7ad9a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 46,
     "ACTION_COMPLETING": 46,
@@ -3310,6 +3377,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RATOROWA_ICEWITCH com
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 28,
     "UNIT_BEING_ATTACKED": 28,
   },
   "outcome": "ALLY_LOSE",
@@ -3321,8 +3389,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAVEL_MODEL completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 92,
-  "eventSequenceHash": "sha256:596d680731c109b1",
+  "eventCount": 95,
+  "eventSequenceHash": "sha256:03e86f3b6a1e5f8c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -3351,6 +3419,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_RAVEL_MODEL completes
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -3363,8 +3432,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ROSIE_ARTIST complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 131,
-  "eventSequenceHash": "sha256:f0f2b7b2f1b99dc4",
+  "eventCount": 134,
+  "eventSequenceHash": "sha256:3e4680a995d96371",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -3399,6 +3468,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ROSIE_ARTIST complete
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -3411,8 +3481,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ROSIE_CAMPAIGN comple
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 2341,
-  "eventSequenceHash": "sha256:952498ebe3003315",
+  "eventCount": 2415,
+  "eventSequenceHash": "sha256:cea2067053a0c467",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -3450,6 +3520,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_ROSIE_CAMPAIGN comple
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 74,
     "UNIT_BEING_ATTACKED": 40,
   },
   "outcome": "ALLY_LOSE",
@@ -3461,8 +3532,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SAYA_BUNNY completes 
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 346,
-  "eventSequenceHash": "sha256:a13bd9ba8a2356d5",
+  "eventCount": 357,
+  "eventSequenceHash": "sha256:ea135d0eb864afd6",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 11,
     "ACTION_COMPLETING": 11,
@@ -3498,6 +3569,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SAYA_BUNNY completes 
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -3510,8 +3582,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SAYA_LONGING complete
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 65,
-  "eventSequenceHash": "sha256:499e3daa0615375d",
+  "eventCount": 66,
+  "eventSequenceHash": "sha256:6cfec45bd50ad114",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 1,
     "ACTION_COMPLETING": 1,
@@ -3545,6 +3617,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SAYA_LONGING complete
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 2,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 1,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -3557,8 +3630,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SENKA_CHRISTMAS compl
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1647,
-  "eventSequenceHash": "sha256:33553c59b56dea24",
+  "eventCount": 1667,
+  "eventSequenceHash": "sha256:b3bdef4ceb3e3f55",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -3598,6 +3671,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SENKA_CHRISTMAS compl
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 20,
     "UNIT_BEING_ATTACKED": 20,
   },
   "outcome": "ALLY_LOSE",
@@ -3609,8 +3683,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SENKA_SCHEMER complet
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 142,
-  "eventSequenceHash": "sha256:2163ec8a728174a3",
+  "eventCount": 144,
+  "eventSequenceHash": "sha256:b87670291192ea89",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 2,
     "ACTION_COMPLETING": 2,
@@ -3643,6 +3717,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SENKA_SCHEMER complet
     "SKILL_USE_STARTING": 2,
     "TARGETS_SELECTED": 4,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 2,
     "UNIT_BEING_ATTACKED": 2,
     "UNIT_DEFEATED": 1,
   },
@@ -3655,8 +3730,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_LUCKY complet
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 235,
-  "eventSequenceHash": "sha256:6b5e301acaf6a987",
+  "eventCount": 240,
+  "eventSequenceHash": "sha256:b52e74bb1ecb38ac",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 6,
     "ACTION_COMPLETING": 6,
@@ -3690,6 +3765,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_LUCKY complet
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 9,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -3702,8 +3778,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_SORA complete
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 2861,
-  "eventSequenceHash": "sha256:3a0e163a4c97b7b7",
+  "eventCount": 2881,
+  "eventSequenceHash": "sha256:91b38d44a483c916",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,
@@ -3747,6 +3823,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_SORA complete
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 20,
     "UNIT_BEING_ATTACKED": 20,
   },
   "outcome": "ALLY_LOSE",
@@ -3758,8 +3835,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHOUKA_BEACH complete
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1304,
-  "eventSequenceHash": "sha256:c8bbff7ac2559912",
+  "eventCount": 1308,
+  "eventSequenceHash": "sha256:4232261ff9bfd289",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 32,
     "ACTION_COMPLETING": 32,
@@ -3796,6 +3873,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHOUKA_BEACH complete
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 4,
     "UNIT_BEING_ATTACKED": 32,
   },
   "outcome": "ALLY_LOSE",
@@ -3807,8 +3885,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHOUKA_SCHEMER comple
 {
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
-  "eventCount": 1378,
-  "eventSequenceHash": "sha256:4580eb103d6a4f92",
+  "eventCount": 1408,
+  "eventSequenceHash": "sha256:5262faee30217cfb",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 44,
     "ACTION_COMPLETING": 44,
@@ -3845,6 +3923,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHOUKA_SCHEMER comple
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
     "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 30,
     "UNIT_BEING_ATTACKED": 30,
   },
   "outcome": "ALLY_LOSE",
@@ -3856,8 +3935,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SIENA_DIVA completes 
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 202,
-  "eventSequenceHash": "sha256:bdcaf231bd53e0f2",
+  "eventCount": 207,
+  "eventSequenceHash": "sha256:452b0475dcb873bd",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -3895,6 +3974,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SIENA_DIVA completes 
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -3907,8 +3987,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SIENA_OFFSTAGE comple
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 90,
-  "eventSequenceHash": "sha256:ad096c0349f4b448",
+  "eventCount": 91,
+  "eventSequenceHash": "sha256:9f6344d7e8a71e01",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -3941,6 +4021,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SIENA_OFFSTAGE comple
     "SKILL_USE_STARTING": 1,
     "TARGETS_SELECTED": 4,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 1,
     "UNIT_BEING_ATTACKED": 1,
     "UNIT_DEFEATED": 1,
   },
@@ -3953,8 +4034,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_STELLA_STATUE complet
 {
   "completedTurn": 3,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 566,
-  "eventSequenceHash": "sha256:b5057ec85aba64ab",
+  "eventCount": 581,
+  "eventSequenceHash": "sha256:e94e951078bc9b37",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 19,
     "ACTION_COMPLETING": 19,
@@ -3999,6 +4080,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_STELLA_STATUE complet
     "TURN_COMPLETED": 2,
     "TURN_COMPLETING": 2,
     "TURN_STARTED": 3,
+    "UNIT_ATTACKED": 15,
     "UNIT_BEING_ATTACKED": 17,
     "UNIT_DEFEATED": 1,
   },
@@ -4011,8 +4093,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SUIRAN_CASINO complet
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 519,
-  "eventSequenceHash": "sha256:d412a940de3303ca",
+  "eventCount": 529,
+  "eventSequenceHash": "sha256:d2e0f80c7734b239",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 10,
     "ACTION_COMPLETING": 10,
@@ -4054,6 +4136,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SUIRAN_CASINO complet
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 10,
     "UNIT_BEING_ATTACKED": 10,
     "UNIT_DEFEATED": 1,
   },
@@ -4066,8 +4149,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SUIRAN_CHAOS complete
 {
   "completedTurn": 3,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 496,
-  "eventSequenceHash": "sha256:238361c8d3c4619a",
+  "eventCount": 515,
+  "eventSequenceHash": "sha256:4d18b9a4aebde98a",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 19,
     "ACTION_COMPLETING": 19,
@@ -4098,6 +4181,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SUIRAN_CHAOS complete
     "TURN_COMPLETED": 2,
     "TURN_COMPLETING": 2,
     "TURN_STARTED": 3,
+    "UNIT_ATTACKED": 19,
     "UNIT_BEING_ATTACKED": 19,
     "UNIT_DEFEATED": 1,
   },
@@ -4110,8 +4194,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_TARISA_TROUBLEMAKER c
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 327,
-  "eventSequenceHash": "sha256:586f58c5a55c469d",
+  "eventCount": 332,
+  "eventSequenceHash": "sha256:bba41cb205f97c74",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 5,
     "ACTION_COMPLETING": 5,
@@ -4149,6 +4233,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_TARISA_TROUBLEMAKER c
     "SKILL_USE_STARTING": 5,
     "TARGETS_SELECTED": 10,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 5,
     "UNIT_BEING_ATTACKED": 5,
     "UNIT_DEFEATED": 1,
   },
@@ -4161,8 +4246,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_TATIANA_SAGE complete
 {
   "completedTurn": 2,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 638,
-  "eventSequenceHash": "sha256:ec38d09cd58b0710",
+  "eventCount": 654,
+  "eventSequenceHash": "sha256:213cd0976e9137f9",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 14,
     "ACTION_COMPLETING": 14,
@@ -4207,6 +4292,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_TATIANA_SAGE complete
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 16,
     "UNIT_BEING_ATTACKED": 14,
     "UNIT_DEFEATED": 1,
   },
@@ -4219,8 +4305,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_URUU_SUMMER completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 319,
-  "eventSequenceHash": "sha256:f0c1c3707bf30aa8",
+  "eventCount": 330,
+  "eventSequenceHash": "sha256:d68b1dd3466354ad",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 7,
     "ACTION_COMPLETING": 7,
@@ -4261,6 +4347,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_URUU_SUMMER completes
     "SKILL_USE_STARTING": 7,
     "TARGETS_SELECTED": 13,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 11,
     "UNIT_BEING_ATTACKED": 11,
     "UNIT_DEFEATED": 1,
   },
@@ -4273,8 +4360,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_URUU_TIMID completes 
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 122,
-  "eventSequenceHash": "sha256:f679f9b9f7198525",
+  "eventCount": 125,
+  "eventSequenceHash": "sha256:cb5e54d60793127b",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -4309,6 +4396,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_URUU_TIMID completes 
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -4321,8 +4409,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YIFEI_STORM completes
 {
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 427,
-  "eventSequenceHash": "sha256:e2c8d5b701892bc9",
+  "eventCount": 436,
+  "eventSequenceHash": "sha256:3bc09e5dfee697db",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 9,
     "ACTION_COMPLETING": 9,
@@ -4363,6 +4451,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YIFEI_STORM completes
     "TURN_COMPLETED": 1,
     "TURN_COMPLETING": 1,
     "TURN_STARTED": 2,
+    "UNIT_ATTACKED": 9,
     "UNIT_BEING_ATTACKED": 9,
     "UNIT_DEFEATED": 1,
   },
@@ -4375,8 +4464,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YUI_HEIR completes a 
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 254,
-  "eventSequenceHash": "sha256:7aa98857b78331ea",
+  "eventCount": 261,
+  "eventSequenceHash": "sha256:24138765e5706bf3",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 4,
     "ACTION_COMPLETING": 4,
@@ -4413,6 +4502,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YUI_HEIR completes a 
     "SKILL_USE_STARTING": 4,
     "TARGETS_SELECTED": 7,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 7,
     "UNIT_BEING_ATTACKED": 7,
     "UNIT_DEFEATED": 1,
   },
@@ -4425,8 +4515,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YURIA_JOKER completes
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 125,
-  "eventSequenceHash": "sha256:7c3569989a67044f",
+  "eventCount": 128,
+  "eventSequenceHash": "sha256:a3421a0a9a0a02c7",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 3,
     "ACTION_COMPLETING": 3,
@@ -4458,6 +4548,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YURIA_JOKER completes
     "SKILL_USE_STARTING": 3,
     "TARGETS_SELECTED": 3,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 3,
     "UNIT_BEING_ATTACKED": 3,
     "UNIT_DEFEATED": 1,
   },
@@ -4470,8 +4561,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YURIA_WILDCARD comple
 {
   "completedTurn": 1,
   "completionReason": "ENEMY_DEFEATED",
-  "eventCount": 118,
-  "eventSequenceHash": "sha256:93f1e693e4774a06",
+  "eventCount": 122,
+  "eventSequenceHash": "sha256:59ea540dd797c7fc",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 2,
     "ACTION_COMPLETING": 2,
@@ -4505,6 +4596,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YURIA_WILDCARD comple
     "SKILL_USE_STARTING": 2,
     "TARGETS_SELECTED": 5,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 4,
     "UNIT_BEING_ATTACKED": 4,
     "UNIT_DEFEATED": 1,
   },
@@ -4517,8 +4609,8 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YURIA_YUKATA complete
 {
   "completedTurn": 1,
   "completionReason": "ALLY_DEFEATED",
-  "eventCount": 297,
-  "eventSequenceHash": "sha256:2ab9c945226ae680",
+  "eventCount": 303,
+  "eventSequenceHash": "sha256:64a81d2557e2d8b2",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 8,
     "ACTION_COMPLETING": 8,
@@ -4555,6 +4647,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_YURIA_YUKATA complete
     "SKILL_USE_STARTING": 8,
     "TARGETS_SELECTED": 12,
     "TURN_STARTED": 1,
+    "UNIT_ATTACKED": 6,
     "UNIT_BEING_ATTACKED": 6,
     "UNIT_DEFEATED": 1,
   },

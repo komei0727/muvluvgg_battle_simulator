@@ -581,9 +581,9 @@ function coveredBy(covererUnitId: string) {
 }
 
 describe("FIX-12 肩代わり・後続stepでも追加ヒットは元攻撃の一部として解決する（R-SUB-02・R-INT-02・R-EFF-07）", () => {
-  it("IT-CAT-SUBACT-011 [R-SUB-02, R-INT-02]: リディアAS2の全ヒットを後列中央が肩代わりし、最後のヒットだけが会心なら、肩代わり役への追加ヒットは全ヒットの後にDAMAGEごとに1回（左右2体分のDAMAGEは1回にまとまる）で、会心は後のDAMAGEの分だけ（85・127）", () => {
+  it("IT-CAT-SUBACT-011 [R-SUB-02, R-INT-02]: リディアAS2の左への攻撃を後列中央が肩代わりし、そのヒットだけが会心なら、肩代わり役への追加ヒットは全ヒットの後にDAMAGEごとに1回で、会心は後のDAMAGEの分だけ（85・127）", () => {
     const calculations = damageCalculations(
-      eventsOfSkillUseWithSubUnit("UNIT_LYDIA_SUMMER", "SKL_LYDIA_SUMMER_AS2", [0.9, 0.9, 0.1], {
+      eventsOfSkillUseWithSubUnit("UNIT_LYDIA_SUMMER", "SKL_LYDIA_SUMMER_AS2", [0.9, 0.1, 0.9], {
         enemies: [
           { id: "enemy:back", position: { column: "CENTER", row: "BACK" } },
           { id: "enemy:left", position: { column: "LEFT", row: "FRONT" } },
@@ -597,11 +597,12 @@ describe("FIX-12 肩代わり・後続stepでも追加ヒットは元攻撃の�
     ).toEqual([
       ["ACT_LYDIA_SUMMER_AS2_DAMAGE_CENTER", "enemy:back"],
       ["ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS", "enemy:back"],
-      ["ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS", "enemy:back"],
+      ["ACT_LYDIA_SUMMER_AS2_DAMAGE_OTHERS", "enemy:right"],
       ["ACT_LYDIA_SUMMER_PS2_SUBUNIT", "enemy:back"],
       ["ACT_LYDIA_SUMMER_PS2_SUBUNIT", "enemy:back"],
+      ["ACT_LYDIA_SUMMER_PS2_SUBUNIT", "enemy:right"],
     ]);
-    expect(calculations.slice(3).map((payload) => payload.finalDamage)).toEqual([85, 127]);
+    expect(calculations.slice(3).map((payload) => payload.finalDamage)).toEqual([85, 127, 85]);
   });
 
   it("IT-CAT-SUBACT-012 [R-SUB-02, R-EFF-07]: オルガAS1（後続の分岐が不成立）の追加ヒットにも、元攻撃で消費された対象の「次に受けるEN攻撃−75%」が乗る（312→78）", () => {

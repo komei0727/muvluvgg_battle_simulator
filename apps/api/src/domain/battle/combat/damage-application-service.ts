@@ -227,6 +227,8 @@ export function* applyDamageActionSteps(
           capture.riders.set(effect.effectInstanceId, {
             effectActionDefinitionId: effect.effectActionDefinitionId,
             ...(effect.sourceUnitId !== undefined ? { sourceUnitId: effect.sourceUnitId } : {}),
+            ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
+            ...(context.interception !== undefined ? { interception: context.interception } : {}),
           });
         }
       }
@@ -494,6 +496,7 @@ export function* applyDamageActionSteps(
       cycleNumber: context.cycleNumber,
       ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
       skillUseId: context.skillUseId,
+      ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
       resolutionScopeId: context.resolutionScopeId,
       // R-DMG-05 #4→#6（DMG-001）: 直接の契機は`CriticalCheckResolved`ではなく、その後に
       // 発行した`DamageWillBeApplied`（このTIMINGイベントの連鎖が計算前提を変え得るため、
@@ -750,12 +753,30 @@ export function* applyDamageActionSteps(
     }
   }
 
+  // R-INT-02: 相乗りする追加ヒットは、ヒットを実際に受けたユニットへ向かう。引き寄せ・肩代わりを
+  // 評価するのは、引き受けた1体分を受けたユニットへの追加だけにする（`outcomes`は`hits`と
+  // 同じ並び）。
+  const interception = context.interception;
+  const ridingContext: DamageEventContext =
+    interception === undefined
+      ? context
+      : {
+          ...context,
+          interception: {
+            targetUnitIds: new Set(
+              outcomes
+                .filter((_, index) => interception.targetUnitIds.has(hits[index]!.targetUnitId))
+                .map((outcome) => outcome.targetUnitId),
+            ),
+          },
+        };
+
   // R-SUB-02（DMG-005）: 使用者がサブユニットを保持していれば、この攻撃の対象ごとに
   // 追加ダメージを1ヒットずつ加える。全ヒットの解決が終わったこの時点で行うのは、
   // R-SUB-02が数える単位が「ヒット」ではなく「攻撃対象」だからである
   // （5ヒット単体攻撃でも追加ダメージは1回、2体攻撃なら各1回）。
   const additional = yield* applySubUnitAdditionalDamageSteps(
-    context,
+    ridingContext,
     working,
     random,
     attacker.battleUnitId,
@@ -777,7 +798,7 @@ export function* applyDamageActionSteps(
   // 追加ヒット・R-FUP-01の追撃と同じく`applyConfirmedDamageSteps`が記録する
   // （R-DMG-06 #9）。
   const bonusAttacks = yield* applyAttackBonusAttacksSteps(
-    context,
+    ridingContext,
     working,
     random,
     attacker.battleUnitId,

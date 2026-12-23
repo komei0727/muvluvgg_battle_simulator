@@ -365,7 +365,7 @@ def test_notes_are_printed_below_the_tables():
 def passive_parent_response(parent_shape):
     """敵の攻撃を契機にした PS のスコア。
 
-    PS の親が発動前の資源イベントを経由する形と、契機を直接指す形。
+    PS の親が発動前の資源イベントを経由する形、契機のダメージを直接指す形、攻撃の完了を指す形。
     """
     base = response(total=3500 + 700)
     via_cost = parent_shape == "VIA_COST"
@@ -389,6 +389,20 @@ def passive_parent_response(parent_shape):
             if via_cost
             else []
         ),
+        *(
+            [
+                event(
+                    23,
+                    "UNIT_ATTACKED",
+                    {"targetUnitId": "ally:1", "attackType": "SINGLE"},
+                    actionId="a2",
+                    sourceUnitId="enemy:1",
+                    parentSequence=21,
+                )
+            ]
+            if parent_shape == "UNIT_ATTACKED"
+            else []
+        ),
         event(
             24,
             "PASSIVE_ACTIVATED",
@@ -396,7 +410,7 @@ def passive_parent_response(parent_shape):
             actionId="a2",
             skillUseId="p9",
             sourceUnitId="ally:1",
-            parentSequence=23 if via_cost else 21,
+            parentSequence=21 if parent_shape == "TRIGGER" else 23,
         ),
         # PS 自身の攻撃を経ないスコアでも、祖先を遡る帰属が親の形で変わらないことを見る。
         event(
@@ -418,3 +432,12 @@ def test_score_attribution_does_not_depend_on_how_the_passive_parent_is_linked()
     assert via_cost["scoreBySkill"]["SKL_A_PS9"] == 700
     assert trigger["scoreByUnit"] == via_cost["scoreByUnit"]
     assert trigger["scoreBySkill"] == via_cost["scoreBySkill"]
+
+
+def test_score_attribution_through_an_attack_completion_matches_the_damage_trigger():
+    trigger = _summarize(passive_parent_response("TRIGGER"), set(), set(), 12)
+    attacked = _summarize(passive_parent_response("UNIT_ATTACKED"), set(), set(), 12)
+
+    assert attacked["scoreBySkill"]["SKL_A_PS9"] == 700
+    assert attacked["scoreByUnit"] == trigger["scoreByUnit"]
+    assert attacked["scoreBySkill"] == trigger["scoreBySkill"]

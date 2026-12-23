@@ -6,12 +6,14 @@ import type {
 } from "./domain-event.js";
 import {
   createActionId,
+  createAttackId,
   createDomainEventId,
   createEffectInstanceId,
   createMarkerInstanceId,
   createResolutionScopeId,
   createSkillUseId,
   type ActionId,
+  type AttackId,
   type DomainEventId,
   type EffectInstanceId,
   type MarkerInstanceId,
@@ -65,6 +67,7 @@ interface EventEnvelopeInput<Type extends BattleDomainEventType> {
   readonly cycleNumber: number;
   readonly actionId?: ActionId;
   readonly skillUseId?: SkillUseId;
+  readonly attackId?: AttackId;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly parentEventId?: DomainEventId;
   /** 省略時はこのイベント自身のeventIdを使う（`08_ドメインイベント.md`「行動外のトップレベルイベント」）。 */
@@ -109,6 +112,7 @@ export class EventRecorder {
   private stateVersionCounter = 0;
   private actionCounter = 0;
   private skillUseCounter = 0;
+  private attackCounter = 0;
   private scopeCounter = 0;
   private effectInstanceCounter = 0;
   private markerInstanceCounter = 0;
@@ -136,6 +140,12 @@ export class EventRecorder {
   nextSkillUseId(): SkillUseId {
     this.skillUseCounter += 1;
     return createSkillUseId(`${this.battleId}:skill-use:${this.skillUseCounter}`);
+  }
+
+  /** 実行条件を満たした攻撃を開始するたびに採番する。開始しなかった攻撃には採番しない。 */
+  nextAttackId(): AttackId {
+    this.attackCounter += 1;
+    return createAttackId(`${this.battleId}:attack:${this.attackCounter}`);
   }
 
   /** 行動外のトップレベルイベント（ターン開始・終了など）が発行する新しい解決スコープ。 */
@@ -194,6 +204,7 @@ export class EventRecorder {
       payload: input.payload,
       ...(input.actionId !== undefined ? { actionId: input.actionId } : {}),
       ...(input.skillUseId !== undefined ? { skillUseId: input.skillUseId } : {}),
+      ...(input.attackId !== undefined ? { attackId: input.attackId } : {}),
       ...(input.parentEventId !== undefined ? { parentEventId: input.parentEventId } : {}),
       ...(input.sourceUnitId !== undefined ? { sourceUnitId: input.sourceUnitId } : {}),
       ...(input.sourceSide !== undefined ? { sourceSide: input.sourceSide } : {}),

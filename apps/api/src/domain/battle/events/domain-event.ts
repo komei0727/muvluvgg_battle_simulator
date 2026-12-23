@@ -1,5 +1,6 @@
 import type {
   ActionId,
+  AttackId,
   DomainEventId,
   EffectInstanceId,
   MarkerInstanceId,
@@ -36,6 +37,7 @@ import type {
   SkillDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { RuntimeCounterScope } from "../../catalog/definitions/runtime-counter-update-definition.js";
+import type { AttackType } from "../../catalog/definitions/attack-definition.js";
 import type { BattleId, BattleUnitId } from "../../shared/ids.js";
 import type {
   ConfirmedAttackTargets,
@@ -77,6 +79,11 @@ export interface DomainEventEnvelope {
   readonly cycleNumber: number;
   readonly actionId?: ActionId;
   readonly skillUseId?: SkillUseId;
+  /**
+   * このイベントが属する攻撃。肩代わり・追撃・サブユニットの追加ヒットは元の攻撃と共有し、
+   * 反射・リンクのダメージには付けない（元のダメージのイベントIDからたどる）。
+   */
+  readonly attackId?: AttackId;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly parentEventId?: DomainEventId;
   readonly rootEventId: DomainEventId;
@@ -287,6 +294,19 @@ export interface BattleDomainEventPayloadMap {
      * 「EVENT_PAYLOAD」の別名規約）。
      */
     readonly damageTypes: readonly DamageType[];
+  };
+  /**
+   * 開始した攻撃1回につき、攻撃の完了・中断時に元の攻撃ターゲット1体へ1回だけ発行する。
+   * 回避・肩代わり・MISSでも対象を変えず、範囲の巻き込みや複数体の2体目以降には発行しない。
+   * 命中・被害の結果は持たず、同じ`attackId`のイベントから参照する。
+   */
+  readonly UnitAttacked: {
+    readonly skillDefinitionId: SkillDefinitionId;
+    readonly targetUnitId: BattleUnitId;
+    /** スキル種別へ帰属しない経路では省略する。 */
+    readonly skillType?: SkillType;
+    readonly attackId: AttackId;
+    readonly attackType: AttackType;
   };
   readonly HitConfirmed: {
     readonly skillDefinitionId: SkillDefinitionId;
@@ -1774,6 +1794,7 @@ export const BATTLE_DOMAIN_EVENT_TYPES: Readonly<Record<BattleDomainEventType, t
   EffectActionStarting: true,
   EffectActionCompleted: true,
   UnitBeingAttacked: true,
+  UnitAttacked: true,
   HitConfirmed: true,
   EvasionActivated: true,
   BlindnessCheckResolved: true,

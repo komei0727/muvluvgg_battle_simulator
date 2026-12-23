@@ -119,8 +119,12 @@ export function* applySubUnitAdditionalDamageSteps(
         attackOccurrenceKey === undefined
           ? undefined
           : entries.find((entry) => entry.attackOccurrenceKey === attackOccurrenceKey);
+      const intercepted = context.interception?.targetUnitIds.has(targetUnitId);
       if (sameAttack !== undefined) {
         sameAttack.critical ||= critical;
+        if (intercepted === true) {
+          sameAttack.intercepted = true;
+        }
         continue;
       }
       entries.push({
@@ -128,6 +132,7 @@ export function* applySubUnitAdditionalDamageSteps(
         damageType: damageAction.payload.damageType,
         accuracyMode: damageAction.payload.accuracy.mode,
         critical,
+        ...(intercepted !== undefined ? { intercepted } : {}),
         sourceEffectInstanceIds: sources.map((source) => source.effectInstanceId),
       });
       ledger.pending.set(targetUnitId, entries);
@@ -385,6 +390,7 @@ function* applyOneSubUnitAdditionalDamageSteps(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId: observation.damageWillBeAppliedEventId,
     rootEventId: context.rootEventId,

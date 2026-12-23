@@ -1263,6 +1263,35 @@ export interface paths {
                 | {
                     sequence: number;
                     /** @enum {unknown} */
+                    type: "UNIT_ATTACKED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      attackId: string;
+                      /** @enum {string} */
+                      attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
                     type: "HIT_CONFIRMED";
                     /** @enum {string} */
                     category: "FACT" | "TIMING" | "DIAGNOSTIC";
@@ -5292,6 +5321,35 @@ export interface paths {
                       /** @enum {string} */
                       skillType?: "AS" | "PS" | "EX";
                       damageTypes: ("PHYSICAL" | "EN")[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_ATTACKED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      attackId: string;
+                      /** @enum {string} */
+                      attackType: "SINGLE" | "MULTIPLE" | "RANGE";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -9547,6 +9605,35 @@ export interface paths {
                       /** @enum {string} */
                       skillType?: "AS" | "PS" | "EX";
                       damageTypes: ("PHYSICAL" | "EN")[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_ATTACKED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      attackId: string;
+                      /** @enum {string} */
+                      attackType: "SINGLE" | "MULTIPLE" | "RANGE";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;

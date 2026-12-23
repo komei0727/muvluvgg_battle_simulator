@@ -5,6 +5,7 @@ import { withExerciseResolution } from "../../effects/break-resolution-service.j
 import type { ResolvedBinding } from "../../skill/skill-resolution-service.js";
 import type {
   ActionId,
+  AttackId,
   DomainEventId,
   ResolutionScopeId,
   SkillUseId,
@@ -32,6 +33,7 @@ import {
   createMemoryResolutionSource,
   type ResolutionSource,
 } from "../../targeting/target-selection-policy.js";
+import type { AttackExecutionTracker } from "../attack-execution.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import type { ExpirationSeed } from "../../effects/duration-expiry-service.js";
 import type { AttackDeathSurvivalLedger } from "../../combat/defensive-intervention-policy.js";
@@ -111,6 +113,11 @@ export interface EffectActionGroupContext {
    * が書き込む。PS/Memory自身のEffectSequence解決は渡さない（追撃の相乗り対象外）。
    */
   readonly followUpAttackCapture?: FollowUpAttackCapture;
+  /**
+   * このEffectSequenceで進行中の攻撃。`resolveEffectSequencePlan`がEffectSequenceごとに
+   * 新規生成する。攻撃の定義を持たない手組みの計画では省略される。
+   */
+  readonly attackExecutions?: AttackExecutionTracker;
   /**
    * R-SUB-02: このEffectSequence（1スキル使用）のサブユニット追加ヒット台帳。
    * `resolveEffectSequencePlan`がEffectSequenceごとに新規生成する。
@@ -408,6 +415,8 @@ export function requireMarkerSource(context: EffectActionGroupContext): MarkerSo
  * 攻撃のうち最後に終わったものの終了時に行う。
  */
 export interface AttackConsumptionScope {
+  /** この適用群が属する攻撃。同じ攻撃の別のDAMAGE参照とは、IDを共有しても消費は分ける。 */
+  attackId?: AttackId;
   /** この攻撃で既に1回分消費したインスタンス（`保持ユニット|インスタンスID`）。 */
   readonly consumedInstanceKeys: Set<string>;
   /** 消費で0になり、失効を待っているインスタンス。 */

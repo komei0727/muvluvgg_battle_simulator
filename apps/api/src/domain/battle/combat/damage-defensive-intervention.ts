@@ -101,6 +101,7 @@ export function* resolveDefensiveInterventionsSteps(
       cycleNumber: context.cycleNumber,
       ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
       skillUseId: context.skillUseId,
+      ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
       resolutionScopeId: context.resolutionScopeId,
       parentEventId: lastEventId,
       rootEventId: context.rootEventId,
@@ -120,14 +121,21 @@ export function* resolveDefensiveInterventionsSteps(
 
   // R-INT-01 #1: 引き寄せ。攻撃側が保持する`APPLY_TARGET_REDIRECT`から選ぶ。
   const attackerBeforeRedirect = findUnit(working, attackerUnitId, "attacker.battleUnitId");
-  const redirect = selectTargetRedirect(attackerBeforeRedirect, defenderUnitId, "DAMAGE", working);
+  // R-INT-02: 1攻撃につき1体分だけ引き受ける。攻撃の開始時に決めた1体でなければ、引き寄せも
+  // 肩代わりも評価しない。攻撃単位を持たない適用では、従来どおりヒットごとに評価する。
+  const interceptable =
+    context.interception === undefined || context.interception.targetUnitIds.has(targetUnitId);
+  const redirect = interceptable
+    ? selectTargetRedirect(attackerBeforeRedirect, defenderUnitId, "DAMAGE", working)
+    : undefined;
   if (redirect !== undefined) {
     const eventsStart = context.recorder.getEvents().length;
-    lastEventId = emitRedirected("TARGET_REDIRECT", defenderUnitId, redirect.redirectToUnitId, {
+    const redirectToUnitId = redirect.destination.battleUnitId;
+    lastEventId = emitRedirected("TARGET_REDIRECT", defenderUnitId, redirectToUnitId, {
       effectInstanceId: redirect.effectInstanceId,
       definitionId: redirect.effectActionDefinitionId,
     });
-    defenderUnitId = redirect.redirectToUnitId;
+    defenderUnitId = redirectToUnitId;
     yield* notifyOrYieldNewEvents(context, working, eventsStart);
     const revalidation = revalidateHit(context, working, attackerUnitId, defenderUnitId);
     if (revalidation.kind !== "CONTINUE") {
@@ -137,7 +145,9 @@ export function* resolveDefensiveInterventionsSteps(
 
   // R-INT-01 #2: 肩代わり。redirect後の対象に対して評価する。
   const attackerBeforeCover = findUnit(working, attackerUnitId, "attacker.battleUnitId");
-  const cover = selectCover(attackerBeforeCover, defenderUnitId, "DAMAGE", working);
+  const cover = interceptable
+    ? selectCover(attackerBeforeCover, defenderUnitId, "DAMAGE", working)
+    : undefined;
   if (cover !== undefined) {
     const eventsStart = context.recorder.getEvents().length;
     lastEventId = emitRedirected(

@@ -4,6 +4,7 @@ import type { DamageResultRegistry } from "../skill/formula-evaluator.js";
 import type {
   DomainEventId,
   ActionId,
+  AttackId,
   EffectInstanceId,
   ResolutionScopeId,
   SkillUseId,
@@ -41,6 +42,11 @@ export interface PendingSubUnitAddition {
   readonly damageType: DamageType;
   readonly accuracyMode: AccuracyMode;
   critical: boolean;
+  /**
+   * 引き寄せ・肩代わりが引き受けた1体分のヒットを受けた対象か。同じユニットが自分の分も
+   * 受けていれば1回にまとめ、引き受けた分として扱う。攻撃単位を持たない適用では省略する。
+   */
+  intercepted?: boolean;
   readonly sourceEffectInstanceIds: readonly EffectInstanceId[];
 }
 
@@ -59,6 +65,16 @@ export interface SubUnitAdditionLedger {
 
 export function emptySubUnitAdditionLedger(): SubUnitAdditionLedger {
   return { pending: new Map(), nextHitIndex: 0 };
+}
+
+/**
+ * R-INT-02: 1攻撃につき1体分だけ引き受ける引き寄せ・肩代わりについて、評価するヒットの対象。
+ * 元のヒットでは攻撃の開始時に決めた元の対象1体、相乗りする追加ヒットではその1体分を実際に
+ * 受けたユニットになる。空なら誰の分も引き受けない。攻撃単位を持たない適用では省略し、
+ * ヒットごとに評価する。
+ */
+export interface HitInterception {
+  readonly targetUnitIds: ReadonlySet<BattleUnitId>;
 }
 
 export interface DamageHitOutcome {
@@ -92,6 +108,9 @@ export interface FollowUpAttackCapture {
     {
       readonly effectActionDefinitionId: EffectActionDefinitionId;
       readonly sourceUnitId?: BattleUnitId;
+      /** 相乗りした攻撃。追撃のヒットはこの攻撃に属する。 */
+      readonly attackId?: AttackId;
+      readonly interception?: HitInterception;
     }
   >;
   readonly attackedTargetUnitIds: BattleUnitId[];
@@ -155,6 +174,13 @@ export interface DamageEventContext {
   /** PSがターン開始・終了など行動外のトップレベルイベントから発動した場合は`undefined`。 */
   readonly actionId?: ActionId;
   readonly skillUseId: SkillUseId;
+  /**
+   * このヒット列が属する攻撃。肩代わり・追撃・サブユニットの追加ヒットは元の攻撃のものを使い、
+   * 反射・リンクのダメージは持たない（{@link withoutAttack}）。
+   */
+  readonly attackId?: AttackId;
+  /** R-INT-02: 引き寄せ・肩代わりを評価するヒットの範囲（{@link HitInterception}）。 */
+  readonly interception?: HitInterception;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
   /** 各ヒットの直接の契機（`SkillUseStarted.eventId`）。ヒット同士は互いを親としない。 */
@@ -480,3 +506,9 @@ export interface DamageEventContext {
  * 個別消滅条件であり、失効経路（`expireEffectsSteps`）を共有する。
  */
 export type DepletedAbsorberReason = "SHIELD_DEPLETED" | "SUBUNIT_DEPLETED";
+
+/** 反射・リンクのダメージの文脈。元の攻撃のヒットではないため、攻撃の識別を外す。 */
+export function withoutAttack(context: DamageEventContext): DamageEventContext {
+  const { attackId: _attackId, ...rest } = context;
+  return rest;
+}

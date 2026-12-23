@@ -63,6 +63,8 @@ export function resolveFollowUpAttacksAfterSkillUse(
     riders.push({
       effectActionDefinitionId: captured.effectActionDefinitionId,
       ...(captured.sourceUnitId !== undefined ? { sourceUnitId: captured.sourceUnitId } : {}),
+      ...(captured.attackId !== undefined ? { attackId: captured.attackId } : {}),
+      ...(captured.interception !== undefined ? { interception: captured.interception } : {}),
       damageType: definition.payload.damage.damageType,
       formula: definition.payload.damage.formula,
       ...(definition.payload.onHitEffects !== undefined

@@ -7,6 +7,7 @@ import {
   type EventCategory,
   type SkillType,
 } from "./catalog-enums.js";
+import { ATTACK_TYPES } from "./attack-definition.js";
 import {
   BOOLEAN,
   catalogId,
@@ -644,6 +645,19 @@ export const EVENT_DEFINITIONS = {
       targetUnitId: RUNTIME_ID,
       skillType: optional(enumOf(SKILL_TYPE_VALUES)),
       damageTypes: enumListOf(DAMAGE_TYPE_VALUES),
+    },
+  },
+  UnitAttacked: {
+    ...FACT,
+    ...FROM_UNIT,
+    ...ONE_TARGET,
+    skillUse: "SETTLED",
+    payload: {
+      skillDefinitionId: SKILL_ID,
+      targetUnitId: RUNTIME_ID,
+      skillType: optional(enumOf(SKILL_TYPE_VALUES)),
+      attackId: RUNTIME_ID,
+      attackType: enumOf(ATTACK_TYPES),
     },
   },
   DamageWillBeApplied: {

@@ -12,7 +12,7 @@ import { assertArray, assertEnumValue, assertKnownKeys } from "../../shared/vali
  * 攻撃の種別。実際に選ばれた人数からは推定しない — 範囲攻撃が1体にしか当たらない場合も
  * 範囲攻撃のままであり、複数体指定とは起点の決まり方が異なるため。
  */
-const ATTACK_TYPES = ["SINGLE", "MULTIPLE", "RANGE"] as const;
+export const ATTACK_TYPES = ["SINGLE", "MULTIPLE", "RANGE"] as const;
 export type AttackType = (typeof ATTACK_TYPES)[number];
 
 const BINDING_ORIGIN_KINDS = ["BINDING", "FIRST_OF_BINDING"] as const;
