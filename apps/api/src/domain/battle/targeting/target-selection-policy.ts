@@ -13,7 +13,7 @@ import {
   type BattleUnit,
 } from "../model/battle-unit.js";
 import { frontDirectionStep, manhattanDistance } from "./position-policy.js";
-import type { Side } from "../../shared/side.js";
+import { opponentOf, type Side } from "../../shared/side.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
 import type { Side as SelectorSide, UnitType } from "../../catalog/definitions/catalog-enums.js";
@@ -107,7 +107,7 @@ export function matchesRelativeSideOf(
   if (side === "ALL") {
     return true;
   }
-  const opposite: Side = actorSide === "ALLY" ? "ENEMY" : "ALLY";
+  const opposite = opponentOf(actorSide);
   const absoluteSide = side === "ALLY" ? actorSide : opposite;
   return unit.side === absoluteSide;
 }
@@ -1095,6 +1095,102 @@ export function resolveTargetsWithStealthConsumption(
       fallbackDepth: result.fallbackDepth,
     },
   };
+}
+
+/** 予備選出であり得る選択結果1通り。 */
+export interface TargetOutcome {
+  /** 2体以上の候補からの抽選で決まった結果か。 */
+  readonly drawn: boolean;
+  readonly selected: readonly BattleUnit[];
+  readonly stealthConsumption?: StealthConsumption;
+}
+
+/** `units`から`size`体を選ぶ組み合わせ。並びは元の順を保つ。 */
+function* combinations(
+  units: readonly BattleUnit[],
+  size: number,
+): Generator<readonly BattleUnit[], void> {
+  if (size === 0) {
+    yield [];
+    return;
+  }
+  for (let i = 0; i + size <= units.length; i += 1) {
+    for (const rest of combinations(units.slice(i + 1), size - 1)) {
+      yield [units[i]!, ...rest];
+    }
+  }
+}
+
+/**
+ * 抽選（R-TGT-11）で並べた候補からあり得る選択結果。後続の指定が参照するのは選択の先頭（範囲の
+ * 基準）と集合（除外）だけのため、先頭でない対象の順序違いは区別しない。
+ */
+function* drawnOutcomes(
+  ordered: readonly BattleUnit[],
+  selector: TargetSelectorDefinition,
+  consumed: ReadonlySet<EffectInstanceId>,
+): Generator<TargetOutcome, void> {
+  const size =
+    selector.count === undefined || selector.count === "ALL"
+      ? ordered.length
+      : Math.min(selector.count, ordered.length);
+  const without = (units: readonly BattleUnit[], unit: BattleUnit) =>
+    units.filter((candidate) => candidate !== unit);
+  for (const first of ordered) {
+    const rest = without(ordered, first);
+    const { consumption } = applyStealthRedirect([first, ...rest], selector, consumed);
+    if (consumption === undefined) {
+      for (const others of combinations(rest, size - 1)) {
+        yield { drawn: true, selected: [first, ...others] };
+      }
+      continue;
+    }
+    // 抽選で先頭に来たステルス所持者は末尾へ回り、残りの候補の誰かが先頭になる。
+    const tail = size === ordered.length ? [first] : [];
+    for (const chosen of combinations(rest, size - tail.length)) {
+      for (const head of chosen) {
+        yield {
+          drawn: true,
+          selected: [head, ...without(chosen, head), ...tail],
+          stealthConsumption: consumption,
+        };
+      }
+    }
+  }
+}
+
+/**
+ * 乱数もステルスも消費せずに、`resolveTargetsWithStealthConsumption`が選び得る結果を列挙する。
+ * 抽選が無い、または候補が1体以下なら結果は1通りに定まる。
+ */
+export function previewTargetOutcomes(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
+  consumed: ReadonlySet<EffectInstanceId> = EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS,
+): readonly TargetOutcome[] {
+  const { selected, stealthConsumption, candidates, decidingSelector } = resolveTargetsCore(
+    selector,
+    source,
+    allUnits,
+    resolvedBindings,
+    undefined,
+    unitDefinitions,
+    consumed,
+    PROBE_DRAW,
+  );
+  if (decidingSelector.order.includes("RANDOM") && candidates.length > 1) {
+    return [...drawnOutcomes(candidates, decidingSelector, consumed)];
+  }
+  return [
+    {
+      drawn: false,
+      selected,
+      ...(stealthConsumption !== undefined ? { stealthConsumption } : {}),
+    },
+  ];
 }
 
 /** 確定した対象選択の過程。選択を決めたselectorと、それが絞り込んで並べた候補。 */

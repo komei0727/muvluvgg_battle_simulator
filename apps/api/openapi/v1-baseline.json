@@ -3213,6 +3213,207 @@
                                           "items": {
                                             "type": "string"
                                           }
+                                        },
+                                        "fallbackDepth": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "attacks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["attackKey", "attackType", "references"],
+                                      "properties": {
+                                        "attackKey": {
+                                          "type": "string"
+                                        },
+                                        "attackType": {
+                                          "type": "string",
+                                          "enum": ["SINGLE", "MULTIPLE", "RANGE"]
+                                        },
+                                        "originUnitId": {
+                                          "type": "string"
+                                        },
+                                        "references": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": ["path", "targetUnitIds"],
+                                            "properties": {
+                                              "path": {
+                                                "type": "string"
+                                              },
+                                              "targetUnitIds": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "stateVersionBefore": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateVersionAfter": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateTransitionIndex": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "sequence",
+                              "type",
+                              "category",
+                              "turnNumber",
+                              "cycleNumber",
+                              "rootSequence",
+                              "targetUnitIds",
+                              "details",
+                              "stateVersionBefore",
+                              "stateVersionAfter"
+                            ],
+                            "properties": {
+                              "sequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "enum": ["TARGETS_SELECTED"]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": ["FACT", "TIMING", "DIAGNOSTIC"]
+                              },
+                              "turnNumber": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cycleNumber": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "actionId": {
+                                "type": "string"
+                              },
+                              "skillUseId": {
+                                "type": "string"
+                              },
+                              "parentSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "rootSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sourceUnitId": {
+                                "type": "string"
+                              },
+                              "sourceSide": {
+                                "type": "string",
+                                "enum": ["ALLY", "ENEMY"]
+                              },
+                              "targetUnitIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "details": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "memoryDefinitionId",
+                                  "triggeredEffectIndex",
+                                  "bindings",
+                                  "attacks"
+                                ],
+                                "properties": {
+                                  "memoryDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "triggeredEffectIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "bindings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["targetBindingId", "selectedTargetUnitIds"],
+                                      "properties": {
+                                        "targetBindingId": {
+                                          "type": "string"
+                                        },
+                                        "selectedTargetUnitIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "fallbackDepth": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "attacks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["attackKey", "attackType", "references"],
+                                      "properties": {
+                                        "attackKey": {
+                                          "type": "string"
+                                        },
+                                        "attackType": {
+                                          "type": "string",
+                                          "enum": ["SINGLE", "MULTIPLE", "RANGE"]
+                                        },
+                                        "originUnitId": {
+                                          "type": "string"
+                                        },
+                                        "references": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": ["path", "targetUnitIds"],
+                                            "properties": {
+                                              "path": {
+                                                "type": "string"
+                                              },
+                                              "targetUnitIds": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          }
                                         }
                                       }
                                     }
@@ -3325,6 +3526,75 @@
                                     "type": "array",
                                     "items": {
                                       "type": "string"
+                                    }
+                                  },
+                                  "targetSelections": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "targetUnitIds"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["PREVIEW"]
+                                            },
+                                            "targetUnitIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "allyCount", "enemyCount"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["UNDETERMINED"]
+                                            },
+                                            "allyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            },
+                                            "enemyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
                                     }
                                   },
                                   "costResource": {
@@ -7578,6 +7848,75 @@
                                   },
                                   "releaseActionId": {
                                     "type": "string"
+                                  },
+                                  "targetSelections": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "targetUnitIds"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["PREVIEW"]
+                                            },
+                                            "targetUnitIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "allyCount", "enemyCount"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["UNDETERMINED"]
+                                            },
+                                            "allyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            },
+                                            "enemyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
                                   }
                                 }
                               },
@@ -16411,6 +16750,207 @@
                                           "items": {
                                             "type": "string"
                                           }
+                                        },
+                                        "fallbackDepth": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "attacks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["attackKey", "attackType", "references"],
+                                      "properties": {
+                                        "attackKey": {
+                                          "type": "string"
+                                        },
+                                        "attackType": {
+                                          "type": "string",
+                                          "enum": ["SINGLE", "MULTIPLE", "RANGE"]
+                                        },
+                                        "originUnitId": {
+                                          "type": "string"
+                                        },
+                                        "references": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": ["path", "targetUnitIds"],
+                                            "properties": {
+                                              "path": {
+                                                "type": "string"
+                                              },
+                                              "targetUnitIds": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "stateVersionBefore": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateVersionAfter": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateTransitionIndex": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "sequence",
+                              "type",
+                              "category",
+                              "turnNumber",
+                              "cycleNumber",
+                              "rootSequence",
+                              "targetUnitIds",
+                              "details",
+                              "stateVersionBefore",
+                              "stateVersionAfter"
+                            ],
+                            "properties": {
+                              "sequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "enum": ["TARGETS_SELECTED"]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": ["FACT", "TIMING", "DIAGNOSTIC"]
+                              },
+                              "turnNumber": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cycleNumber": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "actionId": {
+                                "type": "string"
+                              },
+                              "skillUseId": {
+                                "type": "string"
+                              },
+                              "parentSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "rootSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sourceUnitId": {
+                                "type": "string"
+                              },
+                              "sourceSide": {
+                                "type": "string",
+                                "enum": ["ALLY", "ENEMY"]
+                              },
+                              "targetUnitIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "details": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "memoryDefinitionId",
+                                  "triggeredEffectIndex",
+                                  "bindings",
+                                  "attacks"
+                                ],
+                                "properties": {
+                                  "memoryDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "triggeredEffectIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "bindings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["targetBindingId", "selectedTargetUnitIds"],
+                                      "properties": {
+                                        "targetBindingId": {
+                                          "type": "string"
+                                        },
+                                        "selectedTargetUnitIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "fallbackDepth": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "attacks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["attackKey", "attackType", "references"],
+                                      "properties": {
+                                        "attackKey": {
+                                          "type": "string"
+                                        },
+                                        "attackType": {
+                                          "type": "string",
+                                          "enum": ["SINGLE", "MULTIPLE", "RANGE"]
+                                        },
+                                        "originUnitId": {
+                                          "type": "string"
+                                        },
+                                        "references": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": ["path", "targetUnitIds"],
+                                            "properties": {
+                                              "path": {
+                                                "type": "string"
+                                              },
+                                              "targetUnitIds": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          }
                                         }
                                       }
                                     }
@@ -16523,6 +17063,75 @@
                                     "type": "array",
                                     "items": {
                                       "type": "string"
+                                    }
+                                  },
+                                  "targetSelections": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "targetUnitIds"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["PREVIEW"]
+                                            },
+                                            "targetUnitIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "allyCount", "enemyCount"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["UNDETERMINED"]
+                                            },
+                                            "allyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            },
+                                            "enemyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
                                     }
                                   },
                                   "costResource": {
@@ -20776,6 +21385,75 @@
                                   },
                                   "releaseActionId": {
                                     "type": "string"
+                                  },
+                                  "targetSelections": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "targetUnitIds"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["PREVIEW"]
+                                            },
+                                            "targetUnitIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "allyCount", "enemyCount"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["UNDETERMINED"]
+                                            },
+                                            "allyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            },
+                                            "enemyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
                                   }
                                 }
                               },
@@ -30473,6 +31151,207 @@
                                           "items": {
                                             "type": "string"
                                           }
+                                        },
+                                        "fallbackDepth": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "attacks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["attackKey", "attackType", "references"],
+                                      "properties": {
+                                        "attackKey": {
+                                          "type": "string"
+                                        },
+                                        "attackType": {
+                                          "type": "string",
+                                          "enum": ["SINGLE", "MULTIPLE", "RANGE"]
+                                        },
+                                        "originUnitId": {
+                                          "type": "string"
+                                        },
+                                        "references": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": ["path", "targetUnitIds"],
+                                            "properties": {
+                                              "path": {
+                                                "type": "string"
+                                              },
+                                              "targetUnitIds": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "stateVersionBefore": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateVersionAfter": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateTransitionIndex": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "sequence",
+                              "type",
+                              "category",
+                              "turnNumber",
+                              "cycleNumber",
+                              "rootSequence",
+                              "targetUnitIds",
+                              "details",
+                              "stateVersionBefore",
+                              "stateVersionAfter"
+                            ],
+                            "properties": {
+                              "sequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "enum": ["TARGETS_SELECTED"]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": ["FACT", "TIMING", "DIAGNOSTIC"]
+                              },
+                              "turnNumber": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cycleNumber": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "actionId": {
+                                "type": "string"
+                              },
+                              "skillUseId": {
+                                "type": "string"
+                              },
+                              "parentSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "rootSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sourceUnitId": {
+                                "type": "string"
+                              },
+                              "sourceSide": {
+                                "type": "string",
+                                "enum": ["ALLY", "ENEMY"]
+                              },
+                              "targetUnitIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "details": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "memoryDefinitionId",
+                                  "triggeredEffectIndex",
+                                  "bindings",
+                                  "attacks"
+                                ],
+                                "properties": {
+                                  "memoryDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "triggeredEffectIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "bindings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["targetBindingId", "selectedTargetUnitIds"],
+                                      "properties": {
+                                        "targetBindingId": {
+                                          "type": "string"
+                                        },
+                                        "selectedTargetUnitIds": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "string"
+                                          }
+                                        },
+                                        "fallbackDepth": {
+                                          "type": "integer",
+                                          "minimum": 1
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "attacks": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "additionalProperties": false,
+                                      "required": ["attackKey", "attackType", "references"],
+                                      "properties": {
+                                        "attackKey": {
+                                          "type": "string"
+                                        },
+                                        "attackType": {
+                                          "type": "string",
+                                          "enum": ["SINGLE", "MULTIPLE", "RANGE"]
+                                        },
+                                        "originUnitId": {
+                                          "type": "string"
+                                        },
+                                        "references": {
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "required": ["path", "targetUnitIds"],
+                                            "properties": {
+                                              "path": {
+                                                "type": "string"
+                                              },
+                                              "targetUnitIds": {
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string"
+                                                }
+                                              }
+                                            }
+                                          }
                                         }
                                       }
                                     }
@@ -30585,6 +31464,75 @@
                                     "type": "array",
                                     "items": {
                                       "type": "string"
+                                    }
+                                  },
+                                  "targetSelections": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "targetUnitIds"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["PREVIEW"]
+                                            },
+                                            "targetUnitIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "allyCount", "enemyCount"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["UNDETERMINED"]
+                                            },
+                                            "allyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            },
+                                            "enemyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
                                     }
                                   },
                                   "costResource": {
@@ -34838,6 +35786,75 @@
                                   },
                                   "releaseActionId": {
                                     "type": "string"
+                                  },
+                                  "targetSelections": {
+                                    "type": "array",
+                                    "items": {
+                                      "oneOf": [
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "targetUnitIds"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["PREVIEW"]
+                                            },
+                                            "targetUnitIds": {
+                                              "type": "array",
+                                              "items": {
+                                                "type": "string"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "object",
+                                          "additionalProperties": false,
+                                          "required": ["status", "allyCount", "enemyCount"],
+                                          "properties": {
+                                            "targetBindingId": {
+                                              "type": "string"
+                                            },
+                                            "status": {
+                                              "enum": ["UNDETERMINED"]
+                                            },
+                                            "allyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            },
+                                            "enemyCount": {
+                                              "type": "object",
+                                              "additionalProperties": false,
+                                              "required": ["minimum", "maximum"],
+                                              "properties": {
+                                                "minimum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                },
+                                                "maximum": {
+                                                  "type": "integer",
+                                                  "minimum": 0
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
                                   }
                                 }
                               },

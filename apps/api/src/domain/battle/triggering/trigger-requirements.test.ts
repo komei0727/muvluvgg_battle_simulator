@@ -59,6 +59,17 @@ describe("findMissingTriggerContext (決定B28)", () => {
     expect(check("TARGETS", { eventType: "SkillUseCompleted", targetUnitIds: [] })).toBe(true);
   });
 
+  it("UT-R-PS-01-182: 予備選出で未確定の対象が残る契機は、分かっている対象があっても対象全員を参照できない", () => {
+    const undeterminedTargets = [
+      { allyCount: { minimum: 0, maximum: 0 }, enemyCount: { minimum: 1, maximum: 1 } },
+    ];
+    const event = { eventType: "SkillUseStarting", targetUnitIds: [A.battleUnitId] };
+    for (const need of ["TARGETS", "SINGLE_TARGET"] as const) {
+      expect(check(need, event), need).toBe(true);
+      expect(check(need, { ...event, undeterminedTargets }), need).toBe(false);
+    }
+  });
+
   it("UT-R-PS-01-175: 元スキルの合計は、契機がスキル使用に属する場合だけ満たす", () => {
     expect(check("SETTLED_SKILL_USE", { eventType: "UnitDefeated" }, "use-1")).toBe(true);
     expect(check("SETTLED_SKILL_USE", { eventType: "UnitDefeated" })).toBe(false);

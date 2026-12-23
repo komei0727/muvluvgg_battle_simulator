@@ -272,12 +272,20 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
                 }
                 for binding in details["bindings"]
             ]
-            source = source or unit_id(actions.get(event.get("actionId")))
+            # メモリーは使用者を持たない。行動中に発動しても、その行動者の選択として扱わない。
+            if "memoryDefinitionId" in details:
+                owner = {
+                    "memoryId": details["memoryDefinitionId"],
+                    "triggeredEffectIndex": details["triggeredEffectIndex"],
+                }
+            else:
+                owner = {"skillId": details["skillDefinitionId"]}
+                source = source or unit_id(actions.get(event.get("actionId")))
             if relevant(source, *(target for row in bindings for target in row["targetUnitIds"])):
                 target_rows.append(
                     record
+                    | owner
                     | {
-                        "skillId": details["skillDefinitionId"],
                         "actorUnitId": source,
                         "bindings": bindings,
                         "allyAttackAtSelection": [

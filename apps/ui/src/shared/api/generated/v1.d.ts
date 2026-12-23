@@ -804,6 +804,56 @@ export interface paths {
                       bindings: {
                         targetBindingId: string;
                         selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks?: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TARGETS_SELECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      memoryDefinitionId: string;
+                      triggeredEffectIndex: number;
+                      bindings: {
+                        targetBindingId: string;
+                        selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
                       }[];
                     };
                     stateVersionBefore: number;
@@ -833,6 +883,27 @@ export interface paths {
                       isAttack?: boolean;
                       actorUnitId: string;
                       targetUnitIds: string[];
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
                       /** @enum {string} */
                       costResource: "AP" | "PP" | "EX_GAUGE";
                       costAmount: number;
@@ -2029,6 +2100,27 @@ export interface paths {
                       skillDefinitionId: string;
                       chargeStartActionId: string;
                       releaseActionId: string;
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -4749,6 +4841,56 @@ export interface paths {
                       bindings: {
                         targetBindingId: string;
                         selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks?: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TARGETS_SELECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      memoryDefinitionId: string;
+                      triggeredEffectIndex: number;
+                      bindings: {
+                        targetBindingId: string;
+                        selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
                       }[];
                     };
                     stateVersionBefore: number;
@@ -4778,6 +4920,27 @@ export interface paths {
                       isAttack?: boolean;
                       actorUnitId: string;
                       targetUnitIds: string[];
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
                       /** @enum {string} */
                       costResource: "AP" | "PP" | "EX_GAUGE";
                       costAmount: number;
@@ -5974,6 +6137,27 @@ export interface paths {
                       skillDefinitionId: string;
                       chargeStartActionId: string;
                       releaseActionId: string;
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -8912,6 +9096,56 @@ export interface paths {
                       bindings: {
                         targetBindingId: string;
                         selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks?: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TARGETS_SELECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      memoryDefinitionId: string;
+                      triggeredEffectIndex: number;
+                      bindings: {
+                        targetBindingId: string;
+                        selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
                       }[];
                     };
                     stateVersionBefore: number;
@@ -8941,6 +9175,27 @@ export interface paths {
                       isAttack?: boolean;
                       actorUnitId: string;
                       targetUnitIds: string[];
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
                       /** @enum {string} */
                       costResource: "AP" | "PP" | "EX_GAUGE";
                       costAmount: number;
@@ -10137,6 +10392,27 @@ export interface paths {
                       skillDefinitionId: string;
                       chargeStartActionId: string;
                       releaseActionId: string;
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;

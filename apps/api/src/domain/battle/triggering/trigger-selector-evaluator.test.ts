@@ -6,6 +6,7 @@ import {
   evaluateTargetSelector,
 } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
+import type { UndeterminedTargets } from "../targeting/target-preview.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { createBattleUnitId, type BattleUnitId } from "../../shared/ids.js";
@@ -294,6 +295,59 @@ describe("evaluateTargetSelector", () => {
       false,
     );
     expect(evaluateTargetSelector("ALLY", owner, eventWithTargets([]), unitsById)).toBe(false);
+  });
+
+  describe("予備選出で未確定の対象 (決定B59・B60)", () => {
+    const counts = (
+      ally: readonly [number, number],
+      enemy: readonly [number, number],
+    ): UndeterminedTargets => ({
+      allyCount: { minimum: ally[0], maximum: ally[1] },
+      enemyCount: { minimum: enemy[0], maximum: enemy[1] },
+    });
+    const startingWith = (
+      undeterminedTargets: readonly UndeterminedTargets[],
+      targetUnitIds: readonly BattleUnitId[] = [],
+    ): TriggerCandidateEvent => ({
+      eventType: "SkillUseStarting",
+      category: "TIMING",
+      payload: {},
+      targetUnitIds,
+      undeterminedTargets,
+    });
+    const matches = (
+      selector: Parameters<typeof evaluateTargetSelector>[0],
+      event: TriggerCandidateEvent,
+    ) => evaluateTargetSelector(selector, owner, event, unitsById);
+
+    it("UT-R-PS-01-178: a side selector holds when at least one unit of that side is certain to be targeted, without knowing which", () => {
+      expect(matches("ENEMY", startingWith([counts([0, 0], [1, 1])]))).toBe(true);
+      expect(matches("ENEMY", startingWith([counts([0, 1], [0, 1])]))).toBe(false);
+      expect(matches("ALLY", startingWith([counts([0, 0], [1, 1])]))).toBe(false);
+      expect(matches("ALLY", startingWith([counts([1, 1], [0, 0])]))).toBe(true);
+    });
+
+    it("UT-R-PS-01-179: OTHER_ALLY holds when one selection targets two or more units of the owner's side, but not when independent selections of one unit each may overlap", () => {
+      expect(matches("OTHER_ALLY", startingWith([counts([2, 2], [0, 0])]))).toBe(true);
+      expect(matches("OTHER_ALLY", startingWith([counts([1, 2], [0, 0])]))).toBe(false);
+      expect(
+        matches("OTHER_ALLY", startingWith([counts([1, 1], [0, 0]), counts([1, 1], [0, 0])])),
+      ).toBe(false);
+    });
+
+    it("UT-R-PS-01-180: SELF is never inferred from the counts, and a known target of another selection is enough for any selector", () => {
+      expect(matches("SELF", startingWith([counts([2, 2], [0, 0])]))).toBe(false);
+      const mixed = [counts([1, 1], [0, 0])];
+      expect(matches("SELF", startingWith(mixed, [owner.battleUnitId]))).toBe(true);
+      expect(matches("OTHER_ALLY", startingWith(mixed, [ally.battleUnitId]))).toBe(true);
+    });
+
+    it("UT-R-PS-01-181: a Memory judges the undetermined targets from its own side", () => {
+      const event = startingWith([counts([0, 0], [1, 1])]);
+      expect(evaluateMemoryTargetSelector("ENEMY", "ALLY", event, unitsById)).toBe(true);
+      expect(evaluateMemoryTargetSelector("ALLY", "ALLY", event, unitsById)).toBe(false);
+      expect(evaluateMemoryTargetSelector("ALLY", "ENEMY", event, unitsById)).toBe(true);
+    });
   });
 });
 

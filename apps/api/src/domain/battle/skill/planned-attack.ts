@@ -4,6 +4,7 @@ import type { AttackKey } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectStepDefinition } from "../../catalog/definitions/effect-sequence.js";
 import type { TargetReference } from "../../catalog/definitions/references.js";
 import type { BattleUnitId } from "../../shared/ids.js";
+import type { ConfirmedAttackTargets } from "../targeting/confirmed-targets.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 
 /** 選択順のままの選択結果。束縛の解決結果をそのまま共有し、対象の配列は複製しない。 */
@@ -71,6 +72,34 @@ export function settlePlannedAttack(
         : reference,
     ),
   };
+}
+
+/** `before`から`after`までに新しく確定した起点・対象。何も確定していなければ空を返す。 */
+export function newlyConfirmedTargets(
+  before: PlannedAttack | undefined,
+  after: PlannedAttack,
+): readonly ConfirmedAttackTargets[] {
+  const originConfirmed =
+    after.origin.status !== "PENDING" && (before?.origin.status ?? "PENDING") === "PENDING";
+  const references = after.references.flatMap(({ path, selection }, index) =>
+    selection === undefined || before?.references[index]?.selection !== undefined
+      ? []
+      : [{ path, targetUnitIds: selection.units.map((unit) => unit.battleUnitId) }],
+  );
+  if (!originConfirmed && references.length === 0) {
+    return [];
+  }
+  const { attackKey, attackType } = after.definition;
+  return [
+    {
+      attackKey,
+      attackType,
+      ...(originConfirmed && after.origin.status === "RESOLVED"
+        ? { originUnitId: after.origin.battleUnitId }
+        : {}),
+      references,
+    },
+  ];
 }
 
 /** 攻撃ごとの確定対象を`attackKey`で引けるようにする。 */

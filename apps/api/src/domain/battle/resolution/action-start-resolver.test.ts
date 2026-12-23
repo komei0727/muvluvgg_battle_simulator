@@ -493,7 +493,6 @@ describe("shared action start (RESOURCE_CONSUMING〜START_EVENT)", () => {
       expect(interruption?.skillUseId).toBeDefined();
       for (const absent of [
         "SkillUseStarting",
-        "TargetsSelected",
         "CooldownStarted",
         "ChargeStarted",
         "DamageApplied",
@@ -501,6 +500,11 @@ describe("shared action start (RESOURCE_CONSUMING〜START_EVENT)", () => {
       ] as const) {
         expect(ofType(observed.events, absent)).toEqual([]);
       }
+      expect(
+        ofType(observed.events, "TargetsSelected").filter(
+          (event) => event.skillUseId === interruption?.skillUseId,
+        ),
+      ).toEqual([]);
       expect(observed.events.at(-1)?.eventType).toBe("ActionCompleted");
       expect(observed.actor.charge).toBeUndefined();
       // 払い戻しも二重消費もしない。

@@ -93,6 +93,7 @@ export function skillUseStarting(options: {
       isAttack: options.isAttack ?? true,
       actorUnitId: createBattleUnitId(options.actor),
       targetUnitIds,
+      targetSelections: [],
       costResource: "AP",
       costAmount: 1,
     },

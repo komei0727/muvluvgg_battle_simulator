@@ -443,7 +443,9 @@ describe("selected AS preflight after SkillUseStarting (R-ACT-02, EXECUTING #3)"
 
     expect(observed.interruption).toBeUndefined();
     const starting = observed.types.indexOf("SkillUseStarting");
-    const selected = observed.events.find((event) => event.eventType === "TargetsSelected")!;
+    const selected = observed.events.find(
+      (event) => event.eventType === "TargetsSelected" && event.sourceUnitId === ACTOR,
+    )!;
     // 対象の確定は開始前PSの後。
     expect(observed.events.indexOf(selected)).toBeGreaterThan(starting);
     const healedBySkill = observed.events
@@ -552,9 +554,15 @@ describe("selected AS preflight after SkillUseStarting (R-ACT-02, EXECUTING #3)"
         unresolvedEffectCount: 0,
       }),
     );
-    for (const absent of ["TargetsSelected", "CooldownStarted", "SkillUseStarted"]) {
+    for (const absent of ["CooldownStarted", "SkillUseStarted"]) {
       expect(observed.types).not.toContain(absent);
     }
+    // 開始前PS自身の対象だけが確定している。
+    expect(
+      observed.events
+        .filter((event) => event.eventType === "TargetsSelected")
+        .map((event) => event.sourceUnitId),
+    ).toEqual([ambusher.battleUnitId]);
     expect(random.consumedValues).toEqual([]);
   });
 });

@@ -84,7 +84,69 @@ const targetBindingSelectionDetailsSchema = {
   properties: {
     targetBindingId: { type: "string" },
     selectedTargetUnitIds: { type: "array", items: { type: "string" } },
+    /* 代替の指定で対象を決めた場合だけ、たどった段数を持つ。 */
+    fallbackDepth: { type: "integer", minimum: 1 },
   },
+} as const;
+
+const confirmedAttackTargetsDetailsSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["attackKey", "attackType", "references"],
+  properties: {
+    attackKey: { type: "string" },
+    attackType: { type: "string", enum: ["SINGLE", "MULTIPLE", "RANGE"] },
+    originUnitId: { type: "string" },
+    references: {
+      type: "array",
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["path", "targetUnitIds"],
+        properties: {
+          path: { type: "string" },
+          targetUnitIds: { type: "array", items: { type: "string" } },
+        },
+      },
+    },
+  },
+} as const;
+
+const targetCountRangeDetailsSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["minimum", "maximum"],
+  properties: {
+    minimum: { type: "integer", minimum: 0 },
+    maximum: { type: "integer", minimum: 0 },
+  },
+} as const;
+
+/** 予備選出の対象指定1件。`targetBindingId`が無ければ使用者自身を表す。 */
+const targetSelectionPreviewDetailsSchema = {
+  oneOf: [
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "targetUnitIds"],
+      properties: {
+        targetBindingId: { type: "string" },
+        status: { const: "PREVIEW" },
+        targetUnitIds: { type: "array", items: { type: "string" } },
+      },
+    },
+    {
+      type: "object",
+      additionalProperties: false,
+      required: ["status", "allyCount", "enemyCount"],
+      properties: {
+        targetBindingId: { type: "string" },
+        status: { const: "UNDETERMINED" },
+        allyCount: targetCountRangeDetailsSchema,
+        enemyCount: targetCountRangeDetailsSchema,
+      },
+    },
+  ],
 } as const;
 
 const EFFECTIVE_ACTION_TYPE_ENUM = ["AS", "EX", "WAIT", "CHARGE_RELEASE"] as const;
@@ -178,6 +240,21 @@ const targetsSelectedDetailsSchema = {
   properties: {
     skillDefinitionId: { type: "string" },
     bindings: { type: "array", items: targetBindingSelectionDetailsSchema },
+    /* `isAttack`と同じ理由で`required`へは入れない。Response Mapperは常に値を設定する。 */
+    attacks: { type: "array", items: confirmedAttackTargetsDetailsSchema },
+  },
+} as const;
+
+/** メモリーの対象確定。スキルの分とは別のvariantにし、既存variantの必須項目を変えない。 */
+const memoryTargetsSelectedDetailsSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["memoryDefinitionId", "triggeredEffectIndex", "bindings", "attacks"],
+  properties: {
+    memoryDefinitionId: { type: "string" },
+    triggeredEffectIndex: { type: "integer", minimum: 0 },
+    bindings: { type: "array", items: targetBindingSelectionDetailsSchema },
+    attacks: { type: "array", items: confirmedAttackTargetsDetailsSchema },
   },
 } as const;
 
@@ -213,6 +290,11 @@ const skillUseStartingDetailsSchema = {
     isAttack: { type: "boolean" },
     actorUnitId: { type: "string" },
     targetUnitIds: { type: "array", items: { type: "string" } },
+    /*
+     * 対象指定ごとの予備選出の結果。`targetUnitIds`は全員と順序が分かった分だけを持つため、
+     * 未確定の指定が残るかはここで見分ける。`isAttack`と同じ理由で`required`へは入れない。
+     */
+    targetSelections: { type: "array", items: targetSelectionPreviewDetailsSchema },
     costResource: { type: "string", enum: RESOURCE_KIND_ENUM },
     costAmount: { type: "integer", minimum: 0 },
   },
@@ -1445,6 +1527,8 @@ const chargeReleasedDetailsSchema = {
     skillDefinitionId: { type: "string" },
     chargeStartActionId: { type: "string" },
     releaseActionId: { type: "string" },
+    /* 直前の`SKILL_USE_STARTING`と同じ予備選出の結果。`required`へ入れない理由も同じ。 */
+    targetSelections: { type: "array", items: targetSelectionPreviewDetailsSchema },
   },
 } as const;
 
@@ -2582,6 +2666,12 @@ const markerRemovedDetailsSchema = {
 } as const;
 
 /**
+ * 種別ごとの`details`。同じ種別が排他的な複数の形を持つ場合だけ配列で並べ、それぞれを独立した
+ * variantとして公開する。
+ */
+type EventDetailsSchemas = Readonly<Record<string, object | readonly object[]>>;
+
+/**
  * `type`（大文字スネークケースのイベント種別、`toUpperSnakeCase`の変換結果）
  * から、対応する`details`schemaへのlookup。`ActionCompleting`/
  * `ActionCompleted`、`TurnStarted`/`TurnCompleting`/`TurnCompleted`は
@@ -2593,7 +2683,7 @@ const markerRemovedDetailsSchema = {
  * 含めない。通常戦闘のレスポンスに現れ得ないvariantを既存エンドポイントの公開Schema
  * へ足すと、生成クライアントのunionが変わり`Q-TEX-08`（既存契約を変更しない）に反する。
  */
-const EVENT_DETAILS_SCHEMA_BY_TYPE: Readonly<Record<string, object>> = {
+const EVENT_DETAILS_SCHEMA_BY_TYPE: EventDetailsSchemas = {
   BATTLE_STARTED: battleStartedDetailsSchema,
   TURN_STARTED: turnNumberOnlyDetailsSchema,
   RESOURCES_RECOVERED: resourcesRecoveredDetailsSchema,
@@ -2602,7 +2692,7 @@ const EVENT_DETAILS_SCHEMA_BY_TYPE: Readonly<Record<string, object>> = {
   ACTION_QUEUE_REORDERED: actionQueueReorderedDetailsSchema,
   ACTION_STARTED: actionStartedDetailsSchema,
   ACTION_WAITED: actionWaitedDetailsSchema,
-  TARGETS_SELECTED: targetsSelectedDetailsSchema,
+  TARGETS_SELECTED: [targetsSelectedDetailsSchema, memoryTargetsSelectedDetailsSchema],
   SKILL_USE_STARTING: skillUseStartingDetailsSchema,
   SKILL_USE_STARTED: skillUseStartedDetailsSchema,
   SKILL_USE_COMPLETED: skillUseCompletedDetailsSchema,
@@ -2704,7 +2794,7 @@ const UNKNOWN_EVENT_TYPE_TOLERANCE_DESCRIPTION =
  * 演習だけが取り得る`reason`を持つ差し替え版（R-TEX-02〜04）。通常戦闘の
  * `EVENT_DETAILS_SCHEMA_BY_TYPE`へは足さず、ここで重ねる。
  */
-const EXERCISE_EVENT_DETAILS_SCHEMA_BY_TYPE: Readonly<Record<string, object>> = {
+const EXERCISE_EVENT_DETAILS_SCHEMA_BY_TYPE: EventDetailsSchemas = {
   ...EVENT_DETAILS_SCHEMA_BY_TYPE,
   BATTLE_COMPLETED: exerciseBattleCompletedDetailsSchema,
   COMBAT_STAT_CHANGED: exerciseCombatStatChangedDetailsSchema,
@@ -2715,17 +2805,19 @@ const EXERCISE_EVENT_DETAILS_SCHEMA_BY_TYPE: Readonly<Record<string, object>> = 
   UNIT_REVIVED: unitRevivedDetailsSchema,
 };
 
-function toEventDocSchema(detailsSchemaByType: Readonly<Record<string, object>>) {
+function toEventDocSchema(detailsSchemaByType: EventDetailsSchemas) {
   return {
     description: UNKNOWN_EVENT_TYPE_TOLERANCE_DESCRIPTION,
-    oneOf: Object.entries(detailsSchemaByType).map(([type, detailsSchema]) => ({
-      ...battleLogEventResponseSchema,
-      properties: {
-        ...battleLogEventResponseSchema.properties,
-        type: { const: type },
-        details: detailsSchema,
-      },
-    })),
+    oneOf: Object.entries(detailsSchemaByType).flatMap(([type, detailsSchemas]) =>
+      [detailsSchemas].flat().map((detailsSchema: object) => ({
+        ...battleLogEventResponseSchema,
+        properties: {
+          ...battleLogEventResponseSchema.properties,
+          type: { const: type },
+          details: detailsSchema,
+        },
+      })),
+    ),
   };
 }
 
@@ -2749,7 +2841,7 @@ export const EXERCISE_ONLY_EVENT_TYPES = [
  * 総力戦のレスポンスだけに現れるイベント種別（R-TWR-03・04）。通常戦闘と戦術演習の
  * unionへは足さず、既存エンドポイントの契約を変えない。
  */
-const TOTAL_WAR_ONLY_EVENT_DETAILS_SCHEMA_BY_TYPE: Readonly<Record<string, object>> = {
+const TOTAL_WAR_ONLY_EVENT_DETAILS_SCHEMA_BY_TYPE: EventDetailsSchemas = {
   FORMATION_DEFEATED: formationDefeatedDetailsSchema,
   FORMATION_DEPLOYED: formationDeployedDetailsSchema,
 };

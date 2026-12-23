@@ -134,7 +134,7 @@ describe("assembleSimulationResult", () => {
       turnNumber: 0,
       cycleNumber: 0,
       resolutionScopeId: recorder.nextResolutionScopeId(),
-      payload: { skillDefinitionId: "SKL_1" as never, bindings: [] },
+      payload: { skillDefinitionId: "SKL_1" as never, bindings: [], attacks: [] },
     });
     const initialState = { status: "READY" as const, currentTurn: 0, units: {} };
     const finalState = { status: "RUNNING" as const, currentTurn: 0, units: {} };
@@ -349,6 +349,7 @@ describe("assembleSimulationResult", () => {
         skillDefinitionId,
         chargeStartActionId: startedActionId,
         releaseActionId,
+        targetSelections: [],
       },
       stateDelta: {
         // Mirrors `resolveChargeRelease`: an independently-built ChargeState

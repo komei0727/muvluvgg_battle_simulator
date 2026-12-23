@@ -53,6 +53,7 @@ describe("toBattleLogEvents", () => {
         isAttack: true,
         actorUnitId: "ally:1" as never,
         targetUnitIds: [],
+        targetSelections: [],
         costResource: "AP",
         costAmount: 1,
       },
@@ -219,7 +220,7 @@ describe("toBattleLogEvents", () => {
       resolutionScopeId: recorder.nextResolutionScopeId(),
       sourceUnitId: "ally:1" as never,
       targetUnitIds: ["enemy:1" as never],
-      payload: { skillDefinitionId: "SKL_1" as never, bindings: [] },
+      payload: { skillDefinitionId: "SKL_1" as never, bindings: [], attacks: [] },
     });
     const events = recorder.getEvents();
 
@@ -256,7 +257,7 @@ describe("toBattleLogEvents", () => {
       cycleNumber: 1,
       resolutionScopeId: recorder.nextResolutionScopeId(),
       targetUnitIds: ["enemy:2" as never, "enemy:1" as never],
-      payload: { skillDefinitionId: "SKL_1" as never, bindings: [] },
+      payload: { skillDefinitionId: "SKL_1" as never, bindings: [], attacks: [] },
     });
     const events = recorder.getEvents();
 

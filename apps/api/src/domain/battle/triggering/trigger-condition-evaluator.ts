@@ -38,10 +38,12 @@ import { compareWithOperator } from "../skill/comparison-operator.js";
 import {
   evaluateConditionLogic,
   truthOf,
+  type ConditionTruth,
   type LeafConditionDefinition,
 } from "../skill/condition-logic.js";
 import { evaluateEventPayloadCondition } from "../skill/event-payload-condition.js";
 import type { TriggerEventPayload } from "../targeting/target-selection-policy.js";
+import { mayHaveUnknownTargets, type TriggerCandidateEvent } from "./trigger-event.js";
 
 /**
  * `PassiveTriggerMatcher`が参照する、任意イベントのpayloadだけを持つ最小形。
@@ -53,6 +55,8 @@ import type { TriggerEventPayload } from "../targeting/target-selection-policy.j
 export interface TriggerConditionPayloadSource extends TriggerEventPayload {
   readonly sourceUnitId?: BattleUnitId;
   readonly targetUnitIds?: readonly BattleUnitId[];
+  /** `TriggerCandidateEvent.undeterminedTargets`と同じ。 */
+  readonly undeterminedTargets?: TriggerCandidateEvent["undeterminedTargets"];
   /** `TriggerCandidateEvent.targetMaximumHp`と同じ。最大HP比の条件の分母に使う。 */
   readonly targetMaximumHp?: Readonly<Record<BattleUnitId, number>>;
 }
@@ -332,9 +336,25 @@ export function evaluateTriggerCondition(
     evaluateConditionLogic(condition, (leaf) =>
       leaf.kind === "EVENT_PAYLOAD"
         ? evaluateEventPayloadCondition(leaf, event)
-        : truthOf(evaluateTriggerLeafCondition(leaf, event, context)),
+        : evaluateTargetedLeafCondition(leaf, event, context),
     ) === "TRUE"
   );
+}
+
+/**
+ * `TRIGGER_TARGET`の条件は、対象の誰か1体が満たせば成立する。分かっている対象が誰も満たさなくても、
+ * 未確定の対象が満たし得る間は不成立と決められない（決定B59）。
+ */
+function evaluateTargetedLeafCondition(
+  leaf: Exclude<LeafConditionDefinition, { kind: "EVENT_PAYLOAD" }>,
+  event: TriggerConditionPayloadSource,
+  context?: RuntimeCounterLookupContext,
+): ConditionTruth {
+  const satisfied = evaluateTriggerLeafCondition(leaf, event, context);
+  const refersToTriggerTarget = "target" in leaf && leaf.target.kind === "TRIGGER_TARGET";
+  return !satisfied && refersToTriggerTarget && mayHaveUnknownTargets(event)
+    ? "UNKNOWN"
+    : truthOf(satisfied);
 }
 
 function evaluateTriggerLeafCondition(
