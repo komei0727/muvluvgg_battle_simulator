@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  createEffectActionDefinitionId,
   createRuntimeCounterId,
   createSkillDefinitionId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
+import { effectKindKeyFromDefinitionId } from "../../../domain/battle/model/applied-effect.js";
+import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
+import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
+import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
+import { createActionId, createEffectInstanceId } from "../../../domain/shared/event-ids.js";
+import { createBattleId } from "../../../domain/shared/ids.js";
 import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
 import {
   unexecutedEffectActionIds,
@@ -13,6 +20,7 @@ import { observeActivationCounters } from "../../../testing/production-unit/runt
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import {
   PRODUCTION_CATALOG_DIR,
+  SUBJECT_ID,
   applyPrecedingActions,
   collectedExecutedActionIds,
   observeSkillUse,
@@ -643,4 +651,92 @@ describe("production Catalog UNIT_FEE_ACTOR (【空っぽのアクター】フ�
     expect(holderAfter.appliedEffects.some((effect) => effect.isFollowUpAttack)).toBe(false);
     expect(types).toContain("ChargeReleaseCompleted");
   });
+
+  // フィーが暗闇（MISS確率50%）を持って3体を攻撃する。抽選は起点分・AP減少・隣接分の3回で、
+  // 隣接分の2体は1回の結果を共有する。どの組み合わせでもAP減少は成功させる。
+  it.each([
+    { base: false, adjacent: false, damaged: ["enemy:back", "enemy:front", "enemy:left"] },
+    { base: true, adjacent: false, damaged: ["enemy:back", "enemy:left"] },
+    { base: false, adjacent: true, damaged: ["enemy:front"] },
+    { base: true, adjacent: true, damaged: [] },
+  ])(
+    "IT-UNIT-FEE-ACTOR-010 [R-HIT-03]: AS1の暗闇判定は起点分と隣接分で別に抽選し、隣接分の全対象は結果を共有する（MISS: 起点分=$base、隣接分=$adjacent）",
+    ({ base, adjacent, damaged }) => {
+      const blindId = createEffectActionDefinitionId("ACT_STUB_BLIND");
+      const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+        combatStats: { criticalRate: 0 },
+      });
+      const units = board.units.map((unit) =>
+        unit.battleUnitId === SUBJECT_ID
+          ? {
+              ...unit,
+              appliedEffects: [
+                {
+                  effectInstanceId: createEffectInstanceId("blind"),
+                  effectActionDefinitionId: blindId,
+                  kindKey: effectKindKeyFromDefinitionId(blindId),
+                  duplicate: true,
+                  targetUnitId: unit.battleUnitId,
+                  magnitude: 0,
+                  categories: ["DEBUFF" as const],
+                  duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+                  appliedTurnNumber: 1,
+                  statusKind: "BLIND" as const,
+                  statusDetails: { probability: 0.5 },
+                },
+              ],
+            }
+          : unit,
+      );
+      const roll = (missed: boolean) => (missed ? 0 : 0.99);
+      const critical = (count: number) => new Array<number>(count).fill(0.99);
+      const random = new SequenceRandomSource([
+        roll(base),
+        ...critical(base ? 0 : 1),
+        roll(false),
+        roll(adjacent),
+        ...critical(adjacent ? 0 : 2),
+      ]);
+      const recorder = new EventRecorder(createBattleId("B_FEE_BLIND"));
+      const result = resolveSkillUse(
+        units.find((unit) => unit.battleUnitId === SUBJECT_ID)!,
+        snapshot.skills.get(createSkillDefinitionId("SKL_FEE_ACTOR_AS1"))!,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        random,
+        recorder,
+        1,
+        0,
+        createActionId("B_FEE_BLIND:action:1"),
+        recorder.nextResolutionScopeId(),
+      );
+
+      random.assertFullyConsumed();
+      const hpOf = (list: readonly BattleUnit[], id: string) =>
+        list.find((unit) => unit.battleUnitId === id)!.currentHp;
+      expect(
+        units
+          .map((unit) => unit.battleUnitId)
+          .filter((id) => hpOf(result.units, id) < hpOf(units, id))
+          .sort(),
+      ).toEqual(damaged);
+
+      const events = recorder.getEvents();
+      expect(events.filter((event) => event.eventType === "BlindnessCheckResolved")).toHaveLength(
+        3,
+      );
+      expect(
+        events.flatMap((event) =>
+          event.eventType === "EffectMissed" ? [event.payload.effectActionDefinitionId] : [],
+        ),
+      ).toEqual([
+        ...(base ? ["ACT_FEE_ACTOR_AS1_DAMAGE"] : []),
+        ...(adjacent ? ["ACT_FEE_ACTOR_AS1_DAMAGE_ADJACENT"] : []),
+      ]);
+      // 1つの範囲攻撃なので、どちらがMISSしても攻撃の完了は1回だけ記録する。
+      expect(events.filter((event) => event.eventType === "UnitAttacked")).toHaveLength(1);
+    },
+  );
 });

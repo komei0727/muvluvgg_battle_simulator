@@ -5026,6 +5026,142 @@
                                   },
                                   "missed": {
                                     "type": "boolean"
+                                  },
+                                  "checkedEffectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "blindnessCheckGroupIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "attackId": {
+                                    "type": "string"
+                                  },
+                                  "attackKey": {
+                                    "type": "string"
+                                  },
+                                  "blindnessGroupKey": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "stateVersionBefore": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateVersionAfter": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateTransitionIndex": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "sequence",
+                              "type",
+                              "category",
+                              "turnNumber",
+                              "cycleNumber",
+                              "rootSequence",
+                              "targetUnitIds",
+                              "details",
+                              "stateVersionBefore",
+                              "stateVersionAfter"
+                            ],
+                            "properties": {
+                              "sequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "enum": ["EFFECT_MISSED"]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": ["FACT", "TIMING", "DIAGNOSTIC"]
+                              },
+                              "turnNumber": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cycleNumber": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "actionId": {
+                                "type": "string"
+                              },
+                              "skillUseId": {
+                                "type": "string"
+                              },
+                              "parentSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "rootSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sourceUnitId": {
+                                "type": "string"
+                              },
+                              "sourceSide": {
+                                "type": "string",
+                                "enum": ["ALLY", "ENEMY"]
+                              },
+                              "targetUnitIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "details": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "skillDefinitionId",
+                                  "blindnessCheckGroupIndex",
+                                  "missedByEffectInstanceIds"
+                                ],
+                                "properties": {
+                                  "skillDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "skillType": {
+                                    "type": "string",
+                                    "enum": ["AS", "PS", "EX"]
+                                  },
+                                  "effectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "checkedEffectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "missedByEffectInstanceIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "blindnessCheckGroupIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "attackId": {
+                                    "type": "string"
+                                  },
+                                  "attackKey": {
+                                    "type": "string"
+                                  },
+                                  "blindnessGroupKey": {
+                                    "type": "string"
                                   }
                                 }
                               },
@@ -18671,6 +18807,142 @@
                                   },
                                   "missed": {
                                     "type": "boolean"
+                                  },
+                                  "checkedEffectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "blindnessCheckGroupIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "attackId": {
+                                    "type": "string"
+                                  },
+                                  "attackKey": {
+                                    "type": "string"
+                                  },
+                                  "blindnessGroupKey": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "stateVersionBefore": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateVersionAfter": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateTransitionIndex": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "sequence",
+                              "type",
+                              "category",
+                              "turnNumber",
+                              "cycleNumber",
+                              "rootSequence",
+                              "targetUnitIds",
+                              "details",
+                              "stateVersionBefore",
+                              "stateVersionAfter"
+                            ],
+                            "properties": {
+                              "sequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "enum": ["EFFECT_MISSED"]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": ["FACT", "TIMING", "DIAGNOSTIC"]
+                              },
+                              "turnNumber": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cycleNumber": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "actionId": {
+                                "type": "string"
+                              },
+                              "skillUseId": {
+                                "type": "string"
+                              },
+                              "parentSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "rootSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sourceUnitId": {
+                                "type": "string"
+                              },
+                              "sourceSide": {
+                                "type": "string",
+                                "enum": ["ALLY", "ENEMY"]
+                              },
+                              "targetUnitIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "details": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "skillDefinitionId",
+                                  "blindnessCheckGroupIndex",
+                                  "missedByEffectInstanceIds"
+                                ],
+                                "properties": {
+                                  "skillDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "skillType": {
+                                    "type": "string",
+                                    "enum": ["AS", "PS", "EX"]
+                                  },
+                                  "effectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "checkedEffectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "missedByEffectInstanceIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "blindnessCheckGroupIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "attackId": {
+                                    "type": "string"
+                                  },
+                                  "attackKey": {
+                                    "type": "string"
+                                  },
+                                  "blindnessGroupKey": {
+                                    "type": "string"
                                   }
                                 }
                               },
@@ -33180,6 +33452,142 @@
                                   },
                                   "missed": {
                                     "type": "boolean"
+                                  },
+                                  "checkedEffectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "blindnessCheckGroupIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "attackId": {
+                                    "type": "string"
+                                  },
+                                  "attackKey": {
+                                    "type": "string"
+                                  },
+                                  "blindnessGroupKey": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "stateVersionBefore": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateVersionAfter": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "stateTransitionIndex": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "sequence",
+                              "type",
+                              "category",
+                              "turnNumber",
+                              "cycleNumber",
+                              "rootSequence",
+                              "targetUnitIds",
+                              "details",
+                              "stateVersionBefore",
+                              "stateVersionAfter"
+                            ],
+                            "properties": {
+                              "sequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "type": {
+                                "enum": ["EFFECT_MISSED"]
+                              },
+                              "category": {
+                                "type": "string",
+                                "enum": ["FACT", "TIMING", "DIAGNOSTIC"]
+                              },
+                              "turnNumber": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
+                              "cycleNumber": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "actionId": {
+                                "type": "string"
+                              },
+                              "skillUseId": {
+                                "type": "string"
+                              },
+                              "parentSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "rootSequence": {
+                                "type": "integer",
+                                "minimum": 1
+                              },
+                              "sourceUnitId": {
+                                "type": "string"
+                              },
+                              "sourceSide": {
+                                "type": "string",
+                                "enum": ["ALLY", "ENEMY"]
+                              },
+                              "targetUnitIds": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "details": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": [
+                                  "skillDefinitionId",
+                                  "blindnessCheckGroupIndex",
+                                  "missedByEffectInstanceIds"
+                                ],
+                                "properties": {
+                                  "skillDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "skillType": {
+                                    "type": "string",
+                                    "enum": ["AS", "PS", "EX"]
+                                  },
+                                  "effectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "checkedEffectActionDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "missedByEffectInstanceIds": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "blindnessCheckGroupIndex": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "attackId": {
+                                    "type": "string"
+                                  },
+                                  "attackKey": {
+                                    "type": "string"
+                                  },
+                                  "blindnessGroupKey": {
+                                    "type": "string"
                                   }
                                 }
                               },

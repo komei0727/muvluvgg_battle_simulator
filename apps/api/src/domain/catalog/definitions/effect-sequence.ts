@@ -14,9 +14,11 @@ import {
 } from "./attack-definition.js";
 import {
   createAttackKey,
+  createBlindnessGroupKey,
   createEffectActionDefinitionId,
   createTargetBindingId,
   type AttackKey,
+  type BlindnessGroupKey,
   type EffectActionDefinitionId,
   type TargetBindingId,
 } from "./catalog-ids.js";
@@ -206,6 +208,11 @@ export interface EffectActionReference {
   readonly hitCondition?: EffectActionHitCondition;
   /** このDAMAGEが属する攻撃（`EffectSequence.attacks`）。未指定は帰属が未移行の参照。 */
   readonly attackKey?: AttackKey;
+  /**
+   * R-HIT-03: 同じ攻撃の中で同じ名前を指定した参照と、暗闇の判定結果を共有する。1つの効果を
+   * 対象や威力の違いで複数の参照に分割した場合だけ指定する。省略した参照は独立に判定する。
+   */
+  readonly blindnessGroupKey?: BlindnessGroupKey;
 }
 
 export interface EffectActionReferenceInput {
@@ -215,12 +222,14 @@ export interface EffectActionReferenceInput {
     readonly scope?: string;
   };
   readonly attackKey?: string;
+  readonly blindnessGroupKey?: string;
 }
 
 const EFFECT_ACTION_REFERENCE_ALLOWED_KEYS = [
   "effectActionDefinitionId",
   "hitCondition",
   "attackKey",
+  "blindnessGroupKey",
 ] as const;
 const EFFECT_ACTION_HIT_CONDITION_ALLOWED_KEYS = ["effectActionDefinitionIds", "scope"] as const;
 
@@ -325,6 +334,12 @@ function createEffectActionReference(
   attackKeys: ReadonlySet<string>,
 ): EffectActionReference {
   assertKnownKeys(input, EFFECT_ACTION_REFERENCE_ALLOWED_KEYS, path);
+  if (input.blindnessGroupKey !== undefined && input.attackKey === undefined) {
+    throw new DomainValidationError(
+      `${path}.blindnessGroupKey`,
+      "requires attackKey, because blindness results are shared only within one attack",
+    );
+  }
   return {
     effectActionDefinitionId: createEffectActionDefinitionId(
       input.effectActionDefinitionId,
@@ -336,6 +351,14 @@ function createEffectActionReference(
     ...(input.attackKey !== undefined
       ? {
           attackKey: createReferencedAttackKey(input.attackKey, `${path}.attackKey`, attackKeys),
+        }
+      : {}),
+    ...(input.blindnessGroupKey !== undefined
+      ? {
+          blindnessGroupKey: createBlindnessGroupKey(
+            input.blindnessGroupKey,
+            `${path}.blindnessGroupKey`,
+          ),
         }
       : {}),
   };

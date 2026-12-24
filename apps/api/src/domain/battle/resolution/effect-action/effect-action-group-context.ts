@@ -71,7 +71,7 @@ export interface EffectActionGroupContext {
   readonly parentEventId: DomainEventId;
   /**
    * R-MEM-04: Memory の `triggeredEffects` はSkillに属さないため
-   * `undefined`。参照するのはDAMAGE経路（`DamageEventContext`・`SkillMissed`）
+   * `undefined`。参照するのはDAMAGE経路（`DamageEventContext`・`EffectMissed`）
    * だけであり、その経路は使用者BattleUnitも必要とするため
    * （`requireActorUnit`）Memoryからは到達しない。
    */
@@ -119,6 +119,11 @@ export interface EffectActionGroupContext {
    * 新規生成する。攻撃の定義を持たない手組みの計画では省略される。
    */
   readonly attackExecutions?: AttackExecutionTracker;
+  /**
+   * R-HIT-03: このEffectSequenceで次に暗闇を判定する効果の番号（0始まり）。暗闇1件ごとの
+   * 判定結果とMISSの記録を、同じ番号で結び付ける。
+   */
+  readonly blindnessCheckCounter?: { next: number };
   /**
    * R-SUB-02: このEffectSequence（1スキル使用）のサブユニット追加ヒット台帳。
    * `resolveEffectSequencePlan`がEffectSequenceごとに新規生成する。

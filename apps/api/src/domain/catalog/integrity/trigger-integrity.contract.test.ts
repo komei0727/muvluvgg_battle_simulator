@@ -192,6 +192,7 @@ describe("発動契機に指定できるイベント", () => {
     "ResourcesRecovered",
     "ActionQueueCreated",
     "TargetsSelected",
+    "BlindnessCheckResolved",
     "DamageCalculated",
     "RuntimeCounterReset",
     "ExerciseScoreAccumulated",
@@ -225,6 +226,7 @@ describe("発動契機に指定できるイベント", () => {
       "ExtraGaugeConsumed",
       "TargetBindingsResolved",
       "ChargeReleaseReady",
+      "SkillMissed",
       "PassiveCandidateDetected",
       "EffectStepSkipped",
     ]) {
@@ -234,6 +236,20 @@ describe("発動契機に指定できるイベント", () => {
       expect(violations.map((violation) => violation.rule)).toEqual(["UNKNOWN_EVENT_TYPE"]);
       expect(violations[0]?.message).toContain("triggers[0]");
     }
+  });
+
+  it("UT-CAT-TRGC-005 [R-HIT-03]: EffectMissedは効果か共有する組で指定でき、対象を持たず、判定順の番号と診断用の参照では比べられない", () => {
+    const rules = (condition?: ConditionDefinitionInput, extra: object = {}) =>
+      rulesOf({ skills: [ps([{ ...trigger("EffectMissed", condition), ...extra }])] });
+    expect(rules(payload("attackKey", "EQ", "MAIN"))).toEqual([]);
+    expect(rules(payload("blindnessGroupKey", "EQ", "SPLIT"))).toEqual([]);
+    expect(rules(payload("blindnessCheckGroupIndex", "EQ", 0))).toEqual([
+      "EVENT_PAYLOAD_TYPE_MISMATCH",
+    ]);
+    expect(rules(payload("checkedEffectActionDefinitionId", "EQ", "ACT_HIT"))).toEqual([
+      "EVENT_PAYLOAD_TYPE_MISMATCH",
+    ]);
+    expect(rules(undefined, { targetSelector: "SELF" })).toEqual(["EVENT_SELECTOR_UNMATCHABLE"]);
   });
 
   it("UT-CAT-TRGC-003: ResourceChangedは効果による変化とEX獲得だけを受理し、消費・ターン回復だけの条件を拒否する", () => {

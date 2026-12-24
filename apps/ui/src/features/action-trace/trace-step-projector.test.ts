@@ -845,25 +845,23 @@ describe("projectTraceSteps keeps the application of a hit together (UI-UT-ATR-0
   });
 });
 
-describe("projectTraceSteps attaches attack completions and not-yet-known miss events (UI-UT-ATR-077)", () => {
-  it("UI-UT-ATR-077: 攻撃の完了と知らないMISSのイベントは直前のステップに付属し、後続のヒットの分割とログ全体の組み立てを保つ", () => {
+describe("projectTraceSteps separates effect misses and attaches attack completions (UI-UT-ATR-077)", () => {
+  it("UI-UT-ATR-077: 効果のMISSは自分のヒットのステップに分かれ、攻撃の完了は直前のステップに付属して後続のヒットの分割を保つ", () => {
     const steps = stepsOf(
       actionWith([
         hit(4, ENEMY, 1),
         applied(5, ENEMY, 1),
-        plain(6, "UNIT_ATTACKED"),
-        plain(7, "EFFECT_MISSED"),
+        plain(6, "EFFECT_MISSED"),
+        plain(7, "UNIT_ATTACKED"),
         hit(8, ENEMY, 2),
         applied(9, ENEMY, 2),
       ]),
     );
-    // MISSは自分のステップに分かれず、直前のヒットに付属する。後続のヒットの分割は保たれる。
     expect(shapeOf(steps).slice(3)).toEqual([
-      ["HIT", [4, 5, 6, 7]],
+      ["HIT", [4, 5]],
+      ["HIT", [6, 7]],
       ["HIT", [8, 9]],
     ]);
-    const missed = formatEvent(plain(7, "EFFECT_MISSED"), ROSTER);
-    expect(missed.title).toBe("EFFECT_MISSED");
   });
 });
 

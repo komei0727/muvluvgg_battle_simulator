@@ -1364,6 +1364,43 @@ export interface paths {
                       effectInstanceId: string;
                       probability: number;
                       missed: boolean;
+                      checkedEffectActionDefinitionId?: string;
+                      blindnessCheckGroupIndex?: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_MISSED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      effectActionDefinitionId?: string;
+                      checkedEffectActionDefinitionId?: string;
+                      missedByEffectInstanceIds: string[];
+                      blindnessCheckGroupIndex: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -5432,6 +5469,43 @@ export interface paths {
                       effectInstanceId: string;
                       probability: number;
                       missed: boolean;
+                      checkedEffectActionDefinitionId?: string;
+                      blindnessCheckGroupIndex?: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_MISSED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      effectActionDefinitionId?: string;
+                      checkedEffectActionDefinitionId?: string;
+                      missedByEffectInstanceIds: string[];
+                      blindnessCheckGroupIndex: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -9718,6 +9792,43 @@ export interface paths {
                       effectInstanceId: string;
                       probability: number;
                       missed: boolean;
+                      checkedEffectActionDefinitionId?: string;
+                      blindnessCheckGroupIndex?: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_MISSED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      effectActionDefinitionId?: string;
+                      checkedEffectActionDefinitionId?: string;
+                      missedByEffectInstanceIds: string[];
+                      blindnessCheckGroupIndex: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;

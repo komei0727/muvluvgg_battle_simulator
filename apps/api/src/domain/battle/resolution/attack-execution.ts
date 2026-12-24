@@ -3,7 +3,7 @@ import {
   attackReferences,
   type LocatedActionReference,
 } from "../../catalog/definitions/attack-references.js";
-import type { AttackKey } from "../../catalog/definitions/catalog-ids.js";
+import type { AttackKey, BlindnessGroupKey } from "../../catalog/definitions/catalog-ids.js";
 import type {
   EffectActionReference,
   EffectStepDefinition,
@@ -16,6 +16,11 @@ import { selectInterceptedTarget } from "../combat/defensive-intervention-policy
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { PlannedAttack } from "../skill/planned-attack.js";
 
+/** 1つの効果（または判定の共有を明示した効果の組）に対する、確定済みの暗闇判定。 */
+export interface BlindnessOutcome {
+  readonly missed: boolean;
+}
+
 /** 開始した攻撃1回ぶんの記録。起点・種別は対象の確定時のまま持ち、実際の被弾者では書き換えない。 */
 export interface AttackExecution {
   readonly attackId: AttackId;
@@ -27,6 +32,8 @@ export interface AttackExecution {
    * 全参照・全ヒットで変えない。
    */
   readonly interceptedTargetUnitIds: ReadonlySet<BattleUnitId>;
+  /** R-HIT-03: この攻撃の中で、判定の共有を明示した参照どうしが使い回す暗闇の判定結果。 */
+  readonly blindnessOutcomes: Map<BlindnessGroupKey, BlindnessOutcome>;
 }
 
 /** 攻撃を開始する時点の盤面と、開始する参照の適用対象。 */
@@ -110,6 +117,7 @@ export class AttackExecutionTracker {
       definition: planned.definition,
       originUnitId,
       interceptedTargetUnitIds: new Set(intercepted === undefined ? [] : [intercepted]),
+      blindnessOutcomes: new Map(),
     };
     this.running.set(attackKey, execution);
     this.unfinished.add(execution);

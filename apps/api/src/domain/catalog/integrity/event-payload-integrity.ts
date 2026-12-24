@@ -36,6 +36,7 @@ const OPERATORS_BY_FIELD_KIND: Readonly<
   CATALOG_ID: EQUALITY_OPERATORS,
   ENUM: EQUALITY_OPERATORS,
   ENUM_LIST: ["CONTAINS"],
+  DIAGNOSTIC: [],
   UNCOMPARABLE: [],
 };
 
@@ -52,6 +53,7 @@ function acceptedValue(field: EventPayloadField, value: unknown): boolean {
     case "RUNTIME_ID":
     case "CATALOG_ID":
       return typeof value === "string";
+    case "DIAGNOSTIC":
     case "UNCOMPARABLE":
       return false;
   }

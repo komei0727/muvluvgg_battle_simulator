@@ -11,16 +11,12 @@ import { emptySubUnitAdditionLedger } from "../combat/damage-event-context.js";
 import { releasePendingSubUnitAdditionsSteps } from "./effect-action/damage-effect-action.js";
 import { resolveFollowUpAttacksAfterSkillUse } from "./follow-up-attack-service.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
-import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
-import { requireUnit } from "./action-resolution-shared.js";
-import { AttackExecutionTracker, type AttackExecution } from "./attack-execution.js";
-import { completeAttacks, recordUnitAttacked } from "./unit-attacked-recorder.js";
-import { resolveDarkness } from "../combat/hit-policy.js";
+import type { BattleUnit } from "../model/battle-unit.js";
+import { AttackExecutionTracker } from "./attack-execution.js";
+import { completeAttacks } from "./unit-attacked-recorder.js";
 import {
   eventContextOf,
-  findActorUnit,
   isActorDefeated,
-  requireActorUnit,
   requireSkillDefinitionId,
   resolutionSourceOf,
   sourceEnvelopeOf,
@@ -198,6 +194,7 @@ export function* resolveEffectSequencePlan(
     subUnitAdditions,
     heldAttackConsumptions: [],
     heldAttackScopes,
+    blindnessCheckCounter: { next: 0 },
   };
   const lastResultState: LastResultState = {
     lastActionTargetUnitIds: [],
@@ -206,87 +203,6 @@ export function* resolveEffectSequencePlan(
   };
   let lastEventId = context.parentEventId;
   let resolvedCount = 0;
-
-  // R-HIT-03/R-STS-04（M7-004、Issue #183）: スキル使用ごとに1回、使用者
-  // （`context.actorUnitId`、AS/EXの実行者・PSの所有者どちらも同じ`SkillUseId`単位）
-  // に付与された暗闇を判定する。命中判定より前、対象選択・step解決より前で
-  // 一括判定する — いずれか一つでもMISSになれば、このEffectSequence全体の
-  // step解決を一切開始しない（「MISSの場合、対象へのダメージと効果を適用
-  // しない」、DAMAGE以外のEffectActionも含む）。必中を持つスキルにも適用する
-  // （`accuracyMode`を一切参照しない — 呼び出し元のACTION step条件によらず
-  // 一律に適用する）。
-  // R-MEM-04（Issue #179）: Memory由来の解決には暗闇を持ちうる使用者が存在しない
-  // （暗闇は使用者へ付与された`AppliedEffect`から判定するため、判定対象そのものが
-  // 無い）。判定自体を行わず、常に命中として扱う。
-  const actorForDarkness = findActorUnit(context, box);
-  const darkness =
-    actorForDarkness === undefined
-      ? { checks: [] as const, missed: false }
-      : resolveDarkness(actorForDarkness, context.random);
-  // 攻撃は暗闇の判定より前に始まっているため、MISSでも元の攻撃ターゲットへの攻撃後の事実を残す。
-  // 実行条件や対象が後で決まる攻撃は、判定の時点では始まっていない。
-  const missedAttacks = darkness.missed
-    ? beginPlannedAttacks(plan, attackExecutions, context, box)
-    : [];
-  if (darkness.checks.length > 0) {
-    const innerEventsStart = context.recorder.getEvents().length;
-    for (const check of darkness.checks) {
-      const blindnessCheckResolved = context.recorder.record({
-        eventType: "BlindnessCheckResolved",
-        category: "FACT",
-        turnNumber: context.turnNumber,
-        cycleNumber: context.cycleNumber,
-        ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-        skillUseId: context.skillUseId,
-        resolutionScopeId: context.actionScope,
-        parentEventId: lastEventId,
-        rootEventId: context.rootEventId,
-        ...sourceEnvelopeOf(context),
-        payload: {
-          effectActionDefinitionId: check.effectActionDefinitionId,
-          effectInstanceId: check.effectInstanceId,
-          probability: check.probability,
-          missed: check.missed,
-        },
-      });
-      lastEventId = blindnessCheckResolved.eventId;
-    }
-    if (darkness.missed) {
-      const skillMissed = context.recorder.record({
-        eventType: "SkillMissed",
-        category: "FACT",
-        turnNumber: context.turnNumber,
-        cycleNumber: context.cycleNumber,
-        ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-        skillUseId: context.skillUseId,
-        resolutionScopeId: context.actionScope,
-        parentEventId: lastEventId,
-        rootEventId: context.rootEventId,
-        ...sourceEnvelopeOf(context),
-        payload: {
-          skillDefinitionId: requireSkillDefinitionId(context),
-          missedByEffectInstanceIds: darkness.checks
-            .filter((check) => check.missed)
-            .map((check) => check.effectInstanceId),
-        },
-      });
-      lastEventId = skillMissed.eventId;
-      recordUnitAttacked(missedAttacks, context, lastEventId);
-    }
-    // PS自身のEffectSequence（`yield*`委譲）は`onFactEventForPassiveChain`を持たないため、
-    // PS/Memory即時連鎖の契機になり得るこれらのイベントもdriverへ委ねる。
-    if (context.onFactEventForPassiveChain !== undefined) {
-      for (const event of context.recorder.getEvents().slice(innerEventsStart)) {
-        box.units = context.onFactEventForPassiveChain(event, box.units);
-      }
-    } else {
-      const innerEvents = context.recorder.getEvents().slice(innerEventsStart);
-      yield { kind: "EFFECT_RESOLVED", events: innerEvents };
-    }
-    if (darkness.missed) {
-      return { units: box.units, outcome: { status: "COMPLETED", resolvedEffectCount: 0 } };
-    }
-  }
 
   // 中断で抜けた場合の未解決数。`undefined`なら最後まで解決し切ったことを表す。
   // 中断の`return`を分岐ごとに書くと、step間で中断した
@@ -444,35 +360,6 @@ function resolvePendingFollowUpAttacks(
     capture.riders.clear();
   }
   return { lastEventId: followUp.lastEventId, interrupted: followUp.interrupted };
-}
-
-/** 計画時点で実行が決まっている攻撃を定義順に開始し、そのまま閉じて返す。 */
-function beginPlannedAttacks(
-  plan: EffectSequencePlan,
-  attackExecutions: AttackExecutionTracker,
-  context: EffectActionGroupContext,
-  box: UnitsBox,
-): readonly AttackExecution[] {
-  const attacker = requireActorUnit(context, box);
-  for (const step of plan.steps) {
-    if (step.planKind !== "ACTION_PLAN") {
-      continue;
-    }
-    for (const { attackReference, targetUnitId, includeDefeated } of step.applications) {
-      if (
-        attackReference !== undefined &&
-        (includeDefeated || !isDefeated(requireUnit(box.units, targetUnitId)))
-      ) {
-        attackExecutions.begin(attackReference, {
-          attackId: () => context.recorder.nextAttackId(),
-          attacker,
-          units: box.units,
-          targetUnitIds: [targetUnitId],
-        });
-      }
-    }
-  }
-  return attackExecutions.interrupt();
 }
 
 /** R-SUB-02: そのトップレベルstepがDAMAGEを解決しうるか（分岐の腕・繰り返しの中も含む）。 */

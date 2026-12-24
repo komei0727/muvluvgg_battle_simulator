@@ -30,6 +30,8 @@ import type {
   StatKind,
 } from "../../catalog/definitions/catalog-enums.js";
 import type {
+  AttackKey,
+  BlindnessGroupKey,
   EffectActionDefinitionId,
   MarkerId,
   MemoryDefinitionId,
@@ -328,27 +330,40 @@ export interface BattleDomainEventPayloadMap {
   };
   /**
    * `08_ドメインイベント.md`「命中・会心イベント」「BlindnessCheckResolved」:
-   * R-HIT-03「使用者に付与された暗闇を付与順に取得し、各暗闇の指定確率で
-   * MISS判定を行う」の、暗闇1件ごとの判定結果。スキル使用ごとに1回、
-   * `resolveEffectSequencePlan`の先頭で全ての暗闇を判定し切ってから
-   * step解決へ進む（`SkillUseId`単位、ヒット単位ではない）。
+   * R-HIT-03の、効果1つに対する暗闇1件ごとの判定結果。`effectActionDefinitionId`・
+   * `effectInstanceId`は原因の暗闇、`checkedEffectActionDefinitionId`は判定された効果を指す。
    */
   readonly BlindnessCheckResolved: {
     readonly effectActionDefinitionId: EffectActionDefinitionId;
     readonly effectInstanceId: EffectInstanceId;
     readonly probability: number;
     readonly missed: boolean;
+    readonly checkedEffectActionDefinitionId: EffectActionDefinitionId;
+    /** `skillUseId`内で暗闇を判定した効果の番号。判定結果とMISSの記録を結び付ける。 */
+    readonly blindnessCheckGroupIndex: number;
+    readonly attackId?: AttackId;
+    readonly attackKey?: AttackKey;
+    /** 判定結果を共有する組。共有を明示した参照の判定だけが持つ。 */
+    readonly blindnessGroupKey?: BlindnessGroupKey;
   };
   /**
-   * `08_ドメインイベント.md`「スキルイベント」「SkillMissed」: R-HIT-03「いずれか
-   * 一つの暗闇でMISSになった場合、そのスキル全体をMISSとして扱う」の結果、
-   * このスキル使用の`EffectSequence`を一切解決しなかったことを表す。MISSを
-   * 契機とするPS/Memoryは、対応するtrigger定義があればこのFACTイベントを
-   * 契機に発動候補になれる。
+   * R-HIT-03: 暗闇で効果1つがMISSした事実。効果の対象すべてに対して1回だけ記録し、対象IDは
+   * 持たない。判定を共有する組（`blindnessGroupKey`）では、個別の`effectActionDefinitionId`の
+   * 代わりに組そのものが効果を識別し、`checkedEffectActionDefinitionId`は判定を始めた参照を
+   * 調査用に残す。
    */
-  readonly SkillMissed: {
+  readonly EffectMissed: {
     readonly skillDefinitionId: SkillDefinitionId;
+    readonly skillType?: SkillType;
+    readonly effectActionDefinitionId?: EffectActionDefinitionId;
+    readonly checkedEffectActionDefinitionId?: EffectActionDefinitionId;
     readonly missedByEffectInstanceIds: readonly EffectInstanceId[];
+    /** `skillUseId`内で暗闇を判定した効果の番号。判定結果とMISSの記録を結び付ける。 */
+    readonly blindnessCheckGroupIndex: number;
+    readonly attackId?: AttackId;
+    readonly attackKey?: AttackKey;
+    /** 判定結果を共有する組。共有を明示した参照の判定だけが持つ。 */
+    readonly blindnessGroupKey?: BlindnessGroupKey;
   };
   readonly CriticalCheckResolved: {
     readonly mode: CriticalMode;
@@ -1798,7 +1813,7 @@ export const BATTLE_DOMAIN_EVENT_TYPES: Readonly<Record<BattleDomainEventType, t
   HitConfirmed: true,
   EvasionActivated: true,
   BlindnessCheckResolved: true,
-  SkillMissed: true,
+  EffectMissed: true,
   CriticalCheckResolved: true,
   DamageWillBeApplied: true,
   DamageCalculated: true,

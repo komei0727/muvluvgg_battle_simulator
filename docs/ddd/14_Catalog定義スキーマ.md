@@ -502,13 +502,14 @@ steps:
         attackKey: MAIN
 ```
 
-| フィールド               | 型     | 必須     | 制約                                                                                                           |
-| ------------------------ | ------ | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `attacks[].attackKey`    | string | ✓        | 大文字で始まる大文字・数字・`_`。同じ EffectSequence 内で一意                                                  |
-| `attacks[].attackType`   | enum   | ✓        | `SINGLE` / `MULTIPLE`（人数を指定した複数体） / `RANGE`                                                        |
-| `attacks[].origin.kind`  | enum   | ✓        | `BINDING` / `FIRST_OF_BINDING` / `TRIGGER_SOURCE` / `TRIGGER_TARGET_SINGLE` / `TRIGGER_PRIMARY_TARGET`         |
-| `origin.targetBindingId` | string | 条件付き | `BINDING`・`FIRST_OF_BINDING` では必須、それ以外では指定不可                                                   |
-| `actions[].attackKey`    | string | —        | `attacks` に宣言したキー。敵味方への `DAMAGE` にだけ付ける。省略した `DAMAGE` は旧定義の未移行の参照として扱う |
+| フィールド                    | 型     | 必須     | 制約                                                                                                                                         |
+| ----------------------------- | ------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attacks[].attackKey`         | string | ✓        | 大文字で始まる大文字・数字・`_`。同じ EffectSequence 内で一意                                                                                |
+| `attacks[].attackType`        | enum   | ✓        | `SINGLE` / `MULTIPLE`（人数を指定した複数体） / `RANGE`                                                                                      |
+| `attacks[].origin.kind`       | enum   | ✓        | `BINDING` / `FIRST_OF_BINDING` / `TRIGGER_SOURCE` / `TRIGGER_TARGET_SINGLE` / `TRIGGER_PRIMARY_TARGET`                                       |
+| `origin.targetBindingId`      | string | 条件付き | `BINDING`・`FIRST_OF_BINDING` では必須、それ以外では指定不可                                                                                 |
+| `actions[].attackKey`         | string | —        | `attacks` に宣言したキー。敵味方への `DAMAGE` にだけ付ける。省略した `DAMAGE` は旧定義の未移行の参照として扱う                               |
+| `actions[].blindnessGroupKey` | string | —        | 暗闇判定を共有する参照にだけ付ける。`attackKey` が必須で、同じ攻撃の2つ以上の参照が同じキーを持たなければ拒否する。字種は `attackKey` と同じ |
 
 - 契機が指す1体を起点にする3種類は、反撃・追撃の対象を束縛へ置き換えると、契機の対象順・戦闘不能の扱い・解決時点が変わる場合に使う。複数体になり得る `TRIGGER_TARGET` は起点にできない。
 - 1つの「攻撃する」で述べられ、起点を共有する参照だけを同じ攻撃にまとめる。「さらに隣接する敵に攻撃する」のように別に述べられた攻撃は、対象が起点の周囲でも独立した攻撃とする。同時に成立しない分岐は、種別と起点が同じなら1つの攻撃を共有し、違えば攻撃を分ける。
@@ -2455,7 +2456,7 @@ triggers:
 
 `TARGET_SET_COUNT`の`countOf`は集合の生存側・戦闘不能側のどちらを数えるかを選ぶ（`ALIVE`／`DEFEATED`、省略時`ALIVE` = Issue #227時点の既定の意味）。`DEFEATED`は`POST_DAMAGE_SURVIVAL_BRANCH`（`DMG-003`／Issue #196）が追加した——対象集合の大きさは実行時にしか分からないため、「この攻撃で敵を倒した場合」を`ALIVE`側のしきい値（`生存数 < 集合の大きさ`）では表せないためである。`DEFEATED`は戦術演習でブレイクを保留中の敵も数える（R-TEX-03 #9、Issue #948）。保留中の敵は`ALIVE`にも数えるため、演習では両者を足しても集合の大きさにならない。判定対象はスキル自身の対象binding（production例: `SKL_HIIRO_LONEWOLF_AS2`の`TGT_COLUMN`）とする — bindingはR-SKL-01により再評価されず同じunit集合を指し続け、状態だけが最新化されるため、DAMAGE後に撃破された構成員も数え漏らさない。
 
-`LAST_RESULT`の`field`は`resultKind`／`effectActionKind`／`effectActionDefinitionId`／`targetUnitIds`に加えて`criticalHitCount`（直前ACTION step全体で実際に適用された会心ヒット数、`POST_DAMAGE_CRITICAL_BRANCH`／`DMG-003`／Issue #196）を取れる。R-SKL-08を正本とする。
+`LAST_RESULT`の`field`は`resultKind`／`effectActionKind`／`effectActionDefinitionId`／`targetUnitIds`に加えて`criticalHitCount`（直前ACTION step全体で実際に適用された会心ヒット数、`POST_DAMAGE_CRITICAL_BRANCH`／`DMG-003`／Issue #196）と、`resultKind: MISSED`の原因を表す`missReason`（暗闇なら`BLINDNESS`、全ヒット回避なら`EVASION`）を取れる。R-SKL-08を正本とする。
 
 ```yaml
 # 例: 「この攻撃で会心攻撃が発生した場合」（SKL_FEE_BATH_AS2 ほか計6定義）

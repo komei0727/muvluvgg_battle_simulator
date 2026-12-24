@@ -439,7 +439,54 @@ function formatBlindnessCheckResolved(
   };
 }
 
-// R-HIT-03: 暗闇判定でスキル全体がMISSになった。
+/**
+ * R-HIT-03: 暗闇で効果1つがMISSした。判定を共有する組（`blindnessGroupKey`）は個別の効果で
+ * 識別されないため、スキルと組の名前で表す。
+ */
+function formatEffectMissed(
+  event: BattleLogEventResponse,
+  roster: RosterIndex,
+  labeler?: EffectLabeler,
+): EventPresentation | undefined {
+  const details = event["details"];
+  if (
+    !isRecord(details) ||
+    typeof details["skillDefinitionId"] !== "string" ||
+    !Array.isArray(details["missedByEffectInstanceIds"])
+  ) {
+    return undefined;
+  }
+  const { skillDefinitionId, effectActionDefinitionId, blindnessGroupKey } = details;
+  const resolved = labelerFor(roster, labeler);
+  const sourceUnitId = event["sourceUnitId"];
+  let missed: string;
+  if (typeof effectActionDefinitionId === "string") {
+    const label = resolved.definitionLabel(effectActionDefinitionId, [
+      grantOf(event, details, effectActionDefinitionId),
+    ]);
+    missed = `効果「${label}」`;
+  } else if (typeof blindnessGroupKey === "string") {
+    const skill = resolved.skillLabel(
+      typeof sourceUnitId === "string" ? sourceUnitId : undefined,
+      skillDefinitionId,
+    );
+    missed = `スキル「${skill}」の効果（${blindnessGroupKey}）`;
+  } else {
+    return undefined;
+  }
+  return {
+    title: event.type,
+    summary: `${missed}が暗闇によりMISSしました（${details["missedByEffectInstanceIds"].length}件の暗闇）。`,
+    details,
+    logicalNames: [
+      skillDefinitionId,
+      ...(typeof effectActionDefinitionId === "string" ? [effectActionDefinitionId] : []),
+    ],
+    severity: "negative",
+  };
+}
+
+// R-HIT-03: 暗闇判定でスキル全体がMISSになった。効果ごとのMISSへ移行する前のログにだけ現れる。
 function formatSkillMissed(
   event: BattleLogEventResponse,
   roster: RosterIndex,
@@ -522,6 +569,7 @@ export const effectEventFormatters: Readonly<Record<string, EventFormatter>> = {
   STUN_DURATION_CHANGED: formatStunDurationChanged,
   FREEZE_REMOVED: formatFreezeRemoved,
   BLINDNESS_CHECK_RESOLVED: formatBlindnessCheckResolved,
+  EFFECT_MISSED: formatEffectMissed,
   SKILL_MISSED: formatSkillMissed,
   EVASION_ACTIVATED: formatEvasionActivated,
 };
