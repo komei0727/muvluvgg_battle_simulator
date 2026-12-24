@@ -1,6 +1,6 @@
 import { Session } from "node:inspector";
-import { basename } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
 import { EvaluateBattlesUseCase } from "../../application/simulation/evaluate-battles-use-case.js";
 import { EvaluateTacticalExercisesUseCase } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
@@ -86,7 +86,7 @@ export function pairedRatio(
   );
 }
 
-/** 回ごとに版の順番を入れ替える。後に測る版だけが有利・不利にならないようにする。 */
+/** 計測ごとに版の順番を入れ替える。後に測る版だけが有利・不利にならないようにする。 */
 export function measurementOrder<T>(versions: readonly T[], round: number): readonly T[] {
   return round % 2 === 0 ? versions : [...versions].reverse();
 }
@@ -167,7 +167,7 @@ export interface PerformanceTarget {
   readonly pool: BattleEventAuditPool;
 }
 
-function runTrial(
+export function runTrial(
   target: PerformanceTarget,
   mode: BattleEventAuditMode,
   shape: PerformanceShape,
@@ -186,6 +186,13 @@ function runTrial(
   return 1;
 }
 
+function measureTrial(run: () => number): number {
+  const started = process.cpuUsage();
+  const runs = run();
+  const used = process.cpuUsage(started);
+  return (used.user + used.system) / 1000 / runs;
+}
+
 /** 先頭`warmupTrials`件を捨て実行してから、`trials`を1件ずつ測る。 */
 export function measurePerformance(
   target: PerformanceTarget,
@@ -197,13 +204,62 @@ export function measurePerformance(
   for (const trial of trials.slice(0, warmupTrials)) {
     runTrial(target, mode, shape, trial);
   }
-  const cpuMs = trials.map((trial) => {
-    const started = process.cpuUsage();
-    const runs = runTrial(target, mode, shape, trial);
-    const used = process.cpuUsage(started);
-    return (used.user + used.system) / 1000 / runs;
-  });
+  const cpuMs = trials.map((trial) => measureTrial(() => runTrial(target, mode, shape, trial)));
   return { cpuMs, peakRssKb: process.resourceUsage().maxRSS };
+}
+
+/** 比べる1つの版。`runTrial`はその版のコードを実行し、試行した回数を返す。 */
+export interface PerformanceVersion {
+  readonly checkout: string;
+  readonly runTrial: (mode: BattleEventAuditMode, shape: PerformanceShape, trial: number) => number;
+}
+
+/** 別のcheckoutのエンジンを、同じプロセスへ独立したモジュールとして読み込む。 */
+export async function loadPerformanceVersion(
+  checkout: string,
+  catalogOf: (directory: string) => BattleCatalog,
+  pool: BattleEventAuditPool,
+): Promise<PerformanceVersion> {
+  const module = (await import(
+    pathToFileURL(join(checkout, "src/testing/audit/battle-performance.ts")).href
+  )) as { readonly runTrial: typeof runTrial };
+  const target = { catalog: catalogOf(join(checkout, "catalog")), pool };
+  return {
+    checkout,
+    runTrial: (mode, shape, trial) => module.runTrial(target, mode, shape, trial),
+  };
+}
+
+/**
+ * 全ての版を試行1件ごとに続けて測る。版ごとにまとめて測ると、計測中に機械の負荷が変わった
+ * 時に、その間に測った版だけが有利・不利になる。
+ *
+ * @returns 版ごとの、回×試行のCPU時間（ミリ秒）。
+ */
+export function measureInterleaved(
+  versions: readonly PerformanceVersion[],
+  mode: BattleEventAuditMode,
+  shape: PerformanceShape,
+  trials: readonly number[],
+  rounds: number,
+): readonly (readonly (readonly number[])[])[] {
+  for (const trial of trials) {
+    for (const version of versions) {
+      version.runTrial(mode, shape, trial);
+    }
+  }
+  const measured = versions.map(() => Array.from({ length: rounds }, () => [] as number[]));
+  const indices = versions.map((_, index) => index);
+  for (let round = 0; round < rounds; round++) {
+    trials.forEach((trial, position) => {
+      for (const index of measurementOrder(indices, round + position)) {
+        measured[index]![round]!.push(
+          measureTrial(() => versions[index]!.runTrial(mode, shape, trial)),
+        );
+      }
+    });
+  }
+  return measured;
 }
 
 interface PreciseCoverage {
@@ -282,6 +338,7 @@ export type PerformanceCliRequest =
   | { readonly kind: "count"; readonly modules: readonly string[] }
   | {
       readonly kind: "compare";
+      readonly mode: BattleEventAuditMode;
       readonly rounds: number;
       readonly shapes: readonly PerformanceShape[];
       readonly checkouts: readonly string[];
@@ -298,11 +355,12 @@ export function parsePerformanceCliRequest(args: readonly string[]): Performance
   if (kind === "count" && rest.length > 0) {
     return { kind, modules: rest };
   }
-  if (kind === "compare" && rest.length >= 4) {
-    const rounds = Number(rest[0]);
-    const shapes = PERFORMANCE_SHAPES.filter((shape) => rest[1] === "ALL" || rest[1] === shape);
-    return Number.isInteger(rounds) && rounds > 0 && shapes.length > 0
-      ? { kind, rounds, shapes, checkouts: rest.slice(2) }
+  if (kind === "compare" && rest.length >= 5) {
+    const mode = BATTLE_EVENT_AUDIT_MODES.find((candidate) => candidate === rest[0]);
+    const rounds = Number(rest[1]);
+    const shapes = PERFORMANCE_SHAPES.filter((shape) => rest[2] === "ALL" || rest[2] === shape);
+    return mode !== undefined && Number.isInteger(rounds) && rounds > 0 && shapes.length > 0
+      ? { kind, mode, rounds, shapes, checkouts: rest.slice(3) }
       : { kind: "usage" };
   }
   return { kind: "usage" };

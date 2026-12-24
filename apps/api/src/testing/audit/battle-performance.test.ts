@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countFunctionCalls,
+  measureInterleaved,
   measurementOrder,
   pairedRatio,
   parsePerformanceCliRequest,
@@ -47,8 +48,9 @@ describe("battle performance measurement", () => {
       mode: "BATTLE",
       shape: "SERIES",
     });
-    expect(parsePerformanceCliRequest(["compare", "4", "SERIES", "/a", "/b"])).toEqual({
+    expect(parsePerformanceCliRequest(["compare", "BATTLE", "4", "SERIES", "/a", "/b"])).toEqual({
       kind: "compare",
+      mode: "BATTLE",
       rounds: 4,
       shapes: ["SERIES"],
       checkouts: ["/a", "/b"],
@@ -61,9 +63,10 @@ describe("battle performance measurement", () => {
       [],
       ["measure", "BATTLE"],
       ["measure", "X", "SERIES"],
-      ["compare", "0", "ALL", "/a", "/b"],
-      ["compare", "2", "X", "/a", "/b"],
-      ["compare", "2", "ALL", "/a"],
+      ["compare", "BATTLE", "0", "ALL", "/a", "/b"],
+      ["compare", "BATTLE", "2", "X", "/a", "/b"],
+      ["compare", "BATTLE", "2", "ALL", "/a"],
+      ["compare", "X", "2", "ALL", "/a", "/b"],
       ["count"],
     ]) {
       expect(parsePerformanceCliRequest(args)).toEqual({ kind: "usage" });
@@ -78,5 +81,29 @@ describe("battle performance measurement", () => {
         [sample(5, 900, 1000), sample(5, 80, 900)],
       ),
     ).toBeCloseTo(0.8);
+  });
+
+  it("UT-TESTING-EVTPERF-007: every trial is measured on all versions back to back, alternating which goes first", () => {
+    const executed: string[] = [];
+    const version = (checkout: string) => ({
+      checkout,
+      runTrial: (_mode: string, _shape: string, trial: number) => {
+        executed.push(`${checkout}${trial}`);
+        return 1;
+      },
+    });
+    const measured = measureInterleaved(
+      [version("a"), version("b")],
+      "BATTLE",
+      "SERIES",
+      [0, 1],
+      2,
+    );
+    expect(executed.slice(0, 4)).toEqual(["a0", "b0", "a1", "b1"]); // ウォームアップ
+    expect(executed.slice(4)).toEqual(["a0", "b0", "b1", "a1", "b0", "a0", "a1", "b1"]);
+    expect(measured.map((rounds) => rounds.map((cpuMs) => cpuMs.length))).toEqual([
+      [2, 2],
+      [2, 2],
+    ]);
   });
 });
