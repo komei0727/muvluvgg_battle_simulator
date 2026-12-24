@@ -87,31 +87,41 @@ start with `c-`.
 - **Memory, placement, gear, unit moves:** take `proposal.operations` from
   `search candidates "$search_dir" --parent <label> --kind <memory|placement|gear|unit>`. When it
   lists nothing, read `rejected` (domain-rules.md, Gears).
-- **Speed orders:** run `scripts/speed_plans.py` (usage below) and take each chosen plan's
-  `operations`.
-- **Buff targets:** see `targeting.md`; build gear operations that move the chosen stat.
+- **Speed orders and buff targets:** write the wish as a constraint (section 3) and let
+  `search stat-plans` build the gear operations (below).
+
+### Gear plans for a speed order or a buff target
+
+`search stat-plans` lists the gear changes that satisfy every required `statOrder` and `targeting`
+constraint of the config, fewest changes first. Each plan is already checked with the engine's
+opening preview; do not compute speeds or stats yourself.
 
 ```bash
-mise exec -- uv run python ../../.claude/skills/muvluvgg-exercise-search/scripts/speed_plans.py \
-  --unit E=UNIT_ELENA_MOODMAKER --unit J=UNIT_JUNKA_CHILDHOOD --unit M=UNIT_MERU_BESIDE \
-  --unit Y=UNIT_SAYA_BUNNY --unit R=UNIT_SUIRAN_CHAOS \
-  --fixed Y --require RY --require RMY \
-  --drop J=CRITICAL_DAMAGE_BONUS:II-C,AFFINITY_BONUS:II-A \
-  --memory MEM_DONT_SCORCH_ME --memory MEM_OJOSAMA_MANNERS
+mise exec -- uv run exercise-lab search stat-plans "$search_dir" --parent saya-carry-manners \
+  --removable UNIT_JUNKA_CHILDHOOD=CRITICAL_DAMAGE_BONUS:II-C,AFFINITY_BONUS:II-A \
+  --label-prefix speed --proposals-out "$search_dir/work/speed-proposals.json"
+mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/speed-proposals.json"
 ```
 
-- `--unit SYM=ID` in the candidate's unit order (this order is the `setGears` index).
-- `--fixed` keeps a unit's gears; `--require` is a cyclic run that must appear (repeat = OR);
-  `--order` asks for exact orders instead.
-- `--memory` lists the formation's memories in slot order; ally speed bonuses at battle start
-  are read from `apps/api/catalog-src`. An unsupported effect stops the script: leave that
-  memory out and pass `--bonus SYM=N` (also for opening passive skills).
-- `--drop` lists the non-speed gears a full unit may give up, in order. Ask the user before
-  dropping a non-speed gear they did not mention.
-- Output: `plans`, one per order, fewest gear edits first; `speeds` are floored,
-  `openingSpeeds` include the bonuses. `warnings` repeats units without a record and the
-  bonuses applied. Pass a plan's `operations` unchanged to `search propose`.
-- Delete this script and use the lab command once ELAB-012 lands.
+- Only gears of the stats named by the constraints move (`--stat` narrows them), only on
+  `gear.adjustableUnitIds`, and only from the stock. Units outside the formation can give gears.
+- `--removable UNIT=STAT:III-A,...` lists the other gears a full unit may give up, in order. Ask
+  the user before listing a gear they did not mention. When no plan is found and the unit that
+  falls short has no free slot, this is the first thing to ask about.
+- One plan is listed per opening order and target; the best ones come first (`--limit`, default
+  10; `ほかにも案がある` means there are more). `--max-edits` caps the changed gears.
+- The file from `--proposals-out` goes to `search propose` unchanged. To register only some plans,
+  delete the other entries. Give a plan a telling label later with `search label`.
+- The loss of damage is not estimated. Prefer plans that touch the carry less, and let the trials
+  decide.
+- `満たせない:` (exit code `1`) says why: the unit and how much its stat falls short, the constraints
+  that cannot hold together, or that `--max-edits` is too small. Tell the user the reason and ask
+  which constraint may give way.
+- `調べ切れていない:` means the search stopped early (`--time-limit`, default 60 seconds) or its estimate
+  disagreed with the engine's preview: the list may miss better plans, and an empty list does not
+  prove that none exists.
+
+### Register the candidates
 
 Write the proposals as a JSON array (one object per candidate) in
 `$search_dir/work/<name>-proposals.json`, then check them without registering:
@@ -143,8 +153,8 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 ]
 ```
 
-(`setGears` replaces the unit's whole gear list; copy it from the plan's `operations` rather than
-typing it.)
+(`setGears` replaces the unit's whole gear list; take it from `search stat-plans` rather than typing
+it.)
 
 Read each entry: `status` must be `DRY_RUN`, `problems` empty, and `diff` must show only the
 intended change (gears in `diff` are the resolved values). A required constraint that is broken
@@ -170,8 +180,7 @@ For each candidate, check:
   formation) or `判定なし` (decided by the trigger), with the real order or target and the margin.
   `search propose` and `search round` already refuse a broken required constraint, so read this
   table for thin margins and for the `（任意）` ones.
-- **はじめの行動順:** the opening order (engine speed and floored speed). `speed_plans.py` copies
-  the engine's gear table, so its output is a plan, not proof; the engine's order here is.
+- **はじめの行動順:** the opening order (engine speed and floored speed).
 - **能力値で対象を選ぶ指定の付与先:** who each stat-ordered selector picks at the start
   (targeting.md).
 - **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change;
@@ -287,7 +296,7 @@ Report in Japanese using `report-template.md`.
 1. Search the axes in the order unit → placement → memory → stats (gears). Carry the top two or
    three of each stage as the starts of the next.
 2. After each stage, restore the constraints that `search propose` reports as broken (for example
-   re-plan the speed order with `speed_plans.py`), because a new unit or memory can break them.
+   re-plan the gears with `search stat-plans --parent <label>`), because a new unit or memory can break them.
 3. Finally, test the cross-axis combinations of the survivors in one round on common trials.
 
 ## Ask or decide

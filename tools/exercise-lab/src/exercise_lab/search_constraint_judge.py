@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
 
 from mlgg_lab_common.api.client import EvaluationTransport
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
@@ -17,6 +18,7 @@ from mlgg_lab_common.search.constraints import (
     ConstraintResult,
     check_candidate,
     composition_results,
+    identity,
 )
 from mlgg_lab_common.search.problem import (
     CompositionConstraints,
@@ -31,6 +33,7 @@ from .search_constraint_models import (
     saved_stat_constraints,
 )
 from .search_constraints import (
+    Name,
     Preview,
     blocking_problems,
     describe_problem,
@@ -57,13 +60,14 @@ class ConstraintJudge:
         self._store = store
         self._transport = transport
         self._replayer: PreviewReplayer | None = None
-        self._judged: dict[str, list[ConstraintResult]] = {}
+        self._previews: dict[str, Preview] = {}
+        # 記録した環境と今のサーバーが違うときの注意。
+        self.environment_note: dict[str, Any] | None = None
 
-    def results(self, candidate: Candidate) -> list[ConstraintResult]:
-        if not self._constraints:
-            return []
+    def preview(self, candidate: Candidate) -> Preview:
+        """判定に使う開始時点プレビュー。"""
         cid = candidate.candidate_id
-        if cid not in self._judged:
+        if cid not in self._previews:
             if self._replayer is None:
                 self._replayer = PreviewReplayer(
                     self._transport,
@@ -71,11 +75,17 @@ class ConstraintJudge:
                     self._problem.execution.battle_seed,
                     0,
                 )
-            preview, _, _ = self._replayer.fetch(preview_request(self._problem, candidate))
-            self._judged[cid] = stat_constraint_results(
-                self._constraints, preview, candidate.memory_definition_ids
+            self._previews[cid], _, self.environment_note = self._replayer.fetch(
+                preview_request(self._problem, candidate)
             )
-        return self._judged[cid]
+        return self._previews[cid]
+
+    def results(self, candidate: Candidate, name: Name = identity) -> list[ConstraintResult]:
+        if not self._constraints:
+            return []
+        return stat_constraint_results(
+            self._constraints, self.preview(candidate), candidate.memory_definition_ids, name
+        )
 
     def unjudged(self, reason: str) -> list[ConstraintResult]:
         return unjudged_results(self._constraints, reason)

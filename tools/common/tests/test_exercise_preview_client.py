@@ -10,9 +10,11 @@ from mlgg_lab_common.api.contracts import TACTICAL_EXERCISE_CONTRACT, ExecutionE
 from mlgg_lab_common.api.preview import (
     EVALUATION_ENVIRONMENT_PATH,
     EXERCISE_PREVIEW_PATH,
+    FORMATION_STAT_PREVIEW_PATH,
     PreviewApiError,
     request_current_environment,
     request_exercise_preview,
+    request_exercise_start_stats,
 )
 
 BASE = "http://lab.test"
@@ -144,3 +146,29 @@ def test_an_unreadable_environment_lookup_raises():
     )
     with EvaluationHttpClient(BASE) as client, pytest.raises(PreviewApiError):
         request_current_environment(client)
+
+
+STATS = {
+    "schemaVersion": 1,
+    "catalogRevision": "cat-1",
+    "units": [{"side": "ALLY", "unitDefinitionId": "UNIT_A", "maximumHp": 1, "combatStats": {}}],
+}
+
+
+@respx.mock
+def test_reads_the_start_stats_of_an_exercise_formation():
+    route = respx.post(f"{BASE}{FORMATION_STAT_PREVIEW_PATH}").respond(200, json=STATS)
+    with EvaluationHttpClient(BASE, access_key="k") as client:
+        units = request_exercise_start_stats(client, MATCH)
+
+    assert units == STATS["units"]
+    # 演習の敵を含む編成は、演習の編成プールで検証させる。
+    assert json.loads(route.calls.last.request.content) == MATCH | {"mode": "TACTICAL_EXERCISE"}
+
+
+@pytest.mark.parametrize("body", [STATS | {"schemaVersion": 2}, STATS | {"units": None}, []])
+@respx.mock
+def test_unreadable_start_stats_are_rejected(body):
+    respx.post(f"{BASE}{FORMATION_STAT_PREVIEW_PATH}").respond(200, json=body)
+    with EvaluationHttpClient(BASE) as client, pytest.raises(PreviewApiError):
+        request_exercise_start_stats(client, MATCH)
