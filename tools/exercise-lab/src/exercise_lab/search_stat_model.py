@@ -14,8 +14,9 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any, NamedTuple
 
 from mlgg_lab_common.api.client import EvaluationTransport
@@ -58,6 +59,9 @@ SELF_LAST = "SELF_LOWEST_PRIORITY"
 # 対象選択1回の識別（持ち主・スキル・効果列・指定・発動の何回目か）。能力値の盤面は能力名で指す。
 ChoiceId = tuple[Any, ...]
 Point = ChoiceId | GearStat
+Tie = tuple[ChoiceId, str, str]
+# 値が同じとみなす差（値に対する比）。
+_SAME = 1e-9
 
 
 class Choice(NamedTuple):
@@ -102,6 +106,14 @@ class Readings:
     def opening_targets(self) -> tuple[tuple[ChoiceId, frozenset[str]], ...]:
         """開始時の効果の相手の組。同じなら、開始時の効果の乗り方も同じとみなす。"""
         return tuple((cid, frozenset(self.choices[cid].selected)) for cid in self.openings)
+
+    def lost_ties(self) -> Iterator[Tie]:
+        """値が同じ2体のうち、後に回った方・先に選ばれる方の組。"""
+        for cid, choice in self.choices.items():
+            rows = list(zip(choice.candidates, choice.values, strict=bool(choice.values)))
+            for (ahead, high), (behind, low) in combinations(rows, 2):
+                if abs(high - low) <= _SAME * max(1.0, abs(high)):
+                    yield cid, behind, ahead
 
     def selected_unit_ids(self, constraint_id: str) -> list[list[str]] | None:
         choices = self.targets[constraint_id]
@@ -302,7 +314,9 @@ class Board:
     slots: Mapping[str, int]
     lines: Mapping[tuple[Point, str], Line]
     # 測った盤面で満たしている制約のID。
-    met: frozenset[str] = frozenset()
+    met: frozenset[str]
+    # 同じ値のとき、1体目より2体目が先に選ばれると分かった組。探索の間に増える。
+    lost_ties: Set[Tie]
 
     def stat_of(self, point: Point) -> GearStat | None:
         """`point` の値を決める能力。ギアで動かせない並び順の選択では `None`。"""
@@ -328,6 +342,7 @@ def anchored_board(
     gears: Sequence[Sequence[Gear]],
     gains: Mapping[tuple[Point, str], float],
     met: frozenset[str],
+    lost_ties: Set[Tie],
 ) -> Board:
     """読み取った盤面でちょうど合い、`gains` の倍率で変わる直線。動かない値は定数。"""
     lines = {}
@@ -338,7 +353,7 @@ def anchored_board(
         gain = gains.get((point, uid), 1.0)
         start = model.start_value(stat, slots[uid], gears[slots[uid]])
         lines[point, uid] = Line(value - gain * start, gain)
-    return Board(readings, slots, lines, met)
+    return Board(readings, slots, lines, met, lost_ties)
 
 
 def measure_gains(

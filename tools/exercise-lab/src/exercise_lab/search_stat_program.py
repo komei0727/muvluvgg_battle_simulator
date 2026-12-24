@@ -12,6 +12,7 @@ import time
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import combinations_with_replacement
 from typing import NamedTuple
 
 from scipy.optimize import Bounds, LinearConstraint, milp
@@ -24,13 +25,16 @@ from mlgg_lab_common.search.gear_ledger import GearKey, gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_preview import floored_speed
-from .search_stat_model import Board, GearModel, Point
+from .search_stat_model import Board, GearModel, Line, Point, Tie
 
 _INF = float("inf")
 # 差があるとみなす最小の差（値に対する比）。ソルバーの許容誤差より大きく取る。
-_STRICT = 1e-6
-# 切り捨て後の値を式にするときの、整数ちょうどの値の扱いの幅。
+_STRICT = 1e-8
+_ROW_SCALE = 1e4
+# 切り捨てを不等式で書くときの、整数ちょうどの値の扱いの幅。
 _FLOOR_LOW, _FLOOR_HIGH = 1e-6, 1e-4
+# 整数の手前がこの幅より近い値は、不等式ではソルバーの誤差と区別できない。
+_FLOOR_BAND = 2 * _FLOOR_HIGH
 # 変更数を、外したほかの能力のギアの数より必ず先に比べる重み（外すギアは全枠でも54個まで）。
 _EDIT_WEIGHT = 100
 # 余裕を、能力値の変化が同じ案の間だけで効かせる重み。
@@ -66,6 +70,8 @@ class Row(NamedTuple):
     lower_factor: float = 1.0
     # 切り捨て後の値で比べるか。
     floored: bool = False
+    # 対象選択では、同じ値でも先に選ばれるなら差が要らない。後に回ると分かった組だけ差を求める。
+    tie: Tie | None = None
     # 制約が動かしたい側。満たせない理由の文に使う。
     subject: str | None = None
 
@@ -189,6 +195,9 @@ class GearProgram:
         self._base = _Model()
         self._slots = {slot: self._slot(slot) for slot in self.adjustable}
         self._shared_limits()
+        self._floor_tables: dict[
+            tuple[int, GearStat, Line], dict[tuple[GearKey, ...], int] | None
+        ] = {}
         self._reach = {
             (slot, stat): self._points_range(slot, stat)
             for slot in range(len(self.gears))
@@ -306,14 +315,19 @@ class GearProgram:
         now = self._model.total_points(stat, self.gears[slot])
         if slot not in self._slots:
             return now, now
-        most: list[float] = []
+        points = sorted(self._model.points[key] for key in self._available(slot, stat))
+        return 0.0, max(now, sum(points[-MAX_GEARS_PER_STAT:]))
+
+    def _available(self, slot: int, stat: GearStat) -> list[GearKey]:
+        """枠1つだけを見たときに付けられるギアの種類。付けられる数だけ並べる。"""
+        found: list[GearKey] = []
         for key, count in self._slots[slot].counts.items():
             if key[0] == stat:
-                high = count.constant + sum(
+                most = count.constant + sum(
                     self._base.high[i] for i, sign in count.terms.items() if sign > 0
                 )
-                most += [self._model.points[key]] * round(high)
-        return 0.0, max(now, sum(sorted(most)[-MAX_GEARS_PER_STAT:]))
+                found += [key] * round(most)
+        return found
 
     # -- 値の式 ----------------------------------------------------------------
 
@@ -351,7 +365,7 @@ class GearProgram:
         lower, _ = self._value_range(board, row.point, row.lower)
         if row.floored:
             upper, lower = floored_speed(upper), floored_speed(lower)
-        gap = _needed_gap(row, lower)
+        gap = _needed_gap(board, row, lower)
         return upper * row.upper_factor - lower * row.lower_factor >= gap - 1e-6 * abs(lower)
 
     # -- 解く ------------------------------------------------------------------
@@ -411,13 +425,13 @@ class GearProgram:
         def excess(row: Row) -> float:
             left, scale = self._difference(None, board, row)
             total = left.constant + sum(v * values[i] for i, v in left.terms.items())
-            return _needed_gap(row, scale) - total
+            return _needed_gap(board, row, scale) - total
 
         tightest = max(rows, key=excess)
         amount = values[slack]
         if tightest.gap is None and not tightest.floored:
             # 差があるとみなすための余白は、足りない量に数えない。
-            amount -= _needed_gap(tightest, self._difference(None, board, tightest)[1])
+            amount -= _needed_gap(board, tightest, self._difference(None, board, tightest)[1])
         return max(0.0, amount), tightest
 
     def _edit_objective(self) -> dict[int, float]:
@@ -444,21 +458,63 @@ class GearProgram:
         for uid in (row.upper, row.lower):
             value = self._value(board, row.point, uid)
             if row.floored and model is not None and floors is not None:
-                value = floors.get(uid) or self._floored(model, value)
+                value = floors.get(uid) or self._floored(model, board, row.point, uid)
                 floors[uid] = value
             sides.append(value)
         scale = max(1.0, *(abs(end) for end in self._value_range(board, row.point, row.lower)))
         upper, lower = sides
         return _Expression().add(upper, row.upper_factor).add(lower, -row.lower_factor), scale
 
-    @staticmethod
-    def _floored(model: _Model, value: _Expression) -> _Expression:
-        """切り捨て後の値を表す整数。"""
+    def _floored(self, model: _Model, board: Board, point: Point, uid: str) -> _Expression:
+        """切り捨て後の値の式。"""
+        value = self._value(board, point, uid)
         if not value.terms:
             return _Expression(floored_speed(value.constant))
-        whole = _Expression(0.0, {model.variable(0, _MAX_SPEED): 1.0})
-        model.require(_Expression().add(whole, 1.0).add(value, -1.0), -1 + _FLOOR_HIGH, _FLOOR_LOW)
-        return whole
+        slot, stat = board.slots[uid], board.stat_of(point)
+        assert stat is not None
+        floors = self._floor_table(slot, stat, board.lines[point, uid])
+        if floors is None:
+            whole = _Expression(0.0, {model.variable(0, _MAX_SPEED): 1.0})
+            model.require(
+                _Expression().add(whole, 1.0).add(value, -1.0), -1 + _FLOOR_HIGH, _FLOOR_LOW
+            )
+            return whole
+        # ギアの組を1つ選ぶ変数で、組ごとに先に求めた値を引く。
+        chosen, result = _Expression(-1.0), _Expression()
+        worn = {
+            key: _Expression().add(count, -1.0)
+            for key, count in self._slots[slot].counts.items()
+            if key[0] == stat
+        }
+        for combo, floor in floors.items():
+            pick = model.variable(0, 1)
+            chosen.terms[pick] = 1.0
+            result.terms[pick] = floor
+            for key, number in Counter(combo).items():
+                worn[key].terms[pick] = number
+        for expression in (chosen, *worn.values()):
+            model.require(expression, 0, 0)
+        return result
+
+    def _floor_table(
+        self, slot: int, stat: GearStat, line: Line
+    ) -> dict[tuple[GearKey, ...], int] | None:
+        """ギアの組ごとの切り捨て後の値。整数のすぐ手前になる組が無ければ要らないので `None`。"""
+        key = (slot, stat, line)
+        if key not in self._floor_tables:
+            base, slope = self._model.lines[stat][slot]
+            available = Counter(self._available(slot, stat))
+            values = {
+                combo: line.offset
+                + line.gain * (base + slope * sum(self._model.points[k] for k in combo))
+                for size in range(MAX_GEARS_PER_STAT + 1)
+                for combo in combinations_with_replacement(sorted(available), size)
+                if Counter(combo) <= available
+            }
+            floors = {combo: floored_speed(value) for combo, value in sorted(values.items())}
+            close = any(floors[combo] + 1 - value < _FLOOR_BAND for combo, value in values.items())
+            self._floor_tables[key] = floors if close else None
+        return self._floor_tables[key]
 
     def _add_rows(
         self,
@@ -469,18 +525,19 @@ class GearProgram:
         margin: int | None = None,
         slack: int | None = None,
     ) -> None:
+        # `_STRICT` の差がソルバーの許容誤差（1e-6）より十分大きくなる桁にそろえる。
         floors: dict[str, _Expression] = {}
         for row in rows:
             difference, scale = self._difference(model, board, row, floors)
-            gap = _needed_gap(row, scale)
+            gap = _needed_gap(board, row, scale)
             if margin is not None:
                 # 余裕は値に対する百分率。条件の無い差（`gap`）を超えた分を数える。
                 over = _Expression().add(difference, 1.0)
                 over.terms[margin] = over.terms.get(margin, 0.0) - scale / 100
-                model.require(over, gap, scale=scale)
+                model.require(over, gap, scale=scale / _ROW_SCALE)
             if slack is not None:
                 difference.terms[slack] = difference.terms.get(slack, 0.0) + 1.0
-            model.require(difference, gap, scale=scale)
+            model.require(difference, gap, scale=scale / _ROW_SCALE)
 
     def _solution(self, values: Sequence[float], margin: float = 0.0) -> Solution:
         counts, dropped, edits, change = {}, {}, 0, 0.0
@@ -522,7 +579,17 @@ class GearProgram:
         ]
 
 
-def _needed_gap(row: Row, scale: float) -> float:
+def row_holds(board: Board, row: Row, upper: float, lower: float) -> bool:
+    """実際の値で条件が成り立つか。"""
+    if row.floored:
+        upper, lower = floored_speed(upper), floored_speed(lower)
+    gap = _needed_gap(board, row, lower)
+    return upper * row.upper_factor - lower * row.lower_factor >= gap - _STRICT * abs(lower) / 2
+
+
+def _needed_gap(board: Board, row: Row, scale: float) -> float:
+    if row.tie is not None and row.tie not in board.lost_ties:
+        return 0.0
     if row.gap is not None:
         return row.gap
     return 1.0 if row.floored else _STRICT * max(1.0, abs(scale))

@@ -396,13 +396,13 @@ mise exec -- uv run exercise-lab search stat-plans "$search_dir" --parent "$base
   | `NOT_STEERABLE`          | ギアでは相手を動かせない並び順（HP割合など）か、`--stat` で外した能力 |
   | `NOT_FIXABLE_WITH_GEARS` | `units`・`placement`・`memories` の違反がある                         |
 
-- **調べ切れなかったとき:** `complete` が `false` になり、`incompleteReasons` に理由を書く。このときは案が0件でも「満たせない」とは言わない。
+- **調べ切れなかったとき:** `complete` が `false` になり、`incompleteReasons` に理由を書く。このときは案が0件でも「満たせない」とは言わない。食い違いは試したプレビューに現れたときだけ分かる。開始時の効果が能力値に比例しない（頭打ちなど）と、気づかずに `complete: true` になることがある。
 
-  | `kind`              | 意味                                                           |
-  | ------------------- | -------------------------------------------------------------- |
-  | `TIME_LIMIT`        | `--time-limit`（既定60秒）に達した                             |
-  | `OPENING_LIMIT`     | 開始時のバフの相手の組が40通りを超えた                         |
-  | `ESTIMATE_MISMATCH` | 見積もりでは満たすのにプレビューでは満たさない案を、捨てている |
+  | `kind`              | 意味                                                   |
+  | ------------------- | ------------------------------------------------------ |
+  | `TIME_LIMIT`        | `--time-limit`（既定60秒）に達した                     |
+  | `OPENING_LIMIT`     | 開始時のバフの相手の組が40通りを超えた                 |
+  | `ESTIMATE_MISMATCH` | 見積もりとプレビューが食い違い、見落とした案があり得る |
 
 ### 戦闘させずに候補を確かめる（`search show`）
 

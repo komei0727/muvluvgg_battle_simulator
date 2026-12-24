@@ -71,6 +71,7 @@ def exercise_preview(payload):
 
     - MEM_SLOW: 最も遅い味方の速度+150（戦闘開始時）
     - MEM_RATIO: UNIT_B の攻撃力+30%（戦闘開始時）
+    - MEM_CAP: UNIT_B の攻撃力は990、速度は1090で頭打ち（直線の見積もりに乗らない効果）
     - UNIT_B の SKL_B_PS1: 攻撃力が最も高い味方を選ぶ（1ターン目開始時に発動済み）
     - UNIT_C の SKL_C_AS1: 攻撃力が最も高い味方を選ぶ（未発動）
     """
@@ -93,6 +94,11 @@ def exercise_preview(payload):
             for unit in allies:
                 if unit["unitDefinitionId"] == "UNIT_B":
                     unit["combatStats"]["attack"] *= 1.3
+        if memory == "MEM_CAP":
+            for unit in allies:
+                if unit["unitDefinitionId"] == "UNIT_B":
+                    for stat, top in (("attack", 990.0), ("actionSpeed", 1090.0)):
+                        unit["combatStats"][stat] = min(top, unit["combatStats"][stat])
         if memory == "MEM_SLOW":
             chosen = selection(allies, "actionSpeed", "SLOWEST", 0)
             by_id[chosen["selectedUnitIds"][0]]["combatStats"]["actionSpeed"] += 150
@@ -219,7 +225,7 @@ def api():
                 ],
                 "memories": [
                     {"memoryDefinitionId": mid, "displayName": mid}
-                    for mid in ("MEM_SLOW", "MEM_RATIO")
+                    for mid in ("MEM_SLOW", "MEM_RATIO", "MEM_CAP")
                 ],
                 "gearEffects": [
                     {
@@ -450,7 +456,57 @@ def test_without_player_data_any_allowed_gear_can_be_used(tmp_path, api):
     assert added(plans(directory)["plans"][0]) == {"UNIT_B": ["ACTION_SPEED III-D"]}
 
 
+@pytest.mark.parametrize("below", [5e-5, 1e-6, 1e-8])
+@pytest.mark.parametrize("moved", ["UNIT_B", "UNIT_C"])
+def test_a_speed_just_below_a_whole_number_is_floored(tmp_path, api, monkeypatch, below, moved):
+    """ギアを付けた味方の速度が整数の直前でも、切り捨て後の値で順を作れる。"""
+    speed = {"UNIT_A": 1100.0, "UNIT_B": 1000.0, "UNIT_C": 900.0, "UNIT_E": 300.0}
+    # B は 1101.99… → 1101 で A の上、C は 1099.99… → 1099 で A の下に来る。
+    speed[moved] = ((1102 if moved == "UNIT_B" else 1100) - below) / 1.06
+    monkeypatch.setitem(globals(), "BASE_SPEED", speed)
+    run = ("UNIT_B", "UNIT_A") if moved == "UNIT_B" else ("UNIT_A", "UNIT_C", "UNIT_B")
+    if moved == "UNIT_C":
+        speed["UNIT_B"] = 1050.0
+    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order(*run)])
+
+    [plan] = plans(directory)["plans"]
+
+    assert added(plan) == {moved: ["ACTION_SPEED III-A"]}
+
+
+def test_a_speed_just_below_a_whole_number_does_not_round_up(tmp_path, api, monkeypatch):
+    speed = {"UNIT_A": 1101.0, "UNIT_B": (1102 - 1e-7) / 1.06, "UNIT_C": 900.0, "UNIT_E": 300.0}
+    monkeypatch.setitem(globals(), "BASE_SPEED", speed)
+    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")])
+
+    # 切り捨てると B も 1101 で、A と順が決まらない。
+    result = plans(directory, code=1)
+    assert (result["complete"], result["reasons"][0]["shortage"]) == (True, pytest.approx(1))
+
+
 # -- 付与先 --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(("gap", "code"), [(1e-4, 0), (0.0, 1)])
+def test_a_tiny_lead_is_enough_but_a_tie_is_not(tmp_path, api, monkeypatch, gap, code):
+    attack = BASE_ATTACK | {"UNIT_B": (1000.0 + gap) / 1.0333}
+    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_B")])
+
+    result = plans(directory, code=code)
+
+    assert (len(result["plans"]), result["complete"]) == (1 - code, True)
+
+
+def test_a_tie_won_by_the_candidate_order_is_a_plan(tmp_path, api, monkeypatch):
+    """同じ値なら候補の順で先の A が選ばれるので、並ぶだけで足りる。"""
+    attack = BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
+    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
+
+    [plan] = plans(directory)["plans"]
+
+    assert added(plan) == {"UNIT_A": ["ATTACK III-S"]}
 
 
 def test_the_target_of_a_buff_is_moved_with_attack_gears(tmp_path, api):
@@ -736,6 +792,40 @@ def test_running_out_of_time_is_reported(tmp_path, api):
     assert result["incompleteReasons"][0]["kind"] == "TIME_LIMIT"
     # 調べ切れていないので、満たせないとは言わない。
     assert result["reasons"] == []
+
+
+@pytest.mark.parametrize("stock", [2, 3])
+def test_a_wrong_estimate_is_never_reported_as_impossible(tmp_path, api, stock):
+    """見積もりがプレビューと合わずに案を捨てたら、解が無い証拠にはならない。"""
+    directory = init(
+        tmp_path,
+        {"UNIT_OUT": [ATTACK_S] * stock},
+        memories="MEM_CAP",
+        targeting=[aim("UNIT_B")],
+    )
+
+    result = plans(directory, code=1)
+
+    # 見積もりでは2個で 1013 になるが、実際は 990 止まり。測り直した値では在庫が足りない。
+    assert (result["plans"], result["complete"], result["reasons"]) == ([], False, [])
+    [reason] = result["incompleteReasons"]
+    assert reason["kind"] == "ESTIMATE_MISMATCH"
+    assert "ビー" in reason["message"]
+
+
+def test_an_order_lost_to_a_wrong_estimate_is_not_dropped_silently(tmp_path, api):
+    """B を先頭にする見込みの案が、頭打ちで起点と同じ順のままだったとき。"""
+    lowest = {"id": "low", "stat": "ACTION_SPEED", "lowest": "UNIT_C", "margin": 0}
+    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, memories="MEM_CAP", statOrder=[lowest])
+
+    result = json.loads(
+        CliRunner()
+        .invoke(app, ["search", "stat-plans", directory, "--parent", "team", "--format", "json"])
+        .stdout
+    )
+
+    assert (result["parent"]["satisfied"], result["plans"]) == (True, [])
+    assert [reason["kind"] for reason in result["incompleteReasons"]] == ["ESTIMATE_MISMATCH"]
 
 
 def test_a_broken_formation_constraint_cannot_be_fixed_with_gears(tmp_path, api):

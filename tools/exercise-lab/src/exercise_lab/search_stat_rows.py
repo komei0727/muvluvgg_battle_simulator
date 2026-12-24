@@ -39,12 +39,8 @@ def _prefer(cid: ChoiceId, choice: Choice, first: str, second: str) -> list[Row]
     """`first` が `second` より先に選ばれる条件。値によらず後に回る相手には無理なら `None`。"""
     if SELF_LAST in choice.preceding and choice.owner in (first, second):
         return [] if second == choice.owner else None
-    values = dict(zip(choice.candidates, choice.values, strict=True))
-    order = choice.candidates
-    # 同じ値なら並び順で先の方が選ばれる。今同じ値の2体は、差がなくても順が決まっている。
-    tied = values[first] == values[second] and order.index(first) < order.index(second)
     upper, lower = (first, second) if choice.highest else (second, first)
-    return [Row(cid, upper, lower, 0.0 if tied else None, subject=first)]
+    return [Row(cid, upper, lower, tie=(cid, first, second), subject=first)]
 
 
 def selection_rows(cid: ChoiceId, choice: Choice, selected: Iterable[str]) -> Option | None:
@@ -71,16 +67,16 @@ def opening_rows(board: Board, without: ChoiceId | None = None) -> Option:
     return tuple(rows)
 
 
-def other_openings(board: Board) -> Iterator[tuple[ChoiceId, Option]]:
-    """開始時の効果の相手を1体だけ別の味方へ替える条件。"""
+def other_openings(board: Board) -> Iterator[tuple[ChoiceId, frozenset[str], Option]]:
+    """開始時の効果の相手を1体だけ別の味方へ替えた組と、その条件。"""
     for cid in board.readings.openings:
         choice = board.readings.choices[cid]
         rest = [uid for uid in choice.candidates if uid not in choice.selected]
         for leaving, entering in product(choice.selected, rest):
-            selected = (set(choice.selected) - {leaving}) | {entering}
+            selected = (frozenset(choice.selected) - {leaving}) | {entering}
             rows = selection_rows(cid, choice, selected)
             if rows is not None:
-                yield cid, rows
+                yield cid, selected, rows
 
 
 # -- 制約 --------------------------------------------------------------------
@@ -93,8 +89,8 @@ def _margin_row(
     ratio = float(margin.removesuffix("%")) / 100 if isinstance(margin, str) else 0.0
     gap = 0.0 if ratio else (margin if isinstance(margin, float | int) and margin else None)
     if highest:
-        return Row(point, own, rival, gap, 1.0, 1.0 + ratio, floored, own)
-    return Row(point, rival, own, gap, 1.0 - ratio, 1.0, floored, own)
+        return Row(point, own, rival, gap, 1.0, 1.0 + ratio, floored, subject=own)
+    return Row(point, rival, own, gap, 1.0 - ratio, 1.0, floored, subject=own)
 
 
 def _order_options(constraint: StatOrderConstraint, board: Board) -> list[Option]:

@@ -44,7 +44,9 @@ from .search_space import EXERCISE_SEARCH
 from .search_stat_model import (
     STEERABLE_KEYS,
     Board,
+    ChoiceId,
     Readings,
+    Tie,
     aim_stats,
     anchored_board,
     gear_difference,
@@ -52,8 +54,9 @@ from .search_stat_model import (
     measure_gears,
     read_preview,
 )
-from .search_stat_program import Deadline, GearProgram, Row, Solution, TimeLimitError
+from .search_stat_program import Deadline, GearProgram, Row, Solution, TimeLimitError, row_holds
 from .search_stat_rows import (
+    Option,
     Pattern,
     Requirement,
     combined_options,
@@ -113,6 +116,8 @@ class _Queued:
     solution: Solution = field(compare=False)
     refined: bool = field(compare=False, default=False)
     retries: int = field(compare=False, default=0)
+    # 解いた時点で分かっていた、同じ値で負ける組の数。
+    ties: int = field(compare=False, default=0)
 
 
 def stat_plans(
@@ -178,6 +183,7 @@ class _StatPlanSearch:
         self._stats = self._moving_stats(preview)
         self._removable = self._parse_removable()
         self._boards: dict[Any, Board] = {}
+        self._lost_ties: set[Tie] = set()
         self._queue: list[_Queued] = []
         self._numbers = count()
         self._incomplete: dict[str, str] = {}
@@ -254,12 +260,14 @@ class _StatPlanSearch:
 
     def _read(self, candidate: Candidate) -> Readings:
         self._deadline.left()
-        return read_preview(
+        readings = read_preview(
             self._judge.preview(candidate),
             self._constraints,
             candidate.memory_definition_ids,
             self._stats,
         )
+        self._lost_ties.update(readings.lost_ties())
+        return readings
 
     def _board(
         self, candidate: Candidate, gains: Mapping[Any, float] | None = None
@@ -280,7 +288,9 @@ class _StatPlanSearch:
             r.constraint_id for r in self._judge.results(candidate) if r.status == "SATISFIED"
         )
         gears = [effective_gears(self._problem, unit) for unit in candidate.units]
-        board = anchored_board(self._model, self._slots, readings, gears, gains, met)
+        board = anchored_board(
+            self._model, self._slots, readings, gears, gains, met, self._lost_ties
+        )
         return board, gains
 
     def _explore(self, candidate: Candidate) -> None:
@@ -301,13 +311,56 @@ class _StatPlanSearch:
             self._gains[key] = gains
             for pattern, loose in patterns(self._requirements, board, self._stats):
                 self._enqueue(pattern) or [self._enqueue(item) for item in loose]
-            for cid, rows in other_openings(board):
-                # 相手を替えると後に発動する効果の相手も変わり得るので、ほかを固定しない形でも
-                # 届く盤面を見る。
-                for held in (opening_rows(board, without=cid), ()):
-                    solution = self._program.least_edits(board, rows, held)
-                    if solution is not None:
-                        waiting.append(self._candidate(solution)[0])
+            for cid, selected, rows in other_openings(board):
+                waiting += self._redirected(found, cid, selected, rows)
+
+    def _redirected(
+        self, origin: Candidate, cid: ChoiceId, selected: frozenset[str], rows: Option
+    ) -> list[Candidate]:
+        """`origin` の盤面から、開始時の効果の相手を `selected` へ替えて届く候補。"""
+        held = opening_rows(self._boards[self._read(origin).opening_targets()], without=cid)
+        found = self._reach(origin, cid, selected, rows, held)
+        # 相手を替えると後に発動する効果の相手も変わり得るので、ほかを固定しない形も試す。
+        return found + self._reach(origin, cid, selected, rows, ()) if held else found
+
+    def _reach(
+        self,
+        origin: Candidate,
+        cid: ChoiceId,
+        selected: frozenset[str],
+        rows: Option,
+        held: Option,
+    ) -> list[Candidate]:
+        key = self._read(origin).opening_targets()
+        board, found, retries = self._boards[key], [], 0
+        solution = self._program.least_edits(board, rows, held)
+        if solution is None:
+            return found
+        while solution is not None:
+            ties = len(self._lost_ties)
+            candidate = self._candidate(solution)[0]
+            readings = self._read(candidate)
+            found.append(candidate)
+            reached = readings.choices.get(cid)
+            if reached is not None and frozenset(reached.selected) == selected:
+                return found
+            if len(self._lost_ties) > ties:
+                # 同じ値では選ばれないと分かっただけで、見積もりはずれていない。
+                solution = self._program.least_edits(board, rows, held)
+                if solution is None:
+                    return found
+                continue
+            if readings.opening_targets() != key and not held:
+                return found
+            if readings.opening_targets() != key or retries == _MAX_RETRIES:
+                break
+            # 見積もりより値が動かなかった。その盤面の値に合わせて求め直す。
+            retries += 1
+            board, _ = self._board(candidate, self._gains[key])
+            solution = self._program.least_edits(board, rows, held)
+        names = "・".join(sorted(self._name(board.readings.unit_ids[uid]) for uid in selected))
+        self._give_up(f"開始時の効果の相手を {names} に替える案")
+        return found
 
     def _enqueue(self, pattern: Pattern) -> bool:
         solution = self._program.least_edits(pattern.board, pattern.rows, pattern.conditions)
@@ -317,13 +370,27 @@ class _StatPlanSearch:
         return True
 
     def _push(
-        self, pattern: Pattern, solution: Solution, *, refined: bool = False, retries: int = 0
+        self,
+        pattern: Pattern,
+        solution: Solution,
+        *,
+        refined: bool = False,
+        retries: int = 0,
+        ties: int | None = None,
     ) -> None:
         # 詰める前の見込みは変更数しか決まっていない。変化の大きさは最も良い場合とみなす。
         rank = solution.rank if refined else (solution.edits, solution.drops, 0.0, float("-inf"))
         heapq.heappush(
             self._queue,
-            _Queued(rank, next(self._numbers), pattern, solution, refined, retries),
+            _Queued(
+                rank,
+                next(self._numbers),
+                pattern,
+                solution,
+                refined,
+                retries,
+                len(self._lost_ties) if ties is None else ties,
+            ),
         )
 
     def _candidate(self, solution: Solution) -> tuple[Candidate, list[SetGears]]:
@@ -375,13 +442,22 @@ class _StatPlanSearch:
         """いちばん良い見込みを1段進める。プレビューで満たすことを確かめた案だけを返す。"""
         self._deadline.left()
         if item.solution.edits == 0:
+            if not self._parent_met:
+                # 起点は違反しているのに、見積もりでは変えなくても満たすことになっている。
+                self._give_up("起点の値が見積もりと合わない")
             return None
         if not item.refined:
             pattern = item.pattern
             solution = self._program.refine(
                 pattern.board, pattern.rows, pattern.conditions, item.solution
             )
-            self._push(pattern, solution or item.solution, refined=True, retries=item.retries)
+            self._push(
+                pattern,
+                solution or item.solution,
+                refined=True,
+                retries=item.retries,
+                ties=item.ties if solution is None else None,
+            )
             return None
         candidate, operations = self._candidate(item.solution)
         problems = check_candidate(self._problem, EXERCISE_SEARCH, candidate)
@@ -393,8 +469,11 @@ class _StatPlanSearch:
         self._explore(candidate)
         blocked = [result for result in results if result.blocks]
         if blocked:
-            self._retry(item, candidate, readings, blocked)
+            self._retry(item, candidate, readings, describe_problem(blocked[0]))
             return None
+        if not self._as_expected(item.pattern, readings):
+            # 案としては使えるが、この形で見込んだ行動順・相手の案はまだ見つかっていない。
+            self._retry(item, candidate, readings, "見込みと違う行動順・付与先になった")
         signature = self._signature(readings)
         if signature in self._seen:
             return None
@@ -408,29 +487,54 @@ class _StatPlanSearch:
         item: _Queued,
         candidate: Candidate,
         readings: Readings,
-        blocked: Sequence[ConstraintResult],
+        detail: str,
     ) -> None:
         """見積もりとプレビューがずれた形を、プレビューの値に合わせて求め直す。"""
+        if len(self._lost_ties) > item.ties:
+            # 同じ値では選ばれないと、解いた後に分かった。見積もりはずれていないかもしれない。
+            old = item.pattern
+            solution = self._program.least_edits(old.board, old.rows, old.conditions)
+            if solution is not None:
+                self._push(old, solution, retries=item.retries)
+            return
         key = readings.opening_targets()
         if key != item.pattern.board.readings.opening_targets():
-            # 相手が変わった盤面の案は、`_explore` がその盤面から探し直している。
-            if key not in self._boards:
-                self._give_up(describe_problem(blocked[0]))
+            # 相手が変わった盤面の案は `_explore` が探し直しているが、変わらないはずの盤面にも
+            # 別の案が残っているかもしれない。
+            self._give_up(detail)
             return
         board, _ = self._board(candidate, self._gains[key])
         pattern = Pattern(board, item.pattern.rows, item.pattern.conditions)
         solution = self._program.least_edits(board, pattern.rows, pattern.conditions)
-        if solution is None:
-            return
-        if item.retries >= _MAX_RETRIES:
-            self._give_up(describe_problem(blocked[0]))
+        if solution is None or item.retries >= _MAX_RETRIES:
+            # 1度ずれた見積もりなので、解が無くても、満たす案が無い証拠にはならない。
+            self._give_up(detail)
             return
         self._push(pattern, solution, retries=item.retries + 1)
+
+    @staticmethod
+    def _as_expected(pattern: Pattern, readings: Readings) -> bool:
+        """案の形で見込んだ値の順と相手が、プレビューでもそのとおりか。"""
+        if readings.opening_targets() != pattern.board.readings.opening_targets():
+            return False
+        for row in pattern.rows:
+            if isinstance(row.point, str):
+                values = readings.board[row.point]
+            else:
+                choice = readings.choices.get(row.point)
+                if choice is None:
+                    return False
+                values = dict(zip(choice.candidates, choice.values, strict=bool(choice.values)))
+            if row.upper not in values or row.lower not in values:
+                return False
+            if not row_holds(pattern.board, row, values[row.upper], values[row.lower]):
+                return False
+        return True
 
     def _give_up(self, detail: str) -> None:
         self._incomplete.setdefault(
             "ESTIMATE_MISMATCH",
-            f"見積もりでは満たすのにプレビューでは満たさない案があり、捨てた（{detail}）",
+            f"見積もりとプレビューが食い違い、見つけられなかった案があるかもしれない（{detail}）",
         )
 
     @staticmethod

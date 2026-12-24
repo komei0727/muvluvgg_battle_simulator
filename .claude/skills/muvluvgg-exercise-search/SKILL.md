@@ -117,8 +117,9 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 - `満たせない:` (exit code `1`) says why: the unit and how much its stat falls short, the constraints
   that cannot hold together, or that `--max-edits` is too small. Tell the user the reason and ask
   which constraint may give way.
-- `調べ切れていない:` means the search stopped early (`--time-limit`, default 60 seconds): the list may
-  miss better plans, and an empty list does not prove that none exists.
+- `調べ切れていない:` means the search stopped early (`--time-limit`, default 60 seconds) or its estimate
+  disagreed with the engine's preview: the list may miss better plans, and an empty list does not
+  prove that none exists.
 
 ### Register the candidates
 
