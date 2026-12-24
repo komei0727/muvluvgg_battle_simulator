@@ -23,7 +23,7 @@ import {
   type PrecedingAction,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage, turnStarted } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, turnStarted } from "../../../testing/production-unit/trigger-events.js";
 import { observeEffectExpiry } from "../../../testing/production-unit/effect-expiry.js";
 import { evasionOf } from "../../../testing/production-unit/evasion.js";
 import {
@@ -157,7 +157,7 @@ const PS1_SELF_CHANGES = {
   ],
 } as const;
 
-const PS1_TRIGGER = realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" });
+const PS1_TRIGGER = realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" });
 
 /** (SKL_ID, 原文の該当句, 前提盤面, 期待する振る舞い)。 */
 const BEHAVIOURS: readonly SkillBehaviourCase[] = [
@@ -399,7 +399,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_CHIYURU_SKYWING_TEX_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     expected: { activated: false },
   },
@@ -410,7 +410,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_CHIYURU_SKYWING_TEX_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "EX" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "EX" }),
     },
     expected: { activated: false },
   },
@@ -421,7 +421,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_CHIYURU_SKYWING_TEX_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "PS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "PS" }),
     },
     expected: { activated: false },
   },

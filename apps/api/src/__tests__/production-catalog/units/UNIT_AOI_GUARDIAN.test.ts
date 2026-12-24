@@ -23,7 +23,7 @@ import {
   resetExecutedActionIds,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage, skillUseStarting } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, skillUseStarting } from "../../../testing/production-unit/trigger-events.js";
 
 /**
  * `UNIT_AOI_GUARDIAN`（【厳格な規律の守護者】生駒葵）のユニット単位production結合テスト
@@ -347,7 +347,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_GUARDIAN_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     expected: {
       actions: [
@@ -392,7 +392,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_GUARDIAN_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     board: {
       enemies: [
@@ -451,7 +451,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_GUARDIAN_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "PS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "PS" }),
     },
     expected: {
       activated: false,
@@ -463,7 +463,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_GUARDIAN_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     expected: {
       activated: false,

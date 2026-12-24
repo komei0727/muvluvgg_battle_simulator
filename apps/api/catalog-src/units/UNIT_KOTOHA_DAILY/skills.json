@@ -269,7 +269,7 @@
     "metadata": { "displayName": "仲間想いは変わらず", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "OTHER_ALLY",

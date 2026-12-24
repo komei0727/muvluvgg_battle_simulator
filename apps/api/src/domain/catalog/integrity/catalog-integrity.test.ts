@@ -1,3 +1,4 @@
+import type { AttackDefinitionInput } from "../definitions/attack-definition.js";
 import { describe, expect, it } from "vitest";
 import { DomainValidationError } from "../../shared/errors.js";
 import {
@@ -190,7 +191,30 @@ function removeEffectsCategoryAction(
   );
 }
 
-function asSkill(id: string, targetActionId: string): SkillDefinition {
+/** 束縛への攻撃1件。複数体を選ぶ束縛では、選択順の先頭を元の攻撃ターゲットにする。 */
+function attackOn(
+  targetBindingId: string,
+  { count }: Pick<TargetSelectorDefinitionInput, "count">,
+): AttackDefinitionInput {
+  const single = count === undefined || count === 1;
+  return {
+    attackKey: "MAIN",
+    attackType: single ? "SINGLE" : count === "ALL" ? "RANGE" : "MULTIPLE",
+    origin: { kind: single ? "BINDING" : "FIRST_OF_BINDING", targetBindingId },
+  };
+}
+
+function namesAttack(steps: readonly EffectStepDefinitionInput[]): boolean {
+  return steps.some(
+    (step) => step.actions?.some(({ attackKey }) => attackKey !== undefined) ?? false,
+  );
+}
+
+function asSkill(
+  id: string,
+  targetActionId: string,
+  { isAttack = targetActionId === "ACT_DAMAGE_1" }: { readonly isAttack?: boolean } = {},
+): SkillDefinition {
   return createSkillDefinition({
     skillDefinitionId: id,
     skillType: "AS",
@@ -203,11 +227,27 @@ function asSkill(id: string, targetActionId: string): SkillDefinition {
           selector: { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"] },
         },
       ],
+      ...(isAttack
+        ? {
+            attacks: [
+              {
+                attackKey: "MAIN",
+                attackType: "SINGLE",
+                origin: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
+              },
+            ],
+          }
+        : {}),
       steps: [
         {
           kind: "ACTION",
           target: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
-          actions: [{ effectActionDefinitionId: targetActionId }],
+          actions: [
+            {
+              effectActionDefinitionId: targetActionId,
+              ...(isAttack ? { attackKey: "MAIN" } : {}),
+            },
+          ],
         },
       ],
     },
@@ -359,11 +399,18 @@ function exSkill(id: string, amount: number): SkillDefinition {
           selector: { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"] },
         },
       ],
+      attacks: [
+        {
+          attackKey: "MAIN",
+          attackType: "SINGLE",
+          origin: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
+        },
+      ],
       steps: [
         {
           kind: "ACTION",
           target: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
-          actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1" }],
+          actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1", attackKey: "MAIN" }],
         },
       ],
     },
@@ -1686,7 +1733,7 @@ describe("buildCatalogIndex", () => {
     const defs = baseDefinitions();
     const withMarkerScale: CatalogDefinitions = {
       ...defs,
-      skills: [...defs.skills, asSkill("SKL_AS2", "ACT_MARKER_SCALE_DAMAGE")],
+      skills: [...defs.skills, asSkill("SKL_AS2", "ACT_MARKER_SCALE_DAMAGE", { isAttack: true })],
       units: [unit("UNIT_001", { active: ["SKL_AS1", "SKL_AS2"] })],
       effectActions: [
         ...defs.effectActions,
@@ -3372,11 +3419,12 @@ describe("buildCatalogIndex", () => {
         resolution: {
           kind: "IMMEDIATE",
           targetBindings: [{ targetBindingId: "TGT_OTHER", selector }],
+          attacks: [attackOn("TGT_OTHER", selector)],
           steps: [
             {
               kind: "ACTION",
               target: { kind: "BINDING", targetBindingId: "TGT_OTHER" },
-              actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1" }],
+              actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1", attackKey: "MAIN" }],
             },
           ],
         },
@@ -3727,11 +3775,12 @@ describe("buildCatalogIndex", () => {
               ...(options.optional === true ? { optional: true } : {}),
             },
           ],
+          attacks: [attackOn("TGT_OTHER", other)],
           steps: [
             {
               kind: "ACTION",
               target: { kind: "BINDING", targetBindingId: "TGT_OTHER" },
-              actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1" }],
+              actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1", attackKey: "MAIN" }],
             },
           ],
         },
@@ -3849,11 +3898,12 @@ describe("buildCatalogIndex", () => {
             steps: [],
             chargeRelease: {
               targetBindings: [{ targetBindingId: releaseBindingId, selector: releaseSelector }],
+              attacks: [attackOn(releaseBindingId, releaseSelector)],
               steps: [
                 {
                   kind: "ACTION",
                   target: { kind: "BINDING", targetBindingId: releaseBindingId },
-                  actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1" }],
+                  actions: [{ effectActionDefinitionId: "ACT_DAMAGE_1", attackKey: "MAIN" }],
                 },
               ],
             },
@@ -5686,6 +5736,7 @@ describe("HIT_CONDITION_WITHOUT_PRECEDING_DAMAGE: actions[].hitCondition (R-SKL-
             selector: { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"] },
           },
         ],
+        ...(namesAttack(steps) ? { attacks: [attackOn("TGT_ENEMY", { count: 1 })] } : {}),
         steps,
       },
       cooldown: { unit: "ACTION", count: 1 },
@@ -5709,7 +5760,7 @@ describe("HIT_CONDITION_WITHOUT_PRECEDING_DAMAGE: actions[].hitCondition (R-SKL-
           kind: "ACTION",
           target: enemy,
           actions: [
-            { effectActionDefinitionId: "ACT_DAMAGE_1" },
+            { effectActionDefinitionId: "ACT_DAMAGE_1", attackKey: "MAIN" },
             {
               effectActionDefinitionId: "ACT_ATK_DOWN",
               hitCondition: { effectActionDefinitionIds: ["ACT_DAMAGE_1"] },
@@ -5825,6 +5876,7 @@ describe("HIT_CONDITION_WITHOUT_PRECEDING_DAMAGE: actions[].hitCondition (R-SKL-
                     selector: { kind: "SELECT", side: "ENEMY", count: 2, order: ["DEFAULT"] },
                   },
                 ],
+                attacks: [attackOn("TGT_ENEMY", { count: 2 })],
                 steps,
               },
               cooldown: { unit: "ACTION", count: 1 },
@@ -5840,7 +5892,7 @@ describe("HIT_CONDITION_WITHOUT_PRECEDING_DAMAGE: actions[].hitCondition (R-SKL-
       effectActionDefinitionId: "ACT_EVEN_HEAL",
       hitCondition: { effectActionDefinitionIds: ["ACT_DAMAGE_1"] },
     };
-    const damage = { effectActionDefinitionId: "ACT_DAMAGE_1" };
+    const damage = { effectActionDefinitionId: "ACT_DAMAGE_1", attackKey: "MAIN" };
 
     expect(build([{ kind: "ACTION", target: enemy, actions: [damage, heal] }])).toThrowError(
       /UNSUPPORTED_HIT_CONDITION_DISTRIBUTION/,
@@ -6007,11 +6059,14 @@ describe("TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL: 契機スキル使用の�
             ],
             resolution: {
               kind: "IMMEDIATE",
+              attacks: [
+                { attackKey: "MAIN", attackType: "SINGLE", origin: { kind: "TRIGGER_SOURCE" } },
+              ],
               steps: [
                 {
                   kind: "ACTION",
                   target: { kind: "TRIGGER_SOURCE" },
-                  actions: [{ effectActionDefinitionId: "ACT_COUNTER_TOTAL" }],
+                  actions: [{ effectActionDefinitionId: "ACT_COUNTER_TOTAL", attackKey: "MAIN" }],
                 },
               ],
             },
@@ -6019,7 +6074,7 @@ describe("TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL: 契機スキル使用の�
             traits: {},
             metadata: { displayName: "PS" },
           })
-        : asSkill("SKL_COUNTER_TOTAL", "ACT_COUNTER_TOTAL");
+        : asSkill("SKL_COUNTER_TOTAL", "ACT_COUNTER_TOTAL", { isAttack: true });
     return () =>
       buildCatalogIndex({
         ...defs,

@@ -508,7 +508,7 @@ steps:
 | `attacks[].attackType`        | enum   | ✓        | `SINGLE` / `MULTIPLE`（人数を指定した複数体） / `RANGE`                                                                                      |
 | `attacks[].origin.kind`       | enum   | ✓        | `BINDING` / `FIRST_OF_BINDING` / `TRIGGER_SOURCE` / `TRIGGER_TARGET_SINGLE` / `TRIGGER_PRIMARY_TARGET`                                       |
 | `origin.targetBindingId`      | string | 条件付き | `BINDING`・`FIRST_OF_BINDING` では必須、それ以外では指定不可                                                                                 |
-| `actions[].attackKey`         | string | —        | `attacks` に宣言したキー。敵味方への `DAMAGE` にだけ付ける。省略した `DAMAGE` は旧定義の未移行の参照として扱う                               |
+| `actions[].attackKey`         | string | —        | `attacks` に宣言したキー。敵味方への `DAMAGE` では必須。それ以外の参照には付けられない                                                       |
 | `actions[].blindnessGroupKey` | string | —        | 暗闇判定を共有する参照にだけ付ける。`attackKey` が必須で、同じ攻撃の2つ以上の参照が同じキーを持たなければ拒否する。字種は `attackKey` と同じ |
 
 - 契機が指す1体を起点にする3種類は、反撃・追撃の対象を束縛へ置き換えると、契機の対象順・戦闘不能の扱い・解決時点が変わる場合に使う。複数体になり得る `TRIGGER_TARGET` は起点にできない。
@@ -520,6 +520,7 @@ steps:
 
 | 違反                             | 拒否する指定                                                                                        |
 | -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `DAMAGE_WITHOUT_ATTACK_KEY`      | `attackKey` を持たない敵味方への `DAMAGE`                                                           |
 | `ATTACK_KEY_ON_NON_ATTACK`       | `DAMAGE` 以外、または対象が `SELF` の `DAMAGE`（HPコスト）への `attackKey`                          |
 | `UNUSED_ATTACK_DEFINITION`       | どの参照も属さない攻撃定義                                                                          |
 | `ATTACK_CROSSES_REPEAT_BOUNDARY` | 同じ攻撃の参照を囲む `REPEAT` の並びの不一致                                                        |
@@ -534,8 +535,6 @@ steps:
 - 範囲の選択が起点を含むのは、人数の上限が無く、基準を含み（`includeBase`）、陣営が起点と一致し、`filters` と戦闘不能者の扱いで起点を外さない場合に限る。`filters` は起点の選択にも同じ条件があり、両方を解決開始時に選ぶときだけ認める。契機の1体の陣営は、全 `triggers` の `sourceSelector`・`targetSelector` から決まるときだけ分かるとみなす。
 - `fallback` があれば、連鎖のすべての選択が上の条件を満たす必要がある。
 - 起点が選択から適用までに戦闘不能になる場合は盤面で決まるため、読込時には検査しない。
-
-`attackKey` を持たない `DAMAGE` 参照は拒否せず、`CatalogIndex.unattributedDamageReferences` に位置付きで残し、`validate-catalog` が件数とともに表示する。
 
 関連する決定と検証条件は[決定一覧 §2](戦闘イベント決定一覧.md#topic-2)を参照。
 
@@ -2962,7 +2961,7 @@ trigger:
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | 会心成立・不成立     | `CriticalCheckResolved.result` の真偽                                                                                      |
 | 実HP減少             | `DamageApplied.hitPointDamage`。`hpDamage` は受理しない                                                                    |
-| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体                                                                 |
+| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体。「攻撃を受けた直後」は `DamageApplied`（R-ATM-03）             |
 | 暗闇によるMISS       | `EffectMissed` の `targetSelector` は `ANY` のみ                                                                           |
 | 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                     |
 | マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う |

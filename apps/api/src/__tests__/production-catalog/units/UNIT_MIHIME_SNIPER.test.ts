@@ -12,7 +12,7 @@ import {
   type BoardUnitSpec,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage, turnCompleting } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, turnCompleting } from "../../../testing/production-unit/trigger-events.js";
 
 /**
  * `UNIT_MIHIME_SNIPER`（【稀代の狙撃手】珠瀬壬姫）のユニット単位production
@@ -250,7 +250,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_MIHIME_SNIPER_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:back", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:back", skillType: "AS" }),
       triggeredBy: "enemy:front",
     },
     expected: {
@@ -282,7 +282,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_MIHIME_SNIPER_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
       triggeredBy: "enemy:front",
     },
     expected: { activated: false },

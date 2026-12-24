@@ -30,7 +30,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import {
-  realDamage,
+  realAttack,
   skillUseStarting,
   turnStarted,
 } from "../../../testing/production-unit/trigger-events.js";
@@ -283,7 +283,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FEE_ACTOR_PS3",
-      trigger: realDamage({ from: "enemy:front", to: "ally:back", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:back", skillType: "AS" }),
     },
     expected: {
       actions: [
@@ -317,7 +317,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FEE_ACTOR_PS3",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     expected: {
       activated: false,
@@ -329,7 +329,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FEE_ACTOR_PS3",
-      trigger: realDamage({ from: "enemy:front", to: "ally:back", skillType: "PS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:back", skillType: "PS" }),
     },
     expected: {
       activated: false,

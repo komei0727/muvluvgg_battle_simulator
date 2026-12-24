@@ -300,7 +300,7 @@
     },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",

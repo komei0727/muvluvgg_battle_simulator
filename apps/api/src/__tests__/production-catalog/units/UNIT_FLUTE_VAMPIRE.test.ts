@@ -33,6 +33,7 @@ import {
 } from "../../../testing/production-unit/skill-behaviour.js";
 import {
   hitPointReduced,
+  realAttack,
   realDamage,
   turnStarted,
 } from "../../../testing/production-unit/trigger-events.js";
@@ -399,7 +400,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FLUTE_VAMPIRE_PS2",
-      trigger: realDamage({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
     },
     expected: {
       actions: [
@@ -434,7 +435,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FLUTE_VAMPIRE_PS2",
-      trigger: realDamage({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
     },
     board: IN_KYOKUGEN,
     expected: {

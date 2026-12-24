@@ -20,7 +20,7 @@ import {
   type BoardOverrides,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage, turnStarted } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, turnStarted } from "../../../testing/production-unit/trigger-events.js";
 
 /**
  * `UNIT_FLUTE_VAMPIRE_TEX`（【＃激カワ吸血鬼配信者♪】フルート・メルヴィル・戦術演習版）の
@@ -237,7 +237,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FLUTE_VAMPIRE_TEX_PS2",
-      trigger: realDamage({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
     },
     expected: {
       actions: [
@@ -275,7 +275,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FLUTE_VAMPIRE_TEX_PS2",
-      trigger: realDamage({ from: "enemy:left", to: "ally:subject", skillType: "EX" }),
+      trigger: realAttack({ from: "enemy:left", to: "ally:subject", skillType: "EX" }),
     },
     expected: {
       activated: false,

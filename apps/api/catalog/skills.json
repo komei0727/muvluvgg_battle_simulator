@@ -1395,7 +1395,7 @@
     "metadata": { "displayName": "優雅な足取り", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -1639,7 +1639,7 @@
     "metadata": { "displayName": "捲土重来", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -1803,7 +1803,7 @@
     "metadata": { "displayName": "捲土重来+", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -2877,7 +2877,7 @@
     "metadata": { "displayName": "アナライズチェイス", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "OTHER_ALLY",
@@ -3074,7 +3074,7 @@
     "metadata": { "displayName": "アナライズチェイス+", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -6708,7 +6708,7 @@
     "metadata": { "displayName": "ヴォイドアンプリファイ", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY",
@@ -6924,7 +6924,7 @@
     "metadata": { "displayName": "すべすべお肌", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -8231,7 +8231,7 @@
     "metadata": { "displayName": "アウェイキング・ヴァンパイア", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -8517,7 +8517,7 @@
     "metadata": { "displayName": "アウェイキング・ヴァンパイア+", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -11813,7 +11813,7 @@
     "metadata": { "displayName": "ストイックリコイル", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
@@ -12235,7 +12235,7 @@
     "metadata": { "displayName": "仲間想いは変わらず", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "OTHER_ALLY",
@@ -18776,7 +18776,7 @@
     "metadata": { "displayName": "カウンタースナイプ", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY",
@@ -30374,7 +30374,7 @@
     "metadata": { "displayName": "ザ式戦術機動剣術・壱型「掩撃」", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY",
@@ -31002,7 +31002,7 @@
     "metadata": { "displayName": "フレンジーキャノン", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",

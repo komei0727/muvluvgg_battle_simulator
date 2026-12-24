@@ -26,7 +26,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
-import { realDamage, turnCompleting } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, turnCompleting } from "../../../testing/production-unit/trigger-events.js";
 
 /**
  * `UNIT_FEE_BATH`（【自己に揺れる白湯気】フィー・ドレーゼ）のユニット単位production
@@ -247,7 +247,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FEE_BATH_PS1",
-      trigger: realDamage({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:left", to: "ally:subject", skillType: "AS" }),
     },
     expected: {
       // 既定の対象選択ではなく「攻撃してきた敵」へ向かう。
@@ -273,7 +273,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_FEE_BATH_PS1",
-      trigger: realDamage({ from: "enemy:left", to: "ally:subject", skillType: "EX" }),
+      trigger: realAttack({ from: "enemy:left", to: "ally:subject", skillType: "EX" }),
     },
     expected: {
       activated: false,

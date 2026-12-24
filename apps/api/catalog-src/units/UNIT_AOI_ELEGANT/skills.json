@@ -280,7 +280,7 @@
     "metadata": { "displayName": "優雅な足取り", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",

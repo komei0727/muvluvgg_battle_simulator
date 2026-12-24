@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { AttackDefinitionInput } from "../definitions/attack-definition.js";
 import { createEffectActionDefinition } from "../definitions/effect-action-definition-factory.js";
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import type { ConditionDefinitionInput } from "../definitions/condition-definition.js";
@@ -55,6 +56,15 @@ function action(actionId: string, target: object = { kind: "SELF" }): Steps[numb
   } as Steps[number];
 }
 
+/** 敵1体への攻撃1件。`attacks: [ATTACK]` と `steps: [strike()]` を組で使う。 */
+function strike(): Steps[number] {
+  return {
+    kind: "ACTION",
+    target: ENEMY_REFERENCE,
+    actions: [{ effectActionDefinitionId: "ACT_DAMAGE", attackKey: ATTACK.attackKey }],
+  };
+}
+
 function trigger(
   eventType: string,
   condition?: ConditionDefinitionInput,
@@ -90,6 +100,7 @@ function skill(
   overrides: Partial<SkillDefinitionInput> & { steps?: Steps } = {},
 ): SkillDefinition {
   const { steps, ...rest } = overrides;
+  const strikesEnemy = steps === undefined && skillType !== "PS";
   return createSkillDefinition({
     skillDefinitionId: id,
     skillType,
@@ -100,10 +111,8 @@ function skill(
     ...(skillType === "PS" ? { triggers: [trigger("DamageApplied")] } : {}),
     resolution: {
       kind: "IMMEDIATE",
-      ...(steps !== undefined || skillType === "PS" ? {} : { targetBindings: [ENEMY_BINDING] }),
-      steps: steps ?? [
-        action("ACT_DAMAGE", skillType === "PS" ? { kind: "SELF" } : ENEMY_REFERENCE),
-      ],
+      ...(strikesEnemy ? { targetBindings: [ENEMY_BINDING], attacks: [ATTACK] } : {}),
+      steps: steps ?? [strikesEnemy ? strike() : action("ACT_DAMAGE")],
     },
     cooldown: { unit: "ACTION", count: 0 },
     traits: {},
@@ -113,6 +122,11 @@ function skill(
 }
 
 const ENEMY_REFERENCE = { kind: "BINDING", targetBindingId: "TGT_MAIN" };
+const ATTACK: AttackDefinitionInput = {
+  attackKey: "MAIN",
+  attackType: "SINGLE",
+  origin: { kind: "BINDING", targetBindingId: "TGT_MAIN" },
+};
 const ENEMY_BINDING = {
   targetBindingId: "TGT_MAIN",
   selector: { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"], filters: [] },
@@ -285,7 +299,8 @@ describe("発動契機に指定できるイベント", () => {
       resolution: {
         kind: "IMMEDIATE",
         targetBindings: [ENEMY_BINDING],
-        steps: [action("ACT_DAMAGE", ENEMY_REFERENCE)],
+        attacks: [ATTACK],
+        steps: [strike()],
         counterUpdates: [
           increment(NOTIFIED_COUNTER, trigger("DamageCalculated"), "EFFECT_SEQUENCE"),
         ],
@@ -311,7 +326,8 @@ describe("発動契機に指定できるイベント", () => {
       resolution: {
         kind: "IMMEDIATE",
         targetBindings: [ENEMY_BINDING],
-        steps: [action("ACT_DAMAGE", ENEMY_REFERENCE)],
+        attacks: [ATTACK],
+        steps: [strike()],
         counterUpdates: [increment(NOTIFIED_COUNTER, onReset, "EFFECT_SEQUENCE")],
       },
     });
@@ -504,7 +520,8 @@ describe("条件が参照するカタログID", () => {
       steps: [],
       chargeRelease: {
         targetBindings: [ENEMY_BINDING],
-        steps: [action("ACT_DAMAGE", ENEMY_REFERENCE)],
+        attacks: [ATTACK],
+        steps: [strike()],
       },
     },
   });
@@ -755,7 +772,8 @@ describe("条件が参照するカタログID", () => {
             },
           },
         ],
-        steps: [action("ACT_DAMAGE", ENEMY_REFERENCE)],
+        attacks: [ATTACK],
+        steps: [strike()],
       },
     });
     expect(rulesOf({ effectActions, skills: [selecting] })).toEqual([

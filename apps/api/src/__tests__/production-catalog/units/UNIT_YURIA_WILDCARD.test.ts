@@ -17,7 +17,7 @@ import {
   resetExecutedActionIds,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage, unitDefeated } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, unitDefeated } from "../../../testing/production-unit/trigger-events.js";
 
 /**
  * `UNIT_YURIA_WILDCARD`（【享楽のワイルドカード】ユリア・バーンズ）のユニット単位
@@ -284,7 +284,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YURIA_WILDCARD_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     board: {
       enemies: [
@@ -331,7 +331,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YURIA_WILDCARD_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "PS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "PS" }),
     },
     expected: {
       activated: false,
@@ -343,7 +343,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YURIA_WILDCARD_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     expected: {
       activated: false,

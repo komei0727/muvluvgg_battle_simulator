@@ -7,8 +7,7 @@
  * が公開している `targetUnitId` / `targetUnitIds` / `sourceUnitId` / `actorUnitId` に揃える。
  * 内部名を wire名と一致させておくことで、境界での読み替えが不要になる。
  *
- * `domain/catalog/integrity/**` と `infrastructure/catalog/runtime/catalog-cli.ts` の
- * `targetId` は `CatalogIntegrityViolation` が指すCatalog定義ID（`UNIT_*` 等）であり
+ * `CATALOG_VIOLATION_TARGET_ID_PATHS` に挙げた位置の `targetId` は `CatalogIntegrityViolation` が指すCatalog定義ID（`UNIT_*` 等）であり
  * `BattleUnitId` ではない別概念のため、走査対象から除外する。
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,6 +22,7 @@ const CATALOG_VIOLATION_TARGET_ID_PATHS: readonly string[] = [
   join("domain", "catalog", "integrity"),
   join("infrastructure", "catalog", "runtime", "catalog-cli.ts"),
   join("infrastructure", "catalog", "runtime", "catalog-file-loader.test.ts"),
+  join("__tests__", "production-catalog", "attack-attribution.test.ts"),
 ];
 
 function collectSourceFiles(dirPath: string): string[] {

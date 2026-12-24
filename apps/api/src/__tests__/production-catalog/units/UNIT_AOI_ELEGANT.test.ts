@@ -24,7 +24,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import {
-  realDamage,
+  realAttack,
   turnStarted,
   unitDefeated,
 } from "../../../testing/production-unit/trigger-events.js";
@@ -335,7 +335,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_ELEGANT_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     expected: {
       actions: [
@@ -368,7 +368,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_ELEGANT_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "EX" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "EX" }),
     },
     expected: {
       activated: false,

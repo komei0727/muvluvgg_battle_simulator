@@ -18,7 +18,7 @@ import {
   type PrecedingAction,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, realDamage } from "../../../testing/production-unit/trigger-events.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 
 /**
@@ -223,7 +223,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YUI_HEIR_PS1",
-      trigger: realDamage({ from: "enemy:back", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:back", to: "ally:front", skillType: "AS" }),
     },
     expected: {
       actions: [
@@ -252,7 +252,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YUI_HEIR_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     expected: { activated: false },
   },
@@ -262,7 +262,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YUI_HEIR_PS1",
-      trigger: realDamage({ from: "enemy:back", to: "ally:front", skillType: "EX" }),
+      trigger: realAttack({ from: "enemy:back", to: "ally:front", skillType: "EX" }),
     },
     expected: { activated: false },
   },

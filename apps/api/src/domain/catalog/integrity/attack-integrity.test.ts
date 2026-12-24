@@ -614,7 +614,7 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       [single()],
       [hit(BASE, "MAIN"), hit({ kind: "SELF" }, "MAIN")],
     ],
-    ["参照の無い攻撃定義", "UNUSED_ATTACK_DEFINITION", [single()], [hit(BASE)]],
+    ["参照の無い攻撃定義", "UNUSED_ATTACK_DEFINITION", [single()], [hit({ kind: "SELF" })]],
     [
       "共有する相手のいない暗闇判定の共有キー",
       "BLINDNESS_GROUP_NOT_SHARED",
@@ -688,23 +688,23 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
     expect(violation?.message).toContain("resolution.steps[0].elseSteps[0].actions[0]");
   });
 
-  it("UT-CAT-ATK-004: 帰属の無いDAMAGE参照は拒否せず、位置付きの未移行として報告する", () => {
-    const index = build({
-      attacks: [single()],
-      steps: [
-        hit(BASE, "MAIN"),
-        { kind: "REPEAT", count: 2, steps: [hit(binding("TGT_OTHER"))] },
-        hit(BASE, undefined, "ACT_HEAL"),
-        hit({ kind: "SELF" }),
-      ],
-    });
-    expect(index.unattributedDamageReferences).toEqual([
-      {
-        skillDefinitionId: "SKL_1",
-        path: "resolution.steps[1].steps[0].actions[0]",
-        effectActionDefinitionId: "ACT_HIT",
-      },
+  it("UT-CAT-ATK-004: 帰属の無いDAMAGE参照を位置付きで拒否し、攻撃以外と自身へのDAMAGEには求めない", () => {
+    const violations = violationsOf(() =>
+      build({
+        attacks: [single()],
+        steps: [
+          hit(BASE, "MAIN"),
+          { kind: "REPEAT", count: 2, steps: [hit(binding("TGT_OTHER"))] },
+          hit(BASE, undefined, "ACT_HEAL"),
+          hit({ kind: "SELF" }),
+        ],
+      }),
+    );
+    expect(violations).toEqual([
+      expect.objectContaining({ targetId: "SKL_1", rule: "DAMAGE_WITHOUT_ATTACK_KEY" }),
     ]);
+    expect(violations[0]?.message).toContain("resolution.steps[1].steps[0].actions[0]");
+    expect(violations[0]?.message).toContain('"ACT_HIT"');
   });
 
   it("UT-CAT-ATK-005: チャージ解放側の攻撃も同じ規則で検査する", () => {

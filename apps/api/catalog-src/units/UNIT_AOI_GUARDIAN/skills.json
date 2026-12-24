@@ -163,7 +163,7 @@
     "metadata": { "displayName": "捲土重来", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
