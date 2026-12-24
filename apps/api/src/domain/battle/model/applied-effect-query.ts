@@ -50,7 +50,7 @@ type EffectMatchQuery = Pick<
 function matchesQuery(
   effect: AppliedEffect,
   query: EffectMatchQuery,
-  evaluatorUnitId: BattleUnitId | undefined,
+  grantedByUnitId: BattleUnitId | undefined,
 ): boolean {
   if (!query.categories.some((category) => effect.categories.includes(category))) {
     return false;
@@ -63,14 +63,13 @@ function matchesQuery(
   ) {
     return false;
   }
-  // DMG-007（Issue #187）: `grantedBy: SELF`は「この条件を評価しているユニット自身が
-  // 付与した」インスタンスだけに一致する。付与者を持たない付与（Memory由来など
-  // `sourceUnitId`が無いもの）は自身が付与したとは言えないため一致しない。評価元が
-  // 渡されていない呼び出し経路も同じ理由で一致させない — 黙って全インスタンスへ
-  // 広がるより、条件が成立しない方が安全側である。
+  // 付与者の指定がある照会は、そのユニットが付与したインスタンスだけに一致する。付与者を
+  // 持たない付与（Memory由来など`sourceUnitId`が無いもの）は一致しない。付与者が決まらない
+  // 呼び出し経路も一致させない — 黙って全インスタンスへ広がるより、条件が成立しない方が
+  // 安全側である。
   if (
-    query.grantedBy === "SELF" &&
-    (evaluatorUnitId === undefined || effect.sourceUnitId !== evaluatorUnitId)
+    query.grantedBy !== undefined &&
+    (grantedByUnitId === undefined || effect.sourceUnitId !== grantedByUnitId)
   ) {
     return false;
   }
@@ -113,31 +112,30 @@ export function holdsMatchingEffect(
   unit: BattleUnit,
   query: TargetHasEffectQuery,
   /**
-   * DMG-007（Issue #187）: `query.grantedBy: "SELF"`が指す「自身」— この条件を
-   * 評価しているユニット（PSの保持者／EffectSequenceの使用者）。`grantedBy`を
-   * 持たない照会では使わないため省略できる。
+   * `query.grantedBy`が指すユニット。誰を指すかは条件を評価する側が契機と所有者から決めて
+   * 渡し、ここではIDの一致だけを見る。`grantedBy`を持たない照会では使わないため省略できる。
    */
-  evaluatorUnitId?: BattleUnitId,
+  grantedByUnitId?: BattleUnitId,
 ): boolean {
-  return unit.appliedEffects.some((effect) => matchesQuery(effect, query, evaluatorUnitId));
+  return unit.appliedEffects.some((effect) => matchesQuery(effect, query, grantedByUnitId));
 }
 
 /**
  * 照会条件に一致する`AppliedEffect`の数が`op`/`value`の比較を満たすか
- * （`holdsMatchingEffect`の個数版）。`evaluatorUnitId`の意味は`holdsMatchingEffect`と
+ * （`holdsMatchingEffect`の個数版）。`grantedByUnitId`の意味は`holdsMatchingEffect`と
  * 同じ。結果が決まった時点で数えるのをやめるため、件数そのものは返さない。
  */
 export function satisfiesEffectCount(
   unit: BattleUnit,
   query: TargetEffectCountQuery,
-  evaluatorUnitId?: BattleUnitId,
+  grantedByUnitId?: BattleUnitId,
 ): boolean {
   let count = 0;
   for (const effect of unit.appliedEffects) {
     if (isComparisonSettled(count, query.op, query.value)) {
       break;
     }
-    if (matchesQuery(effect, query, evaluatorUnitId)) {
+    if (matchesQuery(effect, query, grantedByUnitId)) {
       count += 1;
     }
   }

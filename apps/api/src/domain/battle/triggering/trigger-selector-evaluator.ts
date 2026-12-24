@@ -52,8 +52,42 @@ function isSelfWithoutTarget(event: TriggerCandidateEvent, owner: TriggerOwnerKi
   );
 }
 
-function sourceSideOf(source: EventSource): Side | undefined {
-  return source.kind === "SYSTEM" ? undefined : source.side;
+function subjectOf(source: EventSource): RelationSubject {
+  return source.kind === "UNIT"
+    ? source
+    : { side: source.kind === "SIDE" ? source.side : undefined };
+}
+
+/** 契機に関わるユニット（または陣営だけの発生源）と、判定の基準になる所有者。 */
+export interface RelationSubject {
+  readonly unitId?: BattleUnitId | undefined;
+  readonly side: Side | undefined;
+}
+
+/**
+ * 所有者から見た関係。`ALLY`は本人を含み、`OTHER_ALLY`は本人以外のユニットを必須とする
+ * （陣営だけの発生源は「他の味方」のユニットではない）。所有ユニットを持たないメモリーの
+ * `SELF`・`OTHER_ALLY`は、呼び出し側と読込時の検査が除く。
+ */
+export function matchesRelation(
+  relation: "SELF" | "ALLY" | "OTHER_ALLY" | "ENEMY",
+  subject: RelationSubject,
+  owner: RelationSubject,
+): boolean {
+  switch (relation) {
+    case "SELF":
+      return subject.unitId !== undefined && subject.unitId === owner.unitId;
+    case "ALLY":
+      return subject.side === owner.side;
+    case "OTHER_ALLY":
+      return (
+        subject.unitId !== undefined &&
+        subject.unitId !== owner.unitId &&
+        subject.side === owner.side
+      );
+    case "ENEMY":
+      return subject.side !== undefined && subject.side !== owner.side;
+  }
 }
 
 /**
@@ -80,24 +114,16 @@ export function evaluateSourceSelector(
     return true;
   }
   const source = resolveEventSource(event, unitsById);
-  switch (selector) {
-    case "SELF":
-      return source.kind === "SYSTEM"
-        ? allowsSelfWithoutUnit(event.eventType, "SOURCE", "UNIT")
-        : source.kind === "UNIT" && source.unitId === owner.battleUnitId;
-    case "ALLY":
-      return sourceSideOf(source) === owner.side;
-    case "OTHER_ALLY":
-      return (
-        source.kind === "UNIT" &&
-        source.unitId !== owner.battleUnitId &&
-        unitsById.get(source.unitId)?.side === owner.side
-      );
-    case "ENEMY": {
-      const side = sourceSideOf(source);
-      return side !== undefined && side !== owner.side;
-    }
+  if (selector === "SELF" && source.kind === "SYSTEM") {
+    return allowsSelfWithoutUnit(event.eventType, "SOURCE", "UNIT");
   }
+  if (selector === "OTHER_ALLY" && source.kind === "UNIT" && !unitsById.has(source.unitId)) {
+    return false;
+  }
+  return matchesRelation(selector, subjectOf(source), {
+    unitId: owner.battleUnitId,
+    side: owner.side,
+  });
 }
 
 /**
@@ -126,16 +152,10 @@ export function evaluateMemorySourceSelector(
     return true;
   }
   const source = resolveEventSource(event, unitsById);
-  switch (selector) {
-    case "SELF":
-      return source.kind === "SYSTEM" && allowsSelfWithoutUnit(event.eventType, "SOURCE", "MEMORY");
-    case "ALLY":
-      return sourceSideOf(source) === memorySide;
-    case "ENEMY": {
-      const side = sourceSideOf(source);
-      return side !== undefined && side !== memorySide;
-    }
+  if (selector === "SELF") {
+    return source.kind === "SYSTEM" && allowsSelfWithoutUnit(event.eventType, "SOURCE", "MEMORY");
   }
+  return matchesRelation(selector, subjectOf(source), { side: memorySide });
 }
 
 /**

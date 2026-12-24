@@ -364,6 +364,7 @@ export function* applyDamageActionSteps(
       skillSource: attackerBeforeDamage,
       target: targetBeforeDamage,
       allUnits: Array.from(working.values()),
+      triggerEventPayload: context.triggerEventPayload,
       ...(context.exercise !== undefined ? { exercise: context.exercise } : {}),
       lastResults: damageResultsFor(
         context.damageResults,

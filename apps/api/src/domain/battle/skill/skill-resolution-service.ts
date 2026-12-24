@@ -1,4 +1,6 @@
 import type { RandomSource } from "../../ports/random-source.js";
+import type { EventUnitRole } from "../../catalog/definitions/event-unit-role.js";
+import { requireEventUnit } from "../targeting/trigger-event-payload.js";
 import {
   collectBindingReferenceIds,
   previewTargetBindings,
@@ -521,6 +523,14 @@ export function resolveReference(
     }
     return { units: [unit], includeDefeated: false };
   }
+  if (reference.kind === "TRIGGER_UNIT") {
+    const unit = requireEventUnit(
+      triggerContext?.triggerEventPayload,
+      reference.role as EventUnitRole,
+      allUnits,
+    );
+    return { units: [unit], includeDefeated: false };
+  }
   if (reference.kind === "TRIGGER_PRIMARY_TARGET") {
     if (triggerContext?.triggerProcessedTargetUnitIds === undefined) {
       throw new DomainValidationError(
@@ -571,7 +581,7 @@ export function resolveReference(
     return { units, includeDefeated: false };
   }
   // R-TGT-09/CAP_TRIGGER_CONTEXT: every `TargetReferenceKind` is now handled
-  // above (SELF/TRIGGER_SOURCE/TRIGGER_TARGET/TRIGGER_TARGET_SINGLE/BINDING/
+  // above (SELF/TRIGGER_SOURCE/TRIGGER_TARGET/TRIGGER_TARGET_SINGLE/TRIGGER_UNIT/BINDING/
   // LAST_ACTION_TARGETS/LAST_DAMAGED_TARGETS); the `never` assignment below
   // makes the compiler itself reject a silently-unhandled kind if
   // `TargetReferenceKind` ever grows a new member.
@@ -936,6 +946,8 @@ function isAttackSelectionSettled(
     case "TRIGGER_TARGET_SINGLE":
     case "TRIGGER_PRIMARY_TARGET":
       return triggerContext?.triggerTargetUnitIds !== undefined;
+    case "TRIGGER_UNIT":
+      return triggerContext?.triggerEventPayload !== undefined;
     default:
       return false;
   }
@@ -1237,6 +1249,9 @@ function resolveObservableTargetUnitIds(
     return [];
   }
   if (reference.kind === "TRIGGER_TARGET" && triggerContext?.triggerTargetUnitIds === undefined) {
+    return [];
+  }
+  if (reference.kind === "TRIGGER_UNIT" && triggerContext?.triggerEventPayload === undefined) {
     return [];
   }
   if (

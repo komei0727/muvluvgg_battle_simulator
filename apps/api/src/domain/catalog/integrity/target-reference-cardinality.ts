@@ -49,6 +49,7 @@ export function targetReferenceIsSingleUnit(
     case "TRIGGER_SOURCE":
     case "TRIGGER_TARGET_SINGLE":
     case "TRIGGER_PRIMARY_TARGET":
+    case "TRIGGER_UNIT":
       return true;
     case "TRIGGER_TARGET":
     case "LAST_ACTION_TARGETS":
@@ -85,6 +86,7 @@ export function selectorGuaranteesAtMostOneUnit(selector: TargetSelectorDefiniti
   const ownSelectionGuaranteesAtMostOne =
     selector.kind === "SELF" ||
     selector.kind === "TRIGGER_SOURCE" ||
+    selector.kind === "TRIGGER_UNIT" ||
     (selector.kind === "SELECT" && selector.count === 1);
   if (!ownSelectionGuaranteesAtMostOne) {
     return false;

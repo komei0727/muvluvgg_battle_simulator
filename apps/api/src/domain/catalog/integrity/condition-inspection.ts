@@ -134,7 +134,7 @@ export function triggerScopedConditionKindIn(
 /**
  * 行動選択時に評価できないkindのうち、専用の規則（`*_REQUIRES_TRIGGER`・
  * `SELECTED_TARGET_STATE_REQUIRES_PS_TRIGGER`・`TRIGGER_SKILL_USE_HIT_REQUIRES_PS_TRIGGER`・
- * `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL`）が既に拒否するもの。同じ違反を二重に
+ * `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL`・`EVENT_UNIT_REFERENCE_UNSUPPORTED`）が既に拒否するもの。同じ違反を二重に
  * 報告しないため、`ACTIVATION_CONDITION_UNEVALUABLE_KIND`はこれらを除いて報告する。
  */
 const ACTION_SELECTION_KINDS_WITH_DEDICATED_RULE: ReadonlySet<ConditionDefinition["kind"]> =
@@ -144,6 +144,7 @@ const ACTION_SELECTION_KINDS_WITH_DEDICATED_RULE: ReadonlySet<ConditionDefinitio
     "TRIGGER_SKILL_USE_HIT",
     "TRIGGER_SKILL_USE_TARGET",
     "TRIGGER_SKILL_USE_DAMAGE",
+    "EVENT_UNIT",
   ]);
 
 /**
@@ -357,6 +358,9 @@ export function conditionRequiresSourceUnit(condition: ConditionDefinition): boo
       return true;
     case "ALIVE_UNIT_COUNT":
       return condition.excludeSelf === true;
+    // 本人を特定できるユニットがいなければ、本人・本人以外の味方は判定できない。
+    case "EVENT_UNIT":
+      return condition.relation === "SELF" || condition.relation === "OTHER_ALLY";
     case "AND":
     case "OR":
       return condition.conditions.some((child) => conditionRequiresSourceUnit(child));

@@ -1,3 +1,8 @@
+import {
+  validateEffectActionEventUnits,
+  validateMemoryEventUnits,
+  validateSkillEventUnits,
+} from "./event-unit-integrity.js";
 import { collectAttackStartEffectActionIds } from "./attack-start-usage.js";
 import { sequenceContainsAttack } from "../definitions/attack-sequence.js";
 import type {
@@ -136,6 +141,7 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
 
   for (const effectAction of effectActions.values()) {
     validateEffectAction(effectAction, effectActions, skills, violations);
+    validateEffectActionEventUnits(effectAction, effectActions, violations);
   }
   // Issue #519: 同種グループの一貫性だけは定義1件では判定できないため、全定義を
   // 見終えてから一度だけ検証する。
@@ -144,12 +150,14 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
   validateMarkerStackPolicies(effectActions, violations);
   for (const skill of skills.values()) {
     validateSkill(skill, effectActions, violations);
+    validateSkillEventUnits(skill, effectActions, violations);
   }
   for (const unit of units.values()) {
     validateUnit(unit, skills, effectActions, violations);
   }
   for (const memory of memories.values()) {
     validateMemory(memory, effectActions, violations);
+    validateMemoryEventUnits(memory, violations);
   }
 
   const { passiveTriggers, memoryTriggers } = validateTriggerContracts(

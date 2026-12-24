@@ -52,14 +52,20 @@ import { validateTriggerSkillUseBinding } from "./trigger-skill-use-binding-inte
  *   トリガーイベントも直前結果も存在しないため、それ以外は実行時に必ず例外になる。
  * - PS: `evaluateTriggerCondition`（`triggering/trigger-condition-evaluator.ts`）の
  *   `resolveTargetReferenceIds`が`SELF`/`TRIGGER_SOURCE`/`TRIGGER_TARGET`/
- *   `TRIGGER_PRIMARY_TARGET`だけを解決する。
+ *   `TRIGGER_PRIMARY_TARGET`/`TRIGGER_UNIT`だけを解決する。
  *   `BINDING`はEffectSequence文脈を前提とするため候補判定時には解決できない。
  */
 const ACTIVATION_CONDITION_REFERENCE_KINDS: Readonly<
   Record<"ACTION" | "PASSIVE", ReadonlySet<TargetReference["kind"]>>
 > = {
   ACTION: new Set(["SELF", "BINDING"]),
-  PASSIVE: new Set(["SELF", "TRIGGER_SOURCE", "TRIGGER_TARGET", "TRIGGER_PRIMARY_TARGET"]),
+  PASSIVE: new Set([
+    "SELF",
+    "TRIGGER_SOURCE",
+    "TRIGGER_TARGET",
+    "TRIGGER_PRIMARY_TARGET",
+    "TRIGGER_UNIT",
+  ]),
 };
 
 /**

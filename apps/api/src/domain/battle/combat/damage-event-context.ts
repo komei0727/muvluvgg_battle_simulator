@@ -1,3 +1,4 @@
+import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { DamageResultRegistry } from "../skill/formula-evaluator.js";
@@ -340,6 +341,8 @@ export interface DamageEventContext {
    */
   readonly triggerSourceUnitId?: BattleUnitId;
   readonly triggerTargetUnitIds?: readonly BattleUnitId[];
+  /** 計算式の`TRIGGER_UNIT`が読む契機イベント。契機の無い解決では持たない。 */
+  readonly triggerEventPayload?: TriggerEventPayload | undefined;
   /**
    * R-SKL-08（`TRIGGER_SKILL_USE_DAMAGE_*`）: このPSを発動させた原因イベントが属する
    * スキル使用の`SkillUseId`。元攻撃全体で与えた・受けたダメージの合計を引く鍵になる。

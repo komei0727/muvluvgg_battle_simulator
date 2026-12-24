@@ -17,7 +17,8 @@ import type {
   SkillDefinitionId,
   TargetBindingId,
 } from "../../../catalog/definitions/catalog-ids.js";
-import type { TriggerEventPayload } from "../../targeting/target-selection-policy.js";
+import type { TriggerContext } from "../../targeting/target-selection-policy.js";
+import type { TriggerEventPayload } from "../../targeting/trigger-event-payload.js";
 import type { SkillType } from "../../../catalog/definitions/catalog-enums.js";
 import type { DamageResultRegistry } from "../../skill/formula-evaluator.js";
 import type {
@@ -37,7 +38,6 @@ import {
 import type { AttackExecutionTracker } from "../attack-execution.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import type { ExpirationSeed } from "../../effects/duration-expiry-service.js";
-import type { AttackDeathSurvivalLedger } from "../../combat/defensive-intervention-policy.js";
 
 /**
  * `resolveSkillOrder`/`resolveChargeReleaseOrder`が計画した`EffectSequencePlan`を
@@ -358,6 +358,24 @@ export function skillTypeOf(context: EffectActionGroupContext): SkillType | unde
     return undefined;
   }
   return context.definitions.skillDefinitions.get(context.skillDefinitionId)?.skillType;
+}
+
+/** 対象と条件の解決に渡す契機の文脈。ステップの種類によらず、同じ契機情報を渡す。 */
+export function triggerContextOf(context: EffectActionGroupContext): TriggerContext {
+  return {
+    ...(context.triggerSourceUnitId !== undefined
+      ? { triggerSourceUnitId: context.triggerSourceUnitId }
+      : {}),
+    ...(context.triggerTargetUnitIds !== undefined
+      ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
+      : {}),
+    ...(context.triggerProcessedTargetUnitIds !== undefined
+      ? { triggerProcessedTargetUnitIds: context.triggerProcessedTargetUnitIds }
+      : {}),
+    ...(context.triggerEventPayload !== undefined
+      ? { triggerEventPayload: context.triggerEventPayload }
+      : {}),
+  };
 }
 
 /** イベントエンベロープ／payloadの発生源（`08_ドメインイベント.md`「Memory由来イベントは`sourceSide`を持つ」）。 */

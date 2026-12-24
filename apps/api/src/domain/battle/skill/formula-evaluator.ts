@@ -1,3 +1,5 @@
+import type { EventUnitRole } from "../../catalog/definitions/event-unit-role.js";
+import { requireEventUnit, type TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type {
   FormulaDefinition,
@@ -50,6 +52,8 @@ export interface FormulaEvaluationContext {
   readonly allUnits: readonly BattleUnit[];
   readonly triggerSource?: BattleUnit;
   readonly triggerTarget?: BattleUnit;
+  /** `TRIGGER_UNIT`が役割を引く契機イベント。ユニットの値は`allUnits`の最新の状態から読む。 */
+  readonly triggerEventPayload?: TriggerEventPayload | undefined;
   readonly bindings?: ReadonlyMap<TargetBindingId, BattleUnit>;
   /**
    * `references.ts`の`LAST_RESULT_REFERENCE_KINDS`をキーとする、確定済みダメージ結果。
@@ -113,6 +117,12 @@ function resolveSourceUnit(
         );
       }
       return context.triggerTarget;
+    case "TRIGGER_UNIT":
+      return requireEventUnit(
+        context.triggerEventPayload,
+        ref.role as EventUnitRole,
+        context.allUnits,
+      );
     case "BINDING": {
       const bound =
         ref.targetBindingId !== undefined ? context.bindings?.get(ref.targetBindingId) : undefined;

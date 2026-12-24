@@ -24,6 +24,7 @@ import {
   requireSkillDefinitionId,
   resolutionSourceOf,
   sourceEnvelopeOf,
+  triggerContextOf,
   type AttackConsumptionScope,
   type EffectActionGroupContext,
   type EffectResolutionStep,
@@ -149,24 +150,6 @@ function* sweepDepletedShields(
  * 参加する。同期callbackで解決してはならない — その発動自身の保留フレームと
  * 反応スコープを通らず、「親A→子PS→親B」の順序（R-PS-06）が崩れる。
  */
-/** 遅延bindingの評価に渡す契機の文脈（`resolveRawStep`の対象解決と同じ組み立て）。 */
-function triggerContextOf(context: EffectActionGroupContext) {
-  return {
-    ...(context.triggerSourceUnitId !== undefined
-      ? { triggerSourceUnitId: context.triggerSourceUnitId }
-      : {}),
-    ...(context.triggerTargetUnitIds !== undefined
-      ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
-      : {}),
-    ...(context.triggerProcessedTargetUnitIds !== undefined
-      ? { triggerProcessedTargetUnitIds: context.triggerProcessedTargetUnitIds }
-      : {}),
-    ...(context.triggerEventPayload !== undefined
-      ? { triggerEventPayload: context.triggerEventPayload }
-      : {}),
-  };
-}
-
 /**
  * 失効の処理列を、1件ごとに`EFFECT_RESOLVED`として`yield`しながら進める。反応の解決はdriver
  * （AS/EX・チャージ解放は`applyEffectActionGroups`、PS/Memory自身の解決は`PassiveChainResolver`）が

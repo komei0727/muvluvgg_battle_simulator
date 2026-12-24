@@ -83,7 +83,7 @@ function settle(
   const events = fixture.recorder.getEvents().slice(1);
   return {
     units: step.value.units,
-    hp: after.currentHp as number,
+    hp: after.currentHp,
     remaining: after.appliedEffects
       .filter((effect) => effect.effectActionDefinitionId === SURVIVAL)
       .map((effect) => effect.duration.consumptionRemaining),

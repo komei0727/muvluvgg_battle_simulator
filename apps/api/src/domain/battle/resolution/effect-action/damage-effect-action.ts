@@ -402,6 +402,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
       ...(context.triggerSourceUnitId !== undefined
         ? { triggerSourceUnitId: context.triggerSourceUnitId }
         : {}),
+      triggerEventPayload: context.triggerEventPayload,
       ...(context.triggerTargetUnitIds !== undefined
         ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
         : {}),

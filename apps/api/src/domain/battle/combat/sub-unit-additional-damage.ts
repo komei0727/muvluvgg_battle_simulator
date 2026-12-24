@@ -4,7 +4,7 @@ import {
   subUnitAdditionalDamageSources,
   type SubUnitAdditionalDamageSource,
 } from "./sub-unit-policy.js";
-import { guardedDamage } from "./defensive-intervention-policy.js";
+import { guardedDamage, type AttackDeathSurvivalLedger } from "./defensive-intervention-policy.js";
 import { isFavorableAttribute } from "./attribute-affinity-policy.js";
 import { resolveDamageImmunity } from "./damage-immunity-policy.js";
 import { composeDamageModifiers } from "./damage-modifier-policy.js";
@@ -113,7 +113,7 @@ export function* applySubUnitAdditionalDamageSteps(
     const { damageExecution } = context;
     const origin: DamageExecutionRecord = damageExecution ?? {
       attackStartHitPoints: context.attackStartHitPoints,
-      deathSurvivals: context.attackDeathSurvivals ?? new Map(),
+      deathSurvivals: context.attackDeathSurvivals ?? (new Map() as AttackDeathSurvivalLedger),
     };
     for (const targetUnitId of targetUnitIds) {
       const entries = ledger.pending.get(targetUnitId) ?? [];

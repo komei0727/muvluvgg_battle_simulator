@@ -1,3 +1,4 @@
+import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { createHitPoint, truncateFraction } from "../model/resource-gauge.js";
 import { evaluateFormula, damageResultsFor } from "../skill/formula-evaluator.js";
@@ -36,6 +37,8 @@ export interface HealEventContext {
   readonly damageResults?: DamageResultRegistry;
   /** R-SKL-08: `TRIGGER_SKILL_USE_DAMAGE_*`の鍵（PSを発動させたスキル使用）。 */
   readonly triggerSkillUseId?: SkillUseId;
+  /** 計算式の`TRIGGER_UNIT`が読む契機イベント。契機の無い解決・継続回復では持たない。 */
+  readonly triggerEventPayload?: TriggerEventPayload | undefined;
   /**
    * R-TEX-02 #5: 戦闘モードが`TACTICAL_EXERCISE`のときだけ呼び出し側が渡す、Battleが
    * 所有する演習状態。敵ユニットのHPが実際に増えた分をここから減算し
@@ -381,6 +384,7 @@ export function* applyOneHealSteps(
     skillSource: healer,
     target,
     allUnits: units,
+    triggerEventPayload: context.triggerEventPayload,
     ...(context.exercise !== undefined ? { exercise: context.exercise } : {}),
     // G-10／RES-003A（Issue #257）: `context.skillUseId`はこのHEALが属する
     // EffectSequence解決を識別し、`SUM_DAMAGE_DEALT`の集計スコープになる。
