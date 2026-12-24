@@ -541,6 +541,7 @@ export function applyOneContinuousDamage(
     context,
     targetBeforeHp,
     hitPointDamage,
+    hpAfter,
     applied.eventId,
   );
 

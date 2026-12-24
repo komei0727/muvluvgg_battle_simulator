@@ -119,11 +119,19 @@ function validateRankGrowth(
 }
 
 /**
+ * この検証を受け付ける戦闘モード。複合戦術演習の敵は固定編成であり、専用のカテゴリ
+ * （R-CEX-01 #5）がCatalogにまだ無いため、許可するカテゴリを決められない。
+ */
+type PreflightBattleMode = Exclude<BattleMode, "COMBINED_EXERCISE">;
+
+/**
  * R-TEX-11・R-TWR-01 #6: 戦闘モードごとの編成プール。通常戦闘と総力戦は両陣営とも
  * `PLAYABLE`のみ、戦術演習は味方`PLAYABLE`・敵`EXERCISE_ENEMY`のみを受理する。`exerciseActive`
  * は表示専用の開催情報であり、ここでは参照しない（開催終了ユニットも受理する）。
  */
-const ALLOWED_CATEGORIES: Readonly<Record<BattleMode, Readonly<Record<Side, UnitCategory>>>> = {
+const ALLOWED_CATEGORIES: Readonly<
+  Record<PreflightBattleMode, Readonly<Record<Side, UnitCategory>>>
+> = {
   NORMAL: { ALLY: "PLAYABLE", ENEMY: "PLAYABLE" },
   TACTICAL_EXERCISE: { ALLY: "PLAYABLE", ENEMY: "EXERCISE_ENEMY" },
   // R-TWR-01 #6: 総力戦は対人戦のため、両陣営とも`PLAYABLE`のみ。
@@ -133,7 +141,7 @@ const ALLOWED_CATEGORIES: Readonly<Record<BattleMode, Readonly<Record<Side, Unit
 function validateUnitCategories(
   formations: readonly PreflightFormation[],
   snapshot: BattleCatalogSnapshot,
-  mode: BattleMode,
+  mode: PreflightBattleMode,
 ): Violation[] {
   const violations: Violation[] = [];
 
@@ -163,7 +171,7 @@ function validateUnitCategories(
 export function runPreflight(
   command: FormationPairCommand,
   snapshot: BattleCatalogSnapshot,
-  mode: BattleMode,
+  mode: PreflightBattleMode,
 ): void {
   runFormationsPreflight(pairFormations(command), snapshot, mode);
 }
@@ -198,7 +206,7 @@ export function runTotalWarPreflight(
 function runFormationsPreflight(
   formations: readonly PreflightFormation[],
   snapshot: BattleCatalogSnapshot,
-  mode: BattleMode,
+  mode: PreflightBattleMode,
 ): void {
   const referenceViolations = validateReferences(formations, snapshot);
   if (referenceViolations.length > 0) {

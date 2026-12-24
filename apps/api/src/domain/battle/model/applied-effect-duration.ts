@@ -1,5 +1,5 @@
 import type { AppliedEffect, EffectDurationState } from "./applied-effect.js";
-import type { BattleUnit } from "./battle-unit.js";
+import { isWithdrawn, type BattleUnit } from "./battle-unit.js";
 import type { ActionId, EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { ConsumptionKind, DamageType } from "../../catalog/definitions/catalog-enums.js";
@@ -61,6 +61,9 @@ function decrementDurations(
 ): DecrementEffectDurationsResult {
   const changes: EffectDurationChange[] = [];
   const nextUnits = units.map((battleUnit) => {
+    if (isWithdrawn(battleUnit)) {
+      return battleUnit;
+    }
     let changedInUnit = false;
     const nextEffects = battleUnit.appliedEffects.map((effect) => {
       const timeLimit = effect.duration.definition.timeLimit;

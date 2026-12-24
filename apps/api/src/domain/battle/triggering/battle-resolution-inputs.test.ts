@@ -13,6 +13,7 @@ import {
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import {
+  conditionTurnNumber,
   createBattleResolutionInputs,
   replaceDeployedFormation,
   type BattleResolutionInputs,
@@ -112,5 +113,13 @@ describe("BattleResolutionInputs (決定B70〜B74)", () => {
     expect(gatedOwners(swapped)).toEqual(["ENEMY_1"]);
     // 差し替え前の入力は書き換わらない。
     expect(gatedOwners(first)).toEqual(["ALLY_1"]);
+  });
+
+  it("UT-R-CEX-03-001: TURN_NUMBER counts from the turn the current formation deployed, and stays cumulative elsewhere", () => {
+    const inputs = createBattleResolutionInputs(DEFINITIONS, UNITS);
+    expect(conditionTurnNumber(inputs, 6)).toBe(6);
+
+    const deployedOnTurn6 = { ...inputs, formationStartTurn: 6 };
+    expect([6, 7, 10].map((turn) => conditionTurnNumber(deployedOnTurn6, turn))).toEqual([1, 2, 5]);
   });
 });

@@ -138,7 +138,7 @@ export function recordMarkerStackReduced(
 /** `duration-expiry-service.ts`の`ExpirationSeedReason`と同じ役割のMarker版。 */
 export type MarkerRemovalSeedReason = Exclude<
   MarkerRemovalReason,
-  "LINKED_GROUP_CASCADE" | "CONSUMPTION" | "EXPIRATION_CONDITION"
+  "LINKED_GROUP_CASCADE" | "CONSUMPTION" | "EXPIRATION_CONDITION" | "SOURCE_FORMATION_ENDED"
 >;
 
 export interface MarkerRemovalSeed {

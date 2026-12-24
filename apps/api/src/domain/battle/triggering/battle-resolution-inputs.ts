@@ -22,6 +22,22 @@ export interface BattleResolutionInputs extends BattleDefinitions {
   readonly triggerIndexes: TriggerIndexes;
   /** 出撃した編成の索引も、戦闘開始時と同じ方法で作るために保持する。 */
   readonly buildTriggerIndex: TriggerIndexBuilder;
+  /**
+   * 複合戦術演習だけが持つ、出撃中の味方編成が出撃した通算ターン。`TURN_NUMBER`条件を
+   * 編成内ターン数で評価するために使う（{@link conditionTurnNumber}）。
+   */
+  readonly formationStartTurn?: number;
+}
+
+/**
+ * `TURN_NUMBER`条件が比べるターン番号。複合戦術演習では、敵味方のどちらのスキルでも
+ * 編成内ターン数（通算ターン数 − 出撃したターン + 1）で評価する（R-CEX-03 #2・#3）。
+ * イベント・期間・クールタイムは通算ターン数のままなので、条件評価へ渡す値だけをこれで求める。
+ */
+export function conditionTurnNumber(inputs: BattleResolutionInputs, turnNumber: number): number {
+  return inputs.formationStartTurn === undefined
+    ? turnNumber
+    : turnNumber - inputs.formationStartTurn + 1;
 }
 
 /** 陣営1つ分の、出撃中の編成。 */

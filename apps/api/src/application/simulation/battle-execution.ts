@@ -9,6 +9,7 @@ import {
   startBattle,
   type Battle,
   type BattleResult,
+  type SingleFormationBattleMode,
 } from "../../domain/battle/lifecycle/battle.js";
 import {
   captureBattleState,
@@ -26,7 +27,6 @@ import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.
 import type { CandidateDiagnostics } from "../../domain/battle/model/candidate-diagnostics.js";
 import type { BattleDefinitions } from "../../domain/battle/model/battle-definitions.js";
 import type { TriggerIndexBuilder } from "../../domain/battle/triggering/trigger-index.js";
-import type { BattleMode } from "../../domain/battle/model/exercise-runtime.js";
 import { createBattleUnitsFromParty } from "../../domain/battle/model/battle-unit.js";
 import { createTurnLimit } from "../../domain/battle/model/turn-limit.js";
 import { createBattleParty } from "../../domain/formation/formation-factory.js";
@@ -81,7 +81,7 @@ export const DEFAULT_SIMULATION_EXECUTION_LIMITS: SimulationExecutionLimits = {
 };
 
 export interface BattleExecutionOptions {
-  readonly mode: BattleMode;
+  readonly mode: SingleFormationBattleMode;
   readonly turnLimit: number;
 }
 

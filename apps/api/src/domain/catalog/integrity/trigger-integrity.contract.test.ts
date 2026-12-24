@@ -214,6 +214,7 @@ describe("発動契機に指定できるイベント", () => {
     "UnitBroken",
     "FormationDeployed",
     "FormationDefeated",
+    "FormationEnded",
   ])(
     "UT-CAT-TRGC-001: 直接指定できない%sをPS・メモリー・カウンター更新のいずれでも拒否する",
     (eventType) => {

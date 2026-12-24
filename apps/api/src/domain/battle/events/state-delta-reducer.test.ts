@@ -1392,4 +1392,62 @@ describe("applyStateDelta (TOTAL_WAR)", () => {
       applyStateDelta(totalWarState(), { result: { before: undefined, after: normalResult } }),
     ).toThrow(DomainValidationError);
   });
+
+  it("UT-STATE-REDUCER-045 [R-CEX-04]: applies a withdrawal once, keeping the unit's HP, and rejects a repeated one", () => {
+    const withdrawal = {
+      units: {
+        [UNIT_A]: { combatStatus: { before: "ACTIVE" as const, after: "WITHDRAWN" as const } },
+      },
+    };
+    const withdrawn = applyStateDelta(totalWarState(), withdrawal);
+
+    expect(withdrawn.units[UNIT_A]).toEqual({
+      ...initialState().units[UNIT_A],
+      combatStatus: "WITHDRAWN",
+    });
+    expect(withdrawn.units[UNIT_B]).toEqual(initialState().units[UNIT_B]);
+    expect(() => applyStateDelta(withdrawn, withdrawal)).toThrow(DomainValidationError);
+  });
+
+  it("UT-STATE-REDUCER-046 [R-CEX-06] [R-CEX-07]: accepts a combined exercise result only when its formation results add up to the restored score, breaks, and formations", () => {
+    const stage = {
+      formationNumber: 1,
+      startTurn: 1,
+      endTurn: 5,
+      endReason: "TURN_LIMIT_REACHED" as const,
+      score: 30,
+      breakCount: 1,
+    };
+    const result = {
+      completionReason: "TURN_LIMIT_REACHED" as const,
+      completedTurn: 5,
+      totalScore: 30,
+      breakCount: 1,
+      stages: [stage],
+    };
+    const exercise = { totalScore: 30, breakCount: 1 };
+    const complete = (state: BattleStateSnapshot, after: typeof result) =>
+      applyStateDelta(state, { result: { before: undefined, after } });
+
+    expect(complete({ ...totalWarState(), exercise }, result).result).toEqual(result);
+    const invalid: readonly (() => unknown)[] = [
+      () => complete({ ...totalWarState(), exercise }, { ...result, stages: [] }),
+      () =>
+        complete(
+          { ...totalWarState(), exercise },
+          { ...result, stages: [{ ...stage, score: 29 }] },
+        ),
+      () =>
+        complete(
+          { ...totalWarState(), exercise },
+          { ...result, stages: [{ ...stage, breakCount: 0 }] },
+        ),
+      () => complete({ ...totalWarState(), exercise: { ...exercise, totalScore: 31 } }, result),
+      () => complete({ ...initialState(), exercise }, result),
+      () => complete(totalWarState(), result),
+    ];
+    for (const apply of invalid) {
+      expect(apply).toThrow(DomainValidationError);
+    }
+  });
 });

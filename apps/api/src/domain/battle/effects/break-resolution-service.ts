@@ -177,6 +177,25 @@ function baseCombatStatsDelta(
 }
 
 /**
+ * R-CEX-07 #5: 複合戦術演習の`UnitBroken`だけが持つ、ブレイクさせた編成の番号と超過ダメージ。
+ * 編成に属するボスは複合戦術演習にしかいない。編成は番号順に出撃し、終了した編成も盤面の一覧に
+ * 残るため、出撃中の編成は味方の最大の編成番号になる。
+ */
+function combinedExerciseBreakFields(
+  units: readonly BattleUnit[],
+  bossUnitId: BattleUnitId,
+  overkillDamage: number,
+): { readonly formationNumber?: number; readonly overkillDamage?: number } {
+  if (requireUnit(units, bossUnitId).formationNumber === undefined) {
+    return {};
+  }
+  const allyFormations = units
+    .filter((unit) => unit.side === "ALLY")
+    .map((unit) => unit.formationNumber ?? 1);
+  return { formationNumber: Math.max(...allyFormations), overkillDamage };
+}
+
+/**
  * R-TEX-03／05／06: 演習中の敵ユニットのHP0到達を、戦闘不能に代えてブレイクとして
  * 解決し、同一の解決ステップ内で復活まで原子的に完了する。**全ての戦闘不能判定箇所が
  * 経由する単一のシーム**であり、この経路を通らないHP0到達は演習でも`UnitDefeated`に
@@ -246,6 +265,7 @@ export function* resolveBreakSteps(
         ? { sourceUnitId: defeatSource.sourceUnitId }
         : {}),
       ...(defeatSource.sourceSide !== undefined ? { sourceSide: defeatSource.sourceSide } : {}),
+      ...combinedExerciseBreakFields(working, targetUnitId, broken.overkillDamage),
     },
     stateDelta: { exercise: { breakCount: { before: broken.before, after: broken.after } } },
   });
