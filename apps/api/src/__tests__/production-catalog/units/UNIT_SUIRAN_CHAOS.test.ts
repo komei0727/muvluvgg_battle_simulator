@@ -27,7 +27,6 @@ import {
 } from "../../../domain/battle/lifecycle/battle.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { applyStateDelta } from "../../../domain/battle/events/state-delta-reducer.js";
 import type { BattleDefinitions } from "../../../domain/battle/model/battle-definitions.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
@@ -54,6 +53,7 @@ import {
   openPassiveChain,
 } from "../../../testing/production-unit/passive-activation.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_SUIRAN_CHAOS`（【混沌の立役者】劉翠蘭）のユニット単位production結合テスト

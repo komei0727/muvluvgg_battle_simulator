@@ -16,11 +16,6 @@ import {
 import { evaluateActivationCondition } from "../../domain/battle/resolution/activation-condition-evaluator.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import {
-  resolveChargeRelease,
-  resolveChargeStart,
-} from "../../domain/battle/resolution/action-charge-resolver.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { recordPreAttackObservation } from "../../domain/battle/resolution/pre-attack-observation-service.js";
 import { applyEffectActionGroups } from "../../domain/battle/resolution/effect-action-group-resolver.js";
 import { resolveSkillOrder } from "../../domain/battle/skill/skill-resolution-service.js";
@@ -67,6 +62,11 @@ import {
   type PassiveTriggerEvent,
 } from "./passive-activation.js";
 import type { RealDamageTrigger, RealEffectApplicationTrigger } from "./trigger-events.js";
+import {
+  resolveChargeRelease,
+  resolveChargeStart,
+  resolveSkillUse,
+} from "../fixtures/indexed-resolution.js";
 
 /**
  * ユニット単位production結合テスト（`__tests__/production-catalog/units/`）の

@@ -31,7 +31,7 @@ export interface TotalWarSideFormations {
   readonly reserves: readonly TotalWarReserveFormation[];
   /**
    * R-TWR-05 #1: 編成ごとのメモリー（添字＝編成番号−1）。並びはAPI指定順のまま保つ
-   * （R-MEM-02 #1）。候補化の対象は `activeMemoriesBySide` が出撃中の編成のものに絞る。
+   * （R-MEM-02 #1）。候補化の対象は `Battle` が出撃中の編成のものに絞る。
    */
   readonly memoriesByFormation: readonly (readonly MemoryDefinition[])[];
 }
@@ -66,16 +66,17 @@ export function isActiveFormationWiped(
 }
 
 /**
- * R-TWR-05 #1: 各陣営で候補化してよいメモリー。出撃中の編成のものだけを返し、全滅を
- * 検出して交代を待つ陣営は空にする — 全滅した編成のメモリーは、次の編成が出撃するまでの
- * ターン終了処理でも候補化しない。
+ * 出撃中の編成の編成番号。全滅を検出して交代を待つ陣営は`undefined`（出撃なし）とする —
+ * 次の編成が出撃するまで編成番号は変わらないため、番号だけでは全滅の確定を区別できない。
  */
-export function activeMemoriesBySide(
-  formations: TotalWarFormations,
-): Readonly<Record<Side, readonly MemoryDefinition[]>> {
-  const activeOf = (side: TotalWarSideFormations): readonly MemoryDefinition[] =>
-    isAwaitingDeployment(side)
-      ? []
-      : (side.memoriesByFormation[side.activeFormationNumber - 1] ?? []);
-  return { ALLY: activeOf(formations.ALLY), ENEMY: activeOf(formations.ENEMY) };
+export function deployedFormationNumber(side: TotalWarSideFormations): number | undefined {
+  return isAwaitingDeployment(side) ? undefined : side.activeFormationNumber;
+}
+
+/** R-TWR-05 #1: `formationNumber`番目の編成のメモリー。 */
+export function formationMemories(
+  side: TotalWarSideFormations,
+  formationNumber: number,
+): readonly MemoryDefinition[] {
+  return side.memoriesByFormation[formationNumber - 1] ?? [];
 }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
@@ -22,6 +21,7 @@ import { SequenceRandomSource } from "../../../testing/random/sequence-random-so
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
 import { testUnitDefinition } from "../../../testing/fixtures/unit-definitions.js";
 import { unitDefinitionOf } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-INT-02（攻撃スキルの攻撃しない分岐）: ダメージの無い分岐の効果を、攻撃側が保持する引き寄せの

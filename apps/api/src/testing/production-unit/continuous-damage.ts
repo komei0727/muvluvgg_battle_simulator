@@ -4,7 +4,6 @@ import {
   actionStartContinuousEffectIds,
   fireContinuousHealsOnActionStart,
 } from "../../domain/battle/resolution/continuous-heal-service.js";
-import { PassiveActivationRuntime } from "../../domain/battle/resolution/passive-activation-service.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
 import type { BattleDefinitions } from "../../domain/battle/model/battle-definitions.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
@@ -12,6 +11,7 @@ import type { DepletedAbsorberReason } from "../../domain/battle/combat/damage-a
 import type { DomainEventId, EffectInstanceId } from "../../domain/shared/event-ids.js";
 import { createBattleId, createBattleUnitId, type BattleUnitId } from "../../domain/shared/ids.js";
 import { SequenceRandomSource } from "../random/sequence-random-source.js";
+import { PassiveActivationRuntime } from "../fixtures/indexed-resolution.js";
 
 /**
  * ユニット効果軸の `-004` 以降が使う「付与された継続ダメージが、**保持者の次の

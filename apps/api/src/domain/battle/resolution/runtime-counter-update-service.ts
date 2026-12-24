@@ -1,7 +1,6 @@
 import { requireUnit } from "./action-resolution-shared.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
@@ -11,6 +10,7 @@ import type {
   ResolutionScopeId,
   SkillUseId,
 } from "../../shared/event-ids.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import {
   applyMatchedRuntimeCounterUpdate,
@@ -28,6 +28,7 @@ import {
   type ActiveEffectSequenceResolution,
   type MatchedEffectSequenceRuntimeCounterUpdate,
 } from "../triggering/effect-sequence-runtime-counter-matcher.js";
+import { createUnitBoard } from "../triggering/unit-board.js";
 
 /**
  * 3スコープのカウンター更新が発行する`RuntimeCounterChanged`に共通する因果関係と、
@@ -63,28 +64,22 @@ export type MatchedCounterUpdate =
  */
 export function matchCounterUpdates(
   units: readonly BattleUnit[],
-  definitions: BattleDefinitions,
+  inputs: BattleResolutionInputs,
   activeEffectSequenceResolutions: ReadonlyMap<SkillUseId, ActiveEffectSequenceResolution>,
   event: RecordedTriggerEvent,
 ): readonly MatchedCounterUpdate[] {
   const matched: MatchedCounterUpdate[] = [];
-  for (const entry of matchRuntimeCounterUpdates({
-    event,
-    units,
-    unitDefinitions: definitions.unitDefinitions,
-    skillDefinitions: definitions.skillDefinitions,
-    ...(definitions.memoriesBySide !== undefined
-      ? { memoriesBySide: definitions.memoriesBySide }
-      : {}),
-  })) {
+  // 3スコープは同じ盤面を読むため、検索表を共有する（決定B19）。
+  const board = createUnitBoard(units);
+  for (const entry of matchRuntimeCounterUpdates({ event, board, inputs })) {
     matched.push({ scope: "SKILL_RUNTIME", entry });
   }
-  for (const entry of matchEffectRuntimeCounterUpdates(units, event)) {
+  for (const entry of matchEffectRuntimeCounterUpdates(board, event)) {
     matched.push({ scope: "APPLIED_EFFECT", entry });
   }
   for (const entry of matchEffectSequenceRuntimeCounterUpdates(
     activeEffectSequenceResolutions,
-    units,
+    board,
     event,
   )) {
     matched.push({ scope: "EFFECT_SEQUENCE", entry });

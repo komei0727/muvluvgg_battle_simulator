@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { evasionOf } from "../../../testing/production-unit/evasion.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
 import type { BattleDefinitions } from "../../../domain/battle/model/battle-definitions.js";
@@ -32,6 +31,7 @@ import {
   openPassiveChain,
 } from "../../../testing/production-unit/passive-activation.js";
 import { computeCombatStats } from "../../../domain/battle/effects/combat-stat-recalculation-service.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_YIFEI_STORM`（【暴風小隊長】崔亦菲）のユニット単位production結合テスト

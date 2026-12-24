@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  detectEffectRuntimeCounterUpdates,
-  matchEffectRuntimeCounterUpdates,
-} from "./runtime-counter-effect-matcher.js";
+import { detectEffectRuntimeCounterUpdates } from "./runtime-counter-effect-matcher.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
@@ -20,6 +17,7 @@ import type { RuntimeCounterUpdateDefinitionInput } from "../../catalog/definiti
 import { createRuntimeCounterUpdateDefinition } from "../../catalog/definitions/runtime-counter-update-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { matchEffectRuntimeCounterUpdates } from "../../../testing/fixtures/indexed-resolution.js";
 
 const LIMITS = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
 

@@ -2,7 +2,7 @@ import { requireUnit } from "./action-resolution-shared.js";
 import { isQueueEligible, type ActionReservation } from "../action/action-queue.js";
 import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { ResolutionResult } from "./resolution-result.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
@@ -11,7 +11,7 @@ import type { ActionReservationRemovalReason } from "../events/domain-event.js";
 import type { RandomSource } from "../../ports/random-source.js";
 
 export interface ReservationRemovalContext {
-  readonly definitions: BattleDefinitions;
+  readonly definitions: BattleResolutionInputs;
   readonly random: RandomSource;
   readonly recorder: EventRecorder;
   readonly turnNumber: number;

@@ -9,6 +9,7 @@ import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import type { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 import type { Mulberry32SeededRandomSourceProvider } from "../../infrastructure/random/seeded-random-source.js";
+import { percentile } from "./battle-performance.js";
 import { ManualClock } from "../clock/manual-clock.js";
 import {
   BATTLE_EVENT_AUDIT_BASELINE,
@@ -44,15 +45,6 @@ export interface PerformanceSummary {
   readonly p95Ms: number;
   readonly trialsPerCpuSecond: number;
   readonly peakRssMb: number;
-}
-
-/** 昇順に並べた標本の、順位が`ratio`以上になる最小の値（最近順位法）。 */
-export function percentile(values: readonly number[], ratio: number): number {
-  if (values.length === 0) {
-    throw new RangeError("percentile requires at least one value");
-  }
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.max(0, Math.ceil(sorted.length * ratio) - 1)]!;
 }
 
 export function summarizePerformance(samples: readonly PerformanceSample[]): PerformanceSummary {

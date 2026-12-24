@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
@@ -39,6 +38,7 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 describe("PassiveActivationRuntime.onFactEvent", () => {
   it("UT-R-PS-05-001 [R-ACT-03, R-PS-05]: consumes PP, increases the EX gauge by the same amount, sets the cooldown, and emits PassiveActivated with correct before/after values in order", () => {

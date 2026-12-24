@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { detectMemoryCandidates } from "./memory-trigger-matcher.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import {
   createMemoryDefinition,
@@ -15,6 +14,7 @@ import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import type { Side } from "../../shared/side.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { detectMemoryCandidates } from "../../../testing/fixtures/indexed-resolution.js";
 
 const LIMITS = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
 

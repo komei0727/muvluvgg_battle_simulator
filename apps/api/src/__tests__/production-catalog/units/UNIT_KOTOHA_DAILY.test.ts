@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { removeMarkers } from "../../../domain/battle/effects/marker-removal-service.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
@@ -26,6 +25,7 @@ import {
 import { realAttack, unitDefeated } from "../../../testing/production-unit/trigger-events.js";
 import { observeExGaugeGain } from "../../../testing/production-unit/resource-gain.js";
 import { openPassiveChain } from "../../../testing/production-unit/passive-activation.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_KOTOHA_DAILY`（【歩む先に新たな日常を】コトハ）のユニット単位production結合テスト

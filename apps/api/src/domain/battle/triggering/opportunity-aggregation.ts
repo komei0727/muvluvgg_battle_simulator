@@ -4,7 +4,7 @@ import type {
   TriggeredMemoryCandidate,
   TriggeredPassiveCandidate,
 } from "./activation-opportunity.js";
-import { MEMORY_SIDE_ORDER } from "./memory-trigger-matcher.js";
+import { SIDE_LOOKUP_ORDER } from "./trigger-index.js";
 import { comparePassiveCandidates } from "./passive-candidate-order.js";
 
 /** 候補診断が有効な戦闘だけが渡す、重複として外した候補の通知先。 */
@@ -69,7 +69,7 @@ export function aggregateMemoryCandidates(
   }
   return [...candidates].sort(
     (a, b) =>
-      MEMORY_SIDE_ORDER.indexOf(a.side) - MEMORY_SIDE_ORDER.indexOf(b.side) ||
+      SIDE_LOOKUP_ORDER.indexOf(a.side) - SIDE_LOOKUP_ORDER.indexOf(b.side) ||
       a.memoryIndex - b.memoryIndex ||
       a.triggeredEffectIndex - b.triggeredEffectIndex ||
       a.triggerEvent.sequence - b.triggerEvent.sequence,

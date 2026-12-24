@@ -1358,6 +1358,30 @@ export function substituteTriggerEventType(
     : undefined;
 }
 
+const MATCHED_TYPES_BY_OWNER = new Map<TriggerOwnerKind, Map<string, readonly string[]>>();
+
+/**
+ * `declaredEventType`を宣言した契機に照合され得る、実際のイベントの種別。宣言した種別自身と、
+ * {@link substituteTriggerEventType}がそれへ読み替える種別を返す。
+ */
+export function eventTypesMatchedTo(
+  declaredEventType: string,
+  owner: TriggerOwnerKind,
+): readonly string[] {
+  let byDeclared = MATCHED_TYPES_BY_OWNER.get(owner);
+  if (byDeclared === undefined) {
+    byDeclared = new Map();
+    for (const actual of Object.keys(TRIGGER_SOURCES)) {
+      const declared = substituteTriggerEventType(actual, owner);
+      if (declared !== undefined) {
+        byDeclared.set(declared, [...(byDeclared.get(declared) ?? [declared]), actual]);
+      }
+    }
+    MATCHED_TYPES_BY_OWNER.set(owner, byDeclared);
+  }
+  return byDeclared.get(declaredEventType) ?? [declaredEventType];
+}
+
 /**
  * `event`が`owner`側（PSまたはメモリー）の発動の原因になり得るか。成り立たないイベントを契機に
  * 宣言した定義は読込で拒否されるため、候補を照合する必要が無い。カウンター更新・特殊失効・

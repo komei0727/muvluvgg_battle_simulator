@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { reduceStateDeltas } from "../../../domain/battle/events/state-delta-reducer.js";
 import {
   createEffectActionDefinitionId,
@@ -40,6 +39,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { realDamage } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_TATIANA_SAGE`(【理解深き老成の智者】タチアナ・ドロズドヴァ)のユニット単位

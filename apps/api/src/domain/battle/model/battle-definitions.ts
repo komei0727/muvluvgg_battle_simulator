@@ -25,14 +25,13 @@ export interface BattleDefinitions {
   /** `UnitDefinition.extraSkillDefinitionId` を解決済みの `SkillDefinition` へ展開したもの（R-ORD-03のEX予約が使用する）。 */
   readonly exSkillByUnit: ReadonlyMap<UnitDefinitionId, SkillDefinition>;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
-  /** `detectPassiveCandidates`（`domain/battle/triggering`）がPS所有者の`passiveSkillDefinitionIds`を辿るために使う。 */
+  /** 照合索引（`domain/battle/triggering/trigger-index.ts`）が、PS所有者の`passiveSkillDefinitionIds`を辿るために使う。 */
   readonly unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>;
-  /** `detectPassiveCandidates`がPS所有者の`passiveSkillDefinitionIds`から実際の`SkillDefinition`を解決するために使う。 */
+  /** 照合索引が、PS所有者の`passiveSkillDefinitionIds`から実際の`SkillDefinition`を解決するために使う。 */
   readonly skillDefinitions: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
   /**
-   * R-MEM-01/02（M7-006、Issue #179）: `detectMemoryCandidates`が走査する、陣営ごとの
-   * Memory定義。**APIリクエストで指定された順序**（`FormationInput.memoryDefinitionIds`
-   * の並び）をそのまま保つ配列であり、ここで並べ替えてはならない（R-MEM-02 #1）。
+   * R-MEM-01/02（M7-006、Issue #179）: 照合索引の材料になる、陣営ごとのMemory定義。
+   * **APIリクエストで指定された順序**（`FormationInput.memoryDefinitionIds`の並び）をそのまま保つ配列であり、ここで並べ替えてはならない（R-MEM-02 #1）。
    * Memoryを1件も指定しない戦闘（既存テストの大多数）では省略できる。
    */
   readonly memoriesBySide?: Readonly<Record<Side, readonly MemoryDefinition[]>>;
@@ -56,9 +55,3 @@ export interface BattleDefinitions {
    */
   readonly candidateDiagnostics?: CandidateDiagnostics;
 }
-
-/** `memoriesBySide`未指定（Memoryなしの戦闘）の既定値。 */
-export const NO_MEMORIES: Readonly<Record<Side, readonly MemoryDefinition[]>> = {
-  ALLY: [],
-  ENEMY: [],
-};

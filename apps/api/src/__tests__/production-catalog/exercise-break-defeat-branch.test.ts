@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import { ExerciseRuntime } from "../../domain/battle/model/exercise-runtime.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { loadProductionSnapshot, noMissNoCrit, skillFrom } from "../../testing/fixtures/index.js";
@@ -12,6 +11,7 @@ import {
   SUBJECT_ID,
   productionBoard,
 } from "../../testing/production-unit/skill-behaviour.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-TEX-03 #9（Issue #948）: 戦術演習では、スキル内の「この攻撃で敵を倒した場合」の分岐が

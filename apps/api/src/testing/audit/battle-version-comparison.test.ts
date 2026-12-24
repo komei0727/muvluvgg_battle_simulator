@@ -11,19 +11,10 @@ import {
   measurementOrder,
   pairedRatio,
   parsePerformanceCliRequest,
-  percentile,
   summarizePerformance,
 } from "./battle-version-comparison.js";
 
 describe("battle version comparison", () => {
-  it("UT-TESTING-EVTPERF-001: percentiles use the nearest rank and do not depend on the sample order", () => {
-    const values = [5, 1, 4, 2, 3];
-    expect(percentile(values, 0.5)).toBe(3);
-    expect(percentile(values, 0.95)).toBe(5);
-    expect(values).toEqual([5, 1, 4, 2, 3]);
-    expect(() => percentile([], 0.5)).toThrow(RangeError);
-  });
-
   it("UT-TESTING-EVTPERF-002: rounds are pooled, and the peak RSS is the largest round", () => {
     expect(
       summarizePerformance([
@@ -39,13 +30,13 @@ describe("battle version comparison", () => {
   });
 
   it("UT-TESTING-EVTPERF-004: only calls made while running, in the named modules, are counted", () => {
-    percentile([1], 0.5);
+    measurementOrder(["a"], 0);
     const counts = countFunctionCalls(["battle-version-comparison.ts"], () => {
-      percentile([1], 0.5);
-      percentile([1], 0.5);
+      measurementOrder(["a"], 0);
+      measurementOrder(["a"], 0);
     });
-    expect(counts["percentile"]).toBe(2);
-    expect(countFunctionCalls(["other.ts"], () => percentile([1], 0.5))).toEqual({});
+    expect(counts["measurementOrder"]).toBe(2);
+    expect(countFunctionCalls(["other.ts"], () => measurementOrder(["a"], 0))).toEqual({});
   });
 
   it("UT-TESTING-EVTPERF-005: the command line rejects unknown conditions and a missing comparison target", () => {

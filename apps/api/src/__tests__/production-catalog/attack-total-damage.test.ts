@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionSnapshot, noMissNoCrit } from "../../testing/fixtures/index.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
@@ -16,6 +15,7 @@ import {
   type BoardOverrides,
   type PrecedingAction,
 } from "../../testing/production-unit/skill-behaviour.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * Issue #832（FIX-08）: 吸収・反撃・低ダメージ条件は、最後の1ヒットではなく元の攻撃

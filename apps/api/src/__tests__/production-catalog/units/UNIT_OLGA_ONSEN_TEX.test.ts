@@ -5,7 +5,6 @@ import {
 } from "../../../domain/catalog/definitions/catalog-ids.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../../domain/shared/ids.js";
 import { createSkillUseId } from "../../../domain/shared/event-ids.js";
@@ -44,6 +43,7 @@ import {
   unitBeingAttacked,
   unitDefeated,
 } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_OLGA_ONSEN_TEX`（戦術演習敵【湯けむりの慈母】オルガ・ヴォルコワ）のユニット単位

@@ -31,7 +31,6 @@ import {
 } from "../../../testing/production-unit/trigger-events.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { applyStateDelta } from "../../../domain/battle/events/state-delta-reducer.js";
 import type { BattleDefinitions } from "../../../domain/battle/model/battle-definitions.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
@@ -57,6 +56,7 @@ import { observeDamageProbe } from "../../../testing/production-unit/damage-prob
 import { STAND_IN_UNIT_ID } from "../../../testing/production-unit/skill-behaviour.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { observeHitPointRatioCritical } from "../../../testing/production-unit/hit-point-ratio-critical-probe.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_ELENA_MOODMAKER`（【心色見つめるムードメーカー】エレーナ・パステルコワ）のユニット単位production結合テスト

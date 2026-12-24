@@ -9,15 +9,8 @@ import type { SkillDefinition } from "../../domain/catalog/definitions/skill-def
 import type { UnitDefinition } from "../../domain/catalog/definitions/unit-definition.js";
 import type { Side } from "../../domain/shared/side.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import {
-  resolveChargeRelease,
-  resolveChargeStart,
-} from "../../domain/battle/resolution/action-charge-resolver.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
-import { PassiveActivationRuntime } from "../../domain/battle/resolution/passive-activation-service.js";
 import { createEmptyPassiveActivationGuard } from "../../domain/battle/triggering/passive-activation-guard.js";
 import { NO_TRIGGER_SKILL_USE } from "../../domain/battle/targeting/trigger-primary-target.js";
-import { detectPassiveCandidates } from "../../domain/battle/triggering/passive-trigger-matcher.js";
 import { reconfirmPassiveCandidate } from "../../domain/battle/triggering/reconfirm-passive-candidate.js";
 import type { TriggerCandidateEvent } from "../../domain/battle/triggering/trigger-event.js";
 import {
@@ -35,6 +28,13 @@ import {
   testUnitDefinition,
 } from "../fixtures/index.js";
 import { SequenceRandomSource } from "../random/sequence-random-source.js";
+import {
+  resolveChargeRelease,
+  resolveChargeStart,
+  resolveSkillUse,
+  PassiveActivationRuntime,
+  detectPassiveCandidates,
+} from "../fixtures/indexed-resolution.js";
 
 /**
  * 「チャージ中の回避・PS制限」（`R-SKL-05`／`R-HIT-02`／`R-HIT-04`／`R-PS-04`）を

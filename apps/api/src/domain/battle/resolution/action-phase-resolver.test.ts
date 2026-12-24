@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveActionPhase } from "./action-phase-resolver.js";
 import {
   createBattleUnit,
   type BattleUnit,
@@ -39,6 +38,7 @@ import { DomainValidationError } from "../../shared/errors.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { resolveActionPhase } from "../../../testing/fixtures/indexed-resolution.js";
 
 function unit(
   id: string,

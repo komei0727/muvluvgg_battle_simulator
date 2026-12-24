@@ -7,7 +7,6 @@ import {
 import { effectKindKeyFromDefinitionId } from "../../../domain/battle/model/applied-effect.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createActionId, createEffectInstanceId } from "../../../domain/shared/event-ids.js";
 import { createBattleId } from "../../../domain/shared/ids.js";
 import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
@@ -39,6 +38,7 @@ import {
   rideStandInAttack,
 } from "../../../testing/production-unit/follow-up-ride.js";
 import { repeatedStatModGrant } from "../../../testing/production-unit/stat-mod-stacking.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_FEE_ACTOR`（【空っぽのアクター】フィー・ドレーゼ）のユニット単位production結合テスト

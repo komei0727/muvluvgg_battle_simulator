@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import { loadProductionSnapshot, noMissNoCrit } from "../../testing/fixtures/index.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import { createBattleId, createBattleUnitId } from "../../domain/shared/ids.js";
 import { createActionId, createEffectInstanceId } from "../../domain/shared/event-ids.js";
@@ -16,6 +15,7 @@ import {
   observeSkillUse,
   productionBoard,
 } from "../../testing/production-unit/skill-behaviour.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-INT-01 #5: 致死耐えは1ヒットではなく1回の攻撃（DAMAGE 1回）を守る。致死に達した攻撃の

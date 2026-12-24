@@ -9,6 +9,7 @@ import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
+import type { UnitBoard } from "./unit-board.js";
 
 /**
  * `R-EFF-11`「`EffectSequence`スコープ」（EFF-006/Issue #212）: `EffectSequence`
@@ -60,14 +61,13 @@ export interface MatchedEffectSequenceRuntimeCounterUpdate {
  */
 export function matchEffectSequenceRuntimeCounterUpdates(
   activeResolutions: ReadonlyMap<SkillUseId, ActiveEffectSequenceResolution>,
-  units: readonly BattleUnit[],
+  board: UnitBoard,
   event: TriggerCandidateEvent,
 ): readonly MatchedEffectSequenceRuntimeCounterUpdate[] {
-  const unitsById = new Map(units.map((u) => [u.battleUnitId, u] as const));
   const matched: MatchedEffectSequenceRuntimeCounterUpdate[] = [];
 
   for (const [skillUseId, resolution] of activeResolutions) {
-    const actor = unitsById.get(resolution.actorUnitId);
+    const actor = board.byId.get(resolution.actorUnitId);
     if (actor === undefined || isDefeated(actor)) {
       continue;
     }
@@ -86,14 +86,14 @@ export function matchEffectSequenceRuntimeCounterUpdates(
       const matches =
         matchesTriggerEventType(trigger.eventType, event) &&
         trigger.category === event.category &&
-        evaluateSourceSelector(trigger.sourceSelector, actor, event, unitsById) &&
-        evaluateTargetSelector(trigger.targetSelector, actor, event, unitsById) &&
+        evaluateSourceSelector(trigger.sourceSelector, actor, event, board.byId) &&
+        evaluateTargetSelector(trigger.targetSelector, actor, event, board.byId) &&
         // `getUnit`はevent由来のユニット参照（`TARGET_STATE`等）の
         // 解決に必要（`runtime-counter-matcher.ts`の同名配線と同じ理由）。
         evaluateTriggerCondition(trigger.condition, event, {
           owner: actor,
           effectCounters: actor.effectSequenceCounters?.[skillUseId] ?? {},
-          getUnit: (id) => unitsById.get(id),
+          getUnit: (id) => board.byId.get(id),
         });
       if (!matches) {
         continue;
