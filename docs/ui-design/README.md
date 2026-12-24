@@ -52,6 +52,7 @@ APIの実装と設計書が食い違う場合、UI側で黙って吸収せずAPI
 | `UI-ADR-014` | 行動トレースの盤面は、イベントのdetailsではなく`initialState`へ`stateTransitions`を適用して組み立て直した状態だけから描く。APIが状態復元の正本と定める経路に揃え、イベントの種類が増えても盤面の値の出所を変えないためである（Issue #798）。                                                                                      |
 | `UI-ADR-015` | 名前を付けて保存する編成は陣営1つぶんのユニット配置とメモリーだけを持ち、育成データと敵の強化入力を含めない。自動保存とは別のlocalStorageキーと版に置き、1件単位で読み飛ばし、新しい版は書き込まない。育成データの置き場を手持ちデータ1か所に保ち、利用者が残した記録を自動保存の破棄規則に巻き込まないためである（Issue #950）。 |
 | `UI-ADR-016` | UIとAPIを自前のKubernetesクラスタへcontainerとして配備し、同じホストで公開する。UIは`/`、APIは`/api/v1/*`で受け、UIは同一オリジンのAPIを呼ぶ（`VITE_API_BASE_URL`を設定しない）。公開するURLが決まる前に両方のimageを作れ、CSPの`connect-src`を`'self'`だけに保てるためである（Issue #962）。                                     |
+| `UI-ADR-017` | 複合戦術演習の敵は固定編成のIDだけを入力に持ち、中身は一覧APIの応答から読み取り専用で表示する。敵の編成を画面で組めるようにせず、draftにも写さない。開催回と同じ敵でなければスコアを比べる意味がなく、写しを持つとCatalogの更新後に古い敵が残るためである（Issue #1070）。                                                        |
 
 ## 変更管理
 
@@ -65,6 +66,7 @@ APIの実装と設計書が食い違う場合、UI側で黙って吸収せずAPI
 
 - バックエンドはM0〜M11が `main` へ統合済みであり、APIは `POST /api/v1/battle-simulations` を同期実行する。
 - 総力戦のAPI（`POST /api/v1/total-war-simulations`）は公開済みである（Roadmap #766 の TW-008）。UIの総力戦モードは TW-010a〜f（#786〜#791）で追加する。
+- 複合戦術演習（`UI-UC-008`）は設計だけがあり、APIもUIも未実装である。Roadmap #1069 で追加する。
 - Unit・Memory一覧API（`GET /api/v1/battle-simulation-catalog`）とAPIのCORSはM4.5で実装済みであり、UIはこれを前提に動作している。
 - UI・APIは自前のKubernetesクラスタでcontainerとして動き、UIは同一オリジンの`/api/v1/*`を呼ぶ（`UI-ADR-016`）。配備は別の配備リポジトリが行う。
 - UIは一覧APIの取得に成功するまで編成編集を開始させない。

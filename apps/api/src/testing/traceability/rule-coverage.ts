@@ -189,6 +189,15 @@ const RULE_KINDS: Record<string, readonly TestKind[]> = {
   "R-TWR-04": ["POSITIVE", "NEGATIVE", "BOUNDARY", "PROPERTY", "SCENARIO"],
   "R-TWR-05": ["POSITIVE", "NEGATIVE", "BOUNDARY", "SCENARIO"],
   "R-TWR-06": ["POSITIVE", "NEGATIVE", "BOUNDARY", "SCENARIO"],
+  // 複合戦術演習（Roadmap #1069）は設計のみ。実装する後続Issueが、テストと同じPRで
+  // 分類を埋める。
+  "R-CEX-01": [],
+  "R-CEX-02": [],
+  "R-CEX-03": [],
+  "R-CEX-04": [],
+  "R-CEX-05": [],
+  "R-CEX-06": [],
+  "R-CEX-07": [],
 };
 
 const apiSrcPath = fileURLToPath(new URL("../../", import.meta.url));

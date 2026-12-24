@@ -161,6 +161,34 @@ POST /api/v1/total-war-simulations
 
 既存のエンドポイントの契約は変更しない（加算的変更）。規定ターン数は15で固定であり、リクエストで指定できない。
 
+### 複合戦術演習をシミュレーションする
+
+```http
+POST /api/v1/combined-exercise-simulations
+```
+
+味方1～3編成（出撃順）と固定編成のIDを受け取り、複合戦術演習（UC-06、R-CEX-01～07）を最後まで実行して、スコアと編成別の成績を返す。
+
+| 項目                   | 値                                           |
+| ---------------------- | -------------------------------------------- |
+| 認証                   | 戦闘シミュレーションと同じ（下記「認証」）。 |
+| リクエストContent-Type | `application/json`                           |
+| レスポンスContent-Type | `application/json; charset=utf-8`            |
+| 成功ステータス         | `200 OK`                                     |
+| 永続化                 | しない                                       |
+| 冪等性                 | 保証しない（`replay` を指定すれば同一結果）  |
+| 既定ログレベル         | `SUMMARY`                                    |
+
+既存のエンドポイントの契約は変更しない（加算的変更）。ターン数と敵編成の内容はリクエストで指定できない。
+
+### 複合戦術演習を大量試行する
+
+```http
+POST /api/v1/combined-exercise-evaluations
+```
+
+ケースごとに味方編成・固定編成のID・試行番号を指定し、全編成の戦闘全体を1試行とした観測結果を返す。その他の項目（公開制御、期限到達時の部分結果、再現性）は「通常戦闘を大量試行する」と同じである。
+
 ### 戦術演習の開始時点をプレビューする
 
 ```http
@@ -187,13 +215,14 @@ POST /api/v1/tactical-exercise-previews
 
 ### 保存済みの試行を詳細ログ付きで再生する
 
-大量試行APIの完了試行を1件だけ、同形式の単発APIで詳細ログ付きに再実行する（Issue #898）。行動順・対象選択・効果の付与と消費などを、保存した試行と同じ乱数条件で確かめるためである。専用のパスは設けず、3形式の単発APIのリクエストへ共通の任意項目 `replay`（下記「SimulationReplay」）を足す。
+大量試行APIの完了試行を1件だけ、同形式の単発APIで詳細ログ付きに再実行する（Issue #898）。行動順・対象選択・効果の付与と消費などを、保存した試行と同じ乱数条件で確かめるためである。専用のパスは設けず、4形式の単発APIのリクエストへ共通の任意項目 `replay`（下記「SimulationReplay」）を足す。
 
-| 形式     | 単発API                              | 再生元の大量試行API                          |
-| -------- | ------------------------------------ | -------------------------------------------- |
-| 通常戦闘 | `POST /api/v1/battle-simulations`    | `POST /api/v1/battle-evaluations`            |
-| 戦術演習 | `POST /api/v1/tactical-exercises`    | `POST /api/v1/tactical-exercise-evaluations` |
-| 総力戦   | `POST /api/v1/total-war-simulations` | `POST /api/v1/total-war-evaluations`         |
+| 形式         | 単発API                                      | 再生元の大量試行API                          |
+| ------------ | -------------------------------------------- | -------------------------------------------- |
+| 通常戦闘     | `POST /api/v1/battle-simulations`            | `POST /api/v1/battle-evaluations`            |
+| 戦術演習     | `POST /api/v1/tactical-exercises`            | `POST /api/v1/tactical-exercise-evaluations` |
+| 総力戦       | `POST /api/v1/total-war-simulations`         | `POST /api/v1/total-war-evaluations`         |
+| 複合戦術演習 | `POST /api/v1/combined-exercise-simulations` | `POST /api/v1/combined-exercise-evaluations` |
 
 - 編成・通常戦闘の `turnLimit`・総力戦の編成順などの対戦条件は、評価時の値を各単発APIの既存フィールドで渡す。`replay` はseed・試行番号・識別情報だけを持つ。
 - サーバーは大量試行と同じ乱数導出（`forRun(seed, runIndex)`）で1試行を実行する。乱数列は `(seed, runIndex)` だけで決まり、ケースIDやケース順は影響しない。
@@ -385,29 +414,41 @@ ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfinge
 
 ### BattleSimulationCatalogResponse
 
-| プロパティ        | 型                               | 説明                                                         |
-| ----------------- | -------------------------------- | ------------------------------------------------------------ |
-| `schemaVersion`   | integer                          | response schema版。初期値1。                                 |
-| `catalogRevision` | string                           | 一覧と戦闘事前検証が使用するCatalog版。                      |
-| `units`           | `CatalogUnitSummaryResponse[]`   | 全Unit。`unitDefinitionId`昇順。                             |
-| `memories`        | `CatalogMemorySummaryResponse[]` | 全Memory。`memoryDefinitionId`昇順。                         |
-| `gearEffects`     | `CatalogGearEffectResponse[]`    | R-ENH-04 #3のギア効果表。7ステータス分。                     |
-| `skills`          | `CatalogSkillSummaryResponse[]`  | 全Skillの表示用要約。`skillDefinitionId`昇順。               |
-| `effects`         | `CatalogEffectSummaryResponse[]` | 全EffectActionの表示用要約。`effectActionDefinitionId`昇順。 |
+| プロパティ                   | 型                                    | 説明                                                                    |
+| ---------------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| `schemaVersion`              | integer                               | response schema版。初期値1。                                            |
+| `catalogRevision`            | string                                | 一覧と戦闘事前検証が使用するCatalog版。                                 |
+| `units`                      | `CatalogUnitSummaryResponse[]`        | 全Unit。`unitDefinitionId`昇順。                                        |
+| `memories`                   | `CatalogMemorySummaryResponse[]`      | 全Memory。`memoryDefinitionId`昇順。                                    |
+| `gearEffects`                | `CatalogGearEffectResponse[]`         | R-ENH-04 #3のギア効果表。7ステータス分。                                |
+| `skills`                     | `CatalogSkillSummaryResponse[]`       | 全Skillの表示用要約。`skillDefinitionId`昇順。                          |
+| `effects`                    | `CatalogEffectSummaryResponse[]`      | 全EffectActionの表示用要約。`effectActionDefinitionId`昇順。            |
+| `combinedExerciseEncounters` | `CombinedExerciseEncounterResponse[]` | 複合戦術演習の固定編成の一覧。`encounterId`昇順。登録がなければ空配列。 |
 
 ### CatalogUnitSummaryResponse
 
-| プロパティ          | 型       | 必須 | 説明                                                                                    |
-| ------------------- | -------- | ---- | --------------------------------------------------------------------------------------- |
-| `unitDefinitionId`  | string   | 必須 | 不透明なUnit定義ID。                                                                    |
-| `displayName`       | string   | 必須 | Catalog metadataの表示名。                                                              |
-| `characterName`     | string   | 必須 | Catalog metadataのキャラクター名。                                                      |
-| `category`          | string   | 必須 | 編成プールの区分（`PLAYABLE`／`EXERCISE_ENEMY`、R-TEX-11 #1）。未知の将来値を許容する。 |
-| `exerciseActive`    | boolean  | 任意 | 開催中バッジ用の表示情報（R-TEX-11 #4）。`EXERCISE_ENEMY` のときだけ現れる。            |
-| `attribute`         | string   | 必須 | Unit属性。未知の将来値を許容する。                                                      |
-| `unitType`          | string   | 必須 | `PHYSICAL`、`ENERGY`、`AGILE`。未知の将来値を許容する。                                 |
-| `role`              | string   | 必須 | Unit Role。将来追加を許容する。                                                         |
-| `positionAptitudes` | string[] | 必須 | `FRONT`、`BACK`の1件以上。API編成入力の後衛 `REAR`とは名称が異なる。                    |
+| プロパティ          | 型       | 必須 | 説明                                                                                                                            |
+| ------------------- | -------- | ---- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `unitDefinitionId`  | string   | 必須 | 不透明なUnit定義ID。                                                                                                            |
+| `displayName`       | string   | 必須 | Catalog metadataの表示名。                                                                                                      |
+| `characterName`     | string   | 必須 | Catalog metadataのキャラクター名。                                                                                              |
+| `category`          | string   | 必須 | 編成プールの区分（`PLAYABLE`／`EXERCISE_ENEMY`／`COMBINED_EXERCISE_ENEMY`、R-TEX-11 #1・R-CEX-01 #5）。未知の将来値を許容する。 |
+| `exerciseActive`    | boolean  | 任意 | 開催中バッジ用の表示情報（R-TEX-11 #4）。`EXERCISE_ENEMY` のときだけ現れる。                                                    |
+| `attribute`         | string   | 必須 | Unit属性。未知の将来値を許容する。                                                                                              |
+| `unitType`          | string   | 必須 | `PHYSICAL`、`ENERGY`、`AGILE`。未知の将来値を許容する。                                                                         |
+| `role`              | string   | 必須 | Unit Role。将来追加を許容する。                                                                                                 |
+| `positionAptitudes` | string[] | 必須 | `FRONT`、`BACK`の1件以上。API編成入力の後衛 `REAR`とは名称が異なる。                                                            |
+
+### CombinedExerciseEncounterResponse
+
+複合戦術演習の固定編成（R-CEX-01）。編成に含まれるユニットの名前や属性は `units[]` から解決する。
+
+| プロパティ    | 型       | 説明                                                                                                                                         |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `encounterId` | string   | 固定編成のID。リクエストの `encounterId` に指定する。                                                                                        |
+| `displayName` | string   | 表示名。                                                                                                                                     |
+| `active`      | boolean  | 開催中かどうか。表示専用で、受理条件に影響しない（R-CEX-01 #8）。                                                                            |
+| `units`       | object[] | `{ unitDefinitionId, position, boss }` を1～5件。`position` は `FormationRequest` のユニットと同じ形。`boss` が `true` の要素はちょうど1件。 |
 
 ### CatalogMemorySummaryResponse
 
@@ -643,7 +684,7 @@ R-ENH-08: モジュールの固定加算・割合補正をユニット単位で�
 
 ### SimulationReplay
 
-`BattleSimulationRequest`・`TacticalExerciseRequest`・`TotalWarRequest` に共通の任意項目 `replay`。挙動は「保存済みの試行を詳細ログ付きで再生する」を参照。指定する場合は全項目が必須で、未定義のプロパティ・必須項目の欠落・型不正は `400 MALFORMED_REQUEST` になる。
+`BattleSimulationRequest`・`TacticalExerciseRequest`・`TotalWarRequest`・`CombinedExerciseRequest` に共通の任意項目 `replay`。挙動は「保存済みの試行を詳細ログ付きで再生する」を参照。指定する場合は全項目が必須で、未定義のプロパティ・必須項目の欠落・型不正は `400 MALFORMED_REQUEST` になる。
 
 | プロパティ                      | 型        | 必須 | 制約                                                                                            |
 | ------------------------------- | --------- | ---- | ----------------------------------------------------------------------------------------------- |
@@ -745,6 +786,37 @@ R-ENH-08: モジュールの固定加算・割合補正をユニット単位で�
 - 1つの編成に同じメモリーIDが2回以上現れる（R-TWR-01 #4）
 
 別の編成に同じ `unitDefinitionId`・同じメモリーIDを指定することは許可する。再登場ユニットの基礎値補正（R-TWR-02）はサーバーが自動で適用し、リクエストでは指定しない。編成プール（R-TEX-11 #3）の違反は通常戦闘と同じく `ruleId: "R-TEX-11"` 付きの `422` とする。
+
+### CombinedExerciseRequest
+
+`POST /api/v1/combined-exercise-simulations` のリクエスト本文。
+
+| プロパティ       | 型                   | 必須 | 制約                                                                                           |
+| ---------------- | -------------------- | ---- | ---------------------------------------------------------------------------------------------- |
+| `allyFormations` | `FormationRequest[]` | 必須 | 味方の編成を出撃順に1～3件。各要素は `BattleSimulationRequest` の `allyFormation` と同じ制約。 |
+| `encounterId`    | `string`             | 必須 | Catalogに登録した固定編成のID。                                                                |
+| `options`        | `SimulationOptions`  | 任意 | 省略時は既定値を使用する。                                                                     |
+| `replay`         | `SimulationReplay`   | 任意 | 大量試行の1試行を再生する。                                                                    |
+
+`turnLimit` と `enemyFormation`（`enemyFormations`）は持たない。未定義のトップレベルプロパティは拒否する。次は `422` として返す。
+
+- 編成数が1～3件でない（`INVALID_COMMAND`、`/allyFormations`）
+- 1つの編成に同じ `unitDefinitionId` または同じメモリーIDが2回以上現れる（`INVALID_COMMAND`、R-CEX-01 #3）
+- 味方に `PLAYABLE` 以外のユニットを指定した（`INVALID_COMMAND`、R-CEX-01 #5）
+- 固定編成が存在しない（`DEFINITION_NOT_FOUND`、`/encounterId`）
+
+別の編成に同じユニット・メモリーを指定することは許可する。再登場の補正（R-CEX-02）はサーバーが自動で適用する。
+
+### CombinedExerciseEvaluationRequest
+
+`POST /api/v1/combined-exercise-evaluations` のリクエスト本文。トップレベルは `BattleEvaluationRequest` と同じで、`cases` の要素は次の項目を持つ。上限は `COMBINED_EXERCISE_EVALUATION_MAX_CASES`／`COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS` とする。
+
+| プロパティ       | 型                   | 必須 | 制約                                   |
+| ---------------- | -------------------- | ---- | -------------------------------------- |
+| `caseId`         | `string`             | 必須 | `BattleEvaluationCaseRequest` と同じ。 |
+| `allyFormations` | `FormationRequest[]` | 必須 | `CombinedExerciseRequest` と同じ。     |
+| `encounterId`    | `string`             | 必須 | 同上。                                 |
+| `runIndices`     | `integer[]`          | 必須 | `BattleEvaluationCaseRequest` と同じ。 |
 
 ### FormationStatPreviewRequest
 
@@ -866,8 +938,8 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 | `healingDone`     | integer | このユニットが行った実HP増加量の合計。0以上。                                                                                                      |
 | `finalHp`         | number  | `finalState` 時点の現在HP。`BattleUnitStateResponse.hp.current` と同値。                                                                           |
 | `maximumHp`       | number  | `finalState` 時点の最大HP。`BattleUnitStateResponse.hp.maximum` と同値。                                                                           |
-| `combatStatus`    | string  | `finalState` 時点の `ACTIVE` / `DEFEATED`。                                                                                                        |
-| `formationNumber` | integer | 総力戦のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する。                                                                           |
+| `combatStatus`    | string  | `finalState` 時点の `ACTIVE` / `DEFEATED` / `WITHDRAWN`（複合戦術演習だけ）。                                                                      |
+| `formationNumber` | integer | 総力戦と複合戦術演習のみ。所属する編成の番号（1～3。複合戦術演習の敵は常に1）。他のエンドポイントでは省略する。                                    |
 | `deployed`        | boolean | 総力戦のみ。一度でも出撃したか。`false` のユニットは集計値がすべて0で、`finalHp`・`maximumHp` は開始時の値とする。他のエンドポイントでは省略する。 |
 
 #### 集計セマンティクス
@@ -985,9 +1057,58 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 | `endTurn`              | integer  | この組み合わせが終わったターン（どちらかの全滅、または戦闘終了）。                |
 | `defeatedSides`        | string[] | この組み合わせで全滅した陣営（`ALLY`／`ENEMY`）。決着せず戦闘が終わった場合は空。 |
 
-### BattleEvaluationResponse／TotalWarEvaluationResponse／TacticalExerciseEvaluationResponse
+### CombinedExerciseResponse
 
-大量試行APIの成功レスポンス。共通ヘッダーと `EvaluationCaseResponse` は3形式で同じで、試行レコード（`runs[]` の要素）だけが形式ごとに異なる。
+`POST /api/v1/combined-exercise-simulations` の成功レスポンス。`TotalWarResponse` と同じ構造を再利用し、次を差し替える。
+
+| プロパティ      | 型                                     | 説明                                                                                            |
+| --------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `encounterId`   | string                                 | 実行した固定編成のID。                                                                          |
+| `result`        | `CombinedExerciseResultResponse`       | 確定した結果。                                                                                  |
+| `initialState`  | `BattleStateResponse`                  | `READY` 時点の状態。味方の1番目の編成と、敵の全ユニットを含む。                                 |
+| `unitRoster`    | `CombinedExerciseUnitRosterResponse[]` | 味方の全編成と敵の全ユニットの一覧。公開レベルに依存せず常に返す。                              |
+| `unitSummaries` | `UnitBattleSummaryResponse[]`          | `unitRoster` と同じ全ユニットの集計。戦闘全体の値であり、編成ごとに区切った敵の集計は返さない。 |
+
+`battleUnitId` の対応の規則は `TotalWarResponse` と同じとする。
+
+### CombinedExerciseUnitRosterResponse
+
+`TotalWarUnitRosterResponse` の `battleUnitId`・`unitDefinitionId`・`side`・`formationPosition`・`coordinate` と、次の項目を持つ。`reappearance` と `deployed` は持たない（補正率が登場回数で変わり、全編成が必ず出撃するため）。
+
+| プロパティ         | 型      | 説明                                                                                               |
+| ------------------ | ------- | -------------------------------------------------------------------------------------------------- |
+| `formationNumber`  | integer | 味方は所属する編成の番号（1～3）。敵は常に1。                                                      |
+| `appearanceNumber` | integer | 同じユニット定義の何回目の登場か（1～3）。2以上は再登場の補正（R-CEX-02）を受けている。敵は常に1。 |
+| `boss`             | boolean | ボスかどうか。味方は常に `false`。                                                                 |
+
+### CombinedExerciseResultResponse
+
+| プロパティ         | 型                                | 値                                                                                                                                                            |
+| ------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `completionReason` | string                            | `ALLY_DEFEATED`（最後の編成が全滅）または `TURN_LIMIT_REACHED`（最後の編成が5ターン経過）。                                                                   |
+| `completedTurn`    | integer                           | 戦闘が終了した通算ターン。1～15。                                                                                                                             |
+| `totalScore`       | integer                           | 総スコア。0以上。                                                                                                                                             |
+| `breakCount`       | integer                           | ボスのブレイク回数。                                                                                                                                          |
+| `breaks`           | `CombinedExerciseBreakResponse[]` | ブレイク履歴。`ExerciseBreakResponse` の項目に、その時点で出撃中の味方の編成番号 `formationNumber` と、超過ダメージ `overkillDamage`（R-CEX-07 #5）を加える。 |
+| `stages`           | `CombinedExerciseStageResponse[]` | 編成別の成績。出撃順。                                                                                                                                        |
+| `escortDefeats`    | object[]                          | 取り巻きの撃破履歴（R-CEX-07 #7）。`{ battleUnitId, unitDefinitionId, turnNumber, formationNumber }` を発生順に並べる。撃破がなければ空配列。                 |
+
+勝敗（`outcome`）は含めない。
+
+### CombinedExerciseStageResponse
+
+| プロパティ        | 型      | 値                                                                                                    |
+| ----------------- | ------- | ----------------------------------------------------------------------------------------------------- |
+| `formationNumber` | integer | 味方の編成番号（1～3）。                                                                              |
+| `startTurn`       | integer | 出撃した通算ターン。                                                                                  |
+| `endTurn`         | integer | 終了した通算ターン。                                                                                  |
+| `endReason`       | string  | `DEFEATED`（全滅）または `TURN_LIMIT_REACHED`（5ターン経過）。                                        |
+| `score`           | integer | 編成別スコア。ボスの回復がダメージを上回ると負になる（R-CEX-06 #8）。合計は `totalScore` と一致する。 |
+| `breakCount`      | integer | この編成の出撃中に起きたブレイクの回数。                                                              |
+
+### BattleEvaluationResponse／TotalWarEvaluationResponse／TacticalExerciseEvaluationResponse／CombinedExerciseEvaluationResponse
+
+大量試行APIの成功レスポンス。共通ヘッダーと `EvaluationCaseResponse` は4形式で同じで、試行レコード（`runs[]` の要素）だけが形式ごとに異なる。
 
 ```json
 {
@@ -1103,6 +1224,10 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 
 統計量・ブレイク履歴（`breaks`）・イベント列・状態遷移は含めない（Q-TEX-16）。
 
+### CombinedExerciseEvaluationRunResponse
+
+複合戦術演習の試行1回分のレコード。`TacticalExerciseEvaluationRunResponse` の項目に、`stages`（`CombinedExerciseStageResponse[]`）を加える。`units` と `allyUnitBreaks` の各要素は `formationNumber` を持ち、`units` の要素は `appearanceNumber` も持つ。枠は `(side, formationNumber, unitIndex)` で区別する。敵の `unitIndex` は固定編成の `units` の添字とする。
+
 ### AllyUnitBreakCountResponse
 
 | プロパティ         | 型      | 値                                                       |
@@ -1118,7 +1243,7 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 | プロパティ         | 型      | 値                                                                                         |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------ |
 | `side`             | string  | `ALLY`／`ENEMY`。                                                                          |
-| `formationNumber`  | integer | 総力戦のみ。リクエストの編成配列での1始まりの番号。                                        |
+| `formationNumber`  | integer | 総力戦と複合戦術演習のみ。リクエストの編成配列での1始まりの番号。複合戦術演習の敵は常に1。 |
 | `unitIndex`        | integer | リクエストの編成の `units` での添字（0始まり）。同じユニットを複数枠へ置いても区別できる。 |
 | `unitDefinitionId` | string  | 枠のユニット定義ID。                                                                       |
 | `damageDealt` 等   | —       | `UnitBattleSummaryResponse` と同じ値・同じ集計セマンティクス。                             |
@@ -1298,17 +1423,17 @@ BattleStateResponse {
 }
 ```
 
-| プロパティ     | 型                            | 説明                                                                               |
-| -------------- | ----------------------------- | ---------------------------------------------------------------------------------- |
-| `stateVersion` | integer                       | 状態変更ごとに増加するバージョン。初期状態は0。                                    |
-| `battleStatus` | string                        | `READY`、`RUNNING`、`COMPLETED`。                                                  |
-| `turnNumber`   | integer                       | 開始前は0、開始後は1～99。                                                         |
-| `cycleNumber`  | integer                       | 周回外は0、ターン内では1以上。                                                     |
-| `units`        | `BattleUnitStateResponse[]`   | 味方、敵の順で、各陣営は配置順に並べる。                                           |
-| `actionQueue`  | `ActionReservationResponse[]` | 現在の未行動予約。順位順。                                                         |
-| `formations`   | `FormationsStateResponse`     | 総力戦のみ。陣営ごとの編成状態。他のエンドポイントでは省略する（任意プロパティ）。 |
+| プロパティ     | 型                            | 説明                                                                                             |
+| -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| `stateVersion` | integer                       | 状態変更ごとに増加するバージョン。初期状態は0。                                                  |
+| `battleStatus` | string                        | `READY`、`RUNNING`、`COMPLETED`。                                                                |
+| `turnNumber`   | integer                       | 開始前は0、開始後は1～99。                                                                       |
+| `cycleNumber`  | integer                       | 周回外は0、ターン内では1以上。                                                                   |
+| `units`        | `BattleUnitStateResponse[]`   | 味方、敵の順で、各陣営は配置順に並べる。                                                         |
+| `actionQueue`  | `ActionReservationResponse[]` | 現在の未行動予約。順位順。                                                                       |
+| `formations`   | `FormationsStateResponse`     | 総力戦と複合戦術演習のみ。陣営ごとの編成状態。他のエンドポイントでは省略する（任意プロパティ）。 |
 
-配列順は表示上の安定性のため定めるが、差分適用や同一性判定には各IDを使用する。総力戦の `units` は、盤面へ加わったことのあるユニット（全滅済みを含む）だけを、味方、敵の順で、各陣営は編成番号順・編成内は配置順に並べる。控えのまま出撃していないユニットは含めない。
+配列順は表示上の安定性のため定めるが、差分適用や同一性判定には各IDを使用する。総力戦と複合戦術演習の `units` は、盤面へ加わったことのあるユニット（全滅済み・撤退済みを含む）だけを、味方、敵の順で、各陣営は編成番号順・編成内は配置順に並べる。控えのまま出撃していないユニットは含めない。
 
 ```text
 FormationsStateResponse {
@@ -1322,6 +1447,8 @@ SideFormationStateResponse {
   defeatedCount            # 撃破された編成数（0～formationCount）
 }
 ```
+
+複合戦術演習の `enemy` は、常に `formationCount: 1`・`activeFormationNumber: 1`・`defeatedCount: 0` とする。`ally.defeatedCount` は全滅した編成だけを数え、撤退した編成を含めない。
 
 ### BattleUnitStateResponse
 
@@ -1352,8 +1479,8 @@ BattleUnitStateResponse {
 | `side`              | string                    | `ALLY` または `ENEMY`。                                                                                                                                                                                                                   |
 | `formationPosition` | object                    | `{ column, row }`。リクエストと同じ陣営内表現。                                                                                                                                                                                           |
 | `coordinate`        | object                    | `{ x, y }`。3×4共通座標。                                                                                                                                                                                                                 |
-| `combatStatus`      | string                    | `ACTIVE` または `DEFEATED`。                                                                                                                                                                                                              |
-| `formationNumber`   | integer                   | 総力戦のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する（任意プロパティ）。                                                                                                                                                |
+| `combatStatus`      | string                    | `ACTIVE`、`DEFEATED` または `WITHDRAWN`（撤退。複合戦術演習だけ、R-CEX-04 #5）。                                                                                                                                                          |
+| `formationNumber`   | integer                   | 総力戦と複合戦術演習のみ。所属する編成の番号（1～3。複合戦術演習の敵は常に1）。他のエンドポイントでは省略する（任意プロパティ）。                                                                                                         |
 | `hp`                | `CurrentMaximumValue`     | 現在HPと最大HP。                                                                                                                                                                                                                          |
 | `resources`         | `ResourceStateResponse`   | AP、PP、EXゲージ。                                                                                                                                                                                                                        |
 | `combatStats`       | `CombatStatsResponse`     | 現時点で有効な戦闘ステータス。                                                                                                                                                                                                            |
@@ -1641,7 +1768,7 @@ BattleLogEventResponse {
 
 | レベル     | 含めるもの                                                                                                                                                          |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SUMMARY`  | `result`・`initialState`・`unitSummaries`（演習は `breaks` も、総力戦は `unitRoster` も）。イベントと状態差分は返さず、`finalState` は省略する。                    |
+| `SUMMARY`  | `result`・`initialState`・`unitSummaries`（演習は `breaks` も、総力戦と複合戦術演習は `unitRoster` も）。イベントと状態差分は返さず、`finalState` は省略する。      |
 | `DETAILED` | 全イベント。スキル、PS、各ヒット、ダメージ、シールド、効果、リソース変更に加え、ステップ見送り・上限超過などの診断イベントを含む。加えて全状態差分と `finalState`。 |
 
 用途は「大量実行して勝敗とユニット別集計だけを見る」（`SUMMARY`）と「効果発動を追う」（`DETAILED`）の2つしかない。既定値は `SUMMARY` とする。
@@ -1700,7 +1827,7 @@ exercise: {
 }
 ```
 
-`exercise` は戦術演習だけで現れる（R-TEX-02／03）。
+`exercise` は戦術演習と複合戦術演習だけで現れる（R-TEX-02／03、R-CEX-06）。
 
 ```text
 addedUnits: BattleUnitStateResponse[]
@@ -1711,7 +1838,7 @@ formations: {
 }
 ```
 
-`addedUnits` と `formations` は総力戦だけで現れる（R-TWR-03／04）。`addedUnits` は `FormationDeployed` が所有する差分で、出撃によって盤面へ加わったユニットの開始状態を、`BattleStateResponse.units` の要素と同じ完全な形（`battleUnitId`・`unitDefinitionId`・`side`・`formationNumber`・`formationPosition`・`coordinate`・HP・リソース・ステータスなど）で運ぶ。並びは `units` と同じ規則（陣営、編成番号、配置順）とする。`formations` は `FormationDeployed`（`activeFormationNumber`）と `FormationDefeated`（`defeatedCount`）が所有し、`BattleStateResponse.formations` の同名フィールドへ適用する。
+`addedUnits` と `formations` は総力戦と複合戦術演習だけで現れる（R-TWR-03／04、R-CEX-04）。`addedUnits` は `FormationDeployed` が所有する差分で、出撃によって盤面へ加わったユニットの開始状態を、`BattleStateResponse.units` の要素と同じ完全な形（`battleUnitId`・`unitDefinitionId`・`side`・`formationNumber`・`formationPosition`・`coordinate`・HP・リソース・ステータスなど）で運ぶ。並びは `units` と同じ規則（陣営、編成番号、配置順）とする。`formations` は `FormationDeployed`（`activeFormationNumber`）と `FormationDefeated`（`defeatedCount`）が所有し、`BattleStateResponse.formations` の同名フィールドへ適用する。
 
 ```text
 units: {
@@ -1858,7 +1985,7 @@ reconstructedFinalState = apply(
 
 `POST /api/v1/formation-stat-previews` は戦闘を実行しないため、この表のうち `400`・`401`・`406`・`413`・`415`・`422`・`500` だけを返す（`401` はアクセスキーを要求する配備のみ）。Worker Poolの容量・実行保護・期限に由来する `429`・`503`・`504` は構造上発生しない。
 
-`404 ENDPOINT_DISABLED` を返し得るのは `POST /api/v1/tactical-exercise-evaluations`・`POST /api/v1/battle-evaluations`・`POST /api/v1/total-war-evaluations`・`POST /api/v1/tactical-exercise-previews`・`GET /api/v1/evaluation-environment` と、`replay` を指定した単発の3API（`POST /api/v1/battle-simulations`・`POST /api/v1/tactical-exercises`・`POST /api/v1/total-war-simulations`）だけである。実装が無いのではなく設定で閉じているだけなので、有効な配備なら同じパスがそのまま動く。期限超過時、大量試行APIは `504` ではなく `200` の部分結果を返す（Q-TEX-18）——完了した試行を捨てないため。単発APIの再生は1試行だけを実行するので部分結果を持たず、通常の単発実行と同じく `504 EXECUTION_TIMEOUT` を返す。大量試行APIの期待revision不一致は `422 INVALID_COMMAND`（パス `/expectedCatalogRevision`／`/expectedEngineRevision`）で、戦闘を1回も開始しない。再生指定の識別情報の不一致も同じく `422`（パス `/replay/...`）で、戦闘を開始しない。
+`404 ENDPOINT_DISABLED` を返し得るのは `POST /api/v1/tactical-exercise-evaluations`・`POST /api/v1/battle-evaluations`・`POST /api/v1/total-war-evaluations`・`POST /api/v1/combined-exercise-evaluations`・`POST /api/v1/tactical-exercise-previews`・`GET /api/v1/evaluation-environment` と、`replay` を指定した単発の4API（`POST /api/v1/battle-simulations`・`POST /api/v1/tactical-exercises`・`POST /api/v1/total-war-simulations`・`POST /api/v1/combined-exercise-simulations`）だけである。実装が無いのではなく設定で閉じているだけなので、有効な配備なら同じパスがそのまま動く。期限超過時、大量試行APIは `504` ではなく `200` の部分結果を返す（Q-TEX-18）——完了した試行を捨てないため。単発APIの再生は1試行だけを実行するので部分結果を持たず、通常の単発実行と同じく `504 EXECUTION_TIMEOUT` を返す。大量試行APIの期待revision不一致は `422 INVALID_COMMAND`（パス `/expectedCatalogRevision`／`/expectedEngineRevision`）で、戦闘を1回も開始しない。再生指定の識別情報の不一致も同じく `422`（パス `/replay/...`）で、戦闘を開始しない。
 
 `DOMAIN_RULE_VIOLATION` は原因に応じて変換する。クライアント入力から生じた既知の違反は `422 INVALID_COMMAND`、事前検証後の予期しない不変条件違反は `500 INTERNAL_INVARIANT_VIOLATION` とする。
 

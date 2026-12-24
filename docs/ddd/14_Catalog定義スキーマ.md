@@ -48,6 +48,7 @@ apps/api/catalog/
   skills.json
   effects.json
   memories.json
+  encounters.json   # 任意。複合戦術演習の固定編成
 ```
 
 `effects.json` は v1 の `SkillEffectDefinition` ではなく、再利用可能な `EffectActionDefinition` を格納する。Skill / Memory の解決順、対象、条件、分岐はそれぞれの `effectSequence` が持つ。
@@ -67,11 +68,11 @@ apps/api/catalog/
 }
 ```
 
-| フィールド        | 型      | 制約                                                                                                                |
-| ----------------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`   | integer | v3 は `3` 固定。任意フィールドの加算的追加（例: `category`／`exerciseActive`）は v3 内で許容し、version bump しない |
-| `catalogRevision` | string  | 不透明な文字列                                                                                                      |
-| `files`           | object  | 上記4ファイルの sha256 を必須とする                                                                                 |
+| フィールド        | 型      | 制約                                                                                                                                                                                                     |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`   | integer | v3 は `3` 固定。任意フィールドの加算的追加（例: `category`／`exerciseActive`）は v3 内で許容し、version bump しない                                                                                      |
+| `catalogRevision` | string  | 不透明な文字列                                                                                                                                                                                           |
+| `files`           | object  | 上記4ファイル（`units.json`・`skills.json`・`effects.json`・`memories.json`）の sha256 を必須とする。`encounters.json` は任意で、ファイルを置く場合は sha256 も必須とする。省略時は固定編成0件として扱う |
 
 ---
 
@@ -90,6 +91,9 @@ apps/api/catalog-src/
     <memoryDefinitionId>/    # 例: MEM_001。memories/ ディレクトリ自体が無い場合は0件として扱う
       memory.json              # MemoryDefinition 1件
       effects.json              # そのMemoryのEffectActionDefinition配列
+  encounters/
+    <encounterId>/             # 例: ENC_GRAND_GALGANDON。encounters/ が無い場合は0件として扱う
+      encounter.json           # EncounterDefinition 1件
 ```
 
 ### ディレクトリ粒度: バージョン単位（キャラクター単位ではない）
@@ -100,7 +104,7 @@ apps/api/catalog-src/
 
 ### 生成コマンド
 
-`catalog-src/` から `catalog/` の5ファイルと `manifest.json` を決定的に生成する（`apps/api/`配下で相対path解決するため、`apps/api/`で実行するか`pnpm --filter api run ...`を使う）。
+`catalog-src/` から `catalog/` の各ファイルと `manifest.json` を決定的に生成する（`apps/api/`配下で相対path解決するため、`apps/api/`で実行するか`pnpm --filter api run ...`を使う）。
 
 ```bash
 pnpm --filter api run generate-catalog catalog-src catalog <catalogRevision>
@@ -147,6 +151,7 @@ pnpm --filter api run check-catalog-src catalog-src catalog
 | Target binding | `TGT_`         | `TGT_PRIMARY`    |
 | Marker         | `MARKER_`      | `MARKER_CURSE`   |
 | EffectKindKey  | `KIND_`        | `KIND_ATK_UP`    |
+| Encounter      | `ENC_`         | `ENC_001`        |
 
 ID は ASCII 英数字、ハイフン、アンダースコアのみ許可する。Catalog 全体で同種 ID は一意でなければならない。
 
@@ -206,42 +211,46 @@ metadata:
 
 ### フィールド詳細
 
-| フィールド                      | 型       | 必須 | 制約                                                                                        |
-| ------------------------------- | -------- | ---- | ------------------------------------------------------------------------------------------- |
-| `unitDefinitionId`              | string   | ✓    | 一意                                                                                        |
-| `category`                      | enum     |      | `PLAYABLE` / `EXERCISE_ENEMY`。省略時 `PLAYABLE`（R-TEX-11 #1）                             |
-| `exerciseActive`                | boolean  |      | `EXERCISE_ENEMY` のときのみ許可かつ必須。表示専用の開催中フラグ（R-TEX-11 #4）              |
-| `attribute`                     | enum     | ✓    | `AGGRESSIVE` / `SHY` / `CUTE` / `SMART` / `COMICAL` / `CLEVER`                              |
-| `subAttribute`                  | enum     |      | サブ属性付きユニットのみ。`attribute` と同じ6値、`attribute` と異なる値（R-ATR-03）         |
-| `unitType`                      | enum     | ✓    | `PHYSICAL` / `ENERGY` / `AGILE`                                                             |
-| `role`                          | enum     | ✓    | `PHYSICAL_ATTACKER` / `EN_ATTACKER` / `TANK` / `SUPPORT` / `CONTROL`                        |
-| `positionAptitudes`             | enum[]   | ✓    | `FRONT` / `BACK` の1件以上                                                                  |
-| `baseStats`                     | object   | ✓    | 下表                                                                                        |
-| `baseStats.maximumHp`           | integer  | ✓    | >= 1                                                                                        |
-| `baseStats.attack`              | integer  | ✓    | >= 0                                                                                        |
-| `baseStats.defense`             | integer  | ✓    | >= 0                                                                                        |
-| `baseStats.criticalRate`        | number   | ✓    | raw の%を割合へ変換                                                                         |
-| `baseStats.criticalDamageBonus` | number   | ✓    | Catalog作成時は既定値 `0.5`。Unitごとに上書き可                                             |
-| `baseStats.affinityBonus`       | number   | ✓    | Catalog作成時は既定値 `0.25`。Unitごとに上書き可                                            |
-| `baseStats.subAffinityBonus`    | number   | ✓    | Catalog作成時は既定値 `0.15`。Unitごとに上書き可（R-ATR-03、`subAttribute` 未設定なら無効） |
-| `baseStats.actionSpeed`         | integer  | ✓    | >= 0                                                                                        |
-| `baseStats.maximumAp`           | integer  | ✓    | >= 1                                                                                        |
-| `baseStats.maximumPp`           | integer  | ✓    | >= 1                                                                                        |
-| `levelGrowth`                   | object   |      | 任意。レベル1あたりの成長値（R-ENH-05）。下4行はobject内で必須                              |
-| `levelGrowth.hp`                | integer  | ✓    | >= 0                                                                                        |
-| `levelGrowth.attack`            | integer  | ✓    | >= 0                                                                                        |
-| `levelGrowth.defense`           | integer  | ✓    | >= 0                                                                                        |
-| `levelGrowth.actionSpeed`       | integer  | ✓    | >= 0                                                                                        |
-| `rankGrowth`                    | object   |      | 任意。ユニットランク1段あたりの上昇量（R-ENH-07）。下4行はobject内で必須                    |
-| `rankGrowth.hp`                 | integer  | ✓    | >= 0                                                                                        |
-| `rankGrowth.attack`             | integer  | ✓    | >= 0                                                                                        |
-| `rankGrowth.defense`            | integer  | ✓    | >= 0                                                                                        |
-| `rankGrowth.criticalRate`       | number   | ✓    | >= 0。内部表現の小数（`baseStats.criticalRate` と同じ単位）                                 |
-| `extraGaugeMaximum`             | integer  | ✓    | >= 1。Catalog作成時はEXスキル `cost.amount` と同値で生成                                    |
-| `activeSkillDefinitionIds`      | string[] | ✓    | AS選択優先順                                                                                |
-| `passiveSkillDefinitionIds`     | string[] | ✓    | 0件可。PSタイブレーカー順                                                                   |
-| `extraSkillDefinitionId`        | string   | ✓    | EXスキル1件                                                                                 |
-| `metadata`                      | object   | ✓    | 表示、所属、タグ                                                                            |
+| フィールド                      | 型       | 必須 | 制約                                                                                                       |
+| ------------------------------- | -------- | ---- | ---------------------------------------------------------------------------------------------------------- |
+| `unitDefinitionId`              | string   | ✓    | 一意                                                                                                       |
+| `category`                      | enum     |      | `PLAYABLE` / `EXERCISE_ENEMY` / `COMBINED_EXERCISE_ENEMY`。省略時 `PLAYABLE`（R-TEX-11 #1、R-CEX-01 #5）   |
+| `exerciseActive`                | boolean  |      | `EXERCISE_ENEMY` のときのみ許可かつ必須。表示専用の開催中フラグ（R-TEX-11 #4）                             |
+| `attribute`                     | enum     | ✓    | `AGGRESSIVE` / `SHY` / `CUTE` / `SMART` / `COMICAL` / `CLEVER`                                             |
+| `subAttribute`                  | enum     |      | サブ属性付きユニットのみ。`attribute` と同じ6値、`attribute` と異なる値（R-ATR-03）                        |
+| `unitType`                      | enum     | ✓    | `PHYSICAL` / `ENERGY` / `AGILE`                                                                            |
+| `role`                          | enum     | ✓    | `PHYSICAL_ATTACKER` / `EN_ATTACKER` / `TANK` / `SUPPORT` / `CONTROL`                                       |
+| `positionAptitudes`             | enum[]   | ✓    | `FRONT` / `BACK` の1件以上                                                                                 |
+| `baseStats`                     | object   | ✓    | 下表                                                                                                       |
+| `baseStats.maximumHp`           | integer  | ✓    | >= 1                                                                                                       |
+| `baseStats.attack`              | integer  | ✓    | >= 0                                                                                                       |
+| `baseStats.defense`             | integer  | ✓    | >= 0                                                                                                       |
+| `baseStats.criticalRate`        | number   | ✓    | raw の%を割合へ変換                                                                                        |
+| `baseStats.criticalDamageBonus` | number   | ✓    | Catalog作成時は既定値 `0.5`。Unitごとに上書き可                                                            |
+| `baseStats.affinityBonus`       | number   | ✓    | Catalog作成時は既定値 `0.25`。Unitごとに上書き可                                                           |
+| `baseStats.subAffinityBonus`    | number   | ✓    | Catalog作成時は既定値 `0.15`。Unitごとに上書き可（R-ATR-03、`subAttribute` 未設定なら無効）                |
+| `baseStats.actionSpeed`         | integer  | ✓    | >= 0                                                                                                       |
+| `baseStats.maximumAp`           | integer  | ✓    | >= 1                                                                                                       |
+| `baseStats.maximumPp`           | integer  | ✓    | >= 1                                                                                                       |
+| `levelGrowth`                   | object   |      | 任意。レベル1あたりの成長値（R-ENH-05）。下4行はobject内で必須                                             |
+| `levelGrowth.hp`                | integer  | ✓    | >= 0                                                                                                       |
+| `levelGrowth.attack`            | integer  | ✓    | >= 0                                                                                                       |
+| `levelGrowth.defense`           | integer  | ✓    | >= 0                                                                                                       |
+| `levelGrowth.actionSpeed`       | integer  | ✓    | >= 0                                                                                                       |
+| `rankGrowth`                    | object   |      | 任意。ユニットランク1段あたりの上昇量（R-ENH-07）。下4行はobject内で必須                                   |
+| `rankGrowth.hp`                 | integer  | ✓    | >= 0                                                                                                       |
+| `rankGrowth.attack`             | integer  | ✓    | >= 0                                                                                                       |
+| `rankGrowth.defense`            | integer  | ✓    | >= 0                                                                                                       |
+| `rankGrowth.criticalRate`       | number   | ✓    | >= 0。内部表現の小数（`baseStats.criticalRate` と同じ単位）                                                |
+| `extraGaugeMaximum`             | integer  | ✓    | >= 1。Catalog作成時はEXスキル `cost.amount` と同値で生成。`COMBINED_EXERCISE_ENEMY` だけ省略できる（下記） |
+| `activeSkillDefinitionIds`      | string[] | ✓    | AS選択優先順                                                                                               |
+| `passiveSkillDefinitionIds`     | string[] | ✓    | 0件可。PSタイブレーカー順                                                                                  |
+| `extraSkillDefinitionId`        | string   | ✓    | EXスキル1件。`COMBINED_EXERCISE_ENEMY` だけ省略できる（下記）                                              |
+| `metadata`                      | object   | ✓    | 表示、所属、タグ                                                                                           |
+
+### EXスキルを持たないユニット
+
+`COMBINED_EXERCISE_ENEMY` のユニットは、`extraSkillDefinitionId` と `extraGaugeMaximum` をそろって省略できる。取り巻きの敵にEXスキルを持たないものがいるためである。片方だけの省略と、他のカテゴリでの省略は拒否する。省略したユニットのEXゲージの上限は0とし、満タンとは扱わない（R-CEX-01 #9）。
 
 ### v2でUnitに保持する/削除するフィールド
 
@@ -612,10 +621,11 @@ selector:
 | `ADJACENT_DIRECTION`              | 基準対象から上→左→右→下の順（Issue #831、後述）      |
 | `RANDOM`                          | 候補から一様に抽選（`R-TGT-11`、Issue #903、後述）   |
 
-| kind（オブジェクト形式） | 追加フィールド                                           | 意味                                             |
-| ------------------------ | -------------------------------------------------------- | ------------------------------------------------ |
-| `MARKER_COUNT`           | `markerId`または`markerIds`, `direction`（`ASC`/`DESC`） | 指定Marker所持数の昇順/降順（`markerIds`は合計） |
-| `UNIT_TYPE_PRIORITY`     | `unitType`                                               | 指定unitTypeの対象を優先                         |
+| kind（オブジェクト形式） | 追加フィールド                                           | 意味                                                               |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------ |
+| `MARKER_COUNT`           | `markerId`または`markerIds`, `direction`（`ASC`/`DESC`） | 指定Marker所持数の昇順/降順（`markerIds`は合計）                   |
+| `UNIT_TYPE_PRIORITY`     | `unitType`                                               | 指定unitTypeの対象を優先                                           |
+| `ROLE_PRIORITY`          | `role`                                                   | 指定Roleの対象を優先（複合戦術演習の敵の「ENアタッカー優先」など） |
 
 `LOWEST_HP_RATIO`/`HIGHEST_HP_RATIO`の「HP割合」は、`HP_RATIO`フィルタ・`TARGET_STATE.field`・DamageModifierの`HP_RATIO_COMPARISON`と同じ基準（R-NUM-02）で、現在HP÷切り捨て後の最大HPとする。分母を切り捨て前の`combatStats.maximumHp`のまま使うと、満タンのHP割合がユニットごとに異なる値になり、同率判定が成立しない（Issue #585）。
 
@@ -2151,7 +2161,7 @@ Formula は数値を返す。戻り値が整数リソースやHPへ適用され�
 
 ### ALIVE_UNIT_RATIO（SR-056）
 
-`side`（使用者から見た陣営、`ALIVE_UNIT_COUNT_SCALE` と同じ）の生存数を、その陣営の戦闘開始時の人数で割った値×`ratio`。戦闘不能ユニットは盤面に残るため、開始時の人数は戦闘不能を含む盤面の人数で数える。総力戦では全滅した過去の編成も同じ一覧に残るので、陣営ごとに出撃中（番号が最大）の編成だけで数える（控えは盤面に居ない、`R-TWR-03`）。人数0なら0。評価のたびに数え直すため、`damageModifiers` に置けば同じ攻撃の途中撃破も後続ヒットへ反映される。
+`side`（使用者から見た陣営、`ALIVE_UNIT_COUNT_SCALE` と同じ）の生存数を、その陣営の戦闘開始時の人数で割った値×`ratio`。戦闘不能ユニットは盤面に残るため、開始時の人数は戦闘不能を含む盤面の人数で数える。総力戦では全滅した過去の編成も同じ一覧に残るので、陣営ごとに出撃中（番号が最大）の編成だけで数える（控えは盤面に居ない、`R-TWR-03`）。複合戦術演習も同じ数え方とし、終了した編成（撤退を含む）は数えない（`R-CEX-04` #5）。人数0なら0。評価のたびに数え直すため、`damageModifiers` に置けば同じ攻撃の途中撃破も後続ヒットへ反映される。
 
 ロージー（アーティスト）EX「生存中の敵の数が多いほどダメージが増加する（+100%まで）」は `damageModifiers: [{ kind: ALIVE_UNIT_RATIO, side: ENEMY, ratio: 1 }]` で倍率 `1 + n/N` を表す（N=3全員生存で2倍、1体撃破後は5/3倍）。敵6体前提の `perUnit` 換算（`ALIVE_UNIT_COUNT_SCALE`）は開始敵数が6でない盤面で上限に届かないため使わない。
 
@@ -2327,7 +2337,7 @@ condition:
 | `HP_RATIO_CROSSED`         | `threshold`, `direction`                                | trigger payloadの`hpBefore`/`hpAfter`の最大HP比が閾値を上から下へ跨いだか（`R-PS-01`）                                                                     |
 | `LAST_RESULT`              | `field`, `op`, `value`                                  | 直前結果比較                                                                                                                                               |
 | `RUNTIME_COUNTER`          | `counter`, `op`, `value`, `modulo`                      | SkillRuntime等のcounter比較                                                                                                                                |
-| `TURN_NUMBER`              | `op`, `value`, `modulo`                                 | ターン番号条件                                                                                                                                             |
+| `TURN_NUMBER`              | `op`, `value`, `modulo`                                 | ターン番号条件。複合戦術演習では編成内ターン数で評価する（R-CEX-03 #3）                                                                                    |
 | `ALIVE_UNIT_COUNT`         | `side`, `excludeSelf`, `op`, `value`                    | 生存ユニット数の直接比較（G-03、Issue #44）                                                                                                                |
 | `POSITION_RELATION`        | `target`, `relation`                                    | PS所有者から見た対象のFormation位置関係（M6、`TRIGGER_POSITION_RELATION`、Issue #144）                                                                     |
 | `RESOLUTION_PHASE`         | `phase`, `negate`                                       | 現在のroot/ancestorイベントが属するBattle/Turn phase（M6、`TRIGGER_EXCLUSION_TIMING`、Issue #144）                                                         |
@@ -3201,6 +3211,36 @@ payload:
 
 ---
 
+## EncounterDefinition
+
+複合戦術演習の固定編成（R-CEX-01）を定義する。`catalog-src/encounters/<encounterId>/encounter.json` に1件ずつ置き、ディレクトリ名と `encounterId` を一致させる。
+
+```yaml
+encounterId: ENC_001
+displayName: "固定編成の表示名"
+active: true
+units:
+  - unitDefinitionId: UNIT_001_CEX
+    position: { column: 1, row: FRONT }
+    boss: true
+  - unitDefinitionId: UNIT_002_CEX
+    position: { column: 0, row: FRONT }
+```
+
+| フィールド                 | 型       | 必須 | 制約                                                                                 |
+| -------------------------- | -------- | ---- | ------------------------------------------------------------------------------------ |
+| `encounterId`              | string   | ✓    | `ENC_` で始まる一意なID                                                              |
+| `displayName`              | string   | ✓    | 選択画面に出す名前                                                                   |
+| `active`                   | boolean  | ✓    | 開催中かどうか。表示専用（R-CEX-01 #8）。複数の固定編成が同時に `true` でもよい      |
+| `units`                    | object[] | ✓    | 1～5件。並び順が敵の `BattleUnitId` の順になる                                       |
+| `units[].unitDefinitionId` | string   | ✓    | `COMBINED_EXERCISE_ENEMY` のユニット                                                 |
+| `units[].position`         | object   | ✓    | `column` は0～2（絶対左から、R-POS-02）、`row` は `FRONT` / `REAR`。編成内で重複不可 |
+| `units[].boss`             | boolean  |      | 省略時 `false`。ちょうど1件だけ `true` にする                                        |
+
+編成ボーナスは定義に書かない。戦闘開始時に、ユニットの属性から通常どおり計算する（R-CEX-01 #6）。ボスの指定は、同じユニット定義を複数置いた編成でも区別できるように、ユニット定義ではなく参加枠に持たせる。
+
+---
+
 ## 参照整合性規則
 
 Catalog v3 検証器は次を確認する。
@@ -3217,6 +3257,8 @@ Catalog v3 検証器は次を確認する。
 10. `EFFECT_IMMUNITY` / `REMOVE_EFFECTS` の `payload.effectActionDefinitionIds`（`categories` に `SPECIFIC_EFFECT` を含む場合）が参照する `EffectActionDefinition` が存在する。
 11. `decay.linkedEffects` に同じ種類の効果が重複せず、`decay.linkedEffects`・`REMOVE_EFFECTS` の `SPECIFIC_EFFECT` の各指定に直接解除できる効果が存在し得る（「マーカー・免疫の入力制約」）。
 12. `EFFECT_IMMUNITY` の `SPECIFIC_EFFECT` の各指定が免疫の判定を受ける付与であり、`STATUS_BLOCKED` は状態異常を防げる免疫だけが、`maxBlocks` 以内の回数で宣言する（同上）。
+13. `EncounterDefinition` が参照する Unit が存在し、`COMBINED_EXERCISE_ENEMY` である。ボスがちょうど1体で、配置が重複しない。
+14. `extraSkillDefinitionId` と `extraGaugeMaximum` の省略は `COMBINED_EXERCISE_ENEMY` だけに許し、そろって省略されている。
 
 ---
 
