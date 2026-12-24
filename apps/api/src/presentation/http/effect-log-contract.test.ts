@@ -1,75 +1,94 @@
 import { Ajv, type ValidateFunction } from "ajv";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  toBattleLogEvents,
-  type BattleLogEvent,
-} from "../../application/observation/battle-log-event.js";
-import { projectEventsForLogLevel } from "../../application/observation/battle-log-projection.js";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
 import { SimulateTacticalExerciseUseCase } from "../../application/simulation/simulate-tactical-exercise-use-case.js";
 import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-total-war-use-case.js";
+import { toSimulateBattleCommand } from "../../application/simulation/simulate-battle-request-mapper.js";
+import { toSimulateTacticalExerciseCommand } from "../../application/simulation/simulate-tactical-exercise-request-mapper.js";
+import { toSimulateTotalWarCommand } from "../../application/simulation/simulate-total-war-request-mapper.js";
+import { createBattleId } from "../../domain/shared/ids.js";
 import { ManualClock } from "../../testing/clock/manual-clock.js";
 import {
-  continuousDamageLogCases,
-  markerRemovalLogCases,
+  CONTINUOUS_DAMAGE_LOG_CASES,
+  EFFECT_LOG_BYSTANDER,
+  MARKER_REMOVAL_LOG_CASES,
+  effectLogBattleCatalog,
   type EffectLogCase,
-} from "../../testing/fixtures/effect-log-events.js";
-import { FixedBattleIdGenerator } from "../../testing/id/fixed-battle-id-generator.js";
+} from "../../testing/fixtures/effect-log-battles.js";
 import { SequenceRandomSourceFactory } from "../../testing/random/sequence-random-source-factory.js";
-import { CatalogBuilder } from "../../testing/scenario/catalog-builder.js";
-import {
-  battleCommand,
-  tacticalExerciseCommand,
-  unitDefinition,
-} from "../../testing/scenario/definition-builders.js";
 import { buildServer } from "./build-server.js";
 import { battleSimulationResponseDocSchema } from "./schemas/simulation/simulation-schema.js";
 import { tacticalExerciseResponseDocSchema } from "./schemas/simulation/tactical-exercise-schema.js";
 import { totalWarResponseDocSchema } from "./schemas/simulation/total-war-schema.js";
 
+vi.mock(import("../../domain/battle/effects/marker-removal-service.js"), async (importOriginal) => {
+  const original = await importOriginal();
+  const { withRegrantDuringRemoval } =
+    await import("../../testing/fixtures/regrant-during-removal.js");
+  return {
+    ...original,
+    reduceMarkerStackSteps: withRegrantDuringRemoval(original.reduceMarkerStackSteps),
+  };
+});
+
 /**
  * 解除結果・付与成功・付与拒否の公開契約（決定一覧 B171・B172・B177・B179・B181・B182）。
  *
- * 付与・解除処理が実際に記録したイベントを各モードの詳細応答に載せ、HTTPの直列化を通した
- * 本文を公開文書のschemaで検証する。実行時の応答schemaは`details`を制約しないため、
+ * 各ケースを各モードの実際の戦闘で起こし、そのモードのイベント生成・ログ変換・HTTPの直列化を
+ * 通した本文を公開文書のschemaで検証する。実行時の応答schemaは`details`を制約しないため、
  * 項目の欠落・混入はこの照合でしか見つからない。
+ *
+ * 解除の途中で別のPSが再付与するケースだけは、戦闘の入力では起こせないため解除処理へ挟む
+ * （`withRegrantDuringRemoval`）。
  */
 const MODES = ["BATTLE", "TACTICAL_EXERCISE", "TOTAL_WAR"] as const;
 type Mode = (typeof MODES)[number];
 
-const PATHS: Readonly<Record<Mode, string>> = {
-  BATTLE: "/api/v1/battle-simulations",
-  TACTICAL_EXERCISE: "/api/v1/tactical-exercises",
-  TOTAL_WAR: "/api/v1/total-war-simulations",
-};
-
-function formation(unitDefinitionId: string) {
+function formation(...unitDefinitionIds: readonly string[]) {
   return {
-    units: [{ unitDefinitionId, position: { column: 0, row: "FRONT" } }],
+    units: unitDefinitionIds.map((unitDefinitionId, index) => ({
+      unitDefinitionId,
+      position: { column: 0, row: index === 0 ? "FRONT" : "REAR" },
+    })),
     memoryDefinitionIds: [],
   };
 }
 
-const DETAILED = { options: { logLevel: "DETAILED" } };
-const PAYLOADS: Readonly<Record<Mode, object>> = {
-  BATTLE: {
-    allyFormation: formation("UNIT_ALLY"),
-    enemyFormation: formation("UNIT_ENEMY"),
-    turnLimit: 1,
-    ...DETAILED,
-  },
-  TACTICAL_EXERCISE: {
-    allyFormation: formation("UNIT_ALLY"),
-    enemyFormation: formation("UNIT_EXERCISE"),
-    ...DETAILED,
-  },
-  TOTAL_WAR: {
-    allyFormations: [formation("UNIT_ALLY")],
-    enemyFormations: [formation("UNIT_ENEMY")],
-    ...DETAILED,
-  },
-};
+function requestFor(mode: Mode, entry: EffectLogCase): { url: string; payload: object } {
+  const ally = formation(entry.targetUnitDefinitionId, EFFECT_LOG_BYSTANDER);
+  const options = { logLevel: "DETAILED" };
+  switch (mode) {
+    case "BATTLE":
+      return {
+        url: "/api/v1/battle-simulations",
+        payload: {
+          allyFormation: ally,
+          enemyFormation: formation(entry.casterId),
+          turnLimit: 1,
+          options,
+        },
+      };
+    case "TACTICAL_EXERCISE":
+      return {
+        url: "/api/v1/tactical-exercises",
+        payload: {
+          allyFormation: ally,
+          enemyFormation: formation(entry.exerciseCasterId),
+          options,
+        },
+      };
+    case "TOTAL_WAR":
+      return {
+        url: "/api/v1/total-war-simulations",
+        payload: {
+          allyFormations: [ally],
+          enemyFormations: [formation(entry.casterId)],
+          options,
+        },
+      };
+  }
+}
 
 interface DetailedBody {
   readonly events: readonly {
@@ -78,58 +97,38 @@ interface DetailedBody {
   }[];
 }
 
-const CONTINUOUS_DAMAGE_CASES = continuousDamageLogCases();
-const MARKER_REMOVAL_CASES = markerRemovalLogCases();
-
 function inEveryMode<T>(cases: readonly T[]): (T & { readonly mode: Mode })[] {
   return MODES.flatMap((mode) => cases.map((entry) => ({ ...entry, mode })));
 }
 
 describe("解除・付与成功・付与拒否の公開契約", () => {
   let app: FastifyInstance;
-  let publishedEvents: readonly BattleLogEvent[] = [];
   let validators: Readonly<Record<Mode, ValidateFunction>>;
 
   beforeAll(async () => {
     const dependencies = {
-      battleCatalog: new CatalogBuilder()
-        .withUnit(
-          unitDefinition("UNIT_ALLY"),
-          unitDefinition("UNIT_ENEMY"),
-          unitDefinition("UNIT_EXERCISE", { category: "EXERCISE_ENEMY", exerciseActive: true }),
-        )
-        .build(),
-      battleIdGenerator: new FixedBattleIdGenerator(["B_1", "B_2", "B_3"]),
+      battleCatalog: effectLogBattleCatalog(),
+      battleIdGenerator: { next: () => createBattleId("B_1") },
       randomSourceFactory: new SequenceRandomSourceFactory(Array.from({ length: 200 }, () => 0.99)),
       clock: new ManualClock(0),
     };
-    const context = { requestId: "effect-log-contract", deadlineEpochMs: Number.MAX_SAFE_INTEGER };
-    const { turnLimit: _turnLimit, allyFormation, enemyFormation, logLevel } = battleCommand();
-    const battle = new SimulateBattleUseCase(dependencies).execute(battleCommand(), context);
-    const exercise = new SimulateTacticalExerciseUseCase(dependencies).execute(
-      tacticalExerciseCommand({
-        enemyFormation: {
-          slots: enemyFormation.slots.map((slot) => ({
-            ...slot,
-            unitDefinitionId: unitDefinition("UNIT_EXERCISE").unitDefinitionId,
-          })),
-          memoryDefinitionIds: [],
-        },
-      }),
-      context,
-    );
-    const totalWar = new SimulateTotalWarUseCase(dependencies).execute(
-      { allyFormations: [allyFormation], enemyFormations: [enemyFormation], logLevel },
-      context,
-    );
-    // 各モードの実際の結果を土台にし、イベント列だけを検証対象へ差し替える。
-    const withPublishedEvents = <T extends object>(result: T) =>
-      Promise.resolve({ ...result, events: publishedEvents, stateTransitions: [] });
+    const battle = new SimulateBattleUseCase(dependencies);
+    const exercise = new SimulateTacticalExerciseUseCase(dependencies);
+    const totalWar = new SimulateTotalWarUseCase(dependencies);
     app = await buildServer(
-      { execute: () => withPublishedEvents(battle) },
       {
-        exerciseUseCase: { executeTacticalExercise: () => withPublishedEvents(exercise) },
-        totalWarUseCase: { executeTotalWar: () => withPublishedEvents(totalWar) },
+        execute: (request, context) =>
+          Promise.resolve(battle.execute(toSimulateBattleCommand(request), context)),
+      },
+      {
+        exerciseUseCase: {
+          executeTacticalExercise: (request, context) =>
+            Promise.resolve(exercise.execute(toSimulateTacticalExerciseCommand(request), context)),
+        },
+        totalWarUseCase: {
+          executeTotalWar: (request, context) =>
+            Promise.resolve(totalWar.execute(toSimulateTotalWarCommand(request), context)),
+        },
       },
     );
     const compile = (schema: object) => new Ajv({ strict: false }).compile(schema);
@@ -144,19 +143,22 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
     await app.close();
   });
 
-  async function respond(mode: Mode, { events }: EffectLogCase): Promise<DetailedBody> {
-    publishedEvents = toBattleLogEvents(projectEventsForLogLevel(events, "DETAILED"), events, []);
-    const response = await app.inject({
-      method: "POST",
-      url: PATHS[mode],
-      payload: PAYLOADS[mode],
-    });
+  async function respond(mode: Mode, entry: EffectLogCase): Promise<DetailedBody> {
+    const response = await app.inject({ method: "POST", ...requestFor(mode, entry) });
     expect(response.statusCode, response.body).toBe(200);
     return response.json<DetailedBody>();
   }
 
-  function detailsOf(body: DetailedBody, type: string): Record<string, unknown> {
-    const found = body.events.filter((event) => event.type === type);
+  /** ケースの最後の効果が記録した、検証対象のイベント。1戦闘にちょうど1件ある。 */
+  function isSubject(entry: EffectLogCase, event: DetailedBody["events"][number]): boolean {
+    return (
+      event.type === entry.type &&
+      event.details["effectActionDefinitionId"] === entry.actions[entry.actions.length - 1]
+    );
+  }
+
+  function detailsOf(body: DetailedBody, entry: EffectLogCase): Record<string, unknown> {
+    const found = body.events.filter((event) => isSubject(entry, event));
     expect(found).toHaveLength(1);
     return found[0]!.details;
   }
@@ -165,28 +167,28 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
   function accepts(
     mode: Mode,
     body: DetailedBody,
-    type: string,
+    entry: EffectLogCase,
     details: Record<string, unknown>,
   ): boolean {
     return validators[mode]({
       ...body,
-      events: body.events.map((event) => (event.type === type ? { ...event, details } : event)),
+      events: body.events.map((event) => (isSubject(entry, event) ? { ...event, details } : event)),
     });
   }
 
   async function expectPublished(mode: Mode, entry: EffectLogCase): Promise<void> {
     const body = await respond(mode, entry);
-    expect(detailsOf(body, entry.type)).toMatchObject(entry.expected);
+    expect(detailsOf(body, entry)).toMatchObject(entry.expected);
     const validate = validators[mode];
     expect(validate(body), JSON.stringify(validate.errors?.slice(0, 5))).toBe(true);
   }
 
-  it.each(inEveryMode(CONTINUOUS_DAMAGE_CASES))(
+  it.each(inEveryMode(CONTINUOUS_DAMAGE_LOG_CASES))(
     "API-OPENAPI-047 [R-EFF-03, R-STS-01]: $mode publishes $name with its kind and full classification",
     async ({ mode, ...entry }) => expectPublished(mode, entry),
   );
 
-  it.each(inEveryMode(MARKER_REMOVAL_CASES))(
+  it.each(inEveryMode(MARKER_REMOVAL_LOG_CASES))(
     "API-OPENAPI-048 [R-EFF-10]: $mode publishes the removal totals for $name",
     async ({ mode, ...entry }) => expectPublished(mode, entry),
   );
@@ -199,28 +201,28 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
     "removedStackCount",
   ] as const;
 
-  it.each(inEveryMode([...CONTINUOUS_DAMAGE_CASES, ...MARKER_REMOVAL_CASES]))(
+  it.each(inEveryMode([...CONTINUOUS_DAMAGE_LOG_CASES, ...MARKER_REMOVAL_LOG_CASES]))(
     "API-OPENAPI-049 [R-EFF-03, R-EFF-10]: $mode rejects $name when any of its discriminated fields is missing",
     async ({ mode, ...entry }) => {
       const body = await respond(mode, entry);
-      const details = detailsOf(body, entry.type);
+      const details = detailsOf(body, entry);
       const required =
         entry.type === "EFFECT_ACTION_COMPLETED"
           ? REMOVAL_KEYS
           : (["effectKind", "categories", "continuousDamageKind"] as const);
       const acceptedWithout = required.filter((key) => {
         const { [key]: _omitted, ...rest } = details;
-        return accepts(mode, body, entry.type, rest);
+        return accepts(mode, body, entry, rest);
       });
       expect(acceptedWithout).toEqual([]);
     },
   );
 
-  it.each(inEveryMode([...CONTINUOUS_DAMAGE_CASES, ...MARKER_REMOVAL_CASES]))(
+  it.each(inEveryMode([...CONTINUOUS_DAMAGE_LOG_CASES, ...MARKER_REMOVAL_LOG_CASES]))(
     "API-OPENAPI-050 [R-EFF-03, R-EFF-10]: $mode rejects the fields of $name on another effect kind, one field at a time",
     async ({ mode, ...entry }) => {
       const body = await respond(mode, entry);
-      const details = detailsOf(body, entry.type);
+      const details = detailsOf(body, entry);
       const [kindField, otherKind, forbidden] =
         entry.type === "EFFECT_ACTION_COMPLETED"
           ? (["effectActionKind", "APPLY_MARKER", REMOVAL_KEYS] as const)
@@ -230,9 +232,9 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
       );
       plain[kindField] = otherKind;
       // 混入を除けば正しい応答であり、拒否の理由が混入だけであることを確かめる。
-      expect(accepts(mode, body, entry.type, plain)).toBe(true);
+      expect(accepts(mode, body, entry, plain)).toBe(true);
       const acceptedWith = forbidden.filter((key) =>
-        accepts(mode, body, entry.type, { ...plain, [key]: details[key] }),
+        accepts(mode, body, entry, { ...plain, [key]: details[key] }),
       );
       expect(acceptedWith).toEqual([]);
     },
