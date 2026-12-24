@@ -20,9 +20,9 @@ from mlgg_lab_common.api.preview import PreviewApiError, request_current_environ
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 
+from .search_preview import environment_changed_note
 from .search_reports import SavedTrial, trial_results
 from .search_round import Phase, phase_seed
-from .search_show import environment_changed_note
 
 SIMULATION_PATH = "/api/v1/tactical-exercises"
 SUMMARY_FIELDS = ("totalScore", "breakCount", "completionReason", "completedTurn")

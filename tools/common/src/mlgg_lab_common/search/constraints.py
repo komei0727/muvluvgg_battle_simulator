@@ -1,7 +1,8 @@
 """探索問題と候補の制約検証。
 
 - `candidate_problems`: 形式に依らない制約（使用可能プール・人数・配置・重複・固定指定・
-  ギアの許可範囲・資源制約・手持ちの在庫）。
+  ギアの許可範囲・資源制約・手持ちの在庫・宣言した編成の制約）。
+- `composition_results`: 宣言した編成の制約（`SearchProblem.constraints`）ごとの判定。
 - `check_candidate`: 上に加え、育成条件を当てた編成を形式別アダプターで対戦入力へ組み立て、
   形式固有の受理条件（配置重複・強化指定の組み合わせ等）を通す。評価計画へ載せる前に呼ぶ。
 - `problem_problems`: 探索問題そのものの整合性（範囲の矛盾・起点編成の合法性等）。
@@ -12,16 +13,66 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from ..models.formation import ConfigError, Gear, Position
 from .adapter import FormatSearchAdapter
 from .candidate import Candidate, effective_gears, materialize
 from .gear_ledger import gear_key, gear_shortages
-from .problem import SearchProblem
+from .problem import CountConstraint, SearchProblem
 
 # R-ENH-04 #6: 段階・等級にかかわらず、同じ能力はユニットごとに最大3個。
 MAX_GEARS_PER_STAT = 3
+
+ConstraintStatus = Literal["SATISFIED", "VIOLATED", "NOT_APPLICABLE", "NOT_JUDGED"]
+
+
+def identity(definition_id: str) -> str:
+    return definition_id
+
+
+@dataclass(frozen=True)
+class ConstraintResult:
+    """宣言した制約1件を候補1つに当てた結果。
+
+    - `NOT_APPLICABLE`: 制約の対象が編成にいない（違反ではない）
+    - `NOT_JUDGED`: 判定に要る情報が無い
+    """
+
+    constraint_id: str
+    kind: str
+    status: ConstraintStatus
+    # 求める条件と、候補の実際の値（どちらも表示用の文）。
+    expected: str
+    actual: str | None = None
+    # 満たさない・判定しない理由。
+    message: str | None = None
+    # 判定が反転するまでの余裕。値の差で測れない制約では `None`。
+    margin: float | None = None
+    required: bool = True
+
+    @property
+    def blocks(self) -> bool:
+        """この結果のままでは候補を評価へ進められないか。"""
+        return self.required and self.status in ("VIOLATED", "NOT_JUDGED")
+
+    def problem(self) -> str:
+        optional = "" if self.required else "（任意）"
+        return f"制約 {self.constraint_id}{optional}: {self.message}"
+
+    def dump(self) -> dict[str, Any]:
+        return {
+            "id": self.constraint_id,
+            "kind": self.kind,
+            "required": self.required,
+            "status": self.status,
+            "expected": self.expected,
+            "actual": self.actual,
+            "margin": self.margin,
+            "message": self.message,
+        }
 
 
 def _key(position: Position) -> tuple[int, str]:
@@ -74,7 +125,92 @@ def candidate_problems(problem: SearchProblem, candidate: Candidate) -> list[str
 
     problems.extend(_memory_problems(problem, candidate))
     problems.extend(_gear_problems(problem, candidate))
+    # 起点は宣言した制約を満たさなくてもよい（今の編成を基準として比べるため）。
+    if candidate not in problem.starts:
+        problems.extend(
+            result.problem() for result in composition_results(problem, candidate) if result.blocks
+        )
     return problems
+
+
+def composition_results(
+    problem: SearchProblem, candidate: Candidate, name: Callable[[str], str] = identity
+) -> list[ConstraintResult]:
+    """宣言した編成の制約ごとの判定。起点も同じ規則で判定した結果を返す。
+
+    `name` は定義IDの表示名（既定はIDのまま）。
+    """
+    declared = problem.constraints
+    if declared is None:
+        return []
+    results = [
+        _count_result(
+            unit,
+            "UNITS",
+            candidate.unit_ids(),
+            "体",
+            name,
+            label=None if unit.role is None else f"役割 {unit.role}",
+        )
+        for unit in declared.units
+    ]
+    for place in declared.placement:
+        wanted = ", ".join(
+            f"{field}={value}"
+            for field, value in (("column", place.column), ("row", place.row))
+            if value is not None
+        )
+        placed = [u.position for u in candidate.units if u.unit_definition_id == place.unit]
+        actual = "、".join(f"column={p.column}, row={p.row}" for p in placed) or None
+        met = all(
+            (place.column is None or p.column == place.column)
+            and (place.row is None or p.row == place.row)
+            for p in placed
+        )
+        expected = f"{name(place.unit)} は {wanted}"
+        status: ConstraintStatus = "SATISFIED" if met else "VIOLATED"
+        message = None if met else f"{expected} に置く（今は {actual}）"
+        if not placed:
+            status, message = "NOT_APPLICABLE", f"{name(place.unit)} が編成にいない"
+        results.append(ConstraintResult(place.id, "PLACEMENT", status, expected, actual, message))
+    results.extend(
+        _count_result(memory, "MEMORIES", candidate.memory_definition_ids, "件", name)
+        for memory in declared.memories
+    )
+    return results
+
+
+def _count_result(
+    constraint: CountConstraint,
+    kind: str,
+    ids: Sequence[str],
+    counter: str,
+    name: Callable[[str], str],
+    label: str | None = None,
+) -> ConstraintResult:
+    found = [definition_id for definition_id in ids if definition_id in constraint.any_of]
+    low, high = constraint.min, constraint.max
+    if low is not None and low == high:
+        wanted = f"{low}{counter}"
+    else:
+        wanted = "".join(
+            [
+                "" if low is None else f"{low}{counter}以上",
+                "" if high is None else f"{high}{counter}以下",
+            ]
+        )
+    expected = f"{label or '・'.join(map(name, constraint.any_of))} から{wanted}"
+    names = "・".join(map(name, found))
+    met = (low is None or len(found) >= low) and (high is None or len(found) <= high)
+    now = f"{len(found)}{counter}" + (f": {names}" if found else "")
+    return ConstraintResult(
+        constraint.id,
+        kind,
+        "SATISFIED" if met else "VIOLATED",
+        expected,
+        now,
+        None if met else f"{expected}が要る（今は{now}）",
+    )
 
 
 def _memory_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
@@ -238,6 +374,8 @@ def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> li
             if f.position is not None and _key(f.position) not in allowed
         )
 
+    problems.extend(_declared_problems(problem))
+
     if training.academy_levels is None:
         problems.extend(
             f"training.units.{uid}: academyLevels が無い育成条件へ level / rank / gears / module は"
@@ -263,4 +401,38 @@ def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> li
         return problems
     for index, start in enumerate(problem.starts):
         problems.extend(f"starts[{index}]: {p}" for p in check_candidate(problem, adapter, start))
+    return problems
+
+
+def _declared_problems(problem: SearchProblem) -> list[str]:
+    """宣言した編成の制約そのものの誤り（プールに無いID・どの候補も満たせない数）。"""
+    declared, space = problem.constraints, problem.space
+    if declared is None:
+        return []
+    problems: list[str] = []
+    groups: list[tuple[str, Sequence[CountConstraint], list[str], int, bool]] = [
+        ("units", declared.units, space.unit_pool, space.max_units, space.allow_duplicate_units),
+        (
+            "memories",
+            declared.memories,
+            space.memory_pool,
+            space.max_memories,
+            space.allow_duplicate_memories,
+        ),
+    ]
+    for section, constraints, pool, slots, duplicates in groups:
+        for constraint in constraints:
+            where = f"constraints.{section} {constraint.id}"
+            outside = [uid for uid in constraint.any_of if uid not in pool]
+            problems.extend(f"{where}: {uid} が使用可能プールに無い" for uid in outside)
+            most = slots if duplicates else min(slots, len(set(constraint.any_of)))
+            if not outside and constraint.min is not None and constraint.min > most:
+                problems.append(
+                    f"{where}: 最大でも{most}までなので、min {constraint.min} を満たせない"
+                )
+    problems.extend(
+        f"constraints.placement {place.id}: {place.unit} が使用可能プールに無い"
+        for place in declared.placement
+        if place.unit not in space.unit_pool
+    )
     return problems

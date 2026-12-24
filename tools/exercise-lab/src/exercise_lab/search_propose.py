@@ -2,6 +2,7 @@
 
 `round` の `proposals` と同じ操作で候補を作り、制約の違反・親との差分・評価済みかを返す。
 登録は受理済みの提案として探索DBへ残すだけで、試行は送らない。違反のある案は登録しない。
+行動順・付与先の制約がある探索では、開始時点プレビューを呼んで判定する。
 """
 
 from __future__ import annotations
@@ -18,9 +19,15 @@ from mlgg_lab_common.experiments.search_store import (
 )
 from mlgg_lab_common.models import ConfigError, Spec
 from mlgg_lab_common.search.candidate import Candidate, Origin
-from mlgg_lab_common.search.constraints import check_candidate
+from mlgg_lab_common.search.constraints import (
+    ConstraintResult,
+    check_candidate,
+    composition_results,
+)
 from mlgg_lab_common.search.operations import OperationError
 
+from .search_constraint_judge import ConstraintJudge
+from .search_constraints import blocking_problems
 from .search_labels import resolve_candidate
 from .search_reports import formation_changes, gear_moves_view, trial_results
 from .search_round import Operation, apply_operations, saved_candidates
@@ -45,20 +52,27 @@ def parse_propose_requests(raw: str) -> list[ProposeRequest]:
 
 
 def propose(
-    store: SqliteSearchStore, requests: Sequence[ProposeRequest], *, dry_run: bool
+    store: SqliteSearchStore,
+    requests: Sequence[ProposeRequest],
+    judge: ConstraintJudge,
+    *,
+    dry_run: bool,
 ) -> list[dict[str, Any]]:
     """案ごとに候補を作って検証し、`dry_run` でなければ違反の無い案を登録する。
 
     同じ入力の前の案で付けたラベル・作った候補は、後の案の親として使える（dry-run でも）。
+    登録は全案の判定が終わってから行う（途中で判定できなくなったら1件も登録しない）。
     """
     problem = store.load_problem()
     known: dict[str, Candidate] = dict(saved_candidates(store))
     labels = store.labels()
     results = []
+    accepted: list[tuple[Candidate, Origin, list[str]]] = []
     for request in requests:
         problems: list[str] = []
         parent_id = resolve_candidate(request.parent, known, labels)
         candidate = None
+        constraints: list[ConstraintResult] = []
         if parent_id is None:
             problems.append(f"起点 {request.parent} は候補IDにもラベルにも無い")
         else:
@@ -71,6 +85,14 @@ def propose(
         cid = None if candidate is None else candidate.candidate_id
         if candidate is not None:
             problems.extend(check_candidate(problem, EXERCISE_SEARCH, candidate))
+            if problems:
+                stat_results = judge.unjudged("ほかの違反があるため判定していない")
+            else:
+                stat_results = judge.results(candidate)
+                # 起点は制約を満たさなくても基準として使える。
+                if candidate not in problem.starts:
+                    problems.extend(blocking_problems(stat_results))
+            constraints = [*stat_results, *composition_results(problem, candidate)]
         if request.label is not None:
             problems.extend(_label_problems(request.label, cid, labels))
 
@@ -82,10 +104,12 @@ def propose(
             status = "DRY_RUN"
         else:
             status = "ALREADY_REGISTERED" if cid in known else "REGISTERED"
-            store.register_candidate(
-                candidate,
-                _origin(parent_id, request),
-                labels=[] if request.label is None else [request.label],
+            accepted.append(
+                (
+                    candidate,
+                    _origin(parent_id, request),
+                    [] if request.label is None else [request.label],
+                )
             )
         if status != "REJECTED" and candidate is not None and cid is not None:
             known[cid] = candidate
@@ -101,12 +125,15 @@ def propose(
                 "evaluated": completed > 0,
                 "completedRuns": completed,
                 "problems": problems,
+                "constraints": [result.dump() for result in constraints],
                 "diff": None
                 if candidate is None or parent_id is None
                 else formation_changes(problem, known[parent_id], candidate)
                 | {"gearMoves": gear_moves_view(problem, candidate)},
             }
         )
+    for candidate, origin, new_labels in accepted:
+        store.register_candidate(candidate, origin, labels=new_labels)
     return results
 
 

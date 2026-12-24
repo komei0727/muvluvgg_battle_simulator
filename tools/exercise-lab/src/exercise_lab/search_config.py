@@ -40,6 +40,12 @@ from mlgg_lab_common.search.training import (
 )
 
 from .inputs.exercise import EnemySpec, FormationConfig, resolve_exercise_config
+from .search_constraint_judge import (
+    composition_constraints,
+    composition_start_warnings,
+    stat_reference_problems,
+)
+from .search_constraint_models import SearchConstraints
 from .search_space import EXERCISE_SEARCH, exercise_search_problem
 from .statistics.daily_best import DEFAULT_BEST_OF
 
@@ -92,6 +98,8 @@ class ExerciseSearchConfig(Spec):
     training_overrides: dict[str, TrainingOverride] = Field(
         default_factory=dict, alias="trainingOverrides"
     )
+    # `space` の範囲・固定指定で書けない条件。書いたものをすべて満たすことを求める。
+    constraints: SearchConstraints = Field(default_factory=SearchConstraints)
     objective: SearchObjective
     execution: SearchExecution
     trials: SearchTrials
@@ -205,6 +213,9 @@ def plan_exercise_search(
             uid: override.model_dump(mode="json", by_alias=True, exclude_none=True)
             for uid, override in config.training_overrides.items()
         }
+    stat_constraints = config.constraints.stat_constraints()
+    if stat_constraints:
+        settings["constraints"] = stat_constraints.dump()
     execution = config.execution
     if catalog is not None:
         api = execution.api
@@ -226,6 +237,7 @@ def plan_exercise_search(
         training=training,
         gear=gear,
         gear_ledger=gear_ledger,
+        constraints=composition_constraints(config.constraints, space.unit_pool, catalog),
         starts=[candidate_from_formation(ally) for ally in formations],
         execution=execution,
         method=method.model_copy(update={"settings": method.settings | settings}),
@@ -233,8 +245,10 @@ def plan_exercise_search(
     problems = problem_problems(problem, EXERCISE_SEARCH)
     if catalog is not None and not problems:
         problems = EXERCISE_SEARCH.catalog_problems(problem, catalog)
+    problems.extend(stat_reference_problems(problem))
     if problems:
         raise SearchProblemError(problems)
+    problem.provenance.warnings.extend(composition_start_warnings(problem))
     return ExerciseSearchPlan(problem, _path(base, config.output.searches_dir))
 
 

@@ -34,8 +34,8 @@ speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
 - Read the order **cyclically**: in 1-2-3-4-5, 5 → 1 also counts as "right before". For
   example, "翠蘭 right before 沙耶" holds when 翠蘭 is the slowest and 沙耶 the fastest.
 - Leave the enemy out of the order.
-- The constraint cannot be written in the config: write it as a comment in the config and in
-  `notes.md`, and enforce it when building proposals.
+- Write the order in the config's `constraints.statOrder` (config-recipes.md, section E): the lab
+  judges it by these same rules and rejects a candidate that breaks it.
 
 ## Opening speed bonuses (memories)
 
