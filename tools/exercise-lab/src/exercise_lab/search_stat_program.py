@@ -14,7 +14,7 @@ import sys
 import time
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import combinations_with_replacement
@@ -44,8 +44,9 @@ _SAME_VALUE = 1e-11
 _FLOOR_LOW, _FLOOR_HIGH = 1e-6, 1e-4
 # 整数の手前がこの幅より近い値は、不等式ではソルバーの誤差と区別できない。
 _FLOOR_BAND = 2 * _FLOOR_HIGH
-# 変更数を、外したほかの能力のギアの数より必ず先に比べる重み（外すギアは全枠でも54個まで）。
-_EDIT_WEIGHT = 100
+# 変更数 → 元の案の変更を戻した数 → 減らしたほかの能力のギアの数の順に必ず比べる重み
+# （後の2つはどちらも全枠で54個まで）。
+_EDIT_WEIGHT, _UNDO_WEIGHT = 10_000, 100
 # 余裕を、能力値の変化が同じ案の間だけで効かせる重み。
 _MARGIN_WEIGHT = 1e-5
 _MAX_MARGIN = 100.0
@@ -86,18 +87,38 @@ class Row(NamedTuple):
 
 
 @dataclass(frozen=True)
+class Repair:
+    """案を直すときだけの条件: 在庫の不足と、元の案が書いたギアの変更。"""
+
+    # 在庫を超えている種類と、足りない数。
+    shortages: Mapping[GearKey, int]
+    # 枠ごとの、元の案が増やした種類と減らした種類。値は個数。
+    added: Mapping[int, Mapping[GearKey, int]]
+    removed: Mapping[int, Mapping[GearKey, int]]
+
+
+@dataclass(frozen=True)
 class Solution:
     # 変える枠ごとの、変更後のギアの数（種類ごと）。
     counts: Mapping[int, Counter[GearKey]]
     dropped: Mapping[int, tuple[Gear, ...]]
     edits: int
+    # 減らしたほかの能力のギアの数。不足の分を同じ能力のギアに替えたものは数えない。
     drops: int
+    # 元の案が書いたギアの変更を戻した数。
+    undone: int = 0
     change: float = 0.0
     margin: float = 0.0
 
     @property
-    def rank(self) -> tuple[int, int, float, float]:
-        return (self.edits, self.drops, round(self.change, 6), -round(self.margin, 6))
+    def rank(self) -> tuple[int, int, int, float, float]:
+        return (
+            self.edits,
+            self.undone,
+            self.drops,
+            round(self.change, 6),
+            -round(self.margin, 6),
+        )
 
 
 @dataclass
@@ -110,6 +131,9 @@ class _Expression:
         for index, value in other.terms.items():
             self.terms[index] = self.terms.get(index, 0.0) + factor * value
         return self
+
+    def value(self, values: Sequence[float]) -> float:
+        return self.constant + sum(v * values[i] for i, v in self.terms.items())
 
 
 @contextmanager
@@ -190,7 +214,12 @@ class _Slot:
     """枠1つの変数。`counts` は種類ごとの、変更後の数の式。"""
 
     counts: dict[GearKey, _Expression] = field(default_factory=dict)
+    # `--removable` のギアを外すか。
     drops: list[int] = field(default_factory=list)
+    # 不足している種類を、制約に出てこない能力から外す数。
+    returned: dict[GearKey, int] = field(default_factory=dict)
+    lost: _Expression = field(default_factory=_Expression)
+    undone: _Expression = field(default_factory=_Expression)
     edits: int = 0
 
 
@@ -204,9 +233,13 @@ class GearProgram:
         model: GearModel,
         removable: Mapping[int, Sequence[Gear]],
         deadline: Deadline,
+        steering: Collection[GearStat],
+        repair: Repair | None = None,
     ) -> None:
+        """`steering` は制約に出てくる能力。`model` のほかの能力は、不足の分だけを替える。"""
         self._problem, self._model, self._deadline = problem, model, deadline
-        self._removable = removable
+        self._removable, self._steering = removable, steering
+        self._repair = repair or Repair({}, {}, {})
         self.gears = [effective_gears(problem, unit) for unit in candidate.units]
         self._unit_ids = candidate.unit_ids()
         adjustable = problem.gear.adjustable_unit_ids
@@ -244,6 +277,16 @@ class GearProgram:
             )
         )
 
+    def _at_most(self, amount: _Expression, cap: int) -> _Expression:
+        """`min(amount, cap)`。値は下からしか抑えないので、小さくしたい量にだけ使える。"""
+        excess = sum(self._base.high[index] for index in amount.terms) - cap
+        if excess <= 0:
+            return amount
+        capped, reached = self._base.variable(0, cap), self._base.variable(0, 1)
+        self._base.require(_Expression(0.0, {capped: 1.0, reached: excess}).add(amount, -1.0), 0)
+        self._base.require(_Expression(0.0, {capped: 1.0, reached: -cap}), 0)
+        return _Expression(0.0, {capped: 1.0})
+
     def _slot(self, slot: int) -> _Slot:
         base, policy = self._base, self._problem.gear
         worn = Counter(gear_key(gear) for gear in self.gears[slot])
@@ -255,6 +298,12 @@ class GearProgram:
         # 変えた枠だけに効く規則（送るギア全部への許可・個数の上限）のための印。
         changed = base.variable(0, 1)
         moving = [gear for stat in self._model.lines for gear in self._model.kinds(stat)]
+        shortages = self._repair.shortages
+        # 種類ごとの、付けた数と外した数。
+        put: dict[GearKey, _Expression] = {}
+        taken: dict[GearKey, _Expression] = {}
+        # 制約に出てこない能力ごとの、外した数 − 付けた数。
+        lost = {stat: _Expression() for stat in self._model.lines if stat not in self._steering}
         for gear in moving:
             key = gear_key(gear)
             allowed = self._allowed(gear)
@@ -268,13 +317,27 @@ class GearProgram:
             if most > worn[key]:
                 add = base.variable(0, most - worn[key])
                 added.terms[add] = count.terms[add] = 1.0
+                put[key] = _Expression(0.0, {add: 1.0})
+                if gear.stat in lost:
+                    lost[gear.stat].terms[add] = -1.0
             if worn[key]:
-                rem = base.variable(0, worn[key])
+                most = worn[key]
+                if gear.stat in lost:
+                    most = min(most, shortages.get(key, 0))
+                rem = base.variable(0, most)
                 removed.terms[rem] = 1.0
                 count.terms[rem] = -1.0
+                taken[key] = _Expression(0.0, {rem: 1.0})
+                if gear.stat in lost:
+                    lost[gear.stat].terms[rem] = 1.0
+                    vars_.returned[key] = rem
                 if not allowed and policy.applies_to == "ALL":
                     base.require(_Expression(0.0, {rem: 1.0, changed: -worn[key]}), 0)
             vars_.counts[key] = count
+        for expression in lost.values():
+            # 付けるのは、外した分の替えだけ。
+            base.require(expression, 0)
+            vars_.lost.add(expression, 1.0)
         previous = None
         for gear in self._removable.get(slot, ()):
             drop = base.variable(0, 1)
@@ -284,8 +347,20 @@ class GearProgram:
             if previous is not None:
                 base.require(_Expression(0.0, {previous: 1.0, drop: -1.0}), 0)
             previous = drop
-            count = vars_.counts.setdefault(gear_key(gear), _Expression(worn[gear_key(gear)]))
+            vars_.lost.terms[drop] = 1.0
+            key = gear_key(gear)
+            taken.setdefault(key, _Expression()).terms[drop] = 1.0
+            count = vars_.counts.setdefault(key, _Expression(worn[key]))
             count.terms[drop] = -1.0
+        for key in vars_.returned:
+            base.require(vars_.counts[key], 0)
+        for changes, written in (
+            (taken, self._repair.added.get(slot, {})),
+            (put, self._repair.removed.get(slot, {})),
+        ):
+            for key, number in written.items():
+                if key in changes:
+                    vars_.undone.add(self._at_most(changes[key], number), 1.0)
         kinds = {gear_key(gear): gear for gear in self.gears[slot]}
         for key, gear in kinds.items():
             if gear.stat in self._model.lines or self._allowed(gear):
@@ -312,6 +387,12 @@ class GearProgram:
                 if key[0] == stat:
                     same.add(count, 1.0)
             base.require(same, 0, MAX_GEARS_PER_STAT)
+            if stat in self._steering and any(key[0] == stat and worn[key] for key in shortages):
+                # 不足した種類を外すだけにするのは、替えるギアが無いときに限る。
+                fewer = base.variable(0, MAX_GEARS_PER_STAT)
+                now = sum(number for key, number in worn.items() if key[0] == stat)
+                base.require(_Expression(0.0, {fewer: 1.0}).add(same, 1.0), now)
+                vars_.lost.terms[fewer] = 1.0
         vars_.edits = base.variable(0, MAX_GEARS)
         for side in (added, removed):
             base.require(_Expression(0.0, {vars_.edits: 1.0}).add(side, -1.0), 0)
@@ -319,6 +400,9 @@ class GearProgram:
 
     def _shared_limits(self) -> None:
         """編成全体で数える在庫と資源上限。変えられない枠の分も使用量に入る。"""
+        for key, number in self._repair.shortages.items():
+            returned = [s.returned[key] for s in self._slots.values() if key in s.returned]
+            self._base.require(_Expression(0.0, dict.fromkeys(returned, 1.0)), 0, number)
         used: dict[GearKey, _Expression] = {}
         for slot, gears in enumerate(self.gears):
             counts = self._slots[slot].counts if slot in self._slots else {}
@@ -409,8 +493,9 @@ class GearProgram:
     def least_edits(
         self, board: Board, rows: Sequence[Row], conditions: Sequence[Row] = ()
     ) -> Solution | None:
-        """変更数、次に外したほかの能力のギアの数が最も少ない解（変化の大きさは見ない）。
+        """変更数、元の案の変更を戻した数、減らしたほかの能力のギアの数が、この順に最も少ない解。
 
+        能力値の変化の大きさは見ない。
         `rows` は制約、`conditions` は見積もりが成り立つ条件。余裕は `rows` だけで測る。
         """
         if not all(self._within_reach(board, row) for row in (*rows, *conditions)):
@@ -429,8 +514,12 @@ class GearProgram:
         self._add_rows(model, board, rows, margin=margin)
         self._add_rows(model, board, conditions)
         edits = _Expression(0.0, {s.edits: 1.0 for s in self._slots.values()})
-        drops = _Expression(0.0, {d: 1.0 for s in self._slots.values() for d in s.drops})
+        undone, drops = _Expression(), _Expression()
+        for slot in self._slots.values():
+            undone.add(slot.undone, 1.0)
+            drops.add(slot.lost, 1.0)
         model.require(edits, 0, least.edits)
+        model.require(undone, 0, least.undone)
         model.require(drops, 0, least.drops)
         objective = {margin: -_MARGIN_WEIGHT}
         for slot in self._slots:
@@ -460,8 +549,7 @@ class GearProgram:
 
         def excess(row: Row) -> float:
             left, scale = self._difference(None, board, row)
-            total = left.constant + sum(v * values[i] for i, v in left.terms.items())
-            return _needed_gap(row, scale) - total
+            return _needed_gap(row, scale) - left.value(values)
 
         tightest = max(rows, key=excess)
         amount = values[slack]
@@ -474,7 +562,9 @@ class GearProgram:
         objective: dict[int, float] = {}
         for slot in self._slots.values():
             objective[slot.edits] = _EDIT_WEIGHT
-            objective |= dict.fromkeys(slot.drops, 1.0)
+            for expression, weight in ((slot.undone, _UNDO_WEIGHT), (slot.lost, 1.0)):
+                for index, value in expression.terms.items():
+                    objective[index] = objective.get(index, 0.0) + weight * value
         return objective
 
     def _percent_per_point(self, slot: int, stat: GearStat) -> float:
@@ -629,13 +719,13 @@ class GearProgram:
 
     def _solution(self, values: Sequence[float], margin: float = 0.0) -> Solution:
         counts, dropped, edits, change = {}, {}, 0, 0.0
+        undone = sum(slot.undone.value(values) for slot in self._slots.values())
+        drops = sum(slot.lost.value(values) for slot in self._slots.values())
         for slot, vars_ in self._slots.items():
             worn = Counter(map(gear_key, self.gears[slot]))
             final = Counter(worn)
             for key, count in vars_.counts.items():
-                final[key] = round(
-                    count.constant + sum(v * values[i] for i, v in count.terms.items())
-                )
+                final[key] = round(count.value(values))
             final = +final
             if final == worn:
                 continue
@@ -652,7 +742,7 @@ class GearProgram:
                 points = sum(self._model.points[k] * n for k, n in final.items() if k[0] == stat)
                 moved = points - self._model.total_points(stat, self.gears[slot])
                 change += abs(moved) * self._percent_per_point(slot, stat)
-        return Solution(counts, dropped, edits, sum(map(len, dropped.values())), change, margin)
+        return Solution(counts, dropped, edits, round(drops), round(undone), change, margin)
 
     def apply(self, slot: int, final: Counter[GearKey]) -> list[Gear]:
         """変更後のギアの列。残るギアは元の順のまま、足すギアは後ろに種類の順で並べる。"""
