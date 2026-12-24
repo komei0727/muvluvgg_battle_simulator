@@ -7,7 +7,7 @@ import type {
 import { expireEffectsSteps } from "../effects/duration-expiry-service.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { grantOnHitEffectSteps } from "./effect-action/on-hit-effect-grant.js";
-import { applyDeathSurvivalHealSteps } from "./effect-action/damage-effect-action.js";
+import { applyDeathSurvivalHealSteps } from "./effect-action/attack-settlement.js";
 import { buildConsumeEffectDurationHooks } from "./effect-action/effect-duration-consumption.js";
 import {
   eventContextOf,
@@ -15,7 +15,8 @@ import {
   skillTypeOf,
   type EffectActionGroupContext,
 } from "./effect-action/effect-action-group-context.js";
-import type { DomainEventId } from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
+import { recordUnitAttacked } from "./unit-attacked-recorder.js";
 
 /**
  * R-FUP-01（Issue #474）: AS/EXスキル使用のDAMAGE区間の終わり（`effect-sequence-resolution.ts`、
@@ -53,16 +54,20 @@ export function resolveFollowUpAttacksAfterSkillUse(
     return { units, lastEventId: parentEventId, interrupted: false };
   }
   const riders: FollowUpAttackRider[] = [];
-  for (const [, captured] of capture.riders) {
+  const riderInstanceIds: EffectInstanceId[] = [];
+  for (const [effectInstanceId, captured] of capture.riders) {
     const definition = context.definitions.effectActions.get(captured.effectActionDefinitionId);
     if (definition === undefined || definition.kind !== "APPLY_FOLLOW_UP_ATTACK") {
       // Catalogを経由した付与では起こり得ない（`isFollowUpAttack`は
       // `resolveApplyFollowUpAttack`だけが立てる）。合成された状態への防御的スキップ。
       continue;
     }
+    riderInstanceIds.push(effectInstanceId);
     riders.push({
       effectActionDefinitionId: captured.effectActionDefinitionId,
       ...(captured.sourceUnitId !== undefined ? { sourceUnitId: captured.sourceUnitId } : {}),
+      ...(captured.attackId !== undefined ? { attackId: captured.attackId } : {}),
+      ...(captured.interception !== undefined ? { interception: captured.interception } : {}),
       damageType: definition.payload.damage.damageType,
       formula: definition.payload.damage.formula,
       ...(definition.payload.onHitEffects !== undefined
@@ -166,6 +171,15 @@ export function resolveFollowUpAttacksAfterSkillUse(
     capture.attackedTargetUnitIds,
     capture.anyCritical,
     parentEventId,
+    // R-ATM-03: 相乗りした追撃がこれで終わった攻撃を、次の追撃より先に記録する。
+    (riderIndex, riderEventId) => {
+      capture.riders.delete(riderInstanceIds[riderIndex]!);
+      const completed = context.attackExecutions?.completeAwaiting() ?? [];
+      for (const event of recordUnitAttacked(completed, context, riderEventId)) {
+        const notified = context.onFactEventForPassiveChain?.(event, Array.from(working.values()));
+        notified?.forEach((unit) => working.set(unit.battleUnitId, unit));
+      }
+    },
   );
   // `onFactEventForPassiveChain`を渡しているため連鎖は同期通知され、`yield`は
   // callback未指定経路の除去ステップだけになる。届いた中間`units`をそのまま注入して

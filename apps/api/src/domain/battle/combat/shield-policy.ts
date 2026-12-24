@@ -6,6 +6,7 @@ import type {
   EffectInstanceId,
   ResolutionScopeId,
   SkillUseId,
+  AttackId,
 } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { truncateFraction } from "../model/resource-gauge.js";
@@ -379,6 +380,7 @@ export interface ShieldConsumedContext {
   readonly cycleNumber: number;
   readonly actionId?: ActionId;
   readonly skillUseId?: SkillUseId;
+  readonly attackId?: AttackId;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
 }
@@ -428,6 +430,7 @@ export function emitShieldConsumed(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId,
     rootEventId: context.rootEventId,

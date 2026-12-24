@@ -17,6 +17,7 @@ import type { DomainEventId } from "../../../shared/event-ids.js";
 import type { BattleDomainEvent, EffectActionResultKind } from "../../events/domain-event.js";
 import type { BattleUnit } from "../../model/battle-unit.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
+import type { AttackExecution } from "../attack-execution.js";
 import type { AttackConsumptionScope } from "./effect-duration-consumption.js";
 import {
   eventContextOf,
@@ -164,7 +165,12 @@ export interface EffectActionApplicationInput {
    * 消費状態。`final`はその攻撃の最後の適用で、遅延させた消費の失効をここで確定させる。
    * 未指定ならこの適用だけで1回の攻撃とみなす。
    */
-  readonly attack?: { readonly scope: AttackConsumptionScope; readonly final: boolean };
+  readonly attack?: {
+    readonly scope: AttackConsumptionScope;
+    readonly final: boolean;
+    /** この適用が属する攻撃の実行記録。`attackKey`を持たないDAMAGEでは省略する。 */
+    readonly execution?: AttackExecution;
+  };
 }
 
 /**

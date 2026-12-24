@@ -1,8 +1,6 @@
 import { applyDamageActionSteps } from "../../combat/damage-application-service.js";
 import { releaseSubUnitAdditionsSteps } from "../../combat/sub-unit-additional-damage.js";
 import { driveRemovalSteps } from "../../combat/damage-hit-chain.js";
-import { settleAttackDeathSurvivalsSteps } from "../../combat/damage-hit-point-application.js";
-import type { AttackDeathSurvivalLedger } from "../../combat/defensive-intervention-policy.js";
 import type { DamageEventContext } from "../../combat/damage-event-context.js";
 import { grantEffect } from "../../effects/effect-grant-service.js";
 import {
@@ -15,14 +13,12 @@ import {
 } from "../../effects/effect-immunity-service.js";
 import { removeFreezeEffectSteps } from "../../effects/freeze-removal-service.js";
 import { expireEffectsSteps } from "../../effects/duration-expiry-service.js";
-import { applyOneHealSteps } from "../heal-application-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import { evaluateFormula, damageResultsFor } from "../../skill/formula-evaluator.js";
 import { isDefeated, type BattleUnit } from "../../model/battle-unit.js";
 import { DomainValidationError } from "../../../shared/errors.js";
 import type { EffectActionDefinitionId } from "../../../catalog/definitions/catalog-ids.js";
-import type { FormulaDefinition } from "../../../catalog/definitions/formula-definition.js";
-import type { BattleDomainEvent, EffectActionResultKind } from "../../events/domain-event.js";
+import type { EffectActionResultKind } from "../../events/domain-event.js";
 import type { DomainEventId, EffectInstanceId } from "../../../shared/event-ids.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import {
@@ -41,82 +37,17 @@ import {
 import {
   buildConsumeEffectDurationHooks,
   expireHeldAttackConsumptionsSteps,
-  holdDeathSurvivalsForSubUnitAdditions,
   reservedDeathSurvivalsFor,
-  reservedDeathSurvivalsIn,
   suspendedEffectInstanceIdsFor,
-  type AttackConsumptionScope,
 } from "./effect-duration-consumption.js";
 import { grantOnHitEffectSteps } from "./on-hit-effect-grant.js";
-
-/**
- * `combat/`が`lifecycle/`・`effects/`・Catalogの`effectActions`マップへ到達できない
- * （Domain層のmodule境界）ため、DAMAGE解決の途中で必要になる処理を
- * `DamageEventContext`のhookとして注入する。`applyOneHealSteps`/`grantEffect`が
- * `yield`する連鎖境界（`{ units }`）を、`combat/`側の除去ステップ規約
- * （`{ events, units }`）へ変換して中継する形をどちらも共有する。
- */
-export type DamageHookSteps = Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
-  { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
-  readonly BattleUnit[] | undefined
->;
-
-/**
- * R-INT-01 #5（`APPLY_DEATH_SURVIVAL.healAfterSurvival`、DMG-006）: `healTiming`で
- * 指定された時点の状態で回復式を評価し、R-HEAL-01の手順（`applyOneHealSteps`）で
- * 回復する。回復元・回復対象はどちらも
- * 耐えたユニット自身であり（R-INT-01は付与者の回復量補正を規定しない）、R-HEAL-02の
- * HealingModifier・overheal破棄・R-HEAL-04の回復リンク転送は通常の回復とまったく同じ
- * 経路をたどる。
- */
-export function* applyDeathSurvivalHealSteps(
-  context: EffectActionGroupContext,
-  units: readonly BattleUnit[],
-  targetUnitId: BattleUnitId,
-  effectActionDefinitionId: EffectActionDefinitionId,
-  formula: FormulaDefinition,
-  parentEventId: DomainEventId,
-): DamageHookSteps {
-  let working = units;
-  const survivor = requireUnit(working, targetUnitId);
-  const healGen = applyOneHealSteps(
-    { effectActionDefinitionId, formula },
-    survivor,
-    survivor,
-    working,
-    {
-      ...eventContextOf(context),
-      parentEventId,
-      sourceUnitId: targetUnitId,
-      effectActions: context.definitions.effectActions,
-      ...(context.damageResults !== undefined ? { damageResults: context.damageResults } : {}),
-      ...(context.triggerSkillUseId !== undefined
-        ? { triggerSkillUseId: context.triggerSkillUseId }
-        : {}),
-      ...(context.onFactEventForPassiveChain !== undefined
-        ? { onFactEventForPassiveChain: context.onFactEventForPassiveChain }
-        : {}),
-    },
-    parentEventId,
-  );
-  let eventsStart = context.recorder.getEvents().length;
-  let healStep = healGen.next();
-  while (!healStep.done) {
-    const injected = yield {
-      events: context.recorder.getEvents().slice(eventsStart),
-      units: healStep.value.units,
-    };
-    eventsStart = context.recorder.getEvents().length;
-    working = injected ?? healStep.value.units;
-    healStep = healGen.next(working);
-  }
-  const healResult = healStep.value;
-  return {
-    units: healResult?.units ?? working,
-    lastEventId: healResult?.lastEventId ?? parentEventId,
-  };
-}
+import {
+  applyDeathSurvivalHealSteps,
+  holdAttackScope,
+  settleInterruptedAttacksSteps,
+  settleReadyAttacksSteps,
+  type DamageHookSteps,
+} from "./attack-settlement.js";
 
 /**
  * R-SUB-02第3項（`SUBUNIT_ADDITIONAL_DAMAGE_DEBUFF`、DMG-005）: サブユニットの追加
@@ -313,6 +244,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
       ? new Set<EffectInstanceId>()
       : suspendedEffectInstanceIdsFor(input.attack.scope);
   const skillType = skillTypeOf(context);
+  const attackScope = input.attack?.scope;
   const damageGen = applyDamageActionSteps(
     currentActor,
     application.hits,
@@ -322,21 +254,34 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
     {
       ...eventContextOf(context),
       parentEventId: startingEventId,
+      ...(input.attack?.execution !== undefined
+        ? {
+            attackId: input.attack.execution.attackId,
+            interception: { targetUnitIds: input.attack.execution.interceptedTargetUnitIds },
+          }
+        : {}),
       skillDefinitionId: requireSkillDefinitionId(context),
       // R-CFS-02（DMG-009）: 混乱はASの攻撃だけに働く。
       ...(skillType !== undefined ? { skillType } : {}),
       consumeEffectDuration,
       ...(finalizesAttack ? { finalizeConsumedEffectDurations } : {}),
-      holdAttackDeathSurvivals: (ledger) => holdDeathSurvivalsForSubUnitAdditions(context, ledger),
       // R-INT-01 #5: 範囲攻撃の各対象への適用は同じ1回の攻撃のため、致死耐えの台帳を共有する。
-      ...(input.attack === undefined
+      ...(attackScope === undefined
         ? {}
         : {
-            attackDeathSurvivals: input.attack.scope.deathSurvivals,
-            attackStartHitPointRatios: input.attack.scope.startHitPointRatios,
-            attackOccurrenceKey: input.attack.scope,
+            holdAttackSettlement: (units, interrupted) =>
+              holdAttackScope(context, attackScope, units, interrupted),
+            attackDeathSurvivals: attackScope.deathSurvivals,
+            attackStartHitPointRatios: attackScope.startHitPointRatios,
+            attackOccurrenceKey: attackScope,
           }),
-      reservedDeathSurvivals: reservedDeathSurvivalsFor(context, input.attack?.scope),
+      reservedDeathSurvivals: () => reservedDeathSurvivalsFor(context, attackScope),
+      ...((context.heldAttackScopes?.length ?? 0) > 0
+        ? {
+            settleReadyAttacks: (units, settleParentEventId) =>
+              settleReadyAttacksSteps(context, units, settleParentEventId),
+          }
+        : {}),
       ...(suspendedEffectInstanceIds.size > 0
         ? {
             suspendedEffectInstanceIds,
@@ -483,17 +428,6 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
   }
   const damageResult = damageStep.value;
   box.units = damageResult.units;
-  // R-SUB-02＋R-EFF-07: 保留した追加ヒットが、その対象を攻撃したこの攻撃の消費済み効果だけを
-  // 見られるよう、実際に向かった防御側ごとに攻撃を記録する。
-  if (input.attack !== undefined && context.attackScopesByDefender !== undefined) {
-    for (const hit of damageResult.hits) {
-      const scopes = context.attackScopesByDefender.get(hit.targetUnitId) ?? [];
-      if (!scopes.includes(input.attack.scope)) {
-        scopes.push(input.attack.scope);
-      }
-      context.attackScopesByDefender.set(hit.targetUnitId, scopes);
-    }
-  }
   return {
     // 中断の判定は`interruptedCount > 0`ではなく`interrupted`を見る。R-SUB-02の
     // サブユニット追加ヒットは`application.hits`に含まれないため、追加ヒットの解決中に
@@ -549,7 +483,7 @@ export function* releasePendingSubUnitAdditionsSteps(
     ledger === undefined ||
     (ledger.pending.size === 0 &&
       (context.heldAttackConsumptions?.length ?? 0) === 0 &&
-      (context.heldDeathSurvivals?.length ?? 0) === 0)
+      (context.heldAttackScopes?.length ?? 0) === 0)
   ) {
     return { lastEventId: parentEventId, interrupted: false };
   }
@@ -641,55 +575,38 @@ export function* releasePendingSubUnitAdditionsSteps(
   };
   // R-SUB-02＋R-EFF-07: 追加ヒットはスキル使用の攻撃の一部であり、どのDAMAGEの分の追加ヒットにも、
   // スキル使用の中で使い切って失効を待っている効果をそのまま乗せる（隠す効果は無い）。
-  // R-INT-01 #5＋R-DMG-04: 追加ヒットは発生元のDAMAGE（1回の攻撃）の一部のため、保留エントリの
-  // `attackOccurrenceKey`が指すそのDAMAGEの致死耐え台帳と攻撃開始時のHP割合を引き継ぐ。元攻撃で
-  // 耐えたユニット（リンク・反射の派生ダメージで耐えたユニットを含む）は同じ耐えでHPを止め、
-  // 追加ヒット（とその派生）で初めて耐えた分はそのDAMAGEの台帳へ書き戻して、同じDAMAGEの残る
-  // 対象の追加ヒットへ引き継ぐ。同じ対象を攻撃した別のDAMAGEの台帳は混ぜない（別の攻撃だからで
-  // ある）。精算は全対象の追加ヒットを解決し終えてから1回だけ行う（攻撃の終わりはそこだからである）。
-  const settlementLedgers = new Set<AttackDeathSurvivalLedger>(context.heldDeathSurvivals ?? []);
-  const allAttackLedgers = new Set<AttackDeathSurvivalLedger>([
-    ...(context.heldDeathSurvivals ?? []),
-    ...[...(context.attackScopesByDefender?.values() ?? [])].flatMap((scopes) =>
-      scopes.map((scope) => scope.deathSurvivals),
-    ),
-  ]);
+  // R-INT-01 #5＋R-DMG-04: 追加ヒットは発生元のDAMAGE（1回の攻撃）の一部のため、そのDAMAGEの
+  // 致死耐え台帳と攻撃開始時のHP割合をそのまま使う。元攻撃で耐えたユニット（リンク・反射の派生
+  // ダメージで耐えたユニットを含む）は同じ耐えでHPを止め、追加ヒットで初めて耐えた分も同じDAMAGEの
+  // 残る対象の追加ヒットへ引き継ぐ。同じ対象を攻撃した別のDAMAGEの耐えは混ぜない。
   let released: { lastEventId: DomainEventId; interrupted: boolean } = {
     lastEventId: parentEventId,
-    interrupted: false,
+    interrupted: !releaseAdditions,
   };
   if (releaseAdditions && context.actorUnitId !== undefined) {
     releasing: for (const targetUnitId of [...ledger.pending.keys()]) {
-      const attackingScopes = context.attackScopesByDefender?.get(targetUnitId) ?? [];
       const entries = ledger.pending.get(targetUnitId) ?? [];
-      ledger.pending.delete(targetUnitId);
-      for (const entry of entries) {
-        // 発生元のDAMAGEが分からない追加（攻撃単位を持たない単体の適用）は、その対象を攻撃した
-        // 攻撃すべてを元攻撃とみなす。
-        const origin = attackingScopes.find((scope) => scope === entry.attackOccurrenceKey);
-        const originScopes = origin === undefined ? attackingScopes : [origin];
-        const attackLedgers = originScopes.map((scope) => scope.deathSurvivals);
-        const entrySurvivals: AttackDeathSurvivalLedger = new Map();
-        for (const attackLedger of attackLedgers) {
-          settlementLedgers.add(attackLedger);
-          for (const [unitId, survival] of attackLedger) {
-            if (!entrySurvivals.has(unitId)) {
-              entrySurvivals.set(unitId, survival);
-            }
-          }
+      while (entries.length > 0) {
+        const entry = entries.shift()!;
+        // 起こらないと決まって精算を終えた参照の分は、待っている参照の中に無い。
+        const origin = context.heldAttackScopes?.find(
+          (scope) => scope === entry.attackOccurrenceKey,
+        );
+        if (origin === undefined) {
+          continue;
         }
-        const attackStart = originScopes[0]?.startHitPointRatios;
         const entryContext: DamageEventContext = {
           ...damageContext,
-          ...(attackStart !== undefined ? { attackStartHitPointRatios: attackStart } : {}),
-          attackDeathSurvivals: entrySurvivals,
-          // 別の攻撃が使い、まだ精算していない耐えは、ここで新たに耐える場合も除く。先行する
-          // 追加ヒットで初めて使った分も含めるため、エントリごとに数え直す。
-          reservedDeathSurvivals: reservedDeathSurvivalsIn(
-            [...allAttackLedgers].filter((attackLedger) => !attackLedgers.includes(attackLedger)),
-          ),
+          ...(entry.attackId !== undefined ? { attackId: entry.attackId } : {}),
+          ...(entry.intercepted !== undefined
+            ? { interception: { targetUnitIds: new Set(entry.intercepted ? [targetUnitId] : []) } }
+            : {}),
+          attackStartHitPointRatios: origin.startHitPointRatios,
+          attackDeathSurvivals: origin.deathSurvivals,
+          reservedDeathSurvivals: () => reservedDeathSurvivalsFor(context, origin),
+          settleReadyAttacks: (units, settleParentEventId) =>
+            settleReadyAttacksSteps(context, units, settleParentEventId, origin),
         };
-        ledger.pending.set(targetUnitId, [entry]);
         released = yield* drive(
           releaseSubUnitAdditionsSteps(
             entryContext,
@@ -697,40 +614,36 @@ export function* releasePendingSubUnitAdditionsSteps(
             context.random,
             context.actorUnitId,
             ledger,
-            [targetUnitId],
+            [{ targetUnitId, entry }],
             released.lastEventId,
           ),
         );
-        for (const [unitId, survival] of entrySurvivals) {
-          for (const attackLedger of attackLedgers) {
-            if (!attackLedger.has(unitId)) {
-              attackLedger.set(unitId, survival);
-            }
-          }
-        }
         if (released.interrupted) {
           break releasing;
         }
+        // R-ATM-03: 次の追加ヒットが盤面を変える前に、これで終わった参照を精算して攻撃を閉じる。
+        const settled = yield* drive(
+          driveRemovalSteps(
+            damageContext,
+            working,
+            settleReadyAttacksSteps(context, Array.from(working.values()), released.lastEventId),
+          ),
+        );
+        released = { ...released, lastEventId: settled.lastEventId };
       }
     }
   }
   ledger.pending.clear();
-  // R-INT-01 #5: 追加ヒットまで含めた攻撃の終わりとして、各攻撃の致死耐えを精算する（複数の
-  // 台帳に載る同じエントリは1回だけ精算される）。
-  context.heldDeathSurvivals?.splice(0);
-  for (const settlementLedger of settlementLedgers) {
-    released = {
-      ...released,
-      lastEventId: yield* drive(
-        settleAttackDeathSurvivalsSteps(
-          damageContext,
-          working,
-          settlementLedger,
-          released.lastEventId,
-        ),
-      ),
-    };
-  }
+  const settledRest = yield* drive(
+    driveRemovalSteps(
+      damageContext,
+      working,
+      released.interrupted
+        ? settleInterruptedAttacksSteps(context, Array.from(working.values()), released.lastEventId)
+        : settleReadyAttacksSteps(context, Array.from(working.values()), released.lastEventId),
+    ),
+  );
+  released = { ...released, lastEventId: settledRest.lastEventId };
   const finalized = yield* drive(
     driveRemovalSteps(
       damageContext,
@@ -754,49 +667,10 @@ export function* releasePendingSubUnitAdditionsSteps(
   if (pending.length > 0 && context.onFactEventForPassiveChain === undefined) {
     yield { kind: "EFFECT_RESOLVED", events: pending };
   }
-  return { lastEventId: expired.lastEventId, interrupted: released.interrupted };
-}
-
-/**
- * R-INT-01 #5: 最後の適用が開始されなかった攻撃（命中条件で除外・使用者の戦闘不能で中断）で
- * 致死を耐えた分を、stepの終わりに精算する。耐えの回数を次の攻撃へ持ち越さないためである。
- */
-export function* settleUnfinishedAttackDeathSurvivalsSteps(
-  context: EffectActionGroupContext,
-  units: readonly BattleUnit[],
-  scope: AttackConsumptionScope,
-  parentEventId: DomainEventId,
-): DamageHookSteps {
-  const { consumeEffectDuration } = buildConsumeEffectDurationHooks(context, scope);
-  const damageContext: DamageEventContext = {
-    ...eventContextOf(context),
-    parentEventId,
-    skillDefinitionId: requireSkillDefinitionId(context),
-    consumeEffectDuration,
-    applyDeathSurvivalHeal: (
-      targetUnitId,
-      effectActionDefinitionId,
-      formula,
-      unitsForHeal,
-      healParentEventId,
-    ) =>
-      applyDeathSurvivalHealSteps(
-        context,
-        unitsForHeal,
-        targetUnitId,
-        effectActionDefinitionId,
-        formula,
-        healParentEventId,
-      ),
+  return {
+    lastEventId: expired.lastEventId,
+    interrupted: releaseAdditions && released.interrupted,
   };
-  const working = new Map(units.map((unit) => [unit.battleUnitId, unit]));
-  const lastEventId = yield* settleAttackDeathSurvivalsSteps(
-    damageContext,
-    working,
-    scope.deathSurvivals,
-    parentEventId,
-  );
-  return { units: units.map((unit) => working.get(unit.battleUnitId) ?? unit), lastEventId };
 }
 
 function* noConsumption(

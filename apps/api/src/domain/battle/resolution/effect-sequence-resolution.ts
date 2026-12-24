@@ -11,15 +11,20 @@ import { emptySubUnitAdditionLedger } from "../combat/damage-event-context.js";
 import { releasePendingSubUnitAdditionsSteps } from "./effect-action/damage-effect-action.js";
 import { resolveFollowUpAttacksAfterSkillUse } from "./follow-up-attack-service.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import { requireUnit } from "./action-resolution-shared.js";
+import { AttackExecutionTracker, type AttackExecution } from "./attack-execution.js";
+import { completeAttacks, recordUnitAttacked } from "./unit-attacked-recorder.js";
 import { resolveDarkness } from "../combat/hit-policy.js";
 import {
   eventContextOf,
   findActorUnit,
   isActorDefeated,
+  requireActorUnit,
   requireSkillDefinitionId,
   resolutionSourceOf,
   sourceEnvelopeOf,
+  type AttackConsumptionScope,
   type EffectActionGroupContext,
   type EffectResolutionStep,
   type UnitsBox,
@@ -187,6 +192,16 @@ export function* resolveEffectSequencePlan(
   box: UnitsBox,
   incomingContext: EffectActionGroupContext,
 ): Generator<EffectResolutionStep, EffectActionGroupsResult, void> {
+  const subUnitAdditions = emptySubUnitAdditionLedger();
+  const followUps = incomingContext.followUpAttackCapture;
+  const heldAttackScopes: AttackConsumptionScope[] = [];
+  const attackExecutions = new AttackExecutionTracker(
+    plan.attackSteps ?? [],
+    plan.attacks ?? new Map(),
+    (attackId) =>
+      heldAttackScopes.some((scope) => scope.attackId === attackId) ||
+      [...(followUps?.riders.values() ?? [])].some((rider) => rider.attackId === attackId),
+  );
   // R-LNK-01/02（DMG-007、Issue #187）: `APPLY_DAMAGE_LINK.linkTo`の`BINDING`は
   // 付与時点でリンク先ユニットへ解決する必要があるが、EffectAction単位の解決
   // （`resolveOneEffectActionApplication`）は`EffectSequencePlan`を受け取らない。
@@ -195,11 +210,11 @@ export function* resolveEffectSequencePlan(
   const context: EffectActionGroupContext = {
     ...incomingContext,
     resolvedBindings: plan.resolvedBindings,
+    attackExecutions,
     linkedGroupGrants: new Map(),
-    subUnitAdditions: emptySubUnitAdditionLedger(),
+    subUnitAdditions,
     heldAttackConsumptions: [],
-    heldDeathSurvivals: [],
-    attackScopesByDefender: new Map(),
+    heldAttackScopes,
   };
   const lastResultState: LastResultState = {
     lastActionTargetUnitIds: [],
@@ -225,6 +240,11 @@ export function* resolveEffectSequencePlan(
     actorForDarkness === undefined
       ? { checks: [] as const, missed: false }
       : resolveDarkness(actorForDarkness, context.random);
+  // 攻撃は暗闇の判定より前に始まっているため、MISSでも元の攻撃ターゲットへの攻撃後の事実を残す。
+  // 実行条件や対象が後で決まる攻撃は、判定の時点では始まっていない。
+  const missedAttacks = darkness.missed
+    ? beginPlannedAttacks(plan, attackExecutions, context, box)
+    : [];
   if (darkness.checks.length > 0) {
     const innerEventsStart = context.recorder.getEvents().length;
     for (const check of darkness.checks) {
@@ -268,6 +288,7 @@ export function* resolveEffectSequencePlan(
         },
       });
       lastEventId = skillMissed.eventId;
+      recordUnitAttacked(missedAttacks, context, lastEventId);
     }
     // PS自身のEffectSequence（`yield*`委譲）は`onFactEventForPassiveChain`を持たないため、
     // PS/Memory即時連鎖の契機になり得るこれらのイベントもdriverへ委ねる。
@@ -386,6 +407,7 @@ export function* resolveEffectSequencePlan(
         interruptedUnresolvedCount = 0;
         break;
       }
+      yield* completeAttacks(attackExecutions.completeAwaiting(), context, lastEventId);
     }
   }
 
@@ -394,6 +416,9 @@ export function* resolveEffectSequencePlan(
   if (interruptedUnresolvedCount !== undefined) {
     lastEventId = (yield* releasePendingSubUnitAdditionsSteps(context, box, lastEventId, false))
       .lastEventId;
+    // 始まっていて終わっていない攻撃は、残りのヒットを計算せずに閉じる。致死耐えの精算まで
+    // 終えた、攻撃の終わりの状態で記録する。
+    yield* completeAttacks(attackExecutions.interrupt(), context, lastEventId);
   }
 
   // 正常終了・中断のどちらでも掃除する。付与自体は確定済みの状態変更であり、
@@ -431,7 +456,40 @@ function resolvePendingFollowUpAttacks(
   capture.resolved = true;
   const followUp = resolveFollowUpAttacksAfterSkillUse(context, capture, box.units, parentEventId);
   box.units = followUp.units;
+  if (!followUp.interrupted) {
+    // 全弾が外れて追撃を行わなかった場合も、相乗りした攻撃をここで待ち終える。
+    capture.riders.clear();
+  }
   return { lastEventId: followUp.lastEventId, interrupted: followUp.interrupted };
+}
+
+/** 計画時点で実行が決まっている攻撃を定義順に開始し、そのまま閉じて返す。 */
+function beginPlannedAttacks(
+  plan: EffectSequencePlan,
+  attackExecutions: AttackExecutionTracker,
+  context: EffectActionGroupContext,
+  box: UnitsBox,
+): readonly AttackExecution[] {
+  const attacker = requireActorUnit(context, box);
+  for (const step of plan.steps) {
+    if (step.planKind !== "ACTION_PLAN") {
+      continue;
+    }
+    for (const { attackReference, targetUnitId, includeDefeated } of step.applications) {
+      if (
+        attackReference !== undefined &&
+        (includeDefeated || !isDefeated(requireUnit(box.units, targetUnitId)))
+      ) {
+        attackExecutions.begin(attackReference, {
+          attackId: () => context.recorder.nextAttackId(),
+          attacker,
+          units: box.units,
+          targetUnitIds: [targetUnitId],
+        });
+      }
+    }
+  }
+  return attackExecutions.interrupt();
 }
 
 /** R-SUB-02: そのトップレベルstepがDAMAGEを解決しうるか（分岐の腕・繰り返しの中も含む）。 */

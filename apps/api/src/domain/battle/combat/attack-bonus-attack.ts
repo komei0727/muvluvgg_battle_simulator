@@ -5,7 +5,7 @@ import {
   type AdditionalAttackHitSpec,
 } from "./additional-attack-hit.js";
 import type { DamageEventContext, DamageHitOutcome, DamageStep } from "./damage-event-context.js";
-import { unitForCalculation } from "./damage-hit-chain.js";
+import { settleReadyAttacksBeforeHit, unitForCalculation } from "./damage-hit-chain.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
@@ -92,6 +92,7 @@ export function* applyAttackBonusAttacksSteps(
   let bonusHitIndex = 0;
   for (const bonus of bonuses) {
     for (const targetUnitId of targetUnitIds) {
+      lastEventId = yield* settleReadyAttacksBeforeHit(context, working, lastEventId);
       const owner = working.get(attackerUnitId);
       if (owner === undefined || isDefeated(owner)) {
         return { lastEventId, interrupted: true };

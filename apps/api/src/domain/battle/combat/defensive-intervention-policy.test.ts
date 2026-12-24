@@ -183,7 +183,7 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
       ).toEqual({
         effectInstanceId: createEffectInstanceId("E1"),
         effectActionDefinitionId: createEffectActionDefinitionId("ACT_E1"),
-        redirectToUnitId: taunter.battleUnitId,
+        destination: taunter,
       });
     });
 
@@ -204,7 +204,7 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
       const units = unitMap(target, taunter, debuffOnly);
 
       expect(selectTargetRedirect(debuffOnly, TARGET, "DAMAGE", units)).toBeUndefined();
-      expect(selectTargetRedirect(any, TARGET, "DAMAGE", units)?.redirectToUnitId).toBe(
+      expect(selectTargetRedirect(any, TARGET, "DAMAGE", units)?.destination.battleUnitId).toBe(
         taunter.battleUnitId,
       );
     });
@@ -248,7 +248,7 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
 
       expect(
         selectTargetRedirect(attacker, TARGET, "DAMAGE", unitMap(target, first, second, attacker))
-          ?.redirectToUnitId,
+          ?.destination.battleUnitId,
       ).toBe(first.battleUnitId);
     });
   });

@@ -14,12 +14,14 @@ import {
   type DamageEventContext,
   type DamageHitOutcome,
   type DamageStep,
+  type PendingSubUnitAddition,
   type SubUnitAdditionLedger,
 } from "./damage-event-context.js";
 import {
   consumeAndExpire,
   consumeConditionMetDamageModifiers,
   driveRemovalSteps,
+  settleReadyAttacksBeforeHit,
   findUnit,
   revalidateHit,
   unitForCalculation,
@@ -35,7 +37,7 @@ import {
   applyLinkedDamageSteps,
   applyReflectedDamageSteps,
 } from "./damage-propagation.js";
-import type { DomainEventId } from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -119,8 +121,12 @@ export function* applySubUnitAdditionalDamageSteps(
         attackOccurrenceKey === undefined
           ? undefined
           : entries.find((entry) => entry.attackOccurrenceKey === attackOccurrenceKey);
+      const intercepted = context.interception?.targetUnitIds.has(targetUnitId);
       if (sameAttack !== undefined) {
         sameAttack.critical ||= critical;
+        if (intercepted === true) {
+          sameAttack.intercepted = true;
+        }
         continue;
       }
       entries.push({
@@ -128,6 +134,8 @@ export function* applySubUnitAdditionalDamageSteps(
         damageType: damageAction.payload.damageType,
         accuracyMode: damageAction.payload.accuracy.mode,
         critical,
+        ...(intercepted !== undefined ? { intercepted } : {}),
+        ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
         sourceEffectInstanceIds: sources.map((source) => source.effectInstanceId),
       });
       ledger.pending.set(targetUnitId, entries);
@@ -143,14 +151,46 @@ export function* applySubUnitAdditionalDamageSteps(
     random,
     attackerUnitId,
     ledger,
-    targetUnitIds,
+    targetUnitIds.flatMap((targetUnitId) =>
+      (ledger.pending.get(targetUnitId) ?? []).map((entry) => ({ targetUnitId, entry })),
+    ),
     parentEventId,
   );
 }
 
+/** 台帳から取り出した追加ヒット1件と、その対象。 */
+export interface SubUnitAdditionRelease {
+  readonly targetUnitId: BattleUnitId;
+  readonly entry: PendingSubUnitAddition;
+}
+
+function holdsSubUnit(owner: BattleUnit, sourceEffectInstanceId: EffectInstanceId): boolean {
+  return owner.appliedEffects.some(
+    (effect) =>
+      effect.effectInstanceId === sourceEffectInstanceId &&
+      effect.subUnit !== undefined &&
+      effect.subUnit.durability > 0,
+  );
+}
+
 /**
- * R-SUB-02: 台帳に保留している追加ヒットのうち、`targetUnitIds`（未指定なら保留中の
- * 全対象、初出順）の分を解決する。解決した対象は保留から外す。
+ * R-SUB-02: 保留中の追加ヒットがまだ起こり得るか。倒した対象、または発生元のサブユニットが
+ * すべて失われた追加ヒットは起こらない。
+ */
+export function canSubUnitAdditionOccur(
+  owner: BattleUnit,
+  target: BattleUnit | undefined,
+  entry: PendingSubUnitAddition,
+): boolean {
+  return (
+    target !== undefined &&
+    !isDefeated(target) &&
+    entry.sourceEffectInstanceIds.some((id) => holdsSubUnit(owner, id))
+  );
+}
+
+/**
+ * R-SUB-02: 呼び出し側が台帳から取り出した追加ヒットを、渡された順に解決する。
  *
  * DAMAGEの直後（`applySubUnitAdditionalDamageSteps`）と、DAMAGE区間の終わりに残った
  * 対象をまとめて解決する経路（`resolution/`の`releasePendingSubUnitAdditionsSteps`）が共有する。
@@ -161,17 +201,13 @@ export function* releaseSubUnitAdditionsSteps(
   random: RandomSource,
   attackerUnitId: BattleUnitId,
   ledger: SubUnitAdditionLedger,
-  targetUnitIds: readonly BattleUnitId[] | undefined,
+  releasing: readonly SubUnitAdditionRelease[],
   parentEventId: DomainEventId,
 ): Generator<DamageStep, SubUnitAdditionalDamageResult, readonly BattleUnit[] | undefined> {
   let lastEventId = parentEventId;
-  const releasing = (targetUnitIds ?? [...ledger.pending.keys()]).flatMap((targetUnitId) => {
-    const entries = ledger.pending.get(targetUnitId) ?? [];
-    ledger.pending.delete(targetUnitId);
-    return entries.map((entry) => ({ targetUnitId, entry }));
-  });
   for (const { targetUnitId, entry } of releasing) {
     for (const sourceEffectInstanceId of entry.sourceEffectInstanceIds) {
+      lastEventId = yield* settleReadyAttacksBeforeHit(context, working, lastEventId);
       const owner = working.get(attackerUnitId);
       if (owner === undefined || isDefeated(owner)) {
         return { lastEventId, interrupted: true };
@@ -184,13 +220,7 @@ export function* releaseSubUnitAdditionsSteps(
       const source = subUnitAdditionalDamageSources(owner).find(
         (candidate) => candidate.effectInstanceId === sourceEffectInstanceId,
       );
-      const stillHeld = owner.appliedEffects.some(
-        (effect) =>
-          effect.effectInstanceId === sourceEffectInstanceId &&
-          effect.subUnit !== undefined &&
-          effect.subUnit.durability > 0,
-      );
-      if (source === undefined || !stillHeld) {
+      if (source === undefined || !holdsSubUnit(owner, sourceEffectInstanceId)) {
         continue;
       }
       // 追加ダメージのヒット番号は、このスキル使用の追加ダメージ列の中で0から通し番号に
@@ -385,6 +415,7 @@ function* applyOneSubUnitAdditionalDamageSteps(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId: observation.damageWillBeAppliedEventId,
     rootEventId: context.rootEventId,

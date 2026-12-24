@@ -4,6 +4,7 @@ import type { DamageResultRegistry } from "../skill/formula-evaluator.js";
 import type {
   DomainEventId,
   ActionId,
+  AttackId,
   EffectInstanceId,
   ResolutionScopeId,
   SkillUseId,
@@ -41,7 +42,14 @@ export interface PendingSubUnitAddition {
   readonly damageType: DamageType;
   readonly accuracyMode: AccuracyMode;
   critical: boolean;
+  /**
+   * 引き寄せ・肩代わりが引き受けた1体分のヒットを受けた対象か。同じユニットが自分の分も
+   * 受けていれば1回にまとめ、引き受けた分として扱う。攻撃単位を持たない適用では省略する。
+   */
+  intercepted?: boolean;
   readonly sourceEffectInstanceIds: readonly EffectInstanceId[];
+  /** 追加ヒットの契機になった攻撃。この追加が残る間、その攻撃は完了しない。 */
+  readonly attackId?: AttackId;
 }
 
 /**
@@ -59,6 +67,16 @@ export interface SubUnitAdditionLedger {
 
 export function emptySubUnitAdditionLedger(): SubUnitAdditionLedger {
   return { pending: new Map(), nextHitIndex: 0 };
+}
+
+/**
+ * R-INT-02: 1攻撃につき1体分だけ引き受ける引き寄せ・肩代わりについて、評価するヒットの対象。
+ * 元のヒットでは攻撃の開始時に決めた元の対象1体、相乗りする追加ヒットではその1体分を実際に
+ * 受けたユニットになる。空なら誰の分も引き受けない。攻撃単位を持たない適用では省略し、
+ * ヒットごとに評価する。
+ */
+export interface HitInterception {
+  readonly targetUnitIds: ReadonlySet<BattleUnitId>;
 }
 
 export interface DamageHitOutcome {
@@ -92,6 +110,9 @@ export interface FollowUpAttackCapture {
     {
       readonly effectActionDefinitionId: EffectActionDefinitionId;
       readonly sourceUnitId?: BattleUnitId;
+      /** 相乗りした攻撃。追撃のヒットはこの攻撃に属する。 */
+      readonly attackId?: AttackId;
+      readonly interception?: HitInterception;
     }
   >;
   readonly attackedTargetUnitIds: BattleUnitId[];
@@ -155,6 +176,13 @@ export interface DamageEventContext {
   /** PSがターン開始・終了など行動外のトップレベルイベントから発動した場合は`undefined`。 */
   readonly actionId?: ActionId;
   readonly skillUseId: SkillUseId;
+  /**
+   * このヒット列が属する攻撃。肩代わり・追撃・サブユニットの追加ヒットは元の攻撃のものを使い、
+   * 反射・リンクのダメージは持たない（{@link withoutAttack}）。
+   */
+  readonly attackId?: AttackId;
+  /** R-INT-02: 引き寄せ・肩代わりを評価するヒットの範囲（{@link HitInterception}）。 */
+  readonly interception?: HitInterception;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
   /** 各ヒットの直接の契機（`SkillUseStarted.eventId`）。ヒット同士は互いを親としない。 */
@@ -416,15 +444,29 @@ export interface DamageEventContext {
    */
   readonly attackStartHitPointRatios?: ReadonlyMap<BattleUnitId, number>;
   /**
-   * R-INT-01 #5: 同じstepのまだ終わっていない別の攻撃が耐えに使い、その攻撃の終了で消費する
-   * 予定の回数（効果インスタンスごと）。この攻撃はその回数を除いて残る耐えだけを使う。
+   * R-INT-01 #5: 別の攻撃が耐えに使い、まだ精算していない回数（効果インスタンスごと）。この攻撃は
+   * その回数を除いて残る耐えだけを使う。この攻撃の途中で別の攻撃の精算が終わることがあるため、
+   * 選ぶ時点で数える。
    */
-  readonly reservedDeathSurvivals?: ReadonlyMap<EffectInstanceId, number>;
+  readonly reservedDeathSurvivals?: () => ReadonlyMap<EffectInstanceId, number>;
   /**
-   * R-INT-01 #5＋R-SUB-02: 攻撃の終了時に呼ぶ。保留中の追加ヒットがあり、致死耐えの精算を
-   * その解決後まで呼び出し側が預かった場合`true`を返す（このときここでは精算しない）。
+   * R-INT-01 #5: 攻撃の最後の適用が終わったときに呼ぶ。この攻撃の追加ヒット（R-SUB-02）が残る、
+   * または使用者の戦闘不能で中断したため、致死耐えの精算を呼び出し側が預かった場合`true`を返す
+   * （このときここでは精算しない）。
    */
-  readonly holdAttackDeathSurvivals?: (ledger: AttackDeathSurvivalLedger) => boolean;
+  readonly holdAttackSettlement?: (units: readonly BattleUnit[], interrupted: boolean) => boolean;
+  /**
+   * R-ATM-03: ヒットの前に呼ぶ。直前までのヒットで残りの追加ヒットが不実行と決まった、先行する
+   * 攻撃の致死耐えを精算し、これで終わった攻撃を記録する。
+   */
+  readonly settleReadyAttacks?: (
+    units: readonly BattleUnit[],
+    parentEventId: DomainEventId,
+  ) => Generator<
+    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
+    readonly BattleUnit[] | undefined
+  >;
   readonly applyDeathSurvivalHeal?: (
     targetUnitId: BattleUnitId,
     effectActionDefinitionId: EffectActionDefinitionId,
@@ -480,3 +522,9 @@ export interface DamageEventContext {
  * 個別消滅条件であり、失効経路（`expireEffectsSteps`）を共有する。
  */
 export type DepletedAbsorberReason = "SHIELD_DEPLETED" | "SUBUNIT_DEPLETED";
+
+/** 反射・リンクのダメージの文脈。元の攻撃のヒットではないため、攻撃の識別を外す。 */
+export function withoutAttack(context: DamageEventContext): DamageEventContext {
+  const { attackId: _attackId, ...rest } = context;
+  return rest;
+}

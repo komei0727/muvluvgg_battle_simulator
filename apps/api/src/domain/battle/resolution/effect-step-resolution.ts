@@ -1,4 +1,5 @@
 import { requireUnit } from "./action-resolution-shared.js";
+import type { AttackExecution } from "./attack-execution.js";
 import {
   buildEffectStepPerTargetFilter,
   buildTargetSetResolver,
@@ -8,7 +9,7 @@ import {
   type EffectSequencePlan,
   type LastResultTargetContext,
 } from "../skill/skill-resolution-service.js";
-import { selectTargetRedirect } from "../combat/defensive-intervention-policy.js";
+import { selectTargetRedirect, unitLookupOf } from "../combat/defensive-intervention-policy.js";
 import {
   conditionReferencesTargetSetCount,
   evaluateEffectStepCondition,
@@ -29,8 +30,13 @@ import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog
 import { DomainValidationError } from "../../shared/errors.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleUnitId } from "../../shared/ids.js";
+import { completeAttacks } from "./unit-attacked-recorder.js";
 import { resolveEffectActionByKind } from "./effect-action/effect-action-dispatch.js";
-import { settleUnfinishedAttackDeathSurvivalsSteps } from "./effect-action/damage-effect-action.js";
+import {
+  holdAttackScope,
+  settleDeathSurvivalUsesSteps,
+  settleReadyAttacksSteps,
+} from "./effect-action/attack-settlement.js";
 import {
   createEffectActionEventCursor,
   driveRemovalSteps,
@@ -40,11 +46,11 @@ import {
 import {
   buildConsumeEffectDurationHooks,
   createAttackConsumptionScope,
-  holdDeathSurvivalsForSubUnitAdditions,
   type AttackConsumptionScope,
 } from "./effect-action/effect-duration-consumption.js";
 import {
   isActorDefeated,
+  requireActorUnit,
   resolutionSourceOf,
   sourceEnvelopeOf,
   type EffectActionGroupContext,
@@ -195,13 +201,17 @@ function attackRedirectResolverFor(
     if (isDefeated(requireUnit(box.units, target.battleUnitId))) {
       return undefined;
     }
-    const units = new Map(box.units.map((unit) => [unit.battleUnitId, unit]));
-    const selection = selectTargetRedirect(actor, target.battleUnitId, "DAMAGE", units);
+    const selection = selectTargetRedirect(
+      actor,
+      target.battleUnitId,
+      "DAMAGE",
+      unitLookupOf(box.units),
+    );
     if (selection === undefined) {
       return undefined;
     }
     return {
-      destination: requireUnit(box.units, selection.redirectToUnitId),
+      destination: selection.destination,
       origin: {
         originalTargetUnitId: target.battleUnitId,
         effectInstanceId: selection.effectInstanceId,
@@ -346,6 +356,8 @@ export function* resolveOneEffectActionApplication(
     );
   }
 
+  const attackEnvelope =
+    attack?.execution !== undefined ? { attackId: attack.execution.attackId } : {};
   const starting = context.recorder.record({
     eventType: "EffectActionStarting",
     category: "TIMING",
@@ -353,6 +365,7 @@ export function* resolveOneEffectActionApplication(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...attackEnvelope,
     resolutionScopeId: context.actionScope,
     parentEventId,
     rootEventId: context.rootEventId,
@@ -424,6 +437,7 @@ export function* resolveOneEffectActionApplication(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...attackEnvelope,
     resolutionScopeId: context.actionScope,
     parentEventId: outcome.lastEventId,
     rootEventId: context.rootEventId,
@@ -500,6 +514,32 @@ export type StepResolution = Generator<
   void
 >;
 
+/** 実行しないと決まった参照を処理済みにし、これで終わった攻撃を記録する。 */
+function* settleAttackReferences(
+  references: readonly EffectActionReference[],
+  context: EffectActionGroupContext,
+  parentEventId: DomainEventId,
+): Generator<EffectResolutionStep, void, void> {
+  yield* completeAttacks(
+    context.attackExecutions?.settle(references) ?? [],
+    context,
+    parentEventId,
+  );
+}
+
+/** 選ばれなかった分岐の中の参照を処理済みにし、これで終わった攻撃を記録する。 */
+function* settleUnselectedSteps(
+  steps: readonly EffectStepDefinition[],
+  context: EffectActionGroupContext,
+  parentEventId: DomainEventId,
+): Generator<EffectResolutionStep, void, void> {
+  yield* completeAttacks(
+    context.attackExecutions?.settleSteps(steps) ?? [],
+    context,
+    parentEventId,
+  );
+}
+
 function emitEffectStepStarting(
   stepIndex: number,
   stepKind: EffectStepDefinition["kind"],
@@ -571,7 +611,7 @@ function* resolveActionApplications(
   // actionの付与が条件の成否を変えても、後続actionだけが欠落してはならない
   // （`SKL_NINA_ZINA_FRONTRUNNER_AS2`: 刻痕3→4個でも今回の刻痕と2つの低下は揃って付く）。
   // 別の元の対象から向け直された付与は別の付与分として改めて判定する。
-  const recipientJudgements = new Map<string, boolean>();
+  let recipientJudgements: Map<string, boolean> | undefined;
   // R-INT-02第2項: このstepで各元の対象へ解決したDAMAGEのヒットを、実際に受けたユニット。
   // 命中条件を持たない後続効果の向け直しに使う（命中条件付きは解決全体の命中履歴を見る）。
   const stepHitDefenders = new Map<BattleUnitId, Set<BattleUnitId>>();
@@ -584,13 +624,13 @@ function* resolveActionApplications(
       return true;
     }
     const key = `${original.targetUnitId}->${candidate.targetUnitId}`;
-    const judged = recipientJudgements.get(key);
+    const judged = recipientJudgements?.get(key);
     if (judged !== undefined) {
       return judged;
     }
     const passes = recipientFilter(requireUnit(box.units, candidate.targetUnitId));
     if (remember) {
-      recipientJudgements.set(key, passes);
+      (recipientJudgements ??= new Map()).set(key, passes);
     }
     return passes;
   };
@@ -671,14 +711,22 @@ function* resolveActionApplications(
     }
     return keys;
   })();
-  const shareCountByGroup = new Map<string, number>();
+  let shareCountByGroup: Map<string, number> | undefined;
   const resolveShareCount = (applicationIndex: number): number => {
+    const definitionId = applications[applicationIndex]!.effectActionDefinitionId;
+    const definition = context.definitions.effectActions.get(definitionId);
+    const distributes =
+      (definition?.kind === "HEAL" && definition.payload.distribution === "EVEN") ||
+      (definition?.kind === "MODIFY_RESOURCE" && definition.payload.operation === "DISTRIBUTE");
+    // 総量を分け合わない適用は分母を使わない。
+    if (!distributes) {
+      return 1;
+    }
     const groupKey = shareGroupKeys[applicationIndex]!;
-    const cached = shareCountByGroup.get(groupKey);
+    const cached = shareCountByGroup?.get(groupKey);
     if (cached !== undefined) {
       return cached;
     }
-    const definitionId = applications[applicationIndex]!.effectActionDefinitionId;
     // `includeDefeated`は戦闘不能者を選択集合へ
     // 含める指定だが、R-HEAL-01は蘇生規則を持たず`applyOneHeal`は戦闘不能の対象へ
     // 一切回復しない（`undefined`を返し`HealApplied`も発行しない）。分配の分母は
@@ -690,8 +738,7 @@ function* resolveActionApplications(
     // `resolveOneEffectActionApplication`が`SKIPPED`にするのは明示指定が**ない**
     // 場合だけ）。同じ「実際に受け取る対象数」という定義から、こちらでは
     // `includeDefeated`の対象を分母に残す。
-    const distributesToDefeatedTargets =
-      context.definitions.effectActions.get(definitionId)?.kind === "MODIFY_RESOURCE";
+    const distributesToDefeatedTargets = definition.kind === "MODIFY_RESOURCE";
     // R-SKL-06 #4a: 命中条件で除外される対象は受け取らず、肩代わり・引き寄せで向け直した
     // 付与先が受け取るため、展開後の実際の付与先を数える。同じACTION内の後続対象の命中は
     // まだ確定していないため、命中条件と分配を同じstepで組み合わせる定義はCatalogロード
@@ -700,14 +747,10 @@ function* resolveActionApplications(
     // 総量を分け合う適用は、分母を決めたこの時点で付与先の判定も確定させる。先に配った
     // 分が`targetCondition`の成否を変えても（回復でHP割合の条件が外れる等）、残りの
     // 付与先が欠けて総量が分母より少なく配られることがないようにするためである。分配
-    // しない適用では確定させない — 付与分ごとにその対象の順番で判定する規則を保つ。
-    const definition = context.definitions.effectActions.get(definitionId);
-    const distributes =
-      (definition?.kind === "HEAL" && definition.payload.distribution === "EVEN") ||
-      (definition?.kind === "MODIFY_RESOURCE" && definition.payload.operation === "DISTRIBUTE");
+    // しない適用は分母を求めず、付与分ごとにその対象の順番で判定する規則を保つ。
     const count = applications
       .filter((_, candidateIndex) => shareGroupKeys[candidateIndex] === groupKey)
-      .flatMap((candidate) => recipientsOf(candidate, distributes))
+      .flatMap((candidate) => recipientsOf(candidate, true))
       .filter(
         (candidate) =>
           (distributesToDefeatedTargets && candidate.includeDefeated) ||
@@ -717,7 +760,7 @@ function* resolveActionApplications(
     // これを呼ぶため、その対象自身が数に含まれ`count >= 1`が成り立つ。0での
     // 除算を構造的に防ぐため、それでも0になった場合は1へ丸める。
     const shareCount = Math.max(1, count);
-    shareCountByGroup.set(groupKey, shareCount);
+    (shareCountByGroup ??= new Map()).set(groupKey, shareCount);
     return shareCount;
   };
 
@@ -727,43 +770,97 @@ function* resolveActionApplications(
   const stepAttacks: AttackConsumptionScope[] = [];
   const lastIndexByGroup = new Map<string, number>();
   shareGroupKeys.forEach((groupKey, index) => lastIndexByGroup.set(groupKey, index));
+  const executionOf = (application: EffectActionApplication): AttackExecution | undefined => {
+    const { attackReference } = application;
+    const tracker = context.attackExecutions;
+    if (attackReference === undefined || tracker === undefined) {
+      return undefined;
+    }
+    // 攻撃は、実行条件を満たして対象への適用を始める時点で開始する。既に戦闘不能で適用しない
+    // 対象だけでは開始しない。
+    const target = requireUnit(box.units, application.targetUnitId);
+    if (isDefeated(target) && !application.includeDefeated) {
+      return tracker.current(attackReference);
+    }
+    return tracker.begin(attackReference, {
+      attackId: () => context.recorder.nextAttackId(),
+      attacker: requireActorUnit(context, box),
+      units: box.units,
+      targetUnitIds: applications
+        .filter((candidate) => candidate.attackReference === attackReference)
+        .map((candidate) => candidate.targetUnitId),
+    });
+  };
   const attackOf = (
+    application: EffectActionApplication,
     index: number,
     isLastRecipient: boolean,
   ): EffectActionApplicationInput["attack"] => {
+    if (
+      context.definitions.effectActions.get(application.effectActionDefinitionId)?.kind !== "DAMAGE"
+    ) {
+      return undefined;
+    }
     const groupKey = shareGroupKeys[index]!;
+    const execution = executionOf(application);
     const scope =
       attackScopes.get(groupKey) ?? createAttackConsumptionScope(stepAttacks, box.units);
     attackScopes.set(groupKey, scope);
-    return { scope, final: isLastRecipient && lastIndexByGroup.get(groupKey) === index };
+    scope.attackId ??= execution?.attackId;
+    return {
+      scope,
+      final: isLastRecipient && lastIndexByGroup.get(groupKey) === index,
+      ...(execution !== undefined ? { execution } : {}),
+    };
   };
-  // 攻撃の最後の適用が開始されなかった場合（命中条件で除外・使用者の戦闘不能で中断）も、
-  // 0になった効果を次の攻撃へ持ち越さないよう、stepの終わりで失効させる。stepが終われば
-  // どの攻撃も続かないため、先に全攻撃を終了扱いにして失効の引き継ぎ先を無くす。
-  const flushAttackScopes = function* (): Generator<EffectResolutionStep, void, void> {
-    for (const scope of stepAttacks) {
+  /** 参照の本体のヒットを閉じる。追加ヒットを待たないなら、致死耐えをここで精算する。 */
+  const closeAttackScope = function* (
+    scope: AttackConsumptionScope,
+    interrupted: boolean,
+  ): Generator<EffectResolutionStep, void, void> {
+    if (!holdAttackScope(context, scope, box.units, interrupted)) {
+      const settled = yield* driveRemovalSteps(
+        { context, box, cursor: createEffectActionEventCursor(context, box) },
+        settleDeathSurvivalUsesSteps(context, box.units, scope.deathSurvivals, lastEventId),
+      );
+      lastEventId = settled.lastEventId;
+    }
+    const { finalizeConsumedEffectDurations } = buildConsumeEffectDurationHooks(context, scope);
+    const finalized = yield* driveRemovalSteps(
+      { context, box, cursor: createEffectActionEventCursor(context, box) },
+      finalizeConsumedEffectDurations(box.units, lastEventId),
+    );
+    lastEventId = finalized.lastEventId;
+  };
+  // 参照の最後の適用を終えたら（命中条件で除外されて始まらなかった場合も）、参照を精算して
+  // 処理済みにする。これで攻撃が終われば、次の適用へ進む前に攻撃後の事実を記録する。
+  const settleAttackReference = function* (index: number): Generator<EffectResolutionStep, void> {
+    const groupKey = shareGroupKeys[index]!;
+    if (lastIndexByGroup.get(groupKey) !== index) {
+      return;
+    }
+    const scope = attackScopes.get(groupKey);
+    if (scope !== undefined && !scope.finished) {
+      yield* closeAttackScope(scope, false);
+    }
+    const { attackReference } = applications[index]!;
+    if (attackReference !== undefined && context.attackExecutions !== undefined) {
+      yield* completeAttacks(
+        context.attackExecutions.settle([attackReference]),
+        context,
+        lastEventId,
+      );
+    }
+  };
+  // 使用者の戦闘不能で最後の適用まで進まなかった参照も、使った耐えと0になった効果を次の攻撃へ
+  // 持ち越さない。どの参照も続かないため、先に全部を終了扱いにして失効の引き継ぎ先を無くす。
+  const closeInterruptedAttackScopes = function* (): Generator<EffectResolutionStep, void, void> {
+    const open = stepAttacks.filter((scope) => !scope.finished);
+    for (const scope of open) {
       scope.finished = true;
     }
-    for (const scope of stepAttacks) {
-      if (
-        [...scope.deathSurvivals.values()].some((entry) => !entry.settled) &&
-        !holdDeathSurvivalsForSubUnitAdditions(context, scope.deathSurvivals)
-      ) {
-        const settled = yield* driveRemovalSteps(
-          { context, box, cursor: createEffectActionEventCursor(context, box) },
-          settleUnfinishedAttackDeathSurvivalsSteps(context, box.units, scope, lastEventId),
-        );
-        lastEventId = settled.lastEventId;
-      }
-      if (scope.pendingExpirySeeds.length === 0) {
-        continue;
-      }
-      const { finalizeConsumedEffectDurations } = buildConsumeEffectDurationHooks(context, scope);
-      const finalized = yield* driveRemovalSteps(
-        { context, box, cursor: createEffectActionEventCursor(context, box) },
-        finalizeConsumedEffectDurations(box.units, lastEventId),
-      );
-      lastEventId = finalized.lastEventId;
+    for (const scope of open) {
+      yield* closeAttackScope(scope, true);
     }
   };
 
@@ -779,7 +876,7 @@ function* resolveActionApplications(
       const unstartedHits = (): number =>
         countHits(effective.slice(effectiveIndex + 1)) + countHits(applications.slice(index + 1));
       if (isActorDefeated(context, box)) {
-        yield* flushAttackScopes();
+        yield* closeInterruptedAttackScopes();
         finalizeStepTargets();
         return {
           lastEventId,
@@ -803,7 +900,7 @@ function* resolveActionApplications(
         context,
         lastEventId,
         resolveShareCount(index),
-        attackOf(index, effectiveIndex === effective.length - 1),
+        attackOf(application, index, effectiveIndex === effective.length - 1),
       );
       lastEventId = applied.lastEventId;
       resolvedCount += applied.resolvedCount;
@@ -852,7 +949,7 @@ function* resolveActionApplications(
       }
 
       if (applied.interrupted) {
-        yield* flushAttackScopes();
+        yield* closeInterruptedAttackScopes();
         finalizeStepTargets();
         return {
           lastEventId,
@@ -864,10 +961,18 @@ function* resolveActionApplications(
         };
       }
       resolvedActionCount += 1;
+      // R-ATM-03: この適用で残りの追加ヒットが起こらないと決まった先行の攻撃を、先に閉じる。
+      if ((context.heldAttackScopes?.length ?? 0) > 0) {
+        const settled = yield* driveRemovalSteps(
+          { context, box, cursor: createEffectActionEventCursor(context, box) },
+          settleReadyAttacksSteps(context, box.units, lastEventId),
+        );
+        lastEventId = settled.lastEventId;
+      }
     }
+    yield* settleAttackReference(index);
   }
 
-  yield* flushAttackScopes();
   finalizeStepTargets();
   return { lastEventId, walkResult: walkCompleted(resolvedCount, resolvedActionCount) };
 }
@@ -977,11 +1082,13 @@ export function* resolveActionStepBody(
       ...sourceEnvelopeOf(context),
       payload: { stepIndex, conditionKind, result: false },
     });
+    yield* settleAttackReferences(actions, context, stepSkipped.eventId);
     return { lastEventId: stepSkipped.eventId, walkResult: walkCompleted(0, 0) };
   }
 
   if (effectiveApplications.length === 0) {
     recordSkippedStepResult(actions, context, lastResultState);
+    yield* settleAttackReferences(actions, context, stepStarting.eventId);
     const stepCompleted = emitEffectStepCompleted(stepIndex, 0, context, stepStarting.eventId);
     yield { kind: "EFFECT_RESOLVED", events: [stepCompleted] };
     return { lastEventId: stepCompleted.eventId, walkResult: walkCompleted(0, 0) };
@@ -1116,6 +1223,11 @@ function* resolveBranchStep(
       // 判定不可ならどちらの枝も実行せず、後続のstepへ進む。
       const chosenSteps =
         truth === "TRUE" ? definition.thenSteps : truth === "FALSE" ? definition.elseSteps : [];
+      yield* settleUnselectedSteps(
+        [definition.thenSteps, definition.elseSteps].filter((arm) => arm !== chosenSteps).flat(),
+        context,
+        currentEventId,
+      );
       return yield* resolveStepDefinitionList(
         chosenSteps,
         box,
@@ -1190,6 +1302,11 @@ function* resolveRandomBranchStep(
           return { lastEventId: selectedEvent.eventId, walkResult: walkInterrupted(0, 0, 0) };
         }
 
+        yield* settleUnselectedSteps(
+          definition.branches.flatMap((branch) => (branch === selected.branch ? [] : branch.steps)),
+          context,
+          selectedEvent.eventId,
+        );
         return yield* resolveStepDefinitionList(
           selected.branch.steps,
           box,
@@ -1215,6 +1332,7 @@ function* resolveRandomBranchStep(
         const probability = branch.probability ?? 0;
         const succeeded = probability > 0 && context.random.next() < probability;
         if (!succeeded) {
+          yield* settleUnselectedSteps(branch.steps, context, eventId);
           continue;
         }
 
@@ -1291,6 +1409,8 @@ function* resolveRepeatStep(
             walkResult: walkInterrupted(resolvedCount, resolvedActionCount, 0),
           };
         }
+        // 繰り返しの各回は独立した攻撃のため、前の回で処理した参照を戻して始める。
+        context.attackExecutions?.reopen(definition.steps);
         const result = yield* resolveStepDefinitionList(
           definition.steps,
           box,

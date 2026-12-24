@@ -229,6 +229,7 @@ export function* applyOneAdditionalAttackHitSteps(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId: observation.damageWillBeAppliedEventId,
     rootEventId: context.rootEventId,

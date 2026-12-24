@@ -348,6 +348,23 @@ const MATCHUPS: readonly Matchup[] = [
     ],
     randomValue: 0.3,
   },
+  {
+    // 後列のうるうPS3の強化と、ロージーPS3の与ダメージ低下が終了まで揃う組み合わせ。
+    ally: ["UNIT_ROSIE_CAMPAIGN", "UNIT_YURIA_JOKER", "UNIT_HARRIET_SAGE"],
+    enemy: ["UNIT_ROSIE_CAMPAIGN", "UNIT_NANAE_SOVEREIGN", "UNIT_EVIE_ECO", "UNIT_URUU_SUMMER"],
+    randomValue: 0.3,
+  },
+  {
+    // 七枝EXの攻撃力上昇がそのスキル使用の末で終わる組み合わせ。
+    ally: ["UNIT_NANAE_SOVEREIGN", "UNIT_HARRIET_SAGE", "UNIT_KARINA_DOWNER"],
+    enemy: [
+      "UNIT_NANAE_SOVEREIGN",
+      "UNIT_HARRIET_SAGE",
+      "UNIT_CHIZURU_DOMESTIC",
+      "UNIT_LUNA_HUNGRY",
+    ],
+    randomValue: 0.8,
+  },
 ];
 
 function detailsOf(event: BattleLogEvent): Readonly<Record<string, unknown>> {

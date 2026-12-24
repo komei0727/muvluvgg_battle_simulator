@@ -28,6 +28,13 @@ export function createSkillUseId(value: string, path = "skillUseId"): SkillUseId
   return value as SkillUseId;
 }
 
+/** `08_ドメインイベント.md`「attackId」: 開始した攻撃1回を、全対象・全ヒットで共通に識別する。`EventRecorder`が採番する。 */
+export type AttackId = Brand<string, "AttackId">;
+export function createAttackId(value: string, path = "attackId"): AttackId {
+  requireNonEmpty("AttackId", path, value);
+  return value as AttackId;
+}
+
 /** `08_ドメインイベント.md`「resolutionScopeId」: PS発動済み集合と候補スタックを共有する解決スコープ。`EventRecorder`が採番する。 */
 export type ResolutionScopeId = Brand<string, "ResolutionScopeId">;
 export function createResolutionScopeId(

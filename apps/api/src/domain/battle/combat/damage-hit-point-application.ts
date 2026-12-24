@@ -1,7 +1,7 @@
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
   selectDeathSurvival,
-  type AttackDeathSurvivalLedger,
+  type AttackDeathSurvivalEntry,
   type DeathSurvivalSelection,
 } from "./defensive-intervention-policy.js";
 import { evaluateFormula, recordDamageResult } from "../skill/formula-evaluator.js";
@@ -147,10 +147,14 @@ export function* applyConfirmedDamageSteps(
   const survival = !wouldBeLethal
     ? undefined
     : (protectingEntry?.selection ??
-      selectDeathSurvival(targetAfterAbsorption, context.reservedDeathSurvivals));
+      selectDeathSurvival(targetAfterAbsorption, context.reservedDeathSurvivals?.()));
   const firstSurvivalInAttack = survival !== undefined && protectingEntry === undefined;
   if (firstSurvivalInAttack && ledger !== undefined) {
-    ledger.set(targetUnitId, { selection: survival, settled: false });
+    ledger.set(targetUnitId, {
+      selection: survival,
+      usedOrder: context.recorder.getEvents().length,
+      state: "PENDING",
+    });
   }
   const survivalHp =
     survival === undefined
@@ -236,6 +240,7 @@ export function* applyConfirmedDamageSteps(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId: lastEventId,
     rootEventId: context.rootEventId,
@@ -266,6 +271,7 @@ export function* applyConfirmedDamageSteps(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     skillUseId: context.skillUseId,
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId: hitPointReduced.eventId,
     rootEventId: context.rootEventId,
@@ -328,6 +334,7 @@ export function* applyConfirmedDamageSteps(
       cycleNumber: context.cycleNumber,
       ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
       skillUseId: context.skillUseId,
+      ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
       resolutionScopeId: context.resolutionScopeId,
       parentEventId: damageApplied.eventId,
       rootEventId: context.rootEventId,
@@ -348,6 +355,7 @@ export function* applyConfirmedDamageSteps(
       cycleNumber: context.cycleNumber,
       ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
       skillUseId: context.skillUseId,
+      ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
       resolutionScopeId: context.resolutionScopeId,
       parentEventId: damageApplied.eventId,
       rootEventId: context.rootEventId,
@@ -453,15 +461,16 @@ export function* applyConfirmedDamageSteps(
 export function* settleAttackDeathSurvivalsSteps(
   context: DamageEventContext,
   working: Map<BattleUnitId, BattleUnit>,
-  ledger: AttackDeathSurvivalLedger,
+  uses: Iterable<readonly [BattleUnitId, AttackDeathSurvivalEntry]>,
   parentEventId: DomainEventId,
 ): Generator<DamageStep, DomainEventId, readonly BattleUnit[] | undefined> {
   let lastEventId = parentEventId;
-  for (const [unitId, entry] of ledger) {
-    if (entry.settled) {
+  for (const [unitId, entry] of uses) {
+    if (entry.state !== "PENDING") {
       continue;
     }
-    entry.settled = true;
+    // 予約から外すことと残数の減算は、通知を挟まず続けて行う。
+    entry.state = "SETTLING";
     lastEventId = yield* consumeAndExpire(
       context,
       working,
@@ -484,6 +493,7 @@ export function* settleAttackDeathSurvivalsSteps(
         lastEventId,
       );
     }
+    entry.state = "SETTLED";
   }
   return lastEventId;
 }

@@ -48,6 +48,7 @@ import type { TargetReference } from "../../catalog/definitions/references.js";
 import type { TargetSelectorDefinition } from "../../catalog/definitions/target-selector-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import { containsAttack } from "../../catalog/definitions/attack-sequence.js";
+import { collectEffectActionReferences } from "../../catalog/definitions/effect-step-walk.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type {
   AttackKey,
@@ -96,6 +97,8 @@ export interface EffectActionApplication {
    * 解決側が適用直前に実際の付与先で評価する。
    */
   readonly deferredTargetCondition?: boolean;
+  /** `attackKey`を持つDAMAGE参照。攻撃の開始と、参照を処理し終えた時点の判定に使う。 */
+  readonly attackReference?: EffectActionReference;
   /**
    * R-INT-02（攻撃しない分岐）: 攻撃スキルのダメージを伴わない経路の効果を、使用者が保持する
    * 引き寄せで元の対象から`targetUnitId`へ向け直した場合の元の対象と原因効果。解決側は適用の
@@ -215,6 +218,8 @@ export interface EffectSequencePlan {
    * 効果の適用順やかばう・反射の結果では変わらない。手組みの計画では省略できる。
    */
   readonly attacks?: Map<AttackKey, PlannedAttack>;
+  /** `attacks`の各参照が置かれた元のstep列。攻撃の完了判定で、参照の位置を引くために使う。 */
+  readonly attackSteps?: readonly EffectStepDefinition[];
   /**
    * 束縛を確定させるたびに呼ぶ観測者。遅れて評価する束縛（`resolveDeferredBinding`）も
    * 確定した時点で同じ観測者へ渡す。観測は解決に影響しない。
@@ -251,6 +256,40 @@ export type TargetBindingSelectionObserver = (selection: TargetBindingSelection)
  * - 対象が`SELF`のstepは使用者自身への効果であり、向け直さない。
  */
 export function collectAttackRedirectSteps(
+  steps: readonly EffectStepDefinition[],
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+): ReadonlySet<EffectStepDefinition> {
+  const known = attackRedirectStepsBySteps.get(steps);
+  if (
+    known !== undefined &&
+    [...known.referenced].every(([id, definition]) => effectActions.get(id) === definition)
+  ) {
+    return known.collected;
+  }
+  const collected = computeAttackRedirectSteps(steps, effectActions);
+  const referenced = new Map(
+    collectEffectActionReferences(steps).map(({ effectActionDefinitionId }) => [
+      effectActionDefinitionId,
+      effectActions.get(effectActionDefinitionId),
+    ]),
+  );
+  attackRedirectStepsBySteps.set(steps, { collected, referenced });
+  return collected;
+}
+
+/**
+ * step列ごとの結果。定義構造だけで決まるため使用のたびには求めず、参照先の効果定義が
+ * 差し替わっていたときだけ求め直す（`sequenceContainsAttack`と同じ規則）。
+ */
+const attackRedirectStepsBySteps = new WeakMap<
+  readonly EffectStepDefinition[],
+  {
+    readonly collected: ReadonlySet<EffectStepDefinition>;
+    readonly referenced: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition | undefined>;
+  }
+>();
+
+function computeAttackRedirectSteps(
   steps: readonly EffectStepDefinition[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
 ): ReadonlySet<EffectStepDefinition> {
@@ -608,18 +647,8 @@ export function resolveActionStepApplications(
   // R-SKL-02: 対象は束縛順に処理する。
   for (const original of resolvedTargets) {
     const redirect = attackRedirect?.(original);
-    const passesCache = new Map<BattleUnit, boolean>();
-    const passes = (unit: BattleUnit): boolean => {
-      if (perTargetFilter === undefined) {
-        return true;
-      }
-      let result = passesCache.get(unit);
-      if (result === undefined) {
-        result = perTargetFilter(unit);
-        passesCache.set(unit, result);
-      }
-      return result;
-    };
+    // 命中条件なしの効果は全て同じ適用先を向くため、元の対象ごとに1つの判定を共有する。
+    let passes: boolean | undefined;
     // EffectStep ACTION: EffectActionDefinitionを定義順に適用する（05_ドメインモデル.md）。
     for (const actionRef of step.actions) {
       // R-INT-02（攻撃しない分岐）: 命中条件付きの適用は引き寄せで置き換えない。命中は元の
@@ -631,8 +660,11 @@ export function resolveActionStepApplications(
       // ここでは除外せず、解決側が実際の付与先で`targetCondition`を評価する。
       const deferTargetCondition =
         perTargetFilter !== undefined && actionRef.hitCondition !== undefined;
-      if (!deferTargetCondition && !passes(target)) {
-        continue;
+      if (perTargetFilter !== undefined && !deferTargetCondition) {
+        passes ??= perTargetFilter(target);
+        if (!passes) {
+          continue;
+        }
       }
       const effectAction = effectActions.get(actionRef.effectActionDefinitionId);
       const hitCount = hitCountOf(actionRef.effectActionDefinitionId, effectAction, target);
@@ -652,6 +684,7 @@ export function resolveActionStepApplications(
         hits,
         ...(actionRef.hitCondition !== undefined ? { hitCondition: actionRef.hitCondition } : {}),
         ...(deferTargetCondition ? { deferredTargetCondition: true } : {}),
+        ...(actionRef.attackKey !== undefined ? { attackReference: actionRef } : {}),
         ...(actionRedirect !== undefined ? { attackRedirectedFrom: actionRedirect.origin } : {}),
       });
     }
@@ -1070,6 +1103,7 @@ function resolveEffectSequence(
     steps,
     targetUnitIds,
     attacks: planAttacks(sequence.attacks ?? [], sequence.steps, lookup),
+    attackSteps: sequence.steps,
     resolvedBindings,
     stealthConsumptions,
     deferredBindings,

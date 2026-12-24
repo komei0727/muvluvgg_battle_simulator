@@ -522,6 +522,24 @@ const unitBeingAttackedDetailsSchema = {
   },
 } as const;
 
+/**
+ * `UnitAttacked`（攻撃後の事実、`R-ATM-03`）。攻撃ごとに1回、元の攻撃ターゲットへ発行する。
+ * 肩代わり・回避・MISSでも対象は変わらない。
+ */
+const unitAttackedDetailsSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["skillDefinitionId", "targetUnitId", "attackId", "attackType"],
+  properties: {
+    skillDefinitionId: { type: "string" },
+    targetUnitId: { type: "string" },
+    skillType: { type: "string", enum: ["AS", "PS", "EX"] },
+    /** 1回の攻撃の識別子。同じスキル使用の別の攻撃・繰り返しの各回とは異なる。 */
+    attackId: { type: "string" },
+    attackType: { type: "string", enum: ["SINGLE", "MULTIPLE", "RANGE"] },
+  },
+} as const;
+
 const hitConfirmedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -2703,6 +2721,7 @@ const EVENT_DETAILS_SCHEMA_BY_TYPE: EventDetailsSchemas = {
   EFFECT_ACTION_STARTING: effectActionStartingDetailsSchema,
   EFFECT_ACTION_COMPLETED: effectActionCompletedDetailsSchema,
   UNIT_BEING_ATTACKED: unitBeingAttackedDetailsSchema,
+  UNIT_ATTACKED: unitAttackedDetailsSchema,
   HIT_CONFIRMED: hitConfirmedDetailsSchema,
   EVASION_ACTIVATED: evasionActivatedDetailsSchema,
   BLINDNESS_CHECK_RESOLVED: blindnessCheckResolvedDetailsSchema,

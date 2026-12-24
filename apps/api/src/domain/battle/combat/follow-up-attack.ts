@@ -3,10 +3,10 @@ import {
   applyOneAdditionalAttackHitSteps,
   type AdditionalAttackHitSpec,
 } from "./additional-attack-hit.js";
-import type { DamageEventContext, DamageStep } from "./damage-event-context.js";
+import type { DamageEventContext, DamageStep, HitInterception } from "./damage-event-context.js";
 import { driveRemovalSteps } from "./damage-hit-chain.js";
 import { settleAttackDeathSurvivalsSteps } from "./damage-hit-point-application.js";
-import type { DomainEventId } from "../../shared/event-ids.js";
+import type { AttackId, DomainEventId } from "../../shared/event-ids.js";
 import type { DamageType } from "../../catalog/definitions/catalog-enums.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
@@ -26,6 +26,9 @@ export interface FollowUpAttackRider {
   readonly damageType: DamageType;
   readonly formula: FormulaDefinition;
   readonly onHitEffectActionDefinitionIds?: readonly EffectActionDefinitionId[];
+  /** 相乗りした攻撃。追撃は独立した攻撃として採番せず、この攻撃のヒットとして記録する。 */
+  readonly attackId?: AttackId;
+  readonly interception?: HitInterception;
 }
 
 /** `applySubUnitAdditionalDamageSteps`と同じ形の結果（中断は独立フラグで表す）。 */
@@ -56,12 +59,19 @@ export function* applyFollowUpAttacksSteps(
   targetUnitIds: readonly BattleUnitId[],
   inheritedCritical: boolean,
   parentEventId: DomainEventId,
+  /** 1件の追撃を、致死耐えの精算と効果の失効まで終えるたびに呼ぶ。中断した追撃では呼ばない。 */
+  onRiderResolved?: (riderIndex: number, lastEventId: DomainEventId) => void,
 ): Generator<DamageStep, FollowUpAttackResult, readonly BattleUnit[] | undefined> {
   let lastEventId = parentEventId;
   // 追撃ヒットのヒット番号は追撃列の中で0からの通し番号にする（R-SUB-02の追加ヒットと
   // 同じく、元のDAMAGE EffectActionのヒット番号とは別系列）。
   let followUpHitIndex = 0;
-  for (const rider of riders) {
+  for (const [riderIndex, rider] of riders.entries()) {
+    const riderContext: DamageEventContext = {
+      ...context,
+      ...(rider.attackId !== undefined ? { attackId: rider.attackId } : {}),
+      ...(rider.interception !== undefined ? { interception: rider.interception } : {}),
+    };
     for (const targetUnitId of targetUnitIds) {
       const attacker = working.get(attackerUnitId);
       if (attacker === undefined || isDefeated(attacker)) {
@@ -78,7 +88,7 @@ export function* applyFollowUpAttacksSteps(
       const hitIndex = followUpHitIndex;
       followUpHitIndex += 1;
       const followUpHit = yield* applyOneAdditionalAttackHitSteps(
-        context,
+        riderContext,
         working,
         random,
         attackerUnitId,
@@ -105,6 +115,7 @@ export function* applyFollowUpAttacksSteps(
       lastEventId = finalized.lastEventId;
     }
     context.beginNextAttack?.();
+    onRiderResolved?.(riderIndex, lastEventId);
   }
   return { lastEventId, interrupted: false };
 }

@@ -1243,7 +1243,6 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
         subject: { state: { appliedEffects: [cover] } },
         enemies: [
           { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
-          { id: "enemy:left", position: { column: "LEFT", row: "FRONT" } },
           {
             id: "enemy:back",
             position: { column: "CENTER", row: "BACK" },
@@ -1253,9 +1252,8 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
       },
     });
 
-    // 前列2体への攻撃はどちらも後列が受ける。後列は刻痕4個のため上限で新規付与なし。
+    // 前列への攻撃は後列が受ける。後列は刻痕4個のため上限で新規付与なし。
     expect(observation.hpDeltas?.["enemy:front"]).toBeUndefined();
-    expect(observation.hpDeltas?.["enemy:left"]).toBeUndefined();
     expect(observation.markers ?? []).toEqual([]);
     expect(observation.effectsApplied ?? []).toEqual([]);
   });

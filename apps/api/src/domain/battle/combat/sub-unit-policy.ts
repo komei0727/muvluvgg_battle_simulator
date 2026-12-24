@@ -5,6 +5,7 @@ import type {
   EffectInstanceId,
   ResolutionScopeId,
   SkillUseId,
+  AttackId,
 } from "../../shared/event-ids.js";
 import {
   SUBUNIT_PROVIDER_ATTACK_KEY,
@@ -197,6 +198,7 @@ export interface SubUnitDamagedContext {
   readonly cycleNumber: number;
   readonly actionId?: ActionId;
   readonly skillUseId?: SkillUseId;
+  readonly attackId?: AttackId;
   readonly resolutionScopeId: ResolutionScopeId;
   readonly rootEventId: DomainEventId;
 }
@@ -244,6 +246,7 @@ export function emitSubUnitDamaged(
     cycleNumber: context.cycleNumber,
     ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
     ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
     resolutionScopeId: context.resolutionScopeId,
     parentEventId,
     rootEventId: context.rootEventId,

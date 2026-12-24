@@ -701,7 +701,32 @@ function formatEffectMerged(
  * 「M8 高度ダメージ拡張」（DMG-010）の追加表示。`DAMAGE_APPLIED`は
  * M4から存在するtypeだが、M8で内訳フィールドが加わったためこちらへ移した。
  */
+/** R-ATM-03: 攻撃1回が終わった。対象は実際の被弾者ではなく、元の攻撃ターゲット。 */
+function formatUnitAttacked(
+  event: BattleLogEventResponse,
+  roster: RosterIndex,
+): EventPresentation | undefined {
+  const details = event["details"];
+  if (
+    !isRecord(details) ||
+    typeof details["targetUnitId"] !== "string" ||
+    typeof details["attackType"] !== "string"
+  ) {
+    return undefined;
+  }
+  return {
+    title: event.type,
+    summary: `${sourceName(event, roster)}の攻撃（${details["attackType"]}）が終わりました（元の対象: ${resolveDisplayName(roster, details["targetUnitId"])}）。`,
+    details,
+    ...(typeof details["skillDefinitionId"] === "string"
+      ? { logicalNames: [details["skillDefinitionId"]] }
+      : {}),
+    severity: "neutral",
+  };
+}
+
 export const damageEventFormatters: Readonly<Record<string, EventFormatter>> = {
+  UNIT_ATTACKED: formatUnitAttacked,
   CRITICAL_CHECK_RESOLVED: formatCriticalCheckResolved,
   DAMAGE_WILL_BE_APPLIED: formatDamageWillBeApplied,
   DAMAGE_CALCULATED: formatDamageCalculated,

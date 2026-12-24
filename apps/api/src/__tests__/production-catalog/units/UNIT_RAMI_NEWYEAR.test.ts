@@ -657,15 +657,20 @@ describe("production Catalog UNIT_RAMI_NEWYEAR (【大吉ハッピーニュー�
       snapshot,
       unitDefinitionId: UNIT_DEFINITION_ID,
       use: { kind: "ACTIVE", skillDefinitionId: "SKL_RAMI_NEWYEAR_AS2" },
-      board: { subject: { state: { appliedEffects: [cover] } } },
+      board: {
+        subject: { state: { appliedEffects: [cover] } },
+        enemies: [
+          { id: "enemy:front", position: { column: "CENTER", row: "FRONT" } },
+          { id: "enemy:back", position: { column: "CENTER", row: "BACK" } },
+        ],
+      },
     });
 
     const debuffed = (observation.effectsApplied ?? [])
       .filter((effect) => effect.effectActionDefinitionId === "ACT_RAMI_NEWYEAR_AS2_DMG_DOWN")
       .map((effect) => effect.unitId)
       .sort();
-    // 肩代わりは攻撃1回ごとに成立するため、列の2体への攻撃をどちらも後列が受ける。
-    expect(debuffed).toEqual(["enemy:back", "enemy:back"]);
+    expect(debuffed).toEqual(["enemy:back"]);
     expect(observation.hpDeltas?.["enemy:front"]).toBeUndefined();
   });
 });

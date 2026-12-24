@@ -1,7 +1,7 @@
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { DamageLinkSelection, ReflectSelection } from "./defensive-intervention-policy.js";
 import { damageResultsFor, evaluateFormula } from "../skill/formula-evaluator.js";
-import type { DamageEventContext, DamageStep } from "./damage-event-context.js";
+import { withoutAttack, type DamageEventContext, type DamageStep } from "./damage-event-context.js";
 import { findUnit, notifyOrYieldNewEvents } from "./damage-hit-chain.js";
 import {
   applyConfirmedDamageSteps,
@@ -72,7 +72,7 @@ export function allocateDamageLinks(
  * リンク先が戦闘不能な場合は適用しない（R-ACTN-01 #2）。
  */
 export function* applyLinkedDamageSteps(
-  context: DamageEventContext,
+  sourceContext: DamageEventContext,
   working: Map<BattleUnitId, BattleUnit>,
   linkedFromUnitId: BattleUnitId,
   damageType: DamageType,
@@ -82,6 +82,7 @@ export function* applyLinkedDamageSteps(
   parentEventId: DomainEventId,
   shieldApplicable = true,
 ): Generator<DamageStep, ConfirmedDamageApplication, readonly BattleUnit[] | undefined> {
+  const context = withoutAttack(sourceContext);
   let lastEventId = parentEventId;
   for (const link of allocations) {
     const destination = working.get(link.linkToUnitId);
@@ -172,7 +173,7 @@ export function* applyLinkedDamageSteps(
  * `allocateHealingLinkTransfers`の自己リンクと同じ扱い）。
  */
 export function* applyReflectedDamageSteps(
-  context: DamageEventContext,
+  sourceContext: DamageEventContext,
   working: Map<BattleUnitId, BattleUnit>,
   reflectToUnitId: BattleUnitId,
   reflectedByUnitId: BattleUnitId,
@@ -182,6 +183,7 @@ export function* applyReflectedDamageSteps(
   sourceDamageEventId: DomainEventId,
   parentEventId: DomainEventId,
 ): Generator<DamageStep, ConfirmedDamageApplication, readonly BattleUnit[] | undefined> {
+  const context = withoutAttack(sourceContext);
   let lastEventId = parentEventId;
   if (reflects.length === 0 || reflectToUnitId === reflectedByUnitId) {
     return { kind: "APPLIED", lastEventId };

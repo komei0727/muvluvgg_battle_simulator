@@ -143,6 +143,23 @@ export function* driveRemovalSteps(
   return step.value;
 }
 
+/** 次のヒットへ進む前に、もう追加ヒットが残らない先行の攻撃を精算して閉じる（R-ATM-03）。 */
+export function* settleReadyAttacksBeforeHit(
+  context: DamageEventContext,
+  workingMap: Map<BattleUnitId, BattleUnit>,
+  parentEventId: DomainEventId,
+): Generator<DamageStep, DomainEventId, readonly BattleUnit[] | undefined> {
+  if (context.settleReadyAttacks === undefined) {
+    return parentEventId;
+  }
+  const settled = yield* driveRemovalSteps(
+    context,
+    workingMap,
+    context.settleReadyAttacks(Array.from(workingMap.values()), parentEventId),
+  );
+  return settled.lastEventId;
+}
+
 /** `08_ドメインイベント.md`の一般的な流儀: 記録済みの新規イベントをPS即時連鎖フックへ順に転送する。 */
 export function notifyNewEvents(
   context: DamageEventContext,

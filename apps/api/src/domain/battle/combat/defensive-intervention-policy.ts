@@ -58,11 +58,22 @@ function firstMatching(
   return unit.appliedEffects.find(predicate);
 }
 
+/** 現在の盤面からユニットを引く。引ければよく、`Map`を作り直す必要はない。 */
+export interface UnitLookup {
+  get(battleUnitId: BattleUnitId): BattleUnit | undefined;
+}
+
+/** `units`をそのまま探す`UnitLookup`。対象ごとに引く回数が少ない経路で使う。 */
+export function unitLookupOf(units: readonly BattleUnit[]): UnitLookup {
+  return { get: (id) => units.find((unit) => unit.battleUnitId === id) };
+}
+
 /** R-INT-01 #1: この攻撃の対象を差し替える引き寄せ。 */
 export interface TargetRedirectSelection {
   readonly effectInstanceId: EffectInstanceId;
   readonly effectActionDefinitionId: EffectActionDefinitionId;
-  readonly redirectToUnitId: BattleUnitId;
+  /** 選択した時点の盤面での引き寄せ先。連鎖を挟んだ後は、IDから引き直して使う。 */
+  readonly destination: BattleUnit;
 }
 
 /**
@@ -78,27 +89,27 @@ export function selectTargetRedirect(
   attacker: BattleUnit,
   currentTargetUnitId: BattleUnitId,
   actionKind: ActionKind,
-  units: ReadonlyMap<BattleUnitId, BattleUnit>,
+  units: UnitLookup,
 ): TargetRedirectSelection | undefined {
-  const effect = firstMatching(attacker, (candidate) => {
-    const redirect = candidate.targetRedirect;
+  for (const effect of attacker.appliedEffects) {
+    const redirect = effect.targetRedirect;
     if (redirect === undefined || !appliesToActionKind(redirect.actionKinds, actionKind)) {
-      return false;
+      continue;
     }
     const destination = units.get(redirect.redirectToUnitId);
-    return (
+    if (
       destination !== undefined &&
       !isDefeated(destination) &&
       destination.battleUnitId !== currentTargetUnitId
-    );
-  });
-  return effect?.targetRedirect === undefined
-    ? undefined
-    : {
+    ) {
+      return {
         effectInstanceId: effect.effectInstanceId,
         effectActionDefinitionId: effect.effectActionDefinitionId,
-        redirectToUnitId: effect.targetRedirect.redirectToUnitId,
+        destination,
       };
+    }
+  }
+  return undefined;
 }
 
 /** R-INT-01 #2／R-INT-02: 成立した肩代わり。 */
@@ -125,7 +136,7 @@ export function selectCover(
   attacker: BattleUnit,
   currentTargetUnitId: BattleUnitId,
   actionKind: ActionKind,
-  units: ReadonlyMap<BattleUnitId, BattleUnit>,
+  units: UnitLookup,
 ): CoverSelection | undefined {
   const effect = firstMatching(attacker, (candidate) => {
     const cover = candidate.cover;
@@ -150,6 +161,61 @@ export function selectCover(
     damageShareRate: cover.damageShareRate,
     guardRate: cover.guardRate,
   };
+}
+
+/** 1攻撃につき1体分だけ引き受ける肩代わりで、候補になる元の対象。 */
+export type InterceptionCandidates =
+  /** 単体・複数体: 最初に選ばれた攻撃ターゲットだけ。 */
+  | { readonly kind: "ORIGIN"; readonly targetUnitId: BattleUnitId | undefined }
+  /** 範囲: 範囲内の適用対象すべて。 */
+  | { readonly kind: "RANGE"; readonly targetUnitIds: ReadonlySet<BattleUnitId> };
+
+/**
+ * R-INT-02: `attacker`の1回の攻撃で、引き寄せ・肩代わりが引き受ける元の対象1体を選ぶ。
+ *
+ * 範囲攻撃では、別のユニットが引き受けられる生存対象のうち前列・絶対左列を優先する。処理順や
+ * 起点は優先順に影響しない。該当がなければ、肩代わり者自身が受ける分だけが残る（防御側は
+ * 変わらず`guardRate`の軽減だけが成立する）。
+ */
+export function selectInterceptedTarget(
+  attacker: BattleUnit,
+  candidates: InterceptionCandidates,
+  units: readonly BattleUnit[],
+): BattleUnitId | undefined {
+  if (candidates.kind === "ORIGIN") {
+    return candidates.targetUnitId;
+  }
+  if (!attacker.appliedEffects.some((effect) => effect.targetRedirect ?? effect.cover)) {
+    return undefined;
+  }
+  const lookup = unitLookupOf(units);
+  let guardedSelf: BattleUnit | undefined;
+  let selected: BattleUnit | undefined;
+  for (const unit of units) {
+    if (!candidates.targetUnitIds.has(unit.battleUnitId) || isDefeated(unit)) {
+      continue;
+    }
+    const redirect = selectTargetRedirect(attacker, unit.battleUnitId, "DAMAGE", lookup);
+    const cover = selectCover(attacker, unit.battleUnitId, "DAMAGE", lookup);
+    if (
+      redirect === undefined &&
+      (cover === undefined || cover.covererUnitId === unit.battleUnitId)
+    ) {
+      guardedSelf = cover === undefined ? guardedSelf : unit;
+      continue;
+    }
+    if (selected === undefined || precedesInFormation(unit, selected)) {
+      selected = unit;
+    }
+  }
+  return (selected ?? guardedSelf)?.battleUnitId;
+}
+
+/** 前列を後列より、同じ列の中では絶対左を先とする。 */
+function precedesInFormation(a: BattleUnit, b: BattleUnit): boolean {
+  return a.position.row === b.position.row
+    ? a.globalCoordinate.x < b.globalCoordinate.x
+    : a.position.row === "FRONT";
 }
 
 /**
@@ -266,14 +332,21 @@ export interface DeathSurvivalSelection {
 /**
  * R-INT-01 #5: 1回の攻撃（DAMAGE 1回の全対象・全ヒット）で致死を耐えたユニットと、その耐えに
  * 使った致死耐え。同じ攻撃の残りヒットはこの耐えでHPを止め、耐えの回数は攻撃の終了時に
- * 1回分だけ使う（`settled`）。
+ * 1回分だけ使う（`state`）。
  */
 export type AttackDeathSurvivalLedger = Map<BattleUnitId, AttackDeathSurvivalEntry>;
 
+/**
+ * 致死耐えの使用1回の精算状態。予約として数えるのは`PENDING`だけで、回数の減算と同時に
+ * `SETTLING`へ移す。回復（または見送り）まで終えて`SETTLED`になる。
+ */
+export type DeathSurvivalUseState = "PENDING" | "SETTLING" | "SETTLED";
+
 export interface AttackDeathSurvivalEntry {
   readonly selection: DeathSurvivalSelection;
-  /** 攻撃の終了処理（回数の消費・攻撃後の回復）を済ませたか。 */
-  settled: boolean;
+  /** 耐えに使った順。中断時に、複数の攻撃の未精算分を使用順に精算するために使う。 */
+  readonly usedOrder: number;
+  state: DeathSurvivalUseState;
 }
 
 /**
