@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { locateActionReferences } from "../../domain/catalog/definitions/attack-references.js";
 import type { EffectSequence } from "../../domain/catalog/definitions/effect-sequence.js";
 import type { SkillDefinition } from "../../domain/catalog/definitions/skill-definition.js";
-import { buildCatalogIndex } from "../../domain/catalog/integrity/catalog-integrity.js";
+import {
+  buildCatalogIndex,
+  CatalogIntegrityError,
+} from "../../domain/catalog/integrity/catalog-integrity.js";
 import {
   mapEffectActionDefinition,
   mapMemoryDefinition,
@@ -98,10 +101,6 @@ const attributed = [...INDEX.skills.values()].flatMap((skill) => {
 const wordsOf = (text: string): readonly string[] => text.split(" ");
 
 describe("本番カタログのDAMAGE参照と攻撃定義 (B33, B34)", () => {
-  it("IT-CAT-ATK-001: 全DAMAGE参照がどれかの攻撃に属する", () => {
-    expect(INDEX.unattributedDamageReferences).toEqual([]);
-  });
-
   it("IT-CAT-ATK-002: 複数の参照を持つスキルの帰属が、原文と照合した台帳と一致する", () => {
     const actual = new Map<string, Set<string>>();
     for (const { skill, keys } of attributed.filter((entry) => entry.keys.length > 1)) {
@@ -135,20 +134,24 @@ describe("本番カタログのDAMAGE参照と攻撃定義 (B33, B34)", () => {
     );
   });
 
-  it("IT-CAT-ATK-004: 攻撃定義を持たない旧定義も読み込め、残りの参照を全件報告する", () => {
-    const legacy = JSON.parse(
+  it("IT-CAT-ATK-004: 攻撃定義を取り除いたカタログは、全スキルの全DAMAGE参照を示して拒否する", () => {
+    const withoutAttacks = JSON.parse(
       JSON.stringify(RAW_SKILLS, (key, value: unknown) =>
         key === "attacks" || key === "attackKey" ? undefined : value,
       ),
     ) as readonly unknown[];
-    const { unattributedDamageReferences } = buildCatalogIndex({
-      ...OTHERS,
-      skills: legacy.map(mapSkillDefinition),
-    });
-    expect(unattributedDamageReferences).toHaveLength(
-      attributed.reduce((total, { keys }) => total + keys.length, 0),
+    let violations: CatalogIntegrityError["violations"] = [];
+    try {
+      buildCatalogIndex({ ...OTHERS, skills: withoutAttacks.map(mapSkillDefinition) });
+    } catch (error) {
+      expect(error).toBeInstanceOf(CatalogIntegrityError);
+      violations = (error as CatalogIntegrityError).violations;
+    }
+    expect(new Set(violations.map(({ rule }) => rule))).toEqual(
+      new Set(["DAMAGE_WITHOUT_ATTACK_KEY"]),
     );
-    expect(new Set(unattributedDamageReferences.map((r) => r.skillDefinitionId))).toEqual(
+    expect(violations).toHaveLength(attributed.reduce((total, { keys }) => total + keys.length, 0));
+    expect(new Set(violations.map(({ targetId }) => targetId))).toEqual(
       new Set(attributed.map(({ skill }) => skill.skillDefinitionId)),
     );
   });

@@ -18,7 +18,7 @@ import {
 } from "../../testing/production-unit/skill-behaviour.js";
 import {
   effectApplied,
-  realDamage,
+  realAttack,
   skillUseCompleted,
   turnCompleting,
   turnStarted,
@@ -95,7 +95,7 @@ const ROWS: readonly Row[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_ELEGANT_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     conditioned: ["ACT_AOI_ELEGANT_PS1_ATK_DOWN"],
   },
@@ -105,7 +105,7 @@ const ROWS: readonly Row[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_MIHIME_SNIPER_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:back", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:back", skillType: "AS" }),
       triggeredBy: "enemy:front",
     },
     conditioned: ["ACT_MIHIME_SNIPER_PS2_SPD_DOWN"],
@@ -116,7 +116,7 @@ const ROWS: readonly Row[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_YUI_HEIR_PS1",
-      trigger: realDamage({ from: "enemy:back", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:back", to: "ally:front", skillType: "AS" }),
     },
     conditioned: ["ACT_YUI_HEIR_PS1_DMG_DOWN"],
   },
@@ -218,7 +218,7 @@ const ROWS: readonly Row[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOTOHA_DAILY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     conditioned: ["ACT_KOTOHA_DAILY_PS1_FREEZE"],
   },
@@ -304,7 +304,7 @@ const ROWS: readonly Row[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_AOI_GUARDIAN_PS2",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     conditioned: ["ACT_AOI_GUARDIAN_PS2_STUN"],
   },

@@ -262,7 +262,7 @@
     "metadata": { "displayName": "ヴォイドアンプリファイ", "tags": [] },
     "triggers": [
       {
-        "eventType": "DamageApplied",
+        "eventType": "UnitAttacked",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY",

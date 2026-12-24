@@ -65,11 +65,18 @@ function exSkill(id: string, amount: number): SkillDefinition {
           selector: { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"] },
         },
       ],
+      attacks: [
+        {
+          attackKey: "MAIN",
+          attackType: "SINGLE",
+          origin: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
+        },
+      ],
       steps: [
         {
           kind: "ACTION",
           target: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
-          actions: [{ effectActionDefinitionId: "ACT_DAMAGE_AS" }],
+          actions: [{ effectActionDefinitionId: "ACT_DAMAGE_AS", attackKey: "MAIN" }],
         },
       ],
     },
@@ -92,11 +99,18 @@ function asSkill(id: string): SkillDefinition {
           selector: { kind: "SELECT", side: "ENEMY", count: 1, order: ["DEFAULT"] },
         },
       ],
+      attacks: [
+        {
+          attackKey: "MAIN",
+          attackType: "SINGLE",
+          origin: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
+        },
+      ],
       steps: [
         {
           kind: "ACTION",
           target: { kind: "BINDING", targetBindingId: "TGT_PRIMARY" },
-          actions: [{ effectActionDefinitionId: "ACT_DAMAGE_AS" }],
+          actions: [{ effectActionDefinitionId: "ACT_DAMAGE_AS", attackKey: "MAIN" }],
         },
       ],
     },

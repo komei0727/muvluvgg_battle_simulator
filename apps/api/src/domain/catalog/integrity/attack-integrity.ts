@@ -25,12 +25,6 @@ import type { TriggerRoute } from "./trigger-routes.js";
 
 type BindingSelectors = ReadonlyMap<string, TargetSelectorDefinition>;
 
-/** 所属する攻撃が指定されていないDAMAGE参照。旧定義の読込を続けるため、違反ではなく一覧で返す。 */
-export interface UnattributedDamageReference {
-  readonly path: string;
-  readonly effectActionDefinitionId: EffectActionDefinitionId;
-}
-
 /**
  * 契機の対象は、宣言された全経路で1体のときだけ1体とみなせる。経路の無い契機は別の違反として
  * 報告しているため、ここでは重ねて報告しない。
@@ -200,7 +194,7 @@ function findTargetProblem(
 }
 
 /**
- * 攻撃定義とDAMAGE参照を照合し、所属の無いDAMAGE参照を返す。`path`は定義内での
+ * 攻撃定義とDAMAGE参照を照合する。`path`は定義内での
  * EffectSequenceの位置、`triggers`と`routes`は宣言された契機と、その成立し得る経路（契機の無いスキルでは空）。
  */
 export function validateSequenceAttacks(
@@ -211,9 +205,8 @@ export function validateSequenceAttacks(
   triggers: readonly TriggerDefinition[],
   routes: readonly TriggerRoute[],
   violations: CatalogIntegrityViolation[],
-): readonly UnattributedDamageReference[] {
+): void {
   const at = (reference: LocatedActionReference): string => `${path}.${reference.path}`;
-  const unattributed: UnattributedDamageReference[] = [];
   for (const located of locateActionReferences(sequence.steps)) {
     const { effectActionDefinitionId, attackKey } = located.reference;
     // 対象が`SELF`のDAMAGEはHPコストであり、攻撃ではない（R-ATM-02）。
@@ -221,7 +214,11 @@ export function validateSequenceAttacks(
       effectActions.get(effectActionDefinitionId)?.kind === "DAMAGE" &&
       located.target.kind !== "SELF";
     if (isAttack && attackKey === undefined) {
-      unattributed.push({ path: at(located), effectActionDefinitionId });
+      violations.push({
+        targetId,
+        rule: "DAMAGE_WITHOUT_ATTACK_KEY",
+        message: `${at(located)}: DAMAGE "${effectActionDefinitionId}" does not name the attack it belongs to (attackKey)`,
+      });
     }
     if (!isAttack && attackKey !== undefined) {
       violations.push({
@@ -277,5 +274,4 @@ export function validateSequenceAttacks(
       });
     }
   }
-  return unattributed;
 }

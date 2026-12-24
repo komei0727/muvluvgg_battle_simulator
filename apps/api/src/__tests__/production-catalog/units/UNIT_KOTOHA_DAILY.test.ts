@@ -23,7 +23,7 @@ import {
   type PrecedingAction,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
-import { realDamage, unitDefeated } from "../../../testing/production-unit/trigger-events.js";
+import { realAttack, unitDefeated } from "../../../testing/production-unit/trigger-events.js";
 import { observeExGaugeGain } from "../../../testing/production-unit/resource-gain.js";
 import { openPassiveChain } from "../../../testing/production-unit/passive-activation.js";
 
@@ -311,7 +311,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOTOHA_DAILY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     expected: PS_ACTIVATED,
   },
@@ -321,7 +321,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOTOHA_DAILY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     expected: { activated: false },
   },
@@ -331,7 +331,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOTOHA_DAILY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     board: {
       allies: [{ id: "ally:front", position: { column: "LEFT", row: "FRONT" }, attribute: "CUTE" }],
@@ -344,7 +344,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOTOHA_DAILY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "PS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "PS" }),
     },
     expected: { activated: false },
   },
@@ -354,7 +354,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOTOHA_DAILY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:front", skillType: "AS" }),
     },
     board: {
       subject: {

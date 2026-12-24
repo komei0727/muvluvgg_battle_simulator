@@ -206,7 +206,7 @@ export type HitConditionScope = (typeof HIT_CONDITION_SCOPES)[number];
 export interface EffectActionReference {
   readonly effectActionDefinitionId: EffectActionDefinitionId;
   readonly hitCondition?: EffectActionHitCondition;
-  /** このDAMAGEが属する攻撃（`EffectSequence.attacks`）。未指定は帰属が未移行の参照。 */
+  /** このDAMAGEが属する攻撃（`EffectSequence.attacks`）。敵味方へのDAMAGEでは必須、それ以外では指定できない。 */
   readonly attackKey?: AttackKey;
   /**
    * R-HIT-03: 同じ攻撃の中で同じ名前を指定した参照と、暗闇の判定結果を共有する。1つの効果を

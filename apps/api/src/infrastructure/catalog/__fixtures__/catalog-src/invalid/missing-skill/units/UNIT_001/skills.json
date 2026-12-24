@@ -19,6 +19,16 @@
           }
         }
       ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_PRIMARY"
+          }
+        }
+      ],
       "steps": [
         {
           "kind": "ACTION",
@@ -28,7 +38,8 @@
           },
           "actions": [
             {
-              "effectActionDefinitionId": "ACT_DAMAGE_PHYSICAL_100"
+              "effectActionDefinitionId": "ACT_DAMAGE_PHYSICAL_100",
+              "attackKey": "MAIN"
             }
           ]
         }

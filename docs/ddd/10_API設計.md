@@ -220,7 +220,7 @@ GET /api/v1/evaluation-environment
 
 ```json
 {
-  "catalogRevision": "2026-12-22.1",
+  "catalogRevision": "2026-12-24.1",
   "engineRevision": "ffe7f464b199a451485b88c4298b7a57273cafc6",
   "seedDerivationVersion": "MULBERRY32_FNV1A_SPLITMIX32_V1"
 }

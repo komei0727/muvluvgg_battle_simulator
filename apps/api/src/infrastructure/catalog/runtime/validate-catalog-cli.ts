@@ -1,4 +1,4 @@
-import { formatUnattributedDamageReferences, validateCatalogDirectory } from "./catalog-cli.js";
+import { validateCatalogDirectory } from "./catalog-cli.js";
 
 /**
  * `pnpm run validate-catalog -- <catalog-directory>`. See
@@ -14,9 +14,6 @@ if (catalogDir === undefined) {
     console.log(
       `OK: Catalog at "${catalogDir}" is valid (catalogRevision=${result.catalogRevision}).`,
     );
-    if (result.unattributedDamageReferences.length > 0) {
-      console.warn(formatUnattributedDamageReferences(result.unattributedDamageReferences));
-    }
     process.exitCode = 0;
   } else {
     console.error(`FAILED: Catalog at "${catalogDir}" is invalid.`);

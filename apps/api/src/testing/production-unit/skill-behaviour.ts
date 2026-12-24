@@ -741,6 +741,31 @@ function strikeForTrigger(
       damageResults,
     },
   );
+  // R-ATM-03: 攻撃の完了は、そのヒットをすべて処理した後に元の対象へ1回だけ記録する。
+  if (eventType === "UnitAttacked") {
+    const attackId = chain.recorder.nextAttackId();
+    chain.recorder.record({
+      eventType,
+      category: "FACT",
+      turnNumber: 1,
+      cycleNumber: 1,
+      actionId: chain.actionId,
+      skillUseId,
+      attackId,
+      resolutionScopeId: chain.resolutionScopeId,
+      parentEventId: struck.lastEventId,
+      rootEventId: chain.rootEventId,
+      sourceUnitId: attacker.battleUnitId,
+      targetUnitIds: [createBattleUnitId(trigger.to)],
+      payload: {
+        skillDefinitionId: createSkillDefinitionId(STRIKE_SKILL_ID),
+        targetUnitId: createBattleUnitId(trigger.to),
+        skillType: trigger.skillType,
+        attackId,
+        attackType: "SINGLE",
+      },
+    });
+  }
   const triggerEvent = chain.eventsOfType(eventType).at(-1);
   if (triggerEvent === undefined) {
     throw new Error(`the strike from "${trigger.from}" emitted no ${eventType}`);

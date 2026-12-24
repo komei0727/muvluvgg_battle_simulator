@@ -329,12 +329,17 @@ export interface RealDamageTrigger {
    * 「自身がアクティブスキルで攻撃される直前」を表すtriggerのために選ぶ — この
    * payloadの `skillType` も実装が載せて初めて存在するため、実pipelineに出させる。
    */
-  readonly event?: "DamageApplied" | "HitPointReduced" | "UnitBeingAttacked";
+  readonly event?: "DamageApplied" | "HitPointReduced" | "UnitBeingAttacked" | "UnitAttacked";
 }
 
 /** 実ダメージpipelineが発行する `DamageApplied`／`HitPointReduced` を契機にする。 */
 export function realDamage(options: Omit<RealDamageTrigger, "kind">): RealDamageTrigger {
   return { kind: "REAL_DAMAGE", ...options };
+}
+
+/** 「攻撃された後」の契機。実ダメージpipelineの攻撃が終わった後の `UnitAttacked` を流す。 */
+export function realAttack(options: Omit<RealDamageTrigger, "kind" | "event">): RealDamageTrigger {
+  return realDamage({ ...options, event: "UnitAttacked" });
 }
 
 /**

@@ -13,7 +13,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import {
-  realDamage,
+  realAttack,
   turnCompleting,
   turnStarted,
 } from "../../../testing/production-unit/trigger-events.js";
@@ -123,7 +123,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOKORO_SPORTSDAY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     board: STOIC,
     expected: {
@@ -148,7 +148,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOKORO_SPORTSDAY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "AS" }),
     },
     expected: {
       activated: false,
@@ -160,7 +160,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: {
       kind: "PASSIVE",
       skillDefinitionId: "SKL_KOKORO_SPORTSDAY_PS1",
-      trigger: realDamage({ from: "enemy:front", to: "ally:subject", skillType: "EX" }),
+      trigger: realAttack({ from: "enemy:front", to: "ally:subject", skillType: "EX" }),
     },
     board: STOIC,
     expected: {
