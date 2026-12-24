@@ -251,6 +251,41 @@ def test_a_written_gear_is_reported_when_it_has_to_change(tmp_path, api):
     )
 
 
+def test_undoing_counts_only_as_many_gears_as_the_proposal_added(tmp_path, api, monkeypatch):
+    """案が B の CRIT を2個から3個に増やしたとき、2個外しても、戻したのは1個。
+
+    B から2個外せば C に付けた1個は残せる。B と C から1個ずつ外すと2個とも戻すことになる
+    （能力値の変化はこちらの方が小さい）。
+    """
+    monkeypatch.setitem(
+        engine.POINTS, "CRITICAL_RATE", {("III", "D"): 9.0, ("III", "A"): 3.0, ("II", "D"): 1.0}
+    )
+    directory = start(tmp_path, {"UNIT_B": [CRIT] * 2, "UNIT_C": [CRIT_D] * 2})
+
+    [row] = repair(directory, proposal(gears(1, CRIT, CRIT, CRIT), gears(2, CRIT_D, CRIT_D, CRIT)))
+
+    assert changes(row) == {"B": (["CRITICAL_RATE III-A"] * 2, [])}
+    assert [(u["unitDefinitionId"], u["removed"]) for u in row["undoneGears"]] == [
+        ("UNIT_B", [CRIT])
+    ]
+
+
+def test_restoring_counts_only_as_many_gears_as_the_proposal_removed(tmp_path, api, monkeypatch):
+    """案が B の速度を1個外したとき、2個付けても、戻したのは1個。"""
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | {"UNIT_A": 1200.0})
+    directory = start(
+        tmp_path,
+        {"UNIT_B": [SPEED_A], "UNIT_OUT": [SPEED_A]},
+        statOrder=[order("UNIT_B", "UNIT_A") | {"wrap": False}],
+    )
+
+    [row] = repair(directory, proposal(gears(1)))
+
+    assert changes(row) == {"B": ([], ["ACTION_SPEED III-A"] * 2)}
+    [undone] = row["undoneGears"]
+    assert (undone["removed"], undone["restored"]) == ([], [SPEED_A])
+
+
 # -- 両方 ------------------------------------------------------------------------
 
 

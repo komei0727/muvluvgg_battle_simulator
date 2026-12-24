@@ -253,8 +253,8 @@ class _Repairer:
         slots = range(len(requested.units))
         return Repair(
             {gear_key(s.gear): s.needed - s.owned for s in shortages},
-            {i: (self._kinds(requested, i) - self._kinds(plain, i)).keys() for i in slots},
-            {i: (self._kinds(plain, i) - self._kinds(requested, i)).keys() for i in slots},
+            {i: self._kinds(requested, i) - self._kinds(plain, i) for i in slots},
+            {i: self._kinds(plain, i) - self._kinds(requested, i) for i in slots},
         )
 
     def _undone(
@@ -270,11 +270,8 @@ class _Repairer:
         for change in gear_changes_view(self._problem, requested, repaired, self._name):
             slot = change["index"]
 
-            def of(gears: Sequence[dict[str, str]], kinds: Any) -> list[dict[str, str]]:
-                return [g for g in gears if (g["stat"], g["tier"], g["grade"]) in kinds]
-
-            removed = of(change["removed"], conditions.added[slot])
-            restored = of(change["added"], conditions.removed[slot])
+            removed = _written_of(change["removed"], conditions.added[slot])
+            restored = _written_of(change["added"], conditions.removed[slot])
             if removed or restored:
                 rows.append(
                     {key: change[key] for key in ("index", "unitDefinitionId", "displayName")}
@@ -356,6 +353,19 @@ class _Repairer:
             "constraints": self._constraint_view(candidate),
             "notes": speed_tie_notes(readings),
         }
+
+
+def _written_of(
+    gears: Sequence[dict[str, str]], written: Mapping[GearKey, int]
+) -> list[dict[str, str]]:
+    """`gears` のうち、元の案が書いた変更の分。種類ごとに、案が増減した個数まで数える。"""
+    left, picked = Counter(written), []
+    for gear in gears:
+        key = (gear["stat"], gear["tier"], gear["grade"])
+        if left[key] > 0:
+            left[key] -= 1
+            picked.append(gear)
+    return picked
 
 
 def _repaired_note(request: ProposeRequest, plan: AcceptedPlan, judged: _Judged) -> str:

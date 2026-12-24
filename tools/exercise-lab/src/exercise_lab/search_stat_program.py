@@ -92,9 +92,9 @@ class Repair:
 
     # 在庫を超えている種類と、足りない数。
     shortages: Mapping[GearKey, int]
-    # 枠ごとの、元の案が増やした種類と減らした種類。
-    added: Mapping[int, Collection[GearKey]]
-    removed: Mapping[int, Collection[GearKey]]
+    # 枠ごとの、元の案が増やした種類と減らした種類。値は個数。
+    added: Mapping[int, Mapping[GearKey, int]]
+    removed: Mapping[int, Mapping[GearKey, int]]
 
 
 @dataclass(frozen=True)
@@ -277,6 +277,16 @@ class GearProgram:
             )
         )
 
+    def _at_most(self, amount: _Expression, cap: int) -> _Expression:
+        """`min(amount, cap)`。値は下からしか抑えないので、小さくしたい量にだけ使える。"""
+        excess = sum(self._base.high[index] for index in amount.terms) - cap
+        if excess <= 0:
+            return amount
+        capped, reached = self._base.variable(0, cap), self._base.variable(0, 1)
+        self._base.require(_Expression(0.0, {capped: 1.0, reached: excess}).add(amount, -1.0), 0)
+        self._base.require(_Expression(0.0, {capped: 1.0, reached: -cap}), 0)
+        return _Expression(0.0, {capped: 1.0})
+
     def _slot(self, slot: int) -> _Slot:
         base, policy = self._base, self._problem.gear
         worn = Counter(gear_key(gear) for gear in self.gears[slot])
@@ -289,7 +299,9 @@ class GearProgram:
         changed = base.variable(0, 1)
         moving = [gear for stat in self._model.lines for gear in self._model.kinds(stat)]
         shortages = self._repair.shortages
-        written = self._repair.added.get(slot, ()), self._repair.removed.get(slot, ())
+        # 種類ごとの、付けた数と外した数。
+        put: dict[GearKey, _Expression] = {}
+        taken: dict[GearKey, _Expression] = {}
         # 制約に出てこない能力ごとの、外した数 − 付けた数。
         lost = {stat: _Expression() for stat in self._model.lines if stat not in self._steering}
         for gear in moving:
@@ -305,8 +317,7 @@ class GearProgram:
             if most > worn[key]:
                 add = base.variable(0, most - worn[key])
                 added.terms[add] = count.terms[add] = 1.0
-                if key in written[1]:
-                    vars_.undone.terms[add] = 1.0
+                put[key] = _Expression(0.0, {add: 1.0})
                 if gear.stat in lost:
                     lost[gear.stat].terms[add] = -1.0
             if worn[key]:
@@ -316,8 +327,7 @@ class GearProgram:
                 rem = base.variable(0, most)
                 removed.terms[rem] = 1.0
                 count.terms[rem] = -1.0
-                if key in written[0]:
-                    vars_.undone.terms[rem] = 1.0
+                taken[key] = _Expression(0.0, {rem: 1.0})
                 if gear.stat in lost:
                     lost[gear.stat].terms[rem] = 1.0
                     vars_.returned[key] = rem
@@ -339,12 +349,18 @@ class GearProgram:
             previous = drop
             vars_.lost.terms[drop] = 1.0
             key = gear_key(gear)
-            if key in written[0]:
-                vars_.undone.terms[drop] = 1.0
+            taken.setdefault(key, _Expression()).terms[drop] = 1.0
             count = vars_.counts.setdefault(key, _Expression(worn[key]))
             count.terms[drop] = -1.0
         for key in vars_.returned:
             base.require(vars_.counts[key], 0)
+        for changes, written in (
+            (taken, self._repair.added.get(slot, {})),
+            (put, self._repair.removed.get(slot, {})),
+        ):
+            for key, number in written.items():
+                if key in changes:
+                    vars_.undone.add(self._at_most(changes[key], number), 1.0)
         kinds = {gear_key(gear): gear for gear in self.gears[slot]}
         for key, gear in kinds.items():
             if gear.stat in self._model.lines or self._allowed(gear):
