@@ -4,7 +4,8 @@
 2. 盤面ごと・制約を満たす形ごとに、最も少ない変更を整数計画で求める。
 3. 良い順に開始時点プレビューで判定し、満たしたものだけを案にする（`_verify`）。
 
-火力の損失は見積もらない。
+火力の損失は見積もらない。同じ手順で崩れた案1件を直すのが `GearPlanSearch.fewest`
+（`search repair`）で、在庫の不足も同時に解き、最も良い1件だけを返す。
 """
 
 from __future__ import annotations
@@ -37,7 +38,6 @@ from .search_constraint_models import (
     saved_stat_constraints,
 )
 from .search_constraints import describe_problem, matching_resolutions, owner_is_present
-from .search_preview import floored_speed
 from .search_reports import gear_moves_view
 from .search_round import SetGears, apply_operations
 from .search_space import EXERCISE_SEARCH
@@ -50,12 +50,19 @@ from .search_stat_model import (
     Readings,
     aim_stats,
     anchored_board,
-    gear_difference,
     measure_gains,
     measure_gears,
     read_preview,
 )
-from .search_stat_program import Deadline, GearProgram, Row, Solution, TimeLimitError, row_holds
+from .search_stat_program import (
+    Deadline,
+    GearProgram,
+    Repair,
+    Row,
+    Solution,
+    TimeLimitError,
+    row_holds,
+)
 from .search_stat_rows import (
     Option,
     Pattern,
@@ -65,6 +72,12 @@ from .search_stat_rows import (
     options,
     other_openings,
     patterns,
+)
+from .search_stat_views import (
+    constraint_view,
+    gear_changes_view,
+    outcome_view,
+    speed_tie_notes,
 )
 
 STAT_LABELS: Mapping[str, str] = {
@@ -96,7 +109,7 @@ class StatPlanSettings:
 
 
 @dataclass(frozen=True)
-class _Accepted:
+class AcceptedPlan:
     solution: Solution
     candidate: Candidate
     readings: Readings
@@ -104,14 +117,14 @@ class _Accepted:
     margin: float | None
 
     @property
-    def rank(self) -> tuple[int, int, float, float]:
+    def rank(self) -> tuple[int, int, int, float, float]:
         margin = float("-inf") if self.margin is None else self.margin
-        return (*self.solution.rank[:3], -margin)
+        return (*self.solution.rank[:4], -margin)
 
 
 @dataclass(order=True)
 class _Queued:
-    rank: tuple[int, int, float, float]
+    rank: tuple[int, int, int, float, float]
     number: int
     pattern: Pattern = field(compare=False)
     solution: Solution = field(compare=False)
@@ -132,9 +145,73 @@ def stat_plans(
     settings: StatPlanSettings,
 ) -> dict[str, Any]:
     names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
-    return _StatPlanSearch(
+    return GearPlanSearch(
         problem, parent, judge, transport, catalog, settings, lambda uid: names.get(uid, uid)
     ).run(parent_reference, labels)
+
+
+@dataclass(frozen=True)
+class GearFix:
+    """`GearPlanSearch.fewest` の答え。`plan` が無ければ `reasons` か `incomplete` に理由がある。"""
+
+    plan: AcceptedPlan | None
+    reasons: list[dict[str, Any]]
+    incomplete: list[dict[str, str]]
+
+
+def require_adjustable(problem: SearchProblem) -> None:
+    if problem.gear.mode != "ADJUSTABLE":
+        raise ConfigError("ギアを変えられない探索（gear.mode が ADJUSTABLE でない）")
+
+
+# -- `--removable` ----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Removable:
+    text: str
+    unit_id: str
+    gears: tuple[Gear, ...]
+
+
+def parse_removable(values: Iterable[str]) -> list[Removable]:
+    """`UNIT=STAT:III-A,...` を読む。"""
+    found = []
+    for value in values:
+        unit_id, _, listed = value.partition("=")
+        matches = [_REMOVABLE.fullmatch(item.strip()) for item in listed.split(",")]
+        if not unit_id or not all(matches):
+            raise ConfigError(f"--removable {value}: UNIT=STAT:III-A,... の形で書く")
+        gears = tuple(
+            Gear.model_validate(dict(zip(("stat", "tier", "grade"), match.groups(), strict=True)))
+            for match in matches
+            if match is not None
+        )
+        found.append(Removable(value, unit_id, gears))
+    return found
+
+
+def check_removable_unit(problem: SearchProblem, item: Removable) -> None:
+    adjustable = problem.gear.adjustable_unit_ids
+    if adjustable is not None and item.unit_id not in adjustable:
+        raise ConfigError(
+            f"--removable {item.text}: {item.unit_id} はギアを調整してよいユニットではない"
+        )
+
+
+def worn_removable(
+    problem: SearchProblem, candidate: Candidate, removable: Iterable[Removable]
+) -> dict[int, list[Gear]]:
+    """枠ごとの、書いた順のギア。候補の編成で付けていないものは除く。"""
+    found: dict[int, list[Gear]] = {}
+    left = [Counter(map(gear_key, effective_gears(problem, unit))) for unit in candidate.units]
+    for item in removable:
+        for slot, uid in enumerate(candidate.unit_ids()):
+            for gear in item.gears if uid == item.unit_id else ():
+                if left[slot][gear_key(gear)] > 0:
+                    left[slot][gear_key(gear)] -= 1
+                    found.setdefault(slot, []).append(gear)
+    return found
 
 
 def proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -152,7 +229,7 @@ def proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-class _StatPlanSearch:
+class GearPlanSearch:
     def __init__(
         self,
         problem: SearchProblem,
@@ -162,18 +239,19 @@ class _StatPlanSearch:
         catalog: Catalog,
         settings: StatPlanSettings,
         name: Callable[[str], str],
+        repair: Repair | None = None,
     ) -> None:
+        """`repair` は、`parent` が崩れた案で、それを直すときの条件（`fewest` を呼ぶ）。"""
         self._problem, self._parent, self._judge = problem, parent, judge
         self._transport, self._catalog = transport, catalog
-        self._settings, self._name = settings, name
-        if problem.gear.mode != "ADJUSTABLE":
-            raise ConfigError("ギアを変えられない探索（gear.mode が ADJUSTABLE でない）")
+        self._settings, self._name, self._repair = settings, name, repair
+        require_adjustable(problem)
         self._constraints: StatConstraints = saved_stat_constraints(problem)
         self._requirements: list[Requirement] = [
             *self._constraints.stat_order,
             *(aim for aim in self._constraints.targeting if aim.required),
         ]
-        if not self._requirements:
+        if not self._requirements and repair is None:
             raise ConfigError(
                 "必須の statOrder・targeting の制約が無い（探索の設定の constraints に書く）"
             )
@@ -181,8 +259,11 @@ class _StatPlanSearch:
         self._deadline = Deadline(settings.time_limit)
         preview = judge.preview(parent)
         self._slots = self._battle_slots(preview)
-        self._stats = self._moving_stats(preview)
-        self._removable = self._parse_removable()
+        # 制約に出てくる能力と、それに加えて不足の分を替える能力。
+        self._steering = self._moving_stats(preview)
+        short = [] if repair is None else [key[0] for key in repair.shortages]
+        self._stats: list[GearStat] = list(dict.fromkeys([*self._steering, *short]))
+        self._removable = self._named_removable() if repair is None else self._worn_removable()
         self._boards: dict[Any, Board] = {}
         self._losses = Losses()
         self._queue: list[_Queued] = []
@@ -220,32 +301,21 @@ class _StatPlanSearch:
             )
         return [stat for stat in stats if not self._settings.stats or stat in self._settings.stats]
 
-    def _parse_removable(self) -> dict[int, list[Gear]]:
-        """`UNIT=STAT:III-A,...` を枠ごとの、書いた順のギアにする。"""
-        adjustable = self._problem.gear.adjustable_unit_ids
+    def _named_removable(self) -> dict[int, list[Gear]]:
+        """枠ごとの、書いた順のギア。起点で外せないものは入力の誤りにする。"""
         unit_ids = self._parent.unit_ids()
         found: dict[int, list[Gear]] = {}
-        for value in self._settings.removable:
-            unit_id, _, listed = value.partition("=")
-            matches = [_REMOVABLE.fullmatch(item.strip()) for item in listed.split(",")]
-            if not unit_id or not all(matches):
-                raise ConfigError(f"--removable {value}: UNIT=STAT:III-A,... の形で書く")
-            if unit_id not in unit_ids:
-                raise ConfigError(f"--removable {value}: {unit_id} が起点の編成にいない")
-            if adjustable is not None and unit_id not in adjustable:
-                raise ConfigError(
-                    f"--removable {value}: {unit_id} はギアを調整してよいユニットではない"
-                )
-            for match in matches:
-                assert match is not None
-                stat, tier, grade = match.groups()
-                gear = Gear.model_validate({"stat": stat, "tier": tier, "grade": grade})
-                if stat in self._stats:
+        for item in parse_removable(self._settings.removable):
+            if item.unit_id not in unit_ids:
+                raise ConfigError(f"--removable {item.text}: {item.unit_id} が起点の編成にいない")
+            check_removable_unit(self._problem, item)
+            for gear in item.gears:
+                if gear.stat in self._stats:
                     raise ConfigError(
-                        f"--removable {value}: {stat} は動かす能力なので、書かなくても外す"
+                        f"--removable {item.text}: {gear.stat} は動かす能力なので、書かなくても外す"
                     )
                 for slot, uid in enumerate(unit_ids):
-                    if uid == unit_id:
+                    if uid == item.unit_id:
                         found.setdefault(slot, []).append(gear)
         for slot, gears in found.items():
             worn = Counter(map(gear_key, effective_gears(self._problem, self._parent.units[slot])))
@@ -256,6 +326,15 @@ class _StatPlanSearch:
                         f"{number}個も付けていない（{worn[key]}個）"
                     )
         return found
+
+    def _worn_removable(self) -> dict[int, list[Gear]]:
+        """案ごとに編成とギアが違うので、その案で付けているギアだけを使う。"""
+        return {
+            slot: [gear for gear in gears if gear.stat not in self._steering]
+            for slot, gears in worn_removable(
+                self._problem, self._parent, parse_removable(self._settings.removable)
+            ).items()
+        }
 
     # -- 盤面 ----------------------------------------------------------------
 
@@ -315,7 +394,10 @@ class _StatPlanSearch:
             board, gains = self._board(found)
             self._boards[key] = board
             self._gains[key] = gains
-            for pattern, loose in patterns(self._requirements, board, self._stats):
+            # 1件だけ選ぶときは、行動順ごとに分けない。分けると、制約に関わらない味方の同じ速度を
+            # 解くためだけに変更を増やした形が先に立つ。
+            per_order = self._stats if self._repair is None else ()
+            for pattern, loose in patterns(self._requirements, board, per_order):
                 self._enqueue(pattern) or [self._enqueue(item) for item in loose]
             for cid, selected, rows in other_openings(board):
                 waiting += self._redirected(found, cid, selected, rows)
@@ -385,7 +467,7 @@ class _StatPlanSearch:
         known: int | None = None,
     ) -> None:
         # 詰める前の見込みは変更数しか決まっていない。変化の大きさは最も良い場合とみなす。
-        rank = solution.rank if refined else (solution.edits, solution.drops, 0.0, float("-inf"))
+        rank = solution.rank if refined else (*solution.rank[:3], 0.0, float("-inf"))
         heapq.heappush(
             self._queue,
             _Queued(
@@ -408,20 +490,14 @@ class _StatPlanSearch:
 
     # -- 案 ------------------------------------------------------------------
 
-    def _search(self) -> tuple[list[_Accepted], bool, _Accepted | None]:
+    def _search(self) -> tuple[list[AcceptedPlan], bool, AcceptedPlan | None]:
         """案・上限で止めたか・変更数の上限を超える最初の案。"""
-        accepted: list[_Accepted] = []
-        self._seen = set()
+        accepted: list[AcceptedPlan] = []
+        seen = set()
         if self._parent_met:
-            self._seen.add(self._signature(self._read(self._parent)))
+            seen.add(self._signature(self._read(self._parent)))
         try:
-            self._model = measure_gears(
-                self._problem, self._parent, self._stats, self._catalog, self._transport
-            )
-            self._program = GearProgram(
-                self._problem, self._parent, self._model, self._removable, self._deadline
-            )
-            self._explore(self._parent)
+            self._prepare()
             while self._queue:
                 item = heapq.heappop(self._queue)
                 over = (
@@ -431,20 +507,68 @@ class _StatPlanSearch:
                 if over and (accepted or self._parent_met):
                     break
                 plan = self._advance(item)
-                if plan is None:
+                if plan is None or (signature := self._signature(plan.readings)) in seen:
                     continue
+                seen.add(signature)
                 if over:
                     return [], False, plan
                 if len(accepted) == self._settings.limit:
                     return accepted, True, None
                 accepted.append(plan)
         except TimeLimitError:
-            self._incomplete["TIME_LIMIT"] = (
-                f"時間の上限 {self._settings.time_limit:g} 秒に達したので、残りを調べていない"
-            )
+            self._out_of_time()
         return accepted, False, None
 
-    def _advance(self, item: _Queued) -> _Accepted | None:
+    def _prepare(self) -> None:
+        self._model = measure_gears(
+            self._problem, self._parent, self._stats, self._catalog, self._transport
+        )
+        self._program = GearProgram(
+            self._problem,
+            self._parent,
+            self._model,
+            self._removable,
+            self._deadline,
+            self._steering,
+            self._repair,
+        )
+        self._explore(self._parent)
+
+    def _out_of_time(self) -> None:
+        self._incomplete["TIME_LIMIT"] = (
+            f"時間の上限 {self._settings.time_limit:g} 秒に達したので、残りを調べていない"
+        )
+
+    def fewest(self) -> GearFix:
+        """制約と在庫をすべて満たす、いちばん良い案。無ければ、その理由。"""
+        self._parent_met, self._gains = False, {}
+        best: AcceptedPlan | None = None
+        reasons: list[dict[str, Any]] = []
+        limit = self._settings.max_edits
+        try:
+            if self._stats:
+                self._prepare()
+                # 案を確かめると新しい盤面が見つかることがあるので、より良い見込みが残る間は続ける。
+                while self._queue and (best is None or self._queue[0].rank < best.rank):
+                    plan = self._advance(heapq.heappop(self._queue))
+                    if plan is not None and (best is None or plan.rank < best.rank):
+                        best = plan
+        except TimeLimitError:
+            self._out_of_time()
+        over = best if best and limit is not None and best.solution.edits > limit else None
+        if over is not None:
+            best = None
+        if best is None and (over is not None or not self._incomplete):
+            try:
+                reasons = self._reasons(over) if self._stats else self._unsteerable_reasons()
+            except TimeLimitError:
+                self._incomplete["TIME_LIMIT"] = "満たせない理由を調べ切れていない"
+        return GearFix(best, reasons, self._incomplete_view())
+
+    def _incomplete_view(self) -> list[dict[str, str]]:
+        return [{"kind": kind, "message": message} for kind, message in self._incomplete.items()]
+
+    def _advance(self, item: _Queued) -> AcceptedPlan | None:
         """いちばん良い見込みを1段進める。プレビューで満たすことを確かめた案だけを返す。"""
         self._deadline.left()
         if item.solution.edits == 0:
@@ -480,11 +604,7 @@ class _StatPlanSearch:
         if not self._as_expected(item.pattern, readings):
             # 案としては使えるが、この形で見込んだ行動順・相手の案はまだ見つかっていない。
             self._retry(item, candidate, readings, "見込みと違う行動順・付与先になった")
-        signature = self._signature(readings)
-        if signature in self._seen:
-            return None
-        self._seen.add(signature)
-        return _Accepted(
+        return AcceptedPlan(
             item.solution, candidate, readings, operations, self._margin(results, readings)
         )
 
@@ -579,7 +699,7 @@ class _StatPlanSearch:
             for rows in combined_options(requirements, board)
         )
 
-    def _reasons(self, over: _Accepted | None) -> list[dict[str, Any]]:
+    def _reasons(self, over: AcceptedPlan | None) -> list[dict[str, Any]]:
         if over is not None:
             edits = over.solution.edits
             return [
@@ -590,6 +710,21 @@ class _StatPlanSearch:
                     f"最も少ない案は{edits}個（--max-edits を増やす）",
                 )
             ]
+        if self._repair is not None:
+            board = next(iter(self._boards.values()))
+            if self._program.least_edits(board, ()) is None:
+                return [
+                    _reason(
+                        "GEAR_STOCK",
+                        [],
+                        "手持ちのギアの不足を直せない。使うユニットのギアを変えられない"
+                        "（gear.adjustableUnitIds か gear の許可範囲）",
+                    )
+                ]
+            if not self._requirements:
+                # 不足を解く変更はあるのに、確かめた盤面では案にならなかった。
+                self._give_up("手持ちのギアの不足を直す案")
+                return []
         alone = [
             reason for item in self._requirements if (reason := self._unreachable(item)) is not None
         ]
@@ -638,6 +773,19 @@ class _StatPlanSearch:
             f"制約 {item.id}: {self._describe_shortage(amount, row)}",
             shortage=amount,
         )
+
+    def _unsteerable_reasons(self) -> list[dict[str, Any]]:
+        """ギアで動かせる能力が1つも無いときの理由。"""
+        return [
+            _reason(
+                "NOT_STEERABLE",
+                [r.constraint_id],
+                f"制約 {r.constraint_id}: {self._fixed_reason(item) or r.message}",
+            )
+            for r in self._judge.results(self._parent, self._name)
+            for item in self._requirements
+            if r.blocks and item.id == r.constraint_id
+        ]
 
     def _fixed_reason(self, item: Requirement) -> str | None:
         """ギアの値と関係なく満たせないときの説明。"""
@@ -688,7 +836,7 @@ class _StatPlanSearch:
         parent_results = self._judge.results(self._parent, self._name)
         self._parent_met = not broken and not any(r.blocks for r in parent_results)
         self._gains: dict[Any, Mapping[Any, float]] = {}
-        accepted: list[_Accepted] = []
+        accepted: list[AcceptedPlan] = []
         limit_reached, reasons = False, []
         if broken:
             reasons = [
@@ -702,16 +850,7 @@ class _StatPlanSearch:
             ]
         elif not self._stats:
             if not self._parent_met:
-                reasons = [
-                    _reason(
-                        "NOT_STEERABLE",
-                        [r.constraint_id],
-                        f"制約 {r.constraint_id}: {self._fixed_reason(item) or r.message}",
-                    )
-                    for r in parent_results
-                    for item in self._requirements
-                    if r.blocks and item.id == r.constraint_id
-                ]
+                reasons = self._unsteerable_reasons()
         else:
             accepted, limit_reached, over = self._search()
             if not accepted and not self._parent_met and not self._incomplete:
@@ -733,54 +872,22 @@ class _StatPlanSearch:
                 "reference": parent_reference,
                 "candidateId": self._parent.candidate_id,
                 "satisfied": self._parent_met,
-                **self._outcome(parent_readings),
-                "constraints": self._constraint_view(self._parent),
+                **outcome_view(parent_readings, self._name),
+                "constraints": constraint_view(
+                    self._problem, self._judge, self._parent, self._name
+                ),
             },
             "stats": self._stats,
             "plans": plans,
             "limitReached": limit_reached,
             "complete": not self._incomplete,
-            "incompleteReasons": [
-                {"kind": kind, "message": message} for kind, message in self._incomplete.items()
-            ],
+            "incompleteReasons": self._incomplete_view(),
             "reasons": reasons,
             "notes": [] if note is None else [note],
         }
 
-    def _constraint_view(self, candidate: Candidate) -> list[dict[str, Any]]:
-        return [
-            result.dump()
-            for result in (
-                *self._judge.results(candidate, self._name),
-                *composition_results(self._problem, candidate, self._name),
-            )
-        ]
-
-    def _outcome(self, readings: Readings) -> dict[str, Any]:
-        def unit(uid: str) -> dict[str, Any]:
-            unit_id = readings.unit_ids[uid]
-            return {"unitDefinitionId": unit_id, "displayName": self._name(unit_id)}
-
-        return {
-            "actionOrder": [
-                unit(uid) | {"flooredSpeed": floored_speed(speed)}
-                for uid, speed in readings.queue.items()
-            ],
-            "targets": [
-                {
-                    "constraintId": aim,
-                    "selected": selected,
-                    "selectedDisplayNames": None
-                    if selected is None
-                    else [[self._name(uid) for uid in ids] for ids in selected],
-                }
-                for aim in readings.targets
-                for selected in [readings.selected_unit_ids(aim)]
-            ],
-        }
-
     def _labelled(
-        self, accepted: Sequence[_Accepted], labels: Mapping[str, str]
+        self, accepted: Sequence[AcceptedPlan], labels: Mapping[str, str]
     ) -> list[dict[str, Any]]:
         """`<prefix>-<連番>`。前に登録した同じ候補の同じ形のラベルは使い回す。"""
         prefix = self._settings.label_prefix
@@ -792,21 +899,8 @@ class _StatPlanSearch:
             for plan in accepted
         ]
 
-    def _plan_view(self, plan: _Accepted, label: str) -> dict[str, Any]:
+    def _plan_view(self, plan: AcceptedPlan, label: str) -> dict[str, Any]:
         unit_ids = self._parent.unit_ids()
-        changes = []
-        for op in plan.operations:
-            removed, added = gear_difference(self._program.gears[op.index], op.gears or ())
-            changes.append(
-                {
-                    "index": op.index,
-                    "unitDefinitionId": unit_ids[op.index],
-                    "displayName": self._name(unit_ids[op.index]),
-                    "removed": [gear.model_dump(mode="json") for gear in removed],
-                    "added": [gear.model_dump(mode="json") for gear in added],
-                }
-            )
-        floors = Counter(map(floored_speed, plan.readings.queue.values()))
         return {
             "label": label,
             "candidateId": plan.candidate.candidate_id,
@@ -818,15 +912,13 @@ class _StatPlanSearch:
             ],
             "statChangePercent": round(plan.solution.change, 6),
             "marginPercent": plan.margin,
-            **self._outcome(plan.readings),
-            "gearChanges": changes,
+            **outcome_view(plan.readings, self._name),
+            "gearChanges": gear_changes_view(
+                self._problem, self._parent, plan.candidate, self._name
+            ),
             "gearMoves": gear_moves_view(self._problem, plan.candidate),
-            "constraints": self._constraint_view(plan.candidate),
-            "notes": [
-                f"切り捨て後の速度が同じ {speed} の味方がいて、実機とは順が割れるおそれがある"
-                for speed, number in floors.items()
-                if number > 1
-            ],
+            "constraints": constraint_view(self._problem, self._judge, plan.candidate, self._name),
+            "notes": speed_tie_notes(plan.readings),
             "operations": [op.model_dump(mode="json", by_alias=True) for op in plan.operations],
         }
 

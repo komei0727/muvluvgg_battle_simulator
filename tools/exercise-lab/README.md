@@ -83,6 +83,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `search_constraints.py`               | 行動順・付与先の制約を、プレビューの応答から判定する                 |
 | `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                   |
 | `search_stat_plans.py`                | 制約を満たすギア案を集め、プレビューで確かめて並べる                 |
+| `search_repair.py`                    | 制約か在庫の崩れた変更案を、ギアの最少の変更で直す                   |
 | `search_stat_model.py`                | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                |
 | `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                |
 | `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める |
@@ -232,6 +233,7 @@ constraints:
 | `search propose`    | `--dry-run` でも判定する。必須の違反は `REJECTED`                                                                                       |
 | `search round`      | 送る前に、起点以外の候補を判定する（`--dry-run` でも）。違反が1件でもあれば何も送らずに終了コード `1`                                   |
 | `search stat-plans` | 必須の `statOrder`・`targeting` を満たすギア案を出す（[使い方](#制約を満たすギア案を出すsearch-stat-plans)）                            |
+| `search repair`     | 必須の `statOrder`・`targeting` と在庫の違反を、ギアの変更で直す（[使い方](#崩れた案をギアで直すsearch-repair)）                        |
 | `search candidates` | `units`・`placement`・`memories` だけで絞る。判定していない `statOrder`・`targeting` は `notJudgedConstraints` に出す                   |
 | `search show`       | 制約ごとに、満たす／違反／対象外／判定なし、実際の並びや相手、余裕を表と JSON の `constraints` に出す（起点も実際の結果をそのまま出す） |
 
@@ -403,6 +405,40 @@ mise exec -- uv run exercise-lab search stat-plans "$search_dir" --parent "$base
   | `TIME_LIMIT`        | `--time-limit`（既定60秒）に達した                     |
   | `OPENING_LIMIT`     | 開始時のバフの相手の組が40通りを超えた                 |
   | `ESTIMATE_MISMATCH` | 見積もりとプレビューが食い違い、見落とした案があり得る |
+
+### 崩れた案をギアで直す（`search repair`）
+
+```bash
+mise exec -- uv run exercise-lab search repair "$search_dir" work/unit.json \
+  [--removable UNIT=STAT:III-A,STAT:II-B] [--max-edits N] [--proposals-out work/unit-repaired.json] \
+  [--time-limit 60] [--format table|json]
+```
+
+ユニットやメモリーを替えて崩れた行動順・付与先と、手持ちより多く使ったギアを、最も少ないギアの変更で直す。
+入力は `search propose` と同じ（標準入力なら `-`）。試行は送らず、候補も登録しない。
+
+| `status`       | 意味                                                                           |
+| -------------- | ------------------------------------------------------------------------------ |
+| `OK`           | 直す必要がない。`operations` は元のまま                                        |
+| `REPAIRED`     | 直した。元の `operations` の後ろに、ギアを替えるユニットの `setGears` を足した |
+| `UNREPAIRABLE` | 直せない。残った違反を `problems`、理由を `reasons` に出す                     |
+
+- **直すもの:** 必須の `statOrder`・`targeting` の違反と、`gear.inventory: OWNED` の在庫の不足。両方あるときは、合わせて最も少ない変更にする。
+  - 制約は、[`search stat-plans`](#制約を満たすギア案を出すsearch-stat-plans) と同じ計算と確かめ方で直す。
+  - 在庫の不足は、足りない種類のギアを持つユニットのどれかで、同じ能力の別のギアに替える。替えるギアが無ければ外す。
+- **直さないもの:** ユニット数・配置・メモリーの制約や、ギアの調整範囲・`resourceLimits` の違反。編成そのものは変えない。
+- **選び方:** 変えるギアの数 → 案が書いたギアの変更を戻した数 → 補えずに外したギアの数 → 能力値の変化の順に、小さいものを1つ選ぶ。
+  並びに関わらない味方どうしの切り捨て後の速度が同じになるときは、変更を増やさずに注意を出す。
+- **出すもの:** 足した変更の数（`gearEdits`）、変えたギア（`gearChanges`）、案が書いた変更のうち戻したもの（`undoneGears`）、直した違反（`fixed`）、
+  直す前（`requested`）と直した後（`result`）の行動順と付与先。直した案の成績差には、替えたユニットやメモリーの効果とギアの効果が混ざるので、
+  この2つを見分けるのに使う。
+- **前の案を親にする:** `search propose` と同じく、同じ入力の前の案のラベルを `parent` に書ける。親は直した後の候補になる。
+- **`--removable`:** 書き方は `search stat-plans` と同じ。案ごとに編成が違うので、書いたユニットやギアが無い案では、その分を使わない。
+- **`--proposals-out`:** `OK` と `REPAIRED` の案だけを書き出す。そのまま `search propose` に渡せる。ラベルとメモは引き継ぎ、直した案はメモの後ろに
+  `repair: ギア2個の変更で直した（speed-order）` のように足す。
+- **終了コード:** `UNREPAIRABLE` が1件でもあれば `1`（ほかの案は `--proposals-out` に書く）。
+- **`reasons`:** `kind` は `search stat-plans` と同じものに、手持ちでは不足を埋められない `GEAR_STOCK` を加えたもの。調べ切れなかった案は `complete` が
+  `false` になり、直せていなくても「直せない」とは限らない。`--time-limit` は1案ごとの上限。
 
 ### 戦闘させずに候補を確かめる（`search show`）
 

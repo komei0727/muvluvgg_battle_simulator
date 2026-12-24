@@ -45,7 +45,8 @@ bonus, passive skills too.
 - An attribute filter matches the main or the sub attribute (R-ATR-04).
 - Uniform bonuses (all allies) never change the order. Per-attribute and slowest-ally bonuses
   do, so check the opening order again with `search show` after swapping such a memory in or out.
-  `search stat-plans` also tries the plans that move the slowest-ally bonus to another unit.
+  `search stat-plans` also tries the plans that move the slowest-ally bonus to another unit, and
+  `search repair` restores the order of a proposal that swaps such a memory.
 - 穏やかな日々 also raises CUTE allies. The Olga search counted only 沙耶 and 翠蘭. Its 12
   穏やかな日々 candidates still met the rule (翠蘭, without speed gears, stayed the slowest), but
   エレーナ and 純夏 moved up, so their real opening orders were YJEMR or YEJMR rather than the
@@ -59,6 +60,7 @@ bonus, passive skills too.
   a candidate that uses more gears of one kind (stat, tier, grade) than all recorded units hold is
   rejected with `手持ちのギアが足りない（…）`. The usual causes are giving one gear to two units, and
   bringing in a unit whose gear was moved elsewhere (it brings its recorded gears along).
+  `search repair` fixes both with other gears from the stock.
   - The stock is copied at `search init`. The player data records equipped gears only, so gears
     lying unequipped are not counted; ask the user when a plan fails by one or two gears.
   - `UNLIMITED` turns the check off, to try gears the user does not own. Say so in the report.

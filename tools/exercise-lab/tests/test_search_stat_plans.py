@@ -3,327 +3,26 @@
 import ctypes
 import json
 import math
-from pathlib import Path
 
-import httpx
 import pytest
-import respx
 from typer.testing import CliRunner
 
+import stat_search_engine as engine
 from exercise_lab import search_stat_program
 from exercise_lab.cli import app
-from mlgg_lab_common.api.preview import (
-    EVALUATION_ENVIRONMENT_PATH,
-    EXERCISE_PREVIEW_PATH,
-    FORMATION_STAT_PREVIEW_PATH,
+from stat_search_engine import (
+    AFFINITY,
+    ATTACK_A,
+    ATTACK_S,
+    CRIT,
+    CRIT_DAMAGE,
+    SPEED_A,
+    SPEED_D,
+    aim,
+    init,
+    invoke,
+    order,
 )
-from mlgg_lab_common.inputs.catalog import CATALOG_PATH
-
-URL = "http://localhost:3000"
-NAMES = {"UNIT_A": "アー", "UNIT_B": "ビー", "UNIT_C": "シー", "UNIT_OUT": "ソト"}
-BASE_SPEED = {"UNIT_A": 1100.0, "UNIT_B": 1080.0, "UNIT_C": 1060.0, "UNIT_E": 300.0}
-BASE_ATTACK = {"UNIT_A": 1000.0, "UNIT_B": 950.0, "UNIT_C": 900.0, "UNIT_E": 1.0}
-POINTS = {
-    "ACTION_SPEED": {("III", "A"): 6, ("III", "D"): 2, ("II", "D"): 1.5},
-    "ATTACK": {("III", "S"): 3.33, ("III", "A"): 2.75, ("II", "D"): 0.75},
-}
-SPEED_A = {"stat": "ACTION_SPEED", "tier": "III", "grade": "A"}
-SPEED_D = {"stat": "ACTION_SPEED", "tier": "III", "grade": "D"}
-ATTACK_S = {"stat": "ATTACK", "tier": "III", "grade": "S"}
-ATTACK_A = {"stat": "ATTACK", "tier": "III", "grade": "A"}
-CRIT = {"stat": "CRITICAL_RATE", "tier": "III", "grade": "A"}
-CRIT_DAMAGE = {"stat": "CRITICAL_DAMAGE_BONUS", "tier": "III", "grade": "A"}
-AFFINITY = {"stat": "AFFINITY_BONUS", "tier": "III", "grade": "A"}
-
-
-# -- 偽のエンジン ----------------------------------------------------------------
-
-
-def start_stats(unit):
-    """開始時の効果が乗る前の能力値。ギアの効果は同じ能力の中で足し算になる。"""
-    uid = unit["unitDefinitionId"]
-    points = {"ACTION_SPEED": 0.0, "ATTACK": 0.0}
-    for gear in unit.get("enhancement", {}).get("gears", []):
-        if gear["stat"] in points:
-            points[gear["stat"]] += POINTS[gear["stat"]][gear["tier"], gear["grade"]]
-    return {
-        "attack": BASE_ATTACK[uid] * (1 + points["ATTACK"] / 100),
-        "defense": 5,
-        "actionSpeed": BASE_SPEED[uid] * (1 + points["ACTION_SPEED"] / 100),
-        "criticalRate": 15,
-        "criticalDamageBonus": 50,
-        "affinityBonus": 25,
-    }
-
-
-def selection(units, stat, key, turn):
-    ranked = sorted(units, key=lambda u: u["combatStats"][stat] * (-1 if "HIGH" in key else 1))
-    return {
-        "turnNumber": turn,
-        "selectedUnitIds": [ranked[0]["battleUnitId"]],
-        "candidateUnitIds": [u["battleUnitId"] for u in ranked],
-        "candidateValues": [u["combatStats"][stat] for u in ranked],
-        "candidateValueKey": key,
-        "precedingOrderKeys": [],
-        "fallbackDepth": 0,
-    }
-
-
-def exercise_preview(payload):
-    """開始時の効果を乗せた盤面。
-
-    - MEM_SLOW: 最も遅い味方の速度+150（戦闘開始時）
-    - MEM_RATIO: UNIT_B の攻撃力+30%（戦闘開始時）
-    - MEM_CAP: UNIT_B の攻撃力は990、速度は1090で頭打ち（直線の見積もりに乗らない効果）
-    - UNIT_B の SKL_B_PS1: 攻撃力が最も高い味方を選ぶ（1ターン目開始時に発動済み）
-    - UNIT_C の SKL_C_AS1: 攻撃力が最も高い味方を選ぶ（未発動）
-    """
-    allies = [
-        {
-            "battleUnitId": f"ally:{index + 1}",
-            "unitDefinitionId": unit["unitDefinitionId"],
-            "side": "ALLY",
-            "formationPosition": unit["position"],
-            "hp": {"current": 100, "maximum": 100},
-            "combatStats": start_stats(unit),
-            "effects": [],
-        }
-        for index, unit in enumerate(payload["allyFormation"]["units"])
-    ]
-    by_id = {u["battleUnitId"]: u for u in allies}
-    resolutions = []
-    for index, memory in enumerate(payload["allyFormation"]["memoryDefinitionIds"]):
-        if memory == "MEM_RATIO":
-            for unit in allies:
-                if unit["unitDefinitionId"] == "UNIT_B":
-                    unit["combatStats"]["attack"] *= 1.3
-        if memory == "MEM_CAP":
-            for unit in allies:
-                if unit["unitDefinitionId"] == "UNIT_B":
-                    for stat, top in (("attack", 990.0), ("actionSpeed", 1090.0)):
-                        unit["combatStats"][stat] = min(top, unit["combatStats"][stat])
-        if memory == "MEM_SLOW":
-            chosen = selection(allies, "actionSpeed", "SLOWEST", 0)
-            by_id[chosen["selectedUnitIds"][0]]["combatStats"]["actionSpeed"] += 150
-            resolutions.append(
-                {
-                    "ownerKind": "MEMORY",
-                    "side": "ALLY",
-                    "memoryDefinitionId": memory,
-                    "memoryIndex": index,
-                    "sequence": "TRIGGERED_EFFECT",
-                    "triggeredEffectIndex": 0,
-                    "targetBindingId": "TGT_SLOWEST_ALLY",
-                    "orderKeys": ["SLOWEST"],
-                    "contextDependent": False,
-                    **selection(allies, "actionSpeed", "SLOWEST", 1),
-                    "openingSelections": [chosen],
-                }
-            )
-    for owner in allies:
-        skill = {"UNIT_B": "SKL_B_PS1", "UNIT_C": "SKL_C_AS1"}.get(owner["unitDefinitionId"])
-        if skill is None:
-            continue
-        now = selection(allies, "attack", "HIGHEST_ATTACK", 1)
-        for binding, extra in (("TGT_TOP", {}), ("TGT_WEAK", {"orderKeys": ["LOWEST_HP_RATIO"]})):
-            entry = {
-                "ownerKind": "UNIT",
-                "side": "ALLY",
-                "battleUnitId": owner["battleUnitId"],
-                "unitDefinitionId": owner["unitDefinitionId"],
-                "skillDefinitionId": skill,
-                "skillType": skill[6:8],
-                "sequence": "RESOLUTION",
-                "targetBindingId": binding,
-                "orderKeys": ["HIGHEST_ATTACK"],
-                "contextDependent": False,
-                **now,
-                "openingSelections": [now] if skill == "SKL_B_PS1" else [],
-            }
-            if extra:
-                entry |= extra | {
-                    "candidateValues": [1.0] * len(allies),
-                    "candidateValueKey": "LOWEST_HP_RATIO",
-                    "openingSelections": [],
-                }
-            resolutions.append(entry)
-    enemy = {
-        "battleUnitId": "enemy:1",
-        "unitDefinitionId": "UNIT_E",
-        "side": "ENEMY",
-        "formationPosition": payload["enemyFormation"]["units"][0]["position"],
-        "hp": {"current": 100, "maximum": 100},
-        "combatStats": start_stats({"unitDefinitionId": "UNIT_E"}),
-        "effects": [],
-    }
-    queue = sorted([*allies, enemy], key=lambda u: -u["combatStats"]["actionSpeed"])
-    return {
-        "schemaVersion": 1,
-        "catalogRevision": "cat-1",
-        "turnNumber": 1,
-        "units": [*allies, enemy],
-        "actionQueue": [
-            {
-                "battleUnitId": u["battleUnitId"],
-                "reservedActionKind": "AS",
-                "actionSpeed": u["combatStats"]["actionSpeed"],
-            }
-            for u in queue
-        ],
-        "targetResolutions": resolutions,
-    }
-
-
-@pytest.fixture
-def api():
-    with respx.mock(assert_all_called=False) as router:
-        router.post(URL + EXERCISE_PREVIEW_PATH).mock(
-            side_effect=lambda r: httpx.Response(200, json=exercise_preview(json.loads(r.content)))
-        )
-
-        def stats(request):
-            payload = json.loads(request.content)
-            return httpx.Response(
-                200,
-                json={
-                    "schemaVersion": 1,
-                    "catalogRevision": "cat-1",
-                    "units": [
-                        {
-                            "side": side,
-                            "unitDefinitionId": unit["unitDefinitionId"],
-                            "formationPosition": unit["position"],
-                            "maximumHp": 100,
-                            "combatStats": start_stats(unit),
-                        }
-                        for side, key in (("ALLY", "allyFormation"), ("ENEMY", "enemyFormation"))
-                        for unit in payload[key]["units"]
-                    ],
-                },
-            )
-
-        router.post(URL + FORMATION_STAT_PREVIEW_PATH).mock(side_effect=stats)
-        router.get(URL + EVALUATION_ENVIRONMENT_PATH).respond(
-            200,
-            json={
-                "catalogRevision": "cat-1",
-                "engineRevision": "eng-1",
-                "seedDerivationVersion": "V1",
-            },
-        )
-        router.get(URL + CATALOG_PATH).respond(
-            200,
-            json={
-                "catalogRevision": "cat-1",
-                "units": [
-                    {"unitDefinitionId": uid, "displayName": name, "category": "PLAYABLE"}
-                    for uid, name in NAMES.items()
-                ]
-                + [
-                    {
-                        "unitDefinitionId": "UNIT_E",
-                        "displayName": "敵",
-                        "category": "EXERCISE_ENEMY",
-                    }
-                ],
-                "memories": [
-                    {"memoryDefinitionId": mid, "displayName": mid}
-                    for mid in ("MEM_SLOW", "MEM_RATIO", "MEM_CAP")
-                ],
-                "gearEffects": [
-                    {
-                        "stat": stat,
-                        "application": "RATIO",
-                        "values": [
-                            {"tier": tier, "grade": grade, "percentagePoints": points}
-                            for (tier, grade), points in table.items()
-                        ],
-                    }
-                    for stat, table in POINTS.items()
-                ],
-            },
-        )
-        yield router
-
-
-def invoke(*args, payload=None, code=0):
-    result = CliRunner().invoke(
-        app,
-        list(map(str, args)),
-        input=None if payload is None else json.dumps(payload),
-        env={"COLUMNS": "250"},
-    )
-    assert result.exit_code == code, (result.output, result.exception)
-    return result
-
-
-def init(
-    tmp_path: Path,
-    gears: dict[str, list],
-    *,
-    memories: str = "",
-    gear: str = "mode: ADJUSTABLE",
-    player_data: bool = True,
-    **sections,
-) -> str:
-    """UNIT_A・UNIT_B・UNIT_C の編成を起点に、`gears` を手持ちとして探索を作る。"""
-    inputs = tmp_path / "inputs"
-    inputs.mkdir(parents=True)
-    (inputs / "team.yaml").write_text(
-        f"""\
-units:
-  - {{ unitDefinitionId: UNIT_A, position: {{ column: 0, row: FRONT }} }}
-  - {{ unitDefinitionId: UNIT_B, position: {{ column: 1, row: REAR }} }}
-  - {{ unitDefinitionId: UNIT_C, position: {{ column: 2, row: REAR }} }}
-memoryDefinitionIds: [{memories}]
-""",
-        encoding="utf-8",
-    )
-    (inputs / "player-data.json").write_text(
-        json.dumps(
-            {
-                "schemaVersion": 1,
-                "academyLevels": {"unitTypes": {}, "attributes": {}},
-                "units": {
-                    uid: {"level": 200, "gears": gears.get(uid, [])}
-                    for uid in ("UNIT_A", "UNIT_B", "UNIT_C", "UNIT_OUT")
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-    player = ", playerData: inputs/player-data.json" if player_data else ""
-    overrides = "" if player_data else "trainingOverrides: { UNIT_A: { level: 200 } }\n"
-    config = tmp_path / "evaluation.yaml"
-    config.write_text(
-        f"""\
-enemy: {{ unitDefinitionId: UNIT_E, position: {{ column: 1, row: FRONT }} }}
-starts: [team]
-inputs: {{ formationsDir: inputs{player} }}
-gear: {{ {gear} }}
-{overrides}objective: {{ metric: MEAN_SCORE }}
-trials: {{ screeningRuns: 2, finalists: 1, confirmationRuns: 2, confirmationSeed: holdout }}
-execution: {{ candidateSeed: gen, battleSeed: pilot, budget: {{ maxSubmittedRuns: 40 }} }}
-output: {{ searchesDir: searches }}
-constraints: {json.dumps(sections)}
-""",
-        encoding="utf-8",
-    )
-    return json.loads(invoke("search", "init", config).stdout)["searchDir"]
-
-
-def order(*unit_ids, cid="order"):
-    return {"id": cid, "stat": "ACTION_SPEED", "sequence": [list(unit_ids)], "wrap": False}
-
-
-def aim(*unit_ids, cid="aim", **extra):
-    return {
-        "id": cid,
-        "owner": "UNIT_B",
-        "skill": "SKL_B_PS1",
-        "binding": "TGT_TOP",
-        "to": list(unit_ids),
-    } | extra
 
 
 def plans(directory, *flags, code=0):
@@ -466,7 +165,7 @@ def test_a_speed_just_below_a_whole_number_is_floored(tmp_path, api, monkeypatch
     speed = {"UNIT_A": 1100.0, "UNIT_B": 1000.0, "UNIT_C": 900.0, "UNIT_E": 300.0}
     # B は 1101.99… → 1101 で A の上、C は 1099.99… → 1099 で A の下に来る。
     speed[moved] = ((1102 if moved == "UNIT_B" else 1100) - below) / 1.06
-    monkeypatch.setitem(globals(), "BASE_SPEED", speed)
+    monkeypatch.setattr(engine, "BASE_SPEED", speed)
     run = ("UNIT_B", "UNIT_A") if moved == "UNIT_B" else ("UNIT_A", "UNIT_C", "UNIT_B")
     if moved == "UNIT_C":
         speed["UNIT_B"] = 1050.0
@@ -479,7 +178,7 @@ def test_a_speed_just_below_a_whole_number_is_floored(tmp_path, api, monkeypatch
 
 def test_a_speed_just_below_a_whole_number_does_not_round_up(tmp_path, api, monkeypatch):
     speed = {"UNIT_A": 1101.0, "UNIT_B": (1102 - 1e-7) / 1.06, "UNIT_C": 900.0, "UNIT_E": 300.0}
-    monkeypatch.setitem(globals(), "BASE_SPEED", speed)
+    monkeypatch.setattr(engine, "BASE_SPEED", speed)
     directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")])
 
     # 切り捨てると B も 1101 で、A と順が決まらない。
@@ -492,8 +191,8 @@ def test_a_speed_just_below_a_whole_number_does_not_round_up(tmp_path, api, monk
 
 @pytest.mark.parametrize(("gap", "code"), [(1e-4, 0), (0.0, 1)])
 def test_a_tiny_lead_is_enough_but_a_tie_is_not(tmp_path, api, monkeypatch, gap, code):
-    attack = BASE_ATTACK | {"UNIT_B": (1000.0 + gap) / 1.0333}
-    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    attack = engine.BASE_ATTACK | {"UNIT_B": (1000.0 + gap) / 1.0333}
+    monkeypatch.setattr(engine, "BASE_ATTACK", attack)
     directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_B")])
 
     result = plans(directory, code=code)
@@ -503,8 +202,8 @@ def test_a_tiny_lead_is_enough_but_a_tie_is_not(tmp_path, api, monkeypatch, gap,
 
 def test_a_tie_won_by_the_candidate_order_is_a_plan(tmp_path, api, monkeypatch):
     """同じ値なら候補の順で先の A が選ばれるので、並ぶだけで足りる。"""
-    attack = BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
-    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    attack = engine.BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
+    monkeypatch.setattr(engine, "BASE_ATTACK", attack)
     directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
 
     [plan] = plans(directory)["plans"]
@@ -515,10 +214,10 @@ def test_a_tie_won_by_the_candidate_order_is_a_plan(tmp_path, api, monkeypatch):
 @pytest.fixture
 def near_equal_gears(monkeypatch):
     """III-A の攻撃力が III-S にごく近い。A に付けると S は B と同じ値、A は 5e-7 だけ下になる。"""
-    points = POINTS["ATTACK"] | {("III", "A"): 3.33 - 5e-10 * 103.33}
-    monkeypatch.setitem(POINTS, "ATTACK", points)
-    attack = BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
-    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    points = engine.POINTS["ATTACK"] | {("III", "A"): 3.33 - 5e-10 * 103.33}
+    monkeypatch.setitem(engine.POINTS, "ATTACK", points)
+    attack = engine.BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
+    monkeypatch.setattr(engine, "BASE_ATTACK", attack)
 
 
 def test_a_close_loss_does_not_decide_who_wins_a_tie(near_equal_gears, tmp_path, api):
@@ -561,8 +260,11 @@ def test_solver_messages_stay_out_of_the_json_output(tmp_path, api, monkeypatch,
 @pytest.mark.parametrize("stock", [[ATTACK_S], [ATTACK_S, ATTACK_A]])
 def test_a_loss_by_a_rounding_error_only_rules_out_those_gears(tmp_path, api, monkeypatch, stock):
     """計算の誤差だけ B に届かない組み合わせを、調べ切れなかったことにはしない。"""
-    attack = BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": math.nextafter(1000.0, 1001.0)}
-    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    attack = engine.BASE_ATTACK | {
+        "UNIT_A": 1000.0 / 1.0333,
+        "UNIT_B": math.nextafter(1000.0, 1001.0),
+    }
+    monkeypatch.setattr(engine, "BASE_ATTACK", attack)
     directory = init(tmp_path, {"UNIT_OUT": stock}, targeting=[aim("UNIT_A")])
 
     result = plans(directory, code=0 if len(stock) == 2 else 1)
@@ -752,7 +454,7 @@ def test_a_plan_may_change_who_the_opening_buff_lands_on(tmp_path, api):
 def test_the_smallest_stat_change_wins_across_buff_targets(tmp_path, api, monkeypatch):
     """同じ行動順を、+150の相手が違う2通りの3個の変更で作れるとき、変化の小さい方を出す。"""
     speed = {"UNIT_A": 1113.0, "UNIT_B": 1046.0, "UNIT_C": 1085.0, "UNIT_E": 300.0}
-    monkeypatch.setitem(globals(), "BASE_SPEED", speed)
+    monkeypatch.setattr(engine, "BASE_SPEED", speed)
     speed_2d = {"stat": "ACTION_SPEED", "tier": "II", "grade": "D"}
     directory = init(
         tmp_path,

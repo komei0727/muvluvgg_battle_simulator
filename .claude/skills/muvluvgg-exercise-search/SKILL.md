@@ -121,6 +121,31 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
   disagreed with the engine's preview: the list may miss better plans, and an empty list does not
   prove that none exists.
 
+### Repair proposals broken by a unit or memory change
+
+Changing a unit or a memory often breaks the speed order or a buff target, and a new unit brings its
+recorded gears along even when they were moved elsewhere. Write the proposals without thinking about
+the gears, then pass the whole file through `search repair` before `search propose`:
+
+```bash
+mise exec -- uv run exercise-lab search repair "$search_dir" "$search_dir/work/unit-proposals.json" \
+  --removable UNIT_JUNKA_CHILDHOOD=CRITICAL_DAMAGE_BONUS:II-C \
+  --proposals-out "$search_dir/work/unit-repaired.json"
+mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/unit-repaired.json"
+```
+
+- It fixes required `statOrder` and `targeting` constraints and gears used beyond the stock, with the
+  fewest gear changes. It never changes units, placement, or memories, and registers nothing.
+- `直す必要なし` (`OK`) keeps the proposal as it is; `直した` (`REPAIRED`) appends `setGears`;
+  `直せない` (`UNREPAIRABLE`, exit code `1`) says what is left and why. The output file holds only
+  the first two, with their labels and notes.
+- Read the changed gears and the order before and after. The score difference of a repaired candidate
+  mixes the new unit or memory with the gear changes: say so in the report, and note when a
+  gear the proposal had written was changed (`元の案から変えた`).
+- Ask the user before listing a gear in `--removable`, as for `search stat-plans`.
+- For an `UNREPAIRABLE` proposal, tell the user the reason; drop it, or ask which constraint or gear may
+  give way. `調べ切れていない` does not prove that no repair exists: raise `--time-limit`.
+
 ### Register the candidates
 
 Write the proposals as a JSON array (one object per candidate) in
@@ -295,8 +320,10 @@ Report in Japanese using `report-template.md`.
 
 1. Search the axes in the order unit → placement → memory → stats (gears). Carry the top two or
    three of each stage as the starts of the next.
-2. After each stage, restore the constraints that `search propose` reports as broken (for example
-   re-plan the gears with `search stat-plans --parent <label>`), because a new unit or memory can break them.
+2. Pass the proposals of the unit, placement, and memory stages, and the cross-axis combinations of
+   step 3, through `search repair` before `search propose`: a new unit or memory can break the speed
+   order, a buff target, or the gear stock. When the gears themselves are the axis, use
+   `search stat-plans --parent <label>` to list several plans instead.
 3. Finally, test the cross-axis combinations of the survivors in one round on common trials.
 
 ## Ask or decide

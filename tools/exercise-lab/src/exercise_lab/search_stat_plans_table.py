@@ -1,4 +1,7 @@
-"""`search stat-plans` の表の出力。値は `search_stat_plans.stat_plans` の結果をそのまま写す。"""
+"""`search stat-plans` の表の出力。値は `search_stat_plans.stat_plans` の結果をそのまま写す。
+
+表の欄の書き方は `search repair` の表と共有する。
+"""
 
 from __future__ import annotations
 
@@ -13,11 +16,11 @@ from .search_show_table import CONSTRAINT_STATUS_LABELS
 from .table_output import print_unclipped
 
 
-def _order(rows: Sequence[Mapping[str, Any]]) -> str:
+def order_cell(rows: Sequence[Mapping[str, Any]]) -> str:
     return "\n→ ".join(f"{row['displayName']} {row['flooredSpeed']}" for row in rows)
 
 
-def _targets(rows: Sequence[Mapping[str, Any]]) -> str:
+def targets_cell(rows: Sequence[Mapping[str, Any]]) -> str:
     lines = []
     for row in rows:
         selected = row["selectedDisplayNames"]
@@ -30,7 +33,7 @@ def _targets(rows: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(lines) or "-"
 
 
-def _constraints(rows: Sequence[Mapping[str, Any]]) -> str:
+def constraints_cell(rows: Sequence[Mapping[str, Any]]) -> str:
     lines = []
     for row in rows:
         margin = "" if row["margin"] is None else f"（余裕 {row['margin']:.6g}）"
@@ -44,7 +47,7 @@ def _gear(gear: Mapping[str, Any]) -> str:
     return f"{gear['stat']} {gear['tier']} {gear['grade']}"
 
 
-def _changes(rows: Sequence[Mapping[str, Any]]) -> str:
+def changes_cell(rows: Sequence[Mapping[str, Any]]) -> str:
     return "\n".join(
         f"{row['displayName']}: "
         + ", ".join(
@@ -68,9 +71,9 @@ def print_stat_plans(result: Mapping[str, Any], console: Console | None = None) 
     table.add_row(
         f"起点 {parent['reference']}",
         "0",
-        _order(parent["actionOrder"]),
-        _targets(parent["targets"]),
-        _constraints(parent["constraints"]),
+        order_cell(parent["actionOrder"]),
+        targets_cell(parent["targets"]),
+        constraints_cell(parent["constraints"]),
         "-",
     )
     for plan in result["plans"]:
@@ -78,10 +81,10 @@ def print_stat_plans(result: Mapping[str, Any], console: Console | None = None) 
         table.add_row(
             plan["label"],
             f"{plan['gearEdits']}個" + (f"\n（ほかの能力 -{dropped}）" if dropped else ""),
-            _order(plan["actionOrder"]),
-            _targets(plan["targets"]),
-            _constraints(plan["constraints"]),
-            _changes(plan["gearChanges"]),
+            order_cell(plan["actionOrder"]),
+            targets_cell(plan["targets"]),
+            constraints_cell(plan["constraints"]),
+            changes_cell(plan["gearChanges"]),
         )
     print_unclipped(console, table)
 

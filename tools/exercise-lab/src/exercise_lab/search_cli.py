@@ -418,10 +418,7 @@ def stat_plans_command(
                     ),
                 )
         if proposals_out is not None:
-            proposals_out.parent.mkdir(parents=True, exist_ok=True)
-            proposals_out.write_text(
-                json.dumps(proposals(result), ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-            )
+            _write_proposals(proposals_out, proposals(result))
         if output_format is ShowFormat.JSON:
             emit(result)
         else:
@@ -430,6 +427,75 @@ def stat_plans_command(
             raise typer.Exit(1)
     except SEARCH_ERRORS as error:
         abort(error)
+
+
+@app.command("repair")
+def repair_command(
+    directory: Directory,
+    request: Annotated[
+        str, typer.Argument(help="search propose と同じ形の変更案のJSONファイル。- は標準入力")
+    ],
+    removable: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="UNIT=STAT:III-A,...",
+            help="枠が足りないときに外してよい、ほかの能力のギア。書いた順に外す。複数指定可",
+        ),
+    ] = None,
+    max_edits: Annotated[
+        int | None, typer.Option(min=1, help="1案あたりの、直すために変えるギアの数の上限")
+    ] = None,
+    proposals_out: Annotated[
+        Path | None, typer.Option(help="使える案を search propose へ渡せる形で書き出すファイル")
+    ] = None,
+    time_limit: Annotated[
+        float, typer.Option(min=0, help="1案あたりの調べる時間の上限（秒）")
+    ] = 60.0,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+    access_key: AccessKey = None,
+) -> None:
+    """行動順・付与先の制約や手持ちのギアの数が崩れた変更案を、ギアの最少の変更で直す。登録しない。"""
+    # 整数計画のソルバーの読み込みは重いので、このコマンドを使うときだけ読む。
+    from .search_repair import repair, repaired_proposals
+    from .search_repair_table import print_repairs
+    from .search_stat_plans import StatPlanSettings
+
+    try:
+        raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
+        requests = parse_propose_requests(raw)
+        with open_exercise_search(directory) as store:
+            problem = store.load_problem()
+            settings = problem.execution.api
+            with CatalogClient(
+                settings.base_url, timeout_seconds=settings.timeout_seconds, access_key=access_key
+            ) as client:
+                catalog = client.fetch_catalog()
+            with settings.http_client(access_key=access_key) as transport:
+                result = repair(
+                    store,
+                    requests,
+                    ConstraintJudge(problem, store, transport),
+                    transport,
+                    catalog,
+                    StatPlanSettings(
+                        removable=removable or (), max_edits=max_edits, time_limit=time_limit
+                    ),
+                )
+        if proposals_out is not None:
+            _write_proposals(proposals_out, repaired_proposals(result))
+        if output_format is ShowFormat.JSON:
+            emit(result)
+        else:
+            print_repairs(result)
+        if any(row["status"] == "UNREPAIRABLE" for row in result["proposals"]):
+            raise typer.Exit(1)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+def _write_proposals(path: Path, proposals: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(proposals, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 @app.command("label")
