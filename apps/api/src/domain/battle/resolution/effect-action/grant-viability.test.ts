@@ -4,6 +4,7 @@ import type { EffectActionGroupContext } from "./effect-action-group-context.js"
 import { createHitPoint } from "../../model/resource-gauge.js";
 import type { BattleDomainEvent } from "../../events/domain-event.js";
 import {
+  CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY,
   effectKindKeyFromDefinitionId,
   SUBUNIT_PROVIDER_ATTACK_KEY,
   type AppliedEffect,
@@ -643,4 +644,89 @@ it("UT-R-EFF-03-032 [R-EFF-03]: a rejected status records its kind and classific
     }),
   ]);
   expect(rejections[0]).not.toHaveProperty("continuousDamageKind");
+});
+
+/**
+ * R-STA-04: 付与の経路が違っても、同じ付与なら同じ範囲を計算し直す。能力値を基準値と
+ * ずらした盤面で付与し、計算し直された項目を結果だけから見分ける。
+ */
+describe.each(ROUTES)("付与後に計算し直す能力値 (%s)", (route) => {
+  const damageDown = (mode: "STACKABLE" | "NON_STACKABLE") =>
+    define(`ACT_DAMAGE_${mode}`, "APPLY_DAMAGE_MOD", {
+      direction: "OUTGOING",
+      formula: { kind: "CONSTANT", value: -0.1 },
+      stacking: { mode },
+      duration: lasting,
+    });
+  const poison = held("poison", {
+    categories: ["DEBUFF", "STATUS"],
+    magnitude: 1,
+    continuousDamage: { continuousDamageKind: "POISON", damageType: "PHYSICAL" },
+    snapshot: { [CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY]: 1 },
+  });
+
+  it.each([
+    { name: "a marker", definition: marker("ADD"), event: "MarkerApplied", fields: [] },
+    {
+      name: "a burn",
+      definition: continuousDamage("ACT_BURN", "BURN"),
+      event: "EffectApplied",
+      fields: [],
+    },
+    {
+      name: "a first poison",
+      definition: continuousDamage("ACT_POISON", "POISON"),
+      event: "EffectApplied",
+      fields: [],
+    },
+    {
+      name: "a poison merged into the held one",
+      definition: continuousDamage("ACT_POISON", "POISON", { ratio: 0.2, actions: 5 }),
+      effects: [
+        { ...poison, effectActionDefinitionId: createEffectActionDefinitionId("ACT_POISON") },
+      ],
+      event: "EffectMerged",
+      fields: [],
+    },
+    {
+      name: "a stackable damage modifier",
+      definition: damageDown("STACKABLE"),
+      event: "EffectApplied",
+      fields: [],
+    },
+    {
+      name: "a non-stackable damage modifier",
+      definition: damageDown("NON_STACKABLE"),
+      event: "EffectApplied",
+      fields: [],
+    },
+    {
+      name: "an attack modifier",
+      definition: statDown("ACT_ATTACK_DOWN"),
+      event: "EffectApplied",
+      fields: ["attack"],
+    },
+  ])(
+    `UT-R-STA-04-${route === "ACTION" ? "029" : "030"}: $name recomputes $fields`,
+    ({ definition, effects = [], event, fields }) => {
+      const base = targetHolding(effects);
+      const stale: BattleUnit = {
+        ...base,
+        combatStats: {
+          ...base.combatStats,
+          attack: base.combatStats.attack + 7,
+          actionSpeed: base.combatStats.actionSpeed + 7,
+        },
+      };
+
+      const result = grant(route, stale, [definition]);
+
+      expect(result.grantEvents).toEqual([event]);
+      expect(
+        (["attack", "actionSpeed"] as const).filter(
+          (field) => result.target.combatStats[field] !== stale.combatStats[field],
+        ),
+      ).toEqual(fields);
+    },
+  );
 });

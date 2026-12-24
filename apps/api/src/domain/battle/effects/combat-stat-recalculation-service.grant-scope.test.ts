@@ -20,6 +20,7 @@ import {
 } from "../../catalog/definitions/catalog-ids.js";
 import type { StatKind } from "../../catalog/definitions/catalog-enums.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import { createEffectInstanceId } from "../../shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import { Mulberry32RandomSource } from "../../../infrastructure/random/seeded-random-source.js";
@@ -93,7 +94,6 @@ function damageMod(id: string, mode: Stacking): EffectActionDefinition {
     kind: "APPLY_DAMAGE_MOD",
     payload: {
       direction: "OUTGOING",
-      damageType: "ALL",
       formula: FORMULA,
       stacking: { mode, max: null },
       duration: DURATION,
@@ -386,7 +386,7 @@ describe("付与1件の再計算と全計算の照合", () => {
     // 付与の後に別の処理が防御力の補正を足した盤面。付与1件としては扱えない。
     const other: AppliedEffect = {
       ...units[0]!.appliedEffects[0]!,
-      effectInstanceId: "OTHER" as never,
+      effectInstanceId: createEffectInstanceId("OTHER"),
       effectActionDefinitionId: DEFENSE_UNIQUE.effectActionDefinitionId,
       kindKey: createEffectKindKey("KIND_DEFENSE_UNIQUE"),
       duplicate: false,
@@ -412,5 +412,78 @@ describe("付与1件の再計算と全計算の照合", () => {
     );
     expect(result.units[0]!.combatStats.defense).toBeCloseTo(BASE.defense * 1.2);
     expect(board.events("EffectiveEffectChanged")).toHaveLength(1);
+  });
+
+  describe("計算する範囲", () => {
+    const STALE_STATS = Object.fromEntries(
+      Object.entries(BASE).map(([field, value]) => [field, value - 0.05]),
+    ) as unknown as CombatStats;
+
+    /**
+     * 全項目を基準値とずらした盤面で付与し、基準値から計算し直された項目を返す。実際の
+     * 戦闘では起きない状態だが、どの項目を計算したかを結果だけから見分けられる。
+     */
+    function recomputedFields(granted: EffectActionDefinition | undefined, held = 0.3): string[] {
+      const seed = new Board(unit(), false);
+      seed.grant(ATTACK_UNIQUE_A, held);
+      const stale: BattleUnit = {
+        ...seed.target,
+        // 新しい盤面では採番が最初に戻るため、保持中の効果のIDを付与分と重ならないようにする。
+        appliedEffects: seed.target.appliedEffects.map((effect) => ({
+          ...effect,
+          effectInstanceId: createEffectInstanceId("HELD"),
+        })),
+        combatStats: STALE_STATS,
+        currentHp: 500,
+        maximumAp: 2,
+        maximumPp: 2,
+        maximumExtraGauge: 9,
+      };
+      const board = new Board(stale, true);
+      if (granted === undefined) {
+        // 強い補正の除去。範囲の分からない変更として全てを計算する。
+        board.remove(0);
+      } else {
+        board.grant(granted, 0.1);
+      }
+      const after = board.target;
+      return [
+        ...Object.keys(BASE).filter(
+          (field) =>
+            after.combatStats[field as keyof CombatStats] !==
+            STALE_STATS[field as keyof CombatStats],
+        ),
+        ...(["maximumAp", "maximumPp", "maximumExtraGauge"] as const).filter(
+          (field) => after[field] !== stale[field],
+        ),
+      ];
+    }
+    const ALL_STATS = Object.keys(BASE);
+
+    it.each([
+      { label: "a stackable attack modifier", granted: ATTACK_RATIO, stats: ["attack"] },
+      { label: "a fixed attack modifier", granted: ATTACK_FIXED, stats: ["attack"] },
+      { label: "a maximum HP modifier", granted: MAX_HP_RATIO, stats: ["maximumHp"] },
+      { label: "an action speed modifier", granted: SPEED_FIXED, stats: ["actionSpeed"] },
+      {
+        label: "an adopted non-stackable modifier",
+        granted: ATTACK_UNIQUE_B,
+        held: 0,
+        stats: ["attack"],
+      },
+      {
+        label: "a non-stackable modifier that is not adopted",
+        granted: ATTACK_UNIQUE_B,
+        stats: [],
+      },
+      { label: "a damage modifier", granted: DAMAGE_UNIQUE, stats: [] },
+      { label: "a gauge capacity modifier", granted: MAX_AP_ADD, stats: [] },
+      { label: "an HP capacity modifier", granted: MAX_HP_ADD, stats: ALL_STATS },
+      { label: "a removal", granted: undefined, stats: ALL_STATS },
+    ])("UT-R-STA-04-028: $label recomputes the combat stats $stats", ({ granted, held, stats }) => {
+      expect(recomputedFields(granted, held).filter((field) => ALL_STATS.includes(field))).toEqual(
+        stats,
+      );
+    });
   });
 });

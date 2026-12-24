@@ -9,7 +9,7 @@ import {
 } from "./resource-capacity-recalculation-service.js";
 import { toEffectSnapshot, type EffectSnapshot, type ValueChange } from "../events/state-delta.js";
 import { isDefeated, requireUnit, type BattleUnit } from "../model/battle-unit.js";
-import type { EffectKindKey } from "../model/applied-effect.js";
+import type { AppliedEffect, EffectKindKey } from "../model/applied-effect.js";
 import type { SingleEffectGrant } from "./effect-grant-service.js";
 import type { CombatStats } from "../model/starting-combat-stats.js";
 import type { EventRecorder } from "../events/event-recorder.js";
@@ -84,19 +84,19 @@ export function computeCombatStats(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   exercise: ExerciseRuntime | undefined,
 ): ComputeCombatStatsResult {
-  const byStat = new Map<StatKind, { ratio: StatEffect[]; fixed: StatEffect[] }>();
-
+  const byStat = new Map<StatKind, StatCorrections>();
   for (const effect of unit.appliedEffects) {
     const definition = effectActions.get(effect.effectActionDefinitionId);
     if (definition === undefined || definition.kind !== "APPLY_STAT_MOD") {
       continue;
     }
-    const statEffect: StatEffect = effect.duplicate
-      ? { stacking: "STACKABLE", value: effect.magnitude }
-      : { stacking: "NON_STACKABLE", kindKey: effect.kindKey, value: effect.magnitude };
-    const bucket = byStat.get(definition.payload.stat) ?? { ratio: [], fixed: [] };
-    (definition.payload.valueType === "RATIO" ? bucket.ratio : bucket.fixed).push(statEffect);
-    byStat.set(definition.payload.stat, bucket);
+    const { stat, valueType } = definition.payload;
+    let corrections = byStat.get(stat);
+    if (corrections === undefined) {
+      corrections = { ratio: [], fixed: [] };
+      byStat.set(stat, corrections);
+    }
+    addCorrection(corrections, effect, valueType);
   }
 
   // 効果を持つstatだけを`unit.combatStats`からの差分更新に
@@ -108,45 +108,150 @@ export function computeCombatStats(
   const nextCombatStats: Record<keyof CombatStats, number> = { ...unit.baseCombatStats };
   for (const stat of Object.keys(STAT_FIELD) as StatKind[]) {
     const field = STAT_FIELD[stat];
-    const bucket = byStat.get(stat);
     const before = unit.combatStats[field];
-    // R-NUM-01/R-STA-01/R-STA-04: maximumHp を含む全ステータスは途中で丸めず
-    // 全精度で保持する。基準は `baseCombatStats`（未丸めの編成補正値）であり、
-    // ここで MAXIMUM_HP の比率補正を丸めた値へ重ねると二重丸め誤差になる
-    // （例: 編成補正で 40347.6 → さらに +20% は 48417.12 = trunc 48417 が正、
-    // 開始時に 40347 へ丸めてから ×1.2 すると 48416 になり1ずれる）。
-    // ゲージ最大値としての整数化はゲージへ渡す境界で行う。
-    const ratioEffectBaseValue =
-      exercise !== undefined && unit.side === "ENEMY"
-        ? exercise.originalEnemyBaseCombatStats[field]
-        : undefined;
-    const corrected = calculateCombatStat({
+    const after = correctedStat(
+      unit,
       stat,
-      baseValue: unit.baseCombatStats[field],
-      formationBonus: ZERO_PERCENTAGE,
-      aptitudePenalty: ZERO_PERCENTAGE,
-      ratioEffects: bucket?.ratio ?? [],
-      fixedCorrection: combineEffects(bucket?.fixed ?? []),
-      ...(ratioEffectBaseValue !== undefined ? { ratioEffectBaseValue } : {}),
-    });
-    // G-09（M7-002A／Issue #255）: `MODIFY_RESOURCE_CAPACITY(resource: HP)`は
-    // HPゲージの上限＝`MAXIMUM_HP` CombatStatそのものを変える。AP/PP/EXのように
-    // `BattleUnit`が独立した上限フィールドを持たないため、`APPLY_STAT_MOD`の
-    // 比率・固定値補正を適用した後段としてここで合成し、差分は既存の
-    // `CombatStatChanged`（`stateDelta.combatStats.maximumHp`）が所有する
-    // （`ResourceCapacityChanged`は発行しない — 同じ状態差分を二重に持たない）。
-    // R-NUM-01: ここでも丸めず全精度で保持し、整数化はゲージ境界で行う。
-    const after =
-      stat === "MAXIMUM_HP"
-        ? Math.max(0, composeResourceCapacity(corrected, unit, "HP", effectActions))
-        : corrected;
+      byStat.get(stat) ?? NO_CORRECTIONS,
+      effectActions,
+      exercise,
+    );
     nextCombatStats[field] = after;
     if (before !== after) {
       changedStats.push({ stat, before, after });
     }
   }
-
   return { combatStats: nextCombatStats, changedStats };
+}
+
+/**
+ * `stat`の1項目だけを{@link computeCombatStats}と同じ式で計算し直し、他の項目は現在値を
+ * 保つ。他の項目の補正と基準値が変わっていないと分かっている場合にだけ使う。
+ */
+function computeSingleCombatStat(
+  unit: BattleUnit,
+  stat: StatKind,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): ComputeCombatStatsResult {
+  const corrections: StatCorrections = { ratio: [], fixed: [] };
+  for (const effect of unit.appliedEffects) {
+    const definition = effectActions.get(effect.effectActionDefinitionId);
+    if (definition?.kind === "APPLY_STAT_MOD" && definition.payload.stat === stat) {
+      addCorrection(corrections, effect, definition.payload.valueType);
+    }
+  }
+  const field = STAT_FIELD[stat];
+  const before = unit.combatStats[field];
+  const after = correctedStat(unit, stat, corrections, effectActions, exercise);
+  return before === after
+    ? { combatStats: unit.combatStats, changedStats: [] }
+    : {
+        combatStats: { ...unit.combatStats, [field]: after },
+        changedStats: [{ stat, before, after }],
+      };
+}
+
+/** 1つのstatへ掛かる補正。割合と固定値は別々に合成する（R-STA-01）。 */
+interface StatCorrections {
+  readonly ratio: StatEffect[];
+  readonly fixed: StatEffect[];
+}
+
+const NO_CORRECTIONS: StatCorrections = { ratio: [], fixed: [] };
+
+function addCorrection(
+  corrections: StatCorrections,
+  effect: AppliedEffect,
+  valueType: "RATIO" | "FIXED",
+): void {
+  (valueType === "RATIO" ? corrections.ratio : corrections.fixed).push(
+    effect.duplicate
+      ? { stacking: "STACKABLE", value: effect.magnitude }
+      : { stacking: "NON_STACKABLE", kindKey: effect.kindKey, value: effect.magnitude },
+  );
+}
+
+/** 基準値へ補正を合成した、1つのstatの戦闘中の値。 */
+function correctedStat(
+  unit: BattleUnit,
+  stat: StatKind,
+  corrections: StatCorrections,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): number {
+  const field = STAT_FIELD[stat];
+  // R-NUM-01/R-STA-01/R-STA-04: maximumHp を含む全ステータスは途中で丸めず
+  // 全精度で保持する。基準は `baseCombatStats`（未丸めの編成補正値）であり、
+  // ここで MAXIMUM_HP の比率補正を丸めた値へ重ねると二重丸め誤差になる
+  // （例: 編成補正で 40347.6 → さらに +20% は 48417.12 = trunc 48417 が正、
+  // 開始時に 40347 へ丸めてから ×1.2 すると 48416 になり1ずれる）。
+  // ゲージ最大値としての整数化はゲージへ渡す境界で行う。
+  const ratioEffectBaseValue =
+    exercise !== undefined && unit.side === "ENEMY"
+      ? exercise.originalEnemyBaseCombatStats[field]
+      : undefined;
+  const corrected = calculateCombatStat({
+    stat,
+    baseValue: unit.baseCombatStats[field],
+    formationBonus: ZERO_PERCENTAGE,
+    aptitudePenalty: ZERO_PERCENTAGE,
+    ratioEffects: corrections.ratio,
+    fixedCorrection: combineEffects(corrections.fixed),
+    ...(ratioEffectBaseValue !== undefined ? { ratioEffectBaseValue } : {}),
+  });
+  // G-09（M7-002A／Issue #255）: `MODIFY_RESOURCE_CAPACITY(resource: HP)`は
+  // HPゲージの上限＝`MAXIMUM_HP` CombatStatそのものを変える。AP/PP/EXのように
+  // `BattleUnit`が独立した上限フィールドを持たないため、`APPLY_STAT_MOD`の
+  // 比率・固定値補正を適用した後段としてここで合成し、差分は既存の
+  // `CombatStatChanged`（`stateDelta.combatStats.maximumHp`）が所有する
+  // （`ResourceCapacityChanged`は発行しない — 同じ状態差分を二重に持たない）。
+  // R-NUM-01: ここでも丸めず全精度で保持し、整数化はゲージ境界で行う。
+  return stat === "MAXIMUM_HP"
+    ? Math.max(0, composeResourceCapacity(corrected, unit, "HP", effectActions))
+    : corrected;
+}
+
+/** 付与1件で計算し直す戦闘中ステータス。 */
+type StatScope = StatKind | "ALL" | "NONE";
+
+/**
+ * 付与1件が影響する範囲。絞れる条件をここだけで決め、付与の経路ごとに判断を分けない。
+ * 範囲が分からない変更（`grant`なし）と、範囲を決めていない種別は全てを計算する。
+ */
+function statScopeOf(grant: SingleEffectGrant | undefined): StatScope {
+  switch (grant?.definition.kind) {
+    case "APPLY_STAT_MOD":
+      // 採用されない補正は合成に入らない。同じ`kindKey`の定義は同じstat・`valueType`を持つ
+      // （Catalogの`INCONSISTENT_EFFECT_KIND_KEY_GROUP`）ため、採用が変わらなければ値も同じ。
+      return grant.adoption !== undefined && grant.adoption.before === grant.adoption.after
+        ? "NONE"
+        : grant.definition.payload.stat;
+    case "MODIFY_RESOURCE_CAPACITY":
+      return grant.definition.payload.resource === "HP" ? "ALL" : "NONE";
+    case "APPLY_DAMAGE_MOD":
+    case "APPLY_SHIELD_DAMAGE_MOD":
+    case "APPLY_CONTINUOUS_DAMAGE":
+      return "NONE";
+    default:
+      return "ALL";
+  }
+}
+
+function recomputeCombatStats(
+  unit: BattleUnit,
+  scope: StatScope,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): ComputeCombatStatsResult {
+  switch (scope) {
+    case "ALL":
+      return computeCombatStats(unit, effectActions, exercise);
+    case "NONE":
+      return { combatStats: unit.combatStats, changedStats: [] };
+    default:
+      return computeSingleCombatStat(unit, scope, effectActions, exercise);
+  }
 }
 
 export interface RecalculateContext {
@@ -416,7 +521,12 @@ export function* recalculateCombatStatsSteps(
     lastEventId = recordEffectiveEffectChange(context, target, change, lastEventId).eventId;
   }
 
-  const { combatStats, changedStats } = computeCombatStats(target, effectActions, context.exercise);
+  const { combatStats, changedStats } = recomputeCombatStats(
+    target,
+    statScopeOf(singleGrant),
+    effectActions,
+    context.exercise,
+  );
   let nextUnits =
     changedStats.length > 0
       ? units.map((unit) => (unit.battleUnitId === targetUnitId ? { ...unit, combatStats } : unit))
