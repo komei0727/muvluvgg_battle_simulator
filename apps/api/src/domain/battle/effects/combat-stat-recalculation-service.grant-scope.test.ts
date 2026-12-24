@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   computeCombatStats,
+  evaluateCombatStats,
   recalculateCombatStats,
   type RecalculateContext,
 } from "./combat-stat-recalculation-service.js";
@@ -272,6 +273,27 @@ function magnitudeFor(granted: EffectActionDefinition, roll: number): number {
   return Math.trunc(roll * 7) * 0.1 - 0.3;
 }
 
+/**
+ * R-EFF-07: 失効を待つ効果を一時的に除いた能力値は、実際に除去した後の再計算と一致し、
+ * 元のユニットを変えない。
+ */
+function expectSameWithoutEachEffect(
+  holder: BattleUnit,
+  exercise: ExerciseRuntime | undefined,
+): void {
+  const snapshot = structuredClone(holder.combatStats);
+  for (const suspended of holder.appliedEffects) {
+    const view = {
+      ...holder,
+      appliedEffects: holder.appliedEffects.filter((effect) => effect !== suspended),
+    };
+    expect(evaluateCombatStats(view, EFFECT_ACTIONS, exercise)).toEqual(
+      computeCombatStats(view, EFFECT_ACTIONS, exercise).combatStats,
+    );
+  }
+  expect(holder.combatStats).toEqual(snapshot);
+}
+
 describe("付与1件の再計算と全計算の照合", () => {
   it.each(["ALLY", "ENEMY"] as const)(
     "UT-R-STA-04-026: random grants and removals on an %s produce the same units, adopted ids, deltas and event order as recomputing everything",
@@ -302,6 +324,7 @@ describe("付与1件の再計算と全計算の照合", () => {
           }
           expect(narrowed.units).toEqual(full.units);
           expect(narrowed.recorder.getEvents()).toEqual(full.recorder.getEvents());
+          expectSameWithoutEachEffect(full.target, exercise);
         }
         for (const event of full.recorder.getEvents()) {
           seen.add(event.eventType);

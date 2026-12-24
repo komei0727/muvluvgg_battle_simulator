@@ -90,6 +90,30 @@ export function computeCombatStats(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   exercise: ExerciseRuntime | undefined,
 ): ComputeCombatStatsResult {
+  const changedStats: StatChange[] = [];
+  const combatStats = composeCombatStats(unit, effectActions, exercise, changedStats);
+  return { combatStats, changedStats };
+}
+
+/**
+ * {@link computeCombatStats}と同じ計算で、能力値だけを返す。変更をイベントへ記録しない
+ * 一時的な計算（失効待ちの効果を除いたダメージ計算、R-EFF-07）が使う。
+ */
+export function evaluateCombatStats(
+  unit: BattleUnit,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): CombatStats {
+  return composeCombatStats(unit, effectActions, exercise, undefined);
+}
+
+/** 全項目を基準値から合成する。`changes`を渡した場合だけ、変わった項目をそこへ加える。 */
+function composeCombatStats(
+  unit: BattleUnit,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+  changes: StatChange[] | undefined,
+): CombatStats {
   const byStat = new Map<StatKind, StatCorrections>();
   for (const effect of unit.appliedEffects) {
     const definition = effectActions.get(effect.effectActionDefinitionId);
@@ -110,7 +134,6 @@ export function computeCombatStats(
   // 無くなった時、そのstatだけ補正後の値が残ってしまう。常に全statを
   // `baseCombatStats`から再導出することで、効果が0件のstatも正しく基準値へ
   // 戻す（R-STA-04「次の状態変更後、影響を受ける戦闘中ステータスを再計算する」）。
-  const changedStats: StatChange[] = [];
   // 値が変わるまでは現在の能力値をそのまま使い、最初の変化で1回だけ複製する。
   let copy: MutableCombatStats | undefined;
   if (unit.combatStats.subAffinityBonus !== unit.baseCombatStats.subAffinityBonus) {
@@ -131,10 +154,10 @@ export function computeCombatStats(
     if (before !== after) {
       copy ??= copyCombatStats(unit.combatStats);
       copy[field] = after;
-      changedStats.push({ stat, before, after });
+      changes?.push({ stat, before, after });
     }
   }
-  return { combatStats: copy ?? unit.combatStats, changedStats };
+  return copy ?? unit.combatStats;
 }
 
 type MutableCombatStats = Record<keyof CombatStats, number>;
