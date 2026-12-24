@@ -1,3 +1,4 @@
+import { completeAttacks } from "../unit-attacked-recorder.js";
 import { applyDamageActionSteps } from "../../combat/damage-application-service.js";
 import { releaseSubUnitAdditionsSteps } from "../../combat/sub-unit-additional-damage.js";
 import { driveRemovalSteps } from "../../combat/damage-hit-chain.js";
@@ -669,7 +670,7 @@ export function* releasePendingSubUnitAdditionsSteps(
       const attackingScopes = context.attackScopesByDefender?.get(targetUnitId) ?? [];
       const entries = ledger.pending.get(targetUnitId) ?? [];
       ledger.pending.delete(targetUnitId);
-      for (const entry of entries) {
+      for (const [entryIndex, entry] of entries.entries()) {
         // 発生元のDAMAGEが分からない追加（攻撃単位を持たない単体の適用）は、その対象を攻撃した
         // 攻撃すべてを元攻撃とみなす。
         const origin = attackingScopes.find((scope) => scope === entry.attackOccurrenceKey);
@@ -720,6 +721,24 @@ export function* releasePendingSubUnitAdditionsSteps(
         }
         if (released.interrupted) {
           break releasing;
+        }
+        const remaining = entries.slice(entryIndex + 1);
+        if (remaining.length > 0) {
+          ledger.pending.set(targetUnitId, remaining);
+        }
+        // R-ATM-03: 次の攻撃の追加ヒットが盤面を変える前に、これで終わった攻撃を記録する。
+        // 最後の追加ヒットで終わる攻撃は、下の致死耐えの精算まで終えた後に呼び出し側が記録する。
+        box.units = box.units.map((unit) => working.get(unit.battleUnitId) ?? unit);
+        const completed =
+          ledger.pending.size > 0 ? (context.attackExecutions?.completeAwaiting() ?? []) : [];
+        if (completed.length > 0) {
+          const unnotified = cursor.takePending();
+          if (unnotified.length > 0 && context.onFactEventForPassiveChain === undefined) {
+            yield { kind: "EFFECT_RESOLVED", events: unnotified };
+          }
+          yield* completeAttacks(completed, context, released.lastEventId);
+          cursor.consumeResolvedByDriver();
+          box.units.forEach((unit) => working.set(unit.battleUnitId, unit));
         }
       }
     }

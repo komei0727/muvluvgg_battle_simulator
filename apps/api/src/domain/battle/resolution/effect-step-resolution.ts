@@ -30,7 +30,7 @@ import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog
 import { DomainValidationError } from "../../shared/errors.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import { recordUnitAttacked } from "./unit-attacked-recorder.js";
+import { completeAttacks } from "./unit-attacked-recorder.js";
 import { resolveEffectActionByKind } from "./effect-action/effect-action-dispatch.js";
 import { settleUnfinishedAttackDeathSurvivalsSteps } from "./effect-action/damage-effect-action.js";
 import {
@@ -510,18 +510,6 @@ export type StepResolution = Generator<
   { readonly lastEventId: DomainEventId; readonly walkResult: StepWalkResult },
   void
 >;
-
-/** 終了した攻撃の`UnitAttacked`を記録し、発動判定へ渡す。攻撃本体の因果列は進めない。 */
-export function* completeAttacks(
-  executions: readonly AttackExecution[],
-  context: EffectActionGroupContext,
-  parentEventId: DomainEventId,
-): Generator<EffectResolutionStep, void, void> {
-  const events = recordUnitAttacked(executions, context, parentEventId);
-  if (events.length > 0) {
-    yield { kind: "EFFECT_RESOLVED", events };
-  }
-}
 
 /** 実行しないと決まった参照を処理済みにし、これで終わった攻撃を記録する。 */
 function* settleAttackReferences(

@@ -59,12 +59,14 @@ export function* applyFollowUpAttacksSteps(
   targetUnitIds: readonly BattleUnitId[],
   inheritedCritical: boolean,
   parentEventId: DomainEventId,
+  /** 1件の追撃を、致死耐えの精算と効果の失効まで終えるたびに呼ぶ。中断した追撃では呼ばない。 */
+  onRiderResolved?: (riderIndex: number, lastEventId: DomainEventId) => void,
 ): Generator<DamageStep, FollowUpAttackResult, readonly BattleUnit[] | undefined> {
   let lastEventId = parentEventId;
   // 追撃ヒットのヒット番号は追撃列の中で0からの通し番号にする（R-SUB-02の追加ヒットと
   // 同じく、元のDAMAGE EffectActionのヒット番号とは別系列）。
   let followUpHitIndex = 0;
-  for (const rider of riders) {
+  for (const [riderIndex, rider] of riders.entries()) {
     const riderContext: DamageEventContext = {
       ...context,
       ...(rider.attackId !== undefined ? { attackId: rider.attackId } : {}),
@@ -113,6 +115,7 @@ export function* applyFollowUpAttacksSteps(
       lastEventId = finalized.lastEventId;
     }
     context.beginNextAttack?.();
+    onRiderResolved?.(riderIndex, lastEventId);
   }
   return { lastEventId, interrupted: false };
 }

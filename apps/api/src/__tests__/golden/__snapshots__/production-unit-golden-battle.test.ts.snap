@@ -2776,7 +2776,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NADYA_SUCCESSOR compl
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 648,
-  "eventSequenceHash": "sha256:57348cdf8e11431f",
+  "eventSequenceHash": "sha256:600fc6812f2b338c",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 13,
     "ACTION_COMPLETING": 13,

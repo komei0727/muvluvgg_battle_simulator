@@ -598,7 +598,7 @@ describe("攻撃ごとの実行記録（UnitAttacked・attackId）", () => {
     }
   });
 
-  it("UT-R-ATM-UA-013 [R-ATM-03]: 繰り返しの各回の攻撃は、それぞれの追加ヒットを解決した後に開始順で記録する", () => {
+  it("UT-R-ATM-UA-013 [R-ATM-03]: 繰り返しの各回の攻撃は、それぞれの最後の追加ヒットの直後に、次の攻撃の追加ヒットより先に記録する", () => {
     const { events, attacked } = run({
       attacks: [single("MAIN")],
       steps: [{ kind: "REPEAT", count: 2, steps: [hit(ORIGIN, "MAIN")] }],
@@ -610,6 +610,68 @@ describe("攻撃ごとの実行記録（UnitAttacked・attackId）", () => {
     for (const { id } of attacked) {
       expect(attackedIndexOf(events, id)).toBeGreaterThan(lastDamageOf(events, id));
     }
+    // 元のヒット2回の後は、攻撃1の追加ヒット・完了、攻撃2の追加ヒット・完了の順になる。
+    expect(attackedIndexOf(events, "B:attack:1")).toBeLessThan(lastDamageOf(events, "B:attack:2"));
+  });
+
+  it("UT-R-ATM-UA-015 [R-ATM-03][R-FUP-01]: 別々の攻撃に相乗りした追撃は、それぞれの追撃の直後に元の攻撃の完了を記録する", () => {
+    const { events, attacked } = run({
+      attacks: [single("MAIN"), single("EXTRA")],
+      steps: [
+        hit(ORIGIN, "MAIN"),
+        {
+          kind: "ACTION",
+          target: { kind: "SELF" },
+          actions: [{ effectActionDefinitionId: RIDER }],
+        },
+        hit(ORIGIN, "EXTRA"),
+      ],
+      attackerEffects: [rider],
+    });
+
+    expect(damagedUnits(events)).toHaveLength(4);
+    expect(attacked.map(({ id }) => id)).toEqual(["B:attack:1", "B:attack:2"]);
+    for (const { id } of attacked) {
+      expect(attackedIndexOf(events, id)).toBeGreaterThan(lastDamageOf(events, id));
+    }
+    expect(attackedIndexOf(events, "B:attack:1")).toBeLessThan(lastDamageOf(events, "B:attack:2"));
+  });
+
+  it("UT-R-ATM-UA-016 [R-ATM-03][R-SUB-02]: 複数体への2攻撃では、対象をまたいで残る追加ヒットを数え、各攻撃の最後の1件の直後に記録する", () => {
+    const { events, attacked } = run({
+      attacks: [...MULTIPLE, { ...MULTIPLE[0]!, attackKey: "EXTRA" }],
+      steps: [hit(ALL, "MAIN"), hit(ALL, "EXTRA")],
+      attackerEffects: [subUnit],
+    });
+
+    // 追加ヒットは対象の初出順に並び、最後の対象で攻撃1、攻撃2の順に終わる。
+    const tail = events
+      .filter((event) => event.eventType === "DamageApplied" || event.eventType === "UnitAttacked")
+      .slice(-4)
+      .map((event) => [event.eventType, event.attackId]);
+    expect(tail).toEqual([
+      ["DamageApplied", "B:attack:1"],
+      ["UnitAttacked", "B:attack:1"],
+      ["DamageApplied", "B:attack:2"],
+      ["UnitAttacked", "B:attack:2"],
+    ]);
+    expect(attacked).toHaveLength(2);
+  });
+
+  it("UT-R-ATM-UA-017 [R-ATM-03][R-SUB-02]: 倒した対象への追加ヒットは発生しないため待たず、次の攻撃のダメージより先に記録する", () => {
+    const { events, attacked } = run({
+      attacks: [single("MAIN"), { ...MULTIPLE[0]!, attackKey: "EXTRA" }],
+      steps: [hit(ORIGIN, "MAIN"), hit(ALL, "EXTRA")],
+      enemyHp: 100,
+      attackerEffects: [subUnit],
+    });
+
+    expect(attacked.map(({ id }) => id)).toEqual(["B:attack:1", "B:attack:2"]);
+    const next = events.findIndex(
+      (event) => event.eventType === "DamageApplied" && event.attackId === "B:attack:2",
+    );
+    expect(next).toBeGreaterThan(-1);
+    expect(attackedIndexOf(events, "B:attack:1")).toBeLessThan(next);
   });
 
   it("UT-R-ATM-UA-014 [R-SKL-01]: 追加ヒットの途中で使用者が倒れたら、待っていた攻撃を開始順に1回ずつ記録する", () => {

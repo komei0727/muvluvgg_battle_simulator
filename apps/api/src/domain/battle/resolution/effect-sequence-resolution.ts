@@ -14,7 +14,7 @@ import type { DomainEventId } from "../../shared/event-ids.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { requireUnit } from "./action-resolution-shared.js";
 import { AttackExecutionTracker, type AttackExecution } from "./attack-execution.js";
-import { recordUnitAttacked } from "./unit-attacked-recorder.js";
+import { completeAttacks, recordUnitAttacked } from "./unit-attacked-recorder.js";
 import { resolveDarkness } from "../combat/hit-policy.js";
 import {
   eventContextOf,
@@ -29,7 +29,6 @@ import {
   type UnitsBox,
 } from "./effect-action/effect-action-group-context.js";
 import {
-  completeAttacks,
   resolveActionStepBody,
   resolveRawStep,
   stepDefinitionMayContainDamage,
@@ -198,11 +197,12 @@ export function* resolveEffectSequencePlan(
     plan.attackSteps ?? [],
     plan.attacks ?? new Map(),
     (attackId) =>
-      [...subUnitAdditions.pending.values()].some((entries) =>
-        entries.some((entry) => entry.attackId === attackId),
-      ) ||
-      (followUps?.resolved === false &&
-        [...followUps.riders.values()].some((rider) => rider.attackId === attackId)),
+      // 倒した対象への追加ヒットは発生しないため待たない（R-SUB-02）。
+      [...subUnitAdditions.pending].some(
+        ([targetUnitId, entries]) =>
+          entries.some((entry) => entry.attackId === attackId) &&
+          box.units.some((unit) => unit.battleUnitId === targetUnitId && !isDefeated(unit)),
+      ) || [...(followUps?.riders.values() ?? [])].some((rider) => rider.attackId === attackId),
   );
   // R-LNK-01/02（DMG-007、Issue #187）: `APPLY_DAMAGE_LINK.linkTo`の`BINDING`は
   // 付与時点でリンク先ユニットへ解決する必要があるが、EffectAction単位の解決
@@ -460,6 +460,10 @@ function resolvePendingFollowUpAttacks(
   capture.resolved = true;
   const followUp = resolveFollowUpAttacksAfterSkillUse(context, capture, box.units, parentEventId);
   box.units = followUp.units;
+  if (!followUp.interrupted) {
+    // 全弾が外れて追撃を行わなかった場合も、相乗りした攻撃をここで待ち終える。
+    capture.riders.clear();
+  }
   return { lastEventId: followUp.lastEventId, interrupted: followUp.interrupted };
 }
 

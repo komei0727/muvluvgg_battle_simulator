@@ -6,6 +6,7 @@ import {
   skillTypeOf,
   sourceEnvelopeOf,
   type EffectActionGroupContext,
+  type EffectResolutionStep,
 } from "./effect-action/effect-action-group-context.js";
 
 /**
@@ -51,4 +52,16 @@ export function recordUnitAttacked(
           }),
         ],
   );
+}
+
+/** 終了した攻撃の`UnitAttacked`を記録し、発動判定へ渡す。攻撃本体の因果列は進めない。 */
+export function* completeAttacks(
+  executions: readonly AttackExecution[],
+  context: EffectActionGroupContext,
+  parentEventId: DomainEventId,
+): Generator<EffectResolutionStep, void, void> {
+  const events = recordUnitAttacked(executions, context, parentEventId);
+  if (events.length > 0) {
+    yield { kind: "EFFECT_RESOLVED", events };
+  }
 }

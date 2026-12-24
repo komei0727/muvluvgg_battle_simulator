@@ -607,7 +607,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 8 completes
     "UNIT_MEIYA_FATED",
   ],
   "eventCount": 1140,
-  "eventSequenceHash": "sha256:3828c7fce0280add",
+  "eventSequenceHash": "sha256:f2ab402f7924886e",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 15,
     "ACTION_COMPLETING": 15,
@@ -825,7 +825,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 11 complete
     "UNIT_RAMI_NEWYEAR",
   ],
   "eventCount": 957,
-  "eventSequenceHash": "sha256:c8d443a98b6bf53b",
+  "eventSequenceHash": "sha256:335933319694c114",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 8,
     "ACTION_COMPLETING": 8,
@@ -896,7 +896,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 12 complete
     "UNIT_ROSIE_ARTIST",
   ],
   "eventCount": 1146,
-  "eventSequenceHash": "sha256:67bd2feb35409832",
+  "eventSequenceHash": "sha256:25df23d78af54774",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 16,
     "ACTION_COMPLETING": 16,
