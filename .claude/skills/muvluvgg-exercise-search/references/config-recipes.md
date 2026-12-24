@@ -16,15 +16,13 @@ https://muvluvgg-battle-simulator.com`) and its position. Use the position the u
   per search.
 - Budget: screening `32 × (candidates + baseline)` per round, plus the confirmation reserve
   `96 × (finalists + starts)`. Ask the user before setting a budget above about 4000.
-- Write the constraints the config cannot express (speed order, fixed gears) as comments.
+- `constraints`: the rules every candidate must satisfy (section E).
 
 ## A. Fixed members: memories and speed order (Olga)
 
 ```yaml
 # yaml-language-server: $schema=../../.schema/exercise.search.schema.json
 # <Exercise enemy>. Members and placement fixed; search memories and the speed order.
-# Speed order (enforced when building proposals): <rule, e.g. 翠蘭 right before 沙耶,
-# judged on the opening order, cyclic, enemy excluded>.
 enemy:
   unitDefinitionId: UNIT_OLGA_ONSEN_TEX
   position: { column: 1, row: FRONT }
@@ -53,6 +51,13 @@ gear:
   adjustableUnitIds: # leave out the units whose gears are fixed
     - UNIT_ELENA_MOODMAKER
     - UNIT_MERU_BESIDE
+constraints:
+  statOrder:
+    - id: suiran-before-saya
+      stat: ACTION_SPEED
+      sequence: # one of these runs must appear in the opening order
+        - [UNIT_SUIRAN_CHAOS, UNIT_SAYA_BUNNY]
+        - [UNIT_SUIRAN_CHAOS, UNIT_MERU_BESIDE, UNIT_SAYA_BUNNY]
 objective:
   metric: EXPECTED_DAILY_BEST
   bestOf: 5
@@ -144,6 +149,44 @@ on more than three gears of one stat or an override with no item written, replac
 "filled in by the config", and warns when a recorded unit is overridden. `search show` labels
 these gears `設定の補い` (`TRAINING_OVERRIDE`). Without `playerData`, the overrides are
 evaluated with every academy level at 1.
+
+## E. Constraints
+
+Add to any recipe. Everything written must hold; each entry needs a unique `id`, which the results
+and errors use. Keep using `space.fixedUnits`, `fixedMemories` and `allowedPositions` for what they
+can express.
+
+```yaml
+constraints:
+  statOrder: # the board just before the first action, enemy excluded
+    - id: suiran-before-saya # "翠蘭の直後に沙耶"
+      stat: ACTION_SPEED
+      sequence: [[UNIT_SUIRAN_CHAOS, UNIT_SAYA_BUNNY]] # no gap; several runs mean OR
+      # wrap: false # the last ally is followed by the first by default
+    - id: saya-top-attack # "沙耶の攻撃力を一番高く、余裕を持って"
+      stat: ATTACK
+      highest: UNIT_SAYA_BUNNY # or lowest
+      among: [UNIT_SAYA_BUNNY, UNIT_ELENA_MOODMAKER] # default: every ally
+      margin: 5% # of the rival's value; a plain number is absolute
+  targeting: # who a stat-ordered selector picks (targeting.md)
+    - id: meru-ps2-to-saya
+      owner: UNIT_MERU_BESIDE
+      skill: SKL_MERU_BESIDE_PS2
+      to: [UNIT_SAYA_BUNNY]
+  units:
+    - { id: one-support, role: SUPPORT, min: 1 } # roles are counted within the unit pool
+    - { id: not-together, anyOf: [UNIT_FEE_ACTOR, UNIT_EVIE_KYONSHI], max: 1 }
+  placement:
+    - { id: saya-rear, unit: UNIT_SAYA_BUNNY, row: REAR } # column is allowed too
+  memories:
+    - { id: speed-memory, anyOf: [MEM_OJOSAMA_MANNERS, MEM_STRANGERS], min: 1 }
+```
+
+- A tie on the floored speed between a unit of the run and any ally breaks the run: the game and
+  the engine may order them differently.
+- A run needs all of its units in the formation. When several formations are compared, add a run
+  for each.
+- Only the opening is judged. The order of later cycles and targets during the battle are not.
 
 ## Checks before `search init`
 

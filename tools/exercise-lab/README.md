@@ -79,6 +79,9 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `inputs/schema.py`                    | 演習の編成YAML用 JSON Schema の生成                                  |
 | `statistics/daily_best.py`            | 日次ベスト指標（UI統計の参照実装）                                   |
 | `search_space.py`                     | 固定相手の探索の演習アダプター（演習対象の敵1体と配置を固定する）    |
+| `search_constraint_models.py`         | 探索設定の `constraints` の形                                        |
+| `search_constraints.py`               | 行動順・付与先の制約を、プレビューの応答から判定する                 |
+| `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                   |
 | `cli.py`                              | `exercise-lab` コマンド（入力補助）                                  |
 | `scripts/export_ui_parity_fixture.py` | UI統計の fixture を書き出す                                          |
 
@@ -151,12 +154,84 @@ Claude などのエージェントから探索を回すときも、同じく `mi
   `search init` で止める。補ったユニットは「手持ちデータに無い」の警告が「設定で補った」に変わり、記録のある
   ユニットを上書きすると、その旨を警告に残す。`inputs.playerData` が無い探索でも使え、そのときは学園レベルを
   全系統1として強化計算する。結果は探索問題へ保存し、探索の途中で読み直さない。
+- `constraints` に、行動順・付与先・ユニット・配置・メモリーの条件を書く。候補を登録・評価する前に判定する
+  （[行動順・付与先などの制約](#行動順付与先などの制約constraints)）。
 - `objective` に目的指標、`trials` に初回試行数と追加検証の候補数・試行数・seed、
   `execution` に探索全体の試行予算を指定する。追加検証の seed は初回と分ける。
 - フルート演習の `saya-carry-manners` を起点とする探索では、ユニット5人を固定し、
   配置変更・指定プール内でのメモリー差し替えと並べ替え・ギア調整を対象にする。
 
 プールと固定枠のモデルは [探索の共通基盤](../README.md#探索の共通基盤固定相手) を再利用する。
+
+### 行動順・付与先などの制約（`constraints`）
+
+`space` の範囲・固定指定で書けない条件を宣言する。どの項目も任意で、書いたものをすべて満たすことを求める。
+`id` は結果の表示とエラーで使う名前で、`constraints` の中で一意にする。
+
+```yaml
+constraints:
+  statOrder:
+    - id: suiran-before-saya
+      stat: ACTION_SPEED
+      sequence: # どれか1つの並びが、間を空けずに現れること
+        - [UNIT_SUIRAN_CHAOS, UNIT_SAYA_BUNNY]
+        - [UNIT_SUIRAN_CHAOS, UNIT_MERU_BESIDE, UNIT_SAYA_BUNNY]
+      wrap: true # 最後 → 最初もつながるとみなす（ACTION_SPEED だけ。既定 true）
+    - id: saya-top-attack
+      stat: ATTACK
+      highest: UNIT_SAYA_BUNNY # lowest も書ける
+      among: [UNIT_SAYA_BUNNY, UNIT_ELENA_MOODMAKER] # 省くと味方全員
+      margin: 5% # 数値なら絶対値。既定 0
+  targeting:
+    - id: meru-ps2-to-saya
+      owner: UNIT_MERU_BESIDE # ユニットかメモリーのID
+      skill: SKL_MERU_BESIDE_PS2 # メモリーでは省く
+      binding: TGT_HIGHEST_ATTACK_ALLY # 能力値で選ぶ指定が1つだけなら省ける
+      to: [UNIT_SAYA_BUNNY] # 書いたうちの誰かが選ばれること
+      side: ALLY # owner の陣営。演習の敵のスキルなら ENEMY。既定 ALLY
+      margin: 0
+      required: true # false なら違反しても登録でき、結果だけ出す。既定 true
+  units:
+    - { id: one-healer, anyOf: [UNIT_A, UNIT_B], min: 1 }
+    - { id: not-together, anyOf: [UNIT_C, UNIT_D], max: 1 }
+    - { id: two-supporters, role: SUPPORT, min: 2 } # プールの中の役割で数える
+  placement:
+    - { id: saya-rear, unit: UNIT_SAYA_BUNNY, row: REAR } # column も書ける
+  memories:
+    - { id: speed-memory, anyOf: [MEM_OJOSAMA_MANNERS, MEM_STRANGERS], min: 1 }
+```
+
+- **値の出どころ:** `statOrder`・`targeting` は、開始時点プレビュー（`search show` と同じ API。乱数は `battleSeed` の
+  試行0に固定）の結果だけで判定する。能力値や対象選択をラボで計算し直さない。残りは編成の形だけで判定する。
+- **`statOrder`:** `sequence`・`highest`・`lowest` のどれか1つを書く。
+  - `stat` はギアの能力名（`ACTION_SPEED`・`ATTACK`・`DEFENSE`・`MAXIMUM_HP`・`CRITICAL_RATE`・`CRITICAL_DAMAGE_BONUS`・
+    `AFFINITY_BONUS`）。`ACTION_SPEED` は最初の行動キューの順と切り捨て後の速度で、ほかは最初の行動の直前の値で比べる。敵は除く。
+  - `sequence` は値の大きい順（速度なら行動順）に並べる。並びの味方が、並びの外も含むほかの味方と切り捨て後の速度で
+    同じ値なら違反にする（実機とエンジンで順が割れると、並びに割り込まれるおそれがあるため）。
+    2枠に置いた同じユニットどうしの同値は、入れ替わっても並びが変わらないので違反にしない。
+  - 編成にいるユニットだけで成り立つ `sequence` が1つも無ければ違反。別の編成も比べるときは、その編成用の並びを足す。
+  - `highest`・`lowest` は、いちばん近い相手との差が `margin` 以上（既定の0では同値だけを違反にする）。割合は相手の値に対する割合。
+- **`targeting`:** 戦闘開始時・ターン開始時に発動した指定は実際に選ばれた相手（複数回なら全部）、
+  発動していない指定は最初の行動の直前の盤面で選ぶ相手で判定する。
+  - `owner` が編成にいない候補では「対象外」になり、違反にしない。
+  - `margin` は、`to` の外の相手に選択が移るまでの値の差。能力値より先に比べるキーを持つ指定
+    （`SELF_LOWEST_PRIORITY` など）では差を余裕として読めないので、`margin` を0にする（0より大きいと違反になる）。
+  - 発動の契機で対象が決まる指定は、`required: true` だと設定エラー、`false` だと「判定なし」。
+  - HP割合・現在HP・EXゲージ・累計ダメージで選ぶ指定は書けるが、ギアで動かしにくいので `search init` が警告する。
+- **`units`・`memories`:** `min`・`max` の少なくとも一方を書く。`role` は `search init` の時点で、使用可能プールの中の
+  その役割（`PHYSICAL_ATTACKER`・`EN_ATTACKER`・`TANK`・`SUPPORT`・`CONTROL`）のユニットに展開して探索へ写す。
+- **`placement`:** 編成に入れたときの行・列。入れること自体は `space.fixedUnits` か `units` の `min` で求める。
+
+| コマンド            | 動き                                                                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `search init`       | 起点を判定する。違反は `warnings` に出すだけで、探索は作る。IDの誤り、存在しないスキル・指定は入力エラー                                |
+| `search propose`    | `--dry-run` でも判定する。必須の違反は `REJECTED`                                                                                       |
+| `search round`      | 送る前に、起点以外の候補を判定する（`--dry-run` でも）。違反が1件でもあれば何も送らずに終了コード `1`                                   |
+| `search candidates` | `units`・`placement`・`memories` だけで絞る。判定していない `statOrder`・`targeting` は `notJudgedConstraints` に出す                   |
+| `search show`       | 制約ごとに、満たす／違反／対象外／判定なし、実際の並びや相手、余裕を表と JSON の `constraints` に出す（起点も実際の結果をそのまま出す） |
+
+`statOrder`・`targeting` の無い探索では、`search init`・`search propose`・`search round` はプレビュー API を呼ばない。ある探索で API に
+接続できず判定できないときは、登録も送信もせずにエラーで止まる。作成済みの探索へ後から制約を足すことはできない。
 
 ### チャットから探索を進める
 
@@ -250,7 +325,10 @@ JSON
 - `status`: `DRY_RUN`（検証だけ）、`REGISTERED`（登録した）、`ALREADY_REGISTERED`（同じ候補が登録済み。
   ラベルだけ足した）、`REJECTED`（違反があり登録しない）
 - `evaluated`・`completedRuns`: その候補の完了済み試行があるか、その数（全 seed）
-- `problems`: 違反の理由（埋まっている枠へ動かした、許可していないギアの能力、プール外のメモリー、手持ちのギアの不足など）
+- `problems`: 違反の理由（埋まっている枠へ動かした、許可していないギアの能力、プール外のメモリー、手持ちのギアの不足、
+  必須の制約の違反など）
+- `constraints`: 設定の `constraints` ごとの判定（`status` は `SATISFIED`・`VIOLATED`・`NOT_APPLICABLE`・`NOT_JUDGED`、
+  `actual` は実際の並びや相手、`margin` は余裕）。ほかの違反がある案では、`statOrder`・`targeting` を判定しない
 - `diff`: 親との差分。ユニットの枠ごとの前後（ギアは手持ちデータで解決した値）と、メモリーの前後
 - `diff.gearMoves`: その編成を実機で組むときに、どのユニットの（`fromUnitDefinitionId`）どのギアを何個、どのユニットへ
   （`toUnitDefinitionId`）移すか。`toUnitIndex` は移動先の枠で、`operations` の `index` と同じ0始まりの番号
@@ -285,7 +363,7 @@ mise exec -- uv run exercise-lab search label "$search_dir" "$candidate" 新A
 uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index 0] [--format table|json]
 ```
 
-候補を戦闘させずに、次の5つを表示する。候補は candidateId かラベルで指定し、複数を並べられる。
+候補を戦闘させずに、次の6つを表示する。候補は candidateId かラベルで指定し、複数を並べられる。
 
 - **ユニット:** 位置・レベル・ランク・実効ギア・主な能力値（最大HP・攻撃・防御・速度・会心率）。
   - 実効ギアには出どころを付ける。`候補の上書き` は候補で調整したギア、`設定の補い` は探索設定の
@@ -307,6 +385,7 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
   `candidateValueKey`、それより先に比べるキーは `precedingOrderKeys` で、これが空でなければ候補の順は先行キーが
   決めるため値の差を選択の余裕として読めない。その指定を対象にする効果は `effectActionDefinitionIds`。
   `openingSelections` を返さない古いサーバーでは、すべて `最初の行動の直前` の相手になる。
+- **制約:** 設定の `constraints` ごとの判定（制約の無い探索では表を出さない）。
 - **前提の注意:** 記録のないユニット、切り捨て後の速度が同じ味方の組（実機とエンジンで順が割れるおそれがある）、
   発動の契機で対象が決まるため開始時点では解決しない指定。
 

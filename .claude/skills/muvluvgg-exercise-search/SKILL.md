@@ -40,8 +40,8 @@ Split the request into three parts and restate it to the user in one to three li
 
 - **Fixed:** what must not change (units, placement, memories, a unit's gears, ...).
 - **Axes:** what is searched (unit, placement, memory, speed order, gear, buff target).
-- **Constraints:** rules a candidate must satisfy that the config cannot express, such as a
-  speed order ("翠蘭 right before 沙耶").
+- **Constraints:** rules every candidate must satisfy, such as a speed order ("翠蘭 right before
+  沙耶"), who a buff lands on, or a required role. They go into the config's `constraints`.
 
 Ask about every point that can be read two ways before going on, for example whether a speed
 order must hold only at the opening or in every cycle (default: opening only, see
@@ -50,8 +50,10 @@ domain-rules.md), or whether gears may move from units outside the formation (de
 ## 3. Write the config
 
 Copy the closest template from `config-recipes.md` to
-`tools/exercise-lab/configs/evaluation.<exercise>_<topic>.yaml`. Write the constraints the
-config cannot express as comments in it. Then check the format:
+`tools/exercise-lab/configs/evaluation.<exercise>_<topic>.yaml`. Write every constraint of the
+request in `constraints` (config-recipes.md, section E; targeting.md for buff targets), so the lab
+rejects a candidate that breaks one before any trial. Constraints cannot be added after
+`search init`. Then check the format:
 
 ```bash
 mise exec -- pnpm exec prettier --check --ignore-path /dev/null tools/exercise-lab/configs/<file>.yaml
@@ -70,7 +72,9 @@ mise exec -- uv run exercise-lab search init configs/<file>.yaml
 Record `searchDir`. Each start candidate is labelled with its formation ID (e.g.
 `saya-carry-manners`); use that label wherever a candidate is named. Always tell the user every
 entry of `warnings`; a unit with no player-data record is evaluated at the link level, LR+5,
-with no gears, which can change the result.
+with no gears, which can change the result. A start that breaks a constraint is only warned about:
+it stays usable as the baseline. A wrong ID, skill, or selector in `constraints` stops the command;
+the message lists the selectors that exist.
 
 ## 5. Build candidates
 
@@ -143,7 +147,8 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 typing it.)
 
 Read each entry: `status` must be `DRY_RUN`, `problems` empty, and `diff` must show only the
-intended change (gears in `diff` are the resolved values). Fix or drop any entry with problems,
+intended change (gears in `diff` are the resolved values). A required constraint that is broken
+appears in `problems` with the real order or target; `constraints` lists the result of each one. Fix or drop any entry with problems,
 then run the same command without `--dry-run`. Exit code `1` means at least one entry was
 `REJECTED`: that entry is not saved, but the valid entries of the same input are, so fix and send
 only the rejected ones. `ALREADY_REGISTERED` means the same candidate exists (the label was added
@@ -161,9 +166,12 @@ mise exec -- uv run exercise-lab search show "$search_dir" saya-carry-manners sp
 
 For each candidate, check:
 
-- **はじめの行動順:** the opening order (engine speed and floored speed). This is the speed-order
-  constraint's judge; `speed_plans.py` copies the engine's gear table, so its output is a plan,
-  not proof.
+- **制約:** every constraint of the config: `満たす`, `違反`, `対象外` (its owner is not in the
+  formation) or `判定なし` (decided by the trigger), with the real order or target and the margin.
+  `search propose` and `search round` already refuse a broken required constraint, so read this
+  table for thin margins and for the `（任意）` ones.
+- **はじめの行動順:** the opening order (engine speed and floored speed). `speed_plans.py` copies
+  the engine's gear table, so its output is a plan, not proof; the engine's order here is.
 - **能力値で対象を選ぶ指定の付与先:** who each stat-ordered selector picks at the start
   (targeting.md).
 - **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change;
@@ -194,6 +202,9 @@ candidates by label:
 mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json" --dry-run
 mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json"
 ```
+
+A round that contains a candidate (other than a start) breaking a required constraint sends
+nothing and exits with `1`.
 
 Save each instruction as `$search_dir/work/<round-id>.json`. Check the cost first
 with `--dry-run` (`execution.plannedRuns`). Run the real round in the background and wait for it
@@ -275,8 +286,8 @@ Report in Japanese using `report-template.md`.
 
 1. Search the axes in the order unit → placement → memory → stats (gears). Carry the top two or
    three of each stage as the starts of the next.
-2. After each stage, restore the constraints (for example re-plan the speed order with
-   `speed_plans.py`), because a new unit or memory can break them.
+2. After each stage, restore the constraints that `search propose` reports as broken (for example
+   re-plan the speed order with `speed_plans.py`), because a new unit or memory can break them.
 3. Finally, test the cross-axis combinations of the survivors in one round on common trials.
 
 ## Ask or decide

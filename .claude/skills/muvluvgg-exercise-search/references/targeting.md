@@ -49,6 +49,29 @@ The stat is a fixed value apart from buffs, and gears move it directly.
   it). The same applies to a selection later in the battle, after buffs have moved the stats.
 - Leave a margin: a buff that arrives just before the selection can flip a small gap.
 
+## Write the target as a constraint
+
+Put the wish into the config's `constraints.targeting`; `search propose` then rejects a candidate
+whose buff lands elsewhere at the opening. Take `skill` and `binding` from the `スキル` and `指定`
+columns of `search show`, or from the catalog; `binding` may be left out when the skill has only one
+stat-ordered selector.
+
+| The user says                                        | `targeting` entry                                                                                                                |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 「めるのバフは沙耶に」                               | `{ owner: UNIT_MERU_BESIDE, skill: SKL_MERU_BESIDE_PS2, to: [UNIT_SAYA_BUNNY] }`                                                 |
+| 「エレーナのEXの攻撃バフは沙耶か純夏ならどちらでも」 | `{ owner: UNIT_ELENA_MOODMAKER, skill: SKL_ELENA_MOODMAKER_EX, binding: TGT_HIGH, to: [UNIT_SAYA_BUNNY, UNIT_JUNKA_CHILDHOOD] }` |
+| 「新たな道の速度+150は翠蘭に」 (a memory: no skill)  | `{ owner: MEM_NEW_PATH_FOR_THE_WORLD, binding: TGT_SLOWEST_ALLY, to: [UNIT_SUIRAN_CHAOS] }`                                      |
+| 「敵フィーの攻撃はタンクに受けさせたい」             | `{ owner: UNIT_FEE_ORGANIZER_TEX, side: ENEMY, skill: SKL_FEE_ORGANIZER_TEX_AS1, to: [<our tanks>] }`                            |
+| 「ギリギリは避けて」                                 | add `margin: 5%` (of the rival's value) or an absolute number                                                                    |
+| 「できれば」                                         | add `required: false`: the result is shown, and a candidate that misses is still registered                                      |
+
+- The entry also needs an `id`. An owner outside the formation makes it `対象外`, not a violation.
+- A selector decided by its trigger can only be written with `required: false`; it is not judged at
+  the opening. Check those with `inspect`.
+- `search init` warns when the selector is one of the "hard to steer" ones below.
+- `margin` needs a selector ordered by the stat alone. With an earlier key such as
+  `SELF_LOWEST_PRIORITY`, keep it at 0.
+
 ## Hard to steer with gears
 
 These depend on battle state, not on a stat that gears set.
