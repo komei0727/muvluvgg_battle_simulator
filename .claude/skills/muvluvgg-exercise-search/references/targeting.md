@@ -47,6 +47,8 @@ The stat is a fixed value apart from buffs, and gears move it directly.
   means the selector was resolved and found nobody, e.g. no ally below half HP). Read only those with `inspect` after a
   round: `targetSelections` shows the attack of every ally at each selection (`--unit` narrows
   it). The same applies to a selection later in the battle, after buffs have moved the stats.
+- `search stat-plans` finds the gears that move the pick for a required `targeting` constraint
+  whose selector is in the table above. It says so when no gear in stock is enough.
 - Leave a margin: a buff that arrives just before the selection can flip a small gap.
 
 ## Write the target as a constraint
@@ -84,3 +86,6 @@ These depend on battle state, not on a stat that gears set.
 | `HIGHEST_CUMULATIVE_DAMAGE_DEALT`          | depends on damage dealt so far     | める (`UNIT_MERU_BESIDE`, ally side), `UNIT_KOTOHA_DAILY`                                                                                                   |
 
 To change these targets, change the formation (who takes or deals damage), not the gears.
+`search stat-plans` keeps the pick of the ratio, gauge and cumulative-damage orders as it is and
+reports a constraint on them as `満たせない` when it does not already hold. The current-HP orders are
+planned as maximum HP, which is only right at the opening.

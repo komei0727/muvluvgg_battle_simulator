@@ -50,6 +50,12 @@ def _slack(value: float) -> float:
 # -- 能力値の順 ----------------------------------------------------------------
 
 
+def stat_value(stat: str, unit: Mapping[str, Any]) -> float:
+    return (
+        unit["hp"]["maximum"] if stat == "MAXIMUM_HP" else unit["combatStats"][_COMBAT_STATS[stat]]
+    )
+
+
 def _ranking(stat: str, preview: Preview) -> list[_Ranked]:
     """味方を値の大きい順に並べる。速度は最初の行動キューの順と切り捨て後の値。"""
     allies = {u["battleUnitId"]: u for u in preview["units"] if u["side"] == "ALLY"}
@@ -62,15 +68,7 @@ def _ranking(stat: str, preview: Preview) -> list[_Ranked]:
             for entry in preview["actionQueue"]
             if entry["battleUnitId"] in allies
         ]
-    ranked = [
-        _Ranked(
-            unit["unitDefinitionId"],
-            unit["hp"]["maximum"]
-            if stat == "MAXIMUM_HP"
-            else unit["combatStats"][_COMBAT_STATS[stat]],
-        )
-        for unit in allies.values()
-    ]
+    ranked = [_Ranked(u["unitDefinitionId"], stat_value(stat, u)) for u in allies.values()]
     return sorted(ranked, key=lambda row: -row.value)
 
 
@@ -114,25 +112,30 @@ def _absent(stat: str, unit_ids: Sequence[str], name: Name) -> str:
     return f"{'・'.join(map(name, unit_ids))} が{where}にいない"
 
 
+def run_windows(
+    constraint: StatOrderConstraint, run: Sequence[str], ids: Sequence[str]
+) -> list[list[int]]:
+    """値の大きい順に並べた味方 `ids` の中で、`run` が間を空けずに現れる位置。"""
+    count = len(ids)
+    if len(run) > count:
+        return []
+    firsts = range(count if constraint.wraps else count - len(run) + 1)
+    windows = [[(first + offset) % count for offset in range(len(run))] for first in firsts]
+    return [window for window in windows if [ids[i] for i in window] == list(run)]
+
+
 def _judge_runs(
     constraint: StatOrderConstraint, ranking: list[_Ranked], name: Name
 ) -> tuple[float | None, str | None]:
     """並びのどれかが現れるか。余裕（満たすとき）と、満たさない理由を返す。"""
     ids = [row.unit_id for row in ranking]
-    count = len(ids)
     reasons = []
     for run in constraint.sequence or []:
         absent = [uid for uid in dict.fromkeys(run) if uid not in ids]
         if absent:
             reasons.append(f"[{_run(run, name)}] は {_absent(constraint.stat, absent, name)}")
             continue
-        firsts = range(count if constraint.wraps else count - len(run) + 1)
-        windows = (
-            [[(first + offset) % count for offset in range(len(run))] for first in firsts]
-            if len(run) <= count
-            else []
-        )
-        matched = [window for window in windows if [ids[i] for i in window] == run]
+        matched = run_windows(constraint, run, ids)
         if not matched:
             reasons.append(f"[{_run(run, name)}] の並びが無い")
             continue

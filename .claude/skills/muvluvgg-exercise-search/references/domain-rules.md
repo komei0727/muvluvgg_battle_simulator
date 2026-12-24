@@ -6,24 +6,15 @@ and the engine disagree, the engine (`search show`, `inspect`) wins; fix this fi
 
 ## Speed
 
-```
-speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
-              × (1 + sum of ACTION_SPEED gear % / 100))
-```
+Never compute a speed by hand: `search show` gives the engine's opening speeds and
+`search stat-plans` finds the gears for an order.
 
-- Lv is the link level (`levelLink.level` in the player data) unless the unit is
+- The level that counts is the link level (`levelLink.level` in the player data) unless the unit is
   `linkExcluded`; rank and module do not change speed.
 - The game truncates the fraction. The engine sorts the unfloored value (an action queue shows
   e.g. `1178.1899`). The two orders agree as long as the floored values differ, so **never build
   a candidate whose floored speeds tie**. `search show` flags such a tie among allies in its
   notes (`FLOORED_SPEED_TIE`).
-- ACTION_SPEED gear % (`GEAR_EFFECT_PERCENTAGE_POINTS` in
-  `apps/api/src/domain/battle/model/gear-customization-policy.ts`):
-
-  | Tier | D   | C    | B    | A    | S    |
-  | ---- | --- | ---- | ---- | ---- | ---- |
-  | II   | 1.5 | 2.62 | 3.37 | 4.49 | 5.4  |
-  | III  | 2   | 3.5  | 4.5  | 6    | 7.19 |
 
 ## Speed order constraints
 
@@ -39,8 +30,9 @@ speed = floor((catalog actionSpeed + (Lv - 200) × levelGrowth.actionSpeed)
 
 ## Opening speed bonuses (memories)
 
-Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/memories`.
-`speed_plans.py --memory` reads the same files.
+Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/memories`. The table
+helps to choose memories; `search show` and `search stat-plans` already include every opening
+bonus, passive skills too.
 
 | Memory                                                  | Target                            | Bonus | Lasts        |
 | ------------------------------------------------------- | --------------------------------- | ----- | ------------ |
@@ -52,13 +44,13 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
 
 - An attribute filter matches the main or the sub attribute (R-ATR-04).
 - Uniform bonuses (all allies) never change the order. Per-attribute and slowest-ally bonuses
-  do, so recompute the opening order with them.
+  do, so check the opening order again with `search show` after swapping such a memory in or out.
+  `search stat-plans` also tries the plans that move the slowest-ally bonus to another unit, and
+  `search repair` restores the order of a proposal that swaps such a memory.
 - 穏やかな日々 also raises CUTE allies. The Olga search counted only 沙耶 and 翠蘭. Its 12
   穏やかな日々 candidates still met the rule (翠蘭, without speed gears, stayed the slowest), but
   エレーナ and 純夏 moved up, so their real opening orders were YJEMR or YEJMR rather than the
   orders in their labels.
-- A passive skill that raises speed at battle start is not read by the script: add it with
-  `--bonus` and confirm with `search show`.
 
 ## Gears
 
@@ -68,6 +60,7 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
   a candidate that uses more gears of one kind (stat, tier, grade) than all recorded units hold is
   rejected with `手持ちのギアが足りない（…）`. The usual causes are giving one gear to two units, and
   bringing in a unit whose gear was moved elsewhere (it brings its recorded gears along).
+  `search repair` fixes both with other gears from the stock.
   - The stock is copied at `search init`. The player data records equipped gears only, so gears
     lying unequipped are not counted; ask the user when a plan fails by one or two gears.
   - `UNLIMITED` turns the check off, to try gears the user does not own. Say so in the report.
@@ -78,7 +71,8 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
   candidate). Put the adopted candidate's moves in the report.
 - Keep non-speed gears unless the user allows otherwise. When a unit has a free slot, add the
   speed gear there; when all 9 are full, ask which non-speed gear may go (Olga: 純夏 gave up
-  会心ダメージ II C, then 属性相性 II A, smallest value first).
+  会心ダメージ II C, then 属性相性 II A, smallest value first), and pass
+  them to `search stat-plans` with `--removable`.
 - A unit the user names as fixed keeps every gear; remove it from `gear.adjustableUnitIds`
   so the lab rejects changes to it.
 - To adjust only speed gears (speed order, buff targets), combine

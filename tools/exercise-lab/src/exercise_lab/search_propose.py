@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import Field, TypeAdapter
@@ -25,6 +25,7 @@ from mlgg_lab_common.search.constraints import (
     composition_results,
 )
 from mlgg_lab_common.search.operations import OperationError
+from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
 from .search_constraints import blocking_problems
@@ -69,19 +70,8 @@ def propose(
     results = []
     accepted: list[tuple[Candidate, Origin, list[str]]] = []
     for request in requests:
-        problems: list[str] = []
-        parent_id = resolve_candidate(request.parent, known, labels)
-        candidate = None
+        parent_id, candidate, problems = requested_candidate(problem, request, known, labels)
         constraints: list[ConstraintResult] = []
-        if parent_id is None:
-            problems.append(f"起点 {request.parent} は候補IDにもラベルにも無い")
-        else:
-            try:
-                candidate = apply_operations(problem, known[parent_id], request.operations)
-            except (ConfigError, OperationError) as error:
-                problems.append(str(error))
-            except IndexError:
-                problems.append("変更する枠が範囲外")
         cid = None if candidate is None else candidate.candidate_id
         if candidate is not None:
             problems.extend(check_candidate(problem, EXERCISE_SEARCH, candidate))
@@ -94,7 +84,7 @@ def propose(
                     problems.extend(blocking_problems(stat_results))
             constraints = [*stat_results, *composition_results(problem, candidate)]
         if request.label is not None:
-            problems.extend(_label_problems(request.label, cid, labels))
+            problems.extend(label_problems(request.label, cid, labels))
 
         completed = 0 if cid is None else _completed_runs(store, cid)
         status: ProposalStatus
@@ -137,7 +127,25 @@ def propose(
     return results
 
 
-def _label_problems(label: str, cid: str | None, labels: dict[str, str]) -> list[str]:
+def requested_candidate(
+    problem: SearchProblem,
+    request: ProposeRequest,
+    known: Mapping[str, Candidate],
+    labels: Mapping[str, str],
+) -> tuple[str | None, Candidate | None, list[str]]:
+    """案の親のIDと、操作した候補。作れなければ候補は `None` で、理由を添える。"""
+    parent_id = resolve_candidate(request.parent, known, labels)
+    if parent_id is None:
+        return None, None, [f"起点 {request.parent} は候補IDにもラベルにも無い"]
+    try:
+        return parent_id, apply_operations(problem, known[parent_id], request.operations), []
+    except (ConfigError, OperationError) as error:
+        return parent_id, None, [str(error)]
+    except IndexError:
+        return parent_id, None, ["変更する枠が範囲外"]
+
+
+def label_problems(label: str, cid: str | None, labels: Mapping[str, str]) -> list[str]:
     try:
         check_label(label)
     except SearchStorageError as error:
