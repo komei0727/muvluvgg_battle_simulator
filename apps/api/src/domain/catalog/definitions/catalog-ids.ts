@@ -80,6 +80,12 @@ export function createMemoryDefinitionId(
   return createPrefixedId("MemoryDefinitionId", "MEM_", path, value);
 }
 
+/** 複合戦術演習の固定編成（R-CEX-01）。 */
+export type EncounterId = Brand<string, "EncounterId">;
+export function createEncounterId(value: string, path = "encounterId"): EncounterId {
+  return createPrefixedId("EncounterId", "ENC_", path, value);
+}
+
 export type TargetBindingId = Brand<string, "TargetBindingId">;
 export function createTargetBindingId(value: string, path = "targetBindingId"): TargetBindingId {
   return createPrefixedId("TargetBindingId", "TGT_", path, value);

@@ -1,0 +1,15 @@
+{
+  "encounterId": "ENC_002",
+  "displayName": "開催が終わった固定編成",
+  "active": false,
+  "units": [
+    {
+      "unitDefinitionId": "UNIT_BOSS",
+      "position": {
+        "column": 1,
+        "row": "FRONT"
+      },
+      "boss": true
+    }
+  ]
+}

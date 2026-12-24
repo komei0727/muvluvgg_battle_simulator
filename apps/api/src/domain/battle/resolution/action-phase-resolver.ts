@@ -12,7 +12,13 @@ import { isExUsable, selectAsCandidate } from "../action/action-selection-policy
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
 import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
-import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
+import {
+  isDefeated,
+  isExtraGaugeFull,
+  isFrozen,
+  isStunned,
+  type BattleUnit,
+} from "../model/battle-unit.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { CompletionCheckResult } from "../outcome/completion-checkpoint.js";
@@ -59,7 +65,7 @@ function chooseWaitResource(actor: BattleUnit): WaitCost {
   if (actor.currentAp >= 1) {
     return "AP";
   }
-  return actor.currentExtraGauge >= actor.maximumExtraGauge ? "EX_GAUGE" : "NONE";
+  return isExtraGaugeFull(actor) ? "EX_GAUGE" : "NONE";
 }
 
 /**
@@ -166,8 +172,7 @@ function resolveOneAction(
     // Q-BTL-06（Issue #943）: AP 0で予約したEXのゲージを手番までに減らされると、
     // 行動条件（AP 1以上／EXゲージ満タン／チャージ発動待ち）をすべて失う。この予約は
     // 除去せず、EXを使わずにゲージを残したまま無消費で待機する。
-    const lostAllActionConditions =
-      actor.currentAp < 1 && actor.currentExtraGauge < actor.maximumExtraGauge;
+    const lostAllActionConditions = actor.currentAp < 1 && !isExtraGaugeFull(actor);
     if (
       lostAllActionConditions ||
       !isExUsable(exSkill, actor, units, definitions.unitDefinitions, evaluateActivationCondition)

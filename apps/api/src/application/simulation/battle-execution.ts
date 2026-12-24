@@ -150,7 +150,8 @@ function buildActiveSkillsByUnit(
 
 /**
  * `BattleDefinitions`の`exSkillByUnit`を、`UnitDefinition.extraSkillDefinitionId`
- * とスキル定義のクロージャから構築する（R-ORD-03のEX予約が使用する）。
+ * とスキル定義のクロージャから構築する（R-ORD-03のEX予約が使用する）。EXスキルを持たない
+ * ユニット（R-CEX-01 #9）はEXを予約されないため、載せない。
  * `loadSnapshot`の推移閉包契約により欠落は起こらない前提だが、防御的に検出する。
  */
 function buildExSkillByUnit(
@@ -159,6 +160,9 @@ function buildExSkillByUnit(
 ): ReadonlyMap<UnitDefinitionId, SkillDefinition> {
   const result = new Map<UnitDefinitionId, SkillDefinition>();
   for (const [unitDefinitionId, unitDefinition] of units) {
+    if (unitDefinition.extraSkillDefinitionId === undefined) {
+      continue;
+    }
     const exSkill = skills.get(unitDefinition.extraSkillDefinitionId);
     if (exSkill === undefined) {
       throw new DomainValidationError(

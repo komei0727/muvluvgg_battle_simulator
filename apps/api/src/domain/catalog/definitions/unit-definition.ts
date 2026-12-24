@@ -23,9 +23,10 @@ const POSITION_ROWS = ["FRONT", "BACK"] as const;
 
 /**
  * R-TEX-11 #1: 編成プールの区分。`PLAYABLE`は通常戦闘・演習味方で編成でき、
- * `EXERCISE_ENEMY`は戦術演習の敵としてのみ編成できる。
+ * `EXERCISE_ENEMY`は戦術演習の敵としてのみ編成できる。`COMBINED_EXERCISE_ENEMY`は
+ * 複合戦術演習の固定編成だけが使い、どのモードの編成にも指定できない（R-CEX-01 #5）。
  */
-export const UNIT_CATEGORIES = ["PLAYABLE", "EXERCISE_ENEMY"] as const;
+export const UNIT_CATEGORIES = ["PLAYABLE", "EXERCISE_ENEMY", "COMBINED_EXERCISE_ENEMY"] as const;
 export type UnitCategory = (typeof UNIT_CATEGORIES)[number];
 
 export interface BaseStats {
@@ -97,11 +98,29 @@ export interface UnitDefinition {
   readonly levelGrowth?: LevelGrowth;
   /** R-ENH-07: 実測値が未投入のユニットが存在するため任意。 */
   readonly rankGrowth?: RankGrowth;
-  readonly extraGaugeMaximum: number;
+  /**
+   * R-CEX-01 #9: `extraSkillDefinitionId`とそろって省略される。省略できるのは
+   * `COMBINED_EXERCISE_ENEMY`だけで、EXスキルを持たないユニットを表す。
+   */
+  readonly extraGaugeMaximum?: number;
   readonly activeSkillDefinitionIds: readonly SkillDefinitionId[];
   readonly passiveSkillDefinitionIds: readonly SkillDefinitionId[];
-  readonly extraSkillDefinitionId: SkillDefinitionId;
+  readonly extraSkillDefinitionId?: SkillDefinitionId;
   readonly metadata: UnitMetadata;
+}
+
+/** ユニットが所有する全スキル（AS→PS→EXの定義順）。EXスキルを持たないユニットではEXが無い。 */
+export function ownedSkillDefinitionIds(
+  unit: Pick<
+    UnitDefinition,
+    "activeSkillDefinitionIds" | "passiveSkillDefinitionIds" | "extraSkillDefinitionId"
+  >,
+): readonly SkillDefinitionId[] {
+  return [
+    ...unit.activeSkillDefinitionIds,
+    ...unit.passiveSkillDefinitionIds,
+    ...(unit.extraSkillDefinitionId === undefined ? [] : [unit.extraSkillDefinitionId]),
+  ];
 }
 
 export interface BaseStatsInput {
@@ -137,10 +156,10 @@ export interface UnitDefinitionInput {
   readonly baseStats: BaseStatsInput;
   readonly levelGrowth?: LevelGrowth;
   readonly rankGrowth?: RankGrowth;
-  readonly extraGaugeMaximum: number;
+  readonly extraGaugeMaximum?: number;
   readonly activeSkillDefinitionIds: readonly string[];
   readonly passiveSkillDefinitionIds: readonly string[];
-  readonly extraSkillDefinitionId: string;
+  readonly extraSkillDefinitionId?: string;
   readonly metadata: UnitMetadataInput;
 }
 
@@ -207,6 +226,44 @@ function createRankGrowth(input: RankGrowth, path: string): RankGrowth {
   };
 }
 
+/** R-CEX-01 #9: EXスキルとEXゲージ上限は組で扱い、省略は`COMBINED_EXERCISE_ENEMY`だけに許す。 */
+function createExtraSkillFields(
+  input: UnitDefinitionInput,
+  category: UnitCategory,
+  path: string,
+): Pick<UnitDefinition, "extraGaugeMaximum" | "extraSkillDefinitionId"> {
+  const { extraGaugeMaximum, extraSkillDefinitionId } = input;
+  if (extraGaugeMaximum === undefined && extraSkillDefinitionId === undefined) {
+    if (category === "COMBINED_EXERCISE_ENEMY") {
+      return {};
+    }
+    throw new DomainValidationError(
+      `${path}.extraSkillDefinitionId`,
+      `must be present when category is ${category}`,
+    );
+  }
+  if (extraGaugeMaximum === undefined) {
+    throw new DomainValidationError(
+      `${path}.extraGaugeMaximum`,
+      "must be present when extraSkillDefinitionId is present",
+    );
+  }
+  if (extraSkillDefinitionId === undefined) {
+    throw new DomainValidationError(
+      `${path}.extraSkillDefinitionId`,
+      "must be present when extraGaugeMaximum is present",
+    );
+  }
+  assertInteger(extraGaugeMaximum, `${path}.extraGaugeMaximum`, { min: 1 });
+  return {
+    extraGaugeMaximum,
+    extraSkillDefinitionId: createSkillDefinitionId(
+      extraSkillDefinitionId,
+      `${path}.extraSkillDefinitionId`,
+    ),
+  };
+}
+
 export function createUnitDefinition(input: UnitDefinitionInput, path = "unit"): UnitDefinition {
   const unitDefinitionId = createUnitDefinitionId(
     input.unitDefinitionId,
@@ -247,8 +304,6 @@ export function createUnitDefinition(input: UnitDefinitionInput, path = "unit"):
     assertEnumValue(row, POSITION_ROWS, `${path}.positionAptitudes[${i}]`);
   }
 
-  assertInteger(input.extraGaugeMaximum, `${path}.extraGaugeMaximum`, { min: 1 });
-
   assertArray(input.activeSkillDefinitionIds, `${path}.activeSkillDefinitionIds`);
   const activeSkillDefinitionIds = input.activeSkillDefinitionIds.map((id, i) =>
     createSkillDefinitionId(id, `${path}.activeSkillDefinitionIds[${i}]`),
@@ -256,10 +311,6 @@ export function createUnitDefinition(input: UnitDefinitionInput, path = "unit"):
   assertArray(input.passiveSkillDefinitionIds, `${path}.passiveSkillDefinitionIds`);
   const passiveSkillDefinitionIds = input.passiveSkillDefinitionIds.map((id, i) =>
     createSkillDefinitionId(id, `${path}.passiveSkillDefinitionIds[${i}]`),
-  );
-  const extraSkillDefinitionId = createSkillDefinitionId(
-    input.extraSkillDefinitionId,
-    `${path}.extraSkillDefinitionId`,
   );
   return deepFreeze({
     unitDefinitionId,
@@ -277,10 +328,9 @@ export function createUnitDefinition(input: UnitDefinitionInput, path = "unit"):
     ...(input.rankGrowth === undefined
       ? {}
       : { rankGrowth: createRankGrowth(input.rankGrowth, `${path}.rankGrowth`) }),
-    extraGaugeMaximum: input.extraGaugeMaximum,
+    ...createExtraSkillFields(input, category, path),
     activeSkillDefinitionIds,
     passiveSkillDefinitionIds,
-    extraSkillDefinitionId,
     metadata: {
       displayName: input.metadata.displayName,
       characterName: input.metadata.characterName,

@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("generateCatalogCommand", () => {
-  it("CT-CAT-SRCCLI-001: writes catalog/ and reports ok=true with the five generated file names", async () => {
+  it("CT-CAT-SRCCLI-001: writes catalog/ and reports ok=true with the generated file names", async () => {
     const result = await generateCatalogCommand(
       fixturePath("catalog-src", "valid", "minimal"),
       outDir,
@@ -42,7 +42,14 @@ describe("generateCatalogCommand", () => {
     if (result.ok) {
       expect(result.catalogRevision).toBe("test-cli.1");
       expect([...result.filesWritten].sort()).toEqual(
-        ["effects.json", "manifest.json", "memories.json", "skills.json", "units.json"].sort(),
+        [
+          "effects.json",
+          "encounters.json",
+          "manifest.json",
+          "memories.json",
+          "skills.json",
+          "units.json",
+        ].sort(),
       );
     }
   });

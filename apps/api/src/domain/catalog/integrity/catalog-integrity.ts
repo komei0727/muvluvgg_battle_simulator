@@ -7,12 +7,14 @@ import { collectAttackStartEffectActionIds } from "./attack-start-usage.js";
 import { sequenceContainsAttack } from "../definitions/attack-sequence.js";
 import type {
   EffectActionDefinitionId,
+  EncounterId,
   MemoryDefinitionId,
   SkillDefinitionId,
   UnitDefinitionId,
 } from "../definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import { collectEffectActionReferences } from "../definitions/effect-step-walk.js";
+import type { EncounterDefinition } from "../definitions/encounter-definition.js";
 import type { MemoryDefinition } from "../definitions/memory-definition.js";
 import { activationContextNeeds } from "../definitions/trigger-context-needs.js";
 import { toReadonlyMap } from "../../shared/readonly-map.js";
@@ -35,6 +37,7 @@ import {
   buildCatalogReferenceIndex,
   type CatalogReferenceIndex,
 } from "./catalog-reference-index.js";
+import { validateEncounter } from "./encounter-integrity.js";
 import { validateMemory } from "./memory-integrity.js";
 import { validateIdentifierReferences } from "./identifier-reference-integrity.js";
 import { validateSkill } from "./skill-integrity.js";
@@ -61,7 +64,7 @@ import { validateUnit } from "./unit-integrity.js";
  *   `target-reference-cardinality.ts`／`effect-action-inspection.ts`
  * - 規則: `effect-sequence-integrity.ts`（EffectSequence共通）／
  *   `last-result-data-flow.ts`／`trigger-integrity.ts`／`effect-action-integrity.ts`／`skill-integrity.ts`／
- *   `unit-integrity.ts`／`memory-integrity.ts`
+ *   `unit-integrity.ts`／`memory-integrity.ts`／`encounter-integrity.ts`
  */
 
 export {
@@ -77,6 +80,8 @@ export interface CatalogDefinitions {
   readonly skills: readonly SkillDefinition[];
   readonly effectActions: readonly EffectActionDefinition[];
   readonly memories: readonly MemoryDefinition[];
+  /** 複合戦術演習の固定編成（R-CEX-01）。省略は0件と同じ。 */
+  readonly encounters?: readonly EncounterDefinition[];
 }
 
 export interface CatalogIndex {
@@ -84,6 +89,7 @@ export interface CatalogIndex {
   readonly skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly memories: ReadonlyMap<MemoryDefinitionId, MemoryDefinition>;
+  readonly encounters: ReadonlyMap<EncounterId, EncounterDefinition>;
   /** 攻撃開始時のHP割合を読む効果。1つも使わない戦闘は、その記録を省ける。 */
   readonly attackStartEffectActionIds: ReadonlySet<EffectActionDefinitionId>;
 }
@@ -127,6 +133,12 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     "Memory",
     violations,
   );
+  const encounters = indexById(
+    definitions.encounters ?? [],
+    (e) => e.encounterId,
+    "Encounter",
+    violations,
+  );
 
   for (const effectAction of effectActions.values()) {
     validateEffectAction(effectAction, effectActions, skills, violations);
@@ -150,6 +162,9 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     validateMemory(memory, effectActions, violations);
     validateMemoryEventUnits(memory, violations);
   }
+  for (const encounter of encounters.values()) {
+    validateEncounter(encounter, units, violations);
+  }
 
   const passiveRoutes = validateTriggerContracts(
     buildCatalogReferenceIndex({ units, skills, effectActions, memories }),
@@ -167,6 +182,7 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     skills: toReadonlyMap(skills),
     effectActions: toReadonlyMap(effectActions),
     memories: toReadonlyMap(memories),
+    encounters: toReadonlyMap(encounters),
     attackStartEffectActionIds: collectAttackStartEffectActionIds(effectActions.values()),
   };
 }

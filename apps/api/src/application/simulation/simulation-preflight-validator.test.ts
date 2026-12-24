@@ -555,3 +555,48 @@ describe("runTotalWarPreflight", () => {
     ]);
   });
 });
+
+describe("COMBINED_EXERCISE_ENEMY in the other modes (R-CEX-01 #5)", () => {
+  const encounterEnemy = createUnitDefinitionId("UNIT_CEX");
+  const encounterSnapshot = (): BattleCatalogSnapshot =>
+    snapshot({
+      units: new Map<UnitDefinitionId, UnitDefinition>([
+        [encounterEnemy, unitDefinition("UNIT_CEX", { category: "COMBINED_EXERCISE_ENEMY" })],
+      ]),
+    });
+  const formation = {
+    slots: [
+      { unitDefinitionId: encounterEnemy, position: { column: 0 as const, row: "FRONT" as const } },
+    ],
+    memoryDefinitionIds: [],
+  };
+
+  function rejectedPaths(run: () => void): readonly string[] {
+    try {
+      run();
+    } catch (error) {
+      expect((error as ApplicationError).code).toBe("INVALID_COMMAND");
+      return (error as ApplicationError).violations.map(({ path }) => path!);
+    }
+    return [];
+  }
+
+  it.each(["NORMAL", "TACTICAL_EXERCISE"] as const)(
+    "UT-R-CEX-01-012: %s rejects the unit on both sides",
+    (mode) => {
+      const cmd = command({ allyFormation: formation, enemyFormation: formation });
+      expect(rejectedPaths(() => runPreflight(cmd, encounterSnapshot(), mode))).toEqual([
+        "allyFormation.slots[0].unitDefinitionId",
+        "enemyFormation.slots[0].unitDefinitionId",
+      ]);
+    },
+  );
+
+  it("UT-R-CEX-01-013: TOTAL_WAR rejects the unit on both sides", () => {
+    const formations = { allyFormations: [formation], enemyFormations: [formation] };
+    expect(rejectedPaths(() => runTotalWarPreflight(formations, encounterSnapshot()))).toEqual([
+      "allyFormations[0].slots[0].unitDefinitionId",
+      "enemyFormations[0].slots[0].unitDefinitionId",
+    ]);
+  });
+});

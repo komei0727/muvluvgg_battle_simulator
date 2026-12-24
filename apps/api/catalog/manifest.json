@@ -5,6 +5,7 @@
     "units.json": "sha256:b0ea3c8660acdd4d765fd28c516ff441f14ebd3727b1082601ac05b9e73c2787",
     "skills.json": "sha256:83ba956abb53c96902aed4185e144668da00d601534edd3e68a414d8cd46745d",
     "effects.json": "sha256:c6ff7972c88a4c43983eaf167f4c106340ce06aa2662f554fe280a26a1277365",
-    "memories.json": "sha256:2a5be3c8d6619cbc27c49bc3fc06707565d5c40d51e270cd4a3a76dad2c7628c"
+    "memories.json": "sha256:2a5be3c8d6619cbc27c49bc3fc06707565d5c40d51e270cd4a3a76dad2c7628c",
+    "encounters.json": "sha256:37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   }
 }

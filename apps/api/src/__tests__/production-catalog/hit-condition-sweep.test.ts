@@ -1,3 +1,4 @@
+import { ownedSkillDefinitionIds } from "../../domain/catalog/definitions/unit-definition.js";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { loadProductionSnapshot } from "../../testing/fixtures/index.js";
@@ -36,7 +37,10 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, unitIds);
 
 const HIT_CONDITIONED = unitIds.flatMap((unitDefinitionId) => {
   const unit = snapshot.units.get(unitDefinitionId as never)!;
-  return [...unit.activeSkillDefinitionIds, unit.extraSkillDefinitionId].flatMap((skillId) => {
+  const skillIds = ownedSkillDefinitionIds(unit).filter(
+    (skillId) => !unit.passiveSkillDefinitionIds.includes(skillId),
+  );
+  return skillIds.flatMap((skillId) => {
     const skill = snapshot.skills.get(skillId)!;
     const entry = hitConditionedSkill(snapshot, skillId);
     return entry === undefined ? [] : [{ ...entry, unitDefinitionId, skillType: skill.skillType }];

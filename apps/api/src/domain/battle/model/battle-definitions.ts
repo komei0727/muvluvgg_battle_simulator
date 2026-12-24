@@ -22,7 +22,7 @@ import type { PassiveChainLimits } from "./passive-chain-limits.js";
 export interface BattleDefinitions {
   /** `UnitDefinition.activeSkillDefinitionIds` を解決済みの `SkillDefinition` へ展開したもの。 */
   readonly activeSkillsByUnit: ReadonlyMap<UnitDefinitionId, readonly SkillDefinition[]>;
-  /** `UnitDefinition.extraSkillDefinitionId` を解決済みの `SkillDefinition` へ展開したもの（R-ORD-03のEX予約が使用する）。 */
+  /** `UnitDefinition.extraSkillDefinitionId` を解決済みの `SkillDefinition` へ展開したもの（R-ORD-03のEX予約が使用する）。EXスキルを持たないユニットは載らない。 */
   readonly exSkillByUnit: ReadonlyMap<UnitDefinitionId, SkillDefinition>;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   /** 照合索引（`domain/battle/triggering/trigger-index.ts`）が、PS所有者の`passiveSkillDefinitionIds`を辿るために使う。 */

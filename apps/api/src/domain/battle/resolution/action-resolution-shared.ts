@@ -1,4 +1,4 @@
-import type { BattleUnit } from "../model/battle-unit.js";
+import { hasExtraGauge, type BattleUnit } from "../model/battle-unit.js";
 import {
   createActionPoint,
   createExtraGauge,
@@ -389,7 +389,8 @@ export function payResources(
         : consumeAp(units, actorUnitId, amount);
   const before = requireUnit(units, actorUnitId);
   const afterCost = requireUnit(paid, actorUnitId);
-  if (gainSource === undefined) {
+  // R-CEX-01 #9: EXゲージを持たないユニットは獲得自体を試みず、超過破棄も記録しない。
+  if (gainSource === undefined || !hasExtraGauge(afterCost)) {
     return { units: paid, before, afterCost, after: afterCost, resource };
   }
   const exGain = increaseExGauge(

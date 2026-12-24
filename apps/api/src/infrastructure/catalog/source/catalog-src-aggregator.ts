@@ -6,8 +6,10 @@ import { join } from "node:path";
  * memory *version* (Issue #50): `catalog-src/units/<unitDefinitionId>/` and
  * `catalog-src/memories/<memoryDefinitionId>/`, one directory per version so
  * a character with several gacha versions gets one directory each, not one
- * shared directory keyed by character. Aggregates it back into the five
- * flat arrays that `catalog/*.json` holds (`14_Catalog定義スキーマ.md`).
+ * shared directory keyed by character. The fixed formations of the combined
+ * tactical exercise (R-CEX-01) live in `catalog-src/encounters/<encounterId>/`.
+ * Aggregates it back into the flat arrays that `catalog/*.json` holds
+ * (`14_Catalog定義スキーマ.md`).
  * Pure aggregation only — no Shape/Domain/Semantic validation; that remains
  * `loadCatalogFromDirectory`'s job once `catalog-src-generator.ts` writes
  * the aggregated result to `catalog/`.
@@ -28,6 +30,7 @@ export interface CatalogSourceAggregate {
   readonly skills: readonly unknown[];
   readonly effects: readonly unknown[];
   readonly memories: readonly unknown[];
+  readonly encounters: readonly unknown[];
 }
 
 function readJsonFile(path: string): unknown {
@@ -236,6 +239,18 @@ function readMemoryDirectory(
   return { memory, effects };
 }
 
+function readEncounterDirectory(encountersDir: string, dirName: string): unknown {
+  const encounterDir = join(encountersDir, dirName);
+  const encounter = readJsonObjectFile(join(encounterDir, "encounter.json"));
+  if (encounter.encounterId !== dirName) {
+    throw new CatalogSourceError(
+      encounterDir,
+      `directory name "${dirName}" does not match encounter.json's encounterId "${String(encounter.encounterId)}"`,
+    );
+  }
+  return encounter;
+}
+
 export function readCatalogSource(catalogSrcDir: string): CatalogSourceAggregate {
   const units: unknown[] = [];
   const skills: unknown[] = [];
@@ -256,5 +271,10 @@ export function readCatalogSource(catalogSrcDir: string): CatalogSourceAggregate
     effects.push(...memorySource.effects);
   }
 
-  return { units, skills, effects, memories };
+  const encountersDir = join(catalogSrcDir, "encounters");
+  const encounters = listVersionDirectoriesSorted(encountersDir).map((dirName) =>
+    readEncounterDirectory(encountersDir, dirName),
+  );
+
+  return { units, skills, effects, memories, encounters };
 }

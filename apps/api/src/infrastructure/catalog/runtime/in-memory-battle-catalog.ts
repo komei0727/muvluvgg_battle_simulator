@@ -13,7 +13,10 @@ import type { MemoryDefinition } from "../../../domain/catalog/definitions/memor
 import type { BattleCatalog, BattleCatalogSnapshot } from "../../../domain/ports/battle-catalog.js";
 import { toReadonlyMap } from "../../../domain/shared/readonly-map.js";
 import type { SkillDefinition } from "../../../domain/catalog/definitions/skill-definition.js";
-import type { UnitDefinition } from "../../../domain/catalog/definitions/unit-definition.js";
+import {
+  ownedSkillDefinitionIds,
+  type UnitDefinition,
+} from "../../../domain/catalog/definitions/unit-definition.js";
 
 /**
  * `BattleCatalog` Port adapter (`09_アプリケーション設計.md`,
@@ -100,11 +103,7 @@ export class InMemoryBattleCatalog implements BattleCatalog {
         continue;
       }
       units.set(unitId, unit);
-      for (const skillId of [
-        ...unit.activeSkillDefinitionIds,
-        ...unit.passiveSkillDefinitionIds,
-        unit.extraSkillDefinitionId,
-      ]) {
+      for (const skillId of ownedSkillDefinitionIds(unit)) {
         includeSkill(skillId);
       }
     }

@@ -414,7 +414,9 @@ export function previewStatTargetResolutions(
     }
     const skillIds = [
       ...unitDefinition.activeSkillDefinitionIds,
-      unitDefinition.extraSkillDefinitionId,
+      ...(unitDefinition.extraSkillDefinitionId === undefined
+        ? []
+        : [unitDefinition.extraSkillDefinitionId]),
       ...unitDefinition.passiveSkillDefinitionIds,
     ];
     for (const skillId of skillIds) {
