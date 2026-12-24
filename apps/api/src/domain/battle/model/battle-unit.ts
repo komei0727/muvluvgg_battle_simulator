@@ -194,9 +194,22 @@ export function createBattleUnitsFromParty(
     return createBattleUnit(member, party.side, {
       maximumAp: unitDefinition.baseStats.maximumAp,
       maximumPp: unitDefinition.baseStats.maximumPp,
-      maximumExtraGauge: unitDefinition.extraGaugeMaximum,
+      maximumExtraGauge: unitDefinition.extraGaugeMaximum ?? 0,
     });
   });
+}
+
+/**
+ * R-CEX-01 #9: EXゲージを持つか。EXスキルを持たないユニットだけ、不変な基準上限が0になる。
+ * 現在の上限（`maximumExtraGauge`）は効果で0まで下がり得るため、判定に使わない。
+ */
+export function hasExtraGauge(unit: BattleUnit): boolean {
+  return unit.baseMaximumExtraGauge > 0;
+}
+
+/** EXゲージが満タンか（R-ORD-01・R-ORD-03）。EXゲージを持たないユニットの0/0は満タンと扱わない。 */
+export function isExtraGaugeFull(unit: BattleUnit): boolean {
+  return hasExtraGauge(unit) && unit.currentExtraGauge >= unit.maximumExtraGauge;
 }
 
 /**

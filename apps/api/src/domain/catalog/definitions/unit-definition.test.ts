@@ -221,4 +221,59 @@ describe("UnitDefinition", () => {
       createUnitDefinition({ ...minimalUnitInput(), category: "PLAYABLE", exerciseActive: false }),
     ).toThrow(DomainValidationError);
   });
+
+  /** EXスキルとEXゲージ上限の両方を省いた入力。 */
+  function inputWithoutExtraSkill() {
+    const { extraSkillDefinitionId, extraGaugeMaximum, ...rest } = minimalUnitInput();
+    return { rest, extraSkillDefinitionId, extraGaugeMaximum };
+  }
+
+  it("UT-CAT-UNIT-026 [R-CEX-01]: maps a COMBINED_EXERCISE_ENEMY unit that has no EX skill", () => {
+    const result = createUnitDefinition({
+      ...inputWithoutExtraSkill().rest,
+      category: "COMBINED_EXERCISE_ENEMY",
+    });
+    expect(result.category).toBe("COMBINED_EXERCISE_ENEMY");
+    expect("extraSkillDefinitionId" in result).toBe(false);
+    expect("extraGaugeMaximum" in result).toBe(false);
+  });
+
+  it("UT-CAT-UNIT-027 [R-CEX-01]: a COMBINED_EXERCISE_ENEMY unit may still have an EX skill", () => {
+    const result = createUnitDefinition({
+      ...minimalUnitInput(),
+      category: "COMBINED_EXERCISE_ENEMY",
+    });
+    expect(result.extraSkillDefinitionId).toBe("SKL_001_EX");
+    expect(result.extraGaugeMaximum).toBe(7);
+  });
+
+  it("UT-CAT-UNIT-028 [R-CEX-01]: rejects omitting only one of extraSkillDefinitionId and extraGaugeMaximum", () => {
+    const { rest, extraSkillDefinitionId, extraGaugeMaximum } = inputWithoutExtraSkill();
+    const category = "COMBINED_EXERCISE_ENEMY";
+    expect(() => createUnitDefinition({ ...rest, category, extraSkillDefinitionId })).toThrow(
+      "unit.extraGaugeMaximum",
+    );
+    expect(() => createUnitDefinition({ ...rest, category, extraGaugeMaximum })).toThrow(
+      "unit.extraSkillDefinitionId",
+    );
+  });
+
+  it.each([{ category: "PLAYABLE" }, { category: "EXERCISE_ENEMY", exerciseActive: true }])(
+    "UT-CAT-UNIT-029 [R-CEX-01]: rejects a unit without an EX skill in another category ($category)",
+    (categoryFields) => {
+      expect(() =>
+        createUnitDefinition({ ...inputWithoutExtraSkill().rest, ...categoryFields }),
+      ).toThrow("unit.extraSkillDefinitionId");
+    },
+  );
+
+  it("UT-CAT-UNIT-030 [R-TEX-11]: rejects exerciseActive on a COMBINED_EXERCISE_ENEMY unit", () => {
+    expect(() =>
+      createUnitDefinition({
+        ...minimalUnitInput(),
+        category: "COMBINED_EXERCISE_ENEMY",
+        exerciseActive: true,
+      }),
+    ).toThrow(DomainValidationError);
+  });
 });

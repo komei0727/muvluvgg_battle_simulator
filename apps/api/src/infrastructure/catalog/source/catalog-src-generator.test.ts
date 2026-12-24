@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ import { loadCatalogFromDirectory } from "../runtime/catalog-file-loader.js";
 
 /**
  * Issue #50: `catalog-src-generator.ts` turns the aggregated
- * `catalog-src/` content (`catalog-src-aggregator.ts`) into the five
+ * `catalog-src/` content (`catalog-src-aggregator.ts`) into the
  * `catalog/*.json` files plus `manifest.json`, deterministically, so
  * `catalog/` stays a generated artifact rather than a hand-edited one.
  */
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("buildCatalogFiles", () => {
-  it("IT-CAT-GEN-001: produces parseable JSON content for all five catalog files plus manifest.json", async () => {
+  it("IT-CAT-GEN-001: produces parseable JSON content for every catalog file plus manifest.json", async () => {
     const files = await buildCatalogFiles({
       catalogSrcDir: fixturePath("catalog-src", "valid", "minimal"),
       catalogDir: outDir,
@@ -95,8 +95,41 @@ describe("buildCatalogFiles", () => {
   });
 });
 
+describe("encounters.json (R-CEX-01)", () => {
+  function options(fixture: string) {
+    return {
+      catalogSrcDir: fixturePath("catalog-src", "valid", fixture),
+      catalogDir: outDir,
+      catalogRevision: "test-gen.1",
+    };
+  }
+
+  it("IT-CAT-GEN-010: is generated with its hash and loads together with the other files", async () => {
+    const files = await generateCatalogFiles(options("with-encounter"));
+    const manifest = JSON.parse(files["manifest.json"]) as { files: Record<string, string> };
+
+    expect(JSON.parse(files["encounters.json"])).toHaveLength(2);
+    expect(manifest.files["encounters.json"]).toBe(sha256Hex(files["encounters.json"]));
+    expect(loadCatalogFromDirectory(outDir).catalogRevision).toBe("test-gen.1");
+  });
+
+  it("IT-CAT-GEN-011: is an empty array when catalog-src has no encounters", async () => {
+    const files = await buildCatalogFiles(options("minimal"));
+    expect(JSON.parse(files["encounters.json"])).toEqual([]);
+  });
+
+  it("IT-CAT-GEN-012: a hand-edited encounters.json is reported as drift", async () => {
+    await generateCatalogFiles(options("with-encounter"));
+    writeFileSync(join(outDir, "encounters.json"), "[]\n");
+    expect(await checkCatalogUpToDate(options("with-encounter"))).toEqual({
+      upToDate: false,
+      diffFiles: ["encounters.json"],
+    });
+  });
+});
+
 describe("generateCatalogFiles", () => {
-  it("IT-CAT-GEN-005: writes all six files to catalogDir, loadable by loadCatalogFromDirectory", async () => {
+  it("IT-CAT-GEN-005: writes every file to catalogDir, loadable by loadCatalogFromDirectory", async () => {
     await generateCatalogFiles({
       catalogSrcDir: fixturePath("catalog-src", "valid", "minimal"),
       catalogDir: outDir,

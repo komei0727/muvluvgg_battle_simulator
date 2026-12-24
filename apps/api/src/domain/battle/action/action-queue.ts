@@ -1,5 +1,5 @@
 import { sortByActionOrder } from "./action-order-policy.js";
-import { isDefeated, isFrozen, type BattleUnit } from "../model/battle-unit.js";
+import { isDefeated, isExtraGaugeFull, isFrozen, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
 export type ReservedActionKind = "AS" | "EX";
@@ -37,15 +37,13 @@ export function isQueueEligible(unit: BattleUnit): boolean {
     return false;
   }
   return (
-    unit.currentAp >= 1 ||
-    unit.currentExtraGauge >= unit.maximumExtraGauge ||
-    (unit.charge !== undefined && !isFrozen(unit))
+    unit.currentAp >= 1 || isExtraGaugeFull(unit) || (unit.charge !== undefined && !isFrozen(unit))
   );
 }
 
 /** ActionQueue内の`ActionReservation`が持つ予約行動種別（`05_ドメインモデル.md`）。 */
 function reservedActionKindOf(unit: BattleUnit): ReservedActionKind {
-  return unit.currentExtraGauge >= unit.maximumExtraGauge ? "EX" : "AS";
+  return isExtraGaugeFull(unit) ? "EX" : "AS";
 }
 
 /**
@@ -59,7 +57,7 @@ export function createActionQueue(units: readonly BattleUnit[]): ActionQueue {
     entries: ordered.map((unit) => ({
       battleUnitId: unit.battleUnitId,
       reservedActionKind: reservedActionKindOf(unit),
-      heldByChargeOnly: unit.currentAp < 1 && unit.currentExtraGauge < unit.maximumExtraGauge,
+      heldByChargeOnly: unit.currentAp < 1 && !isExtraGaugeFull(unit),
     })),
   };
 }

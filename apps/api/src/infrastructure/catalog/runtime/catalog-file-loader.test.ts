@@ -1,9 +1,15 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CatalogIntegrityError } from "../../../domain/catalog/integrity/catalog-integrity.js";
 import { loadBattleCatalogDirectory, loadCatalogFromDirectory } from "./catalog-file-loader.js";
+import { generateCatalogFiles } from "../source/catalog-src-generator.js";
+import { CatalogShapeValidationError } from "./catalog-definition-mapper.js";
 import {
   CatalogFileHashMismatchError,
+  sha256Hex,
   UnsupportedCatalogSchemaVersionError,
 } from "./catalog-manifest.js";
 
@@ -113,6 +119,89 @@ describe("loadCatalogFromDirectory", () => {
     const snapshot = catalog.loadSnapshot(["UNIT_MISSING" as never], []);
     expect(snapshot.units.has("UNIT_MISSING" as never)).toBe(false);
     expect(snapshot.units.size).toBe(0);
+  });
+});
+
+describe("loadCatalogFromDirectory with encounters.json (R-CEX-01)", () => {
+  let catalogDir: string;
+
+  beforeEach(async () => {
+    catalogDir = mkdtempSync(join(tmpdir(), "catalog-file-loader-test-"));
+    await generateCatalogFiles({
+      catalogSrcDir: fixturePath("catalog-src", "valid", "with-encounter"),
+      catalogDir,
+      catalogRevision: "test-encounter.1",
+    });
+  });
+
+  afterEach(() => {
+    rmSync(catalogDir, { recursive: true, force: true });
+  });
+
+  /** `encounters.json`を差し替え、manifestのhashも合わせる（`null`は記載ごと外す）。 */
+  function replaceEncounters(content: string, hash: string | null = sha256Hex(content)): void {
+    const manifestPath = join(catalogDir, "manifest.json");
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      files: Record<string, string>;
+    };
+    delete manifest.files["encounters.json"];
+    if (hash !== null) {
+      manifest.files["encounters.json"] = hash;
+    }
+    writeFileSync(manifestPath, JSON.stringify(manifest));
+    writeFileSync(join(catalogDir, "encounters.json"), content);
+  }
+
+  function encounterWith(units: readonly unknown[]): string {
+    return JSON.stringify([{ encounterId: "ENC_001", displayName: "x", active: true, units }]);
+  }
+
+  it("IT-CAT-LOADER-015: accepts the generated encounters", () => {
+    expect(loadCatalogFromDirectory(catalogDir).catalogRevision).toBe("test-encounter.1");
+  });
+
+  it("IT-CAT-LOADER-016: rejects an encounter that breaks the integrity rules, naming it", () => {
+    replaceEncounters(
+      encounterWith([
+        { unitDefinitionId: "UNIT_ALLY", position: { column: 1, row: "FRONT" } },
+        { unitDefinitionId: "UNIT_MISSING", position: { column: 1, row: "FRONT" } },
+      ]),
+    );
+    try {
+      loadCatalogFromDirectory(catalogDir);
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(CatalogIntegrityError);
+      const { violations } = error as CatalogIntegrityError;
+      expect(new Set(violations.map((violation) => violation.targetId))).toEqual(
+        new Set(["ENC_001"]),
+      );
+      expect(violations.map((violation) => violation.rule).sort()).toEqual([
+        "DANGLING_REFERENCE",
+        "ENCOUNTER_BOSS_NOT_SINGLE",
+        "ENCOUNTER_POSITION_OVERLAP",
+        "ENCOUNTER_UNIT_CATEGORY_MISMATCH",
+      ]);
+    }
+  });
+
+  it("IT-CAT-LOADER-017: rejects an encounter with a misspelled property", () => {
+    replaceEncounters(
+      encounterWith([
+        { unitDefinitionId: "UNIT_BOSS", position: { column: 1, row: "FRONT" }, isBoss: true },
+      ]),
+    );
+    expect(() => loadCatalogFromDirectory(catalogDir)).toThrow(CatalogShapeValidationError);
+  });
+
+  it("IT-CAT-LOADER-018: verifies the hash of encounters.json", () => {
+    replaceEncounters("[]", sha256Hex("something else"));
+    expect(() => loadCatalogFromDirectory(catalogDir)).toThrow(CatalogFileHashMismatchError);
+  });
+
+  it("IT-CAT-LOADER-019: rejects an encounters.json that the manifest does not list", () => {
+    replaceEncounters("[]", null);
+    expect(() => loadCatalogFromDirectory(catalogDir)).toThrow("encounters.json");
   });
 });
 

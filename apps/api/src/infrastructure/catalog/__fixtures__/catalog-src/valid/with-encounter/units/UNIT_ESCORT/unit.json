@@ -1,0 +1,26 @@
+{
+  "unitDefinitionId": "UNIT_ESCORT",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "COMICAL",
+  "unitType": "AGILE",
+  "role": "CONTROL",
+  "positionAptitudes": ["FRONT"],
+  "baseStats": {
+    "maximumHp": 100000,
+    "attack": 100,
+    "defense": 50,
+    "criticalRate": 0,
+    "actionSpeed": 150,
+    "maximumAp": 2,
+    "maximumPp": 2
+  },
+  "activeSkillDefinitionIds": ["SKL_ESCORT_AS1"],
+  "passiveSkillDefinitionIds": ["SKL_ESCORT_PS1"],
+  "metadata": {
+    "displayName": "UNIT_ESCORT",
+    "characterName": "UNIT_ESCORT",
+    "characterId": "CHAR_ESCORT",
+    "affiliations": [],
+    "tags": []
+  }
+}

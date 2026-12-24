@@ -332,4 +332,9 @@ describe("Catalog v2 DTO JSON Schema", () => {
     expect(validateUnitDefinitionDto({ ...unitDto(), category: "BOSS" })).toBe(false);
     expect(validateUnitDefinitionDto({ ...unitDto(), exerciseActive: "true" })).toBe(false);
   });
+
+  it("UT-INFRA-SCHEMA-020 [R-CEX-01]: accepts a COMBINED_EXERCISE_ENEMY without the EX skill fields", () => {
+    const { extraSkillDefinitionId: _skill, extraGaugeMaximum: _gauge, ...rest } = unitDto();
+    expect(validateUnitDefinitionDto({ ...rest, category: "COMBINED_EXERCISE_ENEMY" })).toBe(true);
+  });
 });

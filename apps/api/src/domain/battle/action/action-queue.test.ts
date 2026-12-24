@@ -219,3 +219,41 @@ describe("createActionQueue (R-TWR-03 #8: overlapping squares in a total war)", 
     ]);
   });
 });
+
+describe("createActionQueue (R-CEX-01 #9: a unit without an EX skill)", () => {
+  const withoutExtraSkill = { maximumExtraGauge: 0, baseMaximumExtraGauge: 0 };
+
+  it("UT-ACTION-QUEUE-011 [R-CEX-01] [R-ORD-03]: reserves AS, because a 0/0 EX gauge is not full", () => {
+    const escort = unit("ESCORT", "ENEMY", 10, { ...withoutExtraSkill, currentAp: 1 });
+
+    expect(createActionQueue([escort]).entries).toEqual([
+      {
+        battleUnitId: createBattleUnitId("ESCORT"),
+        reservedActionKind: "AS",
+        heldByChargeOnly: false,
+      },
+    ]);
+  });
+
+  it("UT-ACTION-QUEUE-012 [R-CEX-01] [R-ORD-01]: is not eligible at 0 AP", () => {
+    const escort = unit("ESCORT", "ENEMY", 10, { ...withoutExtraSkill, currentAp: 0 });
+
+    expect(createActionQueue([escort]).entries).toEqual([]);
+  });
+
+  it("UT-ACTION-QUEUE-013 [R-CEX-01] [R-ORD-01]: is held by its charge alone at 0 AP", () => {
+    const escort = unit("ESCORT", "ENEMY", 10, {
+      ...withoutExtraSkill,
+      currentAp: 0,
+      charge: { skill: CHARGE_SKILL, startedActionId: createActionId("B_1:action:1") },
+    });
+
+    expect(createActionQueue([escort]).entries).toEqual([
+      {
+        battleUnitId: createBattleUnitId("ESCORT"),
+        reservedActionKind: "AS",
+        heldByChargeOnly: true,
+      },
+    ]);
+  });
+});

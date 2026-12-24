@@ -1,0 +1,16 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_BOSS_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

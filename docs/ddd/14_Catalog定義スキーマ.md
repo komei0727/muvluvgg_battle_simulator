@@ -63,16 +63,17 @@ apps/api/catalog/
     "units.json": "sha256:...",
     "skills.json": "sha256:...",
     "effects.json": "sha256:...",
-    "memories.json": "sha256:..."
+    "memories.json": "sha256:...",
+    "encounters.json": "sha256:..."
   }
 }
 ```
 
-| フィールド        | 型      | 制約                                                                                                                                                                                                     |
-| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`   | integer | v3 は `3` 固定。任意フィールドの加算的追加（例: `category`／`exerciseActive`）は v3 内で許容し、version bump しない                                                                                      |
-| `catalogRevision` | string  | 不透明な文字列                                                                                                                                                                                           |
-| `files`           | object  | 上記4ファイル（`units.json`・`skills.json`・`effects.json`・`memories.json`）の sha256 を必須とする。`encounters.json` は任意で、ファイルを置く場合は sha256 も必須とする。省略時は固定編成0件として扱う |
+| フィールド        | 型      | 制約                                                                                                                                                                                                                                                 |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`   | integer | v3 は `3` 固定。任意フィールドの加算的追加（例: `category`／`exerciseActive`）は v3 内で許容し、version bump しない                                                                                                                                  |
+| `catalogRevision` | string  | 不透明な文字列                                                                                                                                                                                                                                       |
+| `files`           | object  | 上記4ファイル（`units.json`・`skills.json`・`effects.json`・`memories.json`）の sha256 を必須とする。`encounters.json` は任意で、ファイルを置く場合は sha256 も必須とする。省略時は固定編成0件として扱う。記載が無いのにファイルがある場合は拒否する |
 
 ---
 
@@ -110,8 +111,9 @@ apps/api/catalog-src/
 pnpm --filter api run generate-catalog catalog-src catalog <catalogRevision>
 ```
 
-- 各 `catalog-src/units/*/{unit.json,skills.json,effects.json}` と `catalog-src/memories/*/{memory.json,effects.json}` を読み込み、ディレクトリ名昇順でユニット/メモリを並べて集約する。
-- ユニットディレクトリ名が `unit.json` の `unitDefinitionId` と一致しない場合（メモリも同様）は生成せずエラーにする。
+- 各 `catalog-src/units/*/{unit.json,skills.json,effects.json}` ・`catalog-src/memories/*/{memory.json,effects.json}`・`catalog-src/encounters/*/encounter.json` を読み込み、ディレクトリ名昇順でユニット/メモリ/固定編成を並べて集約する。
+- `encounters.json` は固定編成が0件でも `[]` として出力する。省くと、固定編成を全て消したときに古いファイルが残るためである。
+- ユニットディレクトリ名が `unit.json` の `unitDefinitionId` と一致しない場合（メモリ・固定編成も同様）は生成せずエラーにする。
 - 出力はリポジトリの Prettier 設定（`.prettierrc`）で整形され、`pnpm run format:check` をそのまま通過する。
 - `manifest.json` の各ファイルhashは生成した内容から自動算出される。`catalogRevision` は明示指定必須（暗黙の日付生成はしない）。
 
@@ -3257,7 +3259,7 @@ Catalog v3 検証器は次を確認する。
 10. `EFFECT_IMMUNITY` / `REMOVE_EFFECTS` の `payload.effectActionDefinitionIds`（`categories` に `SPECIFIC_EFFECT` を含む場合）が参照する `EffectActionDefinition` が存在する。
 11. `decay.linkedEffects` に同じ種類の効果が重複せず、`decay.linkedEffects`・`REMOVE_EFFECTS` の `SPECIFIC_EFFECT` の各指定に直接解除できる効果が存在し得る（「マーカー・免疫の入力制約」）。
 12. `EFFECT_IMMUNITY` の `SPECIFIC_EFFECT` の各指定が免疫の判定を受ける付与であり、`STATUS_BLOCKED` は状態異常を防げる免疫だけが、`maxBlocks` 以内の回数で宣言する（同上）。
-13. `EncounterDefinition` が参照する Unit が存在し、`COMBINED_EXERCISE_ENEMY` である。ボスがちょうど1体で、配置が重複しない。
+13. `EncounterDefinition` が参照する Unit が存在し（`DANGLING_REFERENCE`）、`COMBINED_EXERCISE_ENEMY` である（`ENCOUNTER_UNIT_CATEGORY_MISMATCH`）。ボスがちょうど1体で（`ENCOUNTER_BOSS_NOT_SINGLE`）、配置が重複しない（`ENCOUNTER_POSITION_OVERLAP`）。
 14. `extraSkillDefinitionId` と `extraGaugeMaximum` の省略は `COMBINED_EXERCISE_ENEMY` だけに許し、そろって省略されている。
 
 ---

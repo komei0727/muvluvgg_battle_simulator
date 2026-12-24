@@ -119,8 +119,8 @@ function validateRankGrowth(
 }
 
 /**
- * この検証を受け付ける戦闘モード。複合戦術演習の敵は固定編成であり、専用のカテゴリ
- * （R-CEX-01 #5）がCatalogにまだ無いため、許可するカテゴリを決められない。
+ * この検証を受け付ける戦闘モード。複合戦術演習の敵はリクエストの編成ではなく固定編成であり、
+ * カテゴリはCatalogの読み込み時に検証する（R-CEX-01 #7）。
  */
 type PreflightBattleMode = Exclude<BattleMode, "COMBINED_EXERCISE">;
 

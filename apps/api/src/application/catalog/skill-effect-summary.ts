@@ -65,7 +65,9 @@ function slotsOf(unit: UnitDefinition): readonly [SkillDefinitionId, string][] {
       id,
       `PS${(index + 1).toString()}`,
     ]),
-    [unit.extraSkillDefinitionId, "EX"],
+    ...(unit.extraSkillDefinitionId === undefined
+      ? []
+      : [[unit.extraSkillDefinitionId, "EX"] as [SkillDefinitionId, string]]),
   ];
 }
 

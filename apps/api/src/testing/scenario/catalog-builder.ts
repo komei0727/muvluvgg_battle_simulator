@@ -83,11 +83,9 @@ export class CatalogBuilder {
 
   build(): TestBattleCatalog {
     for (const unit of this.units.values()) {
-      if (!this.skills.has(unit.extraSkillDefinitionId)) {
-        this.skills.set(
-          unit.extraSkillDefinitionId,
-          exSkillDefinition(String(unit.extraSkillDefinitionId)),
-        );
+      const exSkillId = unit.extraSkillDefinitionId;
+      if (exSkillId !== undefined && !this.skills.has(exSkillId)) {
+        this.skills.set(exSkillId, exSkillDefinition(String(exSkillId)));
       }
     }
     return new TestBattleCatalog({

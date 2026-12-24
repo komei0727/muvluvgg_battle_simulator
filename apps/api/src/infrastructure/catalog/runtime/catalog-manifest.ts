@@ -14,14 +14,26 @@ export const CATALOG_FILE_NAMES = [
   "effects.json",
   "memories.json",
 ] as const;
-export type CatalogFileName = (typeof CATALOG_FILE_NAMES)[number];
+/**
+ * 複合戦術演習の固定編成（R-CEX-01）。固定編成を持たないCatalogも読み込めるよう任意とし、
+ * manifestに記載がなければ0件として扱う。
+ */
+export const ENCOUNTERS_FILE_NAME = "encounters.json";
+
+export type RequiredCatalogFileName = (typeof CATALOG_FILE_NAMES)[number];
+export type CatalogFileName = RequiredCatalogFileName | typeof ENCOUNTERS_FILE_NAME;
+
+/** 定義ファイルごとの値（manifestのhash、読み込んだ内容）。任意ファイルはキー自体が無いことがある。 */
+export type CatalogFileTable = Readonly<Record<RequiredCatalogFileName, string>> & {
+  readonly [ENCOUNTERS_FILE_NAME]?: string;
+};
 
 export const CURRENT_CATALOG_SCHEMA_VERSION = 3;
 
 export interface CatalogManifest {
   readonly schemaVersion: number;
   readonly catalogRevision: string;
-  readonly files: Readonly<Record<CatalogFileName, string>>;
+  readonly files: CatalogFileTable;
 }
 
 const manifestSchema = {
@@ -37,7 +49,7 @@ const manifestSchema = {
       additionalProperties: false,
       required: [...CATALOG_FILE_NAMES],
       properties: Object.fromEntries(
-        CATALOG_FILE_NAMES.map((name) => [
+        [...CATALOG_FILE_NAMES, ENCOUNTERS_FILE_NAME].map((name) => [
           name,
           { type: "string", pattern: "^sha256:[0-9a-f]{64}$" },
         ]),
@@ -82,6 +94,13 @@ export function parseCatalogManifest(dto: unknown): CatalogManifest {
   return manifest;
 }
 
+/** このCatalogに含まれる定義ファイル。任意ファイルはmanifestに記載されたときだけ含む。 */
+export function catalogFileNamesOf(manifest: CatalogManifest): readonly CatalogFileName[] {
+  return manifest.files[ENCOUNTERS_FILE_NAME] === undefined
+    ? CATALOG_FILE_NAMES
+    : [...CATALOG_FILE_NAMES, ENCOUNTERS_FILE_NAME];
+}
+
 export function sha256Hex(content: string): string {
   return `sha256:${createHash("sha256").update(content, "utf8").digest("hex")}`;
 }
@@ -107,12 +126,12 @@ export class CatalogFileHashMismatchError extends Error {
 
 export function verifyCatalogFileHashes(
   manifest: CatalogManifest,
-  fileContents: Readonly<Record<CatalogFileName, string>>,
+  fileContents: CatalogFileTable,
 ): void {
   const mismatches: CatalogFileHashMismatch[] = [];
-  for (const file of CATALOG_FILE_NAMES) {
-    const expected = manifest.files[file];
-    const actual = sha256Hex(fileContents[file]);
+  for (const file of catalogFileNamesOf(manifest)) {
+    const expected = manifest.files[file] ?? "";
+    const actual = sha256Hex(fileContents[file] ?? "");
     if (expected !== actual) {
       mismatches.push({ file, expected, actual });
     }

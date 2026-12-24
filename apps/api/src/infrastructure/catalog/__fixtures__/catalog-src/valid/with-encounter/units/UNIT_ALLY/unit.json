@@ -1,0 +1,28 @@
+{
+  "unitDefinitionId": "UNIT_ALLY",
+  "category": "PLAYABLE",
+  "attribute": "COMICAL",
+  "unitType": "AGILE",
+  "role": "CONTROL",
+  "positionAptitudes": ["FRONT"],
+  "baseStats": {
+    "maximumHp": 100000,
+    "attack": 100,
+    "defense": 50,
+    "criticalRate": 0,
+    "actionSpeed": 200,
+    "maximumAp": 2,
+    "maximumPp": 2
+  },
+  "extraGaugeMaximum": 7,
+  "activeSkillDefinitionIds": ["SKL_ALLY_AS1"],
+  "passiveSkillDefinitionIds": [],
+  "extraSkillDefinitionId": "SKL_ALLY_EX",
+  "metadata": {
+    "displayName": "UNIT_ALLY",
+    "characterName": "UNIT_ALLY",
+    "characterId": "CHAR_ALLY",
+    "affiliations": [],
+    "tags": []
+  }
+}

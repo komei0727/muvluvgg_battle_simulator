@@ -2,7 +2,7 @@ import type { EffectActionDefinition } from "../definitions/effect-action-defini
 import type { MemoryDefinition } from "../definitions/memory-definition.js";
 import type { RuntimeCounterUpdateDefinition } from "../definitions/runtime-counter-update-definition.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
-import type { UnitDefinition } from "../definitions/unit-definition.js";
+import { ownedSkillDefinitionIds, type UnitDefinition } from "../definitions/unit-definition.js";
 import { durationOf } from "./effect-action-inspection.js";
 
 export interface CounterUpdateDeclaration {
@@ -85,11 +85,7 @@ export function buildCatalogReferenceIndex(definitions: {
   const { units, skills, effectActions, memories } = definitions;
   const skillsOfSameOwner = new Map<string, Set<string>>();
   for (const unit of units.values()) {
-    const owned = [
-      ...unit.activeSkillDefinitionIds,
-      ...unit.passiveSkillDefinitionIds,
-      unit.extraSkillDefinitionId,
-    ];
+    const owned = ownedSkillDefinitionIds(unit);
     for (const id of owned) {
       const known = skillsOfSameOwner.get(id) ?? new Set<string>();
       owned.forEach((other) => known.add(other));
