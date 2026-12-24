@@ -280,7 +280,12 @@ export type PerformanceCliRequest =
       readonly shape: PerformanceShape;
     }
   | { readonly kind: "count"; readonly modules: readonly string[] }
-  | { readonly kind: "compare"; readonly rounds: number; readonly checkouts: readonly string[] }
+  | {
+      readonly kind: "compare";
+      readonly rounds: number;
+      readonly shapes: readonly PerformanceShape[];
+      readonly checkouts: readonly string[];
+    }
   | { readonly kind: "usage" };
 
 export function parsePerformanceCliRequest(args: readonly string[]): PerformanceCliRequest {
@@ -293,10 +298,11 @@ export function parsePerformanceCliRequest(args: readonly string[]): Performance
   if (kind === "count" && rest.length > 0) {
     return { kind, modules: rest };
   }
-  if (kind === "compare" && rest.length >= 3) {
+  if (kind === "compare" && rest.length >= 4) {
     const rounds = Number(rest[0]);
-    return Number.isInteger(rounds) && rounds > 0
-      ? { kind, rounds, checkouts: rest.slice(1) }
+    const shapes = PERFORMANCE_SHAPES.filter((shape) => rest[1] === "ALL" || rest[1] === shape);
+    return Number.isInteger(rounds) && rounds > 0 && shapes.length > 0
+      ? { kind, rounds, shapes, checkouts: rest.slice(2) }
       : { kind: "usage" };
   }
   return { kind: "usage" };

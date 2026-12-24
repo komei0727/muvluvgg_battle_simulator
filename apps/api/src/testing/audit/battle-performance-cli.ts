@@ -17,6 +17,7 @@ import {
   parsePerformanceCliRequest,
   summarizePerformance,
   type PerformanceSample,
+  type PerformanceShape,
 } from "./battle-performance.js";
 
 /**
@@ -24,7 +25,7 @@ import {
  *     このcheckoutの1条件を測り、標本をJSONで出す（`compare`が子プロセスとして使う）
  * `pnpm --filter api run audit-battle-performance count <module.ts>...`
  *     指定モジュールの関数の呼び出し回数を、モード別に数える
- * `pnpm --filter api run audit-battle-performance compare <rounds> <apps/apiの絶対パス>...`
+ * `pnpm --filter api run audit-battle-performance compare <rounds> <ALL|shape> <apps/apiのパス>...`
  *     複数のcheckoutを、回ごとに順番を入れ替えて測る
  *
  * 測るcheckoutには、この計測ファイルと依存パッケージが入っている必要がある。
@@ -50,9 +51,10 @@ async function measureInChild(
 async function compareMode(
   mode: BattleEventAuditMode,
   rounds: number,
+  shapes: readonly PerformanceShape[],
   checkouts: readonly string[],
 ): Promise<void> {
-  for (const shape of PERFORMANCE_SHAPES) {
+  for (const shape of shapes) {
     const samples = new Map(checkouts.map((checkout) => [checkout, [] as PerformanceSample[]]));
     for (let round = 0; round < rounds; round++) {
       for (const checkout of measurementOrder(checkouts, round)) {
@@ -77,7 +79,7 @@ async function main(): Promise<number> {
       [
         `usage: audit-battle-performance measure <${BATTLE_EVENT_AUDIT_MODES.join("|")}> <${PERFORMANCE_SHAPES.join("|")}>`,
         "       audit-battle-performance count <module.ts>...",
-        "       audit-battle-performance compare <rounds> <apps/api directory>...",
+        "       audit-battle-performance compare <rounds> <ALL|shape> <apps/api directory>...",
       ].join("\n"),
     );
     return 2;
@@ -86,7 +88,9 @@ async function main(): Promise<number> {
     const checkouts = request.checkouts.map((directory) => resolve(directory));
     // CPU時間で測るため、モード同士は並行に進める。比べる版同士は同時に走らせない。
     await Promise.all(
-      BATTLE_EVENT_AUDIT_MODES.map((mode) => compareMode(mode, request.rounds, checkouts)),
+      BATTLE_EVENT_AUDIT_MODES.map((mode) =>
+        compareMode(mode, request.rounds, request.shapes, checkouts),
+      ),
     );
     return 0;
   }

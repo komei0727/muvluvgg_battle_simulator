@@ -47,9 +47,10 @@ describe("battle performance measurement", () => {
       mode: "BATTLE",
       shape: "SERIES",
     });
-    expect(parsePerformanceCliRequest(["compare", "4", "/a", "/b"])).toEqual({
+    expect(parsePerformanceCliRequest(["compare", "4", "SERIES", "/a", "/b"])).toEqual({
       kind: "compare",
       rounds: 4,
+      shapes: ["SERIES"],
       checkouts: ["/a", "/b"],
     });
     expect(parsePerformanceCliRequest(["count", "x.ts"])).toEqual({
@@ -60,8 +61,9 @@ describe("battle performance measurement", () => {
       [],
       ["measure", "BATTLE"],
       ["measure", "X", "SERIES"],
-      ["compare", "0", "/a", "/b"],
-      ["compare", "2", "/a"],
+      ["compare", "0", "ALL", "/a", "/b"],
+      ["compare", "2", "X", "/a", "/b"],
+      ["compare", "2", "ALL", "/a"],
       ["count"],
     ]) {
       expect(parsePerformanceCliRequest(args)).toEqual({ kind: "usage" });
