@@ -7,7 +7,7 @@ import type {
 import { expireEffectsSteps } from "../effects/duration-expiry-service.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { grantOnHitEffectSteps } from "./effect-action/on-hit-effect-grant.js";
-import { applyDeathSurvivalHealSteps } from "./effect-action/damage-effect-action.js";
+import { applyDeathSurvivalHealSteps } from "./effect-action/attack-settlement.js";
 import { buildConsumeEffectDurationHooks } from "./effect-action/effect-duration-consumption.js";
 import {
   eventContextOf,

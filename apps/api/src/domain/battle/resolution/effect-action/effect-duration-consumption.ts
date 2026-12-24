@@ -50,6 +50,7 @@ export function createAttackConsumptionScope(
   unitsAtStart: readonly BattleUnit[] = [],
 ): AttackConsumptionScope {
   const scope: AttackConsumptionScope = {
+    attackId: undefined,
     consumedInstanceKeys: new Set(),
     pendingExpirySeeds: [],
     siblings,
@@ -91,13 +92,15 @@ export function suspendedEffectInstanceIdsFor(
 /**
  * R-INT-01 #5: 別の攻撃が耐えに使い、まだ消費していない致死耐えの回数（効果インスタンスごと）。
  * 同じstepのまだ終わっていない攻撃と、追加ヒット（R-SUB-02）の解決まで精算を待っている攻撃
- * （`heldDeathSurvivals`。後続stepの別DAMAGEからも見える）を数える。
+ * （`heldAttackScopes`。後続stepの別DAMAGEからも見える）を数える。
  */
 export function reservedDeathSurvivalsFor(
   context: EffectActionGroupContext,
   scope?: AttackConsumptionScope,
 ): ReadonlyMap<EffectInstanceId, number> {
-  const ledgers = new Set<AttackDeathSurvivalLedger>(context.heldDeathSurvivals ?? []);
+  const ledgers = new Set<AttackDeathSurvivalLedger>(
+    context.heldAttackScopes?.map((held) => held.deathSurvivals) ?? [],
+  );
   for (const sibling of scope?.siblings ?? []) {
     if (!sibling.finished) {
       ledgers.add(sibling.deathSurvivals);
@@ -112,17 +115,16 @@ export function reservedDeathSurvivalsFor(
 /**
  * R-INT-01 #5: `ledgers`の未精算の耐えが予約している回数（効果インスタンスごと）。
  *
- * 追加ヒットで使った耐えは、その対象を攻撃した複数の攻撃の台帳へ同じエントリとして書き戻され、
- * 精算もエントリ単位で1回だけ行われる。予約数も同じ単位で数え、共有されたエントリを台帳の数だけ
- * 重ねて数えない。同じ効果インスタンスでも別々に使ったエントリはそれぞれ1回と数える。
+ * 精算と同じく使用1回のエントリ単位で数え、同じエントリが複数の台帳にあっても1回とする。
+ * 同じ効果インスタンスでも別々に使ったエントリはそれぞれ1回と数える。
  */
-export function reservedDeathSurvivalsIn(
+function reservedDeathSurvivalsIn(
   ledgers: Iterable<AttackDeathSurvivalLedger>,
 ): ReadonlyMap<EffectInstanceId, number> {
   const entries = new Set<AttackDeathSurvivalEntry>();
   for (const ledger of ledgers) {
     for (const entry of ledger.values()) {
-      if (!entry.settled) {
+      if (entry.state === "PENDING") {
         entries.add(entry);
       }
     }
@@ -133,24 +135,6 @@ export function reservedDeathSurvivalsIn(
     reserved.set(id, (reserved.get(id) ?? 0) + 1);
   }
   return reserved;
-}
-
-/**
- * R-INT-01 #5＋R-SUB-02: 保留中の追加ヒットがあれば、攻撃の致死耐えの精算をその解決まで
- * 待たせる（`heldDeathSurvivals`へ移す）。待たせた場合`true`。
- */
-export function holdDeathSurvivalsForSubUnitAdditions(
-  context: EffectActionGroupContext,
-  ledger: AttackDeathSurvivalLedger,
-): boolean {
-  const held = context.heldDeathSurvivals;
-  if (held === undefined || (context.subUnitAdditions?.pending.size ?? 0) === 0) {
-    return false;
-  }
-  if (!held.includes(ledger)) {
-    held.push(ledger);
-  }
-  return true;
 }
 
 function effectOf(
@@ -337,6 +321,7 @@ export function buildConsumeEffectDurationHooks(
     // 追加ヒットにも効かせる（残数0のため後続のDAMAGEでは消費しない）。
     if (context.heldAttackConsumptions !== undefined) {
       context.heldAttackConsumptions.push({
+        attackId: scope.attackId,
         consumedInstanceKeys: scope.consumedInstanceKeys,
         pendingExpirySeeds: seeds,
         siblings: [],

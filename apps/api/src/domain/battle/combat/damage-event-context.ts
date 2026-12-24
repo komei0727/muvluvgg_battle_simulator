@@ -444,15 +444,29 @@ export interface DamageEventContext {
    */
   readonly attackStartHitPointRatios?: ReadonlyMap<BattleUnitId, number>;
   /**
-   * R-INT-01 #5: 同じstepのまだ終わっていない別の攻撃が耐えに使い、その攻撃の終了で消費する
-   * 予定の回数（効果インスタンスごと）。この攻撃はその回数を除いて残る耐えだけを使う。
+   * R-INT-01 #5: 別の攻撃が耐えに使い、まだ精算していない回数（効果インスタンスごと）。この攻撃は
+   * その回数を除いて残る耐えだけを使う。この攻撃の途中で別の攻撃の精算が終わることがあるため、
+   * 選ぶ時点で数える。
    */
-  readonly reservedDeathSurvivals?: ReadonlyMap<EffectInstanceId, number>;
+  readonly reservedDeathSurvivals?: () => ReadonlyMap<EffectInstanceId, number>;
   /**
-   * R-INT-01 #5＋R-SUB-02: 攻撃の終了時に呼ぶ。保留中の追加ヒットがあり、致死耐えの精算を
-   * その解決後まで呼び出し側が預かった場合`true`を返す（このときここでは精算しない）。
+   * R-INT-01 #5: 攻撃の最後の適用が終わったときに呼ぶ。この攻撃の追加ヒット（R-SUB-02）が残る、
+   * または使用者の戦闘不能で中断したため、致死耐えの精算を呼び出し側が預かった場合`true`を返す
+   * （このときここでは精算しない）。
    */
-  readonly holdAttackDeathSurvivals?: (ledger: AttackDeathSurvivalLedger) => boolean;
+  readonly holdAttackSettlement?: (units: readonly BattleUnit[], interrupted: boolean) => boolean;
+  /**
+   * R-ATM-03: ヒットの前に呼ぶ。直前までのヒットで残りの追加ヒットが不実行と決まった、先行する
+   * 攻撃の致死耐えを精算し、これで終わった攻撃を記録する。
+   */
+  readonly settleReadyAttacks?: (
+    units: readonly BattleUnit[],
+    parentEventId: DomainEventId,
+  ) => Generator<
+    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
+    readonly BattleUnit[] | undefined
+  >;
   readonly applyDeathSurvivalHeal?: (
     targetUnitId: BattleUnitId,
     effectActionDefinitionId: EffectActionDefinitionId,

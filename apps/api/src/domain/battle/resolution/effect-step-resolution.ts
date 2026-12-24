@@ -32,7 +32,11 @@ import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { completeAttacks } from "./unit-attacked-recorder.js";
 import { resolveEffectActionByKind } from "./effect-action/effect-action-dispatch.js";
-import { settleUnfinishedAttackDeathSurvivalsSteps } from "./effect-action/damage-effect-action.js";
+import {
+  holdAttackScope,
+  settleDeathSurvivalUsesSteps,
+  settleReadyAttacksSteps,
+} from "./effect-action/attack-settlement.js";
 import {
   createEffectActionEventCursor,
   driveRemovalSteps,
@@ -42,7 +46,6 @@ import {
 import {
   buildConsumeEffectDurationHooks,
   createAttackConsumptionScope,
-  holdDeathSurvivalsForSubUnitAdditions,
   type AttackConsumptionScope,
 } from "./effect-action/effect-duration-consumption.js";
 import {
@@ -803,21 +806,45 @@ function* resolveActionApplications(
     const scope =
       attackScopes.get(groupKey) ?? createAttackConsumptionScope(stepAttacks, box.units);
     attackScopes.set(groupKey, scope);
+    scope.attackId ??= execution?.attackId;
     return {
       scope,
       final: isLastRecipient && lastIndexByGroup.get(groupKey) === index,
       ...(execution !== undefined ? { execution } : {}),
     };
   };
-  // 参照の最後の適用を終えたら（命中条件で除外されて始まらなかった場合も）、その参照を処理済みに
-  // する。これで攻撃が終われば、次の適用へ進む前に攻撃後の事実を記録する。
+  /** 参照の本体のヒットを閉じる。追加ヒットを待たないなら、致死耐えをここで精算する。 */
+  const closeAttackScope = function* (
+    scope: AttackConsumptionScope,
+    interrupted: boolean,
+  ): Generator<EffectResolutionStep, void, void> {
+    if (!holdAttackScope(context, scope, box.units, interrupted)) {
+      const settled = yield* driveRemovalSteps(
+        { context, box, cursor: createEffectActionEventCursor(context, box) },
+        settleDeathSurvivalUsesSteps(context, box.units, scope.deathSurvivals, lastEventId),
+      );
+      lastEventId = settled.lastEventId;
+    }
+    const { finalizeConsumedEffectDurations } = buildConsumeEffectDurationHooks(context, scope);
+    const finalized = yield* driveRemovalSteps(
+      { context, box, cursor: createEffectActionEventCursor(context, box) },
+      finalizeConsumedEffectDurations(box.units, lastEventId),
+    );
+    lastEventId = finalized.lastEventId;
+  };
+  // 参照の最後の適用を終えたら（命中条件で除外されて始まらなかった場合も）、参照を精算して
+  // 処理済みにする。これで攻撃が終われば、次の適用へ進む前に攻撃後の事実を記録する。
   const settleAttackReference = function* (index: number): Generator<EffectResolutionStep, void> {
+    const groupKey = shareGroupKeys[index]!;
+    if (lastIndexByGroup.get(groupKey) !== index) {
+      return;
+    }
+    const scope = attackScopes.get(groupKey);
+    if (scope !== undefined && !scope.finished) {
+      yield* closeAttackScope(scope, false);
+    }
     const { attackReference } = applications[index]!;
-    if (
-      attackReference !== undefined &&
-      lastIndexByGroup.get(shareGroupKeys[index]!) === index &&
-      context.attackExecutions !== undefined
-    ) {
+    if (attackReference !== undefined && context.attackExecutions !== undefined) {
       yield* completeAttacks(
         context.attackExecutions.settle([attackReference]),
         context,
@@ -825,33 +852,15 @@ function* resolveActionApplications(
       );
     }
   };
-  // 攻撃の最後の適用が開始されなかった場合（命中条件で除外・使用者の戦闘不能で中断）も、
-  // 0になった効果を次の攻撃へ持ち越さないよう、stepの終わりで失効させる。stepが終われば
-  // どの攻撃も続かないため、先に全攻撃を終了扱いにして失効の引き継ぎ先を無くす。
-  const flushAttackScopes = function* (): Generator<EffectResolutionStep, void, void> {
-    for (const scope of stepAttacks) {
+  // 使用者の戦闘不能で最後の適用まで進まなかった参照も、使った耐えと0になった効果を次の攻撃へ
+  // 持ち越さない。どの参照も続かないため、先に全部を終了扱いにして失効の引き継ぎ先を無くす。
+  const closeInterruptedAttackScopes = function* (): Generator<EffectResolutionStep, void, void> {
+    const open = stepAttacks.filter((scope) => !scope.finished);
+    for (const scope of open) {
       scope.finished = true;
     }
-    for (const scope of stepAttacks) {
-      if (
-        [...scope.deathSurvivals.values()].some((entry) => !entry.settled) &&
-        !holdDeathSurvivalsForSubUnitAdditions(context, scope.deathSurvivals)
-      ) {
-        const settled = yield* driveRemovalSteps(
-          { context, box, cursor: createEffectActionEventCursor(context, box) },
-          settleUnfinishedAttackDeathSurvivalsSteps(context, box.units, scope, lastEventId),
-        );
-        lastEventId = settled.lastEventId;
-      }
-      if (scope.pendingExpirySeeds.length === 0) {
-        continue;
-      }
-      const { finalizeConsumedEffectDurations } = buildConsumeEffectDurationHooks(context, scope);
-      const finalized = yield* driveRemovalSteps(
-        { context, box, cursor: createEffectActionEventCursor(context, box) },
-        finalizeConsumedEffectDurations(box.units, lastEventId),
-      );
-      lastEventId = finalized.lastEventId;
+    for (const scope of open) {
+      yield* closeAttackScope(scope, true);
     }
   };
 
@@ -867,7 +876,7 @@ function* resolveActionApplications(
       const unstartedHits = (): number =>
         countHits(effective.slice(effectiveIndex + 1)) + countHits(applications.slice(index + 1));
       if (isActorDefeated(context, box)) {
-        yield* flushAttackScopes();
+        yield* closeInterruptedAttackScopes();
         finalizeStepTargets();
         return {
           lastEventId,
@@ -940,7 +949,7 @@ function* resolveActionApplications(
       }
 
       if (applied.interrupted) {
-        yield* flushAttackScopes();
+        yield* closeInterruptedAttackScopes();
         finalizeStepTargets();
         return {
           lastEventId,
@@ -952,11 +961,18 @@ function* resolveActionApplications(
         };
       }
       resolvedActionCount += 1;
+      // R-ATM-03: この適用で残りの追加ヒットが起こらないと決まった先行の攻撃を、先に閉じる。
+      if ((context.heldAttackScopes?.length ?? 0) > 0) {
+        const settled = yield* driveRemovalSteps(
+          { context, box, cursor: createEffectActionEventCursor(context, box) },
+          settleReadyAttacksSteps(context, box.units, lastEventId),
+        );
+        lastEventId = settled.lastEventId;
+      }
     }
     yield* settleAttackReference(index);
   }
 
-  yield* flushAttackScopes();
   finalizeStepTargets();
   return { lastEventId, walkResult: walkCompleted(resolvedCount, resolvedActionCount) };
 }

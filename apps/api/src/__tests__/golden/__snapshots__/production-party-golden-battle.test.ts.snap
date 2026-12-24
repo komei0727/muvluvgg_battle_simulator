@@ -896,7 +896,7 @@ exports[`production party golden battles > E2E-GOLDEN-PARTY: matchup 12 complete
     "UNIT_ROSIE_ARTIST",
   ],
   "eventCount": 1146,
-  "eventSequenceHash": "sha256:25df23d78af54774",
+  "eventSequenceHash": "sha256:c15490f4098b1e00",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 16,
     "ACTION_COMPLETING": 16,

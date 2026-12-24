@@ -4,11 +4,15 @@ import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import { CandidateDiagnostics } from "../model/candidate-diagnostics.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import { createActionId, createEffectInstanceId } from "../../shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
 import { createEffectActionDefinition } from "../../catalog/definitions/effect-action-definition-factory.js";
-import { createSkillDefinition } from "../../catalog/definitions/skill-definition.js";
+import {
+  createSkillDefinition,
+  type SkillDefinition,
+} from "../../catalog/definitions/skill-definition.js";
 import type { EffectSequenceInput } from "../../catalog/definitions/effect-sequence.js";
 import { createEffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
@@ -34,6 +38,7 @@ function binding(targetBindingId: string) {
 const ORIGIN = binding("TGT_ORIGIN");
 const ALL = binding("TGT_ALL");
 const OTHERS = binding("TGT_OTHERS");
+const LEFT_ONLY = binding("TGT_LEFT");
 
 function hit(target: ReturnType<typeof binding>, ...attackKeys: readonly string[]): Step {
   return {
@@ -93,11 +98,14 @@ interface Setup {
   readonly attacks: Attacks;
   readonly steps: readonly Step[];
   readonly hitCount?: number;
+  readonly power?: number;
   readonly rolls?: readonly number[];
   readonly attackerEffects?: readonly AppliedEffect[];
   readonly attackerHp?: number;
   readonly enemyHp?: number;
   readonly enemyEffects?: Readonly<Record<string, readonly AppliedEffect[]>>;
+  /** 敵が持つPS。 */
+  readonly enemyPassive?: SkillDefinition;
 }
 
 function run(setup: Setup) {
@@ -128,6 +136,7 @@ function run(setup: Setup) {
       position: { column, row },
       combatStats: { attack: 50, defense: 0, maximumHp: setup.enemyHp ?? 1000 },
     }),
+    currentPp: 1,
     appliedEffects: setup.enemyEffects?.[id] ?? [],
   });
   const units = [
@@ -151,6 +160,16 @@ function run(setup: Setup) {
         {
           targetBindingId: "TGT_ALL",
           selector: { kind: "SELECT", side: "ENEMY", count: "ALL", order: ["DEFAULT"] },
+        },
+        {
+          targetBindingId: "TGT_LEFT",
+          selector: {
+            kind: "SELECT",
+            side: "ENEMY",
+            count: 1,
+            order: ["DEFAULT"],
+            filters: [{ kind: "EXCLUDE_RESOLVED_UNIT", reference: ORIGIN }],
+          },
         },
         {
           targetBindingId: "TGT_OTHERS",
@@ -177,7 +196,7 @@ function run(setup: Setup) {
         kind: "DAMAGE",
         payload: {
           damageType: "PHYSICAL",
-          formula: { kind: "SKILL_POWER", power: 1 },
+          formula: { kind: "SKILL_POWER", power: setup.power ?? 1 },
           hitCount: setup.hitCount ?? 1,
           critical: { mode: "PREVENTED" },
         },
@@ -215,15 +234,21 @@ function run(setup: Setup) {
       "effectAction",
     ),
   );
-  const unitDefinitions = ["UNIT_TEST_ATTACKER", "UNIT_TEST_ENEMY"].map((id) =>
-    testUnitDefinition(id),
-  );
+  const passives = setup.enemyPassive === undefined ? [] : [setup.enemyPassive];
+  const unitDefinitions = [
+    testUnitDefinition("UNIT_TEST_ATTACKER"),
+    testUnitDefinition("UNIT_TEST_ENEMY", {
+      passiveSkillDefinitionIds: passives.map((passive) => passive.skillDefinitionId),
+    }),
+  ];
+  const candidateDiagnostics = new CandidateDiagnostics({ catalogRevision: "test" });
   const definitions: BattleDefinitions = {
     activeSkillsByUnit: new Map(),
     exSkillByUnit: new Map(),
     effectActions: new Map(actions.map((a) => [a.effectActionDefinitionId, a])),
     unitDefinitions: new Map(unitDefinitions.map((u) => [u.unitDefinitionId, u])),
-    skillDefinitions: new Map([[skill.skillDefinitionId, skill]]),
+    skillDefinitions: new Map([skill, ...passives].map((s) => [s.skillDefinitionId, s])),
+    candidateDiagnostics,
   };
   const recorder = new EventRecorder(createBattleId("B"));
   const result = resolveSkillUse(
@@ -243,6 +268,7 @@ function run(setup: Setup) {
   const events = recorder.getEvents();
   return {
     events,
+    candidates: candidateDiagnostics.report().entries,
     units: result.units,
     attacked: events
       .filter((event) => event.eventType === "UnitAttacked")
@@ -727,5 +753,360 @@ describe("攻撃ごとの実行記録（UnitAttacked・attackId）", () => {
       [1, 0],
     ]);
     expect(attacked).toHaveLength(1);
+  });
+
+  describe("致死耐えの精算と攻撃の完了", () => {
+    /** 耐えはHP1、`AFTER_ATTACK`で固定40を回復する。 */
+    const survival = (holder: string, id = "SURVIVAL", count = 1) =>
+      effect(id, holder, {
+        categories: ["BUFF"],
+        deathSurvival: {
+          survivalHp: { kind: "CONSTANT", value: 1 },
+          healAfterSurvival: { kind: "CONSTANT", value: 40 },
+          healTiming: "AFTER_ATTACK",
+        },
+        duration: {
+          definition: {
+            dispellable: true,
+            linkedEffectGroupId: null,
+            consumption: { kind: "LETHAL_DAMAGE", maxCount: count },
+          },
+          consumptionRemaining: count,
+        },
+      });
+    const weakSubUnit = (value: number): AppliedEffect => ({
+      ...subUnit,
+      subUnit: { ...subUnit.subUnit!, additionalDamage: { formula: { kind: "CONSTANT", value } } },
+    });
+    const attackNumber = (id: string | undefined) => id?.replace("B:attack:", "") ?? "-";
+    /** HPの推移・耐えの消費・失効・攻撃の完了だけを順に並べる。 */
+    const trace = (events: readonly BattleDomainEvent[]): readonly string[] =>
+      events.flatMap((event) => {
+        switch (event.eventType) {
+          case "HitPointReduced":
+            return [`hit${attackNumber(event.attackId)}:${event.payload.hpAfter}`];
+          case "EffectConsumptionChanged":
+            return [`consume:${event.payload.before}>${event.payload.after}`];
+          case "EffectExpired":
+            return ["expire"];
+          case "HealApplied":
+            return [`heal:${event.payload.hpAfter}`];
+          case "UnitAttacked":
+            return [`attacked${attackNumber(event.payload.attackId)}`];
+          case "SkillUseInterrupted":
+            return ["interrupted"];
+          default:
+            return [];
+        }
+      });
+
+    it("UT-R-ATM-UA-018 [R-ATM-03][R-INT-01][R-SUB-02]: 参照の最後の追加ヒットで耐えたら、消費・失効・回復を終えてから攻撃を完了し、次の攻撃の追加ヒットへ進む", () => {
+      const { events } = run({
+        attacks: [single("MAIN"), single("EXTRA")],
+        steps: [hit(ORIGIN, "MAIN"), hit(ORIGIN, "EXTRA")],
+        power: 0.45,
+        enemyHp: 100,
+        attackerEffects: [weakSubUnit(10)],
+        enemyEffects: { [CENTER]: [survival(CENTER)] },
+      });
+
+      expect(trace(events)).toEqual([
+        "hit1:55",
+        "hit2:10",
+        "hit1:1",
+        "consume:1>0",
+        "expire",
+        "heal:41",
+        "attacked1",
+        "hit2:31",
+        "attacked2",
+      ]);
+    });
+
+    it("UT-R-ATM-UA-019 [R-ATM-03][R-INT-01]: 後の攻撃に追加ヒットがなくても、耐えた攻撃は同じHPで完了する", () => {
+      const { events } = run({
+        attacks: [single("MAIN"), single("EXTRA")],
+        steps: [hit(ORIGIN, "MAIN"), branch(FALSE, [hit(ORIGIN, "EXTRA")])],
+        power: 0.9,
+        enemyHp: 100,
+        attackerEffects: [weakSubUnit(10)],
+        enemyEffects: { [CENTER]: [survival(CENTER)] },
+      });
+
+      expect(trace(events)).toEqual([
+        "hit1:10",
+        "hit1:1",
+        "consume:1>0",
+        "expire",
+        "heal:41",
+        "attacked1",
+      ]);
+    });
+
+    it("UT-R-ATM-UA-020 [R-ATM-03][R-INT-01][R-EFF-07]: 同じ攻撃の2参照は別々に耐えて精算・回復し、完了は2参照目の精算後だけになる", () => {
+      const { events } = run({
+        attacks: [single("MAIN")],
+        steps: [hit(ORIGIN, "MAIN"), hit(ORIGIN, "MAIN")],
+        hitCount: 3,
+        enemyHp: 100,
+        enemyEffects: { [CENTER]: [survival(CENTER, "SURVIVAL", 2)] },
+      });
+
+      expect(trace(events)).toEqual([
+        "hit1:1",
+        "hit1:1",
+        "hit1:1",
+        "consume:2>1",
+        "heal:41",
+        "hit1:1",
+        "hit1:1",
+        "hit1:1",
+        "consume:1>0",
+        "expire",
+        "heal:41",
+        "attacked1",
+      ]);
+    });
+
+    it("UT-R-ATM-UA-021 [R-ATM-03][R-INT-01]: 2参照目が不実行と確定したら、精算済みの攻撃をその時点で完了する", () => {
+      const { events } = run({
+        attacks: [single("MAIN")],
+        steps: [hit(ORIGIN, "MAIN"), branch(FALSE, [hit(ORIGIN, "MAIN")]), debuff],
+        enemyHp: 100,
+        enemyEffects: { [CENTER]: [survival(CENTER)] },
+      });
+
+      expect(trace(events)).toEqual(["hit1:1", "consume:1>0", "expire", "heal:41", "attacked1"]);
+      expect(indexOf(events, "UnitAttacked")).toBeLessThan(indexOf(events, "EffectApplied"));
+    });
+
+    it("UT-R-ATM-UA-022 [R-ATM-03][R-INT-01][R-FUP-01]: 追加ヒットの精算、区間末の失効、追撃、ライダーの精算の順に進み、最後に元の攻撃を完了する", () => {
+      const { events } = run({
+        attacks: [single("MAIN")],
+        steps: [hit(ORIGIN, "MAIN")],
+        power: 0.9,
+        enemyHp: 100,
+        attackerEffects: [
+          weakSubUnit(10),
+          {
+            ...rider,
+            duration: {
+              definition: {
+                dispellable: true,
+                linkedEffectGroupId: null,
+                consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
+              },
+              consumptionRemaining: 1,
+            },
+          },
+        ],
+        enemyEffects: { [CENTER]: [survival(CENTER, "SURVIVAL", 2)] },
+      });
+
+      expect(trace(events)).toEqual([
+        "consume:1>0",
+        "hit1:10",
+        "hit1:1",
+        "consume:2>1",
+        "heal:41",
+        "expire",
+        "hit1:1",
+        "consume:1>0",
+        "expire",
+        "heal:41",
+        "attacked1",
+      ]);
+    });
+
+    it("UT-R-ATM-UA-023 [R-ATM-03][R-INT-01][R-FUP-01]: 複数の追撃は1件ごとに耐えを精算し、相乗りした攻撃は最後の追撃の精算後に完了する", () => {
+      const { events } = run({
+        attacks: [single("MAIN")],
+        steps: [hit(ORIGIN, "MAIN")],
+        power: 0.9,
+        enemyHp: 100,
+        attackerEffects: [rider, { ...rider, effectInstanceId: createEffectInstanceId("RIDER2") }],
+        enemyEffects: { [CENTER]: [survival(CENTER, "SURVIVAL", 2)] },
+      });
+
+      expect(trace(events)).toEqual([
+        "hit1:10",
+        "hit1:1",
+        "consume:2>1",
+        "heal:41",
+        "hit1:1",
+        "consume:1>0",
+        "expire",
+        "heal:41",
+        "attacked1",
+      ]);
+    });
+
+    it("UT-R-ATM-UA-024 [R-ATM-03][R-FUP-01]: 全弾が外れて追撃が成立しなければ、DAMAGE区間の終わりに攻撃を完了する", () => {
+      const { events } = run({
+        attacks: [single("MAIN")],
+        steps: [hit(ORIGIN, "MAIN"), debuff],
+        attackerEffects: [rider],
+        enemyEffects: { [CENTER]: [evasion(CENTER)] },
+      });
+
+      expect(trace(events)).toEqual(["attacked1"]);
+      expect(indexOf(events, "UnitAttacked")).toBeLessThan(indexOf(events, "EffectApplied"));
+    });
+
+    it("UT-R-ATM-UA-025 [R-SKL-01][R-INT-01][R-SUB-02]: 追加ヒットの途中で使用者が倒れたら、使った耐えだけを攻撃をまたいで使用順に精算してから、攻撃を開始順に閉じる", () => {
+      const { events, units } = run({
+        attacks: [
+          { ...MULTIPLE[0]!, attackKey: "MAIN" },
+          { ...MULTIPLE[0]!, attackKey: "EXTRA" },
+        ],
+        steps: [hit(ALL, "MAIN", "EXTRA")],
+        enemyHp: 100,
+        attackerHp: 60,
+        attackerEffects: [weakSubUnit(10)],
+        enemyEffects: {
+          [CENTER]: [
+            survival(CENTER, "SURVIVAL_CENTER", 2),
+            effect("REFLECT", CENTER, {
+              categories: ["BUFF"],
+              reflect: { formula: { kind: "CONSTANT", value: 90 }, allowRecursiveReflect: false },
+            }),
+          ],
+          [LEFT]: [survival(LEFT, "SURVIVAL_LEFT", 2)],
+          [BACK]: [survival(BACK, "SURVIVAL_BACK"), evasion(BACK)],
+        },
+      });
+
+      // 反射はサブユニットが2回目まで吸収し、最初の追加ヒットへの反射で使用者が倒れる。
+      expect(
+        events
+          .filter((event) => event.eventType === "EffectConsumptionChanged")
+          .map((event) => [event.payload.effectInstanceId, event.payload.after]),
+      ).toEqual([
+        ["SURVIVAL_CENTER", 1],
+        ["SURVIVAL_CENTER", 0],
+        ["SURVIVAL_LEFT", 1],
+        ["SURVIVAL_LEFT", 0],
+      ]);
+      expect(trace(events).slice(-4)).toEqual(["heal:81", "attacked1", "attacked2", "interrupted"]);
+      const unused = units.find((unit) => unit.battleUnitId === BACK)!;
+      expect(unused.appliedEffects[0]!.duration.consumptionRemaining).toBe(1);
+    });
+
+    it("UT-R-ATM-UA-026 [R-ATM-03][R-INT-01][R-SUB-02]: 次の攻撃が残りの対象を倒したら、耐えの予約を外して先の攻撃を閉じてから、次の対象へ進む", () => {
+      const { events } = run({
+        attacks: [
+          { attackKey: "MAIN", attackType: "SINGLE", origin: LEFT_ONLY },
+          { ...MULTIPLE[0]!, attackKey: "EXTRA" },
+        ],
+        steps: [hit(LEFT_ONLY, "MAIN"), hit(ALL, "EXTRA")],
+        enemyHp: 100,
+        attackerEffects: [weakSubUnit(10)],
+        enemyEffects: { [LEFT]: [survival(LEFT)] },
+      });
+
+      expect(trace(events)).toEqual([
+        "hit1:1",
+        "hit2:0",
+        "hit2:0",
+        "consume:1>0",
+        "expire",
+        "attacked1",
+        "hit2:0",
+        "hit2:0",
+        "attacked2",
+      ]);
+    });
+
+    it("UT-R-ATM-UA-027 [R-ATM-03][R-LNK-02][R-SUB-02]: 多段の途中で派生ダメージが残りの対象を倒しても、次のヒットの前に先の攻撃を閉じる", () => {
+      const { events } = run({
+        attacks: [{ attackKey: "MAIN", attackType: "SINGLE", origin: LEFT_ONLY }, single("EXTRA")],
+        steps: [hit(LEFT_ONLY, "MAIN"), hit(ORIGIN, "EXTRA")],
+        power: 0.45,
+        hitCount: 2,
+        enemyHp: 100,
+        attackerEffects: [weakSubUnit(10)],
+        enemyEffects: {
+          [CENTER]: [
+            effect("LINK", CENTER, {
+              damageLink: { linkToUnitId: createBattleUnitId(LEFT), linkRate: 0.5 },
+            }),
+          ],
+        },
+      });
+
+      const order = events.flatMap((event) =>
+        event.eventType === "UnitAttacked"
+          ? [`attacked${attackNumber(event.payload.attackId)}`]
+          : event.eventType === "DamageCalculated" && event.attackId === "B:attack:2"
+            ? ["calculated2"]
+            : event.eventType === "UnitDefeated"
+              ? ["defeated"]
+              : [],
+      );
+      expect(order.slice(0, 4)).toEqual(["calculated2", "defeated", "attacked1", "calculated2"]);
+    });
+
+    // 精算前（HP1）ではどちらも成立しない。HP40%以上は攻撃1の完了時（HP41）だけ成立し、攻撃2で
+    // 減った後（HP31）の発動直前確認で不成立になる。HP30%以上は最後まで成立する。
+    it.each([
+      { ratio: 0.4, detectedAt: ["B:attack:1"], activations: 0 },
+      { ratio: 0.3, detectedAt: ["B:attack:1", "B:attack:2"], activations: 1 },
+    ])(
+      "UT-R-ATM-UA-028 [R-ATM-01][R-ATM-03][R-INT-01]: 攻撃後のPS（残HP$ratio以上）の候補は回復まで終えた盤面で検出し、発動はスキル使用の完了後に改めて確認する",
+      ({ ratio, detectedAt, activations }) => {
+        const { events, candidates } = run({
+          attacks: [single("MAIN"), single("EXTRA")],
+          steps: [hit(ORIGIN, "MAIN"), hit(ORIGIN, "EXTRA")],
+          power: 0.45,
+          enemyHp: 100,
+          attackerEffects: [weakSubUnit(10)],
+          enemyEffects: { [CENTER]: [survival(CENTER)] },
+          enemyPassive: createSkillDefinition({
+            skillDefinitionId: "SKL_TEST_AFTER_ATTACK",
+            skillType: "PS",
+            cost: { resource: "PP", amount: 1 },
+            triggers: [
+              {
+                eventType: "UnitAttacked",
+                category: "FACT",
+                sourceSelector: "ENEMY",
+                targetSelector: "SELF",
+                condition: {
+                  kind: "TARGET_STATE",
+                  target: { kind: "SELF" },
+                  field: "HP_RATIO",
+                  op: "GTE",
+                  value: ratio,
+                },
+              },
+            ],
+            resolution: {
+              kind: "IMMEDIATE",
+              targetBindings: [],
+              steps: [
+                {
+                  kind: "ACTION",
+                  target: { kind: "SELF" },
+                  actions: [{ effectActionDefinitionId: DEBUFF }],
+                },
+              ],
+            },
+            cooldown: { unit: "ACTION", count: 0 },
+            traits: {},
+            metadata: { displayName: "攻撃された後" },
+          }),
+        });
+
+        const detected = candidates.filter((entry) => entry.kind === "PassiveCandidateDetected");
+        expect(detected.map((entry) => entry.trigger.eventId)).toEqual(
+          detectedAt.map((id) => events[attackedIndexOf(events, id)]!.eventId),
+        );
+        const activated = events.filter((event) => event.eventType === "PassiveActivated");
+        expect(activated).toHaveLength(activations);
+        for (const event of activated) {
+          expect(events.indexOf(event)).toBeGreaterThan(indexOf(events, "SkillUseCompleted"));
+        }
+      },
+    );
   });
 });

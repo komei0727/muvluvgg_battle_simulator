@@ -20,6 +20,7 @@ import {
   consumeAndExpire,
   consumeConditionMetDamageModifiers,
   driveRemovalSteps,
+  settleReadyAttacksBeforeHit,
   findUnit,
 } from "./damage-hit-chain.js";
 import { removeFreezeEffectSteps } from "./damage-effect-expiry.js";
@@ -178,6 +179,7 @@ export function* applyDamageActionSteps(
 
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i]!;
+    lastEventId = yield* settleReadyAttacksBeforeHit(context, working, lastEventId);
     const currentAttacker = findUnit(working, attacker.battleUnitId, "attacker.battleUnitId");
 
     // R-SKL-01/R-SKL-03: 使用者が戦闘不能になったら残りの未解決ヒットを中断する。
@@ -812,11 +814,11 @@ export function* applyDamageActionSteps(
 
   // R-INT-01 #5: 攻撃の終了で、この攻撃で使った致死耐えを1回分ずつ消費し、攻撃後の回復を
   // 行う。範囲攻撃の途中の対象（`finalizeConsumedEffectDurations`を持たない適用）では
-  // まだ攻撃が続くため行わない。保留した追加ヒット（R-SUB-02）が残っていれば、その解決が
+  // まだ攻撃が続くため行わない。この攻撃の追加ヒット（R-SUB-02）が残っていれば、その解決が
   // 攻撃の終わりのため呼び出し側へ預ける。
   if (
     (ownsDeathSurvivalLedger || context.finalizeConsumedEffectDurations !== undefined) &&
-    !(context.holdAttackDeathSurvivals?.(deathSurvivalLedger) ?? false)
+    !(context.holdAttackSettlement?.(Array.from(working.values()), interrupted) ?? false)
   ) {
     lastEventId = yield* settleAttackDeathSurvivalsSteps(
       context,

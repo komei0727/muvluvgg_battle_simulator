@@ -5,6 +5,7 @@ import { withExerciseResolution } from "../../effects/break-resolution-service.j
 import type { ResolvedBinding } from "../../skill/skill-resolution-service.js";
 import type {
   ActionId,
+  AttackId,
   DomainEventId,
   ResolutionScopeId,
   SkillUseId,
@@ -131,17 +132,11 @@ export interface EffectActionGroupContext {
    */
   readonly heldAttackConsumptions?: AttackConsumptionScope[];
   /**
-   * R-INT-01 #5＋R-SUB-02: 追加ヒットを保留している間、攻撃で使った致死耐えの精算（回数の
-   * 消費・攻撃後の回復）を追加ヒットの解決まで待たせる台帳。追加ヒットは元攻撃の一部であり、
-   * 攻撃の終了はその解決後だからである。DAMAGE区間の終わりに追加ヒットを解決した後で精算する。
+   * R-INT-01 #5＋R-SUB-02: 本体のヒットを終え、自身の追加ヒットの解決を待つDAMAGE参照
+   * （待ち始めた順）。追加ヒットは元攻撃の一部のため、致死耐えの精算（回数の消費・攻撃後の
+   * 回復）は最後の1件が終わるか、残りが起こらないと決まるまで待つ（`attack-settlement.ts`）。
    */
-  readonly heldDeathSurvivals?: AttackDeathSurvivalLedger[];
-  /**
-   * R-SUB-02＋R-EFF-07: このEffectSequenceで各ユニットへ実際に向かった攻撃（肩代わり・引き寄せ
-   * 後の防御側ごと）。保留した追加ヒットをDAMAGE区間の終わりに解決するとき、その対象を攻撃した
-   * 攻撃が消費した効果だけを乗せ、別の攻撃が使い切った効果を除くために使う。
-   */
-  readonly attackScopesByDefender?: Map<BattleUnitId, AttackConsumptionScope[]>;
+  readonly heldAttackScopes?: AttackConsumptionScope[];
   /**
    * R-TEX-02: Battleが所有する演習状態。戦闘モードが`TACTICAL_EXERCISE`のときだけ
    * 呼び出し側（行動resolver・`PassiveActivationRuntime`）が渡し、DAMAGE経路が
@@ -414,6 +409,8 @@ export function requireMarkerSource(context: EffectActionGroupContext): MarkerSo
  * 攻撃のうち最後に終わったものの終了時に行う。
  */
 export interface AttackConsumptionScope {
+  /** このDAMAGE参照が属する攻撃。まだ始まっていない・攻撃の定義を持たないなら`undefined`。 */
+  attackId: AttackId | undefined;
   /** この攻撃で既に1回分消費したインスタンス（`保持ユニット|インスタンスID`）。 */
   readonly consumedInstanceKeys: Set<string>;
   /** 消費で0になり、失効を待っているインスタンス。 */

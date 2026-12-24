@@ -24,6 +24,7 @@ import {
   requireSkillDefinitionId,
   resolutionSourceOf,
   sourceEnvelopeOf,
+  type AttackConsumptionScope,
   type EffectActionGroupContext,
   type EffectResolutionStep,
   type UnitsBox,
@@ -193,16 +194,13 @@ export function* resolveEffectSequencePlan(
 ): Generator<EffectResolutionStep, EffectActionGroupsResult, void> {
   const subUnitAdditions = emptySubUnitAdditionLedger();
   const followUps = incomingContext.followUpAttackCapture;
+  const heldAttackScopes: AttackConsumptionScope[] = [];
   const attackExecutions = new AttackExecutionTracker(
     plan.attackSteps ?? [],
     plan.attacks ?? new Map(),
     (attackId) =>
-      // 倒した対象への追加ヒットは発生しないため待たない（R-SUB-02）。
-      [...subUnitAdditions.pending].some(
-        ([targetUnitId, entries]) =>
-          entries.some((entry) => entry.attackId === attackId) &&
-          box.units.some((unit) => unit.battleUnitId === targetUnitId && !isDefeated(unit)),
-      ) || [...(followUps?.riders.values() ?? [])].some((rider) => rider.attackId === attackId),
+      heldAttackScopes.some((scope) => scope.attackId === attackId) ||
+      [...(followUps?.riders.values() ?? [])].some((rider) => rider.attackId === attackId),
   );
   // R-LNK-01/02（DMG-007、Issue #187）: `APPLY_DAMAGE_LINK.linkTo`の`BINDING`は
   // 付与時点でリンク先ユニットへ解決する必要があるが、EffectAction単位の解決
@@ -216,8 +214,7 @@ export function* resolveEffectSequencePlan(
     linkedGroupGrants: new Map(),
     subUnitAdditions,
     heldAttackConsumptions: [],
-    heldDeathSurvivals: [],
-    attackScopesByDefender: new Map(),
+    heldAttackScopes,
   };
   const lastResultState: LastResultState = {
     lastActionTargetUnitIds: [],
@@ -401,7 +398,6 @@ export function* resolveEffectSequencePlan(
         interruptedUnresolvedCount = 0;
         break;
       }
-      yield* completeAttacks(attackExecutions.completeAwaiting(), context, lastEventId);
       // R-FUP-01 #3: 追撃は元攻撃に属する追加ダメージであり、サブユニット追加と同じく
       // DAMAGE区間の終わりで1回だけ解決する。後続stepの吸収（`SUM_DAMAGE_DEALT`）が
       // 追撃分を含めた攻撃全体の合計を参照できるようにするため（R-SKL-08）。

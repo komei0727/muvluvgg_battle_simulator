@@ -332,14 +332,21 @@ export interface DeathSurvivalSelection {
 /**
  * R-INT-01 #5: 1回の攻撃（DAMAGE 1回の全対象・全ヒット）で致死を耐えたユニットと、その耐えに
  * 使った致死耐え。同じ攻撃の残りヒットはこの耐えでHPを止め、耐えの回数は攻撃の終了時に
- * 1回分だけ使う（`settled`）。
+ * 1回分だけ使う（`state`）。
  */
 export type AttackDeathSurvivalLedger = Map<BattleUnitId, AttackDeathSurvivalEntry>;
 
+/**
+ * 致死耐えの使用1回の精算状態。予約として数えるのは`PENDING`だけで、回数の減算と同時に
+ * `SETTLING`へ移す。回復（または見送り）まで終えて`SETTLED`になる。
+ */
+export type DeathSurvivalUseState = "PENDING" | "SETTLING" | "SETTLED";
+
 export interface AttackDeathSurvivalEntry {
   readonly selection: DeathSurvivalSelection;
-  /** 攻撃の終了処理（回数の消費・攻撃後の回復）を済ませたか。 */
-  settled: boolean;
+  /** 耐えに使った順。中断時に、複数の攻撃の未精算分を使用順に精算するために使う。 */
+  readonly usedOrder: number;
+  state: DeathSurvivalUseState;
 }
 
 /**
