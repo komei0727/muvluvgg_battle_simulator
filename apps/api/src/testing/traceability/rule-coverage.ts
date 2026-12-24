@@ -189,15 +189,16 @@ const RULE_KINDS: Record<string, readonly TestKind[]> = {
   "R-TWR-04": ["POSITIVE", "NEGATIVE", "BOUNDARY", "PROPERTY", "SCENARIO"],
   "R-TWR-05": ["POSITIVE", "NEGATIVE", "BOUNDARY", "SCENARIO"],
   "R-TWR-06": ["POSITIVE", "NEGATIVE", "BOUNDARY", "SCENARIO"],
-  // 複合戦術演習（Roadmap #1069）は設計のみ。実装する後続Issueが、テストと同じPRで
-  // 分類を埋める。
-  "R-CEX-01": [],
-  "R-CEX-02": [],
-  "R-CEX-03": [],
-  "R-CEX-04": [],
-  "R-CEX-05": [],
+  // 複合戦術演習（Roadmap #1069）。R-CEX-02〜07はDomainの部品とBattle集約を実装済み。R-CEX-01は
+  // 集約の不変条件だけで、固定編成とリクエストの検証は未実装。本番Catalogでの基準シナリオ
+  // （SCENARIO）と状態復元のproperty test（PROPERTY）は、実装する後続Issueが同じPRで加える。
+  "R-CEX-01": ["POSITIVE", "NEGATIVE"],
+  "R-CEX-02": ["POSITIVE"],
+  "R-CEX-03": ["POSITIVE"],
+  "R-CEX-04": ["POSITIVE", "NEGATIVE", "BOUNDARY"],
+  "R-CEX-05": ["POSITIVE", "NEGATIVE"],
   "R-CEX-06": ["POSITIVE", "NEGATIVE"],
-  "R-CEX-07": [],
+  "R-CEX-07": ["POSITIVE", "NEGATIVE", "BOUNDARY"],
 };
 
 const apiSrcPath = fileURLToPath(new URL("../../", import.meta.url));

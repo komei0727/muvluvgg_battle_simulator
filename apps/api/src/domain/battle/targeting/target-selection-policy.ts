@@ -16,6 +16,7 @@ import {
   heldAttributes,
   hitPointRatio,
   isDefeated,
+  isWithdrawn,
   type BattleUnit,
 } from "../model/battle-unit.js";
 import { frontDirectionStep, manhattanDistance } from "./position-policy.js";
@@ -957,9 +958,8 @@ function orderCandidates(
   }
 
   // R-TGT-01 #2 / R-TGT-09 #2: 戦闘不能者を明示的に含める指定がない限り除く。
-  if (!selector.includeDefeated) {
-    pool = pool.filter((u) => !isDefeated(u));
-  }
+  // R-CEX-04 #5: 撤退したユニットは戦闘不能ではないため、その指定があっても対象にしない。
+  pool = pool.filter((u) => (selector.includeDefeated ? !isWithdrawn(u) : !isDefeated(u)));
 
   // R-TGT-09 #3（TGT-002、CAP_TARGET_FILTER_ORDER）: filtersを定義順（AND）に適用する。
   if (selector.filters.length > 0) {

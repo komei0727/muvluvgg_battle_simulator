@@ -1,5 +1,5 @@
 import type { EventRecorder } from "./event-recorder.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isBreakPending, type BattleUnit } from "../model/battle-unit.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type {
   ActionId,
@@ -40,14 +40,22 @@ export interface ExerciseScoreEventContext {
 export function recordExerciseScoreIfAny(
   exercise: ExerciseRuntime | undefined,
   context: ExerciseScoreEventContext,
+  /** ダメージを適用する前のユニット。 */
   target: BattleUnit,
   hitPointDamage: number,
+  hpAfter: number,
   causeEventId: DomainEventId,
 ): DomainEventId {
   // 通常戦闘（演習状態なし）と、ボス以外（味方・取り巻き）へ向かったダメージは
   // 計上しない（R-CEX-06 #4）。
   if (exercise === undefined || !exercise.isBoss(target)) {
     return causeEventId;
+  }
+  // R-CEX-07 #5: ブレイクの保留中は、回復でHPが戻っていてもダメージの全量を加える。
+  if (isBreakPending(target)) {
+    exercise.addOverkillDamage(hitPointDamage, 0);
+  } else if (hpAfter === 0) {
+    exercise.addOverkillDamage(hitPointDamage, target.currentHp);
   }
   const accumulation = exercise.accumulateScore(hitPointDamage);
   if (accumulation === undefined) {

@@ -1,10 +1,12 @@
 import {
+  isCombinedExerciseBattleResult,
   isExerciseBattleResult,
   isTotalWarBattleResult,
   type BattleResultSnapshot,
   type BattleStateSnapshot,
   type BattleUnitSnapshot,
   type ChargeState,
+  type CombinedExerciseBattleResultSnapshot,
   type CooldownState,
   type EffectSnapshot,
   type ExerciseStateDelta,
@@ -492,6 +494,10 @@ function applyUnitDelta(
   unit: BattleUnitSnapshot,
   delta: UnitStateDelta,
 ): BattleUnitSnapshot {
+  if (delta.combatStatus !== undefined) {
+    assertBeforeMatches(`${path}.combatStatus`, unit.combatStatus ?? "ACTIVE", delta.combatStatus);
+  }
+  const combatStatus = delta.combatStatus?.after ?? unit.combatStatus;
   if (delta.hp !== undefined) {
     assertBeforeMatches(`${path}.hp`, unit.hp, delta.hp);
   }
@@ -579,6 +585,7 @@ function applyUnitDelta(
     delta.baseCombatStats,
   );
   return {
+    ...(combatStatus === "WITHDRAWN" ? { combatStatus } : {}),
     hp: delta.hp?.after ?? unit.hp,
     ap: delta.ap?.after ?? unit.ap,
     pp: delta.pp?.after ?? unit.pp,
@@ -857,6 +864,10 @@ function assertResultMatchesFormations(
   result: BattleResultSnapshot,
   formations: FormationsStateSnapshot | undefined,
 ): void {
+  if (isCombinedExerciseBattleResult(result)) {
+    assertCombinedExerciseStagesMatch(result, formations);
+    return;
+  }
   if (!isTotalWarBattleResult(result)) {
     if (formations !== undefined) {
       throw new DomainValidationError(
@@ -885,6 +896,35 @@ function assertResultMatchesFormations(
 }
 
 /**
+ * R-CEX-06 #8・R-CEX-07 #6: 複合戦術演習の結果は、出撃した編成ごとに成績を1件持ち、その合計が
+ * 総スコアとブレイク回数に一致する。
+ */
+function assertCombinedExerciseStagesMatch(
+  result: CombinedExerciseBattleResultSnapshot,
+  formations: FormationsStateSnapshot | undefined,
+): void {
+  if (formations === undefined) {
+    throw new DomainValidationError(
+      "delta.result",
+      "a combined exercise result was applied to a state without formation state; only a COMBINED_EXERCISE battle owns one",
+    );
+  }
+  const deployed = formations.ALLY.activeFormationNumber;
+  const total = (key: "score" | "breakCount") =>
+    result.stages.reduce((sum, stage) => sum + stage[key], 0);
+  if (
+    result.stages.length !== deployed ||
+    total("score") !== result.totalScore ||
+    total("breakCount") !== result.breakCount
+  ) {
+    throw new DomainValidationError(
+      "delta.result.after.stages",
+      `the formation results (${JSON.stringify(result.stages)}) do not add up to the battle's total score ${result.totalScore} and break count ${result.breakCount} over ${deployed} deployed formations`,
+    );
+  }
+}
+
+/**
  * R-TEX-10: 確定した結果が戦闘モードと整合することを、差分だけから検証する。
  *
  * - 演習結果（勝敗を持たない、同 #1）は演習状態を持つ戦闘だけが確定できる。逆に演習が
@@ -897,7 +937,7 @@ function assertResultMatchesMode(
   result: BattleResultSnapshot,
   exercise: ExerciseStateSnapshot | undefined,
 ): void {
-  if (!isExerciseBattleResult(result)) {
+  if (!isExerciseBattleResult(result) && !isCombinedExerciseBattleResult(result)) {
     if (exercise !== undefined) {
       throw new DomainValidationError(
         "delta.result",

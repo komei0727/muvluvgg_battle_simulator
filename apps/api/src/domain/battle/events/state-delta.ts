@@ -23,6 +23,7 @@ import type { ExerciseEndResult } from "../outcome/exercise-end-policy.js";
 import type { VictoryResult } from "../outcome/victory-policy.js";
 import type { TotalWarEndResult } from "../outcome/total-war-end-policy.js";
 import type { TotalWarStage } from "../model/total-war-stages.js";
+import type { CombinedExerciseStage } from "../model/combined-exercise-stages.js";
 import type {
   MarkerId,
   RuntimeCounterId,
@@ -55,6 +56,8 @@ export type ExerciseBattleResultSnapshot = ExerciseEndResult & {
   readonly completedTurn: number;
   readonly totalScore: number;
   readonly breakCount: number;
+  /** 編成別成績は複合戦術演習だけが持つ。型の上でも取り違えないように、持たないことを明示する。 */
+  readonly stages?: never;
 };
 
 /**
@@ -67,6 +70,14 @@ export type TotalWarBattleResultSnapshot = TotalWarEndResult & {
   readonly defeatedFormationCounts: { readonly ally: number; readonly enemy: number };
 };
 
+/** 複合戦術演習の結果（R-CEX-07 #4）: 演習結果に、出撃順の編成別成績を加えたもの。 */
+export type CombinedExerciseBattleResultSnapshot = ExerciseEndResult & {
+  readonly completedTurn: number;
+  readonly totalScore: number;
+  readonly breakCount: number;
+  readonly stages: readonly CombinedExerciseStage[];
+};
+
 /**
  * `Battle.result`と同じ形（`battle.js`が`BattleResult`として再輸出する）。型の正本を
  * こちら側に置くのは、`state-delta.js`から`battle.js`をimportすると循環になるためである。
@@ -74,23 +85,31 @@ export type TotalWarBattleResultSnapshot = TotalWarEndResult & {
 export type BattleResultSnapshot =
   | NormalBattleResultSnapshot
   | ExerciseBattleResultSnapshot
-  | TotalWarBattleResultSnapshot;
+  | TotalWarBattleResultSnapshot
+  | CombinedExerciseBattleResultSnapshot;
 
 /**
- * 演習結果を判別する。演習結果だけが総スコアを持ち、通常戦闘の結果だけが勝敗を持つため、
- * 判別子フィールドを足さずに構造で判別できる（R-TEX-10 #1）。
+ * 戦術演習の結果を判別する。総スコアを持つのは戦術演習と複合戦術演習だけで、編成別成績は
+ * 複合戦術演習だけが持つため、判別子フィールドを足さずに構造で判別できる（R-TEX-10 #1）。
  */
 export function isExerciseBattleResult(
   result: BattleResultSnapshot,
 ): result is ExerciseBattleResultSnapshot {
-  return "totalScore" in result;
+  return "totalScore" in result && !("stages" in result);
 }
 
-/** 総力戦の結果を判別する。総力戦の結果だけが戦闘履歴を持つ（R-TWR-06 #4）。 */
+/** 複合戦術演習の結果を判別する。総スコアと編成別成績の両方を持つ（R-CEX-07 #4）。 */
+export function isCombinedExerciseBattleResult(
+  result: BattleResultSnapshot,
+): result is CombinedExerciseBattleResultSnapshot {
+  return "totalScore" in result && "stages" in result;
+}
+
+/** 総力戦の結果を判別する。総力戦の結果だけが撃破された編成数を持つ（R-TWR-06 #4）。 */
 export function isTotalWarBattleResult(
   result: BattleResultSnapshot,
 ): result is TotalWarBattleResultSnapshot {
-  return "stages" in result;
+  return "defeatedFormationCounts" in result;
 }
 
 /**
@@ -379,6 +398,11 @@ export function toMarkerSnapshot(marker: MarkerState): MarkerSnapshot {
 }
 
 export interface BattleUnitSnapshot {
+  /**
+   * R-CEX-04 #3: 編成の終了で撤退したユニットだけが持つ。HPを残したまま盤面を離れるため、
+   * `hp`からは戦闘不能と区別して復元できない。
+   */
+  readonly combatStatus?: "WITHDRAWN";
   readonly hp: number;
   readonly ap: number;
   readonly pp: number;
@@ -455,7 +479,7 @@ export interface BattleStateSnapshot {
   /** 戦術演習だけが持つ演習状態（R-TEX-02／R-TEX-10）。通常戦闘ではキー自体を持たない。 */
   readonly exercise?: ExerciseStateSnapshot;
   /**
-   * 総力戦だけが持つ陣営ごとの編成状態（`08_ドメインイベント.md`「総力戦イベント」）。
+   * 総力戦と複合戦術演習が持つ陣営ごとの編成状態（`08_ドメインイベント.md`「総力戦イベント」）。
    * 他のモードではキー自体を持たない。控えの編成のユニットは`units`に含めない（R-TWR-03 #2）。
    */
   readonly formations?: FormationsStateSnapshot;
@@ -473,6 +497,8 @@ export type FormationsStateSnapshot = Readonly<Record<Side, SideFormationStateSn
 
 /** `08_ドメインイベント.md`「StateDelta」: 変更した項目だけを持つ。 */
 export interface UnitStateDelta {
+  /** R-CEX-04 #3: 撤退。`FormationEnded`が単独で所有する。 */
+  readonly combatStatus?: ValueChange<"ACTIVE" | "WITHDRAWN">;
   readonly hp?: ValueChange<number>;
   readonly ap?: ValueChange<number>;
   readonly pp?: ValueChange<number>;
@@ -615,12 +641,12 @@ export interface StateDelta {
   /**
    * `08_ドメインイベント.md`「総力戦イベント」: 出撃によって盤面に加わったユニットの開始状態。
    * `FormationDeployed`が単独で所有し、状態復元は同じ差分の`units`より先に適用する。
-   * 総力戦以外では発生しない。
+   * 総力戦・複合戦術演習以外では発生しない。
    */
   readonly addedUnits?: Readonly<Record<BattleUnitId, BattleUnitSnapshot>>;
   /**
    * 編成状態の差分。`activeFormationNumber`は`FormationDeployed`、`defeatedCount`は
-   * `FormationDefeated`が単独で所有する。総力戦以外では発生しない。
+   * `FormationDefeated`が単独で所有する。総力戦・複合戦術演習以外では発生しない。
    */
   readonly formations?: FormationsStateDelta;
 }

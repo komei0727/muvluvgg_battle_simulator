@@ -21,7 +21,7 @@ import {
 } from "../../shared/decimal-sum.js";
 import type { AppliedEffect, ShieldState } from "../model/applied-effect.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isWithdrawn, type BattleUnit } from "../model/battle-unit.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { ShieldConsumptionReason } from "../events/domain-event.js";
 import { toEffectSnapshot, type EffectSnapshot, type ValueChange } from "../events/state-delta.js";
@@ -574,7 +574,10 @@ export function shieldDecayHolders(
   currentActionId?: ActionId,
 ): readonly BattleUnitId[] {
   return units
-    .filter((unit) => decayablePoolsOf(unit, actingUnitId, currentActionId).length > 0)
+    .filter(
+      (unit) =>
+        !isWithdrawn(unit) && decayablePoolsOf(unit, actingUnitId, currentActionId).length > 0,
+    )
     .map((unit) => unit.battleUnitId);
 }
 

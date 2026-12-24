@@ -110,6 +110,12 @@ export interface BattleUnit {
    */
   readonly breakPending?: true;
   /**
+   * R-CEX-04 #3・#5: 編成の終了で撤退した印。HPは残ったままだが、以後は盤面の対象に
+   * ならない。`breakPending`と同じく単一の問い合わせ点（`isDefeated`）で全判定箇所へ効かせ、
+   * 判定箇所ごとの条件は足さない。一度立てたら外さず、戦闘状態の射影が`WITHDRAWN`として運ぶ。
+   */
+  readonly withdrawn?: true;
+  /**
    * 戦闘開始からこのユニットが与えたダメージの累計（Issue #700、順位キー
    * `HIGHEST_CUMULATIVE_DAMAGE_DEALT`が参照する）。`DamageApplied`／`ContinuousDamageApplied`の
    * `hitPointDamage + discardedDamage`を付与者へ加算する — 戦闘結果の`unitSummaries[].damageDealt`と
@@ -200,9 +206,26 @@ export function createBattleUnitsFromParty(
  * R-TEX-06 #4.3: ただし戦術演習でブレイクを保留中（`breakPending`）の敵は例外で、
  * HPが0でも戦闘不能として観測させない。保留の間も残りのヒットは命中し、対象選択・
  * 行動順・終了判定のいずれからも生存として見える必要があるためである。
+ *
+ * R-CEX-04 #5: 撤退したユニットは戦闘不能ではないが、対象選択・行動順・候補化・集計・
+ * 全滅判定のいずれにも現れないため、「盤面に立っていない」側として`true`を返す。
+ * 倒したかどうかを問う判定は`isDefeatedOrBreakPending`を使う。
  */
 export function isDefeated(unit: BattleUnit): boolean {
-  return unit.currentHp === 0 && unit.breakPending !== true;
+  return (unit.currentHp === 0 && unit.breakPending !== true) || isWithdrawn(unit);
+}
+
+/**
+ * 編成の終了で撤退したか（R-CEX-04 #5）。撤退したユニットの状態は終了時点のまま残すため、
+ * 保持者を問わず全ユニットを走査する処理（期間・漸減・特殊失効・連動など）はこれで除く。
+ */
+export function isWithdrawn(unit: BattleUnit): boolean {
+  return unit.withdrawn === true;
+}
+
+/** R-CEX-04 #3: 生存しているユニットを撤退させる。戦闘不能のユニットは戦闘不能のままとする。 */
+export function withdrawUnit(unit: BattleUnit): BattleUnit {
+  return isDefeated(unit) ? unit : { ...unit, withdrawn: true };
 }
 
 /**
@@ -212,9 +235,10 @@ export function isDefeated(unit: BattleUnit): boolean {
  * 否定では演習で一度も成立しない。生存判定（`IS_ALIVE`・`countOf: ALIVE`）は保留中も
  * 真のままで、演習では両者が同じ攻撃で同時に成立する。保留したブレイクは同じ効果処理内の
  * 回復で取り消されない（R-TEX-03 #6）ため、保留中ならHPが戻っていても倒したものとする。
+ * 撤退したユニットは倒していないため数えない（R-CEX-04 #5）。
  */
 export function isDefeatedOrBreakPending(unit: BattleUnit): boolean {
-  return isDefeated(unit) || unit.breakPending === true;
+  return (isDefeated(unit) && !isWithdrawn(unit)) || unit.breakPending === true;
 }
 
 /**

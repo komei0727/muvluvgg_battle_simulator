@@ -1,4 +1,8 @@
 import type {
+  CombinedExerciseStage,
+  FormationEndReason,
+} from "../model/combined-exercise-stages.js";
+import type {
   ActionId,
   AttackId,
   DomainEventId,
@@ -1137,6 +1141,8 @@ export interface BattleDomainEventPayloadMap {
         readonly completedTurn: number;
         readonly totalScore: number;
         readonly breakCount: number;
+        /** 複合戦術演習だけが持つ、編成別成績（R-CEX-07 #6）。 */
+        readonly stages?: readonly CombinedExerciseStage[];
       }
     | {
         readonly outcome: TotalWarOutcome;
@@ -1619,6 +1625,10 @@ export interface BattleDomainEventPayloadMap {
      */
     readonly sourceUnitId?: BattleUnitId;
     readonly sourceSide?: Side;
+    /** 複合戦術演習だけが持つ、ブレイクさせた編成の番号（R-CEX-07 #5）。 */
+    readonly formationNumber?: number;
+    /** 複合戦術演習だけが持つ、ボスの残りHPを超えたダメージの合計（R-CEX-07 #5）。 */
+    readonly overkillDamage?: number;
   };
   /**
    * `08_ドメインイベント.md`「戦術演習イベント」（R-TEX-05 #5）: 解除・強化・全回復まで
@@ -1657,6 +1667,22 @@ export interface BattleDomainEventPayloadMap {
     readonly turnNumber: number;
     /** 盤面へ加わったユニット（配置順）。 */
     readonly battleUnitIds: readonly BattleUnitId[];
+  };
+  /**
+   * `08_ドメインイベント.md`「複合戦術演習イベント」（R-CEX-04 #3）: 控えを残して味方の編成が
+   * 終了したとき、ターン終了処理の後に独立したスコープで発行する。撤退した生存者の
+   * `units.<id>.combatStatus`差分を単独で所有する。
+   */
+  readonly FormationEnded: {
+    readonly formationNumber: number;
+    readonly endReason: FormationEndReason;
+    /** 編成が出撃したターンと終了したターン（いずれも通算）。 */
+    readonly startTurn: number;
+    readonly endTurn: number;
+    /** 編成別のスコア。ボスの回復が上回った編成では負になる（R-CEX-06 #8）。 */
+    readonly score: number;
+    /** 撤退した生存者（配置順）。全滅した編成では空。 */
+    readonly withdrawnUnitIds: readonly BattleUnitId[];
   };
 }
 
@@ -1713,6 +1739,8 @@ export type EffectExpirationReason =
    * 同じ意味を持つ。
    */
   | "SOURCE_DEFEATED"
+  /** R-CEX-05: 付与者の編成が終了したことによる解除。複合戦術演習だけで起こる。 */
+  | "SOURCE_FORMATION_ENDED"
   | "LINKED_GROUP_CASCADE";
 
 /** `ShieldConsumed.reason`: シールド残量が減った契機（DMG-004、Issue #194）。 */
@@ -1753,6 +1781,8 @@ export type MarkerRemovalReason =
   | "CONSUMPTION"
   | "EXPIRATION_CONDITION"
   | "SOURCE_DEFEATED"
+  /** R-CEX-05: 付与者の編成が終了したことによる解除。複合戦術演習だけで起こる。 */
+  | "SOURCE_FORMATION_ENDED"
   /**
    * `MARKER_STACK_DECAY_OVER_TIME`（Issue #674）: `APPLY_MARKER.decay`宣言により
    * 行動ごとのスタック逓減で0になった除去（`TIME_LIMIT`のスタック版）。
@@ -1942,6 +1972,7 @@ export const BATTLE_DOMAIN_EVENT_TYPES: Readonly<Record<BattleDomainEventType, t
   UnitRevived: true,
   FormationDefeated: true,
   FormationDeployed: true,
+  FormationEnded: true,
 };
 
 export type BattleDomainEvent = {

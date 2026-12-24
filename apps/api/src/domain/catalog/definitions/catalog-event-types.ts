@@ -1007,6 +1007,7 @@ export const EVENT_DEFINITIONS = {
         "SHIELD_DEPLETED",
         "SUBUNIT_DEPLETED",
         "SOURCE_DEFEATED",
+        "SOURCE_FORMATION_ENDED",
         "LINKED_GROUP_CASCADE",
       ]),
     },
@@ -1102,6 +1103,7 @@ export const EVENT_DEFINITIONS = {
         "CONSUMPTION",
         "EXPIRATION_CONDITION",
         "SOURCE_DEFEATED",
+        "SOURCE_FORMATION_ENDED",
         "STACK_DECAY",
         "SHIELD_DEPLETED",
         "SUBUNIT_DEPLETED",
@@ -1282,6 +1284,7 @@ export const EVENT_DEFINITIONS = {
     selfWithoutTarget: ["MEMORY"],
     skillUse: "NONE",
   },
+  FormationEnded: { ...OBSERVED_FACT, ...FROM_SYSTEM, ...NO_TARGET, skillUse: "NONE" },
 } as const satisfies Readonly<Record<string, EventDefinition>>;
 
 export type DefinedEventType = keyof typeof EVENT_DEFINITIONS;

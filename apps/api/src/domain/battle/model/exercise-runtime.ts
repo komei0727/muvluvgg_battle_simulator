@@ -5,10 +5,16 @@ import type { BattleUnitId } from "../../shared/ids.js";
 
 /**
  * `05_ドメインモデル.md`「集約が所有する状態」の戦闘モード。`TACTICAL_EXERCISE`の
- * ときだけR-TEX領域、`TOTAL_WAR`のときだけR-TWR領域のルールを適用し、`NORMAL`の挙動と
- * 既存ルールは変更しない（`07_戦闘ルール詳細.md`「戦術演習（スコアアタック）」「総力戦」前文）。
+ * ときだけR-TEX領域、`TOTAL_WAR`のときだけR-TWR領域、`COMBINED_EXERCISE`のときだけR-CEX領域の
+ * ルールを適用し、`NORMAL`の挙動と既存ルールは変更しない（`07_戦闘ルール詳細.md`「戦術演習
+ * （スコアアタック）」「総力戦」「複合戦術演習」前文）。
  */
-export const BATTLE_MODES = ["NORMAL", "TACTICAL_EXERCISE", "TOTAL_WAR"] as const;
+export const BATTLE_MODES = [
+  "NORMAL",
+  "TACTICAL_EXERCISE",
+  "TOTAL_WAR",
+  "COMBINED_EXERCISE",
+] as const;
 export type BattleMode = (typeof BATTLE_MODES)[number];
 
 /**
@@ -45,6 +51,8 @@ export interface ExerciseBreakRecord {
   readonly breakNumber: number;
   readonly before: number;
   readonly after: number;
+  /** ボスのHPを0にしたダメージのうち残りHPを超えた分と、復活までに加わったダメージの合計（R-CEX-07 #5）。 */
+  readonly overkillDamage: number;
 }
 
 /**
@@ -59,6 +67,8 @@ export interface ExerciseBreakRecord {
 export class ExerciseRuntime {
   private total = 0;
   private breaks = 0;
+  /** 次のブレイクの超過ダメージ。発生したブレイク（`recordBreak`）が受け取って0へ戻す。 */
+  private pendingOverkill = 0;
 
   /** ブレイク対象（ボス）。戦術演習では唯一の敵、複合戦術演習では敵のうち1体（R-CEX-06 #5）。 */
   readonly bossUnitId: BattleUnitId;
@@ -142,6 +152,15 @@ export class ExerciseRuntime {
   }
 
   /**
+   * R-CEX-07 #5: ボスのHPを0にしたダメージのうち、残りHP`hpBefore`を超えた量を次のブレイクの
+   * 超過ダメージへ加える。ブレイクの保留中に受けたダメージは全量が超過のため、呼び出し側が
+   * `hpBefore`に0を渡す。致死耐えでHPが残ったダメージはブレイクを起こさないため、渡さない。
+   */
+  addOverkillDamage(hitPointDamage: number, hpBefore: number): void {
+    this.pendingOverkill += Math.max(0, truncateFraction(hitPointDamage) - hpBefore);
+  }
+
+  /**
    * R-TEX-03 #4: ブレイク回数を1増やし、そのブレイクの番号（1始まり）を返す。
    *
    * 返す`breakNumber`はR-TEX-04が強化量を決める`n`と同一である — 強化は原基準値へ
@@ -151,7 +170,9 @@ export class ExerciseRuntime {
   recordBreak(): ExerciseBreakRecord {
     const before = this.breaks;
     this.breaks = before + 1;
-    return { breakNumber: this.breaks, before, after: this.breaks };
+    const overkillDamage = this.pendingOverkill;
+    this.pendingOverkill = 0;
+    return { breakNumber: this.breaks, before, after: this.breaks, overkillDamage };
   }
 
   snapshot(): ExerciseStateSnapshot {

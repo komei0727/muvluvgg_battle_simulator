@@ -20,6 +20,7 @@ import {
   sameMarkerSnapshot,
 } from "../../domain/battle/events/state-delta-reducer.js";
 import {
+  isCombinedExerciseBattleResult,
   isExerciseBattleResult,
   isTotalWarBattleResult,
   type CooldownState,
@@ -264,6 +265,7 @@ function unitSnapshotsEqual(
   b: BattleStateSnapshot["units"][BattleUnitId],
 ): boolean {
   return (
+    a.combatStatus === b.combatStatus &&
     a.hp === b.hp &&
     a.ap === b.ap &&
     a.pp === b.pp &&
@@ -280,7 +282,8 @@ function unitSnapshotsEqual(
 /**
  * 通常戦闘は勝敗・終了理由・終了ターン、戦術演習は終了理由・終了ターン・総スコア・
  * ブレイク回数（R-TEX-10 #1）、総力戦は勝敗・終了理由・終了ターンに加えて撃破された
- * 編成数と戦闘履歴（R-TWR-06 #4）を比較する。演習では総スコアの比較そのものが、独立
+ * 編成数と戦闘履歴（R-TWR-06 #4）、複合戦術演習は演習の項目に加えて編成別成績（R-CEX-07 #6）を
+ * 比較する。演習では総スコアの比較そのものが、独立
  * Reducerで復元した結果と最終状態の累計スコアの一致（R-TEX-10 #3）の検証になる。
  */
 function resultsEqual(
@@ -296,6 +299,15 @@ function resultsEqual(
   if (isExerciseBattleResult(a)) {
     return (
       isExerciseBattleResult(b) && a.totalScore === b.totalScore && a.breakCount === b.breakCount
+    );
+  }
+  if (isCombinedExerciseBattleResult(a) || isCombinedExerciseBattleResult(b)) {
+    return (
+      isCombinedExerciseBattleResult(a) &&
+      isCombinedExerciseBattleResult(b) &&
+      a.totalScore === b.totalScore &&
+      a.breakCount === b.breakCount &&
+      JSON.stringify(a.stages) === JSON.stringify(b.stages)
     );
   }
   if (isExerciseBattleResult(b) || a.outcome !== b.outcome) {

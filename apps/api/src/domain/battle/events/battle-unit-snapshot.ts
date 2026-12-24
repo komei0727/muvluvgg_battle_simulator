@@ -5,7 +5,7 @@ import {
   type CooldownState,
 } from "./state-delta.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isWithdrawn, type BattleUnit } from "../model/battle-unit.js";
 import type { RuntimeCounterId, SkillDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { SkillUseId } from "../../shared/event-ids.js";
 
@@ -71,6 +71,7 @@ export function captureBattleUnitSnapshot(unit: BattleUnit): BattleUnitSnapshot 
   }
   const effective = selectEffectiveInstances(unit.appliedEffects);
   return {
+    ...(isWithdrawn(unit) ? { combatStatus: "WITHDRAWN" as const } : {}),
     hp: unit.currentHp,
     ap: unit.currentAp,
     pp: unit.currentPp,

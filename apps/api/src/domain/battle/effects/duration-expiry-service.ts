@@ -27,9 +27,13 @@ export type ExpireEffectsContext = LinkedGroupCascadeContext;
  * R-EFF-04/06/07/08: 効果インスタンスが自身の時間制限・消費・特殊失効条件に
  * よって直接失効した契機。R-EFF-09のcascadeで巻き込まれる子効果自身の理由
  * (`LINKED_GROUP_CASCADE`)はこの型に呼び出し側が含めない — `expireEffects`が
- * cascade分を自動導出する。
+ * cascade分を自動導出する。付与者の編成の終了による解除（`SOURCE_FORMATION_ENDED`）も
+ * 含めない — 観測専用であり、マーカー減少の通知を作らない（`formation-end-resolver.ts`）。
  */
-export type ExpirationSeedReason = Exclude<EffectExpirationReason, "LINKED_GROUP_CASCADE">;
+export type ExpirationSeedReason = Exclude<
+  EffectExpirationReason,
+  "LINKED_GROUP_CASCADE" | "SOURCE_FORMATION_ENDED"
+>;
 
 export interface ExpirationSeed {
   readonly battleUnitId: BattleUnitId;

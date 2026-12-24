@@ -1,4 +1,4 @@
-import type { BattleUnit } from "./battle-unit.js";
+import { isWithdrawn, type BattleUnit } from "./battle-unit.js";
 import type { AppliedEffect } from "./applied-effect.js";
 import type { MarkerState } from "./marker-state.js";
 import type { EffectInstanceId, MarkerInstanceId, SkillUseId } from "../../shared/event-ids.js";
@@ -315,7 +315,11 @@ export function collectLinkedGroupMembers<Seed extends HeldGroupMember>(
       });
     }
   };
-  units.forEach(({ battleUnitId, appliedEffects, markers }, unitIndex) => {
+  units.forEach((holder, unitIndex) => {
+    if (isWithdrawn(holder)) {
+      return;
+    }
+    const { battleUnitId, appliedEffects, markers } = holder;
     appliedEffects.forEach(({ effectInstanceId, duration }, listIndex) =>
       visit({ kind: "EFFECT", effectInstanceId }, duration, battleUnitId, unitIndex, listIndex),
     );
