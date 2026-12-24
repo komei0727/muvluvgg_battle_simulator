@@ -125,10 +125,14 @@ export function composeResourceCapacity(
  * `createBoundedGauge`の不変条件（0以上のinteger）へ合わせて0方向へ切り捨て、
  * 0未満は0へ丸める（R-NUM-02）。`HP`の上限は`combatStats.maximumHp`であり、
  * 全精度のまま`computeCombatStats`が合成する（R-NUM-01）ためここでは扱わない。
+ *
+ * `resources`以外の上限は計算せず現在値を保つ。他の上限の補正が変わっていないと
+ * 分かっている場合にだけ絞る。
  */
 export function computeResourceCapacities(
   unit: BattleUnit,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  resources: readonly GaugeCapacityResource[] = GAUGE_CAPACITY_RESOURCES,
 ): ComputeResourceCapacitiesResult {
   const changedCapacities: ResourceCapacityChange[] = [];
   const next: Record<GaugeCapacityResource, number> = {
@@ -136,7 +140,7 @@ export function computeResourceCapacities(
     PP: unit.maximumPp,
     EX_GAUGE: unit.maximumExtraGauge,
   };
-  for (const resource of GAUGE_CAPACITY_RESOURCES) {
+  for (const resource of resources) {
     const field = GAUGE_CAPACITY_FIELD[resource];
     const before = unit[field.current];
     const after = Math.max(
@@ -297,6 +301,9 @@ export interface PrecedingHpAdjustment {
  * `composeResourceCapacity`を通して合成済みのため、ここでは現在値のclampだけを
  * 行う（上限差分は`CombatStatChanged`が所有する）。clampでHPが0になった場合は
  * R-END-02に従い`UnitDefeated`も発行する。
+ *
+ * `resources`は上限を計算し直すゲージを絞る（省略時は全て）。現在値の切り下げは、絞った
+ * 場合も全てのリソースで行う。
  */
 export function* recalculateResourceCapacitiesSteps(
   context: ResourceCapacityRecalculateContext,
@@ -306,6 +313,7 @@ export function* recalculateResourceCapacitiesSteps(
   parentEventId: DomainEventId,
   reason: ResourceCapacityChangeReason,
   precedingHpAdjustment?: PrecedingHpAdjustment,
+  resources?: readonly GaugeCapacityResource[],
 ): Generator<
   { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   RecalculateResourceCapacitiesResult,
@@ -314,7 +322,11 @@ export function* recalculateResourceCapacitiesSteps(
   const eventsStart =
     precedingHpAdjustment?.eventsStart ?? context.recorder.getNotifications().length;
   const target = requireUnit(units, targetUnitId);
-  const { changedCapacities, ...capacities } = computeResourceCapacities(target, effectActions);
+  const { changedCapacities, ...capacities } = computeResourceCapacities(
+    target,
+    effectActions,
+    resources,
+  );
   let updated: BattleUnit = changedCapacities.length > 0 ? { ...target, ...capacities } : target;
   let lastEventId = parentEventId;
 

@@ -459,6 +459,7 @@ describe("付与1件の再計算と全計算の照合", () => {
       ];
     }
     const ALL_STATS = Object.keys(BASE);
+    const ALL_CAPACITIES = ["maximumAp", "maximumPp", "maximumExtraGauge"];
 
     it.each([
       { label: "a stackable attack modifier", granted: ATTACK_RATIO, stats: ["attack"] },
@@ -485,5 +486,26 @@ describe("付与1件の再計算と全計算の照合", () => {
         stats,
       );
     });
+
+    it.each([
+      { label: "an attack modifier", granted: ATTACK_RATIO, capacities: [] },
+      { label: "a maximum HP modifier", granted: MAX_HP_RATIO, capacities: [] },
+      {
+        label: "a non-stackable modifier that is not adopted",
+        granted: ATTACK_UNIQUE_B,
+        capacities: [],
+      },
+      { label: "a damage modifier", granted: DAMAGE_UNIQUE, capacities: [] },
+      { label: "an AP capacity modifier", granted: MAX_AP_ADD, capacities: ["maximumAp"] },
+      { label: "an HP capacity modifier", granted: MAX_HP_ADD, capacities: ALL_CAPACITIES },
+      { label: "a removal", granted: undefined, capacities: ALL_CAPACITIES },
+    ])(
+      "UT-R-ACTN-03-026: $label recomputes the gauge capacities $capacities",
+      ({ granted, capacities }) => {
+        expect(recomputedFields(granted).filter((field) => ALL_CAPACITIES.includes(field))).toEqual(
+          capacities,
+        );
+      },
+    );
   });
 });

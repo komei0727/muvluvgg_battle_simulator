@@ -16,7 +16,11 @@ import type { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent, CombatStatChangeReason } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type { StatKind } from "../../catalog/definitions/catalog-enums.js";
+import {
+  GAUGE_CAPACITY_RESOURCES,
+  type GaugeCapacityResource,
+  type StatKind,
+} from "../../catalog/definitions/catalog-enums.js";
 import type {
   ActionId,
   DomainEventId,
@@ -212,35 +216,43 @@ function correctedStat(
     : corrected;
 }
 
-/** 付与1件で計算し直す戦闘中ステータス。 */
-type StatScope = StatKind | "ALL" | "NONE";
+/** 計算し直す範囲。 */
+interface RecalculationScope {
+  readonly stats: StatKind | "ALL" | "NONE";
+  readonly capacities: readonly GaugeCapacityResource[];
+}
+
+const EVERYTHING: RecalculationScope = { stats: "ALL", capacities: GAUGE_CAPACITY_RESOURCES };
+const NOTHING: RecalculationScope = { stats: "NONE", capacities: [] };
 
 /**
  * 付与1件が影響する範囲。絞れる条件をここだけで決め、付与の経路ごとに判断を分けない。
  * 範囲が分からない変更（`grant`なし）と、範囲を決めていない種別は全てを計算する。
  */
-function statScopeOf(grant: SingleEffectGrant | undefined): StatScope {
+function recalculationScopeOf(grant: SingleEffectGrant | undefined): RecalculationScope {
   switch (grant?.definition.kind) {
     case "APPLY_STAT_MOD":
       // 採用されない補正は合成に入らない。同じ`kindKey`の定義は同じstat・`valueType`を持つ
       // （Catalogの`INCONSISTENT_EFFECT_KIND_KEY_GROUP`）ため、採用が変わらなければ値も同じ。
       return grant.adoption !== undefined && grant.adoption.before === grant.adoption.after
-        ? "NONE"
-        : grant.definition.payload.stat;
-    case "MODIFY_RESOURCE_CAPACITY":
-      return grant.definition.payload.resource === "HP" ? "ALL" : "NONE";
+        ? NOTHING
+        : { stats: grant.definition.payload.stat, capacities: [] };
+    case "MODIFY_RESOURCE_CAPACITY": {
+      const { resource } = grant.definition.payload;
+      return resource === "HP" ? EVERYTHING : { stats: "NONE", capacities: [resource] };
+    }
     case "APPLY_DAMAGE_MOD":
     case "APPLY_SHIELD_DAMAGE_MOD":
     case "APPLY_CONTINUOUS_DAMAGE":
-      return "NONE";
+      return NOTHING;
     default:
-      return "ALL";
+      return EVERYTHING;
   }
 }
 
 function recomputeCombatStats(
   unit: BattleUnit,
-  scope: StatScope,
+  scope: RecalculationScope["stats"],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   exercise: ExerciseRuntime | undefined,
 ): ComputeCombatStatsResult {
@@ -521,9 +533,10 @@ export function* recalculateCombatStatsSteps(
     lastEventId = recordEffectiveEffectChange(context, target, change, lastEventId).eventId;
   }
 
+  const scope = recalculationScopeOf(singleGrant);
   const { combatStats, changedStats } = recomputeCombatStats(
     target,
-    statScopeOf(singleGrant),
+    scope.stats,
     effectActions,
     context.exercise,
   );
@@ -571,6 +584,7 @@ export function* recalculateCombatStatsSteps(
     lastEventId,
     reason,
     { wasDefeated: isDefeated(target), eventsStart },
+    scope.capacities,
   );
   nextUnits = capacityResult.units;
   lastEventId = capacityResult.lastEventId;
