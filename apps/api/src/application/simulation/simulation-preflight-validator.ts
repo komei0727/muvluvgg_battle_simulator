@@ -122,7 +122,7 @@ function validateRankGrowth(
  * この検証を受け付ける戦闘モード。複合戦術演習の敵は固定編成であり、専用のカテゴリ
  * （R-CEX-01 #5）がCatalogにまだ無いため、許可するカテゴリを決められない。
  */
-export type PreflightBattleMode = Exclude<BattleMode, "COMBINED_EXERCISE">;
+type PreflightBattleMode = Exclude<BattleMode, "COMBINED_EXERCISE">;
 
 /**
  * R-TEX-11・R-TWR-01 #6: 戦闘モードごとの編成プール。通常戦闘と総力戦は両陣営とも

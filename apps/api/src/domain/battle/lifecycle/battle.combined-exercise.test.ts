@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advanceBattle,
+  createBattle,
   createCombinedExerciseBattle,
   startBattle,
   type Battle,
@@ -17,6 +18,7 @@ import { isWithdrawn, type BattleUnit } from "../model/battle-unit.js";
 import type { FormationPosition } from "../model/formation-input.js";
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import type { MarkerState } from "../model/marker-state.js";
+import { createTurnLimit } from "../model/turn-limit.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { createEffectInstanceId } from "../../shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
@@ -54,6 +56,7 @@ const TURN_END_HEALER = "UNIT_TURN_END_HEALER";
 const GRANT_REACTOR = "UNIT_GRANT_REACTOR";
 const ONCE_PER_BATTLE = "UNIT_ONCE_PER_BATTLE";
 const DOUBLE_ATTACKER = "UNIT_DOUBLE_ATTACKER";
+const HEALING_ATTACKER = "UNIT_HEALING_ATTACKER";
 
 const BOSS_ID = createBattleUnitId("enemy:boss");
 const ACT_ATTACK = createEffectActionDefinitionId("ACT_ATTACK");
@@ -193,6 +196,18 @@ const ATTACK_SKILL: SkillDefinition = {
   cooldown: { unit: "ACTION", count: 0 },
   traits: TRAITS,
   metadata: { displayName: "Attack", tags: [] },
+};
+
+/** 同じスキル効果処理の中で3回攻撃し、敵を回復してから、もう1回攻撃するAS。 */
+const HEALING_ATTACK_SKILL: SkillDefinition = {
+  ...ATTACK_SKILL,
+  skillDefinitionId: createSkillDefinitionId("SKL_HEALING_ATTACK"),
+  resolution: {
+    ...resolutionOf(ACT_ATTACK, "ENEMY_ALL"),
+    steps: [ACT_ATTACK, ACT_ATTACK, ACT_ATTACK, ACT_HEAL, ACT_ATTACK].flatMap(
+      (action) => resolutionOf(action, "ENEMY_ALL").steps,
+    ),
+  },
 };
 
 /** 同じスキル効果処理の中で2回続けて攻撃するAS。1回目のブレイクは処理の終わりまで保留される。 */
@@ -360,6 +375,7 @@ const DEFINITIONS: BattleDefinitions = {
   activeSkillsByUnit: new Map([
     [createUnitDefinitionId(ATTACKER), [ATTACK_SKILL]],
     [createUnitDefinitionId(DOUBLE_ATTACKER), [DOUBLE_ATTACK_SKILL]],
+    [createUnitDefinitionId(HEALING_ATTACKER), [HEALING_ATTACK_SKILL]],
   ]),
   exSkillByUnit: new Map(),
   effectActions: new Map(
@@ -562,6 +578,22 @@ describe("createCombinedExerciseBattle (R-CEX-01)", () => {
     expect(battle.exercise?.isBoss(battle.enemyUnits[0]!)).toBe(true);
     expect(battle.exercise?.isBoss(battle.enemyUnits[1]!)).toBe(false);
   });
+
+  it.each(["TOTAL_WAR", "COMBINED_EXERCISE"])(
+    "UT-R-CEX-01-003: the single-formation factory rejects %s, whose invariants only its own factory checks",
+    (mode) => {
+      expect(() =>
+        createBattle(
+          createBattleId("battle:1"),
+          [unit("ally:1", "ALLY")],
+          [boss()],
+          createTurnLimit(5),
+          DEFINITIONS,
+          mode as "NORMAL",
+        ),
+      ).toThrow(DomainValidationError);
+    },
+  );
 
   it("UT-R-CEX-01-002: rejects a battle that breaks the mode's composition rules", () => {
     const ally = (n: number) => [unit(`ally:${n}`, "ALLY")];
@@ -1161,6 +1193,27 @@ describe("completion of a combined exercise (R-CEX-07)", () => {
     // 1撃目で10超過し、保留中の2撃目は60すべてが加わる。
     expect(eventsOf(held, "UnitBroken").map((event) => event.payload.overkillDamage)).toEqual([70]);
   });
+
+  it.each([
+    // 3撃目で10超過 → 30回復 → 20（HPは10残る）
+    { attack: 20, expected: 10 + 20 },
+    // 1撃目で10超過 → 60・60 → 30回復 → 60（HPは再び0になる）
+    { attack: 60, expected: 10 + 60 + 60 + 60 },
+  ])(
+    "UT-R-CEX-07-010: all damage on hold counts as overkill even after the boss is healed (attack $attack)",
+    ({ attack, expected }) => {
+      const run = start(
+        combined(
+          [[unit("ally:1", "ALLY", { kind: HEALING_ATTACKER, stats: { attack } })]],
+          [boss({ stats: { maximumHp: 50 } })],
+        ),
+      );
+      advanceThrough(run, 1);
+      expect(eventsOf(run, "UnitBroken").map((event) => event.payload.overkillDamage)).toEqual([
+        expected,
+      ]);
+    },
+  );
 
   it("UT-R-CEX-07-007: the score changed by turn-end passives after the last wipe still belongs to that formation", () => {
     const run = start(

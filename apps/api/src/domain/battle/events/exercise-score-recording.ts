@@ -1,5 +1,5 @@
 import type { EventRecorder } from "./event-recorder.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isBreakPending, type BattleUnit } from "../model/battle-unit.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type {
   ActionId,
@@ -51,7 +51,10 @@ export function recordExerciseScoreIfAny(
   if (exercise === undefined || !exercise.isBoss(target)) {
     return causeEventId;
   }
-  if (hpAfter === 0) {
+  // R-CEX-07 #5: ブレイクの保留中は、回復でHPが戻っていてもダメージの全量を加える。
+  if (isBreakPending(target)) {
+    exercise.addOverkillDamage(hitPointDamage, 0);
+  } else if (hpAfter === 0) {
     exercise.addOverkillDamage(hitPointDamage, target.currentHp);
   }
   const accumulation = exercise.accumulateScore(hitPointDamage);

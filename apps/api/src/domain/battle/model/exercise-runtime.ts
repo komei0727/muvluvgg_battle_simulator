@@ -152,9 +152,9 @@ export class ExerciseRuntime {
   }
 
   /**
-   * R-CEX-07 #5: ボスのHPを0にした（または0のまま受けた）ダメージのうち、残りHP`hpBefore`を
-   * 超えた量を次のブレイクの超過ダメージへ加える。致死耐えでHPが残ったダメージはブレイクを
-   * 起こさないため、呼び出し側が渡さない。
+   * R-CEX-07 #5: ボスのHPを0にしたダメージのうち、残りHP`hpBefore`を超えた量を次のブレイクの
+   * 超過ダメージへ加える。ブレイクの保留中に受けたダメージは全量が超過のため、呼び出し側が
+   * `hpBefore`に0を渡す。致死耐えでHPが残ったダメージはブレイクを起こさないため、渡さない。
    */
   addOverkillDamage(hitPointDamage: number, hpBefore: number): void {
     this.pendingOverkill += Math.max(0, truncateFraction(hitPointDamage) - hpBefore);

@@ -1,6 +1,6 @@
 import { ApplicationError } from "../contracts/application-error.js";
 import { toDomainFormationInput } from "./formation-input-mapper.js";
-import { runPreflight, type PreflightBattleMode } from "./simulation-preflight-validator.js";
+import { runPreflight } from "./simulation-preflight-validator.js";
 import type { FormationPairCommand } from "./simulate-battle-command.js";
 import type { SimulationExecutionContext } from "./simulation-execution-context.js";
 import {
@@ -9,6 +9,7 @@ import {
   startBattle,
   type Battle,
   type BattleResult,
+  type SingleFormationBattleMode,
 } from "../../domain/battle/lifecycle/battle.js";
 import {
   captureBattleState,
@@ -80,7 +81,7 @@ export const DEFAULT_SIMULATION_EXECUTION_LIMITS: SimulationExecutionLimits = {
 };
 
 export interface BattleExecutionOptions {
-  readonly mode: PreflightBattleMode;
+  readonly mode: SingleFormationBattleMode;
   readonly turnLimit: number;
 }
 

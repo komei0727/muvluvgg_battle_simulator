@@ -119,9 +119,19 @@ export interface Battle {
   readonly formations?: TotalWarFormations;
 }
 
+/** 各陣営が1編成だけで戦うモード。編成を持つモードは、専用の生成関数だけが作れる。 */
+const SINGLE_FORMATION_BATTLE_MODES = [
+  "NORMAL",
+  "TACTICAL_EXERCISE",
+] as const satisfies readonly BattleMode[];
+export type SingleFormationBattleMode = (typeof SINGLE_FORMATION_BATTLE_MODES)[number];
+
 /**
  * Battle集約の主要操作: create（05_ドメインモデル.md）。`buildTriggerIndex`は照合索引の作り方で、
  * 索引を使わない照合との比較（監査・計測）だけが既定から替える。
+ *
+ * 総力戦と複合戦術演習は受け付けない。編成状態やボスを持たないまま、そのモードを名乗る集約が
+ * できてしまうためである（`createTotalWarBattle`・`createCombinedExerciseBattle`を使う）。
  */
 export function createBattle(
   battleId: BattleId,
@@ -129,7 +139,34 @@ export function createBattle(
   enemyUnits: readonly BattleUnit[],
   turnLimit: TurnLimit,
   definitions: BattleDefinitions,
-  mode: BattleMode = "NORMAL",
+  mode: SingleFormationBattleMode = "NORMAL",
+  buildTriggerIndex?: TriggerIndexBuilder,
+): Battle {
+  if (!SINGLE_FORMATION_BATTLE_MODES.includes(mode)) {
+    throw new DomainValidationError(
+      "battle.mode",
+      `must be a single-formation mode; use the dedicated factory instead (received "${String(mode)}")`,
+    );
+  }
+  return assembleBattle(
+    battleId,
+    allyUnits,
+    enemyUnits,
+    turnLimit,
+    definitions,
+    mode,
+    buildTriggerIndex,
+  );
+}
+
+/** 全モード共通の組み立て。編成を持つモードの不変条件と編成状態は、呼び出す生成関数が加える。 */
+function assembleBattle(
+  battleId: BattleId,
+  allyUnits: readonly BattleUnit[],
+  enemyUnits: readonly BattleUnit[],
+  turnLimit: TurnLimit,
+  definitions: BattleDefinitions,
+  mode: BattleMode,
   buildTriggerIndex?: TriggerIndexBuilder,
 ): Battle {
   if (allyUnits.length === 0) {
@@ -200,7 +237,7 @@ export function createTotalWarBattle(
       `must be ${TOTAL_WAR_TURN_LIMIT} in a total war (received ${turnLimit})`,
     );
   }
-  const battle = createBattle(
+  const battle = assembleBattle(
     battleId,
     numbered.ALLY[0] ?? [],
     numbered.ENEMY[0] ?? [],
@@ -293,7 +330,7 @@ export function createCombinedExerciseBattle(input: CombinedExerciseBattleInput)
   }
   const allyFormations = startSideFormations(ally, allyMemories, "battle.memories.ALLY");
   const progress = startCombinedExerciseProgress();
-  const battle = createBattle(
+  const battle = assembleBattle(
     battleId,
     ally[0] ?? [],
     enemyUnits,
