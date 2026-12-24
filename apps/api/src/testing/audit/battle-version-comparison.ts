@@ -2,22 +2,23 @@ import { Session } from "node:inspector";
 import { basename, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
-import { EvaluateBattlesUseCase } from "../../application/simulation/evaluate-battles-use-case.js";
-import { EvaluateTacticalExercisesUseCase } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
-import { EvaluateTotalWarsUseCase } from "../../application/simulation/evaluate-total-wars-use-case.js";
+import type { EvaluateBattlesUseCase } from "../../application/simulation/evaluate-battles-use-case.js";
+import type { EvaluateTacticalExercisesUseCase } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
+import type { EvaluateTotalWarsUseCase } from "../../application/simulation/evaluate-total-wars-use-case.js";
 import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
 import { createBattleId } from "../../domain/shared/ids.js";
-import { Mulberry32SeededRandomSourceProvider } from "../../infrastructure/random/seeded-random-source.js";
+import type { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
+import type { Mulberry32SeededRandomSourceProvider } from "../../infrastructure/random/seeded-random-source.js";
 import { ManualClock } from "../clock/manual-clock.js";
 import {
   BATTLE_EVENT_AUDIT_BASELINE,
   BATTLE_EVENT_AUDIT_MODES,
   drawBattleEventAuditInput,
-  runBattleEventAuditInput,
   toFormationInput,
   type BattleEventAuditInput,
   type BattleEventAuditMode,
   type BattleEventAuditPool,
+  type runBattleEventAuditInput,
 } from "./battle-event-audit.js";
 
 /**
@@ -91,13 +92,36 @@ export function measurementOrder<T>(versions: readonly T[], round: number): read
   return round % 2 === 0 ? versions : [...versions].reverse();
 }
 
-function runSeries(catalog: BattleCatalog, input: BattleEventAuditInput): void {
+/** 測る版のcheckoutから読み込む、エンジンの入口。計測コード自身は含めない。 */
+interface BattleEngine {
+  readonly EvaluateBattlesUseCase: typeof EvaluateBattlesUseCase;
+  readonly EvaluateTacticalExercisesUseCase: typeof EvaluateTacticalExercisesUseCase;
+  readonly EvaluateTotalWarsUseCase: typeof EvaluateTotalWarsUseCase;
+  readonly Mulberry32SeededRandomSourceProvider: typeof Mulberry32SeededRandomSourceProvider;
+  readonly loadCatalogFromDirectory: typeof loadCatalogFromDirectory;
+  readonly runBattleEventAuditInput: typeof runBattleEventAuditInput;
+}
+
+const ENGINE_MODULES = [
+  "application/simulation/evaluate-battles-use-case.ts",
+  "application/simulation/evaluate-tactical-exercises-use-case.ts",
+  "application/simulation/evaluate-total-wars-use-case.ts",
+  "infrastructure/random/seeded-random-source.ts",
+  "infrastructure/catalog/runtime/catalog-file-loader.ts",
+  "testing/audit/battle-event-audit.ts",
+] as const;
+
+function runSeries(
+  engine: BattleEngine,
+  catalog: BattleCatalog,
+  input: BattleEventAuditInput,
+): void {
   let battleNumber = 0;
   const dependencies = {
     battleCatalog: catalog,
     battleIdGenerator: { next: () => createBattleId(`B_PERFORMANCE_${battleNumber++}`) },
     clock: new ManualClock(BATTLE_EVENT_AUDIT_BASELINE.clockStartMs),
-    seededRandomSourceProvider: new Mulberry32SeededRandomSourceProvider(),
+    seededRandomSourceProvider: new engine.Mulberry32SeededRandomSourceProvider(),
     runtimeInfo: { engineRevision: "performance" },
     limits: { maxCases: 1, maxTotalRuns: SERIES_RUNS },
   };
@@ -112,7 +136,7 @@ function runSeries(catalog: BattleCatalog, input: BattleEventAuditInput): void {
   const seed = BATTLE_EVENT_AUDIT_BASELINE.battleSeed;
   switch (input.mode) {
     case "BATTLE":
-      new EvaluateBattlesUseCase(dependencies).execute(
+      new engine.EvaluateBattlesUseCase(dependencies).execute(
         {
           seed,
           cases: [
@@ -128,7 +152,7 @@ function runSeries(catalog: BattleCatalog, input: BattleEventAuditInput): void {
       );
       return;
     case "TACTICAL_EXERCISE":
-      new EvaluateTacticalExercisesUseCase(dependencies).execute(
+      new engine.EvaluateTacticalExercisesUseCase(dependencies).execute(
         {
           seed,
           cases: [
@@ -146,7 +170,7 @@ function runSeries(catalog: BattleCatalog, input: BattleEventAuditInput): void {
       );
       return;
     case "TOTAL_WAR":
-      new EvaluateTotalWarsUseCase(dependencies).execute(
+      new engine.EvaluateTotalWarsUseCase(dependencies).execute(
         {
           seed,
           cases: [
@@ -162,28 +186,47 @@ function runSeries(catalog: BattleCatalog, input: BattleEventAuditInput): void {
   }
 }
 
-export interface PerformanceTarget {
-  readonly catalog: BattleCatalog;
-  readonly pool: BattleEventAuditPool;
+/** 比べる1つの版。`runTrial`はその版のコードを実行し、試行した回数を返す。 */
+export interface BattleVersion {
+  readonly checkout: string;
+  readonly runTrial: (mode: BattleEventAuditMode, shape: PerformanceShape, trial: number) => number;
 }
 
-export function runTrial(
-  target: PerformanceTarget,
-  mode: BattleEventAuditMode,
-  shape: PerformanceShape,
-  trial: number,
-): number {
-  const input = drawBattleEventAuditInput(mode, trial, target.pool);
-  if (shape === "SERIES") {
-    runSeries(target.catalog, input);
-    return SERIES_RUNS;
-  }
-  runBattleEventAuditInput(
-    target.catalog,
-    input,
-    shape === "SINGLE_DETAILED" ? "DETAILED" : "SUMMARY",
+/**
+ * `checkout`（`apps/api`のパス）のエンジンとカタログを、独立したモジュールとして読み込む。
+ * 計測コードはこのファイルのものを全ての版に使う。最適化前の版は計測コードを持たず、版ごとに
+ * 計測コードが違えば、その差が時間へ混ざるためである。
+ */
+export async function loadBattleVersion(
+  checkout: string,
+  pool: BattleEventAuditPool,
+): Promise<BattleVersion> {
+  const modules = await Promise.all(
+    ENGINE_MODULES.map(
+      (path) => import(pathToFileURL(join(checkout, "src", path)).href) as Promise<object>,
+    ),
   );
-  return 1;
+  const engine = Object.assign({}, ...modules) as BattleEngine;
+  const catalog = engine.loadCatalogFromDirectory(join(checkout, "catalog"));
+  return {
+    checkout,
+    runTrial: (mode, shape, trial) => {
+      const input = drawBattleEventAuditInput(mode, trial, pool);
+      if (shape === "SERIES") {
+        runSeries(engine, catalog, input);
+        return SERIES_RUNS;
+      }
+      const outcome = engine.runBattleEventAuditInput(
+        catalog,
+        input,
+        shape === "SINGLE_DETAILED" ? "DETAILED" : "SUMMARY",
+      );
+      if (outcome.kind === "STOPPED") {
+        throw new Error(`${mode} trial ${trial} stopped: ${outcome.code} ${outcome.message}`);
+      }
+      return 1;
+    },
+  };
 }
 
 function measureTrial(run: () => number): number {
@@ -195,39 +238,17 @@ function measureTrial(run: () => number): number {
 
 /** 先頭`warmupTrials`件を捨て実行してから、`trials`を1件ずつ測る。 */
 export function measurePerformance(
-  target: PerformanceTarget,
+  version: BattleVersion,
   mode: BattleEventAuditMode,
   shape: PerformanceShape,
   trials: readonly number[],
   warmupTrials: number,
 ): PerformanceSample {
   for (const trial of trials.slice(0, warmupTrials)) {
-    runTrial(target, mode, shape, trial);
+    version.runTrial(mode, shape, trial);
   }
-  const cpuMs = trials.map((trial) => measureTrial(() => runTrial(target, mode, shape, trial)));
+  const cpuMs = trials.map((trial) => measureTrial(() => version.runTrial(mode, shape, trial)));
   return { cpuMs, peakRssKb: process.resourceUsage().maxRSS };
-}
-
-/** 比べる1つの版。`runTrial`はその版のコードを実行し、試行した回数を返す。 */
-export interface PerformanceVersion {
-  readonly checkout: string;
-  readonly runTrial: (mode: BattleEventAuditMode, shape: PerformanceShape, trial: number) => number;
-}
-
-/** 別のcheckoutのエンジンを、同じプロセスへ独立したモジュールとして読み込む。 */
-export async function loadPerformanceVersion(
-  checkout: string,
-  catalogOf: (directory: string) => BattleCatalog,
-  pool: BattleEventAuditPool,
-): Promise<PerformanceVersion> {
-  const module = (await import(
-    pathToFileURL(join(checkout, "src/testing/audit/battle-performance.ts")).href
-  )) as { readonly runTrial: typeof runTrial };
-  const target = { catalog: catalogOf(join(checkout, "catalog")), pool };
-  return {
-    checkout,
-    runTrial: (mode, shape, trial) => module.runTrial(target, mode, shape, trial),
-  };
 }
 
 /**
@@ -237,7 +258,7 @@ export async function loadPerformanceVersion(
  * @returns 版ごとの、回×試行のCPU時間（ミリ秒）。
  */
 export function measureInterleaved(
-  versions: readonly PerformanceVersion[],
+  versions: readonly BattleVersion[],
   mode: BattleEventAuditMode,
   shape: PerformanceShape,
   trials: readonly number[],
@@ -317,14 +338,14 @@ export function countFunctionCalls(
 }
 
 export function countBattleCalls(
-  target: PerformanceTarget,
+  version: BattleVersion,
   mode: BattleEventAuditMode,
   trials: readonly number[],
   modules: readonly string[],
 ): Readonly<Record<string, number>> {
   return countFunctionCalls(modules, () => {
     for (const trial of trials) {
-      runTrial(target, mode, "SINGLE_SUMMARY", trial);
+      version.runTrial(mode, "SINGLE_SUMMARY", trial);
     }
   });
 }
@@ -334,8 +355,9 @@ export type PerformanceCliRequest =
       readonly kind: "measure";
       readonly mode: BattleEventAuditMode;
       readonly shape: PerformanceShape;
+      readonly checkout: string;
     }
-  | { readonly kind: "count"; readonly modules: readonly string[] }
+  | { readonly kind: "count"; readonly checkout: string; readonly modules: readonly string[] }
   | {
       readonly kind: "compare";
       readonly mode: BattleEventAuditMode;
@@ -347,13 +369,15 @@ export type PerformanceCliRequest =
 
 export function parsePerformanceCliRequest(args: readonly string[]): PerformanceCliRequest {
   const [kind, ...rest] = args;
-  if (kind === "measure" && rest.length === 2) {
+  if (kind === "measure" && rest.length === 3) {
     const mode = BATTLE_EVENT_AUDIT_MODES.find((candidate) => candidate === rest[0]);
     const shape = PERFORMANCE_SHAPES.find((candidate) => candidate === rest[1]);
-    return mode !== undefined && shape !== undefined ? { kind, mode, shape } : { kind: "usage" };
+    return mode !== undefined && shape !== undefined
+      ? { kind, mode, shape, checkout: rest[2]! }
+      : { kind: "usage" };
   }
-  if (kind === "count" && rest.length > 0) {
-    return { kind, modules: rest };
+  if (kind === "count" && rest.length >= 2) {
+    return { kind, checkout: rest[0]!, modules: rest.slice(1) };
   }
   if (kind === "compare" && rest.length >= 5) {
     const mode = BATTLE_EVENT_AUDIT_MODES.find((candidate) => candidate === rest[0]);
