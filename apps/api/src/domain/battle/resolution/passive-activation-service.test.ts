@@ -4832,7 +4832,10 @@ describe("マーカー減少の集約を契機とする反応", () => {
     payload: { markerId: parentId },
   };
   const memoryStatus = statusEffectAction("ACT_MEMORY_STATUS", 5);
-  const settled = (removedStackCount: number): SkillDefinition["triggers"][number] => ({
+  const settled = (
+    removedStackCount: number,
+    cause: "REMOVED" | "TIME_LIMIT" = "REMOVED",
+  ): SkillDefinition["triggers"][number] => ({
     eventType: "MarkerReductionSettled",
     category: "FACT",
     sourceSelector: "SELF",
@@ -4841,7 +4844,7 @@ describe("マーカー減少の集約を契機とする反応", () => {
       kind: "AND",
       conditions: [
         { kind: "EVENT_PAYLOAD", field: "markerId", op: "EQ", value: childId },
-        { kind: "EVENT_PAYLOAD", field: "cause", op: "EQ", value: "REMOVED" },
+        { kind: "EVENT_PAYLOAD", field: "cause", op: "EQ", value: cause },
         { kind: "EVENT_PAYLOAD", field: "removedStackCount", op: "EQ", value: removedStackCount },
       ],
     },
@@ -5015,5 +5018,151 @@ describe("マーカー減少の集約を契機とする反応", () => {
     const completed = events.find((event) => event.eventType === "EffectActionCompleted")!;
     const parent = events.find((event) => event.eventId === completed.parentEventId)!;
     expect(parent.sequence).toBeGreaterThanOrEqual(lastRemoved.sequence);
+  });
+
+  it("UT-R-PS-01-187 [R-PS-01, R-EFF-09]: PSの使用完了で期間満了した効果は1件ごとに反応を解決してから次を除去し、反応したPSが先に解除した分を集約へ含めない", () => {
+    const unitDefinitionId = createUnitDefinitionId("UNIT_PS_OWNER");
+    const removeChildren: EffectActionDefinition = {
+      ...removeParent,
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_REMOVE_CHILDREN"),
+      payload: { markerId: childId },
+    };
+    const main = passiveSkillOf("SKL_MAIN", { ppCost: 0 });
+    // 1件目の連動解除に反応し、まだ残っている2件目を期間満了より先に解除する。
+    const remover = passiveSkillOf("SKL_REMOVER", {
+      ppCost: 0,
+      triggers: [
+        {
+          eventType: "MarkerRemoved",
+          category: "FACT",
+          sourceSelector: "SELF",
+          targetSelector: "SELF",
+          condition: { kind: "EVENT_PAYLOAD", field: "markerId", op: "EQ", value: childId },
+        },
+      ],
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [],
+        steps: [
+          {
+            kind: "ACTION",
+            stepCondition: { kind: "TRUE" },
+            targetCondition: { kind: "TRUE" },
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: removeChildren.effectActionDefinitionId }],
+          },
+        ],
+      },
+    });
+    const onExpired = passiveSkillOf("SKL_ON_EXPIRED", {
+      ppCost: 0,
+      triggers: [settled(2, "TIME_LIMIT")],
+    });
+    const onExpiredAll = passiveSkillOf("SKL_ON_EXPIRED_ALL", {
+      ppCost: 0,
+      triggers: [settled(5, "TIME_LIMIT")],
+    });
+    const skills = [main, remover, onExpired, onExpiredAll];
+    const base = unit("OWNER", "ALLY", { unitDefinitionId });
+    const parentEffect = (group: string): AppliedEffect => {
+      const effectActionDefinitionId = createEffectActionDefinitionId(`ACT_${group}`);
+      return {
+        effectInstanceId: createEffectInstanceId(`EI_${group}`),
+        effectActionDefinitionId,
+        kindKey: effectKindKeyFromDefinitionId(effectActionDefinitionId),
+        duplicate: true,
+        sourceUnitId: base.battleUnitId,
+        targetUnitId: base.battleUnitId,
+        magnitude: 0,
+        categories: ["BUFF"],
+        statusKind: "STEALTH",
+        duration: {
+          definition: {
+            timeLimit: { unit: "SKILL_USE", count: 1 },
+            dispellable: true,
+            linkedEffectGroupId: group,
+            linkedEffectGroupRole: "PARENT",
+          },
+          timeLimitRemaining: 1,
+          grantedSkillUseId: createSkillUseId("B_1:skill-use:0"),
+        },
+        appliedTurnNumber: 1,
+      };
+    };
+    const child = (group: string, stackCount: number) => ({
+      markerInstanceId: createMarkerInstanceId(`MI_${group}`),
+      markerId: childId,
+      sourceUnitId: base.battleUnitId,
+      targetUnitId: base.battleUnitId,
+      stackCount,
+      stackMax: null,
+      decayingStackCount: 0,
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: group,
+          linkedEffectGroupRole: "CHILD" as const,
+        },
+      },
+    });
+    const owner = {
+      ...base,
+      appliedEffects: [parentEffect("GROUP_1"), parentEffect("GROUP_2")],
+      markers: markerHoldingsOf([child("GROUP_1", 2), child("GROUP_2", 3)]),
+    };
+    const definitions = definitionsOf(
+      new Map([
+        [
+          unitDefinitionId,
+          unitDefinitionOf(
+            unitDefinitionId,
+            skills.map((skill) => skill.skillDefinitionId),
+          ),
+        ],
+      ]),
+      new Map(skills.map((skill) => [skill.skillDefinitionId, skill])),
+      new Map([[removeChildren.effectActionDefinitionId, removeChildren]]),
+    );
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const turnStarted = recordTurnStarted(recorder);
+
+    const { units } = new PassiveActivationRuntime(contextOf(recorder, definitions, turnStarted), [
+      owner,
+    ]).onFactEvent(turnStarted, [owner]);
+
+    const events = recorder.getEvents();
+    expect(
+      events.flatMap((event) =>
+        event.eventType === "MarkerRemoved"
+          ? [[event.payload.markerInstanceId, event.payload.reason]]
+          : [],
+      ),
+    ).toEqual([
+      ["MI_GROUP_1", "LINKED_GROUP_CASCADE"],
+      ["MI_GROUP_2", "REMOVED"],
+    ]);
+    const activationCount = (skill: SkillDefinition) =>
+      events.filter(
+        (event) =>
+          event.eventType === "PassiveActivated" &&
+          event.payload.skillDefinitionId === skill.skillDefinitionId,
+      ).length;
+    expect(activationCount(onExpired)).toBe(1);
+    expect(activationCount(onExpiredAll)).toBe(0);
+
+    // 反応したPSが解除した分は、その解除操作の実解除数に入る。
+    expect(
+      events.flatMap((event) =>
+        event.eventType === "EffectActionCompleted" ? [event.payload] : [],
+      ),
+    ).toMatchObject([{ removedStackCount: 3 }]);
+    // 反応を挟んでも、期間満了した効果は2件とも1回ずつ除去される。
+    expect(
+      events.flatMap((event) =>
+        event.eventType === "EffectExpired" ? [event.payload.effectInstanceId] : [],
+      ),
+    ).toEqual(["EI_GROUP_1", "EI_GROUP_2"]);
+    expect(units[0]!.appliedEffects).toEqual([]);
+    expect(units[0]!.markers.grants).toEqual([]);
   });
 });

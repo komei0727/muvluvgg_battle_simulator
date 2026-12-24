@@ -16,7 +16,7 @@ import {
 import type { DamageResultRegistry } from "../skill/formula-evaluator.js";
 import {
   emitEffectDurationReducedEvents,
-  expireEffects,
+  expireEffectsSteps,
   settleGrantScopeDecrement,
   settleGrantScopeDecrementSteps,
   type ExpirationSeed,
@@ -1345,18 +1345,24 @@ export class PassiveActivationRuntime {
             reason: "TIME_LIMIT",
           }));
         if (skillUseExpirySeeds.length > 0) {
-          const expiryEventsStart = this.context.recorder.getNotifications().length;
-          const skillUseExpiry = expireEffects(
+          // 1インスタンスの失効ごとに反応を解決し、その結果を次の失効へ渡す。まとめて失効させて
+          // から通知すると、反応したPSが先に解除するはずの分まで期間満了の減少に数えてしまう。
+          const expirySteps = expireEffectsSteps(
             this.removalContext(skillUseId),
             this.units,
             skillUseExpirySeeds,
             this.context.definitions.effectActions,
             lastEventId,
           );
-          this.units = skillUseExpiry.units;
-          for (const event of this.context.recorder.getNotifications().slice(expiryEventsStart)) {
-            yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(event) };
+          let expiryStep = expirySteps.next();
+          while (!expiryStep.done) {
+            this.units = expiryStep.value.units;
+            for (const event of expiryStep.value.events) {
+              yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(event) };
+            }
+            expiryStep = expirySteps.next(this.units);
           }
+          this.units = expiryStep.value.units;
         }
       }
     }
