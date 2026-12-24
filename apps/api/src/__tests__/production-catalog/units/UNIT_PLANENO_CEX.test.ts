@@ -21,7 +21,11 @@ import {
   openPassiveChain,
 } from "../../../testing/production-unit/passive-activation.js";
 import { observeLifecycleDamageProbe } from "../../../testing/production-unit/damage-probe.js";
-import { realDamage, turnStarted } from "../../../testing/production-unit/trigger-events.js";
+import {
+  continuousDamageApplied,
+  realDamage,
+  turnStarted,
+} from "../../../testing/production-unit/trigger-events.js";
 
 /**
  * `UNIT_PLANENO_CEX`（複合戦術演習の敵「プラネノ」）のユニット単位production結合テスト
@@ -387,6 +391,21 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
       trigger: realDamage({ from: "enemy:front", to: "ally:back", skillType: "AS", power: 20 }),
     },
 
+    expected: { activated: false },
+  },
+  {
+    skillDefinitionId: "SKL_PLANENO_CEX_PS2",
+    intent: "(不成立): 継続ダメージは累計に含めない",
+    use: {
+      kind: "PASSIVE",
+      skillDefinitionId: "SKL_PLANENO_CEX_PS2",
+      trigger: continuousDamageApplied({
+        source: "enemy:front",
+        target: "ally:back",
+        damage: 1500,
+        hpBefore: 5000,
+      }),
+    },
     expected: { activated: false },
   },
 ];

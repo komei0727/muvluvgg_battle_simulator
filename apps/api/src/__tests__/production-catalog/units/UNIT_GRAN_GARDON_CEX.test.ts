@@ -8,6 +8,7 @@ import {
   PRODUCTION_CATALOG_DIR,
   collectedExecutedActionIds,
   observeSkillUse,
+  productionBoard,
   resetExecutedActionIds,
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
@@ -16,6 +17,11 @@ import {
   createSkillDefinitionId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
 import { createHitPoint } from "../../../domain/battle/model/resource-gauge.js";
+import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
+import {
+  activatedPassiveSkillIds,
+  openPassiveChain,
+} from "../../../testing/production-unit/passive-activation.js";
 import { observeCumulativeThresholdCounter } from "../../../testing/production-unit/runtime-counter.js";
 import { realDamage, skillUseCompleted } from "../../../testing/production-unit/trigger-events.js";
 
@@ -430,5 +436,33 @@ describe("production Catalog UNIT_GRAN_GARDON_CEX (グランガルドン)", () =
       triggerMatched: true,
     });
     expect(observed.crossing.changes).toMatchObject([{ before: 0, after: 2 }]);
+  });
+
+  it("IT-UNIT-GRAN-GARDON-CEX-005 [R-EFF-11]: PS2は味方の生存中のアクティブスキルも回数に数え、味方が全員倒れた後の1回目でも通算2回目なら発動する", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+      allies: [{ id: "ally:front", position: { column: "LEFT", row: "FRONT" } }],
+    });
+    const useActiveSkill = (units: readonly BattleUnit[], battleId: string) => {
+      const chain = openPassiveChain({
+        definitions: board.definitions,
+        actorUnitId: "ally:subject",
+        battleId,
+      });
+      const after = chain.fire(
+        skillUseCompleted({ actor: "ally:subject", targets: ["enemy:front"], skillType: "AS" }),
+        units,
+      );
+      return { after, activated: activatedPassiveSkillIds(chain) };
+    };
+
+    const accompanied = useActiveSkill(board.units, "B_GRAN_GARDON_ACCOMPANIED");
+    expect(accompanied.activated).toEqual([]);
+
+    const alone = accompanied.after.map((unit) =>
+      unit.battleUnitId === "ally:front" ? { ...unit, currentHp: createHitPoint(0, 10000) } : unit,
+    );
+    expect(useActiveSkill(alone, "B_GRAN_GARDON_ALONE").activated).toEqual([
+      "SKL_GRAN_GARDON_CEX_PS2",
+    ]);
   });
 });

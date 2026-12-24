@@ -383,6 +383,26 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
 
     expected: { activated: false },
   },
+  {
+    skillDefinitionId: "SKL_GARDO_SHELL_CEX_PS2",
+    intent: "(不成立): 会心攻撃をした敵がすでに倒れているなら発動しない",
+    use: {
+      kind: "PASSIVE",
+      skillDefinitionId: "SKL_GARDO_SHELL_CEX_PS2",
+      trigger: criticalCheckResolved({ source: "enemy:front", target: "ally:front", result: true }),
+    },
+    board: {
+      enemies: [
+        {
+          id: "enemy:front",
+          position: { column: "CENTER", row: "FRONT" },
+          state: { currentHp: createHitPoint(0, 10000) },
+        },
+        { id: "enemy:left", position: { column: "LEFT", row: "FRONT" } },
+      ],
+    },
+    expected: { activated: false },
+  },
 ];
 
 describe("production Catalog UNIT_GARDO_SHELL_CEX (ガルドシェル)", () => {
