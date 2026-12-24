@@ -1153,22 +1153,7 @@ export interface BattleDomainEventPayloadMap {
         readonly defeatedFormationCounts: { readonly ally: number; readonly enemy: number };
       };
   /** R-ACT-04: AP/PP/EXゲージ変更を確定した後の主イベント（`08_ドメインイベント.md:475`）。変化量0では発行しない。 */
-  readonly ResourceChanged: {
-    readonly battleUnitId: BattleUnitId;
-    readonly resource: ResourceKind;
-    readonly before: number;
-    readonly after: number;
-    /** Modifier適用後・capacity適用後の最終変化量（`after - before`と一致する）。 */
-    readonly delta: number;
-    /**
-     * M7-002（Issue #185、R-ACT-04）: Modifier適用前・capacity適用前の基礎量。
-     * 有効なリソース獲得量Modifier（`RESOURCE_GAIN_MOD`）が存在せず、かつ
-     * capacity打ち止めも発生しない場合に限り`delta`と一致する。
-     */
-    readonly baseDelta: number;
-    readonly reason: ResourceChangeReason;
-    readonly causeEventId: DomainEventId;
-  };
+  readonly ResourceChanged: ResourceChangedPayload;
   /**
    * G-09（`14_Catalog定義スキーマ.md`「MODIFY_RESOURCE_CAPACITY」、M7-002A／Issue #255）:
    * AP/PP/EXゲージの最大値そのものが変化した後の主イベント。`stateDelta`の
@@ -1808,6 +1793,43 @@ export type EffectApplicationRejectionReason = "IMMUNITY";
  * `REJECTED`(効果適用拒否、`AppliedEffect`前提のM7スコープ)を生成しない。
  */
 export type EffectActionResultKind = "APPLIED" | "SKIPPED" | "MISSED" | "REJECTED" | "INTERRUPTED";
+
+/**
+ * 効果によるリソース変化の原因。直接の操作と、最大値の変化に伴う現在値の調整を区別する。
+ * - `DIRECT_MODIFICATION`: リソースを増減・設定する効果
+ * - `CAPACITY_CLAMP`: 最大値の低下に伴う切り下げ
+ * - `CAPACITY_INCREASE`: 最大値の増加分だけ現在値も増やす指定
+ * - `HP_RATIO_PRESERVATION`: 最大HPの上昇時に、変化前のHP割合を保つ増加
+ */
+export type ResourceEffectChangeKind =
+  | "DIRECT_MODIFICATION"
+  | "CAPACITY_CLAMP"
+  | "CAPACITY_INCREASE"
+  | "HP_RATIO_PRESERVATION";
+
+/** `effectChangeKind`は効果による変化だけが、必ず持つ。 */
+export type ResourceChangeCause =
+  | { readonly reason: "EFFECT_ACTION"; readonly effectChangeKind: ResourceEffectChangeKind }
+  | {
+      readonly reason: Exclude<ResourceChangeReason, "EFFECT_ACTION">;
+      readonly effectChangeKind?: never;
+    };
+
+export type ResourceChangedPayload = {
+  readonly battleUnitId: BattleUnitId;
+  readonly resource: ResourceKind;
+  readonly before: number;
+  readonly after: number;
+  /** Modifier適用後・capacity適用後の最終変化量（`after - before`と一致する）。 */
+  readonly delta: number;
+  /**
+   * M7-002（Issue #185、R-ACT-04）: Modifier適用前・capacity適用前の基礎量。
+   * 有効なリソース獲得量Modifier（`RESOURCE_GAIN_MOD`）が存在せず、かつ
+   * capacity打ち止めも発生しない場合に限り`delta`と一致する。
+   */
+  readonly baseDelta: number;
+  readonly causeEventId: DomainEventId;
+} & ResourceChangeCause;
 
 /** `08_ドメインイベント.md`「ResourceChanged payload」。 */
 export type ResourceChangeReason =

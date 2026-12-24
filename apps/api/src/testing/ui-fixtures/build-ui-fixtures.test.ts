@@ -34,7 +34,7 @@ describe("buildUiFixtures", () => {
     expect(gearEffects.length).toBeGreaterThan(0);
   });
 
-  it("effect-log-success.json carries an applied and a rejected continuous damage grant and both an applied and a skipped marker removal", async () => {
+  it("effect-log-success.json carries an applied and a rejected continuous damage grant and both an applied and a skipped marker removal, plus an HP increase that preserves the ratio", async () => {
     const fixtures = await buildUiFixtures();
     const body = fixtures["effect-log-success.json"] as Record<string, unknown>;
     const events = body["events"] as Array<{ type: string; details: Record<string, unknown> }>;
@@ -52,6 +52,11 @@ describe("buildUiFixtures", () => {
     expect(new Set(removals.map((details) => details["removedStackCount"]))).toEqual(
       new Set([0, 1]),
     );
+    expect(
+      detailsOf("RESOURCE_CHANGED").some(
+        (details) => details["effectChangeKind"] === "HP_RATIO_PRESERVATION",
+      ),
+    ).toBe(true);
   });
 
   it("m4-success-minimal.json is a genuine engine-produced ally win against a 1v1 formation", async () => {

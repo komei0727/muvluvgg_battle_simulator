@@ -22,8 +22,8 @@ import {
 } from "./battle-event-audit-output.js";
 
 /**
- * 戦闘イベント移行の横断検証（`docs/戦闘イベント実装計画.md` 第1節「再現用の入力」）を
- * 実カタログで実行し、JSONを標準出力へ書く。
+ * 戦闘イベントの横断監査（`docs/ddd/12_テスト戦略.md`「横断監査」）を実カタログで実行し、
+ * JSONを標準出力へ書く。
  *
  * `pnpm --filter api run audit-battle-events`                    3モード×全試行の集計
  * `pnpm --filter api run audit-battle-events TOTAL_WAR`          1モードの集計

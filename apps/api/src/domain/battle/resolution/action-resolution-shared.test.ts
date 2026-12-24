@@ -126,7 +126,7 @@ describe("recordResourceChangeIfAny (R-ACT-04, M7-002 Issue #185)", () => {
       3,
       2,
       -1,
-      "SKILL_COST",
+      { reason: "SKILL_COST" },
       context.rootEventId,
       context.rootEventId,
     );
@@ -149,7 +149,7 @@ describe("recordResourceChangeIfAny (R-ACT-04, M7-002 Issue #185)", () => {
       100,
       90,
       -10,
-      "EFFECT_ACTION",
+      { reason: "EFFECT_ACTION", effectChangeKind: "DIRECT_MODIFICATION" },
       context.rootEventId,
       context.rootEventId,
     );
@@ -174,7 +174,7 @@ describe("recordResourceChangeIfAny (R-ACT-04, M7-002 Issue #185)", () => {
       8,
       10,
       15,
-      "EX_GAIN",
+      { reason: "EX_GAIN" },
       context.rootEventId,
       context.rootEventId,
     );

@@ -91,6 +91,18 @@
               "effectActionDefinitionId": "ACT_REMOVE_MARKER"
             }
           ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_PRIMARY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_MAX_HP_UP"
+            }
+          ]
         }
       ]
     },

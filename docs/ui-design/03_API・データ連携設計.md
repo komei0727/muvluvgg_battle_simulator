@@ -915,12 +915,12 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 
 カテゴリ間でtypeは重複させない。単純なspreadでは後勝ちで片方のformatterが黙って死に、そのイベントだけgeneric fallback相当の表示へ落ちるため、合成は `mergeDisjointFormatters`（`event-presentation.ts`）を通し、重複を検出したら衝突したtypeとカテゴリ名を挙げてthrowする。カテゴリを追加するときは必ずこの合成へ渡す（渡されないregistryは検出対象にならない）。
 
-### 12.0 公開ログの新旧形式（戦闘イベント移行）
+### 12.0 公開ログの新旧形式
 
-戦闘イベント移行で公開ログへ項目を足すイベント（`EFFECT_ACTION_COMPLETED` の `REMOVE_MARKER`、`EFFECT_APPLIED`、`EFFECT_APPLICATION_REJECTED`）は、formatter が `effect-log-format.ts` の判別関数を表示のたびに呼び、旧形式・新形式・不正な形式を区別する（[決定一覧](../ddd/戦闘イベント決定一覧.md#topic-10) B173・B174・B180）。
+条件付きの項目を後から足したイベント（`EFFECT_ACTION_COMPLETED` の `REMOVE_MARKER`、`EFFECT_APPLIED`、`EFFECT_APPLICATION_REJECTED`、`RESOURCE_CHANGED`）は、formatter が `effect-log-format.ts` の判別関数を表示のたびに呼び、旧形式・新形式・不正な形式を区別する（[決定一覧](../ddd/戦闘イベント決定一覧.md#topic-10) B173・B174・B180）。
 
 - 旧形式（追加項目なし）は従来の表示を維持し、追加項目に依存する表示だけを省く。欠落を0・空配列・`FIXED` として補わない。
-- 新形式は従来の表示に加え、マーカーの解除数や継続ダメージの種別を出す。種別は他の列挙値と同じく翻訳しない（§12.1）。
+- 新形式は従来の表示に加え、マーカーの解除数、継続ダメージの種別、効果によるリソース変化の原因の種類を出す。種別は他の列挙値と同じく翻訳しない（§12.1）。
 - 追加項目の一部だけの欠落・該当しない効果への混入・型違い・単一イベント内の集計の矛盾は、当該イベントだけを汎用表示にする。ログ全体は拒否しない。
 - 新形式の受信データ全体の型は持たず、判別結果に表示で使う項目だけを持たせる。
 

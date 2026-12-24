@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "battleId": "B_UI_FIXTURE_EFFECT_LOG",
-  "catalogRevision": "test-effect-log.1",
+  "catalogRevision": "test-effect-log.2",
   "result": {
     "outcome": "ALLY_LOSE",
     "completionReason": "TURN_LIMIT_REACHED",
@@ -121,8 +121,8 @@
       "damageDealt": 1,
       "damageTaken": 0,
       "healingDone": 0,
-      "finalHp": 1000,
-      "maximumHp": 1000,
+      "finalHp": 1500,
+      "maximumHp": 1500,
       "combatStatus": "ACTIVE"
     },
     {
@@ -131,8 +131,8 @@
       "damageDealt": 0,
       "damageTaken": 1,
       "healingDone": 0,
-      "finalHp": 999,
-      "maximumHp": 1000,
+      "finalHp": 1499,
+      "maximumHp": 1500,
       "combatStatus": "ACTIVE"
     }
   ],
@@ -1158,6 +1158,164 @@
     },
     {
       "sequence": 46,
+      "type": "EFFECT_STEP_STARTING",
+      "category": "TIMING",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": [],
+      "details": {
+        "stepIndex": 6,
+        "stepKind": "ACTION",
+        "conditionKind": "TRUE"
+      },
+      "stateVersionBefore": 15,
+      "stateVersionAfter": 15,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 45,
+      "sourceUnitId": "ally:1"
+    },
+    {
+      "sequence": 47,
+      "type": "EFFECT_ACTION_STARTING",
+      "category": "TIMING",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": ["enemy:1"],
+      "details": {
+        "effectActionDefinitionId": "ACT_MAX_HP_UP",
+        "kind": "APPLY_STAT_MOD",
+        "targetUnitIds": ["enemy:1"]
+      },
+      "stateVersionBefore": 15,
+      "stateVersionAfter": 15,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 46,
+      "sourceUnitId": "ally:1"
+    },
+    {
+      "sequence": 48,
+      "type": "EFFECT_APPLIED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": ["enemy:1"],
+      "details": {
+        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:3",
+        "effectActionDefinitionId": "ACT_MAX_HP_UP",
+        "sourceUnitId": "ally:1",
+        "targetUnitId": "enemy:1",
+        "duplicate": true,
+        "kindKey": "ACT_MAX_HP_UP",
+        "effectKind": "APPLY_STAT_MOD",
+        "categories": ["BUFF"],
+        "magnitude": 0.5,
+        "linkedEffectGroupId": null
+      },
+      "stateVersionBefore": 15,
+      "stateVersionAfter": 16,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 47,
+      "sourceUnitId": "ally:1",
+      "stateTransitionIndex": 15
+    },
+    {
+      "sequence": 49,
+      "type": "COMBAT_STAT_CHANGED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": ["enemy:1"],
+      "details": {
+        "battleUnitId": "enemy:1",
+        "stat": "MAXIMUM_HP",
+        "before": 1000,
+        "after": 1500,
+        "reason": "EFFECT_APPLIED"
+      },
+      "stateVersionBefore": 16,
+      "stateVersionAfter": 17,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 48,
+      "sourceUnitId": "enemy:1",
+      "stateTransitionIndex": 16
+    },
+    {
+      "sequence": 50,
+      "type": "RESOURCE_CHANGED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": [],
+      "details": {
+        "battleUnitId": "enemy:1",
+        "resource": "HP",
+        "before": 1000,
+        "after": 1500,
+        "delta": 500,
+        "baseDelta": 500,
+        "reason": "EFFECT_ACTION",
+        "effectChangeKind": "HP_RATIO_PRESERVATION",
+        "causeEventId": "B_UI_FIXTURE_EFFECT_LOG:49"
+      },
+      "stateVersionBefore": 17,
+      "stateVersionAfter": 18,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 49,
+      "sourceUnitId": "enemy:1",
+      "stateTransitionIndex": 17
+    },
+    {
+      "sequence": 51,
+      "type": "EFFECT_ACTION_COMPLETED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": ["enemy:1"],
+      "details": {
+        "effectActionDefinitionId": "ACT_MAX_HP_UP",
+        "effectActionKind": "APPLY_STAT_MOD",
+        "targetUnitIds": ["enemy:1"],
+        "resultKind": "APPLIED"
+      },
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 18,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 50,
+      "sourceUnitId": "ally:1"
+    },
+    {
+      "sequence": 52,
+      "type": "EFFECT_STEP_COMPLETED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 9,
+      "targetUnitIds": [],
+      "details": {
+        "stepIndex": 6,
+        "resolvedActionCount": 1
+      },
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 18,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
+      "parentSequence": 51,
+      "sourceUnitId": "ally:1"
+    },
+    {
+      "sequence": 53,
       "type": "SKILL_USE_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
@@ -1168,18 +1326,18 @@
         "skillDefinitionId": "SKL_001_AS1",
         "skillType": "AS",
         "isAttack": false,
-        "resolvedStepCount": 6,
+        "resolvedStepCount": 7,
         "targetUnitIds": ["enemy:1"]
       },
-      "stateVersionBefore": 15,
-      "stateVersionAfter": 15,
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 18,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:1",
       "parentSequence": 14,
       "sourceUnitId": "ally:1"
     },
     {
-      "sequence": 47,
+      "sequence": 54,
       "type": "ACTION_COMPLETING",
       "category": "TIMING",
       "turnNumber": 1,
@@ -1190,14 +1348,14 @@
         "actorUnitId": "ally:1",
         "effectiveActionType": "AS"
       },
-      "stateVersionBefore": 15,
-      "stateVersionAfter": 15,
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 18,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
-      "parentSequence": 46,
+      "parentSequence": 53,
       "sourceUnitId": "ally:1"
     },
     {
-      "sequence": 48,
+      "sequence": 55,
       "type": "ACTION_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
@@ -1208,19 +1366,19 @@
         "actorUnitId": "ally:1",
         "effectiveActionType": "AS"
       },
-      "stateVersionBefore": 15,
-      "stateVersionAfter": 15,
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 18,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:1",
-      "parentSequence": 47,
+      "parentSequence": 54,
       "sourceUnitId": "ally:1"
     },
     {
-      "sequence": 49,
+      "sequence": 56,
       "type": "ACTION_STARTED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "actorUnitId": "enemy:1",
@@ -1231,18 +1389,18 @@
         "exBefore": 0,
         "exAfter": 1
       },
-      "stateVersionBefore": 15,
-      "stateVersionAfter": 15,
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 18,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 50,
+      "sequence": 57,
       "type": "RESOURCE_CHANGED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "battleUnitId": "enemy:1",
@@ -1252,22 +1410,22 @@
         "delta": -1,
         "baseDelta": -1,
         "reason": "SKILL_COST",
-        "causeEventId": "B_UI_FIXTURE_EFFECT_LOG:49"
+        "causeEventId": "B_UI_FIXTURE_EFFECT_LOG:56"
       },
-      "stateVersionBefore": 15,
-      "stateVersionAfter": 16,
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 19,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 49,
+      "parentSequence": 56,
       "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 15
+      "stateTransitionIndex": 18
     },
     {
-      "sequence": 51,
+      "sequence": 58,
       "type": "RESOURCE_CHANGED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "battleUnitId": "enemy:1",
@@ -1277,22 +1435,22 @@
         "delta": 1,
         "baseDelta": 1,
         "reason": "EX_GAIN",
-        "causeEventId": "B_UI_FIXTURE_EFFECT_LOG:49"
+        "causeEventId": "B_UI_FIXTURE_EFFECT_LOG:56"
       },
-      "stateVersionBefore": 16,
-      "stateVersionAfter": 17,
+      "stateVersionBefore": 19,
+      "stateVersionAfter": 20,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 50,
+      "parentSequence": 57,
       "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 16
+      "stateTransitionIndex": 19
     },
     {
-      "sequence": 52,
+      "sequence": 59,
       "type": "CONTINUOUS_DAMAGE_APPLIED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["enemy:1"],
       "details": {
         "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:1",
@@ -1310,24 +1468,24 @@
         "subUnitAbsorbed": 0,
         "discardedDamage": 0,
         "hitPointDamage": 1,
-        "hpBefore": 1000,
-        "hpAfter": 999,
+        "hpBefore": 1500,
+        "hpAfter": 1499,
         "defeated": false
       },
-      "stateVersionBefore": 17,
-      "stateVersionAfter": 18,
+      "stateVersionBefore": 20,
+      "stateVersionAfter": 21,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 51,
+      "parentSequence": 58,
       "sourceUnitId": "ally:1",
-      "stateTransitionIndex": 17
+      "stateTransitionIndex": 20
     },
     {
-      "sequence": 53,
+      "sequence": 60,
       "type": "SKILL_USE_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "skillDefinitionId": "SKL_001_AS1",
@@ -1345,20 +1503,20 @@
         "costResource": "AP",
         "costAmount": 1
       },
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 18,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 21,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 52,
+      "parentSequence": 59,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 54,
+      "sequence": 61,
       "type": "TARGETS_SELECTED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "skillDefinitionId": "SKL_001_AS1",
@@ -1370,83 +1528,83 @@
         ],
         "attacks": []
       },
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 18,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 21,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 53,
+      "parentSequence": 60,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 55,
+      "sequence": 62,
       "type": "SKILL_USE_STARTED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "skillDefinitionId": "SKL_001_AS1",
         "costResource": "AP",
         "costAmount": 1
       },
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 18,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 21,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 54,
+      "parentSequence": 61,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 56,
+      "sequence": 63,
       "type": "EFFECT_STEP_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 0,
         "stepKind": "ACTION",
         "conditionKind": "TRUE"
       },
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 18,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 21,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 55,
+      "parentSequence": 62,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 57,
+      "sequence": 64,
       "type": "EFFECT_ACTION_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_BURN",
         "kind": "APPLY_CONTINUOUS_DAMAGE",
         "targetUnitIds": ["ally:1"]
       },
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 18,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 21,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 56,
+      "parentSequence": 63,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 58,
+      "sequence": 65,
       "type": "EFFECT_APPLIED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
-        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:3",
+        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
         "effectActionDefinitionId": "ACT_BURN",
         "sourceUnitId": "enemy:1",
         "targetUnitId": "ally:1",
@@ -1465,21 +1623,21 @@
           "sourceAttack": 100
         }
       },
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 19,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 22,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 57,
+      "parentSequence": 64,
       "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 18
+      "stateTransitionIndex": 21
     },
     {
-      "sequence": 59,
+      "sequence": 66,
       "type": "EFFECT_ACTION_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_BURN",
@@ -1487,82 +1645,82 @@
         "targetUnitIds": ["ally:1"],
         "resultKind": "APPLIED"
       },
-      "stateVersionBefore": 19,
-      "stateVersionAfter": 19,
+      "stateVersionBefore": 22,
+      "stateVersionAfter": 22,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 58,
+      "parentSequence": 65,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 60,
+      "sequence": 67,
       "type": "EFFECT_STEP_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 0,
         "resolvedActionCount": 1
       },
-      "stateVersionBefore": 19,
-      "stateVersionAfter": 19,
+      "stateVersionBefore": 22,
+      "stateVersionAfter": 22,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 59,
+      "parentSequence": 66,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 61,
+      "sequence": 68,
       "type": "EFFECT_STEP_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 1,
         "stepKind": "ACTION",
         "conditionKind": "TRUE"
       },
-      "stateVersionBefore": 19,
-      "stateVersionAfter": 19,
+      "stateVersionBefore": 22,
+      "stateVersionAfter": 22,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 60,
+      "parentSequence": 67,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 62,
+      "sequence": 69,
       "type": "EFFECT_ACTION_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_IMMUNITY",
         "kind": "EFFECT_IMMUNITY",
         "targetUnitIds": ["ally:1"]
       },
-      "stateVersionBefore": 19,
-      "stateVersionAfter": 19,
+      "stateVersionBefore": 22,
+      "stateVersionAfter": 22,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 61,
+      "parentSequence": 68,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 63,
+      "sequence": 70,
       "type": "EFFECT_APPLIED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
-        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
         "effectActionDefinitionId": "ACT_IMMUNITY",
         "sourceUnitId": "enemy:1",
         "targetUnitId": "ally:1",
@@ -1576,166 +1734,12 @@
         "consumptionMaxCount": 1,
         "consumptionRemaining": 1
       },
-      "stateVersionBefore": 19,
-      "stateVersionAfter": 20,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 62,
-      "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 19
-    },
-    {
-      "sequence": 64,
-      "type": "EFFECT_ACTION_COMPLETED",
-      "category": "FACT",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": ["ally:1"],
-      "details": {
-        "effectActionDefinitionId": "ACT_IMMUNITY",
-        "effectActionKind": "EFFECT_IMMUNITY",
-        "targetUnitIds": ["ally:1"],
-        "resultKind": "APPLIED"
-      },
-      "stateVersionBefore": 20,
-      "stateVersionAfter": 20,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 63,
-      "sourceUnitId": "enemy:1"
-    },
-    {
-      "sequence": 65,
-      "type": "EFFECT_STEP_COMPLETED",
-      "category": "FACT",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": [],
-      "details": {
-        "stepIndex": 1,
-        "resolvedActionCount": 1
-      },
-      "stateVersionBefore": 20,
-      "stateVersionAfter": 20,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 64,
-      "sourceUnitId": "enemy:1"
-    },
-    {
-      "sequence": 66,
-      "type": "EFFECT_STEP_STARTING",
-      "category": "TIMING",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": [],
-      "details": {
-        "stepIndex": 2,
-        "stepKind": "ACTION",
-        "conditionKind": "TRUE"
-      },
-      "stateVersionBefore": 20,
-      "stateVersionAfter": 20,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 65,
-      "sourceUnitId": "enemy:1"
-    },
-    {
-      "sequence": 67,
-      "type": "EFFECT_ACTION_STARTING",
-      "category": "TIMING",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": ["ally:1"],
-      "details": {
-        "effectActionDefinitionId": "ACT_BURN",
-        "kind": "APPLY_CONTINUOUS_DAMAGE",
-        "targetUnitIds": ["ally:1"]
-      },
-      "stateVersionBefore": 20,
-      "stateVersionAfter": 20,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 66,
-      "sourceUnitId": "enemy:1"
-    },
-    {
-      "sequence": 68,
-      "type": "EFFECT_APPLICATION_REJECTED",
-      "category": "FACT",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": ["ally:1"],
-      "details": {
-        "battleUnitId": "ally:1",
-        "effectActionDefinitionId": "ACT_BURN",
-        "effectKind": "APPLY_CONTINUOUS_DAMAGE",
-        "continuousDamageKind": "BURN",
-        "categories": ["DEBUFF", "STATUS"],
-        "sourceUnitId": "enemy:1",
-        "blockingEffectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
-        "reason": "IMMUNITY"
-      },
-      "stateVersionBefore": 20,
-      "stateVersionAfter": 21,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 67,
-      "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 20
-    },
-    {
-      "sequence": 69,
-      "type": "EFFECT_CONSUMPTION_CHANGED",
-      "category": "FACT",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": ["ally:1"],
-      "details": {
-        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
-        "battleUnitId": "ally:1",
-        "kind": "STATUS_BLOCKED",
-        "before": 1,
-        "after": 0
-      },
-      "stateVersionBefore": 21,
-      "stateVersionAfter": 22,
-      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 68,
-      "sourceUnitId": "ally:1",
-      "stateTransitionIndex": 21
-    },
-    {
-      "sequence": 70,
-      "type": "EFFECT_EXPIRED",
-      "category": "FACT",
-      "turnNumber": 1,
-      "cycleNumber": 1,
-      "rootSequence": 49,
-      "targetUnitIds": ["ally:1"],
-      "details": {
-        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
-        "battleUnitId": "ally:1",
-        "effectActionDefinitionId": "ACT_IMMUNITY",
-        "kindKey": "ACT_IMMUNITY",
-        "linkedEffectGroupId": null,
-        "cascaded": false,
-        "reason": "CONSUMPTION"
-      },
       "stateVersionBefore": 22,
       "stateVersionAfter": 23,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
       "parentSequence": 69,
-      "sourceUnitId": "ally:1",
+      "sourceUnitId": "enemy:1",
       "stateTransitionIndex": 22
     },
     {
@@ -1744,13 +1748,13 @@
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
-        "effectActionDefinitionId": "ACT_BURN",
-        "effectActionKind": "APPLY_CONTINUOUS_DAMAGE",
+        "effectActionDefinitionId": "ACT_IMMUNITY",
+        "effectActionKind": "EFFECT_IMMUNITY",
         "targetUnitIds": ["ally:1"],
-        "resultKind": "REJECTED"
+        "resultKind": "APPLIED"
       },
       "stateVersionBefore": 23,
       "stateVersionAfter": 23,
@@ -1765,10 +1769,10 @@
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
-        "stepIndex": 2,
+        "stepIndex": 1,
         "resolvedActionCount": 1
       },
       "stateVersionBefore": 23,
@@ -1784,10 +1788,10 @@
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
-        "stepIndex": 3,
+        "stepIndex": 2,
         "stepKind": "ACTION",
         "conditionKind": "TRUE"
       },
@@ -1804,11 +1808,11 @@
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
-        "effectActionDefinitionId": "ACT_MARKER",
-        "kind": "APPLY_MARKER",
+        "effectActionDefinitionId": "ACT_BURN",
+        "kind": "APPLY_CONTINUOUS_DAMAGE",
         "targetUnitIds": ["ally:1"]
       },
       "stateVersionBefore": 23,
@@ -1820,11 +1824,165 @@
     },
     {
       "sequence": 75,
+      "type": "EFFECT_APPLICATION_REJECTED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "battleUnitId": "ally:1",
+        "effectActionDefinitionId": "ACT_BURN",
+        "effectKind": "APPLY_CONTINUOUS_DAMAGE",
+        "continuousDamageKind": "BURN",
+        "categories": ["DEBUFF", "STATUS"],
+        "sourceUnitId": "enemy:1",
+        "blockingEffectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
+        "reason": "IMMUNITY"
+      },
+      "stateVersionBefore": 23,
+      "stateVersionAfter": 24,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 74,
+      "sourceUnitId": "enemy:1",
+      "stateTransitionIndex": 23
+    },
+    {
+      "sequence": 76,
+      "type": "EFFECT_CONSUMPTION_CHANGED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
+        "battleUnitId": "ally:1",
+        "kind": "STATUS_BLOCKED",
+        "before": 1,
+        "after": 0
+      },
+      "stateVersionBefore": 24,
+      "stateVersionAfter": 25,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 75,
+      "sourceUnitId": "ally:1",
+      "stateTransitionIndex": 24
+    },
+    {
+      "sequence": 77,
+      "type": "EFFECT_EXPIRED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
+        "battleUnitId": "ally:1",
+        "effectActionDefinitionId": "ACT_IMMUNITY",
+        "kindKey": "ACT_IMMUNITY",
+        "linkedEffectGroupId": null,
+        "cascaded": false,
+        "reason": "CONSUMPTION"
+      },
+      "stateVersionBefore": 25,
+      "stateVersionAfter": 26,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 76,
+      "sourceUnitId": "ally:1",
+      "stateTransitionIndex": 25
+    },
+    {
+      "sequence": 78,
+      "type": "EFFECT_ACTION_COMPLETED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectActionDefinitionId": "ACT_BURN",
+        "effectActionKind": "APPLY_CONTINUOUS_DAMAGE",
+        "targetUnitIds": ["ally:1"],
+        "resultKind": "REJECTED"
+      },
+      "stateVersionBefore": 26,
+      "stateVersionAfter": 26,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 77,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 79,
+      "type": "EFFECT_STEP_COMPLETED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": [],
+      "details": {
+        "stepIndex": 2,
+        "resolvedActionCount": 1
+      },
+      "stateVersionBefore": 26,
+      "stateVersionAfter": 26,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 78,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 80,
+      "type": "EFFECT_STEP_STARTING",
+      "category": "TIMING",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": [],
+      "details": {
+        "stepIndex": 3,
+        "stepKind": "ACTION",
+        "conditionKind": "TRUE"
+      },
+      "stateVersionBefore": 26,
+      "stateVersionAfter": 26,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 79,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 81,
+      "type": "EFFECT_ACTION_STARTING",
+      "category": "TIMING",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectActionDefinitionId": "ACT_MARKER",
+        "kind": "APPLY_MARKER",
+        "targetUnitIds": ["ally:1"]
+      },
+      "stateVersionBefore": 26,
+      "stateVersionAfter": 26,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 80,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 82,
       "type": "MARKER_APPLIED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "markerInstanceId": "B_UI_FIXTURE_EFFECT_LOG:marker:2",
@@ -1838,21 +1996,21 @@
         "stackDelta": 1,
         "linkedEffectGroupId": null
       },
-      "stateVersionBefore": 23,
-      "stateVersionAfter": 24,
+      "stateVersionBefore": 26,
+      "stateVersionAfter": 27,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 74,
+      "parentSequence": 81,
       "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 23
+      "stateTransitionIndex": 26
     },
     {
-      "sequence": 76,
+      "sequence": 83,
       "type": "EFFECT_ACTION_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_MARKER",
@@ -1860,79 +2018,79 @@
         "targetUnitIds": ["ally:1"],
         "resultKind": "APPLIED"
       },
-      "stateVersionBefore": 24,
-      "stateVersionAfter": 24,
+      "stateVersionBefore": 27,
+      "stateVersionAfter": 27,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 75,
+      "parentSequence": 82,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 77,
+      "sequence": 84,
       "type": "EFFECT_STEP_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 3,
         "resolvedActionCount": 1
       },
-      "stateVersionBefore": 24,
-      "stateVersionAfter": 24,
+      "stateVersionBefore": 27,
+      "stateVersionAfter": 27,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 76,
+      "parentSequence": 83,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 78,
+      "sequence": 85,
       "type": "EFFECT_STEP_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 4,
         "stepKind": "ACTION",
         "conditionKind": "TRUE"
       },
-      "stateVersionBefore": 24,
-      "stateVersionAfter": 24,
+      "stateVersionBefore": 27,
+      "stateVersionAfter": 27,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 77,
+      "parentSequence": 84,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 79,
+      "sequence": 86,
       "type": "EFFECT_ACTION_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_REMOVE_MARKER",
         "kind": "REMOVE_MARKER",
         "targetUnitIds": ["ally:1"]
       },
-      "stateVersionBefore": 24,
-      "stateVersionAfter": 24,
+      "stateVersionBefore": 27,
+      "stateVersionAfter": 27,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 78,
+      "parentSequence": 85,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 80,
+      "sequence": 87,
       "type": "MARKER_REMOVED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "markerInstanceId": "B_UI_FIXTURE_EFFECT_LOG:marker:2",
@@ -1945,21 +2103,21 @@
         "linkedEffectGroupId": null,
         "cascaded": false
       },
-      "stateVersionBefore": 24,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 27,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 79,
+      "parentSequence": 86,
       "sourceUnitId": "ally:1",
-      "stateTransitionIndex": 24
+      "stateTransitionIndex": 27
     },
     {
-      "sequence": 81,
+      "sequence": 88,
       "type": "EFFECT_ACTION_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_REMOVE_MARKER",
@@ -1972,79 +2130,79 @@
         "stackDelta": -1,
         "removedStackCount": 1
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 80,
+      "parentSequence": 87,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 82,
+      "sequence": 89,
       "type": "EFFECT_STEP_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 4,
         "resolvedActionCount": 1
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 81,
+      "parentSequence": 88,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 83,
+      "sequence": 90,
       "type": "EFFECT_STEP_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 5,
         "stepKind": "ACTION",
         "conditionKind": "TRUE"
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 82,
+      "parentSequence": 89,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 84,
+      "sequence": 91,
       "type": "EFFECT_ACTION_STARTING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_REMOVE_MARKER",
         "kind": "REMOVE_MARKER",
         "targetUnitIds": ["ally:1"]
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 83,
+      "parentSequence": 90,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 85,
+      "sequence": 92,
       "type": "EFFECT_ACTION_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "effectActionDefinitionId": "ACT_REMOVE_MARKER",
@@ -2057,79 +2215,237 @@
         "stackDelta": 0,
         "removedStackCount": 0
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 84,
+      "parentSequence": 91,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 86,
+      "sequence": 93,
       "type": "EFFECT_STEP_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "stepIndex": 5,
         "resolvedActionCount": 1
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 85,
+      "parentSequence": 92,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 87,
+      "sequence": 94,
+      "type": "EFFECT_STEP_STARTING",
+      "category": "TIMING",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": [],
+      "details": {
+        "stepIndex": 6,
+        "stepKind": "ACTION",
+        "conditionKind": "TRUE"
+      },
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 93,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 95,
+      "type": "EFFECT_ACTION_STARTING",
+      "category": "TIMING",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectActionDefinitionId": "ACT_MAX_HP_UP",
+        "kind": "APPLY_STAT_MOD",
+        "targetUnitIds": ["ally:1"]
+      },
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 28,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 94,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 96,
+      "type": "EFFECT_APPLIED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:6",
+        "effectActionDefinitionId": "ACT_MAX_HP_UP",
+        "sourceUnitId": "enemy:1",
+        "targetUnitId": "ally:1",
+        "duplicate": true,
+        "kindKey": "ACT_MAX_HP_UP",
+        "effectKind": "APPLY_STAT_MOD",
+        "categories": ["BUFF"],
+        "magnitude": 0.5,
+        "linkedEffectGroupId": null
+      },
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 29,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 95,
+      "sourceUnitId": "enemy:1",
+      "stateTransitionIndex": 28
+    },
+    {
+      "sequence": 97,
+      "type": "COMBAT_STAT_CHANGED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "battleUnitId": "ally:1",
+        "stat": "MAXIMUM_HP",
+        "before": 1000,
+        "after": 1500,
+        "reason": "EFFECT_APPLIED"
+      },
+      "stateVersionBefore": 29,
+      "stateVersionAfter": 30,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 96,
+      "sourceUnitId": "ally:1",
+      "stateTransitionIndex": 29
+    },
+    {
+      "sequence": 98,
+      "type": "RESOURCE_CHANGED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": [],
+      "details": {
+        "battleUnitId": "ally:1",
+        "resource": "HP",
+        "before": 1000,
+        "after": 1500,
+        "delta": 500,
+        "baseDelta": 500,
+        "reason": "EFFECT_ACTION",
+        "effectChangeKind": "HP_RATIO_PRESERVATION",
+        "causeEventId": "B_UI_FIXTURE_EFFECT_LOG:97"
+      },
+      "stateVersionBefore": 30,
+      "stateVersionAfter": 31,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 97,
+      "sourceUnitId": "ally:1",
+      "stateTransitionIndex": 30
+    },
+    {
+      "sequence": 99,
+      "type": "EFFECT_ACTION_COMPLETED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": ["ally:1"],
+      "details": {
+        "effectActionDefinitionId": "ACT_MAX_HP_UP",
+        "effectActionKind": "APPLY_STAT_MOD",
+        "targetUnitIds": ["ally:1"],
+        "resultKind": "APPLIED"
+      },
+      "stateVersionBefore": 31,
+      "stateVersionAfter": 31,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 98,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 100,
+      "type": "EFFECT_STEP_COMPLETED",
+      "category": "FACT",
+      "turnNumber": 1,
+      "cycleNumber": 1,
+      "rootSequence": 56,
+      "targetUnitIds": [],
+      "details": {
+        "stepIndex": 6,
+        "resolvedActionCount": 1
+      },
+      "stateVersionBefore": 31,
+      "stateVersionAfter": 31,
+      "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
+      "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
+      "parentSequence": 99,
+      "sourceUnitId": "enemy:1"
+    },
+    {
+      "sequence": 101,
       "type": "SKILL_USE_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["ally:1"],
       "details": {
         "skillDefinitionId": "SKL_001_AS1",
         "skillType": "AS",
         "isAttack": false,
-        "resolvedStepCount": 6,
+        "resolvedStepCount": 7,
         "targetUnitIds": ["ally:1"]
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 31,
+      "stateVersionAfter": 31,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
       "skillUseId": "B_UI_FIXTURE_EFFECT_LOG:skill-use:2",
-      "parentSequence": 55,
+      "parentSequence": 62,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 88,
+      "sequence": 102,
       "type": "ACTION_COMPLETING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "actorUnitId": "enemy:1",
         "effectiveActionType": "AS"
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 25,
+      "stateVersionBefore": 31,
+      "stateVersionAfter": 31,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 87,
+      "parentSequence": 101,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 89,
+      "sequence": 103,
       "type": "EFFECT_DURATION_REDUCED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["enemy:1"],
       "details": {
         "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:1",
@@ -2138,20 +2454,20 @@
         "before": 1,
         "after": 0
       },
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 26,
+      "stateVersionBefore": 31,
+      "stateVersionAfter": 32,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 88,
+      "parentSequence": 102,
       "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 25
+      "stateTransitionIndex": 31
     },
     {
-      "sequence": 90,
+      "sequence": 104,
       "type": "EFFECT_EXPIRED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": ["enemy:1"],
       "details": {
         "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:1",
@@ -2162,76 +2478,76 @@
         "cascaded": false,
         "reason": "TIME_LIMIT"
       },
-      "stateVersionBefore": 26,
-      "stateVersionAfter": 27,
+      "stateVersionBefore": 32,
+      "stateVersionAfter": 33,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 89,
+      "parentSequence": 103,
       "sourceUnitId": "enemy:1",
-      "stateTransitionIndex": 26
+      "stateTransitionIndex": 32
     },
     {
-      "sequence": 91,
+      "sequence": 105,
       "type": "ACTION_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 1,
-      "rootSequence": 49,
+      "rootSequence": 56,
       "targetUnitIds": [],
       "details": {
         "actorUnitId": "enemy:1",
         "effectiveActionType": "AS"
       },
-      "stateVersionBefore": 27,
-      "stateVersionAfter": 27,
+      "stateVersionBefore": 33,
+      "stateVersionAfter": 33,
       "actionId": "B_UI_FIXTURE_EFFECT_LOG:action:2",
-      "parentSequence": 90,
+      "parentSequence": 104,
       "sourceUnitId": "enemy:1"
     },
     {
-      "sequence": 92,
+      "sequence": 106,
       "type": "TURN_COMPLETING",
       "category": "TIMING",
       "turnNumber": 1,
       "cycleNumber": 0,
-      "rootSequence": 92,
+      "rootSequence": 106,
       "targetUnitIds": [],
       "details": {
         "turnNumber": 1
       },
-      "stateVersionBefore": 27,
-      "stateVersionAfter": 27
+      "stateVersionBefore": 33,
+      "stateVersionAfter": 33
     },
     {
-      "sequence": 93,
+      "sequence": 107,
       "type": "TURN_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 0,
-      "rootSequence": 92,
+      "rootSequence": 106,
       "targetUnitIds": [],
       "details": {
         "turnNumber": 1
       },
-      "stateVersionBefore": 27,
-      "stateVersionAfter": 27,
-      "parentSequence": 92
+      "stateVersionBefore": 33,
+      "stateVersionAfter": 33,
+      "parentSequence": 106
     },
     {
-      "sequence": 94,
+      "sequence": 108,
       "type": "BATTLE_COMPLETED",
       "category": "FACT",
       "turnNumber": 1,
       "cycleNumber": 0,
-      "rootSequence": 94,
+      "rootSequence": 108,
       "targetUnitIds": [],
       "details": {
         "outcome": "ALLY_LOSE",
         "completionReason": "TURN_LIMIT_REACHED",
         "completedTurn": 1
       },
-      "stateVersionBefore": 27,
-      "stateVersionAfter": 28,
-      "stateTransitionIndex": 27
+      "stateVersionBefore": 33,
+      "stateVersionAfter": 34,
+      "stateTransitionIndex": 33
     }
   ],
   "stateTransitions": [
@@ -2611,9 +2927,70 @@
       }
     },
     {
-      "causedBySequence": 50,
+      "causedBySequence": 48,
       "stateVersionBefore": 15,
       "stateVersionAfter": 16,
+      "delta": {
+        "units": {
+          "enemy:1": {
+            "effects": {
+              "added": [
+                {
+                  "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:3",
+                  "effectDefinitionId": "ACT_MAX_HP_UP",
+                  "sourceUnitId": "ally:1",
+                  "category": "BUFF",
+                  "effectKindKey": "ACT_MAX_HP_UP",
+                  "stackMode": "STACKABLE",
+                  "isEffective": true,
+                  "value": {
+                    "magnitude": 0.5
+                  },
+                  "appliedTurnNumber": 1,
+                  "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:1"
+                }
+              ],
+              "updated": [],
+              "removed": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "causedBySequence": 49,
+      "stateVersionBefore": 16,
+      "stateVersionAfter": 17,
+      "delta": {
+        "units": {
+          "enemy:1": {
+            "hpMaximum": {
+              "before": 1000,
+              "after": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "causedBySequence": 50,
+      "stateVersionBefore": 17,
+      "stateVersionAfter": 18,
+      "delta": {
+        "units": {
+          "enemy:1": {
+            "hp": {
+              "before": 1000,
+              "after": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "causedBySequence": 57,
+      "stateVersionBefore": 18,
+      "stateVersionAfter": 19,
       "delta": {
         "units": {
           "enemy:1": {
@@ -2628,9 +3005,9 @@
       }
     },
     {
-      "causedBySequence": 51,
-      "stateVersionBefore": 16,
-      "stateVersionAfter": 17,
+      "causedBySequence": 58,
+      "stateVersionBefore": 19,
+      "stateVersionAfter": 20,
       "delta": {
         "units": {
           "enemy:1": {
@@ -2645,31 +3022,31 @@
       }
     },
     {
-      "causedBySequence": 52,
-      "stateVersionBefore": 17,
-      "stateVersionAfter": 18,
+      "causedBySequence": 59,
+      "stateVersionBefore": 20,
+      "stateVersionAfter": 21,
       "delta": {
         "units": {
           "enemy:1": {
             "hp": {
-              "before": 1000,
-              "after": 999
+              "before": 1500,
+              "after": 1499
             }
           }
         }
       }
     },
     {
-      "causedBySequence": 58,
-      "stateVersionBefore": 18,
-      "stateVersionAfter": 19,
+      "causedBySequence": 65,
+      "stateVersionBefore": 21,
+      "stateVersionAfter": 22,
       "delta": {
         "units": {
           "ally:1": {
             "effects": {
               "added": [
                 {
-                  "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:3",
+                  "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
                   "effectDefinitionId": "ACT_BURN",
                   "sourceUnitId": "enemy:1",
                   "category": "STATUS_ABNORMALITY",
@@ -2695,16 +3072,16 @@
       }
     },
     {
-      "causedBySequence": 63,
-      "stateVersionBefore": 19,
-      "stateVersionAfter": 20,
+      "causedBySequence": 70,
+      "stateVersionBefore": 22,
+      "stateVersionAfter": 23,
       "delta": {
         "units": {
           "ally:1": {
             "effects": {
               "added": [
                 {
-                  "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                  "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                   "effectDefinitionId": "ACT_IMMUNITY",
                   "sourceUnitId": "enemy:1",
                   "category": "BUFF",
@@ -2726,9 +3103,9 @@
       }
     },
     {
-      "causedBySequence": 68,
-      "stateVersionBefore": 20,
-      "stateVersionAfter": 21,
+      "causedBySequence": 75,
+      "stateVersionBefore": 23,
+      "stateVersionAfter": 24,
       "delta": {
         "units": {
           "ally:1": {
@@ -2736,9 +3113,9 @@
               "added": [],
               "updated": [
                 {
-                  "id": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                  "id": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                   "before": {
-                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                     "effectDefinitionId": "ACT_IMMUNITY",
                     "sourceUnitId": "enemy:1",
                     "category": "BUFF",
@@ -2752,7 +3129,7 @@
                     "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:2"
                   },
                   "after": {
-                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                     "effectDefinitionId": "ACT_IMMUNITY",
                     "sourceUnitId": "enemy:1",
                     "category": "BUFF",
@@ -2774,9 +3151,9 @@
       }
     },
     {
-      "causedBySequence": 69,
-      "stateVersionBefore": 21,
-      "stateVersionAfter": 22,
+      "causedBySequence": 76,
+      "stateVersionBefore": 24,
+      "stateVersionAfter": 25,
       "delta": {
         "units": {
           "ally:1": {
@@ -2784,9 +3161,9 @@
               "added": [],
               "updated": [
                 {
-                  "id": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                  "id": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                   "before": {
-                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                     "effectDefinitionId": "ACT_IMMUNITY",
                     "sourceUnitId": "enemy:1",
                     "category": "BUFF",
@@ -2800,7 +3177,7 @@
                     "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:2"
                   },
                   "after": {
-                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                     "effectDefinitionId": "ACT_IMMUNITY",
                     "sourceUnitId": "enemy:1",
                     "category": "BUFF",
@@ -2822,9 +3199,9 @@
       }
     },
     {
-      "causedBySequence": 70,
-      "stateVersionBefore": 22,
-      "stateVersionAfter": 23,
+      "causedBySequence": 77,
+      "stateVersionBefore": 25,
+      "stateVersionAfter": 26,
       "delta": {
         "units": {
           "ally:1": {
@@ -2833,9 +3210,9 @@
               "updated": [],
               "removed": [
                 {
-                  "id": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                  "id": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                   "before": {
-                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+                    "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:5",
                     "effectDefinitionId": "ACT_IMMUNITY",
                     "sourceUnitId": "enemy:1",
                     "category": "BUFF",
@@ -2856,9 +3233,9 @@
       }
     },
     {
-      "causedBySequence": 75,
-      "stateVersionBefore": 23,
-      "stateVersionAfter": 24,
+      "causedBySequence": 82,
+      "stateVersionBefore": 26,
+      "stateVersionAfter": 27,
       "delta": {
         "units": {
           "ally:1": {
@@ -2880,9 +3257,9 @@
       }
     },
     {
-      "causedBySequence": 80,
-      "stateVersionBefore": 24,
-      "stateVersionAfter": 25,
+      "causedBySequence": 87,
+      "stateVersionBefore": 27,
+      "stateVersionAfter": 28,
       "delta": {
         "units": {
           "ally:1": {
@@ -2907,9 +3284,70 @@
       }
     },
     {
-      "causedBySequence": 89,
-      "stateVersionBefore": 25,
-      "stateVersionAfter": 26,
+      "causedBySequence": 96,
+      "stateVersionBefore": 28,
+      "stateVersionAfter": 29,
+      "delta": {
+        "units": {
+          "ally:1": {
+            "effects": {
+              "added": [
+                {
+                  "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:6",
+                  "effectDefinitionId": "ACT_MAX_HP_UP",
+                  "sourceUnitId": "enemy:1",
+                  "category": "BUFF",
+                  "effectKindKey": "ACT_MAX_HP_UP",
+                  "stackMode": "STACKABLE",
+                  "isEffective": true,
+                  "value": {
+                    "magnitude": 0.5
+                  },
+                  "appliedTurnNumber": 1,
+                  "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:2"
+                }
+              ],
+              "updated": [],
+              "removed": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "causedBySequence": 97,
+      "stateVersionBefore": 29,
+      "stateVersionAfter": 30,
+      "delta": {
+        "units": {
+          "ally:1": {
+            "hpMaximum": {
+              "before": 1000,
+              "after": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "causedBySequence": 98,
+      "stateVersionBefore": 30,
+      "stateVersionAfter": 31,
+      "delta": {
+        "units": {
+          "ally:1": {
+            "hp": {
+              "before": 1000,
+              "after": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "causedBySequence": 103,
+      "stateVersionBefore": 31,
+      "stateVersionAfter": 32,
       "delta": {
         "units": {
           "enemy:1": {
@@ -2963,9 +3401,9 @@
       }
     },
     {
-      "causedBySequence": 90,
-      "stateVersionBefore": 26,
-      "stateVersionAfter": 27,
+      "causedBySequence": 104,
+      "stateVersionBefore": 32,
+      "stateVersionAfter": 33,
       "delta": {
         "units": {
           "enemy:1": {
@@ -3001,9 +3439,9 @@
       }
     },
     {
-      "causedBySequence": 94,
-      "stateVersionBefore": 27,
-      "stateVersionAfter": 28,
+      "causedBySequence": 108,
+      "stateVersionBefore": 33,
+      "stateVersionAfter": 34,
       "delta": {
         "battle": {
           "battleStatus": {
@@ -3015,7 +3453,7 @@
     }
   ],
   "finalState": {
-    "stateVersion": 28,
+    "stateVersion": 34,
     "battleStatus": "COMPLETED",
     "turnNumber": 1,
     "cycleNumber": 0,
@@ -3034,8 +3472,90 @@
         },
         "combatStatus": "ACTIVE",
         "hp": {
-          "current": 1000,
-          "maximum": 1000
+          "current": 1500,
+          "maximum": 1500
+        },
+        "resources": {
+          "ap": {
+            "current": 0,
+            "maximum": 1
+          },
+          "pp": {
+            "current": 4,
+            "maximum": 4
+          },
+          "extraGauge": {
+            "current": 1,
+            "maximum": 7
+          }
+        },
+        "combatStats": {
+          "attack": 100,
+          "defense": 50,
+          "criticalRate": 10,
+          "actionSpeed": 100,
+          "affinityBonus": 25,
+          "criticalDamageBonus": 50
+        },
+        "shields": {
+          "physical": 0,
+          "energy": 0,
+          "untyped": 0
+        },
+        "subUnits": [],
+        "effects": [
+          {
+            "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:4",
+            "effectDefinitionId": "ACT_BURN",
+            "category": "STATUS_ABNORMALITY",
+            "effectKindKey": "ACT_BURN",
+            "stackMode": "STACKABLE",
+            "isEffective": true,
+            "value": {
+              "magnitude": 1
+            },
+            "appliedTurnNumber": 1,
+            "sourceUnitId": "enemy:1",
+            "duration": {
+              "unit": "ACTION",
+              "remaining": 1
+            },
+            "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:2"
+          },
+          {
+            "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:6",
+            "effectDefinitionId": "ACT_MAX_HP_UP",
+            "category": "BUFF",
+            "effectKindKey": "ACT_MAX_HP_UP",
+            "stackMode": "STACKABLE",
+            "isEffective": true,
+            "value": {
+              "magnitude": 0.5
+            },
+            "appliedTurnNumber": 1,
+            "sourceUnitId": "enemy:1",
+            "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:2"
+          }
+        ],
+        "cooldowns": [],
+        "markers": []
+      },
+      {
+        "battleUnitId": "enemy:1",
+        "unitDefinitionId": "UNIT_001",
+        "side": "ENEMY",
+        "formationPosition": {
+          "column": 0,
+          "row": "FRONT"
+        },
+        "coordinate": {
+          "x": 0,
+          "y": 1
+        },
+        "combatStatus": "ACTIVE",
+        "hp": {
+          "current": 1499,
+          "maximum": 1500
         },
         "resources": {
           "ap": {
@@ -3068,72 +3588,19 @@
         "effects": [
           {
             "effectInstanceId": "B_UI_FIXTURE_EFFECT_LOG:effect:3",
-            "effectDefinitionId": "ACT_BURN",
-            "category": "STATUS_ABNORMALITY",
-            "effectKindKey": "ACT_BURN",
+            "effectDefinitionId": "ACT_MAX_HP_UP",
+            "category": "BUFF",
+            "effectKindKey": "ACT_MAX_HP_UP",
             "stackMode": "STACKABLE",
             "isEffective": true,
             "value": {
-              "magnitude": 1
+              "magnitude": 0.5
             },
             "appliedTurnNumber": 1,
-            "sourceUnitId": "enemy:1",
-            "duration": {
-              "unit": "ACTION",
-              "remaining": 1
-            },
-            "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:2"
+            "sourceUnitId": "ally:1",
+            "appliedActionId": "B_UI_FIXTURE_EFFECT_LOG:action:1"
           }
         ],
-        "cooldowns": [],
-        "markers": []
-      },
-      {
-        "battleUnitId": "enemy:1",
-        "unitDefinitionId": "UNIT_001",
-        "side": "ENEMY",
-        "formationPosition": {
-          "column": 0,
-          "row": "FRONT"
-        },
-        "coordinate": {
-          "x": 0,
-          "y": 1
-        },
-        "combatStatus": "ACTIVE",
-        "hp": {
-          "current": 999,
-          "maximum": 1000
-        },
-        "resources": {
-          "ap": {
-            "current": 0,
-            "maximum": 1
-          },
-          "pp": {
-            "current": 4,
-            "maximum": 4
-          },
-          "extraGauge": {
-            "current": 1,
-            "maximum": 7
-          }
-        },
-        "combatStats": {
-          "attack": 100,
-          "defense": 50,
-          "criticalRate": 10,
-          "actionSpeed": 100,
-          "affinityBonus": 25,
-          "criticalDamageBonus": 50
-        },
-        "shields": {
-          "physical": 0,
-          "energy": 0,
-          "untyped": 0
-        },
-        "subUnits": [],
-        "effects": [],
         "cooldowns": [],
         "markers": []
       }

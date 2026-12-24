@@ -121,6 +121,7 @@ describe("applyModifyResourceAction (R-ACTN-02, M7-002 Issue #185)", () => {
       delta: -10,
       baseDelta: -10,
       reason: "EFFECT_ACTION",
+      effectChangeKind: "DIRECT_MODIFICATION",
     });
   });
 
@@ -534,6 +535,7 @@ describe("applyModifyResourceAction (R-ACTN-02, M7-002 Issue #185)", () => {
         delta: 4,
         baseDelta: 4,
         reason: "EFFECT_ACTION",
+        effectChangeKind: "DIRECT_MODIFICATION",
       });
     }
   });

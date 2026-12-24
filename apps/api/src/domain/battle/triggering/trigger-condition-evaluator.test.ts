@@ -234,6 +234,25 @@ describe("evaluateTriggerCondition", () => {
     );
   });
 
+  it("UT-R-PS-01-193 [R-ACT-04]: 効果によるリソース変化は原因の種類で判定し、種類を持たないEX獲得では否定条件も成立しない", () => {
+    const isClamp: ConditionDefinition = {
+      kind: "EVENT_PAYLOAD",
+      field: "effectChangeKind",
+      op: "EQ",
+      value: "CAPACITY_CLAMP",
+    };
+    const changed = (payload: Record<string, unknown>) =>
+      [isClamp, { kind: "NOT", condition: isClamp } as const].map((condition) =>
+        evaluateTriggerCondition(condition, { eventType: "ResourceChanged", payload }),
+      );
+    const byEffect = (effectChangeKind: string) =>
+      changed({ reason: "EFFECT_ACTION", effectChangeKind });
+
+    expect(byEffect("CAPACITY_CLAMP")).toEqual([true, false]);
+    expect(byEffect("DIRECT_MODIFICATION")).toEqual([false, true]);
+    expect(changed({ reason: "EX_GAIN" })).toEqual([false, false]);
+  });
+
   it("UT-R-PS-01-005: AND requires every sub-condition to hold", () => {
     const condition: ConditionDefinition = {
       kind: "AND",

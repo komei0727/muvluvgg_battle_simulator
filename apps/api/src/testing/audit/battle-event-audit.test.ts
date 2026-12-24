@@ -40,7 +40,7 @@ describe("battle event audit inputs", () => {
   it("UT-TESTING-EVTAUDIT-001: the frozen pool is the baseline catalog's lists and still resolves in the current catalog", () => {
     expect(pool.catalogRevision).toBe(BATTLE_EVENT_AUDIT_BASELINE.catalogRevision);
     // 追加のユニット・メモリーで抽選がずれないよう、母集団は現行一覧から作り直さない。
-    // 移行中に定義が削除・改名された場合だけ、ここで検出する。
+    // 定義が削除・改名された場合だけ、ここで検出する。
     expect(allProductionUnitIds(PRODUCTION_CATALOG_DIR)).toEqual(
       expect.arrayContaining([...pool.unitDefinitionIds]),
     );

@@ -609,6 +609,56 @@ describe("removeEffects (R-EFF-02)", () => {
     expect(observed.map((entry) => entry.parentPresent)).toEqual([true, false, false]);
     expect(step.value.removedCount).toBe(1);
   });
+
+  it("UT-R-EFF-02-041 [R-EFF-02]: 解除待ちの間に同じインスタンスが選択条件から外れる別定義へ変わっても解除し、解除直前の定義を記録する", () => {
+    // 毒の統合は、インスタンスIDを保ったまま定義と分類を差し替える。
+    const buff = statModDefinition("ACT_ATK_UP");
+    const replacement = statModDefinition("ACT_REPLACED");
+    const owner = createBattleUnitId("target-1");
+    const target = unit("target-1", [
+      effect("first", owner, buff.effectActionDefinitionId),
+      effect("second", owner, buff.effectActionDefinitionId),
+    ]);
+    const { recorder, rootEventId } = createRoot();
+    const steps = removeEffectsSteps(
+      context(recorder, rootEventId),
+      [target],
+      owner,
+      { categories: ["BUFF"] },
+      new Map([buff, replacement].map((action) => [action.effectActionDefinitionId, action])),
+      rootEventId,
+    );
+
+    let step = steps.next();
+    while (!step.done) {
+      step = steps.next(
+        step.value.units.map((holder) => ({
+          ...holder,
+          appliedEffects: holder.appliedEffects.map((held) => ({
+            ...held,
+            effectActionDefinitionId: replacement.effectActionDefinitionId,
+            kindKey: effectKindKeyFromDefinitionId(replacement.effectActionDefinitionId),
+            categories: ["DEBUFF"],
+          })),
+        })),
+      );
+    }
+
+    expect(step.value.removedCount).toBe(2);
+    expect(step.value.units[0]!.appliedEffects).toEqual([]);
+    expect(
+      recorder
+        .getEvents()
+        .flatMap((event) =>
+          event.eventType === "EffectRemoved"
+            ? [[event.payload.effectInstanceId, event.payload.effectActionDefinitionId]]
+            : [],
+        ),
+    ).toEqual([
+      ["first", "ACT_ATK_UP"],
+      ["second", "ACT_REPLACED"],
+    ]);
+  });
 });
 
 describe("REMOVE_EFFECTSの記録の親と起点の選び方", () => {

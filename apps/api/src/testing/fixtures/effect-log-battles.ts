@@ -8,7 +8,8 @@ import { damageEffectAction, unitDefinition } from "../scenario/definition-build
 import { REGRANTING_TARGET } from "./regrant-during-removal.js";
 
 /**
- * 解除・付与成功・付与拒否の公開契約（決定一覧 B177・B181・B182）が3モードで共用する戦闘。
+ * 解除・付与成功・付与拒否・効果によるリソース変化の公開契約（決定一覧 B177・B181・B182、
+ * A3-3①補足）が3モードで共用する戦闘。
  *
  * 敵の1体が、味方の1体へ1度だけスキルを使ってケースの状況を作る。演習の敵は倒されると
  * 復活するため、「マーカーを所持したまま戦闘不能」を3モードで同じ形にするには対象を味方側に
@@ -34,7 +35,11 @@ export interface EffectLogCase {
   readonly targetUnitDefinitionId: string;
   /** スキルが対象へ順に適用する効果。最後の1つが検証対象のイベントを記録する。 */
   readonly actions: readonly string[];
-  readonly type: "EFFECT_APPLIED" | "EFFECT_APPLICATION_REJECTED" | "EFFECT_ACTION_COMPLETED";
+  readonly type:
+    | "EFFECT_APPLIED"
+    | "EFFECT_APPLICATION_REJECTED"
+    | "EFFECT_ACTION_COMPLETED"
+    | "RESOURCE_CHANGED";
   /** 検証対象のイベントの`details`が必ず持つ値。 */
   readonly expected: Readonly<Record<string, unknown>>;
 }
@@ -124,6 +129,28 @@ export const MARKER_REMOVAL_LOG_CASES: readonly EffectLogCase[] = [
   ),
 ];
 
+const EX_UP = "ACT_LOG_EX_UP";
+const MAX_PP_ZERO = "ACT_LOG_MAX_PP_ZERO";
+const MAX_AP_UP = "ACT_LOG_MAX_AP_UP";
+const MAX_HP_UP = "ACT_LOG_MAX_HP_UP";
+
+/** 効果によるリソース変化の4つの原因。どの戦闘でも、効果による変化は1件だけ起こる。 */
+export const RESOURCE_CHANGE_LOG_CASES: readonly EffectLogCase[] = (
+  [
+    ["DIRECT_MODIFICATION", EX_UP, "EX_GAUGE"],
+    ["CAPACITY_CLAMP", MAX_PP_ZERO, "PP"],
+    ["CAPACITY_INCREASE", MAX_AP_UP, "AP"],
+    ["HP_RATIO_PRESERVATION", MAX_HP_UP, "HP"],
+  ] as const
+).map(([effectChangeKind, action, resource]) =>
+  effectLogCase(effectChangeKind, {
+    name: effectChangeKind,
+    type: "RESOURCE_CHANGED",
+    actions: [action],
+    expected: { reason: "EFFECT_ACTION", effectChangeKind, resource },
+  }),
+);
+
 function casterSkill(id: string, actions: readonly string[]): SkillDefinition {
   return createSkillDefinition({
     skillDefinitionId: id,
@@ -182,6 +209,47 @@ export function effectLogBattleCatalog(): TestBattleCatalog {
           kind: "EFFECT_IMMUNITY",
           payload: { categories: ["DEBUFF"], maxBlocks: null, duration },
         },
+        {
+          effectActionDefinitionId: EX_UP,
+          kind: "MODIFY_RESOURCE",
+          payload: {
+            resource: "EX_GAUGE",
+            operation: "ADD",
+            formula: { kind: "CONSTANT", value: 1 },
+          },
+        },
+        {
+          effectActionDefinitionId: MAX_PP_ZERO,
+          kind: "MODIFY_RESOURCE_CAPACITY",
+          payload: {
+            resource: "PP",
+            operation: "SET",
+            formula: { kind: "CONSTANT", value: 0 },
+            duration,
+          },
+        },
+        {
+          effectActionDefinitionId: MAX_AP_UP,
+          kind: "MODIFY_RESOURCE_CAPACITY",
+          payload: {
+            resource: "AP",
+            operation: "ADD",
+            formula: { kind: "CONSTANT", value: 1 },
+            raiseCurrent: true,
+            duration,
+          },
+        },
+        {
+          effectActionDefinitionId: MAX_HP_UP,
+          kind: "APPLY_STAT_MOD",
+          payload: {
+            stat: "MAXIMUM_HP",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.5 },
+            stacking: { mode: "STACKABLE", max: null },
+            duration,
+          },
+        },
         ...CONTINUOUS_DAMAGE_KINDS.map((kind) => ({
           effectActionDefinitionId: `ACT_LOG_${kind}`,
           kind: "APPLY_CONTINUOUS_DAMAGE",
@@ -203,7 +271,11 @@ export function effectLogBattleCatalog(): TestBattleCatalog {
         })),
       ].map((input) => createEffectActionDefinition(input, input.effectActionDefinitionId)),
     );
-  for (const entry of [...CONTINUOUS_DAMAGE_LOG_CASES, ...MARKER_REMOVAL_LOG_CASES]) {
+  for (const entry of [
+    ...CONTINUOUS_DAMAGE_LOG_CASES,
+    ...MARKER_REMOVAL_LOG_CASES,
+    ...RESOURCE_CHANGE_LOG_CASES,
+  ]) {
     const active = casterSkill(`SKL_${entry.casterId}`, entry.actions);
     const caster = {
       activeSkillDefinitionIds: [active.skillDefinitionId],

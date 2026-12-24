@@ -34,9 +34,9 @@ import { ManualClock } from "../clock/manual-clock.js";
 import { FixedBattleIdGenerator } from "../id/fixed-battle-id-generator.js";
 
 /**
- * 戦闘イベント移行（`docs/戦闘イベント実装計画.md` 第1節「再現用の入力」）の横断検証。
- * 移行の前後で同じ編成・同じ乱数列を3モードへ通し、停止・詳細と要約の差・個別の不具合を
- * 試行番号から再現できるようにする。件数は移行前の観測値であり、期待値として固定しない。
+ * 戦闘イベントの横断監査（`docs/ddd/12_テスト戦略.md`「横断監査」）の入力。
+ * 変更の前後で同じ編成・同じ乱数列を3モードへ通し、停止・詳細と要約の差・個別の不具合を
+ * 試行番号から再現できるようにする。版とシードは抽選結果を固定するための値で、変更しない。
  */
 export const BATTLE_EVENT_AUDIT_BASELINE = {
   engineCommit: "7085445b",
@@ -715,7 +715,7 @@ export function findChargeReleaseTargetOrders(
   return orders;
 }
 
-/** モードごとの集計。件数は観測値であり、移行の前後で一致することは求めない。 */
+/** モードごとの集計。件数は観測値で、特定の値になることは求めない。 */
 export interface BattleEventAuditModeSummary {
   readonly trials: number;
   readonly completed: number;

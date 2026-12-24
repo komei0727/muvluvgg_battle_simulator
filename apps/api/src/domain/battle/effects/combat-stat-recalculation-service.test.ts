@@ -899,6 +899,7 @@ describe("recalculateCombatStats — ResourceCapacityChanged配線（G-09）", (
       delta: -1,
       baseDelta: -1,
       reason: "EFFECT_ACTION",
+      effectChangeKind: "CAPACITY_CLAMP",
     });
     expect(resourceEvents[0]!.stateDelta?.units?.[raised.battleUnitId]?.ap).toEqual({
       before: 4,
@@ -1020,6 +1021,7 @@ describe("recalculateCombatStats — 最大HP上昇時のHP割合維持（R-ACTN
       delta: 800,
       baseDelta: 800,
       reason: "EFFECT_ACTION",
+      effectChangeKind: "HP_RATIO_PRESERVATION",
     });
     expect(resourceEvents[0]!.stateDelta?.units?.[updated.battleUnitId]?.hp).toEqual({
       before: 1000,

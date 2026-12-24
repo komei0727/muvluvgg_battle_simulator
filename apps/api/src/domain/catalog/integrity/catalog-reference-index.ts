@@ -2,7 +2,6 @@ import type { EffectActionDefinition } from "../definitions/effect-action-defini
 import type { MemoryDefinition } from "../definitions/memory-definition.js";
 import type { RuntimeCounterUpdateDefinition } from "../definitions/runtime-counter-update-definition.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
-import type { TriggerDefinition } from "../definitions/trigger-definition.js";
 import type { UnitDefinition } from "../definitions/unit-definition.js";
 import { durationOf } from "./effect-action-inspection.js";
 
@@ -13,11 +12,6 @@ export interface CounterUpdateDeclaration {
   readonly targetId: string;
   /** `RuntimeCounterChanged.skillDefinitionId`になる値。効果の寿命が持つ更新には無い。 */
   readonly skillDefinitionId?: string;
-}
-
-export interface TriggerDeclaration {
-  readonly trigger: TriggerDefinition;
-  readonly path: string;
 }
 
 /** 条件・対象参照の検査が必要とする、カタログ全体を見て初めて決まる情報。 */

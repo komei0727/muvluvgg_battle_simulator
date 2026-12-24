@@ -265,6 +265,7 @@ function lowerCurrentValueToMaximum(
       // Modifierは介在しないため基礎量は最終量と一致する。
       baseDelta: maximum - before,
       reason: "EFFECT_ACTION",
+      effectChangeKind: "CAPACITY_CLAMP",
       causeEventId: parentEventId,
     },
     stateDelta: {
@@ -489,6 +490,7 @@ export function raiseCurrentResourceByCapacityIncrease(
       delta: after - before,
       baseDelta: after - before,
       reason: "EFFECT_ACTION",
+      effectChangeKind: "CAPACITY_INCREASE",
       causeEventId: parentEventId,
     },
     stateDelta: {
@@ -549,6 +551,7 @@ function raiseCurrentHpByMaximumHpIncrease(
       delta: after - before,
       baseDelta: after - before,
       reason: "EFFECT_ACTION",
+      effectChangeKind: "HP_RATIO_PRESERVATION",
       causeEventId: parentEventId,
     },
     stateDelta: {

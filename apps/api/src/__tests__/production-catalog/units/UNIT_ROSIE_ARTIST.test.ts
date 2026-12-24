@@ -20,9 +20,17 @@ import {
 } from "../../../testing/production-unit/trigger-events.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { createSkillDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
-import { createActionId } from "../../../domain/shared/event-ids.js";
-import { createBattleId } from "../../../domain/shared/ids.js";
+import {
+  effectKindKeyFromDefinitionId,
+  type AppliedEffect,
+} from "../../../domain/battle/model/applied-effect.js";
+import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
+import {
+  createEffectActionDefinitionId,
+  createSkillDefinitionId,
+} from "../../../domain/catalog/definitions/catalog-ids.js";
+import { createActionId, createEffectInstanceId } from "../../../domain/shared/event-ids.js";
+import { createBattleId, type BattleUnitId } from "../../../domain/shared/ids.js";
 import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
@@ -827,4 +835,117 @@ describe("production Catalog UNIT_ROSIE_ARTIST (【空想造形アーティス�
       "ally:front:SKL_ROSIE_ARTIST_PS3",
     ]);
   });
+
+  // 暗闇（MISS確率50%）の抽選は、AS1の攻撃・PS2のロージー向け・PS2の物理タイプ向けの順に1回ずつ。
+  // AS1は外して、会心判定と追撃の分岐を起こさない。
+  it.each([
+    {
+      name: "自身向けの効果が暗闇でMISSした",
+      missed: [true, false],
+      immune: false,
+      received: [],
+      reacts: false,
+    },
+    {
+      name: "他の対象向けだけがMISSした",
+      missed: [false, true],
+      immune: false,
+      received: ["EffectApplied"],
+      reacts: true,
+    },
+    {
+      name: "免疫で拒否された",
+      missed: [false, false],
+      immune: true,
+      received: ["EffectApplicationRejected"],
+      reacts: true,
+    },
+  ])(
+    "IT-UNIT-ROSIE-ARTIST-006 [R-PS-04, R-HIT-03, R-EFF-03]: 味方のPS2を受けたかは処理が始まったかで決まる（$name → PS3の発動: $reacts）",
+    ({ missed, immune, received, reacts }) => {
+      const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+        ...FULL_HEALTH_ENEMIES,
+        allies: [
+          {
+            id: "ally:front",
+            position: { column: "LEFT", row: "FRONT" },
+            unitDefinitionId: UNIT_DEFINITION_ID,
+          },
+          { id: "ally:back", position: { column: "CENTER", row: "BACK" } },
+        ],
+      });
+      const held = (id: string, ownerId: BattleUnitId, detail: Partial<AppliedEffect>) => {
+        const definitionId = createEffectActionDefinitionId(`ACT_STUB_${id}`);
+        return {
+          effectInstanceId: createEffectInstanceId(id),
+          effectActionDefinitionId: definitionId,
+          kindKey: effectKindKeyFromDefinitionId(definitionId),
+          duplicate: true,
+          targetUnitId: ownerId,
+          magnitude: 0,
+          categories: [],
+          duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+          appliedTurnNumber: 1,
+          ...detail,
+        } satisfies AppliedEffect;
+      };
+      const units = board.units.map((unit): BattleUnit => {
+        if (unit.battleUnitId === board.subject.battleUnitId) {
+          const blind = held("BLIND", unit.battleUnitId, {
+            statusKind: "BLIND",
+            statusDetails: { probability: 0.5 },
+          });
+          return { ...unit, appliedEffects: [blind] };
+        }
+        if (immune && unit.battleUnitId === "ally:front") {
+          const immunity = held("IMMUNITY", unit.battleUnitId, {
+            immunity: { categories: ["BUFF"], maxBlocks: null, blockedCount: 0 },
+          });
+          return { ...unit, appliedEffects: [immunity] };
+        }
+        return unit;
+      });
+      const recorder = new EventRecorder(createBattleId("B_ROSIE_PROCESSED"));
+      resolveSkillUse(
+        units.find((unit) => unit.battleUnitId === board.subject.battleUnitId)!,
+        board.definitions.skillDefinitions.get(createSkillDefinitionId("SKL_ROSIE_ARTIST_AS1"))!,
+        "AS",
+        "AS",
+        units,
+        board.definitions,
+        new SequenceRandomSource([
+          0,
+          ...missed.map((isMissed) => (isMissed ? 0 : 0.99)),
+          ...new Array<number>(16).fill(0.99),
+        ]),
+        recorder,
+        1,
+        0,
+        createActionId("B_ROSIE_PROCESSED:action:1"),
+        recorder.nextResolutionScopeId(),
+      );
+
+      const events = recorder.getEvents();
+      // 直接の結果イベント。MISSなら対象ごとの処理が始まらないため、付与も拒否も記録されない。
+      expect(
+        events.flatMap((event) =>
+          (event.eventType === "EffectApplied" ||
+            event.eventType === "EffectApplicationRejected") &&
+          event.targetUnitIds?.some((id) => id === "ally:front")
+            ? [event.eventType]
+            : [],
+        ),
+      ).toEqual(received);
+      expect(
+        events.flatMap((event) =>
+          event.eventType === "PassiveActivated"
+            ? [`${event.payload.actorUnitId}:${event.payload.skillDefinitionId}`]
+            : [],
+        ),
+      ).toEqual([
+        "ally:subject:SKL_ROSIE_ARTIST_PS2",
+        ...(reacts ? ["ally:front:SKL_ROSIE_ARTIST_PS3"] : []),
+      ]);
+    },
+  );
 });

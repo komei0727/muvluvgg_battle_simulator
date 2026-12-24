@@ -27,9 +27,8 @@ import { FixedBattleIdGenerator } from "../../testing/id/fixed-battle-id-generat
 import { PRODUCTION_CATALOG_DIR } from "../../testing/production-unit/skill-behaviour.js";
 
 /**
- * 戦闘イベント移行前に実カタログで観測した不具合を、通常戦闘・戦術演習・総力戦の最小例と
- * 横断検証の試行番号で確かめる（`docs/戦闘イベント実装計画.md` 第1節）。`before the migration`の
- * 期待値は移行前の観測であり、各不具合を解消する変更で同じ差分のうちに仕様側の期待値へ置き換える。
+ * 実カタログの組み合わせで起きた停止と更新漏れが再発しないことを、通常戦闘・戦術演習・総力戦の
+ * 最小例と横断監査の試行番号で確かめる。
  */
 
 const catalog = loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR);
@@ -76,8 +75,7 @@ function detailsOf(event: BattleLogEvent): Record<string, unknown> {
 }
 
 /**
- * うるうPS3の発動ごとの契機イベント。移行前の `PASSIVE_ACTIVATED` は親が契機と一致しない
- * ため、payloadの `triggerEventId`（「戦闘ID:連番」）から引く。
+ * うるうPS3の発動ごとの契機イベント。payloadの `triggerEventId`（「戦闘ID:連番」）から引く。
  */
 function uruuPs3Triggers(events: readonly BattleLogEvent[]): readonly BattleLogEvent[] {
   const bySequence = new Map(events.map((event) => [event.sequence, event]));
@@ -258,7 +256,7 @@ describe("cumulative damage counter in a tactical exercise", () => {
   );
 });
 
-describe("cross-mode audit trials that stopped before the migration", () => {
+describe("cross-mode audit trials whose enemy memory debuffs Uruu", () => {
   it(
     "IT-AUDIT-EVT-005: battle trial 50 completes, and its record carries its mode, formations, seeds, catalog revision and environment",
     () => {

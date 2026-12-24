@@ -42,7 +42,7 @@ function formation(unitDefinitionId: string) {
 
 const DETAILED = { options: { logLevel: "DETAILED" } };
 
-describe("HTTP -> Worker -> Battle -> Response for grants, rejections and marker removals", () => {
+describe("HTTP -> Worker -> Battle -> Response for grants, rejections, marker removals and resource changes", () => {
   let pool: SimulationWorkerPoolClass;
   let app: FastifyInstance;
 
@@ -101,7 +101,7 @@ describe("HTTP -> Worker -> Battle -> Response for grants, rejections and marker
       },
     },
   ])(
-    "E2E-HTTP-WORKER-003 [R-EFF-03, R-EFF-10]: a $mode publishes an applied burn, a rejected burn and the removal totals",
+    "E2E-HTTP-WORKER-003 [R-EFF-03, R-EFF-10, R-ACT-04]: a $mode publishes an applied burn, a rejected burn, the removal totals and what raised the HP",
     async ({ url, schema, payload }) => {
       const response = await app.inject({ method: "POST", url, payload });
       expect(response.statusCode, response.body.slice(0, 500)).toBe(200);
@@ -117,6 +117,7 @@ describe("HTTP -> Worker -> Battle -> Response for grants, rejections and marker
         ({ type, skillUseId, details }) =>
           skillUseId === firstUse?.skillUseId &&
           (type === "EFFECT_APPLICATION_REJECTED" ||
+            (type === "RESOURCE_CHANGED" && details["reason"] === "EFFECT_ACTION") ||
             (type === "EFFECT_APPLIED" && details["effectActionDefinitionId"] === "ACT_BURN") ||
             (type === "EFFECT_ACTION_COMPLETED" &&
               details["effectActionKind"] === "REMOVE_MARKER")),
@@ -150,6 +151,10 @@ describe("HTTP -> Worker -> Battle -> Response for grants, rejections and marker
             stackDelta: 0,
             removedStackCount: 0,
           },
+        },
+        {
+          type: "RESOURCE_CHANGED",
+          details: { resource: "HP", effectChangeKind: "HP_RATIO_PRESERVATION" },
         },
       ]);
     },

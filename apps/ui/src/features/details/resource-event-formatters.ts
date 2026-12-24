@@ -2,6 +2,7 @@
 // （HP・AP・PPなど）とEXゲージの増減を表すイベント。共通の型・helperは
 // `event-presentation.ts`が持つ（formatter群の各ファイル間で循環importを避けるため）。
 import { resolveDisplayName } from "./event-presentation.js";
+import { classifyResourceChangeFormat } from "./effect-log-format.js";
 import { isRecord } from "../../lib/unknown-narrowing.js";
 import type { EventFormatter, EventPresentation, RosterIndex } from "./event-presentation.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
@@ -21,9 +22,14 @@ function formatResourceChanged(
   ) {
     return undefined;
   }
+  const format = classifyResourceChangeFormat(details);
+  if (format.format === "MALFORMED") {
+    return undefined;
+  }
+  const effectChange = format.format === "CURRENT" ? `、${format.effectChangeKind}` : "";
   return {
     title: event.type,
-    summary: `${resolveDisplayName(roster, details["battleUnitId"])}の${details["resource"]}が${details["before"]} → ${details["after"]}になりました（理由: ${details["reason"]}）。`,
+    summary: `${resolveDisplayName(roster, details["battleUnitId"])}の${details["resource"]}が${details["before"]} → ${details["after"]}になりました（理由: ${details["reason"]}${effectChange}）。`,
     details,
     severity: "neutral",
   };
