@@ -5,9 +5,9 @@ import { readCatalogSource } from "./catalog-src-aggregator.js";
 
 /**
  * `catalog-src/` の変換済み件数の正本。ここで固定する期待件数（変換済み Unit 93 /
- * Memory 49 / EXERCISE_ENEMY 19）が唯一の台帳であり、Unit・Memory を追加・削除する
- * PR は同じ PR でこの期待値を更新する。黙った増減（変換したのに数え漏れる、
- * 消したのに気づかれない）をここで検出する。
+ * Memory 49 / EXERCISE_ENEMY 19 / COMBINED_EXERCISE_ENEMY 5）が唯一の台帳であり、
+ * Unit・Memory を追加・削除する PR は同じ PR でこの期待値を更新する。黙った増減
+ * （変換したのに数え漏れる、消したのに気づかれない）をここで検出する。
  *
  * `raw/units/`・`raw/memories/` 自体は意図的に検査しない: `raw/` は gitignore 済みの
  * ローカル専用ディレクトリで、CI checkout には存在しないため `readdirSync` が
@@ -16,9 +16,10 @@ import { readCatalogSource } from "./catalog-src-aggregator.js";
  * 変換済み Unit の数え方: `INTERNAL` タグ付きは合成フィクスチャ、
  * `EXERCISE_ENEMY` カテゴリは戦術演習専用敵（ゲーム内スクリーンショットからの
  * 転記で `raw/units/` 変換ではない）なので、どちらも変換済み件数から除外し、
- * EXERCISE_ENEMY は別枠（`IT-CAT-INV-003`）で ID を固定する。ディレクトリ総数を
- * 数えると合成 Unit の追加がここで失敗し、期待値の書き換えで通す誘惑を生むため、
- * 区分ごとに数える。
+ * EXERCISE_ENEMY は別枠（`IT-CAT-INV-003`）で ID を固定する。複合戦術演習の敵
+ * （`COMBINED_EXERCISE_ENEMY`）も同じ理由で除外し、固定編成と合わせて別枠
+ * （`IT-CAT-INV-005`）で固定する。ディレクトリ総数を数えると合成 Unit の追加が
+ * ここで失敗し、期待値の書き換えで通す誘惑を生むため、区分ごとに数える。
  */
 
 function apiPackageRootPath(...segments: string[]): string {
@@ -26,13 +27,16 @@ function apiPackageRootPath(...segments: string[]): string {
 }
 
 describe("catalog-src/ inventory", () => {
-  it("IT-CAT-INV-001: catalog-src/ has exactly 93 converted units, excluding synthetic INTERNAL fixtures and EXERCISE_ENEMY units", () => {
+  it("IT-CAT-INV-001: catalog-src/ has exactly 93 converted units, excluding synthetic INTERNAL fixtures and the enemies of the two exercise modes", () => {
     const source = readCatalogSource(apiPackageRootPath("catalog-src"));
     const converted = source.units.filter(
       (unit) =>
         !((unit as { metadata?: { tags?: readonly string[] } }).metadata?.tags ?? []).includes(
           "INTERNAL",
-        ) && (unit as { category?: string }).category !== "EXERCISE_ENEMY",
+        ) &&
+        !["EXERCISE_ENEMY", "COMBINED_EXERCISE_ENEMY"].includes(
+          (unit as { category?: string }).category ?? "PLAYABLE",
+        ),
     );
     expect(converted).toHaveLength(93);
   });
@@ -99,5 +103,31 @@ describe("catalog-src/ inventory", () => {
     expect(allMarkerIds.filter((markerId) => markerId.includes("PAIR"))).toEqual([]);
     expect([...new Set(grantedMarkerIds("units").filter((id) => id.includes("SUIRAN_CASINO")))]) //
       .toEqual(["MARKER_SUIRAN_CASINO_THREE_CARD"]);
+  });
+
+  it("IT-CAT-INV-005 [R-CEX-01]: catalog-src/ has exactly the expected COMBINED_EXERCISE_ENEMY units, and every one of them belongs to a fixed encounter", () => {
+    const source = readCatalogSource(apiPackageRootPath("catalog-src"));
+    const enemies = source.units
+      .filter((unit) => (unit as { category?: string }).category === "COMBINED_EXERCISE_ENEMY")
+      .map((unit) => (unit as { unitDefinitionId: string }).unitDefinitionId)
+      .sort();
+    expect(enemies).toEqual([
+      "UNIT_DOROTHEA_PIONEER_CEX",
+      "UNIT_GARDO_HORN_CEX",
+      "UNIT_GARDO_SHELL_CEX",
+      "UNIT_GRAN_GARDON_CEX",
+      "UNIT_PLANENO_CEX",
+    ]);
+
+    const encounters = source.encounters as readonly {
+      readonly encounterId: string;
+      readonly units: readonly { readonly unitDefinitionId: string }[];
+    }[];
+    expect(encounters.map((encounter) => encounter.encounterId)).toEqual(["ENC_COMBINED_202612"]);
+    expect(
+      encounters
+        .flatMap((encounter) => encounter.units.map((unit) => unit.unitDefinitionId))
+        .sort(),
+    ).toEqual(enemies);
   });
 });

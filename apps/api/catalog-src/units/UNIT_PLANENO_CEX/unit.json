@@ -1,0 +1,26 @@
+{
+  "unitDefinitionId": "UNIT_PLANENO_CEX",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "AGGRESSIVE",
+  "unitType": "ENERGY",
+  "role": "SUPPORT",
+  "positionAptitudes": ["FRONT", "BACK"],
+  "baseStats": {
+    "maximumHp": 407332,
+    "attack": 29730,
+    "defense": 14045,
+    "criticalRate": 0.2,
+    "actionSpeed": 615,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "activeSkillDefinitionIds": ["SKL_PLANENO_CEX_AS1", "SKL_PLANENO_CEX_AS2"],
+  "passiveSkillDefinitionIds": ["SKL_PLANENO_CEX_PS1", "SKL_PLANENO_CEX_PS2"],
+  "metadata": {
+    "affiliations": [],
+    "tags": [],
+    "displayName": "プラネノ",
+    "characterName": "プラネノ",
+    "characterId": "CHAR_PLANENO"
+  }
+}

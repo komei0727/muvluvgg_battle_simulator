@@ -56,9 +56,25 @@ export type RuntimeCounterUpdateKind = (typeof RUNTIME_COUNTER_UPDATE_KINDS)[num
 const RUNTIME_COUNTER_RESET_SCOPES = ["RESOLUTION_SCOPE"] as const;
 export type RuntimeCounterResetScope = (typeof RUNTIME_COUNTER_RESET_SCOPES)[number];
 
+/**
+ * `CUMULATIVE_DAMAGE_THRESHOLD`の`maxHpRatio`を誰の最大HPで測るか。省略時は
+ * `OWNER`（counterの持ち主）。他ユニットの被ダメージを数えるcounterで「そのユニットの
+ * 最大HPのX%」を表すには`TRIGGER_TARGET`（被弾したユニット）を指定する。
+ */
+const CUMULATIVE_MAX_HP_SUBJECTS = ["OWNER", "TRIGGER_TARGET"] as const;
+export type CumulativeMaxHpSubject = (typeof CUMULATIVE_MAX_HP_SUBJECTS)[number];
+
 const RUNTIME_COUNTER_UPDATE_ALLOWED_KEYS: Record<RuntimeCounterUpdateKind, readonly string[]> = {
   INCREMENT: ["kind", "counter", "scope", "trigger", "amount", "resetScope"],
-  CUMULATIVE_DAMAGE_THRESHOLD: ["kind", "counter", "scope", "trigger", "maxHpRatio", "resetScope"],
+  CUMULATIVE_DAMAGE_THRESHOLD: [
+    "kind",
+    "counter",
+    "scope",
+    "trigger",
+    "maxHpRatio",
+    "maxHpOf",
+    "resetScope",
+  ],
   // `RESET`は加算量も端数比率も持たず、`resetScope`（1解決スコープ終了ごとの破棄）
   // とも独立した契機で0へ戻すため、いずれのキーも受理しない。
   RESET: ["kind", "counter", "scope", "trigger"],
@@ -95,6 +111,7 @@ export type RuntimeCounterUpdateDefinition =
       readonly scope: RuntimeCounterScope;
       readonly trigger: TriggerDefinition;
       readonly maxHpRatio: number;
+      readonly maxHpOf?: CumulativeMaxHpSubject;
       readonly resetScope?: RuntimeCounterResetScope;
     }
   /**
@@ -118,6 +135,7 @@ export interface RuntimeCounterUpdateDefinitionInput {
   readonly trigger: TriggerDefinitionInput;
   readonly amount?: number;
   readonly maxHpRatio?: number;
+  readonly maxHpOf?: string;
   readonly resetScope?: string;
 }
 
@@ -180,12 +198,16 @@ export function createRuntimeCounterUpdateDefinition(
       `must be within (0, 1], got ${input.maxHpRatio}`,
     );
   }
+  if (input.maxHpOf !== undefined) {
+    assertEnumValue(input.maxHpOf, CUMULATIVE_MAX_HP_SUBJECTS, `${path}.maxHpOf`);
+  }
   return {
     kind: "CUMULATIVE_DAMAGE_THRESHOLD",
     counter,
     scope: input.scope,
     trigger,
     maxHpRatio: input.maxHpRatio,
+    ...(input.maxHpOf !== undefined ? { maxHpOf: input.maxHpOf } : {}),
     ...(resetScope !== undefined ? { resetScope } : {}),
   };
 }

@@ -23,7 +23,11 @@ import { frontDirectionStep, manhattanDistance } from "./position-policy.js";
 import { opponentOf, type Side } from "../../shared/side.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
-import type { Side as SelectorSide, UnitType } from "../../catalog/definitions/catalog-enums.js";
+import type {
+  Role,
+  Side as SelectorSide,
+  UnitType,
+} from "../../catalog/definitions/catalog-enums.js";
 import type {
   AreaDefinition,
   TargetFilterDefinition,
@@ -158,7 +162,7 @@ export function requireSourceUnit(source: ResolutionSource, feature: string): Ba
 
 const EMPTY_UNIT_DEFINITIONS: ReadonlyMap<UnitDefinitionId, UnitDefinition> = new Map();
 
-/** TGT-002（CAP_TARGET_FILTER_ORDER）: UNIT_TYPE/ROLE/AFFILIATION/CHARACTERフィルタ・UNIT_TYPE_PRIORITY orderが要る静的Catalogデータ。 */
+/** TGT-002（CAP_TARGET_FILTER_ORDER）: UNIT_TYPE/ROLE/AFFILIATION/CHARACTERフィルタ・UNIT_TYPE_PRIORITY/ROLE_PRIORITY orderが要る静的Catalogデータ。 */
 function lookupUnitDefinition(
   unit: BattleUnit,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
@@ -479,13 +483,38 @@ function compareUnitTypePriority(
   return (a: BattleUnit, b: BattleUnit): number => rank(a) - rank(b);
 }
 
+/** 指定ロールを優先する。同じロール同士・その他同士の順は後続の比較キーへ委ねる。 */
+function compareRolePriority(
+  role: Role,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+) {
+  const rank = (unit: BattleUnit): number =>
+    lookupUnitDefinition(unit, unitDefinitions).role === role ? 0 : 1;
+  return (a: BattleUnit, b: BattleUnit): number => rank(a) - rank(b);
+}
+
+/** パラメータ付き`order`要素の比較関数。 */
+function parameterizedOrderComparator(
+  entry: Exclude<TargetOrderEntry, string>,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+) {
+  switch (entry.kind) {
+    case "MARKER_COUNT":
+      return compareMarkerCount(entry, entry.direction);
+    case "UNIT_TYPE_PRIORITY":
+      return compareUnitTypePriority(entry.unitType, unitDefinitions);
+    case "ROLE_PRIORITY":
+      return compareRolePriority(entry.role, unitDefinitions);
+  }
+}
+
 /**
  * R-TGT-09 #5: `order`を上から順に比較キーとして適用し、候補順を一意にする。
  * 各キーは単独の比較（同点なら0を返す）で、production Catalogの
  * `["FRONT_ROW", "DEFAULT"]`のように配列内で組み合わせられることを前提とする
  * （`FARTHEST`は例外的にR-TGT-03の全体反転そのものであり単独で一意な順序になる）。
  * 指定された全キーが同点の場合も、盤面上の位置は一意なため`compareDefaultOrder`
- * で必ず順序を確定する。`MARKER_COUNT`/`UNIT_TYPE_PRIORITY`はパラメータ付き
+ * で必ず順序を確定する。`MARKER_COUNT`/`UNIT_TYPE_PRIORITY`/`ROLE_PRIORITY`はパラメータ付き
  * オブジェクト形式の`TargetOrderEntry`（TGT-002）。
  */
 function compareByOrder(
@@ -496,9 +525,7 @@ function compareByOrder(
 ) {
   const comparators = orderEntries.map((entry) => {
     if (typeof entry !== "string") {
-      return entry.kind === "MARKER_COUNT"
-        ? compareMarkerCount(entry, entry.direction)
-        : compareUnitTypePriority(entry.unitType, unitDefinitions);
+      return parameterizedOrderComparator(entry, unitDefinitions);
     }
     const factory = SINGLE_KEY_ORDER_COMPARATORS[entry];
     if (factory === undefined) {

@@ -1,0 +1,219 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_ATK_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "ATTACK",
+      "valueType": "RATIO",
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.1
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DEF_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "DEFENSE",
+      "valueType": "RATIO",
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.1
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DMG_TAKEN_DOWN",
+    "kind": "APPLY_DAMAGE_MOD",
+    "payload": {
+      "direction": "INCOMING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": -0.2
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "consumption": {
+          "kind": "INCOMING_HIT",
+          "maxCount": 3
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DMG_DEALT_UP",
+    "kind": "APPLY_DAMAGE_MOD",
+    "payload": {
+      "direction": "OUTGOING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.2
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_AS2_HEAL",
+    "kind": "HEAL",
+    "payload": {
+      "formula": {
+        "kind": "PRODUCT",
+        "formulas": [
+          {
+            "kind": "STAT_RATIO",
+            "source": {
+              "kind": "SKILL_SOURCE"
+            },
+            "stat": "ATTACK",
+            "ratio": 0.5
+          },
+          {
+            "kind": "SUM",
+            "formulas": [
+              {
+                "kind": "CONSTANT",
+                "value": 1
+              },
+              {
+                "kind": "MARKER_COUNT_SCALE",
+                "target": {
+                  "kind": "TARGET"
+                },
+                "markerId": "MARKER_PLANENO_CEX_COSMOL",
+                "perStack": 0.1,
+                "max": 0.3
+              }
+            ]
+          }
+        ]
+      },
+      "overheal": "DISCARD"
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_AS2_COSMOL",
+    "kind": "APPLY_MARKER",
+    "payload": {
+      "markerId": "MARKER_PLANENO_CEX_COSMOL",
+      "stack": {
+        "policy": "ADD",
+        "max": null
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 4
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_PS1_HEAL",
+    "kind": "HEAL",
+    "payload": {
+      "formula": {
+        "kind": "MAX_HP_RATIO",
+        "source": {
+          "kind": "SKILL_SOURCE"
+        },
+        "ratio": 0.1
+      },
+      "overheal": "DISCARD"
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_PS1_COSMOL_HEAL",
+    "kind": "HEAL",
+    "payload": {
+      "formula": {
+        "kind": "MAX_HP_RATIO",
+        "source": {
+          "kind": "SKILL_SOURCE"
+        },
+        "ratio": 0.15
+      },
+      "overheal": "DISCARD"
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_PLANENO_CEX_PS2_COSMOL",
+    "kind": "APPLY_MARKER",
+    "payload": {
+      "markerId": "MARKER_PLANENO_CEX_COSMOL",
+      "stack": {
+        "policy": "ADD",
+        "max": null
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

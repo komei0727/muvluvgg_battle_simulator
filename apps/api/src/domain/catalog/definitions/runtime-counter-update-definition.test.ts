@@ -352,4 +352,37 @@ describe("RuntimeCounterUpdateDefinition", () => {
       ).toThrow(DomainValidationError);
     }
   });
+
+  it("UT-CAT-RCU-020 [R-EFF-11]: maps maxHpOf on CUMULATIVE_DAMAGE_THRESHOLD and rejects unknown values and other kinds", () => {
+    const cumulative = (maxHpOf: string) =>
+      createRuntimeCounterUpdateDefinition(
+        {
+          kind: "CUMULATIVE_DAMAGE_THRESHOLD",
+          counter: "RUNTIME_COUNTER_CUMULATIVE_DAMAGE",
+          scope: "SKILL_RUNTIME",
+          trigger: { ...baseTrigger, eventType: "DamageApplied", targetSelector: "ALLY" },
+          maxHpRatio: 0.15,
+          maxHpOf,
+        },
+        "counterUpdate",
+      );
+    expect(cumulative("TRIGGER_TARGET")).toMatchObject({
+      maxHpRatio: 0.15,
+      maxHpOf: "TRIGGER_TARGET",
+    });
+    expect(() => cumulative("TRIGGER_SOURCE")).toThrow(DomainValidationError);
+    expect(() =>
+      createRuntimeCounterUpdateDefinition(
+        {
+          kind: "INCREMENT",
+          counter: "RUNTIME_COUNTER_AS_USE",
+          scope: "SKILL_RUNTIME",
+          trigger: baseTrigger,
+          amount: 1,
+          maxHpOf: "TRIGGER_TARGET",
+        },
+        "counterUpdate",
+      ),
+    ).toThrow(DomainValidationError);
+  });
 });

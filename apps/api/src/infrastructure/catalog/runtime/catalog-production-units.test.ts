@@ -734,7 +734,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // 対象・効果・数値は変更していない。
     // `2026-12-24.1` は「攻撃された」ことを契機にするPS14件を `DamageApplied` から
     // `UnitAttacked` へ移した。回避・肩代わりでも発動し、範囲攻撃の巻き込みでは発動しない。
-    expect(catalog.catalogRevision).toBe("2026-12-24.1");
+    // `2026-12-25.1` は複合戦術演習（2026年12月）の敵5体と固定編成 `ENC_COMBINED_202612` の
+    // 新規投入。既存の定義は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-25.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

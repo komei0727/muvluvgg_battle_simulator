@@ -1,0 +1,297 @@
+[
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_LOWEST_HP_ALLY",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "order": ["LOWEST_HP_RATIO"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_LOWEST_HP_ALLY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS1_SHIELD"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "厚い守り",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_HEAL_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 2,
+            "order": ["LOWEST_HP_RATIO"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_HEAL_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS2_HEAL"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "癒し打ち",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": {
+        "kind": "TRIGGER_TARGET"
+      },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ALLY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.4,
+          "direction": "DOWN"
+        }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ALLY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.4,
+          "direction": "DOWN"
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "TRIGGER_TARGET"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS1_IMMUNITY"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "二度止め",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "ALIVE_UNIT_COUNT",
+      "side": "ALLY",
+      "excludeSelf": true,
+      "op": "GT",
+      "value": 0
+    },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_MOST_HP",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "order": ["HIGHEST_CURRENT_HP"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_SELF_HOLDER",
+          "optional": true,
+          "selector": {
+            "kind": "SELF",
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_MOST_HP"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "targetBindingId": "TGT_LEAST_HP",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_MOST_HP"
+                }
+              }
+            ],
+            "order": ["LOWEST_CURRENT_HP"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_SELF_HOLDER"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS2_SELF_LINK"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_LEAST_HP"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS2_LEAST_HP_LINK"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "つながる守り",
+      "tags": []
+    }
+  }
+]

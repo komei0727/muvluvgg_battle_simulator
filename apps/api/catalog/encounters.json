@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "encounterId": "ENC_COMBINED_202612",
+    "displayName": "複合戦術演習（2026年12月）",
+    "active": true,
+    "units": [
+      { "unitDefinitionId": "UNIT_GARDO_SHELL_CEX", "position": { "column": 0, "row": "FRONT" } },
+      {
+        "unitDefinitionId": "UNIT_GRAN_GARDON_CEX",
+        "position": { "column": 1, "row": "FRONT" },
+        "boss": true
+      },
+      { "unitDefinitionId": "UNIT_PLANENO_CEX", "position": { "column": 2, "row": "FRONT" } },
+      { "unitDefinitionId": "UNIT_GARDO_HORN_CEX", "position": { "column": 0, "row": "REAR" } },
+      {
+        "unitDefinitionId": "UNIT_DOROTHEA_PIONEER_CEX",
+        "position": { "column": 2, "row": "REAR" }
+      }
+    ]
+  }
+]

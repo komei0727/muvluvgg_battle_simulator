@@ -478,6 +478,34 @@
     }
   },
   {
+    "unitDefinitionId": "UNIT_DOROTHEA_PIONEER_CEX",
+    "category": "COMBINED_EXERCISE_ENEMY",
+    "attribute": "CUTE",
+    "unitType": "ENERGY",
+    "role": "EN_ATTACKER",
+    "positionAptitudes": ["BACK"],
+    "baseStats": {
+      "maximumHp": 368016,
+      "attack": 39066,
+      "defense": 20407,
+      "criticalRate": 0.15,
+      "actionSpeed": 679,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "extraGaugeMaximum": 7,
+    "activeSkillDefinitionIds": ["SKL_DOROTHEA_PIONEER_CEX_AS1", "SKL_DOROTHEA_PIONEER_CEX_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_DOROTHEA_PIONEER_CEX_PS1", "SKL_DOROTHEA_PIONEER_CEX_PS2"],
+    "extraSkillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_EX",
+    "metadata": {
+      "affiliations": ["AFF_PYXIS_MA_SOEUR"],
+      "tags": [],
+      "displayName": "【新たなる時代の導き手】ドロテア・カークランド",
+      "characterName": "ドロテア・カークランド",
+      "characterId": "CHAR_DOROTHEA_KIRKLAND"
+    }
+  },
+  {
     "unitDefinitionId": "UNIT_ELENA_MOODMAKER",
     "attribute": "CUTE",
     "unitType": "AGILE",
@@ -895,6 +923,86 @@
       "displayName": "【＃激カワ吸血鬼配信者♪】フルート・メルヴィル",
       "characterName": "フルート・メルヴィル",
       "characterId": "CHAR_FLUTE_MELVILLE"
+    }
+  },
+  {
+    "unitDefinitionId": "UNIT_GARDO_HORN_CEX",
+    "category": "COMBINED_EXERCISE_ENEMY",
+    "attribute": "CLEVER",
+    "unitType": "PHYSICAL",
+    "role": "SUPPORT",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 362433,
+      "attack": 41902,
+      "defense": 20370,
+      "criticalRate": 0.2,
+      "actionSpeed": 784,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "activeSkillDefinitionIds": ["SKL_GARDO_HORN_CEX_AS1", "SKL_GARDO_HORN_CEX_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_GARDO_HORN_CEX_PS1", "SKL_GARDO_HORN_CEX_PS2"],
+    "metadata": {
+      "affiliations": [],
+      "tags": [],
+      "displayName": "ガルドホーン",
+      "characterName": "ガルドホーン",
+      "characterId": "CHAR_GARDO_HORN"
+    }
+  },
+  {
+    "unitDefinitionId": "UNIT_GARDO_SHELL_CEX",
+    "category": "COMBINED_EXERCISE_ENEMY",
+    "attribute": "COMICAL",
+    "unitType": "PHYSICAL",
+    "role": "CONTROL",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 359833,
+      "attack": 41902,
+      "defense": 20370,
+      "criticalRate": 0.2,
+      "actionSpeed": 784,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "activeSkillDefinitionIds": ["SKL_GARDO_SHELL_CEX_AS1", "SKL_GARDO_SHELL_CEX_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_GARDO_SHELL_CEX_PS1", "SKL_GARDO_SHELL_CEX_PS2"],
+    "metadata": {
+      "affiliations": [],
+      "tags": [],
+      "displayName": "ガルドシェル",
+      "characterName": "ガルドシェル",
+      "characterId": "CHAR_GARDO_SHELL"
+    }
+  },
+  {
+    "unitDefinitionId": "UNIT_GRAN_GARDON_CEX",
+    "category": "COMBINED_EXERCISE_ENEMY",
+    "attribute": "CUTE",
+    "unitType": "PHYSICAL",
+    "role": "TANK",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 4542000,
+      "attack": 30864,
+      "defense": 30065,
+      "criticalRate": 0.2,
+      "actionSpeed": 508,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "extraGaugeMaximum": 6,
+    "activeSkillDefinitionIds": ["SKL_GRAN_GARDON_CEX_AS1", "SKL_GRAN_GARDON_CEX_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_GRAN_GARDON_CEX_PS1", "SKL_GRAN_GARDON_CEX_PS2"],
+    "extraSkillDefinitionId": "SKL_GRAN_GARDON_CEX_EX",
+    "metadata": {
+      "affiliations": [],
+      "tags": [],
+      "displayName": "グランガルドン",
+      "characterName": "グランガルドン",
+      "characterId": "CHAR_GRAN_GARDON"
     }
   },
   {
@@ -2381,6 +2489,32 @@
       "displayName": "【歴戦の鉄母】オルガ・ヴォルコワ",
       "characterName": "オルガ・ヴォルコワ",
       "characterId": "CHAR_OLGA_VOLKOVA"
+    }
+  },
+  {
+    "unitDefinitionId": "UNIT_PLANENO_CEX",
+    "category": "COMBINED_EXERCISE_ENEMY",
+    "attribute": "AGGRESSIVE",
+    "unitType": "ENERGY",
+    "role": "SUPPORT",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 407332,
+      "attack": 29730,
+      "defense": 14045,
+      "criticalRate": 0.2,
+      "actionSpeed": 615,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "activeSkillDefinitionIds": ["SKL_PLANENO_CEX_AS1", "SKL_PLANENO_CEX_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_PLANENO_CEX_PS1", "SKL_PLANENO_CEX_PS2"],
+    "metadata": {
+      "affiliations": [],
+      "tags": [],
+      "displayName": "プラネノ",
+      "characterName": "プラネノ",
+      "characterId": "CHAR_PLANENO"
     }
   },
   {

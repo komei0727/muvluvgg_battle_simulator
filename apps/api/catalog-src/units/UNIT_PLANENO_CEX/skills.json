@@ -1,0 +1,549 @@
+[
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_COSMOL_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [
+              {
+                "kind": "HAS_MARKER",
+                "markerId": "MARKER_PLANENO_CEX_COSMOL"
+              }
+            ],
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COSMOL_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_ATK_UP"
+            },
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DEF_UP"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COSMOL_ALLIES"
+          },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_COSMOL_ALLIES"
+            },
+            "markerId": "MARKER_PLANENO_CEX_COSMOL",
+            "countCondition": {
+              "op": "GTE",
+              "value": 3
+            }
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DMG_TAKEN_DOWN"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_COSMOL_ALLIES"
+          },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_COSMOL_ALLIES"
+            },
+            "markerId": "MARKER_PLANENO_CEX_COSMOL",
+            "countCondition": {
+              "op": "GTE",
+              "value": 5
+            }
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DMG_DEALT_UP"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 2
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "星緑響",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_LOWEST_HP_ALLY",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "order": ["LOWEST_HP_RATIO"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_LOWEST_HP_ALLY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_AS2_HEAL"
+            },
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_AS2_COSMOL"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "ステラの祝福",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TURN_NUMBER",
+          "op": "GT",
+          "value": 1
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_PS1_HEAL"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": {
+              "kind": "SELF"
+            },
+            "markerId": "MARKER_PLANENO_CEX_COSMOL"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_PS1_COSMOL_HEAL"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "夜影の安息",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": {
+        "kind": "TRIGGER_TARGET"
+      },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "RuntimeCounterChanged",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "counter",
+              "op": "IN",
+              "value": [
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_LEFT",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_CENTER",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_RIGHT",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_LEFT",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_CENTER",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_RIGHT"
+              ]
+            },
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "valueChanged",
+              "op": "EQ",
+              "value": true
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_LEFT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_LEFT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_DAMAGED_ALLY",
+          "selector": {
+            "kind": "TRIGGER_TARGET"
+          }
+        },
+        {
+          "targetBindingId": "TGT_OTHER_ALLIES",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 2,
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DAMAGED_ALLY"
+                }
+              }
+            ],
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_DAMAGED_ALLY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_PS2_COSMOL"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_OTHER_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_PLANENO_CEX_PS2_COSMOL"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "星明の誓い",
+      "tags": []
+    }
+  }
+]

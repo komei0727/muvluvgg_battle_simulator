@@ -1,0 +1,437 @@
+[
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_EX",
+    "skillType": "EX",
+    "cost": {
+      "resource": "EX_GAUGE",
+      "amount": 6
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_ROW",
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_ROW_AS_BASE",
+              "includeBase": true
+            },
+            "side": "ENEMY"
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ROW"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_EX_DAMAGE",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_EX_SPEED_DOWN",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_GRAN_GARDON_CEX_EX_DAMAGE"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "地ならし",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": {
+        "kind": "SELF"
+      },
+      "field": "HP_RATIO",
+      "op": "LT",
+      "value": 0.5
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALL",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": {
+            "kind": "FIRST_OF_BINDING",
+            "targetBindingId": "TGT_ALL"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ALL"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "大つぶし",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_PAIR",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 2,
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": {
+            "kind": "FIRST_OF_BINDING",
+            "targetBindingId": "TGT_PAIR"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_PAIR"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "二連踏み",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "ALIVE_UNIT_COUNT",
+      "side": "ALLY",
+      "excludeSelf": true,
+      "op": "GT",
+      "value": 0
+    },
+    "triggers": [
+      {
+        "eventType": "RuntimeCounterChanged",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "counter",
+              "op": "EQ",
+              "value": "SKL_GRAN_GARDON_CEX_PS1_CUMULATIVE_DAMAGE_RATIO"
+            },
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "valueChanged",
+              "op": "EQ",
+              "value": true
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_GRAN_GARDON_CEX_PS1_CUMULATIVE_DAMAGE_RATIO",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "SELF"
+        },
+        "maxHpRatio": 0.1
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALL_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ALL_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS1_ATK_UP"
+            },
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS1_DEF_UP"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "闘志の高まり",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "ALIVE_UNIT_COUNT",
+      "side": "ALLY",
+      "excludeSelf": true,
+      "op": "EQ",
+      "value": 0
+    },
+    "triggers": [
+      {
+        "eventType": "SkillUseCompleted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "skillType",
+              "op": "EQ",
+              "value": "AS"
+            },
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_GRAN_GARDON_CEX_PS2_AS_USES",
+              "op": "GTE",
+              "value": 1,
+              "modulo": 2
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_GRAN_GARDON_CEX_PS2_AS_USES",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "SkillUseCompleted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillType",
+            "op": "EQ",
+            "value": "AS"
+          }
+        },
+        "amount": 1
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["HIGHEST_CURRENT_HP"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "ATTRIBUTE_ADVANTAGE",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            }
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_BASE"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS2_ADVANTAGE_DAMAGE",
+                  "attackKey": "EXTRA"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "首位狩り",
+      "tags": []
+    }
+  }
+]

@@ -198,6 +198,12 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_EVIE_ORGANIZER_TEX",
         // 戦術演習敵ユニット追加: 【湯けむりの慈母】オルガ・ヴォルコワ
         "UNIT_OLGA_ONSEN_TEX",
+        // 複合戦術演習（2026年12月）の敵5体
+        "UNIT_GARDO_SHELL_CEX",
+        "UNIT_GRAN_GARDON_CEX",
+        "UNIT_PLANENO_CEX",
+        "UNIT_GARDO_HORN_CEX",
+        "UNIT_DOROTHEA_PIONEER_CEX",
       ].sort(),
     );
   });

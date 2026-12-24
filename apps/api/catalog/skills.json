@@ -4471,6 +4471,314 @@
     ]
   },
   {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_EX",
+    "skillType": "EX",
+    "cost": { "resource": "EX_GAUGE", "amount": 7 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_TRIPLE",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 3, "order": ["DEFAULT"] }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_TRIPLE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_TRIPLE" },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_EX_DAMAGE_MULTI",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_EX_DAMAGE_EXTRA",
+              "attackKey": "MAIN"
+            },
+            { "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_EX_EX_DOWN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "ノーブル・プライド", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": [
+              {
+                "kind": "MARKER_COUNT",
+                "markerId": "MARKER_DOROTHEA_PIONEER_CEX_GRACE",
+                "direction": "ASC"
+              }
+            ]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS1_DEBUFF",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_DOROTHEA_PIONEER_CEX_AS1_DAMAGE"]
+              }
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS1_MARKER",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_DOROTHEA_PIONEER_CEX_AS1_DAMAGE"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "リビューク・ジ・イグノーブル", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_AS2",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS2_DEF_DOWN",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_DOROTHEA_PIONEER_CEX_AS2_DAMAGE"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "エッジ・オブ・グレイス", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 2 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_NEAREST",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["NEAREST"] }
+        },
+        {
+          "targetBindingId": "TGT_FARTHEST",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["FARTHEST"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_NEAREST" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_FARTHEST" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_FARTHEST" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_NEAREST" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "融和の象徴", "tags": [] },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_DOROTHEA_PIONEER_CEX_PS1_ACTIVATIONS",
+              "op": "LT",
+              "value": 1
+            },
+            {
+              "kind": "ALIVE_UNIT_COUNT",
+              "side": "ENEMY",
+              "excludeSelf": false,
+              "op": "GT",
+              "value": 1
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_DOROTHEA_PIONEER_CEX_PS1_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_DOROTHEA_PIONEER_CEX_PS1"
+          }
+        },
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_SHIELD_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 2,
+            "order": ["FRONT_ROW", "DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "SELF" },
+          "actions": [{ "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS2_SPEED_UP" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_SHIELD_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS2_SHIELD" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "新時代の先駆け", "tags": [] },
+    "triggers": [
+      {
+        "eventType": "UnitDefeated",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ENEMY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_DOROTHEA_PIONEER_CEX_PS2_ACTIVATIONS",
+              "op": "LT",
+              "value": 1
+            },
+            {
+              "kind": "TARGET_HAS_EFFECT",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "categories": ["DEBUFF"],
+              "effectActionDefinitionIds": [
+                "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_FARTHEST",
+                "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_NEAREST"
+              ],
+              "grantedBy": "SELF"
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_DOROTHEA_PIONEER_CEX_PS2_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_DOROTHEA_PIONEER_CEX_PS2"
+          }
+        },
+        "amount": 1
+      }
+    ]
+  },
+  {
     "skillDefinitionId": "SKL_ELENA_MOODMAKER_EX",
     "skillType": "EX",
     "cost": { "resource": "EX_GAUGE", "amount": 6 },
@@ -8557,6 +8865,680 @@
         "condition": { "kind": "TURN_NUMBER", "op": "GT", "value": 1 }
       }
     ]
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_LOWEST_HP_ALLY",
+          "selector": { "kind": "SELECT", "side": "ALLY", "count": 1, "order": ["LOWEST_HP_RATIO"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_HP_ALLY" },
+          "actions": [{ "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS1_SHIELD" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "厚い守り", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_AS2",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+        },
+        {
+          "targetBindingId": "TGT_HEAL_ALLIES",
+          "selector": { "kind": "SELECT", "side": "ALLY", "count": 2, "order": ["LOWEST_HP_RATIO"] }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_HEAL_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS2_HEAL" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "癒し打ち", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": { "kind": "TRIGGER_TARGET" },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ALLY",
+        "condition": { "kind": "HP_RATIO_CROSSED", "threshold": 0.4, "direction": "DOWN" }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ALLY",
+        "condition": { "kind": "HP_RATIO_CROSSED", "threshold": 0.4, "direction": "DOWN" }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_TARGET" },
+          "actions": [{ "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS1_IMMUNITY" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "二度止め", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_HORN_CEX_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "ALIVE_UNIT_COUNT",
+      "side": "ALLY",
+      "excludeSelf": true,
+      "op": "GT",
+      "value": 0
+    },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_MOST_HP",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "order": ["HIGHEST_CURRENT_HP"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_SELF_HOLDER",
+          "optional": true,
+          "selector": {
+            "kind": "SELF",
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": { "kind": "BINDING", "targetBindingId": "TGT_MOST_HP" }
+              }
+            ]
+          }
+        },
+        {
+          "targetBindingId": "TGT_LEAST_HP",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": { "kind": "BINDING", "targetBindingId": "TGT_MOST_HP" }
+              }
+            ],
+            "order": ["LOWEST_CURRENT_HP"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_SELF_HOLDER" },
+          "actions": [{ "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS2_SELF_LINK" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_LEAST_HP" },
+          "actions": [{ "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS2_LEAST_HP_LINK" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "つながる守り", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": [{ "kind": "ROLE_PRIORITY", "role": "EN_ATTACKER" }, "HIGHEST_ATTACK"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "猛者討ち", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_AS2",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["BACK_ROW", "DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "後ろ狩り", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "triggers": [
+      {
+        "eventType": "UnitBeingAttacked",
+        "category": "TIMING",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" },
+            {
+              "kind": "TARGET_STATE",
+              "target": { "kind": "TRIGGER_SOURCE" },
+              "field": "POSITION_ROW",
+              "op": "EQ",
+              "value": "BACK"
+            },
+            {
+              "kind": "TARGET_STATE",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "field": "POSITION_ROW",
+              "op": "EQ",
+              "value": "FRONT"
+            }
+          ]
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BACK_ROW",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "filters": [{ "kind": "POSITION_ROW", "row": "BACK" }]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_REMOVE_BUFFS" },
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_ATTACKER_ATK_DOWN" },
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_REDIRECT" },
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_COVER" }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_STATE",
+            "target": { "kind": "SELF" },
+            "field": "HP_RATIO",
+            "op": "GTE",
+            "value": 0.5
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BACK_ROW" },
+              "actions": [
+                { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_BACK_ROW_ATK_DOWN" }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": { "simultaneousActivationLimited": true },
+    "metadata": { "displayName": "押し寄せ止め", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": { "kind": "TRIGGER_SOURCE" },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "CriticalCheckResolved",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "ANY",
+        "condition": { "kind": "EVENT_PAYLOAD", "field": "result", "op": "EQ", "value": true }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS2_CRIT_RATE_DOWN" },
+            { "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS2_CRIT_DMG_DOWN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "会心くじき", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_EX",
+    "skillType": "EX",
+    "cost": { "resource": "EX_GAUGE", "amount": 6 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["DEFAULT"] }
+        },
+        {
+          "targetBindingId": "TGT_ROW",
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "base": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+            "area": { "kind": "SAME_ROW_AS_BASE", "includeBase": true },
+            "side": "ENEMY"
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ROW" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_EX_DAMAGE", "attackKey": "MAIN" },
+            {
+              "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_EX_SPEED_DOWN",
+              "hitCondition": { "effectActionDefinitionIds": ["ACT_GRAN_GARDON_CEX_EX_DAMAGE"] }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "地ならし", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": { "kind": "SELF" },
+      "field": "HP_RATIO",
+      "op": "LT",
+      "value": 0.5
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALL",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": "ALL", "order": ["DEFAULT"] }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ALL" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_AS1_DAMAGE", "attackKey": "MAIN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "大つぶし", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_AS2",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_PAIR",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 2, "order": ["DEFAULT"] }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_PAIR" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_PAIR" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_AS2_DAMAGE", "attackKey": "MAIN" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "二連踏み", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "ALIVE_UNIT_COUNT",
+      "side": "ALLY",
+      "excludeSelf": true,
+      "op": "GT",
+      "value": 0
+    },
+    "triggers": [
+      {
+        "eventType": "RuntimeCounterChanged",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "counter",
+              "op": "EQ",
+              "value": "SKL_GRAN_GARDON_CEX_PS1_CUMULATIVE_DAMAGE_RATIO"
+            },
+            { "kind": "EVENT_PAYLOAD", "field": "valueChanged", "op": "EQ", "value": true }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_GRAN_GARDON_CEX_PS1_CUMULATIVE_DAMAGE_RATIO",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "SELF"
+        },
+        "maxHpRatio": 0.1
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALL_ALLIES",
+          "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL", "order": ["DEFAULT"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ALLIES" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS1_ATK_UP" },
+            { "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS1_DEF_UP" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "闘志の高まり", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_GRAN_GARDON_CEX_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "ALIVE_UNIT_COUNT",
+      "side": "ALLY",
+      "excludeSelf": true,
+      "op": "EQ",
+      "value": 0
+    },
+    "triggers": [
+      {
+        "eventType": "SkillUseCompleted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" },
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_GRAN_GARDON_CEX_PS2_AS_USES",
+              "op": "GTE",
+              "value": 1,
+              "modulo": 2
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_GRAN_GARDON_CEX_PS2_AS_USES",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "SkillUseCompleted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": { "kind": "EVENT_PAYLOAD", "field": "skillType", "op": "EQ", "value": "AS" }
+        },
+        "amount": 1
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["HIGHEST_CURRENT_HP"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        },
+        {
+          "attackKey": "EXTRA",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS2_DAMAGE", "attackKey": "MAIN" }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "ATTRIBUTE_ADVANTAGE",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BASE" },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_GRAN_GARDON_CEX_PS2_ADVANTAGE_DAMAGE",
+                  "attackKey": "EXTRA"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "首位狩り", "tags": [] }
   },
   {
     "skillDefinitionId": "SKL_HARRIET_SAGE_EX",
@@ -23037,6 +24019,396 @@
         "amount": 1
       }
     ]
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_COSMOL_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [{ "kind": "HAS_MARKER", "markerId": "MARKER_PLANENO_CEX_COSMOL" }],
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_COSMOL_ALLIES" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_ATK_UP" },
+            { "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DEF_UP" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_COSMOL_ALLIES" },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_COSMOL_ALLIES" },
+            "markerId": "MARKER_PLANENO_CEX_COSMOL",
+            "countCondition": { "op": "GTE", "value": 3 }
+          },
+          "actions": [{ "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DMG_TAKEN_DOWN" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_COSMOL_ALLIES" },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_COSMOL_ALLIES" },
+            "markerId": "MARKER_PLANENO_CEX_COSMOL",
+            "countCondition": { "op": "GTE", "value": 5 }
+          },
+          "actions": [{ "effectActionDefinitionId": "ACT_PLANENO_CEX_AS1_DMG_DEALT_UP" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 2 },
+    "traits": {},
+    "metadata": { "displayName": "星緑響", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_AS2",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_LOWEST_HP_ALLY",
+          "selector": { "kind": "SELECT", "side": "ALLY", "count": 1, "order": ["LOWEST_HP_RATIO"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST_HP_ALLY" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_PLANENO_CEX_AS2_HEAL" },
+            { "effectActionDefinitionId": "ACT_PLANENO_CEX_AS2_COSMOL" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "ステラの祝福", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": { "kind": "TURN_NUMBER", "op": "GT", "value": 1 }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "SELF" },
+          "actions": [{ "effectActionDefinitionId": "ACT_PLANENO_CEX_PS1_HEAL" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "SELF" },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": { "kind": "SELF" },
+            "markerId": "MARKER_PLANENO_CEX_COSMOL"
+          },
+          "actions": [{ "effectActionDefinitionId": "ACT_PLANENO_CEX_PS1_COSMOL_HEAL" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "夜影の安息", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_PLANENO_CEX_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": { "kind": "TRIGGER_TARGET" },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "RuntimeCounterChanged",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "counter",
+              "op": "IN",
+              "value": [
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_LEFT",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_CENTER",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_RIGHT",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_LEFT",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_CENTER",
+                "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_RIGHT"
+              ]
+            },
+            { "kind": "EVENT_PAYLOAD", "field": "valueChanged", "op": "EQ", "value": true }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_LEFT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_FRONT_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_LEFT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_PLANENO_CEX_PS2_DAMAGE_RATIO_BACK_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ANY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.15,
+        "maxHpOf": "TRIGGER_TARGET"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        { "targetBindingId": "TGT_DAMAGED_ALLY", "selector": { "kind": "TRIGGER_TARGET" } },
+        {
+          "targetBindingId": "TGT_OTHER_ALLIES",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 2,
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": { "kind": "BINDING", "targetBindingId": "TGT_DAMAGED_ALLY" }
+              }
+            ],
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_DAMAGED_ALLY" },
+          "actions": [{ "effectActionDefinitionId": "ACT_PLANENO_CEX_PS2_COSMOL" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_OTHER_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_PLANENO_CEX_PS2_COSMOL" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "星明の誓い", "tags": [] }
   },
   {
     "skillDefinitionId": "SKL_RAMI_NEWYEAR_EX",

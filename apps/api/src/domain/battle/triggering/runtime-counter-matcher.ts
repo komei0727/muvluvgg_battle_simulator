@@ -3,7 +3,10 @@ import type {
   SkillDefinitionId,
   UnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
-import type { RuntimeCounterUpdateDefinition } from "../../catalog/definitions/runtime-counter-update-definition.js";
+import type {
+  CumulativeMaxHpSubject,
+  RuntimeCounterUpdateDefinition,
+} from "../../catalog/definitions/runtime-counter-update-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -104,10 +107,37 @@ function readNumberPayloadField(event: TriggerCandidateEvent, field: string): nu
 }
 
 /**
+ * `maxHpOf`が指すユニットの最大HP。`TRIGGER_TARGET`はイベント時点の値を使う —
+ * 反応の連鎖で最大HPが変わった後の盤面から引き直すと、同じ被ダメージの割合が
+ * 適用順に依存してしまう。
+ */
+function cumulativeMaximumHp(
+  maxHpOf: CumulativeMaxHpSubject,
+  owner: BattleUnit,
+  event: TriggerCandidateEvent,
+): number {
+  if (maxHpOf === "OWNER") {
+    return owner.combatStats.maximumHp;
+  }
+  const [targetUnitId, ...rest] = event.targetUnitIds ?? [];
+  const maximumHp =
+    targetUnitId === undefined || rest.length > 0
+      ? undefined
+      : event.targetMaximumHp?.[targetUnitId];
+  if (maximumHp === undefined) {
+    throw new DomainValidationError(
+      "event.targetMaximumHp",
+      `maxHpOf TRIGGER_TARGET requires exactly one target with its event-time maximum HP on eventType "${event.eventType}"`,
+    );
+  }
+  return maximumHp;
+}
+
+/**
  * `INCREMENT`/`CUMULATIVE_DAMAGE_THRESHOLD`/`RESET`の適用そのものはscope非依存
  * （`runtime-counter-state.ts`参照）。EFF-005/Issue #162の`runtime-counter-
  * effect-matcher.ts`（`AppliedEffect`スコープ）も同じ関数を再利用する — `owner`は
- * `CUMULATIVE_DAMAGE_THRESHOLD`が参照する`combatStats.maximumHp`の持ち主
+ * `CUMULATIVE_DAMAGE_THRESHOLD`が`maxHpOf: OWNER`で参照する最大HPの持ち主
  * （`SKILL_RUNTIME`ではスキル所有者、`APPLIED_EFFECT`では効果の保持者）を渡す。
  */
 export function applyUpdate(
@@ -146,7 +176,7 @@ export function applyUpdate(
     counters,
     update.counter,
     damageAmount,
-    owner.combatStats.maximumHp,
+    cumulativeMaximumHp(update.maxHpOf ?? "OWNER", owner, event),
     update.maxHpRatio,
   );
   return {

@@ -1,0 +1,26 @@
+{
+  "unitDefinitionId": "UNIT_GARDO_HORN_CEX",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "CLEVER",
+  "unitType": "PHYSICAL",
+  "role": "SUPPORT",
+  "positionAptitudes": ["FRONT", "BACK"],
+  "baseStats": {
+    "maximumHp": 362433,
+    "attack": 41902,
+    "defense": 20370,
+    "criticalRate": 0.2,
+    "actionSpeed": 784,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "activeSkillDefinitionIds": ["SKL_GARDO_HORN_CEX_AS1", "SKL_GARDO_HORN_CEX_AS2"],
+  "passiveSkillDefinitionIds": ["SKL_GARDO_HORN_CEX_PS1", "SKL_GARDO_HORN_CEX_PS2"],
+  "metadata": {
+    "affiliations": [],
+    "tags": [],
+    "displayName": "ガルドホーン",
+    "characterName": "ガルドホーン",
+    "characterId": "CHAR_GARDO_HORN"
+  }
+}
