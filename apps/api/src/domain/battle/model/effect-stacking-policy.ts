@@ -26,30 +26,33 @@ export function replacesAdoptedEffect(current: number, candidate: number): boole
   return Math.abs(candidate) > Math.abs(current);
 }
 
-/** R-STA-03: グループ内で強度(絶対値)が最も大きい1件だけを採用する。 */
-function strongestPerGroup(effects: readonly NonStackableStatEffect[]): number {
-  const strongestByKind = new Map<string, number>();
+/**
+ * R-STA-02: 重複あり効果を符号付きで加算する。
+ * R-STA-03: 重複なし効果は`EffectKindKey`ごとに最強の1件だけを合算する。
+ *
+ * 重複ありは出現順、重複なしはグループの初出順に小計を作り、最後に足す。順番を変えると
+ * 浮動小数の末尾が変わるため、走査をまとめてもこの順番は保つ。
+ */
+export function combineEffects(effects: readonly StatEffect[]): number {
+  let stackableSum = 0;
+  let strongestByKind: Map<string, number> | undefined;
   for (const effect of effects) {
+    if (effect.stacking === "STACKABLE") {
+      stackableSum += effect.value;
+      continue;
+    }
+    strongestByKind ??= new Map();
     const current = strongestByKind.get(effect.kindKey);
     if (current === undefined || replacesAdoptedEffect(current, effect.value)) {
       strongestByKind.set(effect.kindKey, effect.value);
     }
   }
-  return [...strongestByKind.values()].reduce((sum, value) => sum + value, 0);
-}
-
-/**
- * R-STA-02: 重複あり効果を符号付きで加算する。
- * R-STA-03: 重複なし効果は`EffectKindKey`ごとに最強の1件だけを合算する。
- */
-export function combineEffects(effects: readonly StatEffect[]): number {
-  const stackableSum = effects
-    .filter((effect): effect is StackableStatEffect => effect.stacking === "STACKABLE")
-    .reduce((sum, effect) => sum + effect.value, 0);
-
-  const nonStackable = effects.filter(
-    (effect): effect is NonStackableStatEffect => effect.stacking === "NON_STACKABLE",
-  );
-
-  return stackableSum + strongestPerGroup(nonStackable);
+  if (strongestByKind === undefined) {
+    return stackableSum;
+  }
+  let nonStackableSum = 0;
+  for (const value of strongestByKind.values()) {
+    nonStackableSum += value;
+  }
+  return stackableSum + nonStackableSum;
 }

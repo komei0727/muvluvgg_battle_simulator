@@ -50,6 +50,8 @@ const STAT_FIELD: Readonly<Record<StatKind, keyof CombatStats>> = {
   ACTION_SPEED: "actionSpeed",
 };
 
+const STAT_KINDS = Object.keys(STAT_FIELD) as readonly StatKind[];
+
 /** 再計算が`CombatStatChanged`を発行する順の、戦闘中ステータスの全項目。 */
 export const COMBAT_STAT_FIELDS: readonly (keyof CombatStats)[] = Object.values(STAT_FIELD);
 
@@ -109,8 +111,14 @@ export function computeCombatStats(
   // `baseCombatStats`から再導出することで、効果が0件のstatも正しく基準値へ
   // 戻す（R-STA-04「次の状態変更後、影響を受ける戦闘中ステータスを再計算する」）。
   const changedStats: StatChange[] = [];
-  const nextCombatStats: Record<keyof CombatStats, number> = { ...unit.baseCombatStats };
-  for (const stat of Object.keys(STAT_FIELD) as StatKind[]) {
+  // 値が変わるまでは現在の能力値をそのまま使い、最初の変化で1回だけ複製する。
+  let copy: MutableCombatStats | undefined;
+  if (unit.combatStats.subAffinityBonus !== unit.baseCombatStats.subAffinityBonus) {
+    // 効果による補正の対象ではないため、下の7項目には現れない。
+    copy = copyCombatStats(unit.combatStats);
+    copy.subAffinityBonus = unit.baseCombatStats.subAffinityBonus;
+  }
+  for (const stat of STAT_KINDS) {
     const field = STAT_FIELD[stat];
     const before = unit.combatStats[field];
     const after = correctedStat(
@@ -120,12 +128,19 @@ export function computeCombatStats(
       effectActions,
       exercise,
     );
-    nextCombatStats[field] = after;
     if (before !== after) {
+      copy ??= copyCombatStats(unit.combatStats);
+      copy[field] = after;
       changedStats.push({ stat, before, after });
     }
   }
-  return { combatStats: nextCombatStats, changedStats };
+  return { combatStats: copy ?? unit.combatStats, changedStats };
+}
+
+type MutableCombatStats = Record<keyof CombatStats, number>;
+
+function copyCombatStats(combatStats: CombatStats): MutableCombatStats {
+  return { ...combatStats };
 }
 
 /**
@@ -148,12 +163,12 @@ function computeSingleCombatStat(
   const field = STAT_FIELD[stat];
   const before = unit.combatStats[field];
   const after = correctedStat(unit, stat, corrections, effectActions, exercise);
-  return before === after
-    ? { combatStats: unit.combatStats, changedStats: [] }
-    : {
-        combatStats: { ...unit.combatStats, [field]: after },
-        changedStats: [{ stat, before, after }],
-      };
+  if (before === after) {
+    return { combatStats: unit.combatStats, changedStats: [] };
+  }
+  const combatStats = copyCombatStats(unit.combatStats);
+  combatStats[field] = after;
+  return { combatStats, changedStats: [{ stat, before, after }] };
 }
 
 /** 1つのstatへ掛かる補正。割合と固定値は別々に合成する（R-STA-01）。 */

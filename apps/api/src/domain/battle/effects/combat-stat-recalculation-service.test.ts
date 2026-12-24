@@ -472,6 +472,62 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
   });
 });
 
+describe("computeCombatStats — 能力値の複製", () => {
+  const attackUp = statModDefinition("ACT_ATK_UP", "ATTACK", "FIXED");
+  const defenseUp = statModDefinition("ACT_DEF_UP", "DEFENSE", "FIXED");
+  const definitions = new Map(
+    [attackUp, defenseUp].map((one) => [one.effectActionDefinitionId, one]),
+  );
+  const corrected = { ...BASE_COMBAT_STATS, attack: 120, defense: 60 };
+
+  it("UT-R-STA-04-031: returns the unit's own stats object when no value changes", () => {
+    const target = unit({
+      combatStats: corrected,
+      appliedEffects: [
+        statMod(attackUp.effectActionDefinitionId, true, 20),
+        statMod(defenseUp.effectActionDefinitionId, true, 10),
+      ],
+    });
+    const result = computeCombatStats(target, definitions, undefined);
+    expect(result.combatStats).toBe(target.combatStats);
+    expect(result.changedStats).toEqual([]);
+  });
+
+  it.each([
+    {
+      label: "one stat",
+      held: [attackUp],
+      expected: { ...corrected, defense: 50 },
+      changed: ["DEFENSE"],
+    },
+    {
+      label: "several stats",
+      held: [],
+      expected: BASE_COMBAT_STATS,
+      changed: ["ATTACK", "DEFENSE"],
+    },
+  ])(
+    "UT-R-STA-04-032: losing the last correction of $label returns it to the base value without touching the input",
+    ({ held, expected, changed }) => {
+      const target = unit({
+        combatStats: Object.freeze({ ...corrected }),
+        appliedEffects: held.map((one) => statMod(one.effectActionDefinitionId, true, 20)),
+      });
+      const result = computeCombatStats(target, definitions, undefined);
+      expect(result.combatStats).toEqual(expected);
+      expect(result.changedStats.map(({ stat }) => stat)).toEqual(changed);
+      expect(target.combatStats).toEqual(corrected);
+    },
+  );
+
+  it("UT-R-STA-04-033: the sub-affinity bonus, which no effect corrects, still follows the base value", () => {
+    const target = unit({ baseCombatStats: { ...BASE_COMBAT_STATS, subAffinityBonus: 0.2 } });
+    const result = computeCombatStats(target, definitions, undefined);
+    expect(result.combatStats).toEqual({ ...BASE_COMBAT_STATS, subAffinityBonus: 0.2 });
+    expect(result.changedStats).toEqual([]);
+  });
+});
+
 describe("computeCombatStats — 戦術演習ブレイク強化後の割合バフ・デバフ基準値 (R-TEX-04)", () => {
   it("UT-R-STA-04-022 [R-TEX-04]: a RATIO buff on a break-enhanced enemy scales the exercise's original base, not the enhanced baseCombatStats", () => {
     const exercise = new ExerciseRuntime(BASE_COMBAT_STATS);

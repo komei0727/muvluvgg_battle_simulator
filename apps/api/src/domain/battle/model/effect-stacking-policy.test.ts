@@ -95,3 +95,18 @@ describe("replacesAdoptedEffect — R-STA-03 重複なし効果の強さの比�
     },
   );
 });
+
+describe("combineEffects — 重複あり・なしの混在", () => {
+  it("UT-R-STA-03-014: interleaved effects sum exactly as the two subtotals, each in grant order", () => {
+    const result = combineEffects([
+      nonStackable("A", 0.7),
+      stackable(0.1),
+      nonStackable("B", 0.2),
+      stackable(0.2),
+      nonStackable("A", -0.9),
+      stackable(0.3),
+    ]);
+    // 加算の順番が変わると浮動小数の末尾がずれ、戦闘結果の一致が崩れる。
+    expect(result).toBe(0.1 + 0.2 + 0.3 + (-0.9 + 0.2));
+  });
+});
