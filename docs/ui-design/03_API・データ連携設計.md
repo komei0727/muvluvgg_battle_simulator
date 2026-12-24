@@ -221,6 +221,25 @@ X-Request-Id: ui-<UUID>
 - 再登場ユニットの基礎値補正（R-TWR-02）はサーバーが自動で適用する。UIはリクエストに何も足さず、応答の`unitRoster[].reappearance`を表示にだけ使う。
 - 統計実行にあたるUIは無い。総力戦の画面は単発の実行だけを扱う（大量試行API `POST /api/v1/total-war-evaluations` は分析ツール向け）。
 
+### 2.8 複合戦術演習
+
+```http
+POST /api/v1/combined-exercise-simulations
+POST /api/v1/combined-exercise-evaluations
+Content-Type: application/json
+Accept: application/json
+X-Request-Id: ui-<UUID>
+```
+
+複合戦術演習モード（`UI-UC-008`）が使う。正本は[../ddd/10_API設計.md](../ddd/10_API設計.md)「CombinedExerciseRequest」「CombinedExerciseResponse」「CombinedExerciseEvaluationRequest」とする。
+
+- 単一実行は`allyFormations`（1〜3件、出撃順）、`encounterId`、`options.logLevel: "DETAILED"`を送る。敵編成とターン数は送らない。
+- 統計実行は§2.6と同じ手順（分割・seed規約・部分結果・中断・鮮度・応答の検証）に従う。ケースは1件（`caseId: "combined-exercise"`）とし、`allyFormations`と`encounterId`を持つ。違うのは次の2点だけとする。
+  - 最初の試行数と1リクエストの上限は、このAPIの実測値から実装時に決めてここへ記録する。サーバーの上限（`COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS`）を超えない。
+  - 422のpathは`/cases/0`を落としてから、§13の総力戦と同じ`/allyFormations/{i}/...`の規則で対応づける。
+- 統計からの再生は、統計実行で送った`allyFormations`・`encounterId`に`replay`を付けて単一実行のAPIへ送る。`replay`の値は統計の応答の`seed`・`catalogRevision`・`engineRevision`・`seedDerivationVersion`と、選んだ試行番号から作る。
+- 一覧API（§2.1）の`combinedExerciseEncounters`は任意項目として読む。この項目を持たない旧版のAPIでは固定編成0件として扱い、他のモードはそのまま動かす。
+
 ## 3. UI入力モデル
 
 ```ts
@@ -394,6 +413,24 @@ interface StoredSavedFormation {
 - 読み手は既知のキーだけを読み、未知のキーは無視する。1件の `StoredSavedFormation` が契約から外れた（固定長の長さ違い・位置の重複や欠け・名前の長さ違いを含む）ときはその1件だけを捨てる。日時は `toISOString()` の形式（`YYYY-MM-DDTHH:mm:ss.sssZ`）で実在するものだけを受け付ける（`Date.parse` が通るだけの `12/01/2026` などは解釈がブラウザ・タイムゾーンで変わるため捨てる）。同じ `id` が2件以上あるときは先の1件だけを残す（`id` で1件を指す上書き・名前変更・削除が曖昧になるため）。全体の形が外れたときは空の一覧とする。`schemaVersion` が現行より大きいときは「読めない」状態として扱い、書き込まない。現行より小さいときは移行してから読む（版1が最初の版なので、移行の実装とテストは版を上げる変更で足す）。版が数値でないときは全体の形が外れたものとして空の一覧にする。
 - 体数（1〜5体）・重複などの編成ルールは形式の契約に含めない。読み込んだ後の送信前検証（§6）が扱う。
 
+### 3.4 複合戦術演習の入力モデル
+
+```ts
+interface CombinedExerciseDraft {
+  /** 一覧APIの固定編成のID。まだ選べないときはundefined。 */
+  readonly encounterId: string | undefined;
+  /** 常に3組。各組は味方側だけを使い、敵側は空のまま持つ。 */
+  readonly formations: readonly [BattleDraft, BattleDraft, BattleDraft];
+  readonly formationCount: FormationCount;
+  /** 戦術演習と同じ実行指定（実行モード・実行回数・シード）。 */
+  readonly execution: ExerciseExecutionInput;
+}
+```
+
+- `BattleDraft`を3組並べる理由と、編成数を超える組・`slotKey`・違反の`formationIndex`の扱いは総力戦（§3.2）と同じとする。
+- 敵側は各組の`BattleDraft`へ書き込まない。固定編成の内容は一覧APIの応答から毎回引く。draftへ写すと、Catalogの更新後に古い敵編成が残るためである。
+- 味方のユニット強化は、総力戦と同じく`withPlayerEnhancement`で手持ちデータを重ねて読む。
+
 ## 4. 座標変換
 
 画面とAPIの対応は次で固定する。
@@ -557,6 +594,21 @@ interface TotalWarRequest {
 ```
 
 この例の味方編成2の`UNIT_DOROTHEA_GRACE`は再登場ユニットとなり、サーバーが基礎値に−99%を掛ける。
+
+### 5.3 複合戦術演習のリクエスト生成
+
+```ts
+interface CombinedExerciseRequest {
+  readonly allyFormations: readonly FormationRequest[]; // 1～3件、出撃順
+  readonly encounterId: string;
+  readonly options: { readonly logLevel: "DETAILED" };
+  readonly replay?: SimulationReplay; // 統計からの再生だけ
+}
+```
+
+- `allyFormations`は§5.2の規則1・2・6で、味方側だけを変換して作る。
+- 固定編成の内容、ターン数、再登場の補正は送らない。どれもサーバーが決める。
+- 送信前検証は、味方について§6の総力戦の規則を使い、`encounterId`が一覧にあることを加える。違反の`path`は`/encounterId`とし、枠ではなく固定編成の選択欄へ出す。サーバーの`/encounterId`の違反（`DEFINITION_NOT_FOUND`）も同じ欄へ出し、一覧の再取得を案内する。
 
 ## 6. クライアント検証
 
@@ -807,6 +859,19 @@ shape検証に加えて、応答の各`units[]`がリクエストへ載せた枠
 
 通常戦闘の`validateSimulationResponse`へ総力戦の分岐を足さず、専用の検証関数にする。`result`の形が異なり、Rosterの正本も異なるため、1つの関数で分岐させると通常戦闘の検証を総力戦の都合で緩めることになる。
 
+### 9.3 複合戦術演習レスポンスの検証
+
+§9の項目のうち`result`以外を適用し、次を加える。`unitSummaries`・`initialState`・`finalState`の対応先は、総力戦（§9.2）と同じく`unitRoster`とする。専用の検証関数にする理由も同じである。
+
+- `result.completionReason`がstring、`result.completedTurn`が1〜15のinteger、`totalScore`と`breakCount`が0以上のinteger。
+- `result.stages`が1〜3件で、`formationNumber`が1からの連番、`startTurn`・`endTurn`・`score`・`breakCount`がinteger、`endReason`がstring。`score`は負を許す。
+- `stages[].score`の合計が`totalScore`、`stages[].breakCount`の合計が`breakCount`と一致する。
+- `result.breaks`の件数が`breakCount`と一致し、各要素の`formationNumber`が`stages`にある。
+- `result.escortDefeats`の`battleUnitId`が`unitRoster`の敵にあり、ボスではない。
+- `unitRoster`の各要素に`formationNumber`・`appearanceNumber`（1〜3）・`boss`があり、`boss: true`は敵にちょうど1件ある。
+
+大量試行の応答は§2.6の検証に加えて、各試行の`stages`に同じ合計の検証を行う。
+
 ## 10. 表示用Roster
 
 同一性は `battleUnitId` を使用する。
@@ -847,6 +912,10 @@ interface TotalWarRosterEntry extends RosterEntry {
 - 手順2〜5は同じとする（`unitSummaries`は出撃しなかったユニットの行も持つ）。
 - 手順6は`deployed: true`のユニットにだけ適用する。出撃しなかったユニットは`finalState`に現れないのが正しい。
 - サマリ・詳細の各タブは、Rosterを`initialState`から自分で作らず、モードのコンテナから受け取る。通常戦闘・戦術演習は従来どおり`initialState`から作ったRosterを、総力戦は`unitRoster`から作ったRosterを渡す。
+
+### 10.2 複合戦術演習の表示用Roster
+
+総力戦（§10.1）と同じく`unitRoster`から作り、`formationNumber`・`appearanceNumber`・`boss`を持たせる。`deployed`は無く、全ユニットを出撃済みとして扱う。
 
 ## 11. サマリ集計
 
@@ -991,6 +1060,16 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 
 ユニット名は§10.1のRosterで解決する。
 
+#### 複合戦術演習
+
+`FORMATION_DEPLOYED`・`FORMATION_DEFEATED`は上の表を使う（陣営は味方だけなので省く）。`FORMATION_ENDED`は次のとおり要約する。
+
+| type              | 読むdetails                                                 | 要約                                                                                                 |
+| ----------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `FORMATION_ENDED` | `formationNumber`、`endReason`、`withdrawnUnitIds`、`score` | `編成{formationNumber}が終了（全滅）` または `編成{formationNumber}が終了（5ターン経過・撤退{n}体）` |
+
+解除の理由`SOURCE_FORMATION_ENDED`は「付与者の編成が終了」と出す。
+
 ### 12.4 状態の組み立て直し（総力戦）
 
 行動トレースのステータスの系列（`combat-stat-timeline.ts`）と状態の組み立て直し（`entities/battle-state-replay.ts`）は、`initialState`へ`stateTransitions`の差分を順に当てて各時点の状態を組み立てる。総力戦では次を守る（[08\_ドメインイベント.md](../ddd/08_ドメインイベント.md)「`addedUnits`」）。
@@ -1000,6 +1079,8 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 3. `addedUnits`を持たない応答（通常戦闘・戦術演習）では何も変わらない。
 
 この規則を守らないと、途中から出撃したユニットの盤面・付いた効果・ステータスが黙って抜け落ちる。
+
+複合戦術演習も同じ規則に従う。加えて、`combatStatus`が`WITHDRAWN`になったユニットは、盤面の表示では戦闘不能と区別し、次の編成の出撃（`addedUnits`）から表示対象に含めない。編成内のターン数は、直近の`FORMATION_DEPLOYED`のターン（最初の編成は1）から計算する。
 
 ### 12.5 行動トレースの投影（[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §8.10）
 
@@ -1252,3 +1333,12 @@ APIはUIと同じくHTTPSで公開する。HTTPSのUIからHTTP APIを呼ぶmixe
 - `UI-API-055`: 処理ステップの分解で全イベントがちょうど1つのステップに属する。起点typeの表に無いイベントは直前のステップへ含まれ、同じ親を持つ連続した効果・回復の起点は1ステップに束ねられ、ヒットは対象ごと・ヒットごとに分かれる。`HIT_CONFIRMED`からその`DAMAGE_APPLIED`・`DAMAGE_CONVERTED_TO_HEAL`・EffectActionの境界までに現れる効果・回復の起点はヒットのステップに含まれ、回避・MISSの後と境界の後の効果・回復は別のステップになる。
 - `UI-API-056`: 行動本体と異なるスキル解決のPS・メモリー発動に属するステップが、`parentSequence`の連鎖に応じた深さの割り込みになる。システム区間の契機となったPSは深さ0になる。
 - `UI-API-057`: ヒットの内訳と回復量をpayloadからそのまま読み、payloadが持たない項目を0として出さない。
+
+複合戦術演習（`UI-UC-008`）。
+
+- `UI-API-058`: 単一実行のリクエストが味方の編成数ぶんの`allyFormations`と`encounterId`だけを持ち、敵編成・ターン数・再登場の補正を持たない。`logLevel`は常に`DETAILED`になる。
+- `UI-API-059`: 成功レスポンスを§9.3のとおり検証し、編成別の合計と総スコアの不一致、ボスが1体でないRosterを`RESPONSE_CONTRACT_MISMATCH`とする。負の編成別スコアは受理する。
+- `UI-API-060`: `combinedExerciseEncounters`を持たない一覧応答を受理し、固定編成0件として扱う。
+- `UI-API-061`: 422の`/allyFormations/{i}/...`が編成と枠へ、`/encounterId`が固定編成の選択欄へ対応づく。統計実行では`/cases/0`を落としてから同じ対応づけを行う。
+- `UI-API-062`: 統計からの再生が、統計実行で送った編成と応答の識別情報から`replay`を組み立てる。実行後に編集した編成は使わない。
+- `UI-API-063`: 状態の組み立て直しが、撤退（`WITHDRAWN`）・編成の終了時の解除・次の編成の出撃を含めて、最後まで適用した結果が`finalState`と一致する。
