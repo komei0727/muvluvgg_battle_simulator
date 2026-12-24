@@ -141,7 +141,7 @@ function context(
 
 describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   it("UT-R-TEX-02-029: a HealApplied on the enemy deducts the actual HP gain and emits ExerciseScoreDeducted owning the cumulative-score delta", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(100);
     const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 100 });
@@ -173,7 +173,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-02-030: a heal on an ally deducts nothing from the score", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(100);
     const healer = unit("HEALER", "ALLY", { currentHp: 100, maximumHp: 100 });
     const ally = unit("ALLY_1", "ALLY", { currentHp: 40, maximumHp: 100 });
@@ -192,7 +192,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-04-028: MAX_HP_RATIO(TARGET) heals a break-enhanced exercise enemy against the Break0 original maximumHp, not the current one", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS); // 原基準値のmaximumHpは100
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS); // 原基準値のmaximumHpは100
     const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
     // ブレイク強化後を模した現在最大HP200。
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 200 });
@@ -228,7 +228,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-02-032 (BOUNDARY): overheal discarded by the max-HP cap is not deducted, only the applied amount is", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(100);
     const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 90, maximumHp: 100 });
@@ -250,7 +250,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-02-033 (BOUNDARY): a heal larger than the cumulative score stops the score at 0 instead of going negative", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(10);
     const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 100 });
@@ -275,7 +275,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-02-034 (BOUNDARY): a heal that gains no HP (score already 0) emits no ExerciseScoreDeducted", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 100 });
     const { recorder, rootEventId } = seedRecorder();
@@ -292,7 +292,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-02-035 / UT-R-HEAL-04-022: a healing link transferring to the enemy deducts the amount that reached the enemy's HP", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(100);
     const healer = unit("HEALER", "ALLY", { currentHp: 100, maximumHp: 100 });
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 100 });
@@ -325,7 +325,7 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
   });
 
   it("UT-R-TEX-02-036: the deduction is emitted before the HealApplied child chain, keeping the R-HEAL-04 #4/#6 observation order", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(100);
     const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
     const enemy = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 100 });
@@ -347,5 +347,28 @@ describe("heal in a tactical exercise (R-TEX-02 #5 敵回復の減算)", () => {
     expect(types).toEqual(["TurnStarted", "HealApplied", "ExerciseScoreDeducted"]);
     // 連鎖callbackは減算イベントの発行後に呼ばれる（3件が記録済みの時点）。
     expect(chainedAtEventCount).toEqual([3]);
+  });
+
+  it("UT-R-CEX-06-004: healing an escort deducts nothing, while the boss healed by the same action is deducted", () => {
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
+    exercise.accumulateScore(100);
+    const healer = unit("HEALER", "ENEMY", { currentHp: 100, maximumHp: 100 });
+    const boss = unit("ENEMY_1", "ENEMY", { currentHp: 40, maximumHp: 100 });
+    const escort = unit("ESCORT", "ENEMY", { currentHp: 40, maximumHp: 100 });
+    const { recorder, rootEventId } = seedRecorder();
+
+    applyHealAction(
+      [hit("ESCORT"), hit("ENEMY_1")],
+      healer,
+      healAction(0.3),
+      [healer, boss, escort],
+      context(recorder, rootEventId, exercise),
+    );
+
+    expect(recorder.getEvents().filter((e) => e.eventType === "HealApplied")).toHaveLength(2);
+    const deducted = recorder.getEvents().filter((e) => e.eventType === "ExerciseScoreDeducted");
+    expect(deducted.map((e) => e.payload)).toMatchObject([
+      { targetUnitId: boss.battleUnitId, amount: 30, totalScore: 70 },
+    ]);
   });
 });

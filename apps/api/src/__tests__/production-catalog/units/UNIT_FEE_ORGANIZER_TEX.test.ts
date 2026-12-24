@@ -814,7 +814,7 @@ describe("production Catalog UNIT_FEE_ORGANIZER_TEX (【心弾む運営委員】
           cycleNumber: 0,
           resolutionScopeId: recorder.nextResolutionScopeId(),
           rootEventId,
-          exercise: new ExerciseRuntime(board.subject.combatStats),
+          exercise: new ExerciseRuntime(board.subject.battleUnitId, board.subject.combatStats),
         },
         units,
         board.subject.battleUnitId,

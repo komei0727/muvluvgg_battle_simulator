@@ -1438,7 +1438,7 @@ describe("resolveSkillUse", () => {
     );
 
     const recorder = new EventRecorder(createBattleId("B_1"));
-    const exercise = new ExerciseRuntime(enemy.baseCombatStats);
+    const exercise = new ExerciseRuntime(enemy.battleUnitId, enemy.baseCombatStats);
     const result = resolveSkillUse(
       actor,
       threeStepSkill,
@@ -1477,6 +1477,80 @@ describe("resolveSkillUse", () => {
     expect(revivedEnemy.breakPending).toBeUndefined();
     expect(revivedEnemy.currentHp).toBe(120);
   });
+
+  it.each([
+    { order: "boss first", bossColumn: "LEFT", escortColumn: "RIGHT" },
+    { order: "escort first", bossColumn: "RIGHT", escortColumn: "LEFT" },
+  ] as const)(
+    "UT-R-CEX-06-010 [R-TEX-06]: one area attack taking both the boss and an escort to HP 0 defeats the escort during the effect processing and breaks the boss at its end ($order)",
+    ({ order, bossColumn, escortColumn }) => {
+      const hitAll = damageEffectAction("ACT_CEX_HIT_ALL");
+      const actor = unit("ACTOR", "ALLY", { currentAp: 3 });
+      const boss = unit("BOSS", "ENEMY", {
+        currentHp: 1,
+        position: { column: bossColumn, row: "FRONT" },
+      });
+      const escort = unit("ESCORT", "ENEMY", {
+        currentHp: 1,
+        position: { column: escortColumn, row: "FRONT" },
+      });
+      const definitions = definitionsOf(
+        new Map([[actor.unitDefinitionId, unitDefinitionOf(actor.unitDefinitionId)]]),
+        new Map(),
+        new Map([[hitAll.effectActionDefinitionId, hitAll]]),
+      );
+      const recorder = new EventRecorder(createBattleId("B_1"));
+      const exercise = new ExerciseRuntime(boss.battleUnitId, boss.baseCombatStats);
+
+      const result = resolveSkillUse(
+        actor,
+        trivialAttackSkill("SKL_CEX_HIT_ALL", "ACT_CEX_HIT_ALL"),
+        "AS",
+        "AS",
+        [actor, boss, escort],
+        definitions,
+        new SequenceRandomSource([]),
+        recorder,
+        1,
+        0,
+        createActionId("B_1:action:1"),
+        recorder.nextResolutionScopeId(),
+        exercise,
+      );
+
+      const events = recorder.getEvents();
+      // どちらが先に倒れても、ボスの解決だけが効果処理の末尾まで待つ。
+      expect(
+        events
+          .filter((event) => event.eventType === "HitPointReduced")
+          .map((event) => event.targetUnitIds?.[0]),
+      ).toEqual(
+        order === "boss first"
+          ? [boss.battleUnitId, escort.battleUnitId]
+          : [escort.battleUnitId, boss.battleUnitId],
+      );
+      expect(
+        events
+          .filter((event) =>
+            ["UnitDefeated", "UnitBroken", "UnitRevived", "SkillUseCompleted"].includes(
+              event.eventType,
+            ),
+          )
+          .map((event) => [event.eventType, event.targetUnitIds?.[0]]),
+      ).toEqual([
+        ["UnitDefeated", escort.battleUnitId],
+        ["UnitBroken", boss.battleUnitId],
+        ["UnitRevived", boss.battleUnitId],
+        ["SkillUseCompleted", expect.anything()],
+      ]);
+      const hpOf = (id: BattleUnit["battleUnitId"]) =>
+        result.units.find((u) => u.battleUnitId === id)!.currentHp;
+      expect(hpOf(boss.battleUnitId)).toBe(120);
+      expect(hpOf(escort.battleUnitId)).toBe(0);
+      expect(exercise.snapshot()).toEqual({ totalScore: 1, breakCount: 1 });
+    },
+  );
+
   /**
    * R-ATM-03の攻撃前観測を`resolveSkillUse`の実経路で観測するための、
    * 「`UnitBeingAttacked`を契機に自分へ状態を付与するだけ」の見張りPS。

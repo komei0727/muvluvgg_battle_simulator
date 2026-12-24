@@ -742,7 +742,7 @@ describe("production Catalog UNIT_EVIE_ORGANIZER_TEX (【理想求める運営�
           cycleNumber: 0,
           resolutionScopeId: recorder.nextResolutionScopeId(),
           rootEventId,
-          exercise: new ExerciseRuntime(board.subject.combatStats),
+          exercise: new ExerciseRuntime(board.subject.battleUnitId, board.subject.combatStats),
         },
         units,
         board.subject.battleUnitId,

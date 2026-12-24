@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { resolveCompletionAt } from "./completion-checkpoint.js";
 import { ExerciseRuntime } from "../model/exercise-runtime.js";
+import { createBattleUnitId } from "../../shared/ids.js";
 
 const ENEMY_BASE_STATS = {
   maximumHp: 100,
@@ -14,7 +15,7 @@ const ENEMY_BASE_STATS = {
 };
 
 function exercise(): ExerciseRuntime {
-  return new ExerciseRuntime(ENEMY_BASE_STATS);
+  return new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
 }
 
 describe("completion checkpoint dispatch (R-TEX-09 #1)", () => {

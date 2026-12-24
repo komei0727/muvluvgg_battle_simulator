@@ -236,7 +236,7 @@ describe("applyModifyResourceAction (R-ACTN-02, M7-002 Issue #185)", () => {
       formula: { kind: "CONSTANT", value: -100 },
     });
     const { recorder, rootEventId } = seedRecorder();
-    const exercise = new ExerciseRuntime(enemy.baseCombatStats);
+    const exercise = new ExerciseRuntime(enemy.battleUnitId, enemy.baseCombatStats);
     const base = {
       recorder,
       turnNumber: 1,
@@ -274,6 +274,48 @@ describe("applyModifyResourceAction (R-ACTN-02, M7-002 Issue #185)", () => {
     // R-TEX-02: MODIFY_RESOURCE によるHP減少は「ダメージ」ではないためスコアには入らない。
     expect(exercise.totalScore).toBe(0);
     expect(result.units[0]!.currentHp).toBe(120);
+  });
+
+  it("UT-R-CEX-06-008 [R-ACTN-02]: MODIFY_RESOURCE driving an escort's HP to 0 is a defeat, even with a boss on the board", () => {
+    const boss = unit("BOSS", "ENEMY", { currentHp: 100, maximumHp: 100 });
+    const escort = unit("ESCORT", "ENEMY", { currentHp: 100, maximumHp: 100 });
+    const action = modifyResourceAction("ACT_HP_COST", {
+      resource: "HP",
+      operation: "ADD",
+      formula: { kind: "CONSTANT", value: -100 },
+    });
+    const { recorder, rootEventId } = seedRecorder();
+    const exercise = new ExerciseRuntime(boss.battleUnitId, boss.baseCombatStats);
+
+    const result = applyModifyResourceAction(
+      [
+        {
+          targetUnitId: escort.battleUnitId,
+          effectActionDefinitionId: action.effectActionDefinitionId,
+          hitIndex: 0,
+        },
+      ],
+      escort,
+      action,
+      [boss, escort],
+      {
+        recorder,
+        turnNumber: 1,
+        cycleNumber: 0,
+        resolutionScopeId: recorder.nextResolutionScopeId(),
+        rootEventId,
+        parentEventId: rootEventId,
+        sourceUnitId: escort.battleUnitId,
+        exercise,
+        resolveBreak: () => {
+          throw new Error("an escort must not reach the break resolution");
+        },
+      },
+    );
+
+    expect(recorder.getEvents().map((event) => event.eventType)).toContain("UnitDefeated");
+    expect(exercise.breakCount).toBe(0);
+    expect(result.units.map((u) => u.currentHp)).toEqual([100, 0]);
   });
 
   it("UT-R-ACTN-02-004: SET_TO_MAX ignores the (placeholder) formula and sets the resource to its current max", () => {

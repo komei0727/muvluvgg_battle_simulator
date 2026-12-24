@@ -1,6 +1,7 @@
 import { BreakDeferral } from "./break-deferral.js";
 import { truncateFraction } from "./resource-gauge.js";
 import type { CombatStats } from "./starting-combat-stats.js";
+import type { BattleUnitId } from "../../shared/ids.js";
 
 /**
  * `05_ドメインモデル.md`「集約が所有する状態」の戦闘モード。`TACTICAL_EXERCISE`の
@@ -47,8 +48,8 @@ export interface ExerciseBreakRecord {
 }
 
 /**
- * `05_ドメインモデル.md`「演習状態（戦術演習のみ）：累計スコア、ブレイク回数」を
- * 保持する、戦闘モードが`TACTICAL_EXERCISE`のときだけ生成される可変オブジェクト。
+ * `05_ドメインモデル.md`「演習状態」：累計スコア、ブレイク回数、ブレイク対象とその
+ * 原基準値を保持する、ブレイクのある戦闘モードだけで生成される可変オブジェクト。
  *
  * `EventRecorder`と同じ扱いにする — Battle 1つの生存期間につき1インスタンスを
  * 生成し、解決経路の関数群へ参照を渡して内部で蓄積させる。スコアはダメージ適用の
@@ -59,12 +60,15 @@ export class ExerciseRuntime {
   private total = 0;
   private breaks = 0;
 
+  /** ブレイク対象（ボス）。戦術演習では唯一の敵、複合戦術演習では敵のうち1体（R-CEX-06 #5）。 */
+  readonly bossUnitId: BattleUnitId;
+
   /**
    * R-TEX-04 #4: ブレイク強化が毎回そこから再計算する原基準値（複利にしない）。
-   * 戦闘開始時の敵ユニットの基礎戦闘ステータス（編成補正・適性補正適用後）であり、
+   * 戦闘開始時のボスの基礎戦闘ステータス（編成補正・適性補正適用後）であり、
    * これを書き換えるのはブレイク強化だけであるため、生成時の値をそのまま保持する。
    */
-  readonly originalEnemyBaseCombatStats: CombatStats;
+  readonly originalBossBaseCombatStats: CombatStats;
 
   /**
    * R-TEX-03 #5: スキル効果処理フェーズの内側でのHP0到達を保留するフレームスタック。
@@ -76,8 +80,18 @@ export class ExerciseRuntime {
    */
   readonly deferredBreaks = new BreakDeferral();
 
-  constructor(originalEnemyBaseCombatStats: CombatStats) {
-    this.originalEnemyBaseCombatStats = originalEnemyBaseCombatStats;
+  constructor(bossUnitId: BattleUnitId, originalBossBaseCombatStats: CombatStats) {
+    this.bossUnitId = bossUnitId;
+    this.originalBossBaseCombatStats = originalBossBaseCombatStats;
+  }
+
+  /**
+   * R-CEX-06 #5: `unit`がブレイク対象（ボス）かどうかを答える、唯一の問い合わせ。スコアの
+   * 増減・ブレイク解決・原基準値の参照は、陣営ではなく必ずこれで判定する — 同じ陣営に
+   * 通常どおり戦闘不能になる取り巻きがいるためである（同 #2・#4）。
+   */
+  isBoss(unit: { readonly battleUnitId: BattleUnitId }): boolean {
+    return unit.battleUnitId === this.bossUnitId;
   }
 
   get totalScore(): number {

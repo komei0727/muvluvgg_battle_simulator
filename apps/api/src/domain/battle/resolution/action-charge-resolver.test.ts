@@ -1090,7 +1090,7 @@ describe("resolveChargeRelease", () => {
       new Map([[hit.effectActionDefinitionId, hit]]),
     );
     const recorder = new EventRecorder(createBattleId("B_1"));
-    const exercise = new ExerciseRuntime(enemy.baseCombatStats);
+    const exercise = new ExerciseRuntime(enemy.battleUnitId, enemy.baseCombatStats);
 
     const result = resolveChargeRelease(
       charger,
