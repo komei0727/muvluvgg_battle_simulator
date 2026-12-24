@@ -11,11 +11,11 @@ import type {
   BattleDomainEventType,
 } from "../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
 import { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { SequenceRandomSource } from "../../testing/random/sequence-random-source.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-ATM-03／R-INT-02: 実ユニットの攻撃で、攻撃前の観測・攻撃後の事実・実際の被弾者を

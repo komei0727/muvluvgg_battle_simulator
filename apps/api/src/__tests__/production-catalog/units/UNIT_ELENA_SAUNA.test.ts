@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createSkillDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
 import { createBattleId } from "../../../domain/shared/ids.js";
@@ -25,6 +24,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { turnStarted } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_ELENA_SAUNA`（【ととのう頑張り屋】エレーナ・パステルコワ）のユニット単位production結合テスト

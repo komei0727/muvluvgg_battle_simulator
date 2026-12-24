@@ -151,6 +151,7 @@ export function executeTotalWarToCompletion(
       createTurnLimit(TOTAL_WAR_TURN_LIMIT),
       buildSharedBattleDefinitions(snapshot, executionLimits, dependencies.candidateDiagnostics),
       { ALLY: ally.memories, ENEMY: enemy.memories },
+      dependencies.triggerIndexBuilder,
     );
     const ran = runBattleToCompletion(battle, context, dependencies, executionLimits);
 

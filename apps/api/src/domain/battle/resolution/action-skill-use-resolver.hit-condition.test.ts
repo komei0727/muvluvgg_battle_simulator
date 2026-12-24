@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
@@ -21,6 +20,7 @@ import {
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
 import { testUnitDefinition } from "../../../testing/fixtures/unit-definitions.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-SKL-06 #4a（Issue #825）: `actions[].hitCondition`を持つEffectActionは、その適用先が

@@ -9,6 +9,7 @@ import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
+import { createUnitBoard, type UnitBoard } from "./unit-board.js";
 
 export interface EffectRuntimeCounterUpdateResult {
   readonly battleUnitId: BattleUnitId;
@@ -39,13 +40,12 @@ export interface MatchedEffectRuntimeCounterUpdate {
  * （`unit`自身）とする — `R-EFF-08`の`expiration.conditions`評価と同じ規約。
  */
 export function matchEffectRuntimeCounterUpdates(
-  units: readonly BattleUnit[],
+  board: UnitBoard,
   event: TriggerCandidateEvent,
 ): readonly MatchedEffectRuntimeCounterUpdate[] {
-  const unitsById = new Map(units.map((u) => [u.battleUnitId, u] as const));
   const matched: MatchedEffectRuntimeCounterUpdate[] = [];
 
-  for (const holder of units) {
+  for (const holder of board.units) {
     if (isDefeated(holder)) {
       continue;
     }
@@ -70,14 +70,14 @@ export function matchEffectRuntimeCounterUpdates(
         const matches =
           matchesTriggerEventType(trigger.eventType, event) &&
           trigger.category === event.category &&
-          evaluateSourceSelector(trigger.sourceSelector, holder, event, unitsById) &&
-          evaluateTargetSelector(trigger.targetSelector, holder, event, unitsById) &&
+          evaluateSourceSelector(trigger.sourceSelector, holder, event, board.byId) &&
+          evaluateTargetSelector(trigger.targetSelector, holder, event, board.byId) &&
           // `getUnit`はevent由来のユニット参照（`TARGET_STATE`等）の
           // 解決に必要（`runtime-counter-matcher.ts`の同名配線と同じ理由）。
           evaluateTriggerCondition(trigger.condition, event, {
             owner: holder,
             effectCounters: effect.duration.counters ?? {},
-            getUnit: (id) => unitsById.get(id),
+            getUnit: (id) => board.byId.get(id),
           });
         if (!matches) {
           continue;
@@ -169,7 +169,7 @@ export function detectEffectRuntimeCounterUpdates(
   readonly units: readonly BattleUnit[];
   readonly changes: readonly EffectRuntimeCounterUpdateResult[];
 } {
-  const matched = matchEffectRuntimeCounterUpdates(units, event);
+  const matched = matchEffectRuntimeCounterUpdates(createUnitBoard(units), event);
   const changes: EffectRuntimeCounterUpdateResult[] = [];
   let workingUnits = units;
   for (const entry of matched) {

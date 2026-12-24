@@ -40,7 +40,7 @@ import {
 import { recordPreAttackObservation, shouldObserve } from "./pre-attack-observation-service.js";
 import type { TriggerContext } from "../targeting/target-selection-policy.js";
 import { isBreakPending, isDefeated, type BattleUnit } from "../model/battle-unit.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattleDomainEvent, TargetSelectionOwner } from "../events/domain-event.js";
 import type { PassiveActivationDeferral, ResolutionResult } from "./resolution-result.js";
@@ -130,7 +130,7 @@ export const DEFAULT_PASSIVE_CHAIN_LIMITS: PassiveChainLimits = {
 
 /** `PassiveActivationRuntime`が1解決スコープ分の発動処理を行うために必要な依存。 */
 export interface PassiveActivationRuntimeContext {
-  readonly definitions: BattleDefinitions;
+  readonly definitions: BattleResolutionInputs;
   readonly random: RandomSource;
   readonly recorder: EventRecorder;
   readonly turnNumber: number;

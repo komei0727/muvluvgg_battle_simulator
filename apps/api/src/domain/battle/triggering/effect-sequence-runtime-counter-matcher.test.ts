@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   applyMatchedEffectSequenceRuntimeCounterUpdate,
-  matchEffectSequenceRuntimeCounterUpdates,
   type ActiveEffectSequenceResolution,
 } from "./effect-sequence-runtime-counter-matcher.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
@@ -20,6 +19,7 @@ import type { RuntimeCounterUpdateDefinitionInput } from "../../catalog/definiti
 import { createRuntimeCounterUpdateDefinition } from "../../catalog/definitions/runtime-counter-update-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { matchEffectSequenceRuntimeCounterUpdates } from "../../../testing/fixtures/indexed-resolution.js";
 
 const LIMITS = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
 

@@ -188,10 +188,10 @@ export type AuditRunOutcome =
   | { readonly kind: "COMPLETED"; readonly result: AuditedResult }
   | { readonly kind: "STOPPED"; readonly code: string; readonly message: string };
 
-/** 既定の構成から変えて実行したい依存。候補診断の有無・実行上限・乱数の記録に使う。 */
+/** 既定の構成から変えて実行したい依存。候補診断の有無・実行上限・照合索引の作り方・乱数の記録に使う。 */
 export type AuditExecutionOverrides = Pick<
   BattleExecutionDependencies,
-  "candidateDiagnostics" | "executionLimits"
+  "candidateDiagnostics" | "executionLimits" | "triggerIndexBuilder"
 > &
   Partial<Pick<BattleExecutionDependencies, "randomSourceFactory">>;
 
@@ -773,6 +773,7 @@ export type BattleEventAuditCliRequest =
       readonly directory: string;
       readonly modes: readonly BattleEventAuditMode[];
     }
+  | { readonly kind: "compare-scan"; readonly modes: readonly BattleEventAuditMode[] }
   | { readonly kind: "usage" };
 
 function isAuditMode(value: string | undefined): value is BattleEventAuditMode {
@@ -788,6 +789,7 @@ function isAuditMode(value: string | undefined): value is BattleEventAuditMode {
  * - `<mode> <trial>`: 1試行の再現情報と照合結果
  * - `save <directory> [mode]`: 各試行の出力を比較基準として保存する
  * - `compare <directory> [mode]`: 保存した比較基準と現在の出力を照合する
+ * - `compare-scan [mode]`: 照合索引を使わない全走査の出力・候補と、現在の出力・候補を照合する
  */
 export function parseBattleEventAuditCliRequest(
   argv: readonly string[],
@@ -802,6 +804,13 @@ export function parseBattleEventAuditCliRequest(
       return { kind, directory, modes: BATTLE_EVENT_AUDIT_MODES };
     }
     return isAuditMode(onlyMode) ? { kind, directory, modes: [onlyMode] } : { kind: "usage" };
+  }
+  if (args[0] === "compare-scan") {
+    const [kind, onlyMode, ...extra] = args;
+    if (extra.length > 0 || (onlyMode !== undefined && !isAuditMode(onlyMode))) {
+      return { kind: "usage" };
+    }
+    return { kind, modes: onlyMode === undefined ? BATTLE_EVENT_AUDIT_MODES : [onlyMode] };
   }
   const [mode, trialText, ...rest] = args;
   if (rest.length > 0) {

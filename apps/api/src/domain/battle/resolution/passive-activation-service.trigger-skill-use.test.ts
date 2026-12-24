@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -24,6 +23,7 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * 契機のスキル使用の実績（処理済み対象・命中・確定ダメージ）を、PSの候補検出と発動直前確認が

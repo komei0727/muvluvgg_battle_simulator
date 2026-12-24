@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
@@ -43,6 +42,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { skillUseCompleted, turnStarted } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_MAO_COMMITTEE`（【ポンコツいいんちょ】大賀真桜）のユニット単位production

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import {
   applyStateDelta,
   reduceStateDeltas,
@@ -34,6 +33,7 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { skillUseCompleted } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_LUCIE_COMPANION`（【連れ添い歩む傍らの友】リュシー・ムーアクロフト）の

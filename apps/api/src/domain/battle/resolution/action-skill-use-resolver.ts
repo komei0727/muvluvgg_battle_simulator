@@ -15,7 +15,7 @@ import {
 import { applyEffectActionGroups } from "./effect-action-group-resolver.js";
 import { emptyFollowUpAttackCapture } from "../combat/damage-application-service.js";
 import type { ReservedActionKind } from "../action/action-queue.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import {
   collectPreAttackObservations,
@@ -56,7 +56,7 @@ export function resolveSkillUse(
   effectiveActionType: "AS" | "EX",
   reservedActionType: ReservedActionKind,
   units: readonly BattleUnit[],
-  definitions: BattleDefinitions,
+  definitions: BattleResolutionInputs,
   random: RandomSource,
   recorder: EventRecorder,
   turnNumber: number,

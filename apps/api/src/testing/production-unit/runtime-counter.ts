@@ -3,11 +3,9 @@ import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import type { SkillDefinition } from "../../domain/catalog/definitions/skill-definition.js";
 import type { TriggerCandidateEvent } from "../../domain/battle/triggering/trigger-event.js";
 import type { BattleUnitId } from "../../domain/shared/ids.js";
-import { detectRuntimeCounterUpdates } from "../../domain/battle/triggering/runtime-counter-matcher.js";
 import { evaluateTriggerCondition } from "../../domain/battle/triggering/trigger-condition-evaluator.js";
 import { noMissNoCrit, skillFrom, testBattleUnit, unitFrom } from "../fixtures/index.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import type {
@@ -15,6 +13,7 @@ import type {
   SkillDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
 import { productionBoard } from "./skill-behaviour.js";
+import { detectRuntimeCounterUpdates, resolveSkillUse } from "../fixtures/indexed-resolution.js";
 
 /**
  * `SKILL_RUNTIME` スコープの実行時カウンタ（`R-EFF-11`）をユニット効果軸から

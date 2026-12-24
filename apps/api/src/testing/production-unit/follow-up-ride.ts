@@ -1,8 +1,3 @@
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
-import {
-  resolveChargeRelease,
-  resolveChargeStart,
-} from "../../domain/battle/resolution/action-charge-resolver.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
@@ -17,6 +12,11 @@ import {
 import { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../domain/shared/ids.js";
 import { SequenceRandomSource } from "../random/sequence-random-source.js";
+import {
+  resolveSkillUse,
+  resolveChargeRelease,
+  resolveChargeStart,
+} from "../fixtures/indexed-resolution.js";
 
 const RIDE_AS_ID = "SKL_TEST_FOLLOW_UP_RIDE_AS";
 const RIDE_DAMAGE_ID = "ACT_TEST_FOLLOW_UP_RIDE_DAMAGE";

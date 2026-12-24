@@ -1,15 +1,11 @@
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
-import type {
-  MemoryDefinition,
-  TriggeredEffect,
-} from "../../catalog/definitions/memory-definition.js";
+import type { TriggeredEffect } from "../../catalog/definitions/memory-definition.js";
 import {
   activationContextNeeds,
   type TriggerContextNeed,
 } from "../../catalog/definitions/trigger-context-needs.js";
-import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { MemoryCandidate, MemoryCandidateGroup } from "./memory-candidate.js";
@@ -20,21 +16,16 @@ import {
 } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesMemoryTriggerEventType } from "./trigger-event-matching.js";
+import { SIDE_LOOKUP_ORDER, type TriggerIndexes } from "./trigger-index.js";
 import { findMissingTriggerContext } from "./trigger-requirements.js";
-
-/**
- * R-MEM-02 #1「APIリクエストで指定された Memory の順序」を保つため、両陣営の
- * Memoryを陣営ごとに指定順の配列で受け取る。両陣営がMemoryを指定した場合の
- * 陣営間の順序は、APIリクエスト自身の並び（`allyFormation` → `enemyFormation`、
- * `10_API設計.md`）と同じくALLY→ENEMYで一意にする（R-MEM-02はMemory候補順に
- * PS候補のような速度・配置の比較を持ち込まない）。
- */
-export const MEMORY_SIDE_ORDER: readonly Side[] = ["ALLY", "ENEMY"];
+import { createUnitBoard, type UnitBoard } from "./unit-board.js";
 
 export interface MemoryTriggerMatchInput {
   readonly event: TriggerCandidateEvent;
-  readonly units: readonly BattleUnit[];
-  readonly memoriesBySide: Readonly<Record<Side, readonly MemoryDefinition[]>>;
+  /** 検出時点の盤面。同じイベントのPS検出と共有する。 */
+  readonly board: UnitBoard;
+  /** 出撃中の編成のメモリーだけを候補にするための照合索引（R-TWR-05 #1）。 */
+  readonly triggerIndexes: TriggerIndexes;
   /** 解決内容が契機に求める情報（決定B27）を求めるために使う。 */
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   /** PS側（`detectPassiveCandidates`）と同じく1解決スコープにつき1回だけ決まる値。 */
@@ -83,15 +74,11 @@ export function findMemoryTriggerMismatch(
   input: MemoryTriggerMatchOneInput,
 ): MemoryTriggerMismatch | undefined {
   const { triggeredEffect, side, event, units, effectActions, resolutionPhase, turnNumber } = input;
-  const unitsById: ReadonlyMap<BattleUnitId, BattleUnit> = new Map(
-    units.map((unit) => [unit.battleUnitId, unit] as const),
-  );
   return findMismatchWith(
     triggeredEffect,
     side,
     event,
-    units,
-    unitsById,
+    createUnitBoard(units),
     effectActions,
     resolutionPhase,
     turnNumber,
@@ -102,8 +89,7 @@ function findMismatchWith(
   { trigger, effectSequence }: TriggeredEffect,
   side: Side,
   event: TriggerCandidateEvent,
-  units: readonly BattleUnit[],
-  unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
+  board: UnitBoard,
   effectActions: MemoryTriggerMatchInput["effectActions"],
   resolutionPhase: ResolutionPhase | undefined,
   turnNumber: number | undefined,
@@ -114,6 +100,7 @@ function findMismatchWith(
   ) {
     return EVENT_MISMATCH;
   }
+  const { units, byId: unitsById } = board;
   if (!evaluateMemorySourceSelector(trigger.sourceSelector, side, event, unitsById)) {
     return TRIGGER_NOT_MET;
   }
@@ -144,7 +131,7 @@ function findMismatchWith(
  * R-MEM-01「triggeredEffects 候補化」:
  *
  * 1. Battle Engineが発行したドメインイベント（`event`）を、
- * 2. 編成に指定された Memory の `triggeredEffects` へAPI指定順に走査し、
+ * 2. 編成に指定された Memory の `triggeredEffects` のうち契機の種別が合うものへAPI指定順に照合し、
  * 3. `TriggerDefinition.eventType`/`category`/selector と `ConditionDefinition` を評価し、
  * 4. 条件を満たしたものを同じイベントのMemory候補グループにする。
  *
@@ -154,48 +141,28 @@ function findMismatchWith(
  * 並んでいる。
  */
 export function detectMemoryCandidates(input: MemoryTriggerMatchInput): MemoryCandidateGroup {
-  const { event, units, memoriesBySide, effectActions, resolutionPhase, turnNumber, onSuppressed } =
+  const { event, board, triggerIndexes, effectActions, resolutionPhase, turnNumber, onSuppressed } =
     input;
-  const unitsById: ReadonlyMap<BattleUnitId, BattleUnit> = new Map(
-    units.map((unit) => [unit.battleUnitId, unit] as const),
-  );
   const candidates: MemoryCandidate[] = [];
 
-  for (const side of MEMORY_SIDE_ORDER) {
-    // R-MEM-02 #1: 配列の並びがそのままAPI指定順であり、ここで並べ替えない。
-    memoriesBySide[side].forEach((memory, memoryIndex) => {
-      // R-MEM-02 #2: 同一Memory内は`triggeredEffects`の定義順。
-      memory.triggeredEffects.forEach((triggeredEffect, triggeredEffectIndex) => {
-        const mismatch = findMismatchWith(
-          triggeredEffect,
-          side,
-          event,
-          units,
-          unitsById,
-          effectActions,
-          resolutionPhase,
-          turnNumber,
-        );
-        if (
-          mismatch !== undefined &&
-          (onSuppressed === undefined || mismatch.reason === "EVENT_MISMATCH")
-        ) {
-          return;
-        }
-        const candidate: MemoryCandidate = {
-          side,
-          memoryDefinitionId: memory.memoryDefinitionId,
-          memoryIndex,
-          triggeredEffectIndex,
-          triggeredEffect,
-        };
-        if (mismatch === undefined) {
-          candidates.push(candidate);
-        } else {
-          onSuppressed?.({ candidate, mismatch });
-        }
-      });
-    });
+  for (const side of SIDE_LOOKUP_ORDER) {
+    // 索引の並びがR-MEM-02の順（API指定順→`triggeredEffects`の定義順）であり、並べ替えない。
+    for (const candidate of triggerIndexes[side].memoryEffects(event.eventType)) {
+      const mismatch = findMismatchWith(
+        candidate.triggeredEffect,
+        side,
+        event,
+        board,
+        effectActions,
+        resolutionPhase,
+        turnNumber,
+      );
+      if (mismatch === undefined) {
+        candidates.push(candidate);
+      } else if (mismatch.reason !== "EVENT_MISMATCH") {
+        onSuppressed?.({ candidate, mismatch });
+      }
+    }
   }
 
   return candidates;

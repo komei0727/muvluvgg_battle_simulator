@@ -4,7 +4,7 @@ import type { ReservedActionKind } from "../action/action-queue.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleDomainEvent, BattleDomainEventPayloadMap } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import {
   activeStatusEffect,
   isDefeated,
@@ -40,7 +40,7 @@ import { PassiveActivationRuntime } from "./passive-activation-service.js";
 export interface ActionContext {
   readonly actorUnitId: BattleUnitId;
   readonly effectiveActionType: ResolvableEffectiveActionType;
-  readonly definitions: BattleDefinitions;
+  readonly definitions: BattleResolutionInputs;
   readonly random: RandomSource;
   readonly recorder: EventRecorder;
   readonly turnNumber: number;

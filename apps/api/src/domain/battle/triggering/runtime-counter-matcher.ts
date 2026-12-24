@@ -3,13 +3,11 @@ import type {
   SkillDefinitionId,
   UnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
-import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import type { RuntimeCounterUpdateDefinition } from "../../catalog/definitions/runtime-counter-update-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import type { Side } from "../../shared/side.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
   applyCumulativeDamageThreshold,
@@ -17,10 +15,13 @@ import {
   incrementRuntimeCounter,
   type RuntimeCounterMap,
 } from "../model/runtime-counter-state.js";
+import type { BattleResolutionInputs } from "./battle-resolution-inputs.js";
 import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
+import { SIDE_LOOKUP_ORDER, type SkillCounterUpdateEntry } from "./trigger-index.js";
+import { requireEntryOwner, type UnitBoard } from "./unit-board.js";
 
 export interface RuntimeCounterUpdateResult {
   readonly ownerUnitId: BattleUnitId;
@@ -50,29 +51,30 @@ export interface RuntimeCounterUpdateResult {
 
 export interface RuntimeCounterMatchInput {
   readonly event: TriggerCandidateEvent;
-  readonly units: readonly BattleUnit[];
-  readonly unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>;
-  readonly skillDefinitions: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
-  /** `SELF_MEMORY_EQUIPPED`（Issue #674）がtrigger条件で読む陣営ごとの装備メモリー射影。 */
-  readonly memoriesBySide?: Readonly<Record<Side, readonly MemoryDefinition[]>>;
+  /** 原因イベントの記録直後の盤面。他スコープの列挙と共有する。 */
+  readonly board: UnitBoard;
+  /**
+   * 照合索引と、条件が読む定義。`SELF_MEMORY_EQUIPPED`（Issue #674）が読む装備メモリーも、
+   * 索引と同じ編成のものである必要があるため一組で受け取る。
+   */
+  readonly inputs: Pick<
+    BattleResolutionInputs,
+    "triggerIndexes" | "memoriesBySide" | "unitDefinitions"
+  >;
 }
 
 function matchesUpdateTrigger(
-  update: RuntimeCounterUpdateDefinition,
-  owner: BattleUnit,
-  skillDefinitionId: SkillDefinitionId,
-  event: TriggerCandidateEvent,
-  unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
-  memoriesBySide: Readonly<Record<Side, readonly MemoryDefinition[]>> | undefined,
-  units: readonly BattleUnit[],
-  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  { ownerUnitId, skillDefinitionId, update: { trigger } }: SkillCounterUpdateEntry,
+  { event, board, inputs }: RuntimeCounterMatchInput,
 ): boolean {
-  const trigger = update.trigger;
+  if (!matchesTriggerEventType(trigger.eventType, event) || trigger.category !== event.category) {
+    return false;
+  }
+  const owner = requireEntryOwner(board, ownerUnitId);
   return (
-    matchesTriggerEventType(trigger.eventType, event) &&
-    trigger.category === event.category &&
-    evaluateSourceSelector(trigger.sourceSelector, owner, event, unitsById) &&
-    evaluateTargetSelector(trigger.targetSelector, owner, event, unitsById) &&
+    !isDefeated(owner) &&
+    evaluateSourceSelector(trigger.sourceSelector, owner, event, board.byId) &&
+    evaluateTargetSelector(trigger.targetSelector, owner, event, board.byId) &&
     // `getUnit`はevent由来のユニット参照（`TARGET_STATE`等）の
     // 解決に必要 — counterUpdatesのtriggerもPS trigger（`passive-trigger-matcher.ts`）と
     // 同じ`TriggerDefinition.condition`であり、同じ語彙を評価できなければ
@@ -80,12 +82,12 @@ function matchesUpdateTrigger(
     evaluateTriggerCondition(trigger.condition, event, {
       owner,
       skillDefinitionId,
-      getUnit: (id) => unitsById.get(id),
+      getUnit: (id) => board.byId.get(id),
       // `ALIVE_UNIT_COUNT`・`SELECTED_TARGET_STATE`（R-PS-09）の母集団と、
       // `TARGET_STATE`の`UNIT_TYPE`/`ROLE`が引く定義もPS triggerと同じものを渡す。
-      units,
-      unitDefinitions,
-      ...(memoriesBySide !== undefined ? { memoriesBySide } : {}),
+      units: board.units,
+      unitDefinitions: inputs.unitDefinitions,
+      memoriesBySide: inputs.memoriesBySide,
     })
   );
 }
@@ -156,23 +158,18 @@ export function applyUpdate(
 }
 
 /** `matchRuntimeCounterUpdates`が1件マッチしたとして報告する、更新前の(所有者・スキル・更新定義)の組。 */
-export interface MatchedRuntimeCounterUpdate {
-  readonly ownerUnitId: BattleUnitId;
-  readonly skillDefinitionId: SkillDefinitionId;
-  /** 定義オブジェクト自身を識別子として使う。同じcounterへの複数`counterUpdates`定義でも、配列上の別エントリとして区別できる。 */
-  readonly update: RuntimeCounterUpdateDefinition;
-}
+export type MatchedRuntimeCounterUpdate = SkillCounterUpdateEntry;
 
 /**
  * `R-EFF-11`/`08_ドメインイベント.md`「イベント発行と処理」#3の「マッチング」段階
- * だけを行う。`input.units`（原因イベント確定直後の状態）に対して`trigger`が
+ * だけを行う。`input.board`（原因イベント確定直後の状態）に対して`trigger`が
  * 一致する`counterUpdates`定義を、決定論的な順序（Unit→Unitが持つPS→
  * `counterUpdates`配列順）で列挙するだけで、値は一切適用しない。
  *
  * マッチする集合と順序は、原因イベント直後の状態から
  * 一度だけ確定しなければならない（R-EFF-11「原因イベントの状態変更確定後、
  * PS/Memory候補抽出前にcounter更新を決定する」）。呼び出し側がこの結果を
- * `input.units`のスナップショットに対して1回だけ計算し、以降のPS連鎖による
+ * `input.board`のスナップショットに対して1回だけ計算し、以降のPS連鎖による
  * 状態変化でこの集合を再評価（追加・除外）してはならない — 各エントリの
  * before/after/carryだけを`applyMatchedRuntimeCounterUpdate`で適用時点の
  * 最新状態から計算し直す。
@@ -180,56 +177,12 @@ export interface MatchedRuntimeCounterUpdate {
 export function matchRuntimeCounterUpdates(
   input: RuntimeCounterMatchInput,
 ): readonly MatchedRuntimeCounterUpdate[] {
-  const { event, unitDefinitions, skillDefinitions, memoriesBySide } = input;
-  const unitsById = new Map(input.units.map((u) => [u.battleUnitId, u] as const));
-  const matched: MatchedRuntimeCounterUpdate[] = [];
-
-  for (const owner of input.units) {
-    if (isDefeated(owner)) {
-      continue;
-    }
-    const unitDefinition = unitDefinitions.get(owner.unitDefinitionId);
-    if (unitDefinition === undefined) {
-      throw new DomainValidationError(
-        "unitDefinitions",
-        `no UnitDefinition found for unitDefinitionId "${owner.unitDefinitionId}" (battleUnitId "${owner.battleUnitId}")`,
-      );
-    }
-    for (const skillId of unitDefinition.passiveSkillDefinitionIds) {
-      const skill = skillDefinitions.get(skillId);
-      if (skill === undefined) {
-        throw new DomainValidationError(
-          "skillDefinitions",
-          `no SkillDefinition found for skillDefinitionId "${skillId}"`,
-        );
-      }
-      for (const update of skill.counterUpdates) {
-        if (update.scope !== "SKILL_RUNTIME") {
-          throw new DomainValidationError(
-            "counterUpdates.scope",
-            `scope "${update.scope}" is not supported yet (Issue #143 only implements SKILL_RUNTIME scope)`,
-          );
-        }
-        if (
-          !matchesUpdateTrigger(
-            update,
-            owner,
-            skillId,
-            event,
-            unitsById,
-            memoriesBySide,
-            input.units,
-            unitDefinitions,
-          )
-        ) {
-          continue;
-        }
-        matched.push({ ownerUnitId: owner.battleUnitId, skillDefinitionId: skillId, update });
-      }
-    }
-  }
-
-  return matched;
+  const { event, inputs } = input;
+  return SIDE_LOOKUP_ORDER.flatMap((side) =>
+    inputs.triggerIndexes[side]
+      .counterUpdates(event.eventType)
+      .filter((entry) => matchesUpdateTrigger(entry, input)),
+  );
 }
 
 /**
@@ -304,15 +257,14 @@ export function applyMatchedRuntimeCounterUpdate(
  * 変化があった件数分だけ`RuntimeCounterChanged`を発行する。
  *
  * `matchRuntimeCounterUpdates`＋`applyMatchedRuntimeCounterUpdate`の単純な
- * 合成（マッチングを1回確定し、`input.units`から順に適用するだけ）。1回で結果が
+ * 合成（マッチングを1回確定し、`input.board`の盤面から順に適用するだけ）。1回で結果が
  * ほしい呼び出し側（テスト、集計）向けに残す。`BattleEventProcessor`のように更新
  * 1件ごとに特殊失効と候補検出を挟む呼び出し側は、2つの関数を個別に使う。
  *
  * `Battle`／`BattleUnit`スコープは`createRuntimeCounterUpdateDefinition`
  * （Catalogロード時点）が既に拒否するため、ここへ到達するのは`SKILL_RUNTIME`
- * だけのはずである。それでも到達した場合（Catalogを経由しない直接構築など）に
- * 未対応のまま実行を続けないよう、防御的にも明示的に拒否する
- * （`matchRuntimeCounterUpdates`が担う）。
+ * だけのはずである。Catalogを経由せず直接構築した定義は、照合索引を作る時点で拒否する
+ * （`collectTriggerEntries`）。
  */
 export function detectRuntimeCounterUpdates(input: RuntimeCounterMatchInput): {
   readonly units: readonly BattleUnit[];
@@ -320,7 +272,7 @@ export function detectRuntimeCounterUpdates(input: RuntimeCounterMatchInput): {
 } {
   const matched = matchRuntimeCounterUpdates(input);
   const changes: RuntimeCounterUpdateResult[] = [];
-  let workingUnits = input.units;
+  let workingUnits = input.board.units;
   for (const entry of matched) {
     const result = applyMatchedRuntimeCounterUpdate(entry, workingUnits, input.event);
     workingUnits = result.units;

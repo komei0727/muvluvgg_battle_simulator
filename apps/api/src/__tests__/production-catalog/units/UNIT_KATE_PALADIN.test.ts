@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { reduceStateDeltas } from "../../../domain/battle/events/state-delta-reducer.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
 import { createBattleId } from "../../../domain/shared/ids.js";
@@ -28,6 +27,7 @@ import {
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { effectApplied } from "../../../testing/production-unit/trigger-events.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_KATE_PALADIN`（【人見知りの聖騎士】ケイト・フルニエ）のユニット単位production

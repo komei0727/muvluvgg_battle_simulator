@@ -1,11 +1,11 @@
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import type { BattleDefinitions } from "../../domain/battle/model/battle-definitions.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import type { SkillDefinition } from "../../domain/catalog/definitions/skill-definition.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { noMissNoCrit } from "../fixtures/index.js";
+import { resolveSkillUse } from "../fixtures/indexed-resolution.js";
 
 /**
  * ユニット効果軸の `-004` 以降が使う「保持している `APPLY_RESOURCE_GAIN_MOD` が、

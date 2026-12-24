@@ -10,7 +10,7 @@ import {
 } from "../action/action-queue.js";
 import { isExUsable, selectAsCandidate } from "../action/action-selection-policy.js";
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
@@ -81,7 +81,7 @@ function resolveOneAction(
   actorUnitId: BattleUnitId,
   reservedActionType: ReservedActionKind,
   units: readonly BattleUnit[],
-  definitions: BattleDefinitions,
+  definitions: BattleResolutionInputs,
   random: RandomSource,
   recorder: EventRecorder,
   turnNumber: number,
@@ -295,7 +295,7 @@ function resolveOneAction(
 export function resolveActionPhase(
   allyUnits: readonly BattleUnit[],
   enemyUnits: readonly BattleUnit[],
-  definitions: BattleDefinitions,
+  definitions: BattleResolutionInputs,
   random: RandomSource,
   recorder: EventRecorder,
   turnNumber: number,

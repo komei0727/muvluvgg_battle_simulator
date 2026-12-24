@@ -1,7 +1,7 @@
 import { payResources, type ActionResolutionResult } from "./action-resolution-shared.js";
 import { completeAction, holdChargeWhileFrozen, startAction } from "./action-start-resolver.js";
 import type { ReservedActionKind } from "../action/action-queue.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { ActionId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
@@ -25,7 +25,7 @@ export function resolveWait(
   waitReason: string,
   waitCost: WaitCost,
   units: readonly BattleUnit[],
-  definitions: BattleDefinitions,
+  definitions: BattleResolutionInputs,
   random: RandomSource,
   recorder: EventRecorder,
   turnNumber: number,

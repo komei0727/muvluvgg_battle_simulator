@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { reduceStateDeltas } from "../../../domain/battle/events/state-delta-reducer.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
@@ -29,6 +28,7 @@ import {
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { realDamage, unitDefeated } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_CHIYURU_NEWYEAR`（【新春のメイズ研究者】月ヶ瀬ちゆる）のユニット単位production

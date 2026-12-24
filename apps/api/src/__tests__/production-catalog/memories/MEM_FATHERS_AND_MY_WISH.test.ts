@@ -137,7 +137,7 @@ describe("production Catalog MEM_FATHERS_AND_MY_WISH (父さんの、そして�
 
     const decay = observeEffectExpiry({
       units,
-      definitions: observed.started.definitions,
+      definitions: observed.started.resolutionInputs,
       steps: [
         { kind: "ACTION_END", actor: "ally:FRONT_LEFT" },
         { kind: "ACTION_END", actor: "ally:FRONT_LEFT" },

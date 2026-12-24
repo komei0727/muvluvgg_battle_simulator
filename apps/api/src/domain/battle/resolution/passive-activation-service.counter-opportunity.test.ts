@@ -26,7 +26,7 @@ import type { BattleDomainEvent } from "../events/domain-event.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattleUnit } from "../model/battle-unit.js";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 const HITS = createRuntimeCounterId("RUNTIME_COUNTER_OPP_HITS");
 const FOLLOW = createRuntimeCounterId("RUNTIME_COUNTER_OPP_FOLLOW");

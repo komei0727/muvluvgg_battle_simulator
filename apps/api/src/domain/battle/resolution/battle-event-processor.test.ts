@@ -26,6 +26,7 @@ import { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-sco
 import { createEmptyPassiveActivationGuard } from "../triggering/passive-activation-guard.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import { BattleEventProcessor } from "./battle-event-processor.js";
+import { indexedInputs } from "../../../testing/fixtures/indexed-resolution.js";
 
 const COUNTER = createRuntimeCounterId("CNT_TURNS");
 const UNIT_ID = createUnitDefinitionId("UNIT_COUNTING");
@@ -103,7 +104,7 @@ function setup(
   const turnStarted = recordTurnStarted(recorder);
   const diagnostics = new CandidateDiagnostics({ catalogRevision: "rev" });
   const processor = new BattleEventProcessor({
-    definitions,
+    definitions: indexedInputs(definitions, units),
     recorder,
     turnNumber: 1,
     cycleNumber: 0,
@@ -158,6 +159,40 @@ describe("BattleEventProcessor (決定B1・B2)", () => {
       "TurnStarted",
       "RuntimeCounterChanged",
     ]);
+  });
+
+  it("UT-R-EFF-11-049 [R-EFF-09, R-EFF-11]: 契機に該当するPS・メモリーが無くても、カウンター更新と特殊失効は行う", () => {
+    const actionId = createEffectActionDefinitionId("ACT_EXPIRING");
+    const expiring: AppliedEffect = {
+      effectInstanceId: createEffectInstanceId("EFFECT_EXPIRING"),
+      effectActionDefinitionId: actionId,
+      kindKey: effectKindKeyFromDefinitionId(actionId),
+      duplicate: true,
+      sourceUnitId: createBattleUnitId("COUNTING"),
+      targetUnitId: createBattleUnitId("COUNTING"),
+      magnitude: 0,
+      categories: ["BUFF"],
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: null,
+          expiration: {
+            conditions: [{ kind: "EVENT_PAYLOAD", field: "turnNumber", op: "EQ", value: 1 }],
+          },
+        },
+        counters: {},
+      },
+      appliedTurnNumber: 1,
+    };
+    const { process, counterValue, recorder } = setup({ effects: [expiring], triggers: [] });
+
+    const processed = process();
+
+    expect(processed.origin.candidates).toEqual([]);
+    expect(counterValue()).toBe(1);
+    expect(recorder.getEvents().map(({ eventType }) => eventType)).toEqual(
+      expect.arrayContaining(["RuntimeCounterChanged", "EffectExpired"]),
+    );
   });
 
   it("UT-R-EFF-11-032 [R-EFF-08, R-EFF-09, R-EFF-11]: 原因自身による失効は、カウンター更新が無ければ1件ずつ制御側へ渡し、あれば発動させずに原因より前の機会として返す", () => {

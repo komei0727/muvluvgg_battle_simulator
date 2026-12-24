@@ -9,7 +9,6 @@ import {
 } from "../../../domain/battle/model/applied-effect.js";
 import { computeCombatStats } from "../../../domain/battle/effects/combat-stat-recalculation-service.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
 import { createActionId, createEffectInstanceId } from "../../../domain/shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../../domain/shared/ids.js";
@@ -37,6 +36,7 @@ import {
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { skillUseCompleted, turnStarted } from "../../../testing/production-unit/trigger-events.js";
 import { repeatedStatModGrant } from "../../../testing/production-unit/stat-mod-stacking.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_CLARA_TSUNDERE`（【正々堂々なミス・ツンデレ】綺羅クララ）のユニット単位

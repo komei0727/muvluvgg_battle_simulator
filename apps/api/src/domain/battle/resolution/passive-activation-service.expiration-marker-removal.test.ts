@@ -1,6 +1,5 @@
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import { EventRecorder } from "../events/event-recorder.js";
@@ -32,6 +31,8 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
+import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
 
 /**
  * 失効条件（R-EFF-08）・マーカー除去（R-EFF-10）の観点。通常経路と連鎖経路の両方を通すため、
@@ -134,7 +135,7 @@ describe("R-EFF-08 (expiration.conditions)", () => {
       ],
     };
     const definitions = definitionsOf(
-      new Map(),
+      new DefaultUnitDefinitionMap(),
       new Map(),
       new Map([[STAT_MOD_ID, statModDefinition()]]),
     );
@@ -529,7 +530,10 @@ describe("R-EFF-10 removeOnSourceDefeated (MARKER_REMOVAL_ON_SOURCE_DEATH, M7-02
   function definitionsWith(
     ...owners: readonly (readonly [UnitDefinitionId, readonly SkillDefinitionId[]])[]
   ) {
-    return new Map(owners.map(([id, passives]) => [id, unitDefinitionOf(id, passives)] as const));
+    // PSを持たない盤面上のユニットは、既定の定義で補う。
+    return new DefaultUnitDefinitionMap(
+      owners.map(([id, passives]) => [id, unitDefinitionOf(id, passives)] as const),
+    );
   }
 
   function recordUnitDefeated(
@@ -1062,7 +1066,10 @@ describe("R-EFF-10 removeOnSourceDefeated for APPLY_SHIELD AppliedEffect (Issue 
   function definitionsWith(
     ...owners: readonly (readonly [UnitDefinitionId, readonly SkillDefinitionId[]])[]
   ) {
-    return new Map(owners.map(([id, passives]) => [id, unitDefinitionOf(id, passives)] as const));
+    // PSを持たない盤面上のユニットは、既定の定義で補う。
+    return new DefaultUnitDefinitionMap(
+      owners.map(([id, passives]) => [id, unitDefinitionOf(id, passives)] as const),
+    );
   }
 
   function recordUnitDefeated(

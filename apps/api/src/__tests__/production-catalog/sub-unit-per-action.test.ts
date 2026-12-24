@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { loadProductionSnapshot, noMissNoCrit } from "../../testing/fixtures/index.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
@@ -31,6 +30,7 @@ import {
   type ObserveSkillUseOptions,
   type PrecedingAction,
 } from "../../testing/production-unit/skill-behaviour.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * サブユニットの追加ダメージはDAMAGE EffectAction 1回につき、元攻撃の対象ごとに

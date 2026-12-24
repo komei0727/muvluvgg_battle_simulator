@@ -6,7 +6,6 @@ import {
 } from "../../domain/battle/model/applied-effect.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createEffectActionDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition.js";
 import { createEffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition-factory.js";
@@ -24,6 +23,7 @@ import {
   type BoardUnitSpec,
 } from "../../testing/production-unit/skill-behaviour.js";
 import { SequenceRandomSource } from "../../testing/random/sequence-random-source.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-ATM-03: 本番PSの「攻撃された後」は、実際の被弾ではなく元の攻撃ターゲット1体への

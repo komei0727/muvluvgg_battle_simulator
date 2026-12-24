@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import {
-  resolveChargeRelease,
-  resolveChargeStart,
-} from "../../../domain/battle/resolution/action-charge-resolver.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
 import { createBattleId } from "../../../domain/shared/ids.js";
 import {
@@ -32,6 +28,10 @@ import {
   type SkillBehaviourCase,
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { skillUseCompleted, turnStarted } from "../../../testing/production-unit/trigger-events.js";
+import {
+  resolveChargeRelease,
+  resolveChargeStart,
+} from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_SIENA_OFFSTAGE`(【舞台を降りた元歌姫】シエナ・クラーク)のユニット単位
