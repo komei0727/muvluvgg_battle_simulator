@@ -14,7 +14,11 @@ import type { EffectActionDefinition } from "../../../catalog/definitions/effect
 import type { FormulaDefinition } from "../../../catalog/definitions/formula-definition.js";
 import type { StatusKind } from "../../../catalog/definitions/catalog-enums.js";
 import type { DomainEventId } from "../../../shared/event-ids.js";
-import type { BattleDomainEvent, EffectActionResultKind } from "../../events/domain-event.js";
+import type {
+  BattleDomainEvent,
+  EffectActionResultKind,
+  MarkerRemovalSummary,
+} from "../../events/domain-event.js";
 import type { BattleUnit } from "../../model/battle-unit.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import type { AttackExecution } from "../attack-execution.js";
@@ -37,7 +41,7 @@ export type EffectActionKind = EffectActionDefinition["kind"];
  * `resolveOneEffectActionApplication`）がこれを`EffectActionCompleted`と
  * `OneApplicationResult`へそのまま写す。
  */
-export interface EffectActionOutcome {
+interface EffectActionOutcomeBase {
   readonly resultKind: EffectActionResultKind;
   /** 実際に処理したヒット・適用の数。 */
   readonly resolvedCount: number;
@@ -57,6 +61,17 @@ export interface EffectActionOutcome {
    */
   readonly lastEventId: DomainEventId;
 }
+
+/** `REMOVE_MARKER`以外の結果。解除の集計を混ぜられない。 */
+export type NonMarkerRemovalOutcome = EffectActionOutcomeBase & { readonly markerRemoval?: never };
+
+/** `REMOVE_MARKER`の結果。見送った場合も、解除数0の集計を必ず持つ。 */
+export type MarkerRemovalOutcome = EffectActionOutcomeBase & {
+  readonly markerRemoval: MarkerRemovalSummary;
+};
+
+export type EffectActionOutcome<TKind extends EffectActionKind = EffectActionKind> =
+  TKind extends "REMOVE_MARKER" ? MarkerRemovalOutcome : NonMarkerRemovalOutcome;
 
 /**
  * `EffectActionCompleted`と同じ`EFFECT_RESOLVED`へ含める「内部イベント」の管理。
@@ -191,7 +206,11 @@ export type EffectActionHandlerInput<TKind extends EffectActionKind = EffectActi
  * DAMAGEの凍結カスケード・HEALの転送境界・APPLY_STATUSの消費失効のように、
  * 1つのEffectActionの内側でPS/Memory即時連鎖の境界が生じるkindのためである。
  */
-export type EffectActionResolution = Generator<EffectResolutionStep, EffectActionOutcome, void>;
+export type EffectActionResolution<TKind extends EffectActionKind = EffectActionKind> = Generator<
+  EffectResolutionStep,
+  EffectActionOutcome<TKind>,
+  void
+>;
 
 /**
  * PS/Memory即時連鎖の境界を内側に持たないkindのハンドラ。適用は`box.units`の
@@ -199,7 +218,7 @@ export type EffectActionResolution = Generator<EffectResolutionStep, EffectActio
  */
 export type EffectActionHandler<TKind extends EffectActionKind> = (
   input: EffectActionHandlerInput<TKind>,
-) => EffectActionOutcome;
+) => EffectActionOutcome<TKind>;
 
 /**
  * 1つのEffectActionの内側で連鎖境界が生じるkind（DAMAGEの凍結カスケード・HEALの
@@ -207,7 +226,7 @@ export type EffectActionHandler<TKind extends EffectActionKind> = (
  */
 export type SteppedEffectActionHandler<TKind extends EffectActionKind> = (
   input: EffectActionHandlerInput<TKind>,
-) => EffectActionResolution;
+) => EffectActionResolution<TKind>;
 
 /**
  * R-EFF-09「各インスタンスの失効イベントは次のインスタンスへ進む前にPS/Memoryの
@@ -257,7 +276,7 @@ export function settledOutcome(
   input: EffectActionApplicationInput,
   lastEventId: DomainEventId,
   resultKind: EffectActionResultKind,
-): EffectActionOutcome {
+): NonMarkerRemovalOutcome {
   return {
     resultKind,
     resolvedCount: input.application.hits.length,
@@ -271,7 +290,7 @@ export function settledOutcome(
  * 状態を一切変えずに終わるkind分岐（重複上限到達・対象がMarkerを未所持・
  * リンク先0件など）の共通結果。親は`EffectActionStarting`のままである。
  */
-export function skippedOutcome(input: EffectActionApplicationInput): EffectActionOutcome {
+export function skippedOutcome(input: EffectActionApplicationInput): NonMarkerRemovalOutcome {
   return settledOutcome(input, input.startingEventId, "SKIPPED");
 }
 
@@ -371,7 +390,7 @@ export function recordImmunityRejection(
 export function rejectIfImmune(
   input: EffectActionApplicationInput,
   magnitude: number,
-): EffectActionOutcome | undefined {
+): NonMarkerRemovalOutcome | undefined {
   const blockingImmunity = findImmunityBlock(input, magnitude);
   if (blockingImmunity === undefined) {
     return undefined;
@@ -392,7 +411,7 @@ export function completeGrant(
   input: EffectActionApplicationInput,
   granted: { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   resultKind: EffectActionResultKind = "APPLIED",
-): EffectActionOutcome {
+): NonMarkerRemovalOutcome {
   input.box.units = granted.units;
   input.cursor.notifyPending();
   return settledOutcome(input, granted.lastEventId, resultKind);

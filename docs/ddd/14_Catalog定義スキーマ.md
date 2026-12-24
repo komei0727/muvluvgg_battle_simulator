@@ -2068,7 +2068,7 @@ payload:
 
 **`linkedEffects`（Issue #673レビュー対応）**: このMarkerが逓減で1スタック失うたびに、宣言した各`EffectActionDefinitionId`についても保持している中から1インスタンスだけを`EffectRemoved`（`reason: REMOVED`）で解除する（`REMOVE_EFFECTS`の`SPECIFIC_EFFECT`と同じ「付与順の先頭から件数指定」規則）。Markerの付与分に補正を紐づけるには`linkedEffectGroupScope: SKILL_USE`の親子連動（R-EFF-09）を使う — 逓減で消えた付与分の子だけが連動して失効する。production Catalogの「闘志」（`UNIT_HIIRO_FREEWOLF`・`MEM_FATHERS_AND_MY_WISH`）はこの親子連動で補正1組を各付与分へ紐づけ、`linkedEffects`は使わない。
 
-除去側の一致判定（`effect-removal-service.ts`の`matchesCriteria`）は、`SPECIFIC_EFFECT`が名指しした`effectActionDefinitionId`自身だけでなく、同じ`kindKey`（R-EFF-05/R-STA-03）を共有する**他の**`EffectActionDefinition`由来のインスタンスも一致とする。これにより、同じ「1スタック分のバフ」をユニット自身のスキル付与分とMemory付与分など複数の`EffectActionDefinition`（catalog-src生成が要求するディレクトリ内自己完結のため定義を分けざるを得ない場合）へ分散付与していても、`decay.linkedEffects`や`REMOVE_EFFECTS`はどちらの由来かを問わず正しく1個ずつ数える。`kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で一意）ため、この拡張は`kindKey`を明示的に共有しない既存の全`REMOVE_EFFECTS`宣言の挙動を変えない。
+除去側の一致判定（`effect-removal-service.ts`の`selectRemovableEffects`）は、`SPECIFIC_EFFECT`が名指しした`effectActionDefinitionId`自身だけでなく、同じ`kindKey`（R-EFF-05/R-STA-03）を共有する**他の**`EffectActionDefinition`由来のインスタンスも一致とする。これにより、同じ「1スタック分のバフ」をユニット自身のスキル付与分とMemory付与分など複数の`EffectActionDefinition`（catalog-src生成が要求するディレクトリ内自己完結のため定義を分けざるを得ない場合）へ分散付与していても、`decay.linkedEffects`や`REMOVE_EFFECTS`はどちらの由来かを問わず正しく1個ずつ数える。`kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で一意）ため、この拡張は`kindKey`を明示的に共有しない既存の全`REMOVE_EFFECTS`宣言の挙動を変えない。
 
 ### COOLDOWN_MANIPULATION
 
@@ -2997,6 +2997,8 @@ trigger:
 
 - マーカーIDは選択・解除・計算・補正・追加ヒットを含め、同じカタログの付与定義と照合する。所持条件は1以上が前提で、件数比較の制約はConditionDefinitionの「Marker所持数の比較」に従う。
 - `decay.linkedEffects` 内の同一ID・同一 `kindKey` の重複は拒否する。特定解除は各IDの同じキーに直接解除可能な付与分が存在し得るかを検証する。免疫はID完全一致で、どの経路でも免疫対象にならないと断定できる指定を拒否する。
+  - 重複（`DUPLICATE_DECAY_LINKED_EFFECT_KIND`）は1つの一覧の中だけを見る。別のマーカーが同じ種類を指定するのは許可する。
+  - 解除できない指定（`SPECIFIC_EFFECT_NEVER_REMOVABLE`）は、`decay.linkedEffects` と `REMOVE_EFFECTS` の `SPECIFIC_EFFECT` で指定したIDごとに判定する。同じ種類に、`dispellable: true` の継続効果を付与する定義（`APPLY_MARKER` を除く）が1件も無ければ拒否し、他のIDやカテゴリで解除できても許可しない。
 - 状態異常を一つも防げない免疫への `STATUS_BLOCKED`、またはその `maxCount` が有限の `maxBlocks` を超える指定は期間制限にかかわらず拒否する。
 
 関連する決定と検証条件は[決定一覧 §4](戦闘イベント決定一覧.md#topic-4)を参照。関連する決定と検証条件は[決定一覧 §6](戦闘イベント決定一覧.md#topic-6)を参照。
@@ -3210,6 +3212,7 @@ Catalog v3 検証器は次を確認する。
 8. AS/EX の `triggers` は空、PS の `triggers` は1件以上。
 9. EX Skill の `cost.resource` は `EX_GAUGE` で、`cost.amount` が Unit の `extraGaugeMaximum` と一致する。
 10. `EFFECT_IMMUNITY` / `REMOVE_EFFECTS` の `payload.effectActionDefinitionIds`（`categories` に `SPECIFIC_EFFECT` を含む場合）が参照する `EffectActionDefinition` が存在する。
+11. `decay.linkedEffects` に同じ種類の効果が重複せず、`decay.linkedEffects`・`REMOVE_EFFECTS` の `SPECIFIC_EFFECT` の各指定に直接解除できる効果が存在し得る（「マーカー・免疫の入力制約」）。
 
 ---
 

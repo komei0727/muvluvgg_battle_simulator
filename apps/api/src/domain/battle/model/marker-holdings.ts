@@ -89,6 +89,24 @@ export function markerStackTotal(held: MarkerHoldings, markerId: MarkerId): numb
   return held.totals.get(markerId);
 }
 
+/** 1回の変更の前後で見た、同じ保持者・同じ`markerId`のスタック数の合計。未所持は0とする。 */
+export interface MarkerTotalChange {
+  readonly totalStackBefore: number;
+  readonly totalStackAfter: number;
+  /** `totalStackAfter - totalStackBefore`。期間だけの更新では0になる。 */
+  readonly stackDelta: number;
+}
+
+export function markerTotalChange(
+  before: MarkerHoldings,
+  after: MarkerHoldings,
+  markerId: MarkerId,
+): MarkerTotalChange {
+  const totalStackBefore = before.totals.get(markerId) ?? 0;
+  const totalStackAfter = after.totals.get(markerId) ?? 0;
+  return { totalStackBefore, totalStackAfter, stackDelta: totalStackAfter - totalStackBefore };
+}
+
 /** 参照マーカー（単一または`markerIds`による複数）の合計。未所持は0として数える。 */
 export function referencedMarkerStacks(held: MarkerHoldings, reference: MarkerReference): number {
   let total = 0;

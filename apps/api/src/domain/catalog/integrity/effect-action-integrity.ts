@@ -549,6 +549,78 @@ export function validateEffectKindKeyGroups(
   }
 }
 
+/** 種類キー。宣言しない定義は自身のIDが種類になる。 */
+function kindKeyOf({ kindKey, effectActionDefinitionId }: EffectActionDefinition): string {
+  return kindKey ?? effectActionDefinitionId;
+}
+
+/** 名指しの解除（`SPECIFIC_EFFECT`・`decay.linkedEffects`）で直接解除できる効果を生む定義か。 */
+function grantsRemovableEffect(effectAction: EffectActionDefinition): boolean {
+  // Markerは`AppliedEffect`ではなく、`REMOVE_MARKER`だけが解除する。
+  return effectAction.kind !== "APPLY_MARKER" && durationOf(effectAction)?.dispellable === true;
+}
+
+/**
+ * 効果を名指しする解除の検証。解除は指定IDだけでなく同じ種類の別定義由来の効果にも及ぶため、
+ * 可否は種類ごとに全定義を見て判定する。
+ *
+ * - 1つの`decay.linkedEffects`に同じ種類を複数書くと、1スタックの逓減で同種の効果が指定の
+ *   数だけ外れるため、同一IDも別IDも拒否する。
+ * - 直接解除できる効果を生む定義が無い指定は一度も作用しない。`REMOVE_EFFECTS`では他の指定や
+ *   カテゴリで解除できる場合も、作用しないIDごとに拒否する。
+ *
+ * 未定義のIDは`DANGLING_REFERENCE`が報告する。
+ */
+export function validateSpecificEffectRemovals(
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  violations: CatalogIntegrityViolation[],
+): void {
+  const removableKinds = new Set(
+    [...effectActions.values()].filter(grantsRemovableEffect).map(kindKeyOf),
+  );
+  for (const effectAction of effectActions.values()) {
+    const { effectActionDefinitionId: targetId } = effectAction;
+    let path: string;
+    let referencedIds: readonly EffectActionDefinitionId[];
+    if (effectAction.kind === "APPLY_MARKER") {
+      path = "decay.linkedEffects";
+      referencedIds = effectAction.payload.decay?.linkedEffects ?? [];
+    } else if (
+      effectAction.kind === "REMOVE_EFFECTS" &&
+      effectAction.payload.categories.includes("SPECIFIC_EFFECT")
+    ) {
+      path = "effectActionDefinitionIds";
+      referencedIds = effectAction.payload.effectActionDefinitionIds ?? [];
+    } else {
+      continue;
+    }
+    const seenKinds = new Map<string, EffectActionDefinitionId>();
+    for (const referencedId of referencedIds) {
+      const referenced = effectActions.get(referencedId);
+      if (referenced === undefined) {
+        continue;
+      }
+      const kindKey = kindKeyOf(referenced);
+      if (!removableKinds.has(kindKey)) {
+        violations.push({
+          targetId,
+          rule: "SPECIFIC_EFFECT_NEVER_REMOVABLE",
+          message: `${effectAction.kind} payload.${path} names "${referencedId}", but no EffectActionDefinition of its kind "${kindKey}" grants a dispellable effect`,
+        });
+      }
+      const duplicated = seenKinds.get(kindKey);
+      if (effectAction.kind === "APPLY_MARKER" && duplicated !== undefined) {
+        violations.push({
+          targetId,
+          rule: "DUPLICATE_DECAY_LINKED_EFFECT_KIND",
+          message: `APPLY_MARKER payload.${path} names "${referencedId}", but "${duplicated}" of the same kind "${kindKey}" is already listed`,
+        });
+      }
+      seenKinds.set(kindKey, referencedId);
+    }
+  }
+}
+
 /**
  * R-EFF-09: 同じ`linkedEffectGroupId`を共有する定義群は、カスケード範囲
  * （`linkedEffectGroupScope`、省略時`BATTLE`）を揃えなければならない。食い違うと、

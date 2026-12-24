@@ -369,7 +369,11 @@ export function runBattleToCompletion(
   const random = dependencies.randomSourceFactory.create();
   // 08_ドメインイベント.md「イベント発行と処理」: BattleごとにEventRecorderを
   // 1つだけ生成し、開始から完了までの全イベントを蓄積させる。
-  const recorder = new EventRecorder(createdBattle.battleId, executionLimits.maxTotalEvents);
+  const recorder = new EventRecorder(
+    createdBattle.battleId,
+    executionLimits.maxTotalEvents,
+    dependencies.candidateDiagnostics,
+  );
   let battle = createdBattle;
   const initialState = captureBattleState(battle);
   const unitRoster = captureUnitRoster(battle);

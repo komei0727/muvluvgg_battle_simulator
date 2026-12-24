@@ -1,11 +1,11 @@
 import { markerHoldingsOf } from "./marker-holdings.js";
 import { describe, expect, it } from "vitest";
+import { linkedGroupKeyOf } from "./linked-effect-group.js";
 import {
-  NO_EFFECT_INSTANCE_IDS,
-  NO_MARKER_INSTANCE_IDS,
-  collectLinkedGroupCascade,
-  linkedGroupKeyOf,
-} from "./linked-effect-group.js";
+  effectSeeds,
+  linkedGroupIdsOf,
+  markerSeeds,
+} from "../../../testing/fixtures/linked-group.js";
 import { createBattleUnit, type BattleUnit } from "./battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "./applied-effect.js";
 import type { MarkerState } from "./marker-state.js";
@@ -105,28 +105,14 @@ function marker(
   };
 }
 
-function effectSeeds(...effects: readonly AppliedEffect[]) {
-  return {
-    effectInstanceIds: new Set(effects.map((instance) => instance.effectInstanceId)),
-    markerInstanceIds: NO_MARKER_INSTANCE_IDS,
-  };
-}
-
-function markerSeeds(...markers: readonly MarkerState[]) {
-  return {
-    effectInstanceIds: NO_EFFECT_INSTANCE_IDS,
-    markerInstanceIds: new Set(markers.map((instance) => instance.markerInstanceId)),
-  };
-}
-
-describe("collectLinkedGroupCascade", () => {
+describe("collectLinkedGroupMembers", () => {
   it("UT-R-EFF-09-001 (R-EFF-09): returns just the initial set when none of its instances share a linkedEffectGroupId", () => {
     const target = unit("target-1");
     const parent = effect("parent", target, null);
     const sibling = effect("sibling", target, null);
     const units = [{ ...target, appliedEffects: [parent, sibling] }];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(parent));
+    const result = linkedGroupIdsOf(units, effectSeeds(parent));
 
     expect(result).toEqual({
       effectInstanceIds: new Set([parent.effectInstanceId]),
@@ -141,7 +127,7 @@ describe("collectLinkedGroupCascade", () => {
     const unrelated = effect("unrelated", target, "GROUP_B");
     const units = [{ ...target, appliedEffects: [parent, child, unrelated] }];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(parent));
+    const result = linkedGroupIdsOf(units, effectSeeds(parent));
 
     expect(result.effectInstanceIds).toEqual(
       new Set([parent.effectInstanceId, child.effectInstanceId]),
@@ -158,7 +144,7 @@ describe("collectLinkedGroupCascade", () => {
       { ...targetB, appliedEffects: [child] },
     ];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(parent));
+    const result = linkedGroupIdsOf(units, effectSeeds(parent));
 
     expect(result.effectInstanceIds).toEqual(
       new Set([parent.effectInstanceId, child.effectInstanceId]),
@@ -184,7 +170,7 @@ describe("collectLinkedGroupCascade", () => {
       { ...targetB, appliedEffects: [childB], markers: markerHoldingsOf([parentB]) },
     ];
 
-    const result = collectLinkedGroupCascade(units, markerSeeds(parentA));
+    const result = linkedGroupIdsOf(units, markerSeeds(parentA));
 
     expect(result).toEqual({
       effectInstanceIds: new Set([childA.effectInstanceId]),
@@ -214,7 +200,7 @@ describe("collectLinkedGroupCascade", () => {
       },
     ];
 
-    const result = collectLinkedGroupCascade(units, markerSeeds(holderScopedParent));
+    const result = linkedGroupIdsOf(units, markerSeeds(holderScopedParent));
 
     expect(result).toEqual({
       effectInstanceIds: new Set(),
@@ -238,7 +224,7 @@ describe("collectLinkedGroupCascade", () => {
     const buff2 = skillUseScoped(effect("buff-2", holder, "GROUP_SET", "CHILD"), "use-2");
     const units = [{ ...holder, appliedEffects: [shield1, buff1, shield2, buff2] }];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(shield1));
+    const result = linkedGroupIdsOf(units, effectSeeds(shield1));
 
     expect(result.effectInstanceIds).toEqual(
       new Set([shield1.effectInstanceId, buff1.effectInstanceId]),
@@ -263,7 +249,7 @@ describe("collectLinkedGroupCascade", () => {
       { ...targetB, appliedEffects: [childB] },
     ];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(parentA));
+    const result = linkedGroupIdsOf(units, effectSeeds(parentA));
 
     expect(result.effectInstanceIds).toEqual(new Set([parentA.effectInstanceId]));
   });
@@ -322,7 +308,7 @@ describe("collectLinkedGroupCascade", () => {
       { ...ally, appliedEffects: [link1, link2], markers: markerHoldingsOf([allyImmunity1]) },
     ];
 
-    expect(collectLinkedGroupCascade(units, effectSeeds(shield1))).toEqual({
+    expect(linkedGroupIdsOf(units, effectSeeds(shield1))).toEqual({
       effectInstanceIds: new Set([
         shield1.effectInstanceId,
         immunity1.effectInstanceId,
@@ -331,7 +317,7 @@ describe("collectLinkedGroupCascade", () => {
       markerInstanceIds: new Set([allyImmunity1.markerInstanceId]),
     });
     // CHILD単独の失効は、別ユニットが保持するPARENTへ波及しない。
-    expect(collectLinkedGroupCascade(units, effectSeeds(link2))).toEqual({
+    expect(linkedGroupIdsOf(units, effectSeeds(link2))).toEqual({
       effectInstanceIds: new Set([link2.effectInstanceId]),
       markerInstanceIds: new Set(),
     });
@@ -343,7 +329,7 @@ describe("collectLinkedGroupCascade", () => {
     const other = effect("other", target, null);
     const units = [{ ...target, appliedEffects: [parent, other] }];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(parent));
+    const result = linkedGroupIdsOf(units, effectSeeds(parent));
 
     expect(result.effectInstanceIds).toEqual(new Set([parent.effectInstanceId]));
   });
@@ -362,7 +348,7 @@ describe("collectLinkedGroupCascade", () => {
       },
     ];
 
-    const result = collectLinkedGroupCascade(units, markerSeeds(parentMarker));
+    const result = linkedGroupIdsOf(units, markerSeeds(parentMarker));
 
     expect(result).toEqual({
       effectInstanceIds: new Set([childEffect.effectInstanceId, otherChild.effectInstanceId]),
@@ -378,7 +364,7 @@ describe("collectLinkedGroupCascade", () => {
       { ...target, appliedEffects: [parentEffect], markers: markerHoldingsOf([childMarker]) },
     ];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(parentEffect));
+    const result = linkedGroupIdsOf(units, effectSeeds(parentEffect));
 
     expect(result).toEqual({
       effectInstanceIds: new Set([parentEffect.effectInstanceId]),
@@ -399,7 +385,7 @@ describe("collectLinkedGroupCascade", () => {
       },
     ];
 
-    const result = collectLinkedGroupCascade(units, effectSeeds(childEffect));
+    const result = linkedGroupIdsOf(units, effectSeeds(childEffect));
 
     expect(result).toEqual({
       effectInstanceIds: new Set([childEffect.effectInstanceId]),
@@ -415,8 +401,8 @@ describe("collectLinkedGroupCascade", () => {
       { ...target, appliedEffects: [legacyEffect], markers: markerHoldingsOf([legacyMarker]) },
     ];
 
-    const fromMarker = collectLinkedGroupCascade(units, markerSeeds(legacyMarker));
-    const fromEffect = collectLinkedGroupCascade(units, effectSeeds(legacyEffect));
+    const fromMarker = linkedGroupIdsOf(units, markerSeeds(legacyMarker));
+    const fromEffect = linkedGroupIdsOf(units, effectSeeds(legacyEffect));
 
     const whole = {
       effectInstanceIds: new Set([legacyEffect.effectInstanceId]),
@@ -436,7 +422,7 @@ describe("collectLinkedGroupCascade", () => {
       { ...targetB, markers: markerHoldingsOf([childMarker]) },
     ];
 
-    const result = collectLinkedGroupCascade(units, markerSeeds(parentMarker));
+    const result = linkedGroupIdsOf(units, markerSeeds(parentMarker));
 
     expect(result).toEqual({
       effectInstanceIds: new Set(),

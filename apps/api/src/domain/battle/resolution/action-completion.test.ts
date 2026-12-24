@@ -5,6 +5,7 @@ import {
   satisfiesMarkerCondition,
 } from "../model/marker-holdings.js";
 import { reduceMarkerStack } from "../effects/marker-removal-service.js";
+import { CandidateDiagnostics } from "../model/candidate-diagnostics.js";
 import { grantMarker } from "../../../testing/fixtures/markers.js";
 import type { DomainEventId, MarkerInstanceId } from "../../shared/event-ids.js";
 import { describe, expect, it } from "vitest";
@@ -1051,6 +1052,75 @@ describe("行動終了時のマーカー逓減と途中の介入", () => {
     );
     // 行動していない保持者の同じマーカーは減らず、合計にも混ざらない。
     expect(result.units.map(total)).toEqual([1, 1]);
+  });
+
+  it("UT-ACT-COMPLETION-014 [R-EFF-10]: 期間満了は、効果の連動で消えた分も含めて保持者とマーカーごとに1件へまとめ、同じ終了処理の逓減とは分ける", () => {
+    const expiringId = createMarkerId("MARKER_EXPIRING");
+    const u1 = plainUnit("U1");
+    const lasting = (remaining: number, linkedEffectGroupId: string | null) => ({
+      definition: {
+        timeLimit: { unit: "ACTION", count: 1 },
+        dispellable: true,
+        linkedEffectGroupId,
+      } as const,
+      timeLimitRemaining: remaining,
+    });
+    const plain = { markerId: expiringId, decayingStackCount: 0 };
+    const diagnostics = new CandidateDiagnostics({ catalogRevision: "rev" });
+    const recorder = new EventRecorder(createBattleId("B_1"), undefined, diagnostics);
+
+    completeAction(
+      [
+        {
+          ...holding(u1, [
+            { id: "MI_LINKED", stackCount: 2, ...plain, duration: lasting(5, "G1") },
+            { id: "MI_EXPIRED", stackCount: 3, ...plain, duration: lasting(1, null) },
+            decayingGrant("MI_DECAY_1", 1, { decay: { unit: "ACTION", amount: 3 } }),
+            decayingGrant("MI_DECAY_2", 2, { decay: { unit: "ACTION", amount: 3 } }),
+          ]),
+          appliedEffects: [
+            {
+              ...actionEffect("EXPIRING", u1.battleUnitId, u1.battleUnitId, 1),
+              duration: lasting(1, "G1"),
+            },
+          ],
+        },
+      ],
+      (_event, units) => units,
+      recorder,
+    );
+
+    const sequenceOf = (id: string, type: BattleDomainEvent["eventType"]) =>
+      recorder
+        .getEvents()
+        .find(
+          (event) =>
+            event.eventType === type &&
+            (event.payload as { markerInstanceId?: string }).markerInstanceId === id,
+        )!.eventId;
+    expect(diagnostics.report().markerReductions).toMatchObject([
+      {
+        cause: "TIME_LIMIT",
+        battleUnitId: "U1",
+        markerId: expiringId,
+        removedStackCount: 5,
+        changeEventIds: [
+          sequenceOf("MI_LINKED", "MarkerRemoved"),
+          sequenceOf("MI_EXPIRED", "MarkerRemoved"),
+        ],
+      },
+      {
+        // 0になった付与分の`MarkerRemoved`は、減少済みの分を数え直さない。
+        cause: "STACK_DECAY",
+        battleUnitId: "U1",
+        markerId: FIGHTING_SPIRIT_MARKER_ID,
+        removedStackCount: 3,
+        changeEventIds: [
+          sequenceOf("MI_DECAY_1", "MarkerUpdated"),
+          sequenceOf("MI_DECAY_2", "MarkerUpdated"),
+        ],
+      },
+    ]);
   });
 
   it("UT-ACT-COMPLETION-013 [R-EFF-10]: 複数付与・上限・部分解除・逓減・途中解除・再付与を続けても、各時点の合計が付与分の数え直しと一致する", () => {

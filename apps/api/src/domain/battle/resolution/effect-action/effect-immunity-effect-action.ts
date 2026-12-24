@@ -3,7 +3,7 @@ import {
   completeGrant,
   rejectIfImmune,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js";
 
@@ -21,7 +21,7 @@ import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js"
  */
 export const resolveEffectImmunity: EffectActionHandler<"EFFECT_IMMUNITY"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const rejected = rejectIfImmune(input, 0);
   if (rejected !== undefined) {

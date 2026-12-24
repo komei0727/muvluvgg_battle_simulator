@@ -3,12 +3,7 @@ import {
   findEffectsRemovedOnSourceDefeat,
   findMarkersRemovedOnSourceDefeat,
 } from "./marker-source-defeat-service.js";
-import {
-  NO_EFFECT_INSTANCE_IDS,
-  NO_MARKER_INSTANCE_IDS,
-  collectLinkedGroupCascade,
-  type LinkedGroupInstances,
-} from "../model/linked-effect-group.js";
+import { collectLinkedGroupMembers, type HeldGroupMember } from "../model/linked-effect-group.js";
 import { expireEffectsSteps, type ExpirationSeed } from "../effects/duration-expiry-service.js";
 import type {
   LinkedGroupCascadeContext,
@@ -93,10 +88,10 @@ export function applyMarkerSourceDefeatRemovals(
   context.executionGuard.withinRemoval("removeOnSourceDefeated", () =>
     whilePending(
       context,
-      {
-        effectInstanceIds: NO_EFFECT_INSTANCE_IDS,
-        markerInstanceIds: new Set(seeds.map((seed) => seed.markerInstanceId)),
-      },
+      seeds.map(({ battleUnitId, markerInstanceId }) => ({
+        member: { kind: "MARKER", markerInstanceId },
+        holderUnitId: battleUnitId,
+      })),
       () =>
         driveRemovalSteps(
           context,
@@ -139,10 +134,10 @@ function expireStepByStep(
 ): void {
   whilePending(
     context,
-    {
-      effectInstanceIds: new Set(seeds.map((seed) => seed.effectInstanceId)),
-      markerInstanceIds: NO_MARKER_INSTANCE_IDS,
-    },
+    seeds.map(({ battleUnitId, effectInstanceId }) => ({
+      member: { kind: "EFFECT", effectInstanceId },
+      holderUnitId: battleUnitId,
+    })),
     () =>
       driveRemovalSteps(
         context,
@@ -161,11 +156,15 @@ function expireStepByStep(
 /** `seeds`とその連動分を、`run`が1件ずつ失効させ終えるまで順番待ちとして記録する。 */
 function whilePending(
   context: ExpirationMarkerRemovalContext,
-  seeds: LinkedGroupInstances,
+  seeds: readonly HeldGroupMember[],
   run: () => void,
 ): void {
-  const cascade = collectLinkedGroupCascade(context.getUnits(), seeds);
-  const added = [...cascade.effectInstanceIds].filter((id) => !context.pendingRemovals.has(id));
+  const members = collectLinkedGroupMembers(context.getUnits(), seeds);
+  const added = [...members.seeds, ...members.cascaded].flatMap(({ member }) =>
+    member.kind === "EFFECT" && !context.pendingRemovals.has(member.effectInstanceId)
+      ? [member.effectInstanceId]
+      : [],
+  );
   added.forEach((id) => context.pendingRemovals.add(id));
   try {
     run();

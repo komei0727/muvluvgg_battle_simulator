@@ -133,6 +133,33 @@ export interface ActionOrderEntry {
   readonly actionSpeed: number;
 }
 
+/**
+ * 対象1体への`REMOVE_MARKER` 1回の集計。`stackDelta`は開始前と完了後の実測差で、途中の別PSの
+ * 増減も含む。この操作自身が減らした数は`removedStackCount`だけが表すため、減少への反応は
+ * `removedStackCount > 0`で判定する。
+ */
+export type MarkerRemovalSummary = {
+  readonly markerId: MarkerId;
+  readonly totalStackBefore: number;
+  readonly totalStackAfter: number;
+  readonly stackDelta: number;
+  readonly removedStackCount: number;
+};
+
+type EffectActionCompletedCommon = {
+  readonly effectActionDefinitionId: EffectActionDefinitionId;
+  readonly targetUnitIds: readonly BattleUnitId[];
+  readonly resultKind: EffectActionResultKind;
+};
+
+/** 集計は`REMOVE_MARKER`だけが、適用を見送ったときも必ず持つ。 */
+export type EffectActionCompletedPayload =
+  | (EffectActionCompletedCommon &
+      MarkerRemovalSummary & { readonly effectActionKind: "REMOVE_MARKER" })
+  | (EffectActionCompletedCommon & {
+      readonly effectActionKind: Exclude<EffectActionKind, "REMOVE_MARKER">;
+    } & { readonly [Field in keyof MarkerRemovalSummary]?: never });
+
 /** eventTypeごとのpayload定義。`08_ドメインイベント.md`の各イベント表「主なpayload」に対応する。 */
 export interface BattleDomainEventPayloadMap {
   readonly BattleStarted: {
@@ -262,12 +289,7 @@ export interface BattleDomainEventPayloadMap {
     readonly targetUnitIds: readonly BattleUnitId[];
   };
   /** R-SKL-06 #5: EffectAction適用完了後（`08_ドメインイベント.md`「EffectActionCompleted」）。`lastResultReference`(R-SKL-08 直前結果)はM7スコープのため未対応。 */
-  readonly EffectActionCompleted: {
-    readonly effectActionDefinitionId: EffectActionDefinitionId;
-    readonly effectActionKind: EffectActionKind;
-    readonly targetUnitIds: readonly BattleUnitId[];
-    readonly resultKind: EffectActionResultKind;
-  };
+  readonly EffectActionCompleted: EffectActionCompletedPayload;
   /**
    * `08_ドメインイベント.md`「UnitBeingAttacked payload」／R-ATM-03（攻撃前観測）:
    * 対象束縛の解決後・効果処理フェーズの開始前に、DAMAGEの対象として解決された
@@ -1458,6 +1480,9 @@ export interface BattleDomainEventPayloadMap {
     readonly targetUnitId: BattleUnitId;
     readonly stackCount: number;
     readonly stackMax: number | null;
+    readonly totalStackBefore: number;
+    readonly totalStackAfter: number;
+    readonly stackDelta: number;
     readonly durationUnit?: DurationTimeUnit;
     readonly durationOwner?: DurationOwner;
     readonly initialRemaining?: number;
@@ -1489,6 +1514,10 @@ export interface BattleDomainEventPayloadMap {
     readonly policy?: MarkerStackPolicy;
     readonly stackBefore: number;
     readonly stackAfter: number;
+    /** 保持者が持つ同じ`markerId`の合計。`stackBefore`/`stackAfter`はこの付与分だけの数。 */
+    readonly totalStackBefore: number;
+    readonly totalStackAfter: number;
+    readonly stackDelta: number;
     readonly durationUnit?: DurationTimeUnit;
     readonly remainingBefore?: number;
     readonly remainingAfter?: number;
@@ -1506,6 +1535,10 @@ export interface BattleDomainEventPayloadMap {
     readonly markerId: MarkerId;
     readonly targetUnitId: BattleUnitId;
     readonly reason: MarkerRemovalReason;
+    /** 逓減で先に0になった付与分の除去では、減少は逓減側が持つため前後が等しい。 */
+    readonly totalStackBefore: number;
+    readonly totalStackAfter: number;
+    readonly stackDelta: number;
     readonly linkedEffectGroupId: string | null;
     readonly cascaded: boolean;
   };

@@ -8,7 +8,7 @@ import {
   evaluateGrantMagnitude,
   rejectIfImmune,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf, requireActorUnit } from "./effect-action-group-context.js";
@@ -144,7 +144,7 @@ export const resolveModifyResourceCapacity: SteppedEffectActionHandler<"MODIFY_R
  */
 export const resolveApplyResourceGainMod: EffectActionHandler<"APPLY_RESOURCE_GAIN_MOD"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.rateDelta);
   const rejected = rejectIfImmune(input, magnitude);

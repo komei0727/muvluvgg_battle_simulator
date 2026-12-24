@@ -1,10 +1,14 @@
 import { recalculateCombatStatsSteps } from "./combat-stat-recalculation-service.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
-import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
-import { changeMarkers } from "../model/marker-holdings.js";
+import type { BattleUnit } from "../model/battle-unit.js";
+import { changeMarkers, markerTotalChange } from "../model/marker-holdings.js";
 import { toEffectSnapshot, toMarkerSnapshot } from "../events/state-delta.js";
-import { linkedGroupMemberKey, type LinkedGroupMemberKey } from "../model/linked-effect-group.js";
-import type { LinkedGroupInstances, LinkedGroupMember } from "../model/linked-effect-group.js";
+import {
+  collectLinkedGroupMembers,
+  type HeldGroupMember,
+  type LocatedGroupMember,
+} from "../model/linked-effect-group.js";
+import type { MarkerReduction } from "./marker-reduction-tally.js";
 import type { LinkedEffectGroupRole } from "../../catalog/definitions/duration-definition.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
@@ -149,8 +153,7 @@ function cascadeOrderTier(role: LinkedEffectGroupRole | undefined): number {
  * として先に失効し、その後でseedの`CHILD`が失効し得た）。両者を単一のリストへ
  * まとめ、メンバーごとの`reason`/`cascaded`を保持したまま一度だけrole順へ整列する。
  */
-export interface LinkedGroupRemoval {
-  readonly member: LinkedGroupMember;
+export interface LinkedGroupRemoval extends HeldGroupMember {
   /**
    * `EffectExpirationReason`／`EffectRemovalReason`／`MarkerRemovalReason`のいずれか。
    * 3つのunionの和は`MarkerRemovalReason`（`REMOVED`＋失効4種）に一致する。
@@ -159,6 +162,11 @@ export interface LinkedGroupRemoval {
    */
   readonly reason: MarkerRemovalReason;
   readonly cascaded: boolean;
+}
+
+/** 除去が確定した1件。連動で巻き込む分は含めない。 */
+export interface LinkedGroupRemovalSeed extends HeldGroupMember {
+  readonly reason: MarkerRemovalReason;
 }
 
 /**
@@ -205,124 +213,80 @@ function asEffectRemovalReason(reason: MarkerRemovalReason): EffectRemovalReason
   return reason;
 }
 
-function memberOrderKey(units: readonly BattleUnit[]): (member: LinkedGroupMember) => {
-  readonly tier: number;
-  readonly typeRank: number;
-  readonly index: number;
-} {
-  const effectIndex = new Map<LinkedGroupMemberKey, number>();
-  const markerIndex = new Map<LinkedGroupMemberKey, number>();
-  const roleByKey = new Map<LinkedGroupMemberKey, LinkedEffectGroupRole | undefined>();
-  for (const unit of units) {
-    for (const effect of unit.appliedEffects) {
-      const key = linkedGroupMemberKey({
-        kind: "EFFECT",
-        effectInstanceId: effect.effectInstanceId,
-      });
-      effectIndex.set(key, effectIndex.size);
-      roleByKey.set(key, effect.duration.definition.linkedEffectGroupRole);
-    }
-    for (const marker of unit.markers.grants) {
-      const key = linkedGroupMemberKey({
-        kind: "MARKER",
-        markerInstanceId: marker.markerInstanceId,
-      });
-      markerIndex.set(key, markerIndex.size);
-      roleByKey.set(key, marker.duration.definition.linkedEffectGroupRole);
-    }
-  }
-  return (member) => {
-    const key = linkedGroupMemberKey(member);
-    return {
-      tier: cascadeOrderTier(roleByKey.get(key)),
-      typeRank: member.kind === "EFFECT" ? 0 : 1,
-      index: (member.kind === "EFFECT" ? effectIndex.get(key) : markerIndex.get(key)) ?? 0,
-    };
-  };
-}
-
 /**
- * R-EFF-09「同時失効では、子効果を先に失効させ、最後に親効果を失効させる」:
- * 除去バッチ（カスケードで巻き込まれたメンバー＋呼び出し側が確定させたseed）を
- * 単一の失効順へ並べる。
+ * R-EFF-09「同時失効では、子効果を先に失効させ、最後に親効果を失効させる」: `seeds`と、
+ * その連動で巻き込まれるメンバーを集め、単一の除去順へ並べる。
  *
  * 第1キーは`linkedEffectGroupRole`（`CHILD`→ロールなし→`PARENT`）。
  * スキーマは同一グループの複数`PARENT`を禁じていないため、ロールを
  * 第1キーにすることでグループあたりのPARENT数をCatalog整合性検証で縛らずに
- * R-EFF-09の順序契約を満たす。第2キーはカスケード分か`seeds`か（カスケード分が
- * 先 — ロールを持たないレガシーグループではこれが唯一の親子情報）。第3キーは
- * 種別（`AppliedEffect`→`MarkerState`）、第4キーは`units`の保持順（付与順）。
- * 第3・第4キーはR-EFF-09の規定に触れないが、イベント列を決定的にするため固定する。
+ * R-EFF-09の順序契約を満たす。第2キーは連動分か`seeds`か（連動分が先 — ロールを
+ * 持たないグループではこれが唯一の親子情報で、直接失効が確定した`seeds`を「親」、
+ * 引き込まれた側を「子」として扱う）。第3キーは種別（`AppliedEffect`→`MarkerState`）、
+ * 第4キーは`units`の保持順（付与順）。第3・第4キーはR-EFF-09の規定に触れないが、
+ * イベント列を決定的にするため固定する。
  */
-export function orderGroupRemovals(
+export function planGroupRemovals(
   units: readonly BattleUnit[],
-  removals: readonly LinkedGroupRemoval[],
+  seeds: readonly LinkedGroupRemovalSeed[],
 ): readonly LinkedGroupRemoval[] {
-  if (removals.length < 2) {
-    return removals;
-  }
-  const keyOf = memberOrderKey(units);
-  return [...removals].sort((left, right) => {
-    const a = keyOf(left.member);
-    const b = keyOf(right.member);
-    return (
-      a.tier - b.tier ||
-      // 同じロール階層内では、カスケードで巻き込まれたメンバーをseedより先に置く。
-      // ロールを持たない（レガシー、対称カスケード）グループではこれが唯一の
-      // 親子情報 — 直接失効が確定した`seeds`を「親」、そこから引き込まれた側を
-      // 「子」として扱う従来の順序（`UT-R-EFF-09-005`）を保つ。
-      Number(right.cascaded) - Number(left.cascaded) ||
-      a.typeRank - b.typeRank ||
-      a.index - b.index
-    );
-  });
+  const collected = collectLinkedGroupMembers(units, seeds);
+  const planned: { readonly at: LocatedGroupMember; readonly removal: LinkedGroupRemoval }[] = [
+    ...collected.cascaded.map((at) => ({
+      at,
+      removal: {
+        member: at.member,
+        holderUnitId: at.holderUnitId,
+        reason: "LINKED_GROUP_CASCADE" as const,
+        cascaded: true,
+      },
+    })),
+    ...collected.seeds.map((at) => ({
+      at,
+      removal: {
+        member: at.member,
+        holderUnitId: at.holderUnitId,
+        reason: at.seed.reason,
+        cascaded: false,
+      },
+    })),
+  ];
+  return planned
+    .sort(
+      ({ at: a, removal: left }, { at: b, removal: right }) =>
+        cascadeOrderTier(a.role) - cascadeOrderTier(b.role) ||
+        Number(right.cascaded) - Number(left.cascaded) ||
+        Number(a.member.kind === "MARKER") - Number(b.member.kind === "MARKER") ||
+        a.unitIndex - b.unitIndex ||
+        a.listIndex - b.listIndex,
+    )
+    .map(({ removal }) => removal);
+}
+
+/** 除去を起こした処理ごとの違い。 */
+export interface GroupRemovalOptions {
+  /**
+   * 各除去イベントの親。`CHAINED`は直前の記録（除去・再計算）へつなぎ、`OPERATION`は常に
+   * `parentEventId`を親にする。後者は`REMOVE_EFFECTS`・`REMOVE_MARKER`が使い、途中で反応した
+   * 別PSの除去と、この操作自身の除去をログから見分けられるようにする。
+   */
+  readonly parenting?: "CHAINED" | "OPERATION";
+  /** スタック数が実際に減った`MarkerRemoved`を記録するたびに呼ぶ。 */
+  readonly onMarkerReduced?: ((reduction: MarkerReduction) => void) | undefined;
 }
 
 /**
- * `collectLinkedGroupCascade`の結果（seed自身も含む）から`seeds`を除いた
- * 「カスケードだけで巻き込まれたメンバー」を`LinkedGroupRemoval`（
- * `reason: LINKED_GROUP_CASCADE`／`cascaded: true`）として列挙する。
- */
-export function cascadedOnlyRemovals(
-  cascade: LinkedGroupInstances,
-  seeds: LinkedGroupInstances,
-): readonly LinkedGroupRemoval[] {
-  const removals: LinkedGroupRemoval[] = [];
-  for (const effectInstanceId of cascade.effectInstanceIds) {
-    if (!seeds.effectInstanceIds.has(effectInstanceId)) {
-      removals.push({
-        member: { kind: "EFFECT", effectInstanceId },
-        reason: "LINKED_GROUP_CASCADE",
-        cascaded: true,
-      });
-    }
-  }
-  for (const markerInstanceId of cascade.markerInstanceIds) {
-    if (!seeds.markerInstanceIds.has(markerInstanceId)) {
-      removals.push({
-        member: { kind: "MARKER", markerInstanceId },
-        reason: "LINKED_GROUP_CASCADE",
-        cascaded: true,
-      });
-    }
-  }
-  return removals;
-}
-
-/**
- * `orderCascadedOnlyMembers`が並べたカスケード対象を順に除去し、種別ごとの
- * イベント（`AppliedEffect`は`effectEventType`、`MarkerState`は`MarkerRemoved`）を
- * `reason: LINKED_GROUP_CASCADE`／`cascaded: true`で発行する。`AppliedEffect`の
- * 除去直後は`recalculateCombatStats`（R-EFF-05の次点繰上げ・R-STA-04の再計算）を
- * 呼ぶ。`MarkerState`はCombatStatへ直接寄与しないため呼ばない
- * （`marker-removal-service.ts`のseed経路と同じ扱い）。
+ * `planGroupRemovals`が並べた対象を順に除去し、種別ごとのイベント（`AppliedEffect`は
+ * `effectEventType`、`MarkerState`は`MarkerRemoved`）を発行する。`AppliedEffect`の
+ * 除去直後は`recalculateCombatStats`（R-EFF-05の次点繰上げ・R-STA-04の再計算）を呼ぶ。
+ * `MarkerState`はCombatStatへ直接寄与しないため呼ばない。
  *
- * 各メンバーの除去を記録した直後に`yield`する generator — `freeze-removal-service.ts`
- * が要求する「1ステップごとにPS/Memoryの即時連鎖へ通知する」経路と、
- * 通知を伴わない他3経路の両方から同じ実装を再利用できるように
- * するため、通知方法を持たない。呼び出し側が各yieldの直後に
- * `.next(externallyMutatedUnits)`で外部変化を注入すれば、次のステップはその状態を
- * 前提に進む。yieldを必要としない呼び出し側は`removeCascadedMembers`を使う。
+ * 対象は計画時のインスタンスIDで固定する。各除去の直前に保持ユニットの最新の一覧だけを
+ * 確認し、先行するPSの反応で既に無い対象は、別の付与分へ振り替えずに飛ばす。
+ *
+ * 1件を記録するたびに`yield`する。呼び出し側が`.next(updatedUnits)`でPS/Memory連鎖の結果を
+ * 渡せば、次の除去はその状態を前提に進む。`yield`を必要としない呼び出し側は
+ * `removeGroupMembers`を使う。
  */
 export function* removeGroupMembersSteps(
   context: LinkedGroupCascadeContext,
@@ -331,35 +295,30 @@ export function* removeGroupMembersSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   effectEventType: CascadedEffectEventType,
+  options: GroupRemovalOptions = {},
 ): Generator<LinkedGroupCascadeStep, LinkedGroupCascadeResult, readonly BattleUnit[] | undefined> {
   let working = units;
   let lastEventId = parentEventId;
 
-  for (const { member, reason, cascaded } of removals) {
+  for (const { member, holderUnitId, reason, cascaded } of removals) {
     let notifiedCount = context.recorder.getEvents().length;
-    const holder = working.find((unit) =>
-      member.kind === "EFFECT"
-        ? unit.appliedEffects.some((effect) => effect.effectInstanceId === member.effectInstanceId)
-        : unit.markers.grants.some((marker) => marker.markerInstanceId === member.markerInstanceId),
-    );
-    if (holder === undefined) {
-      // Already removed by an earlier step in this same batch (e.g. a
-      // duplicate seed/cascade reference) — nothing left to expire.
+    const removalParentEventId = options.parenting === "OPERATION" ? parentEventId : lastEventId;
+    const target = working.find((unit) => unit.battleUnitId === holderUnitId);
+    if (target === undefined) {
       continue;
     }
-    const target = requireUnit(working, holder.battleUnitId);
 
     if (member.kind === "MARKER") {
       const targetMarker = target.markers.grants.find(
         (marker) => marker.markerInstanceId === member.markerInstanceId,
-      )!;
+      );
+      if (targetMarker === undefined) {
+        continue;
+      }
+      const markers = changeMarkers(target.markers, { removed: [member.markerInstanceId] });
+      const total = markerTotalChange(target.markers, markers, targetMarker.markerId);
       working = working.map((unit) =>
-        unit.battleUnitId === target.battleUnitId
-          ? {
-              ...unit,
-              markers: changeMarkers(unit.markers, { removed: [member.markerInstanceId] }),
-            }
-          : unit,
+        unit.battleUnitId === holderUnitId ? { ...unit, markers } : unit,
       );
       const removed = context.recorder.record({
         eventType: "MarkerRemoved",
@@ -369,7 +328,7 @@ export function* removeGroupMembersSteps(
         ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
         ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
         resolutionScopeId: context.resolutionScopeId,
-        parentEventId: lastEventId,
+        parentEventId: removalParentEventId,
         rootEventId: context.rootEventId,
         sourceUnitId: target.battleUnitId,
         targetUnitIds: [target.battleUnitId],
@@ -378,6 +337,7 @@ export function* removeGroupMembersSteps(
           markerId: targetMarker.markerId,
           targetUnitId: target.battleUnitId,
           reason,
+          ...total,
           linkedEffectGroupId: targetMarker.duration.definition.linkedEffectGroupId,
           cascaded,
         },
@@ -395,10 +355,21 @@ export function* removeGroupMembersSteps(
         },
       });
       lastEventId = removed.eventId;
+      if (targetMarker.stackCount > 0) {
+        options.onMarkerReduced?.({
+          battleUnitId: holderUnitId,
+          markerId: targetMarker.markerId,
+          removedStackCount: targetMarker.stackCount,
+          eventId: removed.eventId,
+        });
+      }
     } else {
       const targetEffect = target.appliedEffects.find(
         (effect) => effect.effectInstanceId === member.effectInstanceId,
-      )!;
+      );
+      if (targetEffect === undefined) {
+        continue;
+      }
       const wasEffective = isEffectiveNow(target, member.effectInstanceId);
       const beforeRemovalUnits = working;
       working = working.map((unit) =>
@@ -438,7 +409,7 @@ export function* removeGroupMembersSteps(
         ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
         ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
         resolutionScopeId: context.resolutionScopeId,
-        parentEventId: lastEventId,
+        parentEventId: removalParentEventId,
         rootEventId: context.rootEventId,
         sourceUnitId: target.battleUnitId,
         targetUnitIds: [target.battleUnitId],
@@ -506,11 +477,9 @@ export function* removeGroupMembersSteps(
 }
 
 /**
- * `removeCascadedMembersSteps`を`context.onFactEventForPassiveChain`（あれば）で
- * 同期的に駆動する薄いwrapper（`freeze-removal-service.ts`の`removeFreezeEffect`と
- * 同じ形）。`duration-expiry-service.ts`／`marker-removal-service.ts`／
- * `effect-removal-service.ts`が使う。callbackが無い場合はステップ通知なしで
- * 最後まで進める（呼び出し側がイベント列をまとめて扱う経路）。
+ * `removeGroupMembersSteps`を`context.onFactEventForPassiveChain`（あれば）で同期的に駆動する。
+ * callbackが無い場合はステップ通知なしで最後まで進める（呼び出し側がイベント列を
+ * まとめて扱う経路）。
  */
 export function removeGroupMembers(
   context: LinkedGroupCascadeContext,
@@ -519,6 +488,7 @@ export function removeGroupMembers(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   effectEventType: CascadedEffectEventType,
+  options: GroupRemovalOptions = {},
 ): LinkedGroupCascadeResult {
   const steps = removeGroupMembersSteps(
     context,
@@ -527,6 +497,7 @@ export function removeGroupMembers(
     effectActions,
     parentEventId,
     effectEventType,
+    options,
   );
   let step = steps.next();
   while (!step.done) {

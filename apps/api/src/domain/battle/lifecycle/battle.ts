@@ -24,6 +24,7 @@ import {
   removeMarkers,
   type MarkerRemovalSeed,
 } from "../effects/marker-removal-service.js";
+import { openMarkerReductionTally } from "../effects/marker-reduction-tally.js";
 import type { DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
@@ -988,6 +989,8 @@ export function advanceBattle(
   // 単位効果の残り回数を全ユニットで1減らし、0になったインスタンスを即時に
   // 失効させる（重複なし最強効果の次点繰上げは`expireEffects`が
   // `recalculateCombatStats`経由で自然に反映する）。
+  // 効果とマーカーの期間満了は1つの原因処理なので、マーカーの減少を1つの集計へまとめる。
+  const timeLimitReductions = openMarkerReductionTally(turnEndRemovalContext, "TIME_LIMIT");
   const turnDurationDecrement = decrementTurnEffectDurations(turnEndUnits, nextTurnNumber);
   turnEndUnits = turnDurationDecrement.units;
   if (turnDurationDecrement.changes.length > 0) {
@@ -1014,6 +1017,7 @@ export function advanceBattle(
         seeds,
         battle.definitions.effectActions,
         lastTurnEndEventId,
+        timeLimitReductions,
       );
       turnEndUnits = expiry.units;
       lastTurnEndEventId = expiry.lastEventId;
@@ -1049,11 +1053,13 @@ export function advanceBattle(
         markerSeeds,
         battle.definitions.effectActions,
         lastTurnEndEventId,
+        timeLimitReductions,
       );
       turnEndUnits = markerRemoval.units;
       lastTurnEndEventId = markerRemoval.lastEventId;
     }
   }
+  timeLimitReductions?.settle();
 
   // `06_戦闘状態遷移.md` TURN_ENDING #8: `TurnCompleted`を発行し、対応するPSを
   // 解決する。発行するだけで`onFactEvent`へ渡さないと、`TurnCompleted`を

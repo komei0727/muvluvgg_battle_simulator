@@ -1,5 +1,5 @@
 import { applyCooldownManipulationAction } from "../cooldown-manipulation-application-service.js";
-import type { EffectActionHandler, EffectActionOutcome } from "./effect-action-handler.js";
+import type { EffectActionHandler, NonMarkerRemovalOutcome } from "./effect-action-handler.js";
 import { eventContextOf, requireActorUnit } from "./effect-action-group-context.js";
 
 /**
@@ -9,7 +9,7 @@ import { eventContextOf, requireActorUnit } from "./effect-action-group-context.
  */
 export const resolveCooldownManipulation: EffectActionHandler<"COOLDOWN_MANIPULATION"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const cooldownResult = applyCooldownManipulationAction(
     application.hits,

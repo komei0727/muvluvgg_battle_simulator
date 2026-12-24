@@ -1,18 +1,24 @@
 import {
-  cascadedOnlyRemovals,
-  orderGroupRemovals,
-  removeGroupMembers,
+  planGroupRemovals,
   removeGroupMembersSteps,
   type LinkedGroupCascadeContext,
   type LinkedGroupCascadeStep,
-  type LinkedGroupRemoval,
+  type LinkedGroupRemovalSeed,
   type RemovalRecordContext,
 } from "./linked-group-cascade.js";
-import { NO_EFFECT_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
+import {
+  openMarkerReductionTally,
+  type MarkerReduction,
+  type MarkerReductionTally,
+} from "./marker-reduction-tally.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toMarkerSnapshot } from "../events/state-delta.js";
-import type { BattleDomainEvent, MarkerRemovalReason } from "../events/domain-event.js";
-import { changeMarkers } from "../model/marker-holdings.js";
+import type {
+  BattleDomainEvent,
+  MarkerRemovalReason,
+  MarkerRemovalSummary,
+} from "../events/domain-event.js";
+import { changeMarkers, markerTotalChange } from "../model/marker-holdings.js";
 import type { MarkerDurationChange, MarkerStackDecayChange } from "../model/marker-duration.js";
 import type { MarkerState } from "../model/marker-state.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -59,6 +65,7 @@ export function emitMarkerDurationChangedEvents(
         ...(marker.sourceSide !== undefined ? { sourceSide: marker.sourceSide } : {}),
         stackBefore: marker.stackCount,
         stackAfter: marker.stackCount,
+        ...markerTotalChange(holder.markers, holder.markers, marker.markerId),
         linkedEffectGroupId: marker.duration.definition.linkedEffectGroupId,
         durationUnit: change.unit,
         remainingBefore: change.before,
@@ -86,15 +93,12 @@ export function emitMarkerDurationChangedEvents(
 }
 
 /**
- * `emitMarkerDurationChangedEvents`と同じ`MarkerUpdated`統合（`domain-event.ts`の
- * コメント参照）だが、`stackBefore`/`stackAfter`が実際に異なる第3のケース
- * （`MARKER_STACK_DECAY_OVER_TIME`、Issue #674）用。`policy`は持たず、
- * Duration残り回数（`remainingBefore`/`remainingAfter`）も運ばない
- * （逓減はDurationではなくスタック数そのものの変化のため）。
+ * スタック数だけが減った付与分（逓減・`REMOVE_MARKER`の部分減算）を`MarkerUpdated`として
+ * 記録する。付与の再適用でも期間の減算でもないため、`policy`と残り回数は持たない。
  */
-export function recordMarkerStackDecayed(
+export function recordMarkerStackReduced(
   context: RemovalRecordContext,
-  { battleUnitId, before, after }: MarkerStackDecayChange,
+  { battleUnitId, before, after, total }: MarkerStackDecayChange,
   parentEventId: DomainEventId,
 ): BattleDomainEvent {
   return context.recorder.record({
@@ -117,6 +121,7 @@ export function recordMarkerStackDecayed(
       ...(after.sourceSide !== undefined ? { sourceSide: after.sourceSide } : {}),
       stackBefore: before.stackCount,
       stackAfter: after.stackCount,
+      ...total,
       linkedEffectGroupId: after.duration.definition.linkedEffectGroupId,
     },
     stateDelta: {
@@ -152,19 +157,14 @@ export interface RemoveMarkersResult {
 }
 
 /**
- * R-EFF-10「Markerが0スタックになった場合は解除」/R-EFF-09: `seeds`（明示的な
- * `REMOVE_MARKER`、または時間制限が0になったMarker）から、同じ`linkedEffectGroupId`
- * を共有する未除去のメンバーを`collectLinkedGroupCascade`でカスケードし、
- * `MarkerRemoved`をインスタンスごとに発行してから対象を除去する。`duration-
- * expiry-service.ts`の`expireEffects`と同じ順序規約（子を先に、親を最後に）。
+ * R-EFF-10「Markerが0スタックになった場合は解除」/R-EFF-09: `seeds`（時間制限・逓減・
+ * 付与者の戦闘不能などで失効が確定したMarker）と、その連動グループのメンバーを
+ * `MarkerRemoved`／`EffectExpired`を発行しながら除去する。連動は`MarkerState`同士に
+ * 閉じず、同じグループの`AppliedEffect`も巻き込む。その除去はCombatStat再計算を伴うため
+ * `effectActions`を要求する。
  *
- * M7-013（Issue #267）: カスケードはR-EFF-09第1項が規定するとおり`MarkerState`
- * 同士に閉じず、同じ`linkedEffectGroupId`を持つ`AppliedEffect`（`EffectExpired`
- * ／`reason: LINKED_GROUP_CASCADE`）も巻き込む — production Catalogの
- * `MARKER_TARISA_TROUBLEMAKER_FIGHTING_SPIRIT`（負けん気→攻撃力バフ）・
- * `MARKER_AOI_ELEGANT_KOUYOU`（高揚→会心率デバフ／継続ダメージ）がこの向きを
- * 使う。カスケードされた`AppliedEffect`の除去はCombatStat再計算を伴うため
- * `effectActions`を要求する（`expireEffects`と同じ引数位置）。
+ * `reductions`には、同じ原因処理が別の呼び出しでも減らす場合に共有の集計を渡す。
+ * 省略時はこの呼び出しだけを1つの原因処理として集計する。
  */
 export function removeMarkers(
   context: RemoveMarkersContext,
@@ -172,57 +172,29 @@ export function removeMarkers(
   seeds: readonly MarkerRemovalSeed[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
+  reductions?: MarkerReductionTally,
 ): RemoveMarkersResult {
-  if (seeds.length === 0) {
-    return { units, lastEventId: parentEventId };
-  }
-  return removeGroupMembers(
+  return driveStepsWithCallback(
     context,
-    units,
-    orderMarkerRemovalBatch(units, seeds),
-    effectActions,
-    parentEventId,
-    "EffectExpired",
+    removeMarkersSteps(context, units, seeds, effectActions, parentEventId, reductions),
   );
 }
 
-/**
- * カスケード分とseed分を単一の除去バッチとして扱い、
- * メンバーごとの`reason`/`cascaded`を保ったまま一度だけrole順（`CHILD`→
- * ロールなし→`PARENT`）へ整列する（`duration-expiry-service.ts`と同じ形）。
- */
-function orderMarkerRemovalBatch(
-  units: readonly BattleUnit[],
-  seeds: readonly MarkerRemovalSeed[],
-): readonly LinkedGroupRemoval[] {
-  const seedInstances = {
-    effectInstanceIds: NO_EFFECT_INSTANCE_IDS,
-    markerInstanceIds: new Set(seeds.map((seed) => seed.markerInstanceId)),
+function toRemovalSeed(seed: MarkerRemovalSeed): LinkedGroupRemovalSeed {
+  return {
+    member: { kind: "MARKER", markerInstanceId: seed.markerInstanceId },
+    holderUnitId: seed.battleUnitId,
+    reason: seed.reason,
   };
-  const cascade = collectLinkedGroupCascade(units, seedInstances);
-  return orderGroupRemovals(units, [
-    ...cascadedOnlyRemovals(cascade, seedInstances),
-    ...seeds.map(
-      (seed): LinkedGroupRemoval => ({
-        member: { kind: "MARKER", markerInstanceId: seed.markerInstanceId },
-        reason: seed.reason,
-        cascaded: false,
-      }),
-    ),
-  ]);
 }
 
 /**
- * `duration-expiry-service.ts`の`expireEffectsSteps`と同じ役割のMarker版:
- * `removeMarkers`と同じ除去バッチを、1メンバーの除去ごとに`yield`する
- * generatorとして返す。
+ * `removeMarkers`を1メンバーの除去ごとに`yield`するgeneratorとして返す。
  *
- * M7-020（Issue #279）: `onFactEventForPassiveChain`を
- * 使えない呼び出し側（PS/Memory自身の発動処理 — 進行中の連鎖の
- * 保留フレームへ参加する必要がある）が、
- * R-EFF-09の「各インスタンスの失効イベントは次のインスタンスへ進む前に
- * PS/Memoryの即時連鎖へ渡す」契約を満たすために必要になる。呼び出し側は
- * 各yieldの直後にそのステップのイベントを解決し、`.next(updatedUnits)`で
+ * `onFactEventForPassiveChain`を使えない呼び出し側（PS/Memory自身の発動処理 — 進行中の
+ * 連鎖の保留フレームへ参加する必要がある）が、R-EFF-09の「各インスタンスの失効イベントは
+ * 次のインスタンスへ進む前にPS/Memoryの即時連鎖へ渡す」契約を満たすために必要になる。
+ * 呼び出し側は各yieldの直後にそのステップのイベントを解決し、`.next(updatedUnits)`で
  * 連鎖による外部変化を次のステップへ注入する。
  */
 export function* removeMarkersSteps(
@@ -231,35 +203,59 @@ export function* removeMarkersSteps(
   seeds: readonly MarkerRemovalSeed[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
+  reductions?: MarkerReductionTally,
 ): Generator<LinkedGroupCascadeStep, RemoveMarkersResult, readonly BattleUnit[] | undefined> {
-  if (seeds.length === 0) {
+  const [first] = seeds;
+  if (first === undefined) {
     return { units, lastEventId: parentEventId };
   }
-  return yield* removeGroupMembersSteps(
+  const tally = reductions ?? openMarkerReductionTally(context, first.reason);
+  const removed = yield* removeGroupMembersSteps(
     context,
     units,
-    orderMarkerRemovalBatch(units, seeds),
+    planGroupRemovals(units, seeds.map(toRemovalSeed)),
     effectActions,
     parentEventId,
     "EffectExpired",
+    { onMarkerReduced: tally && ((reduction) => tally.add(reduction)) },
   );
+  if (reductions === undefined) {
+    tally?.settle();
+  }
+  return removed;
 }
 
 export interface ReduceMarkerStackResult {
   readonly units: readonly BattleUnit[];
   readonly lastEventId: DomainEventId;
-  /** スタック解除・除去のいずれかが実際に発生した場合`true`（対象Marker不所持なら`false`）。 */
+  /** 解除する付与分を選べた場合`true`（対象Markerを所持していなければ`false`）。 */
   readonly changed: boolean;
+  /** 完了イベントへ載せる、この操作の集計。 */
+  readonly summary: MarkerRemovalSummary;
+}
+
+/** 開始前の盤面と完了時の盤面から、1回の`REMOVE_MARKER`の集計を作る。 */
+function summarizeMarkerRemoval(
+  before: BattleUnit,
+  after: BattleUnit,
+  markerId: MarkerId,
+  removedStackCount: number,
+): MarkerRemovalSummary {
+  return {
+    markerId,
+    ...markerTotalChange(before.markers, after.markers, markerId),
+    removedStackCount,
+  };
+}
+
+/** 解除処理へ入らずに見送った`REMOVE_MARKER`（対象の戦闘不能・未所持）の集計。 */
+export function skippedMarkerRemoval(target: BattleUnit, markerId: MarkerId): MarkerRemovalSummary {
+  return summarizeMarkerRemoval(target, target, markerId, 0);
 }
 
 /**
- * M7-001（Issue #181、`REMOVE_EFFECTS_COUNT_LIMIT`）: `REMOVE_MARKER`の`count`指定に
- * よる部分解除。対象が`markerId`のMarkerを付与の古い順に`count`スタック分だけ失う
- * （R-EFF-10）。使い切った付与分は`removeMarkers`でインスタンスごと除去し
- * （`MarkerRemoved`、reason `REMOVED`、その付与分の連動グループだけへR-EFF-09の
- * カスケード）、最後の付与分に正の残スタックが残る場合は`MarkerUpdated`（policyを
- * 持たないスタック減算、`domain-event.ts`の`MarkerUpdated`コメントの統合方針に従う）を
- * 発行する。対象Markerを所持しない場合はno-op。
+ * `REMOVE_EFFECTS_COUNT_LIMIT`: `reduceMarkerStackSteps`を
+ * `context.onFactEventForPassiveChain`（あれば）で同期的に駆動する。
  */
 export function reduceMarkerStack(
   context: RemoveMarkersContext,
@@ -284,14 +280,10 @@ export function reduceMarkerStack(
   );
 }
 
-function driveStepsWithCallback(
+function driveStepsWithCallback<Result>(
   context: RemoveMarkersContext,
-  steps: Generator<
-    LinkedGroupCascadeStep,
-    ReduceMarkerStackResult,
-    readonly BattleUnit[] | undefined
-  >,
-): ReduceMarkerStackResult {
+  steps: Generator<LinkedGroupCascadeStep, Result, readonly BattleUnit[] | undefined>,
+): Result {
   let step = steps.next();
   while (!step.done) {
     let currentUnits = step.value.units;
@@ -305,22 +297,47 @@ function driveStepsWithCallback(
   return step.value;
 }
 
+/** 操作の開始時に固定した、1つの付与分から減らす予定。 */
+interface PlannedGrantReduction {
+  readonly markerInstanceId: MarkerInstanceId;
+  readonly amount: number;
+  readonly exhausts: boolean;
+}
+
 /**
- * `REMOVE_MARKER`が直接解除する付与分。逓減で0になった付与分は、逓減した側が原因を添えて
- * 除去するのを待っているため選ばない。
+ * 付与の古い順に`count`スタックぶんを割り当てる（省略時は全付与分）。逓減で0になった
+ * 付与分は、逓減した側が原因を添えて除去するのを待っているため選ばない。
  */
-function removableGrants(holder: BattleUnit, markerId: MarkerId): readonly MarkerState[] {
-  return holder.markers.grants.filter(
-    (marker) => marker.markerId === markerId && marker.stackCount > 0,
-  );
+function planGrantReductions(
+  target: BattleUnit,
+  markerId: MarkerId,
+  count = Infinity,
+): readonly PlannedGrantReduction[] {
+  const planned: PlannedGrantReduction[] = [];
+  let remaining = count;
+  for (const grant of target.markers.grants) {
+    if (remaining <= 0) {
+      break;
+    }
+    if (grant.markerId !== markerId || grant.stackCount <= 0) {
+      continue;
+    }
+    const amount = Math.min(grant.stackCount, remaining);
+    planned.push({
+      markerInstanceId: grant.markerInstanceId,
+      amount,
+      exhausts: amount === grant.stackCount,
+    });
+    remaining -= amount;
+  }
+  return planned;
 }
 
 /**
  * R-EFF-10: `count`を持たない`REMOVE_MARKER`。対象が保持する同じ`markerId`の付与分を
- * すべて1つの除去バッチとして除去する（各付与分の連動グループへR-EFF-09のカスケード）。
- * 対象Markerを所持しない場合はno-op。
+ * すべて除去する。対象Markerを所持しない場合はno-op。
  */
-export function* removeAllMarkerGrantsSteps(
+export function removeAllMarkerGrantsSteps(
   context: RemoveMarkersContext,
   units: readonly BattleUnit[],
   targetUnitId: BattleUnitId,
@@ -328,143 +345,119 @@ export function* removeAllMarkerGrantsSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, ReduceMarkerStackResult, readonly BattleUnit[] | undefined> {
-  const grants = removableGrants(requireUnit(units, targetUnitId), markerId);
-  if (grants.length === 0) {
-    return { units, lastEventId: parentEventId, changed: false };
-  }
-  const result = yield* removeMarkersSteps(
+  return reduceMarkerStackSteps(
     context,
     units,
-    grants.map(
-      (grant): MarkerRemovalSeed => ({
-        battleUnitId: targetUnitId,
-        markerInstanceId: grant.markerInstanceId,
-        reason: "REMOVED",
-      }),
-    ),
+    targetUnitId,
+    markerId,
+    undefined,
     effectActions,
     parentEventId,
   );
-  return { units: result.units, lastEventId: result.lastEventId, changed: true };
 }
 
 /**
- * `removeMarkersSteps`と同じ役割の`count`指定版。スタック減算だけで終わる分岐も
- * その`MarkerUpdated`を1ステップとして`yield`する — `removeMarkers`経路と同じ粒度で
- * PS/Memory連鎖へ渡さないと、呼び出し側が「除去は内部で通知済み」を前提に
- * イベント列を切り詰めた際にこの1件が連鎖から落ちる。
+ * `REMOVE_MARKER` 1回ぶんの解除。対象の付与分と予定数を開始時に固定し、使い切る付与分を
+ * 1つの除去バッチとして除去（`MarkerRemoved`、その付与分の連動グループへR-EFF-09の連動）、
+ * 途中で尽きる最後の付与分だけを部分減算する。途中で反応したPSが予定の付与分を消しても、
+ * その分を残りや新しい付与分へ振り替えない。
+ *
+ * 除去・減算は1件ずつ`yield`する。個別の記録はすべて`parentEventId`（この操作の
+ * `EffectActionStarting`）を直接の親にする。
  */
 export function* reduceMarkerStackSteps(
   context: RemoveMarkersContext,
   units: readonly BattleUnit[],
   targetUnitId: BattleUnitId,
   markerId: MarkerId,
-  count: number,
+  count: number | undefined,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, ReduceMarkerStackResult, readonly BattleUnit[] | undefined> {
-  const grants = removableGrants(requireUnit(units, targetUnitId), markerId);
-  if (grants.length === 0) {
-    return { units, lastEventId: parentEventId, changed: false };
+  const before = requireUnit(units, targetUnitId);
+  const planned = planGrantReductions(before, markerId, count);
+  if (planned.length === 0) {
+    return {
+      units,
+      lastEventId: parentEventId,
+      changed: false,
+      summary: skippedMarkerRemoval(before, markerId),
+    };
   }
 
-  // 付与の古い順に、使い切る付与分を除去seedへ、途中で尽きた付与分を部分減算へ振り分ける。
-  const exhausted: MarkerRemovalSeed[] = [];
-  let remaining = count;
-  let partial: { readonly grant: MarkerState; readonly stackAfter: number } | undefined;
-  for (const grant of grants) {
-    if (remaining <= 0) {
-      break;
-    }
-    if (grant.stackCount <= remaining) {
-      exhausted.push({
-        battleUnitId: targetUnitId,
-        markerInstanceId: grant.markerInstanceId,
-        reason: "REMOVED",
-      });
-      remaining -= grant.stackCount;
+  let removedStackCount = 0;
+  const cascaded = openMarkerReductionTally(context, "REMOVED");
+  const onMarkerReduced = (reduction: MarkerReduction): void => {
+    if (reduction.battleUnitId === targetUnitId && reduction.markerId === markerId) {
+      removedStackCount += reduction.removedStackCount;
     } else {
-      partial = { grant, stackAfter: grant.stackCount - remaining };
-      remaining = 0;
+      cascaded?.add(reduction);
+    }
+  };
+  let working = units;
+  let lastEventId = parentEventId;
+  function* removeGrants(
+    grants: readonly PlannedGrantReduction[],
+  ): Generator<LinkedGroupCascadeStep, void, readonly BattleUnit[] | undefined> {
+    const seeds = grants.map(({ markerInstanceId }) =>
+      toRemovalSeed({ battleUnitId: targetUnitId, markerInstanceId, reason: "REMOVED" }),
+    );
+    const removed = yield* removeGroupMembersSteps(
+      context,
+      working,
+      planGroupRemovals(working, seeds),
+      effectActions,
+      parentEventId,
+      "EffectExpired",
+      { parenting: "OPERATION", onMarkerReduced },
+    );
+    working = removed.units;
+    // 何も除去しなかったときに限り`parentEventId`が返る。先行する除去の記録は保つ。
+    lastEventId = removed.lastEventId === parentEventId ? lastEventId : removed.lastEventId;
+  }
+
+  yield* removeGrants(planned.filter(({ exhausts }) => exhausts));
+
+  const partial = planned.find(({ exhausts }) => !exhausts);
+  const held = requireUnit(working, targetUnitId).markers;
+  const grant =
+    partial && held.grants.find((marker) => marker.markerInstanceId === partial.markerInstanceId);
+  // 0の付与分は、減らした側が原因を添えて除去するのを待っている。
+  if (partial !== undefined && grant !== undefined && grant.stackCount > 0) {
+    if (grant.stackCount <= partial.amount) {
+      yield* removeGrants([partial]);
+    } else {
+      const next: MarkerState = { ...grant, stackCount: grant.stackCount - partial.amount };
+      const markers = changeMarkers(held, { updated: [next] });
+      working = working.map((unit) =>
+        unit.battleUnitId === targetUnitId ? { ...unit, markers } : unit,
+      );
+      const updated = recordMarkerStackReduced(
+        context,
+        {
+          battleUnitId: targetUnitId,
+          before: grant,
+          after: next,
+          total: markerTotalChange(held, markers, markerId),
+        },
+        parentEventId,
+      );
+      removedStackCount += partial.amount;
+      lastEventId = updated.eventId;
+      working = (yield { events: [updated], units: working }) ?? working;
     }
   }
 
-  let currentUnits = units;
-  let lastEventId = parentEventId;
-  if (exhausted.length > 0) {
-    const removed = yield* removeMarkersSteps(
-      context,
-      currentUnits,
-      exhausted,
-      effectActions,
-      lastEventId,
-    );
-    currentUnits = removed.units;
-    lastEventId = removed.lastEventId;
-  }
-  if (partial === undefined) {
-    return { units: currentUnits, lastEventId, changed: true };
-  }
-  const existing = requireUnit(currentUnits, targetUnitId).markers.grants.find(
-    (marker) => marker.markerInstanceId === partial.grant.markerInstanceId,
-  );
-  if (existing === undefined) {
-    return { units: currentUnits, lastEventId, changed: true };
-  }
-  const stackAfter = partial.stackAfter;
-
-  const stackReductionEventsStart = context.recorder.getEvents().length;
-  const nextMarker = { ...existing, stackCount: stackAfter };
-  const nextUnits = currentUnits.map((unit) =>
-    unit.battleUnitId === targetUnitId
-      ? {
-          ...unit,
-          markers: changeMarkers(unit.markers, { updated: [nextMarker] }),
-        }
-      : unit,
-  );
-  const updated = context.recorder.record({
-    eventType: "MarkerUpdated",
-    category: "FACT",
-    turnNumber: context.turnNumber,
-    cycleNumber: context.cycleNumber,
-    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-    ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
-    resolutionScopeId: context.resolutionScopeId,
-    parentEventId: lastEventId,
-    rootEventId: context.rootEventId,
-    sourceUnitId: targetUnitId,
-    targetUnitIds: [targetUnitId],
-    payload: {
-      markerInstanceId: existing.markerInstanceId,
-      markerId: existing.markerId,
-      targetUnitId,
-      ...(existing.sourceUnitId !== undefined ? { sourceUnitId: existing.sourceUnitId } : {}),
-      ...(existing.sourceSide !== undefined ? { sourceSide: existing.sourceSide } : {}),
-      stackBefore: existing.stackCount,
-      stackAfter,
-      linkedEffectGroupId: existing.duration.definition.linkedEffectGroupId,
-    },
-    stateDelta: {
-      units: {
-        [targetUnitId]: {
-          markers: {
-            [existing.markerInstanceId]: {
-              before: toMarkerSnapshot(existing),
-              after: toMarkerSnapshot(nextMarker),
-            },
-          },
-        },
-      },
-    },
-  });
-  const injected = yield {
-    events: context.recorder.getEvents().slice(stackReductionEventsStart),
-    units: nextUnits,
-  };
+  cascaded?.settle();
   return {
-    units: injected ?? nextUnits,
-    lastEventId: updated.eventId,
+    units: working,
+    lastEventId,
     changed: true,
+    summary: summarizeMarkerRemoval(
+      before,
+      requireUnit(working, targetUnitId),
+      markerId,
+      removedStackCount,
+    ),
   };
 }

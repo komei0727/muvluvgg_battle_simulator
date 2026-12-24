@@ -6,7 +6,7 @@ import {
   completeGrant,
   rejectIfImmune,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf, requireActorUnit } from "./effect-action-group-context.js";
 
@@ -132,7 +132,7 @@ function buildDefensiveInterventionGrant(
  */
 export const resolveDefensiveIntervention: EffectActionHandler<
   "APPLY_TARGET_REDIRECT" | "APPLY_COVER" | "APPLY_REFLECT" | "APPLY_DEATH_SURVIVAL"
-> = (input): EffectActionOutcome => {
+> = (input): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const grant = buildDefensiveInterventionGrant(
     effectAction,

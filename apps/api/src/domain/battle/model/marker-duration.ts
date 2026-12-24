@@ -1,5 +1,5 @@
 import type { MarkerState } from "./marker-state.js";
-import { changeMarkers } from "./marker-holdings.js";
+import { changeMarkers, markerTotalChange, type MarkerTotalChange } from "./marker-holdings.js";
 import { requireUnit, type BattleUnit } from "./battle-unit.js";
 import type { ActionId, MarkerInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -170,6 +170,8 @@ export interface MarkerStackDecayChange {
   readonly battleUnitId: BattleUnitId;
   readonly before: MarkerState;
   readonly after: MarkerState;
+  /** この逓減の前後での、保持者が持つ同じ`markerId`の合計。 */
+  readonly total: MarkerTotalChange;
 }
 
 /**
@@ -186,9 +188,8 @@ export function applyMarkerStackDecay(
   actingUnitId: BattleUnitId,
 ): { readonly units: readonly BattleUnit[]; readonly change: MarkerStackDecayChange } | undefined {
   const { battleUnitId } = planned;
-  const before = requireUnit(units, battleUnitId).markers.grants.find(
-    (marker) => marker.markerInstanceId === planned.markerInstanceId,
-  );
+  const held = requireUnit(units, battleUnitId).markers;
+  const before = held.grants.find((marker) => marker.markerInstanceId === planned.markerInstanceId);
   if (before === undefined || !isDecayDue(before, actingUnitId)) {
     return undefined;
   }
@@ -201,13 +202,15 @@ export function applyMarkerStackDecay(
     stackCount: before.stackCount - amount,
     decayingStackCount: before.decayingStackCount - amount,
   };
+  const markers = changeMarkers(held, { updated: [after] });
   return {
-    units: units.map((unit) =>
-      unit.battleUnitId === battleUnitId
-        ? { ...unit, markers: changeMarkers(unit.markers, { updated: [after] }) }
-        : unit,
-    ),
-    change: { battleUnitId, before, after },
+    units: units.map((unit) => (unit.battleUnitId === battleUnitId ? { ...unit, markers } : unit)),
+    change: {
+      battleUnitId,
+      before,
+      after,
+      total: markerTotalChange(held, markers, before.markerId),
+    },
   };
 }
 

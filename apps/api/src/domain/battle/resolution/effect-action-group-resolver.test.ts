@@ -663,6 +663,13 @@ describe("applyEffectActionGroups", () => {
         { eventType: "EffectActionCompleted" }
       >;
       expect(completed.payload.resultKind).toBe("SKIPPED");
+      expect(completed.payload).toMatchObject({
+        markerId,
+        totalStackBefore: 1,
+        totalStackAfter: 1,
+        stackDelta: 0,
+        removedStackCount: 0,
+      });
     });
 
     it("UT-R-ACTN-01-004: COOLDOWN_MANIPULATION targeting an already-defeated unit performs no cooldown change and completes as SKIPPED", () => {
@@ -698,6 +705,7 @@ describe("applyEffectActionGroups", () => {
         { eventType: "EffectActionCompleted" }
       >;
       expect(completed.payload.resultKind).toBe("SKIPPED");
+      expect(completed.payload).not.toHaveProperty("removedStackCount");
     });
 
     it("UT-R-ACTN-01-005: APPLY_MARKER against a target that is alive at application time still applies normally (this check does not fire on live targets)", () => {
@@ -1364,6 +1372,53 @@ describe("applyEffectActionGroups", () => {
         { eventType: "EffectActionCompleted" }
       >;
       expect(completed.payload.resultKind).toBe("APPLIED");
+      expect(completed.payload).toMatchObject({
+        markerId,
+        totalStackBefore: 1,
+        totalStackAfter: 0,
+        stackDelta: -1,
+        removedStackCount: 1,
+      });
+    });
+
+    it("UT-R-ACTN-01-012 [R-ACTN-01, R-EFF-10]: REMOVE_MARKER against a live target without the marker completes as SKIPPED and still records a zero summary", () => {
+      const actor = unit("ACTOR", "ALLY");
+      const enemy = unit("ENEMY", "ENEMY");
+      const markerId = createMarkerId("MARKER_TEST");
+      const remove = removeMarkerAction("ACT_REMOVE_MARKER", markerId);
+      const { recorder, rootEventId } = seedRecorder();
+      applyEffectActionGroups(
+        {
+          stealthConsumptions: [],
+          steps: [singleActionStep(0, true, enemy.battleUnitId, remove.effectActionDefinitionId)],
+          targetUnitIds: [enemy.battleUnitId],
+          resolvedBindings: new Map(),
+        },
+        [actor, enemy],
+        contextFor(
+          actor,
+          new Map([[remove.effectActionDefinitionId, remove]]),
+          recorder,
+          rootEventId,
+        ),
+      );
+
+      const completed = recorder
+        .getEvents()
+        .filter((event) => event.eventType === "EffectActionCompleted");
+      expect(completed.map((event) => event.payload)).toEqual([
+        {
+          effectActionDefinitionId: remove.effectActionDefinitionId,
+          effectActionKind: "REMOVE_MARKER",
+          targetUnitIds: [enemy.battleUnitId],
+          resultKind: "SKIPPED",
+          markerId,
+          totalStackBefore: 0,
+          totalStackAfter: 0,
+          stackDelta: 0,
+          removedStackCount: 0,
+        },
+      ]);
     });
 
     it("UT-R-ACTN-01-009: COOLDOWN_MANIPULATION against a live target with a non-zero remaining cooldown actually resets it through the real pipeline and completes as APPLIED", () => {
@@ -3791,18 +3846,20 @@ describe("resolveEffectSequencePlan: REMOVE_EFFECTS lifecycle", () => {
     instanceId: string,
     definitionId: EffectActionDefinition["effectActionDefinitionId"],
     magnitude: number,
+    overrides: Partial<AppliedEffect> = {},
   ): AppliedEffect {
     return {
       effectInstanceId: createEffectInstanceId(instanceId),
       effectActionDefinitionId: definitionId,
       kindKey: effectKindKeyFromDefinitionId(definitionId),
-      categories: ["BUFF"],
+      categories: [magnitude >= 0 ? "BUFF" : "DEBUFF"],
       duplicate: true,
       sourceUnitId: holder.battleUnitId,
       targetUnitId: holder.battleUnitId,
       magnitude,
       duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
       appliedTurnNumber: 0,
+      ...overrides,
     };
   }
 
@@ -3929,7 +3986,10 @@ describe("resolveEffectSequencePlan: REMOVE_EFFECTS lifecycle", () => {
     const enemy = unit("ENEMY", "ENEMY", {
       appliedEffects: [
         buffEffectOn(holder, "atk-buff", atkBuffDef.effectActionDefinitionId, 20),
-        buffEffectOn(holder, "damage-buff", damageBuffDef.effectActionDefinitionId, 0.2),
+        buffEffectOn(holder, "damage-buff", damageBuffDef.effectActionDefinitionId, 0.2, {
+          categories: ["DAMAGE_MOD", "BUFF"],
+          damageModifier: { direction: "OUTGOING", damageType: null },
+        }),
       ],
       combatStats: { ...holder.combatStats, attack: 40 },
     });

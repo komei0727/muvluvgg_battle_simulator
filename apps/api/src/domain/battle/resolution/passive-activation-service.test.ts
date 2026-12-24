@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
@@ -8,10 +9,12 @@ import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
 import {
   createActionId,
   createEffectInstanceId,
+  createMarkerInstanceId,
   createSkillUseId,
 } from "../../shared/event-ids.js";
 import {
   createEffectActionDefinitionId,
+  createMarkerId,
   createRuntimeCounterId,
   createSkillDefinitionId,
   createTargetBindingId,
@@ -4720,4 +4723,98 @@ describe("PS-own EffectSequence HEAL with a healing link (R-HEAL-04 #4/#6)", () 
     expect(observerActivatedIndex).toBeGreaterThan(observationIndex);
     expect(observerActivatedIndex).toBeLessThan(firstStepIndex);
   });
+});
+
+describe("REMOVE_MARKERの完了を契機とするPS", () => {
+  const markerId = createMarkerId("MARKER_TEST");
+  const removeAll: EffectActionDefinition = {
+    kind: "REMOVE_MARKER",
+    effectActionDefinitionId: createEffectActionDefinitionId("ACT_REMOVE_ALL"),
+    metadata: { tags: [] },
+    payload: { markerId },
+  };
+
+  it.each([
+    { stackCounts: [1, 1, 2], activations: 1 },
+    { stackCounts: [], activations: 0 },
+  ])(
+    "UT-R-PS-01-185 [R-PS-01, R-EFF-10]: 実解除数を条件にしたPSは、付与分の数によらず1回の解除操作へ1回だけ反応し、未所持なら反応しない ($stackCounts)",
+    ({ stackCounts, activations }) => {
+      const unitDefinitionId = createUnitDefinitionId("UNIT_PS_OWNER");
+      const remover = passiveSkillOf("SKL_REMOVER", {
+        ppCost: 0,
+        resolution: {
+          kind: "IMMEDIATE",
+          targetBindings: [],
+          steps: [
+            {
+              kind: "ACTION",
+              stepCondition: { kind: "TRUE" },
+              targetCondition: { kind: "TRUE" },
+              target: { kind: "SELF" },
+              actions: [{ effectActionDefinitionId: removeAll.effectActionDefinitionId }],
+            },
+          ],
+        },
+      });
+      const reactor = passiveSkillOf("SKL_REACTOR", {
+        ppCost: 0,
+        triggers: [
+          {
+            eventType: "EffectActionCompleted",
+            category: "FACT",
+            sourceSelector: "ANY",
+            targetSelector: "ANY",
+            condition: { kind: "EVENT_PAYLOAD", field: "removedStackCount", op: "GT", value: 0 },
+          },
+        ],
+      });
+      const base = unit("OWNER", "ALLY", { unitDefinitionId });
+      const owner = {
+        ...base,
+        markers: markerHoldingsOf(
+          stackCounts.map((stackCount, index) => ({
+            markerInstanceId: createMarkerInstanceId(`MI_${index}`),
+            markerId,
+            sourceUnitId: base.battleUnitId,
+            targetUnitId: base.battleUnitId,
+            stackCount,
+            stackMax: null,
+            decayingStackCount: 0,
+            duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+          })),
+        ),
+      };
+      const definitions = definitionsOf(
+        new Map([
+          [
+            unitDefinitionId,
+            unitDefinitionOf(unitDefinitionId, [
+              remover.skillDefinitionId,
+              reactor.skillDefinitionId,
+            ]),
+          ],
+        ]),
+        new Map([remover, reactor].map((skill) => [skill.skillDefinitionId, skill])),
+        new Map([[removeAll.effectActionDefinitionId, removeAll]]),
+      );
+      const recorder = new EventRecorder(createBattleId("B_1"));
+      const turnStarted = recordTurnStarted(recorder);
+
+      new PassiveActivationRuntime(contextOf(recorder, definitions, turnStarted), [
+        owner,
+      ]).onFactEvent(turnStarted, [owner]);
+
+      const events = recorder.getEvents();
+      expect(events.filter((event) => event.eventType === "MarkerRemoved")).toHaveLength(
+        stackCounts.length,
+      );
+      const reactions = events.filter(
+        (event) =>
+          event.eventType === "PassiveActivated" &&
+          event.payload.skillDefinitionId === reactor.skillDefinitionId,
+      );
+      expect(reactions).toHaveLength(activations);
+    },
+  );
 });

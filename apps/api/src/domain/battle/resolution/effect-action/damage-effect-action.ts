@@ -295,7 +295,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
       // （上の spread に含まれる）。ここで個別に足すと片方だけ渡す配線ミスを許してしまう。
       // R-STS-03＋R-EFF-09: `combat/`は`effects/`へ依存できないため、凍結解除の
       // linkedEffectGroupカスケード（`duration-expiry-service.ts`と同じ
-      // `collectLinkedGroupCascade`）とCombatStat再計算をここから注入する。
+      // `planGroupRemovals`）とCombatStat再計算をここから注入する。
       // `removeFreezeEffectSteps`（generator）をそのまま返す —
       // `applyDamageActionSteps`が`context.onFactEventForPassiveChain`の有無に応じて
       // 同期駆動/`yield`のどちらでも正しく駆動できる。

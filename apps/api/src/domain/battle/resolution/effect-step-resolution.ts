@@ -1,3 +1,6 @@
+import { skippedMarkerRemoval } from "../effects/marker-removal-service.js";
+import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import type { EffectActionCompletedPayload } from "../events/domain-event.js";
 import { captureAttackStartHitPoints } from "../combat/damage-execution-record.js";
 import { requireUnit } from "./action-resolution-shared.js";
 import type { AttackExecution, BlindnessOutcome } from "./attack-execution.js";
@@ -325,6 +328,33 @@ export interface OneApplicationResult {
 }
 
 /**
+ * `EffectActionCompleted`のpayload。`REMOVE_MARKER`の集計は解除処理が作ったものを展開し、
+ * 欠けていれば0で補わず失敗させる — 解除数0の正規の見送りと転記漏れを区別するため。
+ */
+function completedPayloadOf(
+  effectActionKind: EffectActionDefinition["kind"],
+  { effectActionDefinitionId, targetUnitId }: EffectActionApplication,
+  { resultKind, markerRemoval }: EffectActionOutcome,
+): EffectActionCompletedPayload {
+  const targetUnitIds = [targetUnitId];
+  if (effectActionKind !== "REMOVE_MARKER") {
+    return { effectActionDefinitionId, effectActionKind, targetUnitIds, resultKind };
+  }
+  if (markerRemoval === undefined) {
+    throw new Error(
+      `REMOVE_MARKER "${effectActionDefinitionId}" completed without its removal summary`,
+    );
+  }
+  return {
+    effectActionDefinitionId,
+    effectActionKind,
+    targetUnitIds,
+    resultKind,
+    ...markerRemoval,
+  };
+}
+
+/**
  * R-SKL-06「ACTION step」#3〜#5を対象1件・EffectAction1件単位で適用するgenerator。
  * `EffectActionStarting`を`TIMING_EVENT`として`yield`し、kind別ハンドラ
  * （`effect-action/`）の適用完了後に`EffectActionCompleted`を`EFFECT_RESOLVED`として
@@ -416,13 +446,23 @@ export function* resolveOneEffectActionApplication(
     !application.includeDefeated &&
     isDefeated(requireUnit(box.units, application.targetUnitId))
   ) {
-    outcome = {
+    const skipped = {
       resultKind: "SKIPPED",
       resolvedCount: application.hits.length,
       interruptedCount: 0,
       criticalHitCount: 0,
       lastEventId: starting.eventId,
-    };
+    } as const;
+    outcome =
+      effectAction.kind === "REMOVE_MARKER"
+        ? {
+            ...skipped,
+            markerRemoval: skippedMarkerRemoval(
+              requireUnit(box.units, application.targetUnitId),
+              effectAction.payload.markerId,
+            ),
+          }
+        : skipped;
   } else {
     outcome = yield* resolveEffectActionByKind({
       effectAction,
@@ -450,12 +490,7 @@ export function* resolveOneEffectActionApplication(
     rootEventId: context.rootEventId,
     ...sourceEnvelopeOf(context),
     targetUnitIds: [application.targetUnitId],
-    payload: {
-      effectActionDefinitionId: application.effectActionDefinitionId,
-      effectActionKind: effectAction.kind,
-      targetUnitIds: [application.targetUnitId],
-      resultKind: outcome.resultKind,
-    },
+    payload: completedPayloadOf(effectAction.kind, application, outcome),
   });
   yield { kind: "EFFECT_RESOLVED", events: [...innerEvents, completed] };
 

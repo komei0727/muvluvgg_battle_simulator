@@ -1,13 +1,11 @@
 import {
-  cascadedOnlyRemovals,
-  orderGroupRemovals,
+  planGroupRemovals,
   removeGroupMembersSteps,
   type LinkedGroupCascadeContext,
   type LinkedGroupCascadeStep,
-  type LinkedGroupRemoval,
   type RemovalRecordContext,
 } from "./linked-group-cascade.js";
-import { NO_MARKER_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
+import { openMarkerReductionTally, type MarkerReductionTally } from "./marker-reduction-tally.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
@@ -182,15 +180,14 @@ export function emitEffectConsumptionChangedEvents(
 }
 
 /**
- * `08_ドメインイベント.md`「EffectExpiredの順序」/R-EFF-09: 呼び出し側が直接
- * 失効を確定させた`seeds`（時間制限・消費・特殊失効のいずれか）から、同じ
- * `linkedEffectGroupId`を共有する子効果を`collectLinkedGroupCascade`で
- * カスケードし、`EffectExpired`をインスタンスごとに発行してから対象を除去する。
- * 子（cascade分）を先に、親（`seeds`）を後に処理する（R-EFF-09「同時失効では、
- * 子効果を先に失効させ、最後に親効果を失効させる」）。各インスタンスの除去
- * 直後に`recalculateCombatStats`（`EffectiveEffectChanged`→`CombatStatChanged`、
- * reason: `EFFECT_EXPIRED`）を呼び、R-EFF-05の次点繰上げを自然に反映する。
- * `seeds`が空の場合は何もせず`parentEventId`をそのまま返す。
+ * `08_ドメインイベント.md`「EffectExpiredの順序」/R-EFF-09: 呼び出し側が直接失効を確定
+ * させた`seeds`（時間制限・消費・特殊失効など）と、その連動グループのメンバー
+ * （`MarkerState`を含む）を、1件ずつ`EffectExpired`／`MarkerRemoved`を発行しながら除去する。
+ * 連動の有無は失効理由から推測せず、Catalogが明示する`linkedEffectGroupRole`で決まる
+ * （消費で失効する親が子を巻き込む定義と、消費で子だけが失効する定義の両方があるため）。
+ *
+ * `reductions`には、同じ原因処理が別の呼び出しでもマーカーを減らす場合に共有の集計を渡す。
+ * 省略時はこの呼び出しだけを1つの原因処理として集計する。
  */
 export function* expireEffectsSteps(
   context: ExpireEffectsContext,
@@ -198,59 +195,32 @@ export function* expireEffectsSteps(
   seeds: readonly ExpirationSeed[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
+  reductions?: MarkerReductionTally,
 ): Generator<LinkedGroupCascadeStep, ExpireEffectsResult, readonly BattleUnit[] | undefined> {
-  if (seeds.length === 0) {
+  const [first] = seeds;
+  if (first === undefined) {
     return { units, lastEventId: parentEventId };
   }
-
-  const seedIds = new Set(seeds.map((seed) => seed.effectInstanceId));
-  const seedInstances = {
-    effectInstanceIds: seedIds,
-    markerInstanceIds: NO_MARKER_INSTANCE_IDS,
-  };
-  // Catalogの`linkedEffectGroupId`は同グループ所属を表すフラットな値で、それ
-  // 単独では親子の役割を区別しない。失効理由（`CONSUMPTION`かどうか）から役割を
-  // 推測することもできない — 実production
-  // Catalog（`UNIT_HARRIET_SAGE`の`HARRIET_BARRIER`）では`ACT_HARRIET_SAGE_
-  // AS2_IMMUNITY`自身が`consumption: INCOMING_HIT`を持ちながら、その失効は
-  // 同グループの`ACT_HARRIET_SAGE_AS2_CONTINUOUS_HEAL`へカスケードする必要が
-  // あり、理由ベースの推測では区別できなかった。加えて全メンバーへ対称に
-  // カスケードすると、R-EFF-09「子効果だけが消費条件で失効した場合、親効果は
-  // 維持する」という非対称な例外を満たせない。`collectLinkedGroupCascade`
-  // （`model/linked-effect-group.ts`）が、Catalogが明示する
-  // `linkedEffectGroupRole`（`PARENT`/`CHILD`）を見て、`CHILD`ロールの
-  // seedからはカスケードを起こさない（`PARENT`ロール、またはロールを持たない
-  // レガシーグループのseedは従来どおり理由を問わずカスケードする）。
-  //
-  // M7-013（Issue #267）: R-EFF-09第1項に従い、カスケードは`AppliedEffect`同士に
-  // 閉じず、同じ`linkedEffectGroupId`を持つ`MarkerState`（`MarkerRemoved`／
-  // `reason: LINKED_GROUP_CASCADE`）も巻き込む。
-  const cascade = collectLinkedGroupCascade(units, seedInstances);
-
-  // カスケード分とseed分を単一の除去バッチとして扱い、
-  // メンバーごとの`reason`/`cascaded`を保ったまま一度だけrole順（`CHILD`→
-  // ロールなし→`PARENT`）へ整列する。二段（cascade→seed）で処理すると、
-  // 同一グループに複数`PARENT`がある定義で非seedの`PARENT`がseedの`CHILD`より
-  // 先に失効し得た。
-  const removals = orderGroupRemovals(units, [
-    ...cascadedOnlyRemovals(cascade, seedInstances),
-    ...seeds.map(
-      (seed): LinkedGroupRemoval => ({
-        member: { kind: "EFFECT", effectInstanceId: seed.effectInstanceId },
-        reason: seed.reason,
-        cascaded: false,
-      }),
-    ),
-  ]);
+  const tally = reductions ?? openMarkerReductionTally(context, first.reason);
   const removed = yield* removeGroupMembersSteps(
     context,
     units,
-    removals,
+    planGroupRemovals(
+      units,
+      seeds.map(({ battleUnitId, effectInstanceId, reason }) => ({
+        member: { kind: "EFFECT", effectInstanceId },
+        holderUnitId: battleUnitId,
+        reason,
+      })),
+    ),
     effectActions,
     parentEventId,
     "EffectExpired",
+    { onMarkerReduced: tally && ((reduction) => tally.add(reduction)) },
   );
-
+  if (reductions === undefined) {
+    tally?.settle();
+  }
   return removed;
 }
 
@@ -265,10 +235,11 @@ export function expireEffects(
   seeds: readonly ExpirationSeed[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
+  reductions?: MarkerReductionTally,
 ): ExpireEffectsResult {
   return driveCascadeSteps(
     context,
-    expireEffectsSteps(context, units, seeds, effectActions, parentEventId),
+    expireEffectsSteps(context, units, seeds, effectActions, parentEventId, reductions),
   );
 }
 

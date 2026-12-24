@@ -1353,6 +1353,149 @@ describe("buildCatalogIndex", () => {
     }
   });
 
+  describe("removals that name specific effects (R-EFF-02)", () => {
+    function statMod(id: string, options: { kindKey?: string; dispellable?: boolean } = {}) {
+      return createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kind: "APPLY_STAT_MOD",
+          ...(options.kindKey !== undefined ? { kindKey: options.kindKey } : {}),
+          payload: {
+            stat: "ATTACK",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.1 },
+            stacking: { mode: "STACKABLE", max: null },
+            duration: { dispellable: options.dispellable ?? true, linkedEffectGroupId: null },
+          },
+        },
+        "effectAction",
+      );
+    }
+
+    function marker(id: string, linkedEffects?: readonly string[]) {
+      return createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kind: "APPLY_MARKER",
+          payload: {
+            markerId: `MARKER_OF_${id}`,
+            stack: { policy: "ADD", max: 8 },
+            duration: { dispellable: true, linkedEffectGroupId: null },
+            ...(linkedEffects !== undefined
+              ? { decay: { unit: "ACTION", amount: 1, linkedEffects } }
+              : {}),
+          },
+        },
+        "effectAction",
+      );
+    }
+
+    function violationsWith(...added: readonly EffectActionDefinition[]) {
+      const defs = baseDefinitions();
+      try {
+        buildCatalogIndex({ ...defs, effectActions: [...defs.effectActions, ...added] });
+        return [];
+      } catch (error) {
+        return (error as CatalogIntegrityError).violations.map(({ rule, targetId }) => ({
+          rule,
+          targetId,
+        }));
+      }
+    }
+
+    const KIND = "KIND_SHARED";
+    const sharedA = statMod("ACT_SHARED_A", { kindKey: KIND });
+    const sharedB = statMod("ACT_SHARED_B", { kindKey: KIND });
+    const other = statMod("ACT_OTHER");
+
+    it.each([
+      { name: "the same ID twice", ids: ["ACT_OTHER", "ACT_OTHER"], accepted: false },
+      { name: "two IDs of one kind", ids: ["ACT_SHARED_A", "ACT_SHARED_B"], accepted: false },
+      { name: "IDs of different kinds", ids: ["ACT_SHARED_A", "ACT_OTHER"], accepted: true },
+      { name: "one ID of a shared kind", ids: ["ACT_SHARED_B"], accepted: true },
+    ])(
+      "UT-CAT-IDX-160 [R-EFF-10]: one decay.linkedEffects listing $name is accepted=$accepted",
+      ({ ids, accepted }) => {
+        expect(violationsWith(sharedA, sharedB, other, marker("ACT_DECAY", ids))).toEqual(
+          accepted ? [] : [{ rule: "DUPLICATE_DECAY_LINKED_EFFECT_KIND", targetId: "ACT_DECAY" }],
+        );
+      },
+    );
+
+    it("UT-CAT-IDX-161 [R-EFF-10]: separate markers may each decay the same kind", () => {
+      expect(
+        violationsWith(
+          sharedA,
+          sharedB,
+          marker("ACT_DECAY_1", ["ACT_SHARED_A"]),
+          marker("ACT_DECAY_2", ["ACT_SHARED_B"]),
+        ),
+      ).toEqual([]);
+    });
+
+    const locked = statMod("ACT_LOCKED", { dispellable: false });
+    const lockedShared = statMod("ACT_LOCKED_SHARED", { kindKey: KIND, dispellable: false });
+    const instant = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_INSTANT",
+        kind: "REMOVE_EFFECTS",
+        payload: { categories: ["BUFF"] },
+      },
+      "effectAction",
+    );
+    const removalOf = {
+      "decay.linkedEffects": (id: string) => marker("ACT_REMOVAL", [id]),
+      SPECIFIC_EFFECT: (id: string) => removeEffectsAction("ACT_REMOVAL", [id]),
+    } as const;
+
+    it.each(
+      (["decay.linkedEffects", "SPECIFIC_EFFECT"] as const).flatMap((via) => [
+        { via, name: "an undispellable effect", id: "ACT_LOCKED", accepted: false },
+        { via, name: "an instant effect", id: "ACT_INSTANT", accepted: false },
+        { via, name: "a marker", id: "ACT_PLAIN_MARKER", accepted: false },
+        {
+          via,
+          name: "an undispellable effect whose kind another definition grants dispellable",
+          id: "ACT_LOCKED_SHARED",
+          accepted: true,
+        },
+      ]),
+    )(
+      "UT-CAT-IDX-162 [R-EFF-02, R-EFF-10]: $via naming $name is accepted=$accepted",
+      ({ via, id, accepted }) => {
+        expect(
+          violationsWith(
+            locked,
+            lockedShared,
+            sharedA,
+            instant,
+            marker("ACT_PLAIN_MARKER"),
+            removalOf[via](id),
+          ),
+        ).toEqual(
+          accepted ? [] : [{ rule: "SPECIFIC_EFFECT_NEVER_REMOVABLE", targetId: "ACT_REMOVAL" }],
+        );
+      },
+    );
+
+    it("UT-CAT-IDX-163 [R-EFF-02]: each named ID must be removable on its own, even when another ID or category would match", () => {
+      const removal = createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_REMOVAL",
+          kind: "REMOVE_EFFECTS",
+          payload: {
+            categories: ["BUFF", "SPECIFIC_EFFECT"],
+            effectActionDefinitionIds: ["ACT_OTHER", "ACT_LOCKED"],
+          },
+        },
+        "effectAction",
+      );
+      expect(violationsWith(other, locked, removal)).toEqual([
+        { rule: "SPECIFIC_EFFECT_NEVER_REMOVABLE", targetId: "ACT_REMOVAL" },
+      ]);
+    });
+  });
+
   it("UT-CAT-IDX-072 (M7-001, Issue #181): accepts a REMOVE_EFFECTS with the SHIELD category that declares both CAP_REMOVE_EFFECTS and CAP_SHIELD, even though CAP_SHIELD itself is PLANNED (Catalog build only checks declaration, not implementation status)", () => {
     const defs = baseDefinitions();
     const withCapability: CatalogDefinitions = {

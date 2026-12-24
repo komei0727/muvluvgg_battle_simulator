@@ -6,7 +6,7 @@ import {
   evaluateGrantMagnitude,
   rejectIfImmune,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js";
@@ -27,7 +27,7 @@ import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js"
  */
 export const resolveContinuousModifier: EffectActionHandler<
   "APPLY_HEALING_MOD" | "APPLY_CONTINUOUS_HEAL"
-> = (input): EffectActionOutcome => {
+> = (input): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
   const rejected = rejectIfImmune(input, magnitude);
@@ -171,7 +171,7 @@ export const resolveApplyShieldDamageMod: SteppedEffectActionHandler<"APPLY_SHIE
 
 export const resolveApplySkillPowerMod: EffectActionHandler<"APPLY_SKILL_POWER_MOD"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.rateDelta);
   const rejected = rejectIfImmune(input, magnitude);
@@ -204,7 +204,7 @@ export const resolveApplySkillPowerMod: EffectActionHandler<"APPLY_SKILL_POWER_M
  */
 export const resolveApplySkillPowerBonus: EffectActionHandler<"APPLY_SKILL_POWER_BONUS"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.powerDelta);
   const rejected = rejectIfImmune(input, magnitude);
@@ -241,7 +241,7 @@ export const resolveApplySkillPowerBonus: EffectActionHandler<"APPLY_SKILL_POWER
  */
 export const resolveApplyAttackDamageBonus: EffectActionHandler<"APPLY_ATTACK_DAMAGE_BONUS"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
   const rejected = rejectIfImmune(input, magnitude);
@@ -278,7 +278,7 @@ export const resolveApplyAttackDamageBonus: EffectActionHandler<"APPLY_ATTACK_DA
  */
 export const resolveApplyFollowUpAttack: EffectActionHandler<"APPLY_FOLLOW_UP_ATTACK"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = 0;
   const rejected = rejectIfImmune(input, magnitude);
@@ -314,7 +314,7 @@ export const resolveApplyFollowUpAttack: EffectActionHandler<"APPLY_FOLLOW_UP_AT
  */
 export const resolveApplyPiercingMod: EffectActionHandler<"APPLY_PIERCING_MOD"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const rejected = rejectIfImmune(input, 0);
   if (rejected !== undefined) {

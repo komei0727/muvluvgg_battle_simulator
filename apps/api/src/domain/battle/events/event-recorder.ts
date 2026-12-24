@@ -29,6 +29,7 @@ import {
   type TargetMaximumHpEventType,
 } from "../../catalog/definitions/catalog-event-types.js";
 import { SkillUseHistory } from "./skill-use-history.js";
+import type { CandidateDiagnostics } from "../model/candidate-diagnostics.js";
 
 /**
  * `11_インフラストラクチャ設計.md`「SimulationExecutionGuard」の「発行イベント総数」
@@ -126,9 +127,17 @@ export class EventRecorder {
     Map<DomainEventId, TargetMaximumHp>
   >();
 
-  constructor(battleId: BattleId, maxTotalEvents: number = DEFAULT_MAX_TOTAL_EVENTS) {
+  /** 診断を有効にした戦闘だけが持つ、マーカー減少の集約結果の記録先。 */
+  readonly markerReductions: Pick<CandidateDiagnostics, "recordMarkerReduction"> | undefined;
+
+  constructor(
+    battleId: BattleId,
+    maxTotalEvents: number = DEFAULT_MAX_TOTAL_EVENTS,
+    markerReductions?: Pick<CandidateDiagnostics, "recordMarkerReduction">,
+  ) {
     this.battleId = battleId;
     this.maxTotalEvents = maxTotalEvents;
+    this.markerReductions = markerReductions;
   }
 
   /** `08_ドメインイベント.md`「resolutionScopeId」: ユニット行動ではActionIdと対応する。 */

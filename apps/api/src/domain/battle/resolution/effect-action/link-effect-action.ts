@@ -7,7 +7,7 @@ import {
   rejectIfImmune,
   skippedOutcome,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
 } from "./effect-action-handler.js";
 import {
   eventContextOf,
@@ -30,7 +30,7 @@ import {
  */
 export const resolveApplyHealingLink: EffectActionHandler<"APPLY_HEALING_LINK"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   if (effectAction.payload.transferTo.kind !== "SELF") {
     throw new DomainValidationError(
@@ -110,7 +110,7 @@ function resolveDamageLinkDestination(
  */
 export const resolveApplyDamageLink: EffectActionHandler<"APPLY_DAMAGE_LINK"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const linkToUnitId = resolveDamageLinkDestination(effectAction, context, box);
   if (linkToUnitId === undefined) {

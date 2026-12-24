@@ -482,6 +482,19 @@ const effectActionStartingDetailsSchema = {
   },
 } as const;
 
+/** 同じ保持ユニット・`markerId`の合計スタック数の変化。`stackDelta`は前後の差で、負にもなる。 */
+const MARKER_TOTAL_CHANGE_PROPERTIES = {
+  totalStackBefore: { type: "integer", minimum: 0 },
+  totalStackAfter: { type: "integer", minimum: 0 },
+  stackDelta: { type: "integer" },
+} as const;
+const MARKER_TOTAL_CHANGE_KEYS = ["totalStackBefore", "totalStackAfter", "stackDelta"] as const;
+
+/**
+ * `markerId`以降の5項目は`REMOVE_MARKER`の完了だけが持つ集計。前後の合計には途中で反応した
+ * PSの付与・解除も含まれるため、減少の有無は`removedStackCount`（この操作自身が減らした数）
+ * で判定する。
+ */
 const effectActionCompletedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -491,6 +504,9 @@ const effectActionCompletedDetailsSchema = {
     effectActionKind: { type: "string", enum: EFFECT_ACTION_KIND_ENUM },
     targetUnitIds: { type: "array", items: { type: "string" } },
     resultKind: { type: "string", enum: EFFECT_ACTION_RESULT_KIND_ENUM },
+    markerId: { type: "string" },
+    ...MARKER_TOTAL_CHANGE_PROPERTIES,
+    removedStackCount: { type: "integer", minimum: 0 },
   },
 } as const;
 
@@ -2632,6 +2648,7 @@ const markerAppliedDetailsSchema = {
     "stackCount",
     "stackMax",
     "linkedEffectGroupId",
+    ...MARKER_TOTAL_CHANGE_KEYS,
   ],
   properties: {
     markerInstanceId: { type: "string" },
@@ -2652,6 +2669,7 @@ const markerAppliedDetailsSchema = {
     consumptionRemaining: { type: "integer", minimum: 0 },
     expirationConditions: { type: "array", items: { $ref: CONDITION_DEFINITION_SCHEMA_ID } },
     linkedEffectGroupId: { type: ["string", "null"] },
+    ...MARKER_TOTAL_CHANGE_PROPERTIES,
   },
 } as const;
 
@@ -2666,6 +2684,7 @@ const markerUpdatedDetailsSchema = {
     "stackBefore",
     "stackAfter",
     "linkedEffectGroupId",
+    ...MARKER_TOTAL_CHANGE_KEYS,
   ],
   properties: {
     markerInstanceId: { type: "string" },
@@ -2681,6 +2700,7 @@ const markerUpdatedDetailsSchema = {
     remainingBefore: { type: "integer", minimum: 0 },
     remainingAfter: { type: "integer", minimum: 0 },
     linkedEffectGroupId: { type: ["string", "null"] },
+    ...MARKER_TOTAL_CHANGE_PROPERTIES,
   },
 } as const;
 
@@ -2713,6 +2733,7 @@ const markerRemovedDetailsSchema = {
     "reason",
     "linkedEffectGroupId",
     "cascaded",
+    ...MARKER_TOTAL_CHANGE_KEYS,
   ],
   properties: {
     markerInstanceId: { type: "string" },
@@ -2721,6 +2742,7 @@ const markerRemovedDetailsSchema = {
     reason: { type: "string", enum: MARKER_REMOVAL_REASON_ENUM },
     linkedEffectGroupId: { type: ["string", "null"] },
     cascaded: { type: "boolean" },
+    ...MARKER_TOTAL_CHANGE_PROPERTIES,
   },
 } as const;
 
