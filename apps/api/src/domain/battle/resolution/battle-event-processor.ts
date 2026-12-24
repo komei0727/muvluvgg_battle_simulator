@@ -1,7 +1,5 @@
 import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { canCauseActivation } from "../../catalog/definitions/catalog-event-types.js";
-import type { BattleDefinitions } from "../model/battle-definitions.js";
-import { NO_MEMORIES } from "../model/battle-definitions.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
@@ -24,6 +22,7 @@ import type {
   TriggeredMemoryCandidate,
   TriggeredPassiveCandidate,
 } from "../triggering/activation-opportunity.js";
+import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
 import type { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-scope.js";
 import type { ActiveEffectSequenceResolution } from "../triggering/effect-sequence-runtime-counter-matcher.js";
 import type { MemoryCandidateGroup } from "../triggering/memory-candidate.js";
@@ -32,6 +31,7 @@ import type { PassiveCandidateGroup } from "../triggering/passive-candidate.js";
 import { detectPassiveCandidates } from "../triggering/passive-trigger-matcher.js";
 import type { EventProcessingOptions } from "../triggering/resolve-passive-chain.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
+import { createUnitBoard, type UnitBoard } from "../triggering/unit-board.js";
 import {
   applyEffectSourceDefeatRemovals,
   applyExpirationConditions,
@@ -48,7 +48,7 @@ import {
 
 /** 1解決スコープの間、固定の値と最新状態への参照。 */
 export interface BattleEventProcessorContext {
-  readonly definitions: BattleDefinitions;
+  readonly definitions: BattleResolutionInputs;
   readonly recorder: EventRecorder;
   readonly turnNumber: number;
   readonly cycleNumber: number;
@@ -298,13 +298,15 @@ export class BattleEventProcessor {
     trigger: RecordedTriggerEvent,
     options: EventProcessingOptions,
   ): void {
+    // PSとメモリーは同じ盤面を読むため、検索表を共有する（決定B19）。
+    const board = createUnitBoard(this.context.getUnits());
     if (canCauseActivation(trigger, "UNIT")) {
-      for (const candidate of this.detectPassives(trigger, draft, options)) {
+      for (const candidate of this.detectPassives(trigger, board, draft, options)) {
         draft.candidates.push({ ...candidate, triggerEvent: trigger });
       }
     }
     if (canCauseActivation(trigger, "MEMORY")) {
-      for (const candidate of this.detectMemories(trigger, draft)) {
+      for (const candidate of this.detectMemories(trigger, board, draft)) {
         draft.memoryCandidates.push({ ...candidate, triggerEvent: trigger });
       }
     }
@@ -312,6 +314,7 @@ export class BattleEventProcessor {
 
   private detectPassives(
     event: RecordedTriggerEvent,
+    board: UnitBoard,
     draft: OpportunityDraft,
     { dispatchOf, getActivationGuard }: EventProcessingOptions,
   ): PassiveCandidateGroup {
@@ -319,9 +322,9 @@ export class BattleEventProcessor {
     const { definitions, turnNumber, resolutionPhase, diagnostics } = this.context;
     const candidates = detectPassiveCandidates({
       event,
-      units: this.context.getUnits(),
+      board,
+      triggerIndexes: definitions.triggerIndexes,
       unitDefinitions: definitions.unitDefinitions,
-      skillDefinitions: definitions.skillDefinitions,
       effectActions: definitions.effectActions,
       dispatch: dispatchOf(draft.event),
       activationGuard: getActivationGuard(),
@@ -350,13 +353,14 @@ export class BattleEventProcessor {
 
   private detectMemories(
     event: RecordedTriggerEvent,
+    board: UnitBoard,
     { cause }: OpportunityDraft,
   ): MemoryCandidateGroup {
     const { definitions, turnNumber, resolutionPhase, diagnostics } = this.context;
     const candidates = detectMemoryCandidates({
       event,
-      units: this.context.getUnits(),
-      memoriesBySide: definitions.memoriesBySide ?? NO_MEMORIES,
+      board,
+      triggerIndexes: definitions.triggerIndexes,
       effectActions: definitions.effectActions,
       ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
       turnNumber,

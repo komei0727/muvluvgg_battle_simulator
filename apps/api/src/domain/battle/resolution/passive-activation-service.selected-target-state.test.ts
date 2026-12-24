@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import { createBattleId } from "../../shared/ids.js";
@@ -14,6 +13,7 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-PS-09: PSの`activationCondition`に置いた`SELECTED_TARGET_STATE`が、不成立なら

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { reduceStateDeltas } from "../../../domain/battle/events/state-delta-reducer.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
 import { createActionId } from "../../../domain/shared/event-ids.js";
@@ -27,6 +26,7 @@ import {
 } from "../../../testing/production-unit/skill-behaviour.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { realAttack, turnCompleting } from "../../../testing/production-unit/trigger-events.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_FEE_BATH`（【自己に揺れる白湯気】フィー・ドレーゼ）のユニット単位production

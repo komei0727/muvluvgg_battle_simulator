@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { createHitPoint } from "../model/resource-gauge.js";
@@ -22,6 +21,7 @@ import { SequenceRandomSource } from "../../../testing/random/sequence-random-so
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
 import { testUnitDefinition } from "../../../testing/fixtures/unit-definitions.js";
 import { createActionId } from "../../shared/event-ids.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-FUP-01（Issue #474）: AS/EXスキル使用単位の追撃解決。追撃がDAMAGE区間の終わり

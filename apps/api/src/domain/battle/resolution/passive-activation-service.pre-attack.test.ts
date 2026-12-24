@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
@@ -17,6 +16,7 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * Issue #858（R-ATM-03 #1）: トップレベルの攻撃前の発動機会でも、候補は各観測の

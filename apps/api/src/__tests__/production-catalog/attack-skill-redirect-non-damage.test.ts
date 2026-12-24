@@ -8,11 +8,11 @@ import {
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
 import { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { SequenceRandomSource } from "../../testing/random/sequence-random-source.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-INT-02（攻撃スキルの攻撃しない分岐）: 攻撃スキルかどうかは実際に解決した効果ではなく

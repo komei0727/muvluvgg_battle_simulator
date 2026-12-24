@@ -5,6 +5,12 @@ import { createActionQueue } from "../action/action-queue.js";
 import { PassiveActivationRuntime } from "../resolution/passive-activation-service.js";
 import { recordResourceChangeIfAny } from "../resolution/action-resolution-shared.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
+import {
+  createBattleResolutionInputs,
+  replaceDeployedFormation,
+  type BattleResolutionInputs,
+} from "../triggering/battle-resolution-inputs.js";
+import type { TriggerIndexBuilder } from "../triggering/trigger-index.js";
 import type { BattleStatus } from "../model/battle-status.js";
 import {
   EXERCISE_TURN_LIMIT,
@@ -47,7 +53,8 @@ import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import {
-  activeMemoriesBySide,
+  deployedFormationNumber,
+  formationMemories,
   isAwaitingDeployment,
   TOTAL_WAR_SIDE_ORDER,
   TOTAL_WAR_TURN_LIMIT,
@@ -81,7 +88,11 @@ export interface Battle {
   readonly turnState: TurnState;
   readonly allyUnits: readonly BattleUnit[];
   readonly enemyUnits: readonly BattleUnit[];
-  readonly definitions: BattleDefinitions;
+  /**
+   * 解決へ渡す定義情報と、出撃中の編成のメモリー・照合索引（決定B69〜B72）。総力戦で編成が
+   * 変わると`withFormations`が差し替え、それ以外では戦闘開始前に組み立てたものを使い続ける。
+   */
+  readonly resolutionInputs: BattleResolutionInputs;
   readonly result?: BattleResult;
   /**
    * 戦術演習だけが持つ演習状態（累計スコア、ブレイク回数）。可変オブジェクトを
@@ -97,7 +108,10 @@ export interface Battle {
   readonly formations?: TotalWarFormations;
 }
 
-/** Battle集約の主要操作: create（05_ドメインモデル.md）。 */
+/**
+ * Battle集約の主要操作: create（05_ドメインモデル.md）。`buildTriggerIndex`は照合索引の作り方で、
+ * 索引を使わない照合との比較（監査・計測）だけが既定から替える。
+ */
 export function createBattle(
   battleId: BattleId,
   allyUnits: readonly BattleUnit[],
@@ -105,6 +119,7 @@ export function createBattle(
   turnLimit: TurnLimit,
   definitions: BattleDefinitions,
   mode: BattleMode = "NORMAL",
+  buildTriggerIndex?: TriggerIndexBuilder,
 ): Battle {
   if (allyUnits.length === 0) {
     throw new DomainValidationError("battle.allyUnits", "must contain at least one BattleUnit");
@@ -122,7 +137,11 @@ export function createBattle(
     turnState: createTurnState(turnLimit),
     allyUnits,
     enemyUnits,
-    definitions,
+    resolutionInputs: createBattleResolutionInputs(
+      definitions,
+      { ALLY: allyUnits, ENEMY: enemyUnits },
+      buildTriggerIndex,
+    ),
     ...(mode === "TACTICAL_EXERCISE"
       ? { exercise: new ExerciseRuntime(enemyUnits[0]!.baseCombatStats) }
       : {}),
@@ -150,6 +169,7 @@ export function createTotalWarBattle(
   turnLimit: TurnLimit,
   definitions: BattleDefinitions,
   memoriesBySide: Readonly<Record<Side, TotalWarSideFormationMemories>> = { ALLY: [], ENEMY: [] },
+  buildTriggerIndex?: TriggerIndexBuilder,
 ): Battle {
   const numbered = {
     ALLY: numberFormations(formationsBySide.ALLY, "battle.formations.ALLY"),
@@ -168,8 +188,15 @@ export function createTotalWarBattle(
     numbered.ALLY[0] ?? [],
     numbered.ENEMY[0] ?? [],
     turnLimit,
-    definitions,
+    {
+      ...definitions,
+      memoriesBySide: {
+        ALLY: memoriesBySide.ALLY[0] ?? [],
+        ENEMY: memoriesBySide.ENEMY[0] ?? [],
+      },
+    },
     "TOTAL_WAR",
+    buildTriggerIndex,
   );
   const sideFormations = (
     formations: readonly (readonly BattleUnit[])[],
@@ -201,9 +228,8 @@ export function createTotalWarBattle(
 }
 
 /**
- * 総力戦では`definitions.memoriesBySide`を出撃中の編成のメモリーで置き換えて使うため
- * （`definitionsOf`）、呼び出し側が陣営単位で渡したメモリーは黙って捨てられてしまう。
- * 2つの経路を併存させず、生成時に拒否する。
+ * 総力戦では`definitions.memoriesBySide`を出撃中の編成のメモリーで置き換えて使うため、
+ * 呼び出し側が陣営単位で渡したメモリーは黙って捨てられてしまう。2つの経路を併存させず、生成時に拒否する。
  */
 function assertNoSideMemories(definitions: BattleDefinitions): void {
   const sideMemories = definitions.memoriesBySide;
@@ -216,18 +242,6 @@ function assertNoSideMemories(definitions: BattleDefinitions): void {
       "must be empty in a total war; pass memories per formation instead",
     );
   }
-}
-
-/**
- * PS/Memoryの解決へ渡す定義。総力戦では`memoriesBySide`を出撃中の編成のメモリーへ
- * 差し替える（R-TWR-05 #1・#6）。編成状態は出撃と全滅の検出で変わるため、解決スコープを
- * 開くたびにその時点の編成状態から作る。
- */
-function definitionsOf(battle: Battle): BattleDefinitions {
-  if (battle.formations === undefined) {
-    return battle.definitions;
-  }
-  return { ...battle.definitions, memoriesBySide: activeMemoriesBySide(battle.formations) };
 }
 
 function numberFormations(
@@ -327,7 +341,7 @@ export function startBattle(
 
   const passiveRuntime = new PassiveActivationRuntime(
     {
-      definitions: definitionsOf(battle),
+      definitions: battle.resolutionInputs,
       random,
       recorder,
       turnNumber: 0,
@@ -355,8 +369,35 @@ function checkpointModeOf(battle: Battle): CompletionCheckpointMode {
   };
 }
 
+/**
+ * 全滅の検出と出撃を集約へ反映する唯一の入口（決定B72）。出撃中の編成が変わった陣営だけ、
+ * メモリーと照合索引を編成状態と同時に切り替える。変わらない陣営のものは再利用する。
+ * 出撃を反映するときは、出撃した編成のユニットを先に盤面へ加えておくこと。
+ */
 function withFormations(battle: Battle, formations: TotalWarFormations | undefined): Battle {
-  return formations !== undefined ? { ...battle, formations } : battle;
+  if (formations === undefined) {
+    return battle;
+  }
+  let { resolutionInputs } = battle;
+  for (const side of TOTAL_WAR_SIDE_ORDER) {
+    const before = battle.formations;
+    const deployed = deployedFormationNumber(formations[side]);
+    if (before !== undefined && deployedFormationNumber(before[side]) === deployed) {
+      continue;
+    }
+    const units = side === "ALLY" ? battle.allyUnits : battle.enemyUnits;
+    resolutionInputs = replaceDeployedFormation(
+      resolutionInputs,
+      side,
+      deployed === undefined
+        ? undefined
+        : {
+            units: units.filter((unit) => unit.formationNumber === deployed),
+            memories: formationMemories(formations[side], deployed),
+          },
+    );
+  }
+  return { ...battle, formations, resolutionInputs };
 }
 
 /**
@@ -449,20 +490,17 @@ function deployPendingFormations(
     return { battle: next };
   }
   // R-TWR-06 #4: 出撃で編成が入れ替わったターンから、新しい組み合わせが始まる。
-  const placed: Battle = {
-    ...next,
-    formations: {
-      ...nextFormations,
-      stages: openNextStage(
-        nextFormations.stages,
-        {
-          allyFormationNumber: nextFormations.ALLY.activeFormationNumber,
-          enemyFormationNumber: nextFormations.ENEMY.activeFormationNumber,
-        },
-        turnNumber,
-      ),
-    },
-  };
+  const placed = withFormations(next, {
+    ...nextFormations,
+    stages: openNextStage(
+      nextFormations.stages,
+      {
+        allyFormationNumber: nextFormations.ALLY.activeFormationNumber,
+        enemyFormationNumber: nextFormations.ENEMY.activeFormationNumber,
+      },
+      turnNumber,
+    ),
+  });
   const resolved = resolveDeployedFormationMemories(
     placed,
     deployedEvents,
@@ -511,7 +549,7 @@ function resolveDeployedFormationMemories(
 ): Battle {
   const runtime = new PassiveActivationRuntime(
     {
-      definitions: definitionsOf(battle),
+      definitions: battle.resolutionInputs,
       random,
       recorder,
       turnNumber,
@@ -753,7 +791,7 @@ function beginTurn(
   // `TurnStarted`のため、`resolutionPhase: "TURN_START"`を渡す。
   const passiveRuntime = new PassiveActivationRuntime(
     {
-      definitions: definitionsOf(battle),
+      definitions: battle.resolutionInputs,
       random,
       recorder,
       turnNumber: nextTurnNumber,
@@ -883,7 +921,7 @@ export function advanceBattle(
     : resolveActionPhase(
         allyUnits,
         enemyUnits,
-        definitionsOf(started),
+        started.resolutionInputs,
         random,
         recorder,
         nextTurnNumber,
@@ -916,7 +954,7 @@ export function advanceBattle(
   // `resolutionPhase: "TURN_END"`を渡す）。行動外のため`actionId`は持たない。
   const turnEndPassiveRuntime = new PassiveActivationRuntime(
     {
-      definitions: definitionsOf(progressed),
+      definitions: progressed.resolutionInputs,
       random,
       recorder,
       turnNumber: nextTurnNumber,
@@ -968,7 +1006,7 @@ export function advanceBattle(
       onFactEventForPassiveChain: turnEndPassiveChain,
     },
     battle.exercise,
-    battle.definitions.effectActions,
+    battle.resolutionInputs.effectActions,
   );
 
   // R-SKL-04 TURN_ENDING #2-4: PS連鎖完了後の現在状態から対象を再取得し、
@@ -1017,7 +1055,7 @@ export function advanceBattle(
         turnEndRemovalContext,
         turnEndUnits,
         seeds,
-        battle.definitions.effectActions,
+        battle.resolutionInputs.effectActions,
         lastTurnEndEventId,
         timeLimitReductions,
       );
@@ -1053,7 +1091,7 @@ export function advanceBattle(
         turnEndRemovalContext,
         turnEndUnits,
         markerSeeds,
-        battle.definitions.effectActions,
+        battle.resolutionInputs.effectActions,
         lastTurnEndEventId,
         timeLimitReductions,
       );

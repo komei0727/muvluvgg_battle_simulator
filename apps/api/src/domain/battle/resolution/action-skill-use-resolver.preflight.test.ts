@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
@@ -24,6 +23,7 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-ACT-02（選択後の再確認）／`06_戦闘状態遷移.md` EXECUTING #3: 選択済みのAS/EXは、

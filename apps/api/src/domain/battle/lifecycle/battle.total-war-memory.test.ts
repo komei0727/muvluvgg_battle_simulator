@@ -29,6 +29,12 @@ import type { EffectActionDefinition } from "../../catalog/definitions/effect-ac
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import {
+  createTriggerIndex,
+  EMPTY_TRIGGER_INDEX,
+  type TriggerIndexBuilder,
+  type TriggerIndexSource,
+} from "../triggering/trigger-index.js";
 
 /** ASを持つユニット定義。持たない定義のユニットは行動フェーズで待機する。 */
 const ATTACKER_UNIT = createUnitDefinitionId("UNIT_001");
@@ -240,6 +246,7 @@ function totalWar(
   ally: readonly FormationSpec[],
   enemy: readonly FormationSpec[],
   battleDefinitions: BattleDefinitions = definitions(),
+  buildTriggerIndex?: TriggerIndexBuilder,
 ): Battle {
   return createTotalWarBattle(
     createBattleId("B_1"),
@@ -250,6 +257,7 @@ function totalWar(
       ALLY: ally.map((f) => f.memories ?? []),
       ENEMY: enemy.map((f) => f.memories ?? []),
     },
+    buildTriggerIndex,
   );
 }
 
@@ -583,5 +591,132 @@ describe("Memory scope in TOTAL_WAR (R-TWR-05)", () => {
       eventType: "FormationDeployed",
       payload: { side: "ENEMY", formationNumber: 3 },
     });
+  });
+});
+
+describe("BattleResolutionInputs in TOTAL_WAR (決定B66〜B72)", () => {
+  /** 作った索引の材料を、作った順に「陣営:ユニット/メモリー」で残す。 */
+  function recordBuilds(): { readonly builds: string[]; readonly build: TriggerIndexBuilder } {
+    const builds: string[] = [];
+    const describeSource = ({ side, units, memories }: TriggerIndexSource) =>
+      `${side}:${units.map((u) => u.battleUnitId).join()}/${memories.map((m) => m.memoryDefinitionId).join()}`;
+    return {
+      builds,
+      build: (source) => {
+        builds.push(describeSource(source));
+        return createTriggerIndex(source);
+      },
+    };
+  }
+
+  it("UT-R-TWR-05-014 [R-TWR-05]: 出撃中の編成が変わらない間は、ターン・行動をまたいで同じ入力と索引を使い続ける", () => {
+    const { builds, build } = recordBuilds();
+    const battle = totalWar(
+      [{ units: [unit("ally:1", "ALLY")], memories: [memory("MEM_A1", "TurnStarted")] }],
+      [
+        { units: [unit("enemy:1", "ENEMY")] },
+        { units: [unit("enemy:2", "ENEMY")], memories: [memory("MEM_E2", "TurnStarted")] },
+      ],
+      definitions(),
+      build,
+    );
+
+    const afterTurn3 = run(battle, 3, new EventRecorder(createBattleId("B_1")));
+
+    expect(afterTurn3.status).toBe("RUNNING");
+    expect(afterTurn3.resolutionInputs).toBe(battle.resolutionInputs);
+    // 控えの編成は、出撃するまで索引を作らない。
+    expect(builds).toEqual(["ALLY:ally:1/MEM_A1", "ENEMY:enemy:1/"]);
+  });
+
+  it("UT-R-TWR-05-015 [R-TWR-04, R-TWR-05]: 全滅が確定した陣営だけを空にし、出撃で作り直す。勝ち残った陣営の索引とメモリーは同じものを使う", () => {
+    const { builds, build } = recordBuilds();
+    const battle = totalWar(
+      [{ units: [striker("ally:1")], memories: [memory("MEM_A1", "TurnStarted")] }],
+      [
+        { units: [fragile("enemy:1", "ENEMY")], memories: [memory("MEM_E1", "TurnStarted")] },
+        {
+          units: [unit("enemy:2", "ENEMY", { stats: { defense: 5000 } })],
+          memories: [memory("MEM_E2", "TurnStarted")],
+        },
+      ],
+      definitions(),
+      build,
+    );
+    const recorder = new EventRecorder(createBattleId("B_1"));
+
+    const wiped = run(battle, 1, recorder);
+
+    const before = battle.resolutionInputs;
+    expect(wiped.resolutionInputs.triggerIndexes.ENEMY).toBe(EMPTY_TRIGGER_INDEX);
+    expect(wiped.resolutionInputs.memoriesBySide.ENEMY).toEqual([]);
+    expect(wiped.resolutionInputs.triggerIndexes.ALLY).toBe(before.triggerIndexes.ALLY);
+    // 旧状態の`Battle`が持つ索引は書き換わらない。
+    expect(before.triggerIndexes.ENEMY.memoryEffects("TurnStarted")).toHaveLength(1);
+
+    const deployed = advanceBattle(wiped, NO_RANDOM(), recorder).resolutionInputs;
+
+    expect(deployed.triggerIndexes.ALLY).toBe(before.triggerIndexes.ALLY);
+    expect(deployed.memoriesBySide.ALLY).toBe(before.memoriesBySide.ALLY);
+    expect(
+      deployed.triggerIndexes.ENEMY.memoryEffects("TurnStarted").map((e) => e.memoryDefinitionId),
+    ).toEqual(["MEM_E2"]);
+    expect(builds).toEqual(["ALLY:ally:1/MEM_A1", "ENEMY:enemy:1/MEM_E1", "ENEMY:enemy:2/MEM_E2"]);
+  });
+
+  it("UT-R-TWR-05-016 [R-TWR-04, R-TWR-05]: 両陣営が同時に交代するときは、出撃時メモリーの照合前に両方の索引を切り替える", () => {
+    const { builds, build } = recordBuilds();
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    let deployedWhenFirstMemory: number | undefined;
+    const battle = totalWar(
+      [
+        {
+          units: [
+            unit("ally:1", "ALLY", {
+              unitDefinitionId: ATTACKER_UNIT,
+              stats: { attack: 999, defense: 0, maximumHp: 10 },
+            }),
+          ],
+        },
+        { units: [unit("ally:2", "ALLY")], memories: [memory("MEM_A2", "BattleStarted")] },
+      ],
+      [
+        { units: [fragile("enemy:1", "ENEMY")] },
+        // 装備の末尾だけが戦闘開始時に発動する。
+        {
+          units: [unit("enemy:2", "ENEMY")],
+          memories: [memory("MEM_E2_TURN", "TurnStarted"), memory("MEM_E2", "BattleStarted")],
+        },
+      ],
+      definitions(true),
+      (source) => {
+        const index = build(source);
+        return {
+          ...index,
+          memoryEffects: (eventType) => {
+            if (eventType === "FormationDeployed") {
+              deployedWhenFirstMemory ??= builds.length;
+            }
+            return index.memoryEffects(eventType);
+          },
+        };
+      },
+    );
+
+    const wiped = run(battle, 1, recorder);
+    expect(wiped.resolutionInputs.triggerIndexes).toEqual({
+      ALLY: EMPTY_TRIGGER_INDEX,
+      ENEMY: EMPTY_TRIGGER_INDEX,
+    });
+    advanceBattle(wiped, NO_RANDOM(), recorder);
+
+    expect(builds).toEqual([
+      "ALLY:ally:1/",
+      "ENEMY:enemy:1/",
+      "ALLY:ally:2/MEM_A2",
+      "ENEMY:enemy:2/MEM_E2_TURN,MEM_E2",
+    ]);
+    expect(deployedWhenFirstMemory).toBe(4);
+    expect(memoryTriggers(eventsOfTurn(recorder, 2))).toEqual(["MEM_A2", "MEM_E2", "MEM_E2_TURN"]);
   });
 });

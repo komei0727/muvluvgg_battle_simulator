@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
@@ -18,6 +17,7 @@ import { createEffectActionDefinitionId } from "../../catalog/definitions/catalo
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
 import { testUnitDefinition } from "../../../testing/fixtures/unit-definitions.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * 攻撃ごとの実行記録と`UnitAttacked`。敵は左前・中央前・右前・左後の4体で、既定順では

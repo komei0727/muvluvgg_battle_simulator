@@ -5,7 +5,6 @@ import {
   createSkillDefinitionId,
   createTargetBindingId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
-import { resolveSkillUse } from "../../../domain/battle/resolution/action-skill-use-resolver.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
 import type { EffectActionDefinition } from "../../../domain/catalog/definitions/effect-action-definition.js";
@@ -46,6 +45,7 @@ import {
   turnStarted,
 } from "../../../testing/production-unit/trigger-events.js";
 import { observeActivationCounters } from "../../../testing/production-unit/runtime-counter.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_EVIE_ORGANIZER`（【理想求める運営委員】エヴィ・レーナルト）のユニット単位production結合テスト

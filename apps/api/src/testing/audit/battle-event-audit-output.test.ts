@@ -10,9 +10,11 @@ import {
   parseBattleEventAuditCliRequest,
   type AuditTrialOptions,
 } from "./battle-event-audit.js";
+import { createTriggerIndex } from "../../domain/battle/triggering/trigger-index.js";
 import {
   captureAuditOutput,
   compareAuditOutputs,
+  compareTriggerIndexWithScan,
   readAuditOutput,
   saveAuditOutputs,
   writeAuditOutput,
@@ -94,6 +96,51 @@ describe("battle event audit outputs", () => {
       modes: ["TOTAL_WAR"],
     });
     for (const argv of [["save"], ["compare", "out", "OTHER"], ["save", "out", "BATTLE", "1"]]) {
+      expect(parseBattleEventAuditCliRequest(argv)).toEqual({ kind: "usage" });
+    }
+  });
+
+  it("UT-TESTING-EVTAUDIT-015 [R-PS-01, R-MEM-01, R-EFF-11]: the trigger index yields the same candidates, order, random draws, events and result as a full scan in every mode", () => {
+    // 1〜3は5体編成で連鎖が多く、総力戦では途中出撃を含む。
+    const trials = [0, 1, 2, 3];
+    expect(compareTriggerIndexWithScan(BATTLE_EVENT_AUDIT_MODES, options, trials)).toEqual({
+      compared: BATTLE_EVENT_AUDIT_MODES.length * trials.length,
+      differences: [],
+    });
+  }, 120_000);
+
+  it("UT-TESTING-EVTAUDIT-016 [R-PS-01, R-MEM-01, R-EFF-11]: an index that drops or reorders one kind of entry is reported as a difference", () => {
+    const compareWith = (broken: Partial<ReturnType<typeof createTriggerIndex>>) =>
+      compareTriggerIndexWithScan(["TOTAL_WAR"], options, [1], {
+        triggerIndexBuilder: (source) => ({ ...createTriggerIndex(source), ...broken }),
+      }).differences;
+
+    expect(compareWith({})).toEqual([]);
+    expect(compareWith({ passives: () => [] })).toHaveLength(1);
+    expect(compareWith({ memoryEffects: () => [] })).toHaveLength(1);
+    expect(compareWith({ counterUpdates: () => [] })).toHaveLength(1);
+    const reversed = compareTriggerIndexWithScan(["TOTAL_WAR"], options, [1], {
+      triggerIndexBuilder: (source) => {
+        const index = createTriggerIndex(source);
+        return { ...index, memoryEffects: (type) => [...index.memoryEffects(type)].reverse() };
+      },
+    });
+    expect(reversed.differences).toHaveLength(1);
+  }, 120_000);
+
+  it("UT-TESTING-EVTAUDIT-017: compare-scan takes only an optional mode", () => {
+    expect(parseBattleEventAuditCliRequest(["compare-scan"])).toEqual({
+      kind: "compare-scan",
+      modes: BATTLE_EVENT_AUDIT_MODES,
+    });
+    expect(parseBattleEventAuditCliRequest(["compare-scan", "TOTAL_WAR"])).toEqual({
+      kind: "compare-scan",
+      modes: ["TOTAL_WAR"],
+    });
+    for (const argv of [
+      ["compare-scan", "OTHER"],
+      ["compare-scan", "BATTLE", "1"],
+    ]) {
       expect(parseBattleEventAuditCliRequest(argv)).toEqual({ kind: "usage" });
     }
   });

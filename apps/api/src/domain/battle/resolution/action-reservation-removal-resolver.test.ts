@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveReservationRemovals } from "./action-reservation-removal-resolver.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
@@ -21,6 +20,7 @@ import { SequenceRandomSource } from "../../../testing/random/sequence-random-so
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { resolveReservationRemovals } from "../../../testing/fixtures/indexed-resolution.js";
 
 const UNIT_TEST_ID = createUnitDefinitionId("UNIT_TEST");
 const UNIT_TEST_DEFINITION: UnitDefinition = {

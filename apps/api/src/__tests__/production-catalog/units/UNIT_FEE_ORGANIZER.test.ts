@@ -6,7 +6,6 @@ import {
 import { loadProductionSnapshot, skillFrom } from "../../../testing/fixtures/index.js";
 import { noMissNoCrit, unitFrom } from "../../../testing/fixtures/index.js";
 import { EventRecorder } from "../../../domain/battle/events/event-recorder.js";
-import { resolveWait } from "../../../domain/battle/resolution/action-wait-resolver.js";
 import { createBattleId } from "../../../domain/shared/ids.js";
 import {
   unexecutedEffectActionIds,
@@ -31,6 +30,7 @@ import {
 } from "../../../testing/production-unit/trigger-events.js";
 import { observeExGaugeGain } from "../../../testing/production-unit/resource-gain.js";
 import { observeActivationCounters } from "../../../testing/production-unit/runtime-counter.js";
+import { resolveWait } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `UNIT_FEE_ORGANIZER`（【心弾む運営委員】フィー・ドレーゼ）のユニット単位production結合テスト

@@ -5,7 +5,6 @@ import {
   type TargetMaximumHp,
 } from "../../domain/battle/events/event-recorder.js";
 import { capturesTargetMaximumHp } from "../../domain/catalog/definitions/catalog-event-types.js";
-import { PassiveActivationRuntime } from "../../domain/battle/resolution/passive-activation-service.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import type {
   BattleDomainEvent,
@@ -24,6 +23,7 @@ import {
   createSkillDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
 import { SequenceRandomSource } from "../random/sequence-random-source.js";
+import { PassiveActivationRuntime } from "../fixtures/indexed-resolution.js";
 
 /**
  * ユニット単位production結合テストの `-002` 以降が使う、PS発動連鎖のハーネス。

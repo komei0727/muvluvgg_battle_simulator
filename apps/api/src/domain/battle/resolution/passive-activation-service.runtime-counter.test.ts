@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_PASSIVE_CHAIN_LIMITS,
-  PassiveActivationRuntime,
-  type PassiveActivationRuntimeContext,
-} from "./passive-activation-service.js";
+import { DEFAULT_PASSIVE_CHAIN_LIMITS } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { PassiveChainLimits } from "../model/passive-chain-limits.js";
@@ -36,6 +32,10 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import {
+  PassiveActivationRuntime,
+  type PassiveActivationRuntimeContext,
+} from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `passive-activation-service.test.ts`（観点分割、REF-050／REF-063 #1）から

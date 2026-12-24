@@ -3,7 +3,6 @@ import type { BattlePartyMember } from "../../domain/battle/model/battle-party.j
 import type { BattleDefinitions } from "../../domain/battle/model/battle-definitions.js";
 import type { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
-import type { PassiveActivationRuntimeContext } from "../../domain/battle/resolution/passive-activation-service.js";
 import type { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleUnitId } from "../../domain/shared/ids.js";
 import {
@@ -21,6 +20,7 @@ import type { UnitDefinition } from "../../domain/catalog/definitions/unit-defin
 import type { EffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition.js";
 import { SequenceRandomSource } from "../random/sequence-random-source.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "./battle-actors.js";
+import type { PassiveActivationRuntimeContext } from "./indexed-resolution.js";
 
 /**
  * `passive-activation-service.*.test.ts`（観点分割、REF-050）が共有する

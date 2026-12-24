@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  collectResolutionScopeResets,
-  detectRuntimeCounterUpdates,
-} from "./runtime-counter-matcher.js";
+import { collectResolutionScopeResets } from "./runtime-counter-matcher.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
@@ -22,6 +19,7 @@ import { createRuntimeCounterUpdateDefinition } from "../../catalog/definitions/
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { detectRuntimeCounterUpdates } from "../../../testing/fixtures/indexed-resolution.js";
 
 const LIMITS = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
 

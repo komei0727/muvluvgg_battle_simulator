@@ -25,6 +25,7 @@ import type { PassiveChainLimits } from "../../domain/battle/model/passive-chain
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
 import type { CandidateDiagnostics } from "../../domain/battle/model/candidate-diagnostics.js";
 import type { BattleDefinitions } from "../../domain/battle/model/battle-definitions.js";
+import type { TriggerIndexBuilder } from "../../domain/battle/triggering/trigger-index.js";
 import type { BattleMode } from "../../domain/battle/model/exercise-runtime.js";
 import { createBattleUnitsFromParty } from "../../domain/battle/model/battle-unit.js";
 import { createTurnLimit } from "../../domain/battle/model/turn-limit.js";
@@ -57,6 +58,11 @@ export interface BattleExecutionDependencies {
   readonly executionLimits?: SimulationExecutionLimits;
   /** テスト・デバッグだけが渡すPS・メモリー候補診断の記録先（決定B29）。本番の構成では渡さない。 */
   readonly candidateDiagnostics?: CandidateDiagnostics;
+  /**
+   * 照合索引の作り方。結果は変えず、索引を使わない照合との比較（監査・計測）だけが渡す。
+   * 省略時は契機の種別で絞り込む索引を使う。
+   */
+  readonly triggerIndexBuilder?: TriggerIndexBuilder;
 }
 
 /**
@@ -338,6 +344,7 @@ export function prepareBattle(
       createTurnLimit(options.turnLimit),
       buildBattleDefinitions(snapshot, command, executionLimits, dependencies.candidateDiagnostics),
       options.mode,
+      dependencies.triggerIndexBuilder,
     );
     return { battle, catalogRevision: snapshot.catalogRevision, executionLimits };
   } catch (error) {

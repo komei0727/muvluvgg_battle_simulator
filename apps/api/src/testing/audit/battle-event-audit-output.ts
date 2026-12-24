@@ -1,16 +1,19 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
+import { CandidateDiagnostics } from "../../domain/battle/model/candidate-diagnostics.js";
 import type { RandomSourceFactory } from "../../domain/ports/random-source-factory.js";
 import {
   battleEventAuditRandomSourceFactory,
   drawBattleEventAuditInput,
   findFirstDifference,
   runBattleEventAuditInput,
+  type AuditExecutionOverrides,
   type AuditTrialOptions,
   type BattleEventAuditMode,
   type FirstDifference,
 } from "./battle-event-audit.js";
+import { scanAllTriggers } from "./trigger-index-variants.js";
 
 /**
  * 索引化や再計算の省略（`docs/戦闘イベント実装計画.md` P19・P20）が結果を変えないことを
@@ -46,10 +49,12 @@ export function captureAuditOutput(
   mode: BattleEventAuditMode,
   trial: number,
   options: AuditTrialOptions,
+  overrides: Omit<AuditExecutionOverrides, "randomSourceFactory"> = {},
 ): AuditOutput {
   const input = drawBattleEventAuditInput(mode, trial, options.pool);
   const randomValues: number[] = [];
   const outcome = runBattleEventAuditInput(options.catalog, input, "DETAILED", {
+    ...overrides,
     randomSourceFactory: recordingFactory(battleEventAuditRandomSourceFactory(trial), randomValues),
   });
   const { catalogRevision } = options.catalog.loadSnapshot([], []);
@@ -100,7 +105,7 @@ export type AuditOutputDifference = {
   readonly trial: number;
 } & (
   | { readonly kind: "MISSING" }
-  /** `left`が保存済みの基準、`right`が現在の出力。 */
+  /** `left`が比較の基準（保存済みの出力・全走査）、`right`が現在の出力。 */
   | { readonly kind: "DIFFERENT"; readonly difference: FirstDifference }
 );
 
@@ -127,6 +132,44 @@ export function compareAuditOutputs(
       }
       compared += 1;
       const difference = findFirstDifference(saved, captureAuditOutput(mode, trial, options));
+      if (difference !== undefined) {
+        differences.push({ mode, trial, kind: "DIFFERENT", difference });
+      }
+    }
+  }
+  return { compared, differences };
+}
+
+/**
+ * 照合索引を使う実行と、種別で絞り込まない全走査の実行を照合する。戦闘の出力と乱数列に加え、
+ * 候補の採否と並び（候補診断）も比べる。保存した基準が要らないため、差分の原因が索引にあるか
+ * どうかを現在のコードだけで切り分けられる。
+ */
+export function compareTriggerIndexWithScan(
+  modes: readonly BattleEventAuditMode[],
+  options: AuditTrialOptions,
+  trials: readonly number[],
+  indexed: Pick<AuditExecutionOverrides, "triggerIndexBuilder"> = {},
+): AuditOutputComparison {
+  const { catalogRevision } = options.catalog.loadSnapshot([], []);
+  const capture = (
+    mode: BattleEventAuditMode,
+    trial: number,
+    overrides: Pick<AuditExecutionOverrides, "triggerIndexBuilder">,
+  ) => {
+    const candidateDiagnostics = new CandidateDiagnostics({ catalogRevision });
+    const output = captureAuditOutput(mode, trial, options, { ...overrides, candidateDiagnostics });
+    return { ...output, candidates: candidateDiagnostics.report() };
+  };
+  const differences: AuditOutputDifference[] = [];
+  let compared = 0;
+  for (const mode of modes) {
+    for (const trial of trials) {
+      compared += 1;
+      const difference = findFirstDifference(
+        capture(mode, trial, { triggerIndexBuilder: scanAllTriggers }),
+        capture(mode, trial, indexed),
+      );
       if (difference !== undefined) {
         differences.push({ mode, trial, kind: "DIFFERENT", difference });
       }

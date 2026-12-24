@@ -1,7 +1,6 @@
 import type { TriggerSkillUseRecord } from "../targeting/trigger-primary-target.js";
 import type {
   EffectActionDefinitionId,
-  SkillDefinitionId,
   UnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { ResolutionPhase } from "../../catalog/definitions/condition-definition.js";
@@ -11,8 +10,6 @@ import { activationContextNeeds } from "../../catalog/definitions/trigger-contex
 import type { TriggerContextNeed } from "../../catalog/definitions/trigger-context-needs.js";
 import type { TriggerDefinition } from "../../catalog/definitions/trigger-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
-import { DomainValidationError } from "../../shared/errors.js";
-import type { BattleUnitId } from "../../shared/ids.js";
 import { isCoolingDown } from "../action/action-selection-policy.js";
 import { isDefeated, isFrozen, isStunned, type BattleUnit } from "../model/battle-unit.js";
 import type {
@@ -27,7 +24,9 @@ import { evaluateTriggerCondition } from "./trigger-condition-evaluator.js";
 import { evaluateSourceSelector, evaluateTargetSelector } from "./trigger-selector-evaluator.js";
 import type { TriggerCandidateEvent } from "./trigger-event.js";
 import { matchesTriggerEventType } from "./trigger-event-matching.js";
+import { SIDE_LOOKUP_ORDER, type TriggerIndexes } from "./trigger-index.js";
 import { findMissingTriggerContext, type CandidateDispatch } from "./trigger-requirements.js";
+import { requireEntryOwner, type UnitBoard } from "./unit-board.js";
 
 /** イベント種別・分類が一致したPSのうち、検出時に候補から外したもの。 */
 export interface PassiveDetectionSuppression {
@@ -41,9 +40,11 @@ export interface PassiveDetectionSuppression {
 
 export interface PassiveTriggerMatchInput {
   readonly event: TriggerCandidateEvent;
-  readonly units: readonly BattleUnit[];
+  /** 検出時点の盤面。同じイベントのメモリー検出と共有する。 */
+  readonly board: UnitBoard;
+  /** 出撃中の編成のPSを、契機の種別で引く照合索引。 */
+  readonly triggerIndexes: TriggerIndexes;
   readonly unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>;
-  readonly skillDefinitions: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
   /** 解決内容が契機に求める情報（決定B27）を、参照先の効果定義までたどって求めるために使う。 */
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly activationGuard: PassiveActivationGuard;
@@ -61,8 +62,7 @@ export interface PassiveTriggerMatchInput {
    * `TURN_NUMBER`（RES-004、Issue #171）が参照する現在のターン番号。省略時は
    * `TURN_NUMBER`を参照するtrigger/activationConditionの評価が明確なエラーに
    * なる（`evaluateTriggerCondition`の既存契約と同じ）。`units`（`ALIVE_UNIT_COUNT`
-   * が生存数を数える母集団）は本関数の引数`units`をそのまま`evaluateTriggerCondition`
-   * へ渡すため、専用フィールドを持たない。
+   * が生存数を数える母集団）は`board`の全ユニットを渡すため、専用フィールドを持たない。
    */
   readonly turnNumber?: number;
   /** 候補診断が有効な戦闘だけが渡す。判定には関与しない。 */
@@ -101,9 +101,9 @@ function findMatchingTrigger(
   skill: SkillDefinition,
   owner: BattleUnit,
   input: PassiveTriggerMatchInput,
-  unitsById: ReadonlyMap<BattleUnitId, BattleUnit>,
 ): TriggerDefinition | undefined {
-  const { event, units, unitDefinitions, resolutionPhase, turnNumber, triggerSkillUse } = input;
+  const { event, board, unitDefinitions, resolutionPhase, turnNumber, triggerSkillUse } = input;
+  const { units, byId: unitsById } = board;
   return skill.triggers.find(
     (trigger) =>
       matchesTriggerEventType(trigger.eventType, event) &&
@@ -124,7 +124,7 @@ function findMatchingTrigger(
 }
 
 /**
- * R-PS-01「発動タイミング照合」: Domain Eventへ、戦闘可能な全ユニットが持つPSの
+ * R-PS-01「発動タイミング照合」: Domain Eventへ、契機の種別が合うPSの
  * `TriggerDefinition`を照合し、条件を満たしたものを同じイベントの候補グループに
  * する。`eventType`ごとの分岐を持たず、`TriggerDefinition`が宣言する値と
  * `event.eventType`/`category`の一致だけで判定する。
@@ -136,14 +136,14 @@ function findMatchingTrigger(
  * 候補にしない（R-PS-01 #5）。解決に必須の契機情報を得られないPSも、その契機に一致しなかった
  * ものとして候補にしない（決定A7-2）。ただし`firstTriggerOnly`のPSは最初の契機を使い切るため
  * `ineligible`付きで残す（R-PS-07）。返り値は`sortPassiveCandidates`により
- * R-PS-02/R-PS-08で順序付け済みで、入力の`units`配列順には依存しない。
+ * R-PS-02/R-PS-08で順序付け済みで、索引の並びには依存しない。
  */
 export function detectPassiveCandidates(input: PassiveTriggerMatchInput): PassiveCandidateGroup {
   const {
     event,
-    units,
+    board,
+    triggerIndexes,
     unitDefinitions,
-    skillDefinitions,
     effectActions,
     activationGuard,
     resolutionPhase,
@@ -152,7 +152,6 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     dispatch,
     onSuppressed,
   } = input;
-  const unitsById = new Map(units.map((unit) => [unit.battleUnitId, unit] as const));
   const candidates: PassiveCandidate[] = [];
   const suppress = (
     unit: BattleUnit,
@@ -165,62 +164,39 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
     }
   };
 
-  for (const owner of units) {
-    const suspension = ownerSuspension(owner);
-    if (suspension !== undefined && onSuppressed === undefined) {
-      continue;
-    }
-    const unitDefinition = unitDefinitions.get(owner.unitDefinitionId);
-    if (unitDefinition === undefined) {
+  for (const side of SIDE_LOOKUP_ORDER) {
+    for (const entry of triggerIndexes[side].passives(event.eventType)) {
+      const { ownerUnitId, skillDefinition: skill, definitionIndex } = entry;
+      const owner = requireEntryOwner(board, ownerUnitId);
+      const suspension = ownerSuspension(owner);
       if (suspension !== undefined) {
-        // 診断が無効なら定義を引かずに飛ばす所有者のため、診断のためだけに止めない。
+        suppress(owner, skill, suspension);
         continue;
       }
-      throw new DomainValidationError(
-        "unitDefinitions",
-        `no UnitDefinition found for unitDefinitionId "${owner.unitDefinitionId}" (battleUnitId "${owner.battleUnitId}")`,
-      );
-    }
-    unitDefinition.passiveSkillDefinitionIds.forEach((skillDefinitionId, definitionIndex) => {
-      const skill = skillDefinitions.get(skillDefinitionId);
-      if (suspension !== undefined) {
-        if (skill !== undefined) {
-          suppress(owner, skill, suspension);
-        }
-        return;
-      }
-      if (hasActivated(activationGuard, owner.battleUnitId, skillDefinitionId)) {
-        if (skill !== undefined) {
-          suppress(owner, skill, "ALREADY_ACTIVATED");
-        }
-        return;
-      }
-      if (skill === undefined) {
-        throw new DomainValidationError(
-          "skillDefinitions",
-          `no SkillDefinition found for skillDefinitionId "${skillDefinitionId}"`,
-        );
+      if (hasActivated(activationGuard, ownerUnitId, skill.skillDefinitionId)) {
+        suppress(owner, skill, "ALREADY_ACTIVATED");
+        continue;
       }
       const ineligible = ineligibilityOf(owner, skill);
       // R-PS-07 `firstTriggerOnly`: 発動できなくても最初の一致は契機を使い切るため候補に残す。
       if (ineligible !== undefined && skill.traits.firstTriggerOnly !== true) {
         suppress(owner, skill, ineligible);
-        return;
+        continue;
       }
-      const trigger = findMatchingTrigger(skill, owner, input, unitsById);
+      const trigger = findMatchingTrigger(skill, owner, input);
       if (trigger === undefined) {
         suppress(owner, skill, "TRIGGER_NOT_MET");
-        return;
+        continue;
       }
       const requirements = activationContextNeeds(skill.resolution, effectActions);
       const missingContext = findMissingTriggerContext(requirements, event, {
-        getUnit: (id) => unitsById.get(id),
+        getUnit: (id) => board.byId.get(id),
         triggerSkillUse,
         passive: { ownerSide: owner.side, stage: dispatch },
       });
       if (missingContext !== undefined) {
         suppress(owner, skill, "REQUIRED_CONTEXT_UNAVAILABLE", { trigger, missingContext });
-        return;
+        continue;
       }
       // R-PS-07 `firstTriggerOnly`: 最初に一致した契機を発動判定へかけるため、発動条件は
       // 候補にした後の発動直前確認（R-PS-04）だけで評価し、不成立でもその契機を使い切る。
@@ -229,8 +205,8 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
         !evaluateTriggerCondition(skill.activationCondition, event, {
           owner,
           skillDefinitionId: skill.skillDefinitionId,
-          getUnit: (id) => unitsById.get(id),
-          units,
+          getUnit: (id) => board.byId.get(id),
+          units: board.units,
           unitDefinitions,
           ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
           ...(turnNumber !== undefined ? { turnNumber } : {}),
@@ -238,7 +214,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
         })
       ) {
         suppress(owner, skill, "ACTIVATION_CONDITION_NOT_MET", { trigger });
-        return;
+        continue;
       }
       candidates.push({
         unit: owner,
@@ -249,7 +225,7 @@ export function detectPassiveCandidates(input: PassiveTriggerMatchInput): Passiv
         triggerSkillUse,
         ...(ineligible !== undefined ? { ineligible } : {}),
       });
-    });
+    }
   }
 
   return sortPassiveCandidates(candidates);

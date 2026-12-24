@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import { applyHealAction } from "./heal-application-service.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
@@ -28,6 +27,7 @@ import {
   unit as buildUnit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * 回復リンクの転送（`HealingTransferred`）を契機とするPS・メモリーが、転送元を条件・対象・範囲の

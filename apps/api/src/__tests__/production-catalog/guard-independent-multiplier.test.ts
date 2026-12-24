@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import { decrementActionCooldowns } from "../../domain/battle/model/cooldown-state.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import type { DamageType } from "../../domain/catalog/definitions/catalog-enums.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
 import { createActionId } from "../../domain/shared/event-ids.js";
@@ -18,6 +17,7 @@ import {
   applyPrecedingActions,
   productionBoard,
 } from "../../testing/production-unit/skill-behaviour.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-DMG-09: 原文が「攻撃を X% ガードする」自身へのガードは、被ダメージ補正（R-DMG-04、

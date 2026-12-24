@@ -1,7 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveChargeRelease, resolveChargeStart } from "./action-charge-resolver.js";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
-import { resolveWait } from "./action-wait-resolver.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import { reduceStateDeltas } from "../events/state-delta-reducer.js";
@@ -28,6 +25,12 @@ import {
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
+import {
+  resolveChargeRelease,
+  resolveChargeStart,
+  resolveSkillUse,
+  resolveWait,
+} from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * `06_戦闘状態遷移.md` RESOURCE_CONSUMING〜START_EVENT: 通常AS・EX・待機・チャージ開始・

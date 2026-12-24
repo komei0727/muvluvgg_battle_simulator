@@ -20,6 +20,7 @@ import {
 } from "../../catalog/definitions/catalog-ids.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
 
 const CHARGE_SKILL: SkillDefinition = {
   skillDefinitionId: createSkillDefinitionId("SKL_A"),
@@ -78,7 +79,7 @@ describe("captureBattleState", () => {
       activeSkillsByUnit: new Map(),
       exSkillByUnit: new Map(),
       effectActions: new Map(),
-      unitDefinitions: new Map(),
+      unitDefinitions: new DefaultUnitDefinitionMap(),
       skillDefinitions: new Map(),
     });
 
@@ -127,7 +128,7 @@ describe("captureBattleState", () => {
       activeSkillsByUnit: new Map(),
       exSkillByUnit: new Map(),
       effectActions: new Map(),
-      unitDefinitions: new Map(),
+      unitDefinitions: new DefaultUnitDefinitionMap(),
       skillDefinitions: new Map(),
     });
 
@@ -168,7 +169,7 @@ describe("captureBattleState", () => {
       activeSkillsByUnit: new Map(),
       exSkillByUnit: new Map(),
       effectActions: new Map(),
-      unitDefinitions: new Map(),
+      unitDefinitions: new DefaultUnitDefinitionMap(),
       skillDefinitions: new Map(),
     });
 
@@ -206,7 +207,7 @@ describe("captureUnitRoster", () => {
         activeSkillsByUnit: new Map(),
         exSkillByUnit: new Map(),
         effectActions: new Map(),
-        unitDefinitions: new Map(),
+        unitDefinitions: new DefaultUnitDefinitionMap(),
         skillDefinitions: new Map(),
       },
     );
@@ -237,7 +238,7 @@ describe("captureUnitRoster", () => {
       activeSkillsByUnit: new Map(),
       exSkillByUnit: new Map(),
       effectActions: new Map(),
-      unitDefinitions: new Map(),
+      unitDefinitions: new DefaultUnitDefinitionMap(),
       skillDefinitions: new Map(),
     };
     const battle = createTotalWarBattle(

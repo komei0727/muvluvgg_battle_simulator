@@ -15,7 +15,11 @@ import {
   type AuditEnvironment,
   type BattleEventAuditRecord,
 } from "./battle-event-audit.js";
-import { compareAuditOutputs, saveAuditOutputs } from "./battle-event-audit-output.js";
+import {
+  compareAuditOutputs,
+  compareTriggerIndexWithScan,
+  saveAuditOutputs,
+} from "./battle-event-audit-output.js";
 
 /**
  * 戦闘イベント移行の横断検証（`docs/戦闘イベント実装計画.md` 第1節「再現用の入力」）を
@@ -26,6 +30,7 @@ import { compareAuditOutputs, saveAuditOutputs } from "./battle-event-audit-outp
  * `pnpm --filter api run audit-battle-events TOTAL_WAR 85`       1試行の再現情報と照合結果
  * `pnpm --filter api run audit-battle-events save <dir> [mode]`     全出力を比較基準として保存
  * `pnpm --filter api run audit-battle-events compare <dir> [mode]`  比較基準と現在の出力を照合
+ * `pnpm --filter api run audit-battle-events compare-scan [mode]`   照合索引と全走査の出力・候補を照合
  *
  * 相対パスの`<dir>`は`apps/api/`から解決する。照合は差分があれば終了コード1で終わる。
  *
@@ -37,6 +42,7 @@ const CATALOG_DIR = fileURLToPath(new URL("../../../catalog", import.meta.url));
 const USAGE = [
   "usage: audit-battle-events [BATTLE|TACTICAL_EXERCISE|TOTAL_WAR [trial]]",
   "       audit-battle-events save|compare <directory> [BATTLE|TACTICAL_EXERCISE|TOTAL_WAR]",
+  "       audit-battle-events compare-scan [BATTLE|TACTICAL_EXERCISE|TOTAL_WAR]",
   `  trials 0..${BATTLE_EVENT_AUDIT_BASELINE.trialCount - 1} reproduce the baseline sweep`,
 ].join("\n");
 
@@ -78,8 +84,11 @@ function main(): number {
     console.log(JSON.stringify({ saved: request.modes.length * trials.length }));
     return 0;
   }
-  if (request.kind === "compare") {
-    const comparison = compareAuditOutputs(request.directory, request.modes, options, trials);
+  if (request.kind === "compare" || request.kind === "compare-scan") {
+    const comparison =
+      request.kind === "compare"
+        ? compareAuditOutputs(request.directory, request.modes, options, trials)
+        : compareTriggerIndexWithScan(request.modes, options, trials);
     console.log(JSON.stringify(comparison, null, 2));
     return comparison.differences.length === 0 ? 0 : 1;
   }

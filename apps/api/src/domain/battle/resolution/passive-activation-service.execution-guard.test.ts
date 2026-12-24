@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
@@ -17,6 +16,7 @@ import {
   unit,
   unitDefinitionOf,
 } from "../../../testing/fixtures/passive-activation-runtime.js";
+import { PassiveActivationRuntime } from "../../../testing/fixtures/indexed-resolution.js";
 
 const GRANT = statusEffectAction("ACT_GUARD_SELF_STATUS", 1);
 const LIMITS = { maxPassiveDepth: 8, maxEffectsPerScope: 3, maxEffectRuntimeCounterDepth: 10 };

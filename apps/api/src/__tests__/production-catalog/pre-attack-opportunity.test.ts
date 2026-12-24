@@ -12,11 +12,11 @@ import {
 import { turnStarted } from "../../testing/production-unit/trigger-events.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
-import { resolveSkillUse } from "../../domain/battle/resolution/action-skill-use-resolver.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
 import { createActionId } from "../../domain/shared/event-ids.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { SequenceRandomSource } from "../../testing/random/sequence-random-source.js";
+import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * Issue #858（R-PS-03 / R-PS-07 / R-ATM-03）: 攻撃前PSの発動機会はスキル使用単位。

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveSkillUse } from "./action-skill-use-resolver.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -17,6 +16,7 @@ import { createEffectActionDefinitionId } from "../../catalog/definitions/catalo
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
 import { testUnitDefinition } from "../../../testing/fixtures/unit-definitions.js";
+import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-HIT-03: 効果単位の暗闇判定。敵は左前・中央前・右前の3体で、既定順では攻撃者の正面

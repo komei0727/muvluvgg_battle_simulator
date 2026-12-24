@@ -91,7 +91,7 @@ export class PreviewTacticalExerciseUseCase {
       const units = [...opening.battle.allyUnits, ...opening.battle.enemyUnits];
       const targetResolutions = previewStatTargetResolutions(
         units,
-        opening.battle.definitions,
+        opening.battle.resolutionInputs,
         observed,
       );
       this.assertWithinDeadline(context, "after resolving the stat-ordered targets");

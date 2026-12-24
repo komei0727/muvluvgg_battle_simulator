@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { resolveChargeRelease } from "./action-charge-resolver.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
@@ -28,6 +27,7 @@ import type { TargetSelectorDefinition } from "../../catalog/definitions/target-
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { createRuntimeCounterUpdateDefinition } from "../../catalog/definitions/runtime-counter-update-definition.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { resolveChargeRelease } from "../../../testing/fixtures/indexed-resolution.js";
 
 const LIMITS = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 10 };
 

@@ -7,6 +7,7 @@ import {
   EVENT_DEFINITIONS,
   findEventDefinition,
   resolvePayloadField,
+  eventTypesMatchedTo,
   substituteTriggerEventType,
   type EventDefinition,
 } from "./catalog-event-types.js";
@@ -55,6 +56,25 @@ describe("EVENT_DEFINITIONS (08_ドメインイベント.md)", () => {
     expect(substituteTriggerEventType("FormationDeployed", "MEMORY")).toBe("BattleStarted");
     expect(substituteTriggerEventType("FormationDeployed", "UNIT")).toBeUndefined();
     expect(substituteTriggerEventType("BattleStarted", "MEMORY")).toBeUndefined();
+  });
+
+  it("UT-CAT-EVT-008 [R-TEX-03, R-TWR-05]: 宣言した契機に照合され得る種別は、読み替え元を所有者ごとに含む", () => {
+    expect(eventTypesMatchedTo("UnitDefeated", "UNIT")).toEqual(["UnitDefeated", "UnitBroken"]);
+    expect(eventTypesMatchedTo("BattleStarted", "UNIT")).toEqual(["BattleStarted"]);
+    expect(eventTypesMatchedTo("BattleStarted", "MEMORY")).toEqual([
+      "BattleStarted",
+      "FormationDeployed",
+    ]);
+    expect(eventTypesMatchedTo("TurnStarted", "UNIT")).toEqual(["TurnStarted"]);
+    // 全種別について、読み替えの表と逆引きが食い違わない。
+    for (const owner of ["UNIT", "MEMORY"] as const) {
+      for (const [actual] of DEFINITIONS) {
+        const declared = substituteTriggerEventType(actual, owner);
+        if (declared !== undefined) {
+          expect(eventTypesMatchedTo(declared, owner), actual).toContain(actual);
+        }
+      }
+    }
   });
 
   it("UT-CAT-EVT-004: 発生元・対象の無いSELFは、表で許した所有者とイベントだけで成立する", () => {
