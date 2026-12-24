@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 from typing import Any, NamedTuple
@@ -60,8 +60,46 @@ SELF_LAST = "SELF_LOWEST_PRIORITY"
 ChoiceId = tuple[Any, ...]
 Point = ChoiceId | GearStat
 Tie = tuple[ChoiceId, str, str]
-# 値が同じとみなす差（値に対する比）。
-_SAME = 1e-9
+GearSet = tuple[GearKey, ...]
+# ソルバーが同じ値とみなして通し得る差（値に対する比）。整数の変数の許容誤差1e-6から来る。
+_CLOSE = 1e-7
+
+
+def is_close(first: float, second: float, width: float = _CLOSE) -> bool:
+    return abs(first - second) <= width * max(1.0, abs(first))
+
+
+class CloseLoss(NamedTuple):
+    gears: tuple[GearSet, GearSet]
+    values: tuple[float, float]
+
+
+class Losses:
+    """プレビューで分かった、見積もりだけでは決まらない勝ち負け。探索の間に増える。"""
+
+    def __init__(self) -> None:
+        # 値が等しいときに1体目が負ける組。等しいときの順はギアによらない。
+        self.ties: set[Tie] = set()
+        # 等しいかわずかな差で負けたときのギアと値（どちらも負けた方が先）。わずかな差の負けは
+        # 等しいときの順を示さないので、同じギアで同じ値になる場合だけを外す。
+        self.close: dict[Tie, set[CloseLoss]] = {}
+
+    def __len__(self) -> int:
+        return len(self.ties) + sum(map(len, self.close.values()))
+
+    def learn(self, readings: Readings, gears_of: Callable[[str, GearStat], GearSet]) -> None:
+        """`gears_of` は、読んだ候補で味方が付けている、その能力のギア。"""
+        for cid, choice in readings.choices.items():
+            if choice.stat is None:
+                continue
+            rows = zip(choice.candidates, choice.values, strict=bool(choice.values))
+            for (ahead, high), (behind, low) in combinations(rows, 2):
+                tie = (cid, behind, ahead)
+                if high == low:
+                    self.ties.add(tie)
+                if is_close(high, low):
+                    gears = (gears_of(behind, choice.stat), gears_of(ahead, choice.stat))
+                    self.close.setdefault(tie, set()).add(CloseLoss(gears, (low, high)))
 
 
 class Choice(NamedTuple):
@@ -106,14 +144,6 @@ class Readings:
     def opening_targets(self) -> tuple[tuple[ChoiceId, frozenset[str]], ...]:
         """開始時の効果の相手の組。同じなら、開始時の効果の乗り方も同じとみなす。"""
         return tuple((cid, frozenset(self.choices[cid].selected)) for cid in self.openings)
-
-    def lost_ties(self) -> Iterator[Tie]:
-        """値が同じ2体のうち、後に回った方・先に選ばれる方の組。"""
-        for cid, choice in self.choices.items():
-            rows = list(zip(choice.candidates, choice.values, strict=bool(choice.values)))
-            for (ahead, high), (behind, low) in combinations(rows, 2):
-                if abs(high - low) <= _SAME * max(1.0, abs(high)):
-                    yield cid, behind, ahead
 
     def selected_unit_ids(self, constraint_id: str) -> list[list[str]] | None:
         choices = self.targets[constraint_id]
@@ -315,8 +345,7 @@ class Board:
     lines: Mapping[tuple[Point, str], Line]
     # 測った盤面で満たしている制約のID。
     met: frozenset[str]
-    # 同じ値のとき、1体目より2体目が先に選ばれると分かった組。探索の間に増える。
-    lost_ties: Set[Tie]
+    losses: Losses
 
     def stat_of(self, point: Point) -> GearStat | None:
         """`point` の値を決める能力。ギアで動かせない並び順の選択では `None`。"""
@@ -342,7 +371,7 @@ def anchored_board(
     gears: Sequence[Sequence[Gear]],
     gains: Mapping[tuple[Point, str], float],
     met: frozenset[str],
-    lost_ties: Set[Tie],
+    losses: Losses,
 ) -> Board:
     """読み取った盤面でちょうど合い、`gains` の倍率で変わる直線。動かない値は定数。"""
     lines = {}
@@ -353,7 +382,7 @@ def anchored_board(
         gain = gains.get((point, uid), 1.0)
         start = model.start_value(stat, slots[uid], gears[slots[uid]])
         lines[point, uid] = Line(value - gain * start, gain)
-    return Board(readings, slots, lines, met, lost_ties)
+    return Board(readings, slots, lines, met, losses)
 
 
 def measure_gains(

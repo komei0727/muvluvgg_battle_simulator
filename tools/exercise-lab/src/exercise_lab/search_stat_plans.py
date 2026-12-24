@@ -45,8 +45,9 @@ from .search_stat_model import (
     STEERABLE_KEYS,
     Board,
     ChoiceId,
+    GearSet,
+    Losses,
     Readings,
-    Tie,
     aim_stats,
     anchored_board,
     gear_difference,
@@ -116,8 +117,8 @@ class _Queued:
     solution: Solution = field(compare=False)
     refined: bool = field(compare=False, default=False)
     retries: int = field(compare=False, default=0)
-    # 解いた時点で分かっていた、同じ値で負ける組の数。
-    ties: int = field(compare=False, default=0)
+    # 解いた時点で分かっていた、同じ値かわずかな差での負けの数。
+    known: int = field(compare=False, default=0)
 
 
 def stat_plans(
@@ -183,7 +184,7 @@ class _StatPlanSearch:
         self._stats = self._moving_stats(preview)
         self._removable = self._parse_removable()
         self._boards: dict[Any, Board] = {}
-        self._lost_ties: set[Tie] = set()
+        self._losses = Losses()
         self._queue: list[_Queued] = []
         self._numbers = count()
         self._incomplete: dict[str, str] = {}
@@ -266,7 +267,14 @@ class _StatPlanSearch:
             candidate.memory_definition_ids,
             self._stats,
         )
-        self._lost_ties.update(readings.lost_ties())
+
+        def worn(uid: str, stat: GearStat) -> GearSet:
+            if uid not in self._slots:
+                return ()
+            gears = effective_gears(self._problem, candidate.units[self._slots[uid]])
+            return tuple(sorted(gear_key(gear) for gear in gears if gear.stat == stat))
+
+        self._losses.learn(readings, worn)
         return readings
 
     def _board(
@@ -288,9 +296,7 @@ class _StatPlanSearch:
             r.constraint_id for r in self._judge.results(candidate) if r.status == "SATISFIED"
         )
         gears = [effective_gears(self._problem, unit) for unit in candidate.units]
-        board = anchored_board(
-            self._model, self._slots, readings, gears, gains, met, self._lost_ties
-        )
+        board = anchored_board(self._model, self._slots, readings, gears, gains, met, self._losses)
         return board, gains
 
     def _explore(self, candidate: Candidate) -> None:
@@ -337,15 +343,15 @@ class _StatPlanSearch:
         if solution is None:
             return found
         while solution is not None:
-            ties = len(self._lost_ties)
+            known = len(self._losses)
             candidate = self._candidate(solution)[0]
             readings = self._read(candidate)
             found.append(candidate)
             reached = readings.choices.get(cid)
             if reached is not None and frozenset(reached.selected) == selected:
                 return found
-            if len(self._lost_ties) > ties:
-                # 同じ値では選ばれないと分かっただけで、見積もりはずれていない。
+            if len(self._losses) > known:
+                # 同じ値かわずかな差で負けると分かっただけで、見積もりはずれていない。
                 solution = self._program.least_edits(board, rows, held)
                 if solution is None:
                     return found
@@ -376,7 +382,7 @@ class _StatPlanSearch:
         *,
         refined: bool = False,
         retries: int = 0,
-        ties: int | None = None,
+        known: int | None = None,
     ) -> None:
         # 詰める前の見込みは変更数しか決まっていない。変化の大きさは最も良い場合とみなす。
         rank = solution.rank if refined else (solution.edits, solution.drops, 0.0, float("-inf"))
@@ -389,7 +395,7 @@ class _StatPlanSearch:
                 solution,
                 refined,
                 retries,
-                len(self._lost_ties) if ties is None else ties,
+                len(self._losses) if known is None else known,
             ),
         )
 
@@ -456,7 +462,7 @@ class _StatPlanSearch:
                 solution or item.solution,
                 refined=True,
                 retries=item.retries,
-                ties=item.ties if solution is None else None,
+                known=item.known if solution is None else None,
             )
             return None
         candidate, operations = self._candidate(item.solution)
@@ -490,8 +496,8 @@ class _StatPlanSearch:
         detail: str,
     ) -> None:
         """見積もりとプレビューがずれた形を、プレビューの値に合わせて求め直す。"""
-        if len(self._lost_ties) > item.ties:
-            # 同じ値では選ばれないと、解いた後に分かった。見積もりはずれていないかもしれない。
+        if len(self._losses) > item.known:
+            # 同じ値かわずかな差で負けると、解いた後に分かった。見積もりはずれていないかもしれない。
             old = item.pattern
             solution = self._program.least_edits(old.board, old.rows, old.conditions)
             if solution is not None:
@@ -527,7 +533,7 @@ class _StatPlanSearch:
                 values = dict(zip(choice.candidates, choice.values, strict=bool(choice.values)))
             if row.upper not in values or row.lower not in values:
                 return False
-            if not row_holds(pattern.board, row, values[row.upper], values[row.lower]):
+            if not row_holds(row, values[row.upper], values[row.lower]):
                 return False
         return True
 

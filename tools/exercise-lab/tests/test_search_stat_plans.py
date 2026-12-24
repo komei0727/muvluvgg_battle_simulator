@@ -1,6 +1,8 @@
 """`search stat-plans`: 行動順・付与先の制約を満たすギア案の列挙。"""
 
+import ctypes
 import json
+import math
 from pathlib import Path
 
 import httpx
@@ -8,6 +10,7 @@ import pytest
 import respx
 from typer.testing import CliRunner
 
+from exercise_lab import search_stat_program
 from exercise_lab.cli import app
 from mlgg_lab_common.api.preview import (
     EVALUATION_ENVIRONMENT_PATH,
@@ -507,6 +510,65 @@ def test_a_tie_won_by_the_candidate_order_is_a_plan(tmp_path, api, monkeypatch):
     [plan] = plans(directory)["plans"]
 
     assert added(plan) == {"UNIT_A": ["ATTACK III-S"]}
+
+
+@pytest.fixture
+def near_equal_gears(monkeypatch):
+    """III-A の攻撃力が III-S にごく近い。A に付けると S は B と同じ値、A は 5e-7 だけ下になる。"""
+    points = POINTS["ATTACK"] | {("III", "A"): 3.33 - 5e-10 * 103.33}
+    monkeypatch.setitem(POINTS, "ATTACK", points)
+    attack = BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
+    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+
+
+def test_a_close_loss_does_not_decide_who_wins_a_tie(near_equal_gears, tmp_path, api):
+    """起点では B がわずかに高いから選ばれている。同じ値なら、候補の順で先の A が選ばれる。"""
+    worn = [CRIT] * 3 + [CRIT_DAMAGE] * 3 + [AFFINITY] * 2 + [ATTACK_A]
+    directory = init(tmp_path, {"UNIT_A": worn, "UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
+
+    [plan] = plans(directory)["plans"]
+
+    assert added(plan) == {"UNIT_A": ["ATTACK III-S"]}
+
+
+def test_a_close_win_is_a_plan_even_when_a_tie_is_lost(near_equal_gears, tmp_path, api):
+    """起点は同じ値で、候補の順で先の A が選ばれている。A を 5e-7 下げるだけで B が選ばれる。"""
+    worn = [CRIT] * 3 + [CRIT_DAMAGE] * 3 + [AFFINITY] * 2 + [ATTACK_S]
+    directory = init(tmp_path, {"UNIT_A": worn, "UNIT_OUT": [ATTACK_A]}, targeting=[aim("UNIT_B")])
+
+    changes = [plan["statChangePercent"] for plan in plans(directory)["plans"]]
+
+    assert changes == [pytest.approx(0, abs=1e-6)]
+
+
+def test_solver_messages_stay_out_of_the_json_output(tmp_path, api, monkeypatch, capfd):
+    """ソルバーは Python を通さず、標準出力へ直接書くことがある。"""
+    solve, libc = search_stat_program.milp, ctypes.CDLL(None)
+
+    def noisy(*args, **kwargs):
+        libc.printf(b"solver message\n")
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(search_stat_program, "milp", noisy)
+    plans(init(tmp_path, {"UNIT_OUT": [ATTACK_S] * 2}, targeting=[aim("UNIT_B")]))
+
+    libc.fflush(None)
+    captured = capfd.readouterr()
+    assert "solver message" not in captured.out
+    assert "solver message" in captured.err
+
+
+@pytest.mark.parametrize("stock", [[ATTACK_S], [ATTACK_S, ATTACK_A]])
+def test_a_loss_by_a_rounding_error_only_rules_out_those_gears(tmp_path, api, monkeypatch, stock):
+    """計算の誤差だけ B に届かない組み合わせを、調べ切れなかったことにはしない。"""
+    attack = BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": math.nextafter(1000.0, 1001.0)}
+    monkeypatch.setitem(globals(), "BASE_ATTACK", attack)
+    directory = init(tmp_path, {"UNIT_OUT": stock}, targeting=[aim("UNIT_A")])
+
+    result = plans(directory, code=0 if len(stock) == 2 else 1)
+
+    assert result["complete"] is True
+    assert [plan["gearEdits"] for plan in result["plans"]] == [2] * (len(stock) - 1)
 
 
 def test_the_target_of_a_buff_is_moved_with_attack_gears(tmp_path, api):
