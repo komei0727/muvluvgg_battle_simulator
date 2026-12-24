@@ -123,7 +123,8 @@ function shieldEffect(amount: number): AppliedEffect {
 
 /** 演習状態は原基準値スナップショットを必ず持つ（R-TEX-04）。スコア計上の検証では値自体は使わない。 */
 function exerciseRuntime(): ExerciseRuntime {
-  return new ExerciseRuntime(enemy(1000, []).baseCombatStats);
+  const boss = enemy(1000, []);
+  return new ExerciseRuntime(boss.battleUnitId, boss.baseCombatStats);
 }
 
 function seedRecorder(): { recorder: EventRecorder; rootEventId: DomainEventId } {
@@ -215,5 +216,18 @@ describe("continuous damage exercise score accumulation (R-TEX-02)", () => {
     expect(recorder.getEvents().filter((e) => e.eventType === "ExerciseScoreAccumulated")).toEqual(
       [],
     );
+  });
+
+  it("UT-R-CEX-06-007 [R-TEX-02, R-TEX-03]: a lethal continuous damage on an escort is a defeat and is not counted", () => {
+    const exercise = new ExerciseRuntime(
+      createBattleUnitId("enemy:boss"),
+      enemy(1000, []).baseCombatStats,
+    );
+    const { recorder } = tick(enemy(40, [dotEffect()]), exercise);
+
+    const types = recorder.getEvents().map((event) => event.eventType);
+    expect(types).toContain("UnitDefeated");
+    expect(types).not.toContain("UnitBroken");
+    expect(exercise.snapshot()).toEqual({ totalScore: 0, breakCount: 0 });
   });
 });

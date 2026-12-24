@@ -73,10 +73,10 @@ export interface FormulaEvaluationContext {
    */
   readonly subUnitProviderAttack?: number;
   /**
-   * R-TEX-04（一般化）: 戦闘モードが`TACTICAL_EXERCISE`のときだけ呼び出し側が渡す、
-   * Battleが所有する演習状態。`STAT_RATIO`/`MAX_HP_RATIO`の`source`が`side: "ENEMY"`の
-   * ユニットを指すとき、ブレイク強化後の`combatStats`ではなく`
-   * originalEnemyBaseCombatStats`（戦闘開始時＝Break0の原基準値）を基準に評価する
+   * R-TEX-04（一般化）: ブレイクのある戦闘モードのときだけ呼び出し側が渡す、
+   * Battleが所有する演習状態。`STAT_RATIO`/`MAX_HP_RATIO`の`source`がボスを
+   * 指すとき（R-CEX-06 #5）、ブレイク強化後の`combatStats`ではなく`
+   * originalBossBaseCombatStats`（戦闘開始時＝Break0の原基準値）を基準に評価する
    * （`combat-stat-recalculation-service.ts`の`ratioEffectBaseValue`と同じ原則を
    * Formula評価全体へ一般化したもの）。`CURRENT_HP_RATIO`・`MISSING_HP_RATIO`・
    * `LOST_HP_RATIO`・`HP_RATIO_SCALE`・`SUBUNIT_ADDITIONAL_DAMAGE`は現在値の参照が
@@ -138,9 +138,9 @@ function resolveSourceUnit(
 }
 
 /**
- * R-TEX-04（一般化）: 対象が演習の敵ユニットなら、ブレイク強化後の`combatStats`では
- * なく`exercise.originalEnemyBaseCombatStats`（Break0の原基準値）を基準にする。
- * 味方ユニットや`exercise`未指定（NORMALモード）、未ブレイク（両者が等しい）では
+ * R-TEX-04（一般化）: 対象が演習のボスなら、ブレイク強化後の`combatStats`では
+ * なく`exercise.originalBossBaseCombatStats`（Break0の原基準値）を基準にする。
+ * ボス以外のユニットや`exercise`未指定（NORMALモード）、未ブレイク（両者が等しい）では
  * 結果は変わらない。
  */
 function statValue(
@@ -149,8 +149,8 @@ function statValue(
   context: FormulaEvaluationContext,
 ): number {
   const stats =
-    unit.side === "ENEMY" && context.exercise !== undefined
-      ? context.exercise.originalEnemyBaseCombatStats
+    context.exercise?.isBoss(unit) === true
+      ? context.exercise.originalBossBaseCombatStats
       : unit.combatStats;
   switch (stat) {
     case "MAXIMUM_HP":

@@ -530,7 +530,7 @@ describe("computeCombatStats — 能力値の複製", () => {
 
 describe("computeCombatStats — 戦術演習ブレイク強化後の割合バフ・デバフ基準値 (R-TEX-04)", () => {
   it("UT-R-STA-04-022 [R-TEX-04]: a RATIO buff on a break-enhanced enemy scales the exercise's original base, not the enhanced baseCombatStats", () => {
-    const exercise = new ExerciseRuntime(BASE_COMBAT_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("BU_1"), BASE_COMBAT_STATS);
     const def = statModDefinition("ACT_ATK_UP", "ATTACK", "RATIO");
     // 1ブレイク後を模した基礎値: 攻撃力100→120（R-TEX-04 #2の+20%相当）。
     const enhancedBase: CombatStats = { ...BASE_COMBAT_STATS, attack: 120 };
@@ -572,7 +572,10 @@ describe("computeCombatStats — 戦術演習ブレイク強化後の割合バ�
   });
 
   it("UT-R-STA-04-024: an ally unit ignores the exercise's original base even when exercise is passed (R-TEX-04 scales the enemy only)", () => {
-    const exercise = new ExerciseRuntime({ ...BASE_COMBAT_STATS, attack: 9999 });
+    const exercise = new ExerciseRuntime(createBattleUnitId("BU_BOSS"), {
+      ...BASE_COMBAT_STATS,
+      attack: 9999,
+    });
     const def = statModDefinition("ACT_ATK_UP", "ATTACK", "RATIO");
     const target = unit({
       side: "ALLY",
@@ -589,8 +592,28 @@ describe("computeCombatStats — 戦術演習ブレイク強化後の割合バ�
     expect(result.combatStats.attack).toBeCloseTo(115);
   });
 
+  it("UT-R-CEX-06-005 [R-STA-04]: a RATIO buff on an escort scales its own base, not the boss's original base", () => {
+    const exercise = new ExerciseRuntime(createBattleUnitId("BU_BOSS"), {
+      ...BASE_COMBAT_STATS,
+      attack: 9999,
+    });
+    const def = statModDefinition("ACT_ATK_UP", "ATTACK", "RATIO");
+    const escort = unit({
+      side: "ENEMY",
+      appliedEffects: [statMod(def.effectActionDefinitionId, true, 0.15)],
+    });
+
+    const result = computeCombatStats(
+      escort,
+      new Map([[def.effectActionDefinitionId, def]]),
+      exercise,
+    );
+
+    expect(result.combatStats.attack).toBeCloseTo(115);
+  });
+
   it("UT-R-STA-04-025: before any break the exercise's original base equals baseCombatStats, so the result matches the pre-existing formula exactly", () => {
-    const exercise = new ExerciseRuntime(BASE_COMBAT_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("BU_1"), BASE_COMBAT_STATS);
     const def = statModDefinition("ACT_ATK_UP", "ATTACK", "RATIO");
     const target = unit({
       side: "ENEMY",

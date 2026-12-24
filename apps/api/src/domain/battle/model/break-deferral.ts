@@ -83,8 +83,8 @@ export class BreakDeferral {
    *
    * **別の**対象が既に保留されている場合は例外にする。1フレームは保留を1件しか運べず、
    * 2件目を黙って捨てるとその対象の印を外す主体が存在しなくなり、HP0のまま
-   * `isDefeated`が永久に偽（ブレイクも撃破も起きない）というユニットが残る。R-TEX-01 #3
-   * が演習の敵をちょうど1体に固定し、印が付くのは敵陣営だけであるため現状は到達しないが、
+   * `isDefeated`が永久に偽（ブレイクも撃破も起きない）というユニットが残る。印が付くのは
+   * ボス1体だけ（`ExerciseRuntime.isBoss`）であるため現状は到達しないが、
    * `requireResolveBreak`と同じ理由で、黙って別の意味の状態へ落ちるより不変条件の破れを
    * その場で表面化させる。
    */
@@ -98,7 +98,7 @@ export class BreakDeferral {
       if (existing.targetUnitId !== pending.targetUnitId) {
         throw new DomainValidationError(
           "breakDeferral.defer",
-          `a second unit reached HP 0 while "${existing.targetUnitId}" already had a break pending in the same effect processing; a tactical exercise has exactly one enemy (R-TEX-01 #3) so only that unit can break (R-TEX-03 #7)`,
+          `a second unit reached HP 0 while "${existing.targetUnitId}" already had a break pending in the same effect processing; only the boss can break (R-TEX-03 #7, R-CEX-06 #2)`,
         );
       }
       return;

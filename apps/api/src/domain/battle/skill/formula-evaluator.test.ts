@@ -126,7 +126,7 @@ describe("evaluateFormula", () => {
   });
 
   it("UT-R-NUM-04-043 [R-TEX-04]: STAT_RATIO on a break-enhanced exercise enemy scales the Break0 original base, not the current combatStats", () => {
-    const exercise = new ExerciseRuntime({
+    const exercise = new ExerciseRuntime(createBattleUnitId("U_TARGET"), {
       maximumHp: 1000,
       attack: 100,
       defense: 80,
@@ -152,7 +152,7 @@ describe("evaluateFormula", () => {
   });
 
   it("UT-R-NUM-04-044 [R-TEX-04]: MAX_HP_RATIO on a break-enhanced exercise enemy scales the Break0 original base, not the current combatStats", () => {
-    const exercise = new ExerciseRuntime({
+    const exercise = new ExerciseRuntime(createBattleUnitId("U_TARGET"), {
       maximumHp: 1000,
       attack: 100,
       defense: 80,
@@ -190,7 +190,7 @@ describe("evaluateFormula", () => {
   });
 
   it("UT-R-NUM-04-046: an ALLY source ignores the exercise's original base even when exercise is passed (R-TEX-04 scales the enemy only)", () => {
-    const exercise = new ExerciseRuntime({
+    const exercise = new ExerciseRuntime(createBattleUnitId("U_TARGET"), {
       maximumHp: 9999,
       attack: 9999,
       defense: 9999,
@@ -210,9 +210,25 @@ describe("evaluateFormula", () => {
     expect(evaluateFormula(formula, context({ exercise }))).toBe(50);
   });
 
+  it("UT-R-CEX-06-006 [R-NUM-04]: STAT_RATIO and MAX_HP_RATIO on an escort use its current combatStats, not the boss's original base", () => {
+    const exercise = new ExerciseRuntime(createBattleUnitId("U_BOSS"), {
+      ...unitAt("U_BOSS", "ENEMY").baseCombatStats,
+      maximumHp: 9999,
+      attack: 9999,
+    });
+    const source = { kind: "TARGET" } as const;
+    const ctx = context({ target: unitAt("U_TARGET", "ENEMY"), exercise });
+
+    // 取り巻き自身の攻撃力50・最大HP100を基準にする。
+    expect(evaluateFormula({ kind: "STAT_RATIO", source, stat: "ATTACK", ratio: 0.5 }, ctx)).toBe(
+      25,
+    );
+    expect(evaluateFormula({ kind: "MAX_HP_RATIO", source, ratio: 0.3 }, ctx)).toBeCloseTo(30);
+  });
+
   it("UT-R-NUM-04-047: before any break the exercise's original base equals the current combatStats, so the result is unchanged", () => {
     const target = unitAt("U_TARGET", "ENEMY");
-    const exercise = new ExerciseRuntime(target.combatStats);
+    const exercise = new ExerciseRuntime(target.battleUnitId, target.combatStats);
     const formula: FormulaDefinition = {
       kind: "MAX_HP_RATIO",
       source: { kind: "TARGET" },

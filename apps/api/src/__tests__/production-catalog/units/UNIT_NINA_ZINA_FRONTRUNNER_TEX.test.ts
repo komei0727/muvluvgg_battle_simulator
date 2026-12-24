@@ -1093,7 +1093,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
         cycleNumber: 0,
         resolutionScopeId: recorder.nextResolutionScopeId(),
         rootEventId,
-        exercise: new ExerciseRuntime(board.subject.combatStats),
+        exercise: new ExerciseRuntime(board.subject.battleUnitId, board.subject.combatStats),
       },
       units,
       subjectId,

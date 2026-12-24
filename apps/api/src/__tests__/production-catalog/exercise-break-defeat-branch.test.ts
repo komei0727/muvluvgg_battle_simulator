@@ -74,7 +74,9 @@ function useSkill(options: ExerciseUse) {
     0,
     createActionId("B_EXERCISE_BREAK_BRANCH:action:1"),
     recorder.nextResolutionScopeId(),
-    options.exercise === false ? undefined : new ExerciseRuntime(enemy.baseCombatStats),
+    options.exercise === false
+      ? undefined
+      : new ExerciseRuntime(enemy.battleUnitId, enemy.baseCombatStats),
   );
   const events = recorder.getEvents();
   const payloadsOf = <T>(eventType: string) =>

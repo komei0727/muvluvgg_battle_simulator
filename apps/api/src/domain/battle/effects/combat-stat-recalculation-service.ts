@@ -79,10 +79,10 @@ export interface ComputeCombatStatsResult {
  * この戦闘中ステータスそのものであり、AP/PP/EXのように`BattleUnit`が独立した
  * 上限フィールドを持たないため。
  *
- * R-TEX-04: `exercise`が渡され、かつ対象が`ENEMY`のとき、戦闘中割合補正の増減量は
+ * R-TEX-04: `exercise`が渡され、かつ対象がボスのとき、戦闘中割合補正の増減量は
  * `unit.baseCombatStats`（ブレイク強化のたびに書き換わる）ではなく
- * `exercise.originalEnemyBaseCombatStats`（戦闘開始時＝Break0の原基準値）を基準に
- * 算出する。未ブレイクなら両者は等しいため通常の結果と一致し、味方ユニットや
+ * `exercise.originalBossBaseCombatStats`（戦闘開始時＝Break0の原基準値）を基準に
+ * 算出する。未ブレイクなら両者は等しいため通常の結果と一致し、ボス以外のユニットや
  * `exercise`未指定（NORMALモード）では従来どおり`unit.baseCombatStats`を使う。
  */
 export function computeCombatStats(
@@ -230,9 +230,7 @@ function correctedStat(
   // 開始時に 40347 へ丸めてから ×1.2 すると 48416 になり1ずれる）。
   // ゲージ最大値としての整数化はゲージへ渡す境界で行う。
   const ratioEffectBaseValue =
-    exercise !== undefined && unit.side === "ENEMY"
-      ? exercise.originalEnemyBaseCombatStats[field]
-      : undefined;
+    exercise?.isBoss(unit) === true ? exercise.originalBossBaseCombatStats[field] : undefined;
   const corrected = calculateCombatStat({
     stat,
     baseValue: unit.baseCombatStats[field],

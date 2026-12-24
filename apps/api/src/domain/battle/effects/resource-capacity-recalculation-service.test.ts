@@ -241,7 +241,7 @@ describe("recalculateResourceCapacities defeat detection (R-TEX-03)", () => {
       resolutionScopeId: recorder.nextResolutionScopeId(),
       payload: { turnNumber: 1 },
     });
-    const exercise = new ExerciseRuntime(target.baseCombatStats);
+    const exercise = new ExerciseRuntime(target.battleUnitId, target.baseCombatStats);
     const base = {
       recorder,
       turnNumber: 1,
@@ -303,5 +303,42 @@ describe("recalculateResourceCapacities defeat detection (R-TEX-03)", () => {
     const types = recorder.getEvents().map((event) => event.eventType);
     expect(types).toContain("UnitDefeated");
     expect(types).not.toContain("UnitBroken");
+  });
+
+  it("UT-R-CEX-06-009 [R-ACTN-03]: the same clamp on an escort is a defeat, not a break", () => {
+    const target = enemy(100, 100);
+    const clamped: BattleUnit = { ...target, combatStats: { ...target.combatStats, maximumHp: 0 } };
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const rootEventId = recorder.record({
+      eventType: "TurnStarted",
+      category: "FACT",
+      turnNumber: 1,
+      cycleNumber: 0,
+      resolutionScopeId: recorder.nextResolutionScopeId(),
+      payload: { turnNumber: 1 },
+    }).eventId;
+    const exercise = new ExerciseRuntime(createBattleUnitId("BU_BOSS"), target.baseCombatStats);
+
+    recalculateResourceCapacities(
+      {
+        recorder,
+        turnNumber: 1,
+        cycleNumber: 0,
+        resolutionScopeId: recorder.nextResolutionScopeId(),
+        rootEventId,
+        exercise,
+        resolveBreak: () => {
+          throw new Error("an escort must not reach the break resolution");
+        },
+      },
+      [clamped],
+      clamped.battleUnitId,
+      new Map(),
+      rootEventId,
+      "EFFECT_APPLIED",
+    );
+
+    expect(recorder.getEvents().map((event) => event.eventType)).toContain("UnitDefeated");
+    expect(exercise.breakCount).toBe(0);
   });
 });
