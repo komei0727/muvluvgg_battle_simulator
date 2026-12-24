@@ -5,6 +5,11 @@ import type {
 } from "../../../domain/catalog/definitions/effect-action-definition.js";
 import { createEffectActionDefinition } from "../../../domain/catalog/definitions/effect-action-definition-factory.js";
 import {
+  createEncounterDefinition,
+  type EncounterDefinition,
+  type EncounterDefinitionInput,
+} from "../../../domain/catalog/definitions/encounter-definition.js";
+import {
   createMemoryDefinition,
   type MemoryDefinition,
   type MemoryDefinitionInput,
@@ -21,6 +26,7 @@ import {
 } from "../../../domain/catalog/definitions/unit-definition.js";
 import {
   validateEffectActionDefinitionDto,
+  validateEncounterDefinitionDto,
   validateMemoryDefinitionDto,
   validateSkillDefinitionDto,
   validateUnitDefinitionDto,
@@ -79,4 +85,14 @@ export function mapMemoryDefinition(dto: unknown): MemoryDefinition {
     );
   }
   return createMemoryDefinition(dto as MemoryDefinitionInput);
+}
+
+export function mapEncounterDefinition(dto: unknown): EncounterDefinition {
+  if (!validateEncounterDefinitionDto(dto)) {
+    throw new CatalogShapeValidationError(
+      "EncounterDefinition",
+      validateEncounterDefinitionDto.errors ?? [],
+    );
+  }
+  return createEncounterDefinition(dto as EncounterDefinitionInput);
 }

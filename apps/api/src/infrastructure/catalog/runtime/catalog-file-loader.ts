@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildCatalogIndex,
@@ -6,15 +6,18 @@ import {
 } from "../../../domain/catalog/integrity/catalog-integrity.js";
 import {
   mapEffectActionDefinition,
+  mapEncounterDefinition,
   mapMemoryDefinition,
   mapSkillDefinition,
   mapUnitDefinition,
 } from "./catalog-definition-mapper.js";
 import {
-  CATALOG_FILE_NAMES,
+  catalogFileNamesOf,
+  ENCOUNTERS_FILE_NAME,
   parseCatalogManifest,
   verifyCatalogFileHashes,
   type CatalogFileName,
+  type CatalogFileTable,
 } from "./catalog-manifest.js";
 import { InMemoryBattleCatalog } from "./in-memory-battle-catalog.js";
 import { InMemoryBattleCatalogDirectory } from "./in-memory-battle-catalog-directory.js";
@@ -23,7 +26,7 @@ import { InMemoryBattleCatalogDirectory } from "./in-memory-battle-catalog-direc
  * Read → Hash → Shape → Resolve → Semantic → Freeze
  * (`11_インフラストラクチャ設計.md` の読み込み段階) for a Catalog directory
  * laid out as `14_Catalog定義スキーマ.md` describes: `manifest.json` plus the
- * five per-kind arrays. Intended to run once at process/Worker startup
+ * per-kind arrays it lists. Intended to run once at process/Worker startup
  * (`InMemoryBattleCatalog` never re-reads the filesystem afterward).
  */
 
@@ -59,15 +62,15 @@ function readCatalogIndex(catalogDir: string): {
   const manifestRaw = readFileSync(join(catalogDir, "manifest.json"), "utf8");
   const manifest = parseCatalogManifest(JSON.parse(manifestRaw));
 
-  const fileContents: Record<CatalogFileName, string> = {
-    "units.json": "",
-    "skills.json": "",
-    "effects.json": "",
-    "memories.json": "",
-  };
-  for (const fileName of CATALOG_FILE_NAMES) {
-    fileContents[fileName] = readFileSync(join(catalogDir, fileName), "utf8");
+  const fileNames = catalogFileNamesOf(manifest);
+  const hasEncounters = fileNames.includes(ENCOUNTERS_FILE_NAME);
+  // 記載の無いファイルを黙って無視すると、置いたはずの固定編成が0件として動いてしまう。
+  if (!hasEncounters && existsSync(join(catalogDir, ENCOUNTERS_FILE_NAME))) {
+    throw new CatalogFileContentError(ENCOUNTERS_FILE_NAME, "is not listed in manifest.json");
   }
+  const fileContents = Object.fromEntries(
+    fileNames.map((fileName) => [fileName, readFileSync(join(catalogDir, fileName), "utf8")]),
+  ) as unknown as CatalogFileTable;
   verifyCatalogFileHashes(manifest, fileContents);
 
   const definitions: CatalogDefinitions = {
@@ -75,6 +78,9 @@ function readCatalogIndex(catalogDir: string): {
     skills: readCatalogJsonArray(catalogDir, "skills.json").map(mapSkillDefinition),
     effectActions: readCatalogJsonArray(catalogDir, "effects.json").map(mapEffectActionDefinition),
     memories: readCatalogJsonArray(catalogDir, "memories.json").map(mapMemoryDefinition),
+    encounters: hasEncounters
+      ? readCatalogJsonArray(catalogDir, ENCOUNTERS_FILE_NAME).map(mapEncounterDefinition)
+      : [],
   };
 
   return { catalogRevision: manifest.catalogRevision, index: buildCatalogIndex(definitions) };

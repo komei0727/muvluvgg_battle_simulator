@@ -1,3 +1,4 @@
+import { ownedSkillDefinitionIds } from "../../domain/catalog/definitions/unit-definition.js";
 import type { BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
 import {
   createMemoryDefinitionId,
@@ -35,11 +36,7 @@ export function unitEffectActionClosure(
     throw new Error(`UnitDefinition "${unitDefinitionId}" is not present in the loaded snapshot`);
   }
   const seeds = new Set<string>();
-  for (const skillId of [
-    ...unit.activeSkillDefinitionIds,
-    ...unit.passiveSkillDefinitionIds,
-    unit.extraSkillDefinitionId,
-  ]) {
+  for (const skillId of ownedSkillDefinitionIds(unit)) {
     const skill = snapshot.skills.get(skillId);
     if (skill === undefined) {
       throw new Error(`unit "${unitDefinitionId}" references unknown skill "${skillId}"`);

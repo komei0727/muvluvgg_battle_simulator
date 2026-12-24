@@ -81,13 +81,16 @@ export const VIOLATION_RULES = [
   "ATTACK_ORIGIN_NOT_ATTACKED",
   "BLINDNESS_GROUP_NOT_SHARED",
   "SELF_MEMORY_EQUIPPED_OUTSIDE_COUNTER_UPDATE",
+  "ENCOUNTER_UNIT_CATEGORY_MISMATCH",
+  "ENCOUNTER_BOSS_NOT_SINGLE",
+  "ENCOUNTER_POSITION_OVERLAP",
 ] as const;
 export type CatalogIntegrityRule = (typeof VIOLATION_RULES)[number];
 
 export interface CatalogIntegrityViolation {
   /**
    * The definition ID this violation is diagnosed against (`14_Catalog定義スキーマ.md` の ID体系).
-   * Catalog定義ID（`UNIT_*`／`SKL_*`／`MEM_*` 等）であって `BattleUnitId` ではない —
+   * Catalog定義ID（`UNIT_*`／`SKL_*`／`MEM_*`／`ENC_*` 等）であって `BattleUnitId` ではない —
    * 戦闘中の対象ユニットを指す名前は `targetUnitId` に統一されており、本フィールドとは別概念。
    */
   readonly targetId: string;

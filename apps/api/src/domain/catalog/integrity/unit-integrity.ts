@@ -2,7 +2,7 @@ import type { EffectActionDefinitionId, SkillDefinitionId } from "../definitions
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import { collectEffectActionReferences } from "../definitions/effect-step-walk.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
-import type { UnitDefinition } from "../definitions/unit-definition.js";
+import { ownedSkillDefinitionIds, type UnitDefinition } from "../definitions/unit-definition.js";
 import type { CatalogIntegrityViolation } from "./catalog-integrity-violation.js";
 
 function checkNoDuplicateSkillReferences(
@@ -118,13 +118,16 @@ export function validateUnit(
   for (const skillId of unit.passiveSkillDefinitionIds) {
     validateSkillReference(skillId, "PS", unit.unitDefinitionId, skills, violations);
   }
-  const exSkill = validateSkillReference(
-    unit.extraSkillDefinitionId,
-    "EX",
-    unit.unitDefinitionId,
-    skills,
-    violations,
-  );
+  const exSkill =
+    unit.extraSkillDefinitionId === undefined
+      ? undefined
+      : validateSkillReference(
+          unit.extraSkillDefinitionId,
+          "EX",
+          unit.unitDefinitionId,
+          skills,
+          violations,
+        );
   if (exSkill !== undefined && exSkill.cost.amount !== unit.extraGaugeMaximum) {
     violations.push({
       targetId: unit.unitDefinitionId,
@@ -133,10 +136,6 @@ export function validateUnit(
     });
   }
 
-  const ownedSkillIds = new Set<SkillDefinitionId>([
-    ...unit.activeSkillDefinitionIds,
-    ...unit.passiveSkillDefinitionIds,
-    unit.extraSkillDefinitionId,
-  ]);
+  const ownedSkillIds = new Set(ownedSkillDefinitionIds(unit));
   checkCooldownManipulationOwnership(unit, ownedSkillIds, skills, effectActions, violations);
 }

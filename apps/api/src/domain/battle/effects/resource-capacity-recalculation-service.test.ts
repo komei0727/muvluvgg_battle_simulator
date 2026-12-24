@@ -193,6 +193,23 @@ describe("computeResourceCapacities — G-09 MODIFY_RESOURCE_CAPACITYの上限�
     expect(result.maximumPp).toBe(4);
   });
 
+  it.each(["ADD", "SET"] as const)(
+    "UT-R-ACTN-03-027 [R-CEX-01]: %s does not give an EX gauge to a unit without an EX skill",
+    (operation) => {
+      const def = capacityDefinition("ACT_MAX_EX_UP", "EX_GAUGE", operation);
+      const target = unit({
+        maximumExtraGauge: 0,
+        baseMaximumExtraGauge: 0,
+        appliedEffects: [capacityEffect(def.effectActionDefinitionId, 5)],
+      });
+
+      const result = computeResourceCapacities(target, definitions(def));
+
+      expect(result.maximumExtraGauge).toBe(0);
+      expect(result.changedCapacities).toEqual([]);
+    },
+  );
+
   it("UT-R-ACTN-03-007: HP capacity is not part of the gauge capacities — it is composed onto the MAXIMUM_HP CombatStat instead", () => {
     const def = capacityDefinition("ACT_MAX_HP_UP", "HP", "ADD");
     const target = unit({ appliedEffects: [capacityEffect(def.effectActionDefinitionId, 500)] });

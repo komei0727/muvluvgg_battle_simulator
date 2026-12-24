@@ -7,6 +7,7 @@ import {
   truncateFraction,
 } from "../model/resource-gauge.js";
 import {
+  hasExtraGauge,
   isDefeated,
   markBreakPending,
   requireUnit,
@@ -141,6 +142,10 @@ export function computeResourceCapacities(
     EX_GAUGE: unit.maximumExtraGauge,
   };
   for (const resource of resources) {
+    // R-CEX-01 #9: EXスキルを持たないユニットは、上限変更の効果を受けてもEXゲージを持たない。
+    if (resource === "EX_GAUGE" && !hasExtraGauge(unit)) {
+      continue;
+    }
     const field = GAUGE_CAPACITY_FIELD[resource];
     const before = unit[field.current];
     const after = Math.max(

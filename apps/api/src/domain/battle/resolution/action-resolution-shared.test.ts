@@ -3,6 +3,7 @@ import {
   composeResourceGainRate,
   finalizeAction,
   increaseExGauge,
+  payResources,
   recordExtraGaugeOverflowDiscardedIfAny,
   recordResourceChangeIfAny,
   type ResolutionScopeFinalizer,
@@ -338,6 +339,38 @@ describe("increaseExGauge with a RESOURCE_GAIN_MOD rate (M7-002, Issue #185)", (
     expect(result.requestedAmount).toBe(0);
     expect(result.discardedAmount).toBe(0);
   });
+});
+
+describe("payResources for a unit without an EX skill (R-CEX-01 #9)", () => {
+  it.each([
+    ["AP", "AS"],
+    ["PP", "PS"],
+  ] as const)(
+    "UT-R-ACT-03-009 [R-CEX-01]: spending %s attempts no EX gain, so no overflow is recorded either",
+    (resource, gainSource) => {
+      const actor: BattleUnit = {
+        ...unit("ACTOR"),
+        currentAp: 3,
+        currentPp: 3,
+        maximumExtraGauge: 0,
+        baseMaximumExtraGauge: 0,
+      };
+
+      const payment = payResources(
+        [actor],
+        actor.battleUnitId,
+        { resource, amount: 2 },
+        gainSource,
+        new Map(),
+      );
+
+      expect(payment.after).toMatchObject({
+        [resource === "AP" ? "currentAp" : "currentPp"]: 1,
+        currentExtraGauge: 0,
+      });
+      expect(payment.exGain).toBeUndefined();
+    },
+  );
 });
 
 describe("finalizeAction", () => {

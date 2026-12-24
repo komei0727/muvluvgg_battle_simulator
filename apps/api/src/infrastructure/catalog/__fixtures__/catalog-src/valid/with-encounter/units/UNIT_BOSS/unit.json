@@ -1,0 +1,28 @@
+{
+  "unitDefinitionId": "UNIT_BOSS",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "COMICAL",
+  "unitType": "AGILE",
+  "role": "CONTROL",
+  "positionAptitudes": ["FRONT"],
+  "baseStats": {
+    "maximumHp": 100000,
+    "attack": 100,
+    "defense": 50,
+    "criticalRate": 0,
+    "actionSpeed": 100,
+    "maximumAp": 2,
+    "maximumPp": 2
+  },
+  "extraGaugeMaximum": 7,
+  "activeSkillDefinitionIds": ["SKL_BOSS_AS1"],
+  "passiveSkillDefinitionIds": [],
+  "extraSkillDefinitionId": "SKL_BOSS_EX",
+  "metadata": {
+    "displayName": "UNIT_BOSS",
+    "characterName": "UNIT_BOSS",
+    "characterId": "CHAR_BOSS",
+    "affiliations": [],
+    "tags": []
+  }
+}

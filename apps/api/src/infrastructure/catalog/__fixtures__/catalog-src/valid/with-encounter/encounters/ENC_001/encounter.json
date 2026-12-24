@@ -1,0 +1,22 @@
+{
+  "encounterId": "ENC_001",
+  "displayName": "開催中の固定編成",
+  "active": true,
+  "units": [
+    {
+      "unitDefinitionId": "UNIT_ESCORT",
+      "position": {
+        "column": 0,
+        "row": "FRONT"
+      }
+    },
+    {
+      "unitDefinitionId": "UNIT_BOSS",
+      "position": {
+        "column": 1,
+        "row": "FRONT"
+      },
+      "boss": true
+    }
+  ]
+}

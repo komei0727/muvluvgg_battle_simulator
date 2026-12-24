@@ -1,3 +1,4 @@
+import { ownedSkillDefinitionIds } from "../../domain/catalog/definitions/unit-definition.js";
 import type { BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
 import type { SkillDefinition } from "../../domain/catalog/definitions/skill-definition.js";
@@ -61,12 +62,7 @@ function actorFor(
 }
 
 function declaredSkillIds(snapshot: BattleCatalogSnapshot, unitDefinitionId: string): string[] {
-  const unit = unitFrom(snapshot, unitDefinitionId);
-  return [
-    ...unit.activeSkillDefinitionIds,
-    ...unit.passiveSkillDefinitionIds,
-    unit.extraSkillDefinitionId,
-  ];
+  return [...ownedSkillDefinitionIds(unitFrom(snapshot, unitDefinitionId))];
 }
 
 function changesOf(

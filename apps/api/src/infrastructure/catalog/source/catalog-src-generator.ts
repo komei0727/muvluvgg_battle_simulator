@@ -5,6 +5,7 @@ import { readCatalogSource } from "./catalog-src-aggregator.js";
 import {
   CATALOG_FILE_NAMES,
   CURRENT_CATALOG_SCHEMA_VERSION,
+  ENCOUNTERS_FILE_NAME,
   sha256Hex,
   type CatalogFileName,
   type CatalogManifest,
@@ -12,7 +13,7 @@ import {
 
 /**
  * Turns `catalog-src/` (Issue #50 authoring source, split by unit/memory
- * version) into the five `catalog/*.json` files plus `manifest.json`, so
+ * version) into the per-kind `catalog/*.json` files plus `manifest.json`, so
  * `catalog/` stays a deterministically generated artifact rather than a
  * hand-edited one. Formatting goes through the repo's own Prettier config
  * (`.prettierrc`) so generated output passes `pnpm run format:check`
@@ -36,15 +37,17 @@ export async function buildCatalogFiles(
   options: GenerateCatalogOptions,
 ): Promise<GeneratedCatalogFiles> {
   const source = readCatalogSource(options.catalogSrcDir);
-  const byFile: Record<string, readonly unknown[]> = {
+  const byFile: Record<CatalogFileName, readonly unknown[]> = {
     "units.json": source.units,
     "skills.json": source.skills,
     "effects.json": source.effects,
     "memories.json": source.memories,
+    // 0件でも書き出す。省くと、固定編成を全て消したときに古いファイルが残る。
+    [ENCOUNTERS_FILE_NAME]: source.encounters,
   };
 
   const files: Record<string, string> = {};
-  for (const fileName of CATALOG_FILE_NAMES) {
+  for (const fileName of [...CATALOG_FILE_NAMES, ENCOUNTERS_FILE_NAME] as const) {
     files[fileName] = await formatJson(
       JSON.stringify(byFile[fileName]),
       join(options.catalogDir, fileName),
@@ -59,6 +62,7 @@ export async function buildCatalogFiles(
       "skills.json": sha256Hex(files["skills.json"]!),
       "effects.json": sha256Hex(files["effects.json"]!),
       "memories.json": sha256Hex(files["memories.json"]!),
+      [ENCOUNTERS_FILE_NAME]: sha256Hex(files[ENCOUNTERS_FILE_NAME]!),
     },
   };
   files["manifest.json"] = await formatJson(

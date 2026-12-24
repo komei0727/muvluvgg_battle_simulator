@@ -101,4 +101,23 @@ describe("readCatalogSource", () => {
       readCatalogSource(fixturePath("catalog-src", "invalid", "memory-missing-effect")),
     ).toThrow(/ACT_MEMORY_USED/);
   });
+
+  it("UT-CAT-SRC-015 [R-CEX-01]: aggregates encounter.json files in directory order", () => {
+    const source = readCatalogSource(fixturePath("catalog-src", "valid", "with-encounter"));
+    const encounterIds = source.encounters.map(
+      (encounter) => (encounter as { encounterId: string }).encounterId,
+    );
+    expect(encounterIds).toEqual(["ENC_001", "ENC_002"]);
+  });
+
+  it("UT-CAT-SRC-016 [R-CEX-01]: yields no encounters when catalog-src has no encounters/ directory", () => {
+    const source = readCatalogSource(fixturePath("catalog-src", "valid", "minimal"));
+    expect(source.encounters).toEqual([]);
+  });
+
+  it("UT-CAT-SRC-017 [R-CEX-01]: rejects an encounter directory whose name does not match encounterId", () => {
+    expect(() =>
+      readCatalogSource(fixturePath("catalog-src", "invalid", "mismatched-encounter")),
+    ).toThrow(/ENC_WRONG_DIR/);
+  });
 });

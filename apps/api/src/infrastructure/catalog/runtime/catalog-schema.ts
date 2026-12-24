@@ -41,16 +41,15 @@ export const unitDefinitionSchema = {
     "role",
     "positionAptitudes",
     "baseStats",
-    "extraGaugeMaximum",
     "activeSkillDefinitionIds",
     "passiveSkillDefinitionIds",
-    "extraSkillDefinitionId",
     "metadata",
   ],
   properties: {
     unitDefinitionId: idSchema("UNIT_"),
     // R-TEX-11: 省略時PLAYABLE。exerciseActiveとの相互制約はdomain factoryが検証する。
-    category: { enum: ["PLAYABLE", "EXERCISE_ENEMY"] },
+    // extraGaugeMaximumとextraSkillDefinitionIdの省略可否（R-CEX-01 #9）も同じ。
+    category: { enum: ["PLAYABLE", "EXERCISE_ENEMY", "COMBINED_EXERCISE_ENEMY"] },
     exerciseActive: { type: "boolean" },
     attribute: { enum: ["AGGRESSIVE", "SHY", "CUTE", "SMART", "COMICAL", "CLEVER"] },
     subAttribute: { enum: ["AGGRESSIVE", "SHY", "CUTE", "SMART", "COMICAL", "CLEVER"] },
@@ -281,6 +280,42 @@ export const memoryDefinitionSchema = {
   },
 } as const;
 
+/** 固定編成内の整合（ユニットの存在・カテゴリ、配置の重複、ボスの数）は`encounter-integrity.ts`が検証する。 */
+export const encounterDefinitionSchema = {
+  $id: "https://muvluvgg.local/catalog/encounter-definition.json",
+  type: "object",
+  additionalProperties: false,
+  required: ["encounterId", "displayName", "active", "units"],
+  properties: {
+    encounterId: idSchema("ENC_"),
+    displayName: { type: "string", minLength: 1 },
+    active: { type: "boolean" },
+    units: {
+      type: "array",
+      minItems: 1,
+      maxItems: 5,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["unitDefinitionId", "position"],
+        properties: {
+          unitDefinitionId: idSchema("UNIT_"),
+          position: {
+            type: "object",
+            additionalProperties: false,
+            required: ["column", "row"],
+            properties: {
+              column: { enum: [0, 1, 2] },
+              row: { enum: ["FRONT", "REAR"] },
+            },
+          },
+          boss: { type: "boolean" },
+        },
+      },
+    },
+  },
+} as const;
+
 const ajv = new Ajv({ allErrors: true, strict: false });
 
 function compile(schema: object): ValidateFunction {
@@ -291,3 +326,4 @@ export const validateUnitDefinitionDto = compile(unitDefinitionSchema);
 export const validateSkillDefinitionDto = compile(skillDefinitionSchema);
 export const validateEffectActionDefinitionDto = compile(effectActionDefinitionSchema);
 export const validateMemoryDefinitionDto = compile(memoryDefinitionSchema);
+export const validateEncounterDefinitionDto = compile(encounterDefinitionSchema);
