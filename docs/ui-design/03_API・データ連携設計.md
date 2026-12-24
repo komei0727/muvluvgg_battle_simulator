@@ -869,6 +869,7 @@ shape検証に加えて、応答の各`units[]`がリクエストへ載せた枠
 - `result.breaks`の件数が`breakCount`と一致し、各要素の`formationNumber`が`stages`にある。
 - `result.escortDefeats`の`battleUnitId`が`unitRoster`の敵にあり、ボスではない。
 - `unitRoster`の各要素に`formationNumber`・`appearanceNumber`（1〜3）・`boss`があり、`boss: true`は敵にちょうど1件ある。
+- `initialState`・`finalState`・`addedUnits`のユニットと`unitSummaries`の`formationNumber`が、同じ`battleUnitId`の`unitRoster`の値と一致する。
 
 大量試行の応答は§2.6の検証に加えて、各試行の`stages`に同じ合計の検証を行う。
 

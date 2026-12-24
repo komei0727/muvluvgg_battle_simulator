@@ -939,7 +939,7 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 | `finalHp`         | number  | `finalState` 時点の現在HP。`BattleUnitStateResponse.hp.current` と同値。                                                                           |
 | `maximumHp`       | number  | `finalState` 時点の最大HP。`BattleUnitStateResponse.hp.maximum` と同値。                                                                           |
 | `combatStatus`    | string  | `finalState` 時点の `ACTIVE` / `DEFEATED` / `WITHDRAWN`（複合戦術演習だけ）。                                                                      |
-| `formationNumber` | integer | 総力戦のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する。                                                                           |
+| `formationNumber` | integer | 総力戦と複合戦術演習のみ。所属する編成の番号（1～3。複合戦術演習の敵は常に1）。他のエンドポイントでは省略する。                                    |
 | `deployed`        | boolean | 総力戦のみ。一度でも出撃したか。`false` のユニットは集計値がすべて0で、`finalHp`・`maximumHp` は開始時の値とする。他のエンドポイントでは省略する。 |
 
 #### 集計セマンティクス
@@ -1243,7 +1243,7 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 | プロパティ         | 型      | 値                                                                                         |
 | ------------------ | ------- | ------------------------------------------------------------------------------------------ |
 | `side`             | string  | `ALLY`／`ENEMY`。                                                                          |
-| `formationNumber`  | integer | 総力戦のみ。リクエストの編成配列での1始まりの番号。                                        |
+| `formationNumber`  | integer | 総力戦と複合戦術演習のみ。リクエストの編成配列での1始まりの番号。複合戦術演習の敵は常に1。 |
 | `unitIndex`        | integer | リクエストの編成の `units` での添字（0始まり）。同じユニットを複数枠へ置いても区別できる。 |
 | `unitDefinitionId` | string  | 枠のユニット定義ID。                                                                       |
 | `damageDealt` 等   | —       | `UnitBattleSummaryResponse` と同じ値・同じ集計セマンティクス。                             |
@@ -1433,7 +1433,7 @@ BattleStateResponse {
 | `actionQueue`  | `ActionReservationResponse[]` | 現在の未行動予約。順位順。                                                                       |
 | `formations`   | `FormationsStateResponse`     | 総力戦と複合戦術演習のみ。陣営ごとの編成状態。他のエンドポイントでは省略する（任意プロパティ）。 |
 
-配列順は表示上の安定性のため定めるが、差分適用や同一性判定には各IDを使用する。総力戦の `units` は、盤面へ加わったことのあるユニット（全滅済みを含む）だけを、味方、敵の順で、各陣営は編成番号順・編成内は配置順に並べる。控えのまま出撃していないユニットは含めない。
+配列順は表示上の安定性のため定めるが、差分適用や同一性判定には各IDを使用する。総力戦と複合戦術演習の `units` は、盤面へ加わったことのあるユニット（全滅済み・撤退済みを含む）だけを、味方、敵の順で、各陣営は編成番号順・編成内は配置順に並べる。控えのまま出撃していないユニットは含めない。
 
 ```text
 FormationsStateResponse {
@@ -1447,6 +1447,8 @@ SideFormationStateResponse {
   defeatedCount            # 撃破された編成数（0～formationCount）
 }
 ```
+
+複合戦術演習の `enemy` は、常に `formationCount: 1`・`activeFormationNumber: 1`・`defeatedCount: 0` とする。`ally.defeatedCount` は全滅した編成だけを数え、撤退した編成を含めない。
 
 ### BattleUnitStateResponse
 
@@ -1478,7 +1480,7 @@ BattleUnitStateResponse {
 | `formationPosition` | object                    | `{ column, row }`。リクエストと同じ陣営内表現。                                                                                                                                                                                           |
 | `coordinate`        | object                    | `{ x, y }`。3×4共通座標。                                                                                                                                                                                                                 |
 | `combatStatus`      | string                    | `ACTIVE`、`DEFEATED` または `WITHDRAWN`（撤退。複合戦術演習だけ、R-CEX-04 #5）。                                                                                                                                                          |
-| `formationNumber`   | integer                   | 総力戦のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する（任意プロパティ）。                                                                                                                                                |
+| `formationNumber`   | integer                   | 総力戦と複合戦術演習のみ。所属する編成の番号（1～3。複合戦術演習の敵は常に1）。他のエンドポイントでは省略する（任意プロパティ）。                                                                                                         |
 | `hp`                | `CurrentMaximumValue`     | 現在HPと最大HP。                                                                                                                                                                                                                          |
 | `resources`         | `ResourceStateResponse`   | AP、PP、EXゲージ。                                                                                                                                                                                                                        |
 | `combatStats`       | `CombatStatsResponse`     | 現時点で有効な戦闘ステータス。                                                                                                                                                                                                            |
