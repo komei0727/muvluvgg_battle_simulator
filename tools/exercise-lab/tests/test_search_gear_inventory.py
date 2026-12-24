@@ -41,7 +41,12 @@ def invoke(*args, payload=None, code=0):
 
 
 def init_search(
-    tmp_path: Path, *, gear: str = "mode: ADJUSTABLE", player_data: bool = True, code: int = 0
+    tmp_path: Path,
+    *,
+    gear: str = "mode: ADJUSTABLE",
+    space: str = "",
+    player_data: bool = True,
+    code: int = 0,
 ):
     inputs = tmp_path / "inputs"
     inputs.mkdir(parents=True)
@@ -62,7 +67,7 @@ enemy: {{ unitDefinitionId: UNIT_E, position: {{ column: 1, row: FRONT }} }}
 starts: [team]
 inputs: {{ formationsDir: inputs{player} }}
 moves: {{ replaceUnits: true }}
-space: {{ unitPool: [UNIT_A, UNIT_B, UNIT_C] }}
+space: {{ unitPool: [UNIT_A, UNIT_B, UNIT_C]{space} }}
 gear: {{ {gear} }}
 trainingOverrides: {{ UNIT_A: {{ level: 300 }} }}
 objective: {{ metric: MEAN_SCORE }}
@@ -120,13 +125,14 @@ def propose(directory, *requests, code=0):
     return json.loads(result.stdout)["proposals"]
 
 
-def move(source, destination, gear=SPEED, *, inside=False, count=1):
+def move(source, destination, gear=SPEED, *, inside=False, count=1, index=0):
     return {
         "gear": gear,
         "count": count,
         "fromUnitDefinitionId": source,
         "fromInFormation": inside,
         "toUnitDefinitionId": destination,
+        "toUnitIndex": index,
     }
 
 
@@ -293,6 +299,20 @@ def test_show_lists_the_gear_moves_with_display_names(tmp_path):
     assert "ギアの移動" in table
     assert "ソト（編成外）" in table
     assert "ギアの移動" not in invoke("search", "show", directory, "team").output
+
+
+@respx.mock
+def test_the_same_unit_in_two_slots_shows_which_slot_gets_the_gear(tmp_path):
+    directory = init_search(tmp_path, space=", allowDuplicateUnits: true")
+    twice = {"kind": "replaceUnit", "index": 1, "unitId": "UNIT_A"}
+
+    [entry] = propose(directory, proposal(twice, gears(1, SPEED)))
+    mock_preview()
+
+    assert entry["diff"]["gearMoves"] == [move("UNIT_C", "UNIT_A", index=1)]
+    assert shown(directory)["gearMoves"][0]["toUnitIndex"] == 1
+    # 表では「ユニット」の表と同じ書き方の配置で枠を示す（枠1は後列の列1）。
+    assert "後1 アー" in invoke("search", "show", directory, "案").output
 
 
 @respx.mock

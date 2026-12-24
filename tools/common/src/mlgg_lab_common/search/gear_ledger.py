@@ -66,6 +66,8 @@ class GearMove:
     # 記録上の持ち主。`None` は台帳に残りが無い（手持ちに無いギア）。
     source: str | None
     destination: str
+    # 移動先の枠（`candidate.units` の番号）。同じユニットを複数枠に置けるので、IDでは決まらない。
+    destination_index: int
 
 
 def gear_moves(problem: SearchProblem, candidate: Candidate) -> list[GearMove] | None:
@@ -79,19 +81,19 @@ def gear_moves(problem: SearchProblem, candidate: Candidate) -> list[GearMove] |
     # 種類ごとの、持ち主とまだ使っていない数。
     left = {gear_key(stock.gear): dict(stock.owners) for stock in problem.gear_ledger}
     members = list(dict.fromkeys(candidate.unit_ids()))
-    missing: list[tuple[str, Gear]] = []
+    missing: list[tuple[int, Gear]] = []
     # 先に全枠の「自分のギア」を差し引く。残りが、その編成で外したギアになる。
-    for unit in candidate.units:
+    for index, unit in enumerate(candidate.units):
         for gear in effective_gears(problem, unit):
             owners = left.get(gear_key(gear), {})
             if owners.get(unit.unit_definition_id, 0) > 0:
                 owners[unit.unit_definition_id] -= 1
             else:
-                missing.append((unit.unit_definition_id, gear))
+                missing.append((index, gear))
 
-    moved: Counter[tuple[str | None, GearKey, str]] = Counter()
+    moved: Counter[tuple[str | None, GearKey, int]] = Counter()
     kinds: dict[GearKey, Gear] = {}
-    for destination, gear in missing:
+    for index, gear in missing:
         key = gear_key(gear)
         kinds[key] = gear
         owners = left.get(key, {})
@@ -99,8 +101,8 @@ def gear_moves(problem: SearchProblem, candidate: Candidate) -> list[GearMove] |
         source = next((uid for uid in order if owners.get(uid, 0) > 0), None)
         if source is not None:
             owners[source] -= 1
-        moved[source, key, destination] += 1
+        moved[source, key, index] += 1
     return [
-        GearMove(kinds[key], count, source, destination)
-        for (source, key, destination), count in moved.items()
+        GearMove(kinds[key], count, source, candidate.units[index].unit_definition_id, index)
+        for (source, key, index), count in moved.items()
     ]

@@ -102,7 +102,9 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
                     _move_source(move),
                     _gears([move["gear"]]),
                     str(move["count"]),
-                    move["toDisplayName"],
+                    # 同じユニットを複数枠に置けるので、配置でも枠を示す。
+                    f"{_position(entry['units'][move['toUnitIndex']]['position'])} "
+                    f"{move['toDisplayName']}",
                 )
             print_unclipped(console, moves)
 

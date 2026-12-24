@@ -243,6 +243,32 @@ def test_a_unit_that_keeps_its_gears_gives_nothing():
     assert moves(problem(), team(("A", None), ("B", (SPD,)))) == []
 
 
+@pytest.mark.parametrize("adjusted", [0, 1])
+def test_the_destination_slot_tells_two_copies_of_one_unit_apart(adjusted):
+    slots = [("A", ()), ("A", ())]
+    slots[adjusted] = ("A", (SPD,))
+
+    [found] = gear_moves(problem(space={"allowDuplicateUnits": True}), team(*slots))
+
+    assert (found.source, found.destination, found.destination_index) == (
+        "UNIT_B",
+        "UNIT_A",
+        adjusted,
+    )
+
+
+def test_moves_to_two_copies_of_one_unit_are_not_merged():
+    both = team(("A", (ATK, SPD)), ("A", (SPD,)), ("B", ()))
+    data = player_data(A=[ATK], B=[SPD, SPD])
+
+    found = gear_moves(problem(data, space={"allowDuplicateUnits": True}), both)
+
+    assert [(m.source, m.count, m.destination_index) for m in found] == [
+        ("UNIT_B", 1, 0),
+        ("UNIT_B", 1, 1),
+    ]
+
+
 def test_missing_gears_have_no_source():
     unlimited = problem(inventory="UNLIMITED")
 

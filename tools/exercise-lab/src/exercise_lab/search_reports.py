@@ -211,6 +211,7 @@ def gear_moves_view(problem: SearchProblem, candidate: Candidate) -> list[dict[s
             "fromUnitDefinitionId": move.source,
             "fromInFormation": move.source in members,
             "toUnitDefinitionId": move.destination,
+            "toUnitIndex": move.destination_index,
         }
         for move in moves
     ]
