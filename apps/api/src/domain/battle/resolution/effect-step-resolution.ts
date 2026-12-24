@@ -1,5 +1,5 @@
 import { requireUnit } from "./action-resolution-shared.js";
-import type { AttackExecution } from "./attack-execution.js";
+import type { AttackExecution, BlindnessOutcome } from "./attack-execution.js";
 import {
   buildEffectStepPerTargetFilter,
   buildTargetSetResolver,
@@ -30,6 +30,11 @@ import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog
 import { DomainValidationError } from "../../shared/errors.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { BattleUnitId } from "../../shared/ids.js";
+import {
+  isInapplicable,
+  recordBlindnessMissResult,
+  resolveBlindnessCheck,
+} from "./blindness-check.js";
 import { completeAttacks } from "./unit-attacked-recorder.js";
 import { resolveEffectActionByKind } from "./effect-action/effect-action-dispatch.js";
 import {
@@ -463,6 +468,8 @@ export function* resolveOneEffectActionApplication(
       : {}),
     lastResult: {
       resultKind: outcome.resultKind,
+      // 適用を始めた後の`MISSED`は、全ヒットを回避された場合だけである。
+      ...(outcome.resultKind === "MISSED" ? { missReason: "EVASION" as const } : {}),
       effectActionKind: effectAction.kind,
       effectActionDefinitionId: application.effectActionDefinitionId,
       targetUnitIds: [application.targetUnitId],
@@ -813,6 +820,61 @@ function* resolveActionApplications(
       ...(execution !== undefined ? { execution } : {}),
     };
   };
+  // R-HIT-03: 暗闇の判定も同じ参照単位で行い、その参照の全対象・全ヒットで使い回す。
+  const blindnessOutcomes = new Map<string, BlindnessOutcome>();
+  /**
+   * この適用が暗闇でMISSするか。MISSなら、適用を始めないまま対象ごとの直前結果だけを残す。
+   * 対象の適用条件を確かめた後、引き寄せの記録と適用の開始より前に呼ぶ。
+   */
+  const missesByBlindness = function* (
+    application: EffectActionApplication,
+    index: number,
+  ): Generator<EffectResolutionStep, boolean, void> {
+    const effectAction = context.definitions.effectActions.get(
+      application.effectActionDefinitionId,
+    );
+    if (effectAction === undefined || isInapplicable(application, effectAction, context, box)) {
+      return false;
+    }
+    // 攻撃は適用条件を満たした時点で始まるため、判定より前に開始する。
+    const execution = executionOf(application);
+    const check = resolveBlindnessCheck(
+      application,
+      shareGroupKeys[index]!,
+      blindnessOutcomes,
+      execution,
+      context,
+      box,
+      lastEventId,
+    );
+    lastEventId = check.lastEventId;
+    if (check.events.length > 0) {
+      yield { kind: "EFFECT_RESOLVED", events: check.events };
+    }
+    if (!check.missed) {
+      return false;
+    }
+    recordBlindnessMissResult(application, effectAction, context);
+    recordApplicationResult({
+      resultKind: "MISSED",
+      missReason: "BLINDNESS",
+      effectActionKind: effectAction.kind,
+      effectActionDefinitionId: application.effectActionDefinitionId,
+      targetUnitIds: [application.targetUnitId],
+      criticalHitCount: 0,
+    });
+    return true;
+  };
+  /** R-SKL-08: 処理順が来た対象1体の結果を直前結果にし、このstepの対象に加える。 */
+  const recordApplicationResult = (result: LastEffectActionResult): void => {
+    lastResultState.current = { ...result, criticalHitCount: stepCriticalHitCount };
+    for (const targetUnitId of result.targetUnitIds) {
+      if (!seenActionTargetUnitIds.has(targetUnitId)) {
+        seenActionTargetUnitIds.add(targetUnitId);
+        stepActionTargetUnitIds.push(targetUnitId);
+      }
+    }
+  };
   /** 参照の本体のヒットを閉じる。追加ヒットを待たないなら、致死耐えをここで精算する。 */
   const closeAttackScope = function* (
     scope: AttackConsumptionScope,
@@ -888,6 +950,10 @@ function* resolveActionApplications(
         };
       }
 
+      if (yield* missesByBlindness(application, index)) {
+        continue;
+      }
+
       const redirected = emitAttackRedirected(application, context, lastEventId);
       if (redirected !== undefined) {
         lastEventId = redirected.eventId;
@@ -908,14 +974,7 @@ function* resolveActionApplications(
       stepCriticalHitCount += applied.criticalHitCount;
 
       if (applied.lastResult !== undefined) {
-        lastResultState.current = {
-          ...applied.lastResult,
-          criticalHitCount: stepCriticalHitCount,
-        };
-        if (!seenActionTargetUnitIds.has(application.targetUnitId)) {
-          seenActionTargetUnitIds.add(application.targetUnitId);
-          stepActionTargetUnitIds.push(application.targetUnitId);
-        }
+        recordApplicationResult(applied.lastResult);
         if (
           applied.lastResult.resultKind === "APPLIED" &&
           applied.lastResult.effectActionKind === "DAMAGE" &&
@@ -1106,8 +1165,9 @@ export function* resolveActionStepBody(
     return applied;
   }
   // R-SKL-06 #4a: 対象はいたが全ての適用が命中条件（と付与先の`targetCondition`）で
-  // 除外された場合も、対象0件と同じくSKIPPEDを直前結果として記録する。
-  if (applied.walkResult.resolvedActionCount === 0) {
+  // 除外された場合も、対象0件と同じくSKIPPEDを直前結果として記録する。暗闇で全件MISSした
+  // stepは適用件数が0でも対象ごとの結果が確定しているため、件数ではなく対象の有無で判断する。
+  if (lastResultState.lastActionTargetUnitIds.length === 0) {
     recordSkippedStepResult(actions, context, lastResultState);
   }
 

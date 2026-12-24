@@ -1049,7 +1049,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 | スキル使用   | `SKILL_USE_STARTED`                                                                                                                                               |
 | 対象選択     | `TARGETS_SELECTED`                                                                                                                                                |
 | 発動         | `PASSIVE_ACTIVATED`・`MEMORY_TRIGGERED`                                                                                                                           |
-| ヒット       | `HIT_CONFIRMED`・`EVASION_ACTIVATED`・`SKILL_MISSED`                                                                                                              |
+| ヒット       | `HIT_CONFIRMED`・`EVASION_ACTIVATED`・`EFFECT_MISSED`・`SKILL_MISSED`（旧ログ）                                                                                   |
 | 特殊ダメージ | `CONTINUOUS_DAMAGE_APPLIED`・`REFLECTED_DAMAGE_GENERATED`・`LINKED_DAMAGE_GENERATED`                                                                              |
 | 回復         | `HEAL_APPLIED`・`DAMAGE_CONVERTED_TO_HEAL`・`HEALING_TRANSFERRED`                                                                                                 |
 | 効果         | `EFFECT_APPLIED`・`EFFECT_REMOVED`・`EFFECT_EXPIRED`・`MARKER_APPLIED`・`MARKER_REMOVED`                                                                          |
@@ -1065,7 +1065,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
   3. `EFFECT_ACTION_COMPLETED`・`EFFECT_ACTION_STARTING`・`EFFECT_STEP_COMPLETED`・`EFFECT_STEP_STARTING`（EffectActionの境界。ダメージが無効化されて`DAMAGE_APPLIED`が出ないヒットもここで閉じる。境界のイベント自身は起点ではないので、従来どおり直前のステップへ含まれる）。
   4. 「効果」「回復」以外の起点（次のヒット・発動など）、または区間の終わり。
 
-  `EVASION_ACTIVATED`・`SKILL_MISSED`を起点とするヒットは適用を持たないので取り込みを持たない —— 回避の後に別のEffectActionで自身へバフを付けると`EVASION_ACTIVATED → EFFECT_ACTION_COMPLETED → EFFECT_STEP_COMPLETED → EFFECT_STEP_STARTING → EFFECT_ACTION_STARTING → EFFECT_APPLIED`と続き、取り込みを開いたままにすると、通常の命中なら別になるバフの付与が回避のステップへ入る。`DAMAGE_APPLIED`より後の効果（ヒット時付与・ヒット数による持続の消費など）も従来どおり別のステップにする。
+  `EVASION_ACTIVATED`・`EFFECT_MISSED`・`SKILL_MISSED`を起点とするヒットは適用を持たないので取り込みを持たない —— 回避の後に別のEffectActionで自身へバフを付けると`EVASION_ACTIVATED → EFFECT_ACTION_COMPLETED → EFFECT_STEP_COMPLETED → EFFECT_STEP_STARTING → EFFECT_ACTION_STARTING → EFFECT_APPLIED`と続き、取り込みを開いたままにすると、通常の命中なら別になるバフの付与が回避のステップへ入る。`DAMAGE_APPLIED`より後の効果（ヒット時付与・ヒット数による持続の消費など）も従来どおり別のステップにする。
 
 - 同じ`parentSequence`を持つ「効果」「回復」の起点が連続する場合（1つのEffectActionが複数の対象へ付与・回復した場合）は1ステップに束ねる。ヒットは束ねず、対象ごと・ヒットごとに1ステップとする。
 - 各ステップは、構成イベント、起点の種類、発動者（起点の`sourceUnitId`。メモリー発動は無し）、対象（構成イベントの`targetUnitIds`の和）、ステップの後の版（構成イベントの`stateVersionAfter`の最大）、`sequence`の範囲、割り込みの深さを持つ。

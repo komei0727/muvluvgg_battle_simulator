@@ -17,6 +17,7 @@ import {
   optional,
   optionalFlag,
   RUNTIME_ID,
+  DIAGNOSTIC,
   TEXT,
   UNCOMPARABLE,
   type EventPayloadField,
@@ -54,8 +55,7 @@ export type TriggerSkillUseState = "NONE" | "UNSETTLED" | "SETTLED" | "SOMETIMES
 export type NonTriggerableReason =
   | "OBSERVATION_ONLY"
   | "INTERNAL_TIMING"
-  | "MATCHED_VIA_OTHER_EVENT"
-  | "RETIRING";
+  | "MATCHED_VIA_OTHER_EVENT";
 
 export type EventTriggerUse =
   | {
@@ -110,7 +110,6 @@ export interface EventDefinition {
 const ALLOWED = { kind: "ALLOWED" } as const;
 const OBSERVATION_ONLY = { kind: "FORBIDDEN", reason: "OBSERVATION_ONLY" } as const;
 const INTERNAL_TIMING = { kind: "FORBIDDEN", reason: "INTERNAL_TIMING" } as const;
-const RETIRING = { kind: "FORBIDDEN", reason: "RETIRING" } as const;
 
 /** 被弾時の最大HPを分母にする契機条件（`DAMAGE_MAX_HP_RATIO`・`HP_RATIO_CROSSED`）が読む。 */
 const WITH_TARGET_MAXIMUM_HP = { eventTimeFacts: ["TARGET_MAXIMUM_HP"] } as const;
@@ -385,13 +384,6 @@ export const EVENT_DEFINITIONS = {
       unresolvedEffectCount: NUMBER,
     },
   },
-  SkillMissed: {
-    category: "FACT",
-    trigger: RETIRING,
-    ...FROM_UNIT_OR_SIDE,
-    ...NO_TARGET,
-    skillUse: "SETTLED",
-  },
   TargetsSelected: {
     ...OBSERVED_FACT,
     ...FROM_UNIT_OR_SIDE,
@@ -596,6 +588,23 @@ export const EVENT_DEFINITIONS = {
     ...FROM_UNIT_OR_SIDE,
     ...NO_TARGET,
     skillUse: "SETTLED",
+  },
+  EffectMissed: {
+    ...FACT,
+    ...FROM_UNIT,
+    ...NO_TARGET,
+    skillUse: "SETTLED",
+    payload: {
+      skillDefinitionId: SKILL_ID,
+      skillType: optional(enumOf(SKILL_TYPE_VALUES)),
+      blindnessCheckGroupIndex: DIAGNOSTIC,
+      effectActionDefinitionId: optional(EFFECT_ACTION_ID),
+      attackId: optional(RUNTIME_ID),
+      attackKey: optional(TEXT),
+      blindnessGroupKey: optional(TEXT),
+      checkedEffectActionDefinitionId: optional(DIAGNOSTIC),
+      missedByEffectInstanceIds: UNCOMPARABLE,
+    },
   },
   EvasionActivated: {
     ...FACT,

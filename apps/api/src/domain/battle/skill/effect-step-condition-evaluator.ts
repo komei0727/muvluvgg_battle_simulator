@@ -47,6 +47,7 @@ function lastResultRecord(lastResult: LastEffectActionResult): Readonly<Record<s
     effectActionDefinitionId: lastResult.effectActionDefinitionId,
     targetUnitIds: lastResult.targetUnitIds,
     criticalHitCount: lastResult.criticalHitCount,
+    missReason: lastResult.missReason,
   };
 }
 

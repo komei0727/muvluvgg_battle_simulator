@@ -295,6 +295,36 @@ describe("イベントの要約のスキルの表示名", () => {
     );
   });
 
+  it("UI-UT-LBL-051: 暗闇によるMISSの効果を表示名で表し、判定を共有する組はスキルと組の名前で表す", () => {
+    const missed = (details: Record<string, unknown>) =>
+      event({
+        sequence: 9,
+        type: "EFFECT_MISSED",
+        sourceUnitId: "ally:1",
+        details: {
+          skillDefinitionId: "SKL_A_AS1",
+          blindnessCheckGroupIndex: 0,
+          missedByEffectInstanceIds: ["ei-blind"],
+          ...details,
+        },
+      });
+    expectLabelled(missed({ effectActionDefinitionId: "ACT_ATK_UP" }), {
+      label: "効果「【約束】エー-攻撃力+10%」が暗闇によりMISSしました（1件の暗闇）",
+      logicalNames: ["SKL_A_AS1", "ACT_ATK_UP"],
+    });
+    expectLabelled(
+      missed({
+        attackKey: "MAIN",
+        blindnessGroupKey: "SPLIT",
+        checkedEffectActionDefinitionId: "ACT_ATK_UP",
+      }),
+      {
+        label: "スキル「【約束】エー-AS1」の効果（SPLIT）が暗闇によりMISSしました",
+        logicalNames: ["SKL_A_AS1"],
+      },
+    );
+  });
+
   it("UI-UT-LBL-033: 表示名の解決器を渡さなければ、スキル種別番号の位置に論理名を出す", () => {
     const presentation = formatEvent(
       event({

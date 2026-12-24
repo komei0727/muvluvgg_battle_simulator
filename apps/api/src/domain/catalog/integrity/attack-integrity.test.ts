@@ -194,6 +194,11 @@ const RANGE_FROM_BASE = [attack("RANGE", binding("TGT_BASE"))];
 const single = (id = "TGT_BASE") => attack("SINGLE", binding(id));
 const first = (id: string) => ({ kind: "FIRST_OF_BINDING", targetBindingId: id });
 
+const blindnessShared = (step: Step): Step => ({
+  ...step,
+  actions: (step.actions ?? []).map((action) => ({ ...action, blindnessGroupKey: "SPLIT" })),
+});
+
 function build(
   resolution: Partial<EffectSequenceInput>,
   eventType?: string,
@@ -337,6 +342,11 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       "同じ繰り返しの中の2参照",
       [single()],
       [{ kind: "REPEAT", count: 2, steps: [hit(BASE, "MAIN"), hit(BASE, "MAIN")] }],
+    ],
+    [
+      "分割した2参照の暗闇判定の共有",
+      RANGE_FROM_BASE,
+      [blindnessShared(hit(BASE, "MAIN")), blindnessShared(ADJACENT_HIT)],
     ],
     [
       "分岐のどちらでも起点を攻撃する",
@@ -605,6 +615,22 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
       [hit(BASE, "MAIN"), hit({ kind: "SELF" }, "MAIN")],
     ],
     ["参照の無い攻撃定義", "UNUSED_ATTACK_DEFINITION", [single()], [hit(BASE)]],
+    [
+      "共有する相手のいない暗闇判定の共有キー",
+      "BLINDNESS_GROUP_NOT_SHARED",
+      RANGE_FROM_BASE,
+      [blindnessShared(hit(BASE, "MAIN")), ADJACENT_HIT],
+    ],
+    [
+      "別の攻撃にだけある同じ共有キー",
+      "BLINDNESS_GROUP_NOT_SHARED",
+      [single(), { ...single(), attackKey: "EXTRA" }],
+      [
+        blindnessShared(hit(BASE, "MAIN")),
+        blindnessShared(hit(BASE, "MAIN")),
+        blindnessShared(hit(BASE, "EXTRA")),
+      ],
+    ],
     [
       "繰り返しの内外にまたがる",
       "ATTACK_CROSSES_REPEAT_BOUNDARY",

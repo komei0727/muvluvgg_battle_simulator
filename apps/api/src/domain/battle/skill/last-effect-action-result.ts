@@ -15,6 +15,9 @@ export type LastEffectActionResultKind =
   | "REJECTED"
   | "INTERRUPTED";
 
+/** `MISSED`の原因。 */
+export type MissReason = "BLINDNESS" | "EVASION";
+
 /**
  * R-SKL-08「直前結果」: 同じ解決スコープ内で直前に確定した`EffectAction`結果。
  * `LAST_RESULT` Conditionと`LAST_ACTION_TARGETS`/`LAST_DAMAGED_TARGETS`
@@ -27,6 +30,8 @@ export interface LastEffectActionResult {
   readonly effectActionKind: EffectActionDefinition["kind"];
   readonly effectActionDefinitionId: EffectActionDefinitionId;
   readonly targetUnitIds: readonly BattleUnitId[];
+  /** R-HIT-03: `MISSED`の原因。暗闇で適用を始めなかったか、全ヒットを回避されたか。 */
+  readonly missReason?: MissReason;
   /**
    * `POST_DAMAGE_CRITICAL_BRANCH`（DMG-003、Issue #196）: 直前のACTION step全体で
    * 実際に適用された会心ヒットの総数。`targetUnitIds`（このEffectAction適用1件の

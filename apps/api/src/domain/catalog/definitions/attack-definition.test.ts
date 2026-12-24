@@ -12,6 +12,11 @@ const hit = (attackKey?: string) => ({
   ],
 });
 
+const blindnessShared = (step: ReturnType<typeof hit>, blindnessGroupKey = "SPLIT") => ({
+  ...step,
+  actions: step.actions.map((action) => ({ ...action, blindnessGroupKey })),
+});
+
 function sequence(overrides: Partial<EffectSequenceInput>) {
   return createEffectSequence(
     {
@@ -31,12 +36,25 @@ describe("攻撃定義 (B32, B33)", () => {
     const created = sequence({});
     expect(created.attacks).toEqual([MAIN]);
     expect(created.steps[0]).toMatchObject({ actions: [{ attackKey: "MAIN" }] });
+    expect(sequence({ steps: [blindnessShared(hit("MAIN"))] }).steps[0]).toMatchObject({
+      actions: [{ attackKey: "MAIN", blindnessGroupKey: "SPLIT" }],
+    });
     expect(sequence({ attacks: [], steps: [hit()] })).not.toHaveProperty("attacks");
   });
 
   it.each<readonly [string, Partial<EffectSequenceInput>, string]>([
     ["キーの重複", { attacks: [MAIN, MAIN] }, "resolution.attacks[1].attackKey"],
     ["未定義キーの参照", { steps: [hit("EXTRA")] }, "resolution.steps[0].actions[0].attackKey"],
+    [
+      "攻撃に属さない参照の暗闇判定の共有",
+      { attacks: [], steps: [blindnessShared(hit())] },
+      "resolution.steps[0].actions[0].blindnessGroupKey",
+    ],
+    [
+      "字種の違う共有キー",
+      { steps: [blindnessShared(hit("MAIN"), "split")] },
+      "resolution.steps[0].actions[0].blindnessGroupKey",
+    ],
     [
       "分岐の中の未定義キー",
       {

@@ -26,8 +26,8 @@ function evasionAppliesToDamage(effect: AppliedEffect): boolean {
  * `accuracy.mode: "NORMAL"`でもその攻撃を必中として扱う。呼び出し側は解決した
  * この実効値を`resolveEvasion`へ渡す — R-HIT-02/R-HIT-04の回避効果はどちらも
  * 必中に対して発動しない。暗闇（R-HIT-03/R-STS-04）はこの実効値を参照しない
- * （`resolveDarkness`は`accuracyMode`を引数に取らない）: R-HIT-03 #6「必中を
- * 持つスキルにも適用する」。
+ * （`resolveDarkness`は`accuracyMode`を引数に取らない）: R-HIT-03 #1「必中にも
+ * 適用する」。
  */
 export function resolveEffectiveAccuracyMode(
   attacker: BattleUnit,
@@ -43,7 +43,7 @@ export function resolveEffectiveAccuracyMode(
 
 /**
  * `HitPolicy` (R-HIT-01, R-HIT-02, R-HIT-04). 通常の命中率・回避率は無く、暗闇
- * (R-HIT-03、`resolveEffectSequencePlan`のスキル使用単位ゲートで判定する)や
+ * (R-HIT-03、`blindness-check.ts`が効果単位で判定する)や
  * 特別な回避効果(R-HIT-02/R-HIT-04、ここ)が無ければ必ず命中する。
  *
  * R-HIT-02: 攻撃が必中(`accuracyMode: "GUARANTEED"` — 攻撃側定義の指定と、
@@ -111,11 +111,11 @@ export interface DarknessOutcome {
 }
 
 /**
- * R-HIT-03/R-STS-04: スキル使用ごとに1回、使用者に付与された暗闇(`BLIND`
+ * R-HIT-03/R-STS-04: 効果ごとに1回、使用者に付与された暗闇(`BLIND`
  * `AppliedEffect`)を付与順（`appliedEffects`の配列順）に取得し、各暗闇の指定
  * 確率で独立にMISS判定を行う（確率を加算・乗算して一つにまとめない）。いずれか
- * 一つでもMISSになればスキル全体をMISSとして扱う（`checks`は監査用に全件を
- * 保持する — 一つ目がMISSでも残りの判定を打ち切らない）。必中を持つスキルにも
+ * 一つでもMISSになればその効果をMISSとして扱う（`checks`は監査用に全件を
+ * 保持する — 一つ目がMISSでも残りの判定を打ち切らない）。必中にも
  * 適用する（呼び出し側はこの結果をaccuracyModeに関わらず一律に適用する）。
  * `probability`省略時は常にMISSする防御的既定値とする（`resolveEvasion`と同じ
  * 理由）。

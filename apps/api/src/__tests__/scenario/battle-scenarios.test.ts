@@ -1276,10 +1276,10 @@ describe("battle scenarios (harness)", () => {
 
       // R-STS-04: 暗闇は必中（`traits.accuracy.guaranteedHit: true`）を無視してMISSさせる。
       const blind = ailmentBattle("ACT_BLIND", "BLIND", 2);
-      // 暗闇の保持者が使ったスキルだけが、`EffectSequence` を一切解決せずMISSになる。
+      // 暗闇の保持者が使った効果だけがMISSになる。
       expect(
         blind.events
-          .filter((event) => event.type === "SKILL_MISSED")
+          .filter((event) => event.type === "EFFECT_MISSED")
           .map((event) => ({
             skill: (event.details as Record<string, unknown>)["skillDefinitionId"],
             actor: event.sourceUnitId,

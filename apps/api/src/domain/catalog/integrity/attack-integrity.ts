@@ -259,6 +259,15 @@ export function validateSequenceAttacks(
         message: `${label}: its references sit in different REPEAT steps (${damages.map(at).join(", ")})`,
       });
     }
+    for (const [key, members] of Map.groupBy(damages, (d) => d.reference.blindnessGroupKey)) {
+      if (key !== undefined && members.length === 1) {
+        violations.push({
+          targetId,
+          rule: "BLINDNESS_GROUP_NOT_SHARED",
+          message: `${label}: blindnessGroupKey "${key}" is set only on ${at(members[0]!)}, so no other reference shares its blindness result`,
+        });
+      }
+    }
     const problem = findTargetProblem(attack, damages, sequence, triggers, selectors, routes, at);
     if (problem !== undefined) {
       violations.push({

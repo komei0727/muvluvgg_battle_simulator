@@ -85,19 +85,40 @@ export function createTargetBindingId(value: string, path = "targetBindingId"): 
   return createPrefixedId("TargetBindingId", "TGT_", path, value);
 }
 
+/** スキル定義の中でだけ一意な名前の字種。接頭辞付きのCatalog IDと区別する。 */
+const SCOPED_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/;
+
 /**
  * 攻撃を1つのスキル定義の中で指し示す名前。スキル定義の外では一意でなく、実行ごとの攻撃も
  * 識別しないため、接頭辞付きのCatalog IDとは別の字種（大文字・数字・`_`）に限定する。
  */
 export type AttackKey = Brand<string, "AttackKey">;
 export function createAttackKey(value: string, path = "attackKey"): AttackKey {
-  if (!/^[A-Z][A-Z0-9_]*$/.test(value)) {
+  if (!SCOPED_NAME_PATTERN.test(value)) {
     throw new DomainValidationError(
       path,
       `AttackKey must start with an uppercase letter and contain only uppercase letters, digits, or underscore: "${value}"`,
     );
   }
   return createId("AttackKey", path, value);
+}
+
+/**
+ * 1つの効果を分割した複数のDAMAGE参照が、暗闇の判定結果を共有する組の名前。同じ`attackKey`の
+ * 中でだけ意味を持つ。字種は`AttackKey`と同じ。
+ */
+export type BlindnessGroupKey = Brand<string, "BlindnessGroupKey">;
+export function createBlindnessGroupKey(
+  value: string,
+  path = "blindnessGroupKey",
+): BlindnessGroupKey {
+  if (!SCOPED_NAME_PATTERN.test(value)) {
+    throw new DomainValidationError(
+      path,
+      `BlindnessGroupKey must start with an uppercase letter and contain only uppercase letters, digits, or underscore: "${value}"`,
+    );
+  }
+  return createId("BlindnessGroupKey", path, value);
 }
 
 export type MarkerId = Brand<string, "MarkerId">;

@@ -450,6 +450,20 @@ describe("BLINDNESS_CHECK_RESOLVED", () => {
   });
 });
 
+describe("EFFECT_MISSED", () => {
+  it.each([
+    ["the causing effects are missing", { effectActionDefinitionId: "ACT_1" }],
+    ["nothing identifies the effect", { missedByEffectInstanceIds: [] }],
+  ])("returns undefined when %s", (_name, details) => {
+    const presentation = effectEventFormatters["EFFECT_MISSED"]?.(
+      event({ type: "EFFECT_MISSED", details: { skillDefinitionId: "SKL_1", ...details } }),
+      rosterIndex,
+    );
+
+    expect(presentation).toBeUndefined();
+  });
+});
+
 // formatEvent経由の間接テストが無く、SKILL_MISSED/EVASION_ACTIVATEDは本モジュールでしか駆動されない。
 describe("SKILL_MISSED", () => {
   it("resolves the skill id and the number of blinded effects as a negative event (R-HIT-03)", () => {

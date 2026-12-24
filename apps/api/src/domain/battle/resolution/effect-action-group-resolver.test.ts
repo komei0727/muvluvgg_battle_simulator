@@ -360,7 +360,7 @@ describe("applyEffectActionGroups", () => {
     expect(completed.parentEventId).not.toBe(starting.eventId);
   });
 
-  it("UT-R-HIT-03-008 [R-HIT-03, R-STS-04] (R-HIT-03/R-STS-04, Issue #183): an actor whose own BLIND effect rolls MISS skips the entire EffectSequence — no ACTION step resolves, BlindnessCheckResolved and SkillMissed are recorded instead", () => {
+  it("UT-R-HIT-03-008 [R-HIT-03, R-STS-04] (R-HIT-03/R-STS-04, Issue #183): an actor whose own BLIND effect rolls MISS applies nothing for that effect — the step still runs, and BlindnessCheckResolved and EffectMissed are recorded instead of an EffectAction", () => {
     const blindEffectId = createEffectInstanceId("blind-1");
     const blindDefId = createEffectActionDefinitionId("ACT_BLIND");
     const actor = unit("ACTOR", "ALLY", {
@@ -410,7 +410,12 @@ describe("applyEffectActionGroups", () => {
       .slice(before)
       .map((e) => e.eventType);
 
-    expect(emitted).toEqual(["BlindnessCheckResolved", "SkillMissed"]);
+    expect(emitted).toEqual([
+      "EffectStepStarting",
+      "BlindnessCheckResolved",
+      "EffectMissed",
+      "EffectStepCompleted",
+    ]);
     expect(result.outcome).toEqual({ status: "COMPLETED", resolvedEffectCount: 0 });
     expect(
       result.units.find((u) => u.battleUnitId === enemy.battleUnitId)!.appliedEffects,
@@ -424,16 +429,20 @@ describe("applyEffectActionGroups", () => {
       effectInstanceId: blindEffectId,
       probability: 0.5,
       missed: true,
+      blindnessCheckGroupIndex: 0,
+      checkedEffectActionDefinitionId: statMod.effectActionDefinitionId,
     });
 
-    const skillMissed = recorder.getEvents().find((e) => e.eventType === "SkillMissed")!;
-    expect(skillMissed.payload).toEqual({
+    const effectMissed = recorder.getEvents().find((e) => e.eventType === "EffectMissed")!;
+    expect(effectMissed.payload).toEqual({
       skillDefinitionId: context.skillDefinitionId,
+      blindnessCheckGroupIndex: 0,
+      effectActionDefinitionId: statMod.effectActionDefinitionId,
       missedByEffectInstanceIds: [blindEffectId],
     });
   });
 
-  it("UT-R-HIT-03-009 [R-HIT-03, R-STS-04] (R-HIT-03/R-STS-04, Issue #183): an actor whose BLIND effect roll does NOT miss still records BlindnessCheckResolved, but the EffectSequence proceeds normally", () => {
+  it("UT-R-HIT-03-009 [R-HIT-03, R-STS-04] (R-HIT-03/R-STS-04, Issue #183): an actor whose BLIND effect roll does NOT miss still records BlindnessCheckResolved, but the effect is applied normally", () => {
     const blindEffectId = createEffectInstanceId("blind-1");
     const blindDefId = createEffectActionDefinitionId("ACT_BLIND");
     const actor = unit("ACTOR", "ALLY", {
@@ -484,8 +493,8 @@ describe("applyEffectActionGroups", () => {
       .map((e) => e.eventType);
 
     expect(emitted).toEqual([
-      "BlindnessCheckResolved",
       "EffectStepStarting",
+      "BlindnessCheckResolved",
       "EffectActionStarting",
       "EffectApplied",
       "CombatStatChanged",

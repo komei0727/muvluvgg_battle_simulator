@@ -565,7 +565,21 @@ const evasionActivatedDetailsSchema = {
   },
 } as const;
 
-/** `BlindnessCheckResolved`（R-HIT-03、Issue #183）。暗闇1件ごとのMISS判定結果。 */
+/** 暗闇を判定した効果の識別情報。判定結果とMISSの記録に共通する。 */
+const BLINDNESS_CHECK_IDENTITY_PROPERTIES = {
+  /** 同じスキル使用の中で暗闇を判定した効果の番号。判定結果とMISSを結び付ける。 */
+  blindnessCheckGroupIndex: { type: "integer", minimum: 0 },
+  attackId: { type: "string" },
+  attackKey: { type: "string" },
+  /** 判定結果を共有する組。共有する参照の判定だけが持つ。 */
+  blindnessGroupKey: { type: "string" },
+} as const;
+
+/**
+ * `BlindnessCheckResolved`（R-HIT-03）。暗闇1件ごとのMISS判定結果。`effectActionDefinitionId`・
+ * `effectInstanceId`は原因の暗闇を指す。判定した効果の識別情報は、それを持たない旧ログも
+ * 同じ種別で残るため必須にしない。
+ */
 const blindnessCheckResolvedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -575,10 +589,31 @@ const blindnessCheckResolvedDetailsSchema = {
     effectInstanceId: { type: "string" },
     probability: { type: "number" },
     missed: { type: "boolean" },
+    checkedEffectActionDefinitionId: { type: "string" },
+    ...BLINDNESS_CHECK_IDENTITY_PROPERTIES,
   },
 } as const;
 
-/** `SkillMissed`（R-HIT-03、Issue #183）。暗闇判定でスキル全体がMISSになった時。 */
+/**
+ * `EffectMissed`（R-HIT-03）。暗闇で効果1つがMISSした時に1回。対象IDは持たない。判定を共有する
+ * 組では`effectActionDefinitionId`の代わりに`blindnessGroupKey`が効果を識別する。
+ */
+const effectMissedDetailsSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["skillDefinitionId", "blindnessCheckGroupIndex", "missedByEffectInstanceIds"],
+  properties: {
+    skillDefinitionId: { type: "string" },
+    skillType: { type: "string", enum: ["AS", "PS", "EX"] },
+    effectActionDefinitionId: { type: "string" },
+    /** 共有する組で判定を始めた参照。調査用。 */
+    checkedEffectActionDefinitionId: { type: "string" },
+    missedByEffectInstanceIds: { type: "array", items: { type: "string" } },
+    ...BLINDNESS_CHECK_IDENTITY_PROPERTIES,
+  },
+} as const;
+
+/** 暗闇判定でスキル全体がMISSになった時。効果ごとのMISS（`EFFECT_MISSED`）へ移行する前のログ用。 */
 const skillMissedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -1689,7 +1724,11 @@ const resourceChangedDetailsSchema = {
  * 新しい戦闘では発行しないが、保存済みのログには残る種別。v1の公開スキーマから外すと旧ログを
  * 読む利用者の契約が壊れるため、variantだけを残す。
  */
-export const LEGACY_LOG_EVENT_TYPES = ["PASSIVE_POINT_CONSUMED", "EXTRA_GAUGE_INCREASED"] as const;
+export const LEGACY_LOG_EVENT_TYPES = [
+  "PASSIVE_POINT_CONSUMED",
+  "EXTRA_GAUGE_INCREASED",
+  "SKILL_MISSED",
+] as const;
 
 const passivePointConsumedDetailsSchema = {
   type: "object",
@@ -2725,6 +2764,7 @@ const EVENT_DETAILS_SCHEMA_BY_TYPE: EventDetailsSchemas = {
   HIT_CONFIRMED: hitConfirmedDetailsSchema,
   EVASION_ACTIVATED: evasionActivatedDetailsSchema,
   BLINDNESS_CHECK_RESOLVED: blindnessCheckResolvedDetailsSchema,
+  EFFECT_MISSED: effectMissedDetailsSchema,
   SKILL_MISSED: skillMissedDetailsSchema,
   CRITICAL_CHECK_RESOLVED: criticalCheckResolvedDetailsSchema,
   DAMAGE_WILL_BE_APPLIED: damageWillBeAppliedDetailsSchema,

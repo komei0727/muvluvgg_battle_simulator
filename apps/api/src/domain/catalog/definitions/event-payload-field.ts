@@ -7,6 +7,8 @@ export type CatalogReferenceKind = "SKILL" | "EFFECT_ACTION" | "MEMORY" | "MARKE
  *
  * - `RUNTIME_ID`: 戦闘中に採番するID（ユニット・効果インスタンス・イベントなど）。カタログとは
  *   照合できないため、比較は文字列として扱う。
+ * - `DIAGNOSTIC`: 実行順の番号など、記録を追うためだけの値。契機の条件で比較させると、定義が
+ *   実行経路の偶然に依存するため、比較を許さない。
  * - `UNCOMPARABLE`: 入れ子の構造など、`EVENT_PAYLOAD`の演算子で比較できない値。
  */
 export type EventPayloadFieldType =
@@ -17,6 +19,7 @@ export type EventPayloadFieldType =
   | { readonly kind: "CATALOG_ID"; readonly reference: CatalogReferenceKind }
   | { readonly kind: "ENUM"; readonly values: readonly string[] }
   | { readonly kind: "ENUM_LIST"; readonly values: readonly string[] }
+  | { readonly kind: "DIAGNOSTIC" }
   | { readonly kind: "UNCOMPARABLE" };
 
 export type EventPayloadField = EventPayloadFieldType & {
@@ -29,6 +32,7 @@ export const BOOLEAN = { kind: "BOOLEAN" } as const;
 export const NUMBER = { kind: "NUMBER" } as const;
 export const TEXT = { kind: "TEXT" } as const;
 export const RUNTIME_ID = { kind: "RUNTIME_ID" } as const;
+export const DIAGNOSTIC = { kind: "DIAGNOSTIC" } as const;
 export const UNCOMPARABLE = { kind: "UNCOMPARABLE" } as const;
 
 export function catalogId<const R extends CatalogReferenceKind>(reference: R) {

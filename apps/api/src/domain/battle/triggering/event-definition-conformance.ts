@@ -3,6 +3,8 @@ import type {
   DefinedEventType,
 } from "../../catalog/definitions/catalog-event-types.js";
 import type {
+  AttackKey,
+  BlindnessGroupKey,
   EffectActionDefinitionId,
   MarkerId,
   MemoryDefinitionId,
@@ -35,48 +37,54 @@ type ExactEnum<F, V extends string> = F extends { readonly values: readonly (inf
 type IsBrandedId<V, B extends string> = [V] extends [B] ? ([B] extends [V] ? true : false) : false;
 
 /** payloadの値の型`V`に対する、定義表のフィールド宣言`F`の正しさ。 */
-type FieldConforms<V, F> = [V] extends [boolean]
-  ? F extends { readonly kind: "BOOLEAN" }
-    ? true
-    : false
-  : [V] extends [number]
-    ? F extends { readonly kind: "NUMBER" }
+type FieldConforms<V, F> = F extends { readonly kind: "DIAGNOSTIC" }
+  ? true
+  : [V] extends [boolean]
+    ? F extends { readonly kind: "BOOLEAN" }
       ? true
       : false
-    : [V] extends [string]
-      ? string extends V
-        ? F extends { readonly kind: "TEXT" }
-          ? true
-          : false
-        : IsBrandedId<V, SkillDefinitionId> extends true
-          ? ReferenceTo<F, "SKILL">
-          : IsBrandedId<V, EffectActionDefinitionId> extends true
-            ? ReferenceTo<F, "EFFECT_ACTION">
-            : IsBrandedId<V, MemoryDefinitionId> extends true
-              ? ReferenceTo<F, "MEMORY">
-              : IsBrandedId<V, MarkerId> extends true
-                ? ReferenceTo<F, "MARKER">
-                : IsBrandedId<V, RuntimeCounterId> extends true
-                  ? ReferenceTo<F, "COUNTER">
-                  : V extends { readonly length: number } & object
-                    ? F extends { readonly kind: "RUNTIME_ID" }
-                      ? true
-                      : false
-                    : F extends EnumType<"ENUM", string>
-                      ? ExactEnum<F, V>
-                      : false
-      : [V] extends [readonly (infer E extends string)[]]
-        ? F extends EnumType<"ENUM_LIST", string>
-          ? ExactEnum<F, E>
-          : F extends { readonly kind: "UNCOMPARABLE" }
-            ? // 列挙値の配列はCONTAINSで比較できるため、比較不可として宣言させない。
-              E extends { readonly length: number } & object
+    : [V] extends [number]
+      ? F extends { readonly kind: "NUMBER" }
+        ? true
+        : false
+      : [V] extends [string]
+        ? string extends V
+          ? F extends { readonly kind: "TEXT" }
+            ? true
+            : false
+          : [V] extends [AttackKey | BlindnessGroupKey]
+            ? F extends { readonly kind: "TEXT" }
               ? true
               : false
-            : false
-        : F extends { readonly kind: "UNCOMPARABLE" }
-          ? true
-          : false;
+            : IsBrandedId<V, SkillDefinitionId> extends true
+              ? ReferenceTo<F, "SKILL">
+              : IsBrandedId<V, EffectActionDefinitionId> extends true
+                ? ReferenceTo<F, "EFFECT_ACTION">
+                : IsBrandedId<V, MemoryDefinitionId> extends true
+                  ? ReferenceTo<F, "MEMORY">
+                  : IsBrandedId<V, MarkerId> extends true
+                    ? ReferenceTo<F, "MARKER">
+                    : IsBrandedId<V, RuntimeCounterId> extends true
+                      ? ReferenceTo<F, "COUNTER">
+                      : V extends { readonly length: number } & object
+                        ? F extends { readonly kind: "RUNTIME_ID" }
+                          ? true
+                          : false
+                        : F extends EnumType<"ENUM", string>
+                          ? ExactEnum<F, V>
+                          : false
+        : [V] extends [readonly (infer E extends string)[]]
+          ? F extends EnumType<"ENUM_LIST", string>
+            ? ExactEnum<F, E>
+            : F extends { readonly kind: "UNCOMPARABLE" }
+              ? // 列挙値の配列はCONTAINSで比較できるため、比較不可として宣言させない。
+                E extends { readonly length: number } & object
+                ? true
+                : false
+              : false
+          : F extends { readonly kind: "UNCOMPARABLE" }
+            ? true
+            : false;
 
 type ReferenceTo<F, R extends string> = F extends {
   readonly kind: "CATALOG_ID";

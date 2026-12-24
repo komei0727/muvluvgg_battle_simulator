@@ -33,7 +33,6 @@ const FORBIDDEN_REASONS = {
   OBSERVATION_ONLY: "is recorded for observation only",
   INTERNAL_TIMING: "is emitted inside the effect processing phase (R-ATM-04)",
   MATCHED_VIA_OTHER_EVENT: "is matched through another eventType",
-  RETIRING: "duplicates ResourceChanged/EffectMissed and is being retired",
 } as const;
 
 /** 1つの契機宣言を検査するための、宣言された場所の情報。 */

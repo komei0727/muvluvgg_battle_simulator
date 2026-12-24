@@ -448,7 +448,7 @@ describe("攻撃ごとの実行記録（UnitAttacked・attackId）", () => {
 
     expect(damagedUnits(events)).toEqual([]);
     expect(attacked).toEqual([{ id: "B:attack:1", target: CENTER }]);
-    expect(indexOf(events, "SkillMissed")).toBeLessThan(indexOf(events, "UnitAttacked"));
+    expect(indexOf(events, "EffectMissed")).toBeLessThan(indexOf(events, "UnitAttacked"));
   });
 
   it("UT-R-INT-02-UA-001 [R-INT-02]: 複数体の攻撃では、選択順の先頭の1体分だけを全ヒット肩代わりし、攻撃後は元の先頭へ発行する", () => {
