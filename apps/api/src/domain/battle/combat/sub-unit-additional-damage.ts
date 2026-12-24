@@ -133,6 +133,7 @@ export function* applySubUnitAdditionalDamageSteps(
         accuracyMode: damageAction.payload.accuracy.mode,
         critical,
         ...(intercepted !== undefined ? { intercepted } : {}),
+        ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
         sourceEffectInstanceIds: sources.map((source) => source.effectInstanceId),
       });
       ledger.pending.set(targetUnitId, entries);

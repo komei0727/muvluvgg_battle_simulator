@@ -687,7 +687,7 @@ export function* releasePendingSubUnitAdditionsSteps(
         const attackStart = originScopes[0]?.startHitPointRatios;
         const entryContext: DamageEventContext = {
           ...damageContext,
-          ...(origin?.attackId !== undefined ? { attackId: origin.attackId } : {}),
+          ...(entry.attackId !== undefined ? { attackId: entry.attackId } : {}),
           ...(entry.intercepted !== undefined
             ? { interception: { targetUnitIds: new Set(entry.intercepted ? [targetUnitId] : []) } }
             : {}),

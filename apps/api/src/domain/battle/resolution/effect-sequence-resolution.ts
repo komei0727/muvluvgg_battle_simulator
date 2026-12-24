@@ -192,21 +192,29 @@ export function* resolveEffectSequencePlan(
   box: UnitsBox,
   incomingContext: EffectActionGroupContext,
 ): Generator<EffectResolutionStep, EffectActionGroupsResult, void> {
+  const subUnitAdditions = emptySubUnitAdditionLedger();
+  const followUps = incomingContext.followUpAttackCapture;
+  const attackExecutions = new AttackExecutionTracker(
+    plan.attackSteps ?? [],
+    plan.attacks ?? new Map(),
+    (attackId) =>
+      [...subUnitAdditions.pending.values()].some((entries) =>
+        entries.some((entry) => entry.attackId === attackId),
+      ) ||
+      (followUps?.resolved === false &&
+        [...followUps.riders.values()].some((rider) => rider.attackId === attackId)),
+  );
   // R-LNK-01/02（DMG-007、Issue #187）: `APPLY_DAMAGE_LINK.linkTo`の`BINDING`は
   // 付与時点でリンク先ユニットへ解決する必要があるが、EffectAction単位の解決
   // （`resolveOneEffectActionApplication`）は`EffectSequencePlan`を受け取らない。
   // 呼び出し側すべてに解決済みbindingの引き回しを強いる代わりに、この入口で
   // contextへ載せ替えて以降の全経路へ届ける。
-  const attackExecutions = new AttackExecutionTracker(
-    plan.attackSteps ?? [],
-    plan.attacks ?? new Map(),
-  );
   const context: EffectActionGroupContext = {
     ...incomingContext,
     resolvedBindings: plan.resolvedBindings,
     attackExecutions,
     linkedGroupGrants: new Map(),
-    subUnitAdditions: emptySubUnitAdditionLedger(),
+    subUnitAdditions,
     heldAttackConsumptions: [],
     heldDeathSurvivals: [],
     attackScopesByDefender: new Map(),
@@ -393,6 +401,7 @@ export function* resolveEffectSequencePlan(
         interruptedUnresolvedCount = 0;
         break;
       }
+      yield* completeAttacks(attackExecutions.completeAwaiting(), context, lastEventId);
       // R-FUP-01 #3: 追撃は元攻撃に属する追加ダメージであり、サブユニット追加と同じく
       // DAMAGE区間の終わりで1回だけ解決する。後続stepの吸収（`SUM_DAMAGE_DEALT`）が
       // 追撃分を含めた攻撃全体の合計を参照できるようにするため（R-SKL-08）。
@@ -402,12 +411,8 @@ export function* resolveEffectSequencePlan(
         interruptedUnresolvedCount = 0;
         break;
       }
+      yield* completeAttacks(attackExecutions.completeAwaiting(), context, lastEventId);
     }
-  }
-
-  // 中断した時点で始まっていて終わっていない攻撃は、残りのヒットを計算せずに閉じる。
-  if (interruptedUnresolvedCount !== undefined) {
-    yield* completeAttacks(attackExecutions.interrupt(), context, lastEventId);
   }
 
   // R-SUB-02: 中断で抜けた場合も、追加ヒットのために残していた消費済み効果を失効させる
@@ -415,6 +420,9 @@ export function* resolveEffectSequencePlan(
   if (interruptedUnresolvedCount !== undefined) {
     lastEventId = (yield* releasePendingSubUnitAdditionsSteps(context, box, lastEventId, false))
       .lastEventId;
+    // 始まっていて終わっていない攻撃は、残りのヒットを計算せずに閉じる。致死耐えの精算まで
+    // 終えた、攻撃の終わりの状態で記録する。
+    yield* completeAttacks(attackExecutions.interrupt(), context, lastEventId);
   }
 
   // 正常終了・中断のどちらでも掃除する。付与自体は確定済みの状態変更であり、

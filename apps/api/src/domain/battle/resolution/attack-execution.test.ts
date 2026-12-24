@@ -532,6 +532,111 @@ describe("攻撃ごとの実行記録（UnitAttacked・attackId）", () => {
     },
   );
 
+  /** 攻撃時に追加ヒットを1回加えるサブユニット。 */
+  const subUnit = effect("TEST_SUBUNIT", "ally:attacker", {
+    categories: ["BUFF"],
+    subUnit: {
+      durability: 200,
+      additionalDamage: { formula: { kind: "CONSTANT", value: 60 } },
+    },
+  });
+  const rider = effect("TEST_RIDER", "ally:attacker", {
+    categories: ["BUFF"],
+    isFollowUpAttack: true,
+  });
+  const lastDamageOf = (events: readonly BattleDomainEvent[], attackId: string) =>
+    events.findLastIndex(
+      (event) => event.eventType === "DamageApplied" && event.attackId === attackId,
+    );
+  const attackedIndexOf = (events: readonly BattleDomainEvent[], attackId: string) =>
+    events.findIndex(
+      (event) => event.eventType === "UnitAttacked" && event.payload.attackId === attackId,
+    );
+
+  it.each([
+    { name: "サブユニット追加ヒット", held: subUnit },
+    { name: "追撃", held: rider },
+  ])(
+    "UT-R-ATM-UA-011 [R-ATM-03][R-SUB-02][R-FUP-01]: $nameが対象を倒す攻撃は、その撃破の後に完了を記録する",
+    ({ held }) => {
+      const { events, attacked } = run({
+        attacks: [single("MAIN")],
+        steps: [hit(ORIGIN, "MAIN"), debuff],
+        enemyHp: 120,
+        attackerEffects: [held],
+      });
+
+      expect(damagedUnits(events)).toEqual([CENTER, CENTER]);
+      expect(attacked).toEqual([{ id: "B:attack:1", target: CENTER }]);
+      expect(indexOf(events, "UnitDefeated")).toBeGreaterThan(lastDamageOf(events, "B:attack:1"));
+      expect(indexOf(events, "UnitAttacked")).toBeGreaterThan(indexOf(events, "UnitDefeated"));
+    },
+  );
+
+  it("UT-R-ATM-UA-012 [R-ATM-03]: 追加ヒットが残る攻撃だけ完了を待ち、残らない攻撃は先に記録する", () => {
+    const { events, attacked } = run({
+      attacks: [single("MAIN"), single("EXTRA")],
+      steps: [hit(ORIGIN, "MAIN"), hit(ORIGIN, "EXTRA")],
+      attackerEffects: [
+        {
+          ...rider,
+          duration: {
+            definition: {
+              dispellable: true,
+              linkedEffectGroupId: null,
+              consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
+            },
+            consumptionRemaining: 1,
+          },
+        },
+      ],
+    });
+
+    expect(attacked.map(({ id }) => id)).toEqual(["B:attack:2", "B:attack:1"]);
+    for (const { id } of attacked) {
+      expect(attackedIndexOf(events, id)).toBeGreaterThan(lastDamageOf(events, id));
+    }
+  });
+
+  it("UT-R-ATM-UA-013 [R-ATM-03]: 繰り返しの各回の攻撃は、それぞれの追加ヒットを解決した後に開始順で記録する", () => {
+    const { events, attacked } = run({
+      attacks: [single("MAIN")],
+      steps: [{ kind: "REPEAT", count: 2, steps: [hit(ORIGIN, "MAIN")] }],
+      attackerEffects: [subUnit],
+    });
+
+    expect(damagedUnits(events)).toHaveLength(4);
+    expect(attacked.map(({ id }) => id)).toEqual(["B:attack:1", "B:attack:2"]);
+    for (const { id } of attacked) {
+      expect(attackedIndexOf(events, id)).toBeGreaterThan(lastDamageOf(events, id));
+    }
+  });
+
+  it("UT-R-ATM-UA-014 [R-SKL-01]: 追加ヒットの途中で使用者が倒れたら、待っていた攻撃を開始順に1回ずつ記録する", () => {
+    const { events, attacked } = run({
+      attacks: [single("MAIN"), single("EXTRA")],
+      steps: [hit(ORIGIN, "MAIN"), hit(ORIGIN, "EXTRA")],
+      attackerHp: 60,
+      attackerEffects: [subUnit],
+      enemyEffects: {
+        [CENTER]: [
+          effect("REFLECT", CENTER, {
+            categories: ["BUFF"],
+            reflect: { formula: { kind: "CONSTANT", value: 90 }, allowRecursiveReflect: false },
+          }),
+        ],
+      },
+    });
+
+    // 反射はサブユニットが先に吸収し、1回目の追加ヒットへの反射で使用者が倒れる。
+    expect(attacked.map(({ id }) => id)).toEqual(["B:attack:1", "B:attack:2"]);
+    expect(damagedUnits(events).filter((id) => id === CENTER)).toHaveLength(3);
+    expect(indexOf(events, "UnitAttacked")).toBeGreaterThan(lastDamageOf(events, "B:attack:1"));
+    expect(indexOf(events, "SkillUseInterrupted")).toBeGreaterThan(
+      events.findLastIndex((event) => event.eventType === "UnitAttacked"),
+    );
+  });
+
   it("UT-R-EFF-07-UA-001 [R-EFF-07]: 同じ攻撃の2参照（各3ヒット）は攻撃回数の効果を参照ごとに1回ずつ減らし、UnitAttackedは1回だけ発行する", () => {
     const { events, attacked } = run({
       attacks: [single("MAIN")],

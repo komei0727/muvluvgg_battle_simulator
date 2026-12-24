@@ -983,7 +983,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_LYDIA_SUMMER_TEX",
   "eventCount": 7891,
-  "eventSequenceHash": "sha256:c2728102af97fa90",
+  "eventSequenceHash": "sha256:8388c150905756d7",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 143,
     "ACTION_COMPLETING": 143,
@@ -1377,7 +1377,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_NINA_ZINA_FRONTRUNNER_TEX",
   "eventCount": 7965,
-  "eventSequenceHash": "sha256:d49f589007c80f3d",
+  "eventSequenceHash": "sha256:45d11d70d65422c4",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,

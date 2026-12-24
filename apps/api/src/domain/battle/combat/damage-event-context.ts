@@ -48,6 +48,8 @@ export interface PendingSubUnitAddition {
    */
   intercepted?: boolean;
   readonly sourceEffectInstanceIds: readonly EffectInstanceId[];
+  /** 追加ヒットの契機になった攻撃。この追加が残る間、その攻撃は完了しない。 */
+  readonly attackId?: AttackId;
 }
 
 /**

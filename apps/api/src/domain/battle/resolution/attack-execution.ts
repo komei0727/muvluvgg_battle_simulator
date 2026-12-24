@@ -42,19 +42,28 @@ export interface AttackStart {
  *
  * 攻撃の完了は「まだ実行され得るDAMAGE参照が残っていないこと」で決まる。参照は、最後の適用の
  * 終了・stepのスキップ・別分岐の確定で処理済みになり、条件や抽選を先に評価して早めることはない。
+ * 参照を処理し終えても、DAMAGE区間の終わりまで持ち越した追加ヒット（サブユニット・追撃）が残る
+ * 攻撃は、それを解決するまで完了を待つ。
  */
 export class AttackExecutionTracker {
   private readonly attacks: ReadonlyMap<AttackKey, PlannedAttack>;
   private readonly located: ReadonlyMap<AttackKey, readonly LocatedActionReference[]>;
   private readonly unsettled = new Map<AttackKey, Set<EffectActionReference>>();
-  /** 開始順。完了した攻撃は取り除く。 */
+  /** 未処理の参照が残る攻撃。 */
   private readonly running = new Map<AttackKey, AttackExecution>();
+  /** 参照は処理し終え、追加ヒットを待つ攻撃（処理し終えた順）。 */
+  private awaiting: readonly AttackExecution[] = [];
+  /** 未完了の攻撃（開始順）。 */
+  private readonly unfinished = new Set<AttackExecution>();
+  private readonly hasPendingHits: (attackId: AttackId) => boolean;
 
   /** `attacks`は遅れて評価する束縛の確定で追記されるため、写しを取らずに参照する。 */
   constructor(
     steps: readonly EffectStepDefinition[],
     attacks: ReadonlyMap<AttackKey, PlannedAttack>,
+    hasPendingHits: (attackId: AttackId) => boolean,
   ) {
+    this.hasPendingHits = hasPendingHits;
     this.attacks = attacks;
     this.located = attackReferences(steps);
     for (const [attackKey, references] of this.located) {
@@ -103,6 +112,7 @@ export class AttackExecutionTracker {
       interceptedTargetUnitIds: new Set(intercepted === undefined ? [] : [intercepted]),
     };
     this.running.set(attackKey, execution);
+    this.unfinished.add(execution);
     return execution;
   }
 
@@ -125,14 +135,24 @@ export class AttackExecutionTracker {
     return targets;
   }
 
-  /** 参照を処理済みにし、これで完了した攻撃を開始順に返す。完了した攻撃の記録は手放す。 */
+  /** 参照を処理済みにし、これで完了した攻撃を返す。完了した攻撃の記録は手放す。 */
   settle(references: Iterable<EffectActionReference>): readonly AttackExecution[] {
     for (const reference of references) {
       if (reference.attackKey !== undefined) {
         this.unsettled.get(reference.attackKey)?.delete(reference);
       }
     }
-    return this.release((attackKey) => (this.unsettled.get(attackKey)?.size ?? 0) === 0);
+    const settled = [...this.running].filter(
+      ([attackKey]) => (this.unsettled.get(attackKey)?.size ?? 0) === 0,
+    );
+    if (settled.length === 0) {
+      return [];
+    }
+    for (const [attackKey] of settled) {
+      this.running.delete(attackKey);
+    }
+    this.awaiting = [...this.awaiting, ...settled.map(([, execution]) => execution)];
+    return this.completeAwaiting();
   }
 
   /** `steps`の中の全参照を処理済みにする（スキップしたstep・選ばれなかった分岐・終わったstep）。 */
@@ -152,19 +172,22 @@ export class AttackExecutionTracker {
     }
   }
 
-  /** 中断時に、開始済みで未完了の攻撃を開始順に閉じて返す。 */
-  interrupt(): readonly AttackExecution[] {
-    return this.release(() => true);
+  /** 追加ヒットを待つ攻撃のうち、もう残っていないものを完了させて返す。 */
+  completeAwaiting(): readonly AttackExecution[] {
+    const completed = this.awaiting.filter(({ attackId }) => !this.hasPendingHits(attackId));
+    if (completed.length > 0) {
+      this.awaiting = this.awaiting.filter((execution) => !completed.includes(execution));
+      completed.forEach((execution) => this.unfinished.delete(execution));
+    }
+    return completed;
   }
 
-  private release(finished: (attackKey: AttackKey) => boolean): readonly AttackExecution[] {
-    const released: AttackExecution[] = [];
-    for (const [attackKey, execution] of this.running) {
-      if (finished(attackKey)) {
-        this.running.delete(attackKey);
-        released.push(execution);
-      }
-    }
-    return released;
+  /** 中断時に、開始済みで未完了の攻撃を、追加ヒットを待つものも含めて開始順に閉じて返す。 */
+  interrupt(): readonly AttackExecution[] {
+    const interrupted = [...this.unfinished];
+    this.unfinished.clear();
+    this.running.clear();
+    this.awaiting = [];
+    return interrupted;
   }
 }

@@ -2193,7 +2193,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LYDIA_SUMMER complete
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 357,
-  "eventSequenceHash": "sha256:a9a64d46d79fd9f3",
+  "eventSequenceHash": "sha256:ac33a6514ee6db8d",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 11,
     "ACTION_COMPLETING": 11,
@@ -2776,7 +2776,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_NADYA_SUCCESSOR compl
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 648,
-  "eventSequenceHash": "sha256:600fc6812f2b338c",
+  "eventSequenceHash": "sha256:57348cdf8e11431f",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 13,
     "ACTION_COMPLETING": 13,
@@ -3123,7 +3123,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_OLGA_VETERAN complete
   "completedTurn": 2,
   "completionReason": "ENEMY_DEFEATED",
   "eventCount": 748,
-  "eventSequenceHash": "sha256:4742c075d6323c4b",
+  "eventSequenceHash": "sha256:4ed566533af71192",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 15,
     "ACTION_COMPLETING": 15,
@@ -3779,7 +3779,7 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_SHIRANA_SORA complete
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
   "eventCount": 2881,
-  "eventSequenceHash": "sha256:91b38d44a483c916",
+  "eventSequenceHash": "sha256:bef09c19e9828305",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 50,
     "ACTION_COMPLETING": 50,

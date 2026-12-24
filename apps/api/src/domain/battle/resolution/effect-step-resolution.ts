@@ -815,9 +815,6 @@ function* resolveActionApplications(
     const scope =
       attackScopes.get(groupKey) ?? createAttackConsumptionScope(stepAttacks, box.units);
     attackScopes.set(groupKey, scope);
-    if (execution !== undefined) {
-      scope.attackId = execution.attackId;
-    }
     return {
       scope,
       final: isLastRecipient && lastIndexByGroup.get(groupKey) === index,

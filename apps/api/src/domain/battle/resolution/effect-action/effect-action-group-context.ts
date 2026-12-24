@@ -5,7 +5,6 @@ import { withExerciseResolution } from "../../effects/break-resolution-service.j
 import type { ResolvedBinding } from "../../skill/skill-resolution-service.js";
 import type {
   ActionId,
-  AttackId,
   DomainEventId,
   ResolutionScopeId,
   SkillUseId,
@@ -415,8 +414,6 @@ export function requireMarkerSource(context: EffectActionGroupContext): MarkerSo
  * 攻撃のうち最後に終わったものの終了時に行う。
  */
 export interface AttackConsumptionScope {
-  /** この適用群が属する攻撃。同じ攻撃の別のDAMAGE参照とは、IDを共有しても消費は分ける。 */
-  attackId?: AttackId;
   /** この攻撃で既に1回分消費したインスタンス（`保持ユニット|インスタンスID`）。 */
   readonly consumedInstanceKeys: Set<string>;
   /** 消費で0になり、失効を待っているインスタンス。 */
