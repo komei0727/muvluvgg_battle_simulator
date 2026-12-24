@@ -64,6 +64,18 @@ Ally speed bonuses applied at `BattleStarted`, read from `apps/api/catalog-src/m
 
 - 9 slots per unit; at most 3 gears of the same stat per unit, whatever the tier and grade.
 - Gears can come from the whole player-data inventory, including units outside the formation.
+  With `gear.inventory: OWNED` (the default when the config has `playerData`) the lab checks it:
+  a candidate that uses more gears of one kind (stat, tier, grade) than all recorded units hold is
+  rejected with `手持ちのギアが足りない（…）`. The usual causes are giving one gear to two units, and
+  bringing in a unit whose gear was moved elsewhere (it brings its recorded gears along).
+  - The stock is copied at `search init`. The player data records equipped gears only, so gears
+    lying unequipped are not counted; ask the user when a plan fails by one or two gears.
+  - `UNLIMITED` turns the check off, to try gears the user does not own. Say so in the report.
+  - Searches created before this check have no stock and are not judged
+    (`gearMoves` is `null`); count by hand there.
+- `diff.gearMoves` of `search propose` and the `ギアの移動` table of `search show` list which
+  unit's gear goes to which unit, starting from the player data (not from the parent
+  candidate). Put the adopted candidate's moves in the report.
 - Keep non-speed gears unless the user allows otherwise. When a unit has a free slot, add the
   speed gear there; when all 9 are full, ask which non-speed gear may go (Olga: 純夏 gave up
   会心ダメージ II C, then 属性相性 II A, smallest value first).

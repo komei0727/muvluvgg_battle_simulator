@@ -28,6 +28,7 @@ from mlgg_lab_common.search.candidate import Candidate, candidate_from_formation
 from mlgg_lab_common.search.problem import (
     AllyTraining,
     GearPolicy,
+    GearStock,
     MethodBinding,
     SearchExecution,
     SearchProblem,
@@ -112,6 +113,7 @@ def exercise_search_problem(
     execution: SearchExecution,
     method: MethodBinding,
     gear: GearPolicy | None = None,
+    gear_ledger: list[GearStock] | None = None,
     starts: Sequence[Candidate] | None = None,
 ) -> SearchProblem:
     """解決済みの演習入力の演習対象を固定し、味方側を探索する問題を作る。
@@ -125,6 +127,7 @@ def exercise_search_problem(
         training=training,
         space=space,
         gear=gear or GearPolicy(),
+        gear_ledger=gear_ledger,
         starts=list(starts)
         if starts is not None
         else [candidate_from_formation(resolved.match.ally)],
