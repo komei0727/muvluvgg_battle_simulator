@@ -50,6 +50,26 @@ gear:
 #   UNIT_SHIRANA_SORA:
 #     gears:
 #       - { stat: ACTION_SPEED, tier: III, grade: A }
+# 候補を登録・評価する前に判定する条件。どの項目も任意で、書いたものをすべて満たすことを求める。
+# constraints:
+#   statOrder:
+#     - id: suiran-before-saya
+#       stat: ACTION_SPEED
+#       sequence: # どれか1つの並びが、間を空けずに現れること（最後 → 最初もつながる）
+#         - [UNIT_SUIRAN_CHAOS, UNIT_SAYA_BUNNY]
+#     - { id: saya-top-attack, stat: ATTACK, highest: UNIT_SAYA_BUNNY, margin: 5% }
+#   targeting:
+#     - id: elena-ex-to-saya
+#       owner: UNIT_ELENA_MOODMAKER
+#       skill: SKL_ELENA_MOODMAKER_EX
+#       binding: TGT_HIGH
+#       to: [UNIT_SAYA_BUNNY]
+#   units:
+#     - { id: one-support, role: SUPPORT, min: 1 }
+#   placement:
+#     - { id: saya-rear, unit: UNIT_SAYA_BUNNY, row: REAR }
+#   memories:
+#     - { id: speed-memory, anyOf: [MEM_KOI, MEM_HEART_COLOR], min: 1 }
 objective:
   metric: EXPECTED_DAILY_BEST # 1試行あたりの平均を使う場合は MEAN_SCORE
   bestOf: 5

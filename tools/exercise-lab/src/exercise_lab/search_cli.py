@@ -17,6 +17,7 @@ from typing import Annotated, NoReturn
 import typer
 from pydantic import ValidationError
 
+from mlgg_lab_common.api.client import EvaluationTransport
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.api.preview import PreviewApiError
 from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV
@@ -38,6 +39,14 @@ from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_s
 from mlgg_lab_common.storage.layout import open_evaluation
 
 from .search_config import load_exercise_search_config, plan_exercise_search
+from .search_constraint_judge import (
+    ConstraintJudge,
+    check_stat_constraints,
+    round_constraint_problems,
+    round_error,
+)
+from .search_constraint_models import saved_stat_constraints
+from .search_constraints import unjudged_results
 from .search_labels import (
     ensure_start_labels,
     labels_by_candidate,
@@ -51,6 +60,7 @@ from .search_round import (
     confirmation_reserve,
     enumerate_candidates,
     interactive_method,
+    round_proposals,
     saved_candidates,
 )
 from .search_show import show_candidates
@@ -133,6 +143,8 @@ def init(
         ) as client:
             catalog = client.fetch_catalog()
         plan = plan_exercise_search(config, method=interactive_method().binding(), catalog=catalog)
+        with settings.http_client(access_key=access_key) as transport:
+            plan.problem.provenance.warnings.extend(check_stat_constraints(plan.problem, transport))
         _, store = create_search(
             plan.searches_dir, plan.problem, EXERCISE_SEARCH, search_id=search_id
         )
@@ -195,6 +207,14 @@ def candidates(
                     "nextOffset": offset + limit if len(valid) > offset + limit else None,
                     "total": len(valid),
                     "rejected": rejected.dump(),
+                    "notJudgedConstraints": [
+                        result.dump()
+                        for result in unjudged_results(
+                            saved_stat_constraints(problem),
+                            "開始時点のプレビューが要るため、ここでは絞っていない"
+                            "（search propose で判定する）",
+                        )
+                    ],
                 }
             )
             if not valid and rejected.count:
@@ -312,13 +332,17 @@ def propose_command(
     dry_run: Annotated[
         bool, typer.Option("--dry-run", help="検証と差分だけ返し、登録しない")
     ] = False,
+    access_key: AccessKey = None,
 ) -> None:
     """変更案を候補にする。違反・親との差分・評価済みかを返し、試行は送らない。"""
     try:
         raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
         requests = parse_propose_requests(raw)
         with open_exercise_search(directory) as store:
-            results = propose(store, requests, dry_run=dry_run)
+            problem = store.load_problem()
+            with problem.execution.api.http_client(access_key=access_key) as transport:
+                judge = ConstraintJudge(problem, store, transport)
+                results = propose(store, requests, judge, dry_run=dry_run)
         emit({"dryRun": dry_run, "proposals": results})
         if any(entry["status"] == "REJECTED" for entry in results):
             raise typer.Exit(1)
@@ -364,6 +388,8 @@ def _execute(
         settings = store.load_problem().execution.api
         try:
             with settings.http_client(access_key=access_key) as transport:
+                if command is not None:
+                    _check_round_constraints(store, command, transport)
                 report = run_search(
                     store,
                     method,
@@ -409,6 +435,25 @@ def _execute(
             SearchStopReason.DRY_RUN,
         ):
             raise typer.Exit(2 if payload["openRound"] is not None else 1)
+
+
+def _check_round_constraints(
+    store: SqliteSearchStore, command: RoundInput, transport: EvaluationTransport
+) -> None:
+    """違反する候補が1つでもあれば、送る前に止める。"""
+    if any(r.submission_id == command.id or r.status == "OPEN" for r in store.rounds()):
+        # 送信済みの指示の再送と、開いているラウンドの扱いは探索基盤が決める。
+        return
+    problem = store.load_problem()
+    registered = saved_candidates(store)
+    candidates = {cid: registered[cid] for cid in command.candidate_ids if cid in registered}
+    for proposal in round_proposals(store, command):
+        candidates[proposal.candidate.candidate_id] = proposal.candidate
+    problems = round_constraint_problems(
+        problem, ConstraintJudge(problem, store, transport), candidates.values()
+    )
+    if problems:
+        raise ConfigError(round_error(problems, labels_by_candidate(store)))
 
 
 def _assignment_payload(

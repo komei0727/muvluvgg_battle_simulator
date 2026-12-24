@@ -394,43 +394,41 @@ class _Interactive:
         }
 
 
+def round_proposals(store: SqliteSearchStore, command: RoundInput) -> tuple[Proposal, ...]:
+    """ラウンド指示の `proposals` を、登録済みの起点へ操作を当てた候補にする。"""
+    problem = store.load_problem()
+    parents = saved_candidates(store)
+    proposals = []
+    for change in command.proposals:
+        if change.parent_id not in parents:
+            raise ConfigError(f"起点候補 {change.parent_id} が見つからない")
+        try:
+            candidate = apply_operations(problem, parents[change.parent_id], change.operations)
+        except IndexError as error:
+            raise ConfigError(f"{change.parent_id}: 変更する枠が範囲外") from error
+        proposals.append(
+            Proposal(
+                candidate,
+                Origin(
+                    kind="PROPOSED",
+                    parents=(change.parent_id,),
+                    operations=tuple(op.kind for op in change.operations),
+                    note={"changes": change.model_dump(mode="json", by_alias=True)["operations"]},
+                ),
+            )
+        )
+    return tuple(proposals)
+
+
 def interactive_method(
     store: SqliteSearchStore | None = None, command: RoundInput | None = None
 ) -> SearchMethod:
     component = _Interactive()
     if store is not None:
         problem = store.load_problem()
-        proposals = []
-        parents = saved_candidates(store)
-        if command is not None:
-            for change in command.proposals:
-                if change.parent_id not in parents:
-                    raise ConfigError(f"起点候補 {change.parent_id} が見つからない")
-                try:
-                    candidate = apply_operations(
-                        problem, parents[change.parent_id], change.operations
-                    )
-                except IndexError as error:
-                    raise ConfigError(f"{change.parent_id}: 変更する枠が範囲外") from error
-                proposals.append(
-                    Proposal(
-                        candidate,
-                        Origin(
-                            kind="PROPOSED",
-                            parents=(change.parent_id,),
-                            operations=tuple(op.kind for op in change.operations),
-                            note={
-                                "changes": change.model_dump(mode="json", by_alias=True)[
-                                    "operations"
-                                ]
-                            },
-                        ),
-                    )
-                )
+        proposals = () if command is None else round_proposals(store, command)
         objective = problem.method.settings.get("objective")
         if objective is None:
             raise ConfigError("search init で作成した対話型探索が必要")
-        component = _Interactive(
-            command, tuple(proposals), SearchObjective.model_validate(objective)
-        )
+        component = _Interactive(command, proposals, SearchObjective.model_validate(objective))
     return SearchMethod(component, component, component)

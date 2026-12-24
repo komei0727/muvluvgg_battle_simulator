@@ -20,7 +20,7 @@ from rich.text import Text
 from mlgg_lab_common.models import ConfigError
 
 from .search_inspect import CONTINUOUS_DAMAGE_PREFIX, MEMORY_KEY
-from .search_show import floored_speed, format_speed
+from .search_preview import floored_speed, format_speed
 from .table_output import print_unclipped
 
 View = Literal["opening-order", "damage-by-unit", "damage-by-skill"]

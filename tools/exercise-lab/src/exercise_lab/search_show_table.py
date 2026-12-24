@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
-from .search_show import format_speed
+from .search_preview import format_speed
 from .table_output import print_unclipped
 
 GEAR_SOURCE_LABELS = {
@@ -15,6 +16,12 @@ GEAR_SOURCE_LABELS = {
     "TRAINING_OVERRIDE": "設定の補い",
     "PLAYER_DATA": "手持ちデータ",
     "DEFAULT": "既定値（記録なし）",
+}
+CONSTRAINT_STATUS_LABELS = {
+    "SATISFIED": "満たす",
+    "VIOLATED": "違反",
+    "NOT_APPLICABLE": "対象外",
+    "NOT_JUDGED": "判定なし",
 }
 SIDE_LABELS = {"ALLY": "味方", "ENEMY": "敵"}
 ROW_LABELS = {"FRONT": "前", "REAR": "後"}
@@ -145,6 +152,22 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
                     basis,
                 )
             print_unclipped(console, targets)
+
+        if entry["constraints"]:
+            constraints = Table(title="制約")
+            for column in ("制約", "結果", "条件", "実際", "余裕", "理由"):
+                constraints.add_column(column, justify="right" if column == "余裕" else "left")
+            for row in entry["constraints"]:
+                constraints.add_row(
+                    row["id"] + ("" if row["required"] else "（任意）"),
+                    CONSTRAINT_STATUS_LABELS[row["status"]],
+                    # 並びの `[…]` を rich の書式指定と読ませない。
+                    escape(row["expected"].replace(" か [", "\nか [")),
+                    (row["actual"] or "-").replace(" → ", "\n→ "),
+                    "-" if row["margin"] is None else f"{row['margin']:.10g}",
+                    escape(row["message"] or "-"),
+                )
+            print_unclipped(console, constraints)
 
         for note in entry["notes"]:
             console.print(f"[yellow]注意[/]: {note['message']}")

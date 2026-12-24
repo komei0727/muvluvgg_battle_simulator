@@ -8,6 +8,7 @@
 - 探索範囲 `space`: 使用可能プール・配置・人数・固定指定
 - ギア条件 `gear`: 固定／調整あり・変更可能範囲・資源制約
 - ギアの在庫 `gear_ledger`: 手持ち全体のギアの数と持ち主（手持ちデータのある探索だけ）
+- 編成の制約 `constraints`: `space` の範囲・固定指定で書けない、ユニットの数・配置・メモリーの条件
 - 起点編成 `starts`: 解決済みの候補（複数可）
 - 実行条件 `execution`: 探索全体の予算・候補生成用と戦闘用のseed・接続先
 - 接続情報 `method`: 手法の部品の識別子・版・手法の設定
@@ -22,9 +23,11 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Iterable
 from typing import Any, Literal
 
-from pydantic import Field, NonNegativeInt, PositiveInt, field_validator
+from pydantic import Field, NonNegativeInt, PositiveInt, field_validator, model_validator
 
 from ..evaluation.models import Budget, ExecutionSettings
 from ..models.formation import (
@@ -32,12 +35,14 @@ from ..models.formation import (
     MAX_GEARS,
     MAX_MEMORIES,
     AcademyLevels,
+    Column,
     Gear,
     GearGrade,
     GearStat,
     GearTier,
     ModuleOverride,
     Position,
+    Row,
     Spec,
 )
 from ..models.resolved import InputProvenance
@@ -188,6 +193,62 @@ class GearPolicy(Spec):
     resource_limits: list[GearResourceLimit] = Field(default_factory=list, alias="resourceLimits")
 
 
+class CountConstraint(Spec):
+    """`any_of` に挙げたもののうち、編成に入れる数の範囲。"""
+
+    id: str = Field(min_length=1)
+    any_of: list[str] = Field(alias="anyOf", min_length=1)
+    min: PositiveInt | None = None
+    max: NonNegativeInt | None = None
+
+    @model_validator(mode="after")
+    def _has_a_range(self) -> CountConstraint:
+        if self.min is None and self.max is None:
+            raise ValueError(f"制約 {self.id}: min か max が要る")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError(f"制約 {self.id}: min {self.min} が max {self.max} より大きい")
+        return self
+
+
+class UnitCountConstraint(CountConstraint):
+    # `any_of` の展開元の役割。表示にだけ使い、判定は `any_of` で行う。
+    role: str | None = None
+
+
+class PlacementConstraint(Spec):
+    """編成に入れたときに、そのユニットを置く行・列。編成に入れることは求めない。"""
+
+    id: str = Field(min_length=1)
+    unit: str = Field(min_length=1)
+    row: Row | None = None
+    column: Column | None = None
+
+    @model_validator(mode="after")
+    def _has_a_place(self) -> PlacementConstraint:
+        if self.row is None and self.column is None:
+            raise ValueError(f"制約 {self.id}: row か column が要る")
+        return self
+
+
+def check_unique_ids(ids: Iterable[str]) -> None:
+    repeated = [value for value, count in Counter(ids).items() if count > 1]
+    if repeated:
+        raise ValueError(f"制約の id が重複している: {', '.join(repeated)}")
+
+
+class CompositionConstraints(Spec):
+    """編成の形だけで判定できる制約。どの形式でも同じ意味を持つ。"""
+
+    units: list[UnitCountConstraint] = Field(default_factory=list)
+    placement: list[PlacementConstraint] = Field(default_factory=list)
+    memories: list[CountConstraint] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _ids_are_unique(self) -> CompositionConstraints:
+        check_unique_ids(item.id for item in (*self.units, *self.placement, *self.memories))
+        return self
+
+
 class ComponentDescriptor(Spec):
     """接続した部品の識別子と版。再開時に同じ部品かを確かめる。"""
 
@@ -230,6 +291,8 @@ class SearchProblem(Spec):
     gear: GearPolicy = Field(default_factory=GearPolicy)
     # 手持ち全体のギアの在庫。`None` は台帳なし（在庫も移動元も分からない）。
     gear_ledger: list[GearStock] | None = Field(default=None, alias="gearLedger")
+    # 宣言した編成の制約。`None` は制約なし。
+    constraints: CompositionConstraints | None = None
     starts: list[Candidate] = Field(default_factory=list)
     execution: SearchExecution
     method: MethodBinding
