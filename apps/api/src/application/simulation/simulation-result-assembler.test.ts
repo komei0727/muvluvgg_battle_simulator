@@ -803,6 +803,9 @@ describe("assembleSimulationResult", () => {
         targetUnitId: UNIT_A,
         stackCount: 1,
         stackMax: null,
+        totalStackBefore: 0,
+        totalStackAfter: 1,
+        stackDelta: 1,
         linkedEffectGroupId: null,
       },
       stateDelta: {
@@ -905,6 +908,9 @@ describe("assembleSimulationResult", () => {
         targetUnitId: UNIT_A,
         stackCount: 1,
         stackMax: null,
+        totalStackBefore: 0,
+        totalStackAfter: 1,
+        stackDelta: 1,
         linkedEffectGroupId: null,
       },
       stateDelta: {

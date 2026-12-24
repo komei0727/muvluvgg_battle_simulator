@@ -1,6 +1,6 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { describe, expect, it } from "vitest";
 import { confirmTargetSelection } from "./target-selection-recorder.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import {
   createEffectActionDefinitionId,
@@ -36,7 +36,7 @@ function confirm(consumed: boolean) {
   const actor = unit("ACTOR", "ALLY");
   const holder = unit("HOLDER", "ENEMY", { appliedEffects: [STEALTH] });
   const { recorder, seed, rootEventId, resolutionScopeId } = seedRecorder("B_CONFIRM");
-  const notified: BattleDomainEvent[] = [];
+  const notified: ChainNotification[] = [];
   const result = confirmTargetSelection(
     {
       recorder,

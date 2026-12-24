@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SIMULATION_EXECUTION_LIMITS } from "../../application/simulation/battle-execution.js";
 import { CandidateDiagnostics } from "../../domain/battle/model/candidate-diagnostics.js";
+import type {
+  BattleDomainEventPayloadMap,
+  EffectActionCompletedPayload,
+} from "../../domain/battle/events/domain-event.js";
 import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 import {
   BATTLE_EVENT_AUDIT_MODES,
@@ -14,6 +18,9 @@ import { PRODUCTION_CATALOG_DIR } from "../../testing/production-unit/skill-beha
  * 候補診断が戦闘へ影響しないことを、実カタログの3モードで確かめる（決定A8-7・B29〜B31）。
  * 結果全体（イベント列・採番・状態差分・状態）を診断なしの実行と突き合わせる。
  */
+
+type MarkerChangeDetails = BattleDomainEventPayloadMap["MarkerRemoved"] &
+  Pick<BattleDomainEventPayloadMap["MarkerUpdated"], "policy">;
 
 const catalog = loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR);
 const pool = loadBattleEventAuditPool();
@@ -75,4 +82,67 @@ describe("candidate diagnostics over production battles", () => {
     expect(diagnosed).toEqual(baseline);
     expect(candidateDiagnostics.report().complete).toBe(false);
   });
+
+  it.each(BATTLE_EVENT_AUDIT_MODES.map((mode) => ({ mode })))(
+    "IT-AUDIT-DIAG-003 (決定A10-3): マーカーの減少は、REMOVE_MARKERの集計か原因処理の集計のどちらか1つにだけ現れ、合計が個別の記録と一致する ($mode)",
+    ({ mode }) => {
+      let removedByOperation = 0;
+      let removedByOtherCauses = 0;
+      for (const trial of TRIALS) {
+        const candidateDiagnostics = new CandidateDiagnostics({ catalogRevision: "audit" });
+        const outcome = runBattleEventAuditInput(
+          catalog,
+          drawBattleEventAuditInput(mode, trial, pool),
+          "DETAILED",
+          { candidateDiagnostics },
+        );
+        if (outcome.kind !== "COMPLETED") {
+          throw new Error(outcome.message);
+        }
+        const recorded = new Map<string, number>();
+        const summarized = new Map<string, number>();
+        const add = (
+          sums: Map<string, number>,
+          unitId: string,
+          markerId: string,
+          count: number,
+        ) => {
+          if (count > 0) {
+            const key = `${unitId}/${markerId}`;
+            sums.set(key, (sums.get(key) ?? 0) + count);
+          }
+        };
+        for (const event of outcome.result.events) {
+          if (event.type === "MARKER_REMOVED" || event.type === "MARKER_UPDATED") {
+            const { targetUnitId, markerId, stackDelta, policy } =
+              event.details as MarkerChangeDetails;
+            // `policy`を持つ更新は付与の再適用であり、解除・失効による減少ではない。
+            if (policy === undefined) {
+              add(recorded, targetUnitId, markerId, -stackDelta);
+            }
+          } else if (event.type === "EFFECT_ACTION_COMPLETED") {
+            const completed = event.details as EffectActionCompletedPayload;
+            if (completed.effectActionKind === "REMOVE_MARKER") {
+              const { targetUnitIds, markerId, removedStackCount } = completed;
+              add(summarized, targetUnitIds[0]!, markerId, removedStackCount);
+              removedByOperation += removedStackCount;
+            }
+          }
+        }
+        const { markerReductions, omittedMarkerReductionCount } = candidateDiagnostics.report();
+        expect(omittedMarkerReductionCount).toBe(0);
+        const changeEventIds = markerReductions.flatMap((reduction) => reduction.changeEventIds);
+        expect(new Set(changeEventIds).size).toBe(changeEventIds.length);
+        for (const { battleUnitId, markerId, removedStackCount } of markerReductions) {
+          add(summarized, battleUnitId, markerId, removedStackCount);
+          removedByOtherCauses += removedStackCount;
+        }
+        expect(Object.fromEntries(summarized)).toEqual(Object.fromEntries(recorded));
+      }
+      // どちらの経路も実際に通っていなければ、突合は何も確かめていない。
+      expect(removedByOperation).toBeGreaterThan(0);
+      expect(removedByOtherCauses).toBeGreaterThan(0);
+    },
+    PRODUCTION_TIMEOUT_MS,
+  );
 });

@@ -3,15 +3,16 @@ import {
   recalculateSingleCombatStatSteps,
 } from "./combat-stat-recalculation-service.js";
 import {
-  orderGroupRemovals,
+  planGroupRemovals,
   removeGroupMembersSteps,
   type LinkedGroupCascadeContext,
   type LinkedGroupCascadeResult,
   type LinkedGroupCascadeStep,
   type LinkedGroupRemoval,
+  type LinkedGroupRemovalSeed,
   type RemovalRecordContext,
 } from "./linked-group-cascade.js";
-import { collectLinkedGroupCascade } from "../model/linked-effect-group.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
 import {
   clearBreakPending,
   markBreakPending,
@@ -114,7 +115,7 @@ function isExemptFromBreakRemoval(grant: {
  * `linkedEffectGroupId`を持つメンバーは、解除不可でも道連れにする（「カスケードは
  * `dispellable`を問わない」）。ただしカスケードそのものを走らせると他ユニットが
  * 保持するメンバーまで巻き込むが、敵が味方へ付与済みの効果・マーカーはブレイクで
- * 解除しない（R-TEX-07 #1）。`collectLinkedGroupCascade`へ渡す盤面をブレイク対象
+ * 解除しない（R-TEX-07 #1）。`planGroupRemovals`へ渡す盤面をブレイク対象
  * 1体に閉じることで、到達範囲を同一ユニット内へ限定する。
  *
  * 道連れになったメンバーは自身の資格では解除されないため、直接解除（`REMOVED`／
@@ -122,50 +123,43 @@ function isExemptFromBreakRemoval(grant: {
  * （R-EFF-09。`EffectRemoved`／`MarkerRemoved`の契約もこの区別を要求する）。
  */
 function breakRemovals(target: BattleUnit): readonly LinkedGroupRemoval[] {
-  const seedEffectInstanceIds = new Set<EffectInstanceId>();
-  const seedMarkerInstanceIds = new Set<MarkerInstanceId>();
+  const holderUnitId = target.battleUnitId;
+  const seeds: LinkedGroupRemovalSeed[] = [];
+  // メモリー由来の免除だけは連動でも取り消さない。R-TEX-05 #2はこれを
+  // 「解除しない」と無条件に定めており、解除不可の免除より強い。
+  const memoryGranted = new Set<EffectInstanceId | MarkerInstanceId>();
   for (const effect of target.appliedEffects) {
+    const { effectInstanceId } = effect;
+    if (isMemoryGranted(effect)) {
+      memoryGranted.add(effectInstanceId);
+    }
     if (!isExemptFromBreakRemoval(effect)) {
-      seedEffectInstanceIds.add(effect.effectInstanceId);
+      seeds.push({
+        member: { kind: "EFFECT", effectInstanceId },
+        holderUnitId,
+        reason: "REMOVED",
+      });
     }
   }
   for (const marker of target.markers.grants) {
+    const { markerInstanceId } = marker;
+    if (isMemoryGranted(marker)) {
+      memoryGranted.add(markerInstanceId);
+    }
     if (!isExemptFromBreakRemoval(marker)) {
-      seedMarkerInstanceIds.add(marker.markerInstanceId);
+      seeds.push({
+        member: { kind: "MARKER", markerInstanceId },
+        holderUnitId,
+        reason: "REMOVED",
+      });
     }
   }
-  const seeds = {
-    effectInstanceIds: seedEffectInstanceIds,
-    markerInstanceIds: seedMarkerInstanceIds,
-  };
-  const group = collectLinkedGroupCascade([target], seeds);
-
-  const removals: LinkedGroupRemoval[] = [];
-  for (const effect of target.appliedEffects) {
-    // メモリー由来の免除だけは連動でも取り消さない。R-TEX-05 #2はこれを
-    // 「解除しない」と無条件に定めており、解除不可の免除より強い。
-    if (isMemoryGranted(effect) || !group.effectInstanceIds.has(effect.effectInstanceId)) {
-      continue;
-    }
-    const cascaded = !seeds.effectInstanceIds.has(effect.effectInstanceId);
-    removals.push({
-      member: { kind: "EFFECT", effectInstanceId: effect.effectInstanceId },
-      reason: cascaded ? "LINKED_GROUP_CASCADE" : "REMOVED",
-      cascaded,
-    });
-  }
-  for (const marker of target.markers.grants) {
-    if (isMemoryGranted(marker) || !group.markerInstanceIds.has(marker.markerInstanceId)) {
-      continue;
-    }
-    const cascaded = !seeds.markerInstanceIds.has(marker.markerInstanceId);
-    removals.push({
-      member: { kind: "MARKER", markerInstanceId: marker.markerInstanceId },
-      reason: cascaded ? "LINKED_GROUP_CASCADE" : "REMOVED",
-      cascaded,
-    });
-  }
-  return orderGroupRemovals([target], removals);
+  return planGroupRemovals([target], seeds).filter(
+    ({ member }) =>
+      !memoryGranted.has(
+        member.kind === "EFFECT" ? member.effectInstanceId : member.markerInstanceId,
+      ),
+  );
 }
 
 /** 実際に値が変わった基礎ステータスだけの差分（`UnitRevived`が所有する）。 */
@@ -264,6 +258,7 @@ export function* resolveBreakSteps(
     working = injectedAfterBreak;
   }
 
+  const reductions = new MarkerReductionTally(context, "BREAK");
   const removed = yield* removeGroupMembersSteps(
     recalculationContext,
     working,
@@ -271,8 +266,9 @@ export function* resolveBreakSteps(
     effectActions,
     lastEventId,
     "EffectRemoved",
+    { onMarkerReduced: reductions.add },
   );
-  working = removed.units;
+  working = yield* reductions.settleSteps(removed.units);
   lastEventId = removed.lastEventId;
 
   // R-TEX-04 #4: 強化は毎回**原基準値**から再計算する（複利にしない）。

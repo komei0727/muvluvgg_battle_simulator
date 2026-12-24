@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
@@ -12,7 +13,6 @@ import type {
 } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { ResolveBreakHook } from "../events/break-resolution.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type {
   AccuracyMode,
   ConsumptionKind,
@@ -169,7 +169,7 @@ export interface ApplyDamageActionResult {
 
 /** `applyDamageActionSteps`がyieldする1ステップ（記録済みイベント列と、その時点の`units`）。 */
 export interface DamageStep {
-  readonly events: readonly BattleDomainEvent[];
+  readonly events: readonly ChainNotification[];
   readonly units: readonly BattleUnit[];
 }
 
@@ -227,7 +227,7 @@ export interface DamageEventContext {
    * 本フックはR-SKL-01/02が要求する「ヒットごとの直ちの解決」までを満たす）。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
   /**
@@ -259,7 +259,7 @@ export interface DamageEventContext {
     /** R-EFF-07: `consumption.damageType`を宣言した効果の照合に使う、契機の攻撃のタイプ。 */
     attackDamageType?: DamageType,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -291,7 +291,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -373,7 +373,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -397,7 +397,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -416,7 +416,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -469,7 +469,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -480,7 +480,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -504,7 +504,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -516,7 +516,7 @@ export interface DamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;

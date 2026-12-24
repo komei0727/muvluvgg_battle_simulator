@@ -1,8 +1,8 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { AppliedEffect } from "../model/applied-effect.js";
 import type { DamageEventContext, DepletedAbsorberReason } from "./damage-event-context.js";
 import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
@@ -16,7 +16,7 @@ import type { BattleUnitId } from "../../shared/ids.js";
 
 /** 除去1件ごとに`yield`する、`driveRemovalSteps`が駆動できる形のgenerator。 */
 type RemovalSteps = Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 >;
@@ -67,7 +67,7 @@ function* fallbackRemoveFreezeEffectSteps(
   triggeringDamage: number,
   parentEventId: DomainEventId,
 ): RemovalSteps {
-  const eventsStart = context.recorder.getEvents().length;
+  const eventsStart = context.recorder.getNotifications().length;
   const freezeRemoved = context.recorder.record({
     eventType: "FreezeRemoved",
     category: "FACT",
@@ -110,7 +110,7 @@ function* fallbackRemoveFreezeEffectSteps(
       : unit,
   );
   const injected = yield {
-    events: context.recorder.getEvents().slice(eventsStart),
+    events: context.recorder.getNotifications().slice(eventsStart),
     units: updatedUnits,
   };
   return { units: injected ?? updatedUnits, lastEventId: freezeRemoved.eventId };
@@ -171,7 +171,7 @@ function* fallbackExpireDepletedAbsorberSteps(
     if (expiring === undefined) {
       continue;
     }
-    const eventsStart = context.recorder.getEvents().length;
+    const eventsStart = context.recorder.getNotifications().length;
     const expired = context.recorder.record({
       eventType: "EffectExpired",
       category: "FACT",
@@ -216,7 +216,7 @@ function* fallbackExpireDepletedAbsorberSteps(
     );
     lastEventId = expired.eventId;
     const injected = yield {
-      events: context.recorder.getEvents().slice(eventsStart),
+      events: context.recorder.getNotifications().slice(eventsStart),
       units: working,
     };
     working = injected ?? working;

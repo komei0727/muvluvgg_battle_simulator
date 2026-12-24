@@ -445,6 +445,12 @@ export const EVENT_DEFINITIONS = {
       effectActionKind: enumOf(EFFECT_ACTION_KINDS),
       targetUnitIds: UNCOMPARABLE,
       resultKind: enumOf(["APPLIED", "SKIPPED", "MISSED", "REJECTED", "INTERRUPTED"]),
+      // `REMOVE_MARKER`の完了だけが持つ。1回の解除操作への反応は`removedStackCount`で判定する。
+      markerId: optional(catalogId("MARKER")),
+      totalStackBefore: optional(NUMBER),
+      totalStackAfter: optional(NUMBER),
+      stackDelta: optional(NUMBER),
+      removedStackCount: optional(NUMBER),
     },
   },
 
@@ -1049,6 +1055,9 @@ export const EVENT_DEFINITIONS = {
       targetUnitId: RUNTIME_ID,
       stackCount: NUMBER,
       stackMax: NUMBER,
+      totalStackBefore: NUMBER,
+      totalStackAfter: NUMBER,
+      stackDelta: NUMBER,
     },
   },
   MarkerUpdated: {
@@ -1065,6 +1074,9 @@ export const EVENT_DEFINITIONS = {
       policy: optional(enumOf(["ADD", "KEEP_EXISTING", "REFRESH", "REPLACE"])),
       stackBefore: NUMBER,
       stackAfter: NUMBER,
+      totalStackBefore: NUMBER,
+      totalStackAfter: NUMBER,
+      stackDelta: NUMBER,
       durationUnit: optional(enumOf(DURATION_UNIT_VALUES)),
       remainingBefore: optional(NUMBER),
       remainingAfter: optional(NUMBER),
@@ -1091,6 +1103,9 @@ export const EVENT_DEFINITIONS = {
         "SUBUNIT_DEPLETED",
         "LINKED_GROUP_CASCADE",
       ]),
+      totalStackBefore: NUMBER,
+      totalStackAfter: NUMBER,
+      stackDelta: NUMBER,
       linkedEffectGroupId: TEXT,
       cascaded: BOOLEAN,
     },
@@ -1258,6 +1273,44 @@ export const EVENT_DEFINITIONS = {
 
 export type DefinedEventType = keyof typeof EVENT_DEFINITIONS;
 
+/**
+ * 戦闘イベントとしては記録しないが、契機に宣言できる通知（決定A10-3②補足③・④）。イベントと
+ * 同じ規則で宣言を検査し、同じ手順で照合する。
+ *
+ * `MarkerReductionSettled`は、`REMOVE_MARKER`の完了結果に含まれないマーカー減少（期間満了・
+ * 逓減・連動など）を、保持者・`markerId`・原因処理ごとに1件へまとめて処理の完了時に渡す。
+ */
+export const NOTICE_DEFINITIONS = {
+  MarkerReductionSettled: {
+    ...FACT,
+    ...FROM_UNIT,
+    ...ONE_TARGET,
+    skillUse: "SOMETIMES",
+    payload: {
+      markerId: catalogId("MARKER"),
+      targetUnitId: RUNTIME_ID,
+      cause: enumOf([
+        "TIME_LIMIT",
+        "STACK_DECAY",
+        "CONSUMPTION",
+        "EXPIRATION_CONDITION",
+        "SOURCE_DEFEATED",
+        "SHIELD_DEPLETED",
+        "SUBUNIT_DEPLETED",
+        "FREEZE_REMOVED",
+        "BREAK",
+        "REMOVED",
+      ]),
+      removedStackCount: NUMBER,
+    },
+  },
+} as const satisfies Readonly<Record<string, EventDefinition>>;
+
+const TRIGGER_SOURCES: Readonly<Record<string, EventDefinition>> = {
+  ...EVENT_DEFINITIONS,
+  ...NOTICE_DEFINITIONS,
+};
+
 /** 発行時に、対象ごとの最大HPを渡さなければならないイベント。 */
 export type TargetMaximumHpEventType = {
   [T in DefinedEventType]: (typeof EVENT_DEFINITIONS)[T] extends {
@@ -1282,11 +1335,9 @@ export const CANDIDATE_DIAGNOSTIC_TYPES: ReadonlySet<string> = new Set([
   "MemoryCandidateSuppressed",
 ]);
 
-/** イベント名から定義を引く。未定義の名前（廃止した名前を含む）では`undefined`を返す。 */
+/** イベント名（記録しない通知を含む）から定義を引く。未定義の名前（廃止した名前を含む）では`undefined`を返す。 */
 export function findEventDefinition(eventType: string): EventDefinition | undefined {
-  return Object.hasOwn(EVENT_DEFINITIONS, eventType)
-    ? EVENT_DEFINITIONS[eventType as DefinedEventType]
-    : undefined;
+  return Object.hasOwn(TRIGGER_SOURCES, eventType) ? TRIGGER_SOURCES[eventType] : undefined;
 }
 
 /**

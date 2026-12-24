@@ -2,6 +2,7 @@ import { applyMarker } from "../../effects/marker-apply-service.js";
 import {
   reduceMarkerStackSteps,
   removeAllMarkerGrantsSteps,
+  skippedMarkerRemoval,
 } from "../../effects/marker-removal-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import {
@@ -10,7 +11,6 @@ import {
   rejectIfImmune,
   settledOutcome,
   type EffectActionHandler,
-  type EffectActionOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { markerStackTotal } from "../../model/marker-holdings.js";
@@ -22,9 +22,7 @@ import { eventContextOf, requireMarkerSource } from "./effect-action-group-conte
  * Formulaを持たない — スタック量は常に1（ADDは既存スタックへの+1、REPLACE/新規付与は
  * 常にスタック1から始まる）。
  */
-export const resolveApplyMarker: EffectActionHandler<"APPLY_MARKER"> = (
-  input,
-): EffectActionOutcome => {
+export const resolveApplyMarker: EffectActionHandler<"APPLY_MARKER"> = (input) => {
   const { context, box, application, effectAction, startingEventId } = input;
   const rejected = rejectIfImmune(input, 0);
   if (rejected !== undefined) {
@@ -74,7 +72,10 @@ export const resolveRemoveMarker: SteppedEffectActionHandler<"REMOVE_MARKER"> = 
   // Markerが既に解除されていた場合、この解除はno-op（SKIPPED）になる。
   const target = requireUnit(box.units, application.targetUnitId);
   if (markerStackTotal(target.markers, effectAction.payload.markerId) === undefined) {
-    return settledOutcome(input, startingEventId, "SKIPPED");
+    return {
+      ...settledOutcome(input, startingEventId, "SKIPPED"),
+      markerRemoval: skippedMarkerRemoval(target, effectAction.payload.markerId),
+    };
   }
 
   // M7-001（`REMOVE_EFFECTS_COUNT_LIMIT`）: `count`があれば付与の古い順に指定スタック数だけ
@@ -100,5 +101,8 @@ export const resolveRemoveMarker: SteppedEffectActionHandler<"REMOVE_MARKER"> = 
         );
   const removal = yield* driveRemovalSteps(input, removalGen);
   cursor.notifyPending();
-  return settledOutcome(input, removal.lastEventId, removal.changed ? "APPLIED" : "SKIPPED");
+  return {
+    ...settledOutcome(input, removal.lastEventId, removal.changed ? "APPLIED" : "SKIPPED"),
+    markerRemoval: removal.summary,
+  };
 };

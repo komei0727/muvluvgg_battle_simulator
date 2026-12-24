@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import {
   createActionPoint,
   createExtraGauge,
@@ -20,7 +21,7 @@ import {
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent, ResourceCapacityChangeReason } from "../events/domain-event.js";
+import type { ResourceCapacityChangeReason } from "../events/domain-event.js";
 import type {
   ActionId,
   DomainEventId,
@@ -187,7 +188,7 @@ export interface ResourceCapacityRecalculateContext {
    * 呼び出し側が`recalculateResourceCapacities`（同期wrapper）を使うときに要る。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }
@@ -306,11 +307,12 @@ export function* recalculateResourceCapacitiesSteps(
   reason: ResourceCapacityChangeReason,
   precedingHpAdjustment?: PrecedingHpAdjustment,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   RecalculateResourceCapacitiesResult,
   readonly BattleUnit[] | undefined
 > {
-  const eventsStart = precedingHpAdjustment?.eventsStart ?? context.recorder.getEvents().length;
+  const eventsStart =
+    precedingHpAdjustment?.eventsStart ?? context.recorder.getNotifications().length;
   const target = requireUnit(units, targetUnitId);
   const { changedCapacities, ...capacities } = computeResourceCapacities(target, effectActions);
   let updated: BattleUnit = changedCapacities.length > 0 ? { ...target, ...capacities } : target;
@@ -384,7 +386,7 @@ export function* recalculateResourceCapacitiesSteps(
         // 効果処理の外ではその場でブレイクを解決する。到達までの記録を先に渡し、
         // それらの候補検出を`UnitBroken`の記録より前に終える（R-ATM-01）。
         const injected = yield {
-          events: context.recorder.getEvents().slice(eventsStart),
+          events: context.recorder.getNotifications().slice(eventsStart),
           units: clamped,
         };
         clamped = [...(injected ?? clamped)];

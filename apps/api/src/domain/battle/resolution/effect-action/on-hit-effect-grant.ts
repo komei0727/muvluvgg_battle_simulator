@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../events/marker-reduction-notice.js";
 import { grantEffect } from "../../effects/effect-grant-service.js";
 import { applyMarker } from "../../effects/marker-apply-service.js";
 import { FOLLOW_UP_ON_HIT_EFFECT_KINDS } from "../../../catalog/definitions/effect-action-payload.js";
@@ -9,7 +10,6 @@ import { recalculateCombatStatsSteps } from "../../effects/combat-stat-recalcula
 import { grantPoisonContinuousDamage } from "../continuous-damage-service.js";
 import { CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY } from "../../model/applied-effect.js";
 import type { BattleUnit } from "../../model/battle-unit.js";
-import type { BattleDomainEvent } from "../../events/domain-event.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import {
   hasLinkedParentForGrant,
@@ -50,7 +50,7 @@ export function* grantOnHitEffectSteps(
   riderSourceUnitId: BattleUnitId | undefined,
   parentEventId: DomainEventId,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 > {
@@ -68,7 +68,7 @@ export function* grantOnHitEffectSteps(
     );
   }
   const eventContext = eventContextOf(context);
-  const eventsStart = context.recorder.getEvents().length;
+  const eventsStart = context.recorder.getNotifications().length;
   const attacker = requireUnit(units, attackerUnitId);
   const target = requireUnit(units, targetUnitId);
   const sourceUnitId = riderSourceUnitId ?? attackerUnitId;
@@ -125,7 +125,7 @@ export function* grantOnHitEffectSteps(
     );
     recordParentGrant(rejection.units, false);
     const injected = yield {
-      events: context.recorder.getEvents().slice(eventsStart),
+      events: context.recorder.getNotifications().slice(eventsStart),
       units: rejection.units,
     };
     return { units: injected ?? rejection.units, lastEventId: rejection.lastEventId };
@@ -231,14 +231,14 @@ export function* grantOnHitEffectSteps(
   let step = recalculationSteps.next();
   while (!step.done) {
     const injectedMidway = yield {
-      events: context.recorder.getEvents().slice(cursor),
+      events: context.recorder.getNotifications().slice(cursor),
       units: step.value.units,
     };
-    cursor = context.recorder.getEvents().length;
+    cursor = context.recorder.getNotifications().length;
     step = recalculationSteps.next(injectedMidway ?? step.value.units);
   }
   const injected = yield {
-    events: context.recorder.getEvents().slice(cursor),
+    events: context.recorder.getNotifications().slice(cursor),
     units: step.value.units,
   };
   return { units: injected ?? step.value.units, lastEventId: step.value.lastEventId };

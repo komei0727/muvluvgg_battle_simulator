@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  createMarkerId,
   createMemoryDefinitionId,
   createSkillDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
@@ -119,5 +120,32 @@ describe("CandidateDiagnostics", () => {
       recordAll(diagnostics, [entry(1), entry(2, { eventType: "TurnStarted" }), entry(3)]),
     ).toEqual([2]);
     expect(diagnostics.report()).toMatchObject({ complete: true, omittedCount: 0 });
+  });
+
+  it("UT-DIAG-009 (決定A10-3): マーカー減少は候補の絞り込みと件数に影響されず、同じ上限を別に数える", () => {
+    const diagnostics = new CandidateDiagnostics({
+      catalogRevision: "rev",
+      maxEntries: 2,
+      filter: { eventTypes: ["TurnStarted"] },
+    });
+    recordAll(
+      diagnostics,
+      [1, 2, 3].map((n) => entry(n, { eventType: "TurnStarted" })),
+    );
+    for (const removedStackCount of [1, 2, 3]) {
+      diagnostics.recordMarkerReduction({
+        resolutionScopeId: createResolutionScopeId("B:scope:1"),
+        cause: "TIME_LIMIT",
+        battleUnitId: createBattleUnitId("U1"),
+        markerId: createMarkerId("MARKER_A"),
+        removedStackCount,
+        changeEventIds: [createDomainEventId("B:1")],
+      });
+    }
+
+    const report = diagnostics.report();
+    expect(report.omittedCount).toBe(1);
+    expect(report.markerReductions.map((reduction) => reduction.removedStackCount)).toEqual([1, 2]);
+    expect(report.omittedMarkerReductionCount).toBe(1);
   });
 });

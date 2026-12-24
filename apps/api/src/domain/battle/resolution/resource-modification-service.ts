@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
@@ -41,7 +42,7 @@ export interface ModifyResourceEventContext extends ResourceChangeRecordContext 
   /** 計算式の`TRIGGER_UNIT`が読む契機イベント。契機の無い解決では持たない。 */
   readonly triggerEventPayload?: TriggerEventPayload | undefined;
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
   /**
@@ -174,7 +175,7 @@ export function* applyModifyResourceActionSteps(
    */
   distributionShareCount = 1,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   ApplyModifyResourceActionResult,
   readonly BattleUnit[] | undefined
 > {

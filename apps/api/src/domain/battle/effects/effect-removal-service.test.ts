@@ -192,6 +192,7 @@ describe("removeEffects (R-EFF-02)", () => {
     const debuffs = [1, 2, 3, 4].map((n) =>
       effect(`effect-${n}`, target.battleUnitId, debuffDef.effectActionDefinitionId, {
         magnitude: -0.1,
+        categories: ["DEBUFF"],
       }),
     );
     const withEffects = { ...target, appliedEffects: debuffs };
@@ -308,6 +309,7 @@ describe("removeEffects (R-EFF-02)", () => {
     const stun = effect("effect-1", target.battleUnitId, statusDef.effectActionDefinitionId, {
       magnitude: 0,
       statusKind: "STUN",
+      categories: ["STATUS", "DEBUFF"],
     });
     const withEffect = { ...target, appliedEffects: [stun] };
     const { recorder, rootEventId } = createRoot();
@@ -331,6 +333,7 @@ describe("removeEffects (R-EFF-02)", () => {
     const stun = effect("effect-1", target.battleUnitId, statusDef.effectActionDefinitionId, {
       magnitude: 0,
       statusKind: "STUN",
+      categories: ["STATUS", "DEBUFF"],
     });
     const withEffect = { ...target, appliedEffects: [stun] };
     const { recorder, rootEventId } = createRoot();
@@ -600,9 +603,76 @@ describe("removeEffects (R-EFF-02)", () => {
     expect(observed.map((entry) => entry.eventTypes)).toEqual([
       ["MarkerRemoved"],
       ["EffectRemoved"],
+      // 連動で消えたマーカーの合計は、すべての除去を終えてから渡す。
+      ["MarkerReductionSettled"],
     ]);
-    expect(observed.map((entry) => entry.parentPresent)).toEqual([true, false]);
+    expect(observed.map((entry) => entry.parentPresent)).toEqual([true, false, false]);
     expect(step.value.removedCount).toBe(1);
+  });
+});
+
+describe("REMOVE_EFFECTSの記録の親と起点の選び方", () => {
+  const definition = statModDefinition("ACT_ATK_UP");
+
+  function linked(id: string, role: "PARENT" | "CHILD", dispellable = true) {
+    return effect(id, createBattleUnitId("target-1"), definition.effectActionDefinitionId, {
+      duration: {
+        definition: { dispellable, linkedEffectGroupId: "G1", linkedEffectGroupRole: role },
+      },
+    });
+  }
+
+  function run(appliedEffects: readonly AppliedEffect[], maxRemovals?: number) {
+    const { recorder, rootEventId } = createRoot();
+    const steps = removeEffectsSteps(
+      context(recorder, rootEventId),
+      [unit("target-1", appliedEffects)],
+      createBattleUnitId("target-1"),
+      { categories: ["BUFF"], ...(maxRemovals !== undefined ? { maxRemovals } : {}) },
+      new Map([[definition.effectActionDefinitionId, definition]]),
+      rootEventId,
+    );
+    let step = steps.next();
+    while (!step.done) {
+      step = steps.next(step.value.units);
+    }
+    const removed = recorder
+      .getEvents()
+      .flatMap((event) => (event.eventType === "EffectRemoved" ? [event] : []));
+    return {
+      removedCount: step.value.removedCount,
+      order: removed.map(({ payload }) => [payload.effectInstanceId, payload.reason]),
+      parents: new Set(removed.map(({ parentEventId }) => parentEventId)),
+      rootEventId,
+    };
+  }
+
+  it("UT-R-EFF-02-038 [R-EFF-02, R-EFF-09]: 直接解除も連動解除も、直前の記録ではなく解除操作を親にする", () => {
+    const result = run([
+      linked("child", "CHILD", false),
+      linked("parent", "PARENT"),
+      effect("other", createBattleUnitId("target-1"), definition.effectActionDefinitionId),
+    ]);
+
+    expect(result.order).toEqual([
+      ["child", "LINKED_GROUP_CASCADE"],
+      ["other", "REMOVED"],
+      ["parent", "REMOVED"],
+    ]);
+    expect(result.parents).toEqual(new Set([result.rootEventId]));
+  });
+
+  it("UT-R-EFF-02-039 [R-EFF-02, R-EFF-09]: 親も選ばれた子は解除数に数えたうえで連動として扱い、親が上限で外れた子は直接解除する", () => {
+    const both = run([linked("child", "CHILD"), linked("parent", "PARENT")]);
+    expect(both.removedCount).toBe(2);
+    expect(both.order).toEqual([
+      ["child", "LINKED_GROUP_CASCADE"],
+      ["parent", "REMOVED"],
+    ]);
+
+    const childOnly = run([linked("child", "CHILD"), linked("parent", "PARENT")], 1);
+    expect(childOnly.removedCount).toBe(1);
+    expect(childOnly.order).toEqual([["child", "REMOVED"]]);
   });
 });
 
@@ -646,18 +716,45 @@ describe("removeEffects damageModDirections (R-EFF-02, Issue #975)", () => {
     ),
   );
 
+  function damageMod(
+    direction: "OUTGOING" | "INCOMING",
+    polarity: "BUFF" | "DEBUFF",
+    magnitude: number,
+  ): Partial<AppliedEffect> {
+    return {
+      magnitude,
+      categories: ["DAMAGE_MOD", polarity],
+      damageModifier: { direction, damageType: null },
+    };
+  }
+
   it("UT-R-EFF-02-032: BUFF narrowed to OUTGOING removes only damage-dealt buffs and keeps incoming-damage buffs, stat buffs, damage-dealt debuffs and non-dispellable buffs", () => {
     const target = unit("target-1");
     const id = target.battleUnitId;
     const withEffects = {
       ...target,
       appliedEffects: [
-        effect("out-up", id, outgoingUp.effectActionDefinitionId, { magnitude: 0.2 }),
-        effect("in-down", id, incomingDown.effectActionDefinitionId, { magnitude: -0.2 }),
+        effect(
+          "out-up",
+          id,
+          outgoingUp.effectActionDefinitionId,
+          damageMod("OUTGOING", "BUFF", 0.2),
+        ),
+        effect(
+          "in-down",
+          id,
+          incomingDown.effectActionDefinitionId,
+          damageMod("INCOMING", "BUFF", -0.2),
+        ),
         effect("atk-up", id, atkUp.effectActionDefinitionId, { magnitude: 0.1 }),
-        effect("out-down", id, outgoingDown.effectActionDefinitionId, { magnitude: -0.1 }),
+        effect(
+          "out-down",
+          id,
+          outgoingDown.effectActionDefinitionId,
+          damageMod("OUTGOING", "DEBUFF", -0.1),
+        ),
         effect("out-locked", id, outgoingUp.effectActionDefinitionId, {
-          magnitude: 0.15,
+          ...damageMod("OUTGOING", "BUFF", 0.15),
           duration: { definition: { dispellable: false, linkedEffectGroupId: null } },
         }),
       ],
@@ -687,9 +784,12 @@ describe("removeEffects damageModDirections (R-EFF-02, Issue #975)", () => {
     const withEffects = {
       ...target,
       appliedEffects: [
-        effect("out-next", target.battleUnitId, outgoingNext.effectActionDefinitionId, {
-          magnitude: 0.3,
-        }),
+        effect(
+          "out-next",
+          target.battleUnitId,
+          outgoingNext.effectActionDefinitionId,
+          damageMod("OUTGOING", "BUFF", 0.3),
+        ),
       ],
     };
     const { recorder, rootEventId } = createRoot();
@@ -714,8 +814,18 @@ describe("removeEffects damageModDirections (R-EFF-02, Issue #975)", () => {
       ...target,
       appliedEffects: [
         effect("atk-up", id, atkUp.effectActionDefinitionId, { magnitude: 0.1 }),
-        effect("out-up-1", id, outgoingUp.effectActionDefinitionId, { magnitude: 0.2 }),
-        effect("out-up-2", id, outgoingUp.effectActionDefinitionId, { magnitude: 0.2 }),
+        effect(
+          "out-up-1",
+          id,
+          outgoingUp.effectActionDefinitionId,
+          damageMod("OUTGOING", "BUFF", 0.2),
+        ),
+        effect(
+          "out-up-2",
+          id,
+          outgoingUp.effectActionDefinitionId,
+          damageMod("OUTGOING", "BUFF", 0.2),
+        ),
       ],
     };
     const { recorder, rootEventId } = createRoot();
@@ -742,9 +852,22 @@ describe("removeEffects damageModDirections (R-EFF-02, Issue #975)", () => {
     const withEffects = {
       ...target,
       appliedEffects: [
-        effect("in-up", id, incomingUp.effectActionDefinitionId, { magnitude: 0.15 }),
-        effect("out-down", id, outgoingDown.effectActionDefinitionId, { magnitude: -0.1 }),
-        effect("atk-down", id, atkUp.effectActionDefinitionId, { magnitude: -0.1 }),
+        effect(
+          "in-up",
+          id,
+          incomingUp.effectActionDefinitionId,
+          damageMod("INCOMING", "DEBUFF", 0.15),
+        ),
+        effect(
+          "out-down",
+          id,
+          outgoingDown.effectActionDefinitionId,
+          damageMod("OUTGOING", "DEBUFF", -0.1),
+        ),
+        effect("atk-down", id, atkUp.effectActionDefinitionId, {
+          magnitude: -0.1,
+          categories: ["DEBUFF"],
+        }),
       ],
     };
     const { recorder, rootEventId } = createRoot();

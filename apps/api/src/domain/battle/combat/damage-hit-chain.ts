@@ -1,7 +1,7 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { DamageEventContext, DamageStep } from "./damage-event-context.js";
 import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { ConsumptionKind, DamageType } from "../../catalog/definitions/catalog-enums.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -115,7 +115,7 @@ export function* driveRemovalSteps(
   context: DamageEventContext,
   workingMap: Map<BattleUnitId, BattleUnit>,
   removal: Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >,
@@ -169,7 +169,7 @@ export function notifyNewEvents(
   if (context.onFactEventForPassiveChain === undefined) {
     return;
   }
-  for (const event of context.recorder.getEvents().slice(eventsStart)) {
+  for (const event of context.recorder.getNotifications().slice(eventsStart)) {
     const updatedUnits = context.onFactEventForPassiveChain(event, Array.from(workingMap.values()));
     for (const unit of updatedUnits) {
       workingMap.set(unit.battleUnitId, unit);
@@ -203,7 +203,7 @@ export function* notifyOrYieldNewEvents(
     return;
   }
   const injected = yield {
-    events: context.recorder.getEvents().slice(eventsStart),
+    events: context.recorder.getNotifications().slice(eventsStart),
     units: Array.from(workingMap.values()),
   };
   for (const unit of injected ?? []) {

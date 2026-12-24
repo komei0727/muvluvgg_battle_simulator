@@ -138,7 +138,7 @@ export function* absorbBeforeHitPointsSteps(
     remaining -= absorption.absorbed;
     absorbedByPool.set(shieldType, absorption.absorbed);
 
-    const consumedEventsStart = context.recorder.getEvents().length;
+    const consumedEventsStart = context.recorder.getNotifications().length;
     lastEventId = emitShieldConsumed(
       context,
       holderAfterPool,
@@ -210,7 +210,7 @@ export function* absorbBeforeHitPointsSteps(
     remaining -= absorption.absorbed;
     subUnitAbsorbed += absorption.absorbed;
 
-    const damagedEventsStart = context.recorder.getEvents().length;
+    const damagedEventsStart = context.recorder.getNotifications().length;
     lastEventId = emitSubUnitDamaged(
       context,
       holderAfter,

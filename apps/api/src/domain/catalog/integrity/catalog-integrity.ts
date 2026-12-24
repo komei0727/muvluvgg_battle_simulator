@@ -27,6 +27,7 @@ import {
   validateEffectKindKeyGroups,
   validateLinkedEffectGroupScopes,
   validateMarkerStackPolicies,
+  validateSpecificEffectRemovals,
 } from "./effect-action-integrity.js";
 import {
   buildCatalogReferenceIndex,
@@ -141,6 +142,7 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
   validateEffectKindKeyGroups(effectActions, violations);
   validateLinkedEffectGroupScopes(effectActions, violations);
   validateMarkerStackPolicies(effectActions, violations);
+  validateSpecificEffectRemovals(effectActions, violations);
   for (const skill of skills.values()) {
     validateSkill(skill, effectActions, violations);
     validateSkillEventUnits(skill, effectActions, violations);

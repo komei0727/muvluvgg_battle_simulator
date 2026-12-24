@@ -1,5 +1,6 @@
 import type {
   EVENT_DEFINITIONS,
+  NOTICE_DEFINITIONS,
   DefinedEventType,
 } from "../../catalog/definitions/catalog-event-types.js";
 import type {
@@ -13,6 +14,7 @@ import type {
 } from "../../catalog/definitions/catalog-ids.js";
 import type { EventPayloadField } from "../../catalog/definitions/event-payload-field.js";
 import type { BattleDomainEventPayloadMap, BattleDomainEventType } from "../events/domain-event.js";
+import type { MarkerReductionNotice } from "../events/marker-reduction-notice.js";
 
 /**
  * イベント定義表と、実際に発行するイベントの型との照合。定義表は`domain/battle`へ依存できない
@@ -129,4 +131,12 @@ export type EventDefinitionConformance = [
   AssertNever<UndefinedEvents>,
   AssertNever<UnpublishedDefinitions>,
   AssertNever<Mismatches>,
+  AssertNever<Exclude<MarkerReductionNotice["eventType"], keyof typeof NOTICE_DEFINITIONS>>,
+  AssertNever<Exclude<keyof typeof NOTICE_DEFINITIONS, MarkerReductionNotice["eventType"]>>,
+  AssertNever<
+    MismatchedFields<
+      MarkerReductionNotice["payload"],
+      (typeof NOTICE_DEFINITIONS)["MarkerReductionSettled"]["payload"]
+    >
+  >,
 ];

@@ -252,6 +252,24 @@ describe("発動契機に指定できるイベント", () => {
     }
   });
 
+  it("UT-CAT-TRGC-053 [R-EFF-10]: 戦闘イベントとして記録しないマーカー減少の集約も契機に指定でき、未知の原因・項目は拒否する", () => {
+    const rules = (condition?: ConditionDefinitionInput) =>
+      rulesOf({ skills: [ps([trigger("MarkerReductionSettled", condition)])] });
+    expect(
+      rules(
+        all(
+          payload("markerId", "EQ", "MARKER_KNOWN"),
+          payload("cause", "IN", ["TIME_LIMIT", "STACK_DECAY"]),
+          payload("removedStackCount", "GTE", 2),
+        ),
+      ),
+    ).toEqual([]);
+    expect(rules(payload("cause", "EQ", "EXPIRED"))).not.toEqual([]);
+    expect(rules(payload("markerInstanceId", "EQ", "MI_1"))).not.toEqual([]);
+    expect(rules(payload("markerId", "EQ", "MARKER_UNKNOWN"))).not.toEqual([]);
+    expect(rulesOf({ memories: [memory(trigger("MarkerReductionSettled"))] })).toEqual([]);
+  });
+
   it("UT-CAT-TRGC-005 [R-HIT-03]: EffectMissedは効果か共有する組で指定でき、対象を持たず、判定順の番号と診断用の参照では比べられない", () => {
     const rules = (condition?: ConditionDefinitionInput, extra: object = {}) =>
       rulesOf({ skills: [ps([{ ...trigger("EffectMissed", condition), ...extra }])] });

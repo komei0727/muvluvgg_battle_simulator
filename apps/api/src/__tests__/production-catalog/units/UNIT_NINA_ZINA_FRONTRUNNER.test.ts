@@ -7,7 +7,7 @@ import {
 import { createEffectActionDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
 import { findMarkersRemovedOnSourceDefeat } from "../../../domain/battle/resolution/marker-source-defeat-service.js";
 import { removeMarkers } from "../../../domain/battle/effects/marker-removal-service.js";
-import { collectLinkedGroupCascade } from "../../../domain/battle/model/linked-effect-group.js";
+import { linkedGroupIdsOf, markerSeeds } from "../../../testing/fixtures/linked-group.js";
 import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
 import {
   createEffectInstanceId,
@@ -953,10 +953,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     const board = units.map((unit) => (unit.battleUnitId === otherId ? other : unit));
     const seedMarker = scarred.markers.grants.find((marker) => marker.markerId === SCAR_TEMP)!;
 
-    const cascade = collectLinkedGroupCascade(board, {
-      effectInstanceIds: new Set(),
-      markerInstanceIds: new Set([seedMarker.markerInstanceId]),
-    });
+    const cascade = linkedGroupIdsOf(board, markerSeeds(seedMarker));
 
     expect([...cascade.effectInstanceIds].sort()).toEqual(
       scarTempDebuffsOf(scarred)
@@ -1174,10 +1171,7 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     );
     const seedMarker = guarded.markers.grants[0]!;
 
-    const cascade = collectLinkedGroupCascade(withOther, {
-      effectInstanceIds: new Set(),
-      markerInstanceIds: new Set([seedMarker.markerInstanceId]),
-    });
+    const cascade = linkedGroupIdsOf(withOther, markerSeeds(seedMarker));
 
     expect([...cascade.effectInstanceIds]).toEqual(
       guardEffects.map((effect) => effect.effectInstanceId),

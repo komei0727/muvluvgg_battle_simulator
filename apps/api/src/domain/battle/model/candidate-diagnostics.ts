@@ -1,4 +1,5 @@
 import type {
+  MarkerId,
   MemoryDefinitionId,
   SkillDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
@@ -93,6 +94,36 @@ export interface CandidateDiagnosticEntry extends CandidateDiagnosticRecord {
   readonly resolutionScopeId: ResolutionScopeId;
 }
 
+/**
+ * `REMOVE_MARKER`の完了結果に含まれないマーカー減少を起こした処理の種類。`REMOVED`は
+ * `REMOVE_EFFECTS`・`REMOVE_MARKER`による解除の連動で、対象以外のマーカーが減った場合。
+ */
+export type MarkerReductionCause =
+  | "TIME_LIMIT"
+  | "STACK_DECAY"
+  | "CONSUMPTION"
+  | "EXPIRATION_CONDITION"
+  | "SOURCE_DEFEATED"
+  | "SHIELD_DEPLETED"
+  | "SUBUNIT_DEPLETED"
+  | "FREEZE_REMOVED"
+  | "BREAK"
+  | "REMOVED";
+
+/**
+ * 原因処理1回が、1体の保持者の1つの`markerId`を減らした合計（A10-3②補足③・④）。
+ * 専用の戦闘イベントは発行しないため、処理の完了時に確定した結果をここで確認する。
+ */
+export interface MarkerReductionEntry {
+  readonly resolutionScopeId: ResolutionScopeId;
+  readonly cause: MarkerReductionCause;
+  readonly battleUnitId: BattleUnitId;
+  readonly markerId: MarkerId;
+  readonly removedStackCount: number;
+  /** 減少を記録した変更イベント。記録順。 */
+  readonly changeEventIds: readonly DomainEventId[];
+}
+
 /** 記録対象の絞り込み。未指定の項目は絞り込まない。 */
 export interface CandidateDiagnosticFilter {
   /** 候補の実際の契機のイベント種別。 */
@@ -135,6 +166,9 @@ export interface CandidateDiagnosticsReport {
     CandidateDiagnosticEntry,
     "resolutionScopeId" | "kind" | "stage" | "subject" | "trigger"
   >;
+  /** 候補の絞り込みは適用しない。候補とは別に、同じ記録上限を持つ。 */
+  readonly markerReductions: readonly MarkerReductionEntry[];
+  readonly omittedMarkerReductionCount: number;
 }
 
 /**
@@ -156,6 +190,8 @@ export class CandidateDiagnostics {
   private readonly eventTypes: ReadonlySet<string> | undefined;
   private omittedCount = 0;
   private firstOmitted: CandidateDiagnosticsReport["firstOmitted"];
+  private readonly markerReductions: MarkerReductionEntry[] = [];
+  private omittedMarkerReductionCount = 0;
 
   constructor(options: CandidateDiagnosticsOptions) {
     this.options = options;
@@ -167,8 +203,7 @@ export class CandidateDiagnostics {
     if (!this.isInScope(entry)) {
       return;
     }
-    const maxEntries = this.options.maxEntries ?? DEFAULT_MAX_CANDIDATE_DIAGNOSTIC_ENTRIES;
-    if (this.entries.length < maxEntries) {
+    if (this.entries.length < this.maxEntries) {
       this.entries.push(entry);
       return;
     }
@@ -182,6 +217,18 @@ export class CandidateDiagnostics {
     };
   }
 
+  recordMarkerReduction(entry: MarkerReductionEntry): void {
+    if (this.markerReductions.length < this.maxEntries) {
+      this.markerReductions.push(entry);
+    } else {
+      this.omittedMarkerReductionCount += 1;
+    }
+  }
+
+  private get maxEntries(): number {
+    return this.options.maxEntries ?? DEFAULT_MAX_CANDIDATE_DIAGNOSTIC_ENTRIES;
+  }
+
   report(): CandidateDiagnosticsReport {
     return {
       catalogRevision: this.options.catalogRevision,
@@ -189,6 +236,8 @@ export class CandidateDiagnostics {
       complete: this.omittedCount === 0,
       omittedCount: this.omittedCount,
       ...(this.firstOmitted !== undefined ? { firstOmitted: this.firstOmitted } : {}),
+      markerReductions: [...this.markerReductions],
+      omittedMarkerReductionCount: this.omittedMarkerReductionCount,
     };
   }
 

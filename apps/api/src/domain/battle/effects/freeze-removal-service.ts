@@ -1,15 +1,14 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { recalculateCombatStatsSteps } from "./combat-stat-recalculation-service.js";
 import {
-  cascadedOnlyRemovals,
-  orderGroupRemovals,
+  planGroupRemovals,
   removeGroupMembersSteps,
   type LinkedGroupCascadeContext,
 } from "./linked-group-cascade.js";
-import { NO_MARKER_INSTANCE_IDS, collectLinkedGroupCascade } from "../model/linked-effect-group.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
@@ -30,7 +29,7 @@ export interface RemoveFreezeContext extends RemoveFreezeStepsContext {
    * 状態を見てしまい、発行順契約（`08_ドメインイベント.md`）に反する。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }
@@ -41,7 +40,7 @@ export interface RemoveFreezeResult {
 }
 
 export interface RemoveFreezeStep {
-  readonly events: readonly BattleDomainEvent[];
+  readonly events: readonly ChainNotification[];
   /** このステップ完了直後（`yield`時点）の`units` — `.next()`へ渡す基点として使う。 */
   readonly units: readonly BattleUnit[];
 }
@@ -61,7 +60,7 @@ function isEffectiveNow(unit: BattleUnit, effectInstanceId: EffectInstanceId): b
  * R-STS-03「新たな攻撃スキルによるダメージで解除する」＋R-EFF-09
  * （`linkedEffectGroupId`カスケード）: 凍結`AppliedEffect`を`FreezeRemoved`
  * （`triggeringDamage`付き）として除去する。`duration-expiry-service.ts`の
- * `expireEffects`と同じ`collectLinkedGroupCascade`を使い、同じ
+ * `expireEffects`と同じ`planGroupRemovals`を使い、同じ
  * `linkedEffectGroupId`を共有する未失効の子効果があれば同じ順序（子を先に、
  * 親を最後に）・同じイベント形（`EffectExpired`/`reason: LINKED_GROUP_CASCADE`、
  * `recalculateCombatStats`）でカスケード除去する。凍結自身の除去だけが
@@ -87,39 +86,40 @@ export function* removeFreezeEffectSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<RemoveFreezeStep, RemoveFreezeResult, readonly BattleUnit[] | undefined> {
-  const seedInstances = {
-    effectInstanceIds: new Set([freezeEffectInstanceId]),
-    markerInstanceIds: NO_MARKER_INSTANCE_IDS,
-  };
-  const cascade = collectLinkedGroupCascade(units, seedInstances);
+  const tally = new MarkerReductionTally(context, "FREEZE_REMOVED");
   // R-EFF-09「子を先に、親を最後に」: カスケードで見つかった子（`AppliedEffect`と、
   // M7-013で加わった同グループの`MarkerState`）を共有実装で先に処理し、凍結自身は
   // そのあとで`FreezeRemoved`として除去する。
   const cascadeSteps = removeGroupMembersSteps(
     context,
     units,
-    orderGroupRemovals(units, cascadedOnlyRemovals(cascade, seedInstances)),
+    planGroupRemovals(units, [
+      {
+        member: { kind: "EFFECT", effectInstanceId: freezeEffectInstanceId },
+        holderUnitId: targetUnitId,
+        // 凍結自身は`FreezeRemoved`として下で除去するため、この理由は記録に現れない。
+        reason: "EXPIRATION_CONDITION",
+      },
+    ]).filter(({ cascaded }) => cascaded),
     effectActions,
     parentEventId,
     "EffectExpired",
+    { onMarkerReduced: tally.add },
   );
   const cascaded = yield* cascadeSteps;
 
   let working = cascaded.units;
   let lastEventId = cascaded.lastEventId;
 
-  const holder = working.find((unit) =>
-    unit.appliedEffects.some((effect) => effect.effectInstanceId === freezeEffectInstanceId),
-  );
-  if (holder === undefined) {
-    // Already removed earlier in this same cascade batch.
-    return { units: working, lastEventId };
-  }
-  let notifiedCount = context.recorder.getEvents().length;
-  const target = requireUnit(working, holder.battleUnitId);
+  const target = requireUnit(working, targetUnitId);
   const targetEffect = target.appliedEffects.find(
     (effect) => effect.effectInstanceId === freezeEffectInstanceId,
-  )!;
+  );
+  if (targetEffect === undefined) {
+    // 連動分の除去に反応したPSが先に解除した。
+    return { units: yield* tally.settleSteps(working), lastEventId };
+  }
+  let notifiedCount = context.recorder.getNotifications().length;
   const wasEffective = isEffectiveNow(target, freezeEffectInstanceId);
 
   const beforeRemovalUnits = working;
@@ -189,10 +189,10 @@ export function* removeFreezeEffectSteps(
   let step = steps.next();
   while (step.done !== true) {
     const injectedDuringBreak = yield {
-      events: context.recorder.getEvents().slice(notifiedCount),
+      events: context.recorder.getNotifications().slice(notifiedCount),
       units: step.value.units,
     };
-    notifiedCount = context.recorder.getEvents().length;
+    notifiedCount = context.recorder.getNotifications().length;
     step = steps.next(injectedDuringBreak ?? step.value.units);
   }
   working = step.value.units;
@@ -203,14 +203,14 @@ export function* removeFreezeEffectSteps(
   // 最初のステップをtriggerにするPSが既に後続ステップまで完了した状態を見てしまう。
   // 呼び出し側が`.next()`へ渡す値は、このyield中にPS連鎖が変化させた最新の`units`。
   const injected = yield {
-    events: context.recorder.getEvents().slice(notifiedCount),
+    events: context.recorder.getNotifications().slice(notifiedCount),
     units: working,
   };
   if (injected !== undefined) {
     working = injected;
   }
 
-  return { units: working, lastEventId };
+  return { units: yield* tally.settleSteps(working), lastEventId };
 }
 
 /**

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PassiveActivationRuntime } from "./passive-activation-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
@@ -8,16 +9,20 @@ import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
 import {
   createActionId,
   createEffectInstanceId,
+  createMarkerInstanceId,
   createSkillUseId,
 } from "../../shared/event-ids.js";
 import {
   createEffectActionDefinitionId,
+  createMarkerId,
+  createMemoryDefinitionId,
   createRuntimeCounterId,
   createSkillDefinitionId,
   createTargetBindingId,
   createUnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { DurationDefinition } from "../../catalog/definitions/duration-definition.js";
+import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import { applyStateDelta } from "../events/state-delta-reducer.js";
@@ -4719,5 +4724,445 @@ describe("PS-own EffectSequence HEAL with a healing link (R-HEAL-04 #4/#6)", () 
     );
     expect(observerActivatedIndex).toBeGreaterThan(observationIndex);
     expect(observerActivatedIndex).toBeLessThan(firstStepIndex);
+  });
+});
+
+describe("REMOVE_MARKERの完了を契機とするPS", () => {
+  const markerId = createMarkerId("MARKER_TEST");
+  const removeAll: EffectActionDefinition = {
+    kind: "REMOVE_MARKER",
+    effectActionDefinitionId: createEffectActionDefinitionId("ACT_REMOVE_ALL"),
+    metadata: { tags: [] },
+    payload: { markerId },
+  };
+
+  it.each([
+    { stackCounts: [1, 1, 2], activations: 1 },
+    { stackCounts: [], activations: 0 },
+  ])(
+    "UT-R-PS-01-185 [R-PS-01, R-EFF-10]: 実解除数を条件にしたPSは、付与分の数によらず1回の解除操作へ1回だけ反応し、未所持なら反応しない ($stackCounts)",
+    ({ stackCounts, activations }) => {
+      const unitDefinitionId = createUnitDefinitionId("UNIT_PS_OWNER");
+      const remover = passiveSkillOf("SKL_REMOVER", {
+        ppCost: 0,
+        resolution: {
+          kind: "IMMEDIATE",
+          targetBindings: [],
+          steps: [
+            {
+              kind: "ACTION",
+              stepCondition: { kind: "TRUE" },
+              targetCondition: { kind: "TRUE" },
+              target: { kind: "SELF" },
+              actions: [{ effectActionDefinitionId: removeAll.effectActionDefinitionId }],
+            },
+          ],
+        },
+      });
+      const reactor = passiveSkillOf("SKL_REACTOR", {
+        ppCost: 0,
+        triggers: [
+          {
+            eventType: "EffectActionCompleted",
+            category: "FACT",
+            sourceSelector: "ANY",
+            targetSelector: "ANY",
+            condition: { kind: "EVENT_PAYLOAD", field: "removedStackCount", op: "GT", value: 0 },
+          },
+        ],
+      });
+      const base = unit("OWNER", "ALLY", { unitDefinitionId });
+      const owner = {
+        ...base,
+        markers: markerHoldingsOf(
+          stackCounts.map((stackCount, index) => ({
+            markerInstanceId: createMarkerInstanceId(`MI_${index}`),
+            markerId,
+            sourceUnitId: base.battleUnitId,
+            targetUnitId: base.battleUnitId,
+            stackCount,
+            stackMax: null,
+            decayingStackCount: 0,
+            duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+          })),
+        ),
+      };
+      const definitions = definitionsOf(
+        new Map([
+          [
+            unitDefinitionId,
+            unitDefinitionOf(unitDefinitionId, [
+              remover.skillDefinitionId,
+              reactor.skillDefinitionId,
+            ]),
+          ],
+        ]),
+        new Map([remover, reactor].map((skill) => [skill.skillDefinitionId, skill])),
+        new Map([[removeAll.effectActionDefinitionId, removeAll]]),
+      );
+      const recorder = new EventRecorder(createBattleId("B_1"));
+      const turnStarted = recordTurnStarted(recorder);
+
+      new PassiveActivationRuntime(contextOf(recorder, definitions, turnStarted), [
+        owner,
+      ]).onFactEvent(turnStarted, [owner]);
+
+      const events = recorder.getEvents();
+      expect(events.filter((event) => event.eventType === "MarkerRemoved")).toHaveLength(
+        stackCounts.length,
+      );
+      const reactions = events.filter(
+        (event) =>
+          event.eventType === "PassiveActivated" &&
+          event.payload.skillDefinitionId === reactor.skillDefinitionId,
+      );
+      expect(reactions).toHaveLength(activations);
+    },
+  );
+});
+
+describe("マーカー減少の集約を契機とする反応", () => {
+  const parentId = createMarkerId("MARKER_PARENT");
+  const childId = createMarkerId("MARKER_CHILD");
+  const counter = createRuntimeCounterId("RUNTIME_COUNTER_SETTLED");
+  const removeParent: EffectActionDefinition = {
+    kind: "REMOVE_MARKER",
+    effectActionDefinitionId: createEffectActionDefinitionId("ACT_REMOVE_PARENT"),
+    metadata: { tags: [] },
+    payload: { markerId: parentId },
+  };
+  const memoryStatus = statusEffectAction("ACT_MEMORY_STATUS", 5);
+  const settled = (
+    removedStackCount: number,
+    cause: "REMOVED" | "TIME_LIMIT" = "REMOVED",
+  ): SkillDefinition["triggers"][number] => ({
+    eventType: "MarkerReductionSettled",
+    category: "FACT",
+    sourceSelector: "SELF",
+    targetSelector: "SELF",
+    condition: {
+      kind: "AND",
+      conditions: [
+        { kind: "EVENT_PAYLOAD", field: "markerId", op: "EQ", value: childId },
+        { kind: "EVENT_PAYLOAD", field: "cause", op: "EQ", value: cause },
+        { kind: "EVENT_PAYLOAD", field: "removedStackCount", op: "EQ", value: removedStackCount },
+      ],
+    },
+  });
+
+  it("UT-R-PS-01-186 [R-PS-01, R-EFF-10]: PSの解除に連動して消えた複数の付与分は、PS・メモリー・カウンター更新が合計で1回だけ判定し、個別の除去への反応も残る", () => {
+    const unitDefinitionId = createUnitDefinitionId("UNIT_PS_OWNER");
+    const remover = passiveSkillOf("SKL_REMOVER", {
+      ppCost: 0,
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [],
+        steps: [
+          {
+            kind: "ACTION",
+            stepCondition: { kind: "TRUE" },
+            targetCondition: { kind: "TRUE" },
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: removeParent.effectActionDefinitionId }],
+          },
+        ],
+      },
+    });
+    const onTotal: SkillDefinition = {
+      ...passiveSkillOf("SKL_ON_TOTAL", { ppCost: 0, triggers: [settled(5)] }),
+      counterUpdates: [
+        { kind: "INCREMENT", counter, scope: "SKILL_RUNTIME", trigger: settled(5), amount: 1 },
+      ],
+    };
+    // 付与分ごとの量では成立しない。
+    const onPartial = passiveSkillOf("SKL_ON_PARTIAL", {
+      ppCost: 0,
+      triggers: [settled(2), settled(3)],
+    });
+    const onEach = passiveSkillOf("SKL_ON_EACH", {
+      ppCost: 0,
+      triggers: [
+        {
+          eventType: "MarkerRemoved",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "ANY",
+          condition: { kind: "EVENT_PAYLOAD", field: "markerId", op: "EQ", value: childId },
+        },
+      ],
+    });
+    const skills = [remover, onTotal, onPartial, onEach];
+    const base = unit("OWNER", "ALLY", { unitDefinitionId });
+    const grant = (
+      id: string,
+      markerId: typeof parentId,
+      stackCount: number,
+      linkedEffectGroupRole: "PARENT" | "CHILD",
+    ) => ({
+      markerInstanceId: createMarkerInstanceId(id),
+      markerId,
+      sourceUnitId: base.battleUnitId,
+      targetUnitId: base.battleUnitId,
+      stackCount,
+      stackMax: null,
+      decayingStackCount: 0,
+      duration: {
+        definition: { dispellable: true, linkedEffectGroupId: "GROUP", linkedEffectGroupRole },
+      },
+    });
+    const owner = {
+      ...base,
+      markers: markerHoldingsOf([
+        grant("MI_PARENT", parentId, 1, "PARENT"),
+        grant("MI_CHILD_1", childId, 2, "CHILD"),
+        grant("MI_CHILD_2", childId, 3, "CHILD"),
+      ]),
+    };
+    const definitions = {
+      ...definitionsOf(
+        new Map([
+          [
+            unitDefinitionId,
+            unitDefinitionOf(
+              unitDefinitionId,
+              skills.map((skill) => skill.skillDefinitionId),
+            ),
+          ],
+        ]),
+        new Map(skills.map((skill) => [skill.skillDefinitionId, skill])),
+        new Map(
+          [removeParent, memoryStatus].map((action) => [action.effectActionDefinitionId, action]),
+        ),
+      ),
+      memoriesBySide: {
+        ALLY: [
+          {
+            memoryDefinitionId: createMemoryDefinitionId("MEM_SETTLED"),
+            triggeredEffects: [
+              {
+                trigger: { ...settled(5), sourceSelector: "ANY", targetSelector: "ANY" },
+                effectSequence: {
+                  targetBindings: [
+                    {
+                      targetBindingId: createTargetBindingId("TGT_ALLY"),
+                      selector: {
+                        kind: "SELECT",
+                        side: "ALLY",
+                        count: 1,
+                        includeDefeated: false,
+                        order: ["DEFAULT"],
+                        filters: [],
+                      },
+                    },
+                  ],
+                  steps: [
+                    {
+                      kind: "ACTION",
+                      stepCondition: { kind: "TRUE" },
+                      targetCondition: { kind: "TRUE" },
+                      target: {
+                        kind: "BINDING",
+                        targetBindingId: createTargetBindingId("TGT_ALLY"),
+                      },
+                      actions: [
+                        { effectActionDefinitionId: memoryStatus.effectActionDefinitionId },
+                      ],
+                    },
+                  ],
+                },
+              },
+            ],
+            metadata: { displayName: "MEM_SETTLED", tags: [] },
+          } satisfies MemoryDefinition,
+        ],
+        ENEMY: [],
+      },
+    };
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const turnStarted = recordTurnStarted(recorder);
+
+    new PassiveActivationRuntime(contextOf(recorder, definitions, turnStarted), [
+      owner,
+    ]).onFactEvent(turnStarted, [owner]);
+
+    const events = recorder.getEvents();
+    const activationsOf = (skill: SkillDefinition) =>
+      events.flatMap((event) =>
+        event.eventType === "PassiveActivated" &&
+        event.payload.skillDefinitionId === skill.skillDefinitionId
+          ? [event]
+          : [],
+      );
+    const lastRemoved = events.findLast((event) => event.eventType === "MarkerRemoved")!;
+    expect(activationsOf(onTotal)).toHaveLength(1);
+    // 記録済みの変更イベントへ結び付ける。通知自身は公開ログに現れない。
+    expect(activationsOf(onTotal)[0]!.payload.triggerEventId).toBe(
+      events.findLast(
+        (event) => event.eventType === "MarkerRemoved" && event.payload.markerId === childId,
+      )!.eventId,
+    );
+    expect(activationsOf(onPartial)).toHaveLength(0);
+    // 同じPSの再反応は1解決につき1回のため、最初の除去だけで発動する。
+    expect(activationsOf(onEach).map((event) => event.payload.triggerEventId)).toEqual([
+      events.find(
+        (event) => event.eventType === "MarkerRemoved" && event.payload.markerId === childId,
+      )!.eventId,
+    ]);
+    expect(events.filter((event) => event.eventType === "RuntimeCounterChanged")).toMatchObject([
+      { payload: { counter, before: 0, after: 1 } },
+    ]);
+    expect(events.filter((event) => event.eventType === "EffectApplied")).toHaveLength(1);
+    expect(activationsOf(onTotal)[0]!.sequence).toBeGreaterThan(lastRemoved.sequence);
+
+    // 解除アクションの完了は、集約への反応を挟んでも最後の変更より前へ親を戻さない。
+    const completed = events.find((event) => event.eventType === "EffectActionCompleted")!;
+    const parent = events.find((event) => event.eventId === completed.parentEventId)!;
+    expect(parent.sequence).toBeGreaterThanOrEqual(lastRemoved.sequence);
+  });
+
+  it("UT-R-PS-01-187 [R-PS-01, R-EFF-09]: PSの使用完了で期間満了した効果は1件ごとに反応を解決してから次を除去し、反応したPSが先に解除した分を集約へ含めない", () => {
+    const unitDefinitionId = createUnitDefinitionId("UNIT_PS_OWNER");
+    const removeChildren: EffectActionDefinition = {
+      ...removeParent,
+      effectActionDefinitionId: createEffectActionDefinitionId("ACT_REMOVE_CHILDREN"),
+      payload: { markerId: childId },
+    };
+    const main = passiveSkillOf("SKL_MAIN", { ppCost: 0 });
+    // 1件目の連動解除に反応し、まだ残っている2件目を期間満了より先に解除する。
+    const remover = passiveSkillOf("SKL_REMOVER", {
+      ppCost: 0,
+      triggers: [
+        {
+          eventType: "MarkerRemoved",
+          category: "FACT",
+          sourceSelector: "SELF",
+          targetSelector: "SELF",
+          condition: { kind: "EVENT_PAYLOAD", field: "markerId", op: "EQ", value: childId },
+        },
+      ],
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [],
+        steps: [
+          {
+            kind: "ACTION",
+            stepCondition: { kind: "TRUE" },
+            targetCondition: { kind: "TRUE" },
+            target: { kind: "SELF" },
+            actions: [{ effectActionDefinitionId: removeChildren.effectActionDefinitionId }],
+          },
+        ],
+      },
+    });
+    const onExpired = passiveSkillOf("SKL_ON_EXPIRED", {
+      ppCost: 0,
+      triggers: [settled(2, "TIME_LIMIT")],
+    });
+    const onExpiredAll = passiveSkillOf("SKL_ON_EXPIRED_ALL", {
+      ppCost: 0,
+      triggers: [settled(5, "TIME_LIMIT")],
+    });
+    const skills = [main, remover, onExpired, onExpiredAll];
+    const base = unit("OWNER", "ALLY", { unitDefinitionId });
+    const parentEffect = (group: string): AppliedEffect => {
+      const effectActionDefinitionId = createEffectActionDefinitionId(`ACT_${group}`);
+      return {
+        effectInstanceId: createEffectInstanceId(`EI_${group}`),
+        effectActionDefinitionId,
+        kindKey: effectKindKeyFromDefinitionId(effectActionDefinitionId),
+        duplicate: true,
+        sourceUnitId: base.battleUnitId,
+        targetUnitId: base.battleUnitId,
+        magnitude: 0,
+        categories: ["BUFF"],
+        statusKind: "STEALTH",
+        duration: {
+          definition: {
+            timeLimit: { unit: "SKILL_USE", count: 1 },
+            dispellable: true,
+            linkedEffectGroupId: group,
+            linkedEffectGroupRole: "PARENT",
+          },
+          timeLimitRemaining: 1,
+          grantedSkillUseId: createSkillUseId("B_1:skill-use:0"),
+        },
+        appliedTurnNumber: 1,
+      };
+    };
+    const child = (group: string, stackCount: number) => ({
+      markerInstanceId: createMarkerInstanceId(`MI_${group}`),
+      markerId: childId,
+      sourceUnitId: base.battleUnitId,
+      targetUnitId: base.battleUnitId,
+      stackCount,
+      stackMax: null,
+      decayingStackCount: 0,
+      duration: {
+        definition: {
+          dispellable: true,
+          linkedEffectGroupId: group,
+          linkedEffectGroupRole: "CHILD" as const,
+        },
+      },
+    });
+    const owner = {
+      ...base,
+      appliedEffects: [parentEffect("GROUP_1"), parentEffect("GROUP_2")],
+      markers: markerHoldingsOf([child("GROUP_1", 2), child("GROUP_2", 3)]),
+    };
+    const definitions = definitionsOf(
+      new Map([
+        [
+          unitDefinitionId,
+          unitDefinitionOf(
+            unitDefinitionId,
+            skills.map((skill) => skill.skillDefinitionId),
+          ),
+        ],
+      ]),
+      new Map(skills.map((skill) => [skill.skillDefinitionId, skill])),
+      new Map([[removeChildren.effectActionDefinitionId, removeChildren]]),
+    );
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const turnStarted = recordTurnStarted(recorder);
+
+    const { units } = new PassiveActivationRuntime(contextOf(recorder, definitions, turnStarted), [
+      owner,
+    ]).onFactEvent(turnStarted, [owner]);
+
+    const events = recorder.getEvents();
+    expect(
+      events.flatMap((event) =>
+        event.eventType === "MarkerRemoved"
+          ? [[event.payload.markerInstanceId, event.payload.reason]]
+          : [],
+      ),
+    ).toEqual([
+      ["MI_GROUP_1", "LINKED_GROUP_CASCADE"],
+      ["MI_GROUP_2", "REMOVED"],
+    ]);
+    const activationCount = (skill: SkillDefinition) =>
+      events.filter(
+        (event) =>
+          event.eventType === "PassiveActivated" &&
+          event.payload.skillDefinitionId === skill.skillDefinitionId,
+      ).length;
+    expect(activationCount(onExpired)).toBe(1);
+    expect(activationCount(onExpiredAll)).toBe(0);
+
+    // 反応したPSが解除した分は、その解除操作の実解除数に入る。
+    expect(
+      events.flatMap((event) =>
+        event.eventType === "EffectActionCompleted" ? [event.payload] : [],
+      ),
+    ).toMatchObject([{ removedStackCount: 3 }]);
+    // 反応を挟んでも、期間満了した効果は2件とも1回ずつ除去される。
+    expect(
+      events.flatMap((event) =>
+        event.eventType === "EffectExpired" ? [event.payload.effectInstanceId] : [],
+      ),
+    ).toEqual(["EI_GROUP_1", "EI_GROUP_2"]);
+    expect(units[0]!.appliedEffects).toEqual([]);
+    expect(units[0]!.markers.grants).toEqual([]);
   });
 });

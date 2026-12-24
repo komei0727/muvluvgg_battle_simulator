@@ -1,10 +1,10 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { applyOneHeal, type HealEventContext } from "./heal-application-service.js";
 import {
   applyOneContinuousDamage,
   type ContinuousDamageEventContext,
 } from "./continuous-damage-service.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 
@@ -85,7 +85,7 @@ export function fireContinuousHealsOnActionStart(
     >;
   },
   parentEventId: DomainEventId,
-  onFactEvent?: (event: BattleDomainEvent, units: readonly BattleUnit[]) => readonly BattleUnit[],
+  onFactEvent?: (event: ChainNotification, units: readonly BattleUnit[]) => readonly BattleUnit[],
 ): FireContinuousHealsResult {
   let working = units;
   let lastEventId = parentEventId;

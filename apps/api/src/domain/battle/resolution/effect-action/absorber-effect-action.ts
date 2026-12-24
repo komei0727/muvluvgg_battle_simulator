@@ -6,7 +6,7 @@ import {
   evaluateGrantMagnitude,
   rejectIfImmune,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
 } from "./effect-action-handler.js";
 import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-group-context.js";
 
@@ -38,7 +38,7 @@ import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-gr
  */
 export const resolveApplyShield: EffectActionHandler<"APPLY_SHIELD"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const magnitude = Math.max(
     0,
@@ -94,7 +94,7 @@ export const resolveApplyShield: EffectActionHandler<"APPLY_SHIELD"> = (
  */
 export const resolveApplySubUnit: EffectActionHandler<"APPLY_SUBUNIT"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const actor = findActorUnit(context, box);
   const magnitude = Math.max(

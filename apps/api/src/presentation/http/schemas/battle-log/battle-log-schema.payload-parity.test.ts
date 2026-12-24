@@ -85,9 +85,39 @@ function payloadBranchesOf(
   if (ts.isUnionTypeNode(typeNode)) {
     return typeNode.types.flatMap((member) => payloadBranchesOf(member, sourceFile));
   }
+  if (ts.isParenthesizedTypeNode(typeNode)) {
+    return payloadBranchesOf(typeNode.type, sourceFile);
+  }
+  if (ts.isIntersectionTypeNode(typeNode)) {
+    return typeNode.types
+      .map((member) => payloadBranchesOf(member, sourceFile))
+      .reduce((merged, branches) =>
+        merged.flatMap((left) =>
+          branches.map((right) => ({
+            requiredKeys: new Set([...left.requiredKeys, ...right.requiredKeys]),
+            allKeys: new Set([...left.allKeys, ...right.allKeys]),
+          })),
+        ),
+      );
+  }
+  // `[Field in keyof X]?: never`はその形が持てないkeyの禁止であり、payloadのkeyではない。
+  if (ts.isMappedTypeNode(typeNode) && typeNode.type?.kind === ts.SyntaxKind.NeverKeyword) {
+    return [{ requiredKeys: new Set(), allKeys: new Set() }];
+  }
+  if (ts.isTypeReferenceNode(typeNode)) {
+    const alias = sourceFile.statements.find(
+      (statement): statement is ts.TypeAliasDeclaration =>
+        ts.isTypeAliasDeclaration(statement) &&
+        statement.name.text === typeNode.typeName.getText(sourceFile),
+    );
+    if (alias !== undefined) {
+      return payloadBranchesOf(alias.type, sourceFile);
+    }
+  }
   throw new Error(
     `BattleDomainEventPayloadMap member has an unsupported type node (${ts.SyntaxKind[typeNode.kind]}); ` +
-      "this extractor only understands inline object literals or unions of them.",
+      "this extractor only understands object literals, type aliases declared in the same file, " +
+      "and unions or intersections of them.",
   );
 }
 

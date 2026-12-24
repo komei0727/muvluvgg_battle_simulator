@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { canCauseActivation } from "../../catalog/definitions/catalog-event-types.js";
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import { NO_MEMORIES } from "../model/battle-definitions.js";
@@ -5,7 +6,6 @@ import type { BattleUnit } from "../model/battle-unit.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
   ActionId,
@@ -120,7 +120,7 @@ export class BattleEventProcessor {
    * カウンター更新の対象を列挙したイベント。加算は冪等でないため、同じイベントが再び届いても
    * 更新は1回に限る（決定B13）。候補検出は省略しない。
    */
-  private readonly counterUpdatedEventIds = new Set<DomainEventId>();
+  private readonly counterUpdatedEventKeys = new Set<string>();
 
   constructor(context: BattleEventProcessorContext) {
     this.context = context;
@@ -144,7 +144,7 @@ export class BattleEventProcessor {
   }
 
   /** 記録済みイベントを、照合と因果関係の引き継ぎに使う形へ変換する。 */
-  toTriggerEvent(event: BattleDomainEvent): RecordedTriggerEvent {
+  toTriggerEvent(event: ChainNotification): RecordedTriggerEvent {
     const targetMaximumHp = this.context.recorder.targetMaximumHpOf(event);
     const undeterminedTargets =
       "targetSelections" in event.payload
@@ -190,10 +190,12 @@ export class BattleEventProcessor {
 
   /** `event`が起こす更新を、記録直後の盤面から一度だけ列挙する。 */
   private matchUpdates(event: RecordedTriggerEvent): readonly MatchedCounterUpdate[] {
-    if (this.counterUpdatedEventIds.has(event.eventId)) {
+    // マーカー減少の集約は、最後の変更イベントと同じIDを名乗る。
+    const key = `${event.eventType}:${event.eventId}`;
+    if (this.counterUpdatedEventKeys.has(key)) {
       return NO_UPDATES;
     }
-    this.counterUpdatedEventIds.add(event.eventId);
+    this.counterUpdatedEventKeys.add(key);
     const { definitions, activeEffectSequenceResolutions } = this.context;
     return matchCounterUpdates(
       this.context.getUnits(),

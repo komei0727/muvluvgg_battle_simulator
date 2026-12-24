@@ -1230,6 +1230,11 @@ export interface paths {
                       targetUnitIds: string[];
                       /** @enum {string} */
                       resultKind: "APPLIED" | "SKIPPED" | "MISSED" | "REJECTED" | "INTERRUPTED";
+                      markerId?: string;
+                      totalStackBefore?: number;
+                      totalStackAfter?: number;
+                      stackDelta?: number;
+                      removedStackCount?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -3544,6 +3549,9 @@ export interface paths {
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
                       linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -3581,6 +3589,9 @@ export interface paths {
                       remainingBefore?: number;
                       remainingAfter?: number;
                       linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -3619,6 +3630,9 @@ export interface paths {
                         | "STACK_DECAY";
                       linkedEffectGroupId: string | null;
                       cascaded: boolean;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -5335,6 +5349,11 @@ export interface paths {
                       targetUnitIds: string[];
                       /** @enum {string} */
                       resultKind: "APPLIED" | "SKIPPED" | "MISSED" | "REJECTED" | "INTERRUPTED";
+                      markerId?: string;
+                      totalStackBefore?: number;
+                      totalStackAfter?: number;
+                      stackDelta?: number;
+                      removedStackCount?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -7653,6 +7672,9 @@ export interface paths {
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
                       linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -7690,6 +7712,9 @@ export interface paths {
                       remainingBefore?: number;
                       remainingAfter?: number;
                       linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -7728,6 +7753,9 @@ export interface paths {
                         | "STACK_DECAY";
                       linkedEffectGroupId: string | null;
                       cascaded: boolean;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -9658,6 +9686,11 @@ export interface paths {
                       targetUnitIds: string[];
                       /** @enum {string} */
                       resultKind: "APPLIED" | "SKIPPED" | "MISSED" | "REJECTED" | "INTERRUPTED";
+                      markerId?: string;
+                      totalStackBefore?: number;
+                      totalStackAfter?: number;
+                      stackDelta?: number;
+                      removedStackCount?: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -11984,6 +12017,9 @@ export interface paths {
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
                       linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -12021,6 +12057,9 @@ export interface paths {
                       remainingBefore?: number;
                       remainingAfter?: number;
                       linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -12059,6 +12098,9 @@ export interface paths {
                         | "STACK_DECAY";
                       linkedEffectGroupId: string | null;
                       cascaded: boolean;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;

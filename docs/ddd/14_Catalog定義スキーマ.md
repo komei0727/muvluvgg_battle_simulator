@@ -2068,7 +2068,7 @@ payload:
 
 **`linkedEffects`（Issue #673レビュー対応）**: このMarkerが逓減で1スタック失うたびに、宣言した各`EffectActionDefinitionId`についても保持している中から1インスタンスだけを`EffectRemoved`（`reason: REMOVED`）で解除する（`REMOVE_EFFECTS`の`SPECIFIC_EFFECT`と同じ「付与順の先頭から件数指定」規則）。Markerの付与分に補正を紐づけるには`linkedEffectGroupScope: SKILL_USE`の親子連動（R-EFF-09）を使う — 逓減で消えた付与分の子だけが連動して失効する。production Catalogの「闘志」（`UNIT_HIIRO_FREEWOLF`・`MEM_FATHERS_AND_MY_WISH`）はこの親子連動で補正1組を各付与分へ紐づけ、`linkedEffects`は使わない。
 
-除去側の一致判定（`effect-removal-service.ts`の`matchesCriteria`）は、`SPECIFIC_EFFECT`が名指しした`effectActionDefinitionId`自身だけでなく、同じ`kindKey`（R-EFF-05/R-STA-03）を共有する**他の**`EffectActionDefinition`由来のインスタンスも一致とする。これにより、同じ「1スタック分のバフ」をユニット自身のスキル付与分とMemory付与分など複数の`EffectActionDefinition`（catalog-src生成が要求するディレクトリ内自己完結のため定義を分けざるを得ない場合）へ分散付与していても、`decay.linkedEffects`や`REMOVE_EFFECTS`はどちらの由来かを問わず正しく1個ずつ数える。`kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で一意）ため、この拡張は`kindKey`を明示的に共有しない既存の全`REMOVE_EFFECTS`宣言の挙動を変えない。
+除去側の一致判定（`effect-removal-service.ts`の`selectRemovableEffects`）は、`SPECIFIC_EFFECT`が名指しした`effectActionDefinitionId`自身だけでなく、同じ`kindKey`（R-EFF-05/R-STA-03）を共有する**他の**`EffectActionDefinition`由来のインスタンスも一致とする。これにより、同じ「1スタック分のバフ」をユニット自身のスキル付与分とMemory付与分など複数の`EffectActionDefinition`（catalog-src生成が要求するディレクトリ内自己完結のため定義を分けざるを得ない場合）へ分散付与していても、`decay.linkedEffects`や`REMOVE_EFFECTS`はどちらの由来かを問わず正しく1個ずつ数える。`kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で一意）ため、この拡張は`kindKey`を明示的に共有しない既存の全`REMOVE_EFFECTS`宣言の挙動を変えない。
 
 ### COOLDOWN_MANIPULATION
 
@@ -2957,14 +2957,14 @@ trigger:
 
 [08のイベント定義](08_ドメインイベント.md)を基に、`domain/catalog/definitions` の型付き定義表で各種別・発行経路の直接指定可否、照合先、更新可否、分類、発生元、対象数、提供情報と提供時点を定義する。`category` は入力で省略可能。読込時に補完して内部では必須とし、矛盾は拒否する。新しい種別・区分の登録漏れを型検査で検出する。
 
-| 表現したい条件       | 指定と制約                                                                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 会心成立・不成立     | `CriticalCheckResolved.result` の真偽                                                                                      |
-| 実HP減少             | `DamageApplied.hitPointDamage`。`hpDamage` は受理しない                                                                    |
-| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体。「攻撃を受けた直後」は `DamageApplied`（R-ATM-03）             |
-| 暗闇によるMISS       | `EffectMissed` の `targetSelector` は `ANY` のみ                                                                           |
-| 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                     |
-| マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う |
+| 表現したい条件       | 指定と制約                                                                                                                                                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 会心成立・不成立     | `CriticalCheckResolved.result` の真偽                                                                                                                                                                                                                    |
+| 実HP減少             | `DamageApplied.hitPointDamage`。`hpDamage` は受理しない                                                                                                                                                                                                  |
+| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体。「攻撃を受けた直後」は `DamageApplied`（R-ATM-03）                                                                                                                                           |
+| 暗闇によるMISS       | `EffectMissed` の `targetSelector` は `ANY` のみ                                                                                                                                                                                                         |
+| 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                                                                                                                                                   |
+| マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う。それ以外の原因（期間満了・逓減・連動など）による合計は `MarkerReductionSettled` の `cause`・`removedStackCount` を使う（08） |
 
 1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。発動必須情報は解決内容（`resolution`・`effectSequence` と、そこから参照する効果定義）が参照するもので、読込時と戦闘中が同じ抽出（[`trigger-context-needs.ts`](../../apps/api/src/domain/catalog/definitions/trigger-context-needs.ts)）を使う。契機の条件と `activationCondition` の参照は、得られなければその条件が成立しないだけなので含めない。役割の参照（`TRIGGER_UNIT`・`EVENT_UNIT`）は他のユニットで代用できないため、条件に書いた場合も含めて全経路の保証を求める。
 2. 単体限定・先頭・指定攻撃の起点を区別し、複数対象からの選び方が不明な定義を拒否する。`RuntimeCounterChanged` の単体参照ではID・所有者・スコープから全更新経路を検証する。`SYSTEM` 発生元と `NONE` 対象の `SELF` 例外は独立に許可し、代替ユニットを生成しない。
@@ -2972,7 +2972,7 @@ trigger:
 4. 省略した反射・リンクフラグはfalse、非該当の `statusKind` は `UNKNOWN`。`NEQ`・`NOT` で不明を真にしない。ANDは偽、ORは真で短絡し、最終結果が真のときだけ成立する。`BRANCH` が不明なら両枝を飛ばし後続へ進む。発動・消費・CTは維持する。
 5. `HealingTransferred` の転送元条件はPSで `SELF`・`ALLY`・`OTHER_ALLY`・`ENEMY`、メモリーは陣営基準の `ALLY`・`ENEMY` に限る。効果対象、量、範囲の基準、`TARGET_STATE`、効果の保持・件数・マーカー条件から参照できる。戦闘不能でも値や位置を参照できるが、生存条件・適用先の制限は維持する。
 
-定義表は [`catalog-event-types.ts`](../../apps/api/src/domain/catalog/definitions/catalog-event-types.ts) の `EVENT_DEFINITIONS` が唯一の正本で、読込時の検査と戦闘中の照合の両方が参照する。戦闘イベントの型との過不足は [`event-definition-conformance.ts`](../../apps/api/src/domain/battle/triggering/event-definition-conformance.ts) が型検査で検出する。違反には定義ID、条件の位置、実際の値、許容値を示す。
+定義表は [`catalog-event-types.ts`](../../apps/api/src/domain/catalog/definitions/catalog-event-types.ts) の `EVENT_DEFINITIONS` が唯一の正本で、読込時の検査と戦闘中の照合の両方が参照する。戦闘イベントの型との過不足は [`event-definition-conformance.ts`](../../apps/api/src/domain/battle/triggering/event-definition-conformance.ts) が型検査で検出する。記録しない内部の通知（`MarkerReductionSettled`）は `NOTICE_DEFINITIONS` に分け、同じ検査と照合を通す。違反には定義ID、条件の位置、実際の値、許容値を示す。
 
 | 違反                                          | 拒否する指定                                                                                                 |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -2997,6 +2997,8 @@ trigger:
 
 - マーカーIDは選択・解除・計算・補正・追加ヒットを含め、同じカタログの付与定義と照合する。所持条件は1以上が前提で、件数比較の制約はConditionDefinitionの「Marker所持数の比較」に従う。
 - `decay.linkedEffects` 内の同一ID・同一 `kindKey` の重複は拒否する。特定解除は各IDの同じキーに直接解除可能な付与分が存在し得るかを検証する。免疫はID完全一致で、どの経路でも免疫対象にならないと断定できる指定を拒否する。
+  - 重複（`DUPLICATE_DECAY_LINKED_EFFECT_KIND`）は1つの一覧の中だけを見る。別のマーカーが同じ種類を指定するのは許可する。
+  - 解除できない指定（`SPECIFIC_EFFECT_NEVER_REMOVABLE`）は、`decay.linkedEffects` と `REMOVE_EFFECTS` の `SPECIFIC_EFFECT` で指定したIDごとに判定する。同じ種類に、`dispellable: true` の継続効果を付与する定義（`APPLY_MARKER` を除く）が1件も無ければ拒否し、他のIDやカテゴリで解除できても許可しない。
 - 状態異常を一つも防げない免疫への `STATUS_BLOCKED`、またはその `maxCount` が有限の `maxBlocks` を超える指定は期間制限にかかわらず拒否する。
 
 関連する決定と検証条件は[決定一覧 §4](戦闘イベント決定一覧.md#topic-4)を参照。関連する決定と検証条件は[決定一覧 §6](戦闘イベント決定一覧.md#topic-6)を参照。
@@ -3210,6 +3212,7 @@ Catalog v3 検証器は次を確認する。
 8. AS/EX の `triggers` は空、PS の `triggers` は1件以上。
 9. EX Skill の `cost.resource` は `EX_GAUGE` で、`cost.amount` が Unit の `extraGaugeMaximum` と一致する。
 10. `EFFECT_IMMUNITY` / `REMOVE_EFFECTS` の `payload.effectActionDefinitionIds`（`categories` に `SPECIFIC_EFFECT` を含む場合）が参照する `EffectActionDefinition` が存在する。
+11. `decay.linkedEffects` に同じ種類の効果が重複せず、`decay.linkedEffects`・`REMOVE_EFFECTS` の `SPECIFIC_EFFECT` の各指定に直接解除できる効果が存在し得る（「マーカー・免疫の入力制約」）。
 
 ---
 

@@ -7,7 +7,7 @@ import {
   type MarkerSource,
   type MarkerState,
 } from "../model/marker-state.js";
-import { changeMarkers, markerStackTotal } from "../model/marker-holdings.js";
+import { changeMarkers, markerStackTotal, markerTotalChange } from "../model/marker-holdings.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { findLinkedGroupAnchor } from "../model/linked-effect-group.js";
 import { toMarkerSnapshot } from "../events/state-delta.js";
@@ -151,10 +151,9 @@ export function applyMarker(
       { ...grantContext, ...(childAnchor !== undefined ? { linkedGroupAnchor: childAnchor } : {}) },
       request.decay,
     );
+    const markers = changeMarkers(target.markers, { added: [markerState] });
     const nextUnits = units.map((unit) =>
-      unit.battleUnitId === request.targetUnitId
-        ? { ...unit, markers: changeMarkers(unit.markers, { added: [markerState] }) }
-        : unit,
+      unit.battleUnitId === request.targetUnitId ? { ...unit, markers } : unit,
     );
     const timeLimit = request.durationDefinition.timeLimit;
     const applied = context.recorder.record({
@@ -176,6 +175,7 @@ export function applyMarker(
         targetUnitId: request.targetUnitId,
         stackCount: markerState.stackCount,
         stackMax: markerState.stackMax,
+        ...markerTotalChange(target.markers, markers, request.markerId),
         linkedEffectGroupId: request.durationDefinition.linkedEffectGroupId,
         ...(timeLimit !== undefined
           ? { durationUnit: timeLimit.unit, initialRemaining: timeLimit.count }
@@ -254,10 +254,9 @@ export function applyMarker(
     };
   }
 
+  const markers = changeMarkers(target.markers, { updated: [nextMarker] });
   const nextUnits = units.map((unit) =>
-    unit.battleUnitId === request.targetUnitId
-      ? { ...unit, markers: changeMarkers(unit.markers, { updated: [nextMarker] }) }
-      : unit,
+    unit.battleUnitId === request.targetUnitId ? { ...unit, markers } : unit,
   );
 
   const durationAfter = actionTurnDurationOf(nextMarker);
@@ -281,6 +280,7 @@ export function applyMarker(
       policy: request.stackPolicy,
       stackBefore,
       stackAfter: nextMarker.stackCount,
+      ...markerTotalChange(target.markers, markers, request.markerId),
       linkedEffectGroupId: nextMarker.duration.definition.linkedEffectGroupId,
       ...(durationAfter !== undefined ? { durationUnit: durationAfter.unit } : {}),
       ...(durationBefore !== undefined ? { remainingBefore: durationBefore.remaining } : {}),

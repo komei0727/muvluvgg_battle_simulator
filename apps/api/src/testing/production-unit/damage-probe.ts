@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../domain/battle/events/marker-reduction-notice.js";
 import { OUTSIDE_ATTACK } from "../../domain/battle/combat/damage-execution-record.js";
 import { applyDamageAction } from "../../domain/battle/combat/damage-application-service.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
@@ -603,7 +604,7 @@ export interface LifecycleDamageProbeOptions extends DamageProbeOptions {
    * そこで配られた効果がそのまま同じヒットの計算へ入る。省略時はPS解決を行わない。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
   /**

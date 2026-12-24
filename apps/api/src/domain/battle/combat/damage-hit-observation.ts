@@ -172,7 +172,7 @@ export function* observeHitSteps(
   );
   const evasion = resolveEvasion(targetAfterTiming, effectiveAccuracyMode, random);
   if (evasion.evaded) {
-    const evasionEventsStart = context.recorder.getEvents().length;
+    const evasionEventsStart = context.recorder.getNotifications().length;
     const evasionActivated = context.recorder.record({
       eventType: "EvasionActivated",
       category: "FACT",
@@ -220,7 +220,7 @@ export function* observeHitSteps(
     return { kind: "SKIP", lastEventId };
   }
 
-  const hitConfirmedEventsStart = context.recorder.getEvents().length;
+  const hitConfirmedEventsStart = context.recorder.getNotifications().length;
   const hitConfirmed = context.recorder.record({
     eventType: "HitConfirmed",
     category: "FACT",
@@ -323,7 +323,7 @@ export function* observeHitSteps(
     random,
   );
 
-  const criticalCheckResolvedEventsStart = context.recorder.getEvents().length;
+  const criticalCheckResolvedEventsStart = context.recorder.getNotifications().length;
   const criticalCheckResolved = context.recorder.record({
     eventType: "CriticalCheckResolved",
     category: "FACT",
@@ -368,7 +368,7 @@ export function* observeHitSteps(
 
   // R-DMG-05 #4（DMG-001）: 命中・会心の確定後、ダメージ計算より前に
   // `DamageWillBeApplied`（TIMING）を発行する。
-  const willBeAppliedEventsStart = context.recorder.getEvents().length;
+  const willBeAppliedEventsStart = context.recorder.getNotifications().length;
   // R-DMG-04（DMG-002）: この時点の集計結果をsnapshotとして載せる。
   // 下の連鎖が軽減効果を付け外しし得るため、確定値は`DamageCalculated`側で改めて集計する。
   // R-EFF-07: snapshotもこの攻撃で有効な効果だけで集計する（`DamageCalculated`と揃える）。

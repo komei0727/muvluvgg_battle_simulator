@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../events/marker-reduction-notice.js";
 import { settleAttackDeathSurvivalsSteps } from "../../combat/damage-hit-point-application.js";
 import { canSubUnitAdditionOccur } from "../../combat/sub-unit-additional-damage.js";
 import type { AttackDeathSurvivalEntry } from "../../combat/defensive-intervention-policy.js";
@@ -12,7 +13,6 @@ import { recordUnitAttacked } from "../unit-attacked-recorder.js";
 import { isDefeated, type BattleUnit } from "../../model/battle-unit.js";
 import type { EffectActionDefinitionId } from "../../../catalog/definitions/catalog-ids.js";
 import type { FormulaDefinition } from "../../../catalog/definitions/formula-definition.js";
-import type { BattleDomainEvent } from "../../events/domain-event.js";
 import type { DomainEventId } from "../../../shared/event-ids.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import {
@@ -39,7 +39,7 @@ import { buildConsumeEffectDurationHooks } from "./effect-duration-consumption.j
  * （`{ events, units }`）へ変換して中継する形をどちらも共有する。
  */
 export type DamageHookSteps = Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 >;
@@ -82,14 +82,14 @@ export function* applyDeathSurvivalHealSteps(
     },
     parentEventId,
   );
-  let eventsStart = context.recorder.getEvents().length;
+  let eventsStart = context.recorder.getNotifications().length;
   let healStep = healGen.next();
   while (!healStep.done) {
     const injected = yield {
-      events: context.recorder.getEvents().slice(eventsStart),
+      events: context.recorder.getNotifications().slice(eventsStart),
       units: healStep.value.units,
     };
-    eventsStart = context.recorder.getEvents().length;
+    eventsStart = context.recorder.getNotifications().length;
     working = injected ?? healStep.value.units;
     healStep = healGen.next(working);
   }

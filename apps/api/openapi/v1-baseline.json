@@ -4514,6 +4514,24 @@
                                       "REJECTED",
                                       "INTERRUPTED"
                                     ]
+                                  },
+                                  "markerId": {
+                                    "type": "string"
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
+                                  },
+                                  "removedStackCount": {
+                                    "type": "integer",
+                                    "minimum": 0
                                   }
                                 }
                               },
@@ -12610,7 +12628,10 @@
                                   "targetUnitId",
                                   "stackCount",
                                   "stackMax",
-                                  "linkedEffectGroupId"
+                                  "linkedEffectGroupId",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -12680,6 +12701,17 @@
                                   },
                                   "linkedEffectGroupId": {
                                     "type": ["string", "null"]
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -12769,7 +12801,10 @@
                                   "targetUnitId",
                                   "stackBefore",
                                   "stackAfter",
-                                  "linkedEffectGroupId"
+                                  "linkedEffectGroupId",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -12814,6 +12849,17 @@
                                   },
                                   "linkedEffectGroupId": {
                                     "type": ["string", "null"]
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -12903,7 +12949,10 @@
                                   "targetUnitId",
                                   "reason",
                                   "linkedEffectGroupId",
-                                  "cascaded"
+                                  "cascaded",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -12934,6 +12983,17 @@
                                   },
                                   "cascaded": {
                                     "type": "boolean"
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -18295,6 +18355,24 @@
                                       "REJECTED",
                                       "INTERRUPTED"
                                     ]
+                                  },
+                                  "markerId": {
+                                    "type": "string"
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
+                                  },
+                                  "removedStackCount": {
+                                    "type": "integer",
+                                    "minimum": 0
                                   }
                                 }
                               },
@@ -26405,7 +26483,10 @@
                                   "targetUnitId",
                                   "stackCount",
                                   "stackMax",
-                                  "linkedEffectGroupId"
+                                  "linkedEffectGroupId",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -26475,6 +26556,17 @@
                                   },
                                   "linkedEffectGroupId": {
                                     "type": ["string", "null"]
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -26564,7 +26656,10 @@
                                   "targetUnitId",
                                   "stackBefore",
                                   "stackAfter",
-                                  "linkedEffectGroupId"
+                                  "linkedEffectGroupId",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -26609,6 +26704,17 @@
                                   },
                                   "linkedEffectGroupId": {
                                     "type": ["string", "null"]
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -26698,7 +26804,10 @@
                                   "targetUnitId",
                                   "reason",
                                   "linkedEffectGroupId",
-                                  "cascaded"
+                                  "cascaded",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -26729,6 +26838,17 @@
                                   },
                                   "cascaded": {
                                     "type": "boolean"
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -32940,6 +33060,24 @@
                                       "REJECTED",
                                       "INTERRUPTED"
                                     ]
+                                  },
+                                  "markerId": {
+                                    "type": "string"
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
+                                  },
+                                  "removedStackCount": {
+                                    "type": "integer",
+                                    "minimum": 0
                                   }
                                 }
                               },
@@ -41108,7 +41246,10 @@
                                   "targetUnitId",
                                   "stackCount",
                                   "stackMax",
-                                  "linkedEffectGroupId"
+                                  "linkedEffectGroupId",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -41178,6 +41319,17 @@
                                   },
                                   "linkedEffectGroupId": {
                                     "type": ["string", "null"]
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -41267,7 +41419,10 @@
                                   "targetUnitId",
                                   "stackBefore",
                                   "stackAfter",
-                                  "linkedEffectGroupId"
+                                  "linkedEffectGroupId",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -41312,6 +41467,17 @@
                                   },
                                   "linkedEffectGroupId": {
                                     "type": ["string", "null"]
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },
@@ -41401,7 +41567,10 @@
                                   "targetUnitId",
                                   "reason",
                                   "linkedEffectGroupId",
-                                  "cascaded"
+                                  "cascaded",
+                                  "totalStackBefore",
+                                  "totalStackAfter",
+                                  "stackDelta"
                                 ],
                                 "properties": {
                                   "markerInstanceId": {
@@ -41432,6 +41601,17 @@
                                   },
                                   "cascaded": {
                                     "type": "boolean"
+                                  },
+                                  "totalStackBefore": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "totalStackAfter": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "stackDelta": {
+                                    "type": "integer"
                                   }
                                 }
                               },

@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { grantMarker, testMarker } from "../../../testing/fixtures/markers.js";
@@ -793,7 +794,7 @@ describe("removeMarkers", () => {
     const context = {
       ...baseContext(recorder, rootEventId),
       onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
+        event: ChainNotification,
         unitsForChain: readonly BattleUnit[],
       ): readonly BattleUnit[] => {
         observations.push({
@@ -850,7 +851,12 @@ describe("removeMarkers", () => {
     expect(markerRemoved!.parentMarkerPresent).toBe(false);
     // 子の`EffectExpired`が親の`MarkerRemoved`より前に通知される（`combatStats`は
     // このユニットでは付与時に加算していないため`CombatStatChanged`は発生しない）。
-    expect(observations.map((o) => o.eventType)).toEqual(["EffectExpired", "MarkerRemoved"]);
+    // マーカー減少の合計は、すべての除去を終えてから渡す。
+    expect(observations.map((o) => o.eventType)).toEqual([
+      "EffectExpired",
+      "MarkerRemoved",
+      "MarkerReductionSettled",
+    ]);
   });
 
   it("UT-R-EFF-09-025 (R-EFF-09 通知順序): reduceMarkerStackSteps yields one step per removed member, so a caller without a callback (a PS resolving its own EffectSequence) can drive the same granularity", () => {
@@ -1035,6 +1041,231 @@ describe("逓減で0になり除去を待つ付与分とREMOVE_MARKER", () => {
     const untouched = { changed: false, left: [["MI_0", 0]], removedIds: [] };
     expect(removalOn([0], undefined)).toEqual(untouched);
     expect(removalOn([0], 1)).toEqual(untouched);
+  });
+});
+
+/** `REMOVE_MARKER` 1回ぶんを駆動する。`react`はステップのイベントごとに呼ばれる別PSの代わり。 */
+function runRemoval(
+  stackCounts: readonly number[],
+  count: number | undefined,
+  react: (
+    event: ChainNotification,
+    units: readonly BattleUnit[],
+    context: ReturnType<typeof baseContext>,
+  ) => readonly BattleUnit[] = (_event, units) => units,
+) {
+  const markerId = createMarkerId("MARKER_TEST");
+  const base = unit("target-1");
+  const target = {
+    ...base,
+    markers: markerHoldingsOf(
+      stackCounts.map((stackCount, index) =>
+        testMarker(base, markerId, { stackCount, markerInstanceId: `MI_${index}` }),
+      ),
+    ),
+  };
+  const { recorder, rootEventId } = seedRecorder();
+  const context = baseContext(recorder, rootEventId);
+  const args = [context, [target], target.battleUnitId, markerId] as const;
+  const steps =
+    count === undefined
+      ? removeAllMarkerGrantsSteps(...args, NO_EFFECT_ACTIONS, rootEventId)
+      : reduceMarkerStackSteps(...args, count, NO_EFFECT_ACTIONS, rootEventId);
+  let step = steps.next();
+  while (!step.done) {
+    let units = step.value.units;
+    for (const event of step.value.events) {
+      units = react(event, units, context);
+    }
+    step = steps.next(units);
+  }
+  return {
+    result: step.value,
+    left: step.value.units[0]!.markers.grants.map((marker) => [
+      marker.markerInstanceId,
+      marker.stackCount,
+    ]),
+    events: recorder.getEvents().slice(1),
+    rootEventId,
+  };
+}
+
+/** 盤面のマーカーをイベントなしで差し替える（別PSの変更結果だけを再現する）。 */
+function withGrants(
+  units: readonly BattleUnit[],
+  change: (grants: readonly MarkerState[]) => readonly MarkerState[],
+): readonly BattleUnit[] {
+  return units.map((u) => ({ ...u, markers: markerHoldingsOf(change(u.markers.grants)) }));
+}
+
+function totalsOf(events: readonly BattleDomainEvent[]) {
+  return events.flatMap((event) =>
+    event.eventType === "MarkerRemoved" || event.eventType === "MarkerUpdated"
+      ? [
+          [
+            event.eventType,
+            event.payload.totalStackBefore,
+            event.payload.totalStackAfter,
+            event.payload.stackDelta,
+          ],
+        ]
+      : [],
+  );
+}
+
+describe("REMOVE_MARKERの操作ごとの集計", () => {
+  it("UT-R-EFF-10-069 [R-EFF-10]: 6→4→2と2件を解除すると、個別の記録を保ったまま実解除4を返す", () => {
+    const { result, events } = runRemoval([2, 2, 2], 4);
+
+    expect(result.summary).toEqual({
+      markerId: "MARKER_TEST",
+      totalStackBefore: 6,
+      totalStackAfter: 2,
+      stackDelta: -4,
+      removedStackCount: 4,
+    });
+    expect(totalsOf(events)).toEqual([
+      ["MarkerRemoved", 6, 4, -2],
+      ["MarkerRemoved", 4, 2, -2],
+    ]);
+  });
+
+  it("UT-R-EFF-10-070 [R-EFF-10]: 2→1の後に別PSが再付与して2へ戻っても、差分0・実解除1として返す", () => {
+    const { result } = runRemoval([1, 1], 1, (event, units) =>
+      event.eventType === "MarkerRemoved"
+        ? withGrants(units, (grants) => [
+            ...grants,
+            testMarker(units[0]!, "MARKER_TEST", { markerInstanceId: "MI_NEW" }),
+          ])
+        : units,
+    );
+
+    expect(result.summary).toMatchObject({
+      totalStackBefore: 2,
+      totalStackAfter: 2,
+      stackDelta: 0,
+      removedStackCount: 1,
+    });
+  });
+
+  it("UT-R-EFF-10-071 [R-EFF-10]: 予定した付与分が途中で消えても、その分を新しい付与分から差し引かない", () => {
+    const { result, left, events } = runRemoval([1, 1, 1], 2, (event, units) =>
+      event.eventType === "MarkerRemoved"
+        ? withGrants(units, (grants) => [
+            ...grants.filter((marker) => marker.markerInstanceId !== "MI_1"),
+            testMarker(units[0]!, "MARKER_TEST", { markerInstanceId: "MI_NEW" }),
+          ])
+        : units,
+    );
+
+    expect(left).toEqual([
+      ["MI_2", 1],
+      ["MI_NEW", 1],
+    ]);
+    expect(result.summary).toMatchObject({ stackDelta: -1, removedStackCount: 1 });
+    // 個別の記録の減少量の合計と、操作の集計が一致する。
+    expect(totalsOf(events)).toEqual([["MarkerRemoved", 3, 2, -1]]);
+  });
+
+  it.each([
+    { now: 4, left: [["MI_1", 2]], event: "MarkerUpdated", removed: 3 },
+    { now: 2, left: [], event: "MarkerRemoved", removed: 3 },
+    { now: 0, left: [["MI_1", 0]], event: undefined, removed: 1 },
+    { now: undefined, left: [], event: undefined, removed: 1 },
+  ])(
+    "UT-R-EFF-10-072 [R-EFF-10]: 部分減算は予定数を固定し、処理直前の$nowスタックを上限に減らす",
+    ({ now, left, event, removed }) => {
+      // 5スタックの2件目から2を減らす予定。1件目の除去に反応した別PSが2件目を`now`へ変える。
+      const outcome = runRemoval([1, 5], 3, (recorded, units) =>
+        recorded.eventType === "MarkerRemoved" && recorded.payload.markerInstanceId === "MI_0"
+          ? withGrants(units, (grants) =>
+              now === undefined ? [] : grants.map((marker) => ({ ...marker, stackCount: now })),
+            )
+          : units,
+      );
+
+      expect(outcome.left).toEqual(left);
+      expect(outcome.events.slice(1).map((e) => e.eventType)).toEqual(
+        event === undefined ? [] : [event],
+      );
+      expect(outcome.result.summary?.removedStackCount).toBe(removed);
+    },
+  );
+
+  it("UT-R-EFF-10-073 [R-EFF-10]: 全除去・部分減算とも、開始イベントを直接の親にする", () => {
+    const { events, rootEventId } = runRemoval([1, 1, 3], 3);
+
+    expect(events.map((event) => [event.eventType, event.parentEventId])).toEqual([
+      ["MarkerRemoved", rootEventId],
+      ["MarkerRemoved", rootEventId],
+      ["MarkerUpdated", rootEventId],
+    ]);
+  });
+
+  it("UT-R-EFF-10-074 [R-EFF-10]: 対象を持たなければ前後の合計が等しく実解除0の集計を返す", () => {
+    for (const [stackCounts, count] of [
+      [[], 1],
+      [[], undefined],
+      [[0], 1],
+    ] as const) {
+      expect(runRemoval(stackCounts, count).result.summary).toEqual({
+        markerId: "MARKER_TEST",
+        totalStackBefore: 0,
+        totalStackAfter: 0,
+        stackDelta: 0,
+        removedStackCount: 0,
+      });
+    }
+  });
+
+  it("UT-R-EFF-09-050 [R-EFF-09, R-EFF-10]: 別の保持者へ連動した除去も開始イベントを親にし、操作の実解除数には含めない", () => {
+    const { recorder, rootEventId } = seedRecorder();
+    const context = baseContext(recorder, rootEventId);
+    const markerId = createMarkerId("MARKER_TEST");
+    const linked = (holder: BattleUnit, role: "PARENT" | "CHILD"): BattleUnit => ({
+      ...holder,
+      markers: markerHoldingsOf([
+        {
+          ...testMarker(holder, markerId, { markerInstanceId: `MI_${holder.battleUnitId}` }),
+          duration: {
+            definition: {
+              dispellable: true,
+              linkedEffectGroupId: "GROUP_1",
+              linkedEffectGroupRole: role,
+            },
+          },
+        },
+      ]),
+    });
+    const definition = statModDefinition("ACT_CHILD_ATK_UP");
+    const other = unit("other-1");
+    const result = reduceMarkerStack(
+      context,
+      [
+        linked(unit("target-1"), "PARENT"),
+        {
+          ...linked(other, "CHILD"),
+          appliedEffects: [
+            linkedEffect("child-effect", other, definition.effectActionDefinitionId),
+          ],
+        },
+      ],
+      createBattleUnitId("target-1"),
+      markerId,
+      1,
+      new Map([[definition.effectActionDefinitionId, definition]]),
+      rootEventId,
+    );
+
+    const removals = recorder
+      .getEvents()
+      .filter((e) => e.eventType === "MarkerRemoved" || e.eventType === "EffectExpired");
+    expect(removals.map((e) => [e.eventType, e.targetUnitIds, e.parentEventId])).toEqual([
+      ["EffectExpired", ["other-1"], rootEventId],
+      ["MarkerRemoved", ["other-1"], rootEventId],
+      ["MarkerRemoved", ["target-1"], rootEventId],
+    ]);
+    expect(result.summary.removedStackCount).toBe(1);
   });
 });
 

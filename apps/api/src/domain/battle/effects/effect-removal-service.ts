@@ -1,18 +1,14 @@
-import { effectCategoriesOf } from "./effect-category-classifier.js";
 import {
-  cascadedOnlyRemovals,
-  orderGroupRemovals,
-  removeGroupMembers,
+  planGroupRemovals,
   removeGroupMembersSteps,
+  type GroupRemovalOptions,
   type LinkedGroupCascadeContext,
   type LinkedGroupCascadeStep,
-  type LinkedGroupRemoval,
+  type LinkedGroupRemovalSeed,
 } from "./linked-group-cascade.js";
-import {
-  NO_MARKER_INSTANCE_IDS,
-  collectLinkedGroupCascade,
-  linkedGroupKeyOf,
-} from "../model/linked-effect-group.js";
+import { driveCascadeSteps } from "./duration-expiry-service.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
+import { linkedGroupKeyOf } from "../model/linked-effect-group.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyOf, type AppliedEffect } from "../model/applied-effect.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -46,93 +42,115 @@ export interface EffectRemovalCriteria {
 export interface RemoveEffectsResult {
   readonly units: readonly BattleUnit[];
   readonly lastEventId: DomainEventId;
-  /** 直接一致で解除したインスタンス数（R-EFF-02 #3の「解除数」。cascade分は含めない）。 */
+  /** 解除条件に一致して選んだ効果の数（R-EFF-02 #3の「解除数」。連動だけで加わった分は含めない）。 */
   readonly removedCount: number;
 }
 
 /**
- * R-EFF-02 #2「バフ、デバフ、状態異常、シールドなど一致する効果を抽出する」:
- * ある`AppliedEffect`が解除条件`criteria`に一致するかを判定する。`SPECIFIC_EFFECT`は
- * `effectActionDefinitionId`の直接一致だけでなく、参照先IDと`kindKey`
- * （`effectKindKeyOf`、R-EFF-05/R-STA-03）を共有する**他の**`EffectActionDefinition`
- * 由来のインスタンスも一致とする（`14_Catalog定義スキーマ.md`「kindKey」）。
- * `kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で
- * 一意）ため、この拡張は既存の全`REMOVE_EFFECTS`宣言と挙動を変えない — 挙動が
- * 変わるのは、`kindKey`を明示的に共有する定義群を`effectActionDefinitionIds`で
- * 指した場合だけである。Issue #673レビュー対応: `UNIT_HIIRO_FREEWOLF`の「闘志」1
- * スタックにつき固定量バフ1組を紐づける設計で、catalog-src生成が要求する
- * ディレクトリ内自己完結のためユニット自身の付与分とMemory付与分を別
- * `EffectActionDefinition`へ分けざるを得ず、除去側はどちらの由来かを問わず
- * 1個だけ解除する必要がある。
+ * R-EFF-02 #2「バフ、デバフ、状態異常、シールドなど一致する効果を抽出する」: 解除条件に
+ * 一致する効果を付与の古い順に選び、`maxRemovals`件で打ち切る。
  *
- * その他のカテゴリは`effectCategoriesOf`が返す固有カテゴリとの積集合で判定する。
+ * 分類・種類・与／被ダメージ方向は付与時に保存した値で判定し、所持判定と食い違わせない。
+ * `SPECIFIC_EFFECT`は定義IDの一致に加え、指定先と`kindKey`を共有する別の定義由来の効果も
+ * 一致とする（付与元ごとに定義を分けても、由来を問わず1つの種類として解除できる）。
+ *
+ * R-EFF-01/R-EFF-02: 解除不可（`dispellable: false`）の効果は選ばない。R-EFF-09の連動は
+ * これとは別扱いで、`dispellable`を問わず巻き込む。
  */
-function matchesCriteria(
-  effect: AppliedEffect,
-  definition: EffectActionDefinition,
+function selectRemovableEffects(
+  target: BattleUnit,
   criteria: EffectRemovalCriteria,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-): boolean {
-  if (
-    criteria.categories.includes("SPECIFIC_EFFECT") &&
-    criteria.effectActionDefinitionIds !== undefined
-  ) {
-    const candidateKindKey = effectKindKeyOf(definition);
-    const matchesSpecificEffect = criteria.effectActionDefinitionIds.some((referencedId) => {
-      if (referencedId === effect.effectActionDefinitionId) {
-        return true;
-      }
-      const referencedDefinition = effectActions.get(referencedId);
-      return (
-        referencedDefinition !== undefined &&
-        effectKindKeyOf(referencedDefinition) === candidateKindKey
-      );
-    });
-    if (matchesSpecificEffect) {
-      return true;
+): readonly AppliedEffect[] {
+  const { categories, damageModDirections, maxRemovals = Infinity } = criteria;
+  const matchesSpecific = categories.includes("SPECIFIC_EFFECT")
+    ? specificEffectMatcher(criteria.effectActionDefinitionIds ?? [], effectActions)
+    : () => false;
+  const matchesCategory = (effect: AppliedEffect): boolean =>
+    categories.some(
+      (category) =>
+        category !== "SPECIFIC_EFFECT" &&
+        effect.categories.includes(category) &&
+        // 分類だけでは与ダメージ増加バフと攻撃力バフを区別できないため、方向まで見る。
+        (damageModDirections === undefined ||
+          (category !== "BUFF" && category !== "DEBUFF") ||
+          (effect.damageModifier !== undefined &&
+            damageModDirections.includes(effect.damageModifier.direction))),
+    );
+
+  const selected: AppliedEffect[] = [];
+  for (const effect of target.appliedEffects) {
+    if (selected.length >= maxRemovals) {
+      break;
+    }
+    if (
+      effect.duration.definition.dispellable !== false &&
+      (matchesSpecific(effect) || matchesCategory(effect)) &&
+      effectActions.has(effect.effectActionDefinitionId)
+    ) {
+      selected.push(effect);
     }
   }
-  const intrinsic = effectCategoriesOf(effect, definition);
-  return criteria.categories.some(
-    (category) =>
-      category !== "SPECIFIC_EFFECT" &&
-      intrinsic.has(category) &&
-      passesDamageModDirectionNarrowing(category, definition, criteria),
-  );
+  return selected;
+}
+
+/** 指定IDの`kindKey`は、IDが一致しない候補と比べるときに初めて求め、以後の候補で使い回す。 */
+function specificEffectMatcher(
+  referencedIds: readonly EffectActionDefinitionId[],
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+): (effect: AppliedEffect) => boolean {
+  const kindKeys = new Map<EffectActionDefinitionId, string | undefined>();
+  const kindKeyOf = (referencedId: EffectActionDefinitionId): string | undefined => {
+    if (!kindKeys.has(referencedId)) {
+      const definition = effectActions.get(referencedId);
+      kindKeys.set(referencedId, definition && effectKindKeyOf(definition));
+    }
+    return kindKeys.get(referencedId);
+  };
+  return (effect) =>
+    referencedIds.some(
+      (referencedId) =>
+        referencedId === effect.effectActionDefinitionId ||
+        kindKeyOf(referencedId) === effect.kindKey,
+    );
 }
 
 /**
- * `damageModDirections`は`BUFF`/`DEBUFF`での一致だけを絞り込む。分類だけでは
- * 与ダメージ増加バフと攻撃力バフ・被ダメージ減少バフを区別できないため、
- * 定義の`direction`まで見る。
+ * 選んだ効果のうち、除去の起点にするもの。同じ連動グループの親（または役割なし）も選ばれて
+ * いる子は起点にせず、親の連動として「子を先に、親を最後に」除去する。親が上限で選ばれ
+ * なければ、子は直接の解除対象のまま残る。
  */
-function passesDamageModDirectionNarrowing(
-  category: EffectImmunityCategory,
-  definition: EffectActionDefinition,
-  criteria: EffectRemovalCriteria,
-): boolean {
-  if (
-    criteria.damageModDirections === undefined ||
-    (category !== "BUFF" && category !== "DEBUFF")
-  ) {
-    return true;
+function toRemovalSeeds(
+  selected: readonly AppliedEffect[],
+  targetUnitId: BattleUnitId,
+): readonly LinkedGroupRemovalSeed[] {
+  const cascadingKeys = new Set<string>();
+  for (const { duration } of selected) {
+    const groupKey = linkedGroupKeyOf(duration, targetUnitId);
+    if (groupKey !== null && duration.definition.linkedEffectGroupRole !== "CHILD") {
+      cascadingKeys.add(groupKey);
+    }
   }
-  return (
-    definition.kind === "APPLY_DAMAGE_MOD" &&
-    criteria.damageModDirections.includes(definition.payload.direction)
-  );
+  return selected
+    .filter(({ duration }) => {
+      const groupKey = linkedGroupKeyOf(duration, targetUnitId);
+      return !(
+        duration.definition.linkedEffectGroupRole === "CHILD" &&
+        groupKey !== null &&
+        cascadingKeys.has(groupKey)
+      );
+    })
+    .map(({ effectInstanceId }) => ({
+      member: { kind: "EFFECT", effectInstanceId },
+      holderUnitId: targetUnitId,
+      reason: "REMOVED",
+    }));
 }
 
 /**
- * R-EFF-02「解除」#1〜#5: `REMOVE_EFFECTS`の即時効果として、`targetUnitId`が保持する
- * `AppliedEffect`のうち`criteria`に一致するものを解除する。`duration-expiry-service.ts`
- * の`expireEffects`と同じ構造だが、失効（時間制限・消費）ではなく能動的な解除で
- * あるため`EffectRemoved`（`reason: REMOVED`）を発行する。R-EFF-02 #3の「解除数」は
- * `maxRemovals`で制限し、一致した効果を付与順（古い順、`appliedEffects`配列順）で
- * 先頭から採用する。R-EFF-09に従い、解除した効果と同じ`linkedEffectGroupId`を持つ
- * 子効果は`cascaded: true`/`reason: LINKED_GROUP_CASCADE`で連動解除する
- * （子を先に、親を後に）。各インスタンス除去直後に`recalculateCombatStats`
- * （`reason: EFFECT_REMOVED`）でR-EFF-05の次点繰上げとR-STA-04の再計算を反映する。
+ * マーカーの逓減（`decay.linkedEffects`）に伴う解除。`REMOVE_EFFECTS`と同じ規則で対象を
+ * 選ぶが、逓減という1つの原因処理の続きなので、記録は直前のイベントへつなぎ、マーカーの
+ * 減少は逓減と同じ`reductions`へ集計する。
  */
 export function removeEffects(
   context: RemoveEffectsContext,
@@ -141,34 +159,33 @@ export function removeEffects(
   criteria: EffectRemovalCriteria,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
+  reductions?: MarkerReductionTally,
 ): RemoveEffectsResult {
-  const batch = planRemovalBatch(units, targetUnitId, criteria, effectActions);
-  if (batch === undefined) {
-    return { units, lastEventId: parentEventId, removedCount: 0 };
-  }
-  const removed = removeGroupMembers(
+  return driveCascadeSteps(
     context,
-    units,
-    batch.removals,
-    effectActions,
-    parentEventId,
-    "EffectRemoved",
+    removeSelectedEffectsSteps(
+      context,
+      units,
+      targetUnitId,
+      criteria,
+      effectActions,
+      parentEventId,
+      {
+        parenting: "CHAINED",
+        onMarkerReduced: reductions?.add,
+      },
+    ),
   );
-  // 「解除数」は直接一致で解除したインスタンス数（cascadeで巻き込んだ子効果は含めない）。
-  return {
-    units: removed.units,
-    lastEventId: removed.lastEventId,
-    removedCount: batch.removedCount,
-  };
 }
 
 /**
- * `marker-removal-service.ts`の`removeMarkersSteps`と同じ役割の`REMOVE_EFFECTS`版:
- * `removeEffects`と同じ除去バッチを、1メンバーの除去ごとに`yield`するgeneratorとして
- * 返す。R-EFF-09の「各インスタンスの失効イベントは次のインスタンスへ進む前に
- * PS/Memoryの即時連鎖へ渡す」を、`onFactEventForPassiveChain`を使えない呼び出し側
- * （PS/Memory自身の発動処理 — 進行中の連鎖の保留フレームへ参加する必要がある）が
- * 満たすために必要になる。
+ * R-EFF-02「解除」#1〜#5: `REMOVE_EFFECTS`の即時効果として、`targetUnitId`が保持する効果の
+ * うち`criteria`に一致するものを解除する。失効ではなく能動的な解除のため`EffectRemoved`を
+ * 発行し、連動するMarkerは`MarkerRemoved`で記録する。直接・連動とも`parentEventId`
+ * （この操作の`EffectActionStarting`）を親にする。
+ *
+ * 1メンバーの除去ごとに`yield`する — R-EFF-09の「各インスタンスの失効イベントは次の
+ * インスタンスへ進む前にPS/Memoryの即時連鎖へ渡す」を、評価経路を問わず満たすため。
  */
 export function* removeEffectsSteps(
   context: RemoveEffectsContext,
@@ -178,95 +195,47 @@ export function* removeEffectsSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, RemoveEffectsResult, readonly BattleUnit[] | undefined> {
-  const batch = planRemovalBatch(units, targetUnitId, criteria, effectActions);
-  if (batch === undefined) {
+  const cascaded = new MarkerReductionTally(context, "REMOVED");
+  const result = yield* removeSelectedEffectsSteps(
+    context,
+    units,
+    targetUnitId,
+    criteria,
+    effectActions,
+    parentEventId,
+    {
+      parenting: "OPERATION",
+      onMarkerReduced: cascaded.add,
+    },
+  );
+  return { ...result, units: yield* cascaded.settleSteps(result.units) };
+}
+
+function* removeSelectedEffectsSteps(
+  context: RemoveEffectsContext,
+  units: readonly BattleUnit[],
+  targetUnitId: BattleUnitId,
+  criteria: EffectRemovalCriteria,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  parentEventId: DomainEventId,
+  options: GroupRemovalOptions,
+): Generator<LinkedGroupCascadeStep, RemoveEffectsResult, readonly BattleUnit[] | undefined> {
+  const selected = selectRemovableEffects(
+    requireUnit(units, targetUnitId),
+    criteria,
+    effectActions,
+  );
+  if (selected.length === 0) {
     return { units, lastEventId: parentEventId, removedCount: 0 };
   }
   const removed = yield* removeGroupMembersSteps(
     context,
     units,
-    batch.removals,
+    planGroupRemovals(units, toRemovalSeeds(selected, targetUnitId)),
     effectActions,
     parentEventId,
     "EffectRemoved",
+    options,
   );
-  return {
-    units: removed.units,
-    lastEventId: removed.lastEventId,
-    removedCount: batch.removedCount,
-  };
-}
-
-/**
- * 解除対象の抽出（#1〜#3）とR-EFF-09の除去バッチ整列。一致0件なら`undefined`を返す。
- * 同期版・ステップ版のどちらから駆動しても同じバッチになるよう、両者で共有する。
- */
-function planRemovalBatch(
-  units: readonly BattleUnit[],
-  targetUnitId: BattleUnitId,
-  criteria: EffectRemovalCriteria,
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-): { readonly removals: readonly LinkedGroupRemoval[]; readonly removedCount: number } | undefined {
-  const target = requireUnit(units, targetUnitId);
-
-  // #1〜#3: 一致する効果を付与順で抽出し、maxRemovalsで解除数を制限する。
-  // R-EFF-01/R-EFF-02: 明示的に解除不可（`dispellable: false`）と
-  // された効果・永続効果は直接解除の対象にしない。linkedEffectGroupの親解除に伴う
-  // cascade（R-EFF-09）はこれとは別扱いで、`dispellable`を問わず巻き込む。
-  const matched = target.appliedEffects.filter((effect) => {
-    if (effect.duration.definition.dispellable === false) {
-      return false;
-    }
-    const definition = effectActions.get(effect.effectActionDefinitionId);
-    return definition !== undefined && matchesCriteria(effect, definition, criteria, effectActions);
-  });
-  const capped =
-    criteria.maxRemovals !== undefined ? matched.slice(0, criteria.maxRemovals) : matched;
-
-  if (capped.length === 0) {
-    return undefined;
-  }
-
-  // R-EFF-09: 親子の両方が解除カテゴリへ一致した場合、子を独立seedと
-  // せず親のcascade対象として扱い、「子を先に（`LINKED_GROUP_CASCADE`/`cascaded:true`）、
-  // 親を最後に（`REMOVED`）」の順序・reasonを保証する。ある一致効果は、同じ
-  // linkedEffectGroupに一致した非CHILDメンバー（cascade起点になり得る親/ロールなし）が
-  // 存在するCHILDロールのとき、root seedから除外する（cascadeが必ず巻き込むため）。
-  const hasMatchedParent = (effect: AppliedEffect): boolean => {
-    const groupKey = linkedGroupKeyOf(effect.duration, effect.targetUnitId);
-    if (groupKey === null || effect.duration.definition.linkedEffectGroupRole !== "CHILD") {
-      return false;
-    }
-    return capped.some(
-      (candidate) =>
-        candidate.effectInstanceId !== effect.effectInstanceId &&
-        linkedGroupKeyOf(candidate.duration, candidate.targetUnitId) === groupKey &&
-        candidate.duration.definition.linkedEffectGroupRole !== "CHILD",
-    );
-  };
-  const rootSeeds = capped.filter((effect) => !hasMatchedParent(effect));
-  const rootSeedSet = new Set(rootSeeds.map((effect) => effect.effectInstanceId));
-  const seedInstances = {
-    effectInstanceIds: rootSeedSet,
-    markerInstanceIds: NO_MARKER_INSTANCE_IDS,
-  };
-  // M7-013（Issue #267）: R-EFF-09第1項に従い、解除した親効果と同じ
-  // `linkedEffectGroupId`を持つ`MarkerState`も連動解除する（`MarkerRemoved`／
-  // `reason: LINKED_GROUP_CASCADE`）。カスケード分の`AppliedEffect`は解除起点に
-  // 連なるため`EffectRemoved`で表す（`EffectRemovalReason`）。
-  //
-  // カスケード分とroot seed分を単一の除去バッチとして
-  // 扱い、メンバーごとの`reason`/`cascaded`を保ったまま一度だけrole順へ整列する。
-  const cascade = collectLinkedGroupCascade(units, seedInstances);
-  const removals = orderGroupRemovals(units, [
-    ...cascadedOnlyRemovals(cascade, seedInstances),
-    ...rootSeeds.map(
-      (effect): LinkedGroupRemoval => ({
-        member: { kind: "EFFECT", effectInstanceId: effect.effectInstanceId },
-        reason: "REMOVED",
-        cascaded: false,
-      }),
-    ),
-  ]);
-  return { removals, removedCount: capped.length };
+  return { ...removed, removedCount: selected.length };
 }

@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { calculateCombatStat } from "../model/combat-stat-calculator.js";
 import { combineEffects, type StatEffect } from "../model/effect-stacking-policy.js";
 import {
@@ -191,7 +192,7 @@ export interface RecalculateContext {
   readonly resolveBreak: ResolveBreakHook | undefined;
   /** ブレイク解決の各stepをPS/Memory即時連鎖へ渡すcallback（同期wrapperが使う）。 */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }
@@ -256,7 +257,7 @@ export function* recalculateSingleCombatStatSteps(
   parentEventId: DomainEventId,
   reason: CombatStatChangeReason,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   RecalculateCombatStatsResult,
   readonly BattleUnit[] | undefined
 > {
@@ -267,7 +268,7 @@ export function* recalculateSingleCombatStatSteps(
   if (change === undefined) {
     return { units, lastEventId: parentEventId };
   }
-  const eventsStart = context.recorder.getEvents().length;
+  const eventsStart = context.recorder.getNotifications().length;
   let lastEventId = recordCombatStatChange(
     context,
     targetUnitId,
@@ -302,7 +303,7 @@ export function* recalculateSingleCombatStatSteps(
     working = clamped.units;
     lastEventId = clamped.lastEventId;
   }
-  const events = context.recorder.getEvents().slice(eventsStart);
+  const events = context.recorder.getNotifications().slice(eventsStart);
   working = (yield { events, units: working }) ?? working;
   return { units: working, lastEventId };
 }
@@ -329,11 +330,11 @@ export function* recalculateCombatStatsSteps(
   parentEventId: DomainEventId,
   reason: CombatStatChangeReason,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   RecalculateCombatStatsResult,
   readonly BattleUnit[] | undefined
 > {
-  const eventsStart = context.recorder.getEvents().length;
+  const eventsStart = context.recorder.getNotifications().length;
   const beforeTarget = requireUnit(beforeUnits, targetUnitId);
   const target = requireUnit(units, targetUnitId);
   const newInstanceIds = new Set(

@@ -1551,6 +1551,7 @@ describe("OpenAPI document", () => {
       stateVersionAfter: 1,
       details,
     });
+    const total = { totalStackBefore: 0, totalStackAfter: 1, stackDelta: 1 };
     const applied = {
       markerInstanceId: "battle-1:marker:1",
       markerId: "MARKER_TEST",
@@ -1558,6 +1559,7 @@ describe("OpenAPI document", () => {
       stackCount: 1,
       stackMax: null,
       linkedEffectGroupId: null,
+      ...total,
     };
     const updated = {
       markerInstanceId: "battle-1:marker:1",
@@ -1566,6 +1568,7 @@ describe("OpenAPI document", () => {
       stackBefore: 1,
       stackAfter: 2,
       linkedEffectGroupId: null,
+      ...total,
     };
 
     // Memory由来（付与者ユニットを持たない）。`MARKER_UPDATED`側は`ADD`で積み増した場合に発行される。

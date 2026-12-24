@@ -101,7 +101,7 @@ function rejectUnsupportedStunFields(input: EffectActionHandlerInput<"APPLY_STAT
 function* rejectStatusApplication(
   input: EffectActionHandlerInput<"APPLY_STATUS">,
   blockingEffect: AppliedEffect,
-): EffectActionResolution {
+): EffectActionResolution<"APPLY_STATUS"> {
   const { context, box, application, cursor } = input;
   const status = input.effectAction.payload.status;
   const rejection = recordImmunityRejection(input, blockingEffect, status);

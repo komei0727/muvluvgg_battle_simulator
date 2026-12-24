@@ -1,3 +1,7 @@
+import {
+  passiveSkillOf,
+  unitDefinitionOf,
+} from "../../../testing/fixtures/passive-activation-runtime.js";
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { advanceBattle, createBattle, startBattle } from "./battle.js";
@@ -934,6 +938,83 @@ describe("advanceBattle", () => {
     // `TurnCompleted`は発行しただけで対応PSが解決されていなかった（TURN_ENDING #8）。
     expect(activatedIndex).toBeGreaterThan(turnCompletedIndex);
     expect(advanced.allyUnits[0]!.currentPp).toBe(2);
+  });
+
+  it("UT-BATTLE-019 [R-EFF-10, R-PS-01]: 診断が無効でも、ターン終了の期間満了で失った同じマーカーの複数の付与分は、合計で1回だけPSの判定にかかる", () => {
+    const unitDefinitionId = createUnitDefinitionId("UNIT_001");
+    const markerId = createMarkerId("MARKER_TURN");
+    const onTotal: SkillDefinition = {
+      ...passiveSkillOf("SKL_PS_ON_TOTAL", {
+        ppCost: 1,
+        triggers: [
+          {
+            eventType: "MarkerReductionSettled",
+            category: "FACT",
+            sourceSelector: "SELF",
+            targetSelector: "SELF",
+            condition: {
+              kind: "AND",
+              conditions: [
+                { kind: "EVENT_PAYLOAD", field: "cause", op: "EQ", value: "TIME_LIMIT" },
+                { kind: "EVENT_PAYLOAD", field: "removedStackCount", op: "EQ", value: 5 },
+              ],
+            },
+          },
+        ],
+      }),
+    };
+    const definitions: BattleDefinitions = {
+      activeSkillsByUnit: new Map(),
+      exSkillByUnit: new Map(),
+      effectActions: new Map(),
+      unitDefinitions: new DefaultUnitDefinitionMap([
+        [unitDefinitionId, unitDefinitionOf(unitDefinitionId, [onTotal.skillDefinitionId])],
+      ]),
+      skillDefinitions: new Map([[onTotal.skillDefinitionId, onTotal]]),
+    };
+    const ally = unit("ally:1", "ALLY");
+    const expiring = (id: string, stackCount: number): MarkerState => ({
+      markerInstanceId: createMarkerInstanceId(id),
+      markerId,
+      sourceUnitId: ally.battleUnitId,
+      targetUnitId: ally.battleUnitId,
+      stackCount,
+      stackMax: null,
+      decayingStackCount: 0,
+      duration: {
+        definition: {
+          timeLimit: { unit: "TURN", count: 1 },
+          dispellable: true,
+          linkedEffectGroupId: null,
+        },
+        timeLimitRemaining: 1,
+        grantedTurnNumber: 1,
+      },
+    });
+    let battle = startBattle(
+      createBattle(
+        createBattleId("B_1"),
+        [{ ...ally, markers: markerHoldingsOf([expiring("MI_1", 2), expiring("MI_2", 3)]) }],
+        [unit("enemy:1", "ENEMY")],
+        createTurnLimit(5),
+        definitions,
+      ),
+      NO_RANDOM(),
+      recorder(),
+    );
+
+    battle = advanceBattle(battle, NO_RANDOM(), recorder());
+    const turn2Recorder = recorder();
+    battle = advanceBattle(battle, NO_RANDOM(), turn2Recorder);
+
+    expect(battle.allyUnits[0]!.markers.grants).toHaveLength(0);
+    const events = turn2Recorder.getEvents();
+    const removed = events.filter((event) => event.eventType === "MarkerRemoved");
+    expect(removed).toHaveLength(2);
+    const activated = events.filter((event) => event.eventType === "PassiveActivated");
+    expect(activated).toHaveLength(1);
+    expect(activated[0]!.payload).toMatchObject({ triggerEventId: removed[1]!.eventId });
+    expect(events.map((event) => event.eventType)).not.toContain("MarkerReductionSettled");
   });
 
   it("UT-R-EFF-09-023 (R-EFF-09 cross-type / turn-end 通知): a TURN-unit PARENT Marker expiring at turn end cascades to its CHILD AppliedEffect and both events resolve PS candidates in the same turn-end scope", () => {

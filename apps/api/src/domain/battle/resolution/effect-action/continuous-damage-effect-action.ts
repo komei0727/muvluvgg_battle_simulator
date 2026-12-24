@@ -11,7 +11,7 @@ import {
   rejectIfImmune,
   skippedOutcome,
   type EffectActionHandler,
-  type EffectActionOutcome,
+  type NonMarkerRemovalOutcome,
 } from "./effect-action-handler.js";
 import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-group-context.js";
 
@@ -28,7 +28,7 @@ import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-gr
  */
 export const resolveApplyContinuousDamage: EffectActionHandler<"APPLY_CONTINUOUS_DAMAGE"> = (
   input,
-): EffectActionOutcome => {
+): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
   const actor = findActorUnit(context, box);
   const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
