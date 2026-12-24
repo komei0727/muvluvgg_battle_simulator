@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatEvent, buildRosterIndex } from "./event-formatters.js";
+import effectLogFixture from "../../test/fixtures/effect-log-success.json";
 import type { RosterEntry } from "../../entities/roster.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 
@@ -258,5 +259,59 @@ describe("EFFECT_ACTION_COMPLETED of REMOVE_MARKER across log formats (B173, B17
         ),
       ),
     ).toBe(true);
+  });
+});
+
+describe("the real server response and a log mixing formats (B171-B174)", () => {
+  const events = effectLogFixture.events as unknown as readonly BattleLogEventResponse[];
+  const detailsOf = (target: BattleLogEventResponse) => target.details as Record<string, unknown>;
+  const summaries = (log: readonly BattleLogEventResponse[]) =>
+    log.map((entry) => formatEvent(entry, rosterIndex).summary);
+  const indexOf = (type: string, matches: (details: Record<string, unknown>) => boolean) => {
+    const index = events.findIndex((entry) => entry.type === type && matches(detailsOf(entry)));
+    expect(index).toBeGreaterThanOrEqual(0);
+    return index;
+  };
+  const isBurn = (details: Record<string, unknown>) => details["continuousDamageKind"] === "BURN";
+  const removes = (count: number) => (details: Record<string, unknown>) =>
+    details["effectActionKind"] === "REMOVE_MARKER" && details["removedStackCount"] === count;
+
+  it("summarizes the grants, rejections and removals the server publishes", () => {
+    const shown = summaries(events);
+    const applied = shown[indexOf("EFFECT_APPLIED", isBurn)];
+    expect(applied).toContain("を付与しました");
+    expect(applied).toContain("継続ダメージ: BURN");
+    const rejected = shown[indexOf("EFFECT_APPLICATION_REJECTED", isBurn)];
+    expect(rejected).toContain("付与が拒否されました");
+    expect(rejected).toContain("継続ダメージ: BURN");
+    expect(shown[indexOf("EFFECT_ACTION_COMPLETED", removes(1))]).toContain(
+      "を1個解除しました（合計 1 → 0）",
+    );
+    expect(shown[indexOf("EFFECT_ACTION_COMPLETED", removes(0))]).toContain(
+      "を0個解除しました（合計 0 → 0）",
+    );
+  });
+
+  it.each([
+    ["EFFECT_APPLIED", isBurn, { effectKind: "APPLY_STAT_MOD" }],
+    ["EFFECT_APPLICATION_REJECTED", isBurn, { categories: undefined }],
+    ["EFFECT_ACTION_COMPLETED", removes(1), { stackDelta: undefined }],
+  ] as const)("a malformed %s changes only its own row of the log", (type, matches, broken) => {
+    const before = summaries(events);
+    const target = indexOf(type, matches);
+    const after = summaries(
+      events.map((entry, index) =>
+        index === target
+          ? {
+              ...entry,
+              details: { ...detailsOf(entry), ...broken },
+            }
+          : entry,
+      ),
+    );
+    expect(after.flatMap((summary, index) => (summary === before[index] ? [] : [index]))).toEqual([
+      target,
+    ]);
+    expect(after[target]).toMatch(/^\S+ → \S+$/);
   });
 });

@@ -1235,7 +1235,45 @@ export interface paths {
                       totalStackAfter?: number;
                       stackDelta?: number;
                       removedStackCount?: number;
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?: "REMOVE_MARKER";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_CONTINUOUS_DAMAGE"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -3151,7 +3189,45 @@ export interface paths {
                       snapshot?: {
                         [key: string]: number;
                       };
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -3274,7 +3350,45 @@ export interface paths {
                         | "DAMAGE_TO_HEAL";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -5400,7 +5514,45 @@ export interface paths {
                       totalStackAfter?: number;
                       stackDelta?: number;
                       removedStackCount?: number;
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?: "REMOVE_MARKER";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_CONTINUOUS_DAMAGE"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -7312,7 +7464,45 @@ export interface paths {
                       snapshot?: {
                         [key: string]: number;
                       };
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -7435,7 +7625,45 @@ export interface paths {
                         | "DAMAGE_TO_HEAL";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -9783,7 +10011,45 @@ export interface paths {
                       totalStackAfter?: number;
                       stackDelta?: number;
                       removedStackCount?: number;
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?: "REMOVE_MARKER";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_CONTINUOUS_DAMAGE"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -11711,7 +11977,45 @@ export interface paths {
                       snapshot?: {
                         [key: string]: number;
                       };
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -11834,7 +12138,45 @@ export interface paths {
                         | "DAMAGE_TO_HEAL";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;

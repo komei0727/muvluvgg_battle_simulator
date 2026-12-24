@@ -492,7 +492,31 @@ const MARKER_TOTAL_CHANGE_PROPERTIES = {
 const MARKER_TOTAL_CHANGE_KEYS = ["totalStackBefore", "totalStackAfter", "stackDelta"] as const;
 
 /**
- * `markerId`以降の5項目は`REMOVE_MARKER`の完了だけが持つ集計。前後の合計には途中で反応した
+ * 効果の種別`kindField`が`kind`のときだけ`fields`をすべて必須にし、それ以外の種別では1項目
+ * でも持つことを禁じる条件。`details`直下の項目定義・共通の必須項目と同じ階層へ置き、種別
+ * ごとの差だけを表す（決定一覧 B179）。
+ */
+function requiredOnlyFor(
+  kindField: "effectActionKind" | "effectKind",
+  kind: (typeof EFFECT_ACTION_KIND_ENUM)[number],
+  fields: readonly string[],
+) {
+  return [
+    { required: [...fields], properties: { [kindField]: { type: "string", enum: [kind] } } },
+    {
+      properties: {
+        [kindField]: {
+          type: "string",
+          enum: EFFECT_ACTION_KIND_ENUM.filter((other) => other !== kind),
+        },
+      },
+      not: { anyOf: fields.map((field) => ({ required: [field] })) },
+    },
+  ];
+}
+
+/**
+ * `markerId`以降の5項目は`REMOVE_MARKER`の完了だけが、適用を見送ったときも必ず持つ集計。前後の合計には途中で反応した
  * PSの付与・解除も含まれるため、減少の有無は`removedStackCount`（この操作自身が減らした数）
  * で判定する。
  */
@@ -509,6 +533,11 @@ const effectActionCompletedDetailsSchema = {
     ...MARKER_TOTAL_CHANGE_PROPERTIES,
     removedStackCount: { type: "integer", minimum: 0 },
   },
+  oneOf: requiredOnlyFor("effectActionKind", "REMOVE_MARKER", [
+    "markerId",
+    ...MARKER_TOTAL_CHANGE_KEYS,
+    "removedStackCount",
+  ]),
 } as const;
 
 const DAMAGE_TYPE_ENUM = ["PHYSICAL", "EN"] as const;
@@ -2415,6 +2444,7 @@ const effectAppliedDetailsSchema = {
     grantedTurnNumber: { type: "integer", minimum: 1 },
     snapshot: { type: "object", additionalProperties: { type: "number" } },
   },
+  oneOf: requiredOnlyFor("effectKind", "APPLY_CONTINUOUS_DAMAGE", ["continuousDamageKind"]),
 } as const;
 
 const EFFECT_APPLICATION_REJECTION_REASON_ENUM = ["IMMUNITY"] as const;
@@ -2453,6 +2483,7 @@ const effectApplicationRejectedDetailsSchema = {
     statusKind: { type: "string", enum: STATUS_KIND_ENUM },
     continuousDamageKind: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
   },
+  oneOf: requiredOnlyFor("effectKind", "APPLY_CONTINUOUS_DAMAGE", ["continuousDamageKind"]),
 } as const;
 
 /** `EffectiveEffectChanged`（R-EFF-05）。`before`/`after`はグループに1件も採用中のインスタンスが無い場合だけ省略する。 */
