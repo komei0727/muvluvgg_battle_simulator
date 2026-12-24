@@ -129,6 +129,22 @@ def test_the_margin_of_a_run_is_the_smallest_floored_gap_around_it():
     assert stat_order_result(order("AB"), speeds).margin == 3
 
 
+@pytest.mark.parametrize("second", [1090.0, 1100.0])
+def test_a_run_of_copies_of_one_unit_needs_no_margin(second):
+    result = stat_order_result(order("AA"), board([("A", 1100.0), ("A", second)]))
+
+    assert result.status == "SATISFIED"
+    assert result.margin is None
+
+
+def test_copies_of_one_unit_are_still_compared_with_the_other_allies():
+    clear = board([("A", 1100.0), ("A", 1100.0), ("B", 1080.0)])
+    tied = board([("A", 1100.0), ("A", 1080.0), ("B", 1080.0)])
+
+    assert stat_order_result(order("AA"), clear).margin == 20
+    assert stat_order_result(order("AA"), tied).status == "VIOLATED"
+
+
 def test_a_run_of_another_stat_reads_from_high_to_low_and_never_wraps():
     attacks = board(SPEEDS, attacks={"A": 10, "B": 30, "C": 20})
 

@@ -145,6 +145,9 @@ def _judge_runs(
                 for other in ranking
                 if other.unit_id != ranking[i].unit_id
             ]
+            if not gaps:
+                # 味方が同じユニットだけなら、割り込む相手も入れ替わる相手もいない。
+                return None, None
             gap, member, other = min(gaps, key=lambda item: item[0])
             if gap > _slack(member.value):
                 return gap, None
