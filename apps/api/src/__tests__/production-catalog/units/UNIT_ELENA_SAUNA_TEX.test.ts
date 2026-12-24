@@ -467,7 +467,7 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
           cycleNumber: 0,
           resolutionScopeId: recorder.nextResolutionScopeId(),
           rootEventId,
-          exercise: new ExerciseRuntime(board.subject.combatStats),
+          exercise: new ExerciseRuntime(board.subject.battleUnitId, board.subject.combatStats),
         },
         units,
         board.subject.battleUnitId,

@@ -163,7 +163,7 @@ const EFFECT_ACTIONS = new Map([[ATTACK_BUFF.effectActionDefinitionId, ATTACK_BU
 
 describe("resolveBreak (R-TEX-03／05／06)", () => {
   it("UT-R-TEX-03-004: emits UnitBroken owning the exercise.breakCount delta and never emits UnitDefeated", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     exercise.accumulateScore(1300);
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
     const { ctx, recorder, rootEventId } = context(exercise);
@@ -186,7 +186,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-03-023: carries the defeat source into the UnitBroken payload, not only the envelope", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
     const attacker = unit("ally-1", "ALLY");
     const { ctx, recorder, rootEventId } = context(exercise);
@@ -204,7 +204,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-03-024: omits sourceUnitId in the UnitBroken payload for a Memory-derived defeat source (R-MEM-04)", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -218,7 +218,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-05-001: removes the broken enemy's own effects and markers but keeps Memory-derived grants (R-MEM-04)", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     const enemy = unit("enemy-1", "ENEMY", {
       currentHp: createHitPoint(0, 1000),
@@ -245,7 +245,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-05-003: keeps the broken enemy's own undispellable effects and markers while removing the dispellable ones", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     const enemy = unit("enemy-1", "ENEMY", {
       currentHp: createHitPoint(0, 1000),
@@ -284,7 +284,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-05-005 [R-EFF-09, R-TEX-05]: removes an undispellable child whose linkedEffectGroup parent the break removes (R-EFF-09)", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     const enemy = unit("enemy-1", "ENEMY", {
       currentHp: createHitPoint(0, 1000),
@@ -354,7 +354,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-05-004: keeps undispellable debuffs allies granted to the broken enemy", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     const allyId = createBattleUnitId("ally-1");
     const ally = unit("ally-1", "ALLY");
@@ -386,7 +386,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-07-001: leaves effects and markers the broken enemy granted to allies untouched", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     const allyId = createBattleUnitId("ally-1");
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
@@ -410,7 +410,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-04-019 [R-TEX-04, R-TEX-05]: rewrites baseCombatStats from the original snapshot and fully heals to the enhanced maximum, emitting UnitRevived", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -451,7 +451,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-04-020: recalculates the break enhancement from the original snapshot every time rather than compounding", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     let units: readonly BattleUnit[] = [unit("enemy-1", "ENEMY")];
     const enemyId = units[0]!.battleUnitId;
 
@@ -472,7 +472,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-04-021 [R-STA-01, R-STA-04]: a RATIO buff surviving across breaks keeps scaling the original (Break0) base, not the break-enhanced baseCombatStats", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     // メモリー由来（`sourceSide`のみ）の攻撃力+20%は解除不可（R-MEM-04）なので
     // 2回のブレイクをまたいで残存する。
@@ -501,7 +501,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-06-018 [R-TEX-06, R-ATM-01]: each enhanced stat is notified before the next one is recorded, even when another stat was stale", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", {
       // 防御力の現在値が残存効果と食い違っていても、最大HPの強化とまとめて直さない。
       combatStats: { ...ENEMY_BASE_STATS, defense: 45 },
@@ -543,7 +543,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-06-019 [R-TEX-06, R-ACTN-03]: the current HP follows the enhanced maximum before anything reacts to it, so an effect expiring on that change cannot cancel the adjustment", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemyId = createBattleUnitId("enemy-1");
     const maximumHpBuff: EffectActionDefinition = {
       effectActionDefinitionId: createEffectActionDefinitionId("ACT_MAX_HP_UP"),
@@ -602,7 +602,7 @@ describe("resolveBreak (R-TEX-03／05／06)", () => {
   });
 
   it("UT-R-TEX-06-001: keeps AP/PP/EX gauges, cooldowns, charge and runtime counters across the break", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", {
       currentHp: createHitPoint(0, 1000),
       currentAp: 2,
@@ -637,7 +637,7 @@ describe("deferOrResolveBreak (R-TEX-03 #5 / R-TEX-06 #5)", () => {
   }
 
   it("UT-R-TEX-03-020: records the pending break and emits nothing while an effect processing is in flight", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
     const { ctx, recorder, rootEventId } = context(exercise);
     const eventsBefore = recorder.getEvents().length;
@@ -664,7 +664,7 @@ describe("deferOrResolveBreak (R-TEX-03 #5 / R-TEX-06 #5)", () => {
   });
 
   it("UT-R-TEX-03-021: resolves immediately when no effect processing is in flight", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) });
     const { ctx, recorder, rootEventId } = context(exercise);
 
@@ -680,7 +680,7 @@ describe("deferOrResolveBreak (R-TEX-03 #5 / R-TEX-06 #5)", () => {
   });
 
   it("UT-R-TEX-06-008: clears the pending mark when the deferred break is finally resolved", () => {
-    const exercise = new ExerciseRuntime(ENEMY_BASE_STATS);
+    const exercise = new ExerciseRuntime(createBattleUnitId("enemy-1"), ENEMY_BASE_STATS);
     const enemy = markBreakPending(
       unit("enemy-1", "ENEMY", { currentHp: createHitPoint(0, 1000) }),
     );

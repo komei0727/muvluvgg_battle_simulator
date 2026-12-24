@@ -20,7 +20,7 @@ export interface ExerciseScoreEventContext {
 }
 
 /**
- * R-TEX-02: 敵ユニットのHPへ向かったダメージを累計スコアへ計上し、
+ * R-TEX-02: ボスのHPへ向かったダメージを累計スコアへ計上し、
  * `ExerciseScoreAccumulated`を発行する。戻り値は後続イベントが親に使える
  * 最新イベントID（計上が発生しなければ`causeEventId`のまま）。
  *
@@ -44,10 +44,9 @@ export function recordExerciseScoreIfAny(
   hitPointDamage: number,
   causeEventId: DomainEventId,
 ): DomainEventId {
-  // 通常戦闘（演習状態なし）と、味方へ向かったダメージは計上しない。演習の敵陣営は
-  // ちょうど1体（R-TEX-01 #3）のため、陣営の判定が「敵ユニットのHPへ向かった
-  // ダメージ」の判定と一致する。
-  if (exercise === undefined || target.side !== "ENEMY") {
+  // 通常戦闘（演習状態なし）と、ボス以外（味方・取り巻き）へ向かったダメージは
+  // 計上しない（R-CEX-06 #4）。
+  if (exercise === undefined || !exercise.isBoss(target)) {
     return causeEventId;
   }
   const accumulation = exercise.accumulateScore(hitPointDamage);
@@ -79,13 +78,13 @@ export function recordExerciseScoreIfAny(
 }
 
 /**
- * R-TEX-02 #5: ブレイク復活以外で敵ユニットのHPが増えた量を累計スコアから減算し、
+ * R-TEX-02 #5: ブレイク復活以外でボスのHPが増えた量を累計スコアから減算し、
  * `ExerciseScoreDeducted`を発行する。戻り値は後続イベントが親に使える最新イベントID
  * （減算が発生しなければ`causeEventId`のまま）。
  *
  * 判定を`recordExerciseScoreIfAny`と同じくこのファイルへ集約する — 回復経路
  * （`HealApplied`・`HealingTransferred`・`DamageConvertedToHeal`）ごとに
- * 「演習中かつ対象が敵陣営」を再実装すると、経路の追加で減算が抜ける。
+ * 「演習中かつ対象がボス」を再実装すると、経路の追加で減算が抜ける。
  *
  * 渡すのは**実際にHPが増えた量**に限る。最大HP超過で破棄された分は敵HPを増やして
  * いないため呼び出し側が除いておく。
@@ -103,8 +102,8 @@ export function recordExerciseScoreDeductionIfAny(
   appliedHealAmount: number,
   causeEventId: DomainEventId,
 ): DomainEventId {
-  // 加算側とまったく同じ判定 — 通常戦闘と、味方のHP増加は減算しない。
-  if (exercise === undefined || target.side !== "ENEMY") {
+  // 加算側とまったく同じ判定 — 通常戦闘と、ボス以外のHP増加は減算しない。
+  if (exercise === undefined || !exercise.isBoss(target)) {
     return causeEventId;
   }
   const deduction = exercise.deductScore(appliedHealAmount);

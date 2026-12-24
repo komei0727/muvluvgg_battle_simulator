@@ -34,15 +34,15 @@ export type ResolveBreakHook = (
 /**
  * R-TEX-03 #1: このHP0到達を戦闘不能ではなくブレイクとして解決すべきかを判定する、
  * **唯一の**判断点。到達経路（攻撃・継続ダメージ・リソース操作等）を問わないため、
- * 判定材料も経路に依存しない2つだけにする — 戦闘モードが戦術演習であること
- * （`exercise`の有無がそのままモードを表す）と、対象が敵陣営であることである。
- * 演習の敵陣営はちょうど1体（R-TEX-01 #3）なので陣営の判定で足りる。
+ * 判定材料も経路に依存しない2つだけにする — ブレイクのある戦闘モードであること
+ * （`exercise`の有無がそのままモードを表す）と、対象がボスであることである。
+ * 取り巻きは同じ敵陣営でも通常どおり戦闘不能になる（R-CEX-06 #2）。
  */
 export function requiresBreakResolution(
   exercise: ExerciseRuntime | undefined,
   target: BattleUnit,
 ): boolean {
-  return exercise !== undefined && target.side === "ENEMY";
+  return exercise?.isBoss(target) === true;
 }
 
 /**

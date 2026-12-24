@@ -329,7 +329,7 @@ describe("APPLY_SHIELD/APPLY_SUBUNIT STAT_RATIO/MAX_HP_RATIO基準値 (R-TEX-04�
     };
     const effectActions = new Map([[shield.effectActionDefinitionId, shield]]);
     const { recorder, rootEventId } = seedRecorder();
-    const exercise = new ExerciseRuntime({ ...actor.combatStats, attack: 100 });
+    const exercise = new ExerciseRuntime(actor.battleUnitId, { ...actor.combatStats, attack: 100 });
     const context = { ...contextFor(actor, effectActions, recorder, rootEventId), exercise };
 
     const result = applyEffectActionGroups(
@@ -380,7 +380,10 @@ describe("APPLY_SHIELD/APPLY_SUBUNIT STAT_RATIO/MAX_HP_RATIO基準値 (R-TEX-04�
     };
     const effectActions = new Map([[subUnit.effectActionDefinitionId, subUnit]]);
     const { recorder, rootEventId } = seedRecorder();
-    const exercise = new ExerciseRuntime({ ...actor.combatStats, maximumHp: 1000 });
+    const exercise = new ExerciseRuntime(actor.battleUnitId, {
+      ...actor.combatStats,
+      maximumHp: 1000,
+    });
     const context = { ...contextFor(actor, effectActions, recorder, rootEventId), exercise };
 
     const result = applyEffectActionGroups(

@@ -196,7 +196,7 @@ const RULE_KINDS: Record<string, readonly TestKind[]> = {
   "R-CEX-03": [],
   "R-CEX-04": [],
   "R-CEX-05": [],
-  "R-CEX-06": [],
+  "R-CEX-06": ["POSITIVE", "NEGATIVE"],
   "R-CEX-07": [],
 };
 

@@ -307,7 +307,8 @@ describe("付与1件の再計算と全計算の照合", () => {
           side === "ALLY"
             ? unit({ currentAp: 3, currentPp: 2 })
             : unit({ baseCombatStats: enhanced, combatStats: enhanced }, side);
-        const exercise = side === "ENEMY" ? new ExerciseRuntime(BASE) : undefined;
+        const exercise =
+          side === "ENEMY" ? new ExerciseRuntime(initial.battleUnitId, BASE) : undefined;
         const narrowed = new Board(initial, true, exercise);
         const full = new Board(initial, false, exercise);
         for (let step = 0; step < 12; step++) {

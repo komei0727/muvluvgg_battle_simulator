@@ -274,7 +274,7 @@ export function* resolveBreakSteps(
   // R-TEX-04 #4: 強化は毎回**原基準値**から再計算する（複利にしない）。
   const beforeScaling = requireUnit(working, targetUnitId);
   const enhancedBase = applyExerciseScaling(
-    context.exercise.originalEnemyBaseCombatStats,
+    context.exercise.originalBossBaseCombatStats,
     broken.breakNumber,
   );
 

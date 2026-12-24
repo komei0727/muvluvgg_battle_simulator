@@ -185,7 +185,7 @@ describe("Battle mode and exercise state (R-TEX-01)", () => {
       "TACTICAL_EXERCISE",
     );
 
-    expect(battle.exercise?.originalEnemyBaseCombatStats).toEqual(enemy.baseCombatStats);
+    expect(battle.exercise?.originalBossBaseCombatStats).toEqual(enemy.baseCombatStats);
   });
 });
 

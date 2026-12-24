@@ -151,8 +151,12 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
    * テストでは対象ユニットとまったく同じ基準値で作る必要があるため、対象の生成に
    * 使ったのと同じoverridesを渡す。
    */
-  function exerciseRuntime(overrides: Parameters<typeof unit>[2] = {}): ExerciseRuntime {
-    return new ExerciseRuntime(unit("TARGET", "ENEMY", overrides).baseCombatStats);
+  function exerciseRuntime(
+    overrides: Parameters<typeof unit>[2] = {},
+    bossId = "TARGET",
+  ): ExerciseRuntime {
+    const boss = unit(bossId, "ENEMY", overrides);
+    return new ExerciseRuntime(boss.battleUnitId, boss.baseCombatStats);
   }
 
   /**
@@ -258,7 +262,7 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
   });
 
   it("UT-R-TEX-02-010: does not count damage dealt to an ally unit, since only the enemy's HP feeds the score", () => {
-    const exercise = exerciseRuntime();
+    const exercise = exerciseRuntime({}, "ENEMY");
 
     const context = attack(unit("TARGET", "ALLY", { defense: 10 }), exercise);
 
@@ -308,7 +312,7 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
   });
 
   it("UT-R-TEX-02-021: counts the reflected damage that returns to the attacking enemy, while the ally it damaged is not counted (R-INT-03)", () => {
-    const exercise = exerciseRuntime();
+    const exercise = exerciseRuntime({}, "ENEMY_ATTACKER");
     const enemyAttacker = unit("ENEMY_ATTACKER", "ENEMY", { attack: 30, maximumHp: 100 });
     const allyDefender: BattleUnit = {
       ...unit("ALLY_DEFENDER", "ALLY", { defense: 10, maximumHp: 100 }),
@@ -338,7 +342,7 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
   });
 
   it("UT-R-TEX-02-022: counts the linked damage forwarded onto the enemy, while the ally that took the original hit is not counted (R-LNK-01)", () => {
-    const exercise = exerciseRuntime();
+    const exercise = exerciseRuntime({}, "ENEMY_ATTACKER");
     const enemyAttacker = unit("ENEMY_ATTACKER", "ENEMY", { attack: 30, maximumHp: 100 });
     const allyTarget: BattleUnit = {
       ...unit("ALLY_TARGET", "ALLY", { defense: 10, maximumHp: 100 }),
@@ -682,7 +686,7 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
   });
 
   it("UT-R-TEX-02-039: does not deduct when a dazzled enemy's hit is converted into healing for an ally", () => {
-    const exercise = exerciseRuntime();
+    const exercise = exerciseRuntime({}, "ATTACKER");
     exercise.accumulateScore(100);
     const dazzled: BattleUnit = {
       ...unit("ATTACKER", "ENEMY", { attack: 30 }),
@@ -708,6 +712,79 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
     expect(events.filter((e) => e.eventType === "ExerciseScoreDeducted")).toEqual([]);
     expect(exercise.totalScore).toBe(100);
   });
+
+  /** 敵が複数いる盤面で、ボス（`TARGET`）だけが演習の対象になる（R-CEX-06 #5）。 */
+  describe("escorts next to the boss (R-CEX-06)", () => {
+    const boss = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 100 });
+
+    function attackBoard(enemies: readonly BattleUnit[], targetUnitIds: readonly string[]) {
+      const exercise = exerciseRuntime({ defense: 10, maximumHp: 100 });
+      const context = { ...exerciseDamageContext(exercise), damageResults: new Map() };
+      const attacker = unit("ATTACKER", "ALLY", { attack: 30 });
+      const result = applyDamageAction(
+        attacker,
+        targetUnitIds.map((id) => hit(id, 0)),
+        damageAction("PREVENTED"),
+        [attacker, ...enemies],
+        new SequenceRandomSource([]),
+        context,
+      );
+      const scored = context.recorder
+        .getEvents()
+        .filter((e) => e.eventType === "ExerciseScoreAccumulated");
+      return { exercise, result, scored, events: context.recorder.getEvents() };
+    }
+
+    it("UT-R-CEX-06-001: an escort's HP-0 arrival is an ordinary defeat that never revives, and none of the damage feeds the score", () => {
+      const escort = unit("ESCORT", "ENEMY", { defense: 10, maximumHp: 15 });
+
+      const { exercise, result, scored, events } = attackBoard([boss, escort], ["ESCORT"]);
+
+      const types = events.map((event) => event.eventType);
+      expect(types).toContain("UnitDefeated");
+      expect(types).not.toContain("UnitBroken");
+      expect(types).not.toContain("UnitRevived");
+      const defeatedEscort = result.units.find((u) => u.battleUnitId === escort.battleUnitId)!;
+      expect(isDefeated(defeatedEscort)).toBe(true);
+      expect(scored).toEqual([]);
+      expect(exercise.snapshot()).toEqual({ totalScore: 0, breakCount: 0 });
+    });
+
+    it("UT-R-CEX-06-002: one action hitting the boss and a surviving escort counts only the boss's share", () => {
+      const escort = unit("ESCORT", "ENEMY", { defense: 10, maximumHp: 100 });
+
+      const { exercise, scored } = attackBoard([escort, boss], ["ESCORT", "TARGET"]);
+
+      // どちらも 30 - 10 = 20 を受けるが、計上するのはボスの20だけ。
+      expect(scored.map((e) => e.payload)).toMatchObject([
+        { targetUnitId: boss.battleUnitId, amount: 20, totalScore: 20 },
+      ]);
+      expect(exercise.totalScore).toBe(20);
+    });
+
+    it("UT-R-CEX-06-003: linked damage counts when it is forwarded onto the boss, not when the boss forwards it onto an escort", () => {
+      const escort = unit("ESCORT", "ENEMY", { defense: 10, maximumHp: 100 });
+      const escortLinkedToBoss: BattleUnit = {
+        ...escort,
+        appliedEffects: [damageLinkHeldByDamaged("LINK", "ESCORT", "TARGET", 0.25)],
+      };
+      const bossLinkedToEscort: BattleUnit = {
+        ...boss,
+        appliedEffects: [damageLinkHeldByDamaged("LINK", "TARGET", "ESCORT", 0.25)],
+      };
+
+      const ontoBoss = attackBoard([boss, escortLinkedToBoss], ["ESCORT"]);
+      const ontoEscort = attackBoard([bossLinkedToEscort, escort], ["TARGET"]);
+
+      // 20のうち25%の5がリンク先へ、残り15が元の対象へ向かう。
+      expect(ontoBoss.scored.map((e) => e.payload)).toMatchObject([
+        { targetUnitId: boss.battleUnitId, amount: 5 },
+      ]);
+      expect(ontoEscort.scored.map((e) => e.payload)).toMatchObject([
+        { targetUnitId: boss.battleUnitId, amount: 15 },
+      ]);
+    });
+  });
 });
 
 describe("DAMAGE formula STAT_RATIO/MAX_HP_RATIO基準値 (R-TEX-04一般化)", () => {
@@ -715,7 +792,7 @@ describe("DAMAGE formula STAT_RATIO/MAX_HP_RATIO基準値 (R-TEX-04一般化)", 
     // ブレイク強化後を模した現在攻撃力200。演習の原基準値は攻撃力100
     // （`UNIT_LYDIA_SUMMER_TEX`のAS1「バックロウボーナス」等が使う形と同じ、
     // STAT_RATIOをDAMAGEの基礎ダメージへ直接使うケース）。
-    const exercise = new ExerciseRuntime({
+    const exercise = new ExerciseRuntime(createBattleUnitId("ATTACKER"), {
       ...unit("ATTACKER", "ENEMY").baseCombatStats,
       attack: 100,
     });

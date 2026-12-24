@@ -142,8 +142,14 @@ export function createBattle(
       { ALLY: allyUnits, ENEMY: enemyUnits },
       buildTriggerIndex,
     ),
+    // R-TEX-01 #3: 戦術演習の敵はちょうど1体なので、その1体がブレイク対象（ボス）になる。
     ...(mode === "TACTICAL_EXERCISE"
-      ? { exercise: new ExerciseRuntime(enemyUnits[0]!.baseCombatStats) }
+      ? {
+          exercise: new ExerciseRuntime(
+            enemyUnits[0]!.battleUnitId,
+            enemyUnits[0]!.baseCombatStats,
+          ),
+        }
       : {}),
   };
 }
