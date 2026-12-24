@@ -1,6 +1,6 @@
 import type { MarkerState } from "./marker-state.js";
 import { changeMarkers, markerTotalChange, type MarkerTotalChange } from "./marker-holdings.js";
-import { requireUnit, type BattleUnit } from "./battle-unit.js";
+import { isWithdrawn, requireUnit, type BattleUnit } from "./battle-unit.js";
 import type { ActionId, MarkerInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import { isSkippedAtGrantTurnEnd } from "./applied-effect-duration.js";
@@ -46,6 +46,9 @@ function decrementDurations(
 ): DecrementMarkerDurationsResult {
   const changes: MarkerDurationChange[] = [];
   const nextUnits = units.map((battleUnit) => {
+    if (isWithdrawn(battleUnit)) {
+      return battleUnit;
+    }
     const updated: MarkerState[] = [];
     for (const marker of battleUnit.markers.grants) {
       const timeLimit = marker.duration.definition.timeLimit;
@@ -148,7 +151,11 @@ export function planMarkerStackDecay(
   units: readonly BattleUnit[],
   actingUnitId: BattleUnitId,
 ): readonly PlannedMarkerStackDecay[] {
-  return units.flatMap(({ battleUnitId, markers }) => {
+  return units.flatMap((holder) => {
+    if (isWithdrawn(holder)) {
+      return [];
+    }
+    const { battleUnitId, markers } = holder;
     const due = markers.grants.filter((marker) => isDecayDue(marker, actingUnitId));
     const remaining = new Map(due.map((marker) => [marker.markerId, marker.decay!.amount]));
     return due.flatMap((marker) => {

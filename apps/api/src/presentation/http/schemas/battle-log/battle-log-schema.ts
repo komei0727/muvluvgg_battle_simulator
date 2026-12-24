@@ -3004,3 +3004,9 @@ export const totalWarBattleLogEventResponseDocSchema = toEventDocSchema({
 
 /** 総力戦のレスポンスにだけ現れるイベント種別。エンドポイント別unionの差分を機械照合するために公開する。 */
 export const TOTAL_WAR_ONLY_EVENT_TYPES = ["FORMATION_DEFEATED", "FORMATION_DEPLOYED"] as const;
+
+/**
+ * 複合戦術演習だけが発行するイベント種別（R-CEX-04）。複合戦術演習を公開するエンドポイントは
+ * まだ無いため、どの公開文書のunionにも含めない。
+ */
+export const COMBINED_EXERCISE_ONLY_EVENT_TYPES = ["FORMATION_ENDED"] as const;

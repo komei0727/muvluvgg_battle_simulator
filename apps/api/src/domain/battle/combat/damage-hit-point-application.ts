@@ -323,6 +323,7 @@ export function* applyConfirmedDamageSteps(
     context,
     targetAfterAbsorption,
     hitPointDamage,
+    hpAfter,
     damageApplied.eventId,
   );
   // `FreezeRemoved`（と、あればそのカスケード）と吸収イベント（およびその枯渇失効）は

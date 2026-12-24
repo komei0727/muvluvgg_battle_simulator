@@ -2,7 +2,7 @@ import {
   evaluateTriggerCondition,
   type TriggerConditionPayloadSource,
 } from "../triggering/trigger-condition-evaluator.js";
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isWithdrawn, type BattleUnit } from "../model/battle-unit.js";
 import type { EffectInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
@@ -38,6 +38,9 @@ export function findEffectsMatchingExpirationCondition(
     units.find((unit) => unit.battleUnitId === battleUnitId);
   const matches: ExpiringEffectInstance[] = [];
   for (const unit of units) {
+    if (isWithdrawn(unit)) {
+      continue;
+    }
     for (const effect of unit.appliedEffects) {
       const conditions = effect.duration.definition.expiration?.conditions;
       if (conditions === undefined || conditions.length === 0) {

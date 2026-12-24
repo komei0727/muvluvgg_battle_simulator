@@ -7,6 +7,7 @@ import {
 } from "./simulation-result-assembler.js";
 import { validateCommandShape, type SimulateBattleCommand } from "./simulate-battle-command.js";
 import {
+  isCombinedExerciseBattleResult,
   isExerciseBattleResult,
   isTotalWarBattleResult,
 } from "../../domain/battle/events/state-delta.js";
@@ -40,11 +41,14 @@ export class SimulateBattleUseCase {
       turnLimit: command.turnLimit,
     });
 
-    if (isExerciseBattleResult(executed.result)) {
+    if (
+      isExerciseBattleResult(executed.result) ||
+      isCombinedExerciseBattleResult(executed.result)
+    ) {
       // このユースケースは`NORMAL`のBattleしか生成しないため到達しない。演習結果
       // （勝敗を持たない、R-TEX-10 #1）は`SimulateTacticalExerciseUseCase`が扱う。
       throw new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
-        { reason: "a normal battle simulation resolved a tactical exercise result" },
+        { reason: "a normal battle simulation resolved an exercise result" },
       ]);
     }
     if (isTotalWarBattleResult(executed.result)) {

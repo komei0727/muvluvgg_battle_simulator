@@ -22,7 +22,10 @@ import type {
   TriggeredMemoryCandidate,
   TriggeredPassiveCandidate,
 } from "../triggering/activation-opportunity.js";
-import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
+import {
+  conditionTurnNumber,
+  type BattleResolutionInputs,
+} from "../triggering/battle-resolution-inputs.js";
 import type { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-scope.js";
 import type { ActiveEffectSequenceResolution } from "../triggering/effect-sequence-runtime-counter-matcher.js";
 import type { MemoryCandidateGroup } from "../triggering/memory-candidate.js";
@@ -328,7 +331,7 @@ export class BattleEventProcessor {
       effectActions: definitions.effectActions,
       dispatch: dispatchOf(draft.event),
       activationGuard: getActivationGuard(),
-      turnNumber,
+      turnNumber: conditionTurnNumber(definitions, turnNumber),
       ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
       triggerSkillUse: this.triggerSkillUseAsOfNow(event),
       ...(diagnostics !== undefined
@@ -363,7 +366,7 @@ export class BattleEventProcessor {
       triggerIndexes: definitions.triggerIndexes,
       effectActions: definitions.effectActions,
       ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
-      turnNumber,
+      turnNumber: conditionTurnNumber(definitions, turnNumber),
       ...(diagnostics !== undefined
         ? {
             onSuppressed: ({ candidate, mismatch }) =>

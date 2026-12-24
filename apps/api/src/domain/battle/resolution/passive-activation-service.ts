@@ -40,7 +40,10 @@ import {
 import { recordPreAttackObservation, shouldObserve } from "./pre-attack-observation-service.js";
 import type { TriggerContext } from "../targeting/target-selection-policy.js";
 import { isBreakPending, isDefeated, type BattleUnit } from "../model/battle-unit.js";
-import type { BattleResolutionInputs } from "../triggering/battle-resolution-inputs.js";
+import {
+  conditionTurnNumber,
+  type BattleResolutionInputs,
+} from "../triggering/battle-resolution-inputs.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
 import type { BattleDomainEvent, TargetSelectionOwner } from "../events/domain-event.js";
 import type { PassiveActivationDeferral, ResolutionResult } from "./resolution-result.js";
@@ -543,7 +546,7 @@ export class PassiveActivationRuntime {
       getAllUnits: () => this.units,
       unitDefinitions: definitions.unitDefinitions,
       ...(resolutionPhase !== undefined ? { resolutionPhase } : {}),
-      turnNumber,
+      turnNumber: conditionTurnNumber(definitions, turnNumber),
     };
   }
 
@@ -707,7 +710,7 @@ export class PassiveActivationRuntime {
       ...(this.context.resolutionPhase !== undefined
         ? { resolutionPhase: this.context.resolutionPhase }
         : {}),
-      turnNumber: this.context.turnNumber,
+      turnNumber: conditionTurnNumber(this.context.definitions, this.context.turnNumber),
     });
   }
 

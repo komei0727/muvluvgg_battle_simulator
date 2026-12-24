@@ -33,7 +33,7 @@ export interface TotalWarCheckpointResult {
 }
 
 /**
- * R-TWR-03・R-END-01: 総力戦の判定タイミング1回分。出撃中の編成が新たに全滅した陣営を
+ * R-TWR-03・R-CEX-04・R-END-01: 編成を持つモードの判定タイミング1回分。出撃中の編成が新たに全滅した陣営を
  * 味方、敵の順に検出し、撃破された編成数と戦闘履歴を進めてから終了判定（R-TWR-06）を行う。
  * 既に全滅を検出済みの編成は、同じターンの後の判定タイミングで再び数えない。
  *
@@ -69,11 +69,16 @@ export function resolveTotalWarCheckpoint(
     };
   }
 
-  const completion = resolveTotalWarEnd({
-    allyOutOfFormations: hasNoFormationLeft(next.ALLY),
-    enemyOutOfFormations: hasNoFormationLeft(next.ENEMY),
-    turnLimitReached,
-  });
+  // R-CEX-07 #1: 複合戦術演習は、最後の編成が全滅してもターン終了処理を終えるまで結果を決めない
+  // （`resolveCombinedExerciseTurnEnd`）。この判定では全滅の検出だけを行う。
+  const completion =
+    next.combinedExercise !== undefined
+      ? undefined
+      : resolveTotalWarEnd({
+          allyOutOfFormations: hasNoFormationLeft(next.ALLY),
+          enemyOutOfFormations: hasNoFormationLeft(next.ENEMY),
+          turnLimitReached,
+        });
   return {
     formations: next,
     defeats,

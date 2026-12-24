@@ -1,4 +1,4 @@
-import type { BattleUnit } from "../model/battle-unit.js";
+import { isWithdrawn, type BattleUnit } from "../model/battle-unit.js";
 import type { MarkerRemovalSeed } from "../effects/marker-removal-service.js";
 import type { ExpirationSeed } from "../effects/duration-expiry-service.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -51,6 +51,9 @@ export function findMarkersRemovedOnSourceDefeat(
   }
   const seeds: MarkerRemovalSeed[] = [];
   for (const unit of units) {
+    if (isWithdrawn(unit)) {
+      continue;
+    }
     for (const marker of unit.markers.grants) {
       if (
         marker.duration.definition.removeOnSourceDefeated === true &&
@@ -100,6 +103,9 @@ export function findEffectsRemovedOnSourceDefeat(
   }
   const seeds: ExpirationSeed[] = [];
   for (const unit of units) {
+    if (isWithdrawn(unit)) {
+      continue;
+    }
     for (const effect of unit.appliedEffects) {
       if (
         effect.duration.definition.removeOnSourceDefeated === true &&

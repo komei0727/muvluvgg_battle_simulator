@@ -17,7 +17,7 @@ import {
   ExerciseRuntime,
   type BattleMode,
 } from "../model/exercise-runtime.js";
-import { recoverTurnResources, type BattleUnit } from "../model/battle-unit.js";
+import { isWithdrawn, recoverTurnResources, type BattleUnit } from "../model/battle-unit.js";
 import { decrementTurnCooldowns } from "../model/cooldown-state.js";
 import { decrementTurnEffectDurations } from "../model/applied-effect-duration.js";
 import { decrementTurnMarkerDurations } from "../model/marker-duration.js";
@@ -41,7 +41,7 @@ import type {
   ResourceRecoveryEntry,
 } from "../events/domain-event.js";
 import { beginNextTurn, createTurnState, isFinalTurn, type TurnState } from "./turn-state.js";
-import type { TurnLimit } from "../model/turn-limit.js";
+import { createTurnLimit, type TurnLimit } from "../model/turn-limit.js";
 import type {
   CompletionCheckpointMode,
   CompletionCheckResult,
@@ -50,7 +50,7 @@ import { passCompletionCheckpoint } from "../resolution/completion-checkpoint-re
 import type { BattleResultSnapshot } from "../events/state-delta.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
-import type { BattleId } from "../../shared/ids.js";
+import type { BattleId, BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import {
   deployedFormationNumber,
@@ -59,8 +59,18 @@ import {
   TOTAL_WAR_SIDE_ORDER,
   TOTAL_WAR_TURN_LIMIT,
   type TotalWarFormations,
+  type TotalWarSideFormations,
 } from "../model/total-war-formations.js";
 import { closeStageHistory, openNextStage, startStageHistory } from "../model/total-war-stages.js";
+import {
+  closeCombinedExerciseStage,
+  COMBINED_EXERCISE_FORMATION_TURN_LIMIT,
+  COMBINED_EXERCISE_MAXIMUM_FORMATIONS,
+  openCombinedExerciseStage,
+  startCombinedExerciseProgress,
+} from "../model/combined-exercise-stages.js";
+import { resolveCombinedExerciseTurnEnd } from "../outcome/combined-exercise-end-policy.js";
+import { resolveFormationEnd } from "../resolution/formation-end-resolver.js";
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import { captureBattleUnitSnapshot } from "../events/battle-unit-snapshot.js";
 import type { TargetSelectionObserver } from "../targeting/stat-target-preview.js";
@@ -69,7 +79,8 @@ export type { BattleStatus } from "../model/battle-status.js";
 
 /**
  * 通常戦闘は勝敗と終了理由（R-END-02）、戦術演習は勝敗を持たない演習結果（R-TEX-10 #1）、
- * 総力戦は引き分けを含む勝敗と戦闘履歴（R-TWR-06 #4）。
+ * 総力戦は引き分けを含む勝敗と戦闘履歴（R-TWR-06 #4）、複合戦術演習は演習結果と編成別成績
+ * （R-CEX-07 #4）。
  * 型の正本は`events/state-delta.js`にある（`StateDelta.result`が同じ形を運ぶため）。
  */
 export type BattleResult = BattleResultSnapshot;
@@ -89,19 +100,19 @@ export interface Battle {
   readonly allyUnits: readonly BattleUnit[];
   readonly enemyUnits: readonly BattleUnit[];
   /**
-   * 解決へ渡す定義情報と、出撃中の編成のメモリー・照合索引（決定B69〜B72）。総力戦で編成が
+   * 解決へ渡す定義情報と、出撃中の編成のメモリー・照合索引（決定B69〜B72）。編成が
    * 変わると`withFormations`が差し替え、それ以外では戦闘開始前に組み立てたものを使い続ける。
    */
   readonly resolutionInputs: BattleResolutionInputs;
   readonly result?: BattleResult;
   /**
-   * 戦術演習だけが持つ演習状態（累計スコア、ブレイク回数）。可変オブジェクトを
+   * 戦術演習と複合戦術演習が持つ演習状態（累計スコア、ブレイク回数）。可変オブジェクトを
    * 参照で保持する — スコアはダメージ適用の最深部で積み上がる一方、集約状態としては
    * Battleが所有するため、両者が同じ実体を指す必要がある（`ExerciseRuntime`の説明）。
    */
   readonly exercise?: ExerciseRuntime;
   /**
-   * 総力戦だけが持つ編成状態（`05_ドメインモデル.md`「編成状態（総力戦のみ）」）。
+   * 総力戦と複合戦術演習が持つ編成状態（`05_ドメインモデル.md`「編成状態」）。
    * 控えの編成のユニットはここにだけ置き、出撃するまで`allyUnits`／`enemyUnits`へ加えない
    * （R-TWR-03 #2）。
    */
@@ -182,7 +193,7 @@ export function createTotalWarBattle(
     ENEMY: numberFormations(formationsBySide.ENEMY, "battle.formations.ENEMY"),
   };
   assertUniqueBattleUnitIds([...numbered.ALLY.flat(), ...numbered.ENEMY.flat()]);
-  assertNoSideMemories(definitions);
+  assertNoSideMemories(definitions, "a total war");
   if (turnLimit !== TOTAL_WAR_TURN_LIMIT) {
     throw new DomainValidationError(
       "battle.turnLimit",
@@ -204,40 +215,111 @@ export function createTotalWarBattle(
     "TOTAL_WAR",
     buildTriggerIndex,
   );
-  const sideFormations = (
-    formations: readonly (readonly BattleUnit[])[],
-    memories: TotalWarSideFormationMemories,
-    path: string,
-  ) => {
-    if (memories.length > formations.length) {
-      throw new DomainValidationError(
-        path,
-        `declares memories for ${memories.length} formations, but the side has only ${formations.length}`,
-      );
-    }
-    return {
-      formationCount: formations.length,
-      activeFormationNumber: 1,
-      defeatedCount: 0,
-      reserves: formations.slice(1).map((units, index) => ({ formationNumber: index + 2, units })),
-      memoriesByFormation: formations.map((_, index) => memories[index] ?? []),
-    };
-  };
   return {
     ...battle,
     formations: {
-      ALLY: sideFormations(numbered.ALLY, memoriesBySide.ALLY, "battle.memories.ALLY"),
-      ENEMY: sideFormations(numbered.ENEMY, memoriesBySide.ENEMY, "battle.memories.ENEMY"),
+      ALLY: startSideFormations(numbered.ALLY, memoriesBySide.ALLY, "battle.memories.ALLY"),
+      ENEMY: startSideFormations(numbered.ENEMY, memoriesBySide.ENEMY, "battle.memories.ENEMY"),
       stages: startStageHistory(),
     },
   };
 }
 
+/** 1番目の編成を出撃中、2番目以降を控えとした、戦闘開始時の編成状態。 */
+function startSideFormations(
+  formations: readonly (readonly BattleUnit[])[],
+  memories: TotalWarSideFormationMemories,
+  path: string,
+): TotalWarSideFormations {
+  if (memories.length > formations.length) {
+    throw new DomainValidationError(
+      path,
+      `declares memories for ${memories.length} formations, but the side has only ${formations.length}`,
+    );
+  }
+  return {
+    formationCount: formations.length,
+    activeFormationNumber: 1,
+    defeatedCount: 0,
+    reserves: formations.slice(1).map((units, index) => ({ formationNumber: index + 2, units })),
+    memoriesByFormation: formations.map((_, index) => memories[index] ?? []),
+  };
+}
+
+export interface CombinedExerciseBattleInput {
+  readonly battleId: BattleId;
+  /** 味方の編成。出撃順（編成番号1→3）に並べる。 */
+  readonly allyFormations: TotalWarSideFormationUnits;
+  readonly enemyUnits: readonly BattleUnit[];
+  /** 敵のうち、ブレイクとスコアの対象になる1体（R-CEX-01 #4・R-CEX-06 #1）。 */
+  readonly bossUnitId: BattleUnitId;
+  readonly definitions: BattleDefinitions;
+  /** 味方の編成ごとのメモリー。添字は`allyFormations`と揃え、省略した編成はメモリーなしとする。 */
+  readonly allyMemories?: TotalWarSideFormationMemories;
+  readonly buildTriggerIndex?: TriggerIndexBuilder;
+}
+
+const COMBINED_EXERCISE_MAXIMUM_ENEMIES = 5;
+
 /**
- * 総力戦では`definitions.memoriesBySide`を出撃中の編成のメモリーで置き換えて使うため、
+ * 複合戦術演習（`COMBINED_EXERCISE`）のBattleを生成する（R-CEX-01・R-CEX-03）。味方は最大3編成が
+ * 順に出撃し、敵は1編成のまま最後まで戦う。規定ターン数は編成数から決まるため受け取らない。
+ * 敵にも編成番号1を写すのは、編成状態を持つモードの判定がユニットを編成番号で絞り込むためである。
+ */
+export function createCombinedExerciseBattle(input: CombinedExerciseBattleInput): Battle {
+  const { battleId, definitions, allyMemories = [] } = input;
+  const ally = numberFormations(input.allyFormations, "battle.formations.ALLY");
+  const [enemyUnits = []] = numberFormations([input.enemyUnits], "battle.formations.ENEMY");
+  if (ally.length > COMBINED_EXERCISE_MAXIMUM_FORMATIONS) {
+    throw new DomainValidationError(
+      "battle.formations.ALLY",
+      `must contain at most ${COMBINED_EXERCISE_MAXIMUM_FORMATIONS} formations in a combined exercise (received ${ally.length})`,
+    );
+  }
+  if (enemyUnits.length > COMBINED_EXERCISE_MAXIMUM_ENEMIES) {
+    throw new DomainValidationError(
+      "battle.enemyUnits",
+      `must contain at most ${COMBINED_EXERCISE_MAXIMUM_ENEMIES} BattleUnits in a combined exercise (received ${enemyUnits.length})`,
+    );
+  }
+  assertUniqueBattleUnitIds([...ally.flat(), ...enemyUnits]);
+  assertNoSideMemories(definitions, "a combined exercise");
+  const boss = enemyUnits.find((unit) => unit.battleUnitId === input.bossUnitId);
+  if (boss === undefined) {
+    throw new DomainValidationError(
+      "battle.bossUnitId",
+      `must reference one of the enemy units (received "${input.bossUnitId}")`,
+    );
+  }
+  const allyFormations = startSideFormations(ally, allyMemories, "battle.memories.ALLY");
+  const progress = startCombinedExerciseProgress();
+  const battle = createBattle(
+    battleId,
+    ally[0] ?? [],
+    enemyUnits,
+    createTurnLimit(ally.length * COMBINED_EXERCISE_FORMATION_TURN_LIMIT),
+    { ...definitions, memoriesBySide: { ALLY: allyMemories[0] ?? [], ENEMY: [] } },
+    "COMBINED_EXERCISE",
+    input.buildTriggerIndex,
+  );
+  return {
+    ...battle,
+    resolutionInputs: { ...battle.resolutionInputs, formationStartTurn: progress.startTurn },
+    exercise: new ExerciseRuntime(boss.battleUnitId, boss.baseCombatStats),
+    formations: {
+      ALLY: allyFormations,
+      ENEMY: startSideFormations([enemyUnits], [], "battle.memories.ENEMY"),
+      stages: [],
+      combinedExercise: progress,
+    },
+  };
+}
+
+/**
+ * 編成を持つモードでは`definitions.memoriesBySide`を出撃中の編成のメモリーで置き換えて使うため、
  * 呼び出し側が陣営単位で渡したメモリーは黙って捨てられてしまう。2つの経路を併存させず、生成時に拒否する。
  */
-function assertNoSideMemories(definitions: BattleDefinitions): void {
+function assertNoSideMemories(definitions: BattleDefinitions, modeName: string): void {
   const sideMemories = definitions.memoriesBySide;
   if (
     sideMemories !== undefined &&
@@ -245,7 +327,7 @@ function assertNoSideMemories(definitions: BattleDefinitions): void {
   ) {
     throw new DomainValidationError(
       "battle.definitions.memoriesBySide",
-      "must be empty in a total war; pass memories per formation instead",
+      `must be empty in ${modeName}; pass memories per formation instead`,
     );
   }
 }
@@ -495,18 +577,7 @@ function deployPendingFormations(
   if (scope === undefined) {
     return { battle: next };
   }
-  // R-TWR-06 #4: 出撃で編成が入れ替わったターンから、新しい組み合わせが始まる。
-  const placed = withFormations(next, {
-    ...nextFormations,
-    stages: openNextStage(
-      nextFormations.stages,
-      {
-        allyFormationNumber: nextFormations.ALLY.activeFormationNumber,
-        enemyFormationNumber: nextFormations.ENEMY.activeFormationNumber,
-      },
-      turnNumber,
-    ),
-  });
+  const placed = openDeployedStage(next, nextFormations, turnNumber);
   const resolved = resolveDeployedFormationMemories(
     placed,
     deployedEvents,
@@ -532,6 +603,41 @@ function deployPendingFormations(
     battle: withFormations(resolved, checkpoint.totalWarFormations),
     ...(checkpoint.completion !== undefined ? { completion: checkpoint.completion } : {}),
   };
+}
+
+/** 出撃した編成の記録を、そのターンから始める。出撃スコープの解決より前に行う。 */
+function openDeployedStage(
+  battle: Battle,
+  formations: TotalWarFormations,
+  turnNumber: number,
+): Battle {
+  const { combinedExercise } = formations;
+  if (combinedExercise !== undefined && battle.exercise !== undefined) {
+    const placed = withFormations(battle, {
+      ...formations,
+      combinedExercise: openCombinedExerciseStage(
+        combinedExercise,
+        turnNumber,
+        battle.exercise.snapshot(),
+      ),
+    });
+    return {
+      ...placed,
+      resolutionInputs: { ...placed.resolutionInputs, formationStartTurn: turnNumber },
+    };
+  }
+  // R-TWR-06 #4: 出撃で編成が入れ替わったターンから、新しい組み合わせが始まる。
+  return withFormations(battle, {
+    ...formations,
+    stages: openNextStage(
+      formations.stages,
+      {
+        allyFormationNumber: formations.ALLY.activeFormationNumber,
+        enemyFormationNumber: formations.ENEMY.activeFormationNumber,
+      },
+      turnNumber,
+    ),
+  });
 }
 
 interface DeploymentOutcome {
@@ -627,6 +733,10 @@ function applyTurnCooldownDecrements(
   let working = units;
   let lastEventId = parentEventId;
   for (const unit of units) {
+    // R-CEX-04 #5: 撤退したユニットの状態は、編成が終了した時点のまま動かさない。
+    if (isWithdrawn(unit)) {
+      continue;
+    }
     const decrement = decrementTurnCooldowns(unit.cooldowns, currentTurnNumber);
     if (decrement.changes.length === 0) {
       continue;
@@ -1163,14 +1273,73 @@ export function advanceBattle(
     return complete(turnEnded, afterTurnEnd.completion, recorder);
   }
 
-  return turnEnded;
+  return endCombinedExerciseTurn(turnEnded, nextTurnNumber, recorder);
+}
+
+/**
+ * R-CEX-04 #3・R-CEX-07 #1: 複合戦術演習で、ターン終了処理後の判定に続けて編成の終了と戦闘の
+ * 終了を決める。控えがあれば編成の終了処理までを行い、次の編成は次ターンの冒頭に出撃する
+ * （`deployPendingFormations`）。最後の編成では編成の終了処理を行わず、結果を確定させる。
+ */
+function endCombinedExerciseTurn(
+  battle: Battle,
+  turnNumber: number,
+  recorder: EventRecorder,
+): Battle {
+  const { formations, exercise } = battle;
+  if (formations?.combinedExercise === undefined || exercise === undefined) {
+    return battle;
+  }
+  const { ALLY: ally, combinedExercise } = formations;
+  const turnEnd = resolveCombinedExerciseTurnEnd({
+    formationWiped: isAwaitingDeployment(ally),
+    formationTurnNumber: turnNumber - combinedExercise.startTurn + 1,
+    hasReserve: ally.reserves.length > 0,
+  });
+  if (turnEnd === undefined) {
+    return battle;
+  }
+  const progress = closeCombinedExerciseStage(
+    combinedExercise,
+    ally.activeFormationNumber,
+    turnNumber,
+    turnEnd.endReason,
+    exercise.snapshot(),
+  );
+  if (turnEnd.kind === "BATTLE_ENDED") {
+    return complete(
+      { ...battle, formations: { ...formations, combinedExercise: progress } },
+      { completionReason: turnEnd.completionReason },
+      recorder,
+    );
+  }
+  const units = resolveFormationEnd(
+    { recorder, exercise, effectActions: battle.resolutionInputs.effectActions },
+    [...battle.allyUnits, ...battle.enemyUnits],
+    progress.stages.at(-1)!,
+  );
+  return withFormations(
+    {
+      ...battle,
+      allyUnits: units.filter((unit) => unit.side === "ALLY"),
+      enemyUnits: units.filter((unit) => unit.side === "ENEMY"),
+    },
+    {
+      ...formations,
+      ALLY:
+        turnEnd.endReason === "DEFEATED"
+          ? ally
+          : { ...ally, withdrawnCount: (ally.withdrawnCount ?? 0) + 1 },
+      combinedExercise: progress,
+    },
+  );
 }
 
 /**
  * 判定結果へ終了ターンを加えて確定形にする。戦術演習ではさらに、その時点の累計スコアと
  * ブレイク回数を写す（R-TEX-10 #1／#3）。ブレイク履歴は集約に持たせず、`UnitBroken`の
  * 投影として出力する（同 #2）。総力戦では戦闘履歴と各陣営の撃破された編成数を写す
- * （R-TWR-06 #4）。
+ * （R-TWR-06 #4）。複合戦術演習では演習結果に編成別成績を加える（R-CEX-07 #4）。
  */
 function buildResult(
   battle: Battle,
@@ -1178,6 +1347,20 @@ function buildResult(
   completedTurn: number,
 ): BattleResult {
   const formations = battle.formations;
+  if (formations?.combinedExercise !== undefined) {
+    if ("outcome" in result || battle.exercise === undefined) {
+      throw new DomainValidationError(
+        "battle.formations",
+        "a victory outcome was resolved for a combined exercise; the completion checkpoint and the battle mode disagree",
+      );
+    }
+    return {
+      completionReason: result.completionReason,
+      completedTurn,
+      ...battle.exercise.snapshot(),
+      stages: formations.combinedExercise.stages,
+    };
+  }
   if (formations !== undefined) {
     if (!("outcome" in result)) {
       throw new DomainValidationError(

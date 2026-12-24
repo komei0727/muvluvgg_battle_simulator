@@ -22,6 +22,7 @@ import {
   battleLogEventResponseDocSchema,
   battleLogEventResponseSchema,
   exerciseBattleLogEventResponseDocSchema,
+  COMBINED_EXERCISE_ONLY_EVENT_TYPES,
   EXERCISE_ONLY_EVENT_TYPES,
   LEGACY_LOG_EVENT_TYPES,
   totalWarBattleLogEventResponseDocSchema,
@@ -1297,21 +1298,30 @@ describe("OpenAPI document", () => {
       new Set([...expectedTypes].filter((type) => !excluded.some((list) => list.includes(type))));
 
     // 演習・総力戦の専用種別は互いに重ならず、どちらも全種別の一部である。
-    for (const type of [...EXERCISE_ONLY_EVENT_TYPES, ...TOTAL_WAR_ONLY_EVENT_TYPES]) {
+    for (const type of [
+      ...EXERCISE_ONLY_EVENT_TYPES,
+      ...TOTAL_WAR_ONLY_EVENT_TYPES,
+      ...COMBINED_EXERCISE_ONLY_EVENT_TYPES,
+    ]) {
       expect(expectedTypes.has(type), type).toBe(true);
     }
+    // 複合戦術演習の専用種別は、公開するエンドポイントができるまでどのunionにも現れない。
     // 各エンドポイントのunionは、全種別から他モードの専用種別をちょうど除いた集合。
-    // 3つのunionを合わせると全種別を覆うため、新しい種別のschemaが無ければどれかで落ちる。
+    // 3つのunionを合わせると公開する全種別を覆うため、新しい種別のschemaが無ければどれかで落ちる。
     // `Q-TEX-08`「既存の`POST /api/v1/battle-simulations`の契約は変更しない」を、
     // 「他モード用variantが混ざっていない」と「他の種別は1つも落ちていない」の両方向で固定する。
     expect(declaredTypesOf(exerciseBattleLogEventResponseDocSchema)).toEqual(
-      excluding(TOTAL_WAR_ONLY_EVENT_TYPES),
+      excluding(TOTAL_WAR_ONLY_EVENT_TYPES, COMBINED_EXERCISE_ONLY_EVENT_TYPES),
     );
     expect(declaredTypesOf(totalWarBattleLogEventResponseDocSchema)).toEqual(
-      excluding(EXERCISE_ONLY_EVENT_TYPES),
+      excluding(EXERCISE_ONLY_EVENT_TYPES, COMBINED_EXERCISE_ONLY_EVENT_TYPES),
     );
     expect(declaredTypesOf(battleLogEventResponseDocSchema)).toEqual(
-      excluding(EXERCISE_ONLY_EVENT_TYPES, TOTAL_WAR_ONLY_EVENT_TYPES),
+      excluding(
+        EXERCISE_ONLY_EVENT_TYPES,
+        TOTAL_WAR_ONLY_EVENT_TYPES,
+        COMBINED_EXERCISE_ONLY_EVENT_TYPES,
+      ),
     );
   });
 

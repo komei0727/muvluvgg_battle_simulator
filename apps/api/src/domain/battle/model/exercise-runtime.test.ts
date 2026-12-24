@@ -84,11 +84,33 @@ describe("ExerciseRuntime (R-TEX-02 スコア定義)", () => {
     expect(exercise.totalScore).toBe(10);
   });
 
+  it("UT-R-CEX-07-009: hands the damage beyond the remaining HP to the next break only, never to the one after it", () => {
+    const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
+    exercise.addOverkillDamage(60, 50);
+    exercise.addOverkillDamage(60, 0);
+
+    expect(exercise.recordBreak().overkillDamage).toBe(70);
+    expect(exercise.recordBreak().overkillDamage).toBe(0);
+    // 残りHPちょうどのダメージは超過しない。
+    exercise.addOverkillDamage(50, 50);
+    expect(exercise.recordBreak().overkillDamage).toBe(0);
+  });
+
   it("UT-R-TEX-03-001: counts each break, reporting the 1-based break number with the surrounding count delta", () => {
     const exercise = new ExerciseRuntime(createBattleUnitId("ENEMY_1"), ENEMY_BASE_STATS);
 
-    expect(exercise.recordBreak()).toEqual({ breakNumber: 1, before: 0, after: 1 });
-    expect(exercise.recordBreak()).toEqual({ breakNumber: 2, before: 1, after: 2 });
+    expect(exercise.recordBreak()).toEqual({
+      breakNumber: 1,
+      before: 0,
+      after: 1,
+      overkillDamage: 0,
+    });
+    expect(exercise.recordBreak()).toEqual({
+      breakNumber: 2,
+      before: 1,
+      after: 2,
+      overkillDamage: 0,
+    });
     expect(exercise.snapshot()).toEqual({ totalScore: 0, breakCount: 2 });
   });
 

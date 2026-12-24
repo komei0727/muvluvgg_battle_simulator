@@ -40,14 +40,19 @@ export interface ExerciseScoreEventContext {
 export function recordExerciseScoreIfAny(
   exercise: ExerciseRuntime | undefined,
   context: ExerciseScoreEventContext,
+  /** ダメージを適用する前のユニット。 */
   target: BattleUnit,
   hitPointDamage: number,
+  hpAfter: number,
   causeEventId: DomainEventId,
 ): DomainEventId {
   // 通常戦闘（演習状態なし）と、ボス以外（味方・取り巻き）へ向かったダメージは
   // 計上しない（R-CEX-06 #4）。
   if (exercise === undefined || !exercise.isBoss(target)) {
     return causeEventId;
+  }
+  if (hpAfter === 0) {
+    exercise.addOverkillDamage(hitPointDamage, target.currentHp);
   }
   const accumulation = exercise.accumulateScore(hitPointDamage);
   if (accumulation === undefined) {
