@@ -4,19 +4,14 @@ import { grantFreezeStatus } from "../../effects/freeze-grant-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import { DomainValidationError } from "../../../shared/errors.js";
 import type { StatusKind } from "../../../catalog/definitions/catalog-enums.js";
-import type { AppliedEffect } from "../../model/applied-effect.js";
 import type { DomainEventId } from "../../../shared/event-ids.js";
 import {
-  driveRemovalSteps,
-  findImmunityBlock,
-  recordImmunityRejection,
+  rejectIfImmuneSteps,
   settledOutcome,
   type EffectActionHandlerInput,
-  type EffectActionResolution,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js";
-import { buildConsumeEffectDurationHooks } from "./effect-duration-consumption.js";
 
 /**
  * `APPLY_STATUS`の`status`のうち、resolverが実効処理まで配線済みのもの。この許可リストは
@@ -89,37 +84,6 @@ function rejectUnsupportedStunFields(input: EffectActionHandlerInput<"APPLY_STAT
       'APPLY_STATUS status "STUN" with appliesTo/damageThreshold/damageAmplificationOnBreak or probability < 1 is not yet supported (R-STS-03/04 scope; production STUN definitions only use an omitted or 1 probability)',
     );
   }
-}
-
-/**
- * R-EFF-03: 免疫がこの状態付与をブロックした場合の経路。R-EFF-07「STATUS_BLOCKED は、
- * 効果ownerへの状態付与が無効化された時点で消費する」により、拒否の後に対象が保持する
- * `STATUS_BLOCKED`消費条件付き効果の消費が続く（`duration-expiry-service.ts`と同じ
- * 「消費0で即時失効」規約）。この追加の状態遷移があるため、他kindが共有する
- * `rejectIfImmune`ではなくこの専用経路を通る。
- */
-function* rejectStatusApplication(
-  input: EffectActionHandlerInput<"APPLY_STATUS">,
-  blockingEffect: AppliedEffect,
-): EffectActionResolution<"APPLY_STATUS"> {
-  const { context, box, application, cursor } = input;
-  const status = input.effectAction.payload.status;
-  const rejection = recordImmunityRejection(input, blockingEffect, status);
-  box.units = rejection.units;
-
-  const { consumeEffectDuration } = buildConsumeEffectDurationHooks(context);
-  const consumptionGen = consumeEffectDuration(
-    application.targetUnitId,
-    "STATUS_BLOCKED",
-    box.units,
-    rejection.lastEventId,
-  );
-  // 消費より前に記録済みの`EffectApplicationRejected`は状態変更前に通知しておく。
-  cursor.notifyPending();
-
-  // 消費失効はステップ単位のgeneratorのため、ここでも1ステップずつ駆動する。
-  const consumption = yield* driveRemovalSteps(input, consumptionGen);
-  return settledOutcome(input, consumption.lastEventId, "REJECTED");
 }
 
 /**
@@ -205,9 +169,9 @@ export const resolveApplyStatus: SteppedEffectActionHandler<"APPLY_STATUS"> = fu
   const { context, box, application, effectAction, startingEventId, cursor } = input;
   const status = effectAction.payload.status;
 
-  const blockingImmunity = findImmunityBlock(input, 0, status);
-  if (blockingImmunity !== undefined) {
-    return yield* rejectStatusApplication(input, blockingImmunity);
+  const rejected = yield* rejectIfImmuneSteps(input, 0, status);
+  if (rejected !== undefined) {
+    return rejected;
   }
 
   if (SUPPORTED_APPLY_STATUS_KINDS[status] !== true) {

@@ -90,6 +90,25 @@ function actionTurnDurationOf(
 }
 
 /**
+ * R-EFF-10: 保持済みのため付与分を作らない付与か（既存維持のKEEP_EXISTING・合計が
+ * `stack.max`に達したADD）。逓減で0になり除去を待つ付与分は保持に数えない。
+ */
+export function isMarkerGrantSkipped(
+  target: Pick<BattleUnit, "markers">,
+  request: Pick<ApplyMarkerRequest, "markerId" | "stackPolicy" | "stackMax">,
+): boolean {
+  const { stackPolicy, stackMax } = request;
+  if (stackPolicy !== "KEEP_EXISTING" && (stackPolicy !== "ADD" || stackMax === null)) {
+    return false;
+  }
+  const heldTotal = markerStackTotal(target.markers, request.markerId);
+  return (
+    heldTotal !== undefined &&
+    (stackPolicy === "KEEP_EXISTING" || (stackMax !== null && heldTotal >= stackMax))
+  );
+}
+
+/**
  * R-EFF-10: `APPLY_MARKER`のADD/KEEP_EXISTING/REFRESH/REPLACEを対象1件・
  * Marker1件単位で適用する。同じ`markerId`でも付与ごとに別の`MarkerState`を持ち、
  * 付与元・期限・連動グループの付与キーを付与分ごとに保持する。
@@ -112,16 +131,11 @@ export function applyMarker(
   parentEventId: DomainEventId,
 ): ApplyMarkerResult {
   const target = requireUnit(units, request.targetUnitId);
-  const heldTotal = markerStackTotal(target.markers, request.markerId);
-  if (
-    heldTotal !== undefined &&
-    (request.stackPolicy === "KEEP_EXISTING" ||
-      (request.stackPolicy === "ADD" && request.stackMax !== null && heldTotal >= request.stackMax))
-  ) {
+  if (isMarkerGrantSkipped(target, request)) {
     return { resultKind: "SKIPPED", units, lastEventId: parentEventId };
   }
   const existing =
-    heldTotal !== undefined && request.stackPolicy !== "ADD"
+    request.stackPolicy !== "ADD"
       ? target.markers.grants.findLast(
           (marker) => marker.markerId === request.markerId && marker.stackCount > 0,
         )

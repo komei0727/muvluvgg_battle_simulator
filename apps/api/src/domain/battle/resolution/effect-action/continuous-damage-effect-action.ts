@@ -1,17 +1,11 @@
 import { grantEffect } from "../../effects/effect-grant-service.js";
-import {
-  grantPoisonContinuousDamage,
-  isBurnStackLimitReached,
-} from "../continuous-damage-service.js";
+import { grantPoisonContinuousDamage } from "../continuous-damage-service.js";
 import { CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY } from "../../model/applied-effect.js";
-import { requireUnit } from "../action-resolution-shared.js";
 import {
   completeGrant,
   evaluateGrantMagnitude,
-  rejectIfImmune,
-  skippedOutcome,
-  type EffectActionHandler,
-  type NonMarkerRemovalOutcome,
+  rejectIfImmuneSteps,
+  type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-group-context.js";
 
@@ -26,55 +20,43 @@ import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-gr
  * 評価して`magnitude`へ置く — `FIXED`/`BURN`はこれがそのまま固定ダメージ量になり、
  * `POISON`は発火時点の現在HPを参照し直す必要があるため監査用の付与時snapshotに留まる。
  */
-export const resolveApplyContinuousDamage: EffectActionHandler<"APPLY_CONTINUOUS_DAMAGE"> = (
-  input,
-): NonMarkerRemovalOutcome => {
-  const { context, box, application, effectAction, startingEventId } = input;
-  const actor = findActorUnit(context, box);
-  const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
+export const resolveApplyContinuousDamage: SteppedEffectActionHandler<"APPLY_CONTINUOUS_DAMAGE"> =
+  function* (input) {
+    const { context, box, application, effectAction, startingEventId } = input;
+    const actor = findActorUnit(context, box);
+    const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
 
-  const rejected = rejectIfImmune(input, magnitude);
-  if (rejected !== undefined) {
-    return rejected;
-  }
+    const rejected = yield* rejectIfImmuneSteps(input, magnitude);
+    if (rejected !== undefined) {
+      return rejected;
+    }
 
-  // R-DOT-03「最大3つまで保持する」: 上限到達時は付与自体を行わない
-  // （`APPLY_STAT_MOD.stacking.max`と同じ「変化が無ければイベントを発行しない」規約。
-  // 3つ保持している対象への4つ目は`SKIPPED`になる）。
-  if (
-    effectAction.payload.continuousDamageKind === "BURN" &&
-    isBurnStackLimitReached(requireUnit(box.units, application.targetUnitId))
-  ) {
-    return skippedOutcome(input);
-  }
-
-  const grantContext = eventContextOf(context);
-  const grantRequest = {
-    definition: effectAction,
-    ...grantSourceOf(context),
-    targetUnitId: application.targetUnitId,
-    duplicate: true,
-    magnitude,
-    continuousDamage: {
-      continuousDamageKind: effectAction.payload.continuousDamageKind,
-      damageType: effectAction.payload.damageType,
-    },
-    durationDefinition: effectAction.payload.duration,
-    snapshot: { [CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY]: actor?.combatStats.attack ?? 0 },
+    const grantContext = eventContextOf(context);
+    const grantRequest = {
+      definition: effectAction,
+      ...grantSourceOf(context),
+      targetUnitId: application.targetUnitId,
+      duplicate: true,
+      magnitude,
+      continuousDamage: {
+        continuousDamageKind: effectAction.payload.continuousDamageKind,
+        damageType: effectAction.payload.damageType,
+      },
+      durationDefinition: effectAction.payload.duration,
+      snapshot: { [CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY]: actor?.combatStats.attack ?? 0 },
+    };
+    // R-DOT-04「既存の毒へ再付与した場合、…一つの毒を残す」: 毒だけは新規インスタンスを
+    // 追加せず既存へ統合する（R-STS-02の気絶と同じ、Q-EFF-10の既定に対する固有規則の上書き）。
+    const grantResult =
+      effectAction.payload.continuousDamageKind === "POISON"
+        ? grantPoisonContinuousDamage(
+            grantContext,
+            box.units,
+            grantRequest,
+            context.definitions.effectActions,
+            startingEventId,
+          )
+        : grantEffect(grantContext, box.units, grantRequest, startingEventId);
+    // R-DOT-04: 期間も効果量も既存側が勝った再付与は何も変えないため`SKIPPED`。
+    return completeGrant(input, grantResult, grantResult.resultKind);
   };
-  // R-DOT-04「既存の毒へ再付与した場合、…一つの毒を残す」: 毒だけは新規インスタンスを
-  // 追加せず既存へ統合する（R-STS-02の気絶と同じ、Q-EFF-10の既定に対する固有規則の上書き）。
-  const grantResult =
-    effectAction.payload.continuousDamageKind === "POISON"
-      ? grantPoisonContinuousDamage(
-          grantContext,
-          box.units,
-          grantRequest,
-          context.definitions.effectActions,
-          startingEventId,
-        )
-      : grantEffect(grantContext, box.units, grantRequest, startingEventId);
-  // R-DOT-04: 期間も効果量も既存側が勝った再付与は何も変えないため`SKIPPED`。
-  const changed = grantResult.lastEventId !== startingEventId;
-  return completeGrant(input, grantResult, changed ? "APPLIED" : "SKIPPED");
-};

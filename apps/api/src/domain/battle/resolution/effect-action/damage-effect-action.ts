@@ -8,10 +8,7 @@ import {
   computeCombatStats,
   recalculateCombatStatsSteps,
 } from "../../effects/combat-stat-recalculation-service.js";
-import {
-  findBlockingImmunity,
-  rejectEffectApplication,
-} from "../../effects/effect-immunity-service.js";
+import { findBlockingImmunity } from "../../effects/effect-immunity-service.js";
 import { removeFreezeEffectSteps } from "../../effects/freeze-removal-service.js";
 import { expireEffectsSteps } from "../../effects/duration-expiry-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
@@ -41,6 +38,8 @@ import {
   reservedDeathSurvivalsFor,
   suspendedEffectInstanceIdsFor,
 } from "./effect-duration-consumption.js";
+import { rejectGrantSteps } from "./grant-rejection.js";
+import { isGrantSkipped } from "./grant-viability.js";
 import { grantOnHitEffectSteps } from "./on-hit-effect-grant.js";
 import {
   applyDeathSurvivalHealSteps,
@@ -80,6 +79,9 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
   const eventsStart = context.recorder.getNotifications().length;
   const owner = requireUnit(units, ownerUnitId);
   const target = requireUnit(units, targetUnitId);
+  if (isGrantSkipped(target, definition)) {
+    return { units, lastEventId: parentEventId };
+  }
   const magnitude = evaluateFormula(definition.payload.formula, {
     skillSource: owner,
     target,
@@ -92,28 +94,19 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
       context.triggerSkillUseId,
     ),
   });
-  const blockingImmunity = findBlockingImmunity(
+  const block = findBlockingImmunity(
     target,
     { effectActionDefinitionId: debuffEffectActionDefinitionId, magnitude },
     definition,
   );
-  if (blockingImmunity !== undefined) {
-    const rejection = rejectEffectApplication(
-      eventContext,
+  if (block !== undefined) {
+    return yield* rejectGrantSteps(
+      context,
       units,
-      {
-        effectActionDefinitionId: debuffEffectActionDefinitionId,
-        sourceUnitId: ownerUnitId,
-        targetUnitId,
-        blockingEffect: blockingImmunity,
-      },
+      block,
+      { sourceUnitId: ownerUnitId, targetUnitId },
       parentEventId,
     );
-    const injected = yield {
-      events: context.recorder.getNotifications().slice(eventsStart),
-      units: rejection.units,
-    };
-    return { units: injected ?? rejection.units, lastEventId: rejection.lastEventId };
   }
   const grantResult = grantEffect(
     eventContext,

@@ -2,6 +2,7 @@ import type { ChainNotification } from "../../events/marker-reduction-notice.js"
 import {
   findBlockingImmunity,
   rejectEffectApplication,
+  type ImmunityBlock,
 } from "../../effects/effect-immunity-service.js";
 import {
   evaluateFormula,
@@ -10,7 +11,6 @@ import {
 } from "../../skill/formula-evaluator.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import type { EffectActionApplication } from "../../skill/skill-resolution-service.js";
-import type { AppliedEffect } from "../../model/applied-effect.js";
 import type { EffectActionDefinition } from "../../../catalog/definitions/effect-action-definition.js";
 import type { FormulaDefinition } from "../../../catalog/definitions/formula-definition.js";
 import type { StatusKind } from "../../../catalog/definitions/catalog-enums.js";
@@ -20,6 +20,7 @@ import type { BattleUnit } from "../../model/battle-unit.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import type { AttackExecution } from "../attack-execution.js";
 import type { AttackConsumptionScope } from "./effect-duration-consumption.js";
+import { rejectGrantSteps } from "./grant-rejection.js";
 import {
   eventContextOf,
   findActorUnit,
@@ -331,16 +332,15 @@ export function evaluateGrantMagnitude(
 }
 
 /**
- * R-EFF-03（M7-001B）: 対象が有効な`EFFECT_IMMUNITY`（この付与のカテゴリに一致するもの）を
- * 保持しているかを判定する。`statusKind`を渡すのは
- * `EFFECT_IMMUNITY_STATUS_GRANULARITY`（`immunity.statusKinds`）で状態種別まで
- * 絞り込む`APPLY_STATUS`だけである。
+ * R-EFF-03（M7-001B）: 対象が有効な`EFFECT_IMMUNITY`（この付与に一致するもの）を保持して
+ * いるかを判定する。`statusKind`を渡すのは`immunity.statusKinds`で状態種別まで絞り込む
+ * `APPLY_STATUS`だけである。
  */
-export function findImmunityBlock(
+function findImmunityBlock(
   input: EffectActionApplicationInput,
   magnitude: number,
   statusKind?: StatusKind,
-): AppliedEffect | undefined {
+): ImmunityBlock | undefined {
   return findBlockingImmunity(
     requireUnit(input.box.units, input.application.targetUnitId),
     {
@@ -352,49 +352,59 @@ export function findImmunityBlock(
   );
 }
 
-/**
- * 免疫にブロックされた付与を`EffectApplicationRejected`として記録する
- * （`EffectApplied`もCombatStat再計算も行わない）。
- */
-export function recordImmunityRejection(
-  input: EffectActionApplicationInput,
-  blockingEffect: AppliedEffect,
-  statusKind?: StatusKind,
-): { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId } {
-  const { context, box, application, startingEventId } = input;
-  return rejectEffectApplication(
-    eventContextOf(context),
-    box.units,
-    {
-      effectActionDefinitionId: application.effectActionDefinitionId,
-      ...grantSourceOf(context),
-      targetUnitId: application.targetUnitId,
-      blockingEffect,
-      ...(statusKind !== undefined ? { statusKind } : {}),
-    },
-    startingEventId,
-  );
-}
+/** 状態異常を付与し得るkind。拒否に`STATUS_BLOCKED`の消費が続く。 */
+type AilmentGrantKind = "APPLY_STATUS" | "APPLY_CONTINUOUS_DAMAGE";
 
 /**
  * `AppliedEffect`として新規付与する大半のkindが共有する免疫ガード。ブロックされた場合
  * だけ`REJECTED`のOutcomeを返し、通過した場合は`undefined`を返して呼び出し側の付与へ進む。
  *
- * `APPLY_STATUS`だけはこれを使わない — R-EFF-07「STATUS_BLOCKED は、効果ownerへの
- * 状態付与が無効化された時点で消費する」により、拒否の後に消費失効という追加の
- * 状態遷移が続くためである。
+ * 状態異常を付与し得るkindは、拒否の後の消費失効を連鎖へ1stepずつ渡す必要があるため、
+ * {@link rejectIfImmuneSteps}を使う（型で強制する）。
  */
 export function rejectIfImmune(
-  input: EffectActionApplicationInput,
+  input: Omit<EffectActionApplicationInput, "effectAction"> & {
+    readonly effectAction: Exclude<EffectActionDefinition, { readonly kind: AilmentGrantKind }>;
+  },
   magnitude: number,
 ): NonMarkerRemovalOutcome | undefined {
-  const blockingImmunity = findImmunityBlock(input, magnitude);
-  if (blockingImmunity === undefined) {
+  const block = findImmunityBlock(input, magnitude);
+  if (block === undefined) {
     return undefined;
   }
-  const rejection = recordImmunityRejection(input, blockingImmunity);
-  input.box.units = rejection.units;
+  const { context, box, application, startingEventId } = input;
+  const rejection = rejectEffectApplication(
+    eventContextOf(context),
+    box.units,
+    { ...grantSourceOf(context), targetUnitId: application.targetUnitId, block },
+    startingEventId,
+  );
+  box.units = rejection.units;
   input.cursor.notifyPending();
+  return settledOutcome(input, rejection.lastEventId, "REJECTED");
+}
+
+/** 状態異常を付与し得るkindの免疫ガード（R-EFF-03・R-EFF-07）。 */
+export function* rejectIfImmuneSteps(
+  input: EffectActionHandlerInput<AilmentGrantKind>,
+  magnitude: number,
+  statusKind?: StatusKind,
+): Generator<EffectResolutionStep, NonMarkerRemovalOutcome | undefined, void> {
+  const block = findImmunityBlock(input, magnitude, statusKind);
+  if (block === undefined) {
+    return undefined;
+  }
+  const { context, box, application, startingEventId } = input;
+  const rejection = yield* driveRemovalSteps(
+    input,
+    rejectGrantSteps(
+      context,
+      box.units,
+      block,
+      { ...grantSourceOf(context), targetUnitId: application.targetUnitId },
+      startingEventId,
+    ),
+  );
   return settledOutcome(input, rejection.lastEventId, "REJECTED");
 }
 

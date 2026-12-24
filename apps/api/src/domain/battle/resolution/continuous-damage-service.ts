@@ -628,6 +628,8 @@ export function applyOneContinuousDamage(
 }
 
 export interface GrantPoisonResult {
+  /** 期間・効果量のどちらも既存の毒が勝った再付与だけが`SKIPPED`になる。 */
+  readonly resultKind: "APPLIED" | "SKIPPED";
   readonly units: readonly BattleUnit[];
   readonly appliedEffect: AppliedEffect;
   readonly lastEventId: DomainEventId;
@@ -759,7 +761,12 @@ export function grantPoisonContinuousDamage(
   if (!takeIncomingMagnitude && !takeIncomingDuration) {
     // `marker-apply-service.ts`のKEEP_EXISTINGと同じ「変化が無ければイベントを
     // 発行しない」規約。呼び出し側は`resultKind: SKIPPED`として記録する。
-    return { units, appliedEffect: existing, lastEventId: parentEventId };
+    return {
+      resultKind: "SKIPPED",
+      units,
+      appliedEffect: existing,
+      lastEventId: parentEventId,
+    };
   }
 
   const adopted = takeIncomingMagnitude ? incomingCandidate : existingCandidate;
@@ -847,5 +854,10 @@ export function grantPoisonContinuousDamage(
     },
   });
 
-  return { units: nextUnits, appliedEffect: nextEffect, lastEventId: merged.eventId };
+  return {
+    resultKind: "APPLIED",
+    units: nextUnits,
+    appliedEffect: nextEffect,
+    lastEventId: merged.eventId,
+  };
 }

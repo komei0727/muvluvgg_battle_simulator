@@ -1326,6 +1326,8 @@ export interface BattleDomainEventPayloadMap {
     readonly magnitude: number;
     /** TGT-004フェーズ3（Issue #167、R-ACTN-03）: `APPLY_STATUS`由来の付与だけが持つ。 */
     readonly statusKind?: StatusKind;
+    /** 継続ダメージの付与だけが持つ。 */
+    readonly continuousDamageKind?: ContinuousDamageKind;
     readonly durationUnit?: DurationTimeUnit;
     readonly durationOwner?: DurationOwner;
     readonly initialRemaining?: number;
@@ -1346,18 +1348,22 @@ export interface BattleDomainEventPayloadMap {
    * Issue #243、R-EFF-03）: `EFFECT_IMMUNITY`由来の有効な免疫が対象カテゴリの
    * 新規付与を拒否した直後に発行する。実際に`AppliedEffect`は作られない
    * （`EffectApplied`は発行しない）ため、この事実自体を記録する専用イベント。
-   * `statusKind`は拒否対象が`APPLY_STATUS`由来の場合だけ持つ（`EffectApplied`と
-   * 同じ規約）。
+   * 防いだ付与の分類（`effectKind`・`categories`・`statusKind`・`continuousDamageKind`）は
+   * `EffectApplied`と同じ規約で持つ。
    */
   readonly EffectApplicationRejected: {
     readonly battleUnitId: BattleUnitId;
     readonly effectActionDefinitionId: EffectActionDefinitionId;
+    readonly effectKind: EffectActionKind;
+    /** どのカテゴリにも属さない効果を定義IDの一致で防いだ場合は空になる。 */
+    readonly categories: readonly EffectImmunityCategory[];
     /** R-MEM-04（Issue #179）: Memory由来の付与では`sourceSide`へ置き換わる。 */
     readonly sourceUnitId?: BattleUnitId;
     readonly sourceSide?: Side;
     readonly blockingEffectInstanceId: EffectInstanceId;
     readonly reason: EffectApplicationRejectionReason;
     readonly statusKind?: StatusKind;
+    readonly continuousDamageKind?: ContinuousDamageKind;
   };
   /**
    * `08_ドメインイベント.md`「EffectiveEffectChanged」: R-EFF-05の重複なし効果で

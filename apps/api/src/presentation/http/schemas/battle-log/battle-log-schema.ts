@@ -416,6 +416,7 @@ const EFFECT_CATEGORY_ENUM = [
   "SUBUNIT",
   "SPECIFIC_EFFECT",
 ] as const;
+const CONTINUOUS_DAMAGE_KIND_ENUM = ["FIXED", "BURN", "POISON"] as const;
 const EFFECT_ACTION_RESULT_KIND_ENUM = [
   "APPLIED",
   "SKIPPED",
@@ -1214,7 +1215,7 @@ const continuousDamageAppliedDetailsSchema = {
   properties: {
     effectInstanceId: { type: "string" },
     effectActionDefinitionId: { type: "string" },
-    continuousDamageKind: { type: "string", enum: ["FIXED", "BURN", "POISON"] },
+    continuousDamageKind: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
     damageType: { type: "string", enum: ["PHYSICAL", "EN"] },
     targetUnitId: { type: "string" },
     snapshotAttack: { type: "number", minimum: 0 },
@@ -2268,7 +2269,7 @@ export const conditionDefinitionDetailsSchema = {
         continuousDamageKinds: {
           type: "array",
           minItems: 1,
-          items: { type: "string", enum: ["FIXED", "BURN", "POISON"] },
+          items: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
         },
         statKinds: {
           type: "array",
@@ -2297,7 +2298,7 @@ export const conditionDefinitionDetailsSchema = {
         continuousDamageKinds: {
           type: "array",
           minItems: 1,
-          items: { type: "string", enum: ["FIXED", "BURN", "POISON"] },
+          items: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
         },
         statKinds: {
           type: "array",
@@ -2399,6 +2400,8 @@ const effectAppliedDetailsSchema = {
     // TGT-004フェーズ3（Issue #167、R-ACTN-03）: `APPLY_STATUS`由来の付与だけが持つ
     // （`domain-event.ts`の`EffectApplied.statusKind`。M7-009／Issue #182で公開文書へ追記）。
     statusKind: { type: "string", enum: STATUS_KIND_ENUM },
+    // 継続ダメージの付与だけが持つ。
+    continuousDamageKind: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
     durationUnit: { type: "string", enum: DURATION_TIME_UNIT_ENUM },
     durationOwner: { type: "string", enum: DURATION_OWNER_ENUM },
     initialRemaining: { type: "integer", minimum: 1 },
@@ -2419,21 +2422,36 @@ const EFFECT_APPLICATION_REJECTION_REASON_ENUM = ["IMMUNITY"] as const;
 /**
  * `EffectApplicationRejected`（R-EFF-03、M7-001B、Issue #243）。`EFFECT_IMMUNITY`
  * 由来の有効な免疫が対象カテゴリの新規付与を拒否した直後に発行する。
- * `statusKind`は拒否対象が`APPLY_STATUS`由来の場合だけ持つ。
+ * 防いだ付与の分類は`EffectApplied`と同じ規約で持つ（`statusKind`は`APPLY_STATUS`、
+ * `continuousDamageKind`は継続ダメージの場合だけ）。
  */
 const effectApplicationRejectedDetailsSchema = {
   type: "object",
   additionalProperties: false,
   // R-MEM-04（Issue #179）: `EFFECT_APPLIED`と同じ理由で`sourceUnitId`は必須にしない。
-  required: ["battleUnitId", "effectActionDefinitionId", "blockingEffectInstanceId", "reason"],
+  required: [
+    "battleUnitId",
+    "effectActionDefinitionId",
+    "effectKind",
+    "categories",
+    "blockingEffectInstanceId",
+    "reason",
+  ],
   properties: {
     battleUnitId: { type: "string" },
     effectActionDefinitionId: { type: "string" },
+    effectKind: { type: "string", enum: EFFECT_ACTION_KIND_ENUM },
+    // 分類を持たない効果を定義IDの一致で防いだ場合は空配列になる。
+    categories: {
+      type: "array",
+      items: { type: "string", enum: EFFECT_CATEGORY_ENUM },
+    },
     sourceUnitId: { type: "string" },
     sourceSide: { type: "string", enum: ["ALLY", "ENEMY"] },
     blockingEffectInstanceId: { type: "string" },
     reason: { type: "string", enum: EFFECT_APPLICATION_REJECTION_REASON_ENUM },
     statusKind: { type: "string", enum: STATUS_KIND_ENUM },
+    continuousDamageKind: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
   },
 } as const;
 
