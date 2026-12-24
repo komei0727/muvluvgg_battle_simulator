@@ -8,7 +8,7 @@ import type {
   SkillType,
   StatusKind,
 } from "../../domain/catalog/definitions/catalog-enums.js";
-import type { EffectActionKind } from "../../domain/catalog/definitions/effect-action-definition.js";
+import type { GrantedEffectKindPayload } from "../../domain/battle/events/domain-event.js";
 import {
   createActionId,
   createDomainEventId,
@@ -224,31 +224,37 @@ export function criticalCheckResolved(options: {
  * `statusKind` は `APPLY_STATUS` 由来の付与だけが持つ欄で、「凍結が付与された際」
  * のように状態異常の種別まで絞るtriggerが読む。
  */
-export function effectApplied(options: {
+export function effectApplied({
+  source,
+  target,
+  categories,
+  magnitude,
+  statusKind,
+  ...grantedKind
+}: {
   readonly source: string;
   readonly target: string;
-  readonly effectKind: EffectActionKind;
   readonly categories: readonly EffectImmunityCategory[];
   readonly magnitude?: number;
   readonly statusKind?: StatusKind;
-}): PassiveTriggerEvent<"EffectApplied"> {
+} & GrantedEffectKindPayload): PassiveTriggerEvent<"EffectApplied"> {
   return {
     eventType: "EffectApplied",
     category: "FACT",
-    sourceUnitId: createBattleUnitId(options.source),
-    targetUnitIds: [createBattleUnitId(options.target)],
+    sourceUnitId: createBattleUnitId(source),
+    targetUnitIds: [createBattleUnitId(target)],
     payload: {
       effectInstanceId: createEffectInstanceId("B_BEHAVIOUR:effect:0"),
       effectActionDefinitionId: SYNTHETIC_ACTION_ID,
-      sourceUnitId: createBattleUnitId(options.source),
-      targetUnitId: createBattleUnitId(options.target),
+      sourceUnitId: createBattleUnitId(source),
+      targetUnitId: createBattleUnitId(target),
       duplicate: false,
       kindKey: SYNTHETIC_ACTION_ID,
-      effectKind: options.effectKind,
-      categories: options.categories,
-      magnitude: options.magnitude ?? 0,
+      ...grantedKind,
+      categories,
+      magnitude: magnitude ?? 0,
       linkedEffectGroupId: null,
-      ...(options.statusKind === undefined ? {} : { statusKind: options.statusKind }),
+      ...(statusKind === undefined ? {} : { statusKind }),
     },
   };
 }

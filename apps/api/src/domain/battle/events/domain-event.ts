@@ -160,6 +160,17 @@ export type EffectActionCompletedPayload =
       readonly effectActionKind: Exclude<EffectActionKind, "REMOVE_MARKER">;
     } & { readonly [Field in keyof MarkerRemovalSummary]?: never });
 
+/** 付与した・防いだ効果の種類。`continuousDamageKind`は継続ダメージだけが、必ず持つ。 */
+export type GrantedEffectKindPayload =
+  | {
+      readonly effectKind: "APPLY_CONTINUOUS_DAMAGE";
+      readonly continuousDamageKind: ContinuousDamageKind;
+    }
+  | {
+      readonly effectKind: Exclude<EffectActionKind, "APPLY_CONTINUOUS_DAMAGE">;
+      readonly continuousDamageKind?: never;
+    };
+
 /** eventTypeごとのpayload定義。`08_ドメインイベント.md`の各イベント表「主なpayload」に対応する。 */
 export interface BattleDomainEventPayloadMap {
   readonly BattleStarted: {
@@ -1302,7 +1313,7 @@ export interface BattleDomainEventPayloadMap {
    * を持つ場合だけ、`expirationConditions`は`expiration`を持つ場合だけ存在する。
    * いずれも持たない場合は戦闘終了まで保持される。
    */
-  readonly EffectApplied: {
+  readonly EffectApplied: GrantedEffectKindPayload & {
     readonly effectInstanceId: EffectInstanceId;
     readonly effectActionDefinitionId: EffectActionDefinitionId;
     /** R-MEM-04（Issue #179）: Memory由来の付与では`sourceSide`へ置き換わる。 */
@@ -1321,13 +1332,10 @@ export interface BattleDomainEventPayloadMap {
      * 集合で、R-STS-01により状態異常は`STATUS`と`DEBUFF`の両方を持つため配列。
      * 判定は`op: CONTAINS`で行う。値はソート済み（イベント列の決定性）。
      */
-    readonly effectKind: EffectActionKind;
     readonly categories: readonly EffectImmunityCategory[];
     readonly magnitude: number;
     /** TGT-004フェーズ3（Issue #167、R-ACTN-03）: `APPLY_STATUS`由来の付与だけが持つ。 */
     readonly statusKind?: StatusKind;
-    /** 継続ダメージの付与だけが持つ。 */
-    readonly continuousDamageKind?: ContinuousDamageKind;
     readonly durationUnit?: DurationTimeUnit;
     readonly durationOwner?: DurationOwner;
     readonly initialRemaining?: number;
@@ -1351,10 +1359,9 @@ export interface BattleDomainEventPayloadMap {
    * 防いだ付与の分類（`effectKind`・`categories`・`statusKind`・`continuousDamageKind`）は
    * `EffectApplied`と同じ規約で持つ。
    */
-  readonly EffectApplicationRejected: {
+  readonly EffectApplicationRejected: GrantedEffectKindPayload & {
     readonly battleUnitId: BattleUnitId;
     readonly effectActionDefinitionId: EffectActionDefinitionId;
-    readonly effectKind: EffectActionKind;
     /** どのカテゴリにも属さない効果を定義IDの一致で防いだ場合は空になる。 */
     readonly categories: readonly EffectImmunityCategory[];
     /** R-MEM-04（Issue #179）: Memory由来の付与では`sourceSide`へ置き換わる。 */
@@ -1363,7 +1370,6 @@ export interface BattleDomainEventPayloadMap {
     readonly blockingEffectInstanceId: EffectInstanceId;
     readonly reason: EffectApplicationRejectionReason;
     readonly statusKind?: StatusKind;
-    readonly continuousDamageKind?: ContinuousDamageKind;
   };
   /**
    * `08_ドメインイベント.md`「EffectiveEffectChanged」: R-EFF-05の重複なし効果で

@@ -1,16 +1,14 @@
-import { effectCategoriesOf } from "./effect-category-classifier.js";
+import { effectCategoriesOf, grantedEffectKindOf } from "./effect-category-classifier.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
 import type { AppliedEffect, EffectImmunityState } from "../model/applied-effect.js";
+import type { GrantedEffectKindPayload } from "../events/domain-event.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectImmunityCategory } from "../../catalog/definitions/catalog-enums.js";
-import type {
-  ContinuousDamageKind,
-  StatusKind,
-} from "../../catalog/definitions/effect-action-payload.js";
+import type { StatusKind } from "../../catalog/definitions/effect-action-payload.js";
 import type {
   ActionId,
   DomainEventId,
@@ -33,15 +31,13 @@ export interface ImmunityBlockCandidate {
 }
 
 /** 付与を防ぐ免疫と、防がれる付与の分類。拒否の記録は判定と同じ値をそのまま使う。 */
-export interface ImmunityBlock {
+export type ImmunityBlock = GrantedEffectKindPayload & {
   readonly blockingEffect: AppliedEffect;
   readonly effectActionDefinitionId: EffectActionDefinitionId;
-  readonly effectKind: EffectActionDefinition["kind"];
   /** どのカテゴリにも属さない効果（効果量0の能力値補正など）では空になる。 */
   readonly categories: readonly EffectImmunityCategory[];
   readonly statusKind?: StatusKind;
-  readonly continuousDamageKind?: ContinuousDamageKind;
-}
+};
 
 /**
  * `category`単独が候補をブロックするかどうかを判定する。`immunity.statusKinds`
@@ -130,12 +126,9 @@ export function findBlockingImmunity(
   return {
     blockingEffect,
     effectActionDefinitionId: candidate.effectActionDefinitionId,
-    effectKind: definition.kind,
+    ...grantedEffectKindOf(definition),
     categories: candidateCategories(),
     ...(candidate.statusKind !== undefined ? { statusKind: candidate.statusKind } : {}),
-    ...(definition.kind === "APPLY_CONTINUOUS_DAMAGE"
-      ? { continuousDamageKind: definition.payload.continuousDamageKind }
-      : {}),
   };
 }
 
@@ -187,7 +180,7 @@ export function rejectEffectApplication(
   parentEventId: DomainEventId,
 ): RejectEffectApplicationResult {
   const target = requireUnit(units, request.targetUnitId);
-  const { blockingEffect: before, statusKind, continuousDamageKind } = request.block;
+  const { blockingEffect: before, ...grant } = request.block;
   const after = incrementImmunityBlockedCount(before);
   const isEffective = selectEffectiveInstances(target.appliedEffects).has(before.effectInstanceId);
 
@@ -217,15 +210,11 @@ export function rejectEffectApplication(
     targetUnitIds: [request.targetUnitId],
     payload: {
       battleUnitId: request.targetUnitId,
-      effectActionDefinitionId: request.block.effectActionDefinitionId,
-      effectKind: request.block.effectKind,
-      categories: request.block.categories,
+      ...grant,
       ...(request.sourceUnitId !== undefined ? { sourceUnitId: request.sourceUnitId } : {}),
       ...(request.sourceSide !== undefined ? { sourceSide: request.sourceSide } : {}),
       blockingEffectInstanceId: before.effectInstanceId,
       reason: "IMMUNITY",
-      ...(statusKind !== undefined ? { statusKind } : {}),
-      ...(continuousDamageKind !== undefined ? { continuousDamageKind } : {}),
     },
     stateDelta: {
       units: {

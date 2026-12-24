@@ -10,7 +10,7 @@ import { buildUiFixtures, UI_FIXTURE_FILENAMES } from "./build-ui-fixtures.js";
  * 成功レスポンスを元に決定的な改変を加える — その改変内容もここで固定する。
  */
 describe("buildUiFixtures", () => {
-  it("produces exactly the nine fixtures named by 06_UIテスト戦略.md §5", async () => {
+  it("produces exactly the ten fixtures named by 06_UIテスト戦略.md §5", async () => {
     const fixtures = await buildUiFixtures();
 
     expect(Object.keys(fixtures).sort()).toEqual([...UI_FIXTURE_FILENAMES].sort());
@@ -32,6 +32,26 @@ describe("buildUiFixtures", () => {
     const gearEffects = catalog["gearEffects"] as unknown[];
     expect(Array.isArray(gearEffects)).toBe(true);
     expect(gearEffects.length).toBeGreaterThan(0);
+  });
+
+  it("effect-log-success.json carries an applied and a rejected continuous damage grant and both an applied and a skipped marker removal", async () => {
+    const fixtures = await buildUiFixtures();
+    const body = fixtures["effect-log-success.json"] as Record<string, unknown>;
+    const events = body["events"] as Array<{ type: string; details: Record<string, unknown> }>;
+    const detailsOf = (type: string) =>
+      events.filter((event) => event.type === type).map((event) => event.details);
+
+    for (const type of ["EFFECT_APPLIED", "EFFECT_APPLICATION_REJECTED"]) {
+      expect(detailsOf(type).some((details) => details["continuousDamageKind"] === "BURN")).toBe(
+        true,
+      );
+    }
+    const removals = detailsOf("EFFECT_ACTION_COMPLETED").filter(
+      (details) => details["effectActionKind"] === "REMOVE_MARKER",
+    );
+    expect(new Set(removals.map((details) => details["removedStackCount"]))).toEqual(
+      new Set([0, 1]),
+    );
   });
 
   it("m4-success-minimal.json is a genuine engine-produced ally win against a 1v1 formation", async () => {

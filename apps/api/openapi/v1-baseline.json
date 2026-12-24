@@ -4533,7 +4533,81 @@
                                     "type": "integer",
                                     "minimum": 0
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": [
+                                      "markerId",
+                                      "totalStackBefore",
+                                      "totalStackAfter",
+                                      "stackDelta",
+                                      "removedStackCount"
+                                    ],
+                                    "properties": {
+                                      "effectActionKind": {
+                                        "type": "string",
+                                        "enum": ["REMOVE_MARKER"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectActionKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_CONTINUOUS_DAMAGE",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["markerId"]
+                                        },
+                                        {
+                                          "required": ["totalStackBefore"]
+                                        },
+                                        {
+                                          "required": ["totalStackAfter"]
+                                        },
+                                        {
+                                          "required": ["stackDelta"]
+                                        },
+                                        {
+                                          "required": ["removedStackCount"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -11299,7 +11373,63 @@
                                       "type": "number"
                                     }
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": ["continuousDamageKind"],
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": ["APPLY_CONTINUOUS_DAMAGE"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "REMOVE_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["continuousDamageKind"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -11622,7 +11752,63 @@
                                     "type": "string",
                                     "enum": ["FIXED", "BURN", "POISON"]
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": ["continuousDamageKind"],
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": ["APPLY_CONTINUOUS_DAMAGE"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "REMOVE_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["continuousDamageKind"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -18435,7 +18621,81 @@
                                     "type": "integer",
                                     "minimum": 0
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": [
+                                      "markerId",
+                                      "totalStackBefore",
+                                      "totalStackAfter",
+                                      "stackDelta",
+                                      "removedStackCount"
+                                    ],
+                                    "properties": {
+                                      "effectActionKind": {
+                                        "type": "string",
+                                        "enum": ["REMOVE_MARKER"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectActionKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_CONTINUOUS_DAMAGE",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["markerId"]
+                                        },
+                                        {
+                                          "required": ["totalStackBefore"]
+                                        },
+                                        {
+                                          "required": ["totalStackAfter"]
+                                        },
+                                        {
+                                          "required": ["stackDelta"]
+                                        },
+                                        {
+                                          "required": ["removedStackCount"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -25205,7 +25465,63 @@
                                       "type": "number"
                                     }
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": ["continuousDamageKind"],
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": ["APPLY_CONTINUOUS_DAMAGE"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "REMOVE_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["continuousDamageKind"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -25528,7 +25844,63 @@
                                     "type": "string",
                                     "enum": ["FIXED", "BURN", "POISON"]
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": ["continuousDamageKind"],
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": ["APPLY_CONTINUOUS_DAMAGE"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "REMOVE_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["continuousDamageKind"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -33201,7 +33573,81 @@
                                     "type": "integer",
                                     "minimum": 0
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": [
+                                      "markerId",
+                                      "totalStackBefore",
+                                      "totalStackAfter",
+                                      "stackDelta",
+                                      "removedStackCount"
+                                    ],
+                                    "properties": {
+                                      "effectActionKind": {
+                                        "type": "string",
+                                        "enum": ["REMOVE_MARKER"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectActionKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_CONTINUOUS_DAMAGE",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["markerId"]
+                                        },
+                                        {
+                                          "required": ["totalStackBefore"]
+                                        },
+                                        {
+                                          "required": ["totalStackAfter"]
+                                        },
+                                        {
+                                          "required": ["stackDelta"]
+                                        },
+                                        {
+                                          "required": ["removedStackCount"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -40039,7 +40485,63 @@
                                       "type": "number"
                                     }
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": ["continuousDamageKind"],
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": ["APPLY_CONTINUOUS_DAMAGE"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "REMOVE_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["continuousDamageKind"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",
@@ -40362,7 +40864,63 @@
                                     "type": "string",
                                     "enum": ["FIXED", "BURN", "POISON"]
                                   }
-                                }
+                                },
+                                "oneOf": [
+                                  {
+                                    "required": ["continuousDamageKind"],
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": ["APPLY_CONTINUOUS_DAMAGE"]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "properties": {
+                                      "effectKind": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DAMAGE",
+                                          "HEAL",
+                                          "APPLY_CONTINUOUS_HEAL",
+                                          "APPLY_STAT_MOD",
+                                          "APPLY_DAMAGE_MOD",
+                                          "APPLY_PIERCING_MOD",
+                                          "APPLY_HEALING_MOD",
+                                          "MODIFY_RESOURCE",
+                                          "MODIFY_RESOURCE_CAPACITY",
+                                          "APPLY_STATUS",
+                                          "APPLY_SHIELD",
+                                          "REMOVE_EFFECTS",
+                                          "EFFECT_IMMUNITY",
+                                          "APPLY_MARKER",
+                                          "REMOVE_MARKER",
+                                          "APPLY_DEATH_SURVIVAL",
+                                          "APPLY_TARGET_REDIRECT",
+                                          "APPLY_COVER",
+                                          "APPLY_REFLECT",
+                                          "APPLY_SUBUNIT",
+                                          "COOLDOWN_MANIPULATION",
+                                          "APPLY_ATTACK_DAMAGE_BONUS",
+                                          "APPLY_FOLLOW_UP_ATTACK",
+                                          "APPLY_HEALING_LINK",
+                                          "APPLY_RESOURCE_GAIN_MOD",
+                                          "APPLY_SKILL_POWER_MOD",
+                                          "APPLY_SKILL_POWER_BONUS",
+                                          "APPLY_SHIELD_DAMAGE_MOD",
+                                          "APPLY_DAMAGE_LINK"
+                                        ]
+                                      }
+                                    },
+                                    "not": {
+                                      "anyOf": [
+                                        {
+                                          "required": ["continuousDamageKind"]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ]
                               },
                               "stateVersionBefore": {
                                 "type": "integer",

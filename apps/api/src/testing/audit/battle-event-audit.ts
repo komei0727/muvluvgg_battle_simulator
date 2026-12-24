@@ -188,11 +188,12 @@ export type AuditRunOutcome =
   | { readonly kind: "COMPLETED"; readonly result: AuditedResult }
   | { readonly kind: "STOPPED"; readonly code: string; readonly message: string };
 
-/** 既定の構成から変えて実行したい依存。候補診断の有無や実行上限を比べるために使う。 */
+/** 既定の構成から変えて実行したい依存。候補診断の有無・実行上限・乱数の記録に使う。 */
 export type AuditExecutionOverrides = Pick<
   BattleExecutionDependencies,
   "candidateDiagnostics" | "executionLimits"
->;
+> &
+  Partial<Pick<BattleExecutionDependencies, "randomSourceFactory">>;
 
 /**
  * 監査入力を実ユースケースで1回実行する。乱数は実行ごとに作り直し、ID・時計は固定する。
@@ -767,6 +768,11 @@ export function summarizeBattleEventAudit(
 export type BattleEventAuditCliRequest =
   | { readonly kind: "sweep"; readonly modes: readonly BattleEventAuditMode[] }
   | { readonly kind: "trial"; readonly mode: BattleEventAuditMode; readonly trial: number }
+  | {
+      readonly kind: "save" | "compare";
+      readonly directory: string;
+      readonly modes: readonly BattleEventAuditMode[];
+    }
   | { readonly kind: "usage" };
 
 function isAuditMode(value: string | undefined): value is BattleEventAuditMode {
@@ -780,11 +786,23 @@ function isAuditMode(value: string | undefined): value is BattleEventAuditMode {
  * - 引数なし: 3モードの全試行
  * - `<mode>`: そのモードの全試行
  * - `<mode> <trial>`: 1試行の再現情報と照合結果
+ * - `save <directory> [mode]`: 各試行の出力を比較基準として保存する
+ * - `compare <directory> [mode]`: 保存した比較基準と現在の出力を照合する
  */
 export function parseBattleEventAuditCliRequest(
   argv: readonly string[],
 ): BattleEventAuditCliRequest {
   const args = argv[0] === "--" ? argv.slice(1) : argv;
+  if (args[0] === "save" || args[0] === "compare") {
+    const [kind, directory, onlyMode, ...extra] = args;
+    if (directory === undefined || directory === "" || extra.length > 0) {
+      return { kind: "usage" };
+    }
+    if (onlyMode === undefined) {
+      return { kind, directory, modes: BATTLE_EVENT_AUDIT_MODES };
+    }
+    return isAuditMode(onlyMode) ? { kind, directory, modes: [onlyMode] } : { kind: "usage" };
+  }
   const [mode, trialText, ...rest] = args;
   if (rest.length > 0) {
     return { kind: "usage" };

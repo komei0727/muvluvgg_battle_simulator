@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 3,
+  "catalogRevision": "test-effect-log.1",
+  "files": {
+    "units.json": "sha256:166684bc4f79e3fa938dd00c7c1926e7da02ef6d2fb200b98d0020f552b8a554",
+    "skills.json": "sha256:866090793d7f34a09309454573c5164f426d761ba3b585f635f51bb243dc9c29",
+    "effects.json": "sha256:ea13afe41c3fcf6c6fc21c6e19743aa73c294db5c313623bcd6fff35b55d5801",
+    "memories.json": "sha256:37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  }
+}

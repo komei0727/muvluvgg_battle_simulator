@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
 import {
   buildServer,
@@ -16,6 +17,8 @@ import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-t
 import { SimulationCapacityExceededError } from "../../application/simulation/simulation-capacity-exceeded-error.js";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
+import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 import { ManualClock } from "../clock/manual-clock.js";
 import { FixedBattleIdGenerator } from "../id/fixed-battle-id-generator.js";
 import { SequenceRandomSourceFactory } from "../random/sequence-random-source-factory.js";
@@ -27,7 +30,7 @@ import {
 } from "../scenario/definition-builders.js";
 
 /**
- * `docs/ui-design/06_UIテスト戦略.md`§5が名指す9ファイル。生成器の出力キーは
+ * `docs/ui-design/06_UIテスト戦略.md`§5が名指す10ファイル。生成器の出力キーは
  * 常にこの一覧と一致する（`build-ui-fixtures.test.ts`が突き合わせる）。
  */
 export const UI_FIXTURE_FILENAMES = [
@@ -40,6 +43,7 @@ export const UI_FIXTURE_FILENAMES = [
   "malformed-success.json",
   "total-war-success.json",
   "total-war-error-invalid-command.json",
+  "effect-log-success.json",
 ] as const;
 
 export type UiFixtureFilename = (typeof UI_FIXTURE_FILENAMES)[number];
@@ -81,10 +85,13 @@ function buildFixtureCatalog() {
     .build();
 }
 
-function buildFixtureUseCase(battleId: string): SimulateBattleUseCasePort {
+function buildFixtureUseCase(
+  battleId: string,
+  battleCatalog: BattleCatalog = buildFixtureCatalog(),
+): SimulateBattleUseCasePort {
   return toDirectExecutor(
     new SimulateBattleUseCase({
-      battleCatalog: buildFixtureCatalog(),
+      battleCatalog,
       battleIdGenerator: new FixedBattleIdGenerator([battleId]),
       randomSourceFactory: new SequenceRandomSourceFactory(Array.from({ length: 10 }, () => 0.99)),
       clock: new ManualClock(0),
@@ -143,6 +150,33 @@ async function buildDuplicateDefinitionSuccessFixture(): Promise<Record<string, 
         memoryDefinitionIds: [],
       },
       turnLimit: 3,
+      options: { logLevel: "DETAILED" },
+    });
+  } finally {
+    await app.close();
+  }
+}
+
+const EFFECT_LOG_CATALOG_DIR = fileURLToPath(
+  new URL("../../infrastructure/catalog/__fixtures__/runtime/valid/effect-log", import.meta.url),
+);
+
+/**
+ * 炎上の付与成功・免疫による拒否と、マーカーの解除・未所持の見送りを含む応答。付与・解除の
+ * 公開ログ（決定一覧 B171・B172）を、UIが実サーバーの出力で読めることを確かめるために使う。
+ */
+async function buildEffectLogSuccessFixture(): Promise<Record<string, unknown>> {
+  const app = await buildServer(
+    buildFixtureUseCase(
+      "B_UI_FIXTURE_EFFECT_LOG",
+      loadCatalogFromDirectory(EFFECT_LOG_CATALOG_DIR),
+    ),
+  );
+  try {
+    return await postBattleSimulation(app, {
+      allyFormation: { units: [unitSlot("UNIT_001", 0)], memoryDefinitionIds: [] },
+      enemyFormation: { units: [unitSlot("UNIT_001", 0)], memoryDefinitionIds: [] },
+      turnLimit: 1,
       options: { logLevel: "DETAILED" },
     });
   } finally {
@@ -457,5 +491,6 @@ export async function buildUiFixtures(): Promise<Record<UiFixtureFilename, unkno
     "malformed-success.json": dropUnitSummaries(minimalSuccess),
     "total-war-success.json": await buildTotalWarSuccessFixture(),
     "total-war-error-invalid-command.json": await buildTotalWarInvalidCommandErrorFixture(),
+    "effect-log-success.json": await buildEffectLogSuccessFixture(),
   };
 }

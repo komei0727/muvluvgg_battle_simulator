@@ -8,7 +8,18 @@ import {
   STATUS_AILMENT_KINDS,
   type StatusKind,
 } from "../../catalog/definitions/effect-action-payload.js";
+import type { GrantedEffectKindPayload } from "../events/domain-event.js";
 import type { AppliedEffect } from "../model/applied-effect.js";
+
+/** 付与成功・拒否の記録に載せる効果の種類。継続ダメージは内訳も定義から写す。 */
+export function grantedEffectKindOf(definition: EffectActionDefinition): GrantedEffectKindPayload {
+  return definition.kind === "APPLY_CONTINUOUS_DAMAGE"
+    ? {
+        effectKind: definition.kind,
+        continuousDamageKind: definition.payload.continuousDamageKind,
+      }
+    : { effectKind: definition.kind };
+}
 
 /**
  * R-STS-01「状態異常はデバフの一種とする」/`14_Catalog定義スキーマ.md`「状態異常」:

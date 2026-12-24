@@ -33,7 +33,7 @@ import type { EffectActionDefinition } from "../../catalog/definitions/effect-ac
 import type { StatusKind } from "../../catalog/definitions/effect-action-payload.js";
 import type { Side } from "../../shared/side.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
-import { effectCategoriesOf } from "./effect-category-classifier.js";
+import { effectCategoriesOf, grantedEffectKindOf } from "./effect-category-classifier.js";
 
 export interface GrantEffectContext {
   readonly recorder: EventRecorder;
@@ -394,13 +394,10 @@ export function grantEffect(
       // `categories`は複数値（R-STS-01「状態異常はデバフの一種」の`APPLY_STATUS`は
       // `STATUS`と`DEBUFF`の両方）を取るため配列とし、`op: CONTAINS`で判定する。
       // 順序はイベント列の決定性のため分類元が固定する。
-      effectKind: request.definition.kind,
+      ...grantedEffectKindOf(request.definition),
       categories: newEffect.categories,
       magnitude: request.magnitude,
       ...(request.statusKind !== undefined ? { statusKind: request.statusKind } : {}),
-      ...(request.definition.kind === "APPLY_CONTINUOUS_DAMAGE"
-        ? { continuousDamageKind: request.definition.payload.continuousDamageKind }
-        : {}),
       linkedEffectGroupId: durationDefinition.linkedEffectGroupId,
       ...(timeLimit !== undefined
         ? { durationUnit: timeLimit.unit, initialRemaining: timeLimit.count }
