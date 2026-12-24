@@ -11,12 +11,15 @@
 再生指定には実行環境の識別情報（Catalog・エンジン・乱数導出の版）が要るが、プレビューは
 それを返さない。今のサーバーの値は、戦闘を実行しない `GET /api/v1/evaluation-environment`
 から読む（`request_current_environment`）。
+
+`request_exercise_start_stats` は、開始時の効果が乗る前の能力値（編成の開始時ステータスの
+プレビュー `POST /api/v1/formation-stat-previews`）を読む。ギア1個ごとの増え方を測るために使う。
 """
 
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -25,6 +28,7 @@ from .client import EvaluationTransport, Failure, HttpExchange, classify_exchang
 from .contracts import TACTICAL_EXERCISE_CONTRACT, ExecutionEnvironment
 
 EXERCISE_PREVIEW_PATH = "/api/v1/tactical-exercise-previews"
+FORMATION_STAT_PREVIEW_PATH = "/api/v1/formation-stat-previews"
 EVALUATION_ENVIRONMENT_PATH = "/api/v1/evaluation-environment"
 PREVIEW_SCHEMA_VERSION = 1
 _LIST_FIELDS = ("units", "actionQueue", "targetResolutions")
@@ -48,22 +52,33 @@ def request_exercise_preview(
     if replay is not None:
         body["replay"] = dict(replay)
     preview = _post(transport, EXERCISE_PREVIEW_PATH, body, "開始時点プレビュー")
-    problems = _shape_problems(preview)
+    problems = _shape_problems(preview, _LIST_FIELDS)
     if problems:
         raise PreviewApiError("開始時点プレビューの応答を読めない: " + "; ".join(problems))
     return preview
 
 
-def _shape_problems(preview: Any) -> list[str]:
+def request_exercise_start_stats(
+    transport: EvaluationTransport, match_request: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """演習の対戦入力の、開始時の効果が乗る前の能力値。味方、敵の順で入力の `units` と同じ並び。"""
+    body = dict(match_request) | {"mode": "TACTICAL_EXERCISE"}
+    label = "開始時ステータスのプレビュー"
+    preview = _post(transport, FORMATION_STAT_PREVIEW_PATH, body, label)
+    problems = _shape_problems(preview, ("units",))
+    if problems:
+        raise PreviewApiError(f"{label}の応答を読めない: " + "; ".join(problems))
+    return preview["units"]
+
+
+def _shape_problems(preview: Any, list_fields: Sequence[str]) -> list[str]:
     if not isinstance(preview, dict):
         return ["本文がオブジェクトでない"]
     problems = []
     if preview.get("schemaVersion") != PREVIEW_SCHEMA_VERSION:
         problems.append(f"schemaVersion {preview.get('schemaVersion')!r} は読めない")
     problems.extend(
-        f"{field} が配列でない"
-        for field in _LIST_FIELDS
-        if not isinstance(preview.get(field), list)
+        f"{field} が配列でない" for field in list_fields if not isinstance(preview.get(field), list)
     )
     return problems
 

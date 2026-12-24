@@ -42,6 +42,7 @@ total-war-lab ─┘
   全パッケージの依存が入っているので、宣言漏れはテストが通っても気づけない。
 - 統計用の `numpy` は common の追加依存 `statistics`（`mlgg-lab-common[statistics]`）に分けてある。
   UI統計の参照実装を使わないラボ（通常戦闘・総力戦）へは持ち込まない。学習・探索の重いライブラリは置かない。
+- 整数計画に使う `scipy` は exercise-lab だけの依存で、`search stat-plans` を実行したときにだけ読み込む。
 - コマンド用の `typer` / `rich` は common の追加依存 `cli`（`mlgg-lab-common[cli]`）に分けてある。
   `mlgg_lab_common.cli` だけが使い、集計・出力（`reporting`）はこれらに依存しない。
 - CLIのコマンド名はラボ名を接頭辞にする（`exercise-lab` / `battle-lab` / `total-war-lab`）。workspace は1つの venv へ全ラボの
