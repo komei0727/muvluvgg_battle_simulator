@@ -262,7 +262,47 @@ describe("EFFECT_ACTION_COMPLETED of REMOVE_MARKER across log formats (B173, B17
   });
 });
 
-describe("the real server response and a log mixing formats (B171-B174)", () => {
+describe("RESOURCE_CHANGED across log formats (B173, B174)", () => {
+  const byEffect = {
+    battleUnitId: "enemy:1",
+    resource: "HP",
+    before: 1000,
+    after: 1800,
+    delta: 800,
+    baseDelta: 800,
+    reason: "EFFECT_ACTION",
+    causeEventId: "B:1",
+  };
+  const summaryOf = (details: Record<string, unknown>) =>
+    formatEvent(event("RESOURCE_CHANGED", details), rosterIndex);
+
+  it("keeps the existing summary for a legacy change without its cause kind", () => {
+    expect(summaryOf(byEffect).summary).toBe(
+      "ビーのHPが1000 → 1800になりました（理由: EFFECT_ACTION）。",
+    );
+  });
+
+  it("adds what the effect did for the new format, showing an unknown kind as received", () => {
+    for (const effectChangeKind of ["HP_RATIO_PRESERVATION", "KIND_OF_THE_FUTURE"]) {
+      expect(summaryOf({ ...byEffect, effectChangeKind }).summary).toBe(
+        `ビーのHPが1000 → 1800になりました（理由: EFFECT_ACTION、${effectChangeKind}）。`,
+      );
+    }
+  });
+
+  it.each([
+    [
+      "the kind on a change no effect caused",
+      { reason: "SKILL_COST", effectChangeKind: "CAPACITY_CLAMP" },
+    ],
+    ["a kind that is not a string", { effectChangeKind: 1 }],
+    ["an empty kind", { effectChangeKind: "" }],
+  ])("falls back to the generic display for %s", (_name, overrides) => {
+    expect(isGeneric(summaryOf({ ...byEffect, ...overrides }))).toBe(true);
+  });
+});
+
+describe("the real server response and a log mixing formats (A3-3①補足, B171-B174)", () => {
   const events = effectLogFixture.events as unknown as readonly BattleLogEventResponse[];
   const detailsOf = (target: BattleLogEventResponse) => target.details as Record<string, unknown>;
   const summaries = (log: readonly BattleLogEventResponse[]) =>
@@ -276,7 +316,10 @@ describe("the real server response and a log mixing formats (B171-B174)", () => 
   const removes = (count: number) => (details: Record<string, unknown>) =>
     details["effectActionKind"] === "REMOVE_MARKER" && details["removedStackCount"] === count;
 
-  it("summarizes the grants, rejections and removals the server publishes", () => {
+  const preservesHpRatio = (details: Record<string, unknown>) =>
+    details["effectChangeKind"] === "HP_RATIO_PRESERVATION";
+
+  it("summarizes the grants, rejections, removals and resource changes the server publishes", () => {
     const shown = summaries(events);
     const applied = shown[indexOf("EFFECT_APPLIED", isBurn)];
     expect(applied).toContain("を付与しました");
@@ -290,12 +333,16 @@ describe("the real server response and a log mixing formats (B171-B174)", () => 
     expect(shown[indexOf("EFFECT_ACTION_COMPLETED", removes(0))]).toContain(
       "を0個解除しました（合計 0 → 0）",
     );
+    expect(shown[indexOf("RESOURCE_CHANGED", preservesHpRatio)]).toContain(
+      "（理由: EFFECT_ACTION、HP_RATIO_PRESERVATION）",
+    );
   });
 
   it.each([
     ["EFFECT_APPLIED", isBurn, { effectKind: "APPLY_STAT_MOD" }],
     ["EFFECT_APPLICATION_REJECTED", isBurn, { categories: undefined }],
     ["EFFECT_ACTION_COMPLETED", removes(1), { stackDelta: undefined }],
+    ["RESOURCE_CHANGED", preservesHpRatio, { reason: "SKILL_COST" }],
   ] as const)("a malformed %s changes only its own row of the log", (type, matches, broken) => {
     const before = summaries(events);
     const target = indexOf(type, matches);

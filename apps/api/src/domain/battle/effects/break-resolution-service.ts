@@ -401,8 +401,8 @@ export function* deferOrResolveBreakSteps(
 
 /**
  * `resolveBreakSteps`を`context.onFactEventForPassiveChain`（あれば）で同期的に駆動する
- * 薄いwrapper。`linked-group-cascade.ts`の`removeGroupMembers`とまったく同じ形・役割で、
- * generatorを自分で駆動しない呼び出し側（`resource-modification-service.ts`など）が使う。
+ * 薄いwrapper。generatorを自分で駆動しない呼び出し側（`resource-modification-service.ts`など）が
+ * 使う。
  */
 export function resolveBreak(
   context: BreakResolutionContext,

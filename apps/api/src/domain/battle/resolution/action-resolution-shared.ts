@@ -16,7 +16,7 @@ import type { EventRecorder } from "../events/event-recorder.js";
 import type {
   BattleDomainEvent,
   BattleDomainEventType,
-  ResourceChangeReason,
+  ResourceChangeCause,
 } from "../events/domain-event.js";
 import type { ResourceKind } from "../../catalog/definitions/catalog-enums.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -245,7 +245,7 @@ export function recordResourceChangeIfAny(
   before: number,
   after: number,
   baseDelta: number,
-  reason: ResourceChangeReason,
+  cause: ResourceChangeCause,
   parentEventId: DomainEventId,
   causeEventId: DomainEventId,
 ): DomainEventId {
@@ -256,7 +256,7 @@ export function recordResourceChangeIfAny(
     before,
     after,
     baseDelta,
-    reason,
+    cause,
     parentEventId,
     causeEventId,
   ).lastEventId;
@@ -276,7 +276,7 @@ export function recordResourceChange(
   before: number,
   after: number,
   baseDelta: number,
-  reason: ResourceChangeReason,
+  cause: ResourceChangeCause,
   parentEventId: DomainEventId,
   causeEventId: DomainEventId,
 ): RecordedChange<"ResourceChanged"> {
@@ -303,7 +303,7 @@ export function recordResourceChange(
       after,
       delta: after - before,
       baseDelta,
-      reason,
+      ...cause,
       causeEventId,
     },
     stateDelta: { units: { [actorUnitId]: { [field]: { before, after } } } },
@@ -440,7 +440,7 @@ export function recordPayment(
     levelOf(before),
     levelOf(afterCost),
     levelOf(afterCost) - levelOf(before),
-    reason,
+    { reason },
     causeEventId,
     causeEventId,
   );
@@ -454,7 +454,7 @@ export function recordPayment(
     exGain.before,
     exGain.after,
     exGain.baseDelta,
-    "EX_GAIN",
+    { reason: "EX_GAIN" },
     consumed.lastEventId,
     causeEventId,
   );

@@ -11,6 +11,7 @@ import {
   type SkillDefinition,
   type SkillDefinitionInput,
 } from "../definitions/skill-definition.js";
+import { activationContextNeeds } from "../definitions/trigger-context-needs.js";
 import type { TriggerDefinitionInput } from "../definitions/trigger-definition.js";
 import {
   buildCatalogIndex,
@@ -292,6 +293,28 @@ describe("発動契機に指定できるイベント", () => {
     expect(withReason(payload("reason", "EQ", "SKILL_COST"))).toEqual(["TRIGGER_NEVER_SATISFIED"]);
     expect(withReason(not(payload("reason", "IN", ["EX_GAIN", "EFFECT_ACTION"])))).toEqual([
       "TRIGGER_NEVER_SATISFIED",
+    ]);
+  });
+
+  it("UT-CAT-TRGC-054 [R-ACT-04]: 効果によるリソース変化は原因の種類で絞り込め、未定義の種類は拒否する", () => {
+    const withKind = (kind: string) => {
+      const condition = payload("effectChangeKind", "EQ", kind);
+      return [
+        rulesOf({ skills: [ps([trigger("ResourceChanged", condition)])] }),
+        rulesOf({ memories: [memory(trigger("ResourceChanged", condition))] }),
+      ];
+    };
+    for (const kind of [
+      "DIRECT_MODIFICATION",
+      "CAPACITY_CLAMP",
+      "CAPACITY_INCREASE",
+      "HP_RATIO_PRESERVATION",
+    ]) {
+      expect(withKind(kind), kind).toEqual([[], []]);
+    }
+    expect(withKind("MAXIMUM_HP_UP")).toEqual([
+      ["EVENT_PAYLOAD_TYPE_MISMATCH"],
+      ["EVENT_PAYLOAD_TYPE_MISMATCH"],
     ]);
   });
 
@@ -933,7 +956,7 @@ describe("発動契機から得られない情報の参照", () => {
     }
   });
 
-  it("UT-CAT-TRGC-045: 読込が、参照に必要な情報と契機ごとの成立し得る経路を読み取り専用で残す", () => {
+  it("UT-CAT-TRGC-045: 解決に必須の契機情報を、分岐の条件と入れ子の対象指定からも集める", () => {
     const steps: Steps = [
       {
         kind: "BRANCH",
@@ -947,20 +970,16 @@ describe("発動契機から得られない情報の参照", () => {
         elseSteps: [],
       },
     ];
-    const catalog = buildCatalogIndex({
+    const { skills, effectActions } = buildCatalogIndex({
       units: [],
       skills: [ps([trigger("UnitBeingAttacked"), trigger("DamageApplied")], { steps })],
       effectActions: BASE_EFFECTS,
-      memories: [memory(trigger("TurnStarted"))],
+      memories: [],
     });
-    const [analysis] = catalog.passiveTriggers.values();
-    expect([...analysis!.needs].sort()).toEqual(["SETTLED_SKILL_USE", "SOURCE_UNIT"]);
-    expect(
-      analysis!.routesByTrigger.map((routes) => routes.map(({ skillUse }) => skillUse)),
-    ).toEqual([["UNSETTLED"], ["SETTLED"]]);
-    const [memoryAnalysis] = catalog.memoryTriggers.values();
-    expect(memoryAnalysis![0]!.routesByTrigger).toEqual([
-      [{ hasSourceUnit: false, targets: ["NONE"], skillUse: "NONE", unitRoles: [] }],
+    const [skill] = skills.values();
+    expect([...activationContextNeeds(skill!.resolution, effectActions)].sort()).toEqual([
+      "SETTLED_SKILL_USE",
+      "SOURCE_UNIT",
     ]);
   });
 });

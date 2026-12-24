@@ -1,7 +1,6 @@
 import type { MemoryDefinition } from "../definitions/memory-definition.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
 import {
-  activationContextNeeds,
   collectSequenceContextReferences,
   collectTriggerContextReferences,
   isEventUnitRole,
@@ -18,16 +17,6 @@ import {
 } from "./event-payload-integrity.js";
 import { collectPayloadConditions } from "./trigger-integrity.js";
 import { triggerRoutes, type TriggerRoute } from "./trigger-routes.js";
-
-/**
- * 契機ごとの成立し得る経路と、発動後の処理が必要とする情報の解析結果。
- */
-export interface TriggerAnalysis {
-  /** 発動に必須の情報。候補検出と発動直前確認も、同じ`activationContextNeeds`の値で判定する。 */
-  readonly needs: ReadonlySet<TriggerContextNeed>;
-  /** 宣言された契機と同じ順の、成立し得る発行経路。メモリーの効果列は契機を1つだけ持つ。 */
-  readonly routesByTrigger: readonly (readonly TriggerRoute[])[];
-}
 
 function provides(route: TriggerRoute, need: TriggerContextNeed): boolean {
   switch (need) {
@@ -130,12 +119,12 @@ function validateResolutionPayloadConditions(
   }
 }
 
-/** PSの全契機と、発動条件・解決内容が参照する契機情報を照合し、解析結果を返す。 */
-export function analyzePassiveSkill(
+/** PSの全契機と、発動条件・解決内容が参照する契機情報を照合し、成立し得る発行経路を返す。 */
+export function validatePassiveSkillContext(
   skill: SkillDefinition,
   index: CatalogReferenceIndex,
   violations: CatalogIntegrityViolation[],
-): TriggerAnalysis {
+): readonly TriggerRoute[] {
   const { skillDefinitionId: targetId, triggers } = skill;
   const routesByTrigger = triggers.map((trigger) => triggerRoutes(trigger, index, targetId));
   const conditionReferences = triggers.map((trigger, position) =>
@@ -154,7 +143,8 @@ export function analyzePassiveSkill(
     ...collectTriggerContextReferences(skill.activationCondition, "activationCondition"),
     ...collectSequenceContextReferences(skill.resolution, "resolution", index.effectActions),
   ];
-  reportUnavailable(references, routesByTrigger.flat(), triggers, targetId, violations);
+  const routes = routesByTrigger.flat();
+  reportUnavailable(references, routes, triggers, targetId, violations);
   validateResolutionPayloadConditions(
     {
       activationCondition: skill.activationCondition,
@@ -166,19 +156,16 @@ export function analyzePassiveSkill(
     index,
     violations,
   );
-  return {
-    needs: activationContextNeeds(skill.resolution, index.effectActions),
-    routesByTrigger,
-  };
+  return routes;
 }
 
-/** メモリーの各効果列を、それ自身の契機と照合し、`triggeredEffects`と同じ順の解析結果を返す。 */
-export function analyzeMemory(
+/** メモリーの各効果列を、それ自身の契機と照合する。 */
+export function validateMemoryContext(
   memory: MemoryDefinition,
   index: CatalogReferenceIndex,
   violations: CatalogIntegrityViolation[],
-): readonly TriggerAnalysis[] {
-  return memory.triggeredEffects.map(({ trigger, effectSequence }, position) => {
+): void {
+  memory.triggeredEffects.forEach(({ trigger, effectSequence }, position) => {
     const path = `triggeredEffects[${position}]`;
     const targetId = memory.memoryDefinitionId;
     const references = [
@@ -199,9 +186,5 @@ export function analyzeMemory(
       index,
       violations,
     );
-    return {
-      needs: activationContextNeeds(effectSequence, index.effectActions),
-      routesByTrigger: [routes],
-    };
   });
 }

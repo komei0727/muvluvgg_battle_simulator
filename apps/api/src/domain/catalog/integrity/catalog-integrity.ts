@@ -14,6 +14,7 @@ import type {
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import { collectEffectActionReferences } from "../definitions/effect-step-walk.js";
 import type { MemoryDefinition } from "../definitions/memory-definition.js";
+import { activationContextNeeds } from "../definitions/trigger-context-needs.js";
 import { toReadonlyMap } from "../../shared/readonly-map.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
 import type { UnitDefinition } from "../definitions/unit-definition.js";
@@ -37,12 +38,9 @@ import {
 import { validateMemory } from "./memory-integrity.js";
 import { validateIdentifierReferences } from "./identifier-reference-integrity.js";
 import { validateSkill } from "./skill-integrity.js";
-import {
-  analyzeMemory,
-  analyzePassiveSkill,
-  type TriggerAnalysis,
-} from "./trigger-context-integrity.js";
+import { validateMemoryContext, validatePassiveSkillContext } from "./trigger-context-integrity.js";
 import { validateCounterUpdate, validateTrigger } from "./trigger-integrity.js";
+import type { TriggerRoute } from "./trigger-routes.js";
 import { validateUnit } from "./unit-integrity.js";
 
 /**
@@ -86,10 +84,6 @@ export interface CatalogIndex {
   readonly skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly memories: ReadonlyMap<MemoryDefinitionId, MemoryDefinition>;
-  /** PSごとの契機の解析結果。読込時に1回だけ求め、戦闘側は読み取るだけにする。 */
-  readonly passiveTriggers: ReadonlyMap<SkillDefinitionId, TriggerAnalysis>;
-  /** メモリーの`triggeredEffects`と同じ順の解析結果。 */
-  readonly memoryTriggers: ReadonlyMap<MemoryDefinitionId, readonly TriggerAnalysis[]>;
   /** 攻撃開始時のHP割合を読む効果。1つも使わない戦闘は、その記録を省ける。 */
   readonly attackStartEffectActionIds: ReadonlySet<EffectActionDefinitionId>;
 }
@@ -157,12 +151,12 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     validateMemoryEventUnits(memory, violations);
   }
 
-  const { passiveTriggers, memoryTriggers } = validateTriggerContracts(
+  const passiveRoutes = validateTriggerContracts(
     buildCatalogReferenceIndex({ units, skills, effectActions, memories }),
     violations,
   );
 
-  validateAttacks(skills, memories, effectActions, passiveTriggers, violations);
+  validateAttacks(skills, memories, effectActions, passiveRoutes, violations);
 
   if (violations.length > 0) {
     throw new CatalogIntegrityError(violations);
@@ -173,8 +167,6 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     skills: toReadonlyMap(skills),
     effectActions: toReadonlyMap(effectActions),
     memories: toReadonlyMap(memories),
-    passiveTriggers: toReadonlyMap(passiveTriggers),
-    memoryTriggers: toReadonlyMap(memoryTriggers),
     attackStartEffectActionIds: collectAttackStartEffectActionIds(effectActions.values()),
   };
 }
@@ -184,7 +176,7 @@ function validateAttacks(
   skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>,
   memories: ReadonlyMap<MemoryDefinitionId, MemoryDefinition>,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  passiveTriggers: ReadonlyMap<SkillDefinitionId, TriggerAnalysis>,
+  passiveRoutes: ReadonlyMap<SkillDefinitionId, readonly TriggerRoute[]>,
   violations: CatalogIntegrityViolation[],
 ): void {
   for (const { skillDefinitionId, resolution, triggers } of skills.values()) {
@@ -192,7 +184,7 @@ function validateAttacks(
       resolution.kind === "CHARGE"
         ? [resolution.chargeRelease, "resolution.chargeRelease"]
         : [resolution, "resolution"];
-    const routes = passiveTriggers.get(skillDefinitionId)?.routesByTrigger.flat() ?? [];
+    const routes = passiveRoutes.get(skillDefinitionId) ?? [];
     validateSequenceAttacks(
       sequence,
       path,
@@ -219,16 +211,15 @@ function validateAttacks(
   }
 }
 
-/** 全契機の宣言と、契機の情報・IDへの参照を検査する。索引が全定義を必要とするため最後に行う。 */
+/**
+ * 全契機の宣言と、契機の情報・IDへの参照を検査し、PSごとに成立し得る発行経路を返す。索引が
+ * 全定義を必要とするため最後に行う。
+ */
 function validateTriggerContracts(
   index: CatalogReferenceIndex,
   violations: CatalogIntegrityViolation[],
-): {
-  readonly passiveTriggers: Map<SkillDefinitionId, TriggerAnalysis>;
-  readonly memoryTriggers: Map<MemoryDefinitionId, readonly TriggerAnalysis[]>;
-} {
-  const passiveTriggers = new Map<SkillDefinitionId, TriggerAnalysis>();
-  const memoryTriggers = new Map<MemoryDefinitionId, readonly TriggerAnalysis[]>();
+): ReadonlyMap<SkillDefinitionId, readonly TriggerRoute[]> {
+  const passiveRoutes = new Map<SkillDefinitionId, readonly TriggerRoute[]>();
   for (const counterUpdate of index.counterUpdates) {
     validateCounterUpdate(counterUpdate, index, violations);
   }
@@ -261,7 +252,9 @@ function validateTriggerContracts(
       sequenceContainsAttack(skill.resolution.chargeRelease.steps, index.effectActions);
     }
     if (skill.skillType === "PS") {
-      passiveTriggers.set(targetId, analyzePassiveSkill(skill, index, violations));
+      passiveRoutes.set(targetId, validatePassiveSkillContext(skill, index, violations));
+      // 解決に必須の契機情報も読込時に確定させる。
+      activationContextNeeds(skill.resolution, index.effectActions);
     }
   }
   for (const memory of index.memories.values()) {
@@ -275,7 +268,10 @@ function validateTriggerContracts(
         violations,
       ),
     );
-    memoryTriggers.set(targetId, analyzeMemory(memory, index, violations));
+    validateMemoryContext(memory, index, violations);
+    for (const { effectSequence } of memory.triggeredEffects) {
+      activationContextNeeds(effectSequence, index.effectActions);
+    }
   }
-  return { passiveTriggers, memoryTriggers };
+  return passiveRoutes;
 }

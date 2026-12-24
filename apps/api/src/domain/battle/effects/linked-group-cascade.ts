@@ -285,8 +285,7 @@ export interface GroupRemovalOptions {
  * 確認し、先行するPSの反応で既に無い対象は、別の付与分へ振り替えずに飛ばす。
  *
  * 1件を記録するたびに`yield`する。呼び出し側が`.next(updatedUnits)`でPS/Memory連鎖の結果を
- * 渡せば、次の除去はその状態を前提に進む。`yield`を必要としない呼び出し側は
- * `removeGroupMembers`を使う。
+ * 渡せば、次の除去はその状態を前提に進む。
  */
 export function* removeGroupMembersSteps(
   context: LinkedGroupCascadeContext,
@@ -474,40 +473,4 @@ export function* removeGroupMembersSteps(
   }
 
   return { units: working, lastEventId };
-}
-
-/**
- * `removeGroupMembersSteps`を`context.onFactEventForPassiveChain`（あれば）で同期的に駆動する。
- * callbackが無い場合はステップ通知なしで最後まで進める（呼び出し側がイベント列を
- * まとめて扱う経路）。
- */
-export function removeGroupMembers(
-  context: LinkedGroupCascadeContext,
-  units: readonly BattleUnit[],
-  removals: readonly LinkedGroupRemoval[],
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  parentEventId: DomainEventId,
-  effectEventType: CascadedEffectEventType,
-  options: GroupRemovalOptions = {},
-): LinkedGroupCascadeResult {
-  const steps = removeGroupMembersSteps(
-    context,
-    units,
-    removals,
-    effectActions,
-    parentEventId,
-    effectEventType,
-    options,
-  );
-  let step = steps.next();
-  while (!step.done) {
-    let currentUnits = step.value.units;
-    if (context.onFactEventForPassiveChain !== undefined) {
-      for (const event of step.value.events) {
-        currentUnits = context.onFactEventForPassiveChain(event, currentUnits);
-      }
-    }
-    step = steps.next(currentUnits);
-  }
-  return step.value;
 }

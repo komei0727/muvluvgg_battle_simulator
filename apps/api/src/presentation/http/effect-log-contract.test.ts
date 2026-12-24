@@ -13,6 +13,7 @@ import {
   CONTINUOUS_DAMAGE_LOG_CASES,
   EFFECT_LOG_BYSTANDER,
   MARKER_REMOVAL_LOG_CASES,
+  RESOURCE_CHANGE_LOG_CASES,
   effectLogBattleCatalog,
   type EffectLogCase,
 } from "../../testing/fixtures/effect-log-battles.js";
@@ -33,7 +34,8 @@ vi.mock(import("../../domain/battle/effects/marker-removal-service.js"), async (
 });
 
 /**
- * 解除結果・付与成功・付与拒否の公開契約（決定一覧 B171・B172・B177・B179・B181・B182）。
+ * 解除結果・付与成功・付与拒否・効果によるリソース変化の公開契約（決定一覧 B171・B172・B177・
+ * B179・B181・B182、A3-3①補足）。
  *
  * 各ケースを各モードの実際の戦闘で起こし、そのモードのイベント生成・ログ変換・HTTPの直列化を
  * 通した本文を公開文書のschemaで検証する。実行時の応答schemaは`details`を制約しないため、
@@ -101,7 +103,54 @@ function inEveryMode<T>(cases: readonly T[]): (T & { readonly mode: Mode })[] {
   return MODES.flatMap((mode) => cases.map((entry) => ({ ...entry, mode })));
 }
 
-describe("解除・付与成功・付与拒否の公開契約", () => {
+const REMOVAL_KEYS = [
+  "markerId",
+  "totalStackBefore",
+  "totalStackAfter",
+  "stackDelta",
+  "removedStackCount",
+] as const;
+const CLASSIFICATION = {
+  required: ["effectKind", "categories", "continuousDamageKind"],
+  forbidden: ["continuousDamageKind"],
+  other: { effectKind: "APPLY_STAT_MOD" },
+} as const;
+
+/**
+ * 種別で判別する項目。`required`は対象の種別で欠かせない項目、`forbidden`は`other`の種別では
+ * 持てない項目。
+ */
+const DISCRIMINATED: Readonly<
+  Record<
+    EffectLogCase["type"],
+    {
+      readonly required: readonly string[];
+      readonly forbidden: readonly string[];
+      readonly other: Readonly<Record<string, unknown>>;
+    }
+  >
+> = {
+  EFFECT_APPLIED: CLASSIFICATION,
+  EFFECT_APPLICATION_REJECTED: CLASSIFICATION,
+  EFFECT_ACTION_COMPLETED: {
+    required: REMOVAL_KEYS,
+    forbidden: REMOVAL_KEYS,
+    other: { effectActionKind: "APPLY_MARKER" },
+  },
+  RESOURCE_CHANGED: {
+    required: ["effectChangeKind"],
+    forbidden: ["effectChangeKind"],
+    other: { reason: "TURN_RECOVERY" },
+  },
+};
+
+const ALL_CASES = [
+  ...CONTINUOUS_DAMAGE_LOG_CASES,
+  ...MARKER_REMOVAL_LOG_CASES,
+  ...RESOURCE_CHANGE_LOG_CASES,
+];
+
+describe("解除・付与成功・付与拒否・リソース変化の公開契約", () => {
   let app: FastifyInstance;
   let validators: Readonly<Record<Mode, ValidateFunction>>;
 
@@ -151,10 +200,13 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
 
   /** ケースの最後の効果が記録した、検証対象のイベント。1戦闘にちょうど1件ある。 */
   function isSubject(entry: EffectLogCase, event: DetailedBody["events"][number]): boolean {
-    return (
-      event.type === entry.type &&
-      event.details["effectActionDefinitionId"] === entry.actions[entry.actions.length - 1]
-    );
+    if (event.type !== entry.type) {
+      return false;
+    }
+    // リソース変化は、起こした効果の定義IDを持たない。
+    return entry.type === "RESOURCE_CHANGED"
+      ? event.details["reason"] === "EFFECT_ACTION"
+      : event.details["effectActionDefinitionId"] === entry.actions[entry.actions.length - 1];
   }
 
   function detailsOf(body: DetailedBody, entry: EffectLogCase): Record<string, unknown> {
@@ -193,24 +245,17 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
     async ({ mode, ...entry }) => expectPublished(mode, entry),
   );
 
-  const REMOVAL_KEYS = [
-    "markerId",
-    "totalStackBefore",
-    "totalStackAfter",
-    "stackDelta",
-    "removedStackCount",
-  ] as const;
+  it.each(inEveryMode(RESOURCE_CHANGE_LOG_CASES))(
+    "API-OPENAPI-051 [R-ACT-04]: $mode publishes what changed the resource for $name",
+    async ({ mode, ...entry }) => expectPublished(mode, entry),
+  );
 
-  it.each(inEveryMode([...CONTINUOUS_DAMAGE_LOG_CASES, ...MARKER_REMOVAL_LOG_CASES]))(
-    "API-OPENAPI-049 [R-EFF-03, R-EFF-10]: $mode rejects $name when any of its discriminated fields is missing",
+  it.each(inEveryMode(ALL_CASES))(
+    "API-OPENAPI-049 [R-EFF-03, R-EFF-10, R-ACT-04]: $mode rejects $name when any of its discriminated fields is missing",
     async ({ mode, ...entry }) => {
       const body = await respond(mode, entry);
       const details = detailsOf(body, entry);
-      const required =
-        entry.type === "EFFECT_ACTION_COMPLETED"
-          ? REMOVAL_KEYS
-          : (["effectKind", "categories", "continuousDamageKind"] as const);
-      const acceptedWithout = required.filter((key) => {
+      const acceptedWithout = DISCRIMINATED[entry.type].required.filter((key) => {
         const { [key]: _omitted, ...rest } = details;
         return accepts(mode, body, entry, rest);
       });
@@ -218,19 +263,16 @@ describe("解除・付与成功・付与拒否の公開契約", () => {
     },
   );
 
-  it.each(inEveryMode([...CONTINUOUS_DAMAGE_LOG_CASES, ...MARKER_REMOVAL_LOG_CASES]))(
-    "API-OPENAPI-050 [R-EFF-03, R-EFF-10]: $mode rejects the fields of $name on another effect kind, one field at a time",
+  it.each(inEveryMode(ALL_CASES))(
+    "API-OPENAPI-050 [R-EFF-03, R-EFF-10, R-ACT-04]: $mode rejects the fields of $name on another effect kind, one field at a time",
     async ({ mode, ...entry }) => {
       const body = await respond(mode, entry);
       const details = detailsOf(body, entry);
-      const [kindField, otherKind, forbidden] =
-        entry.type === "EFFECT_ACTION_COMPLETED"
-          ? (["effectActionKind", "APPLY_MARKER", REMOVAL_KEYS] as const)
-          : (["effectKind", "APPLY_STAT_MOD", ["continuousDamageKind"]] as const);
-      const plain: Record<string, unknown> = Object.fromEntries(
-        Object.entries(details).filter(([key]) => !(forbidden as readonly string[]).includes(key)),
-      );
-      plain[kindField] = otherKind;
+      const { forbidden, other } = DISCRIMINATED[entry.type];
+      const plain: Record<string, unknown> = {
+        ...Object.fromEntries(Object.entries(details).filter(([key]) => !forbidden.includes(key))),
+        ...other,
+      };
       // 混入を除けば正しい応答であり、拒否の理由が混入だけであることを確かめる。
       expect(accepts(mode, body, entry, plain)).toBe(true);
       const acceptedWith = forbidden.filter((key) =>

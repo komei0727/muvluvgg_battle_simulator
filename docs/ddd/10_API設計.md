@@ -1623,19 +1623,19 @@ BattleLogEventResponse {
 
 直接ダメージによるHP減少の差分は `HIT_POINT_REDUCED` が持つ。この例の `DAMAGE_APPLIED` は実減少量を示し、同じ差分への `stateTransitionIndex` を持たない。
 
-### 戦闘イベント移行後の詳細契約
+### 種別ごとの詳細契約
 
 | 公開種別                                             | 条件                                                                                                                                                                                                                                                                        |
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PASSIVE_ACTIVATED`                                  | `parentSequence` は採用した契機の連番。候補の診断・採用定義位置を含めない。                                                                                                                                                                                                 |
-| `RESOURCE_CHANGED`                                   | AP・PP・EXの現在値差分を所有する。`EFFECT_ACTION` では `effectChangeKind` が必須。                                                                                                                                                                                          |
+| `RESOURCE_CHANGED`                                   | AP・PP・EXと、資源操作・最大HPの上昇によるHPの現在値差分を所有する。`reason` が `EFFECT_ACTION` の場合だけ `effectChangeKind`（`DIRECT_MODIFICATION`・`CAPACITY_CLAMP`・`CAPACITY_INCREASE`・`HP_RATIO_PRESERVATION`）が必須で、それ以外では禁止。                          |
 | `TARGETS_SELECTED`、`UNIT_ATTACKED`、`EFFECT_MISSED` | 順に新たな確定結果、元ターゲット1体への攻撃後、対象IDを持たない暗闇MISSを表す。各記録単位は08を参照。                                                                                                                                                                       |
 | `EFFECT_ACTION_COMPLETED`                            | `details` の `effectActionDefinitionId`、`effectActionKind`、`targetUnitIds`、`resultKind` を維持。`REMOVE_MARKER` だけは `SKIPPED` でも `markerId`、`totalStackBefore`、`totalStackAfter`、`stackDelta`、`removedStackCount` をすべて必須とする。他の効果では5項目を禁止。 |
 | `EFFECT_APPLIED`、`EFFECT_APPLICATION_REJECTED`      | `effectKind` と `categories` が必須。`APPLY_CONTINUOUS_DAMAGE` のみ `continuousDamageKind` 必須、それ以外では禁止。                                                                                                                                                         |
 
-新形式では `details` 直下のオブジェクトと共通必須項目を維持し、同階層の `oneOf` で条件付き必須・禁止を表す。旧ログは欠落を0・固定ダメージと推定せず、分かる範囲で日本語要約を維持する。UIは表示時に新旧・不正を判別する。差分が終了値−開始値と異なる場合や、見送り時に合計が変化・実解除数が0以外の場合は当該イベントのみ汎用表示にする。
+`details` 直下のオブジェクトに全項目と共通必須項目を置き、同階層の `oneOf` で条件付き必須・禁止を表す。旧形式のログは欠落を0・固定ダメージと推定せず、分かる範囲で日本語要約を維持する。UIは表示時に新旧・不正を判別する。差分が終了値−開始値と異なる場合や、見送り時に合計が変化・実解除数が0以外の場合は当該イベントのみ汎用表示にする。
 
-**互換性の確認範囲**　B171・B172の追加項目は旧利用側の厳密な検証（`additionalProperties: false` 等）を確認してから `/api/v1`・`schemaVersion: 1` を維持する。必要ならUIを先行配布し、調整できない場合は旧v1を保ち新形式をv2で提供する。イベントの統合・廃止・列挙値変更は別途互換性を評価する。公開済みの契約をここで変更したとは扱わない。利用側の確認結果と変更ごとの配布順は [公開ログ互換性](../戦闘イベント公開ログ互換性.md) に記録する。
+**互換性**　上の条件付き項目は `/api/v1`・`schemaVersion: 1` への追加として公開する。廃止した種別（`LEGACY_LOG_EVENT_TYPES`）は、旧ログを受理できるよう公開文書に残す。リポジトリ外の利用側の確認が終わるまで本番へは配布しない。利用側の確認結果、変更ごとの配布順、切り戻し先は [公開ログ互換性](../戦闘イベント公開ログ互換性.md) に置く。
 
 関連する決定と検証条件は[決定一覧 §10](戦闘イベント決定一覧.md#topic-10)を参照。
 

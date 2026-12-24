@@ -500,6 +500,35 @@ describe("効果単位の暗闇判定 (R-HIT-03)", () => {
     expect(result.of("EffectApplied").map((event) => event.payload.magnitude)).toEqual([0]);
   });
 
+  // 対象は中央・左・右の順に処理する。右が適用できなければ、直前結果は左の結果のまま残る。
+  it.each([
+    { name: "全員へ適用できる", rightHp: 1000, last: RIGHT, others: [CENTER, LEFT] },
+    { name: "最後の対象へ適用できない", rightHp: 0, last: LEFT, others: [CENTER, RIGHT] },
+  ])(
+    "UT-R-HIT-03-026 [R-SKL-08]: 共有したMISSも適用できる対象ごとに直前結果を更新し、対象には最後に外れた1体だけを残す（$name）",
+    ({ rightHp, last, others }) => {
+      const grantsWhenLastTargetIs = (id: string, applied: boolean) =>
+        run({
+          steps: [
+            act(ALL, ref(DEBUFF)),
+            {
+              kind: "BRANCH",
+              condition: { kind: "LAST_RESULT", field: "targetUnitIds", op: "CONTAINS", value: id },
+              thenSteps: [act(SELF, ref(BUFF))],
+              elseSteps: [],
+            },
+          ],
+          enemyHp: { [RIGHT]: rightHp },
+          rolls: applied ? [MISS, PASS] : [MISS],
+        }).granted;
+
+      expect(grantsWhenLastTargetIs(last, true)).toEqual([[BUFF, ATTACKER]]);
+      for (const id of others) {
+        expect(grantsWhenLastTargetIs(id, false)).toEqual([]);
+      }
+    },
+  );
+
   it("UT-R-HIT-03-018: 共有を明示した参照だけが、同じ攻撃の中で1回の判定を使い回す", () => {
     const shared = { ...MAIN, blindnessGroupKey: "SPLIT" };
     const steps = [act(ORIGIN, ref(HIT, shared)), act(OTHERS, ref(SPLASH, shared))];

@@ -59,6 +59,7 @@ describe("applyEffectActionGroups", () => {
         delta: -10,
         baseDelta: -10,
         reason: "EFFECT_ACTION",
+        effectChangeKind: "DIRECT_MODIFICATION",
       });
       expect(resourceChanged.stateDelta).toEqual({
         units: { [actor.battleUnitId]: { hp: { before: 100, after: 90 } } },
@@ -370,6 +371,7 @@ describe("applyEffectActionGroups", () => {
         after: actor.currentAp + 1,
         delta: 1,
         reason: "EFFECT_ACTION",
+        effectChangeKind: "CAPACITY_INCREASE",
       });
       expect(resourceEvents[0]!.stateDelta).toEqual({
         units: {

@@ -65,8 +65,7 @@ export interface ApplyModifyResourceActionResult {
 
 /**
  * `applyModifyResourceActionSteps`を`context.onFactEventForPassiveChain`（あれば）で
- * 同期的に駆動する薄いwrapper。`linked-group-cascade.ts`の`removeGroupMembers`と
- * まったく同じ形・役割で、generatorを自分で駆動しない呼び出し側が使う。
+ * 同期的に駆動する薄いwrapper。generatorを自分で駆動しない呼び出し側が使う。
  */
 export function applyModifyResourceAction(
   hits: readonly ResolvedEffectApplication[],
@@ -298,7 +297,7 @@ export function* applyModifyResourceActionSteps(
       before,
       after,
       after - before,
-      "EFFECT_ACTION",
+      { reason: "EFFECT_ACTION", effectChangeKind: "DIRECT_MODIFICATION" },
       lastEventId,
       lastEventId,
     );

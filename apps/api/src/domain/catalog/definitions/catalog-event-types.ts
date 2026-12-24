@@ -1137,6 +1137,15 @@ export const EVENT_DEFINITIONS = {
       delta: NUMBER,
       baseDelta: NUMBER,
       reason: enumOf(["SKILL_COST", "WAIT_COST", "EX_GAIN", "EFFECT_ACTION", "TURN_RECOVERY"]),
+      // 効果による変化だけが持つ。直接の操作と、最大値の変化に伴う調整を区別する。
+      effectChangeKind: optional(
+        enumOf([
+          "DIRECT_MODIFICATION",
+          "CAPACITY_CLAMP",
+          "CAPACITY_INCREASE",
+          "HP_RATIO_PRESERVATION",
+        ]),
+      ),
       causeEventId: RUNTIME_ID,
     },
   },

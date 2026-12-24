@@ -767,7 +767,7 @@ function beginTurn(
       entry.apBefore,
       entry.apAfter,
       entry.apAfter - entry.apBefore,
-      "TURN_RECOVERY",
+      { reason: "TURN_RECOVERY" },
       lastRecoveryEventId,
       resourcesRecovered.eventId,
     );
@@ -778,7 +778,7 @@ function beginTurn(
       entry.ppBefore,
       entry.ppAfter,
       entry.ppAfter - entry.ppBefore,
-      "TURN_RECOVERY",
+      { reason: "TURN_RECOVERY" },
       lastRecoveryEventId,
       resourcesRecovered.eventId,
     );

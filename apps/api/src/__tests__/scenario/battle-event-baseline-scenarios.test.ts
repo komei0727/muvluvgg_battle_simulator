@@ -24,9 +24,7 @@ import {
 import { assertBattleInvariants, runScenario } from "../../testing/scenario/run-scenario.js";
 
 /**
- * 戦闘イベント移行前の通常処理とPS連鎖の差を、合成カタログの最小例で固定する
- * （`docs/戦闘イベント実装計画.md` 第1節）。`before the migration`の期待値は移行前の観測であり、
- * 各差分を解消する変更で同じ差分のうちに仕様側の期待値へ置き換える。
+ * 通常の行動処理とPS連鎖が、同じ出来事を同じ規則で扱うことを合成カタログの最小例で確かめる。
  */
 
 function action(input: EffectActionDefinitionInput): EffectActionDefinition {

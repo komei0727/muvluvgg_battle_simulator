@@ -496,9 +496,10 @@ const MARKER_TOTAL_CHANGE_KEYS = ["totalStackBefore", "totalStackAfter", "stackD
  * でも持つことを禁じる条件。`details`直下の項目定義・共通の必須項目と同じ階層へ置き、種別
  * ごとの差だけを表す（決定一覧 B179）。
  */
-function requiredOnlyFor(
-  kindField: "effectActionKind" | "effectKind",
-  kind: (typeof EFFECT_ACTION_KIND_ENUM)[number],
+function requiredOnlyFor<Kind extends string>(
+  kindField: string,
+  kinds: readonly Kind[],
+  kind: NoInfer<Kind>,
   fields: readonly string[],
 ) {
   return [
@@ -507,7 +508,7 @@ function requiredOnlyFor(
       properties: {
         [kindField]: {
           type: "string",
-          enum: EFFECT_ACTION_KIND_ENUM.filter((other) => other !== kind),
+          enum: kinds.filter((other) => other !== kind),
         },
       },
       not: { anyOf: fields.map((field) => ({ required: [field] })) },
@@ -533,7 +534,7 @@ const effectActionCompletedDetailsSchema = {
     ...MARKER_TOTAL_CHANGE_PROPERTIES,
     removedStackCount: { type: "integer", minimum: 0 },
   },
-  oneOf: requiredOnlyFor("effectActionKind", "REMOVE_MARKER", [
+  oneOf: requiredOnlyFor("effectActionKind", EFFECT_ACTION_KIND_ENUM, "REMOVE_MARKER", [
     "markerId",
     ...MARKER_TOTAL_CHANGE_KEYS,
     "removedStackCount",
@@ -1742,6 +1743,14 @@ const RESOURCE_CHANGE_REASON_ENUM = [
   "TURN_RECOVERY",
 ] as const;
 
+const RESOURCE_EFFECT_CHANGE_KIND_ENUM = [
+  "DIRECT_MODIFICATION",
+  "CAPACITY_CLAMP",
+  "CAPACITY_INCREASE",
+  "HP_RATIO_PRESERVATION",
+] as const;
+
+/** `effectChangeKind`は効果による変化（`reason: EFFECT_ACTION`）だけが、必ず持つ。 */
 const resourceChangedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -1763,8 +1772,12 @@ const resourceChangedDetailsSchema = {
     delta: { type: "integer" },
     baseDelta: { type: "integer" },
     reason: { type: "string", enum: RESOURCE_CHANGE_REASON_ENUM },
+    effectChangeKind: { type: "string", enum: RESOURCE_EFFECT_CHANGE_KIND_ENUM },
     causeEventId: { type: "string" },
   },
+  oneOf: requiredOnlyFor("reason", RESOURCE_CHANGE_REASON_ENUM, "EFFECT_ACTION", [
+    "effectChangeKind",
+  ]),
 } as const;
 
 /**
@@ -2444,7 +2457,9 @@ const effectAppliedDetailsSchema = {
     grantedTurnNumber: { type: "integer", minimum: 1 },
     snapshot: { type: "object", additionalProperties: { type: "number" } },
   },
-  oneOf: requiredOnlyFor("effectKind", "APPLY_CONTINUOUS_DAMAGE", ["continuousDamageKind"]),
+  oneOf: requiredOnlyFor("effectKind", EFFECT_ACTION_KIND_ENUM, "APPLY_CONTINUOUS_DAMAGE", [
+    "continuousDamageKind",
+  ]),
 } as const;
 
 const EFFECT_APPLICATION_REJECTION_REASON_ENUM = ["IMMUNITY"] as const;
@@ -2483,7 +2498,9 @@ const effectApplicationRejectedDetailsSchema = {
     statusKind: { type: "string", enum: STATUS_KIND_ENUM },
     continuousDamageKind: { type: "string", enum: CONTINUOUS_DAMAGE_KIND_ENUM },
   },
-  oneOf: requiredOnlyFor("effectKind", "APPLY_CONTINUOUS_DAMAGE", ["continuousDamageKind"]),
+  oneOf: requiredOnlyFor("effectKind", EFFECT_ACTION_KIND_ENUM, "APPLY_CONTINUOUS_DAMAGE", [
+    "continuousDamageKind",
+  ]),
 } as const;
 
 /** `EffectiveEffectChanged`（R-EFF-05）。`before`/`after`はグループに1件も採用中のインスタンスが無い場合だけ省略する。 */

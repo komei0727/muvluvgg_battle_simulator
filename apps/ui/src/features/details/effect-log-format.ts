@@ -86,6 +86,30 @@ export function classifyEffectRejectionFormat(details: unknown): LogFormat<Effec
   return classifyContinuousDamageKind(details, effectKind);
 }
 
+/** 効果によるリソース変化の原因。未知の値も受け取ったまま返す。 */
+export interface ResourceChangeOrigin {
+  readonly effectChangeKind: string;
+}
+
+/**
+ * `RESOURCE_CHANGED` の原因の種類。`effectChangeKind` は効果による変化だけが持つ。項目が無ければ
+ * 旧形式か、効果によらない変化で、どちらも従来の表示になる。
+ */
+export function classifyResourceChangeFormat(details: unknown): LogFormat<ResourceChangeOrigin> {
+  if (!isRecord(details)) {
+    return MALFORMED;
+  }
+  const { reason, effectChangeKind } = details;
+  if (effectChangeKind === undefined) {
+    return LEGACY;
+  }
+  return reason === "EFFECT_ACTION" &&
+    typeof effectChangeKind === "string" &&
+    effectChangeKind.length > 0
+    ? { format: "CURRENT", effectChangeKind }
+    : MALFORMED;
+}
+
 /** `REMOVE_MARKER` の解除操作1回の集計（決定一覧 B171）。 */
 export interface MarkerRemovalTotals {
   /** 完了イベントは解除対象ごとに発行されるため、対象は常に1体。 */

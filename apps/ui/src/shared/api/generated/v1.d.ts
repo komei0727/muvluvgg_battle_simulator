@@ -2456,8 +2456,23 @@ export interface paths {
                         | "EX_GAIN"
                         | "EFFECT_ACTION"
                         | "TURN_RECOVERY";
+                      /** @enum {string} */
+                      effectChangeKind?:
+                        | "DIRECT_MODIFICATION"
+                        | "CAPACITY_CLAMP"
+                        | "CAPACITY_INCREASE"
+                        | "HP_RATIO_PRESERVATION";
                       causeEventId: string;
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          reason?: "EFFECT_ACTION";
+                        }
+                      | {
+                          /** @enum {string} */
+                          reason?: "SKILL_COST" | "WAIT_COST" | "EX_GAIN" | "TURN_RECOVERY";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -6731,8 +6746,23 @@ export interface paths {
                         | "EX_GAIN"
                         | "EFFECT_ACTION"
                         | "TURN_RECOVERY";
+                      /** @enum {string} */
+                      effectChangeKind?:
+                        | "DIRECT_MODIFICATION"
+                        | "CAPACITY_CLAMP"
+                        | "CAPACITY_INCREASE"
+                        | "HP_RATIO_PRESERVATION";
                       causeEventId: string;
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          reason?: "EFFECT_ACTION";
+                        }
+                      | {
+                          /** @enum {string} */
+                          reason?: "SKILL_COST" | "WAIT_COST" | "EX_GAIN" | "TURN_RECOVERY";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;
@@ -11244,8 +11274,23 @@ export interface paths {
                         | "EX_GAIN"
                         | "EFFECT_ACTION"
                         | "TURN_RECOVERY";
+                      /** @enum {string} */
+                      effectChangeKind?:
+                        | "DIRECT_MODIFICATION"
+                        | "CAPACITY_CLAMP"
+                        | "CAPACITY_INCREASE"
+                        | "HP_RATIO_PRESERVATION";
                       causeEventId: string;
-                    };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          reason?: "EFFECT_ACTION";
+                        }
+                      | {
+                          /** @enum {string} */
+                          reason?: "SKILL_COST" | "WAIT_COST" | "EX_GAIN" | "TURN_RECOVERY";
+                        }
+                    );
                     stateVersionBefore: number;
                     stateVersionAfter: number;
                     stateTransitionIndex?: number;

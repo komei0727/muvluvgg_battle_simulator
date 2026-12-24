@@ -73,5 +73,27 @@
     "metadata": {
       "tags": []
     }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MAX_HP_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "MAXIMUM_HP",
+      "valueType": "RATIO",
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 0.5
+      },
+      "stacking": {
+        "mode": "STACKABLE",
+        "max": null
+      },
+      "duration": {
+        "dispellable": true
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
   }
 ]
