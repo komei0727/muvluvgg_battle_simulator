@@ -44,7 +44,6 @@ export const resolveApplyMarker: EffectActionHandler<"APPLY_MARKER"> = (input) =
     },
     startingEventId,
   );
-  // `stack.max`到達のADD・既存維持のKEEP_EXISTINGは付与分を作らず、イベントも発行しない。
   return completeGrant(input, granted, granted.resultKind);
 };
 

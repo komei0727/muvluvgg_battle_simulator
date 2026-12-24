@@ -113,6 +113,8 @@ export interface GrantEffectRequest {
 }
 
 export interface GrantEffectResult {
+  /** 付与は常に成立する（見送りと拒否は、この付与へ進む前に決まる）。 */
+  readonly resultKind: "APPLIED";
   readonly units: readonly BattleUnit[];
   readonly appliedEffect: AppliedEffect;
   readonly lastEventId: DomainEventId;
@@ -267,15 +269,13 @@ export function grantEffect(
   // ため、`AppliedEffect`を組み立てる前にここで一度だけ確定させ、インスタンス・
   // `EffectApplied.payload`・`EffectSnapshot`の3者が同じ値を運ぶようにする
   // （分類元は`effectCategoriesOf`ただ1つ）。
-  const categories = [
-    ...effectCategoriesOf(
-      {
-        magnitude: request.magnitude,
-        ...(request.statusKind !== undefined ? { statusKind: request.statusKind } : {}),
-      },
-      request.definition,
-    ),
-  ].sort();
+  const categories = effectCategoriesOf(
+    {
+      magnitude: request.magnitude,
+      ...(request.statusKind !== undefined ? { statusKind: request.statusKind } : {}),
+    },
+    request.definition,
+  );
 
   const effectInstanceId = context.recorder.nextEffectInstanceId();
   const linkedGroupAnchor =
@@ -393,11 +393,14 @@ export function grantEffect(
       // `effect-category-classifier.ts`が導く分類集合（`categories`）を併せて運ぶ。
       // `categories`は複数値（R-STS-01「状態異常はデバフの一種」の`APPLY_STATUS`は
       // `STATUS`と`DEBUFF`の両方）を取るため配列とし、`op: CONTAINS`で判定する。
-      // 順序はイベント列の決定性のためソートして固定する。
+      // 順序はイベント列の決定性のため分類元が固定する。
       effectKind: request.definition.kind,
       categories: newEffect.categories,
       magnitude: request.magnitude,
       ...(request.statusKind !== undefined ? { statusKind: request.statusKind } : {}),
+      ...(request.definition.kind === "APPLY_CONTINUOUS_DAMAGE"
+        ? { continuousDamageKind: request.definition.payload.continuousDamageKind }
+        : {}),
       linkedEffectGroupId: durationDefinition.linkedEffectGroupId,
       ...(timeLimit !== undefined
         ? { durationUnit: timeLimit.unit, initialRemaining: timeLimit.count }
@@ -440,5 +443,10 @@ export function grantEffect(
     },
   });
 
-  return { units: nextUnits, appliedEffect: newEffect, lastEventId: applied.eventId };
+  return {
+    resultKind: "APPLIED",
+    units: nextUnits,
+    appliedEffect: newEffect,
+    lastEventId: applied.eventId,
+  };
 }

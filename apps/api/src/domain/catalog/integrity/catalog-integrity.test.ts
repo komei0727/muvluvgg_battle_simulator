@@ -1496,6 +1496,150 @@ describe("buildCatalogIndex", () => {
     });
   });
 
+  describe("EFFECT_IMMUNITY that can never work (R-EFF-03, R-EFF-07)", () => {
+    const define = (id: string, kind: string, payload: Record<string, unknown>) =>
+      createEffectActionDefinition({ effectActionDefinitionId: id, kind, payload }, "effectAction");
+    const duration = { timeLimit: { unit: "ACTION", count: 1 }, dispellable: true };
+    const immunity = (payload: Record<string, unknown>, statusBlocked?: number) =>
+      define("ACT_IMMUNITY", "EFFECT_IMMUNITY", {
+        maxBlocks: null,
+        duration: {
+          ...duration,
+          ...(statusBlocked !== undefined
+            ? { consumption: { kind: "STATUS_BLOCKED", maxCount: statusBlocked } }
+            : {}),
+        },
+        ...payload,
+      });
+    const continuousDamage = (id: string, continuousDamageKind: string) =>
+      define(id, "APPLY_CONTINUOUS_DAMAGE", {
+        continuousDamageKind,
+        damageType: "PHYSICAL",
+        formula:
+          continuousDamageKind === "POISON"
+            ? { kind: "CURRENT_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.1 }
+            : { kind: "CONSTANT", value: 1 },
+        timing: { eventType: "ActionStarted", targetSelector: "EFFECT_OWNER" },
+        duration,
+      });
+    const status = (id: string, kind: string) =>
+      define(id, "APPLY_STATUS", { status: kind, probability: 1, duration });
+    const referenced = [
+      status("ACT_STUN", "STUN"),
+      status("ACT_FREEZE", "FREEZE"),
+      status("ACT_BLIND", "BLIND"),
+      status("ACT_STEALTH", "STEALTH"),
+      continuousDamage("ACT_BURN", "BURN"),
+      continuousDamage("ACT_POISON", "POISON"),
+      continuousDamage("ACT_FIXED", "FIXED"),
+      define("ACT_MARKER", "APPLY_MARKER", {
+        markerId: "MARKER_TEST",
+        stack: { policy: "ADD", max: null },
+        duration: { dispellable: true },
+      }),
+      define("ACT_REMOVE", "REMOVE_EFFECTS", { categories: ["BUFF"] }),
+    ];
+    const violationsOf = (definition: EffectActionDefinition) => {
+      const defs = baseDefinitions();
+      try {
+        buildCatalogIndex({
+          ...defs,
+          effectActions: [...defs.effectActions, ...referenced, definition],
+        });
+        return [];
+      } catch (error) {
+        return (error as CatalogIntegrityError).violations;
+      }
+    };
+    const specific = (...ids: string[]) => ({
+      categories: ["SPECIFIC_EFFECT"],
+      effectActionDefinitionIds: ids,
+    });
+
+    it.each([
+      { maxCount: 1, maxBlocks: 1, accepted: true },
+      { maxCount: 1, maxBlocks: 2, accepted: true },
+      { maxCount: 9, maxBlocks: null, accepted: true },
+      { maxCount: 2, maxBlocks: 1, accepted: false },
+    ])(
+      "UT-CAT-IDX-164 [R-EFF-07]: STATUS_BLOCKED maxCount=$maxCount with maxBlocks=$maxBlocks is accepted=$accepted",
+      ({ maxCount, maxBlocks, accepted }) => {
+        const violations = violationsOf(immunity({ categories: ["STATUS"], maxBlocks }, maxCount));
+        expect(violations).toEqual(
+          accepted
+            ? []
+            : [
+                {
+                  targetId: "ACT_IMMUNITY",
+                  rule: "STATUS_BLOCKED_EXCEEDS_MAX_BLOCKS",
+                  message: expect.stringMatching(/maxCount \(2\).*maxBlocks \(1\)/) as string,
+                },
+              ],
+        );
+      },
+    );
+
+    it("UT-CAT-IDX-165 [R-EFF-07]: other consumption kinds are not compared with maxBlocks", () => {
+      expect(
+        violationsOf(
+          immunity({
+            categories: ["BUFF"],
+            maxBlocks: 1,
+            duration: { ...duration, consumption: { kind: "INCOMING_HIT", maxCount: 3 } },
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it.each([
+      { name: "STATUS", payload: { categories: ["STATUS"] }, accepted: true },
+      { name: "DEBUFF", payload: { categories: ["DEBUFF"] }, accepted: true },
+      {
+        name: "DEBUFF narrowed by statKinds",
+        payload: { categories: ["DEBUFF"], statKinds: ["ATTACK"] },
+        accepted: false,
+      },
+      {
+        name: "narrowed DEBUFF with STATUS",
+        payload: { categories: ["DEBUFF", "STATUS"], statKinds: ["ATTACK"] },
+        accepted: true,
+      },
+      { name: "BUFF", payload: { categories: ["BUFF"] }, accepted: false },
+      ...["ACT_STUN", "ACT_FREEZE", "ACT_BLIND", "ACT_BURN", "ACT_POISON"].map((id) => ({
+        name: id,
+        payload: specific("ACT_FIXED", id),
+        accepted: true,
+      })),
+      ...["ACT_FIXED", "ACT_STEALTH", "ACT_MARKER"].map((id) => ({
+        name: id,
+        payload: specific(id),
+        accepted: false,
+      })),
+    ])(
+      "UT-CAT-IDX-166 [R-EFF-07, R-STS-01]: STATUS_BLOCKED on an immunity against $name is accepted=$accepted",
+      ({ payload, accepted }) => {
+        expect(violationsOf(immunity(payload, 1)).map(({ rule }) => rule)).toEqual(
+          accepted ? [] : ["STATUS_BLOCKED_NEVER_CONSUMED"],
+        );
+        expect(violationsOf(immunity(payload))).toEqual([]);
+      },
+    );
+
+    it("UT-CAT-IDX-167 [R-EFF-03]: each named ID must be a grant judged by immunities, even when another ID or category would match, and an undefined ID stays a dangling reference", () => {
+      const violations = violationsOf(
+        immunity({
+          categories: ["STATUS", "SPECIFIC_EFFECT"],
+          effectActionDefinitionIds: ["ACT_MARKER", "ACT_REMOVE", "ACT_MISSING"],
+        }),
+      );
+      expect(violations.map(({ rule, targetId }) => ({ rule, targetId }))).toEqual([
+        { rule: "DANGLING_REFERENCE", targetId: "ACT_IMMUNITY" },
+        { rule: "SPECIFIC_EFFECT_NEVER_BLOCKABLE", targetId: "ACT_IMMUNITY" },
+      ]);
+      expect(violations[1]?.message).toContain("ACT_REMOVE");
+    });
+  });
+
   it("UT-CAT-IDX-072 (M7-001, Issue #181): accepts a REMOVE_EFFECTS with the SHIELD category that declares both CAP_REMOVE_EFFECTS and CAP_SHIELD, even though CAP_SHIELD itself is PLANNED (Catalog build only checks declaration, not implementation status)", () => {
     const defs = baseDefinitions();
     const withCapability: CatalogDefinitions = {

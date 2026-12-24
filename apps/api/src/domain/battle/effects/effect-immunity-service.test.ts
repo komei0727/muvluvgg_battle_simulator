@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { findBlockingImmunity, incrementImmunityBlockedCount } from "./effect-immunity-service.js";
+import {
+  findBlockingImmunity,
+  incrementImmunityBlockedCount,
+  type ImmunityBlock,
+} from "./effect-immunity-service.js";
 import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import {
@@ -93,7 +97,7 @@ describe("findBlockingImmunity", () => {
       { effectActionDefinitionId: createEffectActionDefinitionId("ACT_ATK_DOWN"), magnitude: -10 },
       debuffAction("ACT_ATK_DOWN"),
     );
-    expect(found?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(found?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
   });
 
   it("UT-R-EFF-03-003: does not block a BUFF (positive magnitude) grant when immunity only covers DEBUFF", () => {
@@ -120,7 +124,7 @@ describe("findBlockingImmunity", () => {
       },
       stunAction("ACT_STUN"),
     );
-    expect(blockedStun?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(blockedStun?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
 
     const notBlockedFreeze = findBlockingImmunity(
       target,
@@ -171,7 +175,7 @@ describe("findBlockingImmunity", () => {
         payload: { ...stunAction("ACT_FREEZE").payload, status: "FREEZE" },
       } as EffectActionDefinition,
     );
-    expect(freezeBlocked?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(freezeBlocked?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
 
     // A plain (non-ailment) DEBUFF stat-mod is still blocked unconditionally
     // by the unscoped DEBUFF category — statusKinds only narrows ailment
@@ -181,7 +185,7 @@ describe("findBlockingImmunity", () => {
       { effectActionDefinitionId: createEffectActionDefinitionId("ACT_ATK_DOWN"), magnitude: -10 },
       debuffAction("ACT_ATK_DOWN"),
     );
-    expect(plainDebuffBlocked?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(plainDebuffBlocked?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
   });
 
   it("UT-R-EFF-03-005: a STATUS immunity with no statusKinds blocks every status ailment (whole-category, backward compatible)", () => {
@@ -199,7 +203,7 @@ describe("findBlockingImmunity", () => {
         payload: { ...stunAction("ACT_FREEZE").payload, status: "FREEZE" },
       } as EffectActionDefinition,
     );
-    expect(blocked?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(blocked?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
   });
 
   it("UT-R-EFF-03-006: a MARKER-category immunity blocks an APPLY_MARKER grant", () => {
@@ -210,7 +214,7 @@ describe("findBlockingImmunity", () => {
       { effectActionDefinitionId: createEffectActionDefinitionId("ACT_MARK"), magnitude: 0 },
       markerAction("ACT_MARK"),
     );
-    expect(found?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(found?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
   });
 
   it("UT-R-EFF-03-007: a SPECIFIC_EFFECT immunity blocks only the listed effectActionDefinitionIds", () => {
@@ -224,7 +228,7 @@ describe("findBlockingImmunity", () => {
       { effectActionDefinitionId: createEffectActionDefinitionId("ACT_ATK_DOWN"), magnitude: -10 },
       debuffAction("ACT_ATK_DOWN"),
     );
-    expect(blocked?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(blocked?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
 
     const notBlocked = findBlockingImmunity(
       target,
@@ -264,7 +268,7 @@ describe("findBlockingImmunity", () => {
       { effectActionDefinitionId: createEffectActionDefinitionId("ACT_ATK_DOWN"), magnitude: -10 },
       debuffAction("ACT_ATK_DOWN"),
     );
-    expect(found?.effectInstanceId).toBe(immunity.effectInstanceId);
+    expect(found?.blockingEffect.effectInstanceId).toBe(immunity.effectInstanceId);
   });
 
   function statModAction(id: string, stat: "ATTACK" | "DEFENSE"): EffectActionDefinition {
@@ -295,7 +299,7 @@ describe("findBlockingImmunity", () => {
     target: Pick<BattleUnit, "appliedEffects">,
     definition: EffectActionDefinition,
     magnitude: number,
-  ): AppliedEffect | undefined {
+  ): ImmunityBlock | undefined {
     return findBlockingImmunity(
       target,
       { effectActionDefinitionId: definition.effectActionDefinitionId, magnitude },
@@ -307,8 +311,8 @@ describe("findBlockingImmunity", () => {
     const immunity = immunityEffect("imm-1", { categories: ["BUFF"], statKinds: ["ATTACK"] });
     const target = holderWith([immunity]);
 
-    expect(attempt(target, statModAction("ACT_ATK_UP", "ATTACK"), 0.2)?.effectInstanceId).toBe(
-      immunity.effectInstanceId,
+    expect(attempt(target, statModAction("ACT_ATK_UP", "ATTACK"), 0.2)?.blockingEffect).toBe(
+      immunity,
     );
     expect(attempt(target, statModAction("ACT_DEF_UP", "DEFENSE"), 0.2)).toBeUndefined();
   });
@@ -358,6 +362,23 @@ describe("findBlockingImmunity", () => {
       ),
     ).toBeUndefined();
     expect(attempt(target, statModAction("ACT_ATK_DOWN", "ATTACK"), -0.2)).toBeDefined();
+  });
+
+  it("UT-R-EFF-03-033 [R-EFF-03]: an effect of no category is blocked only by its definition ID, and the result keeps the empty classification", () => {
+    const neutral = statModAction("ACT_ZERO", "ATTACK");
+    const byCategory = immunityEffect("imm-1", { categories: ["BUFF", "DEBUFF"] });
+    const byId = immunityEffect("imm-2", {
+      categories: ["SPECIFIC_EFFECT"],
+      effectActionDefinitionIds: [neutral.effectActionDefinitionId],
+    });
+
+    expect(attempt(holderWith([byCategory]), neutral, 0)).toBeUndefined();
+    expect(attempt(holderWith([byCategory, byId]), neutral, 0)).toEqual({
+      blockingEffect: byId,
+      effectActionDefinitionId: neutral.effectActionDefinitionId,
+      effectKind: "APPLY_STAT_MOD",
+      categories: [],
+    });
   });
 });
 

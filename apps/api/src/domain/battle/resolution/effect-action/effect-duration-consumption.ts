@@ -8,8 +8,9 @@ import {
 import {
   consumeEffectDurations,
   isHiddenFromSkillUse,
+  type ConsumptionChange,
 } from "../../model/applied-effect-duration.js";
-import type { ConsumptionKind } from "../../../catalog/definitions/catalog-enums.js";
+import type { ConsumptionKind, DamageType } from "../../../catalog/definitions/catalog-enums.js";
 import {
   eventContextOf,
   type AttackConsumptionScope,
@@ -174,6 +175,115 @@ function waitsForActionCompletion(
 }
 
 /**
+ * R-EFF-07: 消費対象に決めた1インスタンスを1回消費する。先行stepのPS/Memory連鎖が対象を
+ * 解除・失効させている場合があるため、最新の`units`に対して再評価し、既に消えていれば
+ * 何もしない。使い切ったインスタンスは`exhausted`で返し、失効の時点は呼び出し側が決める。
+ */
+function* consumeInstanceSteps(
+  context: EffectActionGroupContext,
+  units: readonly BattleUnit[],
+  planned: ConsumptionChange,
+  parentEventId: DomainEventId,
+  attackDamageType?: DamageType,
+  /** 消費が確定し、通知する前に呼ぶ。通知中の連鎖へ見せる記録をここで更新する。 */
+  onConsumed?: () => void,
+): Generator<
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
+  {
+    readonly units: readonly BattleUnit[];
+    readonly lastEventId: DomainEventId;
+    readonly exhausted?: ExpirationSeed;
+  },
+  readonly BattleUnit[] | undefined
+> {
+  const applied = consumeEffectDurations(
+    units,
+    planned.battleUnitId,
+    planned.kind,
+    planned.effectInstanceId,
+    attackDamageType,
+  );
+  const change = applied.changes[0];
+  if (change === undefined) {
+    return { units, lastEventId: parentEventId };
+  }
+  onConsumed?.();
+  const eventContext = eventContextOf(context);
+  const eventsStart = eventContext.recorder.getNotifications().length;
+  const lastEventId = emitEffectConsumptionChangedEvents(
+    eventContext,
+    applied.units,
+    [change],
+    parentEventId,
+  );
+  const injected = yield {
+    events: eventContext.recorder.getNotifications().slice(eventsStart),
+    units: applied.units,
+  };
+  return {
+    units: injected ?? applied.units,
+    lastEventId,
+    ...(change.after === 0
+      ? {
+          exhausted: {
+            battleUnitId: change.battleUnitId,
+            effectInstanceId: change.effectInstanceId,
+            reason: "CONSUMPTION" as const,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * R-EFF-07「STATUS_BLOCKED」: 状態異常の付与を免疫で防いだ直後の消費。免疫で消費するのは
+ * 実際に防いだ`blockingEffectInstanceId`だけで、防いでいない別の免疫は消費しない。免疫では
+ * ない効果は従来どおり消費する。
+ */
+export function* consumeStatusBlockedSteps(
+  context: EffectActionGroupContext,
+  units: readonly BattleUnit[],
+  ownerUnitId: BattleUnitId,
+  blockingEffectInstanceId: EffectInstanceId,
+  parentEventId: DomainEventId,
+): Generator<
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
+  { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
+  readonly BattleUnit[] | undefined
+> {
+  const planned = consumeEffectDurations(units, ownerUnitId, "STATUS_BLOCKED").changes.filter(
+    (change) => {
+      if (change.effectInstanceId === blockingEffectInstanceId) {
+        return true;
+      }
+      const effect = effectOf(units, change);
+      return effect.immunity === undefined && !isHiddenFromSkillUse(effect, context.skillUseId);
+    },
+  );
+  let workingUnits = units;
+  let lastEventId = parentEventId;
+  const seeds: ExpirationSeed[] = [];
+  for (const change of planned) {
+    const consumed = yield* consumeInstanceSteps(context, workingUnits, change, lastEventId);
+    workingUnits = consumed.units;
+    lastEventId = consumed.lastEventId;
+    if (consumed.exhausted !== undefined) {
+      seeds.push(consumed.exhausted);
+    }
+  }
+  if (seeds.length === 0) {
+    return { units: workingUnits, lastEventId };
+  }
+  return yield* expireEffectsSteps(
+    eventContextOf(context),
+    workingUnits,
+    seeds,
+    context.definitions.effectActions,
+    lastEventId,
+  );
+}
+
+/**
  * R-EFF-07: `damage-application-service.ts`（`combat/`）が`effects/`へ直接依存できない
  * （Domain層のmodule境界、`onFactEventForPassiveChain`と同じ理由）ため、
  * `DamageEventContext.consumeEffectDuration`/`finalizeConsumedEffectDurations`として
@@ -182,8 +292,6 @@ function waitsForActionCompletion(
  * インスタンスは即座には失効させず`attackScope.pendingExpirySeeds`へ貯める。
  * `finalizeConsumedEffectDurations`がそれをまとめて失効させる。呼び出し側は攻撃の最後の
  * 適用でだけ`finalizeConsumedEffectDurations`を渡す。
- *
- * `APPLY_STATUS`もR-EFF-07の`STATUS_BLOCKED`消費で`consumeEffectDuration`だけを使う。
  */
 export function buildConsumeEffectDurationHooks(
   context: EffectActionGroupContext,
@@ -236,44 +344,22 @@ export function buildConsumeEffectDurationHooks(
         if (perAttack && attackScope.consumedInstanceKeys.has(attackKey)) {
           continue;
         }
-        // 先行stepのPS/Memory連鎖が後続の対象を解除・失効させている場合があるため、
-        // 最新の`workingUnits`に対して都度再評価する。既に消えていれば
-        // （`changes`が空）このインスタンスの消費自体を行わない。
-        const applied = consumeEffectDurations(
+        const consumed = yield* consumeInstanceSteps(
+          context,
           workingUnits,
-          ownerUnitId,
-          kind,
-          plannedChange.effectInstanceId,
-          attackDamageType,
-        );
-        const change = applied.changes[0];
-        if (change === undefined) {
-          continue;
-        }
-        workingUnits = applied.units;
-        if (perAttack) {
-          attackScope.consumedInstanceKeys.add(attackKey);
-        }
-        const stepEventsStart = eventContext.recorder.getNotifications().length;
-        lastEventId = emitEffectConsumptionChangedEvents(
-          eventContext,
-          workingUnits,
-          [change],
+          plannedChange,
           lastEventId,
+          attackDamageType,
+          () => {
+            if (perAttack) {
+              attackScope.consumedInstanceKeys.add(attackKey);
+            }
+          },
         );
-        const injected = yield {
-          events: eventContext.recorder.getNotifications().slice(stepEventsStart),
-          units: workingUnits,
-        };
-        if (injected !== undefined) {
-          workingUnits = injected;
-        }
-        if (change.after === 0) {
-          seeds.push({
-            battleUnitId: change.battleUnitId,
-            effectInstanceId: change.effectInstanceId,
-            reason: "CONSUMPTION",
-          });
+        workingUnits = consumed.units;
+        lastEventId = consumed.lastEventId;
+        if (consumed.exhausted !== undefined) {
+          seeds.push(consumed.exhausted);
         }
       }
       if (seeds.length === 0) {

@@ -1,4 +1,4 @@
-import { grantEffect, isStackLimitReached } from "../../effects/effect-grant-service.js";
+import { grantEffect } from "../../effects/effect-grant-service.js";
 import { recalculateCombatStatsSteps } from "../../effects/combat-stat-recalculation-service.js";
 import { evaluateFormula } from "../../skill/formula-evaluator.js";
 import { requireUnit } from "../action-resolution-shared.js";
@@ -7,7 +7,6 @@ import {
   driveRemovalSteps,
   grantFormulaScope,
   rejectIfImmune,
-  skippedOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js";
@@ -38,25 +37,6 @@ import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js"
  */
 export const resolveApplyStatMod: SteppedEffectActionHandler<"APPLY_STAT_MOD"> = function* (input) {
   const { context, box, application, effectAction, startingEventId } = input;
-
-  // R-EFF-05「重複上限」（`STACK_LIMIT_ON_STAT_MOD`、M7-012）: 対象が同じ
-  // `EffectKindKey`のインスタンスを`stacking.max`件保持している場合、新規インスタンスを
-  // 追加しない（`EffectApplied`もCombatStat再計算も行わず、`EffectActionCompleted.
-  // resultKind: SKIPPED`だけを記録する）。
-  //
-  // 免疫判定（R-EFF-03）より前に評価する — `rejectEffectApplication`は
-  // `EFFECT_IMMUNITY`の`blockedCount`を1消費するため、そもそも1件も追加できない付与で
-  // その有限な回数を使わせてはならない。Formula評価も同じ理由でここでは行わない
-  // （付与しない値を計算しても捨てるだけ）。
-  if (
-    isStackLimitReached(
-      requireUnit(box.units, application.targetUnitId),
-      effectAction,
-      effectAction.payload.stacking.max,
-    )
-  ) {
-    return skippedOutcome(input);
-  }
 
   const triggerTargetUnitId = context.triggerTargetUnitIds?.[0];
   const magnitude = evaluateFormula(effectAction.payload.formula, {

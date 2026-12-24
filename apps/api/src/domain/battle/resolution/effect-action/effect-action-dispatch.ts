@@ -7,9 +7,11 @@ import {
 import { requireUnit } from "../action-resolution-shared.js";
 import {
   settledOutcome,
+  skippedOutcome,
   type EffectActionApplicationInput,
   type EffectActionResolution,
 } from "./effect-action-handler.js";
+import { isGrantSkipped } from "./grant-viability.js";
 import { resolveDamage } from "./damage-effect-action.js";
 import { resolveHeal } from "./heal-effect-action.js";
 import { resolveApplyStatus } from "./status-effect-action.js";
@@ -64,7 +66,11 @@ export function* resolveEffectActionByKind(
   ) {
     return settledOutcome(input, input.startingEventId, "SKIPPED");
   }
-  const outcome = yield* resolveByKind(input);
+  const outcome =
+    duration !== undefined &&
+    isGrantSkipped(requireUnit(input.box.units, targetUnitId), input.effectAction)
+      ? skippedOutcome(input)
+      : yield* resolveByKind(input);
   // R-EFF-09: `SKILL_USE`範囲の親の付与結果を記録し、後続の子が付与されなかった
   // 付与分を先の付与分と取り違えないようにする。
   recordLinkedParentGrant(
@@ -127,7 +133,7 @@ function* resolveByKind(input: EffectActionApplicationInput): EffectActionResolu
     case "APPLY_SUBUNIT":
       return resolveApplySubUnit({ ...input, effectAction });
     case "APPLY_CONTINUOUS_DAMAGE":
-      return resolveApplyContinuousDamage({ ...input, effectAction });
+      return yield* resolveApplyContinuousDamage({ ...input, effectAction });
     case "APPLY_HEALING_LINK":
       return resolveApplyHealingLink({ ...input, effectAction });
     case "APPLY_DAMAGE_LINK":

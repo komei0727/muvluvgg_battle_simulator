@@ -59,6 +59,24 @@ const STATUS_AILMENT_CONTINUOUS_DAMAGE_KIND_SET: ReadonlySet<ContinuousDamageKin
   new Set<ContinuousDamageKind>(STATUS_AILMENT_CONTINUOUS_DAMAGE_KINDS);
 
 /**
+ * 分類結果。要素はイベントへ記録する順（アルファベット順）に並べ、呼び出し側が複製・整列
+ * せずにそのまま保持・記録できるよう、書き換え不可の配列を全ての結果で共有する。
+ */
+const categoriesOf = (
+  ...categories: readonly EffectImmunityCategory[]
+): readonly EffectImmunityCategory[] => Object.freeze(categories);
+
+const NO_CATEGORIES = categoriesOf();
+const BUFF = categoriesOf("BUFF");
+const DEBUFF = categoriesOf("DEBUFF");
+const DEBUFF_AND_STATUS = categoriesOf("DEBUFF", "STATUS");
+const DAMAGE_MOD_BUFF = categoriesOf("BUFF", "DAMAGE_MOD");
+const DAMAGE_MOD_DEBUFF = categoriesOf("DAMAGE_MOD", "DEBUFF");
+const SHIELD = categoriesOf("SHIELD");
+const SUBUNIT = categoriesOf("SUBUNIT");
+const MARKER = categoriesOf("MARKER");
+
+/**
  * R-EFF-02 #2「バフ、デバフ、状態異常、シールドなど一致する効果を抽出する」:
  * ある`AppliedEffect`が属する解除カテゴリ集合を導く純粋関数。`REMOVE_EFFECTS`/
  * `EFFECT_IMMUNITY`が共有する`categories`（`EffectImmunityCategory`）のうち、
@@ -86,20 +104,20 @@ const STATUS_AILMENT_CONTINUOUS_DAMAGE_KIND_SET: ReadonlySet<ContinuousDamageKin
 export function effectCategoriesOf(
   effect: Pick<AppliedEffect, "magnitude" | "statusKind">,
   definition: EffectActionDefinition,
-): ReadonlySet<EffectImmunityCategory> {
-  const polarity: EffectImmunityCategory = effect.magnitude >= 0 ? "BUFF" : "DEBUFF";
+): readonly EffectImmunityCategory[] {
+  const polarity = effect.magnitude >= 0 ? BUFF : DEBUFF;
 
   switch (definition.kind) {
     case "APPLY_STATUS": {
       if (effect.statusKind !== undefined && STATUS_AILMENT_KIND_SET.has(effect.statusKind)) {
-        return new Set<EffectImmunityCategory>(["STATUS", "DEBUFF"]);
+        return DEBUFF_AND_STATUS;
       }
       if (effect.statusKind !== undefined && DEBUFF_STATUS_KIND_SET.has(effect.statusKind)) {
         // 会心不可（R-CRT-03）: 状態異常ではないが保持者を弱化するデバフ。
-        return new Set<EffectImmunityCategory>(["DEBUFF"]);
+        return DEBUFF;
       }
       // STEALTH等、対象に有利な状態は状態異常ではなくバフとして扱う。
-      return new Set<EffectImmunityCategory>(["BUFF"]);
+      return BUFF;
     }
     case "APPLY_CONTINUOUS_DAMAGE":
       // R-DOT-01（DMG-008、Issue #189）: 継続ダメージは保持者へダメージを与える
@@ -118,8 +136,8 @@ export function effectCategoriesOf(
       // 状態異常かは`STATUS_AILMENT_CONTINUOUS_DAMAGE_KINDS`を正本にする（`FIXED`は
       // 名前付きの状態異常ではないため従来どおり`DEBUFF`だけ）。
       return STATUS_AILMENT_CONTINUOUS_DAMAGE_KIND_SET.has(definition.payload.continuousDamageKind)
-        ? new Set<EffectImmunityCategory>(["STATUS", "DEBUFF"])
-        : new Set<EffectImmunityCategory>(["DEBUFF"]);
+        ? DEBUFF_AND_STATUS
+        : DEBUFF;
     case "APPLY_DAMAGE_MOD":
       // R-EFF-05「バフは正の効果量、デバフは弱化量」の「弱化」は保持者から見た
       // 有利／不利であり、`magnitude`の符号そのものではない。被ダメージ補正
@@ -129,19 +147,16 @@ export function effectCategoriesOf(
       // 「デバフをすべて解除」が自分の被ダメージ減少バフを剥がし、
       // 「自身にデバフが付与された際に発動」が自分への防御バフで発動し、
       // 被ダメージ増加デバフがデバフ解除・デバフ無効の対象から外れる。
-      return new Set<EffectImmunityCategory>([
-        "DAMAGE_MOD",
-        definition.payload.direction === "INCOMING"
-          ? effect.magnitude <= 0
-            ? "BUFF"
-            : "DEBUFF"
-          : polarity,
-      ]);
+      return (
+        definition.payload.direction === "INCOMING" ? effect.magnitude <= 0 : polarity === BUFF
+      )
+        ? DAMAGE_MOD_BUFF
+        : DAMAGE_MOD_DEBUFF;
     case "APPLY_SHIELD_DAMAGE_MOD":
       // R-SHD-04: 保持者のシールドが受けるダメージの補正。`APPLY_DAMAGE_MOD`の
       // `INCOMING`と同じく、正値（シールドがより減る）が保持者を弱化し、負値が強化する。
       // 与/被ダメージ倍率ではないため`DAMAGE_MOD`は付けない。
-      return new Set<EffectImmunityCategory>([effect.magnitude <= 0 ? "BUFF" : "DEBUFF"]);
+      return effect.magnitude <= 0 ? BUFF : DEBUFF;
     case "APPLY_PIERCING_MOD":
       // R-DMG-03（DMG-003、Issue #196）: 一時貫通は保持者が行う攻撃を強化する
       // 効果であり常にバフである。`APPLY_CONTINUOUS_DAMAGE`と同じ理由で符号から
@@ -149,16 +164,16 @@ export function effectCategoriesOf(
       // 既定の分岐でも偶然`BUFF`にはなるが、それは意味ではなく初期値に依存した
       // 一致でしかない。`DAMAGE_MOD`は付けない（与/被ダメージ倍率ではなく貫通率
       // であり、「与ダメージ補正を解除する」`REMOVE_EFFECTS`の対象ではない）。
-      return new Set<EffectImmunityCategory>(["BUFF"]);
+      return BUFF;
     case "APPLY_FOLLOW_UP_ATTACK":
       // R-FUP-01（Issue #474）: 追撃バフは保持者の攻撃を強化する効果であり常に
       // バフである。`APPLY_PIERCING_MOD`と同じく`magnitude`を使わず0のままのため、
       // 符号から導く既定の分岐に任せない。
-      return new Set<EffectImmunityCategory>(["BUFF"]);
+      return BUFF;
     case "APPLY_SHIELD":
-      return new Set<EffectImmunityCategory>(["SHIELD"]);
+      return SHIELD;
     case "APPLY_SUBUNIT":
-      return new Set<EffectImmunityCategory>(["SUBUNIT"]);
+      return SUBUNIT;
     case "APPLY_TARGET_REDIRECT":
     case "APPLY_COVER":
       // R-INT-01/02（DMG-006、Issue #188）: 引き寄せ・肩代わりの状態は**攻撃側**が
@@ -167,7 +182,7 @@ export function effectCategoriesOf(
       // 「2. デバフについて」の「相手を不利にする効果」そのものであり、
       // `APPLY_CONTINUOUS_DAMAGE`と同じ理由で符号から導く既定の分岐に任せない
       // （どちらも`magnitude`に効果量としての意味を持たない）。
-      return new Set<EffectImmunityCategory>(["DEBUFF"]);
+      return DEBUFF;
     case "APPLY_DAMAGE_LINK":
       // R-INT-01 #3／R-LNK-01〜03（DMG-007、Issue #187）:
       // ダメージリンクは同じkindが**両向きに**使われる唯一の防御介入である。
@@ -178,28 +193,26 @@ export function effectCategoriesOf(
       // 逆向きに働く。したがって向きはCatalogが`polarity`として明示し、ここは
       // それをそのまま採る（`APPLY_CONTINUOUS_DAMAGE.continuousDamageKind`と同じ
       // 「既定値を置かず定義に書かせる」方針）。
-      return new Set<EffectImmunityCategory>([definition.payload.polarity]);
+      return definition.payload.polarity === "BUFF" ? BUFF : DEBUFF;
     case "APPLY_REFLECT":
     case "APPLY_DEATH_SURVIVAL":
       // R-INT-01/03（DMG-006、Issue #188）: 反射・致死耐えは保持者自身を利する
       // 継続効果であり、`APPLY_PIERCING_MOD`と同じ理由で常に`BUFF`とする。
-      return new Set<EffectImmunityCategory>(["BUFF"]);
+      return BUFF;
     case "EFFECT_IMMUNITY":
       // R-EFF-03: 免疫効果は`magnitude`を使わず0のままのため、符号から導く既定の
       // 分岐では常に`BUFF`になる。「〜を無効にするデバフ」（自身へのバフ付与を
       // 封じる弱化）はCatalogが`polarity`で宣言し、宣言が無ければ`BUFF`とする。
-      return new Set<EffectImmunityCategory>([definition.payload.polarity ?? "BUFF"]);
+      return definition.payload.polarity === "DEBUFF" ? DEBUFF : BUFF;
     case "APPLY_MARKER":
-      return new Set<EffectImmunityCategory>(["MARKER"]);
+      return MARKER;
     case "APPLY_STAT_MOD":
       // 効果量0の補正（呼応0個で0%になる防御低下等）は保持者を強化も弱化もしないため、
       // バフ・デバフのどちらにも数えない。BUFF数の照会やバフ付与を契機にするPSへ
       // 載せないためである。
-      return effect.magnitude === 0
-        ? new Set<EffectImmunityCategory>()
-        : new Set<EffectImmunityCategory>([polarity]);
+      return effect.magnitude === 0 ? NO_CATEGORIES : polarity;
     default:
       // その他の継続補正は符号付きmagnitudeで判定する。
-      return new Set<EffectImmunityCategory>([polarity]);
+      return polarity;
   }
 }

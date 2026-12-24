@@ -1672,7 +1672,7 @@ payload:
 | フィールド                  | 型                 | 制約                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `categories`                | enum[]             | `BUFF` / `DEBUFF` / `STATUS` / `MARKER` / `DAMAGE_MOD` / `SHIELD` / `SUBUNIT` / `SPECIFIC_EFFECT`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `effectActionDefinitionIds` | string[]           | `SPECIFIC_EFFECT` の場合に対象IDを指定                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `effectActionDefinitionIds` | string[]           | `SPECIFIC_EFFECT` の場合に対象IDを指定。定義IDの完全一致で防ぎ、同じ `kindKey` の別定義は防がない                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `statusKinds`               | StatusKind[]       | `categories` が `STATUS` を含む場合だけ指定可能。省略時は `STATUS` カテゴリ全体（状態異常すべて）が対象。指定した場合はその状態異常種別だけへ免疫を絞り込む（M7-001B、Issue #243、`EFFECT_IMMUNITY_STATUS_GRANULARITY`、R-EFF-03、`CAP_SPECIFIC_IMMUNITY`）。値は`StatusKind`全体ではなく`STUN`/`FREEZE`/`BLIND`（R-STS-01により実行時に`STATUS`カテゴリへ分類される状態異常だけ、`effect-action-payload.ts`の`STATUS_AILMENT_KINDS`）に限る — `STEALTH`等それ以外を指定すると実行時の`STATUS`分類に一致せず免疫が無効になるため、Catalogロード時点で拒否する。`categories` が `STATUS` を含まない場合に指定するとCatalogロード時点で拒否する |
 | `statKinds`                 | StatKind[]         | `categories` が `BUFF` または `DEBUFF` を含む場合だけ指定可能（1件以上）。指定すると、`BUFF`/`DEBUFF` での一致を「`APPLY_STAT_MOD` で `stat` が列挙に含まれる付与」へ絞り込む（R-EFF-03。例: 攻撃力バフだけを無効にする）。`DAMAGE_MOD` など他のkindは `BUFF`/`DEBUFF` に分類されても一致しない。状態異常が兼ねる `DEBUFF` 経由でも一致しないため、状態異常も拒否する場合は `STATUS` を併記する（`STATUS` 側の一致は `statKinds` で絞り込まない）。`BUFF`/`DEBUFF` のどちらも含まない場合に指定するとCatalogロード時点で拒否する                                                                                                              |
 | `polarity`                  | enum               | 任意。`BUFF` / `DEBUFF`。この免疫効果自身の分類（R-EFF-03）。省略時は `BUFF`。原文が「〜を無効にするデバフ」と呼ぶ免疫は `DEBUFF` を宣言し、デバフ解除（`REMOVE_EFFECTS`）・デバフ無効・`TARGET_HAS_EFFECT` の照会でデバフとして扱わせる。`APPLY_DAMAGE_LINK.polarity` と同じ値集合だが、こちらは既定値を持つ（免疫はほぼすべて保持者を利するため）                                                                                                                                                                                                                                                                                           |
@@ -1680,6 +1680,8 @@ payload:
 | `maxBlocks`                 | integer/null       | null = 期間中は上限なし                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 `EFFECT_IMMUNITY` により付与を拒否した場合は `EffectApplicationRejected` を発行する（`08_ドメインイベント.md`「EffectApplicationRejected payload」）。
+
+`SPECIFIC_EFFECT` の一致範囲は解除と異なる。`REMOVE_EFFECTS` は指定したIDと同じ `kindKey` の別定義由来の効果も解除するが、`EFFECT_IMMUNITY` は列挙したIDの付与だけを防ぐ。同じ種類の複数の定義を防ぐ場合は、それぞれのIDを列挙する。
 
 ### REMOVE_EFFECTS
 
@@ -2887,14 +2889,14 @@ duration:
 
 ### consumption.kind
 
-| kind                   | 意味                     |
-| ---------------------- | ------------------------ |
-| `NEXT_OUTGOING_ATTACK` | 次に行う攻撃             |
-| `NEXT_INCOMING_ATTACK` | 次に受ける攻撃           |
-| `INCOMING_HIT`         | 被ヒットごと             |
-| `OUTGOING_HIT`         | 与ヒットごと             |
-| `STATUS_BLOCKED`       | 状態異常を無効化したとき |
-| `LETHAL_DAMAGE`        | 致死ダメージを受けた攻撃 |
+| kind                   | 意味                                                                                                            |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `NEXT_OUTGOING_ATTACK` | 次に行う攻撃                                                                                                    |
+| `NEXT_INCOMING_ATTACK` | 次に受ける攻撃                                                                                                  |
+| `INCOMING_HIT`         | 被ヒットごと                                                                                                    |
+| `OUTGOING_HIT`         | 与ヒットごと                                                                                                    |
+| `STATUS_BLOCKED`       | 免疫で状態異常（気絶・凍結・暗闇・炎上・毒）を防いだとき。免疫自身は、実際に防いだ1件だけが消費する（R-EFF-07） |
+| `LETHAL_DAMAGE`        | 致死ダメージを受けた攻撃                                                                                        |
 
 `consumption.maxCount` は消費条件の成立回数上限を表す。上限に到達した効果は、該当する EffectAction の解決後に失効する。`NEXT_OUTGOING_ATTACK`／`NEXT_INCOMING_ATTACK` は1 DAMAGE EffectAction（全対象・全ヒット）を1回と数え、使い切った効果はスキル使用の最後のDAMAGE（保留した追加ヒットを含む）の解決後に失効する。それまでは同じスキル使用の後続のDAMAGEにも効く（R-EFF-07）。「Nヒットの間」ではなく「N回攻撃を受けるまで」「N攻撃の間」と書かれた効果・シールドはこの2つで表し、`INCOMING_HIT`／`OUTGOING_HIT` は明示的にヒット数で数える効果（1ヒット盾・Nヒット回避・2ヒットの被ダメージ増加等）に限る。`LETHAL_DAMAGE` も1 DAMAGE EffectActionを1回と数え、致死に達した攻撃の終了時に1回分だけ消費する（R-INT-01 #5）。
 
@@ -2999,7 +3001,8 @@ trigger:
 - `decay.linkedEffects` 内の同一ID・同一 `kindKey` の重複は拒否する。特定解除は各IDの同じキーに直接解除可能な付与分が存在し得るかを検証する。免疫はID完全一致で、どの経路でも免疫対象にならないと断定できる指定を拒否する。
   - 重複（`DUPLICATE_DECAY_LINKED_EFFECT_KIND`）は1つの一覧の中だけを見る。別のマーカーが同じ種類を指定するのは許可する。
   - 解除できない指定（`SPECIFIC_EFFECT_NEVER_REMOVABLE`）は、`decay.linkedEffects` と `REMOVE_EFFECTS` の `SPECIFIC_EFFECT` で指定したIDごとに判定する。同じ種類に、`dispellable: true` の継続効果を付与する定義（`APPLY_MARKER` を除く）が1件も無ければ拒否し、他のIDやカテゴリで解除できても許可しない。
-- 状態異常を一つも防げない免疫への `STATUS_BLOCKED`、またはその `maxCount` が有限の `maxBlocks` を超える指定は期間制限にかかわらず拒否する。
+  - 防げない指定（`SPECIFIC_EFFECT_NEVER_BLOCKABLE`）は、`EFFECT_IMMUNITY` の `SPECIFIC_EFFECT` で指定したIDごとに判定する。継続効果もマーカーも付与しない種類（`DAMAGE`・`HEAL`・`MODIFY_RESOURCE`・`REMOVE_EFFECTS`・`REMOVE_MARKER`・`COOLDOWN_MANIPULATION`）を指せば拒否し、他のIDやカテゴリで防げても許可しない。未定義のIDは `DANGLING_REFERENCE` が報告する。
+- 状態異常を一つも防げない免疫への `STATUS_BLOCKED`（`STATUS_BLOCKED_NEVER_CONSUMED`）、またはその `maxCount` が有限の `maxBlocks` を超える指定（`STATUS_BLOCKED_EXCEEDS_MAX_BLOCKS`）は期間制限にかかわらず拒否する。状態異常を防げるのは、`STATUS`、`statKinds` で絞り込まない `DEBUFF`、または `SPECIFIC_EFFECT` に状態異常を付与する定義を1つ以上含む指定である。
 
 関連する決定と検証条件は[決定一覧 §4](戦闘イベント決定一覧.md#topic-4)を参照。関連する決定と検証条件は[決定一覧 §6](戦闘イベント決定一覧.md#topic-6)を参照。
 
@@ -3213,6 +3216,7 @@ Catalog v3 検証器は次を確認する。
 9. EX Skill の `cost.resource` は `EX_GAUGE` で、`cost.amount` が Unit の `extraGaugeMaximum` と一致する。
 10. `EFFECT_IMMUNITY` / `REMOVE_EFFECTS` の `payload.effectActionDefinitionIds`（`categories` に `SPECIFIC_EFFECT` を含む場合）が参照する `EffectActionDefinition` が存在する。
 11. `decay.linkedEffects` に同じ種類の効果が重複せず、`decay.linkedEffects`・`REMOVE_EFFECTS` の `SPECIFIC_EFFECT` の各指定に直接解除できる効果が存在し得る（「マーカー・免疫の入力制約」）。
+12. `EFFECT_IMMUNITY` の `SPECIFIC_EFFECT` の各指定が免疫の判定を受ける付与であり、`STATUS_BLOCKED` は状態異常を防げる免疫だけが、`maxBlocks` 以内の回数で宣言する（同上）。
 
 ---
 

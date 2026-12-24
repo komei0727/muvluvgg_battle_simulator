@@ -408,4 +408,22 @@ describe("effectCategoriesOf", () => {
     expect([...effectCategoriesOf(effect({ magnitude: 0.075 }), definition)]).toEqual(["BUFF"]);
     expect([...effectCategoriesOf(effect({ magnitude: -0.075 }), definition)]).toEqual(["DEBUFF"]);
   });
+
+  it("UT-R-EFF-02-040 [R-EFF-02]: returns the classification in recorded (alphabetical) order as one shared array that cannot be modified", () => {
+    const buff = { magnitude: 1 };
+    const results = [
+      effectCategoriesOf(buff, damageModDefinition("ACT_A")),
+      effectCategoriesOf({ magnitude: -1 }, damageModDefinition("ACT_A")),
+      effectCategoriesOf({ magnitude: 0, statusKind: "STUN" }, statusDefinition("ACT_S", "STUN")),
+      effectCategoriesOf({ magnitude: 0 }, statModDefinition("ACT_ZERO")),
+    ];
+    expect(results).toEqual([
+      ["BUFF", "DAMAGE_MOD"],
+      ["DAMAGE_MOD", "DEBUFF"],
+      ["DEBUFF", "STATUS"],
+      [],
+    ]);
+    expect(results.every(Object.isFrozen)).toBe(true);
+    expect(effectCategoriesOf(buff, damageModDefinition("ACT_B"))).toBe(results[0]);
+  });
 });

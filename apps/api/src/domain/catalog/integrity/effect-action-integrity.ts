@@ -1,6 +1,13 @@
-import { FOLLOW_UP_ON_HIT_EFFECT_KINDS } from "../definitions/effect-action-payload.js";
+import {
+  FOLLOW_UP_ON_HIT_EFFECT_KINDS,
+  STATUS_AILMENT_KINDS,
+} from "../definitions/effect-action-payload.js";
 import type { EffectActionDefinitionId, SkillDefinitionId } from "../definitions/catalog-ids.js";
-import { isPointAdditiveStat, type ActionKind } from "../definitions/catalog-enums.js";
+import {
+  isPointAdditiveStat,
+  STATUS_AILMENT_CONTINUOUS_DAMAGE_KINDS,
+  type ActionKind,
+} from "../definitions/catalog-enums.js";
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import type { SkillDefinition } from "../definitions/skill-definition.js";
 import type { CatalogIntegrityViolation } from "./catalog-integrity-violation.js";
@@ -617,6 +624,86 @@ export function validateSpecificEffectRemovals(
         });
       }
       seenKinds.set(kindKey, referencedId);
+    }
+  }
+}
+
+/** R-STS-01の状態異常（気絶・凍結・暗闇・炎上・毒）を付与する定義か。 */
+function grantsStatusAilment(effectAction: EffectActionDefinition | undefined): boolean {
+  switch (effectAction?.kind) {
+    case "APPLY_STATUS": {
+      const { status } = effectAction.payload;
+      return STATUS_AILMENT_KINDS.some((ailment) => ailment === status);
+    }
+    case "APPLY_CONTINUOUS_DAMAGE": {
+      const { continuousDamageKind } = effectAction.payload;
+      return STATUS_AILMENT_CONTINUOUS_DAMAGE_KINDS.some(
+        (ailment) => ailment === continuousDamageKind,
+      );
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * 免疫の指定のうち、一度も作用しないものを拒否する。
+ *
+ * - `SPECIFIC_EFFECT`は定義IDごとに判定する。継続効果もマーカーも付与しない定義は免疫と
+ *   照合されないため、他の指定やカテゴリが有効でもそのIDを拒否する。
+ * - `STATUS_BLOCKED`（R-EFF-07）は免疫自身が状態異常を防いだ時だけ消費する。防げる回数
+ *   （`maxBlocks`）より多い消費回数は使い切れず、状態異常を防げない免疫では一度も消費しない。
+ *
+ * 未定義のIDは`DANGLING_REFERENCE`が報告する。
+ */
+export function validateEffectImmunities(
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  violations: CatalogIntegrityViolation[],
+): void {
+  for (const effectAction of effectActions.values()) {
+    if (effectAction.kind !== "EFFECT_IMMUNITY") {
+      continue;
+    }
+    const { effectActionDefinitionId: targetId, payload } = effectAction;
+    const { categories, maxBlocks, statKinds } = payload;
+    const referencedIds = categories.includes("SPECIFIC_EFFECT")
+      ? (payload.effectActionDefinitionIds ?? [])
+      : [];
+    for (const referencedId of referencedIds) {
+      const referenced = effectActions.get(referencedId);
+      if (referenced !== undefined && durationOf(referenced) === undefined) {
+        violations.push({
+          targetId,
+          rule: "SPECIFIC_EFFECT_NEVER_BLOCKABLE",
+          message: `EFFECT_IMMUNITY payload.effectActionDefinitionIds names "${referencedId}", but ${referenced.kind} grants no effect that an immunity could reject`,
+        });
+      }
+    }
+    const { consumption } = payload.duration;
+    if (consumption?.kind !== "STATUS_BLOCKED") {
+      continue;
+    }
+    if (maxBlocks !== null && consumption.maxCount > maxBlocks) {
+      violations.push({
+        targetId,
+        rule: "STATUS_BLOCKED_EXCEEDS_MAX_BLOCKS",
+        message: `EFFECT_IMMUNITY payload.duration.consumption.maxCount (${consumption.maxCount}) exceeds payload.maxBlocks (${maxBlocks}), so STATUS_BLOCKED can never use it up`,
+      });
+    }
+    const canBlockAilment =
+      categories.includes("STATUS") ||
+      (categories.includes("DEBUFF") && statKinds === undefined) ||
+      referencedIds.some((referencedId) => grantsStatusAilment(effectActions.get(referencedId)));
+    if (!canBlockAilment) {
+      violations.push({
+        targetId,
+        rule: "STATUS_BLOCKED_NEVER_CONSUMED",
+        message: `EFFECT_IMMUNITY payload.duration.consumption is STATUS_BLOCKED, but its targets (categories: ${categories.join(", ")}${
+          statKinds !== undefined ? `; statKinds: ${statKinds.join(", ")}` : ""
+        }${
+          referencedIds.length > 0 ? `; effectActionDefinitionIds: ${referencedIds.join(", ")}` : ""
+        }) include no status ailment`,
+      });
     }
   }
 }

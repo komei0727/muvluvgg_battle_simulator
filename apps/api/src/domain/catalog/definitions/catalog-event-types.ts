@@ -917,6 +917,7 @@ export const EVENT_DEFINITIONS = {
       categories: enumListOf(EFFECT_CATEGORY_VALUES),
       magnitude: NUMBER,
       statusKind: optional(enumOf(STATUS_KINDS)),
+      continuousDamageKind: optional(enumOf(CONTINUOUS_DAMAGE_KINDS)),
       grantedActionId: optional(RUNTIME_ID),
       grantedTurnNumber: optional(NUMBER),
       snapshot: optional(UNCOMPARABLE),
@@ -930,11 +931,14 @@ export const EVENT_DEFINITIONS = {
     payload: {
       battleUnitId: RUNTIME_ID,
       effectActionDefinitionId: EFFECT_ACTION_ID,
+      effectKind: enumOf(EFFECT_ACTION_KINDS),
+      categories: enumListOf(EFFECT_CATEGORY_VALUES),
       sourceUnitId: optional(RUNTIME_ID),
       sourceSide: optional(enumOf(SIDE_VALUES)),
       blockingEffectInstanceId: RUNTIME_ID,
       reason: enumOf(["IMMUNITY"]),
       statusKind: optional(enumOf(STATUS_KINDS)),
+      continuousDamageKind: optional(enumOf(CONTINUOUS_DAMAGE_KINDS)),
     },
   },
   EffectMerged: {

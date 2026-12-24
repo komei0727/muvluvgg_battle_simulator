@@ -2,10 +2,7 @@ import type { ChainNotification } from "../../events/marker-reduction-notice.js"
 import { grantEffect } from "../../effects/effect-grant-service.js";
 import { applyMarker } from "../../effects/marker-apply-service.js";
 import { FOLLOW_UP_ON_HIT_EFFECT_KINDS } from "../../../catalog/definitions/effect-action-payload.js";
-import {
-  findBlockingImmunity,
-  rejectEffectApplication,
-} from "../../effects/effect-immunity-service.js";
+import { findBlockingImmunity } from "../../effects/effect-immunity-service.js";
 import { recalculateCombatStatsSteps } from "../../effects/combat-stat-recalculation-service.js";
 import { grantPoisonContinuousDamage } from "../continuous-damage-service.js";
 import { CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY } from "../../model/applied-effect.js";
@@ -15,6 +12,8 @@ import {
   hasLinkedParentForGrant,
   recordLinkedParentGrant,
 } from "../../model/linked-effect-group.js";
+import { rejectGrantSteps } from "./grant-rejection.js";
+import { isGrantSkipped } from "./grant-viability.js";
 import { eventContextOf, type EffectActionGroupContext } from "./effect-action-group-context.js";
 import { evaluateFormula, damageResultsFor } from "../../skill/formula-evaluator.js";
 import { DomainValidationError } from "../../../shared/errors.js";
@@ -89,6 +88,10 @@ export function* grantOnHitEffectSteps(
       granted,
       context.skillUseId,
     );
+  if (isGrantSkipped(target, definition)) {
+    recordParentGrant(units, false);
+    return { units, lastEventId: parentEventId };
+  }
   // `APPLY_MARKER`はFormulaを持たない（通常解決の`resolveApplyMarker`と同じく0）。
   const magnitude =
     definition.kind === "APPLY_MARKER"
@@ -106,29 +109,20 @@ export function* grantOnHitEffectSteps(
             context.triggerSkillUseId,
           ),
         });
-  const blockingImmunity = findBlockingImmunity(
+  const block = findBlockingImmunity(
     target,
     { effectActionDefinitionId: onHitEffectActionDefinitionId, magnitude },
     definition,
   );
-  if (blockingImmunity !== undefined) {
-    const rejection = rejectEffectApplication(
-      eventContext,
+  if (block !== undefined) {
+    recordParentGrant(units, false);
+    return yield* rejectGrantSteps(
+      context,
       units,
-      {
-        effectActionDefinitionId: onHitEffectActionDefinitionId,
-        sourceUnitId,
-        targetUnitId,
-        blockingEffect: blockingImmunity,
-      },
+      block,
+      { sourceUnitId, targetUnitId },
       parentEventId,
     );
-    recordParentGrant(rejection.units, false);
-    const injected = yield {
-      events: context.recorder.getNotifications().slice(eventsStart),
-      units: rejection.units,
-    };
-    return { units: injected ?? rejection.units, lastEventId: rejection.lastEventId };
   }
   const grantResult =
     definition.kind === "APPLY_MARKER"
@@ -214,8 +208,10 @@ export function* grantOnHitEffectSteps(
                   )
                 : grantEffect(eventContext, units, grantRequest, parentEventId);
             })();
-  // `stack.max`到達のADD・既存維持のKEEP_EXISTINGは付与分を作らずイベントも発行しない。
-  recordParentGrant(grantResult.units, grantResult.lastEventId !== parentEventId);
+  recordParentGrant(grantResult.units, grantResult.resultKind === "APPLIED");
+  if (grantResult.resultKind !== "APPLIED") {
+    return { units, lastEventId: parentEventId };
+  }
   // R-TEX-03 #2: 再計算の中間stepを連鎖driverへ返す（`grantSubUnitAdditionalDamageDebuffSteps`
   // と同じ理由 — 同期wrapperでまとめると演習ブレイクの解決順が逆転する）。
   let cursor = eventsStart;

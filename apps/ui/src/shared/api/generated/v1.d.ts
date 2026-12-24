@@ -2834,6 +2834,8 @@ export interface paths {
                         | "CONFUSION"
                         | "DAMAGE_TO_HEAL";
                       /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
+                      /** @enum {string} */
                       durationUnit?: "ACTION" | "TURN" | "BATTLE" | "HIT" | "SKILL_USE";
                       /** @enum {string} */
                       durationOwner?: "EFFECT_TARGET" | "EFFECT_SOURCE" | "BATTLE";
@@ -3208,6 +3210,48 @@ export interface paths {
                     details: {
                       battleUnitId: string;
                       effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      effectKind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      categories: (
+                        | "BUFF"
+                        | "DEBUFF"
+                        | "STATUS"
+                        | "MARKER"
+                        | "DAMAGE_MOD"
+                        | "SHIELD"
+                        | "SUBUNIT"
+                        | "SPECIFIC_EFFECT"
+                      )[];
                       sourceUnitId?: string;
                       /** @enum {string} */
                       sourceSide?: "ALLY" | "ENEMY";
@@ -3228,6 +3272,8 @@ export interface paths {
                         | "HIT_EVASION"
                         | "CONFUSION"
                         | "DAMAGE_TO_HEAL";
+                      /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -6949,6 +6995,8 @@ export interface paths {
                         | "CONFUSION"
                         | "DAMAGE_TO_HEAL";
                       /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
+                      /** @enum {string} */
                       durationUnit?: "ACTION" | "TURN" | "BATTLE" | "HIT" | "SKILL_USE";
                       /** @enum {string} */
                       durationOwner?: "EFFECT_TARGET" | "EFFECT_SOURCE" | "BATTLE";
@@ -7323,6 +7371,48 @@ export interface paths {
                     details: {
                       battleUnitId: string;
                       effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      effectKind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      categories: (
+                        | "BUFF"
+                        | "DEBUFF"
+                        | "STATUS"
+                        | "MARKER"
+                        | "DAMAGE_MOD"
+                        | "SHIELD"
+                        | "SUBUNIT"
+                        | "SPECIFIC_EFFECT"
+                      )[];
                       sourceUnitId?: string;
                       /** @enum {string} */
                       sourceSide?: "ALLY" | "ENEMY";
@@ -7343,6 +7433,8 @@ export interface paths {
                         | "HIT_EVASION"
                         | "CONFUSION"
                         | "DAMAGE_TO_HEAL";
+                      /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -11302,6 +11394,8 @@ export interface paths {
                         | "CONFUSION"
                         | "DAMAGE_TO_HEAL";
                       /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
+                      /** @enum {string} */
                       durationUnit?: "ACTION" | "TURN" | "BATTLE" | "HIT" | "SKILL_USE";
                       /** @enum {string} */
                       durationOwner?: "EFFECT_TARGET" | "EFFECT_SOURCE" | "BATTLE";
@@ -11676,6 +11770,48 @@ export interface paths {
                     details: {
                       battleUnitId: string;
                       effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      effectKind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      categories: (
+                        | "BUFF"
+                        | "DEBUFF"
+                        | "STATUS"
+                        | "MARKER"
+                        | "DAMAGE_MOD"
+                        | "SHIELD"
+                        | "SUBUNIT"
+                        | "SPECIFIC_EFFECT"
+                      )[];
                       sourceUnitId?: string;
                       /** @enum {string} */
                       sourceSide?: "ALLY" | "ENEMY";
@@ -11696,6 +11832,8 @@ export interface paths {
                         | "HIT_EVASION"
                         | "CONFUSION"
                         | "DAMAGE_TO_HEAL";
+                      /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
