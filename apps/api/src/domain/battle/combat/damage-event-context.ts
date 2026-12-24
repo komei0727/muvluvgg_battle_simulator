@@ -25,6 +25,7 @@ import type {
 import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { AttackDeathSurvivalLedger } from "./defensive-intervention-policy.js";
+import type { AttackStartHitPoints, DamageExecutionRecord } from "./damage-execution-record.js";
 
 /**
  * R-SUB-02: 1スキル使用（EffectSequence）の中で、ある対象へまだ加えていないサブユニット
@@ -37,8 +38,11 @@ import type { AttackDeathSurvivalLedger } from "./defensive-intervention-policy.
  *   サブユニット（初出順）。DAMAGEの途中の連鎖で付与されたサブユニットは同じ攻撃へ加えない
  */
 export interface PendingSubUnitAddition {
-  /** 元になったDAMAGEの`DamageEventContext.attackOccurrenceKey`。無ければ適用ごとに別扱い。 */
-  readonly attackOccurrenceKey: object | undefined;
+  /**
+   * 発生元のDAMAGE参照の記録。解決時に発生元を探し直さないよう直接参照する。攻撃単位を
+   * 持たない適用では、適用ごとに別の記録になる。
+   */
+  readonly origin: DamageExecutionRecord;
   readonly damageType: DamageType;
   readonly accuracyMode: AccuracyMode;
   critical: boolean;
@@ -433,22 +437,21 @@ export interface DamageEventContext {
    */
   readonly attackDeathSurvivals?: AttackDeathSurvivalLedger;
   /**
-   * R-SUB-02: このヒットが属するDAMAGE EffectAction（1回の攻撃）を見分けるキー。範囲攻撃の
+   * R-SUB-02: このヒットが属するDAMAGE EffectAction（1回の攻撃）を見分ける記録。範囲攻撃の
    * 各対象への適用で同じ値を共有し、肩代わりで同じユニットが複数の元対象の分を受けても、
    * そのDAMAGEの追加ヒットを1回にまとめるために使う。比較は参照の同一性で行う。
    */
-  readonly attackOccurrenceKey?: object;
+  readonly damageExecution?: DamageExecutionRecord;
+  /** R-DMG-04: 攻撃単位で判定する補正条件だけが読む。渡し忘れを型で検出するため必須とする。 */
+  readonly attackStartHitPoints: AttackStartHitPoints;
   /**
-   * R-DMG-04: このヒットが属する攻撃の開始時点のHP割合（ユニットごと）。攻撃単位で判定する
-   * 補正条件だけが読む。攻撃スコープを持たない経路（反撃・追加攻撃の単発解決など）では省略する。
+   * R-INT-01 #5: 致死を受けるユニットについて、別の攻撃が耐えに使い、まだ精算していない回数
+   * （効果インスタンスごと）。この攻撃はその回数を除いて残る耐えだけを使う。この攻撃の途中で
+   * 別の攻撃の精算が終わることがあるため、選ぶ時点で数える。
    */
-  readonly attackStartHitPointRatios?: ReadonlyMap<BattleUnitId, number>;
-  /**
-   * R-INT-01 #5: 別の攻撃が耐えに使い、まだ精算していない回数（効果インスタンスごと）。この攻撃は
-   * その回数を除いて残る耐えだけを使う。この攻撃の途中で別の攻撃の精算が終わることがあるため、
-   * 選ぶ時点で数える。
-   */
-  readonly reservedDeathSurvivals?: () => ReadonlyMap<EffectInstanceId, number>;
+  readonly reservedDeathSurvivals?: (
+    battleUnitId: BattleUnitId,
+  ) => ReadonlyMap<EffectInstanceId, number>;
   /**
    * R-INT-01 #5: 攻撃の最後の適用が終わったときに呼ぶ。この攻撃の追加ヒット（R-SUB-02）が残る、
    * または使用者の戦闘不能で中断したため、致死耐えの精算を呼び出し側が預かった場合`true`を返す

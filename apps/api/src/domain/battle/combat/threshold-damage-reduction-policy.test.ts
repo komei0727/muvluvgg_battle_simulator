@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { OUTSIDE_ATTACK, type AttackStartHitPoints } from "./damage-execution-record.js";
+import { createSkillUseId } from "../../shared/event-ids.js";
 import { resolveThresholdDamageReduction } from "./threshold-damage-reduction-policy.js";
 import {
   createBattleUnit,
@@ -104,6 +106,7 @@ function resolve(
   overrides: {
     readonly damageType?: "PHYSICAL" | "EN";
     readonly damageReductionIgnoreRate?: number;
+    readonly attackStartHitPoints?: AttackStartHitPoints;
   } = {},
 ) {
   const attacker = unit("ATTACKER");
@@ -114,6 +117,7 @@ function resolve(
     incomingDamage,
     damageReductionIgnoreRate: overrides.damageReductionIgnoreRate ?? 0,
     formulaContext: contextFor(defender, attacker),
+    attackStartHitPoints: overrides.attackStartHitPoints ?? OUTSIDE_ATTACK,
   });
 }
 
@@ -233,5 +237,39 @@ describe("resolveThresholdDamageReduction (R-DMG-07)", () => {
       damageThreshold: CURRENT_HP_20_PERCENT,
     });
     expect(resolve(holding(withCurrentHp(base, 100), big1, big2), 50).multiplier).toBe(0);
+  });
+
+  it("UT-R-DMG-07-012 (R-DMG-04): an ATTACK_START condition on a threshold reduction compares the recorded attack-start ratios", () => {
+    const base = unit("TARGET");
+    const guarded = holding(
+      withCurrentHp(base, 100),
+      thresholdMod(base, -0.5, {
+        direction: "INCOMING",
+        damageType: null,
+        damageThreshold: CURRENT_HP_20_PERCENT,
+        condition: {
+          kind: "HP_RATIO_COMPARISON",
+          left: "OPPONENT",
+          op: "GT",
+          right: "EFFECT_OWNER",
+          evaluation: "ATTACK_START",
+        },
+      }),
+    );
+    const startedAt = (attackerRatio: number, targetRatio: number): AttackStartHitPoints => ({
+      kind: "RECORDED",
+      origin: {
+        skillUseId: createSkillUseId("skill-use-origin"),
+        effectActionDefinitionId: createEffectActionDefinitionId("ACT_ORIGIN"),
+      },
+      ratios: new Map([
+        [unit("ATTACKER").battleUnitId, attackerRatio],
+        [base.battleUnitId, targetRatio],
+      ]),
+    });
+    expect(resolve(guarded, 50, { attackStartHitPoints: startedAt(0.5, 0.5) }).multiplier).toBe(1);
+    expect(
+      resolve(guarded, 50, { attackStartHitPoints: startedAt(0.6, 0.5) }).multiplier,
+    ).toBeCloseTo(0.5);
   });
 });

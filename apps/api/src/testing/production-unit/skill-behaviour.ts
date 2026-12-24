@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../domain/battle/combat/damage-execution-record.js";
 import { markerHoldingsOf } from "../../domain/battle/model/marker-holdings.js";
 import { fileURLToPath } from "node:url";
 import {
@@ -733,6 +734,7 @@ function strikeForTrigger(
       skillUseId,
       resolutionScopeId: chain.resolutionScopeId,
       rootEventId: chain.rootEventId,
+      attackStartHitPoints: OUTSIDE_ATTACK,
       parentEventId: chain.rootEventId,
       skillDefinitionId: createSkillDefinitionId(STRIKE_SKILL_ID),
       skillType: trigger.skillType,

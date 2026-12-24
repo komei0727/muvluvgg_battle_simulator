@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../../domain/battle/combat/damage-execution-record.js";
 import { describe, expect, it } from "vitest";
 import {
   createRuntimeCounterId,
@@ -1117,6 +1118,7 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
         skillUseId: recorder.nextSkillUseId(),
         resolutionScopeId,
         rootEventId: seed.eventId,
+        attackStartHitPoints: OUTSIDE_ATTACK,
         parentEventId: seed.eventId,
         skillDefinitionId: createSkillDefinitionId(EX_SKILL_ID),
       },

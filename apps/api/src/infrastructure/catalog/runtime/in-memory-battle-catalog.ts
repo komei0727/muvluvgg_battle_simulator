@@ -134,6 +134,7 @@ export class InMemoryBattleCatalog implements BattleCatalog {
       skills: toReadonlyMap(skills),
       effectActions: toReadonlyMap(effectActions),
       memories: toReadonlyMap(memories),
+      attackStartEffectActionIds: this.index.attackStartEffectActionIds,
     };
   }
 }

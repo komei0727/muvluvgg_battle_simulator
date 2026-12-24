@@ -2,6 +2,10 @@ import { settleAttackDeathSurvivalsSteps } from "../../combat/damage-hit-point-a
 import { canSubUnitAdditionOccur } from "../../combat/sub-unit-additional-damage.js";
 import type { AttackDeathSurvivalEntry } from "../../combat/defensive-intervention-policy.js";
 import type { DamageEventContext } from "../../combat/damage-event-context.js";
+import {
+  OUTSIDE_ATTACK,
+  type DamageExecutionRecord,
+} from "../../combat/damage-execution-record.js";
 import { applyOneHealSteps } from "../heal-application-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import { recordUnitAttacked } from "../unit-attacked-recorder.js";
@@ -111,10 +115,28 @@ function hasRemainingAdditions(
     const target = units.find((unit) => unit.battleUnitId === targetUnitId);
     return entries.some(
       (entry) =>
-        entry.attackOccurrenceKey === scope &&
+        entry.origin === scope &&
         (isDefeated(owner) || canSubUnitAdditionOccur(owner, target, entry)),
     );
   });
+}
+
+/**
+ * 起こらないと決まった`scope`の追加ヒットを捨てる。精算を終えた参照の台帳へ後から耐えを
+ * 書き足すと、その使用が精算されずに残るためである。
+ */
+function discardAdditionsOf(
+  context: EffectActionGroupContext,
+  scope: AttackConsumptionScope,
+): void {
+  const pending = context.subUnitAdditions?.pending;
+  for (const [targetUnitId, entries] of pending ?? []) {
+    const remaining = entries.filter((entry) => entry.origin !== scope);
+    entries.splice(0, entries.length, ...remaining);
+    if (remaining.length === 0) {
+      pending?.delete(targetUnitId);
+    }
+  }
 }
 
 /**
@@ -129,6 +151,7 @@ export function holdAttackScope(
 ): boolean {
   const held = context.heldAttackScopes;
   if (held === undefined || (!interrupted && !hasRemainingAdditions(context, units, scope))) {
+    discardAdditionsOf(context, scope);
     return false;
   }
   if (!held.includes(scope)) {
@@ -149,6 +172,7 @@ export function* settleDeathSurvivalUsesSteps(
     ...eventContextOf(context),
     parentEventId,
     skillDefinitionId: requireSkillDefinitionId(context),
+    attackStartHitPoints: OUTSIDE_ATTACK,
     consumeEffectDuration,
     applyDeathSurvivalHeal: (
       targetUnitId,
@@ -184,7 +208,7 @@ export function* settleReadyAttacksSteps(
   context: EffectActionGroupContext,
   initialUnits: readonly BattleUnit[],
   parentEventId: DomainEventId,
-  resolving?: AttackConsumptionScope,
+  resolving?: DamageExecutionRecord,
 ): DamageHookSteps {
   const held = context.heldAttackScopes ?? [];
   let units = initialUnits;
@@ -196,6 +220,7 @@ export function* settleReadyAttacksSteps(
     if (ready === undefined) {
       return { units, lastEventId };
     }
+    discardAdditionsOf(context, ready);
     const settled = yield* settleDeathSurvivalUsesSteps(
       context,
       units,

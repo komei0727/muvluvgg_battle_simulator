@@ -1,3 +1,4 @@
+import { captureAttackStartHitPoints } from "../combat/damage-execution-record.js";
 import { requireUnit } from "./action-resolution-shared.js";
 import type { AttackExecution } from "./attack-execution.js";
 import {
@@ -804,7 +805,19 @@ function* resolveActionApplications(
     const groupKey = shareGroupKeys[index]!;
     const execution = executionOf(application);
     const scope =
-      attackScopes.get(groupKey) ?? createAttackConsumptionScope(stepAttacks, box.units);
+      attackScopes.get(groupKey) ??
+      createAttackConsumptionScope(
+        stepAttacks,
+        captureAttackStartHitPoints(
+          {
+            skillUseId: context.skillUseId,
+            effectActionDefinitionId: application.effectActionDefinitionId,
+            ...(execution !== undefined ? { attackId: execution.attackId } : {}),
+          },
+          box.units,
+          context.definitions.requiresAttackStartHitPoints ?? true,
+        ),
+      );
     attackScopes.set(groupKey, scope);
     scope.attackId ??= execution?.attackId;
     return {

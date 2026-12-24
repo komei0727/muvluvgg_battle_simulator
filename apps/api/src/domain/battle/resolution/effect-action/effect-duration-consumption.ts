@@ -16,7 +16,7 @@ import {
 } from "./effect-action-group-context.js";
 
 export type { AttackConsumptionScope };
-import { hitPointRatio, type BattleUnit } from "../../model/battle-unit.js";
+import type { BattleUnit } from "../../model/battle-unit.js";
 import type { AppliedEffect } from "../../model/applied-effect.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import type { DomainEventId, EffectInstanceId } from "../../../shared/event-ids.js";
@@ -24,6 +24,11 @@ import type {
   AttackDeathSurvivalEntry,
   AttackDeathSurvivalLedger,
 } from "../../combat/defensive-intervention-policy.js";
+import {
+  OUTSIDE_ATTACK,
+  type AttackStartHitPoints,
+  type DamageExecutionRecord,
+} from "../../combat/damage-execution-record.js";
 import type { BattleDomainEvent } from "../../events/domain-event.js";
 
 /**
@@ -46,8 +51,7 @@ const DEFERRED_EXPIRY_CONSUMPTION_KINDS: ReadonlySet<ConsumptionKind> = new Set(
 /** `siblings`を渡すと、同じstepの攻撃としてそこへ加わる。 */
 export function createAttackConsumptionScope(
   siblings: AttackConsumptionScope[] = [],
-  /** 攻撃開始時点の盤面。HP割合を攻撃単位の判定用に記録する（R-DMG-04）。 */
-  unitsAtStart: readonly BattleUnit[] = [],
+  attackStartHitPoints: AttackStartHitPoints = OUTSIDE_ATTACK,
 ): AttackConsumptionScope {
   const scope: AttackConsumptionScope = {
     attackId: undefined,
@@ -55,9 +59,7 @@ export function createAttackConsumptionScope(
     pendingExpirySeeds: [],
     siblings,
     deathSurvivals: new Map(),
-    startHitPointRatios: new Map(
-      unitsAtStart.map((unit) => [unit.battleUnitId, hitPointRatio(unit)]),
-    ),
+    attackStartHitPoints,
     finished: false,
   };
   siblings.push(scope);
@@ -96,37 +98,39 @@ export function suspendedEffectInstanceIdsFor(
  */
 export function reservedDeathSurvivalsFor(
   context: EffectActionGroupContext,
-  scope?: AttackConsumptionScope,
+  battleUnitId: BattleUnitId,
+  own?: DamageExecutionRecord & Partial<Pick<AttackConsumptionScope, "siblings">>,
 ): ReadonlyMap<EffectInstanceId, number> {
   const ledgers = new Set<AttackDeathSurvivalLedger>(
     context.heldAttackScopes?.map((held) => held.deathSurvivals) ?? [],
   );
-  for (const sibling of scope?.siblings ?? []) {
+  for (const sibling of own?.siblings ?? []) {
     if (!sibling.finished) {
       ledgers.add(sibling.deathSurvivals);
     }
   }
-  if (scope !== undefined) {
-    ledgers.delete(scope.deathSurvivals);
+  if (own !== undefined) {
+    ledgers.delete(own.deathSurvivals);
   }
-  return reservedDeathSurvivalsIn(ledgers);
+  return reservedDeathSurvivalsIn(ledgers, battleUnitId);
 }
 
 /**
- * R-INT-01 #5: `ledgers`の未精算の耐えが予約している回数（効果インスタンスごと）。
+ * R-INT-01 #5: `battleUnitId`の耐えのうち、`ledgers`の未精算分が予約している回数（効果
+ * インスタンスごと）。台帳はユニットごとに1件なので、他のユニットの記録は走査しない。
  *
  * 精算と同じく使用1回のエントリ単位で数え、同じエントリが複数の台帳にあっても1回とする。
  * 同じ効果インスタンスでも別々に使ったエントリはそれぞれ1回と数える。
  */
 function reservedDeathSurvivalsIn(
   ledgers: Iterable<AttackDeathSurvivalLedger>,
+  battleUnitId: BattleUnitId,
 ): ReadonlyMap<EffectInstanceId, number> {
   const entries = new Set<AttackDeathSurvivalEntry>();
   for (const ledger of ledgers) {
-    for (const entry of ledger.values()) {
-      if (entry.state === "PENDING") {
-        entries.add(entry);
-      }
+    const entry = ledger.get(battleUnitId);
+    if (entry?.state === "PENDING") {
+      entries.add(entry);
     }
   }
   const reserved = new Map<EffectInstanceId, number>();
@@ -320,15 +324,7 @@ export function buildConsumeEffectDurationHooks(
     // DAMAGEと保留した追加ヒットの解決後、追撃の前）まで残し、同じスキル使用の後続のDAMAGE・
     // 追加ヒットにも効かせる（残数0のため後続のDAMAGEでは消費しない）。
     if (context.heldAttackConsumptions !== undefined) {
-      context.heldAttackConsumptions.push({
-        attackId: scope.attackId,
-        consumedInstanceKeys: scope.consumedInstanceKeys,
-        pendingExpirySeeds: seeds,
-        siblings: [],
-        deathSurvivals: scope.deathSurvivals,
-        startHitPointRatios: scope.startHitPointRatios,
-        finished: true,
-      });
+      context.heldAttackConsumptions.push(...seeds);
       return { units, lastEventId: parentEventId };
     }
     const expiry = yield* expireEffectsSteps(
@@ -362,8 +358,7 @@ export function* expireHeldAttackConsumptionsSteps(
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 > {
-  const held = context.heldAttackConsumptions?.splice(0) ?? [];
-  const seeds = held.flatMap((scope) => scope.pendingExpirySeeds.splice(0));
+  const seeds = context.heldAttackConsumptions?.splice(0) ?? [];
   if (seeds.length === 0) {
     return { units, lastEventId: parentEventId };
   }

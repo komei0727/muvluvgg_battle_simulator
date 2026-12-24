@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../../domain/battle/combat/damage-execution-record.js";
 import { describe, expect, it } from "vitest";
 import { evasionOf } from "../../../testing/production-unit/evasion.js";
 import { applyDamageAction } from "../../../domain/battle/combat/damage-application-service.js";
@@ -454,6 +455,7 @@ function strikeForCondition(
       skillUseId: chain.recorder.nextSkillUseId(),
       resolutionScopeId: chain.resolutionScopeId,
       rootEventId: chain.rootEventId,
+      attackStartHitPoints: OUTSIDE_ATTACK,
       parentEventId: chain.rootEventId,
       skillDefinitionId: createSkillDefinitionId("SKL_TEST_TARISA_PROBE"),
       skillType: "AS",

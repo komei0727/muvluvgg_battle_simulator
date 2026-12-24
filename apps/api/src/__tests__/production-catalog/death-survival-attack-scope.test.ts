@@ -42,6 +42,7 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   "UNIT_YIFEI_STORM",
   "UNIT_SHOUKA_BEACH",
   "UNIT_LILY_HERO",
+  "UNIT_JULIE_SNOW",
 ]);
 
 const HOLDER = "ally:subject";
@@ -425,6 +426,25 @@ describe("致死耐えは1回の攻撃の全ヒットを守る（R-INT-01 #5）"
     expect(run.linkedDamages.slice(-3)).toEqual([63, 63, 63]);
     expect(run.defeated).toEqual(["enemy:back"]);
   });
+
+  it("IT-CAT-SURVIVAL-014 [R-DMG-04, R-SUB-02]: 同じ対象への別々のDAMAGEから生じた追加ヒットは、それぞれ発生元の開始時のHP割合で判定する", () => {
+    // リリィAS1は敵中央へ2つのDAMAGEを撃つ。使用者は79%、敵は80%で始まるため1つ目は軽減せず、
+    // 1つ目の被弾で敵が下回ってから始まる2つ目は軽減する。
+    const run = useSkillOnGraftedBoard(
+      "UNIT_LILY_HERO",
+      "SKL_LILY_HERO_AS1",
+      [
+        {
+          id: "enemy:center",
+          position: { column: "CENTER", row: "FRONT" },
+          state: { currentHp: 8000 },
+        },
+      ],
+      [{ effectActionDefinitionId: "ACT_JULIE_SNOW_PS1_DMG_DOWN", holder: "enemy:center" }],
+      { currentHp: 7900 },
+    );
+    expect(run.incomingMultipliers).toEqual({ main: [1, 0.9], additional: [1, 0.9] });
+  });
 });
 
 const LINK = "ACT_SHOUKA_BEACH_PS2_DAMAGE_LINK";
@@ -451,8 +471,12 @@ function useSkillOnGraftedBoard(
   skillDefinitionId: string,
   enemies: NonNullable<NonNullable<Parameters<typeof productionBoard>[2]>["enemies"]>,
   grafts: readonly Graft[],
+  userState: Partial<BattleUnit> = {},
 ) {
-  const board = productionBoard(snapshot, unitDefinitionId, { enemies });
+  const board = productionBoard(snapshot, unitDefinitionId, {
+    enemies,
+    subject: { state: userState },
+  });
   let units = applyPrecedingActions(board, [
     { effectActionDefinitionId: "ACT_LYDIA_SUMMER_PS2_SUBUNIT", target: "SELF" },
   ]);
@@ -502,7 +526,15 @@ function useSkillOnGraftedBoard(
     recorder.nextResolutionScopeId(),
   ).units;
   const events = recorder.getEvents();
+  const multipliersOf = (additional: boolean) =>
+    events.flatMap((event) =>
+      event.eventType === "DamageCalculated" &&
+      event.payload.effectActionDefinitionId.includes("SUBUNIT") === additional
+        ? [event.payload.incomingDamageMultiplier]
+        : [],
+    );
   return {
+    incomingMultipliers: { main: multipliersOf(false), additional: multipliersOf(true) },
     linkedDamages: events.flatMap((event) =>
       event.eventType === "LinkedDamageGenerated" ? [event.payload.linkedDamage] : [],
     ),

@@ -1,3 +1,4 @@
+import type { DamageExecutionRecord } from "../../combat/damage-execution-record.js";
 import type { BattleDefinitions } from "../../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../../model/exercise-runtime.js";
 import type { ResolveBreakHook } from "../../events/break-resolution.js";
@@ -125,12 +126,12 @@ export interface EffectActionGroupContext {
   readonly subUnitAdditions?: SubUnitAdditionLedger;
   /**
    * R-EFF-07＋R-SUB-02: スキル使用の中で、各DAMAGEが消費して0にした効果の失効をDAMAGE区間の
-   * 終わり（最後のDAMAGEと保留した追加ヒットの解決後、追撃の前）まで待たせる攻撃
+   * 終わり（最後のDAMAGEと保留した追加ヒットの解決後、追撃の前）まで待たせる失効
    * （`finalizeConsumedEffectDurations`がここへ移す）。使い切った効果を同じスキル使用の後続の
    * DAMAGE・追加ヒットにも効かせるためである。`resolveEffectSequencePlan`がEffectSequenceごとに
    * 新規生成する。追撃はライダーごとに別の攻撃のため、ここへ預けない。
    */
-  readonly heldAttackConsumptions?: AttackConsumptionScope[];
+  readonly heldAttackConsumptions?: ExpirationSeed[];
   /**
    * R-INT-01 #5＋R-SUB-02: 本体のヒットを終え、自身の追加ヒットの解決を待つDAMAGE参照
    * （待ち始めた順）。追加ヒットは元攻撃の一部のため、致死耐えの精算（回数の消費・攻撃後の
@@ -408,7 +409,7 @@ export function requireMarkerSource(context: EffectActionGroupContext): MarkerSo
  * 見えなくする（`suspendedEffectInstanceIdsFor`）。失効は、そのインスタンスを消費した
  * 攻撃のうち最後に終わったものの終了時に行う。
  */
-export interface AttackConsumptionScope {
+export interface AttackConsumptionScope extends DamageExecutionRecord {
   /** このDAMAGE参照が属する攻撃。まだ始まっていない・攻撃の定義を持たないなら`undefined`。 */
   attackId: AttackId | undefined;
   /** この攻撃で既に1回分消費したインスタンス（`保持ユニット|インスタンスID`）。 */
@@ -417,12 +418,5 @@ export interface AttackConsumptionScope {
   readonly pendingExpirySeeds: ExpirationSeed[];
   /** 同じstepで解決する攻撃（自身を含む）。失効の引き継ぎと非表示の判定に使う。 */
   readonly siblings: AttackConsumptionScope[];
-  /** R-INT-01 #5: この攻撃で致死を耐えたユニットと、その耐え。攻撃の全適用で共有する。 */
-  readonly deathSurvivals: AttackDeathSurvivalLedger;
-  /**
-   * R-DMG-04: 攻撃開始時点（最初の適用を始める直前）の各ユニットのHP割合。攻撃単位で
-   * 判定する補正条件（`HP_RATIO_COMPARISON`の`evaluation: ATTACK_START`）が全ヒットで読む。
-   */
-  readonly startHitPointRatios: ReadonlyMap<BattleUnitId, number>;
   finished: boolean;
 }

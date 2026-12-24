@@ -377,9 +377,7 @@ export function* observeHitSteps(
     defender: unitForCalculation(context, afterCriticalCheck.target),
     damageType: profile.damageType,
     damageReductionIgnoreRate: profile.piercing.damageReductionIgnoreRate,
-    ...(context.attackStartHitPointRatios !== undefined
-      ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
-      : {}),
+    attackStartHitPoints: context.attackStartHitPoints,
     skillUseId: context.skillUseId,
   });
   const damageWillBeApplied = context.recorder.record({

@@ -399,9 +399,7 @@ export function* applyDamageActionSteps(
       defender: targetBeforeDamage,
       damageType: damageAction.payload.damageType,
       damageReductionIgnoreRate: piercing.damageReductionIgnoreRate,
-      ...(context.attackStartHitPointRatios !== undefined
-        ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
-        : {}),
+      attackStartHitPoints: context.attackStartHitPoints,
       skillUseId: context.skillUseId,
     });
     const confusionInput = resolveConfusion(attackerBeforeDamage, context.skillType);
@@ -462,6 +460,7 @@ export function* applyDamageActionSteps(
     // 消費（`INCOMING_HIT`）は実際に軽減を適用したインスタンスへ、`DamageCalculated`
     // 発行後にインスタンス指定で行う（R-HIT-04のNヒット回避と同じ機構）。
     const thresholdReduction = resolveThresholdDamageReduction({
+      attackStartHitPoints: context.attackStartHitPoints,
       attacker: attackerBeforeDamage,
       defender: targetBeforeDamage,
       damageType: damageAction.payload.damageType,

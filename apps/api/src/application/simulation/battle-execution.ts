@@ -218,6 +218,13 @@ export function buildSharedBattleDefinitions(
     unitDefinitions: snapshot.units,
     skillDefinitions: snapshot.skills,
     executionLimits,
+    ...(snapshot.attackStartEffectActionIds !== undefined
+      ? {
+          requiresAttackStartHitPoints: [...snapshot.attackStartEffectActionIds].some((id) =>
+            snapshot.effectActions.has(id),
+          ),
+        }
+      : {}),
     ...(candidateDiagnostics !== undefined ? { candidateDiagnostics } : {}),
   };
 }

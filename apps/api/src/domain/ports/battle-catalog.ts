@@ -22,6 +22,11 @@ export interface BattleCatalogSnapshot {
   readonly skills: ReadonlyMap<SkillDefinitionId, SkillDefinition>;
   readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
   readonly memories: ReadonlyMap<MemoryDefinitionId, MemoryDefinition>;
+  /**
+   * 同じCatalog全体の解析結果のうち、攻撃開始時のHP割合を読む効果のID。解析を経ない
+   * スナップショットでは省略し、戦闘は記録が要るものとして扱う。
+   */
+  readonly attackStartEffectActionIds?: ReadonlySet<EffectActionDefinitionId>;
 }
 
 /**

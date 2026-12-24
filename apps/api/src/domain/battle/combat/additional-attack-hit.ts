@@ -163,9 +163,7 @@ export function* applyOneAdditionalAttackHitSteps(
     defender: target,
     damageType: profile.damageType,
     damageReductionIgnoreRate: profile.piercing.damageReductionIgnoreRate,
-    ...(context.attackStartHitPointRatios !== undefined
-      ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
-      : {}),
+    attackStartHitPoints: context.attackStartHitPoints,
     skillUseId: context.skillUseId,
   });
   const excludesAttackerBonuses = profile.excludesAttackerDamageBonuses;
@@ -207,6 +205,7 @@ export function* applyOneAdditionalAttackHitSteps(
   const truncatedDamage = Math.max(1, guarded.flooredDamage);
   // R-DMG-07: 追加攻撃ヒットにも閾値付き被ダメージ軽減が乗る（適用範囲はR-DMG-04と同じ）。
   const thresholdReduction = resolveThresholdDamageReduction({
+    attackStartHitPoints: context.attackStartHitPoints,
     attacker,
     defender: target,
     damageType: profile.damageType,
