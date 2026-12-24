@@ -168,6 +168,8 @@ For each candidate, check:
   (targeting.md).
 - **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change;
   `手持ちデータ`, `設定の補い` (`trainingOverrides`) or `既定値（記録なし）` elsewhere.
+- **ギアの移動:** which unit's gear goes to which unit, from the player data (domain-rules.md,
+  Gears). No table means nothing moves, or the search has no gear stock.
 - **Notes:** units without a record, allies whose floored speeds tie (`FLOORED_SPEED_TIE`), and
   selectors resolved only by their trigger.
 
