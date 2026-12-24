@@ -363,8 +363,6 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
     );
 
     expect(result.combatStats.attack).toBeCloseTo(130);
-    expect(result.isEffectiveByInstance.get(strong.effectInstanceId)).toBe(true);
-    expect(result.isEffectiveByInstance.get(weak.effectInstanceId)).toBe(false);
   });
 
   it("UT-R-EFF-05-011: recomputing after the strongest instance is removed from the list promotes the next-strongest (次点繰上げ)", () => {
@@ -382,7 +380,6 @@ describe("computeCombatStats — R-STA-02〜04の動的再計算", () => {
 
     const after = computeCombatStats(unit({ appliedEffects: [weak] }), definitions, undefined);
     expect(after.combatStats.attack).toBeCloseTo(110);
-    expect(after.isEffectiveByInstance.get(weak.effectInstanceId)).toBe(true);
   });
 
   it("UT-R-STA-04-016: an AppliedEffect whose definition is not APPLY_STAT_MOD is ignored (defensive — currently unreachable via grantEffect)", () => {

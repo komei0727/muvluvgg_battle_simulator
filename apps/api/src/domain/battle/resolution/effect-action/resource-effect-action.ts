@@ -116,6 +116,7 @@ export const resolveModifyResourceCapacity: SteppedEffectActionHandler<"MODIFY_R
         context.definitions.effectActions,
         grantResult.lastEventId,
         "EFFECT_APPLIED",
+        grantResult.grant,
       ),
     );
     const { resource, raiseCurrent } = effectAction.payload;

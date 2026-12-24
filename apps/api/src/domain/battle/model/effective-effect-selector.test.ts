@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  selectAdoptionAfterAdding,
   selectEffectiveInstances,
   selectNonStackableWinners,
   type EffectiveEffectCandidate,
@@ -113,4 +114,36 @@ describe("selectNonStackableWinners — kindKeyごとの採用中インスタン
     const result = selectNonStackableWinners([candidate("E1", "K1", true, 0.1)]);
     expect(result).toEqual(new Map());
   });
+});
+
+describe("selectAdoptionAfterAdding — 重複なし効果を1件追加したときの採用判定", () => {
+  const others = [
+    candidate("D1", "K1", true, 9),
+    candidate("O1", "K2", false, 5),
+    candidate("O2", "K2", false, 6),
+  ];
+
+  it.each([
+    { label: "first of its kind", existing: [], added: 0.1, before: undefined, after: "NEW" },
+    { label: "stronger", existing: [0.1, 0.2], added: -0.3, before: "E1", after: "NEW" },
+    { label: "weaker", existing: [0.1, 0.2], added: 0.15, before: "E1", after: "E1" },
+    { label: "equal strength", existing: [0.2, 0.1], added: -0.2, before: "E0", after: "E0" },
+  ])(
+    "UT-R-EFF-05-027: $label — the adopted ids match the full selection before and after the grant",
+    ({ existing, added, before, after }) => {
+      const held = [
+        ...others,
+        ...existing.map((magnitude, index) => candidate(`E${index}`, "K1", false, magnitude)),
+      ];
+      const newEffect = candidate("NEW", "K1", false, added);
+
+      const adoption = selectAdoptionAfterAdding(held, newEffect);
+
+      expect(adoption).toEqual({ before, after });
+      expect(adoption.before).toBe(selectNonStackableWinners(held).get(kindKey("K1")));
+      expect(adoption.after).toBe(
+        selectNonStackableWinners([...held, newEffect]).get(kindKey("K1")),
+      );
+    },
+  );
 });

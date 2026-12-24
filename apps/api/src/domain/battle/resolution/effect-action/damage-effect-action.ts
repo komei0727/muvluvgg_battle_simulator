@@ -136,6 +136,7 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
     context.definitions.effectActions,
     grantResult.lastEventId,
     "EFFECT_APPLIED",
+    grantResult.grant,
   );
   let step = recalculationSteps.next();
   while (!step.done) {

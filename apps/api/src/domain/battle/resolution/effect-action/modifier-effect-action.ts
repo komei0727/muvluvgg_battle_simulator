@@ -110,6 +110,7 @@ export const resolveApplyDamageMod: SteppedEffectActionHandler<"APPLY_DAMAGE_MOD
         context.definitions.effectActions,
         grantResult.lastEventId,
         "EFFECT_APPLIED",
+        grantResult.grant,
       ),
     ),
   );
@@ -164,6 +165,7 @@ export const resolveApplyShieldDamageMod: SteppedEffectActionHandler<"APPLY_SHIE
           context.definitions.effectActions,
           grantResult.lastEventId,
           "EFFECT_APPLIED",
+          grantResult.grant,
         ),
       ),
     );

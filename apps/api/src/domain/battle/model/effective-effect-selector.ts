@@ -1,5 +1,6 @@
 import type { EffectInstanceId } from "../../shared/event-ids.js";
 import type { EffectKindKey } from "./applied-effect.js";
+import { replacesAdoptedEffect } from "./effect-stacking-policy.js";
 
 /**
  * `05_ドメインモデル.md`「AppliedEffect」/R-EFF-05「重複効果の期間」の入力形。
@@ -42,7 +43,7 @@ export function selectNonStackableWinners(
       continue;
     }
     const current = strongestByGroup.get(candidate.kindKey);
-    if (current === undefined || Math.abs(candidate.magnitude) > Math.abs(current.magnitude)) {
+    if (current === undefined || replacesAdoptedEffect(current.magnitude, candidate.magnitude)) {
       strongestByGroup.set(candidate.kindKey, candidate);
     }
   }
@@ -61,4 +62,38 @@ export function selectEffectiveInstances(
     }
   }
   return effective;
+}
+
+/** 重複なし効果を1件追加した前後の、その`EffectKindKey`の採用ID。 */
+export interface NonStackableAdoption {
+  /** 初回の付与では持たない。 */
+  readonly before: EffectInstanceId | undefined;
+  readonly after: EffectInstanceId;
+}
+
+/**
+ * 重複なし効果`added`を`existing`の末尾へ追加したときの採用を、同じ`EffectKindKey`だけを
+ * 走査して求める。1件の追加は他のグループの採用を変えないため、結果は追加前後の
+ * {@link selectNonStackableWinners}と一致する。
+ */
+export function selectAdoptionAfterAdding(
+  existing: readonly EffectiveEffectCandidate[],
+  added: EffectiveEffectCandidate,
+): NonStackableAdoption {
+  let adopted: EffectiveEffectCandidate | undefined;
+  for (const candidate of existing) {
+    if (
+      !candidate.duplicate &&
+      candidate.kindKey === added.kindKey &&
+      (adopted === undefined || replacesAdoptedEffect(adopted.magnitude, candidate.magnitude))
+    ) {
+      adopted = candidate;
+    }
+  }
+  const replaced =
+    adopted === undefined || replacesAdoptedEffect(adopted.magnitude, added.magnitude);
+  return {
+    before: adopted?.effectInstanceId,
+    after: replaced ? added.effectInstanceId : adopted!.effectInstanceId,
+  };
 }

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { combineEffects, type StatEffect } from "./effect-stacking-policy.js";
+import {
+  combineEffects,
+  replacesAdoptedEffect,
+  type StatEffect,
+} from "./effect-stacking-policy.js";
+import { selectNonStackableWinners } from "./effective-effect-selector.js";
 
 function stackable(value: number): StatEffect {
   return { stacking: "STACKABLE", value };
@@ -55,4 +60,38 @@ describe("combineEffects — R-STA-03 重複なし効果", () => {
     ]);
     expect(result).toBeCloseTo(0.05 + 0.3);
   });
+});
+
+describe("replacesAdoptedEffect — R-STA-03 重複なし効果の強さの比較", () => {
+  it("UT-R-STA-03-012: compares absolute values and keeps the earlier one on a tie of opposite signs", () => {
+    expect(replacesAdoptedEffect(0.1, -0.3)).toBe(true);
+    expect(replacesAdoptedEffect(-0.3, 0.1)).toBe(false);
+    expect(replacesAdoptedEffect(0.2, -0.2)).toBe(false);
+    expect(replacesAdoptedEffect(-0.2, 0.2)).toBe(false);
+  });
+
+  it.each([
+    { first: 0.2, second: -0.2 },
+    { first: -0.2, second: 0.2 },
+  ])(
+    "UT-R-STA-03-013: the combined value and the adopted id agree on the first of $first and $second",
+    ({ first, second }) => {
+      expect(combineEffects([nonStackable("K", first), nonStackable("K", second)])).toBe(first);
+      const winners = selectNonStackableWinners([
+        {
+          effectInstanceId: "FIRST" as never,
+          kindKey: "K" as never,
+          duplicate: false,
+          magnitude: first,
+        },
+        {
+          effectInstanceId: "SECOND" as never,
+          kindKey: "K" as never,
+          duplicate: false,
+          magnitude: second,
+        },
+      ]);
+      expect([...winners.values()]).toEqual(["FIRST"]);
+    },
+  );
 });

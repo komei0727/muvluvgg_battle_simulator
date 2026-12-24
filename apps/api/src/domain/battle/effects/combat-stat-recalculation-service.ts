@@ -1,11 +1,7 @@
 import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { calculateCombatStat } from "../model/combat-stat-calculator.js";
 import { combineEffects, type StatEffect } from "../model/effect-stacking-policy.js";
-import {
-  selectEffectiveInstances,
-  selectNonStackableWinners,
-  type EffectiveEffectCandidate,
-} from "../model/effective-effect-selector.js";
+import { selectNonStackableWinners } from "../model/effective-effect-selector.js";
 import {
   composeResourceCapacity,
   adjustCurrentHpToMaximumHp,
@@ -13,7 +9,8 @@ import {
 } from "./resource-capacity-recalculation-service.js";
 import { toEffectSnapshot, type EffectSnapshot, type ValueChange } from "../events/state-delta.js";
 import { isDefeated, requireUnit, type BattleUnit } from "../model/battle-unit.js";
-import type { AppliedEffect, EffectKindKey } from "../model/applied-effect.js";
+import type { EffectKindKey } from "../model/applied-effect.js";
+import type { SingleEffectGrant } from "./effect-grant-service.js";
 import type { CombatStats } from "../model/starting-combat-stats.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent, CombatStatChangeReason } from "../events/domain-event.js";
@@ -62,13 +59,6 @@ export interface ComputeCombatStatsResult {
   readonly combatStats: CombatStats;
   /** 値が実際に変わったstatだけを持つ（`08_ドメインイベント.md`「CombatStatChanged」は変化があった時だけ発行する）。 */
   readonly changedStats: readonly StatChange[];
-  /**
-   * `unit.appliedEffects`の全インスタンス（`APPLY_STAT_MOD`以外も含む）を対象に
-   * R-EFF-05の選択結果を持つ。`APPLY_STAT_MOD`以外は現状`grantEffect`経由で
-   * 付与され得ないため常に空だが、将来他のkindがAppliedEffectを持つようになっても
-   * 同じ選択規則を再利用できるよう`unit.appliedEffects`全体に対して計算する。
-   */
-  readonly isEffectiveByInstance: ReadonlyMap<EffectInstanceId, boolean>;
 }
 
 /**
@@ -156,23 +146,7 @@ export function computeCombatStats(
     }
   }
 
-  const candidates: AppliedEffect[] = [...unit.appliedEffects];
-  const isEffectiveByInstance = new Map<EffectInstanceId, boolean>();
-  const effective = selectEffectiveInstances(candidates);
-  for (const effect of candidates) {
-    isEffectiveByInstance.set(effect.effectInstanceId, effective.has(effect.effectInstanceId));
-  }
-
-  return { combatStats: nextCombatStats, changedStats, isEffectiveByInstance };
-}
-
-function toCandidates(effects: readonly AppliedEffect[]): EffectiveEffectCandidate[] {
-  return effects.map((effect) => ({
-    effectInstanceId: effect.effectInstanceId,
-    kindKey: effect.kindKey,
-    duplicate: effect.duplicate,
-    magnitude: effect.magnitude,
-  }));
+  return { combatStats: nextCombatStats, changedStats };
 }
 
 export interface RecalculateContext {
@@ -308,6 +282,95 @@ export function* recalculateSingleCombatStatSteps(
   return { units: working, lastEventId };
 }
 
+/** 重複なしグループ1つの採用の変化。 */
+interface AdoptionChange {
+  readonly kindKey: EffectKindKey;
+  readonly before: EffectInstanceId | undefined;
+  readonly after: EffectInstanceId | undefined;
+  /** 採用されたのが今回加わったインスタンスか。その差分は`EffectApplied`が既に持つ。 */
+  readonly afterIsNew: boolean;
+}
+
+function adoptionChangesByGrant({
+  adoption,
+  appliedEffect,
+}: SingleEffectGrant): readonly AdoptionChange[] {
+  if (adoption === undefined || adoption.before === adoption.after) {
+    return [];
+  }
+  // 付与1件で採用が変わるのは、付与したものが採用された場合だけである。
+  return [{ kindKey: appliedEffect.kindKey, ...adoption, afterIsNew: true }];
+}
+
+/** 変更の内容が分からない場合の比較。全グループの採用を前後で比べる。 */
+function adoptionChanges(before: BattleUnit, after: BattleUnit): readonly AdoptionChange[] {
+  const beforeWinners = selectNonStackableWinners(before.appliedEffects);
+  const afterWinners = selectNonStackableWinners(after.appliedEffects);
+  const beforeIds = new Set(before.appliedEffects.map((effect) => effect.effectInstanceId));
+  const changes: AdoptionChange[] = [];
+  for (const kindKey of new Set([...beforeWinners.keys(), ...afterWinners.keys()])) {
+    const adoptedBefore = beforeWinners.get(kindKey);
+    const adoptedAfter = afterWinners.get(kindKey);
+    if (adoptedBefore !== adoptedAfter) {
+      changes.push({
+        kindKey,
+        before: adoptedBefore,
+        after: adoptedAfter,
+        afterIsNew: adoptedAfter !== undefined && !beforeIds.has(adoptedAfter),
+      });
+    }
+  }
+  return changes;
+}
+
+function recordEffectiveEffectChange(
+  context: RecalculateContext,
+  target: BattleUnit,
+  { kindKey, before, after, afterIsNew }: AdoptionChange,
+  parentEventId: DomainEventId,
+): BattleDomainEvent {
+  const targetUnitId = target.battleUnitId;
+  const effects: Record<string, ValueChange<EffectSnapshot | undefined>> = {};
+  if (before !== undefined) {
+    const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === before);
+    if (instance !== undefined) {
+      effects[before] = {
+        before: toEffectSnapshot(instance, true),
+        after: toEffectSnapshot(instance, false),
+      };
+    }
+  }
+  if (after !== undefined && !afterIsNew) {
+    const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === after)!;
+    effects[after] = {
+      before: toEffectSnapshot(instance, false),
+      after: toEffectSnapshot(instance, true),
+    };
+  }
+  return context.recorder.record({
+    eventType: "EffectiveEffectChanged",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+    ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    resolutionScopeId: context.resolutionScopeId,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    sourceUnitId: targetUnitId,
+    targetUnitIds: [targetUnitId],
+    payload: {
+      battleUnitId: targetUnitId,
+      kindKey,
+      ...(before !== undefined ? { before } : {}),
+      ...(after !== undefined ? { after } : {}),
+    },
+    ...(Object.keys(effects).length > 0
+      ? { stateDelta: { units: { [targetUnitId]: { effects } } } }
+      : {}),
+  });
+}
+
 /**
  * R-STA-02〜04・R-EFF-05: 対象ユニットのCombatStatを再計算し、実際に変化した
  * statごとに`CombatStatChanged`を、重複なしグループの採用対象が変わった
@@ -320,6 +383,10 @@ export function* recalculateSingleCombatStatSteps(
  * いるため、`EffectiveEffectChanged`は新規インスタンス以外の既存インスタンス
  * の採用可否変化だけを対象にする（新規インスタンスと同じ`stateDelta.effects`
  * キーを二重に記録しない）。
+ *
+ * `grant`は、`beforeUnits`から`units`への変更が付与1件だけだと分かっている場合に渡す。
+ * 影響する範囲だけを計算し、結果は全項目を計算した場合と一致する。解除・失効のように
+ * 影響する範囲が分からない変更では渡さず、全てを計算する。
  */
 export function* recalculateCombatStatsSteps(
   context: RecalculateContext,
@@ -329,76 +396,24 @@ export function* recalculateCombatStatsSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   reason: CombatStatChangeReason,
+  grant?: SingleEffectGrant,
 ): Generator<
   { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   RecalculateCombatStatsResult,
   readonly BattleUnit[] | undefined
 > {
   const eventsStart = context.recorder.getNotifications().length;
-  const beforeTarget = requireUnit(beforeUnits, targetUnitId);
   const target = requireUnit(units, targetUnitId);
-  const newInstanceIds = new Set(
-    target.appliedEffects
-      .map((effect) => effect.effectInstanceId)
-      .filter(
-        (id) => !beforeTarget.appliedEffects.some((effect) => effect.effectInstanceId === id),
-      ),
-  );
-
-  const beforeWinners = selectNonStackableWinners(toCandidates(beforeTarget.appliedEffects));
-  const afterWinners = selectNonStackableWinners(toCandidates(target.appliedEffects));
-  const changedGroups = new Set<EffectKindKey>([...beforeWinners.keys(), ...afterWinners.keys()]);
-
+  // 付与の後に別の処理が盤面を変えていれば、付与1件の影響だけを見る前提が崩れる。
+  const singleGrant =
+    grant !== undefined && grant.beforeUnits === beforeUnits && grant.afterUnits === units
+      ? grant
+      : undefined;
   let lastEventId = parentEventId;
-
-  for (const kindKey of changedGroups) {
-    const before = beforeWinners.get(kindKey);
-    const after = afterWinners.get(kindKey);
-    if (before === after) {
-      continue;
-    }
-
-    const effects: Record<string, ValueChange<EffectSnapshot | undefined>> = {};
-    if (before !== undefined) {
-      const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === before);
-      if (instance !== undefined) {
-        effects[before] = {
-          before: toEffectSnapshot(instance, true),
-          after: toEffectSnapshot(instance, false),
-        };
-      }
-    }
-    if (after !== undefined && !newInstanceIds.has(after)) {
-      const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === after)!;
-      effects[after] = {
-        before: toEffectSnapshot(instance, false),
-        after: toEffectSnapshot(instance, true),
-      };
-    }
-
-    const event = context.recorder.record({
-      eventType: "EffectiveEffectChanged",
-      category: "FACT",
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
-      resolutionScopeId: context.resolutionScopeId,
-      parentEventId: lastEventId,
-      rootEventId: context.rootEventId,
-      sourceUnitId: targetUnitId,
-      targetUnitIds: [targetUnitId],
-      payload: {
-        battleUnitId: targetUnitId,
-        kindKey,
-        ...(before !== undefined ? { before } : {}),
-        ...(after !== undefined ? { after } : {}),
-      },
-      ...(Object.keys(effects).length > 0
-        ? { stateDelta: { units: { [targetUnitId]: { effects } } } }
-        : {}),
-    });
-    lastEventId = event.eventId;
+  for (const change of singleGrant !== undefined
+    ? adoptionChangesByGrant(singleGrant)
+    : adoptionChanges(requireUnit(beforeUnits, targetUnitId), target)) {
+    lastEventId = recordEffectiveEffectChange(context, target, change, lastEventId).eventId;
   }
 
   const { combatStats, changedStats } = computeCombatStats(target, effectActions, context.exercise);
@@ -466,6 +481,7 @@ export function recalculateCombatStats(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   reason: CombatStatChangeReason,
+  grant?: SingleEffectGrant,
 ): RecalculateCombatStatsResult {
   const steps = recalculateCombatStatsSteps(
     context,
@@ -475,6 +491,7 @@ export function recalculateCombatStats(
     effectActions,
     parentEventId,
     reason,
+    grant,
   );
   let step = steps.next();
   while (!step.done) {

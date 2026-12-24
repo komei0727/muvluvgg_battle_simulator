@@ -17,7 +17,10 @@ import {
   type TargetRedirectState,
 } from "../model/applied-effect.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
-import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
+import {
+  selectAdoptionAfterAdding,
+  type NonStackableAdoption,
+} from "../model/effective-effect-selector.js";
 import { findLinkedGroupAnchor, ownLinkedGroupAnchor } from "../model/linked-effect-group.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
 import type { EventRecorder } from "../events/event-recorder.js";
@@ -112,11 +115,26 @@ export interface GrantEffectRequest {
   readonly snapshot?: Readonly<Record<string, number>>;
 }
 
+/**
+ * 効果を1件付与しただけの変更。直後の再計算（`combat-stat-recalculation-service.ts`）が、
+ * この1件の影響だけを計算するために使う。盤面の前後を持つのは、間に別の処理が入った
+ * 盤面へ使い回されたことを検出するためである。
+ */
+export interface SingleEffectGrant {
+  readonly beforeUnits: readonly BattleUnit[];
+  readonly afterUnits: readonly BattleUnit[];
+  readonly definition: EffectActionDefinition;
+  readonly appliedEffect: AppliedEffect;
+  /** 重複なしの付与だけが持つ。重複ありの付与は、どのグループの採用も変えない。 */
+  readonly adoption: NonStackableAdoption | undefined;
+}
+
 export interface GrantEffectResult {
   /** 付与は常に成立する（見送りと拒否は、この付与へ進む前に決まる）。 */
   readonly resultKind: "APPLIED";
   readonly units: readonly BattleUnit[];
   readonly appliedEffect: AppliedEffect;
+  readonly grant: SingleEffectGrant;
   readonly lastEventId: DomainEventId;
 }
 
@@ -351,9 +369,10 @@ export function grantEffect(
   // 採用可否が変化した場合の`EffectiveEffectChanged`は、呼び出し側のCombatStat
   // 再計算（`combat-stat-recalculation-service.ts`）が扱う — ここでは新規
   // インスタンス自身の`EffectApplied.stateDelta`だけを正しく組み立てる。
-  const isEffective = selectEffectiveInstances([...target.appliedEffects, newEffect]).has(
-    newEffect.effectInstanceId,
-  );
+  const adoption = newEffect.duplicate
+    ? undefined
+    : selectAdoptionAfterAdding(target.appliedEffects, newEffect);
+  const isEffective = adoption === undefined || adoption.after === newEffect.effectInstanceId;
 
   const nextUnits = units.map((unit) =>
     unit.battleUnitId === request.targetUnitId
@@ -444,6 +463,13 @@ export function grantEffect(
     resultKind: "APPLIED",
     units: nextUnits,
     appliedEffect: newEffect,
+    grant: {
+      beforeUnits: units,
+      afterUnits: nextUnits,
+      definition: request.definition,
+      appliedEffect: newEffect,
+      adoption,
+    },
     lastEventId: applied.eventId,
   };
 }
