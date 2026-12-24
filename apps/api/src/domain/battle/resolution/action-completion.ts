@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { requireUnit, type ResolvableEffectiveActionType } from "./action-resolution-shared.js";
 import {
   decrementActionCooldowns,
@@ -18,6 +19,7 @@ import {
   type MarkerStackDecayChange,
 } from "../model/marker-duration.js";
 import {
+  driveCascadeSteps,
   emitEffectDurationReducedEvents,
   expireEffects,
   type ExpirationSeed,
@@ -28,7 +30,7 @@ import {
   removeMarkers,
   type MarkerRemovalSeed,
 } from "../effects/marker-removal-service.js";
-import { openMarkerReductionTally } from "../effects/marker-reduction-tally.js";
+import { MarkerReductionTally } from "../effects/marker-reduction-tally.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { removeEffects } from "../effects/effect-removal-service.js";
 import type {
@@ -38,7 +40,6 @@ import type {
   SkillUseId,
 } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { StateDelta } from "../events/state-delta.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -69,7 +70,7 @@ export interface ActionCompletionContext {
    * `onFactEventForPassiveChain`と同じ役割）。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }
@@ -116,7 +117,7 @@ export function recordActionCompletion(
     context.effectActions,
   );
   let working = units;
-  const notify = (event: BattleDomainEvent): void => {
+  const notify = (event: ChainNotification): void => {
     if (context.onFactEventForPassiveChain !== undefined) {
       working = context.onFactEventForPassiveChain(event, working);
     }
@@ -236,7 +237,7 @@ export function recordActionCompletion(
   // （`effect.targetUnitId`）が行動者と異なることがあるため、全ユニットを対象に
   // 走査する（`decrementActionEffectDurations`自身がowner解決を行う）。
   // 効果とマーカーの期間満了は1つの原因処理なので、マーカーの減少を1つの集計へまとめる。
-  const timeLimitReductions = openMarkerReductionTally(removalContext, "TIME_LIMIT");
+  const timeLimitReductions = new MarkerReductionTally(removalContext, "TIME_LIMIT");
   const durationDecrement = decrementActionEffectDurations(
     working,
     context.actorUnitId,
@@ -244,14 +245,14 @@ export function recordActionCompletion(
   );
   if (durationDecrement.changes.length > 0) {
     working = durationDecrement.units;
-    const reducedEventsStart = recorder.getEvents().length;
+    const reducedEventsStart = recorder.getNotifications().length;
     lastEventId = emitEffectDurationReducedEvents(
       removalContext,
       working,
       durationDecrement.changes,
       lastEventId,
     );
-    for (const event of recorder.getEvents().slice(reducedEventsStart)) {
+    for (const event of recorder.getNotifications().slice(reducedEventsStart)) {
       notify(event);
     }
 
@@ -311,7 +312,7 @@ export function recordActionCompletion(
         continue;
       }
       working = decay.units;
-      const decayEventsStart = recorder.getEvents().length;
+      const decayEventsStart = recorder.getNotifications().length;
       lastEventId = emitShieldConsumed(
         removalContext,
         requireUnit(working, holderId),
@@ -319,7 +320,7 @@ export function recordActionCompletion(
         "DECAY",
         lastEventId,
       );
-      for (const event of recorder.getEvents().slice(decayEventsStart)) {
+      for (const event of recorder.getNotifications().slice(decayEventsStart)) {
         notify(event);
       }
 
@@ -351,14 +352,14 @@ export function recordActionCompletion(
   );
   if (markerDurationDecrement.changes.length > 0) {
     working = markerDurationDecrement.units;
-    const markerUpdatedEventsStart = recorder.getEvents().length;
+    const markerUpdatedEventsStart = recorder.getNotifications().length;
     lastEventId = emitMarkerDurationChangedEvents(
       removalContext,
       working,
       markerDurationDecrement.changes,
       lastEventId,
     );
-    for (const event of recorder.getEvents().slice(markerUpdatedEventsStart)) {
+    for (const event of recorder.getNotifications().slice(markerUpdatedEventsStart)) {
       notify(event);
     }
 
@@ -386,14 +387,14 @@ export function recordActionCompletion(
     }
   }
 
-  timeLimitReductions?.settle();
+  working = driveCascadeSteps(removalContext, timeLimitReductions.settleSteps(working));
 
   // `MARKER_STACK_DECAY_OVER_TIME`: 同じCOMPLETINGタイミングで、`APPLY_MARKER.decay`を
   // 宣言した付与で積まれたスタック（`decayingStackCount`）を減らす。対象と予定数を先に
   // 固定し、付与分ごとに「減少→`MarkerUpdated`→PS/Memoryへの通知」を終えてから次へ進む
   // — まとめて減らしてから通知すると、1件目の記録に反応するPSが後の分まで減った盤面を見る。
   // 減少・連動解除・0になった付与分の除去までが、1つの原因処理になる。
-  const decayReductions = openMarkerReductionTally(removalContext, "STACK_DECAY");
+  const decayReductions = new MarkerReductionTally(removalContext, "STACK_DECAY");
   const stackDecays: MarkerStackDecayChange[] = [];
   for (const planned of planMarkerStackDecay(working, context.actorUnitId)) {
     const decay = applyMarkerStackDecay(working, planned, context.actorUnitId);
@@ -404,11 +405,11 @@ export function recordActionCompletion(
     stackDecays.push(decay.change);
     const updated = recordMarkerStackReduced(removalContext, decay.change, lastEventId);
     lastEventId = updated.eventId;
-    decayReductions?.add({
+    decayReductions.add({
       battleUnitId: decay.change.battleUnitId,
       markerId: decay.change.before.markerId,
       removedStackCount: decay.change.before.stackCount - decay.change.after.stackCount,
-      eventId: updated.eventId,
+      event: updated,
     });
     notify(updated);
   }
@@ -452,7 +453,7 @@ export function recordActionCompletion(
   );
   working = stackDecayRemoval.units;
   lastEventId = stackDecayRemoval.lastEventId;
-  decayReductions?.settle();
+  working = driveCascadeSteps(removalContext, decayReductions.settleSteps(working));
 
   const actionCompleted = recorder.record({
     eventType: "ActionCompleted",

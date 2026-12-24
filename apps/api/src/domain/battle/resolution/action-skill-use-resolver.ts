@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import {
   payResources,
@@ -42,7 +43,6 @@ import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequenc
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 
 /**
  * `06_戦闘状態遷移.md` のRESOURCE_CONSUMING〜COMPLETINGのうちAS/EXが共有する
@@ -151,7 +151,7 @@ export function resolveSkillUse(
       resolutionScopeId: actionScope,
       rootEventId,
       onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
+        event: ChainNotification,
         unitsForChain: readonly BattleUnit[],
       ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
     },
@@ -340,7 +340,7 @@ export function resolveSkillUse(
     parentEventId: observation.lastEventId,
     skillDefinitionId: skill.skillDefinitionId,
     onFactEventForPassiveChain: (
-      event: BattleDomainEvent,
+      event: ChainNotification,
       units: readonly BattleUnit[],
     ): readonly BattleUnit[] => passiveRuntime.onFactEvent(event, units).units,
     // R-SKL-08: `passiveRuntime`はこの行動専用に
@@ -517,14 +517,14 @@ export function resolveSkillUse(
       // `08_ドメインイベント.md`「現在処理中のイベントから直接発生したイベント
       // を子とする」契約と、PS自身の完了経路（`passive-activation-service.ts`が
       // `terminalEvent.eventId`を親に使う）との一貫性のため。
-      const reducedEventsStart = recorder.getEvents().length;
+      const reducedEventsStart = recorder.getNotifications().length;
       const skillUseDurationLastEventId = emitEffectDurationReducedEvents(
         eventContext,
         working,
         skillUseDurationDecrement.changes,
         skillUseCompleted.eventId,
       );
-      for (const event of recorder.getEvents().slice(reducedEventsStart)) {
+      for (const event of recorder.getNotifications().slice(reducedEventsStart)) {
         working = passiveRuntime.onFactEvent(event, working).units;
       }
 

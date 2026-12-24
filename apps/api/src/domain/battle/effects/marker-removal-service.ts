@@ -6,11 +6,7 @@ import {
   type LinkedGroupRemovalSeed,
   type RemovalRecordContext,
 } from "./linked-group-cascade.js";
-import {
-  openMarkerReductionTally,
-  type MarkerReduction,
-  type MarkerReductionTally,
-} from "./marker-reduction-tally.js";
+import { MarkerReductionTally, type MarkerReduction } from "./marker-reduction-tally.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toMarkerSnapshot } from "../events/state-delta.js";
 import type {
@@ -209,7 +205,7 @@ export function* removeMarkersSteps(
   if (first === undefined) {
     return { units, lastEventId: parentEventId };
   }
-  const tally = reductions ?? openMarkerReductionTally(context, first.reason);
+  const tally = reductions ?? new MarkerReductionTally(context, first.reason);
   const removed = yield* removeGroupMembersSteps(
     context,
     units,
@@ -217,12 +213,11 @@ export function* removeMarkersSteps(
     effectActions,
     parentEventId,
     "EffectExpired",
-    { onMarkerReduced: tally && ((reduction) => tally.add(reduction)) },
+    { onMarkerReduced: tally.add },
   );
-  if (reductions === undefined) {
-    tally?.settle();
-  }
-  return removed;
+  return reductions === undefined
+    ? { ...removed, units: yield* tally.settleSteps(removed.units) }
+    : removed;
 }
 
 export interface ReduceMarkerStackResult {
@@ -386,12 +381,12 @@ export function* reduceMarkerStackSteps(
   }
 
   let removedStackCount = 0;
-  const cascaded = openMarkerReductionTally(context, "REMOVED");
+  const cascaded = new MarkerReductionTally(context, "REMOVED");
   const onMarkerReduced = (reduction: MarkerReduction): void => {
     if (reduction.battleUnitId === targetUnitId && reduction.markerId === markerId) {
       removedStackCount += reduction.removedStackCount;
     } else {
-      cascaded?.add(reduction);
+      cascaded.add(reduction);
     }
   };
   let working = units;
@@ -448,7 +443,7 @@ export function* reduceMarkerStackSteps(
     }
   }
 
-  cascaded?.settle();
+  working = yield* cascaded.settleSteps(working);
   return {
     units: working,
     lastEventId,

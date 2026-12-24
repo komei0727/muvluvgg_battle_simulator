@@ -1,14 +1,14 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { recalculateCombatStatsSteps } from "./combat-stat-recalculation-service.js";
 import {
   planGroupRemovals,
   removeGroupMembersSteps,
   type LinkedGroupCascadeContext,
 } from "./linked-group-cascade.js";
-import { openMarkerReductionTally } from "./marker-reduction-tally.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
@@ -29,7 +29,7 @@ export interface RemoveFreezeContext extends RemoveFreezeStepsContext {
    * 状態を見てしまい、発行順契約（`08_ドメインイベント.md`）に反する。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }
@@ -40,7 +40,7 @@ export interface RemoveFreezeResult {
 }
 
 export interface RemoveFreezeStep {
-  readonly events: readonly BattleDomainEvent[];
+  readonly events: readonly ChainNotification[];
   /** このステップ完了直後（`yield`時点）の`units` — `.next()`へ渡す基点として使う。 */
   readonly units: readonly BattleUnit[];
 }
@@ -86,7 +86,7 @@ export function* removeFreezeEffectSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<RemoveFreezeStep, RemoveFreezeResult, readonly BattleUnit[] | undefined> {
-  const tally = openMarkerReductionTally(context, "FREEZE_REMOVED");
+  const tally = new MarkerReductionTally(context, "FREEZE_REMOVED");
   // R-EFF-09「子を先に、親を最後に」: カスケードで見つかった子（`AppliedEffect`と、
   // M7-013で加わった同グループの`MarkerState`）を共有実装で先に処理し、凍結自身は
   // そのあとで`FreezeRemoved`として除去する。
@@ -104,10 +104,9 @@ export function* removeFreezeEffectSteps(
     effectActions,
     parentEventId,
     "EffectExpired",
-    { onMarkerReduced: tally && ((reduction) => tally.add(reduction)) },
+    { onMarkerReduced: tally.add },
   );
   const cascaded = yield* cascadeSteps;
-  tally?.settle();
 
   let working = cascaded.units;
   let lastEventId = cascaded.lastEventId;
@@ -118,9 +117,9 @@ export function* removeFreezeEffectSteps(
   );
   if (targetEffect === undefined) {
     // 連動分の除去に反応したPSが先に解除した。
-    return { units: working, lastEventId };
+    return { units: yield* tally.settleSteps(working), lastEventId };
   }
-  let notifiedCount = context.recorder.getEvents().length;
+  let notifiedCount = context.recorder.getNotifications().length;
   const wasEffective = isEffectiveNow(target, freezeEffectInstanceId);
 
   const beforeRemovalUnits = working;
@@ -190,10 +189,10 @@ export function* removeFreezeEffectSteps(
   let step = steps.next();
   while (step.done !== true) {
     const injectedDuringBreak = yield {
-      events: context.recorder.getEvents().slice(notifiedCount),
+      events: context.recorder.getNotifications().slice(notifiedCount),
       units: step.value.units,
     };
-    notifiedCount = context.recorder.getEvents().length;
+    notifiedCount = context.recorder.getNotifications().length;
     step = steps.next(injectedDuringBreak ?? step.value.units);
   }
   working = step.value.units;
@@ -204,14 +203,14 @@ export function* removeFreezeEffectSteps(
   // 最初のステップをtriggerにするPSが既に後続ステップまで完了した状態を見てしまう。
   // 呼び出し側が`.next()`へ渡す値は、このyield中にPS連鎖が変化させた最新の`units`。
   const injected = yield {
-    events: context.recorder.getEvents().slice(notifiedCount),
+    events: context.recorder.getNotifications().slice(notifiedCount),
     units: working,
   };
   if (injected !== undefined) {
     working = injected;
   }
 
-  return { units: working, lastEventId };
+  return { units: yield* tally.settleSteps(working), lastEventId };
 }
 
 /**

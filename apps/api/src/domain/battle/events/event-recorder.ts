@@ -1,3 +1,4 @@
+import type { ChainNotification, MarkerReductionNotice } from "./marker-reduction-notice.js";
 import type {
   BattleDomainEvent,
   BattleDomainEventPayloadMap,
@@ -118,6 +119,8 @@ export class EventRecorder {
   private effectInstanceCounter = 0;
   private markerInstanceCounter = 0;
   private readonly recordedEvents: BattleDomainEvent[] = [];
+  /** 記録したイベントと、記録しない集約の通知を、起きた順に並べた列。 */
+  private readonly notifications: ChainNotification[] = [];
   private readonly maxTotalEvents: number;
   /** 使用ごとの実績。記録に成功したイベントだけを、記録と同じ順で1回ずつ渡す。 */
   readonly skillUseHistory = new SkillUseHistory();
@@ -222,6 +225,7 @@ export class EventRecorder {
     } as Extract<BattleDomainEvent, { eventType: Type }>;
 
     this.recordedEvents.push(event);
+    this.notifications.push(event);
     this.skillUseHistory.observe(event);
     if (targetMaximumHp !== undefined) {
       const inScope = this.targetMaximumHpByScope.get(event.resolutionScopeId);
@@ -260,5 +264,22 @@ export class EventRecorder {
 
   getEvents(): readonly BattleDomainEvent[] {
     return this.recordedEvents;
+  }
+
+  /**
+   * マーカー減少の集約を通知列へ加える。イベントではないため、記録・採番・件数上限の対象に
+   * せず、`getEvents()`にも現れない。
+   */
+  announce(notice: MarkerReductionNotice): MarkerReductionNotice {
+    this.notifications.push(notice);
+    return notice;
+  }
+
+  /**
+   * PS・メモリー連鎖へ渡す通知の列。未通知の分をまとめて渡す処理は、`getEvents()`ではなく
+   * この列から切り出す — 記録だけを見ると集約の通知が落ちる。
+   */
+  getNotifications(): readonly ChainNotification[] {
+    return this.notifications;
   }
 }

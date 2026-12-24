@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { createHitPoint, truncateFraction } from "../model/resource-gauge.js";
@@ -47,7 +48,7 @@ export interface HealEventContext {
    */
   readonly exercise?: ExerciseRuntime | undefined;
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }

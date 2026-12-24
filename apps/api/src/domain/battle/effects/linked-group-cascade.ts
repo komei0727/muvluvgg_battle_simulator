@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { recalculateCombatStatsSteps } from "./combat-stat-recalculation-service.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import type { BattleUnit } from "../model/battle-unit.js";
@@ -12,7 +13,6 @@ import type { MarkerReduction } from "./marker-reduction-tally.js";
 import type { LinkedEffectGroupRole } from "../../catalog/definitions/duration-definition.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
-  BattleDomainEvent,
   EffectExpirationReason,
   EffectRemovalReason,
   MarkerRemovalReason,
@@ -56,7 +56,7 @@ export interface LinkedGroupCascadeContext {
    * 未指定なら通知しない（呼び出し側がgenerator経由で自分で駆動する経路）。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
   /**
@@ -96,7 +96,7 @@ export function notifyRemovalStep(
     return units;
   }
   let working = units;
-  for (const event of context.recorder.getEvents().slice(eventsStart)) {
+  for (const event of context.recorder.getNotifications().slice(eventsStart)) {
     working = context.onFactEventForPassiveChain(event, working);
   }
   return working;
@@ -111,7 +111,7 @@ export function notifyRemovalStep(
 export type CascadedEffectEventType = "EffectExpired" | "EffectRemoved";
 
 export interface LinkedGroupCascadeStep {
-  readonly events: readonly BattleDomainEvent[];
+  readonly events: readonly ChainNotification[];
   /** このステップ完了直後（`yield`時点）の`units` — `.next()`へ渡す基点として使う。 */
   readonly units: readonly BattleUnit[];
 }
@@ -301,7 +301,7 @@ export function* removeGroupMembersSteps(
   let lastEventId = parentEventId;
 
   for (const { member, holderUnitId, reason, cascaded } of removals) {
-    let notifiedCount = context.recorder.getEvents().length;
+    let notifiedCount = context.recorder.getNotifications().length;
     const removalParentEventId = options.parenting === "OPERATION" ? parentEventId : lastEventId;
     const target = working.find((unit) => unit.battleUnitId === holderUnitId);
     if (target === undefined) {
@@ -360,7 +360,7 @@ export function* removeGroupMembersSteps(
           battleUnitId: holderUnitId,
           markerId: targetMarker.markerId,
           removedStackCount: targetMarker.stackCount,
-          eventId: removed.eventId,
+          event: removed,
         });
       }
     } else {
@@ -454,10 +454,10 @@ export function* removeGroupMembersSteps(
       let step = steps.next();
       while (step.done !== true) {
         const injected = yield {
-          events: context.recorder.getEvents().slice(notifiedCount),
+          events: context.recorder.getNotifications().slice(notifiedCount),
           units: step.value.units,
         };
-        notifiedCount = context.recorder.getEvents().length;
+        notifiedCount = context.recorder.getNotifications().length;
         step = steps.next(injected ?? step.value.units);
       }
       working = step.value.units;
@@ -465,7 +465,7 @@ export function* removeGroupMembersSteps(
     }
 
     const injected = yield {
-      events: context.recorder.getEvents().slice(notifiedCount),
+      events: context.recorder.getNotifications().slice(notifiedCount),
       units: working,
     };
     if (injected !== undefined) {

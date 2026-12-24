@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../domain/battle/events/marker-reduction-notice.js";
 import {
   EventRecorder,
   type RecordEventInput,
@@ -55,7 +56,7 @@ export interface PassiveChain {
    * イベントそのものを使いたい場合に用いる。別の記録器が発行したイベントは、この連鎖の
    * 記録器へ同じ使用IDのまま記録し直してから流す（使用実績は記録器ごとに保持するため）。
    */
-  fireRecorded(event: BattleDomainEvent, units: readonly BattleUnit[]): readonly BattleUnit[];
+  fireRecorded(event: ChainNotification, units: readonly BattleUnit[]): readonly BattleUnit[];
   /**
    * スキル使用の効果処理中に起きたイベントを契機とする。実経路と同じく、候補を保留して
    * その使用の完了を記録した後に発動させる（元の使用の確定ダメージを参照するPSに要る）。
@@ -169,7 +170,9 @@ export function openPassiveChain(options: OpenPassiveChainOptions): PassiveChain
     }
     return runtime;
   };
-  const adopt = (event: BattleDomainEvent, units: readonly BattleUnit[]): BattleDomainEvent =>
+  const adopt = (event: ChainNotification, units: readonly BattleUnit[]): ChainNotification =>
+    // 記録しない集約の通知は、そのまま渡す。
+    event.eventType === "MarkerReductionSettled" ||
     recorder.getEvents()[event.sequence - 1]?.eventId === event.eventId
       ? event
       : recorder.record({

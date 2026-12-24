@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { resolveActionPhase } from "../resolution/action-phase-resolver.js";
 import { createActionQueue } from "../action/action-queue.js";
@@ -15,6 +16,7 @@ import { decrementTurnCooldowns } from "../model/cooldown-state.js";
 import { decrementTurnEffectDurations } from "../model/applied-effect-duration.js";
 import { decrementTurnMarkerDurations } from "../model/marker-duration.js";
 import {
+  driveCascadeSteps,
   emitEffectDurationReducedEvents,
   expireEffects,
   type ExpirationSeed,
@@ -24,7 +26,7 @@ import {
   removeMarkers,
   type MarkerRemovalSeed,
 } from "../effects/marker-removal-service.js";
-import { openMarkerReductionTally } from "../effects/marker-reduction-tally.js";
+import { MarkerReductionTally } from "../effects/marker-reduction-tally.js";
 import type { DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type {
@@ -945,14 +947,14 @@ export function advanceBattle(
     eventsStart: number,
   ): readonly BattleUnit[] => {
     let working = units;
-    for (const event of recorder.getEvents().slice(eventsStart)) {
+    for (const event of recorder.getNotifications().slice(eventsStart)) {
       working = turnEndPassiveRuntime.onFactEvent(event, working).units;
     }
     return working;
   };
   /** 除去1件ごとの通知（R-EFF-09カスケードの各ステップ）用。 */
   const turnEndPassiveChain = (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ): readonly BattleUnit[] => turnEndPassiveRuntime.onFactEvent(event, units).units;
 
@@ -972,7 +974,7 @@ export function advanceBattle(
   // R-SKL-04 TURN_ENDING #2-4: PS連鎖完了後の現在状態から対象を再取得し、
   // ターン単位クールタイムを全ユニットで1減らす（現在のターンで設定された
   // ものを除く）。
-  const cooldownEventsStart = recorder.getEvents().length;
+  const cooldownEventsStart = recorder.getNotifications().length;
   const cooldownDecrement = applyTurnCooldownDecrements(
     turnEndUnits,
     nextTurnNumber,
@@ -990,11 +992,11 @@ export function advanceBattle(
   // 失効させる（重複なし最強効果の次点繰上げは`expireEffects`が
   // `recalculateCombatStats`経由で自然に反映する）。
   // 効果とマーカーの期間満了は1つの原因処理なので、マーカーの減少を1つの集計へまとめる。
-  const timeLimitReductions = openMarkerReductionTally(turnEndRemovalContext, "TIME_LIMIT");
+  const timeLimitReductions = new MarkerReductionTally(turnEndRemovalContext, "TIME_LIMIT");
   const turnDurationDecrement = decrementTurnEffectDurations(turnEndUnits, nextTurnNumber);
   turnEndUnits = turnDurationDecrement.units;
   if (turnDurationDecrement.changes.length > 0) {
-    const reducedEventsStart = recorder.getEvents().length;
+    const reducedEventsStart = recorder.getNotifications().length;
     lastTurnEndEventId = emitEffectDurationReducedEvents(
       turnEndRemovalContext,
       turnEndUnits,
@@ -1030,7 +1032,7 @@ export function advanceBattle(
   const turnMarkerDurationDecrement = decrementTurnMarkerDurations(turnEndUnits, nextTurnNumber);
   turnEndUnits = turnMarkerDurationDecrement.units;
   if (turnMarkerDurationDecrement.changes.length > 0) {
-    const markerUpdatedEventsStart = recorder.getEvents().length;
+    const markerUpdatedEventsStart = recorder.getNotifications().length;
     lastTurnEndEventId = emitMarkerDurationChangedEvents(
       turnEndRemovalContext,
       turnEndUnits,
@@ -1059,7 +1061,10 @@ export function advanceBattle(
       lastTurnEndEventId = markerRemoval.lastEventId;
     }
   }
-  timeLimitReductions?.settle();
+  turnEndUnits = driveCascadeSteps(
+    turnEndRemovalContext,
+    timeLimitReductions.settleSteps(turnEndUnits),
+  );
 
   // `06_戦闘状態遷移.md` TURN_ENDING #8: `TurnCompleted`を発行し、対応するPSを
   // 解決する。発行するだけで`onFactEvent`へ渡さないと、`TurnCompleted`を

@@ -1,7 +1,7 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { applyDamageAction, type DamageEventContext } from "./damage-application-service.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { DamageResultRegistry } from "../skill/formula-evaluator.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
@@ -2311,7 +2311,7 @@ describe("attack bonus attack interruption (R-DMG-06 #3)", () => {
 
   /** `chain`が返したユニットだけを差し替えるPS/Memory即時連鎖フック。 */
   function contextWithChain(
-    chain: (event: BattleDomainEvent) => readonly BattleUnit[],
+    chain: (event: ChainNotification) => readonly BattleUnit[],
   ): DamageEventContext {
     return { ...damageEventContext(), onFactEventForPassiveChain: (event) => chain(event) };
   }

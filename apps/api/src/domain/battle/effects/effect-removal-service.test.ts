@@ -603,8 +603,10 @@ describe("removeEffects (R-EFF-02)", () => {
     expect(observed.map((entry) => entry.eventTypes)).toEqual([
       ["MarkerRemoved"],
       ["EffectRemoved"],
+      // 連動で消えたマーカーの合計は、すべての除去を終えてから渡す。
+      ["MarkerReductionSettled"],
     ]);
-    expect(observed.map((entry) => entry.parentPresent)).toEqual([true, false]);
+    expect(observed.map((entry) => entry.parentPresent)).toEqual([true, false, false]);
     expect(step.value.removedCount).toBe(1);
   });
 });

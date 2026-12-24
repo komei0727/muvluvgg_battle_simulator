@@ -2957,14 +2957,14 @@ trigger:
 
 [08のイベント定義](08_ドメインイベント.md)を基に、`domain/catalog/definitions` の型付き定義表で各種別・発行経路の直接指定可否、照合先、更新可否、分類、発生元、対象数、提供情報と提供時点を定義する。`category` は入力で省略可能。読込時に補完して内部では必須とし、矛盾は拒否する。新しい種別・区分の登録漏れを型検査で検出する。
 
-| 表現したい条件       | 指定と制約                                                                                                                 |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| 会心成立・不成立     | `CriticalCheckResolved.result` の真偽                                                                                      |
-| 実HP減少             | `DamageApplied.hitPointDamage`。`hpDamage` は受理しない                                                                    |
-| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体。「攻撃を受けた直後」は `DamageApplied`（R-ATM-03）             |
-| 暗闇によるMISS       | `EffectMissed` の `targetSelector` は `ANY` のみ                                                                           |
-| 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                     |
-| マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う |
+| 表現したい条件       | 指定と制約                                                                                                                                                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 会心成立・不成立     | `CriticalCheckResolved.result` の真偽                                                                                                                                                                                                                    |
+| 実HP減少             | `DamageApplied.hitPointDamage`。`hpDamage` は受理しない                                                                                                                                                                                                  |
+| 攻撃前・攻撃後       | `UnitBeingAttacked` は各適用対象、`UnitAttacked` は元の1体。「攻撃を受けた直後」は `DamageApplied`（R-ATM-03）                                                                                                                                           |
+| 暗闇によるMISS       | `EffectMissed` の `targetSelector` は `ANY` のみ                                                                                                                                                                                                         |
+| 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                                                                                                                                                   |
+| マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う。それ以外の原因（期間満了・逓減・連動など）による合計は `MarkerReductionSettled` の `cause`・`removedStackCount` を使う（08） |
 
 1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。発動必須情報は解決内容（`resolution`・`effectSequence` と、そこから参照する効果定義）が参照するもので、読込時と戦闘中が同じ抽出（[`trigger-context-needs.ts`](../../apps/api/src/domain/catalog/definitions/trigger-context-needs.ts)）を使う。契機の条件と `activationCondition` の参照は、得られなければその条件が成立しないだけなので含めない。役割の参照（`TRIGGER_UNIT`・`EVENT_UNIT`）は他のユニットで代用できないため、条件に書いた場合も含めて全経路の保証を求める。
 2. 単体限定・先頭・指定攻撃の起点を区別し、複数対象からの選び方が不明な定義を拒否する。`RuntimeCounterChanged` の単体参照ではID・所有者・スコープから全更新経路を検証する。`SYSTEM` 発生元と `NONE` 対象の `SELF` 例外は独立に許可し、代替ユニットを生成しない。
@@ -2972,7 +2972,7 @@ trigger:
 4. 省略した反射・リンクフラグはfalse、非該当の `statusKind` は `UNKNOWN`。`NEQ`・`NOT` で不明を真にしない。ANDは偽、ORは真で短絡し、最終結果が真のときだけ成立する。`BRANCH` が不明なら両枝を飛ばし後続へ進む。発動・消費・CTは維持する。
 5. `HealingTransferred` の転送元条件はPSで `SELF`・`ALLY`・`OTHER_ALLY`・`ENEMY`、メモリーは陣営基準の `ALLY`・`ENEMY` に限る。効果対象、量、範囲の基準、`TARGET_STATE`、効果の保持・件数・マーカー条件から参照できる。戦闘不能でも値や位置を参照できるが、生存条件・適用先の制限は維持する。
 
-定義表は [`catalog-event-types.ts`](../../apps/api/src/domain/catalog/definitions/catalog-event-types.ts) の `EVENT_DEFINITIONS` が唯一の正本で、読込時の検査と戦闘中の照合の両方が参照する。戦闘イベントの型との過不足は [`event-definition-conformance.ts`](../../apps/api/src/domain/battle/triggering/event-definition-conformance.ts) が型検査で検出する。違反には定義ID、条件の位置、実際の値、許容値を示す。
+定義表は [`catalog-event-types.ts`](../../apps/api/src/domain/catalog/definitions/catalog-event-types.ts) の `EVENT_DEFINITIONS` が唯一の正本で、読込時の検査と戦闘中の照合の両方が参照する。戦闘イベントの型との過不足は [`event-definition-conformance.ts`](../../apps/api/src/domain/battle/triggering/event-definition-conformance.ts) が型検査で検出する。記録しない内部の通知（`MarkerReductionSettled`）は `NOTICE_DEFINITIONS` に分け、同じ検査と照合を通す。違反には定義ID、条件の位置、実際の値、許容値を示す。
 
 | 違反                                          | 拒否する指定                                                                                                 |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |

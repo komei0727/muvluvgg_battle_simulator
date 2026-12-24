@@ -1,8 +1,8 @@
+import type { ChainNotification } from "./marker-reduction-notice.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { markBreakPending, type BattleUnit } from "../model/battle-unit.js";
 import type { BreakDefeatSource } from "../model/break-deferral.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
-import type { BattleDomainEvent } from "./domain-event.js";
 import type { DomainEventId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
@@ -13,7 +13,7 @@ import type { BattleUnitId } from "../../shared/ids.js";
  * 連鎖後の`units`を`.next()`で注入する。
  */
 export type BreakResolutionSteps = Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 >;

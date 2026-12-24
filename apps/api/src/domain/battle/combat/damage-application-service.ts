@@ -1,8 +1,8 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { activeStatusEffect, isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { calculateDamage, type ConfusionDamageInput } from "./damage-calculator.js";
 import { composePiercing } from "./piercing-policy.js";
 import { damageResultsFor, recordDamageResult } from "../skill/formula-evaluator.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import { resolveDamageImmunity } from "./damage-immunity-policy.js";
 import { composeDamageModifiers } from "./damage-modifier-policy.js";
 import { composeSkillPowerMultiplier, skillPowerBonusesOf } from "./skill-power-modifier-policy.js";
@@ -139,7 +139,7 @@ export function* applyDamageActionSteps(
   random: RandomSource,
   inputContext: DamageEventContext,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   ApplyDamageActionResult,
   readonly BattleUnit[] | undefined
 > {

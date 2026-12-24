@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../events/marker-reduction-notice.js";
 import {
   findBlockingImmunity,
   rejectEffectApplication,
@@ -14,11 +15,7 @@ import type { EffectActionDefinition } from "../../../catalog/definitions/effect
 import type { FormulaDefinition } from "../../../catalog/definitions/formula-definition.js";
 import type { StatusKind } from "../../../catalog/definitions/catalog-enums.js";
 import type { DomainEventId } from "../../../shared/event-ids.js";
-import type {
-  BattleDomainEvent,
-  EffectActionResultKind,
-  MarkerRemovalSummary,
-} from "../../events/domain-event.js";
+import type { EffectActionResultKind, MarkerRemovalSummary } from "../../events/domain-event.js";
 import type { BattleUnit } from "../../model/battle-unit.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import type { AttackExecution } from "../attack-execution.js";
@@ -101,7 +98,7 @@ export interface EffectActionEventCursor {
    */
   consumeNotifiedByCallee(): void;
   /** 未通知イベント列を取り出し、捕捉位置を前進させる（driverへ`yield`する経路用）。 */
-  takePending(): readonly BattleDomainEvent[];
+  takePending(): readonly ChainNotification[];
   /**
    * `yield`から再開した直後に、driverがその`yield`を処理する間にrecorderへ積んだ
    * イベント（＝既に候補解決まで済んでいる子連鎖）を一括捕捉から除く。
@@ -115,16 +112,16 @@ export interface EffectActionEventCursor {
    */
   consumeResolvedByDriver(): void;
   /** `EffectActionCompleted`と同じstepへ含める内部イベント（callback経路では常に空）。 */
-  innerEvents(): readonly BattleDomainEvent[];
+  innerEvents(): readonly ChainNotification[];
 }
 
 export function createEffectActionEventCursor(
   context: EffectActionGroupContext,
   box: UnitsBox,
 ): EffectActionEventCursor {
-  let start = context.recorder.getEvents().length;
+  let start = context.recorder.getNotifications().length;
   const consume = (): void => {
-    start = context.recorder.getEvents().length;
+    start = context.recorder.getNotifications().length;
   };
   return {
     notifyPending: () => {
@@ -132,7 +129,7 @@ export function createEffectActionEventCursor(
       if (callback === undefined) {
         return;
       }
-      for (const event of context.recorder.getEvents().slice(start)) {
+      for (const event of context.recorder.getNotifications().slice(start)) {
         box.units = callback(event, box.units);
       }
       consume();
@@ -144,14 +141,14 @@ export function createEffectActionEventCursor(
       consume();
     },
     takePending: () => {
-      const pending = context.recorder.getEvents().slice(start);
+      const pending = context.recorder.getNotifications().slice(start);
       consume();
       return pending;
     },
     consumeResolvedByDriver: consume,
     innerEvents: () =>
       context.onFactEventForPassiveChain === undefined
-        ? context.recorder.getEvents().slice(start)
+        ? context.recorder.getNotifications().slice(start)
         : [],
   };
 }
@@ -241,7 +238,7 @@ export type SteppedEffectActionHandler<TKind extends EffectActionKind> = (
 export function* driveRemovalSteps<TResult extends { readonly units: readonly BattleUnit[] }>(
   input: Pick<EffectActionApplicationInput, "context" | "box" | "cursor">,
   steps: Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     TResult,
     readonly BattleUnit[] | undefined
   >,

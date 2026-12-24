@@ -1,3 +1,4 @@
+import { lastRecordedEventId, type ChainNotification } from "../events/marker-reduction-notice.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import type { LinkedGroupCascadeContext } from "../effects/linked-group-cascade.js";
 import {
@@ -489,7 +490,7 @@ export class PassiveActivationRuntime {
     return { units: this.units, lastEventId: last?.eventId ?? cursor };
   }
 
-  private toTriggerEvent(event: BattleDomainEvent): RecordedTriggerEvent {
+  private toTriggerEvent(event: ChainNotification): RecordedTriggerEvent {
     return this.processor.toTriggerEvent(event);
   }
 
@@ -597,7 +598,7 @@ export class PassiveActivationRuntime {
    *
    * 戻り値の`lastEventId`は、この呼び出しが発行・解決した連鎖まで含めた終端イベント。
    */
-  onFactEvent(event: BattleDomainEvent, units: readonly BattleUnit[]): ResolutionResult {
+  onFactEvent(event: ChainNotification, units: readonly BattleUnit[]): ResolutionResult {
     this.units = units;
     return this.resolveFrom(event.eventId, () =>
       this.resolver.resolveEvent(this.toTriggerEvent(event), this.actionRoute),
@@ -852,13 +853,10 @@ export class PassiveActivationRuntime {
         };
       }
       box.units = this.units;
-      const lastYielded =
+      lastEventId =
         step.value.kind === "TIMING_EVENT"
-          ? step.value.event
-          : step.value.events[step.value.events.length - 1];
-      if (lastYielded !== undefined) {
-        lastEventId = lastYielded.eventId;
-      }
+          ? step.value.event.eventId
+          : (lastRecordedEventId(step.value.events) ?? lastEventId);
       step = generator.next();
     }
     this.units = box.units;
@@ -1197,13 +1195,10 @@ export class PassiveActivationRuntime {
       // 子PS連鎖（あれば）が`this.units`を書き換えている可能性があるため、
       // 一時停止していたgeneratorを再開する前に`box.units`へ取り込む。
       box.units = this.units;
-      const lastYielded =
+      lastEventId =
         step.value.kind === "TIMING_EVENT"
-          ? step.value.event
-          : step.value.events[step.value.events.length - 1];
-      if (lastYielded !== undefined) {
-        lastEventId = lastYielded.eventId;
-      }
+          ? step.value.event.eventId
+          : (lastRecordedEventId(step.value.events) ?? lastEventId);
       step = generator!.next();
     }
     this.units = box.units;
@@ -1331,14 +1326,14 @@ export class PassiveActivationRuntime {
       );
       if (skillUseDurationDecrement.changes.length > 0) {
         this.units = skillUseDurationDecrement.units;
-        const reducedEventsStart = this.context.recorder.getEvents().length;
+        const reducedEventsStart = this.context.recorder.getNotifications().length;
         lastEventId = emitEffectDurationReducedEvents(
           this.removalContext(skillUseId),
           this.units,
           skillUseDurationDecrement.changes,
           terminalEvent.eventId,
         );
-        for (const event of this.context.recorder.getEvents().slice(reducedEventsStart)) {
+        for (const event of this.context.recorder.getNotifications().slice(reducedEventsStart)) {
           yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(event) };
         }
 
@@ -1350,7 +1345,7 @@ export class PassiveActivationRuntime {
             reason: "TIME_LIMIT",
           }));
         if (skillUseExpirySeeds.length > 0) {
-          const expiryEventsStart = this.context.recorder.getEvents().length;
+          const expiryEventsStart = this.context.recorder.getNotifications().length;
           const skillUseExpiry = expireEffects(
             this.removalContext(skillUseId),
             this.units,
@@ -1359,7 +1354,7 @@ export class PassiveActivationRuntime {
             lastEventId,
           );
           this.units = skillUseExpiry.units;
-          for (const event of this.context.recorder.getEvents().slice(expiryEventsStart)) {
+          for (const event of this.context.recorder.getNotifications().slice(expiryEventsStart)) {
             yield { kind: "TIMING_EVENT", event: this.toTriggerEvent(event) };
           }
         }

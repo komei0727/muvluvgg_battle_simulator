@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../events/marker-reduction-notice.js";
 import type { DamageExecutionRecord } from "../../combat/damage-execution-record.js";
 import type { BattleDefinitions } from "../../model/battle-definitions.js";
 import type { ExerciseRuntime } from "../../model/exercise-runtime.js";
@@ -88,7 +89,7 @@ export interface EffectActionGroupContext {
    * `yield`されたイベントから連鎖を解決する。
    */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
   /**
@@ -219,7 +220,7 @@ export interface UnitsBox {
  */
 export type EffectResolutionStep =
   | { readonly kind: "TIMING_EVENT"; readonly event: BattleDomainEvent }
-  | { readonly kind: "EFFECT_RESOLVED"; readonly events: readonly BattleDomainEvent[] };
+  | { readonly kind: "EFFECT_RESOLVED"; readonly events: readonly ChainNotification[] };
 
 /**
  * `effects/`・`combat/`の各サービスが共通で要求するイベント因果context。

@@ -7,7 +7,7 @@ import {
   type LinkedGroupRemovalSeed,
 } from "./linked-group-cascade.js";
 import { driveCascadeSteps } from "./duration-expiry-service.js";
-import { openMarkerReductionTally, type MarkerReductionTally } from "./marker-reduction-tally.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
 import { linkedGroupKeyOf } from "../model/linked-effect-group.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { effectKindKeyOf, type AppliedEffect } from "../model/applied-effect.js";
@@ -172,7 +172,7 @@ export function removeEffects(
       parentEventId,
       {
         parenting: "CHAINED",
-        onMarkerReduced: reductions && ((reduction) => reductions.add(reduction)),
+        onMarkerReduced: reductions?.add,
       },
     ),
   );
@@ -195,7 +195,7 @@ export function* removeEffectsSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, RemoveEffectsResult, readonly BattleUnit[] | undefined> {
-  const cascaded = openMarkerReductionTally(context, "REMOVED");
+  const cascaded = new MarkerReductionTally(context, "REMOVED");
   const result = yield* removeSelectedEffectsSteps(
     context,
     units,
@@ -205,11 +205,10 @@ export function* removeEffectsSteps(
     parentEventId,
     {
       parenting: "OPERATION",
-      onMarkerReduced: cascaded && ((reduction) => cascaded.add(reduction)),
+      onMarkerReduced: cascaded.add,
     },
   );
-  cascaded?.settle();
-  return result;
+  return { ...result, units: yield* cascaded.settleSteps(result.units) };
 }
 
 function* removeSelectedEffectsSteps(

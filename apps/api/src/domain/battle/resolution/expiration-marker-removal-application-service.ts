@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { findEffectsMatchingExpirationCondition } from "./effect-expiration-condition-service.js";
 import {
   findEffectsRemovedOnSourceDefeat,
@@ -12,7 +13,6 @@ import type {
 import { removeMarkersSteps } from "../effects/marker-removal-service.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type { ResolutionExecutionGuard } from "../model/resolution-execution-guard.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import type { RecordedTriggerEvent } from "../triggering/trigger-event.js";
 import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -39,7 +39,7 @@ export interface ExpirationMarkerRemovalContext extends Omit<
 }
 
 /** 失効・解除が発行したイベントの通知先。戻った時点でその処理が終わっている。 */
-export type RemovalEventHandler = (recorded: BattleDomainEvent) => void;
+export type RemovalEventHandler = (recorded: ChainNotification) => void;
 
 /**
  * R-EFF-08: `event`に対して`expiration.conditions`が成立した効果を失効させる。

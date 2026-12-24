@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { EventRecorder } from "./event-recorder.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
-import { createEffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
+import {
+  createEffectActionDefinitionId,
+  createMarkerId,
+} from "../../catalog/definitions/catalog-ids.js";
 import { DomainValidationError, ExecutionGuardExceededError } from "../../shared/errors.js";
 
 const BATTLE_ID = createBattleId("battle-1");
@@ -11,6 +14,41 @@ function recorder(): EventRecorder {
 }
 
 describe("EventRecorder", () => {
+  it("UT-EVENT-RECORDER-009 [R-EFF-10]: マーカー減少の集約は通知列へ起きた順に入り、記録・連番・件数上限には数えない", () => {
+    const r = new EventRecorder(BATTLE_ID, 2);
+    const turnStarted = () =>
+      r.record({
+        eventType: "TurnStarted",
+        category: "FACT",
+        turnNumber: 1,
+        cycleNumber: 0,
+        resolutionScopeId: r.nextResolutionScopeId(),
+        payload: { turnNumber: 1 },
+      });
+    const holder = createBattleUnitId("U1");
+    const first = turnStarted();
+    const notice = r.announce({
+      eventType: "MarkerReductionSettled",
+      category: "FACT",
+      eventId: first.eventId,
+      sequence: first.sequence,
+      resolutionScopeId: first.resolutionScopeId,
+      sourceUnitId: holder,
+      targetUnitIds: [holder],
+      payload: {
+        markerId: createMarkerId("MARKER_TEST"),
+        targetUnitId: holder,
+        cause: "TIME_LIMIT",
+        removedStackCount: 2,
+      },
+    });
+    const second = turnStarted();
+
+    expect(second.sequence).toBe(2);
+    expect(r.getEvents()).toEqual([first, second]);
+    expect(r.getNotifications()).toEqual([first, notice, second]);
+  });
+
   it("UT-EVENT-RECORDER-001: assigns a monotonically increasing sequence and a battleId-scoped eventId", () => {
     const r = recorder();
     const scope = r.nextResolutionScopeId();

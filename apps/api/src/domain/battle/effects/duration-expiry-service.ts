@@ -5,7 +5,7 @@ import {
   type LinkedGroupCascadeStep,
   type RemovalRecordContext,
 } from "./linked-group-cascade.js";
-import { openMarkerReductionTally, type MarkerReductionTally } from "./marker-reduction-tally.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
@@ -201,7 +201,7 @@ export function* expireEffectsSteps(
   if (first === undefined) {
     return { units, lastEventId: parentEventId };
   }
-  const tally = reductions ?? openMarkerReductionTally(context, first.reason);
+  const tally = reductions ?? new MarkerReductionTally(context, first.reason);
   const removed = yield* removeGroupMembersSteps(
     context,
     units,
@@ -216,12 +216,11 @@ export function* expireEffectsSteps(
     effectActions,
     parentEventId,
     "EffectExpired",
-    { onMarkerReduced: tally && ((reduction) => tally.add(reduction)) },
+    { onMarkerReduced: tally.add },
   );
-  if (reductions === undefined) {
-    tally?.settle();
-  }
-  return removed;
+  return reductions === undefined
+    ? { ...removed, units: yield* tally.settleSteps(removed.units) }
+    : removed;
 }
 
 /**
@@ -281,7 +280,7 @@ export function* settleGrantScopeDecrementSteps(
   if (decrement.changes.length === 0) {
     return { units, lastEventId: parentEventId };
   }
-  const reducedEventsStart = context.recorder.getEvents().length;
+  const reducedEventsStart = context.recorder.getNotifications().length;
   const lastEventId = emitEffectDurationReducedEvents(
     context,
     decrement.units,
@@ -289,7 +288,7 @@ export function* settleGrantScopeDecrementSteps(
     parentEventId,
   );
   const injected = yield {
-    events: context.recorder.getEvents().slice(reducedEventsStart),
+    events: context.recorder.getNotifications().slice(reducedEventsStart),
     units: decrement.units,
   };
   const working = injected ?? decrement.units;

@@ -129,7 +129,7 @@ export function* resolveDefensiveInterventionsSteps(
     ? selectTargetRedirect(attackerBeforeRedirect, defenderUnitId, "DAMAGE", working)
     : undefined;
   if (redirect !== undefined) {
-    const eventsStart = context.recorder.getEvents().length;
+    const eventsStart = context.recorder.getNotifications().length;
     const redirectToUnitId = redirect.destination.battleUnitId;
     lastEventId = emitRedirected("TARGET_REDIRECT", defenderUnitId, redirectToUnitId, {
       effectInstanceId: redirect.effectInstanceId,
@@ -149,7 +149,7 @@ export function* resolveDefensiveInterventionsSteps(
     ? selectCover(attackerBeforeCover, defenderUnitId, "DAMAGE", working)
     : undefined;
   if (cover !== undefined) {
-    const eventsStart = context.recorder.getEvents().length;
+    const eventsStart = context.recorder.getNotifications().length;
     lastEventId = emitRedirected(
       "COVER",
       defenderUnitId,

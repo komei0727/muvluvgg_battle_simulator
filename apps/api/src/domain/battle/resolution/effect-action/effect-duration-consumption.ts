@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../../events/marker-reduction-notice.js";
 import type { DamageEventContext } from "../../combat/damage-application-service.js";
 import {
   emitEffectConsumptionChangedEvents,
@@ -29,7 +30,6 @@ import {
   type AttackStartHitPoints,
   type DamageExecutionRecord,
 } from "../../combat/damage-execution-record.js";
-import type { BattleDomainEvent } from "../../events/domain-event.js";
 
 /**
  * `NEXT_OUTGOING_ATTACK`/`NEXT_INCOMING_ATTACK`は「効果ownerが次に攻撃/攻撃対象に
@@ -254,7 +254,7 @@ export function buildConsumeEffectDurationHooks(
         if (perAttack) {
           attackScope.consumedInstanceKeys.add(attackKey);
         }
-        const stepEventsStart = eventContext.recorder.getEvents().length;
+        const stepEventsStart = eventContext.recorder.getNotifications().length;
         lastEventId = emitEffectConsumptionChangedEvents(
           eventContext,
           workingUnits,
@@ -262,7 +262,7 @@ export function buildConsumeEffectDurationHooks(
           lastEventId,
         );
         const injected = yield {
-          events: eventContext.recorder.getEvents().slice(stepEventsStart),
+          events: eventContext.recorder.getNotifications().slice(stepEventsStart),
           units: workingUnits,
         };
         if (injected !== undefined) {
@@ -354,7 +354,7 @@ export function* expireHeldAttackConsumptionsSteps(
   units: readonly BattleUnit[],
   parentEventId: DomainEventId,
 ): Generator<
-  { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+  { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 > {

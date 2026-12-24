@@ -77,7 +77,7 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
     );
   }
   const eventContext = eventContextOf(context);
-  const eventsStart = context.recorder.getEvents().length;
+  const eventsStart = context.recorder.getNotifications().length;
   const owner = requireUnit(units, ownerUnitId);
   const target = requireUnit(units, targetUnitId);
   const magnitude = evaluateFormula(definition.payload.formula, {
@@ -110,7 +110,7 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
       parentEventId,
     );
     const injected = yield {
-      events: context.recorder.getEvents().slice(eventsStart),
+      events: context.recorder.getNotifications().slice(eventsStart),
       units: rejection.units,
     };
     return { units: injected ?? rejection.units, lastEventId: rejection.lastEventId };
@@ -149,14 +149,14 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
     // 記録済みで未通知のイベントをまとめて渡す（`step.value.events`はその部分集合）。
     // cursorを進めることで、次のstepと末尾の通知が同じイベントを二度渡さない。
     const injectedMidway = yield {
-      events: context.recorder.getEvents().slice(cursor),
+      events: context.recorder.getNotifications().slice(cursor),
       units: step.value.units,
     };
-    cursor = context.recorder.getEvents().length;
+    cursor = context.recorder.getNotifications().length;
     step = recalculationSteps.next(injectedMidway ?? step.value.units);
   }
   const injected = yield {
-    events: context.recorder.getEvents().slice(cursor),
+    events: context.recorder.getNotifications().slice(cursor),
     units: step.value.units,
   };
   return { units: injected ?? step.value.units, lastEventId: step.value.lastEventId };

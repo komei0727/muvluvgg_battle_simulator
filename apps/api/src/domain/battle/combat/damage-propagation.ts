@@ -90,7 +90,7 @@ export function* applyLinkedDamageSteps(
       continue;
     }
     const { linkedDamage } = link;
-    const generatedEventsStart = context.recorder.getEvents().length;
+    const generatedEventsStart = context.recorder.getNotifications().length;
     const generated = context.recorder.record({
       eventType: "LinkedDamageGenerated",
       category: "FACT",
@@ -216,7 +216,7 @@ export function* applyReflectedDamageSteps(
     );
     // R-DMG-02 #1/#3: 最終結果で切り捨て、1未満は1にする。
     const reflectedDamage = Math.max(1, Math.floor(formulaResult));
-    const generatedEventsStart = context.recorder.getEvents().length;
+    const generatedEventsStart = context.recorder.getNotifications().length;
     const generated = context.recorder.record({
       eventType: "ReflectedDamageGenerated",
       category: "FACT",

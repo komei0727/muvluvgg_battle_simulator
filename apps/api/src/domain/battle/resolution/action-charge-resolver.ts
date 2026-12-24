@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { isActivationConditionMet } from "../action/action-selection-policy.js";
 import { evaluateActivationCondition } from "./activation-condition-evaluator.js";
@@ -36,7 +37,6 @@ import type { SkillDefinition } from "../../catalog/definitions/skill-definition
 import type { RandomSource } from "../../ports/random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import { emptyFollowUpAttackCapture } from "../combat/damage-application-service.js";
 
 /**
@@ -270,7 +270,7 @@ export function resolveChargeRelease(
       resolutionScopeId: actionScope,
       rootEventId,
       onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
+        event: ChainNotification,
         unitsForChain: readonly BattleUnit[],
       ) => passiveRuntime.onFactEvent(event, unitsForChain).units,
     },

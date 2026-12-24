@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import {
   isDefeated,
   markBreakPending,
@@ -23,7 +24,6 @@ import { evaluateFormula } from "../skill/formula-evaluator.js";
 import { absorbFromShieldPool, emitShieldConsumed } from "../combat/shield-policy.js";
 import { absorbFromNextSubUnit, emitSubUnitDamaged } from "../combat/sub-unit-policy.js";
 import type { DepletedAbsorberReason } from "../combat/damage-application-service.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
 import { recordExerciseScoreIfAny } from "../events/exercise-score-recording.js";
 import { requiresBreakResolution } from "../events/break-resolution.js";
 import { deferOrResolveBreakSteps } from "../effects/break-resolution-service.js";
@@ -114,7 +114,7 @@ export interface ContinuousDamageEventContext {
     units: readonly BattleUnit[],
     parentEventId: DomainEventId,
   ) => Generator<
-    { readonly events: readonly BattleDomainEvent[]; readonly units: readonly BattleUnit[] },
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
     { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
     readonly BattleUnit[] | undefined
   >;
@@ -317,7 +317,7 @@ export function applyOneContinuousDamage(
   units: readonly BattleUnit[],
   context: ContinuousDamageEventContext,
   parentEventId: DomainEventId,
-  onFactEvent?: (event: BattleDomainEvent, units: readonly BattleUnit[]) => readonly BattleUnit[],
+  onFactEvent?: (event: ChainNotification, units: readonly BattleUnit[]) => readonly BattleUnit[],
 ): ContinuousDamageResult {
   const kind = definition.payload.continuousDamageKind;
   const damageType: DamageType = definition.payload.damageType;
@@ -330,7 +330,7 @@ export function applyOneContinuousDamage(
     if (onFactEvent === undefined) {
       return;
     }
-    for (const event of context.recorder.getEvents().slice(fromIndex)) {
+    for (const event of context.recorder.getNotifications().slice(fromIndex)) {
       working = onFactEvent(event, working);
     }
   };
@@ -361,7 +361,7 @@ export function applyOneContinuousDamage(
     poolDamage -= absorption.absorbed;
     absorbedByPool.set(shieldType, absorption.absorbed);
 
-    const consumedEventsStart = context.recorder.getEvents().length;
+    const consumedEventsStart = context.recorder.getNotifications().length;
     lastEventId = emitShieldConsumed(
       shieldContextOf(context),
       holderAfterPool,
@@ -427,7 +427,7 @@ export function applyOneContinuousDamage(
     poolDamage -= absorption.absorbed;
     subUnitAbsorbed += absorption.absorbed;
 
-    const damagedEventsStart = context.recorder.getEvents().length;
+    const damagedEventsStart = context.recorder.getNotifications().length;
     lastEventId = emitSubUnitDamaged(
       shieldContextOf(context),
       holderAfter,
@@ -489,7 +489,7 @@ export function applyOneContinuousDamage(
     );
   }
 
-  const factEventsStart = context.recorder.getEvents().length;
+  const factEventsStart = context.recorder.getNotifications().length;
   const applied = context.recorder.record({
     eventType: "ContinuousDamageApplied",
     category: "FACT",

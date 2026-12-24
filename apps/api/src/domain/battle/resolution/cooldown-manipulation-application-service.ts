@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { manipulateCooldown } from "../model/cooldown-state.js";
 import type {
@@ -40,7 +41,7 @@ export interface CooldownManipulationEventContext {
   readonly sourceUnitId: BattleUnitId;
   /** R-SKL-06 #5: `CooldownReduced`/`CooldownCompleted`確定直後にPS即時連鎖を解決するフック（`applyDamageAction`と同じ役割）。未指定ならPS解決を行わない。 */
   readonly onFactEventForPassiveChain?: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
   ) => readonly BattleUnit[];
 }

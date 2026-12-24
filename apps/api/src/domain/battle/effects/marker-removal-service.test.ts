@@ -1,3 +1,4 @@
+import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
 import { grantMarker, testMarker } from "../../../testing/fixtures/markers.js";
@@ -793,7 +794,7 @@ describe("removeMarkers", () => {
     const context = {
       ...baseContext(recorder, rootEventId),
       onFactEventForPassiveChain: (
-        event: BattleDomainEvent,
+        event: ChainNotification,
         unitsForChain: readonly BattleUnit[],
       ): readonly BattleUnit[] => {
         observations.push({
@@ -850,7 +851,12 @@ describe("removeMarkers", () => {
     expect(markerRemoved!.parentMarkerPresent).toBe(false);
     // 子の`EffectExpired`が親の`MarkerRemoved`より前に通知される（`combatStats`は
     // このユニットでは付与時に加算していないため`CombatStatChanged`は発生しない）。
-    expect(observations.map((o) => o.eventType)).toEqual(["EffectExpired", "MarkerRemoved"]);
+    // マーカー減少の合計は、すべての除去を終えてから渡す。
+    expect(observations.map((o) => o.eventType)).toEqual([
+      "EffectExpired",
+      "MarkerRemoved",
+      "MarkerReductionSettled",
+    ]);
   });
 
   it("UT-R-EFF-09-025 (R-EFF-09 通知順序): reduceMarkerStackSteps yields one step per removed member, so a caller without a callback (a PS resolving its own EffectSequence) can drive the same granularity", () => {
@@ -1043,7 +1049,7 @@ function runRemoval(
   stackCounts: readonly number[],
   count: number | undefined,
   react: (
-    event: BattleDomainEvent,
+    event: ChainNotification,
     units: readonly BattleUnit[],
     context: ReturnType<typeof baseContext>,
   ) => readonly BattleUnit[] = (_event, units) => units,

@@ -12,7 +12,7 @@ import {
   type LinkedGroupRemovalSeed,
   type RemovalRecordContext,
 } from "./linked-group-cascade.js";
-import { openMarkerReductionTally } from "./marker-reduction-tally.js";
+import { MarkerReductionTally } from "./marker-reduction-tally.js";
 import {
   clearBreakPending,
   markBreakPending,
@@ -258,7 +258,7 @@ export function* resolveBreakSteps(
     working = injectedAfterBreak;
   }
 
-  const reductions = openMarkerReductionTally(context, "BREAK");
+  const reductions = new MarkerReductionTally(context, "BREAK");
   const removed = yield* removeGroupMembersSteps(
     recalculationContext,
     working,
@@ -266,10 +266,9 @@ export function* resolveBreakSteps(
     effectActions,
     lastEventId,
     "EffectRemoved",
-    { onMarkerReduced: reductions && ((reduction) => reductions.add(reduction)) },
+    { onMarkerReduced: reductions.add },
   );
-  reductions?.settle();
-  working = removed.units;
+  working = yield* reductions.settleSteps(removed.units);
   lastEventId = removed.lastEventId;
 
   // R-TEX-04 #4: 強化は毎回**原基準値**から再計算する（複利にしない）。
