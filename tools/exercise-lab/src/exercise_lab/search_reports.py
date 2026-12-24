@@ -15,6 +15,7 @@ from mlgg_lab_common.evaluation.models import ExecutionSettings
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, dump_candidate, effective_gears
+from mlgg_lab_common.search.gear_ledger import gear_moves
 from mlgg_lab_common.search.problem import SearchProblem
 from mlgg_lab_common.storage.layout import open_evaluation
 from mlgg_lab_common.storage.repository import StoredResult
@@ -195,6 +196,25 @@ def formation_changes(problem: SearchProblem, baseline: Candidate, candidate: Ca
         if a["memoryDefinitionIds"] != b["memoryDefinitionIds"]
         else None,
     }
+
+
+def gear_moves_view(problem: SearchProblem, candidate: Candidate) -> list[dict[str, Any]] | None:
+    """手持ちの記録から候補の編成にするためのギアの移動。台帳の無い探索では `None`。"""
+    moves = gear_moves(problem, candidate)
+    if moves is None:
+        return None
+    members = set(candidate.unit_ids())
+    return [
+        {
+            "gear": move.gear.model_dump(mode="json"),
+            "count": move.count,
+            "fromUnitDefinitionId": move.source,
+            "fromInFormation": move.source in members,
+            "toUnitDefinitionId": move.destination,
+            "toUnitIndex": move.destination_index,
+        }
+        for move in moves
+    ]
 
 
 def compare_candidates(

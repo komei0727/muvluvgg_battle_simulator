@@ -7,6 +7,7 @@
 - 味方の育成 `training`: 学園レベルとユニットごとのレベル・ランク・ギア・モジュール
 - 探索範囲 `space`: 使用可能プール・配置・人数・固定指定
 - ギア条件 `gear`: 固定／調整あり・変更可能範囲・資源制約
+- ギアの在庫 `gear_ledger`: 手持ち全体のギアの数と持ち主（手持ちデータのある探索だけ）
 - 起点編成 `starts`: 解決済みの候補（複数可）
 - 実行条件 `execution`: 探索全体の予算・候補生成用と戦闘用のseed・接続先
 - 接続情報 `method`: 手法の部品の識別子・版・手法の設定
@@ -23,7 +24,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import Field, NonNegativeInt, field_validator
+from pydantic import Field, NonNegativeInt, PositiveInt, field_validator
 
 from ..evaluation.models import Budget, ExecutionSettings
 from ..models.formation import (
@@ -48,6 +49,7 @@ SEARCH_PROBLEM_FORMAT_VERSION = 1
 # 固定相手の探索を扱う形式。総力戦は対象外（編成列・出撃順を持つため別の問題になる）。
 SearchFormat = Literal["BATTLE", "TACTICAL_EXERCISE"]
 GearMode = Literal["FIXED", "ADJUSTABLE"]
+GearInventory = Literal["OWNED", "UNLIMITED"]
 
 
 class SearchProblemError(ValueError):
@@ -142,6 +144,20 @@ class GearResourceLimit(Spec):
         )
 
 
+class GearStock(Spec):
+    """手持ちにある1種類（能力・段階・等級）のギアの、持ち主ごとの数。"""
+
+    stat: GearStat
+    tier: GearTier
+    grade: GearGrade
+    # ユニット定義ID → 数。使用可能プールの外のユニットも含む。
+    owners: dict[str, PositiveInt] = Field(min_length=1)
+
+    @property
+    def gear(self) -> Gear:
+        return Gear(stat=self.stat, tier=self.tier, grade=self.grade)
+
+
 class GearPolicy(Spec):
     """ギア条件。
 
@@ -152,6 +168,9 @@ class GearPolicy(Spec):
     `applies_to` は能力・段階・等級の許可を当てる範囲。`ALL` は送るギアすべて、`CHANGED` は
     育成条件のギアから変えたギア（追加・置き換え）だけで、外すことは常に許す。個数・同じ能力の
     上限・資源制約は、どちらでも送るギア全体で判定する。
+
+    `inventory` が `OWNED` なら、送るギアの合計が在庫台帳（`SearchProblem.gear_ledger`）の数を
+    超える候補を違反にする。`UNLIMITED` は判定しない。ギア固定でも同じ。
     """
 
     mode: GearMode = "FIXED"
@@ -162,6 +181,9 @@ class GearPolicy(Spec):
     allowed_grades: list[GearGrade] | None = Field(default=None, alias="allowedGrades")
     # 既定は `ALL`（既存の探索の判定を変えない）。
     applies_to: Literal["ALL", "CHANGED"] = Field(default="ALL", alias="appliesTo")
+    # 書かなければ判定しない。台帳を持たない保存済みの探索がこれに当たる（ラボの設定では、
+    # 手持ちデータがあれば `OWNED` を補う）。
+    inventory: GearInventory | None = None
     max_gears_per_unit: int = Field(default=MAX_GEARS, ge=0, le=MAX_GEARS, alias="maxGearsPerUnit")
     resource_limits: list[GearResourceLimit] = Field(default_factory=list, alias="resourceLimits")
 
@@ -206,6 +228,8 @@ class SearchProblem(Spec):
     training: AllyTraining
     space: SearchSpace
     gear: GearPolicy = Field(default_factory=GearPolicy)
+    # 手持ち全体のギアの在庫。`None` は台帳なし（在庫も移動元も分からない）。
+    gear_ledger: list[GearStock] | None = Field(default=None, alias="gearLedger")
     starts: list[Candidate] = Field(default_factory=list)
     execution: SearchExecution
     method: MethodBinding

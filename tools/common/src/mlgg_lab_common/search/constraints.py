@@ -1,7 +1,7 @@
 """探索問題と候補の制約検証。
 
 - `candidate_problems`: 形式に依らない制約（使用可能プール・人数・配置・重複・固定指定・
-  ギアの許可範囲と資源制約）。
+  ギアの許可範囲・資源制約・手持ちの在庫）。
 - `check_candidate`: 上に加え、育成条件を当てた編成を形式別アダプターで対戦入力へ組み立て、
   形式固有の受理条件（配置重複・強化指定の組み合わせ等）を通す。評価計画へ載せる前に呼ぶ。
 - `problem_problems`: 探索問題そのものの整合性（範囲の矛盾・起点編成の合法性等）。
@@ -17,6 +17,7 @@ from collections.abc import Sequence
 from ..models.formation import ConfigError, Gear, Position
 from .adapter import FormatSearchAdapter
 from .candidate import Candidate, effective_gears, materialize
+from .gear_ledger import gear_key, gear_shortages
 from .problem import SearchProblem
 
 # R-ENH-04 #6: 段階・等級にかかわらず、同じ能力はユニットごとに最大3個。
@@ -156,6 +157,7 @@ def _gear_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
             problems.append(
                 f"ギア資源の上限を超える（{label or '全ギア'}: {used} 個 > {limit.max_count} 個）"
             )
+    problems.extend(shortage.describe() for shortage in gear_shortages(problem, candidate))
     return problems
 
 
@@ -169,18 +171,14 @@ def _judged_gears(
     """
     if problem.gear.applies_to == "ALL":
         return list(enumerate(gears))
-    kept = Counter(_gear_key(gear) for gear in problem.training.for_unit(unit_id).gears or ())
+    kept = Counter(gear_key(gear) for gear in problem.training.for_unit(unit_id).gears or ())
     judged = []
     for j, gear in enumerate(gears):
-        if kept[_gear_key(gear)] > 0:
-            kept[_gear_key(gear)] -= 1
+        if kept[gear_key(gear)] > 0:
+            kept[gear_key(gear)] -= 1
         else:
             judged.append((j, gear))
     return judged
-
-
-def _gear_key(gear: Gear) -> tuple[str, str, str]:
-    return (gear.stat, gear.tier, gear.grade)
 
 
 def check_candidate(
@@ -251,6 +249,8 @@ def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> li
             problems.append(
                 "ギア調整ありの探索には training.academyLevels が要る（強化計算を使う）"
             )
+    if policy.inventory == "OWNED" and problem.gear_ledger is None:
+        problems.append("gear.inventory: OWNED には手持ちのギアの台帳（gearLedger）が要る")
     if policy.adjustable_unit_ids is not None:
         problems.extend(
             f"gear.adjustableUnitIds: {uid} が使用可能プールに無い"

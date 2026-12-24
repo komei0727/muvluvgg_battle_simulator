@@ -25,6 +25,7 @@ from mlgg_lab_common.search.candidate import Candidate, effective_gears, materia
 from mlgg_lab_common.search.problem import SearchProblem
 from mlgg_lab_common.storage.layout import open_evaluation
 
+from .search_reports import gear_moves_view
 from .search_round import saved_candidates
 from .search_space import EXERCISE_SEARCH
 
@@ -140,6 +141,13 @@ def preview_view(
                     ),
                 }
             )
+
+    moves = gear_moves_view(problem, candidate)
+    if moves is not None:
+        for move in moves:
+            source, destination = move["fromUnitDefinitionId"], move["toUnitDefinitionId"]
+            move["fromDisplayName"] = None if source is None else names.get(source, source)
+            move["toDisplayName"] = names.get(destination, destination)
 
     order = []
     for number, reservation in enumerate(preview["actionQueue"], start=1):
@@ -264,6 +272,7 @@ def preview_view(
 
     return {
         "units": units,
+        "gearMoves": moves,
         "actionOrder": order,
         "targetResolutions": resolutions,
         "notes": notes,

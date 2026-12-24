@@ -56,7 +56,7 @@ starts: [team, rear-team]
 inputs: { formationsDir: inputs, playerData: inputs/player-data.json }
 moves: { moveUnits: true, replaceMemories: true, replaceUnits: true }
 space: { memoryPool: [MEM_A, MEM_Z], unitPool: [UNIT_A, UNIT_B, UNIT_C] }
-gear: { mode: ADJUSTABLE, allowedStats: [CRITICAL_RATE, ACTION_SPEED] }
+gear: { mode: ADJUSTABLE, inventory: UNLIMITED, allowedStats: [CRITICAL_RATE, ACTION_SPEED] }
 objective: { metric: EXPECTED_DAILY_BEST, bestOf: 2 }
 trials: { screeningRuns: 2, finalists: 1, confirmationRuns: 2, confirmationSeed: holdout }
 execution: { candidateSeed: gen, battleSeed: pilot, budget: { maxSubmittedRuns: 40 } }
