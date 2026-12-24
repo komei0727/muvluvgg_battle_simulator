@@ -25,7 +25,7 @@ export interface BlindnessCheck extends BlindnessOutcome {
 }
 
 /**
- * この対象へは効果を適用しようがないか。既に戦闘不能の対象と、連動する親が付与されなかった子は
+ * この対象へは効果を適用しようがないか。戦闘不能で効果を受けられない対象と、連動する親が付与されなかった子は
  * 適用対象に数えず、暗闇の抽選を消費させない。適用側はどちらも`SKIPPED`にする。
  */
 export function isInapplicable(
@@ -35,7 +35,8 @@ export function isInapplicable(
   box: UnitsBox,
 ): boolean {
   const target = requireUnit(box.units, application.targetUnitId);
-  if (isDefeated(target) && !application.includeDefeated) {
+  // R-HEAL-01: 即時回復は、戦闘不能者を選べる指定があっても戦闘不能者を回復しない。
+  if (isDefeated(target) && (!application.includeDefeated || effectAction.kind === "HEAL")) {
     return true;
   }
   const duration = durationOf(effectAction);

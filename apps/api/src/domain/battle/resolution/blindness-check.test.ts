@@ -36,6 +36,7 @@ const SELF_BLIND = "ACT_TEST_SELF_BLIND";
 const PARENT = "ACT_TEST_PARENT";
 const CHILD = "ACT_TEST_CHILD";
 const DRAIN = "ACT_TEST_DRAIN";
+const HEAL = "ACT_TEST_HEAL";
 
 type Step = EffectSequenceInput["steps"][number];
 type Action = NonNullable<Step["actions"]>[number];
@@ -149,6 +150,11 @@ function run(setup: Setup) {
     statMod(PARENT, -1, linked("PARENT")),
     statMod(CHILD, -1, linked("CHILD")),
     {
+      effectActionDefinitionId: HEAL,
+      kind: "HEAL",
+      payload: { formula: { kind: "CONSTANT", value: 100 } },
+    } as EffectActionDefinitionInput,
+    {
       effectActionDefinitionId: SELF_BLIND,
       kind: "APPLY_STATUS",
       payload: {
@@ -204,6 +210,16 @@ function run(setup: Setup) {
         {
           targetBindingId: "TGT_ALL",
           selector: { kind: "SELECT", side: "ENEMY", count: "ALL", order: ["DEFAULT"] },
+        },
+        {
+          targetBindingId: "TGT_ALL_WITH_DEFEATED",
+          selector: {
+            kind: "SELECT",
+            side: "ENEMY",
+            count: "ALL",
+            order: ["DEFAULT"],
+            includeDefeated: true,
+          },
         },
         {
           targetBindingId: "TGT_OTHERS",
@@ -388,6 +404,40 @@ describe("効果単位の暗闇判定 (R-HIT-03)", () => {
       [HIT, CENTER, "APPLIED"],
       [DEBUFF, CENTER, "SKIPPED"],
     ]);
+  });
+
+  it("UT-R-HIT-03-025 [R-HEAL-01]: 戦闘不能者を選べる指定でも、回復できない戦闘不能者では抽選せず、回復を受けられる最初の対象で判定する", () => {
+    const withDefeated: Target = {
+      kind: "BINDING",
+      targetBindingId: "TGT_ALL_WITH_DEFEATED",
+    };
+    const heal = [act(withDefeated, ref(HEAL))];
+    const result = run({
+      steps: heal,
+      attacks: [],
+      enemyHp: { [CENTER]: 0, [LEFT]: 500, [RIGHT]: 500 },
+      rolls: [MISS],
+    });
+    // 戦闘不能者は暗闇のMISSではなく、通常どおり回復できない対象として処理する。
+    expect(
+      result
+        .of("EffectActionCompleted")
+        .map((event) => [event.payload.targetUnitIds[0], event.payload.resultKind]),
+    ).toEqual([[CENTER, "SKIPPED"]]);
+    expect(result.missed).toEqual([HEAL]);
+
+    const allDefeated = { [CENTER]: 0, [LEFT]: 0, [RIGHT]: 0 };
+    expect(run({ steps: heal, attacks: [], enemyHp: allDefeated }).checks).toEqual([]);
+
+    // 戦闘不能者へも適用できる効果は、同じ指定でも最初の対象で判定する。
+    const debuff = run({
+      steps: [act(withDefeated, ref(DEBUFF))],
+      attacks: [],
+      enemyHp: allDefeated,
+      rolls: [PASS],
+    });
+    expect(debuff.checks).toEqual([[0, DEBUFF, false]]);
+    expect(debuff.granted).toEqual([CENTER, LEFT, RIGHT].map((id) => [DEBUFF, id]));
   });
 
   it("UT-R-HIT-03-016: 複数の暗闇は1件ずつ記録し、MISSは同じ判定番号で原因の暗闇をすべて示して1回だけ記録する", () => {
