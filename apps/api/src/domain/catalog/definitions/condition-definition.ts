@@ -36,6 +36,11 @@ import {
   type TargetSelectorDefinition,
   type TargetSelectorDefinitionInput,
 } from "./target-selector-definition.js";
+import {
+  createEventUnitRole,
+  type EventUnitReference,
+  type EventUnitRole,
+} from "./event-unit-role.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import {
   assertBoolean,
@@ -119,6 +124,7 @@ export const CONDITION_KINDS = [
   "TRIGGER_SKILL_USE_HIT",
   "TRIGGER_SKILL_USE_TARGET",
   "TRIGGER_SKILL_USE_DAMAGE",
+  "EVENT_UNIT",
 ] as const;
 export type ConditionKind = (typeof CONDITION_KINDS)[number];
 
@@ -203,7 +209,9 @@ export const STEP_CONDITION_KINDS: ReadonlySet<ConditionKind> = new Set(
       kind !== "SELECTED_TARGET_STATE" &&
       // R-PS-04: PSの発動判定専用（契機となったスキル使用の命中・対象を参照する）。
       kind !== "TRIGGER_SKILL_USE_HIT" &&
-      kind !== "TRIGGER_SKILL_USE_TARGET",
+      kind !== "TRIGGER_SKILL_USE_TARGET" &&
+      // R-HEAL-04: PS・メモリーの発動判定専用（所有者と契機イベントの役割の関係を見る）。
+      kind !== "EVENT_UNIT",
   ),
 );
 
@@ -356,7 +364,26 @@ const CONDITION_ALLOWED_KEYS: Record<ConditionKind, readonly string[]> = {
   TRIGGER_SKILL_USE_HIT: ["kind", "target"],
   TRIGGER_SKILL_USE_TARGET: ["kind", "target"],
   TRIGGER_SKILL_USE_DAMAGE: ["kind", "field", "op", "value"],
+  EVENT_UNIT: ["kind", "role", "relation"],
 };
+
+/**
+ * `TRIGGER_UNIT`を`target`に取れる条件。役割を務めた1体の状態と所持だけを調べ、位置関係・
+ * 属性相性・集合の数・契機の使用の実績は対象にしない。
+ */
+const EVENT_UNIT_TARGET_CONDITION_KINDS: ReadonlySet<ConditionKind> = new Set([
+  "TARGET_STATE",
+  "TARGET_HAS_MARKER",
+  "TARGET_HAS_EFFECT",
+  "TARGET_EFFECT_COUNT",
+]);
+
+/** `EVENT_UNIT.relation`: 役割を務めたユニットと、条件を評価する所有者の関係。 */
+export const EVENT_UNIT_RELATIONS = ["SELF", "ALLY", "OTHER_ALLY", "ENEMY"] as const;
+export type EventUnitRelation = (typeof EVENT_UNIT_RELATIONS)[number];
+
+/** 効果の付与者の絞り込み。`SELF`は条件を評価しているユニット自身。 */
+export type GrantedByReference = "SELF" | EventUnitReference;
 const SIDES = ["ALLY", "ENEMY", "ALL"] as const;
 
 /** `14_Catalog定義スキーマ.md`「POSITION_RELATION」（M6、Issue #144）。「目の前」を候補とする。 */
@@ -508,12 +535,13 @@ export type ConditionDefinition =
       readonly effectActionDefinitionIds?: readonly EffectActionDefinitionId[];
       /**
        * DMG-007（Issue #187）: 指定時、一致対象を「この条件を評価しているユニット自身が
-       * 付与した」インスタンスへ絞る（`AppliedEffect.sourceUnitId`との一致）。実装済みは
-       * `SELF`だけで、`SKL_DOROTHEA_PIONEER_PS2`の「**自身が**付与したダメージリンク」を
+       * 付与した」（`SELF`）か、契機イベントの役割を務めたユニットが付与した
+       * （`TRIGGER_UNIT`、PSの発動条件だけ）インスタンスへ絞る（`AppliedEffect.sourceUnitId`との一致）。
+       * `SELF`は`SKL_DOROTHEA_PIONEER_PS2`の「**自身が**付与したダメージリンク」を
        * 定義IDだけに頼らず表すために存在する（同名ユニットが両陣営に居る場合、定義IDの
        * 一致だけでは他者が付与したリンクも拾ってしまう）。
        */
-      readonly grantedBy?: "SELF";
+      readonly grantedBy?: GrantedByReference;
       /**
        * Issue #650レビュー: 指定時、一致対象を`duration.definition.dispellable`の
        * この値へ絞る。`REMOVE_EFFECTS`は`dispellable: false`を常に除外する
@@ -539,7 +567,7 @@ export type ConditionDefinition =
       readonly continuousDamageKinds?: readonly ContinuousDamageKind[];
       readonly statKinds?: readonly StatKind[];
       readonly effectActionDefinitionIds?: readonly EffectActionDefinitionId[];
-      readonly grantedBy?: "SELF";
+      readonly grantedBy?: GrantedByReference;
       /** Issue #650レビュー: `TARGET_HAS_EFFECT.dispellable`と同じnarrowing。 */
       readonly dispellable?: boolean;
       readonly op: NumericComparisonOperator;
@@ -597,6 +625,16 @@ export type ConditionDefinition =
       readonly field: TriggerSkillUseDamageField;
       readonly op: ComparisonOperator;
       readonly value: number;
+    }
+  | {
+      /**
+       * R-HEAL-04: 契機イベントで`role`を務めたユニットが、条件の所有者（PS所有者、または
+       * メモリーの陣営）から見て`relation`に当たるか。発生元・対象の選別（`sourceSelector`・
+       * `targetSelector`）とは独立で、本人かどうかはリンクの付与者ではなく保持者で判定する。
+       */
+      readonly kind: "EVENT_UNIT";
+      readonly role: EventUnitRole;
+      readonly relation: EventUnitRelation;
     };
 
 /**
@@ -617,6 +655,7 @@ export const EFFECT_STEP_UNEVALUABLE_CONDITION_KINDS = [
   "SELECTED_TARGET_STATE",
   "TRIGGER_SKILL_USE_HIT",
   "TRIGGER_SKILL_USE_TARGET",
+  "EVENT_UNIT",
 ] as const satisfies readonly ConditionDefinition["kind"][];
 export type EffectStepUnevaluableConditionKind =
   (typeof EFFECT_STEP_UNEVALUABLE_CONDITION_KINDS)[number];
@@ -647,7 +686,8 @@ export interface ConditionDefinitionInput {
   readonly markerIds?: readonly string[];
   readonly memoryDefinitionId?: string;
   readonly effectActionDefinitionIds?: readonly string[];
-  readonly grantedBy?: string;
+  readonly grantedBy?: string | { readonly kind: string; readonly role?: string };
+  readonly role?: string;
   readonly countCondition?: { readonly op: string; readonly value: number };
   readonly counter?: string;
   readonly modulo?: number;
@@ -745,20 +785,26 @@ function createEffectActionDefinitionIdsNarrowing(
 }
 
 /**
- * DMG-007（Issue #187）: `TARGET_HAS_EFFECT.grantedBy`を検証する。実装済みは`SELF`
- * （この条件を評価しているユニット自身が付与した`AppliedEffect`だけに一致）だけで、
- * 他の値は実行時に解決できないためロード時に拒否する。
+ * `grantedBy`を検証する。`SELF`（この条件を評価しているユニット自身）と、契機イベントの
+ * 役割を指す`TRIGGER_UNIT`だけが付与者を1体に決められるため、他の値は拒否する。
  */
 function createGrantedByNarrowing(
   input: ConditionDefinitionInput,
   path: string,
-): { readonly grantedBy?: "SELF" } {
+): { readonly grantedBy?: GrantedByReference } {
   const value = input.grantedBy;
   if (value === undefined) {
     return {};
   }
-  assertEnumValue(value, ["SELF"] as const, `${path}.grantedBy`);
-  return { grantedBy: value };
+  const grantedByPath = `${path}.grantedBy`;
+  if (typeof value === "string") {
+    assertEnumValue(value, ["SELF"] as const, grantedByPath);
+    return { grantedBy: value };
+  }
+  assertKnownKeys(value, ["kind", "role"], grantedByPath);
+  assertEnumValue(value.kind, ["TRIGGER_UNIT"] as const, `${grantedByPath}.kind`);
+  const role = createEventUnitRole(value.role, `${grantedByPath}.role`);
+  return { grantedBy: { kind: value.kind, role } };
 }
 
 /**
@@ -815,6 +861,12 @@ export function createConditionDefinition(
 ): ConditionDefinition {
   assertEnumValue(input.kind, CONDITION_KINDS, `${path}.kind`);
   assertKnownKeys(input, CONDITION_ALLOWED_KEYS[input.kind], path);
+  if (input.target?.kind === "TRIGGER_UNIT" && !EVENT_UNIT_TARGET_CONDITION_KINDS.has(input.kind)) {
+    throw new DomainValidationError(
+      `${path}.target.kind`,
+      `"TRIGGER_UNIT" cannot be the target of ${input.kind} (only ${[...EVENT_UNIT_TARGET_CONDITION_KINDS].join("/")})`,
+    );
+  }
 
   switch (input.kind) {
     case "TRUE":
@@ -967,6 +1019,15 @@ export function createConditionDefinition(
         field,
         op: createOperator(input, path),
         value: requireNumberField(input, path),
+      };
+    }
+    case "EVENT_UNIT": {
+      const relation = requireField(input, "relation", path);
+      assertEnumValue(relation, EVENT_UNIT_RELATIONS, `${path}.relation`);
+      return {
+        kind: "EVENT_UNIT",
+        role: createEventUnitRole(input.role, `${path}.role`),
+        relation,
       };
     }
     case "TURN_NUMBER": {

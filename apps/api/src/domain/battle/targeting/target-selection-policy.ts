@@ -1,3 +1,9 @@
+import type { EventUnitRole } from "../../catalog/definitions/event-unit-role.js";
+import {
+  eventUnitIdOf,
+  requireEventUnit,
+  type TriggerEventPayload,
+} from "./trigger-event-payload.js";
 import {
   markerStackTotal,
   referencedMarkerStacks,
@@ -36,12 +42,6 @@ const ROW_ORDER: Record<BattleUnit["position"]["row"], number> = { FRONT: 0, BAC
 export type ResolvedTargetBindings = ReadonlyMap<TargetBindingId, readonly BattleUnit[]>;
 
 const EMPTY_RESOLVED_BINDINGS: ResolvedTargetBindings = new Map();
-
-/** 条件が読む契機のpayload。省略値と別名の解釈に種別が要るため、必ず組で受け渡す。 */
-export interface TriggerEventPayload {
-  readonly eventType: string;
-  readonly payload: Readonly<Record<string, unknown>>;
-}
 
 /**
  * R-TGT-09/CAP_TRIGGER_CONTEXT（RES-005、Issue #172）: `selector.kind`または
@@ -580,6 +580,14 @@ function resolveBase(
     }
     return unit;
   }
+  if (reference.kind === "TRIGGER_UNIT") {
+    // 位置を読むだけなので、戦闘不能でも基準に使う。
+    return requireEventUnit(
+      triggerContext?.triggerEventPayload,
+      reference.role as EventUnitRole,
+      allUnits,
+    );
+  }
   throw new DomainValidationError(
     "selector.base.kind",
     `kind "${reference.kind}" is not supported by this TargetSelectionPolicy (M7 scope, see CAP_TRIGGER_CONTEXT/RES-005)`,
@@ -646,6 +654,23 @@ function applyArea(
   }
 }
 
+function triggerPoolIds(
+  kind: "TRIGGER_SOURCE" | "TRIGGER_TARGET" | "TRIGGER_UNIT",
+  selector: TargetSelectorDefinition,
+  triggerContext: TriggerContext | undefined,
+): readonly BattleUnitId[] | undefined {
+  switch (kind) {
+    case "TRIGGER_SOURCE":
+      return triggerContext?.triggerSourceUnitId === undefined
+        ? undefined
+        : [triggerContext.triggerSourceUnitId];
+    case "TRIGGER_TARGET":
+      return triggerContext?.triggerTargetUnitIds;
+    case "TRIGGER_UNIT":
+      return [eventUnitIdOf(triggerContext?.triggerEventPayload, selector.role as EventUnitRole)];
+  }
+}
+
 /**
  * `TargetSelectionPolicy` (`05_ドメインモデル.md`)。R-TGT-01（候補生成、自分自身のみ
  * 対象の特例、候補0体）、R-TGT-02（デフォルト順）、R-TGT-03（最も遠い）、R-TGT-04
@@ -657,23 +682,18 @@ function applyArea(
  * 残り全キー・パラメータ付きエントリ（TGT-002、`CAP_TARGET_FILTER_ORDER`、
  * Issue #169）は`matchesFilter`/`compareByOrder`が評価する。`filter.reference`の
  * `EXCLUDE_RESOLVED_UNIT`はSELF/BINDINGのみ対応し、`selector.kind`/`base`の
- * `TRIGGER_SOURCE`/`TRIGGER_TARGET`は`triggerContext`（`CAP_TRIGGER_CONTEXT`、
+ * `TRIGGER_SOURCE`/`TRIGGER_TARGET`/`TRIGGER_UNIT`は`triggerContext`（`CAP_TRIGGER_CONTEXT`、
  * RES-005、Issue #172）から解決する。`base`の`LAST_ACTION_TARGETS`/
  * `LAST_DAMAGED_TARGETS`参照は引き続き未対応のため例外を投げる。
  */
 function resolveTriggerPool(
-  kind: "TRIGGER_SOURCE" | "TRIGGER_TARGET",
+  kind: "TRIGGER_SOURCE" | "TRIGGER_TARGET" | "TRIGGER_UNIT",
   source: ResolutionSource,
   selector: TargetSelectorDefinition,
   allUnits: readonly BattleUnit[],
   triggerContext: TriggerContext | undefined,
 ): readonly BattleUnit[] {
-  const ids =
-    kind === "TRIGGER_SOURCE"
-      ? triggerContext?.triggerSourceUnitId !== undefined
-        ? [triggerContext.triggerSourceUnitId]
-        : undefined
-      : triggerContext?.triggerTargetUnitIds;
+  const ids = triggerPoolIds(kind, selector, triggerContext);
   if (ids === undefined) {
     throw new DomainValidationError(
       "selector.kind",
@@ -801,7 +821,8 @@ function isStructurallySingleCandidateSelector(selector: TargetSelectorDefinitio
   if (
     selector.kind === "SELF" ||
     selector.kind === "TRIGGER_SOURCE" ||
-    selector.kind === "TRIGGER_TARGET"
+    selector.kind === "TRIGGER_TARGET" ||
+    selector.kind === "TRIGGER_UNIT"
   ) {
     return true;
   }
@@ -930,6 +951,7 @@ function orderCandidates(
       break;
     case "TRIGGER_SOURCE":
     case "TRIGGER_TARGET":
+    case "TRIGGER_UNIT":
       pool = resolveTriggerPool(selector.kind, source, selector, allUnits, triggerContext);
       break;
   }

@@ -46,6 +46,11 @@ export interface BattleDefinitions {
    */
   readonly executionLimits?: PassiveChainLimits;
   /**
+   * R-DMG-04: この戦闘で使い得る効果に、攻撃開始時のHP割合（`ATTACK_START`）を読むものがあるか。
+   * 省略（判定できない）なら、記録を省かず攻撃ごとに全員分を記録する。
+   */
+  readonly requiresAttackStartHitPoints?: boolean;
+  /**
    * テスト・デバッグで有効にした戦闘だけが持つ候補診断の記録先（決定B29）。`executionLimits`と
    * 同じ理由でここへ同乗させる。省略すると診断用のデータを一切作らない。
    */

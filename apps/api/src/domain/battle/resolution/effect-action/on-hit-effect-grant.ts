@@ -97,6 +97,7 @@ export function* grantOnHitEffectSteps(
           skillSource: attacker,
           target,
           allUnits: units,
+          triggerEventPayload: context.triggerEventPayload,
           ...(context.exercise !== undefined ? { exercise: context.exercise } : {}),
           lastResults: damageResultsFor(
             context.damageResults,

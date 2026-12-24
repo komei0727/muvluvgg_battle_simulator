@@ -11,6 +11,7 @@ import {
   triggerPrimaryTargetId,
   type TriggerSkillUseRecord,
 } from "../targeting/trigger-primary-target.js";
+import { eventUnitIdOf } from "../targeting/trigger-event-payload.js";
 import { resolveEventSource } from "./event-source.js";
 import { mayHaveUnknownTargets, type TriggerCandidateEvent } from "./trigger-event.js";
 
@@ -70,6 +71,8 @@ function hasContext(
       return hasSkillUse(event, context);
     case "SETTLED_SKILL_USE":
       return hasSkillUse(event, context) && isSettledByActivation(context);
+    case "TRANSFER_FROM":
+      return context.getUnit(eventUnitIdOf(event, need)) !== undefined;
   }
 }
 

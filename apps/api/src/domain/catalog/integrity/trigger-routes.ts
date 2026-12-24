@@ -3,6 +3,7 @@ import {
   type EventTargetCount,
   type TriggerSkillUseState,
 } from "../definitions/catalog-event-types.js";
+import type { EventUnitRole } from "../definitions/event-unit-role.js";
 import type { TriggerDefinition } from "../definitions/trigger-definition.js";
 import type { CatalogReferenceIndex, CounterUpdateDeclaration } from "./catalog-reference-index.js";
 import {
@@ -18,6 +19,8 @@ export interface TriggerRoute {
   readonly hasSourceUnit: boolean;
   readonly targets: readonly EventTargetCount[];
   readonly skillUse: TriggerSkillUseState;
+  /** 契機イベント自身が持つ役割。カウンター更新を挟むと、原因イベントのpayloadは届かない。 */
+  readonly unitRoles: readonly EventUnitRole[];
 }
 
 /**
@@ -94,6 +97,7 @@ export function triggerRoutes(
   const common = {
     hasSourceUnit: definition.source.includes("UNIT"),
     targets: definition.targets,
+    unitRoles: Object.keys(definition.unitRoles ?? {}) as EventUnitRole[],
   };
   const { routes } = definition.trigger;
   if (routes === undefined) {
@@ -110,13 +114,14 @@ function counterUpdateRoutes(
   visited: ReadonlySet<CounterUpdateDeclaration>,
 ): readonly TriggerRoute[] {
   const causes = triggerRoutes(update.trigger, index, skillDefinitionId, visited);
+  const common = { hasSourceUnit: true, unitRoles: [] };
   switch (update.scope) {
     case "SKILL_RUNTIME":
-      return causes.map(({ targets, skillUse }) => ({ hasSourceUnit: true, targets, skillUse }));
+      return causes.map(({ targets, skillUse }) => ({ ...common, targets, skillUse }));
     case "EFFECT_SEQUENCE":
       // 更新の所有者自身のスキル使用に属し、その効果処理の中でだけ発行される。
-      return causes.map(() => ({ hasSourceUnit: true, targets: ["NONE"], skillUse: "SETTLED" }));
+      return causes.map(() => ({ ...common, targets: ["NONE"], skillUse: "SETTLED" }));
     default:
-      return causes.map(({ skillUse }) => ({ hasSourceUnit: true, targets: ["NONE"], skillUse }));
+      return causes.map(({ skillUse }) => ({ ...common, targets: ["NONE"], skillUse }));
   }
 }

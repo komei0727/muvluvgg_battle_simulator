@@ -6,6 +6,8 @@ import { effectKindKeyFromDefinitionId } from "../model/applied-effect.js";
 import { createBattleUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { BattlePartyMember } from "../model/battle-party.js";
 import { createBattleUnitId } from "../../shared/ids.js";
+import { DomainValidationError } from "../../shared/errors.js";
+import { OUTSIDE_ATTACK, type AttackStartHitPoints } from "./damage-execution-record.js";
 import {
   createEffectInstanceId,
   createMarkerInstanceId,
@@ -49,6 +51,11 @@ function unitAt(id: string, side: Side): BattleUnit {
 function withCurrentHp(unit: BattleUnit, currentHp: number): BattleUnit {
   return { ...unit, currentHp: createHitPoint(currentHp, unit.combatStats.maximumHp) };
 }
+
+const DAMAGE_REFERENCE = {
+  skillUseId: createSkillUseId("skill-use-origin"),
+  effectActionDefinitionId: createEffectActionDefinitionId("ACT_ORIGIN"),
+};
 
 let instanceCounter = 0;
 
@@ -97,6 +104,7 @@ function compose(
     readonly damageType?: "PHYSICAL" | "EN";
     readonly damageReductionIgnoreRate?: number;
     readonly skillUseId?: string;
+    readonly attackStartHitPoints?: AttackStartHitPoints;
   } = {},
 ) {
   return composeDamageModifiers({
@@ -104,6 +112,7 @@ function compose(
     defender,
     damageType: overrides.damageType ?? "PHYSICAL",
     damageReductionIgnoreRate: overrides.damageReductionIgnoreRate ?? 0,
+    attackStartHitPoints: overrides.attackStartHitPoints ?? OUTSIDE_ATTACK,
     ...(overrides.skillUseId !== undefined
       ? { skillUseId: createSkillUseId(overrides.skillUseId) }
       : {}),
@@ -369,12 +378,64 @@ describe("composeDamageModifiers (R-DMG-04, R-DMG-03)", () => {
         defender: guarded,
         damageType: "PHYSICAL",
         damageReductionIgnoreRate: 0,
-        attackStartHitPointRatios: startRatios,
+        attackStartHitPoints: { kind: "RECORDED", origin: DAMAGE_REFERENCE, ratios: startRatios },
       }).incomingMultiplier;
     expect(withStart(fixed)).toBe(1);
     expect(withStart(perHit)).toBeCloseTo(0.9);
-    // 攻撃スコープを持たない経路では現在のHP割合へ戻る。
+    // 攻撃に属さないヒットは現在のHP割合で比べる。
     expect(compose(attacker, fixed).incomingMultiplier).toBeCloseTo(0.9);
+  });
+
+  describe("ATTACK_START without a usable record", () => {
+    const attacker = unitAt("U_ATK", "ALLY");
+    const defender = unitAt("U_DEF", "ENEMY");
+    const guarded = (evaluation?: "ATTACK_START") =>
+      holding(
+        withCurrentHp(defender, 40),
+        damageMod(defender, -0.1, {
+          direction: "INCOMING",
+          damageType: null,
+          condition: {
+            kind: "HP_RATIO_COMPARISON",
+            left: "OPPONENT",
+            op: "GT",
+            right: "EFFECT_OWNER",
+            ...(evaluation !== undefined ? { evaluation } : {}),
+          },
+        }),
+      );
+    const recorded = (
+      ...ratios: readonly (readonly [BattleUnit, number])[]
+    ): AttackStartHitPoints => ({
+      kind: "RECORDED",
+      origin: DAMAGE_REFERENCE,
+      ratios: new Map(ratios.map(([unit, ratio]) => [unit.battleUnitId, ratio])),
+    });
+
+    it("UT-R-DMG-04-022: a hit whose record was omitted stops the battle when ATTACK_START is evaluated, naming the unit and the DAMAGE reference", () => {
+      const omitted: AttackStartHitPoints = { kind: "NOT_REQUIRED", origin: DAMAGE_REFERENCE };
+      const evaluate = () =>
+        compose(attacker, guarded("ATTACK_START"), { attackStartHitPoints: omitted });
+      expect(evaluate).toThrow(DomainValidationError);
+      expect(evaluate).toThrow(/U_ATK.*skill-use-origin.*ACT_ORIGIN/);
+      // 参照しない限り、省略そのものは正常。
+      expect(
+        compose(attacker, guarded(), { attackStartHitPoints: omitted }).incomingMultiplier,
+      ).toBeCloseTo(0.9);
+    });
+
+    it("UT-R-DMG-04-023: a record that lacks one compared unit is an integrity error, while a recorded 0% is an ordinary value", () => {
+      expect(() =>
+        compose(attacker, guarded("ATTACK_START"), {
+          attackStartHitPoints: recorded([attacker, 1]),
+        }),
+      ).toThrow(/U_DEF/);
+      expect(
+        compose(attacker, guarded("ATTACK_START"), {
+          attackStartHitPoints: recorded([attacker, 0], [defender, 0.5]),
+        }).incomingMultiplier,
+      ).toBe(1);
+    });
   });
 
   it("UT-R-DMG-04-016 (Issue #585, R-NUM-02): HP_RATIO_COMPARISON is a draw (GT is false) between two full-HP units even when one has a fractional combatStats.maximumHp", () => {

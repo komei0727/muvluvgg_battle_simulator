@@ -1,7 +1,8 @@
 import type { EffectActionDefinition } from "./effect-action-definition.js";
 import type { EffectSequence } from "./effect-sequence.js";
 import { collectEffectActionReferences } from "./effect-step-walk.js";
-import { walkDefinition } from "./definition-walk.js";
+import { walkDefinition, type DefinitionNode } from "./definition-walk.js";
+import { EVENT_UNIT_ROLES, type EventUnitRole } from "./event-unit-role.js";
 
 /** 契機から得られる情報のうち、定義が参照しているもの。 */
 export type TriggerContextNeed =
@@ -10,7 +11,20 @@ export type TriggerContextNeed =
   | "SINGLE_TARGET"
   | "PRIMARY_TARGET"
   | "SKILL_USE"
-  | "SETTLED_SKILL_USE";
+  | "SETTLED_SKILL_USE"
+  /** 契機イベントで特定の役割を務めたユニット。役割名をそのまま必要情報の名前にする。 */
+  | EventUnitRole;
+
+export function isEventUnitRole(need: TriggerContextNeed): need is EventUnitRole {
+  return EVENT_UNIT_ROLES.some((role) => role === need);
+}
+
+/** 契機イベントの役割を指すノード（参照`TRIGGER_UNIT`・条件`EVENT_UNIT`）なら、その役割。 */
+export function eventUnitRoleOf(node: DefinitionNode): EventUnitRole | undefined {
+  return node["kind"] === "TRIGGER_UNIT" || node["kind"] === "EVENT_UNIT"
+    ? (node["role"] as EventUnitRole)
+    : undefined;
+}
 
 const NEED_BY_KIND: Readonly<Record<string, TriggerContextNeed>> = {
   TRIGGER_SOURCE: "SOURCE_UNIT",
@@ -44,6 +58,10 @@ export function collectTriggerContextReferences(
     const { kind, sourceResult } = node;
     if (typeof kind === "string" && Object.hasOwn(NEED_BY_KIND, kind)) {
       found.push({ need: NEED_BY_KIND[kind]!, kind, path: nodePath });
+    }
+    const role = eventUnitRoleOf(node);
+    if (role !== undefined) {
+      found.push({ need: role, kind: `${String(kind)} ${role}`, path: nodePath });
     }
     if (typeof sourceResult === "string" && sourceResult.startsWith("TRIGGER_SKILL_USE_DAMAGE_")) {
       found.push({ need: "SETTLED_SKILL_USE", kind: sourceResult, path: nodePath });

@@ -1,9 +1,10 @@
+import type { DamageExecutionRecord } from "./damage-execution-record.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
   subUnitAdditionalDamageSources,
   type SubUnitAdditionalDamageSource,
 } from "./sub-unit-policy.js";
-import { guardedDamage } from "./defensive-intervention-policy.js";
+import { guardedDamage, type AttackDeathSurvivalLedger } from "./defensive-intervention-policy.js";
 import { isFavorableAttribute } from "./attribute-affinity-policy.js";
 import { resolveDamageImmunity } from "./damage-immunity-policy.js";
 import { composeDamageModifiers } from "./damage-modifier-policy.js";
@@ -109,7 +110,11 @@ export function* applySubUnitAdditionalDamageSteps(
   // 元のヒットが回避されていても対象からは外さない。
   const targetUnitIds = [...new Set(outcomes.map((outcome) => outcome.targetUnitId))];
   if (sources.length > 0) {
-    const attackOccurrenceKey = context.attackOccurrenceKey;
+    const { damageExecution } = context;
+    const origin: DamageExecutionRecord = damageExecution ?? {
+      attackStartHitPoints: context.attackStartHitPoints,
+      deathSurvivals: context.attackDeathSurvivals ?? (new Map() as AttackDeathSurvivalLedger),
+    };
     for (const targetUnitId of targetUnitIds) {
       const entries = ledger.pending.get(targetUnitId) ?? [];
       const critical = outcomes.some(
@@ -118,9 +123,9 @@ export function* applySubUnitAdditionalDamageSteps(
       // 範囲攻撃は対象ごとに適用されるため、肩代わりで同じユニットが同じDAMAGEの複数の
       // 元対象の分を受けると、ここへ複数回来る。同じDAMAGEの分は1回にまとめ、会心を合算する。
       const sameAttack =
-        attackOccurrenceKey === undefined
+        damageExecution === undefined
           ? undefined
-          : entries.find((entry) => entry.attackOccurrenceKey === attackOccurrenceKey);
+          : entries.find((entry) => entry.origin === damageExecution);
       const intercepted = context.interception?.targetUnitIds.has(targetUnitId);
       if (sameAttack !== undefined) {
         sameAttack.critical ||= critical;
@@ -130,7 +135,7 @@ export function* applySubUnitAdditionalDamageSteps(
         continue;
       }
       entries.push({
-        attackOccurrenceKey,
+        origin,
         damageType: damageAction.payload.damageType,
         accuracyMode: damageAction.payload.accuracy.mode,
         critical,
@@ -361,9 +366,7 @@ function* applyOneSubUnitAdditionalDamageSteps(
     damageType: profile.damageType,
     damageReductionIgnoreRate: profile.piercing.damageReductionIgnoreRate,
     // 攻撃開始時のHP割合で判定する条件は、元の攻撃と同じ開始時の値で判定する。
-    ...(context.attackStartHitPointRatios !== undefined
-      ? { attackStartHitPointRatios: context.attackStartHitPointRatios }
-      : {}),
+    attackStartHitPoints: context.attackStartHitPoints,
     skillUseId: context.skillUseId,
   });
   // Q-DMG-01「ダメージ計算の途中では丸めず、最終結果で小数部分を切り捨てる」＋
@@ -391,6 +394,7 @@ function* applyOneSubUnitAdditionalDamageSteps(
   // R-DMG-07: R-DMG-04と同じく追加ヒットにも閾値付き被ダメージ軽減が乗る（R-SUB-02が
   // 除外するのは防御力減衰だけ）。判定素材・再切り捨て・消費の扱いは通常ヒットと同じ。
   const thresholdReduction = resolveThresholdDamageReduction({
+    attackStartHitPoints: context.attackStartHitPoints,
     attacker: owner,
     defender: target,
     damageType: profile.damageType,

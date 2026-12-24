@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../domain/battle/combat/damage-execution-record.js";
 import { applyDamageAction } from "../../domain/battle/combat/damage-application-service.js";
 import { EventRecorder } from "../../domain/battle/events/event-recorder.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
@@ -355,6 +356,7 @@ export function observeDamageProbe(options: DamageProbeOptions): DamageProbeObse
       skillUseId: recorder.nextSkillUseId(),
       resolutionScopeId,
       rootEventId: seed.eventId,
+      attackStartHitPoints: OUTSIDE_ATTACK,
       parentEventId: seed.eventId,
       skillDefinitionId: createSkillDefinitionId("SKL_TEST_DAMAGE_PROBE"),
       skillType: "AS",

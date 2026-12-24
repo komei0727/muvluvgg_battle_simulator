@@ -4,6 +4,7 @@ import {
   activationContextNeeds,
   collectSequenceContextReferences,
   collectTriggerContextReferences,
+  isEventUnitRole,
   type TriggerContextNeed,
   type TriggerContextReference,
 } from "../definitions/trigger-context-needs.js";
@@ -42,6 +43,8 @@ function provides(route: TriggerRoute, need: TriggerContextNeed): boolean {
     case "PRIMARY_TARGET":
     case "SETTLED_SKILL_USE":
       return route.skillUse === "SETTLED" || route.skillUse === "SOMETIMES";
+    default:
+      return route.unitRoles.includes(need);
   }
 }
 
@@ -52,11 +55,12 @@ const UNAVAILABLE_RULES: Readonly<Record<TriggerContextNeed, CatalogIntegrityVio
   SKILL_USE: "TRIGGER_CONTEXT_UNAVAILABLE",
   SINGLE_TARGET: "TRIGGER_TARGET_SINGLE_NOT_GUARANTEED",
   SETTLED_SKILL_USE: "TRIGGER_SKILL_USE_DAMAGE_NEVER_SETTLED",
+  TRANSFER_FROM: "EVENT_UNIT_ROLE_NOT_GUARANTEED",
 };
 
 /**
- * 参照が必要とする情報を契機が提供できるか。単体対象の参照は複数体から選べないため全経路の
- * 保証を求め、それ以外は提供できる経路が1つでもあれば実行時の判定へ委ねる。
+ * 参照が必要とする情報を契機が提供できるか。単体対象の参照は複数体から選べず、役割の参照は発生元
+ * や対象で代用できないため全経路の保証を求め、それ以外は提供できる経路が1つでもあれば実行時の判定へ委ねる。
  */
 function reportUnavailable(
   references: readonly TriggerContextReference[],
@@ -72,7 +76,7 @@ function reportUnavailable(
   const reported = new Set<string>();
   for (const { need, kind, path } of references) {
     const available =
-      need === "SINGLE_TARGET"
+      need === "SINGLE_TARGET" || isEventUnitRole(need)
         ? routes.every((route) => provides(route, need))
         : routes.some((route) => provides(route, need));
     if (available || reported.has(kind)) {
@@ -83,8 +87,9 @@ function reportUnavailable(
     violations.push({
       targetId,
       rule: UNAVAILABLE_RULES[need],
-      message:
-        need === "SINGLE_TARGET"
+      message: isEventUnitRole(need)
+        ? `${path}: "${kind}" needs every trigger route to carry that unit, which ${events} does not guarantee`
+        : need === "SINGLE_TARGET"
           ? `${path}: "${kind}" needs every trigger route to carry exactly one target, which ${events} does not guarantee`
           : need === "SETTLED_SKILL_USE"
             ? `${path}: "${kind}" needs a triggering skill use that has completed or been interrupted by the time this PS activates, but no route of ${events} provides one (R-ATM-01〜03)`

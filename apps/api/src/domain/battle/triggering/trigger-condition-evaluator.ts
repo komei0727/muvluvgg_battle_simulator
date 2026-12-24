@@ -8,6 +8,7 @@ import type { UnitDefinition } from "../../catalog/definitions/unit-definition.j
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import type {
   ConditionDefinition,
+  GrantedByReference,
   JsonPrimitive,
   PositionRelation,
   ResolutionPhase,
@@ -42,7 +43,9 @@ import {
   type LeafConditionDefinition,
 } from "../skill/condition-logic.js";
 import { evaluateEventPayloadCondition } from "../skill/event-payload-condition.js";
-import type { TriggerEventPayload } from "../targeting/target-selection-policy.js";
+import { eventUnitIdOf, type TriggerEventPayload } from "../targeting/trigger-event-payload.js";
+import type { EventUnitRole } from "../../catalog/definitions/event-unit-role.js";
+import { matchesRelation } from "./trigger-selector-evaluator.js";
 import { mayHaveUnknownTargets, type TriggerCandidateEvent } from "./trigger-event.js";
 
 /**
@@ -189,6 +192,8 @@ function resolveTargetReferenceIds(
       return event.sourceUnitId !== undefined ? [event.sourceUnitId] : [];
     case "TRIGGER_TARGET":
       return event.targetUnitIds ?? [];
+    case "TRIGGER_UNIT":
+      return [eventUnitIdOf(event, target.role as EventUnitRole)];
     case "TRIGGER_PRIMARY_TARGET": {
       if (
         owner === undefined ||
@@ -210,9 +215,24 @@ function resolveTargetReferenceIds(
     default:
       throw new DomainValidationError(
         "condition.target",
-        `kind "${target.kind}" is not supported by this basic evaluator in trigger context (only SELF/TRIGGER_SOURCE/TRIGGER_TARGET)`,
+        `kind "${target.kind}" is not supported by this basic evaluator in trigger context (only SELF/TRIGGER_SOURCE/TRIGGER_TARGET/TRIGGER_PRIMARY_TARGET/TRIGGER_UNIT)`,
       );
   }
+}
+
+/**
+ * 付与者の指定を、評価のたびに1回だけユニットIDへ変換する。指定なしは`undefined`。契機の役割の
+ * IDが欠けた記録は例外になり、「指定なし」として全インスタンスへ広がることはない。
+ */
+function grantedByUnitIdOf(
+  grantedBy: GrantedByReference | undefined,
+  owner: BattleUnit | undefined,
+  event: TriggerConditionPayloadSource,
+): BattleUnitId | undefined {
+  if (grantedBy === undefined || grantedBy === "SELF") {
+    return grantedBy === undefined ? undefined : owner?.battleUnitId;
+  }
+  return eventUnitIdOf(event, grantedBy.role);
 }
 
 /** R-POS-02由来の`frontDirectionStep`で、`owner`から見て`relation`が成立する`target`かどうかを判定する。 */
@@ -466,10 +486,10 @@ function evaluateTriggerLeafCondition(
         );
       }
       const { owner, getUnit } = context;
+      const grantedByUnitId = grantedByUnitIdOf(condition.grantedBy, owner, event);
       return resolveTargetReferenceIds(condition.target, owner, event, context).some((id) => {
         const target = getUnit(id);
-        // DMG-007（Issue #187）: `grantedBy: SELF`が指す「自身」はこのPSの保持者。
-        return target !== undefined && holdsMatchingEffect(target, condition, owner?.battleUnitId);
+        return target !== undefined && holdsMatchingEffect(target, condition, grantedByUnitId);
       });
     }
     case "TARGET_EFFECT_COUNT": {
@@ -481,9 +501,10 @@ function evaluateTriggerLeafCondition(
         );
       }
       const { owner, getUnit } = context;
+      const grantedByUnitId = grantedByUnitIdOf(condition.grantedBy, owner, event);
       return resolveTargetReferenceIds(condition.target, owner, event, context).some((id) => {
         const target = getUnit(id);
-        return target !== undefined && satisfiesEffectCount(target, condition, owner?.battleUnitId);
+        return target !== undefined && satisfiesEffectCount(target, condition, grantedByUnitId);
       });
     }
     case "TARGET_HAS_MARKER": {
@@ -553,6 +574,27 @@ function evaluateTriggerLeafCondition(
         undefined,
         context.unitDefinitions,
       ).some((target) => matchesTargetState(target, condition, context.unitDefinitions));
+    }
+    case "EVENT_UNIT": {
+      const side = context?.owner?.side ?? context?.ownerSide;
+      const ownerUnitId = context?.owner?.battleUnitId;
+      const needsOwnerUnit = condition.relation === "SELF" || condition.relation === "OTHER_ALLY";
+      if (
+        context?.getUnit === undefined ||
+        side === undefined ||
+        (needsOwnerUnit && ownerUnitId === undefined)
+      ) {
+        throw new DomainValidationError(
+          "condition",
+          'kind "EVENT_UNIT" requires a getUnit lookup and an owner (Memory triggeredEffects have only a side and cannot use SELF/OTHER_ALLY, R-MEM-04)',
+        );
+      }
+      const unitId = eventUnitIdOf(event, condition.role);
+      return matchesRelation(
+        condition.relation,
+        { unitId, side: context.getUnit(unitId)?.side },
+        { unitId: ownerUnitId, side },
+      );
     }
     case "ALIVE_UNIT_COUNT": {
       const relativeSide = context?.owner?.side ?? context?.ownerSide;

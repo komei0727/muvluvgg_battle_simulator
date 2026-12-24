@@ -49,6 +49,7 @@ export const resolveModifyResource: SteppedEffectActionHandler<"MODIFY_RESOURCE"
         // （`CooldownManipulationEventContext`等の`sourceUnitId`は必須）。
         // Memory由来の解決はR-MEM-04に従って拒否する。
         sourceUnitId: actor.battleUnitId,
+        triggerEventPayload: context.triggerEventPayload,
         ...(context.damageResults !== undefined ? { damageResults: context.damageResults } : {}),
         ...(context.triggerSkillUseId !== undefined
           ? { triggerSkillUseId: context.triggerSkillUseId }

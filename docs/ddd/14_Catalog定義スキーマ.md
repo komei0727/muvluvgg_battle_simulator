@@ -569,17 +569,17 @@ selector:
 
 ### TargetSelectorDefinition
 
-| フィールド        | 型                       | 必須     | 制約                                                                        |
-| ----------------- | ------------------------ | -------- | --------------------------------------------------------------------------- |
-| `kind`            | enum                     | ✓        | `SELECT` / `SELF` / `TRIGGER_SOURCE` / `TRIGGER_TARGET` / `BINDING_DERIVED` |
-| `side`            | enum                     | 条件付き | `ALLY` / `ENEMY` / `ALL`                                                    |
-| `count`           | integer / `ALL`          | 条件付き | `SELECT` の場合必須。`BINDING_DERIVED` は任意（省略時は範囲内の全員）       |
-| `filters`         | TargetFilterDefinition[] | —        | 省略時空配列                                                                |
-| `order`           | TargetOrderEntry[]       | —        | 省略時 `DEFAULT`。文字列（`TargetOrderKey`）とオブジェクト形式が混在できる  |
-| `area`            | AreaDefinition           | —        | 範囲指定                                                                    |
-| `base`            | TargetReference          | 条件付き | `BINDING_DERIVED` の場合必須                                                |
-| `fallback`        | TargetSelectorDefinition | —        | 候補0件時に評価                                                             |
-| `includeDefeated` | boolean                  | —        | 省略時 false                                                                |
+| フィールド        | 型                       | 必須     | 制約                                                                                         |
+| ----------------- | ------------------------ | -------- | -------------------------------------------------------------------------------------------- |
+| `kind`            | enum                     | ✓        | `SELECT` / `SELF` / `TRIGGER_SOURCE` / `TRIGGER_TARGET` / `TRIGGER_UNIT` / `BINDING_DERIVED` |
+| `side`            | enum                     | 条件付き | `ALLY` / `ENEMY` / `ALL`                                                                     |
+| `count`           | integer / `ALL`          | 条件付き | `SELECT` の場合必須。`BINDING_DERIVED` は任意（省略時は範囲内の全員）                        |
+| `filters`         | TargetFilterDefinition[] | —        | 省略時空配列                                                                                 |
+| `order`           | TargetOrderEntry[]       | —        | 省略時 `DEFAULT`。文字列（`TargetOrderKey`）とオブジェクト形式が混在できる                   |
+| `area`            | AreaDefinition           | —        | 範囲指定                                                                                     |
+| `base`            | TargetReference          | 条件付き | `BINDING_DERIVED` の場合必須                                                                 |
+| `fallback`        | TargetSelectorDefinition | —        | 候補0件時に評価                                                                              |
+| `includeDefeated` | boolean                  | —        | 省略時 false                                                                                 |
 
 ### order 候補
 
@@ -883,11 +883,30 @@ target:
 | `TRIGGER_TARGET`         | なし              | 契機の全対象を元の順で参照。`targetSelector` による絞り込みなし |
 | `TRIGGER_TARGET_SINGLE`  | なし              | 全経路で1体を保証する。実行時も確認                             |
 | `TRIGGER_PRIMARY_TARGET` | なし              | 元使用の実処理順で先頭の敵1体                                   |
-| `TRIGGER_UNIT`           | `TRANSFER_FROM`   | 回復リンクの転送元（`HealingTransferred.fromUnitId`）           |
+| `TRIGGER_UNIT`           | `role`            | 契機で役割を務めた1体。`TRANSFER_FROM` は回復リンクの転送元     |
 | `LAST_ACTION_TARGETS`    | なし              | 直前 action の対象                                              |
 | `LAST_DAMAGED_TARGETS`   | なし              | 直前にHP/シールドへダメージを受けた対象                         |
 
 `TRIGGER_PRIMARY_TARGET`（`R-PS-04`、Issue #831）は、契機イベントが属するスキル使用が実際にEffectActionを処理した対象を処理順（＝対象優先度順）に並べたうえで、PS所有者から見た敵の先頭1体を指す。契機イベントの`targetUnitIds`は実行されなかった分岐（`BRANCH`の選ばれなかった腕）の候補も含むため、先頭の決定には使わない。元使用または先頭の敵がなければPS全体を不発とする。元スキルが自身や味方を対象に含んでいても、その分は飛ばす。所有者から見た敵を指すため、Memoryの条件・対象では使えず`MEMORY_REQUIRES_SOURCE_UNIT`として拒否する。先頭が戦闘不能でも後続の敵へ繰り上げない。「味方が攻撃した敵単体へ追撃する」PSは、この参照を追撃先にしたうえで`activationCondition`に`TARGET_STATE`（`field: IS_ALIVE`）を置き、先頭が倒れていればPS全体を発動させない。高々1体に解決されるため、`BRANCH`の`condition`からも参照できる。
+
+`TRIGGER_UNIT`（`R-HEAL-04`）は、契機イベントの発生元・対象とは別の役割を務めたユニットを指す。役割は `role` に必ず書き、現在は `HealingTransferred` の `TRANSFER_FROM` だけがある。対応は `EVENT_DEFINITIONS` の `unitRoles` が持つ。対象・`BINDING_DERIVED.base`・計算式の `source`・`selector.kind` のどれでも同じ形で書く。条件では `TARGET_STATE`・`TARGET_HAS_EFFECT`・`TARGET_EFFECT_COUNT`・`TARGET_HAS_MARKER` の `target` に限る。
+
+```yaml
+triggers:
+  - eventType: HealingTransferred
+    sourceSelector: ANY
+    targetSelector: SELF
+    condition: { kind: EVENT_UNIT, role: TRANSFER_FROM, relation: ENEMY }
+resolution:
+  kind: IMMEDIATE
+  steps:
+    # 計算式は source: { kind: TRIGGER_UNIT, role: TRANSFER_FROM } で転送元の最大HPを読む
+    - { kind: ACTION, target: { kind: TRIGGER_TARGET }, actions: [...] }
+```
+
+- 全契機がその役割を持たない定義は `EVENT_UNIT_ROLE_NOT_GUARANTEED`、契機を読めない場所への指定は `EVENT_UNIT_REFERENCE_UNSUPPORTED` で拒否する。
+- 契機を読めない場所は、AS・EX、`counterUpdates`、効果の `duration`、付与後に評価する計算式（`APPLY_CONTINUOUS_DAMAGE`、`evaluation: ON_APPLY` でない `APPLY_CONTINUOUS_HEAL`、`APPLY_FOLLOW_UP_ATTACK`、`APPLY_SUBUNIT.additionalDamage`、`APPLY_DEATH_SURVIVAL`、`APPLY_REFLECT`、`damageThreshold`）、追撃とサブユニット追加ダメージが後から付与する効果である。
+- `attacks[].origin.kind` には使えない。転送元を攻撃するときは、`selector.kind: TRIGGER_UNIT` の対象束縛を起点にする。
 
 ---
 
@@ -2119,13 +2138,14 @@ Formula は数値を返す。戻り値が整数リソースやHPへ適用され�
 
 ### source
 
-| kind             | 意味                  |
-| ---------------- | --------------------- |
-| `SKILL_SOURCE`   | Skill使用者           |
-| `TARGET`         | 現在action対象        |
-| `TRIGGER_SOURCE` | trigger source        |
-| `TRIGGER_TARGET` | trigger target        |
-| `BINDING`        | targetBindingIdで指定 |
+| kind             | 意味                           |
+| ---------------- | ------------------------------ |
+| `SKILL_SOURCE`   | Skill使用者                    |
+| `TARGET`         | 現在action対象                 |
+| `TRIGGER_SOURCE` | trigger source                 |
+| `TRIGGER_TARGET` | trigger target                 |
+| `TRIGGER_UNIT`   | 契機で `role` を務めたユニット |
+| `BINDING`        | targetBindingIdで指定          |
 
 ### ALIVE_UNIT_RATIO（SR-056）
 
@@ -2317,6 +2337,7 @@ condition:
 | `TRIGGER_SKILL_USE_HIT`    | `target`                                                | 契機のスキル使用が`target`へ1ヒット以上命中したか。PSの発動判定専用（`R-PS-04`、Issue #831、後述）                                                         |
 | `TRIGGER_SKILL_USE_TARGET` | `target`                                                | 契機のスキル使用が`target`へ実際にEffectActionを処理したか。PSの発動判定専用（`R-PS-04`、Issue #837、後述）                                                |
 | `TRIGGER_SKILL_USE_DAMAGE` | `field`, `op`, `value`                                  | PS所有者が契機のスキル使用全体で与えた（`DEALT`）・受けた（`RECEIVED`）計算ダメージ合計の数値比較。PSのresolution step専用（`R-SKL-08`、Issue #832、後述） |
+| `EVENT_UNIT`               | `role`, `relation`                                      | 契機で役割を務めたユニットと所有者の関係。発動条件専用（`R-HEAL-04`、後述）                                                                                |
 
 `MARKER_COUNT_SCALE`・`MARKER_COUNT`（order）・`TARGET_HAS_MARKER`はいずれも、単一の`markerId`に代えて`markerIds`（1件以上、重複不可）を指定できる。両方の指定や、どちらも無い指定はCatalogロード時点で拒否する。`markerIds`を指定した場合、所持数は列挙したマーカーのスタック数の合計になる。`TARGET_HAS_MARKER`は、列挙したマーカーを1つも所持していなければ`countCondition`に関わらず不成立とする（単一`markerId`の不所持と同じ規約）。用途は寿命の違う同名マーカーを合算して数えることである — `MarkerState`はmarkerIdごとに1インスタンス・1 Durationしか持てないため（R-EFF-10）、寿命の違うスタックはmarkerIdを分けて付与し、所持数を問う側で合計する。
 
@@ -2374,6 +2395,8 @@ triggers:
     targetSelector: SELF
     condition: { kind: TRIGGER_SKILL_USE_TARGET, target: { kind: SELF } }
 ```
+
+`EVENT_UNIT`（`R-HEAL-04`）は、契機で `role` を務めたユニットと条件の所有者の関係を判定する。`relation` は `SELF`・`ALLY`（本人を含む）・`OTHER_ALLY`・`ENEMY`。メモリーは指定した陣営から見た `ALLY`・`ENEMY` だけを使え、ほかは `MEMORY_REQUIRES_SOURCE_UNIT` で拒否する。発動条件専用で、stepの条件・失効条件・`counterUpdates` には置けない。
 
 `TRIGGER_SKILL_USE_DAMAGE`（`R-SKL-08`）は、前述の `TRIGGER_SKILL_USE_DAMAGE_*` と同じ確定合計を `value` と比べる。例えば「攻撃で与えたダメージが10以下の場合」は元のスキル使用全体で判定する。PSのresolution step（`stepCondition`・`BRANCH.condition`）だけに置ける。PSでも前述の「元のスキル使用の確定時点」の検査を通す。trigger条件・`activationCondition`・`counterUpdates`・効果の`expiration.conditions`・AS/EXのstepへの指定はCatalogロード時点で `TRIGGER_SKILL_USE_DAMAGE_REQUIRES_PS_SKILL` として拒否する。
 
@@ -2693,7 +2716,7 @@ condition:
 | `continuousDamageKinds`     | string[]   | —    | 1件以上。`FIXED` / `BURN` / `POISON`。**値ごと**に到達可能な`categories`が異なる（下表） |
 | `statKinds`                 | string[]   | —    | 1件以上。`StatKind`。`categories`が`BUFF`または`DEBUFF`を含む場合だけ指定できる          |
 | `effectActionDefinitionIds` | string[]   | —    | 1件以上。一致対象を特定のEffectAction定義由来の付与へ絞る（`DMG-007`／Issue #187）       |
-| `grantedBy`                 | 付与者指定 | —    | `SELF`。PS発動条件では回復リンクの転送元も指定できる。                                   |
+| `grantedBy`                 | 付与者指定 | —    | `SELF`。PSの発動条件では `{ kind: TRIGGER_UNIT, role: TRANSFER_FROM }` も可。            |
 | `dispellable`               | boolean    | —    | 指定時、一致対象を`duration.definition.dispellable`のこの値へ絞る（Issue #650レビュー）  |
 
 判定は「`categories`のいずれかに一致する`AppliedEffect`を対象が1つ以上保持している」ことであり、絞り込み（`continuousDamageKinds`／`statKinds`／`dispellable`）はその一致へANDで重ねる。到達できない組み合わせ（例: `categories: [SHIELD]`に`statKinds`）はCatalogロード時点で拒否する — `EFFECT_IMMUNITY.statusKinds`と同じく「schemaは通るが実行時に一切一致しない定義」を作らせないためである。
@@ -2756,17 +2779,17 @@ condition:
   value: 2
 ```
 
-| フィールド                  | 型         | 必須 | 制約                                                                     |
-| --------------------------- | ---------- | ---- | ------------------------------------------------------------------------ |
-| `target`                    | object     | ✓    | `TargetReference`                                                        |
-| `categories`                | string[]   | ✓    | 1件以上。`TARGET_HAS_EFFECT`と同じ値集合                                 |
-| `continuousDamageKinds`     | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                 |
-| `statKinds`                 | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                 |
-| `effectActionDefinitionIds` | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（`DMG-007`／Issue #187）        |
-| `grantedBy`                 | 付与者指定 | —    | `SELF`。PS発動条件では回復リンクの転送元も指定できる。                   |
-| `dispellable`               | boolean    | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（Issue #650レビュー）           |
-| `op`                        | enum       | ✓    | `GT` / `GTE` / `LT` / `LTE` / `EQ` / `NEQ` の数値比較6種のみ（下記参照） |
-| `value`                     | integer    | ✓    | 0以上の整数（`TARGET_SET_COUNT.value`と同じ制約）                        |
+| フィールド                  | 型         | 必須 | 制約                                                                          |
+| --------------------------- | ---------- | ---- | ----------------------------------------------------------------------------- |
+| `target`                    | object     | ✓    | `TargetReference`                                                             |
+| `categories`                | string[]   | ✓    | 1件以上。`TARGET_HAS_EFFECT`と同じ値集合                                      |
+| `continuousDamageKinds`     | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                      |
+| `statKinds`                 | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約                                      |
+| `effectActionDefinitionIds` | string[]   | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（`DMG-007`／Issue #187）             |
+| `grantedBy`                 | 付与者指定 | —    | `SELF`。PSの発動条件では `{ kind: TRIGGER_UNIT, role: TRANSFER_FROM }` も可。 |
+| `dispellable`               | boolean    | —    | `TARGET_HAS_EFFECT`と同じ narrowing 規約（Issue #650レビュー）                |
+| `op`                        | enum       | ✓    | `GT` / `GTE` / `LT` / `LTE` / `EQ` / `NEQ` の数値比較6種のみ（下記参照）      |
+| `value`                     | integer    | ✓    | 0以上の整数（`TARGET_SET_COUNT.value`と同じ制約）                             |
 
 一致対象の判定（`categories`／`continuousDamageKinds`／`statKinds`／`effectActionDefinitionIds`／`grantedBy`／`dispellable`の意味・到達可能性検証）は`TARGET_HAS_EFFECT`と完全に同一（`applied-effect-query.ts`の`matchesQuery`を共有する）。`TARGET_HAS_EFFECT`が「一致する`AppliedEffect`が1件以上あるか」の真偽値を返すのに対し、`TARGET_EFFECT_COUNT`は一致件数を`op`/`value`で比較する。
 
@@ -2943,7 +2966,7 @@ trigger:
 | 他の味方のPSを受けた | `PassiveResolved`、`OTHER_ALLY`、`TRIGGER_SKILL_USE_TARGET`（`SELF`）で正常完了時に1回                                     |
 | マーカー増減         | 個別は `MarkerApplied`・`MarkerUpdated`・`MarkerRemoved`。解除操作は `EffectActionCompleted` の `removedStackCount` を使う |
 
-1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。発動必須情報は解決内容（`resolution`・`effectSequence` と、そこから参照する効果定義）が参照するもので、読込時と戦闘中が同じ抽出（[`trigger-context-needs.ts`](../../apps/api/src/domain/catalog/definitions/trigger-context-needs.ts)）を使う。契機の条件と `activationCondition` の参照は、得られなければその条件が成立しないだけなので含めない。
+1. 各trigger、対象指定、入れ子の効果・参照定義・計算式から要件を抽出する。発動必須情報と個別条件用の情報を区別する。提供不能な指定を拒否し、成立可能な経路を読み取り専用で保持する。条件付きの必須情報は候補検出時と直前に共通の検査を通す。発動必須情報は解決内容（`resolution`・`effectSequence` と、そこから参照する効果定義）が参照するもので、読込時と戦闘中が同じ抽出（[`trigger-context-needs.ts`](../../apps/api/src/domain/catalog/definitions/trigger-context-needs.ts)）を使う。契機の条件と `activationCondition` の参照は、得られなければその条件が成立しないだけなので含めない。役割の参照（`TRIGGER_UNIT`・`EVENT_UNIT`）は他のユニットで代用できないため、条件に書いた場合も含めて全経路の保証を求める。
 2. 単体限定・先頭・指定攻撃の起点を区別し、複数対象からの選び方が不明な定義を拒否する。`RuntimeCounterChanged` の単体参照ではID・所有者・スコープから全更新経路を検証する。`SYSTEM` 発生元と `NONE` 対象の `SELF` 例外は独立に許可し、代替ユニットを生成しない。
 3. `EVENT_PAYLOAD` のフィールド・型・演算子・列挙値と参照IDを検証する。更新定義、スキル種別、即時・チャージ、構造上の `isAttack` を同じ条件分岐内で照合し、成立し得ない組合せを拒否する。別のOR分岐の制約を混ぜない。参照IDの存在は全比較値に求め、イベントとの適合は条件が許す値にだけ求める（`NEQ`・`NOT` で除外する値は対象外）。
 4. 省略した反射・リンクフラグはfalse、非該当の `statusKind` は `UNKNOWN`。`NEQ`・`NOT` で不明を真にしない。ANDは偽、ORは真で短絡し、最終結果が真のときだけ成立する。`BRANCH` が不明なら両枝を飛ばし後続へ進む。発動・消費・CTは維持する。
@@ -2964,6 +2987,8 @@ trigger:
 | `TRIGGER_NEVER_SATISFIED`                     | どの分岐も同時に満たせない条件                                                                               |
 | `TRIGGER_CONTEXT_UNAVAILABLE`                 | 契機のどの経路も持たない発生元・対象・スキル使用への参照                                                     |
 | `TRIGGER_TARGET_SINGLE_NOT_GUARANTEED`        | 1体と保証できない契機での `TRIGGER_TARGET_SINGLE`                                                            |
+| `EVENT_UNIT_ROLE_NOT_GUARANTEED`              | 役割を持たない契機を1つでも含む定義での `TRIGGER_UNIT`・`EVENT_UNIT`                                         |
+| `EVENT_UNIT_REFERENCE_UNSUPPORTED`            | 契機を読めない場所での `TRIGGER_UNIT`・`EVENT_UNIT`                                                          |
 | `TRIGGER_SKILL_USE_DAMAGE_NEVER_SETTLED`      | 元スキル使用が確定する経路の無いPSでの合計ダメージ参照                                                       |
 | `SELF_MEMORY_EQUIPPED_OUTSIDE_COUNTER_UPDATE` | Skillの `counterUpdates[].trigger.condition` 以外に置いた `SELF_MEMORY_EQUIPPED`                             |
 | `DANGLING_REFERENCE`                          | 比較値・参照に書いたスキル・効果・メモリーの定義、またはマーカーの付与定義（`APPLY_MARKER`）がカタログに無い |

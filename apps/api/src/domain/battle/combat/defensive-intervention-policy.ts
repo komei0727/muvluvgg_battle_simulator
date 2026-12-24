@@ -349,6 +349,8 @@ export interface AttackDeathSurvivalEntry {
   state: DeathSurvivalUseState;
 }
 
+export const NO_RESERVATIONS: ReadonlyMap<EffectInstanceId, number> = new Map();
+
 /**
  * R-INT-01 #5: `target`が保持する`APPLY_DEATH_SURVIVAL`から、実際に致死を耐えられる
  * ものを1件選ぶ（付与順の古い順）。
@@ -363,17 +365,22 @@ export function selectDeathSurvival(
   target: BattleUnit,
   /**
    * 同じstepのまだ終わっていない別の攻撃が耐えに使い、攻撃の終了で消費する予定の回数。
-   * その回数を除いても残る致死耐えだけを選ぶ。
+   * その回数を除いても残る致死耐えだけを選ぶ。回数制限のある候補を初めて調べるときに1回だけ
+   * 数え、この選択の中で使い回す。
    */
-  reserved: ReadonlyMap<EffectInstanceId, number> = new Map(),
+  countReserved: () => ReadonlyMap<EffectInstanceId, number> = () => NO_RESERVATIONS,
 ): DeathSurvivalSelection | undefined {
+  let reserved: ReadonlyMap<EffectInstanceId, number> | undefined;
+  const reservedCountOf = (id: EffectInstanceId): number =>
+    (reserved ??= countReserved()).get(id) ?? 0;
   const effect = firstMatching(
     target,
     (candidate) =>
       candidate.deathSurvival !== undefined &&
       (candidate.duration.consumptionRemaining === undefined ||
-        candidate.duration.consumptionRemaining - (reserved.get(candidate.effectInstanceId) ?? 0) >
-          0),
+        (candidate.duration.consumptionRemaining > 0 &&
+          candidate.duration.consumptionRemaining - reservedCountOf(candidate.effectInstanceId) >
+            0)),
   );
   const deathSurvival = effect?.deathSurvival;
   return effect === undefined || deathSurvival === undefined

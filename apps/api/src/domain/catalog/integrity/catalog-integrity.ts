@@ -1,3 +1,9 @@
+import {
+  validateEffectActionEventUnits,
+  validateMemoryEventUnits,
+  validateSkillEventUnits,
+} from "./event-unit-integrity.js";
+import { collectAttackStartEffectActionIds } from "./attack-start-usage.js";
 import { sequenceContainsAttack } from "../definitions/attack-sequence.js";
 import type {
   EffectActionDefinitionId,
@@ -87,6 +93,8 @@ export interface CatalogIndex {
   readonly passiveTriggers: ReadonlyMap<SkillDefinitionId, TriggerAnalysis>;
   /** メモリーの`triggeredEffects`と同じ順の解析結果。 */
   readonly memoryTriggers: ReadonlyMap<MemoryDefinitionId, readonly TriggerAnalysis[]>;
+  /** 攻撃開始時のHP割合を読む効果。1つも使わない戦闘は、その記録を省ける。 */
+  readonly attackStartEffectActionIds: ReadonlySet<EffectActionDefinitionId>;
   /** 攻撃定義への移行が済んでいないDAMAGE参照。旧定義も読み込めるよう、違反にはしない。 */
   readonly unattributedDamageReferences: readonly UnattributedSkillDamageReference[];
 }
@@ -133,6 +141,7 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
 
   for (const effectAction of effectActions.values()) {
     validateEffectAction(effectAction, effectActions, skills, violations);
+    validateEffectActionEventUnits(effectAction, effectActions, violations);
   }
   // Issue #519: 同種グループの一貫性だけは定義1件では判定できないため、全定義を
   // 見終えてから一度だけ検証する。
@@ -141,12 +150,14 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
   validateMarkerStackPolicies(effectActions, violations);
   for (const skill of skills.values()) {
     validateSkill(skill, effectActions, violations);
+    validateSkillEventUnits(skill, effectActions, violations);
   }
   for (const unit of units.values()) {
     validateUnit(unit, skills, effectActions, violations);
   }
   for (const memory of memories.values()) {
     validateMemory(memory, effectActions, violations);
+    validateMemoryEventUnits(memory, violations);
   }
 
   const { passiveTriggers, memoryTriggers } = validateTriggerContracts(
@@ -173,6 +184,7 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
     memories: toReadonlyMap(memories),
     passiveTriggers: toReadonlyMap(passiveTriggers),
     memoryTriggers: toReadonlyMap(memoryTriggers),
+    attackStartEffectActionIds: collectAttackStartEffectActionIds(effectActions.values()),
     unattributedDamageReferences,
   };
 }

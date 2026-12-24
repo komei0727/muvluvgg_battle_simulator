@@ -455,12 +455,39 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
         [createEffectInstanceId("E2"), 1],
       ]);
 
-      expect(selectDeathSurvival(target, reserved)?.effectInstanceId).toBe(
+      expect(selectDeathSurvival(target, () => reserved)?.effectInstanceId).toBe(
         createEffectInstanceId("E2"),
       );
       expect(
-        selectDeathSurvival(target, new Map([...reserved, [createEffectInstanceId("E2"), 2]])),
+        selectDeathSurvival(
+          target,
+          () => new Map([...reserved, [createEffectInstanceId("E2"), 2]]),
+        ),
       ).toBeUndefined();
+    });
+
+    it("UT-R-INT-01-023: counts reservations once per selection, only when a limited instance with uses left is examined", () => {
+      const countedFor = (...appliedEffects: readonly AppliedEffect[]) => {
+        let counted = 0;
+        const selected = selectDeathSurvival({ ...unit("TARGET", "ALLY"), appliedEffects }, () => {
+          counted += 1;
+          return new Map([[createEffectInstanceId("E1"), 1]]);
+        });
+        return { counted, selected: selected?.effectInstanceId };
+      };
+
+      expect(countedFor()).toEqual({ counted: 0, selected: undefined });
+      expect(countedFor(deathSurvivalEffect("E1", "TARGET", 0))).toEqual({
+        counted: 0,
+        selected: undefined,
+      });
+      // 先に付与された無制限の耐えで決まるため、後ろの回数制限付きは調べない。
+      expect(
+        countedFor(deathSurvivalEffect("E0", "TARGET"), deathSurvivalEffect("E1", "TARGET", 1)),
+      ).toEqual({ counted: 0, selected: createEffectInstanceId("E0") });
+      expect(
+        countedFor(deathSurvivalEffect("E1", "TARGET", 1), deathSurvivalEffect("E2", "TARGET", 1)),
+      ).toEqual({ counted: 1, selected: createEffectInstanceId("E2") });
     });
 
     it("UT-R-INT-01-008: selects nothing once every instance has spent its consumption", () => {

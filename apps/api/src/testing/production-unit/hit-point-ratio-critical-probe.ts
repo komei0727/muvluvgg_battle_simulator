@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../domain/battle/combat/damage-execution-record.js";
 import { applyDamageAction } from "../../domain/battle/combat/damage-application-service.js";
 import type { BattleDomainEvent } from "../../domain/battle/events/domain-event.js";
 import type { BattleUnit } from "../../domain/battle/model/battle-unit.js";
@@ -128,6 +129,7 @@ export function observeHitPointRatioCritical(
       skillUseId: seeded.recorder.nextSkillUseId(),
       resolutionScopeId: seeded.resolutionScopeId,
       rootEventId: seeded.rootEventId,
+      attackStartHitPoints: OUTSIDE_ATTACK,
       parentEventId: seeded.rootEventId,
       skillDefinitionId: createSkillDefinitionId(options.skillDefinitionId),
     },

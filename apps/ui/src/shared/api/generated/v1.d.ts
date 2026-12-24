@@ -1011,7 +1011,8 @@ export interface paths {
                         | "SELECTED_TARGET_STATE"
                         | "TRIGGER_SKILL_USE_HIT"
                         | "TRIGGER_SKILL_USE_TARGET"
-                        | "TRIGGER_SKILL_USE_DAMAGE";
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -1060,7 +1061,8 @@ export interface paths {
                         | "SELECTED_TARGET_STATE"
                         | "TRIGGER_SKILL_USE_HIT"
                         | "TRIGGER_SKILL_USE_TARGET"
-                        | "TRIGGER_SKILL_USE_DAMAGE";
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
                       /** @enum {boolean} */
                       result: false;
                     };
@@ -5077,7 +5079,8 @@ export interface paths {
                         | "SELECTED_TARGET_STATE"
                         | "TRIGGER_SKILL_USE_HIT"
                         | "TRIGGER_SKILL_USE_TARGET"
-                        | "TRIGGER_SKILL_USE_DAMAGE";
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -5126,7 +5129,8 @@ export interface paths {
                         | "SELECTED_TARGET_STATE"
                         | "TRIGGER_SKILL_USE_HIT"
                         | "TRIGGER_SKILL_USE_TARGET"
-                        | "TRIGGER_SKILL_USE_DAMAGE";
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
                       /** @enum {boolean} */
                       result: false;
                     };
@@ -9361,7 +9365,8 @@ export interface paths {
                         | "SELECTED_TARGET_STATE"
                         | "TRIGGER_SKILL_USE_HIT"
                         | "TRIGGER_SKILL_USE_TARGET"
-                        | "TRIGGER_SKILL_USE_DAMAGE";
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
                     };
                     stateVersionBefore: number;
                     stateVersionAfter: number;
@@ -9410,7 +9415,8 @@ export interface paths {
                         | "SELECTED_TARGET_STATE"
                         | "TRIGGER_SKILL_USE_HIT"
                         | "TRIGGER_SKILL_USE_TARGET"
-                        | "TRIGGER_SKILL_USE_DAMAGE";
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
                       /** @enum {boolean} */
                       result: false;
                     };
