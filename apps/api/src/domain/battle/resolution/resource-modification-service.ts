@@ -1,3 +1,4 @@
+import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
   createActionPoint,
@@ -37,6 +38,8 @@ export interface ModifyResourceEventContext extends ResourceChangeRecordContext 
   readonly damageResults?: DamageResultRegistry;
   /** R-SKL-08: `TRIGGER_SKILL_USE_DAMAGE_*`の鍵（PSを発動させたスキル使用）。 */
   readonly triggerSkillUseId?: SkillUseId;
+  /** 計算式の`TRIGGER_UNIT`が読む契機イベント。契機の無い解決では持たない。 */
+  readonly triggerEventPayload?: TriggerEventPayload | undefined;
   readonly onFactEventForPassiveChain?: (
     event: BattleDomainEvent,
     units: readonly BattleUnit[],
@@ -209,6 +212,7 @@ export function* applyModifyResourceActionSteps(
               skillSource: actor,
               target,
               allUnits: Array.from(working.values()),
+              triggerEventPayload: context.triggerEventPayload,
               ...(context.exercise !== undefined ? { exercise: context.exercise } : {}),
               // G-10／RES-003A（Issue #257）: `context.skillUseId`がこの
               // `MODIFY_RESOURCE`が属するEffectSequence解決を識別し、

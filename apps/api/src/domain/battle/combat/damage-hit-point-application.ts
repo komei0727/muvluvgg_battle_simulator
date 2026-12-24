@@ -1,5 +1,6 @@
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
+  NO_RESERVATIONS,
   selectDeathSurvival,
   type AttackDeathSurvivalEntry,
   type DeathSurvivalSelection,
@@ -147,7 +148,10 @@ export function* applyConfirmedDamageSteps(
   const survival = !wouldBeLethal
     ? undefined
     : (protectingEntry?.selection ??
-      selectDeathSurvival(targetAfterAbsorption, context.reservedDeathSurvivals?.()));
+      selectDeathSurvival(
+        targetAfterAbsorption,
+        () => context.reservedDeathSurvivals?.(targetUnitId) ?? NO_RESERVATIONS,
+      ));
   const firstSurvivalInAttack = survival !== undefined && protectingEntry === undefined;
   if (firstSurvivalInAttack && ledger !== undefined) {
     ledger.set(targetUnitId, {

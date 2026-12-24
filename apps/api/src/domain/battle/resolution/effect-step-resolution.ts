@@ -1,3 +1,4 @@
+import { captureAttackStartHitPoints } from "../combat/damage-execution-record.js";
 import { requireUnit } from "./action-resolution-shared.js";
 import type { AttackExecution, BlindnessOutcome } from "./attack-execution.js";
 import {
@@ -58,6 +59,7 @@ import {
   requireActorUnit,
   resolutionSourceOf,
   sourceEnvelopeOf,
+  triggerContextOf,
   type EffectActionGroupContext,
   type EffectResolutionStep,
   type UnitsBox,
@@ -811,7 +813,19 @@ function* resolveActionApplications(
     const groupKey = shareGroupKeys[index]!;
     const execution = executionOf(application);
     const scope =
-      attackScopes.get(groupKey) ?? createAttackConsumptionScope(stepAttacks, box.units);
+      attackScopes.get(groupKey) ??
+      createAttackConsumptionScope(
+        stepAttacks,
+        captureAttackStartHitPoints(
+          {
+            skillUseId: context.skillUseId,
+            effectActionDefinitionId: application.effectActionDefinitionId,
+            ...(execution !== undefined ? { attackId: execution.attackId } : {}),
+          },
+          box.units,
+          context.definitions.requiresAttackStartHitPoints ?? true,
+        ),
+      );
     attackScopes.set(groupKey, scope);
     scope.attackId ??= execution?.attackId;
     return {
@@ -1253,17 +1267,7 @@ function* resolveBranchStep(
       // preflightが高々1体にしか解決されないことを保証する参照に限り）評価
       // できるため、`UNIT_TYPE`フィールド解決に要る`unitDefinitions`も渡す。
       const actor = resolutionSourceOf(context, box);
-      const triggerContext = {
-        ...(context.triggerSourceUnitId !== undefined
-          ? { triggerSourceUnitId: context.triggerSourceUnitId }
-          : {}),
-        ...(context.triggerTargetUnitIds !== undefined
-          ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
-          : {}),
-        ...(context.triggerProcessedTargetUnitIds !== undefined
-          ? { triggerProcessedTargetUnitIds: context.triggerProcessedTargetUnitIds }
-          : {}),
-      };
+      const triggerContext = triggerContextOf(context);
       const resolveTargetSet = buildTargetSetResolver(
         plan.resolvedBindings,
         actor,
@@ -1551,20 +1555,7 @@ export function* resolveRawStep(
           readonly recipientFilter?: (recipient: BattleUnit) => boolean;
         } => {
           const actor = resolutionSourceOf(context, box);
-          const triggerContext = {
-            ...(context.triggerSourceUnitId !== undefined
-              ? { triggerSourceUnitId: context.triggerSourceUnitId }
-              : {}),
-            ...(context.triggerTargetUnitIds !== undefined
-              ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
-              : {}),
-            ...(context.triggerProcessedTargetUnitIds !== undefined
-              ? { triggerProcessedTargetUnitIds: context.triggerProcessedTargetUnitIds }
-              : {}),
-            ...(context.triggerEventPayload !== undefined
-              ? { triggerEventPayload: context.triggerEventPayload }
-              : {}),
-          };
+          const triggerContext = triggerContextOf(context);
           const lastResultTargets = lastResultTargetsContext(lastResultState, box.units);
           const resolveTargetSet = buildTargetSetResolver(
             plan.resolvedBindings,
@@ -1648,17 +1639,7 @@ export function* resolveRawStep(
       }
 
       const actor = resolutionSourceOf(context, box);
-      const triggerContext = {
-        ...(context.triggerSourceUnitId !== undefined
-          ? { triggerSourceUnitId: context.triggerSourceUnitId }
-          : {}),
-        ...(context.triggerTargetUnitIds !== undefined
-          ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
-          : {}),
-        ...(context.triggerProcessedTargetUnitIds !== undefined
-          ? { triggerProcessedTargetUnitIds: context.triggerProcessedTargetUnitIds }
-          : {}),
-      };
+      const triggerContext = triggerContextOf(context);
       const satisfied = evaluateEffectStepCondition(
         step.stepCondition,
         lastResultState.current,

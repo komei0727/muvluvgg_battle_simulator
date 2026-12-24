@@ -44,6 +44,7 @@ export const resolveHeal: SteppedEffectActionHandler<"HEAL"> = function* (input)
       // Memory由来の解決はR-MEM-04に従って拒否する。
       sourceUnitId: actor.battleUnitId,
       effectActions: context.definitions.effectActions,
+      triggerEventPayload: context.triggerEventPayload,
       ...(context.damageResults !== undefined ? { damageResults: context.damageResults } : {}),
       ...(context.triggerSkillUseId !== undefined
         ? { triggerSkillUseId: context.triggerSkillUseId }

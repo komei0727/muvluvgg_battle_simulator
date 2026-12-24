@@ -291,6 +291,7 @@ export function grantFormulaScope(input: EffectActionApplicationInput): FormulaE
     ...(context.sourceSide !== undefined ? { sourceSide: context.sourceSide } : {}),
     target: requireUnit(box.units, application.targetUnitId),
     allUnits: box.units,
+    triggerEventPayload: context.triggerEventPayload,
     ...(context.exercise !== undefined ? { exercise: context.exercise } : {}),
     ...(actor !== undefined
       ? {

@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../domain/battle/combat/damage-execution-record.js";
 import type { DamageType } from "../../domain/catalog/definitions/catalog-enums.js";
 import {
   createBattleUnit,
@@ -359,6 +360,7 @@ export function damageEventContext(
     },
   });
   return {
+    attackStartHitPoints: OUTSIDE_ATTACK,
     recorder,
     turnNumber: 1,
     cycleNumber: 1,

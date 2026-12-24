@@ -8,6 +8,7 @@ import {
   type SkillType,
 } from "./catalog-enums.js";
 import { ATTACK_TYPES } from "./attack-definition.js";
+import type { EventUnitRole } from "./event-unit-role.js";
 import {
   BOOLEAN,
   catalogId,
@@ -90,6 +91,8 @@ export interface EventDefinition {
   readonly targetStates: readonly TargetInformationState[];
   readonly skillUse: TriggerSkillUseState;
   readonly eventTimeFacts?: readonly EventTimeFact[];
+  /** 発生元・対象以外の役割と、それを務めたユニットのIDを持つpayloadフィールド。 */
+  readonly unitRoles?: Readonly<Partial<Record<EventUnitRole, string>>>;
   /**
    * デバフ・状態異常の付与そのものを表すイベント。`BY_CATEGORIES`はpayloadの分類で決まる。
    * メモリーが直接の付与元のとき、契機にもカウンター更新にも照合しない（R-PS-01 #2）。
@@ -873,6 +876,7 @@ export const EVENT_DEFINITIONS = {
     ...FROM_UNIT,
     ...ONE_TARGET,
     skillUse: "SOMETIMES",
+    unitRoles: { TRANSFER_FROM: "fromUnitId" },
     payload: {
       effectInstanceId: RUNTIME_ID,
       effectActionDefinitionId: EFFECT_ACTION_ID,

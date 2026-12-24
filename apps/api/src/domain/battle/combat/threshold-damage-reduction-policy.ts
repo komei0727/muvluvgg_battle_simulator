@@ -4,6 +4,7 @@ import type { EffectInstanceId } from "../../shared/event-ids.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
 import { evaluateFormula, type FormulaEvaluationContext } from "../skill/formula-evaluator.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import type { AttackStartHitPoints } from "./damage-execution-record.js";
 import { evaluateDamageModCondition } from "./damage-modifier-policy.js";
 
 export interface ThresholdDamageReductionInput {
@@ -15,6 +16,7 @@ export interface ThresholdDamageReductionInput {
   /** R-DMG-03: 軽減方向の補正だけを割合で無視する（`composeDamageModifiers`と同じ扱い）。 */
   readonly damageReductionIgnoreRate: number;
   readonly formulaContext: FormulaEvaluationContext;
+  readonly attackStartHitPoints: AttackStartHitPoints;
 }
 
 export interface ThresholdDamageReductionOutcome {
@@ -64,7 +66,12 @@ export function resolveThresholdDamageReduction(
     }
     if (
       modifier.condition !== undefined &&
-      !evaluateDamageModCondition(modifier.condition, input.defender, input.attacker)
+      !evaluateDamageModCondition(
+        modifier.condition,
+        input.defender,
+        input.attacker,
+        input.attackStartHitPoints,
+      )
     ) {
       continue;
     }

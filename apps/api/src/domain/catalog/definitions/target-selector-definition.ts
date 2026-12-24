@@ -19,6 +19,7 @@ import {
   type TargetReference,
   type TargetReferenceInput,
 } from "./references.js";
+import { createRoleOfKind, type EventUnitRole } from "./event-unit-role.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import {
   assertArray,
@@ -450,11 +451,14 @@ const TARGET_SELECTOR_KINDS = [
   "SELF",
   "TRIGGER_SOURCE",
   "TRIGGER_TARGET",
+  "TRIGGER_UNIT",
   "BINDING_DERIVED",
 ] as const;
 
 export interface TargetSelectorDefinition {
   readonly kind: (typeof TARGET_SELECTOR_KINDS)[number];
+  /** `kind: TRIGGER_UNIT`だけが、必ず持つ。 */
+  readonly role?: EventUnitRole;
   readonly side?: Side;
   readonly count?: number | "ALL";
   readonly filters: readonly TargetFilterDefinition[];
@@ -467,6 +471,7 @@ export interface TargetSelectorDefinition {
 
 export interface TargetSelectorDefinitionInput {
   readonly kind: string;
+  readonly role?: string;
   readonly side?: string;
   readonly count?: number | "ALL";
   readonly filters?: readonly TargetFilterDefinitionInput[];
@@ -506,6 +511,7 @@ function createTargetOrderEntry(
  */
 const TARGET_SELECTOR_ALLOWED_KEYS = [
   "kind",
+  "role",
   "side",
   "count",
   "filters",
@@ -555,6 +561,7 @@ export function createTargetSelectorDefinition(
 
   const result: {
     kind: (typeof TARGET_SELECTOR_KINDS)[number];
+    role?: EventUnitRole;
     side?: Side;
     count?: number | "ALL";
     filters: readonly TargetFilterDefinition[];
@@ -565,6 +572,7 @@ export function createTargetSelectorDefinition(
     includeDefeated: boolean;
   } = {
     kind: input.kind,
+    ...createRoleOfKind(input, path),
     filters,
     order,
     includeDefeated,

@@ -7,7 +7,10 @@ import type {
 import type { JsonPrimitive } from "../../catalog/definitions/condition-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
-import type { BattleUnitId } from "../../shared/ids.js";
+import {
+  attackStartHitPointRatioOf,
+  type AttackStartHitPoints,
+} from "./damage-execution-record.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
 import { satisfiesMarkerCondition } from "../model/marker-holdings.js";
 import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
@@ -36,12 +39,8 @@ export interface DamageModifierCompositionInput {
    * （`SkillTraits.piercing.damageReductionIgnoreRate`、[0, 1]）。
    */
   readonly damageReductionIgnoreRate: number;
-  /**
-   * R-DMG-04: このヒットが属する攻撃の開始時点のHP割合（ユニットごと）。
-   * `HP_RATIO_COMPARISON`の`evaluation: ATTACK_START`だけが読む。攻撃の外で
-   * 計算するヒット（攻撃スコープを持たない経路）では省略し、現在のHP割合で比べる。
-   */
-  readonly attackStartHitPointRatios?: ReadonlyMap<BattleUnitId, number>;
+  /** R-DMG-04: `HP_RATIO_COMPARISON`の`evaluation: ATTACK_START`だけが読む。 */
+  readonly attackStartHitPoints: AttackStartHitPoints;
   /**
    * このヒットが属するスキル使用。`timeLimit.countTriggerSkillUse`の補正は、結びついた
    * スキル使用のヒットにだけ効く。スキル使用に属さないヒットでは省略する。
@@ -123,15 +122,11 @@ function referencedUnit(
 function comparedHitPointRatio(
   unit: BattleUnit,
   condition: Extract<DamageModConditionDefinition, { kind: "HP_RATIO_COMPARISON" }>,
-  attackStartHitPointRatios: ReadonlyMap<BattleUnitId, number> | undefined,
+  attackStartHitPoints: AttackStartHitPoints,
 ): number {
-  if (condition.evaluation === "ATTACK_START") {
-    const atStart = attackStartHitPointRatios?.get(unit.battleUnitId);
-    if (atStart !== undefined) {
-      return atStart;
-    }
-  }
-  return hitPointRatio(unit);
+  return condition.evaluation === "ATTACK_START"
+    ? attackStartHitPointRatioOf(unit, attackStartHitPoints)
+    : hitPointRatio(unit);
 }
 
 /**
@@ -143,25 +138,25 @@ export function evaluateDamageModCondition(
   condition: DamageModConditionDefinition,
   owner: BattleUnit,
   opponent: BattleUnit,
-  attackStartHitPointRatios?: ReadonlyMap<BattleUnitId, number>,
+  attackStartHitPoints: AttackStartHitPoints,
 ): boolean {
   switch (condition.kind) {
     case "TRUE":
       return true;
     case "AND":
       return condition.conditions.every((child) =>
-        evaluateDamageModCondition(child, owner, opponent, attackStartHitPointRatios),
+        evaluateDamageModCondition(child, owner, opponent, attackStartHitPoints),
       );
     case "OR":
       return condition.conditions.some((child) =>
-        evaluateDamageModCondition(child, owner, opponent, attackStartHitPointRatios),
+        evaluateDamageModCondition(child, owner, opponent, attackStartHitPoints),
       );
     case "NOT":
       return !evaluateDamageModCondition(
         condition.condition,
         owner,
         opponent,
-        attackStartHitPointRatios,
+        attackStartHitPoints,
       );
     case "UNIT_STATE": {
       const unit = referencedUnit(condition.unit, owner, opponent);
@@ -186,13 +181,13 @@ export function evaluateDamageModCondition(
         comparedHitPointRatio(
           referencedUnit(condition.left, owner, opponent),
           condition,
-          attackStartHitPointRatios,
+          attackStartHitPoints,
         ),
         condition.op,
         comparedHitPointRatio(
           referencedUnit(condition.right, owner, opponent),
           condition,
-          attackStartHitPointRatios,
+          attackStartHitPoints,
         ),
       );
   }
@@ -212,7 +207,7 @@ function applicableModifiers(
   opponent: BattleUnit,
   direction: "OUTGOING" | "INCOMING",
   damageType: DamageType,
-  attackStartHitPointRatios: ReadonlyMap<BattleUnitId, number> | undefined,
+  attackStartHitPoints: AttackStartHitPoints,
   conditionMetConsumables: EffectInstanceId[],
   skillUseId: SkillUseId | undefined,
 ): readonly AppliedEffect[] {
@@ -245,7 +240,7 @@ function applicableModifiers(
     }
     if (
       modifier.condition !== undefined &&
-      !evaluateDamageModCondition(modifier.condition, owner, opponent, attackStartHitPointRatios)
+      !evaluateDamageModCondition(modifier.condition, owner, opponent, attackStartHitPoints)
     ) {
       return false;
     }
@@ -318,7 +313,7 @@ export function composeDamageModifiers(
     input.defender,
     "OUTGOING",
     input.damageType,
-    input.attackStartHitPointRatios,
+    input.attackStartHitPoints,
     conditionMetOutgoingEffectInstanceIds,
     input.skillUseId,
   );
@@ -327,7 +322,7 @@ export function composeDamageModifiers(
     input.attacker,
     "INCOMING",
     input.damageType,
-    input.attackStartHitPointRatios,
+    input.attackStartHitPoints,
     conditionMetIncomingEffectInstanceIds,
     input.skillUseId,
   );

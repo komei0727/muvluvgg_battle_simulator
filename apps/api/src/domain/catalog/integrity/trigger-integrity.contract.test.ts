@@ -924,7 +924,7 @@ describe("発動契機から得られない情報の参照", () => {
     ).toEqual([["UNSETTLED"], ["SETTLED"]]);
     const [memoryAnalysis] = catalog.memoryTriggers.values();
     expect(memoryAnalysis![0]!.routesByTrigger).toEqual([
-      [{ hasSourceUnit: false, targets: ["NONE"], skillUse: "NONE" }],
+      [{ hasSourceUnit: false, targets: ["NONE"], skillUse: "NONE", unitRoles: [] }],
     ]);
   });
 });

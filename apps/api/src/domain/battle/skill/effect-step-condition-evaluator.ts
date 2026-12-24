@@ -24,7 +24,7 @@ import {
   type LeafConditionDefinition,
 } from "./condition-logic.js";
 import { evaluateEventPayloadCondition } from "./event-payload-condition.js";
-import type { TriggerEventPayload } from "../targeting/target-selection-policy.js";
+import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import type { LastEffectActionResult } from "./last-effect-action-result.js";
 import {
   heldAttributes,

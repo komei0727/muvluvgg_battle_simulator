@@ -1,8 +1,9 @@
 import { createTargetBindingId, type TargetBindingId } from "./catalog-ids.js";
+import { createRoleOfKind, type EventUnitRole } from "./event-unit-role.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { assertEnumValue, assertKnownKeys } from "../../shared/validate.js";
 
-const REFERENCE_ALLOWED_KEYS = ["kind", "targetBindingId"] as const;
+const REFERENCE_ALLOWED_KEYS = ["kind", "targetBindingId", "role"] as const;
 
 /**
  * `scope` is the set of `TargetBindingId`s declared by the enclosing
@@ -41,6 +42,9 @@ export type TargetBindingScope = ReadonlySet<string>;
  * 見た敵の先頭1体（元スキルの対象優先度の先頭敵）。先頭が戦闘不能でも後続へ繰り上げない。
  * 「攻撃した敵単体へ追撃」のように元の攻撃対象1体だけへ向かう追撃と、その敵の生存を
  * 発動条件にするPSが使う。高々1体に解決される。
+ *
+ * `TRIGGER_UNIT`: 契機イベントで`role`を務めたユニット（R-HEAL-04の転送元など）。発生元・対象
+ * では代用しない。全契機がその役割を持つ定義だけを読み込むため、常に1体に解決される。
  */
 const TARGET_REFERENCE_KINDS = [
   "BINDING",
@@ -49,6 +53,7 @@ const TARGET_REFERENCE_KINDS = [
   "TRIGGER_TARGET",
   "TRIGGER_TARGET_SINGLE",
   "TRIGGER_PRIMARY_TARGET",
+  "TRIGGER_UNIT",
   "LAST_ACTION_TARGETS",
   "LAST_DAMAGED_TARGETS",
 ] as const;
@@ -57,11 +62,14 @@ export type TargetReferenceKind = (typeof TARGET_REFERENCE_KINDS)[number];
 export interface TargetReference {
   readonly kind: TargetReferenceKind;
   readonly targetBindingId?: TargetBindingId;
+  /** `kind: TRIGGER_UNIT`だけが、必ず持つ。 */
+  readonly role?: EventUnitRole;
 }
 
 export interface TargetReferenceInput {
   readonly kind: string;
   readonly targetBindingId?: string;
+  readonly role?: string;
 }
 
 function checkBindingScope(
@@ -84,6 +92,7 @@ export function createTargetReference(
 ): TargetReference {
   assertEnumValue(input.kind, TARGET_REFERENCE_KINDS, `${path}.kind`);
   assertKnownKeys(input, REFERENCE_ALLOWED_KEYS, path);
+  const role = createRoleOfKind(input, path);
   if (input.kind === "BINDING") {
     if (input.targetBindingId === undefined) {
       throw new DomainValidationError(
@@ -101,12 +110,12 @@ export function createTargetReference(
       `must not be set when kind is "${input.kind}" (only valid when kind is BINDING)`,
     );
   }
-  return { kind: input.kind };
+  return { kind: input.kind, ...role };
 }
 
 /** Issue #230 RES-004-CONDITION-SCOPE: 2つの`TargetReference`が同じ対象を指すかどうか。 */
 export function targetReferenceEquals(a: TargetReference, b: TargetReference): boolean {
-  return a.kind === b.kind && a.targetBindingId === b.targetBindingId;
+  return a.kind === b.kind && a.targetBindingId === b.targetBindingId && a.role === b.role;
 }
 
 const FORMULA_SOURCE_REFERENCE_KINDS = [
@@ -114,6 +123,7 @@ const FORMULA_SOURCE_REFERENCE_KINDS = [
   "TARGET",
   "TRIGGER_SOURCE",
   "TRIGGER_TARGET",
+  "TRIGGER_UNIT",
   "BINDING",
 ] as const;
 export type FormulaSourceReferenceKind = (typeof FORMULA_SOURCE_REFERENCE_KINDS)[number];
@@ -121,11 +131,14 @@ export type FormulaSourceReferenceKind = (typeof FORMULA_SOURCE_REFERENCE_KINDS)
 export interface FormulaSourceReference {
   readonly kind: FormulaSourceReferenceKind;
   readonly targetBindingId?: TargetBindingId;
+  /** `kind: TRIGGER_UNIT`だけが、必ず持つ。 */
+  readonly role?: EventUnitRole;
 }
 
 export interface FormulaSourceReferenceInput {
   readonly kind: string;
   readonly targetBindingId?: string;
+  readonly role?: string;
 }
 
 export function createFormulaSourceReference(
@@ -135,6 +148,7 @@ export function createFormulaSourceReference(
 ): FormulaSourceReference {
   assertEnumValue(input.kind, FORMULA_SOURCE_REFERENCE_KINDS, `${path}.kind`);
   assertKnownKeys(input, REFERENCE_ALLOWED_KEYS, path);
+  const role = createRoleOfKind(input, path);
   if (input.kind === "BINDING") {
     if (input.targetBindingId === undefined) {
       throw new DomainValidationError(
@@ -152,7 +166,7 @@ export function createFormulaSourceReference(
       `must not be set when kind is "${input.kind}" (only valid when kind is BINDING)`,
     );
   }
-  return { kind: input.kind };
+  return { kind: input.kind, ...role };
 }
 
 /**

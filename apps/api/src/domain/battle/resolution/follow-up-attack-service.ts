@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../combat/damage-execution-record.js";
 import { applyFollowUpAttacksSteps, type FollowUpAttackRider } from "../combat/follow-up-attack.js";
 import { driveRemovalSteps } from "../combat/damage-hit-chain.js";
 import type {
@@ -97,6 +98,8 @@ export function resolveFollowUpAttacksAfterSkillUse(
     consumeEffectDuration,
     finalizeConsumedEffectDurations,
     beginNextAttack,
+    // 追撃は元のスキル使用のDAMAGE参照に属さないため、現在のHP割合で比べる。
+    attackStartHitPoints: OUTSIDE_ATTACK,
     // R-INT-01 #5: 追撃ごとの1回の攻撃で致死耐えを共有する（`applyFollowUpAttacksSteps`が
     // 攻撃の終了ごとに精算して空にする）。
     attackDeathSurvivals: new Map(),

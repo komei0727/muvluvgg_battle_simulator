@@ -362,6 +362,7 @@ export const CONDITION_KIND_ENUM = [
   "TRIGGER_SKILL_USE_HIT",
   "TRIGGER_SKILL_USE_TARGET",
   "TRIGGER_SKILL_USE_DAMAGE",
+  "EVENT_UNIT",
 ] as const;
 /**
  * `EffectActionStarting.kind`／`EffectApplied.effectKind`。値集合の正本はDomainの
@@ -2299,8 +2300,9 @@ export const conditionDefinitionDetailsSchema = {
       },
     },
     // R-ATR-05: 評価しているユニット自身が`target`に対して有利属性か。
-    // `SELECTED_TARGET_STATE`（R-PS-09）はPSの発動判定専用で`expiration.conditions`へ
-    // 置けない（Catalogロード時に拒否）ため、wireに現れることはなくvariantを持たない。
+    // `SELECTED_TARGET_STATE`（R-PS-09）・`EVENT_UNIT`（R-HEAL-04）は発動判定専用で
+    // `expiration.conditions`へ置けない（Catalogロード時に拒否）ため、wireに現れることはなく
+    // variantを持たない。`TRIGGER_UNIT`参照と、それによる`grantedBy`も同じ。
     {
       type: "object",
       additionalProperties: false,

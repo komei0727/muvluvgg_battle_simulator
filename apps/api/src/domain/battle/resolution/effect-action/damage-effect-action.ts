@@ -2,6 +2,7 @@ import { applyDamageActionSteps } from "../../combat/damage-application-service.
 import { releaseSubUnitAdditionsSteps } from "../../combat/sub-unit-additional-damage.js";
 import { driveRemovalSteps } from "../../combat/damage-hit-chain.js";
 import type { DamageEventContext } from "../../combat/damage-event-context.js";
+import { OUTSIDE_ATTACK } from "../../combat/damage-execution-record.js";
 import { grantEffect } from "../../effects/effect-grant-service.js";
 import {
   computeCombatStats,
@@ -272,10 +273,11 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
             holdAttackSettlement: (units, interrupted) =>
               holdAttackScope(context, attackScope, units, interrupted),
             attackDeathSurvivals: attackScope.deathSurvivals,
-            attackStartHitPointRatios: attackScope.startHitPointRatios,
-            attackOccurrenceKey: attackScope,
+            damageExecution: attackScope,
           }),
-      reservedDeathSurvivals: () => reservedDeathSurvivalsFor(context, attackScope),
+      attackStartHitPoints: attackScope?.attackStartHitPoints ?? OUTSIDE_ATTACK,
+      reservedDeathSurvivals: (battleUnitId) =>
+        reservedDeathSurvivalsFor(context, battleUnitId, attackScope),
       ...((context.heldAttackScopes?.length ?? 0) > 0
         ? {
             settleReadyAttacks: (units, settleParentEventId) =>
@@ -400,6 +402,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
       ...(context.triggerSourceUnitId !== undefined
         ? { triggerSourceUnitId: context.triggerSourceUnitId }
         : {}),
+      triggerEventPayload: context.triggerEventPayload,
       ...(context.triggerTargetUnitIds !== undefined
         ? { triggerTargetUnitIds: context.triggerTargetUnitIds }
         : {}),
@@ -495,6 +498,8 @@ export function* releasePendingSubUnitAdditionsSteps(
     parentEventId,
     skillDefinitionId: requireSkillDefinitionId(context),
     ...(skillType !== undefined ? { skillType } : {}),
+    // 追加ヒットごとに発生元の記録で上書きする。ここに残る後始末はダメージを計算しない。
+    attackStartHitPoints: OUTSIDE_ATTACK,
     consumeEffectDuration: (ownerUnitId, kind, units, callParentEventId, ...rest) =>
       kind === "NEXT_INCOMING_ATTACK" || kind === "NEXT_OUTGOING_ATTACK"
         ? noConsumption(units, callParentEventId)
@@ -588,22 +593,17 @@ export function* releasePendingSubUnitAdditionsSteps(
       const entries = ledger.pending.get(targetUnitId) ?? [];
       while (entries.length > 0) {
         const entry = entries.shift()!;
-        // 起こらないと決まって精算を終えた参照の分は、待っている参照の中に無い。
-        const origin = context.heldAttackScopes?.find(
-          (scope) => scope === entry.attackOccurrenceKey,
-        );
-        if (origin === undefined) {
-          continue;
-        }
+        const { origin } = entry;
         const entryContext: DamageEventContext = {
           ...damageContext,
           ...(entry.attackId !== undefined ? { attackId: entry.attackId } : {}),
           ...(entry.intercepted !== undefined
             ? { interception: { targetUnitIds: new Set(entry.intercepted ? [targetUnitId] : []) } }
             : {}),
-          attackStartHitPointRatios: origin.startHitPointRatios,
+          attackStartHitPoints: origin.attackStartHitPoints,
           attackDeathSurvivals: origin.deathSurvivals,
-          reservedDeathSurvivals: () => reservedDeathSurvivalsFor(context, origin),
+          reservedDeathSurvivals: (battleUnitId) =>
+            reservedDeathSurvivalsFor(context, battleUnitId, origin),
           settleReadyAttacks: (units, settleParentEventId) =>
             settleReadyAttacksSteps(context, units, settleParentEventId, origin),
         };

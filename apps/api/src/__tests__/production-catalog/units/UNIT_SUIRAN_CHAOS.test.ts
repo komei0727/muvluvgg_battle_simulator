@@ -1,3 +1,4 @@
+import { OUTSIDE_ATTACK } from "../../../domain/battle/combat/damage-execution-record.js";
 import { describe, expect, it } from "vitest";
 import { createSkillDefinitionId } from "../../../domain/catalog/definitions/catalog-ids.js";
 import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
@@ -996,6 +997,7 @@ describe("production Catalog UNIT_SUIRAN_CHAOS (【混沌の立役者】劉翠�
           skillUseId: chain.recorder.nextSkillUseId(),
           resolutionScopeId: chain.resolutionScopeId,
           rootEventId: chain.rootEventId,
+          attackStartHitPoints: OUTSIDE_ATTACK,
           parentEventId: chain.rootEventId,
           skillDefinitionId: createSkillDefinitionId(STAND_IN_AS_ID),
         },

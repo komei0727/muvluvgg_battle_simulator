@@ -1,6 +1,6 @@
 import { resolvePayloadField } from "../../catalog/definitions/catalog-event-types.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
-import type { TriggerEventPayload } from "../targeting/target-selection-policy.js";
+import type { TriggerEventPayload } from "../targeting/trigger-event-payload.js";
 import { compareWithOperator } from "./comparison-operator.js";
 import { truthOf, type ConditionTruth } from "./condition-logic.js";
 
