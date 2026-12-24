@@ -5,7 +5,7 @@ import type { DamageEventContext } from "../../combat/damage-event-context.js";
 import { OUTSIDE_ATTACK } from "../../combat/damage-execution-record.js";
 import { grantEffect } from "../../effects/effect-grant-service.js";
 import {
-  computeCombatStats,
+  evaluateCombatStats,
   recalculateCombatStatsSteps,
 } from "../../effects/combat-stat-recalculation-service.js";
 import { findBlockingImmunity } from "../../effects/effect-immunity-service.js";
@@ -136,6 +136,7 @@ function* grantSubUnitAdditionalDamageDebuffSteps(
     context.definitions.effectActions,
     grantResult.lastEventId,
     "EFFECT_APPLIED",
+    grantResult.grant,
   );
   let step = recalculationSteps.next();
   while (!step.done) {
@@ -174,11 +175,11 @@ function unitViewWithout(
     const withoutSuspended = { ...unit, appliedEffects };
     return {
       ...withoutSuspended,
-      combatStats: computeCombatStats(
+      combatStats: evaluateCombatStats(
         withoutSuspended,
         context.definitions.effectActions,
         context.exercise,
-      ).combatStats,
+      ),
     };
   };
 }

@@ -81,6 +81,7 @@ export const resolveApplyStatMod: SteppedEffectActionHandler<"APPLY_STAT_MOD"> =
         context.definitions.effectActions,
         grantResult.lastEventId,
         "EFFECT_APPLIED",
+        grantResult.grant,
       ),
     ),
   );

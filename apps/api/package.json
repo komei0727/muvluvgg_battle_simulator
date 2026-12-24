@@ -16,6 +16,7 @@
     "check-ui-fixtures": "tsx src/testing/ui-fixtures/check-ui-fixtures-cli.ts",
     "dump-golden-event-types": "tsx src/testing/scenario/dump-golden-event-types-cli.ts",
     "audit-battle-events": "tsx src/testing/audit/battle-event-audit-cli.ts",
+    "compare-battle-versions": "tsx src/testing/audit/battle-version-comparison-cli.ts",
     "measure-trigger-index": "tsx src/testing/audit/trigger-index-measurement-cli.ts",
     "build": "tsc -p tsconfig.json",
     "start": "node --enable-source-maps dist/main.js",

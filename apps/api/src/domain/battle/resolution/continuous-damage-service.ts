@@ -16,6 +16,7 @@ import {
   grantEffect,
   type GrantEffectContext,
   type GrantEffectRequest,
+  type SingleEffectGrant,
 } from "../effects/effect-grant-service.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -632,6 +633,8 @@ export interface GrantPoisonResult {
   readonly resultKind: "APPLIED" | "SKIPPED";
   readonly units: readonly BattleUnit[];
   readonly appliedEffect: AppliedEffect;
+  /** 新しいインスタンスを付与した場合だけ持つ。既存の毒への統合は付与ではない。 */
+  readonly grant?: SingleEffectGrant;
   readonly lastEventId: DomainEventId;
 }
 

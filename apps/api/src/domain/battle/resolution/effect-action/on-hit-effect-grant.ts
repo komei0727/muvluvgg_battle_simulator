@@ -212,6 +212,16 @@ export function* grantOnHitEffectSteps(
   if (grantResult.resultKind !== "APPLIED") {
     return { units, lastEventId: parentEventId };
   }
+  // マーカーの付与・更新と既存の毒への統合は、能力値の補正も他の効果の採用も変えない。
+  // 通知を契機とするPSが補正を変えた場合は、その変更自身が再計算を行う。
+  const grant = "grant" in grantResult ? grantResult.grant : undefined;
+  if (grant === undefined) {
+    const injected = yield {
+      events: context.recorder.getNotifications().slice(eventsStart),
+      units: grantResult.units,
+    };
+    return { units: injected ?? grantResult.units, lastEventId: grantResult.lastEventId };
+  }
   // R-TEX-03 #2: 再計算の中間stepを連鎖driverへ返す（`grantSubUnitAdditionalDamageDebuffSteps`
   // と同じ理由 — 同期wrapperでまとめると演習ブレイクの解決順が逆転する）。
   let cursor = eventsStart;
@@ -223,6 +233,7 @@ export function* grantOnHitEffectSteps(
     context.definitions.effectActions,
     grantResult.lastEventId,
     "EFFECT_APPLIED",
+    grant,
   );
   let step = recalculationSteps.next();
   while (!step.done) {

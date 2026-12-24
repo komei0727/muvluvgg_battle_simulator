@@ -1,11 +1,7 @@
 import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { calculateCombatStat } from "../model/combat-stat-calculator.js";
 import { combineEffects, type StatEffect } from "../model/effect-stacking-policy.js";
-import {
-  selectEffectiveInstances,
-  selectNonStackableWinners,
-  type EffectiveEffectCandidate,
-} from "../model/effective-effect-selector.js";
+import { selectNonStackableWinners } from "../model/effective-effect-selector.js";
 import {
   composeResourceCapacity,
   adjustCurrentHpToMaximumHp,
@@ -14,12 +10,17 @@ import {
 import { toEffectSnapshot, type EffectSnapshot, type ValueChange } from "../events/state-delta.js";
 import { isDefeated, requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { AppliedEffect, EffectKindKey } from "../model/applied-effect.js";
+import type { SingleEffectGrant } from "./effect-grant-service.js";
 import type { CombatStats } from "../model/starting-combat-stats.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent, CombatStatChangeReason } from "../events/domain-event.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type { StatKind } from "../../catalog/definitions/catalog-enums.js";
+import {
+  GAUGE_CAPACITY_RESOURCES,
+  type GaugeCapacityResource,
+  type StatKind,
+} from "../../catalog/definitions/catalog-enums.js";
 import type {
   ActionId,
   DomainEventId,
@@ -49,6 +50,8 @@ const STAT_FIELD: Readonly<Record<StatKind, keyof CombatStats>> = {
   ACTION_SPEED: "actionSpeed",
 };
 
+const STAT_KINDS = Object.keys(STAT_FIELD) as readonly StatKind[];
+
 /** 再計算が`CombatStatChanged`を発行する順の、戦闘中ステータスの全項目。 */
 export const COMBAT_STAT_FIELDS: readonly (keyof CombatStats)[] = Object.values(STAT_FIELD);
 
@@ -62,13 +65,6 @@ export interface ComputeCombatStatsResult {
   readonly combatStats: CombatStats;
   /** 値が実際に変わったstatだけを持つ（`08_ドメインイベント.md`「CombatStatChanged」は変化があった時だけ発行する）。 */
   readonly changedStats: readonly StatChange[];
-  /**
-   * `unit.appliedEffects`の全インスタンス（`APPLY_STAT_MOD`以外も含む）を対象に
-   * R-EFF-05の選択結果を持つ。`APPLY_STAT_MOD`以外は現状`grantEffect`経由で
-   * 付与され得ないため常に空だが、将来他のkindがAppliedEffectを持つようになっても
-   * 同じ選択規則を再利用できるよう`unit.appliedEffects`全体に対して計算する。
-   */
-  readonly isEffectiveByInstance: ReadonlyMap<EffectInstanceId, boolean>;
 }
 
 /**
@@ -94,19 +90,43 @@ export function computeCombatStats(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   exercise: ExerciseRuntime | undefined,
 ): ComputeCombatStatsResult {
-  const byStat = new Map<StatKind, { ratio: StatEffect[]; fixed: StatEffect[] }>();
+  const changedStats: StatChange[] = [];
+  const combatStats = composeCombatStats(unit, effectActions, exercise, changedStats);
+  return { combatStats, changedStats };
+}
 
+/**
+ * {@link computeCombatStats}と同じ計算で、能力値だけを返す。変更をイベントへ記録しない
+ * 一時的な計算（失効待ちの効果を除いたダメージ計算、R-EFF-07）が使う。
+ */
+export function evaluateCombatStats(
+  unit: BattleUnit,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): CombatStats {
+  return composeCombatStats(unit, effectActions, exercise, undefined);
+}
+
+/** 全項目を基準値から合成する。`changes`を渡した場合だけ、変わった項目をそこへ加える。 */
+function composeCombatStats(
+  unit: BattleUnit,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+  changes: StatChange[] | undefined,
+): CombatStats {
+  const byStat = new Map<StatKind, StatCorrections>();
   for (const effect of unit.appliedEffects) {
     const definition = effectActions.get(effect.effectActionDefinitionId);
     if (definition === undefined || definition.kind !== "APPLY_STAT_MOD") {
       continue;
     }
-    const statEffect: StatEffect = effect.duplicate
-      ? { stacking: "STACKABLE", value: effect.magnitude }
-      : { stacking: "NON_STACKABLE", kindKey: effect.kindKey, value: effect.magnitude };
-    const bucket = byStat.get(definition.payload.stat) ?? { ratio: [], fixed: [] };
-    (definition.payload.valueType === "RATIO" ? bucket.ratio : bucket.fixed).push(statEffect);
-    byStat.set(definition.payload.stat, bucket);
+    const { stat, valueType } = definition.payload;
+    let corrections = byStat.get(stat);
+    if (corrections === undefined) {
+      corrections = { ratio: [], fixed: [] };
+      byStat.set(stat, corrections);
+    }
+    addCorrection(corrections, effect, valueType);
   }
 
   // 効果を持つstatだけを`unit.combatStats`からの差分更新に
@@ -114,65 +134,174 @@ export function computeCombatStats(
   // 無くなった時、そのstatだけ補正後の値が残ってしまう。常に全statを
   // `baseCombatStats`から再導出することで、効果が0件のstatも正しく基準値へ
   // 戻す（R-STA-04「次の状態変更後、影響を受ける戦闘中ステータスを再計算する」）。
-  const changedStats: StatChange[] = [];
-  const nextCombatStats: Record<keyof CombatStats, number> = { ...unit.baseCombatStats };
-  for (const stat of Object.keys(STAT_FIELD) as StatKind[]) {
+  // 値が変わるまでは現在の能力値をそのまま使い、最初の変化で1回だけ複製する。
+  let copy: MutableCombatStats | undefined;
+  if (unit.combatStats.subAffinityBonus !== unit.baseCombatStats.subAffinityBonus) {
+    // 効果による補正の対象ではないため、下の7項目には現れない。
+    copy = copyCombatStats(unit.combatStats);
+    copy.subAffinityBonus = unit.baseCombatStats.subAffinityBonus;
+  }
+  for (const stat of STAT_KINDS) {
     const field = STAT_FIELD[stat];
-    const bucket = byStat.get(stat);
     const before = unit.combatStats[field];
-    // R-NUM-01/R-STA-01/R-STA-04: maximumHp を含む全ステータスは途中で丸めず
-    // 全精度で保持する。基準は `baseCombatStats`（未丸めの編成補正値）であり、
-    // ここで MAXIMUM_HP の比率補正を丸めた値へ重ねると二重丸め誤差になる
-    // （例: 編成補正で 40347.6 → さらに +20% は 48417.12 = trunc 48417 が正、
-    // 開始時に 40347 へ丸めてから ×1.2 すると 48416 になり1ずれる）。
-    // ゲージ最大値としての整数化はゲージへ渡す境界で行う。
-    const ratioEffectBaseValue =
-      exercise !== undefined && unit.side === "ENEMY"
-        ? exercise.originalEnemyBaseCombatStats[field]
-        : undefined;
-    const corrected = calculateCombatStat({
+    const after = correctedStat(
+      unit,
       stat,
-      baseValue: unit.baseCombatStats[field],
-      formationBonus: ZERO_PERCENTAGE,
-      aptitudePenalty: ZERO_PERCENTAGE,
-      ratioEffects: bucket?.ratio ?? [],
-      fixedCorrection: combineEffects(bucket?.fixed ?? []),
-      ...(ratioEffectBaseValue !== undefined ? { ratioEffectBaseValue } : {}),
-    });
-    // G-09（M7-002A／Issue #255）: `MODIFY_RESOURCE_CAPACITY(resource: HP)`は
-    // HPゲージの上限＝`MAXIMUM_HP` CombatStatそのものを変える。AP/PP/EXのように
-    // `BattleUnit`が独立した上限フィールドを持たないため、`APPLY_STAT_MOD`の
-    // 比率・固定値補正を適用した後段としてここで合成し、差分は既存の
-    // `CombatStatChanged`（`stateDelta.combatStats.maximumHp`）が所有する
-    // （`ResourceCapacityChanged`は発行しない — 同じ状態差分を二重に持たない）。
-    // R-NUM-01: ここでも丸めず全精度で保持し、整数化はゲージ境界で行う。
-    const after =
-      stat === "MAXIMUM_HP"
-        ? Math.max(0, composeResourceCapacity(corrected, unit, "HP", effectActions))
-        : corrected;
-    nextCombatStats[field] = after;
+      byStat.get(stat) ?? NO_CORRECTIONS,
+      effectActions,
+      exercise,
+    );
     if (before !== after) {
-      changedStats.push({ stat, before, after });
+      copy ??= copyCombatStats(unit.combatStats);
+      copy[field] = after;
+      changes?.push({ stat, before, after });
     }
   }
-
-  const candidates: AppliedEffect[] = [...unit.appliedEffects];
-  const isEffectiveByInstance = new Map<EffectInstanceId, boolean>();
-  const effective = selectEffectiveInstances(candidates);
-  for (const effect of candidates) {
-    isEffectiveByInstance.set(effect.effectInstanceId, effective.has(effect.effectInstanceId));
-  }
-
-  return { combatStats: nextCombatStats, changedStats, isEffectiveByInstance };
+  return copy ?? unit.combatStats;
 }
 
-function toCandidates(effects: readonly AppliedEffect[]): EffectiveEffectCandidate[] {
-  return effects.map((effect) => ({
-    effectInstanceId: effect.effectInstanceId,
-    kindKey: effect.kindKey,
-    duplicate: effect.duplicate,
-    magnitude: effect.magnitude,
-  }));
+type MutableCombatStats = Record<keyof CombatStats, number>;
+
+function copyCombatStats(combatStats: CombatStats): MutableCombatStats {
+  return { ...combatStats };
+}
+
+/**
+ * `stat`の1項目だけを{@link computeCombatStats}と同じ式で計算し直し、他の項目は現在値を
+ * 保つ。他の項目の補正と基準値が変わっていないと分かっている場合にだけ使う。
+ */
+function computeSingleCombatStat(
+  unit: BattleUnit,
+  stat: StatKind,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): ComputeCombatStatsResult {
+  const corrections: StatCorrections = { ratio: [], fixed: [] };
+  for (const effect of unit.appliedEffects) {
+    const definition = effectActions.get(effect.effectActionDefinitionId);
+    if (definition?.kind === "APPLY_STAT_MOD" && definition.payload.stat === stat) {
+      addCorrection(corrections, effect, definition.payload.valueType);
+    }
+  }
+  const field = STAT_FIELD[stat];
+  const before = unit.combatStats[field];
+  const after = correctedStat(unit, stat, corrections, effectActions, exercise);
+  if (before === after) {
+    return { combatStats: unit.combatStats, changedStats: [] };
+  }
+  const combatStats = copyCombatStats(unit.combatStats);
+  combatStats[field] = after;
+  return { combatStats, changedStats: [{ stat, before, after }] };
+}
+
+/** 1つのstatへ掛かる補正。割合と固定値は別々に合成する（R-STA-01）。 */
+interface StatCorrections {
+  readonly ratio: StatEffect[];
+  readonly fixed: StatEffect[];
+}
+
+const NO_CORRECTIONS: StatCorrections = { ratio: [], fixed: [] };
+
+function addCorrection(
+  corrections: StatCorrections,
+  effect: AppliedEffect,
+  valueType: "RATIO" | "FIXED",
+): void {
+  (valueType === "RATIO" ? corrections.ratio : corrections.fixed).push(
+    effect.duplicate
+      ? { stacking: "STACKABLE", value: effect.magnitude }
+      : { stacking: "NON_STACKABLE", kindKey: effect.kindKey, value: effect.magnitude },
+  );
+}
+
+/** 基準値へ補正を合成した、1つのstatの戦闘中の値。 */
+function correctedStat(
+  unit: BattleUnit,
+  stat: StatKind,
+  corrections: StatCorrections,
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): number {
+  const field = STAT_FIELD[stat];
+  // R-NUM-01/R-STA-01/R-STA-04: maximumHp を含む全ステータスは途中で丸めず
+  // 全精度で保持する。基準は `baseCombatStats`（未丸めの編成補正値）であり、
+  // ここで MAXIMUM_HP の比率補正を丸めた値へ重ねると二重丸め誤差になる
+  // （例: 編成補正で 40347.6 → さらに +20% は 48417.12 = trunc 48417 が正、
+  // 開始時に 40347 へ丸めてから ×1.2 すると 48416 になり1ずれる）。
+  // ゲージ最大値としての整数化はゲージへ渡す境界で行う。
+  const ratioEffectBaseValue =
+    exercise !== undefined && unit.side === "ENEMY"
+      ? exercise.originalEnemyBaseCombatStats[field]
+      : undefined;
+  const corrected = calculateCombatStat({
+    stat,
+    baseValue: unit.baseCombatStats[field],
+    formationBonus: ZERO_PERCENTAGE,
+    aptitudePenalty: ZERO_PERCENTAGE,
+    ratioEffects: corrections.ratio,
+    fixedCorrection: combineEffects(corrections.fixed),
+    ...(ratioEffectBaseValue !== undefined ? { ratioEffectBaseValue } : {}),
+  });
+  // G-09（M7-002A／Issue #255）: `MODIFY_RESOURCE_CAPACITY(resource: HP)`は
+  // HPゲージの上限＝`MAXIMUM_HP` CombatStatそのものを変える。AP/PP/EXのように
+  // `BattleUnit`が独立した上限フィールドを持たないため、`APPLY_STAT_MOD`の
+  // 比率・固定値補正を適用した後段としてここで合成し、差分は既存の
+  // `CombatStatChanged`（`stateDelta.combatStats.maximumHp`）が所有する
+  // （`ResourceCapacityChanged`は発行しない — 同じ状態差分を二重に持たない）。
+  // R-NUM-01: ここでも丸めず全精度で保持し、整数化はゲージ境界で行う。
+  return stat === "MAXIMUM_HP"
+    ? Math.max(0, composeResourceCapacity(corrected, unit, "HP", effectActions))
+    : corrected;
+}
+
+/** 計算し直す範囲。 */
+interface RecalculationScope {
+  readonly stats: StatKind | "ALL" | "NONE";
+  readonly capacities: readonly GaugeCapacityResource[];
+}
+
+const EVERYTHING: RecalculationScope = { stats: "ALL", capacities: GAUGE_CAPACITY_RESOURCES };
+const NOTHING: RecalculationScope = { stats: "NONE", capacities: [] };
+
+/**
+ * 付与1件が影響する範囲。絞れる条件をここだけで決め、付与の経路ごとに判断を分けない。
+ * 範囲が分からない変更（`grant`なし）と、範囲を決めていない種別は全てを計算する。
+ */
+function recalculationScopeOf(grant: SingleEffectGrant | undefined): RecalculationScope {
+  switch (grant?.definition.kind) {
+    case "APPLY_STAT_MOD":
+      // 採用されない補正は合成に入らない。同じ`kindKey`の定義は同じstat・`valueType`を持つ
+      // （Catalogの`INCONSISTENT_EFFECT_KIND_KEY_GROUP`）ため、採用が変わらなければ値も同じ。
+      return grant.adoption !== undefined && grant.adoption.before === grant.adoption.after
+        ? NOTHING
+        : { stats: grant.definition.payload.stat, capacities: [] };
+    case "MODIFY_RESOURCE_CAPACITY": {
+      const { resource } = grant.definition.payload;
+      return resource === "HP" ? EVERYTHING : { stats: "NONE", capacities: [resource] };
+    }
+    case "APPLY_DAMAGE_MOD":
+    case "APPLY_SHIELD_DAMAGE_MOD":
+    case "APPLY_CONTINUOUS_DAMAGE":
+      return NOTHING;
+    default:
+      return EVERYTHING;
+  }
+}
+
+function recomputeCombatStats(
+  unit: BattleUnit,
+  scope: RecalculationScope["stats"],
+  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
+  exercise: ExerciseRuntime | undefined,
+): ComputeCombatStatsResult {
+  switch (scope) {
+    case "ALL":
+      return computeCombatStats(unit, effectActions, exercise);
+    case "NONE":
+      return { combatStats: unit.combatStats, changedStats: [] };
+    default:
+      return computeSingleCombatStat(unit, scope, effectActions, exercise);
+  }
 }
 
 export interface RecalculateContext {
@@ -308,6 +437,95 @@ export function* recalculateSingleCombatStatSteps(
   return { units: working, lastEventId };
 }
 
+/** 重複なしグループ1つの採用の変化。 */
+interface AdoptionChange {
+  readonly kindKey: EffectKindKey;
+  readonly before: EffectInstanceId | undefined;
+  readonly after: EffectInstanceId | undefined;
+  /** 採用されたのが今回加わったインスタンスか。その差分は`EffectApplied`が既に持つ。 */
+  readonly afterIsNew: boolean;
+}
+
+function adoptionChangesByGrant({
+  adoption,
+  appliedEffect,
+}: SingleEffectGrant): readonly AdoptionChange[] {
+  if (adoption === undefined || adoption.before === adoption.after) {
+    return [];
+  }
+  // 付与1件で採用が変わるのは、付与したものが採用された場合だけである。
+  return [{ kindKey: appliedEffect.kindKey, ...adoption, afterIsNew: true }];
+}
+
+/** 変更の内容が分からない場合の比較。全グループの採用を前後で比べる。 */
+function adoptionChanges(before: BattleUnit, after: BattleUnit): readonly AdoptionChange[] {
+  const beforeWinners = selectNonStackableWinners(before.appliedEffects);
+  const afterWinners = selectNonStackableWinners(after.appliedEffects);
+  const beforeIds = new Set(before.appliedEffects.map((effect) => effect.effectInstanceId));
+  const changes: AdoptionChange[] = [];
+  for (const kindKey of new Set([...beforeWinners.keys(), ...afterWinners.keys()])) {
+    const adoptedBefore = beforeWinners.get(kindKey);
+    const adoptedAfter = afterWinners.get(kindKey);
+    if (adoptedBefore !== adoptedAfter) {
+      changes.push({
+        kindKey,
+        before: adoptedBefore,
+        after: adoptedAfter,
+        afterIsNew: adoptedAfter !== undefined && !beforeIds.has(adoptedAfter),
+      });
+    }
+  }
+  return changes;
+}
+
+function recordEffectiveEffectChange(
+  context: RecalculateContext,
+  target: BattleUnit,
+  { kindKey, before, after, afterIsNew }: AdoptionChange,
+  parentEventId: DomainEventId,
+): BattleDomainEvent {
+  const targetUnitId = target.battleUnitId;
+  const effects: Record<string, ValueChange<EffectSnapshot | undefined>> = {};
+  if (before !== undefined) {
+    const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === before);
+    if (instance !== undefined) {
+      effects[before] = {
+        before: toEffectSnapshot(instance, true),
+        after: toEffectSnapshot(instance, false),
+      };
+    }
+  }
+  if (after !== undefined && !afterIsNew) {
+    const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === after)!;
+    effects[after] = {
+      before: toEffectSnapshot(instance, false),
+      after: toEffectSnapshot(instance, true),
+    };
+  }
+  return context.recorder.record({
+    eventType: "EffectiveEffectChanged",
+    category: "FACT",
+    turnNumber: context.turnNumber,
+    cycleNumber: context.cycleNumber,
+    ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
+    ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
+    resolutionScopeId: context.resolutionScopeId,
+    parentEventId,
+    rootEventId: context.rootEventId,
+    sourceUnitId: targetUnitId,
+    targetUnitIds: [targetUnitId],
+    payload: {
+      battleUnitId: targetUnitId,
+      kindKey,
+      ...(before !== undefined ? { before } : {}),
+      ...(after !== undefined ? { after } : {}),
+    },
+    ...(Object.keys(effects).length > 0
+      ? { stateDelta: { units: { [targetUnitId]: { effects } } } }
+      : {}),
+  });
+}
+
 /**
  * R-STA-02〜04・R-EFF-05: 対象ユニットのCombatStatを再計算し、実際に変化した
  * statごとに`CombatStatChanged`を、重複なしグループの採用対象が変わった
@@ -320,6 +538,10 @@ export function* recalculateSingleCombatStatSteps(
  * いるため、`EffectiveEffectChanged`は新規インスタンス以外の既存インスタンス
  * の採用可否変化だけを対象にする（新規インスタンスと同じ`stateDelta.effects`
  * キーを二重に記録しない）。
+ *
+ * `grant`は、`beforeUnits`から`units`への変更が付与1件だけだと分かっている場合に渡す。
+ * 影響する範囲だけを計算し、結果は全項目を計算した場合と一致する。解除・失効のように
+ * 影響する範囲が分からない変更では渡さず、全てを計算する。
  */
 export function* recalculateCombatStatsSteps(
   context: RecalculateContext,
@@ -329,79 +551,33 @@ export function* recalculateCombatStatsSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   reason: CombatStatChangeReason,
+  grant?: SingleEffectGrant,
 ): Generator<
   { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
   RecalculateCombatStatsResult,
   readonly BattleUnit[] | undefined
 > {
   const eventsStart = context.recorder.getNotifications().length;
-  const beforeTarget = requireUnit(beforeUnits, targetUnitId);
   const target = requireUnit(units, targetUnitId);
-  const newInstanceIds = new Set(
-    target.appliedEffects
-      .map((effect) => effect.effectInstanceId)
-      .filter(
-        (id) => !beforeTarget.appliedEffects.some((effect) => effect.effectInstanceId === id),
-      ),
-  );
-
-  const beforeWinners = selectNonStackableWinners(toCandidates(beforeTarget.appliedEffects));
-  const afterWinners = selectNonStackableWinners(toCandidates(target.appliedEffects));
-  const changedGroups = new Set<EffectKindKey>([...beforeWinners.keys(), ...afterWinners.keys()]);
-
+  // 付与の後に別の処理が盤面を変えていれば、付与1件の影響だけを見る前提が崩れる。
+  const singleGrant =
+    grant !== undefined && grant.beforeUnits === beforeUnits && grant.afterUnits === units
+      ? grant
+      : undefined;
   let lastEventId = parentEventId;
-
-  for (const kindKey of changedGroups) {
-    const before = beforeWinners.get(kindKey);
-    const after = afterWinners.get(kindKey);
-    if (before === after) {
-      continue;
-    }
-
-    const effects: Record<string, ValueChange<EffectSnapshot | undefined>> = {};
-    if (before !== undefined) {
-      const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === before);
-      if (instance !== undefined) {
-        effects[before] = {
-          before: toEffectSnapshot(instance, true),
-          after: toEffectSnapshot(instance, false),
-        };
-      }
-    }
-    if (after !== undefined && !newInstanceIds.has(after)) {
-      const instance = target.appliedEffects.find((effect) => effect.effectInstanceId === after)!;
-      effects[after] = {
-        before: toEffectSnapshot(instance, false),
-        after: toEffectSnapshot(instance, true),
-      };
-    }
-
-    const event = context.recorder.record({
-      eventType: "EffectiveEffectChanged",
-      category: "FACT",
-      turnNumber: context.turnNumber,
-      cycleNumber: context.cycleNumber,
-      ...(context.actionId !== undefined ? { actionId: context.actionId } : {}),
-      ...(context.skillUseId !== undefined ? { skillUseId: context.skillUseId } : {}),
-      resolutionScopeId: context.resolutionScopeId,
-      parentEventId: lastEventId,
-      rootEventId: context.rootEventId,
-      sourceUnitId: targetUnitId,
-      targetUnitIds: [targetUnitId],
-      payload: {
-        battleUnitId: targetUnitId,
-        kindKey,
-        ...(before !== undefined ? { before } : {}),
-        ...(after !== undefined ? { after } : {}),
-      },
-      ...(Object.keys(effects).length > 0
-        ? { stateDelta: { units: { [targetUnitId]: { effects } } } }
-        : {}),
-    });
-    lastEventId = event.eventId;
+  for (const change of singleGrant !== undefined
+    ? adoptionChangesByGrant(singleGrant)
+    : adoptionChanges(requireUnit(beforeUnits, targetUnitId), target)) {
+    lastEventId = recordEffectiveEffectChange(context, target, change, lastEventId).eventId;
   }
 
-  const { combatStats, changedStats } = computeCombatStats(target, effectActions, context.exercise);
+  const scope = recalculationScopeOf(singleGrant);
+  const { combatStats, changedStats } = recomputeCombatStats(
+    target,
+    scope.stats,
+    effectActions,
+    context.exercise,
+  );
   let nextUnits =
     changedStats.length > 0
       ? units.map((unit) => (unit.battleUnitId === targetUnitId ? { ...unit, combatStats } : unit))
@@ -446,6 +622,7 @@ export function* recalculateCombatStatsSteps(
     lastEventId,
     reason,
     { wasDefeated: isDefeated(target), eventsStart },
+    scope.capacities,
   );
   nextUnits = capacityResult.units;
   lastEventId = capacityResult.lastEventId;
@@ -466,6 +643,7 @@ export function recalculateCombatStats(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
   reason: CombatStatChangeReason,
+  grant?: SingleEffectGrant,
 ): RecalculateCombatStatsResult {
   const steps = recalculateCombatStatsSteps(
     context,
@@ -475,6 +653,7 @@ export function recalculateCombatStats(
     effectActions,
     parentEventId,
     reason,
+    grant,
   );
   let step = steps.next();
   while (!step.done) {
