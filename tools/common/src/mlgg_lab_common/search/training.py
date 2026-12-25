@@ -1,4 +1,4 @@
-"""探索問題の育成条件（`AllyTraining`）とギアの在庫台帳を、手持ちデータと設定の上書きから作る。
+"""探索問題の育成条件（`AllyTraining`）を、手持ちデータと設定の上書きから作る。
 
 使用可能プールの全ユニットについて、手持ちデータ（`mlgg:player-data`）を1体ずつ解決して
 写し取る。解決の規則（レベルリンク・ランク・ギア枠の空き・モジュール補正の単位変換）は
@@ -10,7 +10,7 @@
 
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from collections.abc import Mapping, Sequence
 
 from pydantic import Field, StrictInt, model_validator
@@ -27,8 +27,7 @@ from ..models.formation import (
     Position,
     Spec,
 )
-from .gear_ledger import GearKey, gear_key
-from .problem import AllyTraining, GearStock, UnitTraining
+from .problem import AllyTraining, UnitTraining
 
 _ANY_POSITION = Position(column=0, row="FRONT")
 _LABELS = {"level": "レベル", "rank": "ランク", "gears": "ギア", "module": "モジュール"}
@@ -116,33 +115,6 @@ def training_from_player_data(
         ),
         warnings,
     )
-
-
-def gear_ledger_from_player_data(
-    data: PlayerData, *, overrides: Mapping[str, TrainingOverride] | None = None
-) -> list[GearStock]:
-    """手持ちデータの全ユニット（使用可能プールの外も含む）のギアを、種類ごとに持ち主と数える。
-
-    `overrides` で `gears` を書いたユニットは、記録の代わりに書いたギアを数える（育成条件と
-    同じギアになる）。手持ちデータは装備中のギアしか持たないので、未装備のギアは入らない。
-    """
-    recorded = {
-        unit_id: [gear for gear in stored.gears if gear is not None]
-        for unit_id, stored in data.units.items()
-    }
-    recorded |= {
-        unit_id: override.gears
-        for unit_id, override in (overrides or {}).items()
-        if override.gears is not None
-    }
-    owners: dict[GearKey, Counter[str]] = defaultdict(Counter)
-    for unit_id in sorted(recorded):
-        for gear in recorded[unit_id]:
-            owners[gear_key(gear)][unit_id] += 1
-    return [
-        GearStock(stat=stat, tier=tier, grade=grade, owners=dict(counts))
-        for (stat, tier, grade), counts in sorted(owners.items())
-    ]
 
 
 def training_from_overrides(

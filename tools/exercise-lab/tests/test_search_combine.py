@@ -22,18 +22,14 @@ SPACE = (
     "{ unitPool: [UNIT_A, UNIT_B, UNIT_C, UNIT_OUT], "
     "memoryPool: [MEM_PLAIN, MEM_RATIO, MEM_SLOW, MEM_CAP]%s }"
 )
-OWNED = "mode: ADJUSTABLE, inventory: OWNED"
 
 
 def start(tmp_path, gears=None, *, moves=MOVES, space="", **options):
-    """UNIT_A・B・C とメモリー2件（PLAIN・RATIO）の起点 `team` を持つ探索。
-
-    ギアの数は、`gear=OWNED` を渡したテストでだけ数える。
-    """
+    """UNIT_A・B・C とメモリー2件（PLAIN・RATIO）の起点 `team` を持つ探索。"""
     settings = {
         "memories": "MEM_PLAIN, MEM_RATIO",
         "settings": f"moves: {moves}\nspace: {SPACE % space}\n",
-        "gear": "mode: ADJUSTABLE, inventory: UNLIMITED",
+        "gear": "mode: ADJUSTABLE",
     }
     return init(tmp_path, gears or {}, **settings | options)
 
@@ -233,17 +229,29 @@ def test_another_start_is_combined_without_the_right_to_change_what_differs(
     ]
 
 
-def test_gears_already_on_the_parent_count_as_part_of_the_combination(tmp_path, api):
-    """1個の CRIT を、別々の軸が A と B に付ける。どちらを外しても、戻した変更として出す。"""
-    directory = three_starts(tmp_path, "{}", {"UNIT_OUT": [CRIT]}, gear=OWNED)
-    propose(directory, parent="other", worn=[gears(2), gears(0, CRIT)])
-    propose(directory, crit=[gears(1, CRIT)])
+def test_gears_already_on_the_parent_count_as_part_of_the_combination(tmp_path, api, monkeypatch):
+    """親の候補が付けたギアを直すために外したら、組が書いたギアを戻した変更として出す。
 
-    [row] = rows(directory, "worn", "crit")
+    C がいれば MEM_SLOW の+150は C に乗る。OUT に替えた編成では A が最も遅いので、速度ギアを付けた
+    A に乗って、
+    MEM_CAP で 1090 に抑えられる B を抜く。
+    """
+    speed = {"UNIT_A": 920.0, "UNIT_C": 900.0, "UNIT_OUT": 1200.0}
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | speed)
+    directory = three_starts(
+        tmp_path,
+        "{ replaceMemories: true }",
+        gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_A]",
+        statOrder=[{"id": "top", "stat": "ACTION_SPEED", "highest": "UNIT_B", "among": ["UNIT_A"]}],
+    )
+    propose(directory, parent="other", worn=[gears(0, SPEED_A)])
+    propose(directory, slow=[memory(1, "MEM_SLOW")])
+
+    [row] = rows(directory, "worn", "slow")
 
     assert (row["status"], row["gearEdits"], row["parent"]) == ("REPAIRED", 1, "worn")
-    [change], [undone] = row["gearChanges"], row["undoneGears"]
-    assert (undone["index"], undone["removed"]) == (change["index"], [CRIT])
+    [undone] = row["undoneGears"]
+    assert (undone["unitDefinitionId"], undone["removed"]) == ("UNIT_A", [SPEED_A])
 
 
 def test_a_combination_that_no_candidate_can_reach_is_reported(tmp_path, api):
@@ -396,7 +404,7 @@ def test_a_conflict_does_not_stop_the_other_combinations(tmp_path, api):
     assert [row["status"] for row in found] == ["CONFLICT", "OK"]
 
 
-# -- 制約と在庫 ----------------------------------------------------------------------
+# -- 制約 ----------------------------------------------------------------------
 
 
 def test_a_broken_order_is_repaired_and_the_repair_is_shown_apart(tmp_path, api):
@@ -404,7 +412,7 @@ def test_a_broken_order_is_repaired_and_the_repair_is_shown_apart(tmp_path, api)
     directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A, SPEED_A]},
-        gear=OWNED,
+        limited=True,
         statOrder=[{"id": "top", "stat": "ACTION_SPEED", "highest": "UNIT_C"}],
     )
     propose(directory, fast=[gears(2, SPEED_A)], slow=[memory(0, "MEM_SLOW")])
@@ -428,7 +436,7 @@ def expected_id_of_broken(directory, *operations):
 def test_a_combination_that_cannot_be_repaired_says_why_and_the_others_stay(tmp_path, api):
     """ギアの資源の上限（`resourceLimits`）は、合わせて初めて超える。修復の対象ではない。"""
     limits = "resourceLimits: [{ stat: CRITICAL_RATE, maxCount: 1 }]"
-    directory = start(tmp_path, gear=f"mode: ADJUSTABLE, inventory: UNLIMITED, {limits}")
+    directory = start(tmp_path, gear=f"mode: ADJUSTABLE, {limits}")
     propose(directory, a=[gears(0, CRIT)], b=[gears(1, CRIT)], swap=[SWAP_AB])
 
     found = rows(directory, "a", "b,swap", code=1)
@@ -439,20 +447,31 @@ def test_a_combination_that_cannot_be_repaired_says_why_and_the_others_stay(tmp_
     assert any("上限" in problem for problem in found[0]["problems"])
 
 
-def test_gears_used_by_both_axes_beyond_the_stock_are_replaced(tmp_path, api):
-    directory = start(tmp_path, {"UNIT_OUT": [CRIT, CRIT_D]}, gear=OWNED)
+def test_axes_that_together_use_more_gears_than_owned_are_combined(tmp_path, api):
+    directory = start(tmp_path, {"UNIT_OUT": [CRIT]})
     propose(directory, a=[gears(0, CRIT)], b=[gears(1, CRIT)])
 
     [row] = rows(directory, "a", "b")
 
-    assert (row["status"], row["gearEdits"]) == ("REPAIRED", 1)
-    assert [fixed["kind"] for fixed in row["fixed"]] == ["GEAR_STOCK"]
+    assert (row["status"], row["gearEdits"], row["fixed"]) == ("OK", 0, [])
+    assert row["candidateId"] == expected_id(directory, gears(0, CRIT), gears(1, CRIT))
 
 
-def test_the_limits_mean_the_same_as_in_repair(tmp_path, api):
-    """会心率と速度が1個ずつ重なるので、直すには2個要る。"""
-    directory = start(tmp_path, {"UNIT_OUT": [CRIT, SPEED_A]}, gear=OWNED)
-    propose(directory, a=[gears(0, CRIT, SPEED_A)], b=[gears(1, CRIT, SPEED_A)])
+# MEM_SLOW の+150を、C なら受けても A に届かないが、替えて入れた OUT だと抜く。
+OVERTAKEN = {"UNIT_A": 1220.0, "UNIT_OUT": 1075.0}
+A_IS_FIRST = [{"id": "top", "stat": "ACTION_SPEED", "highest": "UNIT_A"}]
+
+
+def test_the_limits_mean_the_same_as_in_repair(tmp_path, api, monkeypatch):
+    """OUT は+150で 1240 になる。A の 1220 が上回るには、1.5% のギアが2個要る。"""
+    speed = {"UNIT_A": 1220.0, "UNIT_B": 1095.0, "UNIT_OUT": 1090.0}
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | speed)
+    directory = start(
+        tmp_path,
+        gear="mode: ADJUSTABLE, allowedTiers: [II], allowedGrades: [D]",
+        statOrder=A_IS_FIRST,
+    )
+    propose(directory, a=[bring(2)], b=[memory(0, "MEM_SLOW")])
 
     [few] = rows(directory, "a", "b", flags=["--max-edits", 1], code=1)
     assert few["reasons"][0]["kind"] == "MAX_EDITS"
@@ -463,17 +482,12 @@ def test_the_limits_mean_the_same_as_in_repair(tmp_path, api):
     assert late["incompleteReasons"][0]["kind"] == "TIME_LIMIT"
 
 
-# MEM_SLOW の+150を、C なら受けても A に届かないが、替えて入れた OUT だと抜く。
-OVERTAKEN = {"UNIT_A": 1220.0, "UNIT_OUT": 1075.0}
-A_IS_FIRST = [{"id": "top", "stat": "ACTION_SPEED", "highest": "UNIT_A"}]
-
-
 def test_removable_gears_may_be_taken_off_as_in_repair(tmp_path, api, monkeypatch):
     monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | OVERTAKEN)
     directory = start(
         tmp_path,
         {"UNIT_A": [CRIT] * 3 + [CRIT_DAMAGE] * 3 + [AFFINITY] * 3},
-        gear="mode: ADJUSTABLE, inventory: UNLIMITED, adjustableUnitIds: [UNIT_A]",
+        gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_A]",
         statOrder=A_IS_FIRST,
     )
     propose(directory, out=[bring(2)], slow=[memory(0, "MEM_SLOW")])
@@ -533,9 +547,10 @@ def test_the_same_candidate_is_written_once(tmp_path, api):
     assert found[1]["candidateId"] == found[0]["candidateId"]
 
 
-def test_the_file_goes_straight_into_propose(tmp_path, api):
-    directory = start(tmp_path, {"UNIT_OUT": [CRIT, CRIT_D]}, gear=OWNED)
-    propose(directory, a=[gears(0, CRIT)], b=[gears(1, CRIT)], c=[SWAP_AB], d=[gears(0)])
+def test_the_file_goes_straight_into_propose(tmp_path, api, monkeypatch):
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | OVERTAKEN)
+    directory = start(tmp_path, statOrder=A_IS_FIRST)
+    propose(directory, a=[bring(2)], b=[memory(0, "MEM_SLOW")], c=[SWAP_AB], d=[gears(0)])
     before = json.loads(invoke("search", "candidates", directory).stdout)["candidates"]
     out = tmp_path / "work" / "combine.json"
 
@@ -629,15 +644,16 @@ def test_a_wrong_request_stops_before_the_api_is_called(tmp_path, api, values, f
     assert len(api.calls) == calls
 
 
-def test_the_table_shows_every_combination(tmp_path, api):
-    directory = start(tmp_path, {"UNIT_OUT": [CRIT, CRIT_D]}, gear=OWNED)
-    propose(directory, a=[gears(0, CRIT)], b=[gears(1, CRIT)], c=[gears(0, CRIT_D)])
+def test_the_table_shows_every_combination(tmp_path, api, monkeypatch):
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | OVERTAKEN)
+    directory = start(tmp_path, statOrder=A_IS_FIRST)
+    propose(directory, a=[bring(2)], b=[memory(0, "MEM_SLOW")], c=[gears(2, CRIT)])
 
     output = invoke(
         "search", "combine", directory, "--base", "team", *axes("a,team", "b,c"), code=1
     ).output
 
-    for text in ("a+b", "直した", "衝突", "登録済み", "アー", "CRITICAL_RATE III D", "4通り"):
+    for text in ("a+b", "直した", "衝突", "登録済み", "アー", "+ACTION_SPEED", "4通り"):
         assert text in output
 
 

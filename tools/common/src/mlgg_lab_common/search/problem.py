@@ -7,7 +7,6 @@
 - 味方の育成 `training`: 学園レベルとユニットごとのレベル・ランク・ギア・モジュール
 - 探索範囲 `space`: 使用可能プール・配置・人数・固定指定
 - ギア条件 `gear`: 固定／調整あり・変更可能範囲・資源制約
-- ギアの在庫 `gear_ledger`: 手持ち全体のギアの数と持ち主（手持ちデータのある探索だけ）
 - 編成の制約 `constraints`: `space` の範囲・固定指定で書けない、ユニットの数・配置・メモリーの条件
 - 起点編成 `starts`: 解決済みの候補（複数可）
 - 実行条件 `execution`: 探索全体の予算・候補生成用と戦闘用のseed・接続先
@@ -28,6 +27,7 @@ from collections.abc import Iterable
 from typing import Any, Literal
 
 from pydantic import Field, NonNegativeInt, PositiveInt, field_validator, model_validator
+from pydantic.json_schema import SkipJsonSchema
 
 from ..evaluation.models import Budget, ExecutionSettings
 from ..models.formation import (
@@ -150,17 +150,12 @@ class GearResourceLimit(Spec):
 
 
 class GearStock(Spec):
-    """手持ちにある1種類（能力・段階・等級）のギアの、持ち主ごとの数。"""
+    """保存済みの在庫台帳の1行。ギアの種類（能力・段階・等級）と、持ち主ごとの数。"""
 
     stat: GearStat
     tier: GearTier
     grade: GearGrade
-    # ユニット定義ID → 数。使用可能プールの外のユニットも含む。
     owners: dict[str, PositiveInt] = Field(min_length=1)
-
-    @property
-    def gear(self) -> Gear:
-        return Gear(stat=self.stat, tier=self.tier, grade=self.grade)
 
 
 class GearPolicy(Spec):
@@ -178,8 +173,7 @@ class GearPolicy(Spec):
     「変える前」とみなす。`adjustable_unit_ids`・能力などの許可・個数は起点から変えたユニットと
     ギアだけに掛け、起点のギアそのものには `ALL` でも掛けない。
 
-    `inventory` が `OWNED` なら、送るギアの合計が在庫台帳（`SearchProblem.gear_ledger`）の数を
-    超える候補を違反にする。`UNLIMITED` は判定しない。ギア固定でも同じ。
+    ギアに在庫は無いので、手持ちの数は判定しない。
     """
 
     mode: GearMode = "FIXED"
@@ -190,9 +184,8 @@ class GearPolicy(Spec):
     allowed_grades: list[GearGrade] | None = Field(default=None, alias="allowedGrades")
     # 既定は `ALL`（既存の探索の判定を変えない）。
     applies_to: Literal["ALL", "CHANGED"] = Field(default="ALL", alias="appliesTo")
-    # 書かなければ判定しない。台帳を持たない保存済みの探索がこれに当たる（ラボの設定では、
-    # 手持ちデータがあれば `OWNED` を補う）。
-    inventory: GearInventory | None = None
+    # 在庫を判定していた版が保存した探索を開くためだけに残す。判定には使わない。
+    inventory: SkipJsonSchema[GearInventory | None] = None
     max_gears_per_unit: int = Field(default=MAX_GEARS, ge=0, le=MAX_GEARS, alias="maxGearsPerUnit")
     resource_limits: list[GearResourceLimit] = Field(default_factory=list, alias="resourceLimits")
 
@@ -293,7 +286,7 @@ class SearchProblem(Spec):
     training: AllyTraining
     space: SearchSpace
     gear: GearPolicy = Field(default_factory=GearPolicy)
-    # 手持ち全体のギアの在庫。`None` は台帳なし（在庫も移動元も分からない）。
+    # 在庫を判定していた版が保存した探索を開くためだけに残す。判定には使わない。
     gear_ledger: list[GearStock] | None = Field(default=None, alias="gearLedger")
     # 宣言した編成の制約。`None` は制約なし。
     constraints: CompositionConstraints | None = None

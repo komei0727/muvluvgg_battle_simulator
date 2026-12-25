@@ -26,7 +26,7 @@ from .search_preview import (
     pinned_environment,
     preview_request,
 )
-from .search_reports import gear_moves_view
+from .search_reports import gears_from_record_view
 from .search_round import saved_candidates
 
 STAT_KEYS = ("attack", "defense", "actionSpeed", "criticalRate", "criticalDamageBonus")
@@ -127,13 +127,6 @@ def preview_view(
                     ),
                 }
             )
-
-    moves = gear_moves_view(problem, candidate)
-    if moves is not None:
-        for move in moves:
-            source, destination = move["fromUnitDefinitionId"], move["toUnitDefinitionId"]
-            move["fromDisplayName"] = None if source is None else names.get(source, source)
-            move["toDisplayName"] = names.get(destination, destination)
 
     order = []
     for number, reservation in enumerate(preview["actionQueue"], start=1):
@@ -258,7 +251,9 @@ def preview_view(
 
     return {
         "units": units,
-        "gearMoves": moves,
+        "gearsFromRecord": gears_from_record_view(
+            problem, candidate, lambda unit_id: names.get(unit_id, unit_id)
+        ),
         "actionOrder": order,
         "targetResolutions": resolutions,
         "notes": notes,

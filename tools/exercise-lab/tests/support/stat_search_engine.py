@@ -268,6 +268,17 @@ def invoke(*args, payload=None, code=0):
     return result
 
 
+def limits_of(gears: dict[str, list]) -> list[dict]:
+    """効果量の表にある種類ごとに、`gears` の合計の数までとする資源の上限。"""
+    listed = [gear for worn in gears.values() for gear in worn]
+    kinds = [
+        {"stat": stat, "tier": tier, "grade": grade}
+        for stat, table in POINTS.items()
+        for tier, grade in table
+    ]
+    return [kind | {"maxCount": listed.count(kind)} for kind in kinds]
+
+
 def init(
     tmp_path: Path,
     gears: dict[str, list],
@@ -281,13 +292,19 @@ def init(
     budget: int = 40,
     start_gears: dict[str, list] | None = None,
     other_start_gears: dict[str, list] | None = None,
+    limited: bool = False,
     **sections,
 ) -> str:
     """UNIT_A・UNIT_B・UNIT_C の編成を起点に、`gears` を手持ちとして探索を作る。
 
+    手持ちの数はギアの使い方を縛らない。`limited` は、編成全体で使えるギアを種類ごとに `gears` の
+    合計の数までにする `resourceLimits` を設定へ足す（解き方のテストで、使えるギアを決めるため）。
+
     `start_gears` は起点の編成に書くギア。`other_start_gears` を渡すと、同じ編成でギアだけが違う
     2つ目の起点 `other` を足す。`settings` は設定へ足す行、`sections` は `constraints` の中身。
     """
+    if limited:
+        gear += f", resourceLimits: {json.dumps(limits_of(gears))}"
     inputs = tmp_path / "inputs"
     inputs.mkdir(parents=True)
     starts = {"team": start_gears or {}}

@@ -6,13 +6,13 @@ from collections import Counter
 from collections.abc import Callable
 from typing import Any
 
-from mlgg_lab_common.search.candidate import Candidate, effective_gears
+from mlgg_lab_common.search.candidate import Candidate
 from mlgg_lab_common.search.constraints import composition_results
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
 from .search_preview import floored_speed
-from .search_stat_model import Readings, gear_difference
+from .search_stat_model import Readings
 
 
 def constraint_view(
@@ -54,28 +54,6 @@ def outcome_view(readings: Readings, name: Callable[[str], str]) -> dict[str, An
             for selected in [readings.selected_unit_ids(aim)]
         ],
     }
-
-
-def gear_changes_view(
-    problem: SearchProblem, before: Candidate, after: Candidate, name: Callable[[str], str]
-) -> list[dict[str, Any]]:
-    """ユニットの並びが同じ2つの候補の、枠ごとのギアの違い。"""
-    changes = []
-    for index, (old, new) in enumerate(zip(before.units, after.units, strict=True)):
-        removed, added = gear_difference(
-            effective_gears(problem, old), effective_gears(problem, new)
-        )
-        if removed or added:
-            changes.append(
-                {
-                    "index": index,
-                    "unitDefinitionId": new.unit_definition_id,
-                    "displayName": name(new.unit_definition_id),
-                    "removed": [gear.model_dump(mode="json") for gear in removed],
-                    "added": [gear.model_dump(mode="json") for gear in added],
-                }
-            )
-    return changes
 
 
 def speed_tie_notes(readings: Readings) -> list[str]:

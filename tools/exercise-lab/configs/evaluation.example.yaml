@@ -42,9 +42,6 @@ space:
 gear:
   # ADJUSTABLE のときはユニット単位で付け替える。同じ能力のギアは1人につき最大3個。
   mode: FIXED
-  # 手持ち全体の数を超えてギアを使う候補を違反にする。手持ちデータがあれば OWNED が既定。
-  # 持っていないギアを試すときは UNLIMITED。
-  # inventory: OWNED
 # 手持ちデータに記録の無いユニットの育成を補う（書いた項目だけが効く）。使用可能プールのユニットに限る。
 # trainingOverrides:
 #   UNIT_SHIRANA_SORA:

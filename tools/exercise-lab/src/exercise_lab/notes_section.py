@@ -211,7 +211,6 @@ def _gear_policy(problem: SearchProblem) -> str:
         + f" は {limit.max_count}個まで"
         for limit in gear.resource_limits
     )
-    parts.append("在庫は手持ちの数まで" if gear.inventory == "OWNED" else "在庫は判定しない")
     return "、".join(parts)
 
 

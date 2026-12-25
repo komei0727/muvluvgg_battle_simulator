@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import random
 from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from statistics import mean
 from typing import Any
@@ -15,7 +15,7 @@ from mlgg_lab_common.evaluation.models import ExecutionSettings
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, dump_candidate, effective_gears
-from mlgg_lab_common.search.gear_ledger import gear_moves
+from mlgg_lab_common.search.gears import gear_difference
 from mlgg_lab_common.search.problem import SearchProblem
 from mlgg_lab_common.storage.layout import open_evaluation
 from mlgg_lab_common.storage.repository import StoredResult
@@ -205,23 +205,42 @@ def formation_changes(problem: SearchProblem, baseline: Candidate, candidate: Ca
     }
 
 
-def gear_moves_view(problem: SearchProblem, candidate: Candidate) -> list[dict[str, Any]] | None:
-    """手持ちの記録から候補の編成にするためのギアの移動。台帳の無い探索では `None`。"""
-    moves = gear_moves(problem, candidate)
-    if moves is None:
-        return None
-    members = set(candidate.unit_ids())
-    return [
-        {
-            "gear": move.gear.model_dump(mode="json"),
-            "count": move.count,
-            "fromUnitDefinitionId": move.source,
-            "fromInFormation": move.source in members,
-            "toUnitDefinitionId": move.destination,
-            "toUnitIndex": move.destination_index,
-        }
-        for move in moves
-    ]
+def gear_changes_view(
+    problem: SearchProblem,
+    before: Candidate,
+    after: Candidate,
+    name: Callable[[str], str] | None = None,
+) -> list[dict[str, Any]]:
+    """ユニットの並びが同じ2つの候補の、枠ごとのギアの違い。`name` を渡すと表示名も入れる。"""
+    changes = []
+    for index, (old, new) in enumerate(zip(before.units, after.units, strict=True)):
+        removed, added = gear_difference(
+            effective_gears(problem, old), effective_gears(problem, new)
+        )
+        if removed or added:
+            unit_id = new.unit_definition_id
+            changes.append(
+                {"index": index, "unitDefinitionId": unit_id}
+                | ({} if name is None else {"displayName": name(unit_id)})
+                | {
+                    "removed": [gear.model_dump(mode="json") for gear in removed],
+                    "added": [gear.model_dump(mode="json") for gear in added],
+                }
+            )
+    return changes
+
+
+def gears_from_record_view(
+    problem: SearchProblem, candidate: Candidate, name: Callable[[str], str] | None = None
+) -> list[dict[str, Any]]:
+    """手持ちデータの記録から、枠ごとに外すギアと付けるギア。
+
+    設定（`trainingOverrides`）でギアを書いたユニットは、そのギアを記録とみなす。
+    """
+    recorded = candidate.model_copy(
+        update={"units": [unit.model_copy(update={"gears": None}) for unit in candidate.units]}
+    )
+    return gear_changes_view(problem, recorded, candidate, name)
 
 
 def _objective(problem: SearchProblem) -> SearchObjective:
