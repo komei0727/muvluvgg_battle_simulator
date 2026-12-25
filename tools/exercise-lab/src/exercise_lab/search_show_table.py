@@ -37,12 +37,6 @@ def _gears(gears: list[dict[str, Any]]) -> str:
     return ", ".join(f"{gear['stat']} {gear['tier']} {gear['grade']}" for gear in gears)
 
 
-def _move_source(move: dict[str, Any]) -> str:
-    if move["fromUnitDefinitionId"] is None:
-        return "手持ちに無い"
-    return move["fromDisplayName"] + ("" if move["fromInFormation"] else "（編成外）")
-
-
 def _number(value: Any) -> str:
     if value is None:
         return "—"
@@ -100,20 +94,19 @@ def print_show_tables(result: dict[str, Any], console: Console | None = None) ->
             )
         print_unclipped(console, units)
 
-        if entry["gearMoves"]:
-            moves = Table(title="ギアの移動（手持ちデータの記録から）")
-            for column in ("移動元", "ギア", "個数", "移動先"):
-                moves.add_column(column, justify="right" if column == "個数" else "left")
-            for move in entry["gearMoves"]:
-                moves.add_row(
-                    _move_source(move),
-                    _gears([move["gear"]]),
-                    str(move["count"]),
+        if entry["gearsFromRecord"]:
+            changes = Table(title="手持ちデータから変えるギア")
+            for column in ("ユニット", "外すギア", "付けるギア"):
+                changes.add_column(column)
+            for change in entry["gearsFromRecord"]:
+                changes.add_row(
                     # 同じユニットを複数枠に置けるので、配置でも枠を示す。
-                    f"{_position(entry['units'][move['toUnitIndex']]['position'])} "
-                    f"{move['toDisplayName']}",
+                    f"{_position(entry['units'][change['index']]['position'])} "
+                    f"{change['displayName']}",
+                    _gears(change["removed"]),
+                    _gears(change["added"]),
                 )
-            print_unclipped(console, moves)
+            print_unclipped(console, changes)
 
         order = Table(title="はじめの行動順")
         order.add_column("順", justify="right")

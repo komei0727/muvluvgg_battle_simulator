@@ -128,3 +128,5 @@ def test_the_search_schema_carries_the_catalog_enums_and_requires_enabled_pools(
     gear = {"mode": "ADJUSTABLE", "allowedStats": ["ACTION_SPEED"]}
     assert validator.is_valid(with_pools | {"gear": gear | {"appliesTo": "CHANGED"}})
     assert not validator.is_valid(with_pools | {"gear": gear | {"appliesTo": "SOME"}})
+    # 廃止した `inventory` は、エディタでも補完せず誤りとして示す。
+    assert not validator.is_valid(with_pools | {"gear": gear | {"inventory": "UNLIMITED"}})

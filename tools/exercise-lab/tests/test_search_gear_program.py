@@ -10,7 +10,7 @@ from exercise_lab.search_stat_program import Deadline, GearProgram, _Expression,
 from mlgg_lab_common.models import Gear, Position
 from mlgg_lab_common.search.candidate import Candidate, CandidateUnit
 from mlgg_lab_common.search.constraints import candidate_problems
-from mlgg_lab_common.search.gear_ledger import gear_key
+from mlgg_lab_common.search.gears import gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
 
@@ -98,7 +98,6 @@ def test_the_solver_accepts_exactly_the_gears_the_candidate_check_accepts(starts
             model,
             {0: [g for g in (parent.units[0].gears or (SLOW, CRIT)) if g == CRIT]},
             Deadline(60, lambda: 0.0),
-            ("ACTION_SPEED", "ATTACK"),
         )
         worn = Counter(gear_key(g) for g in program.gears[0])
         crits = range(worn[gear_key(CRIT)] + 1)

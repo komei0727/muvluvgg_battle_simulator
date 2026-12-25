@@ -34,7 +34,6 @@ from mlgg_lab_common.search.problem import (
 )
 from mlgg_lab_common.search.training import (
     TrainingOverride,
-    gear_ledger_from_player_data,
     training_from_overrides,
     training_from_player_data,
 )
@@ -118,6 +117,18 @@ class ExerciseSearchConfig(Spec):
                 ) from error
         return starts
 
+    @field_validator("gear", mode="before")
+    @classmethod
+    def check_no_inventory(cls, value: object) -> object:
+        # `GearPolicy` は保存済みの探索を読むために項目を残しているので、設定だけで断る。
+        if isinstance(value, dict) and "inventory" in value:
+            raise ValueError(
+                "gear.inventory は廃止した。ギアに在庫は無い（同じギアをいくつでも用意できる）"
+                "ので、手持ちの数は判定しない。この行を消す（全体で使う数を絞るときは"
+                " gear.resourceLimits を書く）"
+            )
+        return value
+
     @model_validator(mode="after")
     def check_settings(self) -> ExerciseSearchConfig:
         if self.moves.replace_units and not self.space.unit_pool:
@@ -126,11 +137,6 @@ class ExerciseSearchConfig(Spec):
             raise ValueError("moves.replaceMemories を有効にするには space.memoryPool が要る")
         if self.trials.confirmation_seed == self.execution.battle_seed:
             raise ValueError("trials.confirmationSeed は execution.battleSeed と別の seed にする")
-        if self.gear.inventory == "OWNED" and self.inputs.player_data is None:
-            raise ValueError(
-                "gear.inventory: OWNED には inputs.playerData が要る（手持ちデータの無い探索は"
-                "在庫が分からないので UNLIMITED だけ）"
-            )
         return self
 
 
@@ -183,22 +189,14 @@ def plan_exercise_search(
         )
     training = AllyTraining()
     warnings: list[str] = []
-    gear_ledger = None
     if config.inputs.player_data is not None:
         loaded = load_player_data_input(_path(base, config.inputs.player_data))
         training, warnings = training_from_player_data(
             space.unit_pool, loaded.data, overrides=config.training_overrides
         )
-        # 判定しない探索でも、ギアの移動元を出すために写しておく。
-        gear_ledger = gear_ledger_from_player_data(loaded.data, overrides=config.training_overrides)
         sources.append(loaded.source.model_copy(update={"applies_to": "ally"}))
     else:
         training, warnings = training_from_overrides(config.training_overrides)
-    gear = config.gear
-    if gear.inventory is None:
-        gear = gear.model_copy(
-            update={"inventory": "UNLIMITED" if gear_ledger is None else "OWNED"}
-        )
     # ここで解決するのは敵と参照だけ。起点のギアは候補が、学園レベルは `training` が持つので、
     # 学園レベルの無い編成としては受理されないギアを外して渡す。
     plain = [unit.model_copy(update={"gears": None}) for unit in formations[0].units]
@@ -228,8 +226,7 @@ def plan_exercise_search(
         resolved,
         space=space,
         training=training,
-        gear=gear,
-        gear_ledger=gear_ledger,
+        gear=config.gear,
         constraints=composition_constraints(config.constraints, space.unit_pool, catalog),
         starts=[candidate_from_formation(ally, keep_gears=True) for ally in formations],
         execution=execution,

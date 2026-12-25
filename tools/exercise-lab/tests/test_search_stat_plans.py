@@ -25,6 +25,11 @@ from stat_search_engine import (
 )
 
 
+def start(tmp_path, gears, **options):
+    """使えるギアを `gears` の数までに絞った探索。"""
+    return init(tmp_path, gears, **{"limited": True} | options)
+
+
 def plans(directory, *flags, code=0):
     result = invoke(
         "search",
@@ -57,7 +62,7 @@ def added(plan):
 
 
 def test_the_fewest_gear_changes_come_first_for_each_order(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path, {"UNIT_OUT": [SPEED_A, SPEED_A, SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")]
     )
 
@@ -69,8 +74,14 @@ def test_the_fewest_gear_changes_come_first_for_each_order(tmp_path, api):
     assert added(first) == {"UNIT_B": ["ACTION_SPEED III-A"]}
     assert first["operations"] == [{"kind": "setGears", "index": 1, "gears": [SPEED_A]}]
     assert [row["flooredSpeed"] for row in first["actionOrder"]] == [1144, 1100, 1060]
-    assert [(m["fromUnitDefinitionId"], m["toUnitDefinitionId"]) for m in first["gearMoves"]] == [
-        ("UNIT_OUT", "UNIT_B")
+    assert first["gearsFromRecord"] == [
+        {
+            "index": 1,
+            "unitDefinitionId": "UNIT_B",
+            "displayName": "ビー",
+            "removed": [],
+            "added": [SPEED_A],
+        }
     ]
     assert (result["parent"]["satisfied"], result["complete"], result["reasons"]) == (
         False,
@@ -80,7 +91,7 @@ def test_the_fewest_gear_changes_come_first_for_each_order(tmp_path, api):
 
 
 def test_ties_break_by_the_smaller_stat_change(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path, {"UNIT_OUT": [SPEED_A, SPEED_D]}, statOrder=[order("UNIT_B", "UNIT_A")]
     )
 
@@ -91,7 +102,7 @@ def test_ties_break_by_the_smaller_stat_change(tmp_path, api):
 
 
 def test_a_start_that_satisfies_the_constraints_is_reported_without_an_empty_plan(tmp_path, api):
-    directory = init(tmp_path, {}, statOrder=[order("UNIT_A", "UNIT_B")])
+    directory = start(tmp_path, {}, statOrder=[order("UNIT_A", "UNIT_B")])
 
     result = plans(directory)
 
@@ -103,7 +114,7 @@ def test_a_start_that_satisfies_the_constraints_is_reported_without_an_empty_pla
 
 
 def test_other_orders_are_still_listed_when_the_start_satisfies(tmp_path, api):
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order("UNIT_A", "UNIT_B")])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order("UNIT_A", "UNIT_B")])
 
     result = plans(directory)
 
@@ -113,7 +124,7 @@ def test_other_orders_are_still_listed_when_the_start_satisfies(tmp_path, api):
 
 def test_gears_already_worn_can_be_moved_or_taken_off(tmp_path, api):
     # A 1166 → B 1080。A のギアを外しても 1100 で足りず、B へ移すと 1144。
-    directory = init(tmp_path, {"UNIT_A": [SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {"UNIT_A": [SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")])
 
     [plan] = plans(directory)["plans"]
 
@@ -125,7 +136,7 @@ def test_gears_already_worn_can_be_moved_or_taken_off(tmp_path, api):
 
 
 def test_units_that_may_not_be_adjusted_keep_their_gears(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_A": [SPEED_A], "UNIT_OUT": [SPEED_A, SPEED_A]},
         gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_B]",
@@ -138,7 +149,7 @@ def test_units_that_may_not_be_adjusted_keep_their_gears(tmp_path, api):
 
 
 def test_the_gear_policy_limits_what_may_be_added(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A, SPEED_D], "UNIT_B": [CRIT]},
         gear="mode: ADJUSTABLE, appliesTo: CHANGED, allowedStats: [ACTION_SPEED], "
@@ -155,7 +166,7 @@ def test_the_gear_policy_limits_what_may_be_added(tmp_path, api):
 @pytest.mark.parametrize("applies_to", ["ALL", "CHANGED"])
 def test_gears_written_on_the_start_may_stay_outside_the_gear_policy(tmp_path, api, applies_to):
     # B は起点で会心率を着けていて、手持ちの記録では攻撃力。どちらも許可の外にある。
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A, CRIT], "UNIT_B": [ATTACK_S]},
         start_gears={"UNIT_B": [CRIT]},
@@ -170,7 +181,7 @@ def test_gears_written_on_the_start_may_stay_outside_the_gear_policy(tmp_path, a
 
 def test_gears_the_policy_forbids_still_leave_a_unit_whose_start_has_none_written(tmp_path, api):
     # 起点に書いていない B は今までどおりで、`ALL` では会心率を外さないと速度を足せない。
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A], "UNIT_B": [CRIT]},
         start_gears={"UNIT_A": []},
@@ -185,7 +196,7 @@ def test_gears_the_policy_forbids_still_leave_a_unit_whose_start_has_none_writte
 
 def test_gears_written_on_another_start_may_be_added(tmp_path, api):
     # 攻撃力は許可の外だが、もう1つの起点の B に書いてある2個までなら変えたギアに数えない。
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A, ATTACK_S, ATTACK_S, ATTACK_A]},
         start_gears={"UNIT_B": [SPEED_A]},
@@ -202,7 +213,7 @@ def test_gears_written_on_another_start_may_be_added(tmp_path, api):
 
 def test_forbidden_gears_of_different_starts_are_not_mixed(tmp_path, api):
     # 会心率は起点 team の B、攻撃力は起点 other の B だけに書いてある。
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [CRIT, ATTACK_S, ATTACK_A]},
         start_gears={"UNIT_B": [CRIT]},
@@ -218,7 +229,7 @@ def test_forbidden_gears_of_different_starts_are_not_mixed(tmp_path, api):
 
 def test_the_exact_gears_of_another_start_may_exceed_the_gear_count(tmp_path, api):
     slow = {"stat": "ACTION_SPEED", "tier": "II", "grade": "D"}
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [slow, slow]},
         start_gears={"UNIT_B": []},
@@ -233,10 +244,22 @@ def test_the_exact_gears_of_another_start_may_exceed_the_gear_count(tmp_path, ap
     assert added(plan) == {"UNIT_B": ["ACTION_SPEED II-D"] * 2}
 
 
-def test_without_player_data_any_allowed_gear_can_be_used(tmp_path, api):
-    directory = init(tmp_path, {}, player_data=False, statOrder=[order("UNIT_B", "UNIT_A")])
+@pytest.mark.parametrize("player_data", [True, False])
+def test_any_allowed_gear_can_be_used_whatever_the_units_own(tmp_path, api, player_data):
+    directory = init(tmp_path, {}, player_data=player_data, statOrder=[order("UNIT_B", "UNIT_A")])
 
+    # III-D（+2%）が、A の 1100 を上回る最も小さい変更。
     assert added(plans(directory)["plans"][0]) == {"UNIT_B": ["ACTION_SPEED III-D"]}
+
+
+def test_the_same_stat_stays_within_three_gears(tmp_path, api, monkeypatch):
+    # III-A 3個（+18%）で 1274 になり、A の 1300 に届かない。
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | {"UNIT_A": 1300.0})
+    directory = init(tmp_path, {}, statOrder=[order("UNIT_B", "UNIT_A")])
+
+    [reason] = plans(directory, code=1)["reasons"]
+
+    assert (reason["kind"], reason["shortage"]) == ("CONSTRAINT_UNREACHABLE", pytest.approx(27))
 
 
 @pytest.mark.parametrize("below", [5e-5, 1e-6, 1e-8])
@@ -250,7 +273,7 @@ def test_a_speed_just_below_a_whole_number_is_floored(tmp_path, api, monkeypatch
     run = ("UNIT_B", "UNIT_A") if moved == "UNIT_B" else ("UNIT_A", "UNIT_C", "UNIT_B")
     if moved == "UNIT_C":
         speed["UNIT_B"] = 1050.0
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order(*run)])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order(*run)])
 
     [plan] = plans(directory)["plans"]
 
@@ -260,7 +283,7 @@ def test_a_speed_just_below_a_whole_number_is_floored(tmp_path, api, monkeypatch
 def test_a_speed_just_below_a_whole_number_does_not_round_up(tmp_path, api, monkeypatch):
     speed = {"UNIT_A": 1101.0, "UNIT_B": (1102 - 1e-7) / 1.06, "UNIT_C": 900.0, "UNIT_E": 300.0}
     monkeypatch.setattr(engine, "BASE_SPEED", speed)
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A]}, statOrder=[order("UNIT_B", "UNIT_A")])
 
     # 切り捨てると B も 1101 で、A と順が決まらない。
     result = plans(directory, code=1)
@@ -274,7 +297,7 @@ def test_a_speed_just_below_a_whole_number_does_not_round_up(tmp_path, api, monk
 def test_a_tiny_lead_is_enough_but_a_tie_is_not(tmp_path, api, monkeypatch, gap, code):
     attack = engine.BASE_ATTACK | {"UNIT_B": (1000.0 + gap) / 1.0333}
     monkeypatch.setattr(engine, "BASE_ATTACK", attack)
-    directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_B")])
+    directory = start(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_B")])
 
     result = plans(directory, code=code)
 
@@ -285,7 +308,7 @@ def test_a_tie_won_by_the_candidate_order_is_a_plan(tmp_path, api, monkeypatch):
     """同じ値なら候補の順で先の A が選ばれるので、並ぶだけで足りる。"""
     attack = engine.BASE_ATTACK | {"UNIT_A": 1000.0 / 1.0333, "UNIT_B": 1000.0}
     monkeypatch.setattr(engine, "BASE_ATTACK", attack)
-    directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
+    directory = start(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
 
     [plan] = plans(directory)["plans"]
 
@@ -304,7 +327,7 @@ def near_equal_gears(monkeypatch):
 def test_a_close_loss_does_not_decide_who_wins_a_tie(near_equal_gears, tmp_path, api):
     """起点では B がわずかに高いから選ばれている。同じ値なら、候補の順で先の A が選ばれる。"""
     worn = [CRIT] * 3 + [CRIT_DAMAGE] * 3 + [AFFINITY] * 2 + [ATTACK_A]
-    directory = init(tmp_path, {"UNIT_A": worn, "UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
+    directory = start(tmp_path, {"UNIT_A": worn, "UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_A")])
 
     [plan] = plans(directory)["plans"]
 
@@ -314,7 +337,7 @@ def test_a_close_loss_does_not_decide_who_wins_a_tie(near_equal_gears, tmp_path,
 def test_a_close_win_is_a_plan_even_when_a_tie_is_lost(near_equal_gears, tmp_path, api):
     """起点は同じ値で、候補の順で先の A が選ばれている。A を 5e-7 下げるだけで B が選ばれる。"""
     worn = [CRIT] * 3 + [CRIT_DAMAGE] * 3 + [AFFINITY] * 2 + [ATTACK_S]
-    directory = init(tmp_path, {"UNIT_A": worn, "UNIT_OUT": [ATTACK_A]}, targeting=[aim("UNIT_B")])
+    directory = start(tmp_path, {"UNIT_A": worn, "UNIT_OUT": [ATTACK_A]}, targeting=[aim("UNIT_B")])
 
     changes = [plan["statChangePercent"] for plan in plans(directory)["plans"]]
 
@@ -330,7 +353,7 @@ def test_solver_messages_are_not_shown(tmp_path, api, monkeypatch, capfd):
         return solve(*args, **kwargs)
 
     monkeypatch.setattr(search_stat_program, "milp", noisy)
-    plans(init(tmp_path, {"UNIT_OUT": [ATTACK_S] * 2}, targeting=[aim("UNIT_B")]))
+    plans(start(tmp_path, {"UNIT_OUT": [ATTACK_S] * 2}, targeting=[aim("UNIT_B")]))
 
     libc.fflush(None)
     captured = capfd.readouterr()
@@ -346,7 +369,7 @@ def test_a_loss_by_a_rounding_error_only_rules_out_those_gears(tmp_path, api, mo
         "UNIT_B": math.nextafter(1000.0, 1001.0),
     }
     monkeypatch.setattr(engine, "BASE_ATTACK", attack)
-    directory = init(tmp_path, {"UNIT_OUT": stock}, targeting=[aim("UNIT_A")])
+    directory = start(tmp_path, {"UNIT_OUT": stock}, targeting=[aim("UNIT_A")])
 
     result = plans(directory, code=0 if len(stock) == 2 else 1)
 
@@ -355,7 +378,7 @@ def test_a_loss_by_a_rounding_error_only_rules_out_those_gears(tmp_path, api, mo
 
 
 def test_the_target_of_a_buff_is_moved_with_attack_gears(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [ATTACK_S, ATTACK_S, ATTACK_A]},
         targeting=[aim("UNIT_B")],
@@ -374,7 +397,7 @@ def test_the_target_of_a_buff_is_moved_with_attack_gears(tmp_path, api):
 
 def test_a_ratio_buff_at_the_opening_is_taken_into_account(tmp_path, api):
     """B の攻撃力には+30%が乗るので、A を選ばせるには B の 1235 を超える必要がある。"""
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_B": [ATTACK_S, ATTACK_S, ATTACK_S], "UNIT_C": [ATTACK_A]},
         memories="MEM_RATIO",
@@ -389,7 +412,7 @@ def test_a_ratio_buff_at_the_opening_is_taken_into_account(tmp_path, api):
 
 
 def test_a_ratio_buff_changes_how_many_gears_are_needed(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [ATTACK_S, ATTACK_S, ATTACK_S]},
         memories="MEM_RATIO",
@@ -405,7 +428,7 @@ def test_a_ratio_buff_changes_how_many_gears_are_needed(tmp_path, api):
 
 def test_order_and_target_are_met_together_within_the_slots(tmp_path, api):
     worn = [CRIT, CRIT, CRIT, CRIT_DAMAGE, CRIT_DAMAGE, CRIT_DAMAGE]
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_B": worn, "UNIT_OUT": [SPEED_A, ATTACK_S, ATTACK_S, ATTACK_A]},
         statOrder=[order("UNIT_B", "UNIT_A")],
@@ -423,7 +446,7 @@ def test_order_and_target_are_met_together_within_the_slots(tmp_path, api):
 
 
 def test_stat_narrows_the_gears_that_move(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A, ATTACK_S, ATTACK_S]},
         statOrder=[order("UNIT_B", "UNIT_A")],
@@ -444,7 +467,7 @@ def test_stat_narrows_the_gears_that_move(tmp_path, api):
 
 
 def test_an_optional_target_does_not_limit_the_plans(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A]},
         statOrder=[order("UNIT_B", "UNIT_A")],
@@ -468,7 +491,7 @@ FULL = [CRIT, CRIT, CRIT, CRIT_DAMAGE, CRIT_DAMAGE, CRIT_DAMAGE, AFFINITY, AFFIN
 
 
 def test_other_gears_are_given_up_only_when_named_and_in_the_written_order(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_B": FULL, "UNIT_OUT": [SPEED_A]},
         statOrder=[order("UNIT_B", "UNIT_A")],
@@ -498,7 +521,7 @@ def test_other_gears_are_given_up_only_when_named_and_in_the_written_order(tmp_p
     ],
 )
 def test_a_wrong_removable_is_an_input_error(tmp_path, api, value, reason):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_B": [CRIT, SPEED_A], "UNIT_C": [CRIT]},
         gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_A, UNIT_B]",
@@ -516,7 +539,7 @@ def test_a_wrong_removable_is_an_input_error(tmp_path, api, value, reason):
 
 def test_a_plan_may_change_who_the_opening_buff_lands_on(tmp_path, api):
     """最も遅い味方に+150。起点では C が 1210 になり、C → A → B の順。"""
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A]},
         memories="MEM_SLOW",
@@ -537,7 +560,7 @@ def test_the_smallest_stat_change_wins_across_buff_targets(tmp_path, api, monkey
     speed = {"UNIT_A": 1113.0, "UNIT_B": 1046.0, "UNIT_C": 1085.0, "UNIT_E": 300.0}
     monkeypatch.setattr(engine, "BASE_SPEED", speed)
     speed_2d = {"stat": "ACTION_SPEED", "tier": "II", "grade": "D"}
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_B": [speed_2d], "UNIT_C": [SPEED_D], "UNIT_OUT": [SPEED_A, SPEED_D, SPEED_D]},
         memories="MEM_SLOW",
@@ -553,7 +576,7 @@ def test_the_smallest_stat_change_wins_across_buff_targets(tmp_path, api, monkey
 
 
 def test_the_buff_target_itself_can_be_the_constraint(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_D, SPEED_D]},
         memories="MEM_SLOW",
@@ -571,7 +594,7 @@ def test_the_buff_target_itself_can_be_the_constraint(tmp_path, api):
 
 
 def test_the_shortage_is_reported_when_one_constraint_cannot_be_met(tmp_path, api):
-    directory = init(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_B")])
+    directory = start(tmp_path, {"UNIT_OUT": [ATTACK_S]}, targeting=[aim("UNIT_B")])
 
     result = plans(directory, code=1)
 
@@ -584,7 +607,7 @@ def test_the_shortage_is_reported_when_one_constraint_cannot_be_met(tmp_path, ap
 
 
 def test_constraints_that_conflict_are_named_together(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A]},
         statOrder=[
@@ -602,7 +625,7 @@ def test_constraints_that_conflict_are_named_together(tmp_path, api):
 
 
 def test_the_edit_limit_is_named_as_the_reason(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [ATTACK_S, ATTACK_S]},
         targeting=[aim("UNIT_B")],
@@ -616,7 +639,7 @@ def test_the_edit_limit_is_named_as_the_reason(tmp_path, api):
 
 
 def test_a_selector_gears_cannot_move_is_named_as_the_reason(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A]},
         targeting=[aim("UNIT_B", binding="TGT_WEAK")],
@@ -629,7 +652,7 @@ def test_a_selector_gears_cannot_move_is_named_as_the_reason(tmp_path, api):
 
 
 def test_running_out_of_time_is_reported(tmp_path, api):
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A] * 3}, statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A] * 3}, statOrder=[order("UNIT_B", "UNIT_A")])
 
     result = plans(directory, "--time-limit", 0, code=1)
 
@@ -642,7 +665,7 @@ def test_running_out_of_time_is_reported(tmp_path, api):
 @pytest.mark.parametrize("stock", [2, 3])
 def test_a_wrong_estimate_is_never_reported_as_impossible(tmp_path, api, stock):
     """見積もりがプレビューと合わずに案を捨てたら、解が無い証拠にはならない。"""
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [ATTACK_S] * stock},
         memories="MEM_CAP",
@@ -651,7 +674,7 @@ def test_a_wrong_estimate_is_never_reported_as_impossible(tmp_path, api, stock):
 
     result = plans(directory, code=1)
 
-    # 見積もりでは2個で 1013 になるが、実際は 990 止まり。測り直した値では在庫が足りない。
+    # 見積もりでは2個で 1013 になるが、実際は 990 止まり。測り直した値では使える数が足りない。
     assert (result["plans"], result["complete"], result["reasons"]) == ([], False, [])
     [reason] = result["incompleteReasons"]
     assert reason["kind"] == "ESTIMATE_MISMATCH"
@@ -661,7 +684,7 @@ def test_a_wrong_estimate_is_never_reported_as_impossible(tmp_path, api, stock):
 def test_an_order_lost_to_a_wrong_estimate_is_not_dropped_silently(tmp_path, api):
     """B を先頭にする見込みの案が、頭打ちで起点と同じ順のままだったとき。"""
     lowest = {"id": "low", "stat": "ACTION_SPEED", "lowest": "UNIT_C", "margin": 0}
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A]}, memories="MEM_CAP", statOrder=[lowest])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A]}, memories="MEM_CAP", statOrder=[lowest])
 
     result = json.loads(
         CliRunner()
@@ -674,7 +697,7 @@ def test_an_order_lost_to_a_wrong_estimate_is_not_dropped_silently(tmp_path, api
 
 
 def test_a_broken_formation_constraint_cannot_be_fixed_with_gears(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_OUT": [SPEED_A]},
         statOrder=[order("UNIT_B", "UNIT_A")],
@@ -691,7 +714,7 @@ def test_a_broken_formation_constraint_cannot_be_fixed_with_gears(tmp_path, api)
 
 
 def test_a_search_without_required_stat_constraints_is_an_input_error(tmp_path, api):
-    directory = init(tmp_path, {}, targeting=[aim("UNIT_B", required=False)])
+    directory = start(tmp_path, {}, targeting=[aim("UNIT_B", required=False)])
 
     assert (
         "statOrder" in invoke("search", "stat-plans", directory, "--parent", "team", code=1).output
@@ -699,7 +722,7 @@ def test_a_search_without_required_stat_constraints_is_an_input_error(tmp_path, 
 
 
 def test_a_search_with_fixed_gears_is_an_input_error(tmp_path, api):
-    directory = init(tmp_path, {}, gear="mode: FIXED", statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {}, gear="mode: FIXED", statOrder=[order("UNIT_B", "UNIT_A")])
 
     assert (
         "ADJUSTABLE" in invoke("search", "stat-plans", directory, "--parent", "team", code=1).output
@@ -710,7 +733,7 @@ def test_a_search_with_fixed_gears_is_an_input_error(tmp_path, api):
 
 
 def test_the_proposals_file_goes_straight_into_propose(tmp_path, api):
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A] * 3}, statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A] * 3}, statOrder=[order("UNIT_B", "UNIT_A")])
     # 使われているラベルは飛ばす。
     invoke("search", "label", directory, "team", "speed-1")
     out = tmp_path / "work" / "proposals.json"
@@ -729,13 +752,13 @@ def test_the_proposals_file_goes_straight_into_propose(tmp_path, api):
 
 
 def test_an_unusable_label_prefix_is_an_input_error(tmp_path, api):
-    directory = init(tmp_path, {}, statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {}, statOrder=[order("UNIT_B", "UNIT_A")])
 
     invoke("search", "stat-plans", directory, "--parent", "team", "--label-prefix", "c-x", code=1)
 
 
 def test_the_limit_keeps_the_best_plans(tmp_path, api):
-    directory = init(tmp_path, {"UNIT_OUT": [SPEED_A] * 3}, statOrder=[order("UNIT_B", "UNIT_A")])
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A] * 3}, statOrder=[order("UNIT_B", "UNIT_A")])
 
     result = plans(directory, "--limit", 1)
 
@@ -744,7 +767,7 @@ def test_the_limit_keeps_the_best_plans(tmp_path, api):
 
 
 def test_the_table_shows_order_target_margin_and_gears(tmp_path, api):
-    directory = init(
+    directory = start(
         tmp_path,
         {"UNIT_B": [CRIT], "UNIT_OUT": [SPEED_A, ATTACK_S, ATTACK_S]},
         statOrder=[order("UNIT_B", "UNIT_A")],

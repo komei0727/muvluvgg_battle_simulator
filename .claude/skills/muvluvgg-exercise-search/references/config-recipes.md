@@ -106,14 +106,8 @@ execution:
 
 Use `gear.mode: FIXED` when only the formations are compared.
 
-With `playerData`, `gear.inventory` defaults to `OWNED`: a candidate cannot use more gears than the
-player data holds, counting units outside the formation. To try gears the user does not own, write:
-
-```yaml
-gear:
-  mode: ADJUSTABLE
-  inventory: UNLIMITED
-```
+Gears have no stock, so a candidate may use more gears of a kind than the player data holds. There is
+nothing to write for it.
 
 ## C. Units and placement
 

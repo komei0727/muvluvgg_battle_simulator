@@ -50,7 +50,7 @@ Split the request into three parts and restate it to the user in one to three li
 
 Ask about every point that can be read two ways before going on, for example whether a speed
 order must hold only at the opening or in every cycle (default: opening only, see
-domain-rules.md), or whether gears may move from units outside the formation (default: yes).
+domain-rules.md), or whether every kind of gear may be used (default: yes; gears have no stock).
 
 ## 3. Write the config
 
@@ -110,7 +110,8 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 ```
 
 - Only gears of the stats named by the constraints move (`--stat` narrows them), only on
-  `gear.adjustableUnitIds`, and only from the stock. Units outside the formation can give gears.
+  `gear.adjustableUnitIds`. Any gear kind that `gear` allows is used, whether or not the player
+  data has it (gears have no stock), up to 3 of the same stat per unit.
 - `--removable UNIT=STAT:III-A,...` lists the other gears a full unit may give up, in order. Ask
   the user before listing a gear they did not mention. When no plan is found and the unit that
   falls short has no free slot, this is the first thing to ask about.
@@ -129,9 +130,9 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 
 ### Repair proposals broken by a unit or memory change
 
-Changing a unit or a memory often breaks the speed order or a buff target, and a new unit brings its
-recorded gears along even when they were moved elsewhere. Write the proposals without thinking about
-the gears, then pass the whole file through `search repair` before `search propose`:
+Changing a unit or a memory often breaks the speed order or a buff target, because a new unit comes
+with its own speed and its recorded gears. Write the proposals without thinking about the gears,
+then pass the whole file through `search repair` before `search propose`:
 
 ```bash
 mise exec -- uv run exercise-lab search repair "$search_dir" "$search_dir/work/unit-proposals.json" \
@@ -140,8 +141,8 @@ mise exec -- uv run exercise-lab search repair "$search_dir" "$search_dir/work/u
 mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/unit-repaired.json"
 ```
 
-- It fixes required `statOrder` and `targeting` constraints and gears used beyond the stock, with the
-  fewest gear changes. It never changes units, placement, or memories, and registers nothing.
+- It fixes required `statOrder` and `targeting` constraints with the fewest gear changes. It never
+  changes units, placement, or memories, and registers nothing.
 - `直す必要なし` (`OK`) keeps the proposal as it is; `直した` (`REPAIRED`) appends `setGears`;
   `直せない` (`UNREPAIRABLE`, exit code `1`) says what is left and why. The output file holds only
   the first two, with their labels and notes.
@@ -246,8 +247,8 @@ For each candidate, check:
 - **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change, plus those whose
   gears are written in the start formation;
   `手持ちデータ`, `設定の補い` (`trainingOverrides`) or `既定値（記録なし）` elsewhere.
-- **ギアの移動:** which unit's gear goes to which unit, from the player data (domain-rules.md,
-  Gears). No table means nothing moves, or the search has no gear stock.
+- **手持ちデータから変えるギア:** per unit, the gears to take off and put on, starting from the
+  player data (domain-rules.md, Gears). No table means every unit keeps its recorded gears.
 - **Notes:** units without a record, allies whose floored speeds tie (`FLOORED_SPEED_TIE`), and
   selectors resolved only by their trigger.
 
@@ -455,7 +456,7 @@ Report in Japanese using `report-template.md`.
 1. Search the axes in the order unit → placement → memory → stats (gears). Carry the top two or
    three of each stage as the starts of the next.
 2. Pass the proposals of the unit, placement, and memory stages through `search repair` before
-   `search propose`: a new unit or memory can break the speed order, a buff target, or the gear stock.
+   `search propose`: a new unit or memory can break the speed order or a buff target.
    When the gears themselves are the axis, use `search stat-plans --parent <label>` to list several
    plans instead.
 3. Finally, build the cross-axis combinations of the survivors with `search combine` (it repairs them

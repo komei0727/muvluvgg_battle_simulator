@@ -1,4 +1,4 @@
-"""`search repair`: 制約と在庫の崩れた案を、ギアの最少の変更で直す。"""
+"""`search repair`: 制約の崩れた案を、ギアの最少の変更で直す。"""
 
 import json
 
@@ -19,7 +19,6 @@ from stat_search_engine import (
 
 SPEED_2D = {"stat": "ACTION_SPEED", "tier": "II", "grade": "D"}
 CRIT_D = {"stat": "CRITICAL_RATE", "tier": "III", "grade": "D"}
-CRIT_2D = {"stat": "CRITICAL_RATE", "tier": "II", "grade": "D"}
 FULL = [CRIT, CRIT, CRIT, CRIT_DAMAGE, CRIT_DAMAGE, CRIT_DAMAGE, AFFINITY, AFFINITY, AFFINITY]
 OPEN = """\
 moves: { replaceUnits: true, moveUnits: true, replaceMemories: true }
@@ -28,8 +27,9 @@ space: { unitPool: [UNIT_A, UNIT_B, UNIT_C, UNIT_OUT], memoryPool: [MEM_PLAIN, M
 
 
 def start(tmp_path, gears, **options):
-    """ユニット・配置・メモリーを替えられる探索。"""
-    return init(tmp_path, gears, **{"memories": "MEM_PLAIN", "settings": OPEN} | options)
+    """ユニット・配置・メモリーを替えられ、使えるギアを `gears` の数までに絞った探索。"""
+    defaults = {"memories": "MEM_PLAIN", "settings": OPEN, "limited": True}
+    return init(tmp_path, gears, **defaults | options)
 
 
 def gears(index, *items):
@@ -161,112 +161,68 @@ def test_the_fewest_changes_win_even_when_unrelated_allies_stay_tied(tmp_path, a
     assert any("1100" in note for note in row["notes"])
 
 
-# -- 在庫の二重使用 ----------------------------------------------------------------
+# -- 案が書いたギア ----------------------------------------------------------------
 
 
-def borrowed(tmp_path, spare, **options):
-    """OUT の速度ギアを B へ移した候補 `moved` から始める探索。`spare` は C が持つギア。"""
-    directory = start(
-        tmp_path,
-        {"UNIT_OUT": [SPEED_A], "UNIT_C": spare},
-        statOrder=[order("UNIT_B", "UNIT_A")],
-        **options,
-    )
-    [row] = register(directory, proposal(gears(1, SPEED_A), label="moved"))
-    assert row["status"] == "REGISTERED"
-    return directory
-
-
-@pytest.mark.parametrize(
-    ("spare", "added"),
-    [
-        # B に付けると 1096 で A の 1100 に届かないので、替えられるのは OUT だけ。
-        ([SPEED_2D], ["ACTION_SPEED II-D"]),
-        ([], []),
-    ],
-)
-def test_the_original_owner_joining_gets_another_gear_of_the_same_stat(
-    tmp_path, api, monkeypatch, spare, added
-):
-    # OUT は III-A を付けても 1060 で、B → A の間には入らない。崩れるのは在庫だけ。
-    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | {"UNIT_OUT": 1000.0})
-    directory = borrowed(tmp_path, spare)
-
-    [row] = repair(directory, proposal(bring("UNIT_OUT"), parent="moved"))
-
-    assert (row["status"], row["gearEdits"]) == ("REPAIRED", 1)
-    assert changes(row) == {"OUT": (["ACTION_SPEED III-A"], added)}
-    assert row["operations"][0] == bring("UNIT_OUT")
-    assert [f["kind"] for f in row["fixed"]] == ["GEAR_STOCK"]
-    assert "手持ちのギアが足りない" in row["fixed"][0]["message"]
-
-
-def test_the_replacement_with_the_smallest_change_is_chosen_without_constraints(tmp_path, api):
-    """制約の無い探索でも在庫だけを直す。会心率は制約に出てこない能力。"""
-    directory = start(tmp_path, {"UNIT_OUT": [CRIT], "UNIT_C": [CRIT_2D, CRIT_D]})
+def test_the_original_owner_may_join_with_the_same_gear(tmp_path, api):
+    """1個しか持っていないギアを B へ付けた案へ、記録の持ち主の OUT を入れる。"""
+    directory = init(tmp_path, {"UNIT_OUT": [CRIT]}, settings=OPEN, memories="MEM_PLAIN")
 
     [row] = repair(directory, proposal(gears(1, CRIT), bring("UNIT_OUT")))
 
-    assert (row["status"], row["gearEdits"]) == ("REPAIRED", 1)
-    # 案が書いた B の CRIT は残し、入ってきた OUT の分を替える。
-    assert changes(row) == {"OUT": (["CRITICAL_RATE III-A"], ["CRITICAL_RATE III-D"])}
-    assert row["undoneGears"] == []
-
-
-def test_a_replacement_is_preferred_even_when_taking_off_changes_less(tmp_path, api, monkeypatch):
-    """外すと 1% の変化、替えると 2% の変化でも、替えるギアがあるなら外さない。"""
-    monkeypatch.setitem(
-        engine.POINTS, "CRITICAL_RATE", {("II", "D"): 1.0, ("III", "D"): 3.5, ("III", "A"): 9.0}
-    )
-    directory = start(tmp_path, {"UNIT_OUT": [CRIT_2D], "UNIT_C": [CRIT_D]})
-
-    [row] = repair(directory, proposal(gears(1, CRIT_2D), bring("UNIT_OUT")))
-
-    assert changes(row) == {"OUT": (["CRITICAL_RATE II-D"], ["CRITICAL_RATE III-D"])}
+    assert (row["status"], row["gearEdits"], row["problems"]) == ("OK", 0, [])
+    assert [(c["unitDefinitionId"], c["added"]) for c in row["gearsFromRecord"]] == [
+        ("UNIT_B", [CRIT])
+    ]
 
 
 def test_the_gears_written_in_the_proposal_are_kept_when_possible(tmp_path, api):
-    directory = start(tmp_path, {"UNIT_A": [CRIT]})
+    """B に付けると A を抜く。B から外しても、A にも付けても1個。案が付けた B は残す。"""
+    directory = start(tmp_path, {"UNIT_OUT": [SPEED_A] * 2}, statOrder=[order("UNIT_A", "UNIT_B")])
 
-    [row] = repair(directory, proposal(gears(1, CRIT)))
+    [row] = repair(directory, proposal(gears(1, SPEED_A)))
 
-    # A と B のどちらから外しても1個。案が付けた B は残す。
-    assert changes(row) == {"A": (["CRITICAL_RATE III-A"], [])}
+    assert changes(row) == {"A": ([], ["ACTION_SPEED III-A"])}
     assert row["undoneGears"] == []
 
 
 def test_a_written_gear_is_reported_when_it_has_to_change(tmp_path, api):
     directory = start(
-        tmp_path, {"UNIT_A": [CRIT]}, gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_B]"
+        tmp_path,
+        {"UNIT_OUT": [SPEED_A] * 2},
+        gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_B]",
+        statOrder=[order("UNIT_A", "UNIT_B")],
     )
 
-    [row] = repair(directory, proposal(gears(1, CRIT)))
+    [row] = repair(directory, proposal(gears(1, SPEED_A)))
 
-    assert changes(row) == {"B": (["CRITICAL_RATE III-A"], [])}
+    assert changes(row) == {"B": (["ACTION_SPEED III-A"], [])}
     [undone] = row["undoneGears"]
     assert (undone["unitDefinitionId"], undone["removed"], undone["restored"]) == (
         "UNIT_B",
-        [CRIT],
+        [SPEED_A],
         [],
     )
 
 
 def test_undoing_counts_only_as_many_gears_as_the_proposal_added(tmp_path, api, monkeypatch):
-    """案が B の CRIT を2個から3個に増やしたとき、2個外しても、戻したのは1個。
+    """案が B の III-A を2個から3個に増やしたとき、2個外しても、戻したのは1個。
 
-    B から2個外せば C に付けた1個は残せる。B と C から1個ずつ外すと2個とも戻すことになる
-    （能力値の変化はこちらの方が小さい）。
+    B から2個外せば、C から外した1個は戻さずに済む。B から1個外して C へ1個戻すと2個とも
+    戻すことになる（能力値の変化はこちらの方が小さい）。
     """
-    monkeypatch.setitem(
-        engine.POINTS, "CRITICAL_RATE", {("III", "D"): 9.0, ("III", "A"): 3.0, ("II", "D"): 1.0}
+    monkeypatch.setattr(engine, "BASE_SPEED", engine.BASE_SPEED | {"UNIT_C": 1190.0})
+    directory = start(
+        tmp_path,
+        {"UNIT_B": [SPEED_A] * 2, "UNIT_C": [SPEED_D], "UNIT_OUT": [SPEED_A]},
+        statOrder=[order("UNIT_C", "UNIT_B")],
     )
-    directory = start(tmp_path, {"UNIT_B": [CRIT] * 2, "UNIT_C": [CRIT_D] * 2})
 
-    [row] = repair(directory, proposal(gears(1, CRIT, CRIT, CRIT), gears(2, CRIT_D, CRIT_D, CRIT)))
+    [row] = repair(directory, proposal(gears(1, *[SPEED_A] * 3), gears(2)))
 
-    assert changes(row) == {"B": (["CRITICAL_RATE III-A"] * 2, [])}
+    assert changes(row) == {"B": (["ACTION_SPEED III-A"] * 2, ["ACTION_SPEED III-D"])}
     assert [(u["unitDefinitionId"], u["removed"]) for u in row["undoneGears"]] == [
-        ("UNIT_B", [CRIT])
+        ("UNIT_B", [SPEED_A])
     ]
 
 
@@ -284,44 +240,6 @@ def test_restoring_counts_only_as_many_gears_as_the_proposal_removed(tmp_path, a
     assert changes(row) == {"B": ([], ["ACTION_SPEED III-A"] * 2)}
     [undone] = row["undoneGears"]
     assert (undone["removed"], undone["restored"]) == ([], [SPEED_A])
-
-
-# -- 両方 ------------------------------------------------------------------------
-
-
-def test_one_swap_can_fix_the_stock_and_the_order_together(tmp_path, api):
-    """別々に直すと2個（A の CRIT を外し、B へ速度を足す）。B の CRIT を速度に替えれば1個。"""
-    directory = start(
-        tmp_path,
-        {"UNIT_A": [CRIT], "UNIT_OUT": [SPEED_A]},
-        statOrder=[order("UNIT_B", "UNIT_A")],
-    )
-
-    [row] = repair(directory, proposal(gears(1, CRIT)))
-
-    assert (row["status"], row["gearEdits"]) == ("REPAIRED", 1)
-    assert changes(row) == {"B": (["CRITICAL_RATE III-A"], ["ACTION_SPEED III-A"])}
-    assert sorted(f["kind"] for f in row["fixed"]) == ["GEAR_STOCK", "STAT_ORDER"]
-
-
-@pytest.mark.parametrize(("stock", "status"), [(1, "REPAIRED"), (2, "UNREPAIRABLE")])
-def test_other_gears_are_not_given_up_beyond_the_shortage(
-    tmp_path, api, monkeypatch, stock, status
-):
-    """9枠が埋まった B は、足りない CRIT 1個の分しか速度へ替えられない。"""
-    # A が 1200 なら、B には III-A が2個要る。
-    speed = engine.BASE_SPEED | {"UNIT_A": 1100.0 if stock == 1 else 1200.0}
-    monkeypatch.setattr(engine, "BASE_SPEED", speed)
-    directory = start(
-        tmp_path,
-        {"UNIT_B": FULL, "UNIT_OUT": [SPEED_A] * 2},
-        gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_B, UNIT_C]",
-        statOrder=[order("UNIT_B", "UNIT_A")],
-    )
-
-    [row] = repair(directory, proposal(gears(2, CRIT)), code=int(status == "UNREPAIRABLE"))
-
-    assert row["status"] == status
 
 
 # -- 直せない案 --------------------------------------------------------------------
@@ -353,20 +271,15 @@ def test_too_few_gears_is_reported_with_the_shortage(tmp_path, api):
     assert row["reasons"][0]["kind"] == "CONSTRAINT_UNREACHABLE"
 
 
-def test_a_shortage_among_units_that_may_not_be_adjusted_is_reported(tmp_path, api):
-    """調整できない A が2枠に並び、1個しかない CRIT を2枠とも付ける。"""
-    directory = start(
-        tmp_path,
-        {"UNIT_A": [CRIT]},
-        gear="mode: ADJUSTABLE, adjustableUnitIds: [UNIT_B]",
-        settings=OPEN.replace("space: {", "space: { allowDuplicateUnits: true,"),
-    )
+def test_gears_beyond_the_resource_limits_are_not_repaired(tmp_path, api):
+    """資源の上限は設定で書いた条件なので、ギアを替えて合わせることはしない。"""
+    directory = start(tmp_path, {"UNIT_A": [CRIT]})
 
-    [row] = repair(directory, proposal(bring("UNIT_A")), code=1)
+    [row] = repair(directory, proposal(gears(1, CRIT)), code=1)
 
-    assert (row["status"], row["complete"]) == ("UNREPAIRABLE", True)
-    assert any("手持ちのギアが足りない" in problem for problem in row["problems"])
-    assert [reason["kind"] for reason in row["reasons"]] == ["GEAR_STOCK"]
+    assert row["status"] == "UNREPAIRABLE"
+    assert any("ギア資源の上限を超える" in problem for problem in row["problems"])
+    assert [reason["kind"] for reason in row["reasons"]] == ["NOT_FIXABLE_WITH_GEARS"]
 
 
 def test_the_edit_limit_is_named_as_the_reason(tmp_path, api):
@@ -451,13 +364,20 @@ def test_a_removable_that_no_proposal_wears_is_pointed_out(tmp_path, api):
 
 
 def test_the_proposals_file_goes_straight_into_propose(tmp_path, api):
-    directory = borrowed(
-        tmp_path, [SPEED_2D], placement=[{"id": "a-front", "unit": "UNIT_A", "row": "FRONT"}]
+    # B だけが速度ギアを着けた `moved` は B 1144 → A 1100 → C。
+    # 速度ギアを持つ OUT は 1102 で割り込む。
+    directory = start(
+        tmp_path,
+        {"UNIT_OUT": [SPEED_A]},
+        limited=False,
+        statOrder=[order("UNIT_B", "UNIT_A")],
+        placement=[{"id": "a-front", "unit": "UNIT_A", "row": "FRONT"}],
     )
+    register(directory, proposal(gears(1, SPEED_A), label="moved"))
     out = tmp_path / "work" / "repaired.json"
     requests = [
         proposal(bring("UNIT_OUT"), parent="moved", label="OUT入り", note="入れ替え"),
-        proposal(gears(2, CRIT_D), parent="moved", label="無い在庫"),
+        proposal(gears(2, CRIT_D), parent="moved", label="会心"),
         proposal({"kind": "swapPositions", "first": 0, "second": 1}, parent="moved", label="配置"),
         proposal(gears(2, SPEED_2D), parent="moved", label="そのまま", note="据え置き"),
         # 前の案のラベルを親にすると、直した後の候補から始まる。
@@ -468,13 +388,13 @@ def test_the_proposals_file_goes_straight_into_propose(tmp_path, api):
 
     assert [row["status"] for row in rows] == [
         "REPAIRED",
-        "REPAIRED",
+        "OK",
         "UNREPAIRABLE",
         "OK",
         "OK",
     ]
     written = json.loads(out.read_text(encoding="utf-8"))
-    assert [p["label"] for p in written] == ["OUT入り", "無い在庫", "そのまま", "続き"]
+    assert [p["label"] for p in written] == ["OUT入り", "会心", "そのまま", "続き"]
     assert written[0]["note"].startswith("入れ替え") and "repair" in written[0]["note"]
     assert written[2] == requests[3]
     registered = register(directory, *written)

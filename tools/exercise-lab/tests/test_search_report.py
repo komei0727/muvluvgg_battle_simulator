@@ -268,8 +268,9 @@ def test_the_settings_are_summarized_with_the_warnings(tmp_path, server):
     assert "指標: 2戦ベスト期待値" in text
     assert "`speed`: ACTION_SPEED の順に [UNIT_A → UNIT_B]" in text
     assert "`buff`（任意）: SKL_B_PS1 TGT_TOP の相手が UNIT_A" in text
-    for word in ("UNIT_A・UNIT_B", "ACTION_SPEED", "変えたギア", "手持ち", "4個まで"):
+    for word in ("UNIT_A・UNIT_B", "ACTION_SPEED", "変えたギア", "4個まで"):
         assert word in text
+    assert "在庫" not in text
     assert "UNIT_C: レベル 300、ランク 3、ギア ATTACK III S、モジュール hp fixed 100" in text
 
 
