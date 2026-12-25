@@ -2,6 +2,7 @@
 
 値はすべて `compare_candidates` の集計（JSON と同じもの）から取り、ここで集計し直さない。
 基準の行の期待値・1戦平均だけは、基準の全試行での値（`baseline_summary`）を使う。
+付与先一致率の列は、集計（`search target-rate`）が1件でもあるときだけ出す。
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from .search_target_rate_table import constraint_lines
 from .table_output import print_unclipped
 
 NAME_PREFIX_LENGTH = 12
@@ -114,7 +116,15 @@ def footer_lines(
 
 def _header(result: Mapping[str, Any]) -> list[str]:
     best_of = result["bestOf"]
-    return ["案", "試行", f"{best_of}戦ベスト期待値", "差", "95%区間", "1戦平均の差", "判定"]
+    header = ["案", "試行", f"{best_of}戦ベスト期待値", "差", "95%区間", "1戦平均の差", "判定"]
+    return [*header, "付与先一致率"] if "targetRates" in result else header
+
+
+def _rate_cells(row: Mapping[str, Any], result: Mapping[str, Any], line_break: str) -> list[str]:
+    """付与先一致率の欄。集計の無い比較では列ごと無い。"""
+    if "targetRates" not in result:
+        return []
+    return [line_break.join(constraint_lines(result["targetRates"].get(row["candidateId"])))]
 
 
 def _integer(value: float | None) -> str:
@@ -154,7 +164,7 @@ def render_markdown(
     """notes.md へそのまま貼れる GitHub 形式の表。差は万単位に丸める。"""
     lines = [
         "| " + " | ".join(_header(result)) + " |",
-        "|---|---:|---:|---:|---:|---:|---|",
+        "|---|---:|---:|---:|---:|---:|---|" + ("---|" if "targetRates" in result else ""),
     ]
     for row in rows:
         interval = row["interval"]
@@ -166,6 +176,7 @@ def render_markdown(
             "—" if interval is None else f"{_man(interval[0])}〜{_man(interval[1])}",
             _man(row["meanDelta"]),
             row["verdict"],
+            *map(_markdown_cell, _rate_cells(row, result, "<br>")),
         ]
         lines.append("| " + " | ".join(cells) + " |")
     lines.append("")
@@ -199,5 +210,6 @@ def print_table(
             "—" if interval is None else f"[{_signed(interval[0])}, {_signed(interval[1])}]",
             _signed(row["meanDelta"]),
             row["verdict"],
+            *map(Text, _rate_cells(row, result, "\n")),
         )
     print_unclipped(console or Console(), table)
