@@ -40,7 +40,6 @@ from .search_constraints import (
     matching_resolutions,
     owner_is_present,
     stat_constraint_results,
-    unjudged_results,
 )
 from .search_preview import PreviewReplayer, pinned_environment, preview_request
 from .search_space import EXERCISE_SEARCH
@@ -86,9 +85,6 @@ class ConstraintJudge:
         return stat_constraint_results(
             self._constraints, self.preview(candidate), candidate.memory_definition_ids, name
         )
-
-    def unjudged(self, reason: str) -> list[ConstraintResult]:
-        return unjudged_results(self._constraints, reason)
 
 
 def round_constraint_problems(

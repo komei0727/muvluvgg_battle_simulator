@@ -57,6 +57,8 @@ from .search_labels import (
     resolve_candidates,
     start_label_problems,
 )
+from .search_plan import PlanSettings, plan_search
+from .search_plan_table import print_search_plan
 from .search_propose import parse_propose_requests, propose
 from .search_round import (
     RejectionSummary,
@@ -273,6 +275,61 @@ def execute_round(
         _execute(
             directory, access_key, max_runs_per_request, max_requests, command, dry_run=dry_run
         )
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("plan")
+def plan_command(
+    directory: Directory,
+    candidate: Annotated[
+        list[str] | None, typer.Option(help="登録済みの candidateId かラベル。繰り返し指定可")
+    ] = None,
+    proposals: Annotated[
+        str | None,
+        typer.Option(help="search propose へ渡す前の変更案のJSONファイル。- は標準入力"),
+    ] = None,
+    count: Annotated[
+        int, typer.Option(min=0, max=10_000, help="まだ中身の無い案の数。ほかの指定に足す")
+    ] = 0,
+    runs: Annotated[
+        int | None,
+        typer.Option(min=1, max=MAX_RUN_INDEX + 1, help="1案の試行数。省くと trials.screeningRuns"),
+    ] = None,
+    finalists: Annotated[
+        int | None, typer.Option(min=1, help="確認へ残す候補の数。省くと trials.finalists")
+    ] = None,
+    confirmation_runs: Annotated[
+        int | None,
+        typer.Option(
+            min=1, max=MAX_RUN_INDEX + 1, help="確認の試行数。省くと trials.confirmationRuns"
+        ),
+    ] = None,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+) -> None:
+    """一次試行と確認試行で送る数・予算の残り・足りないときに減らす数を見積もる。APIは呼ばない。"""
+    try:
+        requests = []
+        if proposals is not None:
+            raw = (
+                sys.stdin.read()
+                if proposals == "-"
+                else Path(proposals).read_text(encoding="utf-8")
+            )
+            requests = parse_propose_requests(raw)
+        with open_exercise_search(directory) as store:
+            result = plan_search(
+                store,
+                candidate or [],
+                requests,
+                PlanSettings(count, runs, finalists, confirmation_runs),
+            )
+        if output_format is ShowFormat.JSON:
+            emit(result)
+        else:
+            print_search_plan(result)
+        if not result["fits"]:
+            raise typer.Exit(1)
     except SEARCH_ERRORS as error:
         abort(error)
 

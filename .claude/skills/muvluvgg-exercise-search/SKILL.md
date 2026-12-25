@@ -172,7 +172,8 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 - Exit code `1` means some combinations conflict or cannot be repaired; the output file still holds the
   usable ones, labelled `<label>+<label>` (or `combine-<n>` when that name is too long or taken).
 - More than `--limit` combinations (default 100) stops before anything is built. Cut the axes to the
-  best few candidates before raising it, and check the trial budget.
+  best few candidates before raising it, and check the trial budget with `search plan --proposals`
+  (section 7) before registering the output file.
 
 ### Register the candidates
 
@@ -248,6 +249,28 @@ register it under a new label, and check it again. Report a tie or a missing rec
 
 ## 7. Screen
 
+Before building many candidates, and again before every round, check that the first pass and the
+confirmation after it fit the budget:
+
+```bash
+mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carry-manners \
+  --candidate speed-YJERM --candidate mem-koi --runs 32
+```
+
+- Always name the baseline with `--candidate`; it is not added by itself. For proposals not registered
+  yet add `--proposals <file>`, and for candidates not written yet `--count <n>`. It calls no API and
+  sends nothing.
+- `送る` is what `search round` would send for the same candidates and `runs`. `確認試行` is the most the
+  confirmation can need, with the trials already finished taken off.
+- `不足` (exit code `1`): `収めるには` gives the two ways to fit: how many candidates from the top of the list
+  at the same `runs`, or how many `runs` for the same candidates. Drop the weakest candidates or cut the
+  axes before cutting `runs`: fewer trials widen every interval. When neither fits, tell the user: the budget of a search cannot
+  be raised after `search init`.
+- `見分けられる差の目安` is about the smallest difference the trials can tell apart (the half width of the
+  95% interval). When the gain you look for is smaller, more candidates will not help: test fewer
+  candidates with more trials. It is a guide, not a pass mark.
+- Tell the user `所要時間の目安` before a long round.
+
 Send the screening round with 32 trials per candidate and the baseline on the same trials, naming
 candidates by label:
 
@@ -261,21 +284,19 @@ candidates by label:
 ```
 
 ```bash
-mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json" --dry-run
 mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json"
 ```
 
 A round that contains a candidate (other than a start) breaking a required constraint sends
 nothing and exits with `1`.
 
-Save each instruction as `$search_dir/work/<round-id>.json`. Check the cost first
-with `--dry-run` (`execution.plannedRuns`). Run the real round in the background and wait for it
-to finish; do not poll. Exit code `2` means it stopped unfinished: check
+Save each instruction as `$search_dir/work/<round-id>.json`. Run the round in the background and
+wait for it to finish; do not poll. Exit code `2` means it stopped unfinished: check
 `search status "$search_dir"` and continue with `search resume`. `"runs": N` means trials 0 to
 N−1 for every candidate in the round: already-evaluated trials are reused and only the missing
 ones are sent, so put the baseline and all new candidates in one round with the same `runs`
 (e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the new ones). After
-a real round, `execution.sentRuns` is what was actually sent (retries included). A round whose
+the round, `execution.sentRuns` is what was actually sent (retries included). A round whose
 candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`. Do not relabel a
 candidate between resending the same round `id`.
 
@@ -374,9 +395,10 @@ Report in Japanese using `report-template.md`.
 
 ## Ask or decide
 
-- **Ask the user:** when the budget may run out (`budget.availableForScreening` too small for the
-  planned rounds), when a constraint can be read two ways, before editing a start formation file,
-  before giving up a non-speed gear or changing a unit the user called fixed.
+- **Ask the user:** when the budget may run out (`search plan` reports `不足` and cutting
+  candidates or trials would change what was asked), when a constraint can be read two ways, before
+  editing a start formation file, before giving up a non-speed gear or changing a unit the user called
+  fixed.
 - **Decide yourself:** seed names, labels, how to split rounds, what to do with candidates that cannot be
   separated (keep the cheaper or the one closer to the start, and say so in the report).
 

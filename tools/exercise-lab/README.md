@@ -90,6 +90,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `search_repair.py`                    | 制約か在庫の崩れた変更案を、ギアの最少の変更で直す                   |
 | `search_combine.py`                   | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる           |
 | `search_combine_changes.py`           | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる      |
+| `search_plan.py`                      | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる           |
 | `search_stat_model.py`                | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                |
 | `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                |
 | `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める |
@@ -113,7 +114,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                  |
 | `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                    |
 | `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                  |
-| `exercise-lab search`       | 対話型探索の作成・候補の登録・実行・再開・開始時点の確認・付与先の集計    |
+| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・再開・確認・付与先の集計    |
 | `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）              |
 | `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                          |
 
@@ -319,6 +320,40 @@ JSON
 送信予算切れ等で続けられないときは `search resume --close-partial` で完了分を確定できる。
 そのラウンドで完了しなかった番号は、次のラウンドで同じ番号を指示すれば送り直す。
 開いているラウンドがあるうちは新しいラウンドを作らず（`INVALID_REQUEST`）、先に `search resume` で続ける。
+
+### 送る前に試行数と予算を見積もる（`search plan`）
+
+```bash
+mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carry-manners --candidate 新A --runs 32
+mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carry-manners --proposals work/combine.json
+mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carry-manners --count 35 \
+  [--runs 32] [--finalists 3] [--confirmation-runs 96] [--format table|json]
+```
+
+一次試行と、その後の確認試行で送る数を合わせて、予算に収まるかを返す。API は呼ばず、候補の登録も試行の送信もしない。
+
+- **候補の指定:** 次の3つを組み合わせられる。並びは `--candidate`・`--proposals`・`--count` の順で、同じ候補は1度だけ数える。
+  - `--candidate`: 登録済みの候補（ラベルか候補ID）。比べる起点も書く（自動では一次試行に入れない）。
+  - `--proposals`: `search propose` へ渡す前の案のファイル（`-` は標準入力）。使えない案は数えず、`rejected` に理由を出す。
+    `statOrder`・`targeting` は開始時点のプレビューが要るので判定しない（`notes` にその旨を出す）。
+  - `--count`: まだ中身の無い案の数。
+- **既定値:** 設定の `trials` の `screeningRuns`・`finalists`・`confirmationRuns`。引数で変えて試せる。設定は変わらない。
+- **一次試行（`screening`）:** 候補ごとの再利用（`reusedRuns`）と送る数（`plannedRuns`）。同じ候補と `runs` の `search round --dry-run` と一致する。
+- **確認試行（`confirmation`）:** 残りの候補 `finalists` 件と起点の、`confirmationRuns` 戦ずつ。その番号で評価済みのぶんは引く。どの候補が
+  残るかは決まっていないので、足りない数の多い候補が残るとみなす（指定した候補で枠が埋まらなければ、残りは新しい候補とみなす）。
+- **予算（`budget`）:** 上限・送信済み・この計画で送る数（`planned`）・終わった後の残り（`after`）・不足（`shortage`）。
+  再送のぶんは見込まない。`limitedBy` は何で足りないか。
+  - `TOTAL`: 一次試行と確認試行の合計が、残りの予算を超える。
+  - `ROUND_RESERVE`: 合計は収まるが、一次試行が `search round` の上限を超える。`search round` は設定の `trials` で決まる確認用の確保
+    （`reservedForConfirmation`）を残して止めるので、`--finalists`・`--confirmation-runs` を減らしても送れる数は増えない。
+  - 確認試行を1度終えた探索では、`reservedForConfirmation` は小さくなる（送信済みの確認試行をすべて引くため）。次の候補の確認に要る数は
+    `confirmation` の方に出る。`search round` が通す指示でも、確認まで足りなければここでは不足になる。
+- **足りないとき:** `reduceTo` に、収まる値を2通り出す。`candidates` は試行数を変えずに上から何案までか（起点も1案に数える。`0` は1案も
+  送れない）、`runs` は案を変えずに何戦までか（`null` は1戦も送れない）。
+- **見分けられる差の目安（`detectableDifference`）:** 起点と16戦以上そろった候補の、目的の値（`objective`）の差の95%区間の半幅を、1/√試行数 で
+  換算した中央値。一次試行と確認試行のそれぞれに出す。この探索にそうした候補が無ければ `null`（「まだ出せない」）。足りる・足りないの判定はしない。
+- **所要時間の目安（`duration`）:** この探索で完了したラウンドの、1試行あたりの時間（待ち時間・再送を含む）から求める。実績が無ければ `null`。
+- **終了コード:** 収まれば `0`、不足か入力の誤りなら `1`。開いているラウンドがあると、`search round` と同じく先に `search resume` を求めて止まる。
 
 ### 変更案を候補にする（`search propose`）とラベル
 

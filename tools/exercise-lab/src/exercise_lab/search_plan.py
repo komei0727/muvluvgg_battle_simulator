@@ -1,0 +1,385 @@
+"""`search plan`: 一次試行と確認試行で送る数を、送る前に見積もる。APIは呼ばない。
+
+候補ごとの再利用と送る数は、`search round --dry-run` と同じ割り当てで数える。確認へ残る候補は
+まだ決まっていないので、確認試行は最も多く要る場合の数にする。
+"""
+
+from __future__ import annotations
+
+import heapq
+from bisect import bisect_left
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from math import sqrt
+from statistics import median
+from typing import Any
+
+from mlgg_lab_common.api.client import EvaluationTransport, HttpExchange
+from mlgg_lab_common.evaluation.runner import StopReason
+from mlgg_lab_common.experiments.search_store import SqliteSearchStore
+from mlgg_lab_common.models import ConfigError
+from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_search
+from mlgg_lab_common.storage.layout import open_evaluation
+
+from .search_config import SearchObjective
+from .search_constraint_models import saved_stat_constraints
+from .search_labels import labels_by_candidate, resolve_candidates
+from .search_propose import ProposeRequest, propose
+from .search_reports import compare_candidates
+from .search_round import (
+    Phase,
+    RoundInput,
+    confirmation_reserve,
+    confirmation_submitted,
+    interactive_method,
+    saved_candidates,
+    search_trials,
+)
+from .search_space import EXERCISE_SEARCH
+
+# 差の区間を見積もりの元にする、起点との対応のある試行数の下限。
+MIN_PAIRED_RUNS = 16
+
+
+@dataclass(frozen=True)
+class PlanSettings:
+    """見積もりの条件。`None` は探索の設定（`trials`）の値を使う。"""
+
+    count: int = 0
+    runs: int | None = None
+    finalists: int | None = None
+    confirmation_runs: int | None = None
+
+
+# -- 予算の計算 ------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class CandidateLoad:
+    """候補1つの評価済みの試行。"""
+
+    is_start: bool = False
+    # 一次試行で評価済みの番号（昇順）。
+    screened: tuple[int, ...] = ()
+    # 確認試行の番号のうち評価済みの数。
+    confirmed: int = 0
+
+    def reused(self, runs: int) -> int:
+        """試行0〜`runs`−1 のうち評価済みの数。"""
+        return bisect_left(self.screened, runs)
+
+
+@dataclass(frozen=True)
+class PlanTotals:
+    screening: int
+    # 確認へ残る候補のぶん（起点を除く）。
+    finalist_runs: int
+    # 送る数の合計が残りを超える数と、一次試行が `search round` の上限を超える数。
+    over_total: int
+    over_round: int
+
+    @property
+    def shortage(self) -> int:
+        return max(self.over_total, self.over_round)
+
+
+@dataclass(frozen=True)
+class TrialBudget:
+    remaining: int
+    # `search round` が一次試行のときに残す、設定の確認試行のぶん。
+    reserve: int
+    finalists: int
+    confirmation_runs: int
+    # 起点の確認試行で送る数。
+    start_runs: int
+
+    def totals(self, loads: Sequence[CandidateLoad], runs: int) -> PlanTotals:
+        *_, last = self._running(loads, runs)
+        return last
+
+    def _running(self, loads: Iterable[CandidateLoad], runs: int) -> Iterator[PlanTotals]:
+        """先頭から1つずつ候補を足したときの合計。"""
+        screening = 0
+        # 確認で足りない数の多い順に `finalists` 件。残る候補が分からないので多い方で数える。
+        kept: list[int] = []
+        for load in loads:
+            screening += runs - load.reused(runs)
+            if not load.is_start:
+                heapq.heappush(kept, self.confirmation_runs - load.confirmed)
+                if len(kept) > self.finalists:
+                    heapq.heappop(kept)
+            # 指定した候補で枠が埋まらなければ、まだ確認していない候補が残るとみなす。
+            unfilled = self.finalists - len(kept)
+            finalist_runs = sum(kept) + unfilled * self.confirmation_runs
+            total = screening + finalist_runs + self.start_runs
+            yield PlanTotals(
+                screening=screening,
+                finalist_runs=finalist_runs,
+                over_total=max(0, total - self.remaining),
+                # 送るものが無い一次試行は、確保があっても止まらない。
+                over_round=max(0, screening - max(0, self.remaining - self.reserve)),
+            )
+
+    def reduce(self, loads: Sequence[CandidateLoad], runs: int) -> dict[str, int | None]:
+        """予算に収まる値。試行数を変えない案の数（先頭から）と、案を変えない試行数。"""
+        candidates = 0
+        for number, totals in enumerate(self._running(loads, runs), start=1):
+            if totals.shortage == 0:
+                candidates = number
+        fewer = range(1, runs)
+        fitting = bisect_left(fewer, True, key=lambda n: self.totals(loads, n).shortage > 0)
+        return {"candidates": candidates, "runs": fitting or None}
+
+
+# -- 見積もり --------------------------------------------------------------------
+
+
+def plan_search(
+    store: SqliteSearchStore,
+    references: Sequence[str],
+    requests: Sequence[ProposeRequest],
+    settings: PlanSettings,
+) -> dict[str, Any]:
+    """候補を `references`・`requests`・`settings.count` の順に並べて見積もる。"""
+    problem = store.load_problem()
+    trials = search_trials(problem)
+    runs = settings.runs or trials.screening_runs
+    confirmation_runs = settings.confirmation_runs or trials.confirmation_runs
+    finalists = settings.finalists or trials.finalists
+
+    registered = saved_candidates(store)
+    names = {cid: names[0] for cid, names in labels_by_candidate(store).items()}
+    chosen: dict[str, None] = dict.fromkeys(resolve_candidates(store, references))
+    proposed = propose(store, requests, None, dry_run=True) if requests else []
+    rejected = []
+    for row in proposed:
+        cid = row["candidateId"]
+        if row["status"] == "REJECTED":
+            rejected.append({"name": row["label"] or cid, "problems": row["problems"]})
+            continue
+        chosen.setdefault(cid)
+        if row["label"] is not None:
+            names.setdefault(cid, row["label"])
+    if not chosen and not settings.count:
+        if rejected:
+            raise ConfigError(
+                "使える案が1件も無い:\n"
+                + "\n".join(f"  - {r['name']}: {'; '.join(r['problems'])}" for r in rejected)
+            )
+        raise ConfigError("--candidate・--proposals・--count のどれかで候補を指定する")
+
+    starts = list(dict.fromkeys(start.candidate_id for start in problem.starts))
+    known = [cid for cid in chosen if cid in registered]
+    # 確認試行は起点も数えるので、起点を候補に書いていなくても割り当てを求める。
+    confirming = _assignments(
+        store, "confirmation", list(dict.fromkeys([*starts, *known])), confirmation_runs
+    )
+    screening = _assignments(store, "screening", known, runs)
+
+    def reused(assignments: Mapping[str, RunAssignment], cid: str) -> tuple[int, ...]:
+        return assignments[cid].reused if cid in assignments else ()
+
+    loads = [
+        CandidateLoad(cid in starts, reused(screening, cid), len(reused(confirming, cid)))
+        for cid in chosen
+    ] + [CandidateLoad()] * settings.count
+    rounds = store.rounds()
+    submitted = sum(round_.submitted_runs or 0 for round_ in rounds)
+    total = problem.execution.budget.max_submitted_runs
+    remaining = max(0, total - submitted)
+    reserve = confirmation_reserve(problem, len(starts), confirmation_submitted(problem, rounds))
+    budget = TrialBudget(
+        remaining,
+        reserve,
+        finalists,
+        confirmation_runs,
+        start_runs=sum(len(confirming[cid].sent) for cid in starts),
+    )
+    totals = budget.totals(loads, runs)
+
+    def name(cid: str) -> str:
+        return names.get(cid, cid)
+
+    rows = [
+        {
+            "candidateId": cid,
+            "name": name(cid),
+            "status": "REGISTERED" if cid in registered else "NEW",
+            "reusedRuns": load.reused(runs),
+            "plannedRuns": runs - load.reused(runs),
+        }
+        for cid, load in zip(chosen, loads, strict=False)
+    ]
+    start_rows = [
+        {
+            "candidateId": cid,
+            "name": name(cid),
+            "reusedRuns": len(confirming[cid].reused),
+            "plannedRuns": len(confirming[cid].sent),
+        }
+        for cid in starts
+    ]
+    confirmation = totals.finalist_runs + budget.start_runs
+    finalist_reused = finalists * confirmation_runs - totals.finalist_runs
+    planned = totals.screening + confirmation
+    shortage = totals.shortage
+    notes = []
+    if any(row["status"] != "REJECTED" for row in proposed) and saved_stat_constraints(problem):
+        notes.append(
+            "行動順・付与先の制約は判定していない（search propose が違反とした案は登録されず、"
+            "送る数が減る）"
+        )
+    return {
+        "screening": {
+            "runs": runs,
+            "candidateCount": len(loads),
+            "candidates": rows,
+            # まだ中身の無い案の数（`--count`）。
+            "unspecifiedCandidates": settings.count,
+            "reusedRuns": sum(row["reusedRuns"] for row in rows),
+            "plannedRuns": totals.screening,
+        },
+        "confirmation": {
+            "runs": confirmation_runs,
+            "finalists": finalists,
+            "finalistReusedRuns": finalist_reused,
+            "finalistPlannedRuns": totals.finalist_runs,
+            "starts": start_rows,
+            "reusedRuns": finalist_reused + sum(row["reusedRuns"] for row in start_rows),
+            "plannedRuns": confirmation,
+        },
+        "budget": {
+            "total": total,
+            "submitted": submitted,
+            "remaining": remaining,
+            "reservedForConfirmation": reserve,
+            "planned": planned,
+            # 不足するときは負になる。
+            "after": remaining - planned,
+            "shortage": shortage,
+            "limitedBy": None
+            if not shortage
+            else "TOTAL"
+            if totals.over_total >= totals.over_round
+            else "ROUND_RESERVE",
+        },
+        "fits": not shortage,
+        "reduceTo": budget.reduce(loads, runs) if shortage else None,
+        "detectableDifference": _detectable_difference(
+            store, starts, names, runs, confirmation_runs
+        ),
+        "duration": _duration(store, totals.screening, confirmation),
+        "rejected": rejected,
+        "notes": notes,
+    }
+
+
+class _Offline(EvaluationTransport):
+    """割り当てだけを求める実行に渡す口。送ろうとしたら誤り。"""
+
+    def post_json(self, path: str, payload: dict[str, Any]) -> HttpExchange:
+        raise AssertionError("見積もりでは試行を送らない")
+
+
+def _assignments(
+    store: SqliteSearchStore, phase: Phase, candidate_ids: list[str], runs: int
+) -> dict[str, RunAssignment]:
+    """`search round --dry-run` が求める、登録済みの候補ごとの再利用と送る番号。"""
+    if not candidate_ids:
+        return {}
+    command = RoundInput(id="plan", phase=phase, candidateIds=candidate_ids, runs=runs)
+    report = run_search(
+        store,
+        interactive_method(store, command),
+        EXERCISE_SEARCH,
+        _Offline(),
+        max_steps=1,
+        dry_run=True,
+    )
+    # 予算の不足はここでは止めず、割り当てを使って計画全体で判定する。
+    if report.stop_reason not in (SearchStopReason.DRY_RUN, SearchStopReason.BUDGET_EXHAUSTED):
+        raise ConfigError(report.detail or report.stop_reason.value)
+    return {item.candidate_id: item for item in report.assignments}
+
+
+# -- 目安 ------------------------------------------------------------------------
+
+
+def _detectable_difference(
+    store: SqliteSearchStore,
+    starts: Sequence[str],
+    names: Mapping[str, str],
+    screening_runs: int,
+    confirmation_runs: int,
+) -> dict[str, Any] | None:
+    """起点との差の95%区間の半幅を、目的の試行数へ換算した中央値。元が無ければ `None`。"""
+    objective = SearchObjective.model_validate(
+        store.load_problem().method.settings.get("objective")
+    )
+    # 起点が複数あるときは、比べられる候補の最も多い起点を使う。
+    measured = [(start, _scaled_widths(store, start)) for start in starts]
+    start, widths = max(measured, key=lambda item: len(item[1]))
+    if not widths:
+        return None
+    width = median(widths)
+
+    def at(runs: int) -> dict[str, Any]:
+        # best-of の期待値は、その戦数に満たない試行からは求められない。
+        short = objective.metric == "EXPECTED_DAILY_BEST" and runs < objective.best_of
+        return {"runs": runs, "halfWidth": None if short else width / sqrt(runs)}
+
+    return {
+        "metric": objective.metric,
+        "bestOf": objective.best_of,
+        "baseline": names.get(start, start),
+        "candidates": len(widths),
+        "screening": at(screening_runs),
+        "confirmation": at(confirmation_runs),
+    }
+
+
+def _scaled_widths(store: SqliteSearchStore, start: str) -> list[float]:
+    """候補ごとの、区間の半幅×√試行数。両方のフェーズにあれば試行の多い方を使う。"""
+    found: dict[str, tuple[int, float]] = {}
+    for phase in ("screening", "confirmation"):
+        report = compare_candidates(store, start, (), phase)
+        for row in report["comparisons"]:
+            pairs, interval = row["pairedRuns"], row[report["rankedBy"]]["confidenceInterval95"]
+            if pairs < MIN_PAIRED_RUNS or interval is None:
+                continue
+            if pairs > found.get(row["candidateId"], (0, 0.0))[0]:
+                half = (interval[1] - interval[0]) / 2
+                found[row["candidateId"]] = (pairs, half * sqrt(pairs))
+    return [width for _, width in found.values()]
+
+
+def _duration(store: SqliteSearchStore, screening: int, confirmation: int) -> dict[str, Any] | None:
+    """完了したラウンドの1試行あたりの時間から求めた所要時間。実績が無ければ `None`。"""
+    seconds, completed = 0.0, 0
+    for round_ in store.rounds():
+        if round_.evaluation_stop_reason != StopReason.COMPLETED.value:
+            continue
+        with open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo:
+            sessions = repo.sessions()
+            # 終わりの時刻が残っていない実行があると、かかった時間が分からない。
+            if any(session.finished_at is None for session in sessions):
+                continue
+            seconds += sum(_elapsed(s.started_at, s.finished_at) for s in sessions if s.finished_at)
+            completed += repo.counters().completed_trials
+    if not completed:
+        return None
+    rate = seconds / completed
+    return {
+        "secondsPerRun": rate,
+        "measuredRuns": completed,
+        "screeningSeconds": rate * screening,
+        "confirmationSeconds": rate * confirmation,
+        "totalSeconds": rate * (screening + confirmation),
+    }
+
+
+def _elapsed(started_at: str, finished_at: str) -> float:
+    return (
+        datetime.fromisoformat(finished_at) - datetime.fromisoformat(started_at)
+    ).total_seconds()

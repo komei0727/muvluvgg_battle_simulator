@@ -276,6 +276,9 @@ def init(
     gear: str = "mode: ADJUSTABLE",
     player_data: bool = True,
     settings: str = "",
+    objective: str = "metric: MEAN_SCORE",
+    trials: str = "screeningRuns: 2, finalists: 1, confirmationRuns: 2",
+    budget: int = 40,
     **sections,
 ) -> str:
     """UNIT_A・UNIT_B・UNIT_C の編成を起点に、`gears` を手持ちとして探索を作る。
@@ -316,9 +319,9 @@ enemy: {{ unitDefinitionId: UNIT_E, position: {{ column: 1, row: FRONT }} }}
 starts: [team]
 inputs: {{ formationsDir: inputs{player} }}
 gear: {{ {gear} }}
-{overrides}objective: {{ metric: MEAN_SCORE }}
-trials: {{ screeningRuns: 2, finalists: 1, confirmationRuns: 2, confirmationSeed: holdout }}
-execution: {{ candidateSeed: gen, battleSeed: pilot, budget: {{ maxSubmittedRuns: 40 }} }}
+{overrides}objective: {{ {objective} }}
+trials: {{ {trials}, confirmationSeed: holdout }}
+execution: {{ candidateSeed: gen, battleSeed: pilot, budget: {{ maxSubmittedRuns: {budget} }} }}
 output: {{ searchesDir: searches }}
 constraints: {json.dumps(sections)}
 {settings}""",
