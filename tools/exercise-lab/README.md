@@ -77,47 +77,50 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 
 ## 構成
 
-| モジュール                            | 役割                                                                 |
-| ------------------------------------- | -------------------------------------------------------------------- |
-| `inputs/exercise.py`                  | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力 |
-| `inputs/schema.py`                    | 演習の編成YAML用 JSON Schema の生成                                  |
-| `statistics/daily_best.py`            | 日次ベスト指標（UI統計の参照実装）                                   |
-| `search_space.py`                     | 固定相手の探索の演習アダプター（演習対象の敵1体と配置を固定する）    |
-| `search_constraint_models.py`         | 探索設定の `constraints` の形                                        |
-| `search_constraints.py`               | 行動順・付与先の制約を、プレビューの応答から判定する                 |
-| `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                   |
-| `search_stat_plans.py`                | 制約を満たすギア案を集め、プレビューで確かめて並べる                 |
-| `search_repair.py`                    | 制約か在庫の崩れた変更案を、ギアの最少の変更で直す                   |
-| `search_combine.py`                   | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる           |
-| `search_combine_changes.py`           | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる      |
-| `search_plan.py`                      | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる           |
-| `search_stat_model.py`                | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                |
-| `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                |
-| `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める |
-| `search_target_rate.py`               | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える   |
-| `search_export.py`                    | 候補をギアの変更ごと編成ライブラリの1件にする                        |
-| `cli.py`                              | `exercise-lab` コマンド（入力補助）                                  |
-| `scripts/export_ui_parity_fixture.py` | UI統計の fixture を書き出す                                          |
+| モジュール                            | 役割                                                                   |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| `inputs/exercise.py`                  | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力   |
+| `inputs/schema.py`                    | 演習の編成YAML用 JSON Schema の生成                                    |
+| `statistics/daily_best.py`            | 日次ベスト指標（UI統計の参照実装）                                     |
+| `search_space.py`                     | 固定相手の探索の演習アダプター（演習対象の敵1体と配置を固定する）      |
+| `search_constraint_models.py`         | 探索設定の `constraints` の形                                          |
+| `search_constraints.py`               | 行動順・付与先の制約を、プレビューの応答から判定する                   |
+| `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                     |
+| `search_stat_plans.py`                | 制約を満たすギア案を集め、プレビューで確かめて並べる                   |
+| `search_repair.py`                    | 制約か在庫の崩れた変更案を、ギアの最少の変更で直す                     |
+| `search_combine.py`                   | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる             |
+| `search_combine_changes.py`           | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる        |
+| `search_plan.py`                      | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる             |
+| `search_stat_model.py`                | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                  |
+| `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                  |
+| `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める   |
+| `search_target_rate.py`               | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える     |
+| `search_export.py`                    | 候補をギアの変更ごと編成ライブラリの1件にする                          |
+| `cli.py`                              | `exercise-lab` コマンド（入力補助）                                    |
+| `search_comparison.py`                | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有） |
+| `notes_section.py`                    | 探索DBから `notes.md` の結果の節を作る                                 |
+| `notes_file.py`                       | `notes.md` の目印の間だけを書き換える                                  |
+| `scripts/export_ui_parity_fixture.py` | UI統計の fixture を書き出す                                            |
 
 演習固有の受理条件は `inputs/exercise.py` の中だけにある。
 
 ## コマンド
 
-| コマンド                    | 用途                                                                                               |
-| --------------------------- | -------------------------------------------------------------------------------------------------- |
-| `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                                         |
-| `exercise-lab units`        | Catalog のユニットを検索してIDを引く                                                               |
-| `exercise-lab memories`     | Catalog のメモリーを検索してIDを引く                                                               |
-| `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                    |
-| `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                          |
-| `exercise-lab evaluate`     | 評価設定から計画を保存し、演習の評価APIで実行する                                                  |
-| `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                                                 |
-| `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                                           |
-| `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                                             |
-| `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                                           |
-| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・再開・確認・付与先の集計・編成ライブラリへの書き出し |
-| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）                                       |
-| `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                                                   |
+| コマンド                    | 用途                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                                                                |
+| `exercise-lab units`        | Catalog のユニットを検索してIDを引く                                                                                      |
+| `exercise-lab memories`     | Catalog のメモリーを検索してIDを引く                                                                                      |
+| `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                                           |
+| `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                                                 |
+| `exercise-lab evaluate`     | 評価設定から計画を保存し、演習の評価APIで実行する                                                                         |
+| `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                                                                        |
+| `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                                                                  |
+| `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                                                                    |
+| `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                                                                  |
+| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・再開・確認・付与先の集計・`notes.md` の結果の節・編成ライブラリへの書き出し |
+| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）                                                              |
+| `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                                                                          |
 
 評価コマンドのオプション・終了コード・出力形式は [`../README.md`](../README.md)「評価コマンド」にある。
 `summarize` のスコア要約は観測結果の確認用で、日次ベスト等の目的関数（`exercise_lab.statistics`）は使わない。
@@ -701,7 +704,7 @@ JSON は編成差分、候補の由来、最大改善・最大悪化・差分の
     `meru-ps2: 92%（131/143、8試行）` の形で出す（集計の無い候補は「—」）。その段階で集計した試行だけの値で、「試行」の列の
     試行すべての値ではない。集計が1件も無い比較では列を出さない。JSON では `targetRates` に候補ごとの内訳が入り、
     集計が無ければ項目ごと無い。
-- `table` は差を整数で、`markdown` は万単位に丸めて出す（notes.md にそのまま貼れる GitHub 形式の表）。
+- `table` は差を整数で、`markdown` は万単位に丸めて出す（GitHub 形式の表）。`notes.md` の結果の節は `search report` が同じ表で作る。
 - 表の下に、フェーズ・seed・bestOf・ブートストラップの回数と、探索の `warnings`（記録の無いユニットなど）を出す。
 - `--candidate` を省くと探索の全候補が比較先になる。`table`・`markdown` では、この段階で基準と対応する試行が
   無い候補を省き、省いた件数を表の下に出す（`--candidate` で指定した候補は試行が無くても出す。JSON は省かない）。
@@ -740,6 +743,31 @@ Catalog の版が変わった）ときは、今のサーバーの環境を `GET 
 - ダメージの表は、試行を複数指定すると試行ごとの値と平均を、`--baseline` を指定すると基準の平均・割合と差を並べる。
   平均の大きい順に並べ、最後に合計の行を置く。内訳の合計が試行のスコアと一致しないときは止める。
   この根拠を使って次の変更を `search round` で試し、有望な編成を確認 seed で評価する。
+
+### 結果を `notes.md` に書く（`search report`）
+
+```bash
+uv run exercise-lab search report "$search_dir" --baseline "$baseline" [--top 20]             # notes.md を書き直す
+uv run exercise-lab search report "$search_dir" --baseline "$baseline" [--top 20] --dry-run   # 標準出力へ出すだけ
+```
+
+探索ディレクトリの `notes.md` のうち、`<!-- report:begin -->` から `<!-- report:end -->` までを探索DBから作り直す。
+その外（ルール・起点・採用案・経緯の文章）は手で書く部分で、改行や末尾の空白も含めて変えない。
+
+- **ファイルが無いとき:** ルール・起点・結果・採用案の見出しと目印を持つファイルを作る。
+- **目印がちょうど1組でないとき:** 無い、片方だけ、2組以上、順が逆のどれでも、書かずに終了コード `1`。目印の入れ方を示す。
+  既存の `notes.md` に使うときは、結果を入れたい場所に2行の目印を書く。目印の文字列は、説明の文章にも書かない（数に入る）。
+- **節の中身:** 設定の要約と注意、候補（起点からの変更）、ラウンドと評価した環境、一次試行と確認試行の比較、
+  付与先一致率（`search target-rate` で集計済みのときだけ）、予算。
+  開いているラウンドや、未完了のまま閉じて埋まっていない試行があれば、節の先頭に書く。
+- **比較の表:** 数値・並び・判定は、比較先を省いた `compare --format markdown` と同じ。探索全体の `warnings` は表の下ではなく「設定」に1度だけ書く。
+  上位の `--top` 件（既定20。基準は数えない）だけを出し、省いた件数と、省いた中で最も良い差を書く。確認試行をした候補は、
+  どちらの表でも省かない。`objective.metric: MEAN_SCORE` の探索では、1戦平均の差の上位を残す（並びは表と同じ5戦ベスト期待値の順）。
+- **候補の表:** 比較の表に出した候補は必ず載せる。`--top` 件に満たなければ残りの候補で埋め、載せない件数を書く。
+  起点が複数ある探索では、変更の元をたどって着く起点と比べる。
+- **読み取りだけ:** 探索DBは写しを読むので、古い保存形式の探索でもファイルを変えない。APIも呼ばない。
+- **同じ内容なら同じ出力:** 作成時刻は書かない。試行を足していなければ `status` は `UNCHANGED` で、ファイルに触らない
+  （ほかは `CREATED`・`UPDATED`）。
 
 ### UIのドラフトを取り込む（`exercise-lab import-draft`）
 

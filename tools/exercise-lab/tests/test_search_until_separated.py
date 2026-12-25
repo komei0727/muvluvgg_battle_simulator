@@ -9,11 +9,10 @@ import pytest
 from exercise_lab import search_until_separated
 from exercise_lab.search_cli import open_exercise_search
 from exercise_lab.search_until_separated import checkpoints
-from mlgg_lab_common.testing import FakeEvaluationServer
+from scored_server import ScoredServer
 from stat_search_engine import URL, init, invoke
 
 EVALUATION_PATH = "/api/v1/tactical-exercise-evaluations"
-BASE = 1_000_000
 # 起点とのスコア差（試行番号 → 差）。起点は MEM_PLAIN。
 DELTAS = {
     "MEM_PLAIN": lambda i: 0,
@@ -28,27 +27,9 @@ DELTAS = {
 BORDERLINE = [-10_000, -9_000, -8_000, -7_000, -6_000, 9_000, -4_000, -3_000]
 
 
-class ScoredServer(FakeEvaluationServer):
-    """スコアがメモリーと試行番号だけで決まる評価API。"""
-
-    def __init__(self, deltas=DELTAS, **options):
-        super().__init__(**options)
-        self.deltas = deltas
-
-    def _observe(self, path, seed, case, match, run_index):
-        run = super()._observe(path, seed, case, match, run_index)
-        [memory] = match["allyFormation"]["memoryDefinitionIds"]
-        # 試行ごとに起点のスコアも動かし、対応のある差だけが揃っているようにする。
-        score = BASE + run_index * 7_919 % 100_000 + self.deltas[memory](run_index)
-        return run | {"totalScore": score}
-
-    def sent(self):
-        return sum(len(case["runIndices"]) for r in self.requests for case in r["cases"])
-
-
 @pytest.fixture
 def server(api):
-    fake = ScoredServer()
+    fake = ScoredServer(DELTAS)
 
     def answer(request):
         exchange = fake.post_json(EVALUATION_PATH, json.loads(request.content))

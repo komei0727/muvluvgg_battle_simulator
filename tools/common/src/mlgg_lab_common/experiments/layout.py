@@ -43,5 +43,7 @@ def create_search(
     return directory, store
 
 
-def open_search(directory: Path) -> SqliteSearchStore:
-    return SqliteSearchStore.open(directory / DB_FILE)
+def open_search(directory: Path, *, snapshot: bool = False) -> SqliteSearchStore:
+    """探索を開く。`snapshot` なら写しを開き、探索のファイルを変えない。"""
+    path = directory / DB_FILE
+    return SqliteSearchStore.open_snapshot(path) if snapshot else SqliteSearchStore.open(path)

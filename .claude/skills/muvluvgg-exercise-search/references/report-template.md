@@ -40,33 +40,43 @@ their label, and give each candidate's ID once.
 
 ## notes.md
 
-Keep it in the search directory (`tools/data/searches/<id>/notes.md`). Link the instruction and
-the result files in `work/`.
+Keep it in the search directory (`tools/data/searches/<id>/notes.md`). It has two kinds of content:
+
+- **Generated:** everything between `<!-- report:begin -->` and `<!-- report:end -->`. `search report` writes the
+  settings, candidates and their changes, rounds and environment, the screening and confirmation tables,
+  target rates, and the budget. Never copy these numbers by hand or edit inside the markers.
+- **Handwritten:** everything else. `search report` never changes it.
+
+Run `search report` once to create the file, then fill in the handwritten parts:
 
 ```markdown
 # <演習の敵>：<探索の軸>
 
 <起点の編成・固定するもの・探索する軸を2〜3行。設定ファイルへのリンク。>
 
-## ルール（ユーザー指定、<日付>）
+## ルール
 
-- <制約と、その解釈を確認した結果。>
+<ユーザー指定の制約と、その解釈を確認した結果。決めた日付も書く。>
 
 ## 起点
 
 <起点の速度表など、判断の前提になる値。>
 
-## <ラウンドID>（round-<番号>）
+## 結果
 
-seed `<seed>`、試行 <範囲>。<候補数>案・<戦数>戦。[指示](work/<id>.json)・[変更案](work/<name>-proposals.json)
+<ここの目印の間は search report が書く。>
 
-<`compare --format markdown` の表（付与先を狙うときは、先に `search target-rate` で上位と基準を集計しておくと列が付く）と、次の判断。説明に使った `inspect --view … --format markdown` の表と、その試行の runIndex・tracePath。>
+## 判断の経緯
 
-## 確認 <ラウンドID>
+### <ラウンドID>
 
-<確認の表。>
+<このラウンドで確かめたかったこと、結果の読み方、次の判断。[指示](work/<id>.json)・[変更案](work/<name>-proposals.json) へのリンク。>
+
+<説明に使った `inspect --view … --format markdown` の表と、その試行の runIndex・tracePath。>
 
 ## 採用案
 
-<採用案と理由、起点からの変更。>
+<採用案と理由。確認を省いた場合はその理由。次に試すこと。>
 ```
+
+`## 判断の経緯` is not in the created file; add it when there is something to write.

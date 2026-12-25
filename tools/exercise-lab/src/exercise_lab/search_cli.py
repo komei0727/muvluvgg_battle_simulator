@@ -49,6 +49,8 @@ from mlgg_lab_common.search.runner import (
 from mlgg_lab_common.storage.layout import open_evaluation
 from mlgg_lab_common.workspace import default_formations_dir
 
+from .notes_file import NOTES_FILE, write_section
+from .notes_section import render_section
 from .search_config import load_exercise_search_config, plan_exercise_search
 from .search_constraint_judge import (
     ConstraintJudge,
@@ -139,8 +141,9 @@ class PhaseOption(StrEnum):
 
 
 @contextmanager
-def open_exercise_search(directory: Path) -> Iterator[SqliteSearchStore]:
-    with open_search(directory) as store:
+def open_exercise_search(directory: Path, *, snapshot: bool = False) -> Iterator[SqliteSearchStore]:
+    """戦術演習の探索を開く。`snapshot` なら写しを開き、探索のファイルを変えない。"""
+    with open_search(directory, snapshot=snapshot) as store:
         if store.load_problem().format != EXERCISE_SEARCH.format:
             raise ConfigError(f"{directory}: 戦術演習の探索ディレクトリが必要")
         ensure_start_labels(store)
@@ -764,6 +767,35 @@ def export_formation_command(
                 "notes": export.notes,
             }
         )
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("report")
+def report_command(
+    directory: Directory,
+    baseline: Annotated[str, typer.Option(help="比べる基準の candidateId かラベル")],
+    top: Annotated[
+        int,
+        typer.Option(
+            min=1, help="比較の表に出す候補の数（基準と、確認試行をした候補は別に必ず出す）"
+        ),
+    ] = 20,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="結果の節を標準出力へ出し、notes.md を書かない")
+    ] = False,
+) -> None:
+    """notes.md の結果の節を探索DBから書き直す。探索は変えず、APIも呼ばない。"""
+    try:
+        with open_exercise_search(directory, snapshot=True) as store:
+            [baseline_id] = resolve_candidates(store, [baseline])
+            section = render_section(store, status_payload(store), baseline_id, top)
+        if dry_run:
+            typer.echo(section, nl=False)
+            return
+        path = directory / NOTES_FILE
+        status = write_section(path, section, title=f"探索 {directory.resolve().name}")
+        emit({"path": str(path), "status": status})
     except SEARCH_ERRORS as error:
         abort(error)
 
