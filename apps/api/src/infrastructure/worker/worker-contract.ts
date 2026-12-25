@@ -6,6 +6,7 @@ import {
 import type {
   BattleEvaluationRequestBody,
   BattleSimulationRequestBody,
+  CombinedExerciseEvaluationRequestBody,
   CombinedExerciseRequestBody,
   TacticalExerciseEvaluationRequestBody,
   TacticalExerciseRequestBody,
@@ -13,6 +14,7 @@ import type {
   TotalWarRequestBody,
 } from "../../application/contracts/request.js";
 import type { EvaluateBattlesResult } from "../../application/simulation/evaluate-battles-use-case.js";
+import type { EvaluateCombinedExercisesResult } from "../../application/simulation/evaluate-combined-exercises-use-case.js";
 import type { EvaluateTotalWarsResult } from "../../application/simulation/evaluate-total-wars-use-case.js";
 import type { EvaluateTacticalExercisesResult } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
 import type { PreviewTacticalExerciseResult } from "../../application/simulation/preview-tactical-exercise-use-case.js";
@@ -36,7 +38,8 @@ export type WorkerSimulationMode =
   | "TOTAL_WAR"
   | "COMBINED_EXERCISE"
   | "BATTLE_EVALUATION"
-  | "TOTAL_WAR_EVALUATION";
+  | "TOTAL_WAR_EVALUATION"
+  | "COMBINED_EXERCISE_EVALUATION";
 
 interface WorkerSimulationTaskBase {
   readonly requestId: string;
@@ -105,6 +108,12 @@ export interface WorkerTotalWarEvaluationTask extends WorkerSimulationTaskBase {
   readonly request: TotalWarEvaluationRequestBody;
 }
 
+/** 複合戦術演習の大量試行。1試行は全編成の戦闘全体である。 */
+export interface WorkerCombinedExerciseEvaluationTask extends WorkerSimulationTaskBase {
+  readonly mode: "COMBINED_EXERCISE_EVALUATION";
+  readonly request: CombinedExerciseEvaluationRequestBody;
+}
+
 export type WorkerSimulationTask =
   | WorkerBattleSimulationTask
   | WorkerTacticalExerciseTask
@@ -113,7 +122,8 @@ export type WorkerSimulationTask =
   | WorkerTotalWarTask
   | WorkerCombinedExerciseTask
   | WorkerBattleEvaluationTask
-  | WorkerTotalWarEvaluationTask;
+  | WorkerTotalWarEvaluationTask
+  | WorkerCombinedExerciseEvaluationTask;
 
 /**
  * `ApplicationError`のplain object表現。`Error`インスタンスをそのまま
@@ -163,6 +173,11 @@ export type WorkerSimulationResult =
       readonly ok: true;
       readonly mode: "TOTAL_WAR_EVALUATION";
       readonly result: EvaluateTotalWarsResult;
+    }
+  | {
+      readonly ok: true;
+      readonly mode: "COMBINED_EXERCISE_EVALUATION";
+      readonly result: EvaluateCombinedExercisesResult;
     }
   | { readonly ok: false; readonly error: SerializedApplicationError };
 

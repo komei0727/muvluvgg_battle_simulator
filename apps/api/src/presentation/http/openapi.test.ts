@@ -7,6 +7,7 @@ import { BATTLE_SIMULATIONS_PATH } from "./routes/simulation-route.js";
 import { TACTICAL_EXERCISES_PATH } from "./routes/tactical-exercise-route.js";
 import { TACTICAL_EXERCISE_EVALUATIONS_PATH } from "./routes/tactical-exercise-evaluation-route.js";
 import { TOTAL_WAR_SIMULATIONS_PATH } from "./routes/total-war-route.js";
+import { COMBINED_EXERCISE_EVALUATIONS_PATH } from "./routes/combined-exercise-evaluation-route.js";
 import { COMBINED_EXERCISE_SIMULATIONS_PATH } from "./routes/combined-exercise-route.js";
 import {
   HTTP_ERROR_CODES,
@@ -512,6 +513,46 @@ describe("OpenAPI document", () => {
     }
   });
 
+  it("API-OPENAPI-054 [R-CEX-01, R-CEX-02] (10_API設計.md「CombinedExerciseEvaluationRequest」): the published combined exercise evaluation takes formations, an encounter and run indices per case, answers 404 where disabled, and leaves the other evaluations without its fields", () => {
+    const document = app.swagger();
+    const operation = navigate(document, ["paths", COMBINED_EXERCISE_EVALUATIONS_PATH, "post"]);
+    expect(Object.keys(navigate(operation, ["responses"]) as object)).toEqual(
+      Object.keys(
+        navigate(document, [
+          "paths",
+          TACTICAL_EXERCISE_EVALUATIONS_PATH,
+          "post",
+          "responses",
+        ]) as object,
+      ),
+    );
+
+    const schema = navigate(operation, ["requestBody", "content", "application/json", "schema"]);
+    expect(navigate(schema, ["required"])).toEqual(["seed", "cases"]);
+    const caseSchema = navigate(schema, ["properties", "cases", "items"]);
+    expect(navigate(caseSchema, ["additionalProperties"])).toBe(false);
+    expect(Object.keys(navigate(caseSchema, ["properties"]) as object).sort()).toEqual([
+      "allyFormations",
+      "caseId",
+      "encounterId",
+      "runIndices",
+    ]);
+    expect(navigate(caseSchema, ["properties", "allyFormations", "maxItems"])).toBe(3);
+
+    const published = (path: string): string =>
+      JSON.stringify(navigate(document, ["paths", path, "post", "responses", "200"]));
+    for (const value of ['"WITHDRAWN"', '"appearanceNumber"']) {
+      expect(published(COMBINED_EXERCISE_EVALUATIONS_PATH)).toContain(value);
+      for (const path of [
+        TACTICAL_EXERCISE_EVALUATIONS_PATH,
+        "/api/v1/battle-evaluations",
+        "/api/v1/total-war-evaluations",
+      ]) {
+        expect(published(path), `${path} ${value}`).not.toContain(value);
+      }
+    }
+  });
+
   it("API-OPENAPI-007 (10_API設計.md「OpenAPIへの反映」「CORS preflightと公開header」): documents an OPTIONS preflight operation for every CORS-enabled route", () => {
     interface MinimalOpenApiV3Document {
       readonly paths?: Readonly<
@@ -532,6 +573,7 @@ describe("OpenAPI document", () => {
     expect(document.paths?.["/api/v1/tactical-exercises"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/total-war-simulations"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/combined-exercise-simulations"]?.options).toBeDefined();
+    expect(document.paths?.["/api/v1/combined-exercise-evaluations"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/formation-stat-previews"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/battle-simulation-catalog"]?.options).toBeDefined();
   });

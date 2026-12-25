@@ -97,7 +97,7 @@ export const battleEvaluationRequestDocSchema = {
 
 /**
  * `10_API設計.md`「EvaluationUnitRecordResponse」。`formationNumber`・`deployed`・
- * `reappearance`は総力戦だけが持つ。
+ * `reappearance`は総力戦だけが持つ。複合戦術演習は項目と列挙値が異なるため専用のschemaを持つ。
  */
 export const evaluationUnitRecordResponseSchema = {
   type: "object",

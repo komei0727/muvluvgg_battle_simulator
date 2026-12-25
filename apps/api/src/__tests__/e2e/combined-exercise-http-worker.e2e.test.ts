@@ -5,11 +5,16 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 import type { buildServer as buildServerFn } from "../../presentation/http/build-server.js";
 import type { SimulationWorkerPool as SimulationWorkerPoolClass } from "../../infrastructure/worker/simulation-worker-pool.js";
-import type { CombinedExerciseResponseBody } from "../../application/contracts/response.js";
+import type { ErrorResponseBody } from "../../application/contracts/error.js";
+import type {
+  CombinedExerciseEvaluationResponseBody,
+  CombinedExerciseResponseBody,
+} from "../../application/contracts/response.js";
 import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 
 /**
- * `POST /api/v1/combined-exercise-simulations`の縦切りEnd-to-End。結果は
+ * `POST /api/v1/combined-exercise-simulations`と`POST /api/v1/combined-exercise-evaluations`の
+ * 縦切りEnd-to-End。結果は
  * 編成別のスコア・全編成のroster・途中で加わるユニットの差分を持ち、Worker Threadとの境界を
  * structured cloneで越えるため、実Workerを通して形が保たれることを確かめる。
  * `battle-simulation-http-worker.e2e.test.ts`と同じ理由で`buildServer`・
@@ -36,6 +41,7 @@ function fixturePath(...segments: string[]): string {
 const CATALOG_DIR = fixturePath("runtime", "valid", "combined-exercise");
 const CATALOG_REVISION = loadCatalogFromDirectory(CATALOG_DIR).catalogRevision;
 const COMBINED_EXERCISE_SIMULATIONS_PATH = "/api/v1/combined-exercise-simulations";
+const COMBINED_EXERCISE_EVALUATIONS_PATH = "/api/v1/combined-exercise-evaluations";
 
 const ENGINE_REVISION = "e2e-engine";
 
@@ -65,15 +71,29 @@ describe("HTTP -> Worker -> UseCase -> Battle -> Response for a combined exercis
   let pool: SimulationWorkerPoolClass | undefined;
   let app: FastifyInstance | undefined;
 
-  async function startServer(): Promise<FastifyInstance> {
+  async function startServer(
+    options: { simulationTimeoutMs?: number; maxTotalRuns?: number } = {},
+  ): Promise<FastifyInstance> {
     pool = await SimulationWorkerPool.create({
       catalogDir: CATALOG_DIR,
       catalogRevision: CATALOG_REVISION,
       minThreads: 1,
       maxThreads: 1,
       engineRevision: ENGINE_REVISION,
+      ...(options.maxTotalRuns !== undefined
+        ? {
+            combinedExerciseEvaluationLimits: { maxCases: 2, maxTotalRuns: options.maxTotalRuns },
+          }
+        : {}),
     });
-    app = await buildServer(pool, { combinedExerciseUseCase: pool, replayEnabled: true });
+    app = await buildServer(pool, {
+      combinedExerciseUseCase: pool,
+      combinedExerciseEvaluationUseCase: pool,
+      replayEnabled: true,
+      ...(options.simulationTimeoutMs !== undefined
+        ? { simulationTimeoutMs: options.simulationTimeoutMs }
+        : {}),
+    });
     return app;
   }
 
@@ -168,5 +188,87 @@ describe("HTTP -> Worker -> UseCase -> Battle -> Response for a combined exercis
 
     expect(response.statusCode).toBe(422);
     expect(response.json()).toMatchObject({ error: { code: "DEFINITION_NOT_FOUND" } });
+  });
+
+  it("E2E-CEX-004 [R-CEX-06, R-CEX-07] (10_API設計.md「SimulationReplay」): every completed evaluation run is reproduced by the combined exercise POST through the real Worker", async () => {
+    const server = await startServer();
+    const exercise = { allyFormations: [FORMATION, FORMATION], encounterId: "ENC_001" };
+    const evaluation = await server.inject({
+      method: "POST",
+      url: COMBINED_EXERCISE_EVALUATIONS_PATH,
+      payload: {
+        seed: "e2e-cex",
+        expectedCatalogRevision: CATALOG_REVISION,
+        expectedEngineRevision: ENGINE_REVISION,
+        cases: [{ caseId: "c", ...exercise, runIndices: [42, 0, 5] }],
+      },
+    });
+    expect(evaluation.statusCode, evaluation.body).toBe(200);
+    const evaluated = evaluation.json<CombinedExerciseEvaluationResponseBody>();
+    expect(evaluated).toMatchObject({ requestedRuns: 3, completedRuns: 3, partial: false });
+    const { runs } = evaluated.cases[0]!;
+    expect(runs.map((run) => run.runIndex)).toEqual([42, 0, 5]);
+
+    for (const run of runs) {
+      const response = await server.inject({
+        method: "POST",
+        url: COMBINED_EXERCISE_SIMULATIONS_PATH,
+        payload: {
+          ...exercise,
+          replay: {
+            seed: evaluated.seed,
+            runIndex: run.runIndex,
+            expectedCatalogRevision: evaluated.catalogRevision,
+            expectedEngineRevision: evaluated.engineRevision,
+            expectedSeedDerivationVersion: evaluated.seedDerivationVersion,
+          },
+        },
+      });
+      expect(response.statusCode, response.body).toBe(200);
+      const body = response.json<CombinedExerciseResponseBody>();
+      expect(body.result).toMatchObject({
+        totalScore: run.totalScore,
+        breakCount: run.breakCount,
+        completionReason: run.completionReason,
+        completedTurn: run.completedTurn,
+        stages: run.stages,
+      });
+      expect(body.events.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("E2E-CEX-005: the run limit reaches the Worker, and an expired deadline is a 200 partial result listing every unfinished run", async () => {
+    const limited = await startServer({ maxTotalRuns: 1 });
+    const payload = {
+      seed: "e2e-cex",
+      cases: [
+        { caseId: "c", allyFormations: [FORMATION], encounterId: "ENC_001", runIndices: [3, 1] },
+      ],
+    };
+    const rejected = await limited.inject({
+      method: "POST",
+      url: COMBINED_EXERCISE_EVALUATIONS_PATH,
+      payload,
+    });
+    expect(rejected.statusCode).toBe(422);
+    expect(
+      rejected.json<ErrorResponseBody>().error.violations.map((violation) => violation.path),
+    ).toEqual(["/cases"]);
+    await app?.close();
+    await pool?.close();
+
+    const expired = await startServer({ simulationTimeoutMs: 0 });
+    const partial = await expired.inject({
+      method: "POST",
+      url: COMBINED_EXERCISE_EVALUATIONS_PATH,
+      payload,
+    });
+    expect(partial.statusCode, partial.body).toBe(200);
+    expect(partial.json()).toMatchObject({
+      requestedRuns: 2,
+      completedRuns: 0,
+      partial: true,
+      cases: [{ caseId: "c", runs: [], incompleteRunIndices: [3, 1] }],
+    });
   });
 });

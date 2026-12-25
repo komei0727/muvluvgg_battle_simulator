@@ -65,7 +65,7 @@ export const tacticalExerciseEvaluationRequestDocSchema = {
 } as const;
 
 /** `10_API設計.md`「AllyUnitBreakCountResponse」。 */
-const allyUnitBreakCountResponseSchema = {
+export const allyUnitBreakCountResponseSchema = {
   type: "object",
   additionalProperties: false,
   required: ["unitIndex", "unitDefinitionId", "breakCount"],

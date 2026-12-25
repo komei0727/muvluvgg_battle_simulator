@@ -652,7 +652,7 @@ export interface TacticalExercisePreviewResponseBody {
 
 /**
  * `10_API設計.md`「EvaluationUnitRecordResponse」。1試行のユニット1枠分の集計。枠は
- * `side`・`formationNumber`（総力戦のみ）・`unitIndex`で元リクエストの参加枠を指す。
+ * `side`・`formationNumber`（総力戦・複合戦術演習のみ）・`unitIndex`で元リクエストの参加枠を指す。
  */
 export interface EvaluationUnitRecordResponseBody {
   readonly side: string;
@@ -667,6 +667,8 @@ export interface EvaluationUnitRecordResponseBody {
   readonly combatStatus: string;
   readonly deployed?: boolean;
   readonly reappearance?: boolean;
+  /** 複合戦術演習のみ。 */
+  readonly appearanceNumber?: number;
 }
 
 /** `10_API設計.md`「BattleEvaluationRunResponse」。 */
@@ -691,6 +693,8 @@ export interface TotalWarEvaluationRunResponseBody {
 
 /** `10_API設計.md`「AllyUnitBreakCountResponse」。味方の参加枠1つ分のブレイク回数。 */
 export interface AllyUnitBreakCountResponseBody {
+  /** 複合戦術演習のみ。 */
+  readonly formationNumber?: number;
   readonly unitIndex: number;
   readonly unitDefinitionId: string;
   readonly breakCount: number;
@@ -705,6 +709,11 @@ export interface TacticalExerciseEvaluationRunResponseBody {
   readonly completedTurn: number;
   readonly units: readonly EvaluationUnitRecordResponseBody[];
   readonly allyUnitBreaks: readonly AllyUnitBreakCountResponseBody[];
+}
+
+/** `10_API設計.md`「CombinedExerciseEvaluationRunResponse」。 */
+export interface CombinedExerciseEvaluationRunResponseBody extends TacticalExerciseEvaluationRunResponseBody {
+  readonly stages: readonly CombinedExerciseStageResponseBody[];
 }
 
 /** `10_API設計.md`「EvaluationCaseResponse」。 */
@@ -739,4 +748,9 @@ export interface TotalWarEvaluationResponseBody extends EvaluationResponseHeader
 /** `10_API設計.md`「TacticalExerciseEvaluationResponse」。 */
 export interface TacticalExerciseEvaluationResponseBody extends EvaluationResponseHeaderBody {
   readonly cases: readonly EvaluationCaseResponseBody<TacticalExerciseEvaluationRunResponseBody>[];
+}
+
+/** `10_API設計.md`「CombinedExerciseEvaluationResponse」。 */
+export interface CombinedExerciseEvaluationResponseBody extends EvaluationResponseHeaderBody {
+  readonly cases: readonly EvaluationCaseResponseBody<CombinedExerciseEvaluationRunResponseBody>[];
 }

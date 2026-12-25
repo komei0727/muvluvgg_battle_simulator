@@ -2,6 +2,7 @@ import { resolveDocsEnabled } from "./docs-enabled.js";
 import type { ApiAccessKey } from "../presentation/http/protocol/access-key/access-key.js";
 import { DEFAULT_TACTICAL_EXERCISE_EVALUATION_LIMITS } from "../application/simulation/evaluate-tactical-exercises-command.js";
 import { DEFAULT_BATTLE_EVALUATION_LIMITS } from "../application/simulation/evaluate-battles-command.js";
+import { DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS } from "../application/simulation/evaluate-combined-exercises-command.js";
 import { DEFAULT_TOTAL_WAR_EVALUATION_LIMITS } from "../application/simulation/evaluate-total-wars-command.js";
 import type { EvaluationRequestLimits } from "../application/simulation/evaluation-command.js";
 import {
@@ -59,7 +60,8 @@ export interface ApplicationConfig {
   readonly workerMinThreads: number | undefined;
   readonly workerMaxThreads: number | undefined;
   /**
-   * 大量試行API（`POST /api/v1/{tactical-exercise,battle,total-war}-evaluations`）を提供するか。
+   * 大量試行API（`POST /api/v1/{tactical-exercise,battle,total-war,combined-exercise}-evaluations`）を
+   * 提供するか。
    * 既定は無効——ローカルの分析ツール向けの実行系であり、明示的に許可した環境だけで開く。
    */
   readonly evaluationEndpointEnabled: boolean;
@@ -69,6 +71,8 @@ export interface ApplicationConfig {
   readonly battleEvaluationLimits: EvaluationRequestLimits;
   /** `POST /api/v1/total-war-evaluations`の要求量上限。 */
   readonly totalWarEvaluationLimits: EvaluationRequestLimits;
+  /** `POST /api/v1/combined-exercise-evaluations`の要求量上限。 */
+  readonly combinedExerciseEvaluationLimits: EvaluationRequestLimits;
   /**
    * 大量試行の応答が載せる戦闘実装の識別情報を明示する（コンテナのビルド時に注入する
    * 想定）。未設定は起動時にリポジトリから決める意味なので`undefined`のまま渡す。
@@ -441,6 +445,10 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApplicationConfig {
     "TOTAL_WAR_EVALUATION",
     DEFAULT_TOTAL_WAR_EVALUATION_LIMITS,
   );
+  const combinedExerciseEvaluationLimits = evaluationRequestLimits(
+    "COMBINED_EXERCISE_EVALUATION",
+    DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS,
+  );
 
   const rawEngineRevision = env["ENGINE_REVISION"];
   const engineRevision = rawEngineRevision?.trim();
@@ -471,6 +479,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): ApplicationConfig {
     tacticalExerciseEvaluationLimits,
     battleEvaluationLimits,
     totalWarEvaluationLimits,
+    combinedExerciseEvaluationLimits,
     engineRevision,
   };
 }

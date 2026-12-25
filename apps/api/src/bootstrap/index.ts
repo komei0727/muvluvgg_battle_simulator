@@ -63,6 +63,7 @@ export async function bootstrap(): Promise<FastifyInstance> {
     tacticalExerciseEvaluationLimits,
     battleEvaluationLimits,
     totalWarEvaluationLimits,
+    combinedExerciseEvaluationLimits,
     engineRevision: configuredEngineRevision,
   } = loadConfig(process.env);
 
@@ -115,6 +116,7 @@ export async function bootstrap(): Promise<FastifyInstance> {
     engineRevision,
     battleEvaluationLimits,
     totalWarEvaluationLimits,
+    combinedExerciseEvaluationLimits,
     // 未設定時はPiscinaの既定（`os.cpus()`由来）を保つため、`undefined`を
     // そのまま渡さずキーごと落とす。
     ...(workerMinThreads !== undefined ? { minThreads: workerMinThreads } : {}),
@@ -142,7 +144,7 @@ export async function bootstrap(): Promise<FastifyInstance> {
     totalWarUseCase: pool,
     // 複合戦術演習（UC-06）も同じWorker Poolで実行する（タスク種別`COMBINED_EXERCISE`）。
     combinedExerciseUseCase: pool,
-    // 大量試行API（戦術演習UC-04・通常戦闘・総力戦）はローカルの分析ツール向けであり、
+    // 大量試行API（戦術演習UC-04・通常戦闘・総力戦・複合戦術演習）はローカルの分析ツール向けであり、
     // 明示的に許可した配備だけで開く。無効な配備でもルートは登録され、404を返す
     // （公開文書の形を保つため）。
     // 単発APIの再生指定と演習の開始時点プレビューも分析のための操作なので、同じ設定で開く。
@@ -154,6 +156,7 @@ export async function bootstrap(): Promise<FastifyInstance> {
           evaluationEnvironmentUseCase: { execute: () => evaluationEnvironment },
           battleEvaluationUseCase: pool,
           totalWarEvaluationUseCase: pool,
+          combinedExerciseEvaluationUseCase: pool,
         }
       : {}),
     docsEnabled,

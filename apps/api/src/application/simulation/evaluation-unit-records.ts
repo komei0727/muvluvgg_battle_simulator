@@ -11,10 +11,13 @@ export interface EvaluationRosterEntry {
   readonly battleUnitId: BattleUnitId;
   readonly unitDefinitionId: UnitDefinitionId;
   readonly side: Side;
-  /** 総力戦のみ。 */
+  /** 総力戦・複合戦術演習のみ。 */
   readonly formationNumber?: number;
+  /** 総力戦のみ。 */
   readonly deployed?: boolean;
   readonly reappearance?: boolean;
+  /** 複合戦術演習のみ。 */
+  readonly appearanceNumber?: number;
 }
 
 /**
@@ -24,9 +27,9 @@ export interface EvaluationRosterEntry {
  */
 export interface EvaluationUnitRecord {
   readonly side: Side;
-  /** 総力戦のみ。リクエストの`allyFormations`／`enemyFormations`の1始まりの番号。 */
+  /** 総力戦・複合戦術演習のみ。その陣営の編成の1始まりの番号。 */
   readonly formationNumber?: number;
-  /** リクエストの編成の`units`配列での添字（0始まり）。 */
+  /** その編成の`units`配列での添字（0始まり）。複合戦術演習の敵は固定編成の`units`を指す。 */
   readonly unitIndex: number;
   readonly unitDefinitionId: UnitDefinitionId;
   readonly damageDealt: number;
@@ -39,6 +42,8 @@ export interface EvaluationUnitRecord {
   readonly deployed?: boolean;
   /** 総力戦のみ。再登場の基礎値補正（R-TWR-02）を受けたか。 */
   readonly reappearance?: boolean;
+  /** 複合戦術演習のみ。登場回数（R-CEX-02 #1）。2以上は基礎値補正を受けている。 */
+  readonly appearanceNumber?: number;
 }
 
 function invariant(reason: string): ApplicationError {
@@ -88,6 +93,7 @@ export function projectEvaluationUnits(
       combatStatus: summary.combatStatus,
       ...(entry.deployed !== undefined ? { deployed: entry.deployed } : {}),
       ...(entry.reappearance !== undefined ? { reappearance: entry.reappearance } : {}),
+      ...(entry.appearanceNumber !== undefined ? { appearanceNumber: entry.appearanceNumber } : {}),
     };
   });
 

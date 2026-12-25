@@ -46,6 +46,7 @@ interface SimulationWorkerData {
   readonly engineRevision?: string;
   readonly battleEvaluationLimits?: EvaluationRequestLimits;
   readonly totalWarEvaluationLimits?: EvaluationRequestLimits;
+  readonly combinedExerciseEvaluationLimits?: EvaluationRequestLimits;
 }
 
 const {
@@ -55,6 +56,7 @@ const {
   engineRevision,
   battleEvaluationLimits,
   totalWarEvaluationLimits,
+  combinedExerciseEvaluationLimits,
 } = workerData as SimulationWorkerData;
 const catalog = loadCatalogFromDirectory(catalogDir);
 
@@ -68,4 +70,5 @@ export default createSimulationTaskRunner(catalog, {
   ...(engineRevision !== undefined ? { engineRevision } : {}),
   ...(battleEvaluationLimits !== undefined ? { battleEvaluationLimits } : {}),
   ...(totalWarEvaluationLimits !== undefined ? { totalWarEvaluationLimits } : {}),
+  ...(combinedExerciseEvaluationLimits !== undefined ? { combinedExerciseEvaluationLimits } : {}),
 });

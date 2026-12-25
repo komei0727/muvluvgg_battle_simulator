@@ -126,4 +126,19 @@ describe("projectEvaluationUnits", () => {
       expect.objectContaining({ code: "INTERNAL_INVARIANT_VIOLATION" }),
     );
   });
+
+  it("UT-EVALUNIT-004 [R-CEX-02]: carries the appearance number of a combined exercise and omits it for the other modes", () => {
+    const records = projectEvaluationUnits(
+      [
+        rosterEntry("ally:1", "ALLY", "UNIT_A", { formationNumber: 1, appearanceNumber: 1 }),
+        rosterEntry("ally:2", "ALLY", "UNIT_A", { formationNumber: 2, appearanceNumber: 2 }),
+        rosterEntry("enemy:1", "ENEMY", "UNIT_B", { formationNumber: 1 }),
+      ],
+      [summary("ally:1", "ALLY", 1), summary("ally:2", "ALLY", 0), summary("enemy:1", "ENEMY", 2)],
+      { ALLY: [formation("UNIT_A"), formation("UNIT_A")], ENEMY: [formation("UNIT_B")] },
+    );
+
+    expect(records.map((record) => record.appearanceNumber)).toEqual([1, 2, undefined]);
+    expect(records[2]).not.toHaveProperty("appearanceNumber");
+  });
 });

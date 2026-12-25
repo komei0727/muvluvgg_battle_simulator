@@ -215,4 +215,49 @@ describe("seeded replay reproduces evaluated runs on the production catalog", ()
 
     expect(new Set(observed).size).toBeGreaterThan(1);
   });
+
+  it(
+    "E2E-SEEDDET-006 [R-CEX-06, R-CEX-07]: a combined exercise replay matches the evaluated score, breaks, stages, reason, turn and unit totals for every run",
+    () => {
+      const exercise = {
+        allyFormations: [ALLY, ENEMY, ALLY_RESERVE],
+        encounterId: "ENC_COMBINED_202612",
+      };
+      const evaluated = run({
+        mode: "COMBINED_EXERCISE_EVALUATION",
+        request: { seed: SEED, cases: [{ caseId: "c", ...exercise, runIndices: RUN_INDICES }] },
+      });
+      if (evaluated.mode !== "COMBINED_EXERCISE_EVALUATION") expect.fail("unexpected mode");
+
+      const observed = evaluated.result.cases[0]!.runs.map(({ runIndex, result: saved }) => {
+        const replayed = run({
+          mode: "COMBINED_EXERCISE",
+          request: { ...exercise, replay: replayOf(runIndex) },
+        });
+        if (replayed.mode !== "COMBINED_EXERCISE") expect.fail("unexpected mode");
+        const actual = replayed.result;
+        expect(actual.events.length).toBeGreaterThan(0);
+        expect({
+          totalScore: actual.totalScore,
+          breakCount: actual.breakCount,
+          completionReason: actual.completionReason,
+          completedTurn: actual.completedTurn,
+          stages: actual.stages,
+          units: unitTotals(actual.unitSummaries),
+        }).toEqual({
+          totalScore: saved.totalScore,
+          breakCount: saved.breakCount,
+          completionReason: saved.completionReason,
+          completedTurn: saved.completedTurn,
+          stages: saved.stages,
+          units: unitTotals(saved.units),
+        });
+        return JSON.stringify(unitTotals(saved.units));
+      });
+
+      expect(observed).toHaveLength(RUN_INDICES.length);
+      expect(new Set(observed).size).toBeGreaterThan(1);
+    },
+    EXERCISE_REPLAY_TIMEOUT_MS,
+  );
 });

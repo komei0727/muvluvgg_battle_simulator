@@ -17,6 +17,9 @@ import { EvaluateBattlesUseCase } from "../../application/simulation/evaluate-ba
 import { DEFAULT_TOTAL_WAR_EVALUATION_LIMITS } from "../../application/simulation/evaluate-total-wars-command.js";
 import { toEvaluateTotalWarsCommand } from "../../application/simulation/evaluate-total-wars-mapper.js";
 import { EvaluateTotalWarsUseCase } from "../../application/simulation/evaluate-total-wars-use-case.js";
+import { DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS } from "../../application/simulation/evaluate-combined-exercises-command.js";
+import { toEvaluateCombinedExercisesCommand } from "../../application/simulation/evaluate-combined-exercises-mapper.js";
+import { EvaluateCombinedExercisesUseCase } from "../../application/simulation/evaluate-combined-exercises-use-case.js";
 import type { EvaluationRequestLimits } from "../../application/simulation/evaluation-command.js";
 import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
 import type { SimulationExecutionLimits } from "../../application/simulation/battle-execution.js";
@@ -58,6 +61,8 @@ export interface SimulationTaskRunnerDependencies {
   readonly battleEvaluationLimits?: EvaluationRequestLimits;
   /** 総力戦の大量試行の要求量上限。省略時は{@link DEFAULT_TOTAL_WAR_EVALUATION_LIMITS}。 */
   readonly totalWarEvaluationLimits?: EvaluationRequestLimits;
+  /** 複合戦術演習の大量試行の要求量上限。省略時は{@link DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS}。 */
+  readonly combinedExerciseEvaluationLimits?: EvaluationRequestLimits;
 }
 
 export type SimulationTaskRunner = (task: WorkerSimulationTask) => WorkerSimulationResult;
@@ -124,6 +129,15 @@ export function createSimulationTaskRunner(
             dependencies.tacticalExerciseEvaluationLimits ??
             DEFAULT_TACTICAL_EXERCISE_EVALUATION_LIMITS,
         });
+  const combinedExerciseEvaluationUseCase =
+    engineRevision === undefined
+      ? undefined
+      : new EvaluateCombinedExercisesUseCase({
+          ...seededEvaluationDependencies(engineRevision),
+          limits:
+            dependencies.combinedExerciseEvaluationLimits ??
+            DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS,
+        });
 
   /**
    * 単発タスクの再生指定を検証し、その試行の乱数源へ差し替えた依存を返す。大量試行と同じ
@@ -182,12 +196,14 @@ export function createSimulationTaskRunner(
       if (
         task.mode === "BATTLE_EVALUATION" ||
         task.mode === "TOTAL_WAR_EVALUATION" ||
-        task.mode === "TACTICAL_EXERCISE_EVALUATION"
+        task.mode === "TACTICAL_EXERCISE_EVALUATION" ||
+        task.mode === "COMBINED_EXERCISE_EVALUATION"
       ) {
         if (
           battleEvaluationUseCase === undefined ||
           totalWarEvaluationUseCase === undefined ||
-          tacticalExerciseEvaluationUseCase === undefined
+          tacticalExerciseEvaluationUseCase === undefined ||
+          combinedExerciseEvaluationUseCase === undefined
         ) {
           throw new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
             { reason: "this worker has no engineRevision configured for seeded evaluations" },
@@ -199,6 +215,16 @@ export function createSimulationTaskRunner(
             mode: "TACTICAL_EXERCISE_EVALUATION",
             result: tacticalExerciseEvaluationUseCase.execute(
               toEvaluateTacticalExercisesCommand(task.request),
+              context,
+            ),
+          };
+        }
+        if (task.mode === "COMBINED_EXERCISE_EVALUATION") {
+          return {
+            ok: true,
+            mode: "COMBINED_EXERCISE_EVALUATION",
+            result: combinedExerciseEvaluationUseCase.execute(
+              toEvaluateCombinedExercisesCommand(task.request),
               context,
             ),
           };

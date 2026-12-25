@@ -199,3 +199,25 @@ export interface TotalWarEvaluationRequestBody {
   readonly expectedCatalogRevision?: string;
   readonly expectedEngineRevision?: string;
 }
+
+/**
+ * `10_API設計.md`「CombinedExerciseEvaluationRequest」の`cases`の要素。敵は固定編成のIDだけで
+ * 指定し（R-CEX-01 #4）、`turnLimit`を持たない。
+ */
+export interface CombinedExerciseEvaluationCaseRequestBody {
+  readonly caseId: string;
+  readonly allyFormations: readonly FormationRequestBody[];
+  readonly encounterId: string;
+  readonly runIndices: readonly number[];
+}
+
+/**
+ * `10_API設計.md`「複合戦術演習を大量試行する」（`POST /api/v1/combined-exercise-evaluations`）の
+ * request body契約。
+ */
+export interface CombinedExerciseEvaluationRequestBody {
+  readonly seed: string;
+  readonly cases: readonly CombinedExerciseEvaluationCaseRequestBody[];
+  readonly expectedCatalogRevision?: string;
+  readonly expectedEngineRevision?: string;
+}
