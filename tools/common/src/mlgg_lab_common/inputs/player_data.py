@@ -211,9 +211,10 @@ def _apply_unit(
     if stored is None:
         # ギアが無いことは実際の欠落なので警告は残す。レベルはリンクで決まり得るため
         # 200と断定せず、実際に評価する値を書く。
+        gears = f"編成に書いたギア{len(unit.gears)}個" if unit.gears else "ギアなし"
         warnings.append(
             f"{unit.unit_definition_id} は手持ちデータに無い"
-            f"（レベル{level}・ギアなしとして評価する）"
+            f"（レベル{level}・{gears}として評価する）"
         )
     elif len(stored.gears) > MAX_GEARS:
         raise PlayerDataError(

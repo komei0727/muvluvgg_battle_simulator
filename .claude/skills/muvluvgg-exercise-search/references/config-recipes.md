@@ -11,7 +11,8 @@ Fill in, for every recipe:
 https://muvluvgg-battle-simulator.com`) and its position. Use the position the user plays; it
   changes the result.
 - `starts`: formation IDs from `tools/data/inputs/formations/` (file name without `.yaml`). The
-  first one is the usual baseline.
+  first one is the usual baseline. A unit may carry `gears` there (`search export-formation` writes
+  them); they replace the gears of its player-data record.
 - Seeds: `<exercise>-<topic>-screening-1`, `-confirmation-1`, `-candidates-1`. Keep them unique
   per search.
 - Budget: screening `32 × (candidates + baseline)` per round, plus the confirmation reserve

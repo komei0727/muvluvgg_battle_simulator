@@ -504,3 +504,81 @@ def test_resource_limits_apply_to_the_training_gears_in_fixed_mode_too():
     assert problem_problems(
         problem(gear={"mode": "FIXED", "resourceLimits": [{"maxCount": 0}]}), ADAPTER
     ) == ["starts[0]: ギア資源の上限を超える（全ギア: 1 個 > 0 個）"]
+
+
+# -- 起点に書いてあるギア ----------------------------------------------------------
+
+# UNIT_A の育成条件は攻撃力1個。起点では会心率に替えてある。UNIT_B の起点はギアを書いていない。
+GEARED = ops.set_gears(START, 0, [G_CRT])
+
+
+def geared_problem(*starts, **gear):
+    return problem(starts=[s.model_dump(by_alias=True) for s in starts or (GEARED,)], gear=gear)
+
+
+def test_gears_written_on_the_start_are_not_a_change_in_fixed_mode():
+    p = geared_problem()
+
+    assert problem_problems(p, ADAPTER) == []
+    assert candidate_problems(p, ops.replace_memory(GEARED, 0, "MEM_Z")) == []
+    assert materialize(p, GEARED).units[0].gears == [G_CRT]
+    # 起点のギアから変えた案は、育成条件のギアへ戻す案も含めて弾く。
+    for gears in ([G_CRT, G_CRT], [G_ATK], [], None):
+        assert candidate_problems(p, ops.set_gears(GEARED, 0, gears)) == [
+            "units[0]: ギア固定の探索でギアを変更している（UNIT_A）"
+        ], gears
+    assert len(candidate_problems(p, ops.set_gears(GEARED, 1, []))) == 1
+
+
+def test_a_unit_joining_a_start_that_lacks_it_uses_the_training_gears_in_fixed_mode():
+    other = candidate(("UNIT_C", F0), ("UNIT_B", F1), memories=["MEM_X", "MEM_Y"])
+    p = geared_problem(GEARED, other)
+
+    assert candidate_problems(p, ops.replace_unit(other, 0, "UNIT_A")) == []
+
+
+@pytest.mark.parametrize("applies_to", ["ALL", "CHANGED"])
+def test_permissions_apply_only_to_gears_changed_from_the_start(applies_to):
+    p = geared_problem(
+        mode="ADJUSTABLE", allowedStats=["ACTION_SPEED"], appliesTo=applies_to, maxGearsPerUnit=2
+    )
+
+    assert problem_problems(p, ADAPTER) == []
+    assert candidate_problems(p, ops.set_gears(GEARED, 0, [G_CRT, G_SPD])) == []
+    assert candidate_problems(p, ops.set_gears(GEARED, 0, [G_CRT, G_CRT])) == [
+        "units[0]（UNIT_A）.gears[1]: 能力 CRITICAL_RATE は許可されていない"
+    ]
+    # 手持ちの記録にあるギアでも、起点から見れば変えたギアである。
+    for gears in ([G_ATK], None):
+        assert candidate_problems(p, ops.set_gears(GEARED, 0, gears)) == [
+            "units[0]（UNIT_A）.gears[0]: 能力 ATTACK は許可されていない"
+        ]
+
+
+def test_units_and_counts_are_not_judged_while_the_start_gears_are_kept():
+    crowded = ops.set_gears(START, 0, [G_CRT, G_HP, G_ATK])
+    p = geared_problem(crowded, mode="ADJUSTABLE", adjustableUnitIds=["UNIT_B"], maxGearsPerUnit=2)
+
+    assert problem_problems(p, ADAPTER) == []
+    assert candidate_problems(p, ops.set_gears(crowded, 1, [G_SPD])) == []
+    assert candidate_problems(p, ops.set_gears(crowded, 0, [G_CRT, G_HP, G_SPD])) == [
+        "units[0]（UNIT_A）: ギアを調整してよいユニットではない",
+        "units[0]（UNIT_A）: ギア 3 個が上限 2 を超える",
+    ]
+
+
+def test_any_start_can_be_the_reference_for_a_unit():
+    p = geared_problem(START, GEARED, mode="ADJUSTABLE", allowedStats=["ACTION_SPEED"])
+
+    assert problem_problems(p, ADAPTER) == []
+    assert candidate_problems(p, ops.set_gears(GEARED, 0, None)) == []
+    assert candidate_problems(p, ops.set_gears(GEARED, 0, [G_CRT, G_SPD])) == []
+
+
+def test_start_gears_without_the_enhancement_calculation_are_reported():
+    p = problem(
+        training={"units": {}}, starts=[GEARED.model_dump(by_alias=True)], gear={"mode": "FIXED"}
+    )
+
+    [found] = problem_problems(p, ADAPTER)
+    assert "starts[0]" in found and "academyLevels" in found

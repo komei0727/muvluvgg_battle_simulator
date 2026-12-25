@@ -66,6 +66,9 @@ bonus, passive skills too.
   - `UNLIMITED` turns the check off, to try gears the user does not own. Say so in the report.
   - Searches created before this check have no stock and are not judged
     (`gearMoves` is `null`); count by hand there.
+- Gears written in a start formation belong to the start: `gear.mode: FIXED`, `adjustableUnitIds`, and
+  the allowed stats, tiers, and grades (also with `appliesTo: ALL`) judge only what a candidate changes
+  from them. Going back to the recorded gears counts as a change. The stock still covers them.
 - `diff.gearMoves` of `search propose` and the `ギアの移動` table of `search show` list which
   unit's gear goes to which unit, starting from the player data (not from the parent
   candidate). Put the adopted candidate's moves in the report.

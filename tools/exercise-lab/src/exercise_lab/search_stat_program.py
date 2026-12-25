@@ -25,7 +25,12 @@ from scipy.sparse import csr_array
 
 from mlgg_lab_common.models.formation import MAX_GEARS, Gear, GearStat
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
-from mlgg_lab_common.search.constraints import MAX_GEARS_PER_STAT
+from mlgg_lab_common.search.constraints import (
+    MAX_GEARS_PER_STAT,
+    gear_exemptions,
+    gear_violations,
+    start_gears,
+)
 from mlgg_lab_common.search.gear_ledger import GearKey, gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
@@ -277,15 +282,7 @@ class GearProgram:
     # -- 規則 ----------------------------------------------------------------
 
     def _allowed(self, gear: Gear) -> bool:
-        policy = self._problem.gear
-        return all(
-            allowed is None or value in allowed
-            for value, allowed in (
-                (gear.stat, policy.allowed_stats),
-                (gear.tier, policy.allowed_tiers),
-                (gear.grade, policy.allowed_grades),
-            )
-        )
+        return not gear_violations(self._problem.gear, gear)
 
     def _at_most(self, amount: _Expression, cap: int) -> _Expression:
         """`min(amount, cap)`。値は下からしか抑えないので、小さくしたい量にだけ使える。"""
@@ -300,10 +297,8 @@ class GearProgram:
     def _slot(self, slot: int) -> _Slot:
         base, policy = self._base, self._problem.gear
         worn = Counter(gear_key(gear) for gear in self.gears[slot])
-        trained = Counter(
-            gear_key(gear)
-            for gear in self._problem.training.for_unit(self._unit_ids[slot]).gears or ()
-        )
+        # 許可の外でも、変えたギアに数えない分。起点が複数あれば、その数だけある。
+        exemptions = gear_exemptions(self._problem, self._unit_ids[slot])
         vars_, added, removed = _Slot(), _Expression(), _Expression()
         # 変えた枠だけに効く規則（送るギア全部への許可・個数の上限）のための印。
         changed = base.variable(0, 1)
@@ -321,8 +316,7 @@ class GearProgram:
             if self._owned is not None:
                 most = min(most, self._owned.get(key, 0))
             if not allowed:
-                # `CHANGED` では育成条件のギアへ戻す分は変えたギアに数えない。
-                most = min(most, trained[key]) if policy.applies_to == "CHANGED" else 0
+                most = min(most, max(option[key] for option in exemptions))
             count = _Expression(worn[key])
             if most > worn[key]:
                 add = base.variable(0, most - worn[key])
@@ -341,8 +335,6 @@ class GearProgram:
                 if gear.stat in lost:
                     lost[gear.stat].terms[rem] = 1.0
                     vars_.returned[key] = rem
-                if not allowed and policy.applies_to == "ALL":
-                    base.require(_Expression(0.0, {rem: 1.0, changed: -worn[key]}), 0)
             vars_.counts[key] = count
         for expression in lost.values():
             # 付けるのは、外した分の替えだけ。
@@ -371,23 +363,20 @@ class GearProgram:
             for key, number in written.items():
                 if key in changes:
                     vars_.undone.add(self._at_most(changes[key], number), 1.0)
-        kinds = {gear_key(gear): gear for gear in self.gears[slot]}
-        for key, gear in kinds.items():
-            if gear.stat in self._model.lines or self._allowed(gear):
-                continue
-            if policy.applies_to == "ALL":
-                left = vars_.counts.get(key, _Expression(worn[key]))
-                base.require(
-                    _Expression().add(left, -1.0).add(_Expression(0, {changed: worn[key]}), -1.0),
-                    -worn[key],
-                )
+        kinds = {gear_key(gear): gear for gear in (*moving, *self.gears[slot])}
+        forbidden = [key for key, gear in kinds.items() if not self._allowed(gear)]
+        self._limit_forbidden(forbidden, exemptions, worn, vars_.counts, changed)
         for variable in (*added.terms, *removed.terms):
             base.require(_Expression(0.0, {changed: base.high[variable], variable: -1.0}), 0)
         total = _Expression(len(self.gears[slot])).add(added, 1.0).add(removed, -1.0)
         base.require(_Expression().add(total, 1.0), 0, MAX_GEARS)
         over = max(0, len(self.gears[slot]) - policy.max_gears_per_unit)
+        restored = self._restored_starts(slot, worn, vars_.counts)
         base.require(
-            _Expression().add(total, 1.0).add(_Expression(0, {changed: over}), 1.0),
+            _Expression()
+            .add(total, 1.0)
+            .add(_Expression(0, {changed: over}), 1.0)
+            .add(restored, -1.0),
             0,
             policy.max_gears_per_unit + over,
         )
@@ -407,6 +396,59 @@ class GearProgram:
         for side in (added, removed):
             base.require(_Expression(0.0, {vars_.edits: 1.0}).add(side, -1.0), 0)
         return vars_
+
+    def _limit_forbidden(
+        self,
+        forbidden: Sequence[GearKey],
+        exemptions: Sequence[Counter[GearKey]],
+        worn: Counter[GearKey],
+        counts: Mapping[GearKey, _Expression],
+        changed: int,
+    ) -> None:
+        """変えた枠では、許可の外のギアを、どれか1つの起点の免除の数までにする。
+
+        どの起点と比べるかは変えた後のギアで決まるので、変数にして解の中で選ぶ。
+        """
+        base = self._base
+        options = {tuple(option[key] for key in forbidden) for option in exemptions}
+        picks = [
+            _Expression(1.0) if len(options) == 1 else _Expression(0.0, {base.variable(0, 1): 1.0})
+            for _ in options
+        ]
+        chosen = _Expression()
+        for pick in picks:
+            chosen.add(pick, 1.0)
+        base.require(chosen, 1, 1)
+        for index, key in enumerate(forbidden):
+            # 変えない枠では、いまの数がそのまま通る。
+            room = _Expression(worn[key], {changed: -worn[key]})
+            for pick, option in zip(picks, sorted(options), strict=True):
+                room.add(pick, option[index])
+            base.require(room.add(counts.get(key, _Expression(worn[key])), -1.0), 0)
+
+    def _restored_starts(
+        self, slot: int, worn: Counter[GearKey], counts: Mapping[GearKey, _Expression]
+    ) -> _Expression:
+        """起点に書いてあるギアとちょうど同じにしたときの、1体の個数の上限を超えてよい数。
+
+        起点と同じ枠は変えていないとみなすので、個数の上限が掛からない。
+        """
+        base, extra = self._base, _Expression()
+        written = start_gears(self._problem, self._unit_ids[slot]).written
+        for gears in {frozenset(option.items()): option for option in written}.values():
+            over = gears.total() - self._problem.gear.max_gears_per_unit
+            fixed = (worn.keys() | gears.keys()) - counts.keys()
+            if over <= 0 or any(worn[key] != gears[key] for key in fixed):
+                continue
+            same = base.variable(0, 1)
+            for key, count in counts.items():
+                for sign in (1.0, -1.0):
+                    gap = _Expression(-sign * gears[key]).add(count, sign)
+                    base.require(
+                        gap.add(_Expression(0.0, {same: MAX_GEARS}), 1.0), -_INF, MAX_GEARS
+                    )
+            extra.terms[same] = over
+        return extra
 
     def _shared_limits(self) -> None:
         """編成全体で数える在庫と資源上限。変えられない枠の分も使用量に入る。"""

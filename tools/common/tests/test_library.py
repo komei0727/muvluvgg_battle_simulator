@@ -8,6 +8,7 @@ from mlgg_lab_common.inputs.library import (
     list_formation_ids,
     load_formation_library_entry,
 )
+from mlgg_lab_common.inputs.sources import load_formation_entry
 from mlgg_lab_common.models import ConfigError
 
 ENTRY_YAML = """\
@@ -86,3 +87,35 @@ def test_the_dump_round_trips_and_omits_an_absent_note(tmp_path):
 
     assert "note" not in text
     assert load_formation_library_entry(tmp_path, "dumped") == without_note
+
+
+UNIT = "units: [{ unitDefinitionId: UNIT_A, position: { column: 0, row: FRONT }, %s }]\n"
+SPEED = "{ stat: ACTION_SPEED, tier: III, grade: A }"
+
+
+@pytest.mark.parametrize("gears", [f"[{SPEED}]", "[]"])
+def test_written_gears_survive_the_reference_and_the_dump(tmp_path, gears):
+    write_entry(tmp_path, "geared", UNIT % f"gears: {gears}")
+
+    loaded = load_formation_entry({"library": "geared"}, "ally", formations_dir=tmp_path)
+    entry = load_formation_library_entry(tmp_path, "geared")
+    write_entry(tmp_path, "dumped", dump_formation_library_entry(entry))
+
+    assert loaded.formation.units[0].gears == entry.units[0].gears is not None
+    assert load_formation_library_entry(tmp_path, "dumped") == entry
+
+
+@pytest.mark.parametrize(
+    ("written", "message"),
+    [
+        ("level: 300", "level は編成ライブラリに書けない"),
+        ("rank: 5", "rank は編成ライブラリに書けない"),
+        ("module: { hp: { fixed: 1 } }", "module は編成ライブラリに書けない"),
+        (f"gears: [{', '.join([SPEED] * 4)}]", "同じ能力のギアは 3 個まで"),
+    ],
+)
+def test_other_training_and_too_many_gears_are_rejected_when_referenced(tmp_path, written, message):
+    write_entry(tmp_path, "bad", UNIT % written)
+
+    with pytest.raises(ConfigError, match=message):
+        load_formation_entry({"library": "bad"}, "ally", formations_dir=tmp_path)

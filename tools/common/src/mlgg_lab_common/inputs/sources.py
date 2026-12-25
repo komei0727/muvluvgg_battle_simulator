@@ -17,9 +17,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from ..models.formation import ConfigError, FormationSpec, validate_formation
+from ..models.formation import (
+    ConfigError,
+    FormationSpec,
+    validate_formation,
+    validate_positions,
+)
 from ..models.resolved import InputSource
-from .library import formation_path, load_formation_library_entry
+from .library import formation_path, load_formation_library_entry, validate_library_entry
 
 LIBRARY_REFERENCE_KEY = "library"
 
@@ -69,7 +74,11 @@ def _load_library_reference(
         )
     entry = load_formation_library_entry(formations_dir, formation_id)
     formation = entry.to_formation()
-    validate_formation(formation, f"{where}（{LIBRARY_REFERENCE_KEY}: {formation_id}）")
+    reference = f"{where}（{LIBRARY_REFERENCE_KEY}: {formation_id}）"
+    validate_library_entry(entry, reference)
+    # ギアには学園レベルが要るが、それは後で当てる手持ちデータが持つ。無いままなら、解決済み
+    # 入力の検証（`revalidated`）が `validate_formation` で止める。
+    validate_positions(formation, reference)
     return LoadedFormation(
         formation=formation,
         source=InputSource(

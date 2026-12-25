@@ -289,6 +289,8 @@ def formations(
     _add_id_column(table, "id", ids)
     table.add_column("units", justify="right")
     table.add_column("memories", justify="right")
+    # ギアを書いてあるユニットの数。書いてある分は手持ちデータより優先する。
+    table.add_column("gears", justify="right")
     table.add_column("note")
     for formation_id in ids:
         try:
@@ -299,6 +301,7 @@ def formations(
             formation_id,
             str(len(spec.units)),
             str(len(spec.memory_definition_ids)),
+            str(sum(unit.gears is not None for unit in spec.units) or "-"),
             spec.note or "-",
         )
     print_unclipped(console, table)

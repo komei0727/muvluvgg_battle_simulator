@@ -64,11 +64,11 @@ def build_formation_library_json_schema(catalog: Catalog) -> dict[str, Any]:
         catalog, PLAYABLE
     )
     schema["properties"]["memoryDefinitionIds"]["items"] = memory_enum(catalog)
-    # 編成ライブラリは学園レベルを持てないので、ユニットの強化指定は参照した時点で
-    # `validate_formation` が必ず拒否する。書いた時点で分かるようにする。
+    # 書ける育成はギアだけで、ほかは参照した時点で `validate_library_entry` が拒否する。
+    # 書いた時点で分かるようにする。
     schema["properties"]["units"]["items"] = {
         **schema["properties"]["units"]["items"],
-        **_no_unit_enhancement(),
+        **_without("level", "rank", "module"),
     }
 
     return finish_schema(schema, catalog, title="formation library entry")
@@ -181,16 +181,11 @@ def require_academy_levels_for_unit_enhancement(formation: dict[str, Any]) -> No
 
 def _no_unit_enhancement() -> dict[str, Any]:
     """ユニットに `level` / `rank` / `gears` / `module` の非nullの値が無い、という条件。"""
-    return {
-        "not": {
-            "anyOf": [
-                _present("level"),
-                _present("rank"),
-                _present("gears"),
-                _present("module"),
-            ]
-        }
-    }
+    return _without("level", "rank", "gears", "module")
+
+
+def _without(*fields: str) -> dict[str, Any]:
+    return {"not": {"anyOf": [_present(field) for field in fields]}}
 
 
 def _present(field: str) -> dict[str, Any]:

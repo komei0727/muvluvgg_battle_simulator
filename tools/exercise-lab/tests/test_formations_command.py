@@ -65,3 +65,20 @@ def test_outside_a_workspace_the_directory_must_be_given(tmp_path, monkeypatch):
 
     assert result.exit_code == 1
     assert "--formations-dir" in result.output
+
+
+def test_the_formations_command_shows_how_many_units_carry_their_own_gears(tmp_path):
+    write_entry(tmp_path, "plain")
+    write_entry(
+        tmp_path, "geared", ENTRY_YAML.replace("row: REAR }\n", "row: REAR }\n    gears: []\n")
+    )
+
+    result = runner.invoke(app, ["formations", "--formations-dir", str(tmp_path)])
+
+    cells = {
+        row[0]: row
+        for line in result.output.splitlines()
+        if len(row := [cell.strip() for cell in line.strip("│┃ ").replace("┃", "│").split("│")]) > 1
+    }
+    column = cells["id"].index("gears")
+    assert (cells["geared"][column], cells["plain"][column]) == ("1", "-")

@@ -93,14 +93,20 @@ class Origin(_Frozen):
     note: dict[str, Any] = Field(default_factory=dict)
 
 
-def candidate_from_formation(formation: FormationSpec) -> Candidate:
+def candidate_from_formation(formation: FormationSpec, *, keep_gears: bool = False) -> Candidate:
     """解決済みの編成から、配置・ユニット順・メモリー順を写した候補を作る。
 
-    ギア・レベル等の育成値は写さない（候補の育成条件は探索問題の `training` が持つ）。
+    レベル等の育成値は写さない（候補の育成条件は探索問題の `training` が持つ）。ギアは、
+    編成に書いてあるものだけを持つ編成（手持ちデータを当てる前）で `keep_gears` を渡したときに
+    写す。当てた後の編成では、手持ちのギアまで候補の調整になってしまう。
     """
     return Candidate(
         units=tuple(
-            CandidateUnit(unitDefinitionId=unit.unit_definition_id, position=unit.position)
+            CandidateUnit(
+                unitDefinitionId=unit.unit_definition_id,
+                position=unit.position,
+                gears=tuple(unit.gears) if keep_gears and unit.gears is not None else None,
+            )
             for unit in formation.units
         ),
         memoryDefinitionIds=tuple(formation.memory_definition_ids),
