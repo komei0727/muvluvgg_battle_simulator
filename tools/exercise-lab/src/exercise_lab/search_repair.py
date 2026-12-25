@@ -1,8 +1,8 @@
-"""`search repair`: 制約か在庫の崩れた案を、ギアの最少の変更で直す。
+"""`search repair`: 制約の崩れた案を、ギアの最少の変更で直す。
 
 案ごとに `propose` と同じ手順で候補を作って判定し、能力値の制約（`statOrder`・必須の
-`targeting`）と在庫の二重使用だけを `GearPlanSearch` で直す。登録はしない。前の案のラベルを
-親に使えるのも `propose` と同じで、そのとき親は直した後の候補になる。
+`targeting`）の違反だけを `GearPlanSearch` で直す。登録はしない。前の案のラベルを親に使えるのも
+`propose` と同じで、そのとき親は直した後の候補になる。
 """
 
 from __future__ import annotations
@@ -18,14 +18,14 @@ from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
 from mlgg_lab_common.search.constraints import ConstraintResult, check_candidate
-from mlgg_lab_common.search.gear_ledger import GearKey, GearShortage, gear_key, gear_shortages
+from mlgg_lab_common.search.gears import GearKey, gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import describe_problem
 from .search_propose import ProposeRequest, label_problems, requested_candidate
-from .search_reports import gear_moves_view
+from .search_reports import gear_changes_view, gears_from_record_view
 from .search_round import ReplaceGear, SetGears, apply_operations, saved_candidates
 from .search_space import EXERCISE_SEARCH
 from .search_stat_model import Readings, read_preview
@@ -41,7 +41,6 @@ from .search_stat_plans import (
 from .search_stat_program import Repair
 from .search_stat_views import (
     constraint_view,
-    gear_changes_view,
     outcome_view,
     speed_tie_notes,
 )
@@ -55,31 +54,20 @@ class _Judged:
 
     # ギアでは直せない違反。
     fatal: list[str]
-    shortages: list[GearShortage]
     # 満たしていない能力値の制約。
     broken: list[ConstraintResult]
 
     def problems(self) -> list[str]:
-        return [
-            *self.fatal,
-            *(shortage.describe() for shortage in self.shortages),
-            *map(describe_problem, self.broken),
-        ]
+        return [*self.fatal, *map(describe_problem, self.broken)]
 
     def fixable(self) -> list[dict[str, Any]]:
         return [
-            *(
-                {"kind": "GEAR_STOCK", "constraintId": None, "message": shortage.describe()}
-                for shortage in self.shortages
-            ),
-            *(
-                {
-                    "kind": result.kind,
-                    "constraintId": result.constraint_id,
-                    "message": describe_problem(result),
-                }
-                for result in self.broken
-            ),
+            {
+                "kind": result.kind,
+                "constraintId": result.constraint_id,
+                "message": describe_problem(result),
+            }
+            for result in self.broken
         ]
 
 
@@ -144,7 +132,7 @@ def blank_row(status: str, parent: str, parent_id: str | None) -> dict[str, Any]
         "gearEdits": 0,
         "gearChanges": [],
         "undoneGears": [],
-        "gearMoves": None,
+        "gearsFromRecord": [],
         # 直す前と直した後の、行動順と付与先。
         "requested": None,
         "result": None,
@@ -230,18 +218,12 @@ class _Repairer:
     # -- 判定 ----------------------------------------------------------------
 
     def _judged(self, candidate: Candidate) -> _Judged:
-        shortages = gear_shortages(self._problem, candidate)
-        described = {shortage.describe() for shortage in shortages}
-        fatal = [
-            text
-            for text in check_candidate(self._problem, EXERCISE_SEARCH, candidate)
-            if text not in described
-        ]
+        fatal = check_candidate(self._problem, EXERCISE_SEARCH, candidate)
         broken = []
         # 起点は制約を満たさなくても基準として使える（`propose` と同じ）。
         if not fatal and candidate not in self._problem.starts:
             broken = [r for r in self._judge.results(candidate, self._name) if r.blocks]
-        return _Judged(fatal, shortages, broken)
+        return _Judged(fatal, broken)
 
     def _readings(self, candidate: Candidate) -> Readings:
         return read_preview(
@@ -274,7 +256,7 @@ class _Repairer:
             self._catalog,
             self._settings,
             self._name,
-            self._conditions(plain, requested, judged.shortages),
+            self._conditions(plain, requested),
         ).fewest()
         search = {"complete": not fix.incomplete, "incompleteReasons": fix.incomplete}
         if fix.plan is None:
@@ -306,12 +288,9 @@ class _Repairer:
     def _kinds(self, candidate: Candidate, slot: int) -> Counter[GearKey]:
         return Counter(map(gear_key, effective_gears(self._problem, candidate.units[slot])))
 
-    def _conditions(
-        self, plain: Candidate, requested: Candidate, shortages: Sequence[GearShortage]
-    ) -> Repair:
+    def _conditions(self, plain: Candidate, requested: Candidate) -> Repair:
         slots = range(len(requested.units))
         return Repair(
-            {gear_key(s.gear): s.needed - s.owned for s in shortages},
             {i: self._kinds(requested, i) - self._kinds(plain, i) for i in slots},
             {i: self._kinds(plain, i) - self._kinds(requested, i) for i in slots},
         )
@@ -320,7 +299,7 @@ class _Repairer:
         self, plain: Candidate, requested: Candidate, repaired: Candidate
     ) -> list[dict[str, Any]]:
         """元の案が付けたのに外したギアと、外したのに戻したギア。"""
-        conditions = self._conditions(plain, requested, ())
+        conditions = self._conditions(plain, requested)
         rows = []
         for change in gear_changes_view(self._problem, requested, repaired, self._name):
             slot = change["index"]
@@ -378,7 +357,7 @@ class _Repairer:
         return self._row(status, request, parent_id, requested) | {
             "candidateId": candidate.candidate_id,
             "gearChanges": gear_changes_view(self._problem, requested, candidate, self._name),
-            "gearMoves": gear_moves_view(self._problem, candidate),
+            "gearsFromRecord": gears_from_record_view(self._problem, candidate, self._name),
             "requested": outcome_view(self._readings(requested), self._name),
             "result": outcome_view(readings, self._name),
             "constraints": self._constraint_view(candidate),
@@ -405,7 +384,5 @@ def _written_of(
 
 def _repaired_note(request: ProposeRequest, plan: AcceptedPlan, judged: _Judged) -> str:
     fixed = [result.constraint_id for result in judged.broken]
-    if judged.shortages:
-        fixed.append("手持ちのギアの不足")
     added = f"repair: ギア{plan.solution.edits}個の変更で直した（{'・'.join(fixed)}）"
     return added if request.note is None else f"{request.note} / {added}"

@@ -12,7 +12,7 @@ from typing import Any
 
 from mlgg_lab_common.models import ConfigError, Gear, Position
 from mlgg_lab_common.search.candidate import Candidate, CandidateUnit, effective_gears
-from mlgg_lab_common.search.gear_ledger import GearKey, gear_key
+from mlgg_lab_common.search.gears import GearKey, gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_config import SearchMoves

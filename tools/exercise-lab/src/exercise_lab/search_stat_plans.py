@@ -5,7 +5,7 @@
 3. 良い順に開始時点プレビューで判定し、満たしたものだけを案にする（`_verify`）。
 
 火力の損失は見積もらない。同じ手順で崩れた案1件を直すのが `GearPlanSearch.fewest`
-（`search repair`）で、在庫の不足も同時に解き、最も良い1件だけを返す。
+（`search repair`）で、最も良い1件だけを返す。
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from mlgg_lab_common.search.constraints import (
     check_candidate,
     composition_results,
 )
-from mlgg_lab_common.search.gear_ledger import gear_key
+from mlgg_lab_common.search.gears import gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
@@ -38,7 +38,7 @@ from .search_constraint_models import (
     saved_stat_constraints,
 )
 from .search_constraints import describe_problem, matching_resolutions, owner_is_present
-from .search_reports import gear_moves_view
+from .search_reports import gear_changes_view, gears_from_record_view
 from .search_round import SetGears, apply_operations
 from .search_space import EXERCISE_SEARCH
 from .search_stat_model import (
@@ -75,7 +75,6 @@ from .search_stat_rows import (
 )
 from .search_stat_views import (
     constraint_view,
-    gear_changes_view,
     outcome_view,
     speed_tie_notes,
 )
@@ -251,7 +250,7 @@ class GearPlanSearch:
             *self._constraints.stat_order,
             *(aim for aim in self._constraints.targeting if aim.required),
         ]
-        if not self._requirements and repair is None:
+        if not self._requirements:
             raise ConfigError(
                 "必須の statOrder・targeting の制約が無い（探索の設定の constraints に書く）"
             )
@@ -259,10 +258,8 @@ class GearPlanSearch:
         self._deadline = Deadline(settings.time_limit, lambda: transport.waited_seconds)
         preview = judge.preview(parent)
         self._slots = self._battle_slots(preview)
-        # 制約に出てくる能力と、それに加えて不足の分を替える能力。
-        self._steering = self._moving_stats(preview)
-        short = [] if repair is None else [key[0] for key in repair.shortages]
-        self._stats: list[GearStat] = list(dict.fromkeys([*self._steering, *short]))
+        # 制約に出てくる能力。ほかの能力のギアは動かさない。
+        self._stats = self._moving_stats(preview)
         self._removable = self._named_removable() if repair is None else self._worn_removable()
         self._boards: dict[Any, Board] = {}
         self._losses = Losses()
@@ -330,7 +327,7 @@ class GearPlanSearch:
     def _worn_removable(self) -> dict[int, list[Gear]]:
         """案ごとに編成とギアが違うので、その案で付けているギアだけを使う。"""
         return {
-            slot: [gear for gear in gears if gear.stat not in self._steering]
+            slot: [gear for gear in gears if gear.stat not in self._stats]
             for slot, gears in worn_removable(
                 self._problem, self._parent, parse_removable(self._settings.removable)
             ).items()
@@ -529,7 +526,6 @@ class GearPlanSearch:
             self._model,
             self._removable,
             self._deadline,
-            self._steering,
             self._repair,
         )
         self._explore(self._parent)
@@ -540,7 +536,7 @@ class GearPlanSearch:
         )
 
     def fewest(self) -> GearFix:
-        """制約と在庫をすべて満たす、いちばん良い案。無ければ、その理由。"""
+        """制約をすべて満たす、いちばん良い案。無ければ、その理由。"""
         self._parent_met, self._gains = False, {}
         best: AcceptedPlan | None = None
         reasons: list[dict[str, Any]] = []
@@ -710,21 +706,6 @@ class GearPlanSearch:
                     f"最も少ない案は{edits}個（--max-edits を増やす）",
                 )
             ]
-        if self._repair is not None:
-            board = next(iter(self._boards.values()))
-            if self._program.least_edits(board, ()) is None:
-                return [
-                    _reason(
-                        "GEAR_STOCK",
-                        [],
-                        "手持ちのギアの不足を直せない。使うユニットのギアを変えられない"
-                        "（gear.adjustableUnitIds か gear の許可範囲）",
-                    )
-                ]
-            if not self._requirements:
-                # 不足を解く変更はあるのに、確かめた盤面では案にならなかった。
-                self._give_up("手持ちのギアの不足を直す案")
-                return []
         alone = [
             reason for item in self._requirements if (reason := self._unreachable(item)) is not None
         ]
@@ -916,7 +897,7 @@ class GearPlanSearch:
             "gearChanges": gear_changes_view(
                 self._problem, self._parent, plan.candidate, self._name
             ),
-            "gearMoves": gear_moves_view(self._problem, plan.candidate),
+            "gearsFromRecord": gears_from_record_view(self._problem, plan.candidate, self._name),
             "constraints": constraint_view(self._problem, self._judge, plan.candidate, self._name),
             "notes": speed_tie_notes(plan.readings),
             "operations": [op.model_dump(mode="json", by_alias=True) for op in plan.operations],

@@ -13,7 +13,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
@@ -25,7 +24,7 @@ from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import MAX_GEARS, Gear, GearStat
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
-from mlgg_lab_common.search.gear_ledger import GearKey, gear_key
+from mlgg_lab_common.search.gears import GearKey, gear_key
 from mlgg_lab_common.search.operations import set_gears
 from mlgg_lab_common.search.problem import SearchProblem
 
@@ -442,13 +441,3 @@ def _nudged(model: GearModel, gears: Sequence[Gear]) -> list[Gear]:
     for gear in fixed[: max(0, len(result) - MAX_GEARS)]:
         result.remove(gear)
     return result
-
-
-def gear_difference(before: Sequence[Gear], after: Sequence[Gear]) -> tuple[list[Gear], list[Gear]]:
-    """外したギアと足したギア（種類の順）。"""
-    kinds = {gear_key(gear): gear for gear in (*before, *after)}
-    old, new = Counter(map(gear_key, before)), Counter(map(gear_key, after))
-    return (
-        [kinds[key] for key in sorted((old - new).elements())],
-        [kinds[key] for key in sorted((new - old).elements())],
-    )

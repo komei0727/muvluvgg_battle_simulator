@@ -115,7 +115,7 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_constraints.py`               | 行動順・付与先の制約を、プレビューの応答から判定する                   |
 | `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                     |
 | `search_stat_plans.py`                | 制約を満たすギア案を集め、プレビューで確かめて並べる                   |
-| `search_repair.py`                    | 制約か在庫の崩れた変更案を、ギアの最少の変更で直す                     |
+| `search_repair.py`                    | 制約の崩れた変更案を、ギアの最少の変更で直す                           |
 | `search_combine.py`                   | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる             |
 | `search_combine_changes.py`           | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる        |
 | `search_plan.py`                      | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる             |
@@ -185,18 +185,11 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 - 起点の編成ライブラリに `gears` を書いてあるユニットは、そのギアを着けた状態から始まる。`adjustableUnitIds`、能力・段階・等級の
   許可、1人の個数は、起点から変えたユニットとギアだけに当てる（`appliesTo: ALL` でも、起点のギアそのものは違反にしない）。
   `gear.mode: FIXED` の探索でも使え、起点から変えることだけを拒む。手持ちの記録のギアへ戻すことも変更に数えるので、
-  `FIXED` の探索では、そのユニットを一度外して入れ直した案は違反になる。在庫と `resourceLimits` は起点にも当てる。
-- `gear.inventory` で、手持ちのギアの在庫を超える候補を違反にするかを選ぶ。
-  - `OWNED`（手持ちデータのある探索の既定）は、編成の全ユニットが使うギア（調整したギアと、調整していないユニットの
-    記録のギア）の合計を、手持ち全体の数と比べる。編成外のユニットのギアも使えるが、1個のギアを2体には付けられない。
-    ギアを移した元のユニットを編成に入れて、同じギアを二重に使う候補も違反になる。
-  - `UNLIMITED` は判定しない（持っていないギアの効果を試すとき用）。手持ちデータの無い探索は常にこの扱いで、
-    `OWNED` を書くと入力エラーになる。
-  - 在庫は `search init` の時点の手持ちデータの全ユニット（`unitPool` の外も含む）から数えて探索に写し取り、後から
-    読み直さない。`trainingOverrides` に `gears` を書いたユニットは、記録の代わりに書いたギアを数える。
-  - 手持ちデータが持つのは装備中のギアだけなので、**未装備のギアは在庫に入らない**。
-  - `allowDuplicateUnits` で同じユニットを2枠に置くと、記録のギアも2体分要るため、ギアを持つユニットは在庫不足になる。
-  - `resourceLimits` とは別の判定で、両方を満たすことを求める。この機能より前に作った探索は在庫を判定しない。
+  `FIXED` の探索では、そのユニットを一度外して入れ直した案は違反になる。`resourceLimits` は起点にも当てる。
+- ギアに在庫は無い（同じギアをいくつでも用意できる）ので、手持ちデータにある数は判定しない。手持ちより多く使う候補も
+  そのまま登録して評価できる。編成全体で使う数を絞りたいときは `resourceLimits` を書く。
+  - 以前の設定の `gear.inventory` は廃止した。書いてあると `search init` が入力エラーにするので、その行を消す。
+  - `gear.inventory` を使って作った探索も、そのまま開いて続けられる。手持ちの数の判定はしなくなる。
 - `trainingOverrides` で、ユニット定義IDごとに育成（`level`・`rank`・`gears`・`module`）を上書きできる。
   手持ちデータを写した後に重ね、書いた項目だけが効く（書かなかった項目は手持ちデータ、無ければAPIの既定値のまま）。
   記録の無いユニットを補う用途を想定する。対象は使用可能プールのユニットに限り、値域外の値、同じ能力のギア4個以上、1項目も書かない上書きは
@@ -277,7 +270,7 @@ constraints:
 | `search propose`    | `--dry-run` でも判定する。必須の違反は `REJECTED`                                                                                       |
 | `search round`      | 送る前に、起点以外の候補を判定する（`--dry-run` でも）。違反が1件でもあれば何も送らずに終了コード `1`                                   |
 | `search stat-plans` | 必須の `statOrder`・`targeting` を満たすギア案を出す（[使い方](#制約を満たすギア案を出すsearch-stat-plans)）                            |
-| `search repair`     | 必須の `statOrder`・`targeting` と在庫の違反を、ギアの変更で直す（[使い方](#崩れた案をギアで直すsearch-repair)）                        |
+| `search repair`     | 必須の `statOrder`・`targeting` の違反を、ギアの変更で直す（[使い方](#崩れた案をギアで直すsearch-repair)）                              |
 | `search combine`    | 軸ごとの候補を合わせた組を `search repair` と同じく判定し、直す（[使い方](#別の軸の変更を組み合わせるsearch-combine)）                  |
 | `search candidates` | `units`・`placement`・`memories` だけで絞る。判定していない `statOrder`・`targeting` は `notJudgedConstraints` に出す                   |
 | `search show`       | 制約ごとに、満たす／違反／対象外／判定なし、実際の並びや相手、余裕を表と JSON の `constraints` に出す（起点も実際の結果をそのまま出す） |
@@ -436,18 +429,14 @@ JSON
 - `status`: `DRY_RUN`（検証だけ）、`REGISTERED`（登録した）、`ALREADY_REGISTERED`（同じ候補が登録済み。
   ラベルだけ足した）、`REJECTED`（違反があり登録しない）
 - `evaluated`・`completedRuns`: その候補の完了済み試行があるか、その数（全 seed）
-- `problems`: 違反の理由（埋まっている枠へ動かした、許可していないギアの能力、プール外のメモリー、手持ちのギアの不足、
+- `problems`: 違反の理由（埋まっている枠へ動かした、許可していないギアの能力、プール外のメモリー、
   必須の制約の違反など）
 - `constraints`: 設定の `constraints` ごとの判定（`status` は `SATISFIED`・`VIOLATED`・`NOT_APPLICABLE`・`NOT_JUDGED`、
   `actual` は実際の並びや相手、`margin` は余裕）。ほかの違反がある案では、`statOrder`・`targeting` を判定しない
 - `diff`: 親との差分。ユニットの枠ごとの前後（ギアは手持ちデータで解決した値）と、メモリーの前後
-- `diff.gearMoves`: その編成を実機で組むときに、どのユニットの（`fromUnitDefinitionId`）どのギアを何個、どのユニットへ
-  （`toUnitDefinitionId`）移すか。`toUnitIndex` は移動先の枠で、`operations` の `index` と同じ0始まりの番号
-  （同じユニットを2枠に置いた候補では、この番号で枠を見分ける）。親の候補からではなく、**手持ちデータの記録から**の移動を出す（親で移したギアも含む）。
-  - 同じ種類のギアを複数のユニットが持つときは、編成内で外したギア → 編成外のユニット（ユニットIDの順）の順に選ぶ。
-    `fromInFormation` は移動元が編成内か。
-  - 手持ちに残りが無いギアは `fromUnitDefinitionId` が `null` になる（在庫不足の違反か、`gear.inventory: UNLIMITED`）。
-  - 在庫の台帳を持たない探索では `gearMoves` が `null` になる。
+- `diff.gearsFromRecord`: その編成を実機で組むときに、**手持ちデータの記録から**何を外して（`removed`）何を付けるか（`added`）。
+  親の候補からの差ではない（親で変えたギアも含む）。変えるユニットだけを出し、`index` は `operations` の `index` と同じ
+  0始まりの枠の番号。`trainingOverrides` に `gears` を書いたユニットは、書いたギアを記録とみなす。
 
 `--dry-run` を外すと、違反の無い案を受理済みの提案として探索に保存する（試行は送らない）。違反のある案が1件でも
 あれば終了コードは `1`。保存した候補は `search candidates` に `labels` 付きで並び、ラウンド指示の `candidateIds` に書ける。
@@ -479,7 +468,7 @@ mise exec -- uv run exercise-lab search stat-plans "$search_dir" --parent "$base
 設定の `statOrder` と、`required` の `targeting` をすべて満たすギアの変え方を並べる。試行は送らず、候補も登録しない。
 
 - **動かすギア:** 制約に出てくる能力のギア（`targeting` は、その指定が比べる能力）。`--stat` で絞れる。
-  `gear.adjustableUnitIds` のユニットだけを変え、`gear` の許可範囲・在庫・`resourceLimits` を守る。編成外のユニットのギアも使う。
+  `gear.adjustableUnitIds` のユニットだけを変え、`gear` の許可範囲と `resourceLimits` を守る。許可した種類のギアなら、手持ちに無くても使う。
   起点が複数あって同じユニットのギアが違うときは、どの起点のギアも候補にする。ただし、許可の外のギアは起点ごとに見て、混ぜては使わない。
 - **ほかの能力のギア:** 外さない。枠が足りないときに外してよいものだけを `--removable` に書く。書いた順に外す。
 - **並べ方:** 変えるギアの数 → 外したほかの能力のギアの数 → 能力値の変化（`statChangePercent`。起点の値に対する百分率の合計）が
@@ -519,7 +508,7 @@ mise exec -- uv run exercise-lab search repair "$search_dir" work/unit.json \
   [--time-limit 60] [--format table|json]
 ```
 
-ユニットやメモリーを替えて崩れた行動順・付与先と、手持ちより多く使ったギアを、最も少ないギアの変更で直す。
+ユニットやメモリーを替えて崩れた行動順・付与先を、最も少ないギアの変更で直す。
 入力は `search propose` と同じ（標準入力なら `-`）。試行は送らず、候補も登録しない。
 
 | `status`       | 意味                                                                           |
@@ -528,11 +517,9 @@ mise exec -- uv run exercise-lab search repair "$search_dir" work/unit.json \
 | `REPAIRED`     | 直した。元の `operations` の後ろに、ギアを替えるユニットの `setGears` を足した |
 | `UNREPAIRABLE` | 直せない。残った違反を `problems`、理由を `reasons` に出す                     |
 
-- **直すもの:** 必須の `statOrder`・`targeting` の違反と、`gear.inventory: OWNED` の在庫の不足。両方あるときは、合わせて最も少ない変更にする。
-  - 制約は、[`search stat-plans`](#制約を満たすギア案を出すsearch-stat-plans) と同じ計算と確かめ方で直す。
-  - 在庫の不足は、足りない種類のギアを持つユニットのどれかで、同じ能力の別のギアに替える。替えるギアが無ければ外す。
+- **直すもの:** 必須の `statOrder`・`targeting` の違反。[`search stat-plans`](#制約を満たすギア案を出すsearch-stat-plans) と同じ計算と確かめ方で直す。
 - **直さないもの:** ユニット数・配置・メモリーの制約や、ギアの調整範囲・`resourceLimits` の違反。編成そのものは変えない。
-- **選び方:** 変えるギアの数 → 案が書いたギアの変更を戻した数 → 補えずに外したギアの数 → 能力値の変化の順に、小さいものを1つ選ぶ。
+- **選び方:** 変えるギアの数 → 案が書いたギアの変更を戻した数 → 外したほかの能力のギアの数 → 能力値の変化の順に、小さいものを1つ選ぶ。
   並びに関わらない味方どうしの切り捨て後の速度が同じになるときは、変更を増やさずに注意を出す。
 - **出すもの:** 足した変更の数（`gearEdits`）、変えたギア（`gearChanges`）、案が書いた変更のうち戻したもの（`undoneGears`）、直した違反（`fixed`）、
   直す前（`requested`）と直した後（`result`）の行動順と付与先。直した案の成績差には、替えたユニットやメモリーの効果とギアの効果が混ざるので、
@@ -542,7 +529,7 @@ mise exec -- uv run exercise-lab search repair "$search_dir" work/unit.json \
 - **`--proposals-out`:** `OK` と `REPAIRED` の案だけを書き出す。そのまま `search propose` に渡せる。ラベルとメモは引き継ぎ、直した案はメモの後ろに
   `repair: ギア2個の変更で直した（speed-order）` のように足す。
 - **終了コード:** `UNREPAIRABLE` が1件でもあれば `1`（ほかの案は `--proposals-out` に書く）。
-- **`reasons`:** `kind` は `search stat-plans` と同じものに、手持ちでは不足を埋められない `GEAR_STOCK` を加えたもの。調べ切れなかった案は `complete` が
+- **`reasons`:** `kind` は `search stat-plans` と同じもの。調べ切れなかった案は `complete` が
   `false` になり、直せていなくても「直せない」とは限らない。`--time-limit` は1案ごとの上限で、429 などで待った時間は数えない。
 
 ### 別の軸の変更を組み合わせる（`search combine`）
@@ -605,9 +592,9 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
     `trainingOverrides` で書いたギア、`手持ちデータ` は育成条件のギア、
     `既定値（記録なし）` は手持ちデータに記録が無いユニット（ギアなし）。記録が無くても候補でギアを上書きしていれば
     `候補の上書き` になり、そのギアで評価する（記録なしの注意は出す）。
-- **ギアの移動:** 手持ちデータの記録からこの編成にするために、どのユニットのどのギアをどのユニットへ移すか。
-  選び方と JSON の `gearMoves` は `search propose` の `diff.gearMoves` と同じで、表示名（`fromDisplayName`・
-  `toDisplayName`）が付く。表の移動先には「ユニット」の表と同じ書き方の配置も出す。移すギアが無い候補と、在庫の台帳を持たない探索では表を出さない。
+- **手持ちデータから変えるギア:** 手持ちデータの記録からこの編成にするために、どのユニットから何を外して何を付けるか。
+  JSON の `gearsFromRecord` は `search propose` の `diff.gearsFromRecord` に表示名（`displayName`）を足したもの。表には
+  「ユニット」の表と同じ書き方の配置も出す。変えるギアが無い候補では表を出さない。
 - **はじめの行動順:** 味方と敵を、1ターン目の最初の行動キューの順に並べる。エンジンの速度（小数）と切り捨て後の値を並べる。
 - **付与先:** 能力値の順位で対象を選ぶ指定（`HIGHEST_*`・`LOWEST_*`・`FASTEST`・`SLOWEST`）が誰を選ぶか。
   戦闘開始時・1ターン目開始時に発動した指定は、エンジンが実際に選んだ相手を `開始時に発動済み` として出す
@@ -690,7 +677,7 @@ APIは呼ばず、手持ちデータも書き換えない。
 - **ギアを書くユニット:** 候補でギアを変えたユニットと、`trainingOverrides` でギアを補ったユニットだけ。実際に送ったギアを全部書く。
   ほかのユニットは書かず、次の探索でも手持ちデータに従う。
 - **書かないもの:** レベル・ランク・モジュール・学園レベル。`trainingOverrides` で補っていれば、次の探索でも同じ上書きが要ることを
-  `notes` に出す。補ったギアを使っているときも、手持ちに無いと在庫不足になるので `notes` に出す。
+  `notes` に出す。
 - **出どころ:** 元の探索ID・候補ID・ラベルを、ファイル先頭のコメントに残す。
 - **上書きしない:** 同じIDで内容の同じ編成があれば `status` は `ALREADY_REGISTERED`（終了コード `0`）、`note` だけでも違えば
   書かずに終了コード `1`。出どころのコメントは比べない。

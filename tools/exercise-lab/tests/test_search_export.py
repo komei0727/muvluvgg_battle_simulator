@@ -134,11 +134,11 @@ def test_overridden_gears_are_written_and_other_overrides_are_noted(tmp_path, ap
     entry = load_formation_library_entry(tmp_path / "inputs", "carry")
     assert [None if u.gears is None else len(u.gears) for u in entry.units] == [1, None, None]
     assert result["gearUnitIds"] == ["UNIT_A"]
-    [training, stock] = result["notes"]
+    # 補ったギアは編成に書くので、次の探索で設定し直すのは残りの育成だけ。
+    [training] = result["notes"]
     assert "UNIT_B" in training and "レベル・ランク" in training
-    assert "UNIT_A" in stock and "UNLIMITED" in stock
     # 編成にいないユニットの上書きは、この編成には要らない。
-    assert "UNIT_OUT" not in training + stock
+    assert "UNIT_OUT" not in training
 
 
 def test_the_exported_start_can_vary_only_the_memories_with_fixed_gears(tmp_path, api):
@@ -169,17 +169,16 @@ def test_allowed_stats_apply_to_changes_from_the_exported_start(tmp_path, api):
     ]
 
 
-def test_a_start_with_more_gears_than_owned_is_refused(tmp_path, api):
+def test_a_start_may_have_more_gears_than_owned(tmp_path, api):
+    # 手持ちの速度ギアは OUT の1個だけ。
     search(tmp_path, {"UNIT_OUT": [SPEED_A]})
     path = tmp_path / "inputs" / "team.yaml"
-    path.write_text(
-        path.read_text(encoding="utf-8").replace(
-            "row: REAR }", f"row: REAR }}, gears: [{json.dumps(SPEED_A)}]"
-        ),
-        encoding="utf-8",
-    )
+    text = path.read_text(encoding="utf-8")
+    for row in ("FRONT", "REAR"):
+        text = text.replace(f"row: {row} }}", f"row: {row} }}, gears: [{json.dumps(SPEED_A)}]")
+    path.write_text(text, encoding="utf-8")
 
-    assert "手持ちのギアが足りない" in restart(tmp_path, start="team", code=1)
+    assert registered(restart(tmp_path, start="team"))["team"]["effectiveGears"] == [[SPEED_A]] * 3
 
 
 def test_written_gears_need_the_academy_levels(tmp_path, api):

@@ -23,8 +23,6 @@ from mlgg_lab_common.inputs.library import (
 )
 from mlgg_lab_common.models import ConfigError, FormationUnitSpec
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
-from mlgg_lab_common.search.gear_ledger import gear_moves
-from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_config import FormationId
 from .search_labels import labels_by_candidate, resolve_candidates
@@ -93,13 +91,11 @@ def export_formation(store: SqliteSearchStore, reference: str, note: str | None)
         labels=labels,
         entry=entry,
         document=f"{header}\n{dump_formation_library_entry(entry)}",
-        notes=_notes(problem, candidate, overrides),
+        notes=_notes(candidate, overrides),
     )
 
 
-def _notes(
-    problem: SearchProblem, candidate: Candidate, overrides: Mapping[str, Mapping[str, Any]]
-) -> list[str]:
+def _notes(candidate: Candidate, overrides: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """編成には残らず、次の探索でも設定し直す必要があるもの。"""
     notes = []
     members = list(dict.fromkeys(candidate.unit_ids()))
@@ -112,15 +108,6 @@ def _notes(
                 f"{unit_id} の{'・'.join(filled)}は探索の設定（trainingOverrides）で補っていた。"
                 "編成には書かないので、次の探索でも同じ上書きが要る"
             )
-    # 補ったギアは手持ちの記録に無いことがある。編成の外のユニットから移した分も含む。
-    supplied = {uid for uid, written in overrides.items() if written.get("gears")}
-    worn = {unit.unit_definition_id for unit in candidate.units if effective_gears(problem, unit)}
-    sources = {move.source for move in gear_moves(problem, candidate) or []}
-    if used := sorted(supplied & (worn | sources)):
-        notes.append(
-            f"探索の設定（trainingOverrides）で補ったギア（{'・'.join(used)}）を使っている。"
-            "手持ちデータに無いギアなら、次の探索でも同じ上書きか gear.inventory: UNLIMITED が要る"
-        )
     return notes
 
 

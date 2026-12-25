@@ -55,23 +55,19 @@ bonus, passive skills too.
 ## Gears
 
 - 9 slots per unit; at most 3 gears of the same stat per unit, whatever the tier and grade.
-- Gears can come from the whole player-data inventory, including units outside the formation.
-  With `gear.inventory: OWNED` (the default when the config has `playerData`) the lab checks it:
-  a candidate that uses more gears of one kind (stat, tier, grade) than all recorded units hold is
-  rejected with `手持ちのギアが足りない（…）`. The usual causes are giving one gear to two units, and
-  bringing in a unit whose gear was moved elsewhere (it brings its recorded gears along).
-  `search repair` fixes both with other gears from the stock.
-  - The stock is copied at `search init`. The player data records equipped gears only, so gears
-    lying unequipped are not counted; ask the user when a plan fails by one or two gears.
-  - `UNLIMITED` turns the check off, to try gears the user does not own. Say so in the report.
-  - Searches created before this check have no stock and are not judged
-    (`gearMoves` is `null`); count by hand there.
+- Gears have no stock: any number of units can wear the same gear, so the count in the player data is
+  not a limit. The only limit is the 3 gears of the same stat per unit above. Do not count gears,
+  move them between units, or reject a plan because the player data holds too few.
+  - To limit the gears of a kind across the formation because the user asks for it, write
+    `gear.resourceLimits`.
+  - `gear.inventory` is gone from the config; `search init` rejects it. Delete the line. Searches
+    created with it still open and continue, without the stock check.
 - Gears written in a start formation belong to the start: `gear.mode: FIXED`, `adjustableUnitIds`, and
   the allowed stats, tiers, and grades (also with `appliesTo: ALL`) judge only what a candidate changes
-  from them. Going back to the recorded gears counts as a change. The stock still covers them.
-- `diff.gearMoves` of `search propose` and the `ギアの移動` table of `search show` list which
-  unit's gear goes to which unit, starting from the player data (not from the parent
-  candidate). Put the adopted candidate's moves in the report.
+  from them. Going back to the recorded gears counts as a change.
+- `diff.gearsFromRecord` of `search propose` and the `手持ちデータから変えるギア` table of
+  `search show` list, per unit, which gears to take off and put on, starting from the player data
+  (not from the parent candidate). Put the adopted candidate's list in the report.
 - Keep non-speed gears unless the user allows otherwise. When a unit has a free slot, add the
   speed gear there; when all 9 are full, ask which non-speed gear may go (Olga: 純夏 gave up
   会心ダメージ II C, then 属性相性 II A, smallest value first), and pass

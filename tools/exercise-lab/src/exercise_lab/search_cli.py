@@ -604,7 +604,7 @@ def repair_command(
     access_key: AccessKey = None,
     target: TargetOpt = None,
 ) -> None:
-    """行動順・付与先の制約や手持ちのギアの数が崩れた変更案を、ギアの最少の変更で直す。登録しない。"""
+    """行動順・付与先の制約が崩れた変更案を、ギアの最少の変更で直す。登録しない。"""
     # 整数計画のソルバーの読み込みは重いので、このコマンドを使うときだけ読む。
     from .search_repair import repair, repaired_proposals
     from .search_repair_table import print_repairs

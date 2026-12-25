@@ -29,7 +29,6 @@ from mlgg_lab_common.search.problem import (
     AllyTraining,
     CompositionConstraints,
     GearPolicy,
-    GearStock,
     MethodBinding,
     SearchExecution,
     SearchProblem,
@@ -114,7 +113,6 @@ def exercise_search_problem(
     execution: SearchExecution,
     method: MethodBinding,
     gear: GearPolicy | None = None,
-    gear_ledger: list[GearStock] | None = None,
     constraints: CompositionConstraints | None = None,
     starts: Sequence[Candidate] | None = None,
 ) -> SearchProblem:
@@ -129,7 +127,6 @@ def exercise_search_problem(
         training=training,
         space=space,
         gear=gear or GearPolicy(),
-        gear_ledger=gear_ledger,
         constraints=constraints,
         starts=list(starts)
         if starts is not None

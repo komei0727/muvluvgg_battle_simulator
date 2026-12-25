@@ -172,7 +172,7 @@ starts: [team]
 inputs: { formationsDir: inputs, playerData: inputs/player-data.json }
 moves: { moveUnits: true, replaceMemories: true }
 space: { memoryPool: [MEM_A, MEM_Z] }
-gear: { mode: ADJUSTABLE, inventory: UNLIMITED }
+gear: { mode: ADJUSTABLE }
 objective: { metric: EXPECTED_DAILY_BEST }
 trials: { screeningRuns: 10, finalists: 2, confirmationRuns: 20, confirmationSeed: confirm }
 execution: { candidateSeed: gen, battleSeed: trial, budget: { maxSubmittedRuns: 100 } }

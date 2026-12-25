@@ -31,7 +31,7 @@ from .search_constraint_judge import ConstraintJudge
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import blocking_problems, unjudged_results
 from .search_labels import resolve_candidate
-from .search_reports import formation_changes, gear_moves_view, trial_results
+from .search_reports import formation_changes, gears_from_record_view, trial_results
 from .search_round import Operation, apply_operations, saved_candidates
 from .search_space import EXERCISE_SEARCH
 
@@ -128,7 +128,7 @@ def propose(
                 "diff": None
                 if candidate is None or parent_id is None
                 else formation_changes(problem, known[parent_id], candidate)
-                | {"gearMoves": gear_moves_view(problem, candidate)},
+                | {"gearsFromRecord": gears_from_record_view(problem, candidate)},
             }
         )
     for candidate, origin, new_labels in accepted:

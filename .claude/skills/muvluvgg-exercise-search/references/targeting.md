@@ -48,7 +48,7 @@ The stat is a fixed value apart from buffs, and gears move it directly.
   `search target-rate` after a round. The same applies to a selection later in the battle, after buffs
   have moved the stats (see "Check the target during the battle").
 - `search stat-plans` finds the gears that move the pick for a required `targeting` constraint
-  whose selector is in the table above. It says so when no gear in stock is enough.
+  whose selector is in the table above. It says so when no allowed gear is enough.
 - Leave a margin: a buff that arrives just before the selection can flip a small gap.
 
 ## Write the target as a constraint
