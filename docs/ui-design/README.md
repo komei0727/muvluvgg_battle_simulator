@@ -66,7 +66,7 @@ APIの実装と設計書が食い違う場合、UI側で黙って吸収せずAPI
 
 - バックエンドはM0〜M11が `main` へ統合済みであり、APIは `POST /api/v1/battle-simulations` を同期実行する。
 - 総力戦のAPI（`POST /api/v1/total-war-simulations`）は公開済みである（Roadmap #766 の TW-008）。UIの総力戦モードは TW-010a〜f（#786〜#791）で追加する。
-- 複合戦術演習（`UI-UC-008`）は設計だけがあり、APIもUIも未実装である。Roadmap #1069 で追加する。
+- 複合戦術演習（`UI-UC-008`）のAPIは公開済みである（Roadmap #1069）。UIは編成から単一実行までを実装済みで、結果サマリ・行動トレースは #1078、統計実行・再生は #1079 で追加する。それまで結果は総スコア・ブレイク回数・終了理由の1行だけを出す。
 - Unit・Memory一覧API（`GET /api/v1/battle-simulation-catalog`）とAPIのCORSはM4.5で実装済みであり、UIはこれを前提に動作している。
 - UI・APIは自前のKubernetesクラスタでcontainerとして動き、UIは同一オリジンの`/api/v1/*`を呼ぶ（`UI-ADR-016`）。配備は別の配備リポジトリが行う。
 - UIは一覧APIの取得に成功するまで編成編集を開始させない。

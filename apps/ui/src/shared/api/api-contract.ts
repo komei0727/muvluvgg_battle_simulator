@@ -61,9 +61,11 @@ export type CatalogMemorySummary = GeneratedCatalogResponse["memories"][number];
 export type CatalogGearEffectValue = GeneratedCatalogGearEffect["values"][number];
 export type CatalogGearEffect = GeneratedCatalogGearEffect;
 
+/** docs/ddd/10_API設計.md「複合戦術演習の固定編成」。敵の配置とボスを名指す表示用の定義。 */
+export type CatalogEncounter = GeneratedCatalogResponse["combinedExerciseEncounters"][number];
+
 export interface BattleSimulationCatalogResponse extends Omit<
   GeneratedCatalogResponse,
-  // `combinedExerciseEncounters`は画面がまだ使わないため、受け取っても型には出さない。
   "units" | "gearEffects" | "skills" | "effects" | "combinedExerciseEncounters"
 > {
   readonly units: readonly CatalogUnitSummary[];
@@ -73,6 +75,8 @@ export interface BattleSimulationCatalogResponse extends Omit<
   readonly skills?: readonly CatalogSkillSummary[];
   /** `gearEffects`と同じ理由で任意項目にする（生成型は必須）。不在時は定義IDで表示する。 */
   readonly effects?: readonly CatalogEffectSummary[];
+  /** `gearEffects`と同じ理由で任意項目にする（生成型は必須）。不在時は固定編成0件として扱う。 */
+  readonly combinedExerciseEncounters?: readonly CatalogEncounter[];
 }
 
 export interface ViolationResponseBody {
@@ -366,6 +370,82 @@ export interface TotalWarResponse extends BattleLogResponse {
 
 export type TotalWarApiResult = ExecutionApiResult<TotalWarResponse>;
 
+// docs/ddd/10_API設計.md「CombinedExerciseResponse」/ docs/ui-design/03_API・データ連携設計.md
+// §2.8, §9.3。総力戦と同じ手書きの緩いmirrorで、生成型との整合は
+// `response-validator.combined-exercise.test.ts`の型検査で固定する。
+
+/** docs/ddd/10_API設計.md「CombinedExerciseStageResponse」。1編成ぶんの成績。 */
+export interface CombinedExerciseStageResponse {
+  readonly formationNumber: number;
+  readonly startTurn: number;
+  readonly endTurn: number;
+  readonly endReason: string;
+  /** 編成の終了時に巻き戻る分があるため、負になり得る。 */
+  readonly score: number;
+  readonly breakCount: number;
+  readonly [key: string]: unknown;
+}
+
+/** docs/ddd/10_API設計.md「CombinedExerciseBreakResponse」（R-CEX-07 #5）。 */
+export interface CombinedExerciseBreakResponse extends ExerciseBreakResponse {
+  readonly formationNumber: number;
+  readonly overkillDamage: number;
+}
+
+export interface CombinedExerciseEscortDefeatResponse {
+  readonly battleUnitId: string;
+  readonly unitDefinitionId: string;
+  readonly turnNumber: number;
+  readonly formationNumber: number;
+  readonly [key: string]: unknown;
+}
+
+/** docs/ddd/10_API設計.md「CombinedExerciseResultResponse」。勝敗を持たない（R-CEX-07 #4）。 */
+export interface CombinedExerciseResultResponse {
+  readonly completionReason: string;
+  readonly completedTurn: number;
+  readonly totalScore: number;
+  readonly breakCount: number;
+  readonly breaks: readonly CombinedExerciseBreakResponse[];
+  readonly stages: readonly CombinedExerciseStageResponse[];
+  readonly escortDefeats: readonly CombinedExerciseEscortDefeatResponse[];
+  readonly [key: string]: unknown;
+}
+
+/** docs/ddd/10_API設計.md「CombinedExerciseUnitRosterResponse」。全編成の全ユニットを1行ずつ持つ。 */
+export interface CombinedExerciseUnitRosterResponse {
+  readonly battleUnitId: string;
+  readonly unitDefinitionId: string;
+  readonly side: string;
+  readonly formationNumber: number;
+  readonly formationPosition: {
+    readonly column: number;
+    readonly row: string;
+    readonly [key: string]: unknown;
+  };
+  /** R-CEX-02 #1: 何回目の登場か（1〜3）。敵は常に1。 */
+  readonly appearanceNumber: number;
+  readonly boss: boolean;
+  readonly [key: string]: unknown;
+}
+
+export interface CombinedExerciseUnitBattleSummaryResponse extends UnitBattleSummaryResponse {
+  readonly formationNumber: number;
+}
+
+/** 状態と差分の形は総力戦と同じ（`formationNumber`付きのユニット・`addedUnits`・`formations`）。 */
+export interface CombinedExerciseResponse extends BattleLogResponse {
+  readonly encounterId: string;
+  readonly result: CombinedExerciseResultResponse;
+  readonly initialState: TotalWarBattleStateResponse;
+  readonly finalState?: TotalWarBattleStateResponse;
+  readonly unitRoster: readonly CombinedExerciseUnitRosterResponse[];
+  readonly unitSummaries: readonly CombinedExerciseUnitBattleSummaryResponse[];
+  readonly stateTransitions: readonly TotalWarStateTransitionResponse[];
+}
+
+export type CombinedExerciseApiResult = ExecutionApiResult<CombinedExerciseResponse>;
+
 // docs/ddd/10_API設計.md「TacticalExerciseEvaluationResponse」。統計量は返らない（Q-TEX-16）
 // ため、UIは試行ごとのレコードだけを受け取って自分で集計する。各試行は`runIndex`で
 // 要求の通し試行番号を指し、期限までに終わらなかった番号は`incompleteRunIndices`に並ぶ。
@@ -504,6 +584,16 @@ export interface TacticalExerciseRequest {
 export interface TotalWarRequest {
   readonly allyFormations: readonly FormationRequest[];
   readonly enemyFormations: readonly FormationRequest[];
+  readonly options: { readonly logLevel: LogLevel };
+}
+
+/**
+ * docs/ddd/10_API設計.md「CombinedExerciseRequest」/ 03_API・データ連携設計.md §5.3。敵は固定編成の
+ * IDだけを送る。敵の編成と`turnLimit`は持たない（APIは未定義プロパティとして拒否する）。
+ */
+export interface CombinedExerciseRequest {
+  readonly allyFormations: readonly FormationRequest[];
+  readonly encounterId: string;
   readonly options: { readonly logLevel: LogLevel };
 }
 

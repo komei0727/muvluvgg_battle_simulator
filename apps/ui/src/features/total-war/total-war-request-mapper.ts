@@ -1,8 +1,6 @@
 // docs/ui-design/03_API・データ連携設計.md §5.2（総力戦のリクエスト生成、UI-API-046）。
-import { usedFormationIndices } from "./total-war-draft.js";
-import type { TotalWarDraft } from "./total-war-draft.js";
+import type { FormationCount, TotalWarDraft, TotalWarFormations } from "./total-war-draft.js";
 import { buildFormation } from "../formation/request-mapper.js";
-import type { BuiltFormation } from "../formation/request-mapper.js";
 import { enhancementForSide, memorySlotsForSide, slotsForSide } from "../formation/types.js";
 import type { Side } from "../../entities/battle-draft.js";
 import type { FormationRequest, TotalWarRequest } from "../../shared/api/api-contract.js";
@@ -32,36 +30,38 @@ export type TotalWarRequestBuildResult =
     }
   | { readonly ok: false };
 
-/** 使う編成を出撃順に1編成ぶんの既存変換へ通す。1つでも組み立てられなければ`undefined`。 */
-function buildSide(draft: TotalWarDraft, side: Side): readonly BuiltFormation[] | undefined {
-  const built: BuiltFormation[] = [];
-  for (const index of usedFormationIndices(draft, side)) {
-    const formation = draft.formations[index];
+export interface BuiltSideFormations {
+  readonly requests: readonly FormationRequest[];
+  readonly slotMaps: readonly FormationSlotMap[];
+}
+
+/**
+ * 1陣営の使う編成（先頭から`count`件）を出撃順に1編成ぶんの既存変換へ通す。1つでも
+ * 組み立てられなければ`undefined`。複合戦術演習の味方も同じ変換を使う。
+ */
+export function buildSideFormations(
+  formations: TotalWarFormations,
+  count: FormationCount,
+  side: Side,
+): BuiltSideFormations | undefined {
+  const requests: FormationRequest[] = [];
+  const slotMaps: FormationSlotMap[] = [];
+  for (const formation of formations.slice(0, count)) {
     // 陣営の強化入力は3組で等しい（reducerの不変条件）ため、各組の値をそのまま読む。
-    const result = buildFormation(
+    const built = buildFormation(
       side,
       slotsForSide(formation, side),
       memorySlotsForSide(formation, side),
       enhancementForSide(formation, side),
     );
-    if (result === undefined) {
+    if (built === undefined) {
       return undefined;
     }
-    built.push(result);
+    const { unitSlotKeys, memorySlotKeys, gearSlotIndices } = built;
+    requests.push(built.formation);
+    slotMaps.push({ unitSlotKeys, memorySlotKeys, gearSlotIndices });
   }
-  return built;
-}
-
-function formationsOf(built: readonly BuiltFormation[]): readonly FormationRequest[] {
-  return built.map((entry) => entry.formation);
-}
-
-function slotMapsOf(built: readonly BuiltFormation[]): readonly FormationSlotMap[] {
-  return built.map(({ unitSlotKeys, memorySlotKeys, gearSlotIndices }) => ({
-    unitSlotKeys,
-    memorySlotKeys,
-    gearSlotIndices,
-  }));
+  return { requests, slotMaps };
 }
 
 /**
@@ -70,18 +70,18 @@ function slotMapsOf(built: readonly BuiltFormation[]): readonly FormationSlotMap
  * サーバーが自動で適用する（R-TWR-02）ため、リクエストには何も足さない。
  */
 export function buildTotalWarRequest(draft: TotalWarDraft): TotalWarRequestBuildResult {
-  const ally = buildSide(draft, "ally");
-  const enemy = buildSide(draft, "enemy");
+  const ally = buildSideFormations(draft.formations, draft.formationCounts.ally, "ally");
+  const enemy = buildSideFormations(draft.formations, draft.formationCounts.enemy, "enemy");
   if (ally === undefined || enemy === undefined) {
     return { ok: false };
   }
   return {
     ok: true,
     request: {
-      allyFormations: formationsOf(ally),
-      enemyFormations: formationsOf(enemy),
+      allyFormations: ally.requests,
+      enemyFormations: enemy.requests,
       options: { logLevel: draft.logLevel },
     },
-    formationSlotMaps: { ally: slotMapsOf(ally), enemy: slotMapsOf(enemy) },
+    formationSlotMaps: { ally: ally.slotMaps, enemy: enemy.slotMaps },
   };
 }

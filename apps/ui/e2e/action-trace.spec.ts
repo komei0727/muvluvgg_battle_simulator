@@ -410,7 +410,7 @@ test("shows the action trace without tabs for the tactical exercise and total wa
   await mockTotalWar(page, { status: 200, body: totalWarSuccessFixture });
   await page.goto("./");
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
   await page
     .getByRole("region", { name: /ALLY FORMATION/ })
     .getByRole("button", { name: "前衛1にユニットを追加" })
