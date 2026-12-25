@@ -22,6 +22,8 @@ moves:
   moveUnits: true
   replaceMemories: true
   reorderMemories: true
+  # 出撃順の入れ替え。編成間のユニットの交換と再登場は replaceUnits に含まれる。
+  reorderFormations: true
 # 全編成に共通の範囲。自分の編成に合わせ、差し替え候補と全起点ですでに使うIDを含める。
 space:
   unitPool:

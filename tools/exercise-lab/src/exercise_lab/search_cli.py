@@ -126,7 +126,7 @@ SEARCH_ERRORS = (
 
 _COMBINED_UNSUPPORTED = (
     "このコマンドは複合戦術演習の探索に対応していない（使えるのは search init・candidates・"
-    "propose・plan・round・resume・status・label と compare）"
+    "propose・plan・combine・round・resume・status・label と compare）"
 )
 
 
@@ -222,7 +222,10 @@ def candidates(
             registered = saved_candidates(store)
             problem = store.load_problem()
             if parent is not None and problem.is_combined:
-                raise ConfigError("複合戦術演習の探索は変更案の列挙（--parent）に対応していない")
+                raise ConfigError(
+                    "複合戦術演習の探索は変更案の列挙（--parent）に対応していない"
+                    "（出撃順は search combine --formation-orders all で並べる）"
+                )
             if parent is None:
                 labels = labels_by_candidate(store)
                 entries = (
@@ -671,13 +674,21 @@ def combine_command(
     directory: Directory,
     base: Annotated[str, typer.Option(help="変更を比べる元の candidateId かラベル")],
     axis: Annotated[
-        list[str],
+        list[str] | None,
         typer.Option(
             metavar="A,B,...",
             help="1つの軸の candidateId かラベルを , で区切る。軸の数だけ繰り返す。"
             "--base の候補を書くと、その軸を変えない組も作る",
         ),
-    ],
+    ] = None,
+    formation_orders: Annotated[
+        str | None,
+        typer.Option(
+            metavar="all|321,213,...",
+            help="複合戦術演習で掛け合わせる出撃順。all は全通り、並びは --base の編成番号で書く。"
+            "これだけを指定して出撃順だけを並べてもよい",
+        ),
+    ] = None,
     removable: Annotated[
         list[str] | None,
         typer.Option(
@@ -710,8 +721,15 @@ def combine_command(
     from .search_stat_plans import StatPlanSettings
 
     try:
-        with open_exercise_search(directory) as store:
-            axes = read_axes(store, base, axis, limit=limit, label_prefix=label_prefix)
+        with open_exercise_search(directory, combined=True) as store:
+            axes = read_axes(
+                store,
+                base,
+                axis or [],
+                limit=limit,
+                label_prefix=label_prefix,
+                formation_orders=formation_orders,
+            )
             problem = store.load_problem()
             settings = problem.execution.api
             catalog = settings.fetch_catalog(access_key=access_key, target=target)

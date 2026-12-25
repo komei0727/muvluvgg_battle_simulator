@@ -27,6 +27,7 @@ from mlgg_lab_common.search.problem import SearchProblem
 from mlgg_lab_common.storage.repository import StoredResult
 
 from .search_config import SearchObjective
+from .search_formation_diff import formation_orders, unchanged_order, unit_moves
 from .search_round import Phase, phase_seed, saved_candidates
 from .statistics.daily_best import expected_best
 
@@ -186,21 +187,42 @@ def _representatives(pairs: list[tuple[SavedTrial, SavedTrial]]) -> dict:
 def formation_changes(
     problem: SearchProblem, baseline: SearchCandidate, candidate: SearchCandidate
 ) -> dict:
-    """2つの候補の違い。複合戦術演習では、違いのある編成だけを編成番号つきで返す。"""
+    """2つの候補の違い。
+
+    複合戦術演習では、出撃順の違い（`formationOrder`: 候補の出撃順に並べた基準の編成番号）、
+    編成間のユニットの移動、対応する編成どうしで違いのあるものを返す。編成の数が違う候補は、
+    同じ番号の編成どうしで比べる。
+    """
     if not isinstance(baseline, CombinedCandidate) or not isinstance(candidate, CombinedCandidate):
         return _single_formation_changes(problem, baseline, candidate)
-    pairs = zip_longest(baseline.formations, candidate.formations)
+    order = unchanged_order(candidate)
+    if len(baseline.formations) == len(candidate.formations):
+        order = formation_orders(baseline, candidate)[0]
+        formations = [baseline.formations[number - 1] for number in order]
+    else:
+        formations = list(baseline.formations)
     return {
+        "formationOrder": None if order == unchanged_order(candidate) else list(order),
+        "unitMoves": unit_moves(baseline, candidate, order),
         "formations": [
-            {"formationNumber": number}
+            {
+                "formationNumber": number,
+                "beforeFormationNumber": None
+                if before is None
+                else number
+                if after is None
+                else order[number - 1],
+            }
             | (
                 {"before": _dumped(before), "after": _dumped(after)}
                 if before is None or after is None
                 else _single_formation_changes(problem, before, after)
             )
-            for number, (before, after) in enumerate(pairs, start=1)
+            for number, (before, after) in enumerate(
+                zip_longest(formations, candidate.formations), start=1
+            )
             if before != after
-        ]
+        ],
     }
 
 

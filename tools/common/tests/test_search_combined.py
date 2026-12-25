@@ -15,6 +15,13 @@ from mlgg_lab_common.search.candidate import (
     materialize,
 )
 from mlgg_lab_common.search.constraints import candidate_problems, problem_problems
+from mlgg_lab_common.search.operations import (
+    FormationSlot,
+    OperationError,
+    copy_unit,
+    reorder_formations,
+    swap_units_between,
+)
 from mlgg_lab_common.search.problem import SearchProblem, dump_problem, load_problem
 
 F0, F1 = (Position(column=c, row="FRONT") for c in range(2))
@@ -232,3 +239,74 @@ def test_an_illegal_start_is_reported_with_its_formation():
     )
 
     assert found.startswith("starts[0]: 編成2: ")
+
+
+# -- 編成をまたぐ操作 -------------------------------------------------------------
+
+THIRD = formation(("UNIT_D", F1), memories=())
+THREE = CombinedCandidate(formations=(FIRST, SECOND, THIRD))
+
+
+def test_reordering_moves_whole_formations():
+    turned = reorder_formations(THREE, (3, 1, 2))
+
+    assert turned.formations == (THIRD, FIRST, SECOND)
+
+
+@pytest.mark.parametrize("order", [(1, 2), (1, 1, 2), (0, 1, 2), (1, 2, 4), (1, 2, 3, 3)])
+def test_an_order_must_name_every_formation_once(order):
+    with pytest.raises(OperationError, match="1〜3"):
+        reorder_formations(THREE, order)
+
+
+def test_swapped_units_take_the_place_and_position_of_each_other():
+    geared = CandidateUnit(unitDefinitionId="UNIT_B", position=F1, gears=())
+    first = FIRST.model_copy(update={"units": (FIRST.units[0], geared)})
+    parent = CombinedCandidate(formations=(first, SECOND, THIRD))
+
+    swapped_units = swap_units_between(parent, FormationSlot(1, 1), FormationSlot(2, 0))
+
+    a, c, third = swapped_units.formations
+    assert [(u.unit_definition_id, u.position) for u in a.units] == [
+        ("UNIT_A", F0),
+        ("UNIT_C", F1),
+    ]
+    # ギアの指定も、枠ではなくユニットに付いて移る。
+    [moved] = c.units
+    assert (moved.unit_definition_id, moved.position, moved.gears) == ("UNIT_B", F0, ())
+    assert (a.memory_definition_ids, c.memory_definition_ids) == (("MEM_X",), ("MEM_Y",))
+    assert third is THIRD
+
+
+def test_a_swap_may_choose_where_each_unit_stands():
+    rear = Position(column=2, row="REAR")
+
+    result = swap_units_between(
+        THREE, FormationSlot(1, 0), FormationSlot(2, 0), first_position=rear, second_position=F0
+    )
+
+    assert result.formations[1].units[0].position == rear
+    assert result.formations[0].units[0].position == F0
+
+
+def test_a_copied_unit_stays_where_it_was():
+    result = copy_unit(THREE, FormationSlot(1, 1), FormationSlot(3, 0))
+
+    assert result.formations[:2] == (FIRST, SECOND)
+    assert result.formations[2].unit_ids() == ["UNIT_B"]
+    assert result.formations[2].units[0].position == F1
+
+
+@pytest.mark.parametrize("operation", [swap_units_between, copy_unit])
+@pytest.mark.parametrize(
+    ("other", "expected"),
+    [
+        (FormationSlot(4, 0), "編成4"),
+        (FormationSlot(0, 0), "編成0"),
+        (FormationSlot(2, 1), "編成2: ユニットの添字 1"),
+        (FormationSlot(1, 1), "同じ編成"),
+    ],
+)
+def test_a_slot_outside_the_parent_or_in_the_same_formation_is_rejected(operation, other, expected):
+    with pytest.raises(OperationError, match=expected):
+        operation(THREE, FormationSlot(1, 0), other)

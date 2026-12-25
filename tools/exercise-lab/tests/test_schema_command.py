@@ -89,6 +89,19 @@ def test_the_match_schema_separates_the_ally_and_the_enemy_pools(tmp_path):
 
 
 @respx.mock
+def test_only_the_combined_search_schema_accepts_the_sortie_order_move(tmp_path):
+    mock_catalog()
+    runner.invoke(app, ["schema", "--out", str(tmp_path)])
+
+    def moves(name, definition):
+        schema = json.loads((tmp_path / f"{name}.search.schema.json").read_text(encoding="utf-8"))
+        return schema["$defs"][definition]["properties"]
+
+    assert "reorderFormations" in moves("combined-exercise", "CombinedMoves")
+    assert "reorderFormations" not in moves("exercise", "SearchMoves")
+
+
+@respx.mock
 def test_the_search_schema_carries_the_catalog_enums_and_requires_enabled_pools(tmp_path):
     mock_catalog()
     result = runner.invoke(app, ["schema", "--out", str(tmp_path)])
