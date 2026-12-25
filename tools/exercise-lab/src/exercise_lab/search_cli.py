@@ -88,7 +88,12 @@ from .search_show_table import print_show_tables
 from .search_space import EXERCISE_SEARCH
 from .search_target_rate import target_rates
 from .search_target_rate_table import print_target_rates
-from .search_until_separated import UntilSeparated, stopped_candidates
+from .search_until_separated import (
+    UntilSeparated,
+    check_id,
+    separated_ids,
+    stopped_candidates,
+)
 
 app = typer.Typer(help="対話型の戦術演習探索を作成・実行・再開する")
 AccessKey = Annotated[str | None, typer.Option("--access-key", envvar=ACCESS_KEY_ENV)]
@@ -805,7 +810,10 @@ def _execute(
             digest = hashlib.sha256(
                 canonical_json(command.model_dump(mode="json", by_alias=True)).encode()
             ).hexdigest()
-            if until_separated_from is not None:
+            if until_separated_from is None:
+                # 時点のラウンドは元の指示 ID を持たないので、探索基盤の照合では見つからない。
+                check_id(command.id, digest, separated_ids(store))
+            else:
                 separated = UntilSeparated(store, command, until_separated_from)
         settings = store.load_problem().execution.api
         try:

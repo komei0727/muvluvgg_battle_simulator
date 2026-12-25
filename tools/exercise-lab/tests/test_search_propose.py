@@ -236,6 +236,7 @@ def test_existing_searches_get_the_label_table_and_start_labels_on_open(tmp_path
     directory, starts = init_search(tmp_path)
     with sqlite3.connect(Path(directory) / "search.sqlite3") as db:
         db.execute("DROP TABLE round_decisions")
+        db.execute("DROP TABLE instructions")
         db.execute("DROP TABLE labels")
         db.execute("PRAGMA user_version = 2")
 

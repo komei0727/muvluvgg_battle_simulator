@@ -34,6 +34,18 @@ def verdict(interval: Sequence[float] | None) -> str:
     return "判別不能"
 
 
+def _stopped_verdict(current: str, stop: Mapping[str, Any], best_of: int) -> str:
+    """途中で落とした候補の判定。
+
+    表の判定は、完了した試行すべてでの best-of 期待値の差から決まる。落とした根拠（指標・戦数）が
+    それと違って「上」等になるときは、根拠の方を書く。
+    """
+    if stop["metric"] == "expectedBest" and current == "下":
+        return f"下（{stop['runs']}戦で打ち切り）"
+    metric = "1戦平均" if stop["metric"] == "meanScore" else f"{best_of}戦ベスト期待値"
+    return f"打ち切り（{stop['runs']}戦の{metric}が下）"
+
+
 def compare_rows(
     result: Mapping[str, Any],
     baseline_summary: Mapping[str, Any],
@@ -80,7 +92,7 @@ def compare_rows(
         best = row["expectedBest"]
         judged = verdict(best["confidenceInterval95"])
         if row["candidateId"] in stopped:
-            judged += f"（{stopped[row['candidateId']]['runs']}戦で打ち切り）"
+            judged = _stopped_verdict(judged, stopped[row["candidateId"]], result["bestOf"])
         rows.append(
             {
                 "candidateId": row["candidateId"],

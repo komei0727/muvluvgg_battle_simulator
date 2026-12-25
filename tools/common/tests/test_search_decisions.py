@@ -26,9 +26,20 @@ def test_a_search_saved_before_decisions_existed_opens_and_gets_the_table(tmp_pa
         path = store.path
     with sqlite3.connect(path) as db:
         db.execute("DROP TABLE round_decisions")
+        db.execute("DROP TABLE instructions")
         db.execute("PRAGMA user_version = 3")
 
     with open_search(directory) as migrated:
         assert migrated.decisions() == []
         migrated.save_decision("r-8", "digest", {})
         assert len(migrated.decisions()) == 1
+        assert migrated.register_instruction("r", "digest") == "digest"
+
+
+def test_an_instruction_keeps_the_digest_it_was_first_registered_with(tmp_path):
+    _, store, _ = make_search(tmp_path)
+    with store:
+        assert store.instructions() == {}
+        assert store.register_instruction("r", "first") == "first"
+        assert store.register_instruction("r", "second") == "first"
+        assert store.instructions() == {"r": "first"}

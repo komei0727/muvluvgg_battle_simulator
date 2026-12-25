@@ -668,6 +668,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 | `estimates`       | ラウンド×候補の評価情報                                                   |
 | `checkpoints`     | 区切りごとの手法の状態（部品の識別子・版・状態の版・状態・乱数）          |
 | `sessions`        | 実行1回ごとの開始・終了・停止理由                                         |
+| `instructions`    | 複数のラウンドに分けて送る指示の ID と内容のハッシュ                      |
 | `round_decisions` | 指示ID → ラウンドの結果から手法が下した判断（共通基盤は中身を解釈しない） |
 
 生の対戦結果は段階2の評価実行DBにだけあり、探索DBへは複製しない（観測は再開時に評価実行DBから読み直す）。

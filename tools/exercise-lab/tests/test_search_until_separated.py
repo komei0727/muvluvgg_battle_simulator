@@ -324,6 +324,43 @@ def test_the_same_id_with_another_instruction_sends_nothing(tmp_path, server):
     assert server.sent() == sent
 
 
+@pytest.mark.parametrize(("first", "second"), [(5, 6), (6, 5), (8, 9), (5, 32), (32, 5)])
+def test_the_original_id_identifies_the_instruction_whatever_the_checkpoints(
+    tmp_path, server, first, second
+):
+    """時点の ID が重ならない変更も、元の指示 ID で見分ける。"""
+    directory = start(tmp_path)
+    play(directory, "team", "bad", runs=first)
+    sent = server.sent()
+
+    assert "s: 同じ指示IDに異なる内容" in refuse(directory, runs=second)
+    dry = refuse(
+        directory, runs=second, flags=("--until-separated", "--baseline", "team", "--dry-run")
+    )
+    assert "s: 同じ指示IDに異なる内容" in dry
+    assert server.sent() == sent
+    play(directory, "team", "bad", runs=first)
+
+
+def test_an_id_is_not_shared_with_an_ordinary_round(tmp_path, server):
+    directory = start(tmp_path)
+    play(directory, "team", "bad", runs=5)
+    play(directory, "good", until=False, id="plain", runs=1)
+    sent = server.sent()
+
+    assert "s: 同じ指示IDに異なる内容" in refuse(directory, flags=(), runs=6)
+    assert "plain: 同じ指示IDに異なる内容" in refuse(directory, id="plain")
+    assert server.sent() == sent
+
+
+def test_an_instruction_refused_before_sending_can_be_corrected_with_the_same_id(tmp_path, server):
+    directory = start(tmp_path, budget=60)
+    play(directory, "team", "bad", code=1)
+    play(directory, "team", "bad", flags=["--dry-run"], runs=5)
+
+    assert stopped(play(directory, "team", "bad", runs=20)) == {"bad": 8}
+
+
 def test_a_checkpoint_id_used_by_another_round_is_refused_before_sending(tmp_path, server):
     directory = start(tmp_path)
     play(directory, "team", until=False, id="s-16", runs=1)
@@ -399,3 +436,46 @@ def test_compare_marks_stopped_candidates_until_they_get_more_trials(tmp_path, s
     play(directory, "bad", "late", until=False, id="more", runs=32)
     assert server.sent() == 24 + 16
     assert "stoppedEarly" not in comparison(directory)
+
+
+def verdicts(directory, *flags):
+    lines = invoke("compare", directory, "--baseline", "team", "--format", "markdown", *flags)
+    cells = [line.split(" | ") for line in lines.stdout.splitlines() if line.startswith("| ")]
+    return {row[0].removeprefix("| "): (row[1], row[-1].removesuffix(" |")) for row in cells}
+
+
+def test_a_candidate_with_more_finished_trials_is_marked_until_new_ones_are_added(tmp_path, server):
+    """判定前からあった試行は、判定の後に足した試行とみなさない。"""
+    directory = start(tmp_path, objective="metric: EXPECTED_DAILY_BEST, bestOf: 5")
+    play(directory, "team", "bad", until=False, id="before", runs=32)
+
+    assert stopped(play(directory, "team", "bad")) == {"bad": 8}
+    assert verdicts(directory)["bad"] == ("32", "下（8戦で打ち切り）")
+    # 同じ試行をそろえ直すだけの指示では、試行は増えない。
+    play(directory, "bad", until=False, id="same", runs=32)
+    assert verdicts(directory)["bad"] == ("32", "下（8戦で打ち切り）")
+    play(directory, "team", "bad", until=False, id="more", runs=33)
+    assert verdicts(directory)["bad"] == ("33", "下")
+
+
+def test_the_mark_names_the_metric_when_the_column_does_not_show_the_reason(tmp_path, server):
+    """表の判定は常に best-of 期待値の差なので、平均で落とした案に「上」と添えない。"""
+    server.deltas = DELTAS | {"MEM_RATIO": lambda i: 50_000 if i % 2 else -450_000}
+    mean = start(tmp_path / "mean", CHANGES[0], objective="metric: MEAN_SCORE, bestOf: 8")
+    play(mean, "team", "bad")
+
+    [row] = comparison(mean)["comparisons"]
+    assert row["expectedBest"]["confidenceInterval95"][0] > 0
+    assert verdicts(mean)["bad"] == ("8", "打ち切り（8戦の1戦平均が下）")
+    [mark] = comparison(mean)["stoppedEarly"].values()
+    assert mark["metric"] == "meanScore" and mark["confidenceInterval99"][1] < 0 > mark["delta"]
+
+
+def test_the_mark_keeps_the_saved_result_when_later_trials_disagree(tmp_path, server):
+    """先頭8戦では下でも、評価済みの32戦では下と言えない案。"""
+    server.deltas = DELTAS | {"MEM_RATIO": lambda i: -50_000 if i < 8 else 50_000}
+    directory = start(tmp_path, CHANGES[0], objective="metric: EXPECTED_DAILY_BEST, bestOf: 5")
+    play(directory, "team", "bad", until=False, id="before", runs=32)
+    play(directory, "team", "bad")
+
+    assert verdicts(directory)["bad"] == ("32", "打ち切り（8戦の5戦ベスト期待値が下）")

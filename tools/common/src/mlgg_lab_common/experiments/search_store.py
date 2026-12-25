@@ -107,6 +107,11 @@ CREATE TABLE round_decisions (
   decision_json TEXT NOT NULL,
   created_at TEXT NOT NULL
 );
+CREATE TABLE instructions (
+  instruction_id TEXT PRIMARY KEY,
+  instruction_digest TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE sessions (
   session_id INTEGER PRIMARY KEY,
   started_at TEXT NOT NULL,
@@ -129,6 +134,13 @@ CREATE TABLE round_decisions (
   submission_id TEXT PRIMARY KEY,
   submission_digest TEXT NOT NULL,
   decision_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+)
+"""
+_INSTRUCTIONS_TABLE = """
+CREATE TABLE instructions (
+  instruction_id TEXT PRIMARY KEY,
+  instruction_digest TEXT NOT NULL,
   created_at TEXT NOT NULL
 )
 """
@@ -315,6 +327,7 @@ class SqliteSearchStore:
                     version = db.execute("PRAGMA user_version").fetchone()[0]
                     if version == 3:
                         db.execute(_DECISIONS_TABLE)
+                        db.execute(_INSTRUCTIONS_TABLE)
                         db.execute(f"PRAGMA user_version = {SEARCH_STORAGE_VERSION}")
                         version = SEARCH_STORAGE_VERSION
             if version != SEARCH_STORAGE_VERSION:
@@ -436,6 +449,13 @@ class SqliteSearchStore:
         rows = self._db.execute("SELECT label, candidate_id FROM labels ORDER BY rowid").fetchall()
         return {row[0]: row[1] for row in rows}
 
+    def instructions(self) -> dict[str, str]:
+        """複数のラウンドに分けて送る指示の、ID から内容のハッシュへの対応。"""
+        rows = self._db.execute(
+            "SELECT instruction_id, instruction_digest FROM instructions ORDER BY rowid"
+        ).fetchall()
+        return {row[0]: row[1] for row in rows}
+
     def decisions(self) -> list[StoredDecision]:
         rows = self._db.execute(
             "SELECT submission_id, submission_digest, decision_json FROM round_decisions"
@@ -524,6 +544,19 @@ class SqliteSearchStore:
                 self._insert_proposal(db, 0 if row is None else row[0], cid, candidate, origin, ())
             self._insert_labels(db, cid, labels, move=False)
         return cid
+
+    def register_instruction(self, instruction_id: str, digest: str) -> str:
+        """複数のラウンドに分けて送る指示を、送る前に登録する。
+
+        ラウンドの ID は指示の ID と違うので、同じ ID で中身の違う指示をラウンドだけでは
+        見分けられない。登録済みの ID なら上書きせず、先に登録したハッシュを返す。
+        """
+        with self._transaction() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO instructions VALUES (?, ?, ?)",
+                (instruction_id, digest, _now()),
+            )
+        return self.instructions()[instruction_id]
 
     def save_decision(
         self, submission_id: str, submission_digest: str, decision: dict[str, Any]

@@ -14,7 +14,7 @@
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -82,10 +82,12 @@ class UntilSeparated:
         runs_by_id = {self.round_id(runs): runs for runs in self.checkpoints}
         rounds = [r for r in store.rounds() if r.submission_id in runs_by_id]
         saved = [d for d in store.decisions() if d.submission_id in runs_by_id]
-        # 後の時点の ID が使われていると途中で止まるので、送る前にまとめて確かめる。
-        for item in (*rounds, *saved):
-            if item.submission_digest != self.digest:
-                raise ConfigError(f"{item.submission_id}: 同じ指示IDに異なる内容")
+        # 後の時点の ID が使われていると途中で止まるので、送る前にまとめて確かめる。元の指示の
+        # ID も確かめるのは、`runs` が違うと時点の ID が1つも重ならないことがあるため。
+        used = {r.submission_id: r.submission_digest for r in store.rounds() if r.submission_id}
+        used |= separated_ids(store)
+        for submission_id in (command.id, *runs_by_id):
+            check_id(submission_id, self.digest, used)
         self._submitted = bool(rounds)
         self._decisions = {runs_by_id[d.submission_id]: _read(d.decision) for d in saved}
 
@@ -129,6 +131,8 @@ class UntilSeparated:
             report = estimate(self.round_for(self.limit), self.digest)
             if report.stop_reason is not SearchStopReason.DRY_RUN:
                 return report
+        registered = self.store.register_instruction(self.command.id, self.digest)
+        check_id(self.command.id, self.digest, {self.command.id: registered})
         for runs in self.checkpoints:
             if self.finished:
                 break
@@ -158,6 +162,8 @@ class UntilSeparated:
                 "delta": difference.delta,
                 "confidenceInterval99": difference.interval99,
                 "skippedRuns": remaining[cid],
+                # 判定した時点で完了していた試行数。後から足された試行と区別する。
+                "completedRuns": len(report.completed[cid]),
             }
             for cid, difference in report.differences.items()
             if difference.interval99[1] < 0
@@ -188,6 +194,19 @@ class UntilSeparated:
         }
 
 
+def separated_ids(store: SqliteSearchStore) -> dict[str, str]:
+    """途中で落とす指示と、その時点の ID。ラウンドを作らなかったものも含む。"""
+    return {
+        **{d.submission_id: d.submission_digest for d in store.decisions()},
+        **store.instructions(),
+    }
+
+
+def check_id(submission_id: str, digest: str, used: Mapping[str, str | None]) -> None:
+    if used.get(submission_id, digest) != digest:
+        raise ConfigError(f"{submission_id}: 同じ指示IDに異なる内容")
+
+
 def _read(decision: dict[str, Any]) -> _Decision:
     return _Decision(
         tuple(row["candidateId"] for row in decision["stopped"]), decision["skippedRuns"]
@@ -210,6 +229,7 @@ def stopped_candidates(
             "delta": row["delta"],
             "confidenceInterval99": row["confidenceInterval99"],
             "skippedRuns": row["skippedRuns"],
+            "completedRuns": row["completedRuns"],
         }
         for saved in store.decisions()
         if round_ids is None or saved.submission_id in round_ids
@@ -225,6 +245,16 @@ def stopped_early(store: SqliteSearchStore, result: dict[str, Any]) -> dict[str,
     found: dict[str, dict[str, Any]] = {}
     for row in stopped_candidates(store):
         cid = row["candidateId"]
-        if completed.get(cid, row["runs"] + 1) <= row["runs"]:
-            found[cid] = {key: row[key] for key in ("runs", "roundId", "baselineId")}
+        if cid in completed and completed[cid] <= row["completedRuns"]:
+            found[cid] = {
+                key: row[key]
+                for key in (
+                    "runs",
+                    "roundId",
+                    "baselineId",
+                    "metric",
+                    "delta",
+                    "confidenceInterval99",
+                )
+            }
     return found

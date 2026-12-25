@@ -706,6 +706,7 @@ def test_v1_search_with_closed_round_can_be_migrated_and_continued(tmp_path):
         db_path = store.path
     with sqlite3.connect(db_path) as db:
         db.execute("DROP TABLE round_decisions")
+        db.execute("DROP TABLE instructions")
         db.execute("DROP TABLE labels")
         db.execute("DROP INDEX rounds_submission_id")
         for column in ("seed", "submission_id", "submission_digest"):
