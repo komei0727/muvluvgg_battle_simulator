@@ -5,11 +5,44 @@
 // 大量試行する」）。したがって全リクエストが同じseedを送り、リクエストごとに全体の通し試行番号
 // の一部を`runIndices`として送る。期限で完了しなかった番号を送り直しても同じ観測値になるため、
 // 1リクエストの試行数を実行時の速さで変えても、送り直しても、標本は変わらない。
-import type {
-  TacticalExerciseEvaluationResponse,
-  TacticalExerciseEvaluationRunResponse,
-} from "../../shared/api/api-contract.js";
+//
+// 戦術演習と複合戦術演習が同じ実装を使う（UI-CMP-061）。応答は両者に共通する部分だけを読む。
+import type { TacticalExerciseEvaluationResponse } from "../../shared/api/api-contract.js";
 import type { ExerciseStatisticsSample } from "../exercise-stats/types.js";
+
+/** 味方・敵の枠。編成を複数持つ形式だけが`formationNumber`を持つ。 */
+interface EvaluationSlotLike {
+  readonly formationNumber?: number | undefined;
+  readonly unitIndex: number;
+}
+
+/** 試行レコードのうち、集約が読む項目。 */
+export interface EvaluationRunLike {
+  readonly runIndex: number;
+  readonly totalScore: number;
+  readonly breakCount: number;
+  readonly completedTurn: number;
+  readonly completionReason: string;
+  readonly units: readonly (EvaluationSlotLike & {
+    readonly side: string;
+    readonly damageDealt: number;
+  })[];
+  readonly allyUnitBreaks: readonly (EvaluationSlotLike & { readonly breakCount: number })[];
+}
+
+/** 大量試行の応答のうち、分割送信と集約が読む項目。 */
+export interface EvaluationResponseLike<TRun extends EvaluationRunLike = EvaluationRunLike> {
+  readonly seed: string;
+  readonly catalogRevision: string;
+  readonly engineRevision: string;
+  readonly seedDerivationVersion: string;
+  readonly completedRuns: number;
+  readonly cases: readonly {
+    readonly caseId: string;
+    readonly runs: readonly TRun[];
+    readonly incompleteRunIndices: readonly number[];
+  }[];
+}
 
 /**
  * 1リクエストへ載せられる試行数の上限。サーバーの `TACTICAL_EXERCISE_EVALUATION_MAX_TOTAL_RUNS`
@@ -116,9 +149,11 @@ export function generateEvaluationSeed(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export interface EvaluationChunkResult {
+export interface EvaluationChunkResult<
+  TResponse extends EvaluationResponseLike = TacticalExerciseEvaluationResponse,
+> {
   readonly plan: EvaluationChunkPlan;
-  readonly response: TacticalExerciseEvaluationResponse;
+  readonly response: TResponse;
 }
 
 /**
@@ -162,8 +197,8 @@ export interface EvaluationAggregate {
   readonly incompleteRunIndices: readonly number[];
 }
 
-export type EvaluationMergeResult =
-  | { readonly ok: true; readonly aggregate: EvaluationAggregate }
+export type EvaluationMergeResult<TAggregate extends EvaluationAggregate = EvaluationAggregate> =
+  | { readonly ok: true; readonly aggregate: TAggregate }
   | {
       readonly ok: false;
       readonly reason: "RUN_CONDITIONS_CHANGED";
@@ -184,22 +219,30 @@ const RUN_CONDITION_FIELDS: readonly EvaluationRunConditionField[] = [
   "seedDerivationVersion",
 ];
 
-function runsOf(response: TacticalExerciseEvaluationResponse) {
+function runsOf(response: EvaluationResponseLike): readonly EvaluationRunLike[] {
   return response.cases.flatMap((caseResponse) => caseResponse.runs);
 }
 
-/** 味方枠を`unitIndex`順に並べた1試行の与ダメージ。応答検証が0..n-1の連番を保証している。 */
-function allyDamageOf(run: TacticalExerciseEvaluationRunResponse): readonly number[] {
-  return run.units
-    .filter((unit) => unit.side === "ALLY")
-    .toSorted((left, right) => left.unitIndex - right.unitIndex)
-    .map((unit) => unit.damageDealt);
+/**
+ * 枠を編成順・編成内の枠順に並べる。`unitIndex`は編成ごとに0から始まるため、それだけで
+ * 並べると別の編成の枠が混ざる。応答検証が編成ごとの0..n-1の連番を保証している。
+ */
+function inSlotOrder<TSlot extends EvaluationSlotLike>(slots: readonly TSlot[]): readonly TSlot[] {
+  return slots.toSorted(
+    (left, right) =>
+      (left.formationNumber ?? 0) - (right.formationNumber ?? 0) ||
+      left.unitIndex - right.unitIndex,
+  );
 }
 
-function allyBreaksOf(run: TacticalExerciseEvaluationRunResponse): readonly number[] {
-  return run.allyUnitBreaks
-    .toSorted((left, right) => left.unitIndex - right.unitIndex)
-    .map((entry) => entry.breakCount);
+function allyDamageOf(run: EvaluationRunLike): readonly number[] {
+  return inSlotOrder(run.units.filter((unit) => unit.side === "ALLY")).map(
+    (unit) => unit.damageDealt,
+  );
+}
+
+function allyBreaksOf(run: EvaluationRunLike): readonly number[] {
+  return inSlotOrder(run.allyUnitBreaks).map((entry) => entry.breakCount);
 }
 
 /**
@@ -223,7 +266,7 @@ export interface EvaluationMergeContext {
 }
 
 export function mergeEvaluationChunks(
-  chunks: readonly EvaluationChunkResult[],
+  chunks: readonly EvaluationChunkResult<EvaluationResponseLike>[],
   { requestedRuns, sentRequests }: EvaluationMergeContext,
 ): EvaluationMergeResult {
   const first = chunks[0];

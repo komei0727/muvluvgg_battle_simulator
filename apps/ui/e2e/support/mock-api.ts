@@ -3,11 +3,15 @@ import { CATALOG_REVISION } from "../fixtures/catalog.js";
 import {
   API_BASE_URL,
   CATALOG_URL,
+  COMBINED_EXERCISE_EVALUATION_URL,
+  COMBINED_EXERCISE_URL,
   SIMULATION_URL,
   TACTICAL_EXERCISE_EVALUATION_URL,
   TACTICAL_EXERCISE_URL,
   TOTAL_WAR_URL,
 } from "./constants.js";
+import { combinedEvaluationResponse } from "./combined-exercise-evaluation.js";
+import type { CombinedEvaluationRequestBody } from "./combined-exercise-evaluation.js";
 
 export interface MockResponse {
   readonly status: number;
@@ -188,6 +192,36 @@ export async function mockTacticalExerciseEvaluation(
           },
         ],
       }),
+    });
+  });
+}
+
+// 複合戦術演習POST（`POST /api/v1/combined-exercise-simulations`）を戦闘POSTと同じ方針で
+// mockする。再生も同じ経路を使う。
+export async function mockCombinedExercise(page: Page, response: MockResponse): Promise<void> {
+  await page.route(COMBINED_EXERCISE_URL, async (route) => {
+    await route.fulfill({
+      status: response.status,
+      contentType: "application/json",
+      headers: { "Access-Control-Expose-Headers": EXPOSED_HEADERS, ...response.headers },
+      body: JSON.stringify(response.body),
+    });
+  });
+}
+
+/** 複合戦術演習の大量試行POSTをmockし、届いたリクエストを記録する。 */
+export async function mockCombinedExerciseEvaluation(
+  page: Page,
+  records: CombinedEvaluationRequestBody[],
+): Promise<void> {
+  await page.route(COMBINED_EXERCISE_EVALUATION_URL, async (route) => {
+    const request = route.request().postDataJSON() as CombinedEvaluationRequestBody;
+    records.push(request);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Expose-Headers": EXPOSED_HEADERS },
+      body: JSON.stringify(combinedEvaluationResponse(request)),
     });
   });
 }

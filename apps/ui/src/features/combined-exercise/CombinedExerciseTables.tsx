@@ -10,7 +10,13 @@ import styles from "./CombinedExerciseTables.module.css";
 // docs/ui-design/01_UI要求・画面設計.md §7.6: 編成別の成績・ブレイク履歴・取り巻きの撃破。
 // 文言と計算は`selectCombinedExerciseResultView`が持ち、ここは描画だけを担う。
 
-function Block({ heading, children }: { readonly heading: string; readonly children: ReactNode }) {
+export function Block({
+  heading,
+  children,
+}: {
+  readonly heading: string;
+  readonly children: ReactNode;
+}) {
   const headingId = useId();
   return (
     <section className={styles["section"]} aria-labelledby={headingId}>

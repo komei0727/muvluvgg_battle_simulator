@@ -139,4 +139,22 @@ describe("validateCombinedExerciseDraft (UI-UT-CEX-004)", () => {
     expect(violations[0]).toMatchObject({ path: "/encounterId", code, severity: "error" });
     expect(violations[0]).not.toHaveProperty("formationIndex");
   });
+
+  it("validates the run count only for a statistics run", () => {
+    const invalid = { runCount: 0, seed: "" } as const;
+    const draft = build(...VALID);
+
+    expect(
+      validateCombinedExerciseDraft(
+        { ...draft, execution: { ...invalid, mode: "SINGLE" } },
+        CATALOG,
+      ),
+    ).toEqual([]);
+    expect(
+      validateCombinedExerciseDraft(
+        { ...draft, execution: { ...invalid, mode: "STATISTICS" } },
+        CATALOG,
+      ),
+    ).toMatchObject([{ path: "/runCount", code: "RUN_COUNT_OUT_OF_RANGE" }]);
+  });
 });

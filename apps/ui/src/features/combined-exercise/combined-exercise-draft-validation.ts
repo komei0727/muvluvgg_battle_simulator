@@ -1,6 +1,7 @@
 // docs/ui-design/03_API・データ連携設計.md §5.3・§6（複合戦術演習の送信前検証、UI-AC-084）。
 import type { CombinedExerciseDraft } from "./combined-exercise-draft.js";
 import { findEncounter } from "./encounter-options.js";
+import { validateExerciseExecution } from "../exercise/exercise-draft-validation.js";
 import {
   MULTI_FORMATION_VALIDATION_RULES,
   relocateFormationViolations,
@@ -59,5 +60,6 @@ export function validateCombinedExerciseDraft(
         ...validateDuplicatesInFormation(formation, "ally", index),
       ];
     }),
+    ...validateExerciseExecution(draft.execution),
   ];
 }

@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useReducer } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Button } from "../components/Button.js";
 import { Panel } from "../components/Panel.js";
 import type { CatalogLoadState } from "../features/catalog-selection/catalog-loader.js";
 import {
@@ -10,25 +11,36 @@ import type { CombinedExerciseDraft } from "../features/combined-exercise/combin
 import { validateCombinedExerciseDraft } from "../features/combined-exercise/combined-exercise-draft-validation.js";
 import { combinedExerciseReducer } from "../features/combined-exercise/combined-exercise-reducer.js";
 import {
+  buildCombinedExerciseReplay,
   buildCombinedExerciseRequest,
+  combinedExerciseSignature,
+  isReplayRevisionMismatch,
+  mapCombinedExerciseEvaluationViolations,
   mapCombinedExerciseServerViolations,
 } from "../features/combined-exercise/combined-exercise-request-mapper.js";
 import { selectDefaultEncounterId } from "../features/combined-exercise/encounter-options.js";
+import { describeCombinedExerciseResult } from "../features/combined-exercise/combined-exercise-result-projector.js";
 import {
-  describeCombinedExerciseResult,
-  selectCombinedExerciseRoster,
-} from "../features/combined-exercise/combined-exercise-result-projector.js";
-import { CombinedExerciseSummarySection } from "../features/combined-exercise/CombinedExerciseSummarySection.js";
+  combinedExerciseExportFormat,
+  resolveCombinedUnitLabels,
+} from "../features/combined-exercise/combined-exercise-statistics.js";
+import { CombinedExerciseResultPanels } from "../features/combined-exercise/CombinedExerciseResultPanels.js";
+import { CombinedExerciseStatistics } from "../features/combined-exercise/CombinedExerciseStatistics.js";
+import { useCombinedExerciseStatisticsRun } from "../features/combined-exercise/use-combined-exercise-statistics-run.js";
+import type { UseCombinedExerciseStatisticsRunOptions } from "../features/combined-exercise/use-combined-exercise-statistics-run.js";
 import { EncounterPanel } from "../features/combined-exercise/EncounterPanel.js";
 import {
   createPersistedCombinedExerciseState,
   useCombinedExercisePersistence,
 } from "../features/combined-exercise/use-combined-exercise-persistence.js";
-import { BattleDetailsSection } from "../features/details/BattleDetailsSection.js";
+import { StatisticsRunFeedback } from "../features/exercise/StatisticsRunFeedback.js";
+import { buildScoreSampleReport } from "../features/exercise-stats/statistics-report.js";
+import { UnitStatisticsSection } from "../features/exercise-stats/UnitStatisticsSection.js";
 import { selectCanSubmit } from "../features/formation/draft-validation.js";
 import { withPlayerEnhancement } from "../features/formation/effective-draft.js";
 import { BattleSetupLayout } from "../features/formation/BattleSetupLayout.js";
 import { ExecutionParameterForm } from "../features/formation/ExecutionParameterForm.js";
+import type { ExerciseExecutionFormProps } from "../features/formation/ExecutionParameterForm.js";
 import { FormationEditor } from "../features/formation/FormationEditor.js";
 import { FormationResetControls } from "../features/formation/FormationResetControls.js";
 import type { SelectionDialogState } from "../features/formation/formation-reducer.js";
@@ -55,6 +67,7 @@ import {
   selectDisplayedSuccess,
   selectIsCatalogRevisionMismatch,
   selectIsResultDirty,
+  withoutPreviousSuccess,
 } from "../features/simulation/execution-reducer.js";
 import { SubmissionFeedback } from "../features/simulation/SubmissionFeedback.js";
 import type { UseSimulationExecutionOptions } from "../features/simulation/use-simulation-execution.js";
@@ -83,6 +96,7 @@ import type {
 } from "../shared/api/api-contract.js";
 
 import { SelectionDialogs } from "./SelectionDialogs.js";
+import styles from "./CombinedExerciseMode.module.css";
 
 const COMBINED_EXERCISE_ENDPOINT = "POST /api/v1/combined-exercise-simulations";
 
@@ -91,7 +105,16 @@ const FIXED_TURN_LIMIT_TEXT = `1編成${String(COMBINED_EXERCISE_FORMATION_TURN_
 // プレビューAPIは1編成ずつしか受け取らず、再登場の補正を計算できない。
 const REAPPEARANCE_PREVIEW_NOTE = "再登場による補正は含みません";
 
+const REPLAY_REVISION_MISMATCH_GUIDANCE = "統計を実行したときと版が違うため再生できません。";
+
 const NO_VIOLATIONS: readonly UiViolation[] = [];
+
+/** 統計実行モードの結果領域が出すもの。再生は統計の状態を変えず、表示だけを切り替える。 */
+type StatisticsView =
+  | { readonly kind: "statistics" }
+  | { readonly kind: "replay"; readonly runIndex: number };
+
+const STATISTICS_VIEW: StatisticsView = { kind: "statistics" };
 
 export interface CombinedExerciseModeProps {
   /** REF-059: `NormalBattleMode`と同じ理由でアンマウントしない（`NormalBattleMode.tsx`参照）。 */
@@ -112,7 +135,18 @@ export interface CombinedExerciseModeProps {
     CombinedExerciseResponse
   >["simulateImpl"];
   readonly previewFormationStatsImpl?: UseFormationStatPreviewOptions["previewImpl"];
+  readonly evaluateCombinedExerciseImpl?: UseCombinedExerciseStatisticsRunOptions["evaluateImpl"];
 }
+
+/** 1編成ぶんの対応表。編成を複数持つこのモードでは使わない。 */
+const NO_SLOT_KEYS = {
+  allyUnitSlotKeys: [],
+  enemyUnitSlotKeys: [],
+  allyMemorySlotKeys: [],
+  enemyMemorySlotKeys: [],
+  allyGearSlotIndices: [],
+  enemyGearSlotIndices: [],
+} as const;
 
 /** 表示中の編成の枠のうち、2回目以降の登場（R-CEX-02 #1）に当たる枠へバッジを付ける。 */
 function reappearanceBadges(
@@ -151,6 +185,7 @@ export function CombinedExerciseMode({
   onCloseSelectionDialog,
   simulateCombinedExerciseImpl,
   previewFormationStatsImpl,
+  evaluateCombinedExerciseImpl,
 }: CombinedExerciseModeProps) {
   const [state, dispatch] = useReducer(
     combinedExerciseReducer,
@@ -178,11 +213,26 @@ export function CombinedExerciseMode({
   }, [state.draft, playerEnhancement.state, readyCatalog]);
   const displayedDraft = effectiveDraft.formations[activeFormation];
 
+  const simulateImpl = simulateCombinedExerciseImpl ?? simulateCombinedExercise;
   const execution = useSimulationExecution<
     CombinedExerciseRequest,
     CombinedExerciseResponse,
     readonly FormationSlotMap[]
-  >(apiBaseUrl, { simulateImpl: simulateCombinedExerciseImpl ?? simulateCombinedExercise });
+  >(apiBaseUrl, { simulateImpl });
+  const statisticsRun = useCombinedExerciseStatisticsRun(
+    apiBaseUrl,
+    evaluateCombinedExerciseImpl !== undefined
+      ? { evaluateImpl: evaluateCombinedExerciseImpl }
+      : {},
+  );
+  // 再生は単一実行と同じ仕組みで送るが、結果は別に持つ。共用すると、統計の試行を再生した
+  // だけで、単一実行モードに残していた編集中の編成の結果が消える。
+  const replay = useSimulationExecution<CombinedExerciseRequest, CombinedExerciseResponse>(
+    apiBaseUrl,
+    { simulateImpl },
+  );
+  const [statisticsView, setStatisticsView] = useState<StatisticsView>(STATISTICS_VIEW);
+  const isStatisticsMode = state.draft.execution.mode === "STATISTICS";
 
   const violations = useMemo(
     () =>
@@ -207,9 +257,22 @@ export function CombinedExerciseMode({
         : NO_VIOLATIONS,
     [execution.state],
   );
+  const statisticsViolations = useMemo(
+    () =>
+      isStatisticsMode &&
+      statisticsRun.state.status === "failed" &&
+      statisticsRun.state.error.kind === "API" &&
+      statisticsRun.state.error.error.violations !== undefined
+        ? mapCombinedExerciseEvaluationViolations(
+            statisticsRun.state.error.error.violations,
+            statisticsRun.state.submission.formationSlotMaps,
+          )
+        : NO_VIOLATIONS,
+    [isStatisticsMode, statisticsRun.state],
+  );
   const displayedViolations = useMemo(
-    () => [...violations, ...serverViolations],
-    [violations, serverViolations],
+    () => [...violations, ...serverViolations, ...statisticsViolations],
+    [violations, serverViolations, statisticsViolations],
   );
   const appearanceNumbers = useMemo(
     () => selectAppearanceNumbers(effectiveDraft.formations, effectiveDraft.formationCount, "ally"),
@@ -226,7 +289,10 @@ export function CombinedExerciseMode({
     ...(previewFormationStatsImpl !== undefined ? { previewImpl: previewFormationStatsImpl } : {}),
   });
 
-  const isSubmitting = execution.state.status === "submitting";
+  const isReplaying = replay.state.status === "submitting";
+  const isStatisticsRunning = statisticsRun.state.status === "running";
+  const isSubmitting =
+    execution.state.status === "submitting" || isReplaying || isStatisticsRunning;
   const formationDisabled = catalog.status !== "ready" || isSubmitting;
   const canSubmit = catalog.status === "ready" && requestBuild.ok && selectCanSubmit(violations);
   const displayedSuccess = selectDisplayedSuccess(execution.state);
@@ -238,13 +304,56 @@ export function CombinedExerciseMode({
     readyCatalog?.catalogRevision,
   );
 
-  const resultRoster = useMemo(
-    () =>
-      displayedSuccess === undefined
-        ? undefined
-        : selectCombinedExerciseRoster(displayedSuccess.response, readyCatalog),
-    [displayedSuccess, readyCatalog],
+  const completedStatisticsRun =
+    statisticsRun.state.status === "succeeded" || statisticsRun.state.status === "cancelled"
+      ? statisticsRun.state
+      : undefined;
+  const statisticsDirty =
+    completedStatisticsRun !== undefined &&
+    (!requestBuild.ok ||
+      combinedExerciseSignature(requestBuild.request) !==
+        completedStatisticsRun.submission.formationSignature);
+  const statisticsCatalogMismatch =
+    completedStatisticsRun !== undefined &&
+    completedStatisticsRun.aggregate.catalogRevision !== readyCatalog?.catalogRevision;
+  const statisticsDisplay = useMemo(() => {
+    if (completedStatisticsRun === undefined || statisticsCatalogMismatch) {
+      return undefined;
+    }
+    const { aggregate, submission, progress, seed } = completedStatisticsRun;
+    const score = buildScoreSampleReport(aggregate, {
+      seed,
+      requestedRuns: progress.requestedRuns,
+    });
+    const labels = resolveCombinedUnitLabels(submission.allyFormations, readyCatalog);
+    return {
+      aggregate,
+      score,
+      labels,
+      exportFormat: combinedExerciseExportFormat(aggregate, labels, score),
+    };
+  }, [completedStatisticsRun, statisticsCatalogMismatch, readyCatalog]);
+
+  const replaySuccess = replay.state.status === "succeeded" ? replay.state : undefined;
+  const replayCatalogMismatch = selectIsCatalogRevisionMismatch(
+    replaySuccess,
+    readyCatalog?.catalogRevision,
   );
+
+  // 統計と再生を行き来すると、押したボタンごと表示が入れ替わる。フォーカスを入れ替わった
+  // 先の領域へ移し、キーボードの位置がページの先頭へ戻らないようにする。
+  const statisticsRegionRef = useRef<HTMLElement>(null);
+  const movesFocusRef = useRef(false);
+  useEffect(() => {
+    if (movesFocusRef.current) {
+      movesFocusRef.current = false;
+      statisticsRegionRef.current?.focus();
+    }
+  }, [statisticsView]);
+  const showStatisticsView = (view: StatisticsView) => {
+    movesFocusRef.current = true;
+    setStatisticsView(view);
+  };
 
   const openSelection = useCallback(
     (selection: Exclude<SelectionDialogState, { kind: "closed" }>) => {
@@ -274,19 +383,47 @@ export function CombinedExerciseMode({
     clearNotices();
   }, [clearNotices]);
 
+  const exerciseExecutionForm: ExerciseExecutionFormProps = {
+    value: state.draft.execution,
+    onModeChange: (value) => {
+      dispatch({ type: "exerciseExecutionModeChanged", value });
+    },
+    onRunCountChange: (value) => {
+      dispatch({ type: "exerciseRunCountChanged", value });
+    },
+    onSeedChange: (value) => {
+      dispatch({ type: "exerciseSeedChanged", value });
+    },
+  };
+
+  const replayRun = (runIndex: number) => {
+    if (completedStatisticsRun === undefined) {
+      return;
+    }
+    replay.submit({
+      request: buildCombinedExerciseReplay(completedStatisticsRun, runIndex),
+      ...NO_SLOT_KEYS,
+    });
+    showStatisticsView({ kind: "replay", runIndex });
+  };
+
   const submit = () => {
+    if (isStatisticsMode) {
+      const { runCount, seed } = state.draft.execution;
+      // 実行回数の値域は送信前検証が押さえているため、ここへ来る時点で整数である。
+      if (runCount !== "") {
+        setStatisticsView(STATISTICS_VIEW);
+        statisticsRun.start({ draft: effectiveDraft, runCount, seed });
+      }
+      return;
+    }
     if (!requestBuild.ok) {
       return;
     }
-    // 1編成ぶんの対応表は使わない。422は編成ごとの表（`slotContext`）で逆引きする。
+    // 422は編成ごとの表（`slotContext`）で逆引きする。
     execution.submit({
       request: requestBuild.request,
-      allyUnitSlotKeys: [],
-      enemyUnitSlotKeys: [],
-      allyMemorySlotKeys: [],
-      enemyMemorySlotKeys: [],
-      allyGearSlotIndices: [],
-      enemyGearSlotIndices: [],
+      ...NO_SLOT_KEYS,
       slotContext: requestBuild.formationSlotMaps,
     });
   };
@@ -419,7 +556,8 @@ export function CombinedExerciseMode({
                 endpoint={COMBINED_EXERCISE_ENDPOINT}
                 disabled={formationDisabled}
                 fixedTurnLimit={FIXED_TURN_LIMIT_TEXT}
-                hideRunOptions
+                violations={displayedViolations}
+                exerciseExecution={exerciseExecutionForm}
                 onTurnLimitChange={() => undefined}
                 onLogLevelChange={() => undefined}
               />
@@ -431,7 +569,13 @@ export function CombinedExerciseMode({
                 isSubmitting={isSubmitting}
                 submitLabel="複合戦術演習を開始"
                 onSubmit={submit}
-                onCancel={execution.cancel}
+                onCancel={
+                  isReplaying
+                    ? replay.cancel
+                    : isStatisticsRunning
+                      ? statisticsRun.cancel
+                      : execution.cancel
+                }
               />
 
               <FormationResetControls
@@ -445,41 +589,107 @@ export function CombinedExerciseMode({
           ) : null}
         </Panel>
 
-        <SubmissionFeedback
-          state={execution.state}
-          isDirty={isDirty}
-          successMessage="複合戦術演習が完了しました。"
-          resultSummary={
-            displayedSuccess === undefined
-              ? ""
-              : describeCombinedExerciseResult(displayedSuccess.response.result)
-          }
-          catalogRevisionMismatch={catalogRevisionMismatch}
-          onReloadCatalog={onReloadCatalog}
-        />
-
-        {displayedSuccess !== undefined &&
-        resultRoster !== undefined &&
-        !catalogRevisionMismatch ? (
+        {!isStatisticsMode ? (
           <>
-            <Panel step="02" title="複合戦術演習サマリ" meta="SCORE / FORMATIONS / BREAKS / ROSTER">
-              <CombinedExerciseSummarySection
+            <SubmissionFeedback
+              state={execution.state}
+              isDirty={isDirty}
+              successMessage="複合戦術演習が完了しました。"
+              resultSummary={
+                displayedSuccess === undefined
+                  ? ""
+                  : describeCombinedExerciseResult(displayedSuccess.response.result)
+              }
+              catalogRevisionMismatch={catalogRevisionMismatch}
+              onReloadCatalog={onReloadCatalog}
+            />
+            {displayedSuccess !== undefined && !catalogRevisionMismatch ? (
+              <CombinedExerciseResultPanels
+                request={displayedSuccess.request}
                 response={displayedSuccess.response}
-                roster={resultRoster}
                 {...(readyCatalog !== undefined ? { catalog: readyCatalog } : {})}
                 imageMap={unitImageMap}
               />
-            </Panel>
-            <Panel step="03" title="行動トレース" meta="ACTION TRACE">
-              <BattleDetailsSection
-                response={displayedSuccess.response}
-                logLevel={displayedSuccess.request.options.logLevel}
-                roster={resultRoster}
-                formationStages={displayedSuccess.response.result.stages}
-                {...(readyCatalog !== undefined ? { catalog: readyCatalog } : {})}
-              />
-            </Panel>
+            ) : null}
           </>
+        ) : null}
+
+        {isStatisticsMode && statisticsView.kind === "statistics" ? (
+          <section ref={statisticsRegionRef} tabIndex={-1} aria-label="統計の結果">
+            <StatisticsRunFeedback
+              state={statisticsRun.state}
+              onCancel={statisticsRun.cancel}
+              isDirty={statisticsDirty}
+              catalogRevisionMismatch={statisticsCatalogMismatch}
+              onReloadCatalog={onReloadCatalog}
+            />
+            {statisticsDisplay !== undefined ? (
+              <>
+                <Panel
+                  step="02"
+                  title="複合戦術演習の統計サマリ"
+                  meta="SCORE / FORMATIONS / DISTRIBUTION / REPLAY"
+                >
+                  <CombinedExerciseStatistics
+                    aggregate={statisticsDisplay.aggregate}
+                    score={statisticsDisplay.score}
+                    replayDisabled={isSubmitting}
+                    onReplay={replayRun}
+                  />
+                </Panel>
+                <Panel step="03" title="キャラ別統計" meta="DAMAGE / BREAK / EXPORT">
+                  <UnitStatisticsSection
+                    aggregate={statisticsDisplay.aggregate}
+                    labels={statisticsDisplay.labels}
+                    exportFormat={statisticsDisplay.exportFormat}
+                  />
+                </Panel>
+              </>
+            ) : null}
+          </section>
+        ) : null}
+
+        {isStatisticsMode && statisticsView.kind === "replay" ? (
+          <section ref={statisticsRegionRef} tabIndex={-1} aria-label="試行の再生">
+            <div className={styles["replayBar"]}>
+              <p className={styles["replayTitle"]}>
+                {`統計実行の試行${String(statisticsView.runIndex)}を再生しています`}
+              </p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  // 送信中のまま残すと、統計の画面で次の試行も編集も選べない。
+                  replay.cancel();
+                  showStatisticsView(STATISTICS_VIEW);
+                }}
+              >
+                統計の結果へ戻る
+              </Button>
+            </div>
+            <SubmissionFeedback
+              state={withoutPreviousSuccess(replay.state)}
+              isDirty={statisticsDirty}
+              successMessage={`試行${String(statisticsView.runIndex)}の再生が完了しました。`}
+              resultSummary={
+                replaySuccess === undefined
+                  ? ""
+                  : describeCombinedExerciseResult(replaySuccess.response.result)
+              }
+              catalogRevisionMismatch={replayCatalogMismatch}
+              onReloadCatalog={onReloadCatalog}
+              {...(replay.state.status === "failed" && isReplayRevisionMismatch(replay.state.error)
+                ? { failureGuidance: REPLAY_REVISION_MISMATCH_GUIDANCE }
+                : {})}
+            />
+            {replaySuccess !== undefined && !replayCatalogMismatch ? (
+              <CombinedExerciseResultPanels
+                request={replaySuccess.request}
+                response={replaySuccess.response}
+                {...(readyCatalog !== undefined ? { catalog: readyCatalog } : {})}
+                imageMap={unitImageMap}
+              />
+            ) : null}
+          </section>
         ) : null}
       </div>
 

@@ -11,3 +11,5 @@ export const SIMULATION_URL = `${API_BASE_URL}/api/v1/battle-simulations`;
 export const TACTICAL_EXERCISE_URL = `${API_BASE_URL}/api/v1/tactical-exercises`;
 export const TACTICAL_EXERCISE_EVALUATION_URL = `${API_BASE_URL}/api/v1/tactical-exercise-evaluations`;
 export const TOTAL_WAR_URL = `${API_BASE_URL}/api/v1/total-war-simulations`;
+export const COMBINED_EXERCISE_URL = `${API_BASE_URL}/api/v1/combined-exercise-simulations`;
+export const COMBINED_EXERCISE_EVALUATION_URL = `${API_BASE_URL}/api/v1/combined-exercise-evaluations`;

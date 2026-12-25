@@ -26,6 +26,8 @@ export interface SubmissionFeedbackProps {
   // とは異なるrevisionで実行された結果であることを示す(selectIsCatalogRevisionMismatch)。
   readonly catalogRevisionMismatch?: boolean;
   readonly onReloadCatalog: () => void;
+  /** 種別ごとの案内（`ERROR_KIND_GUIDANCE`）では原因が伝わらない失敗の案内。 */
+  readonly failureGuidance?: string;
 }
 
 function isCatalogRevisionMismatch(error: UiApiError): boolean {
@@ -137,6 +139,7 @@ export function SubmissionFeedback({
   resultSummary,
   catalogRevisionMismatch = false,
   onReloadCatalog,
+  failureGuidance,
 }: SubmissionFeedbackProps) {
   const displayedSuccess = selectDisplayedSuccess(state);
 
@@ -196,7 +199,7 @@ export function SubmissionFeedback({
 
   return (
     <div className={`${styles["feedback"]} ${styles["failed"]}`} aria-live="polite">
-      <p>{ERROR_KIND_GUIDANCE[state.error.kind]}</p>
+      <p>{failureGuidance ?? ERROR_KIND_GUIDANCE[state.error.kind]}</p>
       <ErrorDetail
         error={state.error}
         {...(state.requestId !== undefined ? { requestId: state.requestId } : {})}

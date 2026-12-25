@@ -2,13 +2,13 @@ import { Button } from "../../components/Button.js";
 import { describeStatisticsRunError } from "./use-exercise-statistics-run.js";
 import type {
   ExerciseStatisticsRunError,
-  ExerciseStatisticsRunState,
   StatisticsRunProgress,
+  StatisticsRunState,
 } from "./use-exercise-statistics-run.js";
 import styles from "./StatisticsRunFeedback.module.css";
 
 export interface StatisticsRunFeedbackProps {
-  readonly state: ExerciseStatisticsRunState;
+  readonly state: StatisticsRunState<unknown, { readonly completedRuns: number }>;
   readonly onCancel: () => void;
   /** 完了した結果が、その後編集された編成のものではないこと（`UI-CMP-003`と同じ扱い）。 */
   readonly isDirty?: boolean;
