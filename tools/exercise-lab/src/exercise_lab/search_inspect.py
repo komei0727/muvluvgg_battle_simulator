@@ -62,14 +62,17 @@ class TraceReplayer:
     保存済みの結果と照合して判断する。乱数導出の版が違うと乱数が変わるので、そのときは再生しない。
     """
 
-    def __init__(self, access_key: str | None) -> None:
+    def __init__(self, access_key: str | None, target: str | None = None) -> None:
         self._access_key = access_key
+        self._target = target
         self._current: ExecutionEnvironment | None = None
         self.notes: list[dict[str, Any]] = []
 
     def replay(self, trial: SavedTrial) -> Replay:
         recorded = trial.environment
-        with trial.settings.reading_transport(access_key=self._access_key) as client:
+        with trial.settings.reading_transport(
+            access_key=self._access_key, target=self._target
+        ) as client:
             if self._current is None:
                 exchange = _post_replay(client, trial, recorded)
                 failure = classify_exchange(exchange)
@@ -446,6 +449,7 @@ def inspect_trials(
     access_key: str | None,
     *,
     include_views: bool = False,
+    target: str | None = None,
 ) -> dict:
     """試行を詳細再生して要約する。`include_views` なら `--view` 用の集計も残す。"""
     seed = phase_seed(store.load_problem(), phase)
@@ -463,7 +467,7 @@ def inspect_trials(
         for index in indices:
             if (cid, index) not in found:
                 raise ConfigError(f"完了した試行が見つからない: {cid} / {phase} / {index}")
-    replayer = TraceReplayer(access_key)
+    replayer = TraceReplayer(access_key, target)
     entries = []
     for index in dict.fromkeys(indices):
         replays = {}

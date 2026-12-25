@@ -250,12 +250,46 @@ uv run python -m mlgg_lab_common.inputs.migration --apply    # 写して、移�
 | `--plan-only`           | `evaluate`            | 計画を保存するだけで送らない（後で `resume`）                                |
 | `--max-requests N`      | `evaluate` / `resume` | この実行で送る要求の数の上限（送信予算とは別）                               |
 | `--access-key KEY`      | `evaluate` / `resume` | アクセスキー。環境変数 `MLGG_LAB_ACCESS_KEY` でも渡せる。保存しない          |
+| `--target NAME`         | `evaluate` / `resume` | この実行で使う接続先（「接続先の切り替え」）。省略時は `api.defaultTarget`   |
 
 実行中は要求ごとに「新規完了」「完了した固有試行数/計画試行数」「送信試行数（再送・未完了分を含む）」を
-1行ずつ出し、終わると停止理由を出す。`resume` は保存済みの計画（対戦条件・seed・試行番号・接続先・
-要求上限・予算）をそのまま使い、評価設定・編成YAML・育成JSONを読み直さない。接続先や予算を変えたい
-ときは評価設定を直して新しい評価実行を作る（段階2の契約で、再開時に変えられるのは要求数の上限と
-アクセスキーだけ）。
+1行ずつ出し、終わると停止理由を出す。`resume` は保存済みの計画（対戦条件・seed・試行番号・接続先の一覧・
+要求上限・予算）をそのまま使い、評価設定・編成YAML・育成JSONを読み直さない。接続先の一覧や予算を変えたい
+ときは評価設定を直して新しい評価実行を作る（段階2の契約で、再開時に変えられるのは、一覧のどの接続先を使うか・
+要求数の上限・アクセスキーだけ）。
+
+### 接続先の切り替え
+
+`api`（探索では `execution.api`）に名前付きの接続先を並べると、実行ごとに `--target <名前>` で選べる。
+
+```yaml
+api:
+  defaultTarget: local # --target を省いたときの接続先。省略時は local
+  targets:
+    local: { baseUrl: "http://localhost:3000" }
+    production:
+      baseUrl: "https://muvluvgg-battle-simulator.com"
+      maxRunsPerRequest: 20
+      sendAccessKey: true
+```
+
+| 接続先のキー                               | 内容                                                                          |
+| ------------------------------------------ | ----------------------------------------------------------------------------- |
+| `baseUrl`                                  | 必須                                                                          |
+| `maxCasesPerRequest` / `maxRunsPerRequest` | 1要求あたりの上限。省略時は形式ごとのAPI既定値                                |
+| `timeoutSeconds`                           | 省略時は120秒                                                                 |
+| `sendAccessKey`                            | `true` の接続先にだけアクセスキーを送る。省略時は、環境変数にあっても送らない |
+
+- **途中で替えてよい:** 試行の結果は Catalog とエンジンの版・seed・試行番号で決まり、接続先には依らない。版が同じなら、
+  評価の途中でも別の接続先で `resume` でき、残りの試行だけを送る。
+- **版が違えば止まる:** 結果を保存せずに `ENVIRONMENT_MISMATCH` で止まり、接続先の名前と、違っている版（記録した値と
+  接続先の値）を出す。版が同じ接続先を選び直せば続けられる。
+- **記録:** 要求ごとに、送った接続先の名前とURLを残す。`status` に接続先ごとの要求・送信試行・新規完了の数が出る
+  （探索なら `status <searchDir>/evaluations/round-00001`）。集計・比較の扱いは変わらない。
+- **`baseUrl` を直接書く形:** これまでどおり使える（1つの接続先だけを使い、渡されたアクセスキーは必ず送る）。`targets` とは
+  混ぜられない。この形の設定や、`targets` が無かった頃に作った評価実行・探索では、`--target` は名前に関係なく入力エラーに
+  なり、何も送らない。付けなければ、保存された接続先で今までどおり動く。切り替えたいときは、`targets` を書いた設定で
+  作り直す。
 
 ### 終了コード
 
@@ -384,7 +418,8 @@ from mlgg_lab_common.storage.layout import create_evaluation, open_evaluation, w
 
 plan = plan_battle_evaluation(Path("battle-lab/configs/evaluation.example.yaml"))
 directory, repo = create_evaluation(Path("data/evaluations"), plan)
-# 接続先・タイムアウトは計画の設定（api.baseUrl / timeoutSeconds）から作る。
+# 接続先・タイムアウトは計画の設定（api）から作る。名前付きの接続先を選ぶときは、
+# http_client(target="production") と run_evaluation(…, target="production") の両方へ同じ名前を渡す。
 # アクセスキーは保存しないので、要る配備では毎回 access_key= で渡す。
 with repo, plan.settings.http_client(access_key=None) as client:
     report = run_evaluation(repo, client, on_progress=print)  # 途中で止まっても状態はDBに残る
@@ -413,6 +448,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 - `budget.maxSubmittedRuns` は再送込みの送信試行数の上限で、必須。
 - `api.baseUrl` は `http(s)://<ホスト>[:<ポート>]` であることを読み込み時に検証する（計画に保存され、再開時に
   直せないため）。
+- 接続先を複数書くときは `api.targets` を使う（「接続先の切り替え」）。
 - `api.baseUrl` / `timeoutSeconds` はクライアントへ渡して初めて効く。`plan.settings.http_client()` で作る
   （`EvaluationHttpClient` を直接作ると既定の120秒になり、長い要求が応答喪失・再送として予算を消費する）。
 
@@ -471,7 +507,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 | `evaluations`    | 形式・契約・seed・実行設定・予算・確定した実行環境（1行）          |
 | `cases`          | ケースID・順序・対戦条件のハッシュ・解決済み入力・送信内容・参加枠 |
 | `trials`         | ケース×試行番号（試行の識別ハッシュつき）                          |
-| `attempts`       | 要求ごとの本文・原応答・通信エラー・時刻・失敗の分類・件数         |
+| `attempts`       | 要求ごとの本文・原応答・通信エラー・時刻・失敗の分類・件数・接続先 |
 | `attempt_trials` | 各要求に含めた試行と、その要求での結末（完了／未完了）             |
 | `results`        | 完了した試行の観測値（1試行1件。UPDATE/DELETE はトリガーで拒否）   |
 | `sessions`       | 実行1回ごとの開始・終了・停止理由                                  |
@@ -639,8 +675,9 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   未完了の番号は、後のラウンドで同じ番号を要求すれば送り直す。
 - **実行環境**: 探索で最初に確定した実行環境（最も若いラウンドの catalog / engine / seedDerivation）を探索全体の基準にする。
   後続ラウンドの評価計画へ期待revisionとして引き継ぐので、エンジンかCatalogが変わった配備を挟むと実行前に
-  `ENVIRONMENT_MISMATCH`（`EVALUATION_STOPPED`）で止まる。`engineRevision` は `apps/api/src` を最後に変えたcommitなので、
-  サーバーの再起動やUIだけの更新では止まらない（上記「再開・予算・停止」の実行環境）。ラウンドを閉じるときも基準と照合し、
+  `ENVIRONMENT_MISMATCH`（`EVALUATION_STOPPED`）で止まる。要求で指定できない乱数導出の版は、応答を保存する前に照合して
+  同じように止まる。どちらも結果を保存しないので、元の環境へ戻せば同じラウンドを `resume` で続けられる。
+  `engineRevision` は `apps/api/src` を最後に変えたcommitなので、サーバーの再起動やUIだけの更新では止まらない（上記「再開・予算・停止」の実行環境）。ラウンドを閉じるときも基準と照合し、
   違う環境の結果は観測にせず未完了として扱う（同じ候補の標本へ混ぜない）。環境を変えて続けたいときは新しい探索を作る。
   試行を足さない確認（exercise-lab の `search show`・`inspect`）は、記録した環境で動かなければ今のサーバーの環境に
   切り替えて注意を出す（`inspect` は保存済みの結果と照合する）。

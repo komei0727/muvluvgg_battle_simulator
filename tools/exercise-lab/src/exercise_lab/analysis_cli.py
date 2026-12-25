@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
+from mlgg_lab_common.cli.commands import TargetOpt
 from mlgg_lab_common.models import ConfigError
 
 from .compare_table import compare_rows, empty_candidate_count, print_table, render_markdown
@@ -107,6 +108,7 @@ def inspect(
         typer.Option("--format", help="--view の出力: table（既定）・markdown・json"),
     ] = None,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """試行を詳細再生し、スコア・行動順・対象・効果の要約をJSONで返す（--view で表）。"""
     try:
@@ -128,6 +130,7 @@ def inspect(
                 event_limit,
                 access_key,
                 include_views=view is not None,
+                target=target,
             )
         notes = result.pop("notes")
         if view is None:

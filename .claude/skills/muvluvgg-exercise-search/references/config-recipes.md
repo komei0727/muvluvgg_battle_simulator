@@ -71,7 +71,15 @@ execution:
   candidateSeed: olga-onsen-candidates-1
   battleSeed: olga-onsen-screening-1
   budget: { maxSubmittedRuns: 4000 }
-  api: { baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }
+  api:
+    # The target used without --target. Add `--target local` to a command to use the dev server.
+    defaultTarget: production
+    targets:
+      local: { baseUrl: "http://localhost:3000" }
+      production:
+        baseUrl: "https://muvluvgg-battle-simulator.com"
+        maxRunsPerRequest: 20
+        sendAccessKey: true
 output:
   searchesDir: ../../data/searches
 ```

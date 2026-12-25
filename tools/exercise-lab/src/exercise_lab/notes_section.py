@@ -15,7 +15,6 @@ from mlgg_lab_common.models import Gear, Position
 from mlgg_lab_common.search.candidate import Candidate, CandidateUnit, effective_gears
 from mlgg_lab_common.search.constraints import composition_results
 from mlgg_lab_common.search.problem import SearchProblem
-from mlgg_lab_common.storage.layout import open_evaluation
 
 from .compare_table import (
     candidate_name,
@@ -367,7 +366,7 @@ def _rounds(store: SqliteSearchStore, problem: SearchProblem, status: Mapping[st
                 state,
             ]
         )
-        with open_evaluation(store.evaluations_dir / row["evaluationId"]) as repo:
+        with store.open_evaluation(row["evaluationId"]) as repo:
             environment = repo.environment()
         if environment is not None:
             key = (environment.engine_revision, environment.catalog_revision)

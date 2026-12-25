@@ -15,6 +15,12 @@ api:                            # 省略時はローカルのdevサーバー・�
   baseUrl: http://localhost:3000
   maxCasesPerRequest: 64
   maxRunsPerRequest: 300
+# 接続先を実行ごとに選ぶなら、名前を付けて並べる（`--target <名前>`）。上の書き方とは混ぜない。
+#   api:
+#     defaultTarget: local      # `--target` を省いたときの接続先（既定は local）
+#     targets:
+#       local: { baseUrl: "http://localhost:3000" }
+#       production: { baseUrl: "https://…", maxRunsPerRequest: 20, sendAccessKey: true }
 inputs:
   formationsDir: ../../data/inputs/formations          # `{ library: <id> }` の参照先
   playerData: ../../data/inputs/player-data/player-data.json

@@ -45,6 +45,7 @@ Catalog を引くコマンドはローカルの dev サーバー（`apps/api/` �
 
 サンプル（`configs/evaluation.example.yaml`）の接続先は、本番の API（`https://muvluvgg-battle-simulator.com`）にしてある。
 自分の設定（`configs/*.yaml`、git の管理外）も同じ形に書き換える。
+接続先は名前付きで並べてあり、ローカルへはコマンドごとに `--target local` で切り替える（下の「接続先を選ぶ」）。
 本番は Catalog の取得を含むすべての API にアクセスキーが要る。キーはリポジトリのルートの `mise.local.toml`
 （gitignore 対象）に書き、`mise exec --` を付けて実行すると環境変数 `MLGG_LAB_ACCESS_KEY` として渡る。
 評価設定・計画・評価結果にはキーを書かない（ラボはキーを保存しない）。
@@ -64,16 +65,43 @@ mise exec -- uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg
 Claude などのエージェントから探索を回すときも、同じく `mise exec -- uv run ...` で実行させる。
 キーはコマンド・会話に出さず、`mise.local.toml` を読ませない（リポジトリの `CLAUDE.md` に同じ決まりがある）。
 
-- `execution.api` は `{ baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }` にする。
+- `execution.api.targets.production` には `maxRunsPerRequest: 20` と `sendAccessKey: true` を書く。
   本番は1要求を30秒で打ち切り、演習の1試行に1秒前後かかる。1要求あたりの試行数を `search round` の既定（80）の
   まま送ると、打ち切られて部分結果が続く。要求あたりの試行数は、この設定値と `--max-runs-per-request` の小さい方になる。
 - 本番は、短い時間に呼び出しが集中すると 429 を返す。各コマンドは待ってから続きを送るので、そのまま待てばよい
   （標準エラーに `10秒待って送り直す（1/3回目）: 429 …` と出る）。案の数が多い `search propose`・`search repair`・`search combine`・
   `search stat-plans`・`search target-rate` で起きやすい。続けて断られて `api.maxRetries`（既定3）を超えると、エラーで止まる。
   待ち方は [`../README.md`](../README.md)「再開・予算・停止」にある。
-- ローカルの dev サーバーで回すときは、`baseUrl` を `http://localhost:3000` に戻す（`maxRunsPerRequest` は外してよい）。
 - `units` / `memories` の `--base-url` の既定はローカルのままなので、本番を引くときは毎回渡す。
   アクセスキーは `--access-key` でも渡せるが、シェルの履歴に残るので `mise.local.toml` を使う。
+
+### 接続先を選ぶ（`--target`）
+
+```yaml
+execution:
+  api:
+    defaultTarget: production # 省略時は local
+    targets:
+      local: { baseUrl: "http://localhost:3000" }
+      production:
+        baseUrl: "https://muvluvgg-battle-simulator.com"
+        maxRunsPerRequest: 20
+        sendAccessKey: true
+```
+
+```bash
+mise exec -- uv run exercise-lab search round "$search_dir" round.json        # defaultTarget
+mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 残りをローカルで
+```
+
+- 使えるコマンドは、探索と評価で API を呼ぶもの全部: `search init`・`round`・`resume`・`propose`・`show`・`stat-plans`・
+  `repair`・`combine`・`target-rate` と、`inspect`・`evaluate`・`resume`。
+- 途中のラウンドも、版（`catalogRevision`・`engineRevision`）が同じ接続先なら替えて続けられる。残りの試行だけを送る。
+  版が違えば結果を保存せずに止まり、接続先の名前と違っている版を出す。
+- `search show`・`inspect` などの読み取りは、版が違う接続先では、その接続先の版で答えて注意を添える（これまでと同じ）。
+- `targets` を書かずに作った探索では `--target` は入力エラーになる。付けなければ、保存された `baseUrl` で今までどおり動く。
+- 接続先の一覧は `search init` のときに探索へ保存する。後から設定ファイルに足しても、作成済みの探索には効かない。
+- キーの扱い・記録・既定値は [`../README.md`](../README.md)「接続先の切り替え」にある。
 
 ## 構成
 
@@ -586,7 +614,7 @@ uv run exercise-lab search show "$search_dir" "$candidate" "$other" [--run-index
 評価入力は `search round` と同じ手順（敵・手持ちデータ・学園レベル）で組み立てる。
 組み立てた入力で `POST /api/v1/tactical-exercise-previews` を呼び、戦闘開始時と1ターン目開始時の処理を終えた
 最初の行動の直前の盤面を受け取る。値はエンジンの答えをそのまま写し、ラボで式を作り直さない。
-接続先は探索の `execution.api.baseUrl`、アクセスキーは `--access-key`（環境変数 `MLGG_LAB_ACCESS_KEY`）。
+接続先は探索の `execution.api`（`--target` で選ぶ）、アクセスキーは `--access-key`（環境変数 `MLGG_LAB_ACCESS_KEY`）。
 
 乱数は探索の `battleSeed` と `--run-index`（既定0）に必ず固定する。固定には実行環境の識別情報
 （Catalog・エンジン・乱数導出の版）が要る。探索が最初に記録した環境を先に使い、記録した試行と照合できるようにする。
@@ -753,7 +781,7 @@ uv run exercise-lab search report "$search_dir" --baseline "$baseline" [--top 20
   確認試行をした候補は、どちらの表でも省かない。その段階の試行や、基準と対応する試行が無いときは、比べられないことを添えて残す。
 - **候補の表:** 比較の表に出した候補は必ず載せる。`--top` 件に満たなければ残りの候補で埋め、載せない件数を書く。
   起点が複数ある探索では、変更の元をたどって着く起点と比べる。
-- **読み取りだけ:** 探索DBは写しを読むので、古い保存形式の探索でもファイルを変えない。APIも呼ばない。
+- **読み取りだけ:** 探索DBとラウンドの評価DBは写しを読むので、古い保存形式の探索でもファイルを変えない。APIも呼ばない。
 - **同じ内容なら同じ出力:** 作成時刻は書かない。試行を足していなければ `status` は `UNCHANGED` で、ファイルに触らない
   （ほかは `CREATED`・`UPDATED`）。
 

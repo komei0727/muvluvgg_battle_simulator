@@ -80,6 +80,14 @@ execution:
   candidateSeed: example-candidates-1
   battleSeed: example-screening-1
   budget: { maxSubmittedRuns: 2000 }
-  api: { baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }
+  api:
+    # --target を省いたときの接続先。ローカルで回すときは、コマンドに --target local を付ける。
+    defaultTarget: production
+    targets:
+      local: { baseUrl: "http://localhost:3000" }
+      production:
+        baseUrl: "https://muvluvgg-battle-simulator.com"
+        maxRunsPerRequest: 20
+        sendAccessKey: true
 output:
   searchesDir: ../../data/searches

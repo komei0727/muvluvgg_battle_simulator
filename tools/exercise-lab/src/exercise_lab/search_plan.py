@@ -20,7 +20,6 @@ from mlgg_lab_common.evaluation.runner import StopReason
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_search
-from mlgg_lab_common.storage.layout import open_evaluation
 
 from .search_config import SearchObjective
 from .search_constraint_models import saved_stat_constraints
@@ -360,7 +359,7 @@ def _duration(store: SqliteSearchStore, screening: int, confirmation: int) -> di
     for round_ in store.rounds():
         if round_.evaluation_stop_reason != StopReason.COMPLETED.value:
             continue
-        with open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo:
+        with store.open_evaluation(round_.evaluation_id) as repo:
             sessions = repo.sessions()
             # 終わりの時刻が残っていない実行があると、かかった時間が分からない。
             if any(session.finished_at is None for session in sessions):
