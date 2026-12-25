@@ -33,6 +33,7 @@ from mlgg_lab_common.experiments.search_store import (
     check_label,
 )
 from mlgg_lab_common.inputs.catalog import Catalog, CatalogClient, LabApiError
+from mlgg_lab_common.inputs.library import formation_path
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import GearStat
 from mlgg_lab_common.search.candidate import dump_candidate, effective_gears
@@ -41,6 +42,7 @@ from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblemError
 from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_search
 from mlgg_lab_common.storage.layout import open_evaluation
+from mlgg_lab_common.workspace import default_formations_dir
 
 from .search_config import load_exercise_search_config, plan_exercise_search
 from .search_constraint_judge import (
@@ -51,6 +53,13 @@ from .search_constraint_judge import (
 )
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import unjudged_results
+from .search_export import (
+    check_formation_id,
+    compare_with_existing,
+    export_formation,
+    gear_unit_ids,
+    write_formation,
+)
 from .search_labels import (
     ensure_start_labels,
     labels_by_candidate,
@@ -671,6 +680,57 @@ def label_command(
             [cid] = resolve_candidates(store, [candidate])
             store.set_label(label, cid)
             emit({"label": label, "candidateId": cid, "labels": labels_by_candidate(store)[cid]})
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("export-formation")
+def export_formation_command(
+    directory: Directory,
+    candidate: Annotated[str, typer.Argument(help="書き出す candidateId かラベル")],
+    formation_id: Annotated[
+        str, typer.Option("--as", help="編成ID（ファイル名。探索の starts に書く名前）")
+    ],
+    note: Annotated[
+        str | None, typer.Option(help="編成ライブラリの note（この編成を組んだ意図・狙い）")
+    ] = None,
+    formations_dir: Annotated[
+        Path | None,
+        typer.Option(help="編成ライブラリのディレクトリ。既定は tools/data/inputs/formations/"),
+    ] = None,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="ファイルの中身を標準出力へ出し、書かない")
+    ] = False,
+) -> None:
+    """候補をギアの変更ごと編成ライブラリへ書き、次の探索の起点にできるようにする。APIは呼ばない。"""
+    try:
+        check_formation_id(formation_id)
+        library = formations_dir or default_formations_dir()
+        if library is None:
+            raise ConfigError(
+                "tools/ の uv workspace の外で実行している。--formations-dir で場所を指定する"
+            )
+        with open_exercise_search(directory) as store:
+            export = export_formation(store, candidate, note)
+        if dry_run:
+            typer.echo(export.document, nl=False)
+            for message in export.notes:
+                typer.echo(f"注意: {message}", err=True)
+            if compare_with_existing(library, formation_id, export):
+                typer.echo(f"{formation_id} は同じ内容で登録済み", err=True)
+            return
+        status = write_formation(library, formation_id, export)
+        emit(
+            {
+                "formationId": formation_id,
+                "path": str(formation_path(library, formation_id).resolve()),
+                "status": status,
+                "candidateId": export.candidate_id,
+                "labels": export.labels,
+                "gearUnitIds": gear_unit_ids(export.entry.units),
+                "notes": export.notes,
+            }
+        )
     except SEARCH_ERRORS as error:
         abort(error)
 

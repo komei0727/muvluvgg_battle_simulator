@@ -152,6 +152,37 @@ def test_the_gear_policy_limits_what_may_be_added(tmp_path, api):
     assert plan["operations"][0]["gears"] == [CRIT, SPEED_A]
 
 
+@pytest.mark.parametrize("applies_to", ["ALL", "CHANGED"])
+def test_gears_written_on_the_start_may_stay_outside_the_gear_policy(tmp_path, api, applies_to):
+    # B は起点で会心率を着けていて、手持ちの記録では攻撃力。どちらも許可の外にある。
+    directory = init(
+        tmp_path,
+        {"UNIT_OUT": [SPEED_A, CRIT], "UNIT_B": [ATTACK_S]},
+        start_gears={"UNIT_B": [CRIT]},
+        gear=f"mode: ADJUSTABLE, appliesTo: {applies_to}, allowedStats: [ACTION_SPEED]",
+        statOrder=[order("UNIT_B", "UNIT_A")],
+    )
+
+    [plan] = plans(directory)["plans"]
+
+    assert plan["operations"][0]["gears"] == [CRIT, SPEED_A]
+
+
+def test_gears_the_policy_forbids_still_leave_a_unit_whose_start_has_none_written(tmp_path, api):
+    # 起点に書いていない B は今までどおりで、`ALL` では会心率を外さないと速度を足せない。
+    directory = init(
+        tmp_path,
+        {"UNIT_OUT": [SPEED_A], "UNIT_B": [CRIT]},
+        start_gears={"UNIT_A": []},
+        gear="mode: ADJUSTABLE, allowedStats: [ACTION_SPEED]",
+        statOrder=[order("UNIT_B", "UNIT_A")],
+    )
+
+    assert plans(directory, code=1)["plans"] == []
+    [plan] = plans(directory, "--removable", "UNIT_B=CRITICAL_RATE:III-A")["plans"]
+    assert plan["operations"][0]["gears"] == [SPEED_A]
+
+
 def test_without_player_data_any_allowed_gear_can_be_used(tmp_path, api):
     directory = init(tmp_path, {}, player_data=False, statOrder=[order("UNIT_B", "UNIT_A")])
 

@@ -279,20 +279,23 @@ def init(
     objective: str = "metric: MEAN_SCORE",
     trials: str = "screeningRuns: 2, finalists: 1, confirmationRuns: 2",
     budget: int = 40,
+    start_gears: dict[str, list] | None = None,
     **sections,
 ) -> str:
     """UNIT_A・UNIT_B・UNIT_C の編成を起点に、`gears` を手持ちとして探索を作る。
 
-    `settings` は設定へ足す行、`sections` は `constraints` の中身。
+    `start_gears` は起点の編成に書くギア、`settings` は設定へ足す行、`sections` は
+    `constraints` の中身。
     """
     inputs = tmp_path / "inputs"
     inputs.mkdir(parents=True)
+    written = {uid: f", gears: {json.dumps(worn)}" for uid, worn in (start_gears or {}).items()}
     (inputs / "team.yaml").write_text(
         f"""\
 units:
-  - {{ unitDefinitionId: UNIT_A, position: {{ column: 0, row: FRONT }} }}
-  - {{ unitDefinitionId: UNIT_B, position: {{ column: 1, row: REAR }} }}
-  - {{ unitDefinitionId: UNIT_C, position: {{ column: 2, row: REAR }} }}
+  - {{ unitDefinitionId: UNIT_A, position: {{ column: 0, row: FRONT }}{written.get("UNIT_A", "")} }}
+  - {{ unitDefinitionId: UNIT_B, position: {{ column: 1, row: REAR }}{written.get("UNIT_B", "")} }}
+  - {{ unitDefinitionId: UNIT_C, position: {{ column: 2, row: REAR }}{written.get("UNIT_C", "")} }}
 memoryDefinitionIds: [{memories}]
 """,
         encoding="utf-8",

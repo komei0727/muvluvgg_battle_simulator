@@ -61,7 +61,8 @@ mise exec -- pnpm exec prettier --check --ignore-path /dev/null tools/exercise-l
 
 (`--ignore-path /dev/null` is needed because the configs are gitignored and Prettier skips
 ignored files otherwise.) Ask before editing a formation file in
-`tools/data/inputs/formations/`; create a new one instead when the start must differ.
+`tools/data/inputs/formations/`; create a new one instead when the start must differ. To start from the
+adopted candidate of an earlier search, export it first (section 9) and name the new formation in `starts`.
 
 ## 4. Initialize
 
@@ -237,7 +238,8 @@ For each candidate, check:
 - **はじめの行動順:** the opening order (engine speed and floored speed).
 - **能力値で対象を選ぶ指定の付与先:** who each stat-ordered selector picks at the start
   (targeting.md).
-- **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change;
+- **ギアの出どころ:** `候補の上書き` only on the units the candidate meant to change, plus those whose
+  gears are written in the start formation;
   `手持ちデータ`, `設定の補い` (`trainingOverrides`) or `既定値（記録なし）` elsewhere.
 - **ギアの移動:** which unit's gear goes to which unit, from the player data (domain-rules.md,
   Gears). No table means nothing moves, or the search has no gear stock.
@@ -377,6 +379,24 @@ difference; `opening-order` shows the opening queue of the replayed trial. Add
 Write `notes.md` in the search directory as in `report-template.md`, then save the conclusion
 and any rule the user decided as a project memory (link it to earlier searches of the same
 exercise).
+
+When the adopted candidate will be the start of another search (the next exercise, or the next stage),
+offer to export it to the formation library with its gear changes, and do it once the user agrees:
+
+```bash
+mise exec -- uv run exercise-lab search export-formation "$search_dir" speed-YJERM \
+  --as saya-carry-fast --note "オルガ演習の採用案"
+```
+
+- Name the formation for what it is; the ID becomes the label of the start in the next search. Add
+  `--dry-run` first to show the user the file.
+- Only the units whose gears differ from the player data carry `gears`; everything else still follows the
+  player data. Tell the user every entry of `notes`: it lists what the next config must repeat in
+  `trainingOverrides`.
+- It never overwrites. `ALREADY_REGISTERED` means the same formation is already there; on a conflict pick
+  another ID instead of editing the existing file.
+- Gear limits of the next config (`gear.mode`, `adjustableUnitIds`, `allowedStats`, ...) apply to what
+  changes from the start, so the exported gears are fine even with `gear.mode: FIXED`.
 
 ## 10. Report
 

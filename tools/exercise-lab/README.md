@@ -95,6 +95,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                |
 | `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める |
 | `search_target_rate.py`               | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える   |
+| `search_export.py`                    | 候補をギアの変更ごと編成ライブラリの1件にする                        |
 | `cli.py`                              | `exercise-lab` コマンド（入力補助）                                  |
 | `scripts/export_ui_parity_fixture.py` | UI統計の fixture を書き出す                                          |
 
@@ -102,21 +103,21 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 
 ## コマンド
 
-| コマンド                    | 用途                                                                      |
-| --------------------------- | ------------------------------------------------------------------------- |
-| `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                |
-| `exercise-lab units`        | Catalog のユニットを検索してIDを引く                                      |
-| `exercise-lab memories`     | Catalog のメモリーを検索してIDを引く                                      |
-| `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する           |
-| `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通） |
-| `exercise-lab evaluate`     | 評価設定から計画を保存し、演習の評価APIで実行する                         |
-| `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                        |
-| `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                  |
-| `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                    |
-| `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                  |
-| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・再開・確認・付与先の集計    |
-| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）              |
-| `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                          |
+| コマンド                    | 用途                                                                                               |
+| --------------------------- | -------------------------------------------------------------------------------------------------- |
+| `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                                         |
+| `exercise-lab units`        | Catalog のユニットを検索してIDを引く                                                               |
+| `exercise-lab memories`     | Catalog のメモリーを検索してIDを引く                                                               |
+| `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                    |
+| `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                          |
+| `exercise-lab evaluate`     | 評価設定から計画を保存し、演習の評価APIで実行する                                                  |
+| `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                                                 |
+| `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                                           |
+| `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                                             |
+| `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                                           |
+| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・再開・確認・付与先の集計・編成ライブラリへの書き出し |
+| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）                                       |
+| `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                                                   |
 
 評価コマンドのオプション・終了コード・出力形式は [`../README.md`](../README.md)「評価コマンド」にある。
 `summarize` のスコア要約は観測結果の確認用で、日次ベスト等の目的関数（`exercise_lab.statistics`）は使わない。
@@ -150,6 +151,10 @@ Claude などのエージェントから探索を回すときも、同じく `mi
   （追加・置き換え）だけで、外すことは常に許す。速度のギアだけを調整するなら `allowedStats: [ACTION_SPEED]` と
   `appliesTo: CHANGED` を組み合わせる（`ALL` だと、攻撃力などのギアを持つユニットの案はすべて弾かれる）。
   1人の個数・同じ能力の上限・`resourceLimits` は、`appliesTo` に関係なく送るギア全体で判定する。
+- 起点の編成ライブラリに `gears` を書いてあるユニットは、そのギアを着けた状態から始まる。`adjustableUnitIds`、能力・段階・等級の
+  許可、1人の個数は、起点から変えたユニットとギアだけに当てる（`appliesTo: ALL` でも、起点のギアそのものは違反にしない）。
+  `gear.mode: FIXED` の探索でも使え、起点から変えることだけを拒む。手持ちの記録のギアへ戻すことも変更に数えるので、
+  `FIXED` の探索では、そのユニットを一度外して入れ直した案は違反になる。在庫と `resourceLimits` は起点にも当てる。
 - `gear.inventory` で、手持ちのギアの在庫を超える候補を違反にするかを選ぶ。
   - `OWNED`（手持ちデータのある探索の既定）は、編成の全ユニットが使うギア（調整したギアと、調整していないユニットの
     記録のギア）の合計を、手持ち全体の数と比べる。編成外のユニットのギアも使えるが、1個のギアを2体には付けられない。
@@ -615,6 +620,28 @@ uv run exercise-lab search target-rate "$search_dir" --candidate "$candidate" --
 
 集計した候補には、`compare` の表に「付与先一致率」の列が出る。
 
+### 候補を編成ライブラリへ書き出す（`search export-formation`）
+
+```bash
+mise exec -- uv run exercise-lab search export-formation "$search_dir" 採用案 \
+  --as saya-carry-fast --note "オルガ演習の採用案" [--formations-dir DIR] [--dry-run]
+```
+
+登録済みの候補を、ギアの変更ごと編成ライブラリの1件（`<編成ID>.yaml`）にする。別の探索の `starts` にそのまま書ける。
+APIは呼ばず、手持ちデータも書き換えない。
+
+- **ギアを書くユニット:** 候補でギアを変えたユニットと、`trainingOverrides` でギアを補ったユニットだけ。実際に送ったギアを全部書く。
+  ほかのユニットは書かず、次の探索でも手持ちデータに従う。
+- **書かないもの:** レベル・ランク・モジュール・学園レベル。`trainingOverrides` で補っていれば、次の探索でも同じ上書きが要ることを
+  `notes` に出す。補ったギアを使っているときも、手持ちに無いと在庫不足になるので `notes` に出す。
+- **出どころ:** 元の探索ID・候補ID・ラベルを、ファイル先頭のコメントに残す。
+- **上書きしない:** 同じIDで内容の同じ編成があれば `status` は `ALREADY_REGISTERED`（終了コード `0`）、`note` だけでも違えば
+  書かずに終了コード `1`。出どころのコメントは比べない。
+- **`--dry-run`:** ファイルの中身を標準出力へ、注意を標準エラーへ出す。ファイルは書かない。
+- **編成ID:** 次の探索で起点のラベルになるので、ラベルにできない名前（`c-` で始まるものなど）は使えない。
+
+書き出した後にゲームでギアを付け替えて手持ちデータを取り直しても、書いたギアはそのまま使われる。
+
 ### 比較とログの読み方
 
 ```bash
@@ -722,9 +749,16 @@ note: 属性デバフ特化
 units:
   - unitDefinitionId: UNIT_OLGA_NADYA_BOND
     position: { column: 0, row: FRONT }
+    # 任意。書くと、手持ちデータのギアの代わりに使う。`gears: []` はギアなし。
+    gears:
+      - { stat: ACTION_SPEED, tier: III, grade: A }
 memoryDefinitionIds:
   - MEM_GIDDY_CIRCUMSTANCES
 ```
+
+育成のうち書けるのは `gears` だけで、レベル・ランク・モジュール・学園レベルの正本は手持ちデータである（書くと、参照したときに
+エラーになる）。一覧の `gears` 列は、ギアを書いてあるユニットの数。
+探索で選んだ候補は `search export-formation` で、ギアの変更ごと書き出せる。
 
 ```bash
 uv run exercise-lab formations              # 全件

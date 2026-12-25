@@ -199,8 +199,13 @@ def plan_exercise_search(
         gear = gear.model_copy(
             update={"inventory": "UNLIMITED" if gear_ledger is None else "OWNED"}
         )
+    # ここで解決するのは敵と参照だけ。起点のギアは候補が、学園レベルは `training` が持つので、
+    # 学園レベルの無い編成としては受理されないギアを外して渡す。
+    plain = [unit.model_copy(update={"gears": None}) for unit in formations[0].units]
     resolved = resolve_exercise_config(
-        FormationConfig(ally=formations[0], enemy=config.enemy), origin=sources, catalog=catalog
+        FormationConfig(ally=formations[0].model_copy(update={"units": plain}), enemy=config.enemy),
+        origin=sources,
+        catalog=catalog,
     )
     resolved.provenance.warnings.extend(warnings)
 
@@ -238,7 +243,7 @@ def plan_exercise_search(
         gear=gear,
         gear_ledger=gear_ledger,
         constraints=composition_constraints(config.constraints, space.unit_pool, catalog),
-        starts=[candidate_from_formation(ally) for ally in formations],
+        starts=[candidate_from_formation(ally, keep_gears=True) for ally in formations],
         execution=execution,
         method=method.model_copy(update={"settings": method.settings | settings}),
     )
