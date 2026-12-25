@@ -174,6 +174,7 @@ def test_the_rate_is_always_written_with_the_counts_and_the_runs():
     assert rate_text(row, 8) == "92%（131/143、8試行）"
     assert rate_text(row | {"unknown": 3}, 8) == "92%（131/143、8試行、不明3）"
     assert rate_text({"status": "NOT_ACTIVATED"}, 8) == "発動なし（8試行）"
+    assert rate_text({"status": "NOT_RECORDED"}, 8) == "発動なしか相手なし（8試行）"
     assert rate_text({"status": "UNDETERMINED"}, 8) == "相手なし・不明のみ（8試行）"
     assert rate_text({"status": "NOT_APPLICABLE"}, 8) == "対象外"
 
@@ -287,6 +288,7 @@ class Api:
     def __init__(self, router):
         self.server = FakeEvaluationServer()
         self.score_shift = 0
+        self.events = battle_events
         self.replayed: list[int] = []
         self.previews = router.post(URL + EXERCISE_PREVIEW_PATH).mock(
             side_effect=lambda request: httpx.Response(
@@ -327,6 +329,10 @@ class Api:
             },
         )
 
+    def _events(self, run_index):
+        # 再生の照合は詳細イベントが1件以上あることも見る。
+        return [{"type": "TURN_STARTED", "details": {}}, *self.events(run_index)]
+
     def _evaluate(self, payload):
         return self.server.post_json(EVALUATION_PATH, payload).body
 
@@ -359,7 +365,7 @@ class Api:
                 "result": result,
                 "catalogRevision": self.server.catalog_revision,
                 "stateTransitions": [],
-                **trace(battle_events(spec["runIndex"])),
+                **trace(self._events(spec["runIndex"])),
             },
         )
 
@@ -520,15 +526,59 @@ def test_a_trial_that_replays_differently_stops_and_keeps_the_earlier_tallies(tm
     assert tally(directory, "--candidate", "team", "--runs", 1)["candidates"][0]["runs"] == 1
 
 
-def test_a_changed_environment_with_the_same_result_is_only_noted(tmp_path, api):
+def test_a_changed_environment_stays_noted_after_the_tally_is_saved(tmp_path, api):
     directory = searched(tmp_path, TOP_TO_A)
+    tally(directory, "--candidate", "team", "--runs", 1)
     api.server.engine_revision = "eng-2"
+
+    first = tally(directory, "--candidate", "team", "--runs", 3)
+    again = tally(directory, "--candidate", "team", "--runs", 3)
+
+    assert api.replayed == [0, 1, 2]
+    difference = "engineRevision: 'eng-1' → 'eng-2'"
+    for result in (first, again):
+        [entry] = result["candidates"]
+        assert entry["environmentChanges"] == [{"runIndices": [1, 2], "differences": [difference]}]
+        [note] = result["notes"]
+        assert note["kind"] == "ENVIRONMENT_CHANGED"
+        assert "team 2試行" in note["message"] and difference in note["message"]
+        assert "相手まで同じとは限らない" in note["message"]
+    # 同じ環境で再生した試行だけを数えるなら、注意は要らない。
+    only_same = tally(directory, "--candidate", "team", "--runs", 1)
+    assert (only_same["notes"], only_same["candidates"][0]["environmentChanges"]) == ([], [])
+
+    args = ("compare", directory, "--baseline", "team", "--format")
+    for form in ("table", "markdown"):
+        # 表の下の注意は表の幅で折り返すので、空白を除いて比べる。
+        output = "".join(invoke(*args, form).stdout.split())
+        assert "注意:付与先一致率" in output and "".join(difference.split()) in output
+    [rate] = json.loads(invoke(*args, "json").stdout)["targetRates"].values()
+    assert rate["environmentChanges"] == [{"runIndices": [1, 2], "differences": [difference]}]
+
+
+def test_a_memory_that_leaves_no_event_may_have_had_no_target(tmp_path, api):
+    """メモリーは相手が1人もいないと、発動も対象の確定も記録しない（SCN-BTL-061）。"""
+    directory = searched(tmp_path, SLOW_TO_A, NEVER)
+    api.events = lambda run_index: []
 
     result = tally(directory, "--candidate", "team", "--runs", 2)
 
-    assert result["candidates"][0]["runs"] == 2
-    [note] = result["notes"]
-    assert note["kind"] == "ENVIRONMENT_CHANGED"
+    rows = rates(result["candidates"][0])
+    memory, skill = rows["slow-to-a"], rows["never"]
+    assert (memory["status"], memory["noTargetRecorded"]) == ("NOT_RECORDED", False)
+    # スキルは相手がいなければ使われないか、空の選択が記録される。
+    assert (skill["status"], skill["noTargetRecorded"]) == ("NOT_ACTIVATED", True)
+    table = invoke("search", "target-rate", directory, "--candidate", "team", "--runs", 2).stdout
+    assert "発動なしか相手なし（2試行）" in table and "0以上" in table
+    assert "メモリーは、相手が1人もいなかった回がログに残らない" in table
+
+
+def test_a_counted_memory_does_not_claim_to_know_the_missing_targets(tmp_path, api):
+    directory = searched(tmp_path, SLOW_TO_A)
+
+    output = invoke("search", "target-rate", directory, "--candidate", "team", "--runs", 2).stdout
+
+    assert "0%（0/2、2試行）" in output and "0以上" in output
 
 
 def test_an_unreadable_tally_says_how_to_start_over_and_an_old_format_is_redone(tmp_path, api):

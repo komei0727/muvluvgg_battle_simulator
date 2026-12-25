@@ -33,7 +33,7 @@ from .search_round import Phase, phase_seed, saved_candidates
 
 TALLY_DIRECTORY = "target-rates"
 # 集計の形を変えたら上げる。版の違うファイルは読まずに作り直す。
-TALLY_FORMAT = 1
+TALLY_FORMAT = 2
 _SELECTOR_FIELDS = (
     "side",
     "unitDefinitionId",
@@ -52,7 +52,8 @@ def count_selections(response: Mapping[str, Any]) -> list[dict[str, Any]]:
     """詳細ログから、スキル・メモリーごとに、指定が選んだ相手の組と回数を数える。
 
     PS とメモリーは発動の回数（`activations`）も数える。発動したのに相手を選ばずに終わった回を
-    「不明」として見分けるため。AS・EX は、チャージのように使用と対象の確定が1対1でないので
+    「不明」として見分けるため。ただしメモリーは、相手が1人もいないと発動も対象の確定も記録せずに
+    終わるので、その回は数えられない。AS・EX は、チャージのように使用と対象の確定が1対1でないので
     数えない。
     """
     units = {unit["battleUnitId"]: unit for unit in response["initialState"]["units"]}
@@ -139,12 +140,12 @@ class _Tally:
         }
         return cls(store.directory / TALLY_DIRECTORY / f"{candidate_id}.json", board, {})
 
-    def trials(self, seed: str) -> dict[int, list[dict[str, Any]]]:
-        return {int(index): rows for index, rows in self._trials.get(seed, {}).items()}
+    def trials(self, seed: str) -> dict[int, dict[str, Any]]:
+        return {int(index): saved for index, saved in self._trials.get(seed, {}).items()}
 
-    def add(self, trial: SavedTrial, rows: list[dict[str, Any]]) -> None:
+    def add(self, trial: SavedTrial, saved_trial: dict[str, Any]) -> None:
         """1試行ずつ保存する。途中で止まっても、再生し終えた試行の集計を失わない。"""
-        self._trials.setdefault(trial.seed, {})[str(trial.result.run_index)] = rows
+        self._trials.setdefault(trial.seed, {})[str(trial.result.run_index)] = saved_trial
         self._path.parent.mkdir(exist_ok=True)
         saved = {"formatVersion": TALLY_FORMAT, "board": self.board, "trials": self._trials}
         with tempfile.NamedTemporaryFile(
@@ -175,6 +176,11 @@ class _Watch:
     effect_indexes: frozenset[int | None] = frozenset({None})
     # 持ち主が編成にいるか。
     present: bool = True
+
+    @property
+    def records_no_target(self) -> bool:
+        """相手が1人もいなかった回がログに残るか。メモリーは何も記録せずに終わる。"""
+        return self.source != self.owner
 
 
 def _constraint_watch(aim: TargetingConstraint, board: Preview, candidate: Candidate) -> _Watch:
@@ -241,18 +247,18 @@ def _requested_watches(
     }
 
 
-def _rate(watch: _Watch, trials: Iterable[Sequence[Mapping[str, Any]]]) -> dict[str, Any]:
+def _rate(watch: _Watch, trials: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     """指定が選んだ回数を分母、`to` の誰かが選ばれた回数を分子にした割合と、相手ごとの回数。
 
     選べる相手がいなかった回（`noTarget`）と、発動したのに相手を選ばなかった回（`unknown`）は
-    分母に入れない。
+    分母に入れない。`noTargetRecorded` が偽の指定では、`noTarget` は分かっている分だけの数。
     """
     aim = watch.constraint
     accepted = None if aim is None else set(aim.to)
     total = hits = no_target = activations = 0
     targets: Counter = Counter()
-    for rows in trials:
-        for row in rows:
+    for trial in trials:
+        for row in trial["selections"]:
             if (row["side"], row["owner"], row["source"]) != (
                 watch.side,
                 watch.owner,
@@ -275,8 +281,10 @@ def _rate(watch: _Watch, trials: Iterable[Sequence[Mapping[str, Any]]]) -> dict[
         status = "NOT_APPLICABLE"
     elif total:
         status = "COUNTED"
+    elif unknown or no_target:
+        status = "UNDETERMINED"
     else:
-        status = "UNDETERMINED" if unknown or no_target else "NOT_ACTIVATED"
+        status = "NOT_ACTIVATED" if watch.records_no_target else "NOT_RECORDED"
     return {
         "id": None if aim is None else aim.id,
         "owner": watch.owner,
@@ -291,11 +299,51 @@ def _rate(watch: _Watch, trials: Iterable[Sequence[Mapping[str, Any]]]) -> dict[
         "rate": hits / total if aim is not None and total else None,
         "unknown": unknown,
         "noTarget": no_target,
+        "noTargetRecorded": watch.records_no_target,
         "targets": [
             {"unitDefinitionId": uid, "count": count}
             for uid, count in sorted(targets.items(), key=lambda item: (-item[1], item[0]))
         ],
     }
+
+
+def _environment_changes(trials: Mapping[int, Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """探索の記録と違う環境で再生した試行を、違いごとにまとめる。"""
+    found: dict[tuple[str, ...], list[int]] = defaultdict(list)
+    for index, trial in sorted(trials.items()):
+        if trial["environmentDifferences"]:
+            found[tuple(trial["environmentDifferences"])].append(index)
+    return [
+        {"runIndices": indexes, "differences": list(differences)}
+        for differences, indexes in found.items()
+    ]
+
+
+def environment_notes(
+    entries: Mapping[str, Mapping[str, Any]], labels: Mapping[str, Sequence[str]]
+) -> list[dict[str, Any]]:
+    """集計した試行を、探索の記録と違う環境で再生したことの注意。
+
+    照合できるのはスコアなどの結果だけで、選ばれた相手が元の試行と同じかは分からない。
+    保存した集計を後から読むときも同じ注意を出せるよう、試行ごとに残した違いから作る。
+    """
+    found: dict[tuple[str, ...], list[str]] = defaultdict(list)
+    for cid, entry in entries.items():
+        for change in entry["environmentChanges"]:
+            name = ", ".join(labels.get(cid, [])) or cid
+            found[tuple(change["differences"])].append(f"{name} {len(change['runIndices'])}試行")
+    return [
+        {
+            "kind": "ENVIRONMENT_CHANGED",
+            "differences": list(differences),
+            "message": (
+                f"付与先一致率のうち{'、'.join(counts)}は、探索が記録した実行環境と違う環境で再生した。"
+                "スコアなどの結果は一致したが、選ばれた相手まで同じとは限らない"
+                f"（{'; '.join(differences)}）"
+            ),
+        }
+        for differences, counts in found.items()
+    ]
 
 
 # -- コマンド -------------------------------------------------------------------
@@ -345,9 +393,12 @@ def target_rates(
         saved = tally.trials(seed)
         missing = [index for index in indexes if index not in saved]
         for index in missing:
-            response, _ = replayer.replay(completed[cid][index])
+            replay = replayer.replay(completed[cid][index])
             try:
-                saved[index] = count_selections(response)
+                saved[index] = {
+                    "environmentDifferences": replay.environment_differences,
+                    "selections": count_selections(replay.response),
+                }
             except (KeyError, TypeError) as error:
                 raise ConfigError(f"再生APIの詳細ログを読めない: {error}") from error
             tally.add(completed[cid][index], saved[index])
@@ -369,6 +420,7 @@ def target_rates(
                 "runs": len(indexes),
                 "runIndices": indexes,
                 "replayedRunIndices": missing,
+                "environmentChanges": _environment_changes({i: saved[i] for i in indexes}),
                 "rates": [_rate(watch, [saved[i] for i in indexes]) for watch in watches[cid]],
             }
         )
@@ -376,7 +428,10 @@ def target_rates(
         "seed": seed,
         "phase": phase,
         "candidates": entries,
-        "notes": [*replayer.notes, *notes],
+        "notes": [
+            *environment_notes({entry["candidateId"]: entry for entry in entries}, labels),
+            *notes,
+        ],
     }
 
 
@@ -418,6 +473,7 @@ def saved_target_rates(
             continue
         found[cid] = {
             "runs": len(trials),
+            "environmentChanges": _environment_changes(trials),
             "rates": [
                 _rate(_constraint_watch(aim, tally.board, registered[cid]), trials.values())
                 for aim in aims

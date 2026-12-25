@@ -25,7 +25,7 @@ from .search_cli import (
 from .search_inspect import inspect_trials
 from .search_labels import labels_by_candidate, resolve_candidates, start_label_problems
 from .search_reports import compare_report
-from .search_target_rate import saved_target_rates
+from .search_target_rate import environment_notes, saved_target_rates
 
 
 class CompareFormat(StrEnum):
@@ -69,6 +69,7 @@ def compare(
             warnings = [
                 *store.load_problem().provenance.warnings,
                 *start_label_problems(store),
+                *(note["message"] for note in environment_notes(rates, labels)),
             ]
         if chosen is CompareFormat.JSON:
             emit(result)

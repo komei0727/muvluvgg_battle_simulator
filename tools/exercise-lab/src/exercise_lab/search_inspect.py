@@ -6,6 +6,7 @@ import json
 import tempfile
 from collections import Counter
 from collections.abc import Iterator, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -41,6 +42,16 @@ def _side(battle_unit_id: str, sides: dict[str, str | None]) -> str:
     return "ENEMY" if battle_unit_id.startswith("enemy:") else "ALLY"
 
 
+@dataclass(frozen=True)
+class Replay:
+    """照合済みの再生。詳細ログは大きいので、残すかは呼び出し側が決める。"""
+
+    response: dict[str, Any]
+    body: str
+    # 探索が記録した実行環境と、再生に使った環境との違い。同じ環境なら空。
+    environment_differences: list[str]
+
+
 class TraceReplayer:
     """保存した試行を詳細再生し、保存済みの結果と照合する。
 
@@ -56,8 +67,7 @@ class TraceReplayer:
         self._current: ExecutionEnvironment | None = None
         self.notes: list[dict[str, Any]] = []
 
-    def replay(self, trial: SavedTrial) -> tuple[dict, str]:
-        """照合済みの応答と、その本文。詳細ログは大きいので、残すかは呼び出し側が決める。"""
+    def replay(self, trial: SavedTrial) -> Replay:
         recorded = trial.environment
         with trial.settings.http_client(access_key=self._access_key) as client:
             if self._current is None:
@@ -115,7 +125,7 @@ def _verified(
     exchange: HttpExchange,
     environment: ExecutionEnvironment,
     recorded: ExecutionEnvironment | None,
-) -> tuple[dict, str]:
+) -> Replay:
     """保存済みの結果と照合する。
 
     `recorded` は今のサーバーの環境へ切り替えたときだけ渡す（不一致のエラーに違いを書く）。
@@ -145,7 +155,8 @@ def _verified(
             response[field]
     except (ValueError, KeyError, TypeError) as error:
         raise ConfigError(f"再生APIの応答を読めない: {error}") from error
-    return response, exchange.body or ""
+    differences = [] if recorded is None else recorded.differences(environment)
+    return Replay(response, exchange.body or "", differences)
 
 
 def _save_trace(store: SqliteSearchStore, trial: SavedTrial, body: str) -> Path:
@@ -458,10 +469,10 @@ def inspect_trials(
         replays = {}
         for cid in dict.fromkeys([candidate, baseline] if baseline is not None else [candidate]):
             trial = found[cid, index]
-            response, body = replayer.replay(trial)
-            path = _save_trace(store, trial, body)
+            replay = replayer.replay(trial)
+            path = _save_trace(store, trial, replay.body)
             try:
-                trace = _summarize(response, set(units), set(effects), limit)
+                trace = _summarize(replay.response, set(units), set(effects), limit)
             except (IndexError, KeyError, TypeError) as error:
                 raise ConfigError(f"再生APIの詳細ログを読めない: {error}") from error
             if not include_views:

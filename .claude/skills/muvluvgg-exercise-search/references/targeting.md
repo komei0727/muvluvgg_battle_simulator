@@ -81,6 +81,8 @@ counts who each selector really picked; run it on the top candidates and the bas
 
 - `一致率` = selections that picked someone in `to` / selections that picked anyone. `相手ごとの回数` says
   who took the rest. `不明` (activated but picked nobody) and `相手なし` (nobody to pick) are left out.
+- A memory with nobody to pick leaves nothing in the log. Its `相手なし` is only a lower bound (`0以上`), and
+  `発動なしか相手なし` means the two cannot be told apart: do not report it as "never triggered".
 - `--binding <skill or memory ID>[:<selector>]` counts a selector the config does not list, e.g. in a search
   made without constraints: it shows who was picked, without a rate.
 - Rule of thumb: 90% or more is on target. Below that, look at who took the misses:

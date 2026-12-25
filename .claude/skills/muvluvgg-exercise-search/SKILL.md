@@ -304,6 +304,8 @@ mise exec -- uv run exercise-lab search target-rate "$search_dir" \
   default) is replayed one by one. It costs no trial budget, and a counted trial is not replayed again.
 - `compare` then shows `付与先一致率` for the counted candidates, e.g. `meru-ps2: 92%（131/143、8試行）`. It covers
   only the replayed trials, so always quote the counts and the number of trials with it.
+- When a note says trials were replayed in another environment, only the score is known to match the
+  original trial, not the picked targets. Pass the note on with the rate.
 - A low rate does not drop a candidate by itself: the score decides. When the rate of a wanted target is
   low, follow "Check the target during the battle" in targeting.md.
 

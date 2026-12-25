@@ -26,6 +26,8 @@ def rate_text(row: Mapping[str, Any], runs: int) -> str:
         return "対象外"
     if status == "NOT_ACTIVATED":
         return f"発動なし（{runs}試行）"
+    if status == "NOT_RECORDED":
+        return f"発動なしか相手なし（{runs}試行）"
     if status == "UNDETERMINED":
         return f"相手なし・不明のみ（{runs}試行）"
     unknown = f"、不明{row['unknown']}" if row["unknown"] else ""
@@ -60,11 +62,20 @@ def print_target_rates(result: Mapping[str, Any], console: Console | None = None
                 "・".join(row["to"] or ["—"]),
                 rate_text(row, entry["runs"]),
                 "、".join(f"{t['unitDefinitionId']} {t['count']}" for t in row["targets"]) or "—",
-                str(row["noTarget"]),
+                f"{row['noTarget']}{'' if row['noTargetRecorded'] else '以上'}",
             )
             table.add_row(*map(Text, cells))
     print_unclipped(console, table)
-    if any(row["unknown"] for entry in result["candidates"] for row in entry["rates"]):
+    rows = [row for entry in result["candidates"] for row in entry["rates"]]
+    if any(row["status"] != "NOT_APPLICABLE" and not row["noTargetRecorded"] for row in rows):
+        console.print(
+            Text(
+                "相手なし: メモリーは、相手が1人もいなかった回がログに残らない。"
+                "発動しなかった回と見分けられないので、数えられた分だけを出す"
+            ),
+            soft_wrap=True,
+        )
+    if any(row["unknown"] for row in rows):
         console.print(
             Text("不明: 発動したが相手を選ばずに終わった回。割合の分母に入れない"), soft_wrap=True
         )
