@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { formationHeadingAt, isTotalWarRosterEntry, selectRosterOf } from "./roster.js";
-import type { RosterEntry, TotalWarRosterEntry } from "./roster.js";
+import {
+  formationHeadingAt,
+  isCombinedExerciseRosterEntry,
+  isTotalWarRosterEntry,
+  selectRosterOf,
+} from "./roster.js";
+import type { CombinedExerciseRosterEntry, RosterEntry, TotalWarRosterEntry } from "./roster.js";
+
+function combined(
+  battleUnitId: string,
+  formationNumber: number,
+  side = "ALLY",
+): CombinedExerciseRosterEntry {
+  return {
+    battleUnitId,
+    unitDefinitionId: "UNIT_A",
+    side,
+    displayName: "アルファ",
+    formationNumber,
+    appearanceNumber: 1,
+    boss: false,
+  };
+}
 
 function totalWar(battleUnitId: string, formationNumber: number): TotalWarRosterEntry {
   return {
@@ -45,7 +66,21 @@ describe("isTotalWarRosterEntry", () => {
   });
 });
 
+describe("isCombinedExerciseRosterEntry", () => {
+  it("tells combined exercise entries from regular and total war ones", () => {
+    expect(isCombinedExerciseRosterEntry(combined("ally:1", 1))).toBe(true);
+    expect(isTotalWarRosterEntry(combined("ally:1", 1))).toBe(false);
+    expect(isCombinedExerciseRosterEntry(totalWar("ally:1", 1))).toBe(false);
+    expect(isCombinedExerciseRosterEntry(plain)).toBe(false);
+  });
+});
+
 describe("formationHeadingAt", () => {
+  it("separates only the allies of a combined exercise, whose enemies are one fixed formation", () => {
+    const rows = [combined("ally:1", 1), combined("ally:2", 2), combined("enemy:1", 1, "ENEMY")];
+    expect(rows.map((_, index) => formationHeadingAt(rows, index))).toEqual([1, 2, undefined]);
+  });
+
   const entries = [totalWar("ally:1", 1), totalWar("ally:2", 1), totalWar("ally:3", 2)];
 
   it("returns the formation number where the formation changes", () => {

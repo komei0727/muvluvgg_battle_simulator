@@ -1,11 +1,17 @@
-import { useMemo, useReducer, useState } from "react";
+import { useCallback, useMemo, useReducer, useState } from "react";
+import {
+  formationTurnShortTextAt,
+  formationTurnTextAt,
+  type FormationStage,
+} from "../../entities/combined-exercise.js";
+import { isRecord, numberOf } from "../../lib/unknown-narrowing.js";
 import { createBattleStateReplay } from "../../entities/battle-state-replay.js";
 import type { BattleLogResponse, BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-display-label.js";
 import { buildCombatStatTimeline } from "./combat-stat-timeline.js";
 import { projectEffectTrace } from "./effect-trace-projector.js";
-import { projectActionSegments } from "./action-segment-projector.js";
+import { projectActionSegments, type ActionSegment } from "./action-segment-projector.js";
 import { projectSkillTimeline } from "./skill-timeline-projector.js";
 import { projectEffectFocus, projectEffectFocusOptions } from "./effect-focus-projector.js";
 import {
@@ -57,6 +63,21 @@ export interface ActionTraceSectionProps {
    * （03 §12.5「演習の識別」）。
    */
   readonly exercise?: boolean;
+  /**
+   * 複合戦術演習の編成別の成績。渡されたときだけ、ターンを編成内と通算の両方で出し、編成の
+   * 全滅とボスのブレイク回数を示す（01_UI要求・画面設計.md §8.11）。
+   */
+  readonly formationStages?: readonly FormationStage[];
+}
+
+/**
+ * 区間の中で全滅した編成の番号。最後の編成の全滅は編成の終了（`FORMATION_ENDED`）を伴わず、
+ * 倒した行動の区間に埋もれるため、タイムラインの印で区切りを示す。
+ */
+function wipedFormationOf(segment: ActionSegment): number | undefined {
+  const event = segment.events.find((candidate) => candidate.type === "FORMATION_DEFEATED");
+  const details = event?.["details"];
+  return isRecord(details) ? numberOf(details["formationNumber"]) : undefined;
 }
 
 // 絞り込みなし。描画ごとに新しい空の絞り込みを作ると、スキルの注目の投影を毎回作り直すため共有する
@@ -67,10 +88,14 @@ function useTraceProjection(
   labeler: EffectLabeler | undefined,
   effects: readonly EffectLabelEffectSummary[] | undefined,
   exercise: boolean,
+  formationStages: readonly FormationStage[] | undefined,
 ) {
   return useMemo(() => {
     const segments = projectActionSegments(response.events, [...roster.values()]);
-    const stepsBySegment = segments.map((segment) => projectTraceSteps(segment, roster, labeler));
+    const context = formationStages !== undefined ? { formationStages } : undefined;
+    const stepsBySegment = segments.map((segment) =>
+      projectTraceSteps(segment, roster, labeler, context),
+    );
     // 区間の先頭の版にだけ完全な状態を持ち、その間の版は直前のcheckpointから求める
     // （長い戦闘で1回の移動ごとに戦闘全体を組み立て直さない）
     const replay = createBattleStateReplay<BattleStateResponse>(
@@ -82,17 +107,22 @@ function useTraceProjection(
     const detailSource = createTraceUnitDetailSource(response, {
       timeline: buildCombatStatTimeline(response),
       ...(effects !== undefined ? { effects } : {}),
-      ...(exercise ? { exercise: replay } : {}),
+      ...(exercise || formationStages !== undefined ? { exercise: replay } : {}),
     });
     const index = createTraceIndex(
       segments,
       stepsBySegment.map((steps) => steps.length),
     );
     const ticks = segments.map((segment): TraceTimelineTick => {
-      const label = segmentLabelOf(segment, roster, labeler);
+      const label = segmentLabelOf(segment, roster, labeler, formationStages);
+      const full = formationTurnTextAt(formationStages, segment.turnNumber);
+      const short = formationTurnShortTextAt(formationStages, segment.turnNumber);
+      const wipedFormation = formationStages !== undefined ? wipedFormationOf(segment) : undefined;
       return {
         segmentIndex: segment.index,
         turnNumber: segment.turnNumber,
+        ...(full !== undefined && short !== undefined ? { turnText: { full, short } } : {}),
+        ...(wipedFormation !== undefined ? { wipedFormation } : {}),
         system: segment.kind === "SYSTEM",
         ...(segment.kind === "ACTION" && segment.side !== undefined ? { side: segment.side } : {}),
         title: label.title,
@@ -119,7 +149,7 @@ function useTraceProjection(
       effectOptions,
       skillTimeline,
     };
-  }, [response, roster, labeler, effects, exercise]);
+  }, [response, roster, labeler, effects, exercise, formationStages]);
 }
 
 export function ActionTraceSection({
@@ -128,8 +158,20 @@ export function ActionTraceSection({
   labeler,
   effects,
   exercise = false,
+  formationStages,
 }: ActionTraceSectionProps) {
-  const projection = useTraceProjection(response, roster, labeler, effects, exercise);
+  const projection = useTraceProjection(
+    response,
+    roster,
+    labeler,
+    effects,
+    exercise,
+    formationStages,
+  );
+  const turnTextOf = useCallback(
+    (turnNumber: number) => formationTurnTextAt(formationStages, turnNumber),
+    [formationStages],
+  );
   const { segments, stepsBySegment, replay, detailSource, index, ticks } = projection;
   // 注目は応答（索引）と組で持ち、応答が変わったら注目なし・絞り込みなしへ戻す（UI-CMP-045と
   // 同じ扱い）。効果とスキルは同時に注目せず、切り替えても他方の選択は保つ
@@ -149,13 +191,14 @@ export function ActionTraceSection({
         ? undefined
         : projectEffectFocus({
             trace: projection.effectTrace,
+            turnTextOf,
             effectActionDefinitionId: focusedEffectId,
             locate: projection.locate,
             segments,
             roster,
             ...(labeler !== undefined ? { labeler } : {}),
           }),
-    [focusedEffectId, projection, segments, roster, labeler],
+    [focusedEffectId, projection, segments, roster, labeler, turnTextOf],
   );
   const skillOptions = useMemo(
     () =>
@@ -172,13 +215,14 @@ export function ActionTraceSection({
       projectSkillFocus({
         timeline: projection.skillTimeline,
         filter: skillFilter,
+        turnTextOf,
         locate: projection.locate,
         segments,
         stepsBySegment,
         roster,
         ...(labeler !== undefined ? { labeler } : {}),
       }),
-    [projection, skillFilter, segments, stepsBySegment, roster, labeler],
+    [projection, skillFilter, segments, stepsBySegment, roster, labeler, turnTextOf],
   );
   const changeSkillFilter = (next: SkillFocusFilter) => {
     setFocus({
@@ -226,11 +270,17 @@ export function ActionTraceSection({
     ...(labeler !== undefined ? { labeler } : {}),
     detail: { source: detailSource, stateVersion: afterVersion },
     ...(focusedEffectId !== undefined ? { focusedEffectDefinitionId: focusedEffectId } : {}),
+    ...(formationStages !== undefined
+      ? // 一度もブレイクしていない演習では演習の値そのものが無い
+        { bossBreakCount: replay.exerciseAt(afterVersion)?.breakCount ?? 0 }
+      : {}),
   });
   const changes = projectTraceChanges(before, after, roster, labeler);
   const currentStep = segmentSteps[cursor.stepIndex];
+  const turnText = turnTextOf(segment.turnNumber);
   const position: TracePositionView = {
     turnNumber: segment.turnNumber,
+    ...(turnText !== undefined ? { turnText } : {}),
     segmentNumber: cursor.segmentIndex + 1,
     segmentTotal: segments.length,
     ...(range.stepMode
@@ -240,10 +290,11 @@ export function ActionTraceSection({
     lastSequence: currentStep?.lastSequence ?? segment.lastSequence,
   };
   // 詳細パネルの時点の表記。「行動 n」は現在位置の表示と同じ通し番号にそろえる
-  const timeLabel = `T${segment.turnNumber.toString()}・行動${position.segmentNumber.toString()}${
+  const timeLabel = `${turnText ?? `T${segment.turnNumber.toString()}`}・行動${position.segmentNumber.toString()}${
     position.step !== undefined ? `・処理${position.step.number.toString()}` : ""
   }の後`;
-  const label = segmentLabelOf(segment, roster, labeler);
+  const label = segmentLabelOf(segment, roster, labeler, formationStages);
+  const kickerTurn = turnText ?? `ターン ${segment.turnNumber.toString()}`;
   const turnActions = segments.filter(
     (candidate) => candidate.kind === "ACTION" && candidate.turnNumber === segment.turnNumber,
   );
@@ -300,6 +351,7 @@ export function ActionTraceSection({
             />
             <TraceActionOrder
               turnNumber={segment.turnNumber}
+              {...(turnText !== undefined ? { turnText } : {})}
               items={turnActions.map((action) => {
                 const actionLabel = segmentLabelOf(action, roster);
                 return {
@@ -354,8 +406,8 @@ export function ActionTraceSection({
             <div className={styles.segmentHead}>
               <span className={styles.kicker}>
                 {segment.kind === "ACTION"
-                  ? `ターン ${segment.turnNumber.toString()} · 行動 ${segment.actionOrderInTurn.toString()} / ${turnActions.length.toString()}`
-                  : `ターン ${segment.turnNumber.toString()} · システム処理`}
+                  ? `${kickerTurn} · 行動 ${segment.actionOrderInTurn.toString()} / ${turnActions.length.toString()}`
+                  : `${kickerTurn} · システム処理`}
               </span>
               <h3 className={styles.segmentTitle}>
                 <span

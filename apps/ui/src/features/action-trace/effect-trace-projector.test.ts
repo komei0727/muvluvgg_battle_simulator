@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { projectEffectTrace } from "./effect-trace-projector.js";
+import { EFFECT_TRACE_OUTCOME_LABELS, projectEffectTrace } from "./effect-trace-projector.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 
 const HOLDER = "bu-enemy-1";
@@ -234,6 +234,28 @@ describe("projectEffectTrace", () => {
     expect(byId.get("ei-1")).toMatchObject({ outcome: "UNUSED_EXPIRED", endReason: "TIME_LIMIT" });
     expect(byId.get("ei-1")?.consumptionMaxCount).toBe(1);
     expect(byId.get("ei-buff")).toMatchObject({ outcome: "ENDED", endReason: "TIME_LIMIT" });
+  });
+
+  it("tells the removals at a formation's end from an unused expiry even for a consumable effect", () => {
+    const events = [
+      event({
+        sequence: 1,
+        type: "EFFECT_APPLIED",
+        turnNumber: 1,
+        details: applied({ consumptionKind: "NEXT_INCOMING_ATTACK", consumptionMaxCount: 1 }),
+      }),
+      event({
+        sequence: 2,
+        type: "EFFECT_EXPIRED",
+        turnNumber: 5,
+        details: lifecycleEnd({ reason: "SOURCE_FORMATION_ENDED" }),
+      }),
+    ];
+    const [instance] = projectEffectTrace(events).instances;
+
+    expect(instance?.consumptionMaxCount).toBe(1);
+    expect(instance).toMatchObject({ outcome: "SOURCE_FORMATION_ENDED" });
+    expect(EFFECT_TRACE_OUTCOME_LABELS.SOURCE_FORMATION_ENDED).toBe("付与者の編成が終了");
   });
 
   // R-EFF-07は消費条件と時間制限を別に持たせ、同じイベントで両方が成立する場合だけ消費を

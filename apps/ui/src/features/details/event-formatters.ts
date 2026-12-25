@@ -7,6 +7,7 @@
 // このファイルはイベントカテゴリ別のregistryを合成して`formatEvent`を公開する
 // だけを担う。formatter本体はカテゴリ別ファイルが持つ。
 import { battleFlowEventFormatters } from "./battle-flow-event-formatters.js";
+import { formatCombinedExerciseEvent } from "./combined-exercise-event-formatters.js";
 import { damageEventFormatters } from "./damage-event-formatters.js";
 import { effectEventFormatters } from "./effect-event-formatters.js";
 import { exerciseEventFormatters } from "./exercise-event-formatters.js";
@@ -21,6 +22,7 @@ import { resourceEventFormatters } from "./resource-event-formatters.js";
 import { skillEventFormatters } from "./skill-event-formatters.js";
 import { totalWarEventFormatters } from "./total-war-event-formatters.js";
 import type { EventPresentation, EventSeverity, RosterIndex } from "./event-presentation.js";
+import type { FormationStage } from "../../entities/combined-exercise.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 import type { EffectLabeler } from "../../lib/effect-display-label.js";
 
@@ -68,6 +70,11 @@ function genericFallback(event: BattleLogEventResponse, roster: RosterIndex): Ev
   };
 }
 
+export interface EventFormatContext {
+  /** 複合戦術演習の編成別の成績。渡されたときだけ、その規則の文言（§12.3）で表す。 */
+  readonly formationStages?: readonly FormationStage[];
+}
+
 /**
  * `labeler`はスキル・効果の表示名の解決に使う。戦闘全体のイベント列から作ったものを渡す
  * —— 失効イベント等は、同じインスタンスの付与イベントから付与元スキルを引くため。
@@ -76,7 +83,13 @@ export function formatEvent(
   event: BattleLogEventResponse,
   roster: RosterIndex,
   labeler?: EffectLabeler,
+  context?: EventFormatContext,
 ): EventPresentation {
+  const stages = context?.formationStages;
   const formatter = eventFormatters[event.type];
-  return formatter?.(event, roster, labelerFor(roster, labeler)) ?? genericFallback(event, roster);
+  return (
+    (stages !== undefined ? formatCombinedExerciseEvent(event, roster, stages) : undefined) ??
+    formatter?.(event, roster, labelerFor(roster, labeler)) ??
+    genericFallback(event, roster)
+  );
 }

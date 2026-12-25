@@ -72,6 +72,7 @@ export function TraceChangeTable({ rows, stepMode }: TraceChangeTableProps) {
                   ...(row.deployed ? ["出撃"] : []),
                   ...resources.map(valueText),
                   ...(row.defeated ? ["撃破"] : []),
+                  ...(row.withdrawn ? ["撤退"] : []),
                 ];
                 return (
                   <tr key={row.battleUnitId}>

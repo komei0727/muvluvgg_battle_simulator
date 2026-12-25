@@ -5,7 +5,7 @@
 // ステップは区間のイベント順を保つ。見出しと要約は既存の`formatEvent`に任せ、ここでは
 // 文言を作らない。ヒットの内訳と回復量はpayloadをそのまま読み、再計算・按分しない。
 import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
-import { formatEvent } from "../details/event-formatters.js";
+import { formatEvent, type EventFormatContext } from "../details/event-formatters.js";
 import type { ActionSegment } from "./action-segment-projector.js";
 import type { EventPresentation, RosterIndex } from "../details/event-presentation.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
@@ -163,6 +163,7 @@ const ORIGIN_KIND_BY_TYPE: ReadonlyMap<string, TraceStepKind> = new Map([
   ["TURN_COMPLETED", "SYSTEM"],
   ["FORMATION_DEPLOYED", "SYSTEM"],
   ["FORMATION_DEFEATED", "SYSTEM"],
+  ["FORMATION_ENDED", "SYSTEM"],
   ["BATTLE_COMPLETED", "SYSTEM"],
 ]);
 
@@ -570,6 +571,7 @@ export function projectTraceSteps(
   segment: ActionSegment,
   roster: RosterIndex,
   labeler?: EffectLabeler,
+  context?: EventFormatContext,
 ): readonly TraceStep[] {
   const mainSkillUseId = segment.kind === "ACTION" ? segment.mainSkill?.skillUseId : undefined;
   const depths = activationDepths(segment.events, mainSkillUseId);
@@ -595,7 +597,7 @@ export function projectTraceSteps(
       events: step.events,
       originEvents: step.originEvents,
       otherEvents,
-      presentations: presented.map((event) => formatEvent(event, roster, labeler)),
+      presentations: presented.map((event) => formatEvent(event, roster, labeler, context)),
       firstSequence: sequenceOf(step.events[0]!),
       lastSequence: sequenceOf(step.events.at(-1)!),
       stateVersionAfter: Math.max(

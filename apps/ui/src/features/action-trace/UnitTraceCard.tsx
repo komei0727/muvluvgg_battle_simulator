@@ -248,7 +248,9 @@ export function UnitTraceCard({ card, detailControl }: UnitTraceCardProps) {
   const patternId = svgIdOf(useId());
   const tags = tagsOf(card);
   const position = `${SIDE_LABEL[card.side]} ${ROW_LABEL[card.row]}${(card.column + 1).toString()}`;
-  const label = `${card.displayName}（${position}）${[...tags, ...(card.defeated ? ["撃破"] : [])].join(" ")}`;
+  const bossText =
+    card.boss !== undefined ? `ボス・ブレイク${card.boss.breakCount.toString()}回` : undefined;
+  const label = `${card.displayName}（${position}）${[...(bossText !== undefined ? [bossText] : []), ...tags, ...(card.defeated ? ["撃破"] : [])].join(" ")}`;
   return (
     <div
       role="group"
@@ -303,6 +305,7 @@ export function UnitTraceCard({ card, detailControl }: UnitTraceCardProps) {
           <span className={styles.order}>順{card.actionOrder}</span>
         ) : null}
       </div>
+      {bossText !== undefined ? <span className={styles.boss}>{bossText}</span> : null}
       <div className={styles.hp}>
         <HpBar hp={card.hp} shield={card.shield.after} patternId={patternId} />
         <div className={styles.hpText}>

@@ -50,28 +50,52 @@ export interface TotalWarRosterEntry extends RosterEntry {
   readonly deployed: boolean;
 }
 
+/**
+ * 複合戦術演習の表示用Roster（03_API・データ連携設計.md §10.2）。全編成が必ず出撃するため
+ * `deployed`は持たず、再登場の補正率が変わるため登場回数を持つ。
+ */
+export interface CombinedExerciseRosterEntry extends RosterEntry {
+  readonly formationNumber: number;
+  /** 何回目の登場か（1〜3）。敵は常に1。 */
+  readonly appearanceNumber: number;
+  readonly boss: boolean;
+}
+
 export function isTotalWarRosterEntry(entry: RosterEntry): entry is TotalWarRosterEntry {
   return "formationNumber" in entry && "deployed" in entry && "reappearance" in entry;
 }
 
+export function isCombinedExerciseRosterEntry(
+  entry: RosterEntry,
+): entry is CombinedExerciseRosterEntry {
+  return "formationNumber" in entry && "appearanceNumber" in entry && "boss" in entry;
+}
+
+/** 見出しで区切る編成番号。複合戦術演習の敵は固定編成1つだけのため区切らない。 */
+function headingFormationOf(entry: RosterEntry | undefined): number | undefined {
+  if (entry === undefined) {
+    return undefined;
+  }
+  if (isTotalWarRosterEntry(entry)) {
+    return entry.formationNumber;
+  }
+  return isCombinedExerciseRosterEntry(entry) && entry.side !== "ENEMY"
+    ? entry.formationNumber
+    : undefined;
+}
+
 /**
- * Roster順に並べた行のうち、編成の見出しを置く位置ならその編成番号を返す。総力戦の行は
- * 陣営・編成番号の順に並ぶため、直前の行と編成が変わる位置が見出しの位置になる。
+ * Roster順に並べた行のうち、編成の見出しを置く位置ならその編成番号を返す。総力戦と
+ * 複合戦術演習の行は陣営・編成番号の順に並ぶため、直前の行と編成が変わる位置が
+ * 見出しの位置になる。
  */
 export function formationHeadingAt(
   entries: readonly RosterEntry[],
   index: number,
 ): number | undefined {
-  const current = entries[index];
-  if (current === undefined || !isTotalWarRosterEntry(current)) {
-    return undefined;
-  }
-  const previous = index > 0 ? entries[index - 1] : undefined;
-  return previous !== undefined &&
-    isTotalWarRosterEntry(previous) &&
-    previous.formationNumber === current.formationNumber
-    ? undefined
-    : current.formationNumber;
+  const current = headingFormationOf(entries[index]);
+  const previous = headingFormationOf(index > 0 ? entries[index - 1] : undefined);
+  return current === previous ? undefined : current;
 }
 
 // docs/ui-design/03_API・データ連携設計.md §10「表示用Roster」の生成手順:
@@ -86,7 +110,7 @@ export function selectRoster(
 
 /**
  * 入力のユニット一覧からRosterを作る。通常戦闘・戦術演習は`initialState.units`、
- * 総力戦は`unitRoster`を渡す（総力戦の`initialState`は1番目の編成しか含まない）。
+ * 総力戦と複合戦術演習は`unitRoster`を渡す（`initialState`は1番目の編成しか含まない）。
  */
 export function selectRosterOf(
   units: readonly RosterSourceUnit[],

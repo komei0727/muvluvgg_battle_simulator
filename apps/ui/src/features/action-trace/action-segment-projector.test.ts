@@ -3,6 +3,7 @@ import m4DuplicateDefinitionFixture from "../../test/fixtures/m4-success-duplica
 import m4MinimalFixture from "../../test/fixtures/m4-success-minimal.json";
 import malformedSuccessFixture from "../../test/fixtures/malformed-success.json";
 import unknownEventFixture from "../../test/fixtures/success-unknown-event.json";
+import combinedExerciseSuccessFixture from "../../test/fixtures/combined-exercise-success.json";
 import totalWarSuccessFixture from "../../test/fixtures/total-war-success.json";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
 import {
@@ -23,6 +24,7 @@ const FIXTURES: Readonly<Record<string, SegmentFixture>> = {
   "malformed-success": malformedSuccessFixture,
   "success-unknown-event": unknownEventFixture,
   "total-war-success": totalWarSuccessFixture,
+  "combined-exercise-success": combinedExerciseSuccessFixture,
 };
 
 function rosterOf(fixture: SegmentFixture): readonly SegmentSideSource[] {
@@ -388,6 +390,34 @@ describe("projectActionSegments splits system segments at turn boundaries (UI-UT
       ["ACTION", 41, 63, 2, "B_UI_FIXTURE_TOTAL_WAR:action:2"],
       ["SYSTEM", 64, 64, 2, { kind: "BATTLE_COMPLETED" }],
     ]);
+  });
+
+  it("starts a new segment at a formation's end, holding the removals that follow it", () => {
+    const fixture = FIXTURES["combined-exercise-success"]!;
+    const segments = projectActionSegments(fixture.events, rosterOf(fixture));
+    const at = segments.findIndex(
+      (segment) =>
+        segment.kind === "SYSTEM" &&
+        segment.headline.kind === "FORMATION_ENDED" &&
+        segment.headline.formationNumber === 2,
+    );
+    expect(segments[at]).toMatchObject({
+      turnNumber: 6,
+      headline: {
+        kind: "FORMATION_ENDED",
+        formationNumber: 2,
+        endReason: "TURN_LIMIT_REACHED",
+        withdrawnCount: 1,
+      },
+    });
+    expect(new Set(segments[at]!.events.map((entry) => entry.type))).toEqual(
+      new Set(["FORMATION_ENDED", "EFFECT_EXPIRED", "COMBAT_STAT_CHANGED", "MARKER_REMOVED"]),
+    );
+    expect(segments[at - 1]).toMatchObject({ headline: { kind: "TURN_COMPLETED", turnNumber: 6 } });
+    expect(segments[at + 1]).toMatchObject({
+      turnNumber: 7,
+      headline: { kind: "FORMATION_DEPLOYED", formationNumber: 3 },
+    });
   });
 
   it("omits deployment details that are not in the expected shape", () => {

@@ -3,6 +3,7 @@
 //
 // 範囲の後の状態・ステータスの系列（`combat-stat-timeline`）・演習の値・表示名の解決器から、
 // ユニットの詳細パネルの表示用の値を作る純関数。部品は値を求め直さず、書式だけを持つ。
+import { isCombinedExerciseRosterEntry } from "../../entities/roster.js";
 import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
 import type { RosterIndex } from "../details/event-presentation.js";
 import type { EffectLabeler, EffectLabelEffectSummary } from "../../lib/effect-display-label.js";
@@ -524,10 +525,13 @@ export function projectTraceUnitDetail(input: TraceUnitDetailInput): TraceUnitDe
         ),
       );
   const hp = unit["hp"];
+  // 複合戦術演習でブレイクするのはボスだけで、取り巻きは回数を持たない（R-CEX-06）
+  const rosterEntry = input.roster.get(unit.battleUnitId);
+  const breakable =
+    input.side === "ENEMY" &&
+    (rosterEntry === undefined || !isCombinedExerciseRosterEntry(rosterEntry) || rosterEntry.boss);
   const breakCount =
-    input.side === "ENEMY" && source.breakCountAt !== undefined
-      ? source.breakCountAt(stateVersion)
-      : undefined;
+    breakable && source.breakCountAt !== undefined ? source.breakCountAt(stateVersion) : undefined;
   return {
     battleUnitId: unit.battleUnitId,
     displayName: input.displayName,

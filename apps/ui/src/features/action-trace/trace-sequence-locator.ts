@@ -20,19 +20,24 @@ export type FocusSegment =
   | { readonly kind: "ACTION"; readonly turnNumber: number; readonly actionOrderInTurn: number }
   | { readonly kind: "SYSTEM"; readonly turnNumber: number };
 
+/** ターン番号の表記。`undefined`を返したターンは「T2」と出す。 */
+export type TurnTextOf = (turnNumber: number) => string | undefined;
+
 /** 注目の一覧の時点。「T2・行動3」「T2・システム」、位置が引けなければイベントのターンだけ。 */
 export function focusWhenOf(
   segments: readonly FocusSegment[],
   position: TraceStepPosition | undefined,
   turnNumber: number,
+  turnTextOf?: TurnTextOf,
 ): string {
+  const turnText = (value: number) => turnTextOf?.(value) ?? `T${value.toString()}`;
   const segment = position === undefined ? undefined : segments[position.segmentIndex];
   if (segment === undefined) {
-    return `T${turnNumber.toString()}`;
+    return turnText(turnNumber);
   }
   return segment.kind === "ACTION"
-    ? `T${segment.turnNumber.toString()}・行動${segment.actionOrderInTurn.toString()}`
-    : `T${segment.turnNumber.toString()}・システム`;
+    ? `${turnText(segment.turnNumber)}・行動${segment.actionOrderInTurn.toString()}`
+    : `${turnText(segment.turnNumber)}・システム`;
 }
 
 export type SequenceLocator = (sequence: number) => TraceStepPosition | undefined;
