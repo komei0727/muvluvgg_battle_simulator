@@ -11,25 +11,29 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from pathlib import Path
 
 from pydantic import Field, ValidationError
 
 from ..models.formation import (
     MAX_FORMATION_UNITS,
+    MAX_GEARS_PER_STAT,
     MAX_MEMORIES,
     ConfigError,
     FormationSpec,
     FormationUnitSpec,
     Spec,
 )
-from .yaml_io import dump_yaml, load_yaml_mapping, placement_documents
+from .yaml_io import FlowMapping, dump_yaml, load_yaml_mapping, placement_documents
 
 
 class FormationLibraryEntry(Spec):
     """編成ライブラリ1件。演習の編成YAMLの `ally` と同じ形にして写せるようにする。
 
-    育成状態（学園レベル・レベル・ギア）は持たない。正本は手持ちデータである。
+    育成状態の正本は手持ちデータで、ここにはユニットの `gears` だけを任意で書ける。書いたギアは
+    手持ちデータより優先し、`gears: []` はギアなし、書かなければ手持ちデータに従う。レベル・
+    ランク・モジュール・学園レベルは書けない（`validate_library_entry`）。
     """
 
     # 任意の自由記述。この編成を組んだ意図・狙いを残す場所（例:「属性デバフ特化」）。
@@ -47,6 +51,23 @@ class FormationLibraryEntry(Spec):
         return FormationSpec(
             units=list(self.units), memoryDefinitionIds=list(self.memory_definition_ids)
         )
+
+
+def validate_library_entry(entry: FormationLibraryEntry, where: str) -> None:
+    """編成として使うときの、ライブラリに固有の受理条件（書ける育成の項目・ギアの数）。"""
+    for unit in entry.units:
+        written = [key for key in ("level", "rank", "module") if getattr(unit, key) is not None]
+        if written:
+            raise ConfigError(
+                f"{where}: {unit.unit_definition_id} の {' / '.join(written)} は編成ライブラリに"
+                "書けない（正本は手持ちデータ。書ける育成は gears だけ）"
+            )
+        for stat, count in Counter(gear.stat for gear in unit.gears or ()).items():
+            if count > MAX_GEARS_PER_STAT:
+                raise ConfigError(
+                    f"{where}: {unit.unit_definition_id} の同じ能力のギアは"
+                    f" {MAX_GEARS_PER_STAT} 個まで（{stat} {count} 個）"
+                )
 
 
 def list_formation_ids(formations_dir: Path) -> list[str]:
@@ -80,11 +101,15 @@ def dump_formation_library_entry(entry: FormationLibraryEntry) -> str:
     """1ファイルぶんのYAMLを書き出す。
 
     `note` はドラフト側に無い項目なので、付いている場合だけ出す（無ければキー自体を出さない）。
-    強化情報は出さない（`yaml_io.placement_documents`）。
+    育成はギアだけを、書いてあるユニットにだけ出す（`gears: []` も書いてあるうちに入る）。
     """
     document: dict[str, object] = {}
     if entry.note is not None:
         document["note"] = entry.note
-    document["units"] = placement_documents(entry.units)
+    units = placement_documents(entry.units)
+    for unit, written in zip(entry.units, units, strict=True):
+        if unit.gears is not None:
+            written["gears"] = [FlowMapping(gear.model_dump(mode="json")) for gear in unit.gears]
+    document["units"] = units
     document["memoryDefinitionIds"] = list(entry.memory_definition_ids)
     return dump_yaml(document)

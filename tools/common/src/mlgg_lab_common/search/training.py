@@ -18,6 +18,7 @@ from pydantic import Field, StrictInt, model_validator
 from ..inputs.player_data import PlayerData, apply_player_data
 from ..models.formation import (
     MAX_GEARS,
+    MAX_GEARS_PER_STAT,
     AcademyLevels,
     FormationSpec,
     FormationUnitSpec,
@@ -26,7 +27,6 @@ from ..models.formation import (
     Position,
     Spec,
 )
-from .constraints import MAX_GEARS_PER_STAT
 from .gear_ledger import GearKey, gear_key
 from .problem import AllyTraining, GearStock, UnitTraining
 

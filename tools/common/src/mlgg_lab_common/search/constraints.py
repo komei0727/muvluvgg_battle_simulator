@@ -17,14 +17,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from ..models.formation import ConfigError, Gear, Position
+from ..models.formation import MAX_GEARS_PER_STAT, ConfigError, Gear, Position
 from .adapter import FormatSearchAdapter
 from .candidate import Candidate, effective_gears, materialize
 from .gear_ledger import gear_key, gear_shortages
 from .problem import CountConstraint, SearchProblem
-
-# R-ENH-04 #6: 段階・等級にかかわらず、同じ能力はユニットごとに最大3個。
-MAX_GEARS_PER_STAT = 3
 
 ConstraintStatus = Literal["SATISFIED", "VIOLATED", "NOT_APPLICABLE", "NOT_JUDGED"]
 

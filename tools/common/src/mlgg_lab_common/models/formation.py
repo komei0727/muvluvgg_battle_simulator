@@ -52,6 +52,8 @@ DEFAULT_ACADEMY_LEVEL = 1
 MAX_FORMATION_UNITS = 5
 MAX_MEMORIES = 6
 MAX_GEARS = 9
+# R-ENH-04 #6: 段階・等級にかかわらず、同じ能力はユニットごとに最大3個。
+MAX_GEARS_PER_STAT = 3
 
 
 class ConfigError(Exception):
@@ -137,10 +139,11 @@ class FormationSpec(Spec):
         return self.academy_levels is not None
 
 
-def validate_formation(formation: FormationSpec, where: Path | str) -> None:
-    """pydanticの宣言で表せない編成の受理条件（R-FRM-02の配置重複・強化指定の組み合わせ）。
+def validate_positions(formation: FormationSpec, where: Path | str) -> None:
+    """R-FRM-02の配置重複だけを見る。
 
-    `where` はエラー文の位置（ファイルパスや `ally.formations[1]` のような入力内の位置）。
+    編成ライブラリはギアを書けるが学園レベルを持たないので、強化指定の組み合わせ
+    （`validate_formation`）は手持ちデータを当てた後でなければ判定できない。
     """
     occupied: set[tuple[int, str]] = set()
     for unit in formation.units:
@@ -152,6 +155,13 @@ def validate_formation(formation: FormationSpec, where: Path | str) -> None:
             )
         occupied.add(key)
 
+
+def validate_formation(formation: FormationSpec, where: Path | str) -> None:
+    """pydanticの宣言で表せない編成の受理条件（R-FRM-02の配置重複・強化指定の組み合わせ）。
+
+    `where` はエラー文の位置（ファイルパスや `ally.formations[1]` のような入力内の位置）。
+    """
+    validate_positions(formation, where)
     if formation.academy_levels is not None:
         _reject_unknown_academy_keys(formation.academy_levels, where)
         return
@@ -165,7 +175,8 @@ def validate_formation(formation: FormationSpec, where: Path | str) -> None:
             raise ConfigError(
                 f"{where}: academyLevels が無い編成のユニットへ"
                 f" level / rank / gears / module は指定できない"
-                f"（{unit.unit_definition_id}）。強化を使うなら academyLevels を書く"
+                f"（{unit.unit_definition_id}）。強化を使うなら手持ちデータを渡すか、"
+                "academyLevels を書く（編成ライブラリのギアには手持ちデータが要る）"
             )
 
 
