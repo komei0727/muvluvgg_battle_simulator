@@ -210,6 +210,6 @@ def plan_from_config(
         cases,
         seed=config.seed,
         budget=config.budget,
-        settings=config.settings,
+        settings=config.settings if catalog is None else config.settings.pinned_to(catalog),
         evaluation_id=evaluation_id,
     )

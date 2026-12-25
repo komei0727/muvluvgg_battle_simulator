@@ -8,7 +8,13 @@ ENEMIES = ["UNIT_ESCORT", "UNIT_BOSS"]
 CATALOG_BODY = {
     "catalogRevision": "cat-1",
     "units": [
-        {"unitDefinitionId": uid, "displayName": uid, "category": category}
+        {
+            "unitDefinitionId": uid,
+            "displayName": uid,
+            "category": category,
+            "unitType": "PHYSICAL",
+            "attribute": "SHY",
+        }
         for uid, category in (
             ("UNIT_A", "PLAYABLE"),
             ("UNIT_B", "PLAYABLE"),

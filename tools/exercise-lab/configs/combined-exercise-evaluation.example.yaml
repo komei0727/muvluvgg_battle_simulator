@@ -3,7 +3,7 @@
 #
 # パスはこのファイルの位置を基準に解決する（絶対パスも可）。1試行は全編成の戦闘全体
 # （編成ごとに分けない）。敵の枠を照合するため、計画を作るときに api.baseUrl の
-# サーバーから Catalog を1回読む。
+# サーバーから Catalog を1回読み、その版を計画に固定する。
 format: COMBINED_EXERCISE
 seed: example-1
 budget: { maxSubmittedRuns: 200 }

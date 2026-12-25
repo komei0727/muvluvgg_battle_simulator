@@ -582,12 +582,15 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
     - { library: finisher }
   ```
 
-- `evaluate` は、評価設定の `api.baseUrl` から Catalog を1回読む。固定編成の存在とIDを確かめ、応答の敵の枠を
-  照合するために固定編成の中身を計画へ写す。`resume` 以降は Catalog を読み直さない。
+- `evaluate` は、選んだ接続先（`--target`）から Catalog を1回読む。固定編成の存在とIDを確かめ、応答の敵の枠を
+  照合するために固定編成の中身を計画へ写す。読んだ Catalog の版は計画に固定し、最初の要求から
+  `expectedCatalogRevision` として送る。計画を作った後に Catalog が変わっていたら、結果を保存せずに
+  `ENVIRONMENT_MISMATCH` で止まる。`resume` 以降は Catalog を読み直さない。
 - 1編成内で同じユニット・同じメモリーは入力エラー、別の編成への再登場は可（R-CEX-01 #3）。再登場の基礎値補正
   （R-CEX-02）はAPIが掛け、ラボでは計算しない。
 - 手持ちデータは全編成へ同じものを当てる（敵には当てられない）。同じユニットの育成かギアが編成の間で違えば
-  入力エラーにする（一方の編成ライブラリだけに `gears` を書いたときなど）。
+  入力エラーにする（一方の編成ライブラリだけに `gears` を書いたときなど）。編成ごとに `academyLevels` を書くときは、
+  そのユニットのタイプと属性の学園レベルだけを比べる（ほかの系統は効かないので、違ってよい。R-ENH-02 #5）。
 - 試行の観測値は、合計スコア（`totalScore`）・ブレイク回数と、編成ごとの成績（`stages`: スコア・ブレイク回数・
   開始／終了ターン・終わり方）、参加枠ごとの集計。撤退した枠は `WITHDRAWN` で、撃破（`DEFEATED`）とも
   出撃したまま戦闘が終わった枠（`ACTIVE`）とも区別する。応答は、編成番号が要求と一致し、編成ごとのスコアと

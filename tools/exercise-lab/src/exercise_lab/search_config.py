@@ -223,19 +223,7 @@ def plan_exercise_search(
         settings["constraints"] = stat_constraints.dump()
     execution = config.execution
     if catalog is not None:
-        api = execution.api
-        if (
-            api.expected_catalog_revision is not None
-            and api.expected_catalog_revision != catalog.catalog_revision
-        ):
-            raise ConfigError("expectedCatalogRevision が取得した Catalog と一致しない")
-        execution = execution.model_copy(
-            update={
-                "api": api.model_copy(
-                    update={"expected_catalog_revision": catalog.catalog_revision}
-                )
-            }
-        )
+        execution = execution.model_copy(update={"api": execution.api.pinned_to(catalog)})
     problem = exercise_search_problem(
         resolved,
         space=space,

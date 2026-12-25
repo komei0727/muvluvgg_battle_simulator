@@ -8,7 +8,8 @@
 - 1編成内で同じ `unitDefinitionId`・同じメモリーIDを指定できない。**別の編成への再登場は
   許可する**（R-CEX-01 #3）。再登場の基礎値補正（R-CEX-02）はAPIが掛けるので、入力では表さない。
 - 同じユニットを複数の編成に入れたら、育成とギアはどの編成でも同じでなければならない。手持ちの
-  ユニットは1体で、編成ごとに付け替えて戦うことはできないためである。
+  ユニットは1体で、編成ごとに付け替えて戦うことはできないためである。学園レベルは、そのユニットに
+  効く系統だけを比べる（R-ENH-02 #5）。
 - 編成プールは味方が `PLAYABLE` のみ（R-CEX-01 #5）。
 
 評価APIの応答は敵の枠もユニットの集計を持つ。枠の照合に要る固定編成の中身は、解決するときに
@@ -24,7 +25,12 @@ from typing import Any, Literal
 
 from pydantic import Field, ValidationError
 
-from mlgg_lab_common.inputs.catalog import PLAYABLE, Catalog, formation_reference_errors
+from mlgg_lab_common.inputs.catalog import (
+    PLAYABLE,
+    Catalog,
+    CatalogUnit,
+    formation_reference_errors,
+)
 from mlgg_lab_common.inputs.resolution import (
     apply_player_data_at,
     load_player_data_input,
@@ -105,8 +111,8 @@ def load_combined_exercise_match_file(
     return LoadedCombinedExerciseMatch(match=match, sources=sources)
 
 
-def combined_exercise_errors(match: CombinedExerciseMatch) -> list[str]:
-    """1編成内の重複と、編成をまたぐ同じユニットの育成・ギアの食い違いをすべて返す。"""
+def repeat_errors(match: CombinedExerciseMatch) -> list[str]:
+    """1編成内で重複したユニット・メモリーをすべて返す。"""
     errors: list[str] = []
     for index, formation in enumerate(match.ally_formations):
         errors.extend(
@@ -114,15 +120,20 @@ def combined_exercise_errors(match: CombinedExerciseMatch) -> list[str]:
                 formation, f"{ALLY_FIELD}[{index}]", unit_rule=REPEAT_RULE, memory_rule=REPEAT_RULE
             )
         )
-    return errors + _training_differences(match)
+    return errors
 
 
-def _training_differences(match: CombinedExerciseMatch) -> list[str]:
+def training_differences(match: CombinedExerciseMatch, catalog: Catalog) -> list[str]:
+    """編成をまたぐ同じユニットの、育成・ギアの食い違いをすべて返す。"""
     errors: list[str] = []
     first_seen: dict[str, tuple[int, Any]] = {}
     for index, formation in enumerate(match.ally_formations):
         for position, unit in enumerate(formation.units):
-            training = _sent_training(formation, unit)
+            definition = catalog.unit(unit.unit_definition_id)
+            if definition is None:
+                # 未知のユニットは参照の検査が伝える。
+                continue
+            training = _applied_training(formation, unit, definition)
             first, expected = first_seen.setdefault(unit.unit_definition_id, (index, training))
             # 1編成内の重複は、育成の違いではなく重複として伝える。
             if first != index and training != expected:
@@ -134,23 +145,36 @@ def _training_differences(match: CombinedExerciseMatch) -> list[str]:
     return errors
 
 
-def _sent_training(formation: FormationSpec, unit: FormationUnitSpec) -> Any:
-    """送信する育成。省略と既定値を同じとみなし、ギアの並びは問わない。"""
+def _applied_training(
+    formation: FormationSpec, unit: FormationUnitSpec, definition: CatalogUnit
+) -> Any:
+    """そのユニットに効く育成。省略と既定値を同じとみなし、ギアの並びは問わない。
+
+    学園レベルは陣営ごとの指定だが、効くのは自身のタイプと属性の2系統だけである
+    （R-ENH-02 #5）。ほかの系統の違いは、そのユニットの育成の違いではない。
+    """
     request = build_formation_request(formation.model_copy(update={"units": [unit]}))
+    if "enhancement" not in request:
+        return None
+    levels = request["enhancement"]["academyLevels"]
     enhancement = dict(request["units"][0].get("enhancement", {}))
     gears = enhancement.pop("gears", [])
-    ordered = sorted((gear["stat"], gear["tier"], gear["grade"]) for gear in gears)
-    return request.get("enhancement"), enhancement, ordered
+    return (
+        levels["unitTypes"].get(definition.unit_type),
+        levels["attributes"].get(definition.attribute),
+        enhancement,
+        sorted((gear["stat"], gear["tier"], gear["grade"]) for gear in gears),
+    )
 
 
 def validate_combined_exercise_match(match: CombinedExerciseMatch, where: str) -> None:
     for index, formation in enumerate(match.ally_formations):
         validate_formation(formation, f"{where}: {ALLY_FIELD}[{index}]")
-    raise_if_invalid([f"{where}: {error}" for error in combined_exercise_errors(match)])
+    raise_if_invalid([f"{where}: {error}" for error in repeat_errors(match)])
 
 
 def validate_against_catalog(match: CombinedExerciseMatch, catalog: Catalog) -> list[str]:
-    """固定編成と味方の全編成の参照をCatalogと突き合わせ、見つかった問題をすべて返す。"""
+    """固定編成・味方の全編成の参照と、同じユニットの育成をCatalogと突き合わせ、見つかった問題をすべて返す。"""
     errors: list[str] = []
     if catalog.encounter(match.encounter_id) is None:
         known = ", ".join(e.encounter_id for e in catalog.combined_exercise_encounters)
@@ -168,7 +192,7 @@ def validate_against_catalog(match: CombinedExerciseMatch, catalog: Catalog) -> 
                 rule=COMBINED_POOL_RULE,
             )
         )
-    return errors
+    return errors + training_differences(match, catalog)
 
 
 class ResolvedCombinedExerciseInput(ResolvedInput):

@@ -133,6 +133,38 @@ def test_the_order_of_the_same_gears_does_not_count_as_a_difference(workspace):
     assert len(planned.cases[0].match_request["allyFormations"]) == 2
 
 
+def trained(academy_levels: str) -> str:
+    return INLINE_A.replace("] }", f"], academyLevels: {academy_levels} }}")
+
+
+def test_academy_levels_that_do_not_apply_to_the_repeated_unit_may_differ(workspace):
+    # R-ENH-02 #5: UNIT_A（PHYSICAL・SHY）に効くのは、その2系統だけ。
+    first = trained("{ unitTypes: { PHYSICAL: 80, ENERGY: 10 }, attributes: { SHY: 5 } }")
+    second = trained("{ unitTypes: { PHYSICAL: 80, ENERGY: 90 }, attributes: { SHY: 5, CUTE: 7 } }")
+
+    planned = plan(workspace(match_yaml(first, second)))
+
+    sent = [
+        f["enhancement"]["academyLevels"] for f in planned.cases[0].match_request["allyFormations"]
+    ]
+    assert [levels["unitTypes"]["ENERGY"] for levels in sent] == [10, 90]
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        "{ unitTypes: { PHYSICAL: 81 }, attributes: { SHY: 5 } }",
+        "{ unitTypes: { PHYSICAL: 80 }, attributes: { SHY: 6 } }",
+    ],
+    ids=["unit-type", "attribute"],
+)
+def test_academy_levels_that_apply_to_the_repeated_unit_must_match(workspace, other):
+    first = trained("{ unitTypes: { PHYSICAL: 80 }, attributes: { SHY: 5 } }")
+
+    with pytest.raises(InputValidationError, match=r"allyFormations\[1\].units\[0\].*UNIT_A"):
+        plan(workspace(match_yaml(first, trained(other))))
+
+
 @pytest.mark.parametrize(
     ("match", "expected"),
     [
@@ -187,6 +219,32 @@ def test_the_resolved_input_round_trips_without_the_catalog(workspace):
     assert loaded.to_request() == case.match_request
     assert [s.unit_definition_id for s in loaded.participant_slots()][-2:] == ENEMIES
     assert json.loads(dump_resolved_input(loaded)) == case.input_snapshot
+
+
+def test_a_catalog_updated_before_the_first_trial_stops_the_evaluation(workspace, tmp_path):
+    # 敵のIDと順序が同じまま配置やボスが変わると、応答の枠の照合では見つからない。
+    planned = plan(workspace(match_yaml(INLINE_A)), evaluation_id="updated")
+    updated = FakeEvaluationServer(
+        encounters={ENCOUNTER_ID: ENEMIES}, catalog_revision="cat-2", verify_expected=True
+    )
+
+    _, repo = create_evaluation(tmp_path / "ev", planned)
+    with repo:
+        report = run_evaluation(repo, updated, sleep=lambda _: None)
+        results = repo.results()
+
+    assert updated.requests[0]["expectedCatalogRevision"] == "cat-1"
+    assert report.stop_reason is StopReason.ENVIRONMENT_MISMATCH
+    assert results == []
+
+
+def test_an_expected_revision_other_than_the_fetched_catalog_is_refused(workspace):
+    path = workspace(match_yaml(INLINE_A))
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("api: { ", "api: { expectedCatalogRevision: cat-0, "))
+
+    with pytest.raises(ConfigError, match=r"expectedCatalogRevision.*cat-0.*cat-1"):
+        plan(path)
 
 
 def test_an_interrupted_evaluation_resumes_to_the_same_results(workspace, tmp_path):

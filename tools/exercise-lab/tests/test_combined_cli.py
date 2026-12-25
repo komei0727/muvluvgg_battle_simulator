@@ -163,3 +163,32 @@ def test_the_schemas_cover_the_match_and_the_evaluation(tmp_path):
     assert not match.is_valid(document(a, encounter="ENC_NOPE"))
     assert not match.is_valid(document({"units": [unit("UNIT_BOSS")]}))
     assert not match.is_valid(document(a | {"memoryDefinitionIds": ["MEM_Z", "MEM_Z"]}))
+
+
+@respx.mock
+def test_the_catalog_is_read_from_the_chosen_target_with_its_key_rule(tmp_path):
+    remote = respx.get(f"https://remote.test{CATALOG_PATH}").mock(
+        return_value=httpx.Response(200, json=CATALOG_BODY)
+    )
+    local = respx.get(f"{BASE_URL}{CATALOG_PATH}").mock(
+        return_value=httpx.Response(200, json=CATALOG_BODY)
+    )
+    config = write_config(tmp_path)
+    config.write_text(
+        config.read_text(encoding="utf-8")
+        + "api:\n  targets:\n"
+        + f'    local: {{ baseUrl: "{BASE_URL}" }}\n'
+        + '    remote: { baseUrl: "https://remote.test", sendAccessKey: true }\n',
+        encoding="utf-8",
+    )
+
+    def plan_only(name, *args):
+        command = ["evaluate", str(config), "--plan-only", "--evaluation-id", name]
+        result = runner.invoke(real_app, [*command, "--access-key", "secret", *args])
+        assert result.exit_code == EXIT_OK, result.output
+
+    plan_only("r", "--target", "remote")
+    assert remote.calls.last.request.headers["Authorization"] == "Bearer secret"
+    assert not local.called
+    plan_only("l")
+    assert "Authorization" not in local.calls.last.request.headers

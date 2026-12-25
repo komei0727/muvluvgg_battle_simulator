@@ -232,6 +232,20 @@ class ExecutionSettings(_Settings):
         """選んだ接続先の Catalog。失敗は `LabApiError`。"""
         return self.connection(target).fetch_catalog(access_key=access_key)
 
+    def pinned_to(self, catalog: Catalog) -> ExecutionSettings:
+        """入力の解決に使った Catalog の版を、最初の要求から求める。
+
+        実行環境は最初の応答で確定するので、固定しないと、解決してから最初の応答までに
+        変わった Catalog の結果を受け入れてしまう。
+        """
+        expected = self.expected_catalog_revision
+        if expected is not None and expected != catalog.catalog_revision:
+            raise ConfigError(
+                f"expectedCatalogRevision（{expected}）が、取得した Catalog"
+                f"（{catalog.catalog_revision}）と一致しない"
+            )
+        return self.model_copy(update={"expected_catalog_revision": catalog.catalog_revision})
+
     def resolved_for(self, contract: FormatContract) -> ExecutionSettings:
         """省略した値を既定値で埋める。計画だけを見れば、どう送るかが決まるようにする。"""
 
