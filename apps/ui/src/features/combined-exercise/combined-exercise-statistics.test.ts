@@ -107,9 +107,18 @@ describe("selectReplayCandidates", () => {
   it("UI-UT-CEX-014: picks real runs, taking the smaller run index on a tie and the lower middle of an even sample", () => {
     expect(selectReplayCandidates(AGGREGATE)).toEqual([
       { kind: "highest", runIndex: 4, score: 600 },
-      { kind: "median", runIndex: 3, score: 200 },
+      { kind: "median", runIndex: 1, score: 200 },
       { kind: "lowest", runIndex: 1, score: 200 },
     ]);
+  });
+
+  it("takes the smallest run index for all three when every run scored the same", () => {
+    const candidates = selectReplayCandidates({
+      ...AGGREGATE,
+      sample: { ...AGGREGATE.sample, scores: AGGREGATE.sample.scores.map(() => 300) },
+    });
+
+    expect(candidates.map(({ runIndex }) => runIndex)).toEqual([0, 0, 0]);
   });
 });
 

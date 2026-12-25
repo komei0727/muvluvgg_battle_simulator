@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { catalogFixture, CATALOG_REVISION } from "./fixtures/catalog.js";
 import { combinedExerciseSuccessFixture } from "./fixtures/combined-exercise-success.js";
 import type { CombinedEvaluationRequestBody } from "./support/combined-exercise-evaluation.js";
@@ -26,6 +26,14 @@ const formation = {
   memoryDefinitionIds: [],
 };
 
+/** 1行に収まらない分は省略記号で隠れるため、文字の有無だけでは切れていることに気づけない。 */
+async function expectFixedTurnLimitFullyShown(page: Page) {
+  const overflow = await page
+    .getByText("1編成5ターン・最大15ターン固定", { exact: true })
+    .evaluate((element) => element.scrollWidth - element.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
 test("UI-E2E-032: runs two formations against a fixed encounter, follows the change of formation in the trace, and restores the formations after a reload", async ({
   page,
 }) => {
@@ -43,6 +51,7 @@ test("UI-E2E-032: runs two formations against a fixed encounter, follows the cha
   await expect(page.getByText("再登場 −50%").first()).toBeVisible();
 
   const sent = page.waitForRequest(COMBINED_EXERCISE_URL);
+  await expectFixedTurnLimitFullyShown(page);
   await page.getByRole("button", { name: "複合戦術演習を開始" }).click();
   expect((await sent).postDataJSON()).toMatchObject({
     encounterId: "ENC_E2E_ACTIVE",
@@ -138,6 +147,8 @@ test("UI-E2E-034: reads the board, the results and the statistics at 390px witho
       .first(),
   ).toBeVisible();
   expect(await pageOverflow()).toBeLessThanOrEqual(1);
+
+  await expectFixedTurnLimitFullyShown(page);
 
   await page.getByRole("button", { name: "複合戦術演習を開始" }).click();
   await expect(page.getByRole("table", { name: "編成別の成績" })).toBeVisible();

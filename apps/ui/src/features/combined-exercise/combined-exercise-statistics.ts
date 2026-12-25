@@ -78,10 +78,14 @@ export function selectReplayCandidates({
   const ascending = runs
     .map(({ runIndex }, position) => ({ runIndex, score: sample.scores[position] ?? 0 }))
     .toSorted((left, right) => left.score - right.score || left.runIndex - right.runIndex);
-  const lowest = ascending[0];
-  const median = ascending[Math.floor((ascending.length - 1) / 2)];
-  const maximum = ascending.at(-1)?.score;
-  const highest = ascending.find((run) => run.score === maximum);
+  // 昇順の並びから、同じスコアのうち試行番号が最も小さい試行を採る。
+  const firstWithScoreAt = (position: number) => {
+    const score = ascending.at(position)?.score;
+    return ascending.find((run) => run.score === score);
+  };
+  const highest = firstWithScoreAt(-1);
+  const median = firstWithScoreAt(Math.floor((ascending.length - 1) / 2));
+  const lowest = firstWithScoreAt(0);
   return highest === undefined || median === undefined || lowest === undefined
     ? []
     : [

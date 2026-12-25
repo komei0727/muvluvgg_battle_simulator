@@ -182,7 +182,14 @@ export function ExecutionParameterForm({
   const logLevelMessages = messagesForPath(violations, "/options/logLevel");
 
   return (
-    <div className={styles["parameters"]}>
+    <div
+      className={[
+        styles["parameters"],
+        typeof fixedTurnLimit === "string" ? styles["textTurnLimit"] : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {fixedTurnLimit === undefined ? (
         <div className={styles["field"]}>
           <label htmlFor={turnLimitId}>ターン上限</label>
