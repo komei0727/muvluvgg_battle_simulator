@@ -40,6 +40,8 @@ export interface TraceChangeRow {
   readonly deployed: boolean;
   /** 範囲の中で撃破された。 */
   readonly defeated: boolean;
+  /** 範囲の中で編成の終了により撤退した（R-CEX-04 #3）。 */
+  readonly withdrawn: boolean;
   readonly values: readonly TraceValueChange[];
   readonly effects: readonly TraceEffectChange[];
 }
@@ -143,14 +145,24 @@ export function projectTraceChanges(
       displayName: roster.get(id)?.displayName ?? id,
     };
     if (previous === undefined) {
-      rows.push({ ...base, deployed: true, defeated: false, values: [], effects: [] });
+      rows.push({
+        ...base,
+        deployed: true,
+        defeated: false,
+        withdrawn: false,
+        values: [],
+        effects: [],
+      });
       continue;
     }
     const values = valueChangesOf(previous, unit);
     const effects = effectChangesOf(previous, unit, labeler);
-    const defeated = unit.combatStatus === "DEFEATED" && previous["combatStatus"] !== "DEFEATED";
-    if (values.length > 0 || effects.length > 0 || defeated) {
-      rows.push({ ...base, deployed: false, defeated, values, effects });
+    const became = (combatStatus: string) =>
+      unit.combatStatus === combatStatus && previous["combatStatus"] !== combatStatus;
+    const defeated = became("DEFEATED");
+    const withdrawn = became("WITHDRAWN");
+    if (values.length > 0 || effects.length > 0 || defeated || withdrawn) {
+      rows.push({ ...base, deployed: false, defeated, withdrawn, values, effects });
     }
   }
   return rows;

@@ -31,6 +31,12 @@ export type SystemSegmentHeadline =
       readonly side?: string;
       readonly formationNumber?: number;
     }
+  | {
+      readonly kind: "FORMATION_ENDED";
+      readonly formationNumber: number;
+      readonly endReason: string;
+      readonly withdrawnCount: number;
+    }
   | { readonly kind: "BATTLE_COMPLETED" }
   | { readonly kind: "OTHER" };
 
@@ -153,6 +159,21 @@ function headlineOf(events: readonly BattleLogEventResponse[]): SystemSegmentHea
           ...(formationNumber !== undefined ? { formationNumber } : {}),
         };
       }
+      case "FORMATION_ENDED": {
+        const details = detailsOf(event);
+        const formationNumber = numberOf(details["formationNumber"]);
+        const endReason = stringOf(details["endReason"]);
+        const withdrawnUnitIds = details["withdrawnUnitIds"];
+        if (formationNumber === undefined || endReason === undefined) {
+          return { kind: "OTHER" };
+        }
+        return {
+          kind: "FORMATION_ENDED",
+          formationNumber,
+          endReason,
+          withdrawnCount: Array.isArray(withdrawnUnitIds) ? withdrawnUnitIds.length : 0,
+        };
+      }
       case "BATTLE_COMPLETED":
         return { kind: "BATTLE_COMPLETED" };
       default:
@@ -186,8 +207,11 @@ export function projectActionSegments(
     actionIdBySequence.set(sequenceOf(event), actionId);
 
     const current = pending.at(-1);
+    // 編成の終了は同じターンの終了処理に続けて届くが、撤退と効果の解除を1つの区切りとして
+    // 見せるため、ここから別の区間にする
     const continues =
       current !== undefined &&
+      event.type !== "FORMATION_ENDED" &&
       current.actionId === actionId &&
       (actionId !== undefined || turnNumberOf(current.events[0]!) === turnNumberOf(event));
     if (continues) {

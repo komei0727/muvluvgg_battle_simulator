@@ -122,6 +122,16 @@
   white-space: nowrap;
 }
 
+.bossBadge {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-enemy);
+  border-radius: var(--radius-sm);
+  color: var(--color-enemy);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
 .statusUndeployed {
   color: var(--color-text-muted);
 }

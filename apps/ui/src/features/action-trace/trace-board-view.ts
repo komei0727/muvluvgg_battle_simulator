@@ -88,6 +88,8 @@ export interface TraceUnitCardView {
   readonly heal?: TraceHealView;
   readonly roles: TraceUnitRoles;
   readonly defeated: boolean;
+  /** 複合戦術演習のボスだけが持つ、その時点のブレイク回数。 */
+  readonly boss?: { readonly breakCount: number };
   /** ユニットの詳細パネルの値（01_UI要求・画面設計.md §8.10「ユニットの詳細」）。 */
   readonly detail?: TraceUnitDetailView;
 }

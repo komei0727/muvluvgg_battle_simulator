@@ -3,6 +3,7 @@ import m4DuplicateDefinitionFixture from "../../test/fixtures/m4-success-duplica
 import m4MinimalFixture from "../../test/fixtures/m4-success-minimal.json";
 import malformedSuccessFixture from "../../test/fixtures/malformed-success.json";
 import unknownEventFixture from "../../test/fixtures/success-unknown-event.json";
+import combinedExerciseSuccessFixture from "../../test/fixtures/combined-exercise-success.json";
 import totalWarSuccessFixture from "../../test/fixtures/total-war-success.json";
 import { buildRosterIndex, formatEvent } from "../details/event-formatters.js";
 import type { RosterEntry } from "../../entities/roster.js";
@@ -26,6 +27,7 @@ const FIXTURES: Readonly<Record<string, StepFixture>> = {
   "malformed-success": malformedSuccessFixture,
   "success-unknown-event": unknownEventFixture,
   "total-war-success": totalWarSuccessFixture,
+  "combined-exercise-success": combinedExerciseSuccessFixture,
 };
 
 const ALLY = "ally:1";

@@ -6,6 +6,7 @@
 // 読み、イベントのdetailsから状態を作らない（UI-ADR-014）。ダメージ・回復の内訳と役割・
 // 矢印だけは処理ステップ（投影がpayloadをそのまま読んだ値）から作り、再計算しない。
 import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
+import { isCombinedExerciseRosterEntry } from "../../entities/roster.js";
 import { splitDisplayName } from "../../components/display-name.js";
 import type { BattleStateResponse } from "../../shared/api/api-contract.js";
 import type { RosterIndex } from "../details/event-presentation.js";
@@ -54,6 +55,8 @@ export interface TraceBoardInput {
    * 照合しないのは、毒の統合（R-DOT-04）で同じインスタンスの定義が入れ替わるため。
    */
   readonly focusedEffectDefinitionId?: string;
+  /** 複合戦術演習のボスに添える、範囲の後のブレイク回数。他のモードでは渡さない。 */
+  readonly bossBreakCount?: number;
 }
 
 type UnitRecord = Readonly<Record<string, unknown>>;
@@ -129,6 +132,11 @@ function isOnBoard(state: BattleStateResponse, unit: UnitRecord, side: TraceBoar
   const active = activeFormationOf(state, side);
   const formationNumber = numberOf(unit["formationNumber"]);
   return active === undefined || formationNumber === undefined || formationNumber === active;
+}
+
+function isBossOf(roster: RosterIndex, battleUnitId: string): boolean {
+  const entry = roster.get(battleUnitId);
+  return entry !== undefined && isCombinedExerciseRosterEntry(entry) && entry.boss;
 }
 
 /** 範囲の後の印（付いた・続いている）の後に、範囲の中で外れた印を並べる。 */
@@ -435,6 +443,9 @@ export function projectTraceBoard(input: TraceBoardInput): TraceBoardView {
         target: !isActor && !isActivator && targets.has(id),
       },
       defeated: unit.combatStatus === "DEFEATED",
+      ...(input.bossBreakCount !== undefined && isBossOf(roster, id)
+        ? { boss: { breakCount: input.bossBreakCount } }
+        : {}),
       ...(unitDetail !== undefined ? { detail: unitDetail } : {}),
     });
   }

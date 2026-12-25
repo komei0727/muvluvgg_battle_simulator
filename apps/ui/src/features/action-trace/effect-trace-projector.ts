@@ -7,6 +7,7 @@
 // 注目で選んだ効果定義）が決めるため、選び方を変えてもこの module は変わらない。
 //
 // APIの契約は変更していない。`DETAILED`ログが返すイベントのエンベロープと`details`だけを読む。
+import { SOURCE_FORMATION_ENDED_LABEL } from "../../entities/combined-exercise.js";
 import { adoptedMergeGrantOf, type EffectGrantLabelInput } from "../../lib/effect-display-label.js";
 import { isRecord, numberOf, stringOf } from "../../lib/unknown-narrowing.js";
 import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
@@ -17,6 +18,8 @@ import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
  * - `ONGOING`: 戦闘終了時点で保持されたまま。終端を持たない。
  * - `BREAK_REMOVED`: ブレイク復活に連動した解除（R-TEX-05 #2）。
  * - `CONSUMED`: 消費上限に達して失効した（R-EFF-07）。
+ * - `SOURCE_FORMATION_ENDED`: 複合戦術演習で付与者の編成が終わった（R-CEX-05）。編成の調整では
+ *   潰せないため、消費条件を持つ効果でも「使い切れなかった」ロスには数えない。
  * - `UNUSED_EXPIRED`: 消費条件を持ちながら1度も消費されずに終わった。
  * - `PARTIALLY_CONSUMED_EXPIRED`: 消費を残したまま別の理由で終わった（時間制限・特殊失効のほか、
  *   ブレイク以外の明示解除も含む —— どれも「使い切れなかった」ロスである）。
@@ -35,6 +38,7 @@ export type EffectTraceOutcome =
   | "ONGOING"
   | "BREAK_REMOVED"
   | "CONSUMED"
+  | "SOURCE_FORMATION_ENDED"
   | "UNUSED_EXPIRED"
   | "PARTIALLY_CONSUMED_EXPIRED"
   | "ENDED";
@@ -43,6 +47,7 @@ export type EffectTraceOutcome =
 export const EFFECT_TRACE_OUTCOME_LABELS: Readonly<Record<EffectTraceOutcome, string>> = {
   CONSUMED: "消費された",
   BREAK_REMOVED: "ブレイクで解除",
+  SOURCE_FORMATION_ENDED: SOURCE_FORMATION_ENDED_LABEL,
   UNUSED_EXPIRED: "未消費で失効",
   PARTIALLY_CONSUMED_EXPIRED: "消費を残して終了",
   ONGOING: "継続中",
@@ -283,6 +288,9 @@ function outcomeOf(instance: MutableInstance): EffectTraceOutcome {
   // `EffectExpired.reason`は残る。
   if (instance.endReason === CONSUMPTION_EXHAUSTED_REASON) {
     return "CONSUMED";
+  }
+  if (instance.endReason === "SOURCE_FORMATION_ENDED") {
+    return "SOURCE_FORMATION_ENDED";
   }
   if (!instance.hasConsumptionCondition) {
     return "ENDED";

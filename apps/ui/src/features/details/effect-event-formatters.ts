@@ -2,6 +2,7 @@
 // 回復拡張」。回復・効果ライフサイクル・状態異常・命中判定のイベント。共通の型・helperは
 // `event-presentation.ts`が持つ（formatter群の各ファイル間で循環importを避けるため）。
 import { eventSequenceOf, labelerFor, resolveDisplayName } from "./event-presentation.js";
+import { SOURCE_FORMATION_ENDED_LABEL } from "../../entities/combined-exercise.js";
 import { isRecord } from "../../lib/unknown-narrowing.js";
 import {
   classifyEffectAppliedFormat,
@@ -235,6 +236,36 @@ function formatEffectApplicationRejected(
   };
 }
 
+/** R-CEX-05: 期限切れ・解除と見分けるため、編成の終了に伴う解除だけは文言で表す。 */
+function endReasonTextOf(reason: string): string {
+  return reason === "SOURCE_FORMATION_ENDED" ? SOURCE_FORMATION_ENDED_LABEL : reason;
+}
+
+/**
+ * マーカーの解除のうち、編成の終了に伴うものだけを文言で表す。他の理由は汎用の表示のまま
+ * にする（既存のモードの表示を変えない）。
+ */
+function formatMarkerRemoved(
+  event: BattleLogEventResponse,
+  roster: RosterIndex,
+): EventPresentation | undefined {
+  const details = event["details"];
+  if (
+    !isRecord(details) ||
+    details["reason"] !== "SOURCE_FORMATION_ENDED" ||
+    typeof details["markerId"] !== "string" ||
+    typeof details["targetUnitId"] !== "string"
+  ) {
+    return undefined;
+  }
+  return {
+    title: event.type,
+    summary: `${resolveDisplayName(roster, details["targetUnitId"])}のマーカー「${details["markerId"]}」が解除されました（理由: ${SOURCE_FORMATION_ENDED_LABEL}）。`,
+    details,
+    severity: "neutral",
+  };
+}
+
 /**
  * `EffectExpired`（失効、R-EFF-04/06/07/08/09）と`EffectRemoved`（解除、R-EFF-02/09）は同じ形。
  * 効果の名前は`formatEffectApplied`と同じ表示名で、同じインスタンスの付与から付与元を引く。
@@ -265,7 +296,7 @@ function effectLifecycleEndFormatter(verb: string): EventFormatter {
     const cascadedText = details["cascaded"] ? "、連動グループの連鎖" : "";
     return {
       title: event.type,
-      summary: `${resolveDisplayName(roster, details["battleUnitId"])}の効果「${label}」が${verb}しました（理由: ${details["reason"]}${cascadedText}）。`,
+      summary: `${resolveDisplayName(roster, details["battleUnitId"])}の効果「${label}」が${verb}しました（理由: ${endReasonTextOf(details["reason"])}${cascadedText}）。`,
       details,
       logicalNames: [effectActionDefinitionId],
       severity: "neutral",
@@ -560,6 +591,7 @@ export const effectEventFormatters: Readonly<Record<string, EventFormatter>> = {
   EFFECT_APPLIED: formatEffectApplied,
   EFFECT_ACTION_COMPLETED: formatEffectActionCompleted,
   EFFECT_APPLICATION_REJECTED: formatEffectApplicationRejected,
+  MARKER_REMOVED: formatMarkerRemoved,
   EFFECT_EXPIRED: effectLifecycleEndFormatter("失効"),
   EFFECT_REMOVED: effectLifecycleEndFormatter("解除"),
   EFFECT_DURATION_REDUCED: effectRemainingChangeFormatter("残り回数", "unit"),

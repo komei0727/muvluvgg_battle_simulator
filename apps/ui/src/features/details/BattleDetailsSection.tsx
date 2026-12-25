@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Button } from "../../components/Button.js";
 import { buildRosterIndex } from "./event-formatters.js";
 import { ActionTraceSection } from "../action-trace/ActionTraceSection.js";
+import type { FormationStage } from "../../entities/combined-exercise.js";
 import type { LogLevel } from "../../entities/battle-draft.js";
 import { selectRoster } from "../../entities/roster.js";
 import { downloadTextFile } from "../../lib/download-text-file.js";
@@ -28,6 +29,11 @@ export interface BattleDetailsSectionProps {
    * （03_API・データ連携設計.md §12.5「演習の識別」）。
    */
   readonly exercise?: boolean;
+  /**
+   * 複合戦術演習の編成別の成績（`result.stages`）。渡されたときだけ、行動トレースのターンを
+   * 編成内と通算の両方で出し、編成の区切り・ボスを複合戦術演習の規則で示す（§8.11）。
+   */
+  readonly formationStages?: readonly FormationStage[];
 }
 
 const EMPTY_CATALOG: BattleSimulationCatalogResponse = {
@@ -46,6 +52,7 @@ export function BattleDetailsSection({
   logLevel,
   roster: suppliedRoster,
   exercise = false,
+  formationStages,
 }: BattleDetailsSectionProps) {
   const [downloadFailed, setDownloadFailed] = useState(false);
   const rosterEntries = useMemo(
@@ -98,6 +105,7 @@ export function BattleDetailsSection({
         labeler={labeler}
         {...(catalog?.effects !== undefined ? { effects: catalog.effects } : {})}
         exercise={exercise}
+        {...(formationStages !== undefined ? { formationStages } : {})}
       />
     </div>
   );
