@@ -1,14 +1,22 @@
 // 腐敗防止層（Anti-Corruption Layer）。サーバーのレスポンスをTypeScript型だけで
 // 信頼せず、契約違反ならUI表示より前に RESPONSE_CONTRACT_MISMATCH として落とす。
+import {
+  COMBINED_EXERCISE_MAX_FORMATIONS,
+  COMBINED_EXERCISE_TURN_LIMIT,
+} from "../../entities/combined-exercise.js";
 import { EXERCISE_TURN_LIMIT } from "../../entities/tactical-exercise.js";
 import { TOTAL_WAR_MAX_FORMATIONS, TOTAL_WAR_TURN_LIMIT } from "../../entities/total-war.js";
 import type {
   BattleSimulationCatalogResponse,
   BattleSimulationResponse,
   CatalogEffectSummary,
+  CatalogEncounter,
   CatalogMemorySummary,
   CatalogSkillSummary,
   CatalogUnitSummary,
+  CombinedExerciseResponse,
+  CombinedExerciseStageResponse,
+  CombinedExerciseUnitRosterResponse,
   FormationStatPreviewResponse,
   TacticalExerciseEvaluationResponse,
   TacticalExerciseResponse,
@@ -139,6 +147,37 @@ function isValidEffectSummary(value: unknown): boolean {
   );
 }
 
+function isValidEncounterUnit(value: unknown): boolean {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const position = value["position"];
+  return (
+    isNonEmptyString(value["unitDefinitionId"]) &&
+    isRecord(position) &&
+    [0, 1, 2].some((column) => position["column"] === column) &&
+    ["FRONT", "REAR"].some((row) => position["row"] === row) &&
+    typeof value["boss"] === "boolean"
+  );
+}
+
+// apps/api/.../catalog-schema.ts の固定編成。`gearEffects`と同じく不在は許す。届いた固定編成が
+// 壊れていると、敵の枠が黙って欠けた盤面を「これと戦う」と見せてしまうため契約違反として扱う。
+function isValidEncounter(value: unknown): value is CatalogEncounter {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const units = value["units"];
+  return (
+    isNonEmptyString(value["encounterId"]) &&
+    isNonEmptyString(value["displayName"]) &&
+    typeof value["active"] === "boolean" &&
+    Array.isArray(units) &&
+    units.length > 0 &&
+    units.every(isValidEncounterUnit)
+  );
+}
+
 function hasDuplicateIds(ids: readonly string[]): boolean {
   return new Set(ids).size !== ids.length;
 }
@@ -207,6 +246,16 @@ export function validateCatalogResponse(body: unknown): CatalogValidationResult 
     }
   }
 
+  const encounters = body["combinedExerciseEncounters"];
+  if (encounters !== undefined) {
+    if (!Array.isArray(encounters) || !encounters.every(isValidEncounter)) {
+      return mismatch("Catalog response combinedExerciseEncounters is malformed.");
+    }
+    if (hasDuplicateIds(encounters.map((encounter) => encounter.encounterId))) {
+      return mismatch("Catalog response contains duplicate encounterId values.");
+    }
+  }
+
   return {
     ok: true,
     response: {
@@ -217,6 +266,7 @@ export function validateCatalogResponse(body: unknown): CatalogValidationResult 
       ...(gearEffects === undefined ? {} : { gearEffects }),
       ...(skills === undefined ? {} : { skills: skills as readonly CatalogSkillSummary[] }),
       ...(effects === undefined ? {} : { effects: effects as readonly CatalogEffectSummary[] }),
+      ...(encounters === undefined ? {} : { combinedExerciseEncounters: encounters }),
     },
   };
 }
@@ -503,7 +553,7 @@ function exerciseMismatch(message: string): TacticalExerciseValidationResult {
   return { ok: false, error: { kind: "RESPONSE_CONTRACT_MISMATCH", message } };
 }
 
-function isValidBreak(value: unknown): boolean {
+function isValidBreak(value: unknown, turnLimit: number): boolean {
   if (!isRecord(value)) {
     return false;
   }
@@ -514,7 +564,7 @@ function isValidBreak(value: unknown): boolean {
   return (
     // breakNumberに上限は無い（1体を何度でもブレイクし得る）。
     isIntegerInRange(value["breakNumber"], 1) &&
-    isIntegerInRange(value["turnNumber"], 1, EXERCISE_TURN_LIMIT) &&
+    isIntegerInRange(value["turnNumber"], 1, turnLimit) &&
     isIntegerInRange(value["cumulativeScoreAtBreak"], 0) &&
     (sourceUnitDefinitionId === undefined || isNonEmptyString(sourceUnitDefinitionId))
   );
@@ -531,7 +581,7 @@ function isValidExerciseResult(value: unknown): boolean {
     isIntegerInRange(value["totalScore"], 0) &&
     isIntegerInRange(value["breakCount"], 0) &&
     Array.isArray(breaks) &&
-    breaks.every(isValidBreak) &&
+    breaks.every((entry) => isValidBreak(entry, EXERCISE_TURN_LIMIT)) &&
     breaks.length === value["breakCount"]
   );
 }
@@ -694,6 +744,209 @@ export function validateTotalWarResponse(body: unknown): TotalWarValidationResul
   }
 
   return { ok: true, response: body as unknown as TotalWarResponse };
+}
+
+// docs/ui-design/03_API・データ連携設計.md §9.3 / UI-API-059: 複合戦術演習の成功レスポンス。
+// 総力戦と同じくRosterの正本が`unitRoster`であり、`result`の形も異なるため専用の関数にする。
+// 値域はサーバーのschema（apps/api/.../simulation/combined-exercise-schema.ts）を写す。
+
+export type CombinedExerciseValidationResult =
+  | { readonly ok: true; readonly response: CombinedExerciseResponse }
+  | { readonly ok: false; readonly error: UiApiError };
+
+function combinedExerciseMismatch(message: string): CombinedExerciseValidationResult {
+  return {
+    ok: false,
+    error: {
+      kind: "RESPONSE_CONTRACT_MISMATCH",
+      message: `Combined exercise response ${message}`,
+    },
+  };
+}
+
+function isValidCombinedExerciseRosterEntry(
+  value: unknown,
+): value is CombinedExerciseUnitRosterResponse {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    isNonEmptyString(value["battleUnitId"]) &&
+    isNonEmptyString(value["unitDefinitionId"]) &&
+    isNonEmptyString(value["side"]) &&
+    isIntegerInRange(value["formationNumber"], 1, COMBINED_EXERCISE_MAX_FORMATIONS) &&
+    isValidPreviewPosition(value["formationPosition"]) &&
+    isIntegerInRange(value["appearanceNumber"], 1, COMBINED_EXERCISE_MAX_FORMATIONS) &&
+    typeof value["boss"] === "boolean"
+  );
+}
+
+/** 編成別の成績は編成1から順に並び、番号がそのまま並び順になる。 */
+function isValidCombinedExerciseStage(
+  value: unknown,
+  index: number,
+): value is CombinedExerciseStageResponse {
+  return (
+    isRecord(value) &&
+    value["formationNumber"] === index + 1 &&
+    isIntegerInRange(value["startTurn"], 1, COMBINED_EXERCISE_TURN_LIMIT) &&
+    isIntegerInRange(value["endTurn"], 1, COMBINED_EXERCISE_TURN_LIMIT) &&
+    isNonEmptyString(value["endReason"]) &&
+    Number.isInteger(value["score"]) &&
+    isIntegerInRange(value["breakCount"], 0)
+  );
+}
+
+function sumOf(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
+/** 編成別の内訳と合計は同じ画面に並ぶため、食い違う応答は表示より前に落とす。 */
+function combinedExerciseResultViolation(
+  value: unknown,
+  escortIds: ReadonlySet<string>,
+): string | undefined {
+  if (
+    !isRecord(value) ||
+    !isNonEmptyString(value["completionReason"]) ||
+    !isIntegerInRange(value["completedTurn"], 1, COMBINED_EXERCISE_TURN_LIMIT) ||
+    !isIntegerInRange(value["totalScore"], 0) ||
+    !isIntegerInRange(value["breakCount"], 0)
+  ) {
+    return "result is malformed.";
+  }
+  const { stages, breaks, escortDefeats, totalScore, breakCount } = value;
+  if (
+    !Array.isArray(stages) ||
+    stages.length < 1 ||
+    stages.length > COMBINED_EXERCISE_MAX_FORMATIONS ||
+    !stages.every(isValidCombinedExerciseStage)
+  ) {
+    return "result.stages is malformed.";
+  }
+  if (
+    sumOf(stages.map((stage) => stage.score)) !== totalScore ||
+    sumOf(stages.map((stage) => stage.breakCount)) !== breakCount
+  ) {
+    return "result.stages do not add up to totalScore / breakCount.";
+  }
+  if (
+    !Array.isArray(breaks) ||
+    breaks.length !== breakCount ||
+    !breaks.every(
+      (entry) =>
+        isValidBreak(entry, COMBINED_EXERCISE_TURN_LIMIT) &&
+        isRecord(entry) &&
+        isIntegerInRange(entry["formationNumber"], 1, stages.length),
+    )
+  ) {
+    return "result.breaks is malformed or disagrees with breakCount.";
+  }
+  if (
+    !Array.isArray(escortDefeats) ||
+    !escortDefeats.every((entry) => {
+      const battleUnitId = battleUnitIdOf(entry);
+      return battleUnitId !== undefined && escortIds.has(battleUnitId);
+    })
+  ) {
+    return "result.escortDefeats does not name escorts of unitRoster.";
+  }
+  return undefined;
+}
+
+/** `units`の全要素がRosterにあり、同じ編成番号を持つ。 */
+function agreesWithRosterFormations(
+  units: unknown,
+  formationNumbers: ReadonlyMap<string, number>,
+): boolean {
+  return (
+    Array.isArray(units) &&
+    units.every((unit) => {
+      const battleUnitId = battleUnitIdOf(unit);
+      return (
+        battleUnitId !== undefined &&
+        formationNumbers.has(battleUnitId) &&
+        isRecord(unit) &&
+        unit["formationNumber"] === formationNumbers.get(battleUnitId)
+      );
+    })
+  );
+}
+
+function addedUnitsOf(transition: unknown): unknown {
+  const delta = isRecord(transition) ? transition["delta"] : undefined;
+  return isRecord(delta) ? delta["addedUnits"] : undefined;
+}
+
+export function validateCombinedExerciseResponse(body: unknown): CombinedExerciseValidationResult {
+  if (!isRecord(body)) {
+    return combinedExerciseMismatch("body is not a JSON object.");
+  }
+  const envelopeViolation = battleLogEnvelopeViolation(body, "Combined exercise");
+  if (envelopeViolation !== undefined) {
+    return {
+      ok: false,
+      error: { kind: "RESPONSE_CONTRACT_MISMATCH", message: envelopeViolation },
+    };
+  }
+  if (!isNonEmptyString(body["encounterId"])) {
+    return combinedExerciseMismatch("encounterId is missing or empty.");
+  }
+
+  const roster = body["unitRoster"];
+  if (!Array.isArray(roster) || !roster.every(isValidCombinedExerciseRosterEntry)) {
+    return combinedExerciseMismatch("unitRoster is missing or malformed.");
+  }
+  if (hasDuplicateIds(roster.map((entry) => entry.battleUnitId))) {
+    return combinedExerciseMismatch("unitRoster contains duplicate battleUnitId values.");
+  }
+  const bosses = roster.filter((entry) => entry.boss);
+  if (bosses.length !== 1 || bosses[0]?.side !== "ENEMY") {
+    return combinedExerciseMismatch("unitRoster does not contain exactly one enemy boss.");
+  }
+
+  // 形は`battleLogEnvelopeViolation`で検証済み。
+  const unitSummaries = body["unitSummaries"] as readonly unknown[];
+  if (!summariesMatchRosterExactlyOnce(roster, unitSummaries)) {
+    return combinedExerciseMismatch(
+      "unitSummaries does not contain exactly one entry per unitRoster battleUnitId.",
+    );
+  }
+  // 編成は必ず順に出撃するため、最終状態は撤退したユニットも含めてRosterの全員を持つ。
+  if (
+    body["finalState"] !== undefined &&
+    new Set(stateUnitIds(body["finalState"])).size !== roster.length
+  ) {
+    return combinedExerciseMismatch("finalState does not hold every unit of unitRoster.");
+  }
+
+  const formationNumbers = new Map(
+    roster.map((entry) => [entry.battleUnitId, entry.formationNumber]),
+  );
+  const unitLists: readonly unknown[] = [
+    unitSummaries,
+    ...[body["initialState"], body["finalState"]].filter(isRecord).map((state) => state["units"]),
+    ...(body["stateTransitions"] as readonly unknown[])
+      .map(addedUnitsOf)
+      .filter((addedUnits) => addedUnits !== undefined),
+  ];
+  if (!unitLists.every((units) => agreesWithRosterFormations(units, formationNumbers))) {
+    return combinedExerciseMismatch(
+      "units disagree with unitRoster about their formation numbers.",
+    );
+  }
+
+  const escortIds = new Set(
+    roster
+      .filter((entry) => entry.side === "ENEMY" && !entry.boss)
+      .map((entry) => entry.battleUnitId),
+  );
+  const resultViolation = combinedExerciseResultViolation(body["result"], escortIds);
+  if (resultViolation !== undefined) {
+    return combinedExerciseMismatch(resultViolation);
+  }
+
+  return { ok: true, response: body as unknown as CombinedExerciseResponse };
 }
 
 // docs/ddd/10_API設計.md「TacticalExerciseEvaluationResponse」: 統計実行の大量試行。

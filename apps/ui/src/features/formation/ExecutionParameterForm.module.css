@@ -8,6 +8,10 @@
   padding: 18px 22px 22px;
 }
 
+.withoutRunOptions {
+  grid-template-columns: 260px minmax(260px, 1fr);
+}
+
 /* docs/ui-design/05_非機能・アクセシビリティ設計.md §4 「761px–1040px」:
    parameterを2列へ折り返す。 */
 @media (max-width: 1040px) {

@@ -23,7 +23,7 @@ test("runs a tactical exercise from the mode tab to the score summary and break 
   await page.goto("./");
   await expect(page.getByRole("heading", { name: /ALLY FORMATION/ })).toBeVisible();
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
 
   // UI-AC-019: 敵メモリー枠とターン上限入力を出さず、5ターン固定と明示する。
   await expect(page.getByLabel("ターン上限")).toHaveCount(0);
@@ -69,7 +69,7 @@ test("keeps each mode's formation and latest result when switching back and fort
   await page.goto("./");
   await expect(page.getByRole("heading", { name: /ALLY FORMATION/ })).toBeVisible();
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
   const ally = page.getByRole("region", { name: /ALLY FORMATION/ });
   await ally.getByRole("button", { name: "前衛1にユニットを追加" }).click();
   await page.getByRole("button", { name: "アライアルファを選択" }).click();
@@ -82,7 +82,7 @@ test("keeps each mode's formation and latest result when switching back and fort
     }),
   ).toBeVisible();
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
   await expect(
     page.getByRole("region", { name: /ALLY FORMATION/ }).getByRole("button", {
       name: /前衛1: アライアルファを変更/,
@@ -113,7 +113,7 @@ test("centers the empty unit slot's placeholder in both modes", async ({ page })
       .getByRole("button", { name: "前衛1にユニットを追加" }),
   );
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
   await expectCentered(
     page
       .getByRole("region", { name: /ENEMY FORMATION/ })
@@ -127,7 +127,7 @@ test("places the exercise enemy in the chosen cell and posts that position", asy
   await page.goto("./");
   await expect(page.getByRole("heading", { name: /ALLY FORMATION/ })).toBeVisible();
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
 
   const ally = page.getByRole("region", { name: /ALLY FORMATION/ });
   const enemy = page.getByRole("region", { name: /ENEMY FORMATION/ });
@@ -163,7 +163,7 @@ test("shows no enemy enhancement controls in the exercise mode", async ({ page }
   await expect(page.getByRole("heading", { name: /ALLY FORMATION/ })).toBeVisible();
   await expect(page.getByText("ENEMY ENHANCEMENT / 学園レベル")).toBeVisible();
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
 
   await expect(page.getByText("ENEMY ENHANCEMENT / 学園レベル")).toHaveCount(0);
   await expect(page.getByText("ALLY ENHANCEMENT / 学園レベル")).toBeVisible();
@@ -186,7 +186,7 @@ test("separates the exercise enemy pool from the playable pool", async ({ page }
   await expect(page.getByRole("button", { name: "エクササイズアルファを選択" })).toHaveCount(0);
   await page.getByRole("button", { name: "閉じる" }).click();
 
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
 
   // 演習の味方: プレイアブルのみ。
   await page
@@ -223,7 +223,7 @@ test("runs the statistics mode as same-seed requests covering every run index on
   await mockTacticalExerciseEvaluation(page, requests);
 
   await page.goto("./");
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
   const ally = page.getByRole("region", { name: /ALLY FORMATION/ });
   const enemy = page.getByRole("region", { name: /ENEMY FORMATION/ });
   await ally.getByRole("button", { name: "前衛1にユニットを追加" }).click();
@@ -266,7 +266,7 @@ test("shows the statistics panels and exports the raw runs after a statistics ru
   await mockTacticalExerciseEvaluation(page, requests);
 
   await page.goto("./");
-  await page.getByRole("tab", { name: "戦術演習" }).click();
+  await page.getByRole("tab", { name: "戦術演習", exact: true }).click();
   const ally = page.getByRole("region", { name: /ALLY FORMATION/ });
   const enemy = page.getByRole("region", { name: /ENEMY FORMATION/ });
   await ally.getByRole("button", { name: "前衛1にユニットを追加" }).click();

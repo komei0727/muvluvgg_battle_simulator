@@ -7,6 +7,8 @@ import { useAccessKeyGate } from "../features/access-key/use-access-key-gate.js"
 import { ApiAccessContext, type ApiAccess } from "../shared/api/access-key.js";
 import type { BattleMode } from "../entities/battle-mode.js";
 import type {
+  CombinedExerciseRequest,
+  CombinedExerciseResponse,
   TacticalExerciseRequest,
   TacticalExerciseResponse,
   TotalWarRequest,
@@ -21,6 +23,7 @@ import { useCatalogLoader } from "../features/catalog-selection/catalog-loader.j
 import type { UseSimulationExecutionOptions } from "../features/simulation/use-simulation-execution.js";
 import type { UseExerciseStatisticsRunOptions } from "../features/exercise/use-exercise-statistics-run.js";
 
+import { CombinedExerciseMode } from "./CombinedExerciseMode.js";
 import { NormalBattleMode } from "./NormalBattleMode.js";
 import { TacticalExerciseMode } from "./TacticalExerciseMode.js";
 import { TotalWarMode } from "./TotalWarMode.js";
@@ -35,6 +38,10 @@ export interface BattleSimulatorPageProps {
     TacticalExerciseRequest,
     TacticalExerciseResponse
   >["simulateImpl"];
+  readonly simulateCombinedExerciseImpl?: UseSimulationExecutionOptions<
+    CombinedExerciseRequest,
+    CombinedExerciseResponse
+  >["simulateImpl"];
   readonly simulateTotalWarImpl?: UseSimulationExecutionOptions<
     TotalWarRequest,
     TotalWarResponse
@@ -46,7 +53,8 @@ export interface BattleSimulatorPageProps {
 /**
  * モード選択・Catalog取得・味方の共有育成データ（学園レベル・レベルリンク・
  * ユニット強化）だけを持つ（REF-059 / Issue #604）。編成draft・実行状態・
- * 統計実行はモード別コンテナ（`NormalBattleMode`／`TacticalExerciseMode`／`TotalWarMode`）が持つ。
+ * 統計実行はモード別コンテナ（`NormalBattleMode`／`TacticalExerciseMode`／
+ * `CombinedExerciseMode`／`TotalWarMode`）が持つ。
  *
  * 各コンテナは常時マウントしたまま、非活性時は`active=false`でnullを返すだけに
  * する——実行状態・統計実行はlocalStorageへ永続化されないため、タブ切替でアン
@@ -58,6 +66,7 @@ export function BattleSimulatorPage({
   getCatalogImpl,
   simulateImpl,
   simulateTacticalExerciseImpl,
+  simulateCombinedExerciseImpl,
   simulateTotalWarImpl,
   previewFormationStatsImpl,
   evaluateTacticalExerciseImpl,
@@ -151,6 +160,20 @@ export function BattleSimulatorPage({
           {...(simulateTacticalExerciseImpl !== undefined ? { simulateTacticalExerciseImpl } : {})}
           {...(previewFormationStatsImpl !== undefined ? { previewFormationStatsImpl } : {})}
           {...(evaluateTacticalExerciseImpl !== undefined ? { evaluateTacticalExerciseImpl } : {})}
+        />
+        <CombinedExerciseMode
+          active={mode === "combinedExercise"}
+          apiBaseUrl={apiBaseUrl}
+          catalog={catalog}
+          onReloadCatalog={catalogLoader.reload}
+          showBaseStats={showBaseStats}
+          onShowBaseStatsChange={setShowBaseStats}
+          playerEnhancement={playerEnhancement}
+          selectionDialog={selectionDialog}
+          onRequestSelectionDialog={setSelectionDialog}
+          onCloseSelectionDialog={closeSelectionDialog}
+          {...(simulateCombinedExerciseImpl !== undefined ? { simulateCombinedExerciseImpl } : {})}
+          {...(previewFormationStatsImpl !== undefined ? { previewFormationStatsImpl } : {})}
         />
         <TotalWarMode
           active={mode === "totalWar"}

@@ -387,6 +387,11 @@ export function parseStoredLogLevel(value: unknown): LogLevel | undefined {
   return orUndefined(() => logLevelOf(value));
 }
 
+/** 保存された演習の実行指定。欠落は既定値で読み、壊れた値は`undefined`を返す。 */
+export function parseStoredExerciseExecution(value: unknown): ExerciseExecutionInput | undefined {
+  return orUndefined(() => exerciseExecutionOf(value));
+}
+
 export function toStoredPlayerData(data: StoredPlayerData): unknown {
   return { schemaVersion: PERSISTENCE_SCHEMA_VERSION, ...data };
 }

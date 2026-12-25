@@ -22,7 +22,7 @@ export function createPersistedTotalWarState(): TotalWarState {
 }
 
 /** `UNKNOWN_DEFINITION`の枠を編成ごとに分ける。`slotKey`は組の間で同じ文字列になる。 */
-function unknownSlotKeysByFormation(
+export function unknownSlotKeysByFormation(
   violations: readonly UiViolation[],
 ): Readonly<Record<FormationIndex, readonly string[]>> | undefined {
   const byFormation = FORMATION_INDICES.map((index) =>

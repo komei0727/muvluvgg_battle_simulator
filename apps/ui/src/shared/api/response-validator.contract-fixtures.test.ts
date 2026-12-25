@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import catalogFixture from "../../test/fixtures/m4.5-catalog.json";
+import combinedExerciseSuccessFixture from "../../test/fixtures/combined-exercise-success.json";
 import duplicateDefinitionSuccessFixture from "../../test/fixtures/m4-success-duplicate-definition.json";
 import malformedSuccessFixture from "../../test/fixtures/malformed-success.json";
 import minimalSuccessFixture from "../../test/fixtures/m4-success-minimal.json";
@@ -7,6 +8,7 @@ import totalWarSuccessFixture from "../../test/fixtures/total-war-success.json";
 import unknownEventSuccessFixture from "../../test/fixtures/success-unknown-event.json";
 import {
   validateCatalogResponse,
+  validateCombinedExerciseResponse,
   validateSimulationResponse,
   validateTotalWarResponse,
 } from "./response-validator.js";
@@ -24,6 +26,10 @@ describe("response-validator contract fixtures", () => {
     const result = validateCatalogResponse(catalogFixture);
 
     expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.response.combinedExerciseEncounters).toEqual(
+      catalogFixture.combinedExerciseEncounters,
+    );
   });
 
   it("accepts m4-success-minimal.json, the real engine-produced ally win", () => {
@@ -78,5 +84,16 @@ describe("response-validator contract fixtures", () => {
 
   it("rejects a regular battle response as a total war response (no unitRoster)", () => {
     expect(validateTotalWarResponse(minimalSuccessFixture).ok).toBe(false);
+  });
+
+  // UI-API-059: 全滅と撤退の混在・ブレイク・取り巻きの撃破・再登場を含む実行を受理する。
+  it("accepts combined-exercise-success.json, the real engine-produced combined exercise", () => {
+    const result = validateCombinedExerciseResponse(combinedExerciseSuccessFixture);
+
+    expect(result.ok ? undefined : result.error.message).toBeUndefined();
+  });
+
+  it("rejects a total war response as a combined exercise response", () => {
+    expect(validateCombinedExerciseResponse(totalWarSuccessFixture).ok).toBe(false);
   });
 });
