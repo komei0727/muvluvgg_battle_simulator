@@ -4,6 +4,7 @@ import sqlite3
 
 import pytest
 
+from mlgg_lab_common.evaluation.runner import run_evaluation
 from mlgg_lab_common.experiments.layout import create_search, open_search
 from mlgg_lab_common.experiments.search_store import SearchStorageError, SqliteSearchStore
 from mlgg_lab_common.models import Position
@@ -653,25 +654,55 @@ def test_the_environment_of_the_first_round_is_required_from_later_rounds(tmp_pa
     assert closer.proposer.feedback[0].outcomes[0].observations == ()
 
 
-def test_a_round_from_a_different_seed_derivation_is_not_merged(tmp_path):
+def test_a_different_seed_derivation_stops_before_saving_and_the_round_can_be_resumed(tmp_path):
     server = FakeEvaluationServer()
     directory, store, method = make_search(tmp_path)
     with store:
         run(store, method, server, max_steps=1)
 
-    changed = FakeEvaluationServer(seed_derivation_version="OTHER_DERIVATION_V2")
+    # Catalog・エンジンの版は同じなので、要求の期待revisionでは止まらない。
+    changed = FakeEvaluationServer(
+        seed_derivation_version="OTHER_DERIVATION_V2", verify_expected=True
+    )
     resumed = new_method()
     with open_search(directory) as reopened:
         report = run(reopened, resumed, changed)
 
         assert report.stop_reason is SearchStopReason.EVALUATION_STOPPED
         assert report.evaluation_stop_reason == "ENVIRONMENT_MISMATCH"
-        assert "seedDerivationVersion" in report.detail
-        assert reopened.rounds()[-1].status == "OPEN"
+        for word in ("seedDerivationVersion", "MULBERRY32", "OTHER_DERIVATION_V2"):
+            assert word in report.detail
+        opened = reopened.rounds()[-1]
+        assert opened.status == "OPEN"
+        # 1件でも保存すると、ラウンドの評価がその環境で確定して元の環境へ戻れなくなる。
+        with reopened.open_evaluation(opened.evaluation_id) as repo:
+            assert repo.environment() is None and repo.results() == []
+    assert len(changed.requests) == 1
     assert resumed.proposer.feedback == []
 
     with open_search(directory) as reopened:
-        run(reopened, new_method(), changed, close_open_round=True, max_steps=0)
+        run(reopened, new_method(), server, max_steps=0)
+        assert reopened.rounds()[-1].status == "CLOSED"
+        assert reopened.requests()[-1].completed == (3, 4)
+
+
+def test_a_round_already_saved_with_a_different_seed_derivation_is_not_merged(tmp_path):
+    # 保存前に照合しない版が残した、違う環境の結果で完了しているラウンド。
+    server = FakeEvaluationServer()
+    directory, store, method = make_search(tmp_path)
+    with store:
+        run(store, method, server, max_steps=1)
+        run(store, new_method(), server, max_steps=1, max_requests=0)
+        changed = FakeEvaluationServer(seed_derivation_version="OTHER_DERIVATION_V2")
+        with store.open_evaluation(store.rounds()[-1].evaluation_id) as repo:
+            run_evaluation(repo, changed)
+
+    with open_search(directory) as reopened:
+        report = run(reopened, new_method(), server)
+        assert report.evaluation_stop_reason == "ENVIRONMENT_MISMATCH"
+        assert "seedDerivationVersion" in report.detail
+
+        run(reopened, new_method(), server, close_open_round=True, max_steps=0)
         closed = reopened.requests()[-1]
         # 違う環境の結果は観測にせず、未完了として閉じる。
         assert closed.completed == () and closed.incomplete == (3, 4)

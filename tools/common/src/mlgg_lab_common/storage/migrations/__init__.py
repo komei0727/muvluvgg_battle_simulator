@@ -14,10 +14,10 @@
 
 from __future__ import annotations
 
-from . import v0001_initial
+from . import v0001_initial, v0002_attempt_target
 
 # "MLGE"（MuvLuv GG Evaluation）。
 APPLICATION_ID = 0x4D4C4745
 
-MIGRATIONS: tuple[str, ...] = (v0001_initial.SQL,)
+MIGRATIONS: tuple[str, ...] = (v0001_initial.SQL, v0002_attempt_target.SQL)
 STORAGE_FORMAT_VERSION = len(MIGRATIONS)

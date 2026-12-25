@@ -17,7 +17,6 @@ from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, dump_candidate, effective_gears
 from mlgg_lab_common.search.gear_ledger import gear_moves
 from mlgg_lab_common.search.problem import SearchProblem
-from mlgg_lab_common.storage.layout import open_evaluation
 from mlgg_lab_common.storage.repository import StoredResult
 
 from .search_config import SearchObjective
@@ -69,7 +68,7 @@ def trial_results(
     pinned = None
     for round_ in saved_rounds:
         with (
-            open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo,
+            store.open_evaluation(round_.evaluation_id) as repo,
             repo.read_transaction(),
         ):
             environment = repo.environment()

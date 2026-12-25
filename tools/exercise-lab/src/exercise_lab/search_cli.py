@@ -21,7 +21,7 @@ from mlgg_lab_common.api.client import EvaluationTransport, HttpExchange
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.api.preview import PreviewApiError
 from mlgg_lab_common.api.retry import RetryingTransport
-from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV
+from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV, TargetOpt
 from mlgg_lab_common.evaluation.identity import canonical_json
 from mlgg_lab_common.evaluation.plan import PlanError
 from mlgg_lab_common.experiments.layout import create_search, open_search
@@ -45,7 +45,6 @@ from mlgg_lab_common.search.runner import (
     SearchStopReason,
     run_search,
 )
-from mlgg_lab_common.storage.layout import open_evaluation
 from mlgg_lab_common.workspace import default_formations_dir
 
 from .notes_file import NOTES_FILE, write_section
@@ -163,6 +162,7 @@ def init(
     config: Annotated[Path, typer.Argument(help="探索条件を記した evaluation.yaml")],
     search_id: Annotated[str | None, typer.Option("--id")] = None,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """設定と編成ライブラリを解決して探索を作成する。"""
     try:
@@ -171,9 +171,9 @@ def init(
         ):
             raise ConfigError("--id は英数字で始まり、英数字・ピリオド・_・- で指定する")
         settings = load_exercise_search_config(config).execution.api
-        catalog = settings.fetch_catalog(access_key=access_key)
+        catalog = settings.fetch_catalog(access_key=access_key, target=target)
         plan = plan_exercise_search(config, method=interactive_method().binding(), catalog=catalog)
-        with settings.reading_transport(access_key=access_key) as transport:
+        with settings.reading_transport(access_key=access_key, target=target) as transport:
             plan.problem.provenance.warnings.extend(check_stat_constraints(plan.problem, transport))
         _, store = create_search(
             plan.searches_dir, plan.problem, EXERCISE_SEARCH, search_id=search_id
@@ -301,6 +301,7 @@ def execute_round(
         typer.Option(help="--until-separated で比べる起点の candidateId かラベル"),
     ] = None,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """候補と試行条件を受け取り、1ラウンドを実行する。評価済みの試行は再利用する。"""
     try:
@@ -318,6 +319,7 @@ def execute_round(
             command,
             dry_run=dry_run,
             until_separated_from=baseline,
+            target=target,
         )
     except SEARCH_ERRORS as error:
         abort(error)
@@ -387,11 +389,17 @@ def resume(
         bool, typer.Option(help="送信せず完了済みの試行でラウンドを閉じる")
     ] = False,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """開いているラウンドの未完了試行を再開する。"""
     try:
         _execute(
-            directory, access_key, max_runs_per_request, max_requests, close_partial=close_partial
+            directory,
+            access_key,
+            max_runs_per_request,
+            max_requests,
+            close_partial=close_partial,
+            target=target,
         )
     except SEARCH_ERRORS as error:
         abort(error)
@@ -408,14 +416,15 @@ def show(
     ] = 0,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """候補を戦闘させずに、実効ギア・はじめの行動順・能力値順の付与先を表示する。"""
     try:
         with open_exercise_search(directory) as store:
             settings = store.load_problem().execution.api
-            catalog = settings.fetch_catalog(access_key=access_key)
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
             names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
-            with settings.reading_transport(access_key=access_key) as transport:
+            with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = show_candidates(
                     store, resolve_candidates(store, candidate), run_index, transport, names
                 )
@@ -447,6 +456,7 @@ def target_rate_command(
     ] = None,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """完了した試行を詳細再生し、狙った相手が戦闘中に選ばれた割合を数える。試行の予算は使わない。"""
     try:
@@ -458,6 +468,7 @@ def target_rate_command(
                 runs,
                 binding or [],
                 access_key,
+                target,
             )
         if output_format is ShowFormat.JSON:
             emit(result)
@@ -475,6 +486,7 @@ def propose_command(
         bool, typer.Option("--dry-run", help="検証と差分だけ返し、登録しない")
     ] = False,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """変更案を候補にする。違反・親との差分・評価済みかを返し、試行は送らない。"""
     try:
@@ -482,7 +494,8 @@ def propose_command(
         requests = parse_propose_requests(raw)
         with open_exercise_search(directory) as store:
             problem = store.load_problem()
-            with problem.execution.api.reading_transport(access_key=access_key) as transport:
+            settings = problem.execution.api
+            with settings.reading_transport(access_key=access_key, target=target) as transport:
                 judge = ConstraintJudge(problem, store, transport)
                 results = propose(store, requests, judge, dry_run=dry_run)
         emit({"dryRun": dry_run, "proposals": results})
@@ -520,6 +533,7 @@ def stat_plans_command(
     time_limit: Annotated[float, typer.Option(min=0, help="調べる時間の上限（秒）")] = 60.0,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """行動順・付与先の必須の制約を満たすギア案を、変更の少ない順に出す。試行は送らない。"""
     # 整数計画のソルバーの読み込みは重いので、このコマンドを使うときだけ読む。
@@ -532,8 +546,8 @@ def stat_plans_command(
             problem = store.load_problem()
             [parent_id] = resolve_candidates(store, [parent])
             settings = problem.execution.api
-            catalog = settings.fetch_catalog(access_key=access_key)
-            with settings.reading_transport(access_key=access_key) as transport:
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
+            with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = stat_plans(
                     problem,
                     saved_candidates(store)[parent_id],
@@ -587,6 +601,7 @@ def repair_command(
     ] = 60.0,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """行動順・付与先の制約や手持ちのギアの数が崩れた変更案を、ギアの最少の変更で直す。登録しない。"""
     # 整数計画のソルバーの読み込みは重いので、このコマンドを使うときだけ読む。
@@ -600,8 +615,8 @@ def repair_command(
         with open_exercise_search(directory) as store:
             problem = store.load_problem()
             settings = problem.execution.api
-            catalog = settings.fetch_catalog(access_key=access_key)
-            with settings.reading_transport(access_key=access_key) as transport:
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
+            with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = repair(
                     store,
                     requests,
@@ -659,6 +674,7 @@ def combine_command(
     ] = 60.0,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
+    target: TargetOpt = None,
 ) -> None:
     """別の軸で良かった変更を組み合わせた案を作り、崩れた制約はギアの最少の変更で直す。登録しない。"""
     # 整数計画のソルバーの読み込みは重いので、このコマンドを使うときだけ読む。
@@ -671,8 +687,8 @@ def combine_command(
             axes = read_axes(store, base, axis, limit=limit, label_prefix=label_prefix)
             problem = store.load_problem()
             settings = problem.execution.api
-            catalog = settings.fetch_catalog(access_key=access_key)
-            with settings.reading_transport(access_key=access_key) as transport:
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
+            with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = combine(
                     store,
                     axes,
@@ -821,6 +837,7 @@ def _execute(
     close_partial: bool = False,
     dry_run: bool = False,
     until_separated_from: str | None = None,
+    target: str | None = None,
 ) -> None:
     with open_exercise_search(directory) as store:
         digest = ""
@@ -838,7 +855,7 @@ def _execute(
                 separated = UntilSeparated(store, command, until_separated_from)
         settings = store.load_problem().execution.api
         try:
-            with settings.http_client(access_key=access_key) as client:
+            with settings.http_client(access_key=access_key, target=target) as client:
                 transport = _CountingTransport(client)
 
                 def submit(
@@ -857,6 +874,7 @@ def _execute(
                         else max_requests - transport.requests,
                         close_open_round=close_partial,
                         dry_run=only_estimate,
+                        target=target,
                     )
 
                 if command is not None and not (separated is not None and separated.started):
@@ -1000,7 +1018,7 @@ def _run_counts(
             for request in requests
             if request.round_number == round_.round_number
         }
-        with open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo:
+        with store.open_evaluation(round_.evaluation_id) as repo:
             for case_id, count in repo.submitted_runs_by_case().items():
                 sent[cases[case_id]] += count
             for result in repo.results():
@@ -1030,7 +1048,7 @@ def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) ->
         requests[request.round_number].append(request)
     submitted = confirmation_submitted = 0
     for round_ in saved_rounds:
-        with open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo:
+        with store.open_evaluation(round_.evaluation_id) as repo:
             plan = repo.load_plan()
             with repo.read_transaction():
                 counters = repo.counters()
