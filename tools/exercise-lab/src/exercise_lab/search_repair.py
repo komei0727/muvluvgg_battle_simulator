@@ -91,21 +91,69 @@ def repair(
     catalog: Catalog,
     settings: StatPlanSettings,
 ) -> dict[str, Any]:
+    require_adjustable(store.load_problem())
+    return judge_and_repair(store, requests, judge, transport, catalog, settings)
+
+
+def judge_and_repair(
+    store: SqliteSearchStore,
+    requests: Sequence[ProposeRequest],
+    judge: ConstraintJudge,
+    transport: RetryingTransport,
+    catalog: Catalog,
+    settings: StatPlanSettings,
+    plains: Sequence[Candidate] | None = None,
+) -> dict[str, Any]:
+    """`repair` と同じ。ギアを変えられない探索では、判定だけして崩れた案を直せないとする。
+
+    `plains` は案ごとの、ギアを変える前の候補。省くと、案の操作からギアの操作を除いて求める。
+    親がすでに変更の一部を含む案では、これを渡さないと、その分のギアを案の変更とみなせない。
+    """
     problem = store.load_problem()
-    require_adjustable(problem)
+    if settings.removable:
+        require_adjustable(problem)
     names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
     return _Repairer(
         problem, judge, transport, catalog, settings, lambda uid: names.get(uid, uid)
-    ).run(requests, dict(saved_candidates(store)), store.labels())
+    ).run(requests, dict(saved_candidates(store)), store.labels(), plains)
 
 
 def repaired_proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     """`search propose` へそのまま渡せる、使える案の列。"""
-    return [
-        {key: row[key] for key in ("parent", "label", "note", "operations") if row[key] is not None}
-        for row in result["proposals"]
-        if row["status"] != "UNREPAIRABLE"
-    ]
+    return [as_request(row) for row in result["proposals"] if row["status"] != "UNREPAIRABLE"]
+
+
+def as_request(row: Mapping[str, Any]) -> dict[str, Any]:
+    keys = ("parent", "label", "note", "operations")
+    return {key: row[key] for key in keys if row[key] is not None}
+
+
+def blank_row(status: str, parent: str, parent_id: str | None) -> dict[str, Any]:
+    """案1件分の出力の、まだ何も判定していない形。"""
+    return {
+        "parent": parent,
+        "parentId": parent_id,
+        "label": None,
+        "note": None,
+        "status": status,
+        "requestedCandidateId": None,
+        "candidateId": None,
+        "problems": [],
+        "reasons": [],
+        "fixed": [],
+        "gearEdits": 0,
+        "gearChanges": [],
+        "undoneGears": [],
+        "gearMoves": None,
+        # 直す前と直した後の、行動順と付与先。
+        "requested": None,
+        "result": None,
+        "constraints": [],
+        "complete": True,
+        "incompleteReasons": [],
+        "notes": [],
+        "operations": [],
+    }
 
 
 class _Repairer:
@@ -133,9 +181,10 @@ class _Repairer:
         requests: Sequence[ProposeRequest],
         known: dict[str, Candidate],
         labels: dict[str, str],
+        plains: Sequence[Candidate] | None = None,
     ) -> dict[str, Any]:
         rows, unworn = [], list(self._removable)
-        for request in requests:
+        for number, request in enumerate(requests):
             parent_id, requested, problems = requested_candidate(
                 self._problem, request, known, labels
             )
@@ -145,7 +194,12 @@ class _Repairer:
             unworn = [
                 item for item in unworn if not worn_removable(self._problem, requested, [item])
             ]
-            row, candidate = self._repair(request, parent_id, known[parent_id], requested)
+            plain = (
+                self._without_gear_operations(request, known[parent_id])
+                if plains is None
+                else plains[number]
+            )
+            row, candidate = self._repair(request, parent_id, plain, requested)
             if candidate is not None:
                 cid = candidate.candidate_id
                 conflicts = (
@@ -195,13 +249,23 @@ class _Repairer:
         )
 
     def _repair(
-        self, request: ProposeRequest, parent_id: str, parent: Candidate, requested: Candidate
+        self, request: ProposeRequest, parent_id: str, plain: Candidate, requested: Candidate
     ) -> tuple[dict[str, Any], Candidate | None]:
         judged = self._judged(requested)
         if judged.fatal:
             return self._unusable(request, parent_id, requested, judged.problems()), None
         if not judged.problems():
             return self._usable("OK", request, parent_id, requested, requested), requested
+        if self._problem.gear.mode != "ADJUSTABLE":
+            row = self._row("UNREPAIRABLE", request, parent_id, requested)
+            return row | {
+                "problems": judged.problems(),
+                "reasons": [
+                    _not_fixable("ギアを変えられない探索なので直せない（gear.mode: FIXED）")
+                ],
+                "requested": outcome_view(self._readings(requested), self._name),
+                "constraints": self._constraint_view(requested),
+            }, None
         fix = GearPlanSearch(
             self._problem,
             requested,
@@ -210,7 +274,7 @@ class _Repairer:
             self._catalog,
             self._settings,
             self._name,
-            self._conditions(request, parent, requested, judged.shortages),
+            self._conditions(plain, requested, judged.shortages),
         ).fewest()
         search = {"complete": not fix.incomplete, "incompleteReasons": fix.incomplete}
         if fix.plan is None:
@@ -230,7 +294,7 @@ class _Repairer:
             ],
             "fixed": judged.fixable(),
             "gearEdits": fix.plan.solution.edits,
-            "undoneGears": self._undone(request, parent, requested, fix.plan.candidate),
+            "undoneGears": self._undone(plain, requested, fix.plan.candidate),
         }, fix.plan.candidate
 
     # -- 元の案が書いたギア ------------------------------------------------------
@@ -243,13 +307,8 @@ class _Repairer:
         return Counter(map(gear_key, effective_gears(self._problem, candidate.units[slot])))
 
     def _conditions(
-        self,
-        request: ProposeRequest,
-        parent: Candidate,
-        requested: Candidate,
-        shortages: Sequence[GearShortage],
+        self, plain: Candidate, requested: Candidate, shortages: Sequence[GearShortage]
     ) -> Repair:
-        plain = self._without_gear_operations(request, parent)
         slots = range(len(requested.units))
         return Repair(
             {gear_key(s.gear): s.needed - s.owned for s in shortages},
@@ -258,14 +317,10 @@ class _Repairer:
         )
 
     def _undone(
-        self,
-        request: ProposeRequest,
-        parent: Candidate,
-        requested: Candidate,
-        repaired: Candidate,
+        self, plain: Candidate, requested: Candidate, repaired: Candidate
     ) -> list[dict[str, Any]]:
         """元の案が付けたのに外したギアと、外したのに戻したギア。"""
-        conditions = self._conditions(request, parent, requested, ())
+        conditions = self._conditions(plain, requested, ())
         rows = []
         for change in gear_changes_view(self._problem, requested, repaired, self._name):
             slot = change["index"]
@@ -291,28 +346,10 @@ class _Repairer:
         parent_id: str | None,
         requested: Candidate | None,
     ) -> dict[str, Any]:
-        return {
-            "parent": request.parent,
-            "parentId": parent_id,
+        return blank_row(status, request.parent, parent_id) | {
             "label": request.label,
             "note": request.note,
-            "status": status,
             "requestedCandidateId": None if requested is None else requested.candidate_id,
-            "candidateId": None,
-            "problems": [],
-            "reasons": [],
-            "fixed": [],
-            "gearEdits": 0,
-            "gearChanges": [],
-            "undoneGears": [],
-            "gearMoves": None,
-            # 直す前と直した後の、行動順と付与先。
-            "requested": None,
-            "result": None,
-            "constraints": [],
-            "complete": True,
-            "incompleteReasons": [],
-            "notes": [],
             "operations": [op.model_dump(mode="json", by_alias=True) for op in request.operations],
         }
 
@@ -326,13 +363,7 @@ class _Repairer:
         """ギアと関係の無い理由で使えない案。"""
         return self._row("UNREPAIRABLE", request, parent_id, requested) | {
             "problems": list(problems),
-            "reasons": [
-                {
-                    "kind": "NOT_FIXABLE_WITH_GEARS",
-                    "constraintIds": [],
-                    "message": "ギアでは直せない違反がある（案の中身を変える）",
-                }
-            ],
+            "reasons": [_not_fixable("ギアでは直せない違反がある（案の中身を変える）")],
         }
 
     def _usable(
@@ -353,6 +384,10 @@ class _Repairer:
             "constraints": self._constraint_view(candidate),
             "notes": speed_tie_notes(readings),
         }
+
+
+def _not_fixable(message: str) -> dict[str, Any]:
+    return {"kind": "NOT_FIXABLE_WITH_GEARS", "constraintIds": [], "message": message}
 
 
 def _written_of(

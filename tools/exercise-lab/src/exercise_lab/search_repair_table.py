@@ -31,11 +31,11 @@ def print_repairs(result: Mapping[str, Any], console: Console | None = None) -> 
         table.add_column(column, justify="right" if column == "変更" else "left")
     lines = []
     for number, row in enumerate(result["proposals"], 1):
-        label = escape(row["label"] or f"{number}件目")
+        label = row["label"] or f"{number}件目"
         before, after = row["requested"], row["result"]
         shown = after or before
         table.add_row(
-            label,
+            escape(label),
             STATUS_LABELS[row["status"]],
             f"{row['gearEdits']}個" if after else "-",
             order_cell(before["actionOrder"]) if before else "-",
@@ -44,21 +44,26 @@ def print_repairs(result: Mapping[str, Any], console: Console | None = None) -> 
             escape(constraints_cell(row["constraints"])) or "-",
             changes_cell(row["gearChanges"]) or "-",
         )
-        lines += [f"直した（{label}）: {fixed['message']}" for fixed in row["fixed"]]
-        lines += [
-            f"元の案から変えた（{label}）: {changes_cell([_as_change(undone)])}"
-            for undone in row["undoneGears"]
-        ]
-        lines += [f"残る違反（{label}）: {problem}" for problem in row["problems"]]
-        lines += [f"直せない理由（{label}）: {reason['message']}" for reason in row["reasons"]]
-        lines += [
-            f"調べ切れていない（{label}）: {item['message']}" for item in row["incompleteReasons"]
-        ]
-        lines += [f"注意（{label}）: {note}" for note in row["notes"]]
+        lines += detail_lines(label, row)
     print_unclipped(console, table)
     lines += [f"注意: {note['message']}" for note in result["notes"]]
     for line in lines:
         console.print(escape(line), soft_wrap=True)
+
+
+def detail_lines(label: str, row: Mapping[str, Any]) -> list[str]:
+    """表に収まらない、案1件の直した内容・残る違反・注意。"""
+    return [
+        *(f"直した（{label}）: {fixed['message']}" for fixed in row["fixed"]),
+        *(
+            f"元の案から変えた（{label}）: {changes_cell([_as_change(undone)])}"
+            for undone in row["undoneGears"]
+        ),
+        *(f"残る違反（{label}）: {problem}" for problem in row["problems"]),
+        *(f"直せない理由（{label}）: {reason['message']}" for reason in row["reasons"]),
+        *(f"調べ切れていない（{label}）: {item['message']}" for item in row["incompleteReasons"]),
+        *(f"注意（{label}）: {note}" for note in row["notes"]),
+    ]
 
 
 def _as_change(undone: Mapping[str, Any]) -> dict[str, Any]:
