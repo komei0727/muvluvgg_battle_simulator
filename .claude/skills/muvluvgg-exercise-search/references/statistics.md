@@ -37,6 +37,18 @@ is empty (`null`); add trials. `判定` reads the interval for you: `上` above 
 - Rank the rest by the objective difference. Expect the 32-trial gains to shrink on confirmation
   (Olga: +1,115万 at 16 trials, +349万 at 32, +142万 at 96).
 
+### Stopping clearly worse candidates early (`--until-separated`)
+
+- Looking several times makes it easier to see a difference that is not there. On Olga's data with the
+  difference removed, dropping at 8 and 16 trials by the 95% interval lost 10.5% of the equal candidates;
+  by the 99% interval, 3.7%. That is why the early drop uses 99%, only two checkpoints, and no other setting.
+- It never stops a good candidate early: a large gain at few trials shrinks with more (see above), and the
+  survivors must be compared on the same number of trials.
+- Use it for wide first passes. With a few candidates expected to be close to the baseline it saves
+  almost nothing. Do not repeat the judgement by hand at other trial counts.
+- A stopped candidate counts as dropped. Give its difference with the number of trials it had, and add
+  trials with an ordinary round only when there is a reason to doubt the drop.
+
 ## Confirmation
 
 - Take the top three (`trials.finalists`) and the baseline; run 96 paired trials

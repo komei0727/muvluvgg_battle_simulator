@@ -33,7 +33,7 @@ from ..search.problem import SearchProblem, dump_problem, load_problem
 
 # "MLGS"（MuvLuv GG Search）。評価実行DB（"MLGE"）と取り違えない。
 APPLICATION_ID = 0x4D4C4753
-SEARCH_STORAGE_VERSION = 3
+SEARCH_STORAGE_VERSION = 4
 DB_FILE = "search.sqlite3"
 EVALUATIONS_DIR = "evaluations"
 
@@ -101,6 +101,12 @@ CREATE TABLE labels (
   candidate_id TEXT NOT NULL REFERENCES candidates(candidate_id),
   created_at TEXT NOT NULL
 );
+CREATE TABLE round_decisions (
+  submission_id TEXT PRIMARY KEY,
+  submission_digest TEXT NOT NULL,
+  decision_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE sessions (
   session_id INTEGER PRIMARY KEY,
   started_at TEXT NOT NULL,
@@ -115,6 +121,14 @@ _LABELS_TABLE = """
 CREATE TABLE labels (
   label TEXT PRIMARY KEY,
   candidate_id TEXT NOT NULL REFERENCES candidates(candidate_id),
+  created_at TEXT NOT NULL
+)
+"""
+_DECISIONS_TABLE = """
+CREATE TABLE round_decisions (
+  submission_id TEXT PRIMARY KEY,
+  submission_digest TEXT NOT NULL,
+  decision_json TEXT NOT NULL,
   created_at TEXT NOT NULL
 )
 """
@@ -190,6 +204,15 @@ class StoredSession:
     finished_at: str | None
     stop_reason: str | None
     detail: str | None
+
+
+@dataclass(frozen=True)
+class StoredDecision:
+    """ラウンドの結果から手法が下した判断。中身（`decision`）は共通基盤が解釈しない。"""
+
+    submission_id: str
+    submission_digest: str
+    decision: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -285,6 +308,13 @@ class SqliteSearchStore:
                     version = db.execute("PRAGMA user_version").fetchone()[0]
                     if version == 2:
                         db.execute(_LABELS_TABLE)
+                        db.execute("PRAGMA user_version = 3")
+                        version = 3
+            if version == 3:
+                with store._transaction() as db:
+                    version = db.execute("PRAGMA user_version").fetchone()[0]
+                    if version == 3:
+                        db.execute(_DECISIONS_TABLE)
                         db.execute(f"PRAGMA user_version = {SEARCH_STORAGE_VERSION}")
                         version = SEARCH_STORAGE_VERSION
             if version != SEARCH_STORAGE_VERSION:
@@ -406,6 +436,13 @@ class SqliteSearchStore:
         rows = self._db.execute("SELECT label, candidate_id FROM labels ORDER BY rowid").fetchall()
         return {row[0]: row[1] for row in rows}
 
+    def decisions(self) -> list[StoredDecision]:
+        rows = self._db.execute(
+            "SELECT submission_id, submission_digest, decision_json FROM round_decisions"
+            " ORDER BY rowid"
+        ).fetchall()
+        return [StoredDecision(row[0], row[1], json.loads(row[2])) for row in rows]
+
     def sessions(self) -> list[StoredSession]:
         rows = self._db.execute(
             "SELECT session_id, started_at, finished_at, stop_reason, detail FROM sessions"
@@ -487,6 +524,20 @@ class SqliteSearchStore:
                 self._insert_proposal(db, 0 if row is None else row[0], cid, candidate, origin, ())
             self._insert_labels(db, cid, labels, move=False)
         return cid
+
+    def save_decision(
+        self, submission_id: str, submission_digest: str, decision: dict[str, Any]
+    ) -> StoredDecision:
+        """指示の判断を残す。送るものが無くラウンドを作らなかった指示にも残せる。
+
+        1つの指示の判断は変えない。既にあれば上書きせず、先に残した方を返す。
+        """
+        with self._transaction() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO round_decisions VALUES (?, ?, ?, ?)",
+                (submission_id, submission_digest, _json(decision), _now()),
+            )
+        return next(d for d in self.decisions() if d.submission_id == submission_id)
 
     def add_labels(self, candidate_id: str, labels: Sequence[str]) -> None:
         """ラベルを足す。別の候補に付いているラベルは付け替えずに止める。"""

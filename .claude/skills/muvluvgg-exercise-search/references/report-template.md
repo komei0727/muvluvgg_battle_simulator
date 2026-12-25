@@ -32,6 +32,7 @@ their label, and give each candidate's ID once.
 ## 注意
 
 - <search init の warnings（記録なしユニットなど）、未確認の前提、区間が0をまたぐ案。>
+- <途中で打ち切った案（`--until-separated`）があれば、案・打ち切った戦数・差。>
 - <残りの予算。>
 
 <探索ディレクトリ notes.md へのリンク>

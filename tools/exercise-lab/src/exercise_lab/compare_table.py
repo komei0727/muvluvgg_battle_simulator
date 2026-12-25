@@ -75,8 +75,12 @@ def compare_rows(
             row["candidateId"],
         ),
     )
+    stopped = result.get("stoppedEarly", {})
     for row in ordered:
         best = row["expectedBest"]
+        judged = verdict(best["confidenceInterval95"])
+        if row["candidateId"] in stopped:
+            judged += f"（{stopped[row['candidateId']]['runs']}戦で打ち切り）"
         rows.append(
             {
                 "candidateId": row["candidateId"],
@@ -87,7 +91,7 @@ def compare_rows(
                 "delta": best["delta"],
                 "interval": best["confidenceInterval95"],
                 "meanDelta": row["meanScore"]["delta"],
-                "verdict": verdict(best["confidenceInterval95"]),
+                "verdict": judged,
             }
         )
     return rows

@@ -41,6 +41,7 @@
 2. **ラウンドを実行する。** 選んだ候補の `proposal` または登録済みの `candidateIds` を JSON に入れ、
    `search round` に渡す。新しい指示には新しい `id` を付ける。
    初回の試行数は `trials.screeningRuns` を目安にし、同じ比較に入れる候補には共通の `runIndices` を指定する。
+   案が多く、明らかに悪い案が混ざりそうなときは `--until-separated --baseline <基準ID>` を付け、起点を下回ると分かった案を途中で落とす。
    基準の結果が保存済みなら、`search status --trials` の `completedRunIndices` で新しい候補を評価する。
    追加試行では、その候補と seed で要求済みの番号を避け、新しい共通の番号を割り当てる。
 3. **予算と停止状態を確認する。** 送信前に `search plan` で、一次試行と確認試行を合わせた送信数が予算に収まるかを確認する。

@@ -26,6 +26,7 @@ from .search_inspect import inspect_trials
 from .search_labels import labels_by_candidate, resolve_candidates, start_label_problems
 from .search_reports import compare_report
 from .search_target_rate import environment_notes, saved_target_rates
+from .search_until_separated import stopped_early
 
 
 class CompareFormat(StrEnum):
@@ -65,6 +66,9 @@ def compare(
             rates = saved_target_rates(store, [baseline_id, *compared], phase.value)
             if rates:
                 result["targetRates"] = rates
+            stopped = stopped_early(store, result)
+            if stopped:
+                result["stoppedEarly"] = stopped
             labels = labels_by_candidate(store)
             warnings = [
                 *store.load_problem().provenance.warnings,

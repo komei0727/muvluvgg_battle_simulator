@@ -75,6 +75,7 @@ def test_a_search_saved_before_labels_existed_opens_and_gets_the_table(tmp_path)
     with store:
         path = store.path
     with sqlite3.connect(path) as db:
+        db.execute("DROP TABLE round_decisions")
         db.execute("DROP TABLE labels")
         db.execute("PRAGMA user_version = 2")
 

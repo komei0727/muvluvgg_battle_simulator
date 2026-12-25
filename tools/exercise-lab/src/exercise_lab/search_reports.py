@@ -25,6 +25,9 @@ from .search_round import Phase, phase_seed, saved_candidates
 from .statistics.daily_best import expected_best
 
 BOOTSTRAP_SAMPLES = 1_000
+# 区間の両端の確率。
+INTERVAL_95 = (0.025, 0.975)
+INTERVAL_99 = (0.005, 0.995)
 
 
 @dataclass(frozen=True)
@@ -107,8 +110,12 @@ def _percentile(sorted_values: Sequence[float], probability: float) -> float:
 
 
 def _bootstrap(
-    before: Sequence[int], after: Sequence[int], best_of: int
+    before: Sequence[int],
+    after: Sequence[int],
+    best_of: int,
+    bounds: tuple[float, float] = INTERVAL_95,
 ) -> tuple[list[float] | None, list[float] | None]:
+    """1戦平均の差と、best-of 期待値の差の区間。"""
     count = len(before)
     if count < 2:
         return None, None
@@ -131,8 +138,8 @@ def _bootstrap(
     mean_deltas.sort()
     best_deltas.sort()
     return (
-        [_percentile(mean_deltas, q) for q in (0.025, 0.975)],
-        [_percentile(best_deltas, q) for q in (0.025, 0.975)] if best_deltas else None,
+        [_percentile(mean_deltas, q) for q in bounds],
+        [_percentile(best_deltas, q) for q in bounds] if best_deltas else None,
     )
 
 
@@ -217,6 +224,75 @@ def gear_moves_view(problem: SearchProblem, candidate: Candidate) -> list[dict[s
     ]
 
 
+def _objective(problem: SearchProblem) -> SearchObjective:
+    return SearchObjective.model_validate(
+        problem.method.settings.get("objective", {"metric": "EXPECTED_DAILY_BEST"})
+    )
+
+
+def _ranked_by(objective: SearchObjective) -> str:
+    return "meanScore" if objective.metric == "MEAN_SCORE" else "expectedBest"
+
+
+def _trials_by_index(
+    store: SqliteSearchStore, seed: str, candidate_ids: set[str]
+) -> dict[str, dict[int, SavedTrial]]:
+    observations: dict[str, dict[int, SavedTrial]] = defaultdict(dict)
+    for trial in trial_results(store, seed=seed, candidate_ids=candidate_ids):
+        observations[trial.candidate_id][trial.result.run_index] = trial
+    return observations
+
+
+@dataclass(frozen=True)
+class CheckpointDifference:
+    """一次試行の先頭 `runs` 戦での、目的の値の起点との差と99%区間。"""
+
+    delta: float
+    interval99: list[float]
+
+
+@dataclass(frozen=True)
+class CheckpointReport:
+    metric: str
+    # 先頭の `runs` 戦が起点とそろい、区間を出せる候補だけを含む。
+    differences: dict[str, CheckpointDifference]
+    # 一次試行で完了している番号（起点を含む）。
+    completed: dict[str, frozenset[int]]
+
+
+def checkpoint_report(
+    store: SqliteSearchStore, baseline: str, candidates: Sequence[str], runs: int
+) -> CheckpointReport:
+    """`compare` と同じ計算を、一次試行の試行0〜`runs`−1 だけで行う。
+
+    候補によって評価済みの試行数が違っても、同じ試行数・同じ番号で比べるため。
+    """
+    problem = store.load_problem()
+    objective = _objective(problem)
+    observations = _trials_by_index(
+        store, phase_seed(problem, "screening"), {baseline, *candidates}
+    )
+    completed = {cid: frozenset(observations[cid]) for cid in (baseline, *candidates)}
+    needed = range(runs)
+    differences = {}
+    for cid in candidates:
+        if not completed[baseline].intersection(completed[cid]).issuperset(needed):
+            continue
+        a = [observations[baseline][i].score for i in needed]
+        b = [observations[cid][i].score for i in needed]
+        mean_interval, best_interval = _bootstrap(a, b, objective.best_of, INTERVAL_99)
+        if objective.metric == "MEAN_SCORE":
+            interval, delta = mean_interval, mean(b) - mean(a)
+        else:
+            interval = best_interval
+            delta = expected_best(b, best_of=objective.best_of) - expected_best(
+                a, best_of=objective.best_of
+            )
+        if interval is not None:
+            differences[cid] = CheckpointDifference(delta, interval)
+    return CheckpointReport(_ranked_by(objective), differences, completed)
+
+
 def compare_candidates(
     store: SqliteSearchStore, baseline: str, candidates: Sequence[str], phase: Phase
 ) -> dict:
@@ -237,13 +313,9 @@ def compare_report(
         if cid not in registered:
             raise ConfigError(f"候補 {cid} が見つからない")
     problem = store.load_problem()
-    objective = SearchObjective.model_validate(
-        problem.method.settings.get("objective", {"metric": "EXPECTED_DAILY_BEST"})
-    )
+    objective = _objective(problem)
     seed = phase_seed(problem, phase)
-    observations: dict[str, dict[int, SavedTrial]] = defaultdict(dict)
-    for trial in trial_results(store, seed=seed, candidate_ids={baseline, *selected}):
-        observations[trial.candidate_id][trial.result.run_index] = trial
+    observations = _trials_by_index(store, seed, {baseline, *selected})
     origins = defaultdict(list)
     for proposal in store.proposals():
         if proposal.accepted:
@@ -275,7 +347,7 @@ def compare_report(
                 "representativeTrials": _representatives(pairs),
             }
         )
-    metric = "meanScore" if objective.metric == "MEAN_SCORE" else "expectedBest"
+    metric = _ranked_by(objective)
     results.sort(
         key=lambda row: (
             row[metric]["delta"] is None,
