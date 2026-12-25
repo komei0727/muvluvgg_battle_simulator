@@ -146,6 +146,34 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 - For an `UNREPAIRABLE` proposal, tell the user the reason; drop it, or ask which constraint or gear may
   give way. `調べ切れていない` does not prove that no repair exists: raise `--time-limit`.
 
+### Combine changes from different axes
+
+When changes of different axes (speed order, memory, unit, placement) each did well, do not write their
+combinations by hand. Name the registered candidates per axis and let `search combine` build every
+combination of one candidate from each axis:
+
+```bash
+mise exec -- uv run exercise-lab search combine "$search_dir" --base saya-carry-manners \
+  --axis speed-YMEJR,speed-YMJER,saya-carry-manners --axis mem-koi,mem-praised,saya-carry-manners \
+  --proposals-out "$search_dir/work/combine.json"
+mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/combine.json"
+```
+
+- The change of each candidate is its difference from `--base`. Writing the base in an axis means "leave
+  this axis alone"; without it, every combination changes that axis.
+- `衝突` (`CONFLICT`): two candidates change the same memory slot, unit slot, placement, unit order, or gears
+  in different ways, one removes a unit the other changes, or a memory, unit, or position would appear
+  twice. The combination is not built. Decide which change matters more, or write that one by hand.
+- `直した` (`REPAIRED`) and `直せない` (`UNREPAIRABLE`) mean the same as in `search repair`, and so do
+  `--removable`, `--max-edits`, and `--time-limit`. No separate `search repair` run is needed. Say in the
+  report which gears were changed to repair a combination: its score mixes their effect too.
+- `登録済み` (`REGISTERED`) shows the existing label and its finished trials, and `ほかの組と同じ`
+  (`DUPLICATE`) an earlier combination with the same formation. Neither is in the output file.
+- Exit code `1` means some combinations conflict or cannot be repaired; the output file still holds the
+  usable ones, labelled `<label>+<label>` (or `combine-<n>` when that name is too long or taken).
+- More than `--limit` combinations (default 100) stops before anything is built. Cut the axes to the
+  best few candidates before raising it, and check the trial budget.
+
 ### Register the candidates
 
 Write the proposals as a JSON array (one object per candidate) in
@@ -337,11 +365,12 @@ Report in Japanese using `report-template.md`.
 
 1. Search the axes in the order unit → placement → memory → stats (gears). Carry the top two or
    three of each stage as the starts of the next.
-2. Pass the proposals of the unit, placement, and memory stages, and the cross-axis combinations of
-   step 3, through `search repair` before `search propose`: a new unit or memory can break the speed
-   order, a buff target, or the gear stock. When the gears themselves are the axis, use
-   `search stat-plans --parent <label>` to list several plans instead.
-3. Finally, test the cross-axis combinations of the survivors in one round on common trials.
+2. Pass the proposals of the unit, placement, and memory stages through `search repair` before
+   `search propose`: a new unit or memory can break the speed order, a buff target, or the gear stock.
+   When the gears themselves are the axis, use `search stat-plans --parent <label>` to list several
+   plans instead.
+3. Finally, build the cross-axis combinations of the survivors with `search combine` (it repairs them
+   itself) and test them in one round on common trials.
 
 ## Ask or decide
 

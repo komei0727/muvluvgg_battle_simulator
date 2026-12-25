@@ -523,6 +523,80 @@ def repair_command(
         abort(error)
 
 
+@app.command("combine")
+def combine_command(
+    directory: Directory,
+    base: Annotated[str, typer.Option(help="変更を比べる元の candidateId かラベル")],
+    axis: Annotated[
+        list[str],
+        typer.Option(
+            metavar="A,B,...",
+            help="1つの軸の candidateId かラベルを , で区切る。軸の数だけ繰り返す。"
+            "--base の候補を書くと、その軸を変えない組も作る",
+        ),
+    ],
+    removable: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="UNIT=STAT:III-A,...",
+            help="枠が足りないときに外してよい、ほかの能力のギア。書いた順に外す。複数指定可",
+        ),
+    ] = None,
+    max_edits: Annotated[
+        int | None, typer.Option(min=1, help="1組あたりの、直すために変えるギアの数の上限")
+    ] = None,
+    limit: Annotated[int, typer.Option(min=1, help="組の数の上限。超えたら作らずに止める")] = 100,
+    label_prefix: Annotated[
+        str, typer.Option(help="元のラベルをつないだ名前を使えない組のラベル（<prefix>-1 から）")
+    ] = "combine",
+    proposals_out: Annotated[
+        Path | None,
+        typer.Option(help="新しく使える組を search propose へ渡せる形で書き出すファイル"),
+    ] = None,
+    time_limit: Annotated[
+        float, typer.Option(min=0, help="1組あたりの調べる時間の上限（秒）")
+    ] = 60.0,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+    access_key: AccessKey = None,
+) -> None:
+    """別の軸で良かった変更を組み合わせた案を作り、崩れた制約はギアの最少の変更で直す。登録しない。"""
+    # 整数計画のソルバーの読み込みは重いので、このコマンドを使うときだけ読む。
+    from .search_combine import combine, combined_proposals, has_unusable, read_axes
+    from .search_combine_table import print_combinations
+    from .search_stat_plans import StatPlanSettings
+
+    try:
+        with open_exercise_search(directory) as store:
+            axes = read_axes(store, base, axis, limit=limit, label_prefix=label_prefix)
+            problem = store.load_problem()
+            settings = problem.execution.api
+            catalog = _fetch_catalog(settings, access_key)
+            with settings.reading_transport(access_key=access_key) as transport:
+                result = combine(
+                    store,
+                    axes,
+                    ConstraintJudge(problem, store, transport),
+                    transport,
+                    catalog,
+                    StatPlanSettings(
+                        removable=removable or (),
+                        max_edits=max_edits,
+                        label_prefix=label_prefix,
+                        time_limit=time_limit,
+                    ),
+                )
+        if proposals_out is not None:
+            _write_proposals(proposals_out, combined_proposals(result))
+        if output_format is ShowFormat.JSON:
+            emit(result)
+        else:
+            print_combinations(result)
+        if has_unusable(result):
+            raise typer.Exit(1)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
 def _write_proposals(path: Path, proposals: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(proposals, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
