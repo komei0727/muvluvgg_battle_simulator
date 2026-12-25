@@ -13,10 +13,12 @@ import type {
 } from "../../application/contracts/request.js";
 import type {
   BattleEvaluationRequestBody,
+  CombinedExerciseEvaluationRequestBody,
   TacticalExerciseEvaluationRequestBody,
   TotalWarEvaluationRequestBody,
 } from "../../application/contracts/request.js";
 import type { EvaluateBattlesResult } from "../../application/simulation/evaluate-battles-use-case.js";
+import type { EvaluateCombinedExercisesResult } from "../../application/simulation/evaluate-combined-exercises-use-case.js";
 import type { EvaluateTotalWarsResult } from "../../application/simulation/evaluate-total-wars-use-case.js";
 import type { EvaluationRequestLimits } from "../../application/simulation/evaluation-command.js";
 import type { EvaluateTacticalExercisesResult } from "../../application/simulation/evaluate-tactical-exercises-use-case.js";
@@ -54,6 +56,8 @@ export interface SimulationWorkerPoolOptions {
   readonly battleEvaluationLimits?: EvaluationRequestLimits;
   /** 総力戦の大量試行の要求量上限。省略時はWorker側の既定値。 */
   readonly totalWarEvaluationLimits?: EvaluationRequestLimits;
+  /** 複合戦術演習の大量試行の要求量上限。省略時はWorker側の既定値。 */
+  readonly combinedExerciseEvaluationLimits?: EvaluationRequestLimits;
   /** テスト・結合テストが明示的なworker entryファイルを指すためのfallback。省略時は同ディレクトリの`simulation-worker-entry`。 */
   readonly workerFileUrl?: URL;
   /** `11_インフラストラクチャ設計.md`「Graceful Shutdown」`shutdown()`が実行中タスクを待つ上限(ms)。省略時はPiscina自身の既定(30000)。 */
@@ -194,6 +198,9 @@ export class SimulationWorkerPool {
           : {}),
         ...(options.totalWarEvaluationLimits !== undefined
           ? { totalWarEvaluationLimits: options.totalWarEvaluationLimits }
+          : {}),
+        ...(options.combinedExerciseEvaluationLimits !== undefined
+          ? { combinedExerciseEvaluationLimits: options.combinedExerciseEvaluationLimits }
           : {}),
       },
       // Piscinaの既定`atomics: 'sync'`（`SharedArrayBuffer`+`Atomics.wait`による
@@ -463,6 +470,27 @@ export class SimulationWorkerPool {
     );
     if (outcome.mode !== "TOTAL_WAR_EVALUATION") {
       throw modeMismatchError("TOTAL_WAR_EVALUATION", outcome.mode);
+    }
+    return outcome.result;
+  }
+
+  /** 複合戦術演習の大量試行。1試行は全編成の戦闘全体であり、1リクエストを1タスクで処理する。 */
+  async executeCombinedExerciseEvaluation(
+    request: CombinedExerciseEvaluationRequestBody,
+    context: SimulationExecutionContext,
+  ): Promise<EvaluateCombinedExercisesResult> {
+    const outcome = await this.runTask(
+      {
+        mode: "COMBINED_EXERCISE_EVALUATION",
+        requestId: context.requestId,
+        request,
+        deadlineEpochMs: context.deadlineEpochMs,
+        expectedCatalogRevision: this.catalogRevision,
+      },
+      context,
+    );
+    if (outcome.mode !== "COMBINED_EXERCISE_EVALUATION") {
+      throw modeMismatchError("COMBINED_EXERCISE_EVALUATION", outcome.mode);
     }
     return outcome.result;
   }

@@ -3,12 +3,16 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_BATTLE_EVALUATION_LIMITS } from "../../application/simulation/evaluate-battles-command.js";
 import { toBattleEvaluationResponseBody } from "../../application/simulation/evaluate-battles-mapper.js";
 import { EvaluateBattlesUseCase } from "../../application/simulation/evaluate-battles-use-case.js";
+import { DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS } from "../../application/simulation/evaluate-combined-exercises-command.js";
+import { toCombinedExerciseEvaluationResponseBody } from "../../application/simulation/evaluate-combined-exercises-mapper.js";
+import { EvaluateCombinedExercisesUseCase } from "../../application/simulation/evaluate-combined-exercises-use-case.js";
 import { DEFAULT_TOTAL_WAR_EVALUATION_LIMITS } from "../../application/simulation/evaluate-total-wars-command.js";
 import { toTotalWarEvaluationResponseBody } from "../../application/simulation/evaluate-total-wars-mapper.js";
 import { EvaluateTotalWarsUseCase } from "../../application/simulation/evaluate-total-wars-use-case.js";
 import type { EvaluationRequestLimits } from "../../application/simulation/evaluation-command.js";
 import type { FormationInput } from "../../application/simulation/simulate-battle-command.js";
 import {
+  createEncounterId,
   createMemoryDefinitionId,
   createUnitDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
@@ -26,7 +30,8 @@ import { allProductionUnitIds } from "../../testing/scenario/run-production-batt
  * の7割に、代表的な重い編成で上限いっぱいの要求が収まる」ように実測から決めた。前提が
  * 崩れれば上限まで要求したリクエストが常に部分結果になるため、ここで固定する。長期戦
  * （HPを極端に増やした99ターン戦闘など）は1試行で数秒かかり、上限の根拠にはしない — その
- * 要求は部分結果になるのが正しい挙動である。
+ * 要求は部分結果になるのが正しい挙動である。複合戦術演習は通算15ターンで必ず終わるので、
+ * HPを増やして15ターン完走させた最長の戦闘を根拠にする。
  *
  * 応答サイズも記録する。試行ごとに全参加枠の集計を返すため、総力戦は通常戦闘の約3倍になる。
  */
@@ -34,6 +39,9 @@ const CATALOG_DIR = fileURLToPath(new URL("../../../catalog", import.meta.url));
 const SIMULATION_TIMEOUT_MS = 30_000;
 const DEADLINE_BUDGET_RATIO = 0.7;
 const CASE_COUNT = 4;
+const COMBINED_EXERCISE_ENCOUNTER_ID = createEncounterId("ENC_COMBINED_202612");
+/** 複合戦術演習で全滅を防ぎ、最も長い経路（15ターンの時間切れ）を通すためのHP倍率。 */
+const DURABLE_HP_RATIO = 10_000;
 const POSITIONS = [
   { column: 0, row: "FRONT" },
   { column: 1, row: "FRONT" },
@@ -156,6 +164,51 @@ describe("seeded evaluation load baseline", () => {
     );
 
     expect(result.partial).toBe(false);
+    expect(elapsedMs).toBeLessThan(SIMULATION_TIMEOUT_MS * DEADLINE_BUDGET_RATIO);
+  });
+
+  it("LOAD-CEXEVAL-001: a combined exercise request at COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS with 3 durable formations x 5 units x 6 memories, all running the full 15 turns, completes inside the deadline budget", () => {
+    const unitIds = allProductionUnitIds(CATALOG_DIR);
+    const durable = (unitIdsOfFormation: readonly string[]): FormationInput => {
+      const base = formation(unitIdsOfFormation, MEMORY_HEAVY_FORMATION.allyMemories);
+      return {
+        ...base,
+        slots: base.slots.map((slot) => ({
+          ...slot,
+          enhancement: { module: { hp: { ratio: DURABLE_HP_RATIO } } },
+        })),
+        // R-ENH-01: ユニットの強化指定は、編成が強化指定を持つときだけ受理される。
+        enhancement: {},
+      };
+    };
+    // 開始位置をずらして測った中で最も重い、先頭からの3編成。
+    const allyFormations = [0, 1, 2].map((formationIndex) =>
+      durable(unitIds.slice(formationIndex * 5, formationIndex * 5 + 5)),
+    );
+    const runIndices = runIndicesFor(DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS.maxTotalRuns);
+    const cases = Array.from({ length: CASE_COUNT }, (_, caseIndex) => ({
+      caseId: `max-${caseIndex}`,
+      allyFormations,
+      encounterId: COMBINED_EXERCISE_ENCOUNTER_ID,
+      runIndices: runIndices.map((runIndex) => runIndex + caseIndex * runIndices.length),
+    }));
+
+    const startedAt = Date.now();
+    const result = new EvaluateCombinedExercisesUseCase(
+      dependencies(DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS),
+    ).execute(
+      { seed: "load-cexeval-001", cases },
+      { requestId: "load-cexeval-001", deadlineEpochMs: startedAt + SIMULATION_TIMEOUT_MS * 4 },
+    );
+    const elapsedMs = Date.now() - startedAt;
+    const body = toCombinedExerciseEvaluationResponseBody(result);
+    report("LOAD-CEXEVAL-001", result.requestedRuns, result.completedRuns, elapsedMs, body);
+
+    expect(result.partial).toBe(false);
+    expect(result.requestedRuns).toBe(DEFAULT_COMBINED_EXERCISE_EVALUATION_LIMITS.maxTotalRuns);
+    expect(
+      body.cases.flatMap((evaluated) => evaluated.runs.map((run) => run.completionReason)),
+    ).toEqual(Array.from({ length: result.requestedRuns }, () => "TURN_LIMIT_REACHED"));
     expect(elapsedMs).toBeLessThan(SIMULATION_TIMEOUT_MS * DEADLINE_BUDGET_RATIO);
   });
 });

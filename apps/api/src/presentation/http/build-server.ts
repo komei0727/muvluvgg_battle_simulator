@@ -81,6 +81,11 @@ import {
   type EvaluateTotalWarsUseCasePort,
 } from "./routes/total-war-evaluation-route.js";
 import {
+  registerCombinedExerciseEvaluationRoute,
+  COMBINED_EXERCISE_EVALUATIONS_PATH,
+  type EvaluateCombinedExercisesUseCasePort,
+} from "./routes/combined-exercise-evaluation-route.js";
+import {
   battleEvaluationRequestDocSchema,
   battleEvaluationResponseDocSchema,
 } from "./schemas/simulation/battle-evaluation-schema.js";
@@ -88,6 +93,10 @@ import {
   totalWarEvaluationRequestDocSchema,
   totalWarEvaluationResponseDocSchema,
 } from "./schemas/simulation/total-war-evaluation-schema.js";
+import {
+  combinedExerciseEvaluationRequestDocSchema,
+  combinedExerciseEvaluationResponseDocSchema,
+} from "./schemas/simulation/combined-exercise-evaluation-schema.js";
 import { formationStatPreviewRequestDocSchema } from "./schemas/simulation/formation-stat-preview-schema.js";
 import {
   tacticalExerciseRequestDocSchema,
@@ -123,6 +132,7 @@ export type { PreviewTacticalExerciseUseCasePort } from "./routes/tactical-exerc
 export type { GetEvaluationEnvironmentUseCasePort } from "./routes/evaluation-environment-route.js";
 export type { EvaluateBattlesUseCasePort } from "./routes/battle-evaluation-route.js";
 export type { EvaluateTotalWarsUseCasePort } from "./routes/total-war-evaluation-route.js";
+export type { EvaluateCombinedExercisesUseCasePort } from "./routes/combined-exercise-evaluation-route.js";
 export type { SimulateTotalWarUseCasePort } from "./routes/total-war-route.js";
 export type { SimulateCombinedExerciseUseCasePort } from "./routes/combined-exercise-route.js";
 export type { GetBattleSimulationCatalogUseCasePort } from "./routes/catalog-route.js";
@@ -228,6 +238,10 @@ const NO_BATTLE_EVALUATION: EvaluateBattlesUseCasePort = {
 
 const NO_TOTAL_WAR_EVALUATION: EvaluateTotalWarsUseCasePort = {
   executeTotalWarEvaluation: () => evaluationDisabled("total war evaluation"),
+};
+
+const NO_COMBINED_EXERCISE_EVALUATION: EvaluateCombinedExercisesUseCasePort = {
+  executeCombinedExerciseEvaluation: () => evaluationDisabled("combined exercise evaluation"),
 };
 
 const ACCESS_KEY_SECURITY_SCHEME = "accessKey";
@@ -352,6 +366,8 @@ export interface BuildServerOptions {
   readonly battleEvaluationUseCase?: EvaluateBattlesUseCasePort;
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly totalWarEvaluationUseCase?: EvaluateTotalWarsUseCasePort;
+  /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
+  readonly combinedExerciseEvaluationUseCase?: EvaluateCombinedExercisesUseCasePort;
   /**
    * `10_API設計.md`「CORS」「productionの許可originは`https://komei0727.github.io`を
    * 完全一致で設定する」。既定は空配列（全origin拒否）——`bootstrap/index.ts`が
@@ -425,6 +441,8 @@ export async function buildServer(
     options.evaluationEnvironmentUseCase ?? NO_EVALUATION_ENVIRONMENT;
   const battleEvaluationUseCase = options.battleEvaluationUseCase ?? NO_BATTLE_EVALUATION;
   const totalWarEvaluationUseCase = options.totalWarEvaluationUseCase ?? NO_TOTAL_WAR_EVALUATION;
+  const combinedExerciseEvaluationUseCase =
+    options.combinedExerciseEvaluationUseCase ?? NO_COMBINED_EXERCISE_EVALUATION;
   const app = Fastify({
     bodyLimit: options.bodyLimit ?? DEFAULT_BODY_LIMIT_BYTES,
     // `11_インフラストラクチャ設計.md`「構造化ログ」。既定は`false`
@@ -621,7 +639,12 @@ export async function buildServer(
                     body: tacticalExercisePreviewRequestDocSchema,
                     ok: tacticalExercisePreviewResponseSchema,
                   }
-                : undefined;
+                : url === COMBINED_EXERCISE_EVALUATIONS_PATH
+                  ? {
+                      body: combinedExerciseEvaluationRequestDocSchema,
+                      ok: combinedExerciseEvaluationResponseDocSchema,
+                    }
+                  : undefined;
       if (evaluationDocSchemas !== undefined) {
         // 演習POSTと同じ理由で、値域・列挙値を持つschemaは公開文書側だけへ差し込む。
         return {
@@ -778,6 +801,11 @@ export async function buildServer(
     shutdownGate,
     simulationTimeoutMs,
   });
+  registerCombinedExerciseEvaluationRoute(app, {
+    useCase: combinedExerciseEvaluationUseCase,
+    shutdownGate,
+    simulationTimeoutMs,
+  });
   registerEvaluationEnvironmentRoute(app, evaluationEnvironmentUseCase);
   registerFormationStatPreviewRoute(app, previewUseCase);
   registerCatalogRoute(app, catalogUseCase);
@@ -790,6 +818,7 @@ export async function buildServer(
     COMBINED_EXERCISE_SIMULATIONS_PATH,
     BATTLE_EVALUATIONS_PATH,
     TOTAL_WAR_EVALUATIONS_PATH,
+    COMBINED_EXERCISE_EVALUATIONS_PATH,
     EVALUATION_ENVIRONMENT_PATH,
     FORMATION_STAT_PREVIEW_PATH,
     BATTLE_SIMULATION_CATALOG_PATH,

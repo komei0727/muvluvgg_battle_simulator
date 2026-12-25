@@ -35,7 +35,7 @@ export function toEvaluateBattlesCommand(
   };
 }
 
-/** 通常戦闘・総力戦の大量試行に共通する応答ヘッダー。 */
+/** 大量試行の全形式に共通する応答ヘッダー。 */
 export function toEvaluationResponseHeaderBody(result: EvaluationResultHeader) {
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -65,6 +65,7 @@ export function toEvaluationUnitRecordResponseBody(
     combatStatus: record.combatStatus,
     ...(record.deployed !== undefined ? { deployed: record.deployed } : {}),
     ...(record.reappearance !== undefined ? { reappearance: record.reappearance } : {}),
+    ...(record.appearanceNumber !== undefined ? { appearanceNumber: record.appearanceNumber } : {}),
   };
 }
 

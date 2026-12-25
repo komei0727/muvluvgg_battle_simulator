@@ -62,12 +62,16 @@ export const combinedExerciseRequestDocSchema = {
  * 撤退（R-CEX-04 #5）を加えた戦闘状態。複合戦術演習だけで起こるため、既存エンドポイントの
  * 列挙へは足さない。
  */
-const combinedExerciseCombatStatusSchema = {
+export const combinedExerciseCombatStatusSchema = {
   type: "string",
   enum: ["ACTIVE", "DEFEATED", "WITHDRAWN"],
 } as const;
 
-const turnNumberSchema = { type: "integer", minimum: 1, maximum: 15 } as const;
+/** 通算ターン（1編成5ターン×最大3編成）。 */
+export const turnNumberSchema = { type: "integer", minimum: 1, maximum: 15 } as const;
+
+/** R-CEX-02 #1: 登場回数。敵は常に1。 */
+export const appearanceNumberSchema = { type: "integer", minimum: 1, maximum: 3 } as const;
 
 const combinedExerciseBattleUnitStateResponseSchema = {
   ...totalWarBattleUnitStateResponseSchema,
@@ -133,7 +137,7 @@ const combinedExerciseUnitRosterResponseSchema = {
     formationNumber: formationNumberSchema,
     formationPosition: formationPositionResponseSchema,
     coordinate: globalCoordinateResponseSchema,
-    appearanceNumber: { type: "integer", minimum: 1, maximum: 3 },
+    appearanceNumber: appearanceNumberSchema,
     boss: { type: "boolean" },
   },
 } as const;

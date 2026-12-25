@@ -78,4 +78,23 @@ describe("projectAllyUnitBreaks", () => {
   it("UT-ALLYRUNMETRICS-004: does not count a break whose source is an enemy slot, such as a confused enemy hitting itself", () => {
     expect(counts(run({ breaks: [exerciseBreak(1, ENEMY_ONE)] }))).toEqual([0, 0]);
   });
+
+  it("UT-ALLYRUNMETRICS-005: numbers the slots within each formation when the roster holds several, so the same unit in two formations stays separate", () => {
+    const secondFormationUnit = createBattleUnitId("ally:3");
+    expect(
+      projectAllyUnitBreaks({
+        unitRoster: [
+          { ...rosterEntry(ALLY_ONE, "ALLY", "UNIT_A"), formationNumber: 1 },
+          { ...rosterEntry(ALLY_TWO, "ALLY", "UNIT_B"), formationNumber: 1 },
+          { ...rosterEntry(secondFormationUnit, "ALLY", "UNIT_A"), formationNumber: 2 },
+          { ...rosterEntry(ENEMY_ONE, "ENEMY", "UNIT_ENEMY"), formationNumber: 1 },
+        ],
+        breaks: [exerciseBreak(1, ALLY_TWO), exerciseBreak(2, secondFormationUnit)],
+      }),
+    ).toEqual([
+      { formationNumber: 1, unitIndex: 0, unitDefinitionId: "UNIT_A", breakCount: 0 },
+      { formationNumber: 1, unitIndex: 1, unitDefinitionId: "UNIT_B", breakCount: 1 },
+      { formationNumber: 2, unitIndex: 0, unitDefinitionId: "UNIT_A", breakCount: 1 },
+    ]);
+  });
 });

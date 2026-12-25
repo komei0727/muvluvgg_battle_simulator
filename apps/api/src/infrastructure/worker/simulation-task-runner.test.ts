@@ -579,6 +579,39 @@ describe("createSimulationTaskRunner", () => {
     });
   });
 
+  it("UT-TASKRUNNER-025 [R-CEX-01]: dispatches a COMBINED_EXERCISE_EVALUATION task and applies the combined exercise limits", () => {
+    const catalog = loadCatalogFromDirectory(COMBINED_EXERCISE_CATALOG_DIR);
+    const runner = createSimulationTaskRunner(catalog, {
+      battleIdGenerator: new FixedBattleIdGenerator(["B_1"]),
+      randomSourceFactory: new SequenceRandomSourceFactory([]),
+      clock: new ManualClock(Date.now()),
+      engineRevision: "engine-fixed",
+      combinedExerciseEvaluationLimits: { maxCases: 1, maxTotalRuns: 1 },
+    });
+    const task = (runIndices: number[]): WorkerSimulationTask => ({
+      mode: "COMBINED_EXERCISE_EVALUATION",
+      requestId: "req-combined-exercise-evaluation-1",
+      deadlineEpochMs: Date.now() + 30_000,
+      expectedCatalogRevision: catalog.catalogRevision,
+      request: {
+        seed: "runner",
+        cases: [{ caseId: "c", ...combinedExerciseRequest(), runIndices }],
+      },
+    });
+
+    const ok = runner(task([3]));
+    if (!ok.ok || ok.mode !== "COMBINED_EXERCISE_EVALUATION") {
+      expect.fail(`expected an ok COMBINED_EXERCISE_EVALUATION outcome, got ${JSON.stringify(ok)}`);
+    }
+    expect(ok.result.engineRevision).toBe("engine-fixed");
+    expect(ok.result.cases[0]!.runs.map((run) => run.runIndex)).toEqual([3]);
+
+    expect(runner(task([0, 1]))).toMatchObject({
+      ok: false,
+      error: { code: "INVALID_COMMAND", violations: [expect.objectContaining({ path: "cases" })] },
+    });
+  });
+
   it("UT-TASKRUNNER-016: an evaluation task on a worker without an engine revision fails instead of answering with an unknown revision", () => {
     const catalog = loadCatalogFromDirectory(CATALOG_DIR);
     const runner = createSimulationTaskRunner(catalog, {
@@ -780,6 +813,44 @@ describe("createSimulationTaskRunner", () => {
         completedTurn: run.completedTurn,
         stages: run.stages,
         defeatedFormationCounts: run.defeatedFormationCounts,
+      });
+      expect(replayed.result.events.length).toBeGreaterThan(0);
+    });
+
+    it("UT-TASKRUNNER-026 [R-CEX-06, R-CEX-07]: a COMBINED_EXERCISE task with replay reproduces the evaluated score, breaks, stages, reason and turn", () => {
+      const { runner, replay, base } = seededRunner(COMBINED_EXERCISE_CATALOG_DIR);
+      const exercise = combinedExerciseRequest();
+
+      const evaluated = runner({
+        ...base,
+        mode: "COMBINED_EXERCISE_EVALUATION",
+        request: { seed: SEED, cases: [{ caseId: "c", ...exercise, runIndices: [RUN_INDEX] }] },
+      });
+      const replayed = runner({
+        ...base,
+        mode: "COMBINED_EXERCISE",
+        request: { ...exercise, replay },
+      });
+
+      if (!evaluated.ok || evaluated.mode !== "COMBINED_EXERCISE_EVALUATION") {
+        expect.fail(`expected an ok evaluation outcome, got ${JSON.stringify(evaluated)}`);
+      }
+      if (!replayed.ok || replayed.mode !== "COMBINED_EXERCISE") {
+        expect.fail(`expected an ok COMBINED_EXERCISE outcome, got ${JSON.stringify(replayed)}`);
+      }
+      const run = evaluated.result.cases[0]!.runs[0]!.result;
+      expect({
+        totalScore: replayed.result.totalScore,
+        breakCount: replayed.result.breakCount,
+        completionReason: replayed.result.completionReason,
+        completedTurn: replayed.result.completedTurn,
+        stages: replayed.result.stages,
+      }).toEqual({
+        totalScore: run.totalScore,
+        breakCount: run.breakCount,
+        completionReason: run.completionReason,
+        completedTurn: run.completedTurn,
+        stages: run.stages,
       });
       expect(replayed.result.events.length).toBeGreaterThan(0);
     });

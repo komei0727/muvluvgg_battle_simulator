@@ -365,6 +365,24 @@ describe("loadConfig — evaluation endpoint", () => {
     expect(() => loadConfig(envWith({ TOTAL_WAR_EVALUATION_MAX_CASES: "0" }))).toThrow(ConfigError);
   });
 
+  it("CFG-052: combined exercise evaluation limits have their own defaults and are overridden independently of the other formats", () => {
+    expect(loadConfig(envWith({})).combinedExerciseEvaluationLimits).toEqual({
+      maxCases: 32,
+      maxTotalRuns: 40,
+    });
+    const config = loadConfig(
+      envWith({
+        COMBINED_EXERCISE_EVALUATION_MAX_CASES: "3",
+        COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS: "9",
+      }),
+    );
+    expect(config.combinedExerciseEvaluationLimits).toEqual({ maxCases: 3, maxTotalRuns: 9 });
+    expect(config.totalWarEvaluationLimits).toEqual({ maxCases: 32, maxTotalRuns: 120 });
+    expect(() => loadConfig(envWith({ COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS: "0" }))).toThrow(
+      ConfigError,
+    );
+  });
+
   it("CFG-050: ENGINE_REVISION is trimmed and an unset or blank value leaves the revision to be resolved at startup", () => {
     expect(loadConfig(envWith({ ENGINE_REVISION: " abc123 " })).engineRevision).toBe("abc123");
     expect(loadConfig(envWith({})).engineRevision).toBeUndefined();
