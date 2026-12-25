@@ -487,9 +487,11 @@ mise exec -- uv run exercise-lab search combine "$search_dir" --base saya-carry-
 - **判定と修復:** 作った組は [`search repair`](#崩れた案をギアで直すsearch-repair) と同じ処理に掛ける。直すもの・選び方・`--removable`・`--max-edits`・
   `--time-limit`（1組ごと）の意味も、`fixed`・`undoneGears`・`requested`・`result`・`complete` の読み方も同じ。
   ギアを変えられない探索（`gear.mode: FIXED`）でも組み合わせられるが、崩れた組は直せない。
-- **`--proposals-out`:** `OK` と `REPAIRED` の組だけを、`--base` を親にした案として書き出す。そのまま `search propose` に渡せる。
+- **`--proposals-out`:** `OK` と `REPAIRED` の組だけを案として書き出す。そのまま `search propose` に渡せる。
+- **親:** `--base` にする。`moves` で許した操作だけでは `--base` から作れない組（起点どうしの違いを含む組など）は、許した操作で
+  作れる登録済みの候補を親にする（組に使った候補を先に探す）。どの候補からも作れない組は `UNREPAIRABLE` にする。
 - **ラベル:** 元のラベルを `+` でつなぐ（例: `YMEJR+『こい』3枠`）。64文字を超える、ほかの候補が使っている、ラベルの無い候補を含む、の
-  どれかなら `<--label-prefix>-<連番>` にする。
+  どれかなら `<--label-prefix>-<連番>` にする。連番を付けて64文字を超えるときは、`<--label-prefix>` の後ろを削る。
 - **`--limit`:** 組の数（軸の候補の数の積）がこれを超えると、件数を示して何も作らずに止める。
 - **終了コード:** `CONFLICT` か `UNREPAIRABLE` が1件でもあれば `1`（使える組は `--proposals-out` に書く）。
 

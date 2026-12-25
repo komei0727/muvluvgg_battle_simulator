@@ -15,6 +15,7 @@ from typing import Any
 
 from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.experiments.search_store import (
+    MAX_LABEL_LENGTH,
     SearchStorageError,
     SqliteSearchStore,
     check_label,
@@ -22,6 +23,8 @@ from mlgg_lab_common.experiments.search_store import (
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate
+from mlgg_lab_common.search.operations import OperationError
+from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_combine_changes import Changes, Combiner, changes_from, operations_to
 from .search_constraint_judge import ConstraintJudge
@@ -29,7 +32,7 @@ from .search_labels import labels_by_candidate, resolve_candidates
 from .search_propose import ProposeRequest
 from .search_repair import as_request, blank_row, judge_and_repair
 from .search_reports import trial_results
-from .search_round import saved_candidates
+from .search_round import Operation, apply_operations, saved_candidates
 from .search_stat_plans import StatPlanSettings
 
 # 使えない組。
@@ -130,18 +133,25 @@ def combine(
     ]
     # 同じ編成になる組は1度だけ判定する。
     requests: dict[str, ProposeRequest] = {}
+    plains = []
+    labels = labels_by_candidate(store)
     for sources, candidate, _ in built:
         if candidate is None or (cid := candidate.candidate_id) in registered or cid in requests:
             continue
+        used = {source.candidate_id for source in sources}
+        parent_id, operations = _reach(problem, axes, registered, used, candidate)
         requests[cid] = ProposeRequest(
-            parent=axes.base_reference,
+            parent=axes.base_reference
+            if parent_id == axes.base_id
+            else next(iter(labels.get(parent_id, [])), parent_id),
             note=f"combine: {' + '.join(source.name for source in sources)}",
-            operations=operations_to(problem, axes.base, candidate),
+            operations=operations,
         )
+        plains.append(combiner.without_gears([source.changes for source in sources]))
     judged: dict[str, Any] = {"proposals": [], "notes": []}
     if requests:
         judged = judge_and_repair(
-            store, list(requests.values()), judge, transport, catalog, settings
+            store, list(requests.values()), judge, transport, catalog, settings, plains
         )
     results = dict(zip(requests, judged["proposals"], strict=True))
 
@@ -182,6 +192,34 @@ def combine(
     }
 
 
+def _reach(
+    problem: SearchProblem,
+    axes: Axes,
+    registered: Mapping[str, Candidate],
+    used: set[str],
+    target: Candidate,
+) -> tuple[str, list[Operation]]:
+    """`target` を許した操作だけで作れる親の候補IDと、その操作。
+
+    起点どうしの差は許していない操作のことがあるので、`--base` から作れなければ、組に使った
+    候補、ほかの登録済みの候補の順に（それぞれ登録した順に）親を探す。軸の順には依らない。
+    どこからも作れなければ `--base` からの操作を返し、判定が使えない理由を出す。
+    """
+    others = [cid for cid in registered if cid != axes.base_id]
+    size = (len(target.units), len(target.memory_definition_ids))
+    for cid in (axes.base_id, *sorted(others, key=lambda cid: cid not in used)):
+        parent = registered[cid]
+        if (len(parent.units), len(parent.memory_definition_ids)) != size:
+            continue
+        operations = operations_to(problem, parent, target)
+        try:
+            if apply_operations(problem, parent, operations) == target:
+                return cid, operations
+        except (ConfigError, OperationError):
+            continue
+    return axes.base_id, operations_to(problem, axes.base, target)
+
+
 def combined_proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     """`search propose` へそのまま渡せる、新しく使える組の列。"""
     return [as_request(row) for row in result["combinations"] if row["label"] is not None]
@@ -197,7 +235,7 @@ class _Namer:
     def __init__(self, labels: Mapping[str, str], prefix: str) -> None:
         # 名前を付けるのは未登録の候補だけなので、今あるラベルはどれも別の候補のもの。
         self._taken = set(labels)
-        self._free = (f"{prefix}-{n}" for n in count(1))
+        self._free = (_numbered(prefix, n) for n in count(1))
 
     def name(self, sources: Sequence[Source]) -> str:
         name = self._joined(sources)
@@ -215,6 +253,12 @@ class _Namer:
         except SearchStorageError:
             return None
         return None if name in self._taken else name
+
+
+def _numbered(prefix: str, number: int) -> str:
+    """`<prefix>-<連番>`。桁が増えて長さの上限を超えるときは、前半を縮める。"""
+    suffix = f"-{number}"
+    return prefix[: MAX_LABEL_LENGTH - len(suffix)] + suffix
 
 
 def _describe_registered(store: SqliteSearchStore, rows: Sequence[dict[str, Any]]) -> None:

@@ -1,7 +1,7 @@
 """`search combine`: 軸ごとの候補の変更を合わせた案を作る。"""
 
 import json
-from itertools import combinations, permutations
+from itertools import combinations, permutations, product
 from pathlib import Path
 
 import pytest
@@ -12,6 +12,7 @@ from exercise_lab.search_cli import open_exercise_search
 from exercise_lab.search_combine_changes import Combiner, changes_from, operations_to
 from exercise_lab.search_round import Operation, apply_operations
 from exercise_lab.search_space import EXERCISE_SEARCH
+from mlgg_lab_common.search.candidate import Candidate
 from mlgg_lab_common.search.constraints import check_candidate
 from stat_search_engine import AFFINITY, CRIT, CRIT_DAMAGE, SPEED_A, init, invoke, order
 
@@ -186,6 +187,74 @@ def test_a_search_with_fixed_gears_can_be_combined(tmp_path, api):
     assert row["candidateId"] == expected_id(directory, memory(0, "MEM_CAP"), SWAP_AB)
 
 
+def three_starts(tmp_path, moves, gears=None, **options):
+    """起点を3つ持つ探索。
+
+    `other` は `team` と、C の代わりの OUT・A の配置・メモリーの1枠目が違う。`third` は
+    B の配置だけが違う。
+    """
+    start(tmp_path, gears, moves=moves, **options)
+    inputs, config = tmp_path / "inputs", tmp_path / "evaluation.yaml"
+    team = (inputs / "team.yaml").read_text(encoding="utf-8")
+    other = team.replace("UNIT_C", "UNIT_OUT").replace("MEM_PLAIN", "MEM_CAP")
+    (inputs / "other.yaml").write_text(other.replace("column: 0", "column: 1"), encoding="utf-8")
+    (inputs / "third.yaml").write_text(team.replace("column: 1", "column: 0"), encoding="utf-8")
+    text = config.read_text(encoding="utf-8")
+    config.write_text(text.replace("[team]", "[team, other, third]"), encoding="utf-8")
+    return json.loads(invoke("search", "init", config, "--id", "three").stdout)["searchDir"]
+
+
+@pytest.mark.parametrize(
+    ("moves", "change"),
+    [
+        pytest.param("{ replaceMemories: true }", [memory(1, "MEM_SLOW")], id="メモリー"),
+        pytest.param("{ moveUnits: true }", [move(1, 0, "REAR")], id="配置"),
+        pytest.param("{}", [gears(0, CRIT)], id="ギア"),
+    ],
+)
+def test_another_start_is_combined_without_the_right_to_change_what_differs(
+    tmp_path, api, moves, change
+):
+    """起点どうしの差は許していない操作なので、その起点を親にした案として書き出す。"""
+    directory = three_starts(tmp_path, moves)
+    propose(directory, change=change)
+    [expected] = propose(directory, "--dry-run", parent="other", 手書き=change)
+    out = tmp_path / "work" / "combine.json"
+
+    [turned] = rows(directory, "change", "other")
+    [row] = rows(directory, "other", "change", flags=["--proposals-out", out])
+
+    assert (row["status"], row["candidateId"]) == ("OK", expected["candidateId"])
+    assert row["parent"] == turned["parent"] == "other"
+    assert row["operations"] == turned["operations"]
+    registered = json.loads(invoke("search", "propose", directory, out).stdout)["proposals"]
+    assert [(r["status"], r["candidateId"]) for r in registered] == [
+        ("REGISTERED", expected["candidateId"])
+    ]
+
+
+def test_gears_already_on_the_parent_count_as_part_of_the_combination(tmp_path, api):
+    """1個の CRIT を、別々の軸が A と B に付ける。どちらを外しても、戻した変更として出す。"""
+    directory = three_starts(tmp_path, "{}", {"UNIT_OUT": [CRIT]}, gear=OWNED)
+    propose(directory, parent="other", worn=[gears(2), gears(0, CRIT)])
+    propose(directory, crit=[gears(1, CRIT)])
+
+    [row] = rows(directory, "worn", "crit")
+
+    assert (row["status"], row["gearEdits"], row["parent"]) == ("REPAIRED", 1, "worn")
+    [change], [undone] = row["gearChanges"], row["undoneGears"]
+    assert (undone["index"], undone["removed"]) == (change["index"], [CRIT])
+
+
+def test_a_combination_that_no_candidate_can_reach_is_reported(tmp_path, api):
+    directory = three_starts(tmp_path, "{ replaceMemories: true }")
+
+    [row] = rows(directory, "other", "third", code=1)
+
+    assert (row["status"], row["parent"]) == ("UNREPAIRABLE", "team")
+    assert any("初期設定で無効" in problem for problem in row["problems"])
+
+
 # -- 衝突 --------------------------------------------------------------------------
 
 
@@ -262,6 +331,33 @@ def test_a_duplicate_is_kept_when_the_search_allows_it(tmp_path, api):
     assert row["candidateId"] == expected_id(
         directory, bring(0), bring(1), memory(0, "MEM_CAP"), memory(1, "MEM_CAP")
     )
+
+
+def test_a_unit_added_beside_the_same_unit_is_told_apart(tmp_path, api):
+    """1枠目へ2体目の B を入れても、元からいる2枠目の B とは別のユニットとして扱う。"""
+    directory = start(tmp_path, space=", allowDuplicateUnits: true")
+    propose(
+        directory,
+        twin=[bring(0, "UNIT_B")],
+        worn=[bring(0, "UNIT_B"), gears(0, CRIT)],
+        moved=[move(1, 0, "REAR")],
+        crit=[gears(1, CRIT_D)],
+        turned=[bring(1, "UNIT_C"), bring(2, "UNIT_B")],
+    )
+
+    found = rows(directory, "twin,worn", "moved,crit,turned")
+
+    twin, crit = bring(0, "UNIT_B"), gears(0, CRIT)
+    moved, other, turned = (
+        [move(1, 0, "REAR")],
+        [gears(1, CRIT_D)],
+        [bring(1, "UNIT_C"), bring(2, "UNIT_B")],
+    )
+    assert [row["candidateId"] for row in found] == [
+        expected_id(directory, twin, *second, *first)
+        for first in ([], [crit])
+        for second in (moved, other, turned)
+    ]
 
 
 def test_the_same_change_on_both_sides_is_not_a_conflict(tmp_path, api):
@@ -475,6 +571,31 @@ def test_a_label_that_is_too_long_or_taken_is_numbered(tmp_path, api):
     ]  # fmt: skip
 
 
+def test_a_numbered_label_stays_within_the_limit(tmp_path, api):
+    """62文字の前半は `-1` なら64文字に収まるが、`-10` では超える。"""
+    directory = start(tmp_path)
+    prefix = "長" * 62
+    taken = {
+        f"{prefix}-{n}": [gears(0, *[CRIT] * (n % 3), *[CRIT_D] * (n // 3))] for n in range(1, 4)
+    }
+    propose(directory, **taken)
+    memories = ("MEM_PLAIN", "MEM_RATIO", "MEM_SLOW", "MEM_CAP")
+    pairs = [(a, b) for a in memories for b in memories if a != b][1:]
+    first = {f"{'長' * 40}{n}": [memory(0, a), memory(1, b)] for n, (a, b) in enumerate(pairs)}
+    propose(directory, **first)
+    propose(directory, **{"配" * 40: [SWAP_AB]})
+    out = tmp_path / "work" / "combine.json"
+
+    flags = ["--label-prefix", prefix, "--proposals-out", out]
+    found = rows(directory, ",".join(first), "配" * 40, flags=flags)
+
+    labels = [row["label"] for row in found]
+    assert len(set(labels)) == len(labels) == 11 and max(map(len, labels)) == 64
+    assert labels[0] == f"{prefix}-4" and labels[-1].endswith("-14")
+    registered = json.loads(invoke("search", "propose", directory, out).stdout)["proposals"]
+    assert {row["status"] for row in registered} == {"REGISTERED"}
+
+
 def test_a_candidate_id_is_named_by_its_label(tmp_path, api):
     directory = start(tmp_path)
     [a, b] = propose(directory, a=[gears(0, CRIT)], b=[SWAP_AB])
@@ -571,3 +692,31 @@ def test_the_result_does_not_depend_on_the_order_and_can_be_written_as_operation
             assert apply_operations(problem, base, operations) == candidate
             assert check_candidate(problem, EXERCISE_SEARCH, candidate) == []
     assert combined > 100
+
+
+def test_every_arrangement_with_repeated_units_is_read_back_exactly(tmp_path, api):
+    """同じユニットを複数枠に置く編成でも、枠ごとの配置とギアを取り違えない。"""
+    directory = start(tmp_path, space=", allowDuplicateUnits: true")
+    with open_exercise_search(Path(directory)) as store:
+        problem = store.load_problem()
+    spots = [[(0, "FRONT"), (1, "FRONT"), (2, "FRONT")], [(1, "FRONT"), (2, "REAR"), (0, "REAR")]]
+    worn = [[None, None, None], [[CRIT], [CRIT_D], [SPEED_A]]]
+
+    def candidate(unit_ids, places, sets):
+        return Candidate.model_validate(
+            {
+                "units": [
+                    {"unitDefinitionId": uid, "position": {"column": c, "row": r}, "gears": items}
+                    for uid, (c, r), items in zip(unit_ids, places, sets, strict=True)
+                ]
+            }
+        )
+
+    for before in product(("UNIT_A", "UNIT_B", "UNIT_C"), repeat=3):
+        base = candidate(before, spots[0], worn[0])
+        combiner = Combiner(problem, base, "起点", str, str)
+        for after in product(("UNIT_A", "UNIT_B", "UNIT_C"), repeat=3):
+            target = candidate(after, spots[1], worn[1])
+            change = changes_from(problem, base, "案", target)
+            assert len(change.gears) == 3
+            assert combiner.combine([change]) == (target, [])

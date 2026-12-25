@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from mlgg_lab_common.models import ConfigError, Gear, Position
@@ -193,6 +193,13 @@ class Combiner:
         candidate = Candidate(units=tuple(units), memoryDefinitionIds=tuple(memories))
         duplicates = self._duplicates(changes, members, candidate)
         return (None, duplicates) if duplicates else (candidate, [])
+
+    def without_gears(self, changes: Sequence[Changes]) -> Candidate:
+        """`combine` で合わせられる変更から、ギアの変更だけを除いた候補。"""
+        plain = [replace(change, gears={}, regeared=frozenset()) for change in changes]
+        candidate, _ = self.combine(plain)
+        assert candidate is not None
+        return candidate
 
     def _gears(self, member: Member, changes: Sequence[Changes]) -> Gears:
         written = [c.gears[member] for c in changes if member in c.regeared] or [

@@ -102,15 +102,20 @@ def judge_and_repair(
     transport: RetryingTransport,
     catalog: Catalog,
     settings: StatPlanSettings,
+    plains: Sequence[Candidate] | None = None,
 ) -> dict[str, Any]:
-    """`repair` と同じ。ギアを変えられない探索では、判定だけして崩れた案を直せないとする。"""
+    """`repair` と同じ。ギアを変えられない探索では、判定だけして崩れた案を直せないとする。
+
+    `plains` は案ごとの、ギアを変える前の候補。省くと、案の操作からギアの操作を除いて求める。
+    親がすでに変更の一部を含む案では、これを渡さないと、その分のギアを案の変更とみなせない。
+    """
     problem = store.load_problem()
     if settings.removable:
         require_adjustable(problem)
     names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
     return _Repairer(
         problem, judge, transport, catalog, settings, lambda uid: names.get(uid, uid)
-    ).run(requests, dict(saved_candidates(store)), store.labels())
+    ).run(requests, dict(saved_candidates(store)), store.labels(), plains)
 
 
 def repaired_proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:
@@ -176,9 +181,10 @@ class _Repairer:
         requests: Sequence[ProposeRequest],
         known: dict[str, Candidate],
         labels: dict[str, str],
+        plains: Sequence[Candidate] | None = None,
     ) -> dict[str, Any]:
         rows, unworn = [], list(self._removable)
-        for request in requests:
+        for number, request in enumerate(requests):
             parent_id, requested, problems = requested_candidate(
                 self._problem, request, known, labels
             )
@@ -188,7 +194,12 @@ class _Repairer:
             unworn = [
                 item for item in unworn if not worn_removable(self._problem, requested, [item])
             ]
-            row, candidate = self._repair(request, parent_id, known[parent_id], requested)
+            plain = (
+                self._without_gear_operations(request, known[parent_id])
+                if plains is None
+                else plains[number]
+            )
+            row, candidate = self._repair(request, parent_id, plain, requested)
             if candidate is not None:
                 cid = candidate.candidate_id
                 conflicts = (
@@ -238,7 +249,7 @@ class _Repairer:
         )
 
     def _repair(
-        self, request: ProposeRequest, parent_id: str, parent: Candidate, requested: Candidate
+        self, request: ProposeRequest, parent_id: str, plain: Candidate, requested: Candidate
     ) -> tuple[dict[str, Any], Candidate | None]:
         judged = self._judged(requested)
         if judged.fatal:
@@ -263,7 +274,7 @@ class _Repairer:
             self._catalog,
             self._settings,
             self._name,
-            self._conditions(request, parent, requested, judged.shortages),
+            self._conditions(plain, requested, judged.shortages),
         ).fewest()
         search = {"complete": not fix.incomplete, "incompleteReasons": fix.incomplete}
         if fix.plan is None:
@@ -283,7 +294,7 @@ class _Repairer:
             ],
             "fixed": judged.fixable(),
             "gearEdits": fix.plan.solution.edits,
-            "undoneGears": self._undone(request, parent, requested, fix.plan.candidate),
+            "undoneGears": self._undone(plain, requested, fix.plan.candidate),
         }, fix.plan.candidate
 
     # -- 元の案が書いたギア ------------------------------------------------------
@@ -296,13 +307,8 @@ class _Repairer:
         return Counter(map(gear_key, effective_gears(self._problem, candidate.units[slot])))
 
     def _conditions(
-        self,
-        request: ProposeRequest,
-        parent: Candidate,
-        requested: Candidate,
-        shortages: Sequence[GearShortage],
+        self, plain: Candidate, requested: Candidate, shortages: Sequence[GearShortage]
     ) -> Repair:
-        plain = self._without_gear_operations(request, parent)
         slots = range(len(requested.units))
         return Repair(
             {gear_key(s.gear): s.needed - s.owned for s in shortages},
@@ -311,14 +317,10 @@ class _Repairer:
         )
 
     def _undone(
-        self,
-        request: ProposeRequest,
-        parent: Candidate,
-        requested: Candidate,
-        repaired: Candidate,
+        self, plain: Candidate, requested: Candidate, repaired: Candidate
     ) -> list[dict[str, Any]]:
         """元の案が付けたのに外したギアと、外したのに戻したギア。"""
-        conditions = self._conditions(request, parent, requested, ())
+        conditions = self._conditions(plain, requested, ())
         rows = []
         for change in gear_changes_view(self._problem, requested, repaired, self._name):
             slot = change["index"]
