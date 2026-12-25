@@ -260,3 +260,17 @@ export function selectIsCatalogRevisionMismatch(
   }
   return displayedSuccess.response.catalogRevision !== catalogRevision;
 }
+
+/**
+ * 前回の成功を持ち越さない写し。実行のたびに別の試行を指す表示（統計からの再生）では、
+ * 前回の成功は同じ条件のやり直しではなく、別の試行の結果である。
+ */
+export function withoutPreviousSuccess<TRequest, TResponse extends ExecutionResponseLike, TSlots>(
+  state: ExecutionState<TRequest, TResponse, TSlots>,
+): ExecutionState<TRequest, TResponse, TSlots> {
+  if (!("previousSuccess" in state)) {
+    return state;
+  }
+  const { previousSuccess: _previousSuccess, ...rest } = state;
+  return rest;
+}

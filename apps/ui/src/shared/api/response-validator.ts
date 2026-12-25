@@ -14,6 +14,7 @@ import type {
   CatalogMemorySummary,
   CatalogSkillSummary,
   CatalogUnitSummary,
+  CombinedExerciseEvaluationResponse,
   CombinedExerciseResponse,
   CombinedExerciseStageResponse,
   CombinedExerciseUnitRosterResponse,
@@ -801,6 +802,29 @@ function sumOf(values: readonly number[]): number {
   return values.reduce((total, value) => total + value, 0);
 }
 
+/** `stages`の合計が同じ要素の`totalScore`・`breakCount`と一致するか。単一実行と大量試行で使う。 */
+function combinedExerciseStagesViolation(
+  value: Record<string, unknown>,
+  path: string,
+): string | undefined {
+  const { stages, totalScore, breakCount } = value;
+  if (
+    !Array.isArray(stages) ||
+    stages.length < 1 ||
+    stages.length > COMBINED_EXERCISE_MAX_FORMATIONS ||
+    !stages.every(isValidCombinedExerciseStage)
+  ) {
+    return `${path} is malformed.`;
+  }
+  if (
+    sumOf(stages.map((stage) => stage.score)) !== totalScore ||
+    sumOf(stages.map((stage) => stage.breakCount)) !== breakCount
+  ) {
+    return `${path} do not add up to totalScore / breakCount.`;
+  }
+  return undefined;
+}
+
 /** 編成別の内訳と合計は同じ画面に並ぶため、食い違う応答は表示より前に落とす。 */
 function combinedExerciseResultViolation(
   value: unknown,
@@ -815,21 +839,12 @@ function combinedExerciseResultViolation(
   ) {
     return "result is malformed.";
   }
-  const { stages, breaks, escortDefeats, totalScore, breakCount } = value;
-  if (
-    !Array.isArray(stages) ||
-    stages.length < 1 ||
-    stages.length > COMBINED_EXERCISE_MAX_FORMATIONS ||
-    !stages.every(isValidCombinedExerciseStage)
-  ) {
-    return "result.stages is malformed.";
+  const stagesViolation = combinedExerciseStagesViolation(value, "result.stages");
+  if (stagesViolation !== undefined) {
+    return stagesViolation;
   }
-  if (
-    sumOf(stages.map((stage) => stage.score)) !== totalScore ||
-    sumOf(stages.map((stage) => stage.breakCount)) !== breakCount
-  ) {
-    return "result.stages do not add up to totalScore / breakCount.";
-  }
+  const { breaks, escortDefeats, breakCount } = value;
+  const stageCount = (value["stages"] as readonly unknown[]).length;
   if (
     !Array.isArray(breaks) ||
     breaks.length !== breakCount ||
@@ -837,7 +852,7 @@ function combinedExerciseResultViolation(
       (entry) =>
         isValidBreak(entry, COMBINED_EXERCISE_TURN_LIMIT) &&
         isRecord(entry) &&
-        isIntegerInRange(entry["formationNumber"], 1, stages.length),
+        isIntegerInRange(entry["formationNumber"], 1, stageCount),
     )
   ) {
     return "result.breaks is malformed or disagrees with breakCount.";
@@ -964,11 +979,20 @@ const EVALUATION_CASE_COUNT = 1;
 
 const nonNegativeInteger = (value: unknown): value is number => isIntegerInRange(value, 0);
 
+/** 編成を1つしか持たない形式（戦術演習）の枠は、すべて編成1の枠として数える。 */
+function slotFormationNumber(entry: Record<string, unknown>): unknown {
+  return entry["formationNumber"] ?? 1;
+}
+
 /**
- * 1試行の味方枠数。味方の`units`と`allyUnitBreaks`がどちらも`unitIndex`0..n-1を順に持つ
- * ときだけ数を返す — 番号が飛ぶ・食い違うと、列をどの枠へ付けるか決められない。
+ * 1試行の味方枠の並び（編成ごとの枠数）。味方の`units`と`allyUnitBreaks`がどちらも編成順に
+ * 並び、`unitIndex`を編成ごとに0..n-1で持つときだけ返す — 番号が飛ぶ・食い違うと、列を
+ * どの枠へ付けるか決められない。
  */
-function allyColumnCount(run: Record<string, unknown>): number | undefined {
+function allyColumnLayout(
+  run: Record<string, unknown>,
+  formationCount: number,
+): string | undefined {
   const units = run["units"];
   const breaks = run["allyUnitBreaks"];
   if (!Array.isArray(units) || !Array.isArray(breaks)) {
@@ -988,19 +1012,40 @@ function allyColumnCount(run: Record<string, unknown>): number | undefined {
   ) {
     return undefined;
   }
-  const allyIndices = unitRecords
-    .filter((unit) => isRecord(unit) && unit["side"] === "ALLY")
-    .map((unit) => (unit as Record<string, unknown>)["unitIndex"]);
-  const breakIndices = breakRecords.map((entry) =>
-    isRecord(entry) && nonNegativeInteger(entry["breakCount"]) ? entry["unitIndex"] : undefined,
+  if (
+    !breakRecords.every(
+      (entry) =>
+        isRecord(entry) &&
+        nonNegativeInteger(entry["breakCount"]) &&
+        nonNegativeInteger(entry["unitIndex"]),
+    )
+  ) {
+    return undefined;
+  }
+  const unitLayout = slotLayout(
+    (unitRecords as readonly Record<string, unknown>[]).filter((unit) => unit["side"] === "ALLY"),
+    formationCount,
   );
-  const sequential = (indices: readonly unknown[]) =>
-    indices.every((index, position) => index === position);
-  return sequential(allyIndices) &&
-    sequential(breakIndices) &&
-    allyIndices.length === breakIndices.length
-    ? allyIndices.length
-    : undefined;
+  const breakLayout = slotLayout(
+    breakRecords as readonly Record<string, unknown>[],
+    formationCount,
+  );
+  return unitLayout === breakLayout ? unitLayout : undefined;
+}
+
+function slotLayout(
+  entries: readonly Record<string, unknown>[],
+  formationCount: number,
+): string | undefined {
+  const byFormation = Array.from({ length: formationCount }, (_value, index) =>
+    entries.filter((entry) => slotFormationNumber(entry) === index + 1),
+  );
+  const ordered = byFormation.flat();
+  const consistent =
+    ordered.length === entries.length &&
+    ordered.every((entry, position) => entry === entries[position]) &&
+    byFormation.every((slots) => slots.every((slot, index) => slot["unitIndex"] === index));
+  return consistent ? byFormation.map((slots) => slots.length).join("/") : undefined;
 }
 
 function isValidEvaluationRun(value: unknown): value is Record<string, unknown> {
@@ -1014,7 +1059,15 @@ function isValidEvaluationRun(value: unknown): value is Record<string, unknown> 
   );
 }
 
-function evaluationCaseMismatch(caseBody: unknown): string | undefined {
+/** 形式ごとに異なる試行レコードの検証。 */
+interface EvaluationRunShape {
+  readonly label: string;
+  /** 試行レコードの形式固有の部分が崩れていれば理由を返す。 */
+  readonly violationOf: (run: Record<string, unknown>) => string | undefined;
+  readonly formationCountOf: (run: Record<string, unknown>) => number;
+}
+
+function evaluationCaseMismatch(caseBody: unknown, shape: EvaluationRunShape): string | undefined {
   if (!isRecord(caseBody) || !isNonEmptyString(caseBody["caseId"])) {
     return "case is not an object with a caseId.";
   }
@@ -1028,8 +1081,14 @@ function evaluationCaseMismatch(caseBody: unknown): string | undefined {
   if (!runRecords.every(isValidEvaluationRun) || !incompleteIndices.every(nonNegativeInteger)) {
     return "case runs or incomplete run indices are malformed.";
   }
-  const columnCounts = runRecords.map((run) => allyColumnCount(run));
-  if (columnCounts.some((count) => count === undefined || count !== columnCounts[0])) {
+  for (const run of runRecords) {
+    const violation = shape.violationOf(run);
+    if (violation !== undefined) {
+      return violation;
+    }
+  }
+  const layouts = runRecords.map((run) => allyColumnLayout(run, shape.formationCountOf(run)));
+  if (layouts.some((layout) => layout === undefined || layout !== layouts[0])) {
     return "case runs do not number their ally slots consistently.";
   }
   const reported = [...runRecords.map((run) => run["runIndex"]), ...incompleteIndices];
@@ -1039,14 +1098,55 @@ function evaluationCaseMismatch(caseBody: unknown): string | undefined {
   return undefined;
 }
 
+const TACTICAL_EXERCISE_RUN_SHAPE: EvaluationRunShape = {
+  label: "Tactical exercise evaluation",
+  violationOf: () => undefined,
+  formationCountOf: () => 1,
+};
+
 export function validateTacticalExerciseEvaluationResponse(
   body: unknown,
 ): TacticalExerciseEvaluationValidationResult {
-  const evaluationMismatch = (message: string): TacticalExerciseEvaluationValidationResult => ({
-    ok: false,
+  return validateEvaluationResponse<TacticalExerciseEvaluationResponse>(
+    body,
+    TACTICAL_EXERCISE_RUN_SHAPE,
+  );
+}
+
+export type CombinedExerciseEvaluationValidationResult =
+  | { readonly ok: true; readonly response: CombinedExerciseEvaluationResponse }
+  | { readonly ok: false; readonly error: UiApiError };
+
+const COMBINED_EXERCISE_RUN_SHAPE: EvaluationRunShape = {
+  label: "Combined exercise evaluation",
+  violationOf: (run) => combinedExerciseStagesViolation(run, "run.stages"),
+  formationCountOf: (run) => (run["stages"] as readonly unknown[]).length,
+};
+
+/**
+ * docs/ui-design/03_API・データ連携設計.md §9.3: 戦術演習の大量試行と同じ検証に、試行ごとの
+ * 編成別の内訳と合計の一致を加える。編成別の統計と全体の統計が同じ画面に並ぶためである。
+ */
+export function validateCombinedExerciseEvaluationResponse(
+  body: unknown,
+): CombinedExerciseEvaluationValidationResult {
+  return validateEvaluationResponse<CombinedExerciseEvaluationResponse>(
+    body,
+    COMBINED_EXERCISE_RUN_SHAPE,
+  );
+}
+
+function validateEvaluationResponse<TResponse>(
+  body: unknown,
+  shape: EvaluationRunShape,
+):
+  | { readonly ok: true; readonly response: TResponse }
+  | { readonly ok: false; readonly error: UiApiError } {
+  const evaluationMismatch = (message: string) => ({
+    ok: false as const,
     error: {
-      kind: "RESPONSE_CONTRACT_MISMATCH",
-      message: `Tactical exercise evaluation ${message}`,
+      kind: "RESPONSE_CONTRACT_MISMATCH" as const,
+      message: `${shape.label} ${message}`,
     },
   });
 
@@ -1068,7 +1168,7 @@ export function validateTacticalExerciseEvaluationResponse(
   }
   const caseList: readonly unknown[] = cases;
   for (const caseBody of caseList) {
-    const mismatch = evaluationCaseMismatch(caseBody);
+    const mismatch = evaluationCaseMismatch(caseBody, shape);
     if (mismatch !== undefined) {
       return evaluationMismatch(mismatch);
     }
@@ -1089,7 +1189,7 @@ export function validateTacticalExerciseEvaluationResponse(
     );
   }
 
-  return { ok: true, response: body as unknown as TacticalExerciseEvaluationResponse };
+  return { ok: true, response: body as unknown as TResponse };
 }
 
 // docs/ui-design/03_API・データ連携設計.md §9.1: プレビューレスポンスの検証。

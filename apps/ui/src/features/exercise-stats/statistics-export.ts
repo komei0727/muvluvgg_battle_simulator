@@ -10,7 +10,11 @@
 // `chunk_index`はその試行を完了させたリクエストの番号である。1リクエストの試行数と送り直しは
 // 実行時の速さで変わるため、同じseed・同じ実行回数でも一致するとは限らない。再現の鍵ではない。
 
-import type { ScoreStatisticsReport, UnitStatisticsReport } from "./statistics-report.js";
+import type {
+  ScoreSampleReport,
+  ScoreStatisticsReport,
+  UnitStatisticsReport,
+} from "./statistics-report.js";
 import type { AllyUnitLabel } from "./statistics-report.js";
 import type { EvaluationAggregate } from "../exercise/evaluation-chunk-plan.js";
 
@@ -29,7 +33,7 @@ const BASE_RUN_COLUMNS = [
  * RFC 4180 のquoting。区切り・引用符・改行を含む値だけを囲む。seedは利用者が
  * 入力した任意文字列なので、囲まずに書くと列がずれる。
  */
-function csvField(value: string | number): string {
+export function csvField(value: string | number): string {
   const text = typeof value === "number" ? value.toString() : value;
   return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
@@ -91,46 +95,83 @@ export function buildStatisticsSummaryJson(
 ): string {
   return JSON.stringify(
     {
-      seed: score.seed,
-      chunkSize: score.chunkSize,
-      catalogRevision: score.catalogRevision,
-      engineRevision: score.engineRevision,
-      seedDerivationVersion: score.seedDerivationVersion,
-      requestedRuns: score.requestedRuns,
-      // 中断すると要求より小さくなる。要求・送信・完了は別物なので3つとも残す。
-      sentRuns: score.sentRuns,
-      completedRuns: score.completedRuns,
-      partial: score.partial,
-      // 送ったが期限までに完了しなかった試行番号。同じseedでこの番号だけを送り直せば補える。
-      incompleteRunIndices: score.incompleteRunIndices,
-      score: score.score,
-      defeatRate: score.completionReasons.defeatRate,
-      completionReasons: score.completionReasons.breakdown,
-      // JSONのキーは文字列でなければならないため、回数を文字列化して昇順で並べる
-      // （先頭のキーと同じく、旧`summary.json`と同じ形を保つ）。
-      breakCountDistribution: Object.fromEntries(
-        score.breaks.distribution.map((share) => [share.breakCount.toString(), share.runs]),
-      ),
-      breakCountMean: score.breaks.mean,
+      ...scoreSummaryEntries(score),
       dailyBest: score.dailyBest,
-      topRuns: {
-        requestedTopN: units.requestedTopN,
-        runs: units.topRuns,
-        meanScore: units.topMeanScore,
-        meanScoreDelta: units.topMeanScoreDelta,
-      },
-      units: units.rows.map((row) => ({
-        unitIndex: row.label.unitIndex,
-        unitDefinitionId: row.label.unitDefinitionId,
-        displayName: row.label.displayName,
-        damage: row.damage,
-        breaks: row.breaks,
-        topMeanDamage: row.topMeanDamage,
-        topMeanBreakCount: row.topMeanBreakCount,
-      })),
-      unattributedBreakMean: units.unattributedBreakMean,
+      ...unitSummaryEntries(units),
     },
     null,
     2,
   );
+}
+
+/** 再現条件とスコア統計。複合戦術演習のサマリも同じ項目から始める。 */
+export function scoreSummaryEntries(score: ScoreSampleReport) {
+  return {
+    seed: score.seed,
+    chunkSize: score.chunkSize,
+    catalogRevision: score.catalogRevision,
+    engineRevision: score.engineRevision,
+    seedDerivationVersion: score.seedDerivationVersion,
+    requestedRuns: score.requestedRuns,
+    // 中断すると要求より小さくなる。要求・送信・完了は別物なので3つとも残す。
+    sentRuns: score.sentRuns,
+    completedRuns: score.completedRuns,
+    partial: score.partial,
+    // 送ったが期限までに完了しなかった試行番号。同じseedでこの番号だけを送り直せば補える。
+    incompleteRunIndices: score.incompleteRunIndices,
+    score: score.score,
+    defeatRate: score.completionReasons.defeatRate,
+    completionReasons: score.completionReasons.breakdown,
+    // JSONのキーは文字列でなければならないため、回数を文字列化して昇順で並べる
+    // （先頭のキーと同じく、旧`summary.json`と同じ形を保つ）。
+    breakCountDistribution: Object.fromEntries(
+      score.breaks.distribution.map((share) => [share.breakCount.toString(), share.runs]),
+    ),
+    breakCountMean: score.breaks.mean,
+  };
+}
+
+/** 上位N試行とユニット別統計。`formationNumber`は編成を複数持つ形式だけが出力する。 */
+export function unitSummaryEntries(units: UnitStatisticsReport) {
+  return {
+    topRuns: {
+      requestedTopN: units.requestedTopN,
+      runs: units.topRuns,
+      meanScore: units.topMeanScore,
+      meanScoreDelta: units.topMeanScoreDelta,
+    },
+    units: units.rows.map((row) => ({
+      ...(row.label.formationNumber !== undefined
+        ? { formationNumber: row.label.formationNumber }
+        : {}),
+      unitIndex: row.label.unitIndex,
+      unitDefinitionId: row.label.unitDefinitionId,
+      displayName: row.label.displayName,
+      damage: row.damage,
+      breaks: row.breaks,
+      topMeanDamage: row.topMeanDamage,
+      topMeanBreakCount: row.topMeanBreakCount,
+    })),
+    unattributedBreakMean: units.unattributedBreakMean,
+  };
+}
+
+/** 書き出しの形式。戦術演習と複合戦術演習で列が異なる（01_UI要求・画面設計.md §7.7）。 */
+export interface StatisticsExportFormat {
+  readonly csvFileName: string;
+  readonly buildCsv: () => string;
+  /** 上位Nは画面で切り替わるため、選択中のNで集計したものを書き出すときに渡す。 */
+  readonly buildSummaryJson: (units: UnitStatisticsReport) => string;
+}
+
+export function exerciseExportFormat(
+  aggregate: EvaluationAggregate,
+  labels: readonly AllyUnitLabel[],
+  score: ScoreStatisticsReport,
+): StatisticsExportFormat {
+  return {
+    csvFileName: `exercise-runs-${score.completedRuns.toString()}.csv`,
+    buildCsv: () => buildRunsCsv(aggregate, labels, score.seed),
+    buildSummaryJson: (units) => buildStatisticsSummaryJson(score, units),
+  };
 }

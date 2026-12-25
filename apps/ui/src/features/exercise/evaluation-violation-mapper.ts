@@ -13,14 +13,14 @@ import { mapServerViolationsToUiViolations } from "../simulation/violation-mappe
 /** 送信した唯一のケース。これ以外のindexが来たら対応づけない（枠を取り違えるより無印にする）。 */
 const SUBMITTED_CASE_PREFIX = "/cases/0";
 
-function withoutCasePrefix(path: string): string {
+export function withoutCasePrefix(path: string): string {
   return path.startsWith(`${SUBMITTED_CASE_PREFIX}/`)
     ? path.slice(SUBMITTED_CASE_PREFIX.length)
     : path;
 }
 
 /** 試行の計画（件数・試行番号）への違反。画面で直せるのは実行回数だけである。 */
-function isRunPlanPath(path: string): boolean {
+export function isRunPlanPath(path: string): boolean {
   return path === "/cases" || path.startsWith(`${SUBMITTED_CASE_PREFIX}/runIndices`);
 }
 

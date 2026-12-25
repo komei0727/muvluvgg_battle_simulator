@@ -4,8 +4,12 @@ import styles from "./ScoreDistributionChart.module.css";
 export interface ScoreDistributionChartProps {
   readonly bins: readonly ScoreDistributionBin[];
   readonly median: number;
-  readonly expectedBest: number;
-  readonly bestOf: number;
+  /**
+   * 日次ベストの分布を重ねるときの期待値と1日の回数。1日の挑戦回数の決まりが無い形式では
+   * 省略し、単発の分布だけを描く。
+   */
+  readonly expectedBest?: number;
+  readonly bestOf?: number;
 }
 
 // 図の座標系。`index.html`のCSP（`style-src 'self'`）のためinline styleを使えないので、
@@ -55,13 +59,17 @@ export function ScoreDistributionChart({
   const plotHeight = PLOT_BOTTOM - PLOT_TOP;
   // 全試行が同値だと幅0の1本しか作れない。横軸を潰さず、1本の棒として真ん中へ置く。
   const degenerate = upperBound === lowerBound;
+  const dailyBest =
+    expectedBest === undefined || bestOf === undefined ? undefined : { expectedBest, bestOf };
   const scoreToX = (score: number): number =>
     degenerate
       ? PLOT_LEFT + plotWidth / 2
       : PLOT_LEFT + ((score - lowerBound) / (upperBound - lowerBound)) * plotWidth;
 
   const shareMax = Math.max(
-    ...bins.map((bin) => Math.max(bin.runShare, bin.dailyBestShare)),
+    ...bins.map((bin) =>
+      dailyBest === undefined ? bin.runShare : Math.max(bin.runShare, bin.dailyBestShare),
+    ),
     Number.EPSILON,
   );
   const shareToY = (share: number): number => PLOT_BOTTOM - (share / shareMax) * plotHeight;
@@ -85,12 +93,21 @@ export function ScoreDistributionChart({
   );
   const markers = [
     { key: "median", score: median, label: `中央値 ${Math.round(median).toLocaleString()}` },
-    {
-      key: "expectedBest",
-      score: expectedBest,
-      label: `E[best${bestOf.toString()}] ${Math.round(expectedBest).toLocaleString()}`,
-    },
+    ...(dailyBest === undefined
+      ? []
+      : [
+          {
+            key: "expectedBest",
+            score: dailyBest.expectedBest,
+            label: `E[best${dailyBest.bestOf.toString()}] ${Math.round(dailyBest.expectedBest).toLocaleString()}`,
+          },
+        ]),
   ];
+  const medianText = `中央値${Math.round(median).toLocaleString()}`;
+  const chartLabel =
+    dailyBest === undefined
+      ? `スコア分布。単発スコアのヒストグラム。${medianText}。同じ数値を下の表でも読める。`
+      : `スコア分布。単発スコアのヒストグラムに、1日${dailyBest.bestOf.toString()}回挑戦した日のベストの分布を重ねた図。${medianText}、期待日次ベスト${Math.round(dailyBest.expectedBest).toLocaleString()}。同じ数値を下の表でも読める。`;
 
   return (
     <div className={styles["chart"]}>
@@ -99,7 +116,7 @@ export function ScoreDistributionChart({
           className={styles["svg"]}
           viewBox={`0 0 ${VIEW_WIDTH.toString()} ${VIEW_HEIGHT.toString()}`}
           role="img"
-          aria-label={`スコア分布。単発スコアのヒストグラムに、1日${bestOf.toString()}回挑戦した日のベストの分布を重ねた図。中央値${Math.round(median).toLocaleString()}、期待日次ベスト${Math.round(expectedBest).toLocaleString()}。同じ数値を下の表でも読める。`}
+          aria-label={chartLabel}
         >
           {gridShares.map((share, index) => (
             <g key={share}>
@@ -133,7 +150,9 @@ export function ScoreDistributionChart({
             />
           ))}
 
-          <polyline className={styles["dailyBestLine"]} points={dailyBestPoints} />
+          {dailyBest === undefined ? null : (
+            <polyline className={styles["dailyBestLine"]} points={dailyBestPoints} />
+          )}
 
           {markers.map((marker) => (
             <g key={marker.key}>
@@ -177,25 +196,31 @@ export function ScoreDistributionChart({
           <span className={`${styles["swatch"]} ${styles["barSwatch"]}`} />
           単発スコア分布
         </li>
-        <li>
-          <span className={`${styles["swatch"]} ${styles["lineSwatch"]}`} />
-          {`日次ベスト（${bestOf.toString()}回中の最大）の分布 — 経験分布 F(x)`}
-          <sup>{bestOf}</sup>
-          {" から導出"}
-        </li>
+        {dailyBest === undefined ? null : (
+          <li>
+            <span className={`${styles["swatch"]} ${styles["lineSwatch"]}`} />
+            {`日次ベスト（${dailyBest.bestOf.toString()}回中の最大）の分布 — 経験分布 F(x)`}
+            <sup>{dailyBest.bestOf}</sup>
+            {" から導出"}
+          </li>
+        )}
       </ul>
 
       <details className={styles["table"]}>
         <summary>スコア分布を数値で見る</summary>
         <div className={styles["scrollArea"]}>
           <table>
-            <caption>スコア分布: ビンごとの試行数と、単発・日次ベストの割合</caption>
+            <caption>
+              {dailyBest === undefined
+                ? "スコア分布: ビンごとの試行数と割合"
+                : "スコア分布: ビンごとの試行数と、単発・日次ベストの割合"}
+            </caption>
             <thead>
               <tr>
                 <th scope="col">スコア範囲</th>
                 <th scope="col">試行数</th>
                 <th scope="col">単発</th>
-                <th scope="col">日次ベスト</th>
+                {dailyBest === undefined ? null : <th scope="col">日次ベスト</th>}
               </tr>
             </thead>
             <tbody>
@@ -207,7 +232,7 @@ export function ScoreDistributionChart({
                   </th>
                   <td>{bin.runs.toLocaleString()}</td>
                   <td>{formatPercent(bin.runShare)}</td>
-                  <td>{formatPercent(bin.dailyBestShare)}</td>
+                  {dailyBest === undefined ? null : <td>{formatPercent(bin.dailyBestShare)}</td>}
                 </tr>
               ))}
             </tbody>

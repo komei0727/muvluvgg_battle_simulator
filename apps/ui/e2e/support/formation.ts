@@ -96,3 +96,22 @@ export async function fillTotalWarFormations(page: Page): Promise<void> {
     await page.getByRole("button", { name: `${displayName}を選択` }).click();
   }
 }
+
+/** 複合戦術演習タブを開き、Catalogの読込を待つ。 */
+export async function openCombinedExerciseMode(page: Page): Promise<void> {
+  await page.getByRole("tab", { name: "複合戦術演習" }).click();
+  await expect(page.getByRole("heading", { name: /ALLY FORMATION/ })).toBeVisible();
+}
+
+/**
+ * 味方を2編成組む。編成2は編成1と同じユニットにして、2回目の登場（R-CEX-02）の枠を作る。
+ * 終了時は編成2を表示している。
+ */
+export async function fillCombinedExerciseFormations(page: Page): Promise<void> {
+  const ally = page.getByRole("region", { name: /ALLY FORMATION/ });
+  await ally.getByRole("button", { name: "前衛1にユニットを追加" }).click();
+  await page.getByRole("button", { name: "アライアルファを選択" }).click();
+  await page.getByRole("button", { name: "編成を追加" }).click();
+  await ally.getByRole("button", { name: "前衛1にユニットを追加" }).click();
+  await page.getByRole("button", { name: "アライアルファを選択" }).click();
+}

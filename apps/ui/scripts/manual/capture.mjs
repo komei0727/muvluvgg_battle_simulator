@@ -605,6 +605,63 @@ async function captureActionTrace(page) {
   }
 }
 
+async function captureCombinedExercise(page) {
+  await page.getByRole("tab", { name: "複合戦術演習" }).click();
+  await allySection(page).getByRole("button", { name: "前衛1にユニットを追加" }).waitFor();
+
+  await fillSide(page, allySection(page), ALLY);
+  await setAcademyLevels(page, allySection(page), { link: 400, type: 120, attribute: 120 });
+  await page.getByRole("button", { name: "編成を追加" }).click();
+  // 編成1と同じユニットを1体含め、再登場の表示を写す
+  await fillSide(page, allySection(page), {
+    front: [ALLY.front[1], ...ALLY_2.front],
+    back: ALLY_2.back,
+  });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await blur(page);
+  await shot(page, "30-combined-formation", async () =>
+    unionClip(
+      page,
+      [
+        page.getByRole("tablist", { name: "味方の編成" }),
+        enemySection(page),
+        allySection(page).getByRole("button", { name: /^後衛1: .*を変更$/ }),
+      ],
+      12,
+    ),
+  );
+
+  await page.getByRole("button", { name: "複合戦術演習を開始" }).click();
+  await waitForResult(page, "複合戦術演習が完了しました。");
+  await blur(page);
+  await shot(page, "31-combined-summary", panel(page, "複合戦術演習サマリ"));
+
+  if (wantedAny("32-combined-stats", "33-combined-unit-stats", "34-combined-replay")) {
+    await page.getByLabel("実行モード").selectOption({ label: "統計実行（大量実行）" });
+    await page.getByLabel("実行回数").fill("200");
+    await page.getByLabel("シード").fill("20261219");
+    await page.getByRole("button", { name: "複合戦術演習を開始" }).click();
+    await waitForResult(page, "統計実行が完了しました。", 600_000);
+    await blur(page);
+    await shot(page, "32-combined-stats", panel(page, "複合戦術演習の統計サマリ"));
+    await shot(page, "33-combined-unit-stats", panel(page, "キャラ別統計"));
+    await page.getByRole("button", { name: /^最高の試行\d+を再生$/ }).click();
+    await waitForResult(page, /試行\d+の再生が完了しました。/);
+    await blur(page);
+    await shot(page, "34-combined-replay", async () =>
+      unionClip(
+        page,
+        [
+          page.getByRole("button", { name: "統計の結果へ戻る" }).locator("xpath=.."),
+          page.getByText(/試行\d+の再生が完了しました。/).locator("xpath=.."),
+          page.getByRole("table", { name: "編成別の成績" }),
+        ],
+        12,
+      ),
+    );
+  }
+}
+
 async function captureTotalWar(page) {
   await page.getByRole("tab", { name: "総力戦" }).click();
   await allySection(page).getByRole("button", { name: "前衛1にユニットを追加" }).waitFor();
@@ -732,6 +789,7 @@ async function main() {
   try {
     const { context, page } = await newPage(browser);
     await captureExercise(page);
+    await captureCombinedExercise(page);
     await captureNormalBattle(page);
     await captureTotalWar(page);
     await context.close();

@@ -36,8 +36,6 @@ export interface ExecutionParameterFormProps {
    * `DETAILED`で送るため、選ばせるものが無い（`exercise-request-mapper.ts`）。
    */
   readonly exerciseExecution?: ExerciseExecutionFormProps;
-  /** 選ばせる実行指定が無いモードで、ログレベルも実行モードも出さない（01_UI要求・画面設計.md §5.4）。 */
-  readonly hideRunOptions?: boolean;
   readonly onTurnLimitChange: (value: number | "") => void;
   readonly onLogLevelChange: (value: LogLevel) => void;
 }
@@ -171,7 +169,6 @@ export function ExecutionParameterForm({
   violations = [],
   fixedTurnLimit,
   exerciseExecution,
-  hideRunOptions = false,
   onTurnLimitChange,
   onLogLevelChange,
 }: ExecutionParameterFormProps) {
@@ -186,7 +183,10 @@ export function ExecutionParameterForm({
 
   return (
     <div
-      className={[styles["parameters"], hideRunOptions ? styles["withoutRunOptions"] : undefined]
+      className={[
+        styles["parameters"],
+        typeof fixedTurnLimit === "string" ? styles["textTurnLimit"] : undefined,
+      ]
         .filter(Boolean)
         .join(" ")}
     >
@@ -223,7 +223,7 @@ export function ExecutionParameterForm({
           </div>
         </div>
       )}
-      {hideRunOptions ? null : exerciseExecution === undefined ? (
+      {exerciseExecution === undefined ? (
         <div className={styles["field"]}>
           <label htmlFor={logLevelId}>ログレベル</label>
           <select

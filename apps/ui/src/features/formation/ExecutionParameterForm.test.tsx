@@ -253,8 +253,8 @@ describe("ExecutionParameterForm — 戦術演習の実行モード (UI-CT-083/0
     );
   }
 
-  // 複合戦術演習は編成ごとに数え直すため数値1つでは表せず、選ばせる実行指定もない。
-  it("shows a fixed turn limit given as text, and no run options when they are hidden", () => {
+  // 複合戦術演習は編成ごとに数え直すため数値1つでは表せない。
+  it("shows a fixed turn limit given as text", () => {
     render(
       <ExecutionParameterForm
         turnLimit=""
@@ -262,7 +262,7 @@ describe("ExecutionParameterForm — 戦術演習の実行モード (UI-CT-083/0
         endpoint="POST /api/v1/combined-exercise-simulations"
         disabled={false}
         fixedTurnLimit="1編成5ターン・最大15ターン固定"
-        hideRunOptions
+        exerciseExecution={exerciseExecutionProps({ mode: "SINGLE", runCount: 100, seed: "" })}
         onTurnLimitChange={vi.fn()}
         onLogLevelChange={vi.fn()}
       />,
@@ -270,7 +270,6 @@ describe("ExecutionParameterForm — 戦術演習の実行モード (UI-CT-083/0
 
     expect(screen.getByText("1編成5ターン・最大15ターン固定")).toBeInTheDocument();
     expect(screen.queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
   it("UI-CT-104: replaces the log level select with the execution mode switch", () => {

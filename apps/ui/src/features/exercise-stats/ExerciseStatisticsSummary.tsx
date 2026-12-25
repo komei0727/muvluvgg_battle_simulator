@@ -2,11 +2,15 @@ import { ScoreDistributionChart } from "./ScoreDistributionChart.js";
 import { MIN_RELIABLE_EFFECTIVE_SAMPLES } from "./daily-best.js";
 import { ALLY_DEFEATED } from "./descriptive-statistics.js";
 import type { BreakCountSummary } from "./descriptive-statistics.js";
-import type { ScoreStatisticsReport } from "./statistics-report.js";
+import type { DailyBestSummary } from "./daily-best.js";
+import type { ScoreSampleReport } from "./statistics-report.js";
 import styles from "./ExerciseStatisticsSummary.module.css";
 
 export interface ExerciseStatisticsSummaryProps {
-  readonly report: ScoreStatisticsReport;
+  /** `dailyBest`を持たない標本では、日次ベスト指標と日次ベスト分布を出さない。 */
+  readonly report: ScoreSampleReport & { readonly dailyBest?: DailyBestSummary };
+  /** 完走内訳の文言。省略時は終了理由のコードをそのまま出す。 */
+  readonly completionLabelOf?: (completionReason: string) => string;
 }
 
 function formatScore(value: number): string {
@@ -153,6 +157,44 @@ function BreakCountChart({
   );
 }
 
+function DailyBestStrip({ dailyBest }: { readonly dailyBest: DailyBestSummary }) {
+  return (
+    <>
+      <h3 className={styles["blockTitle"]}>日次ベスト指標（1日{dailyBest.bestOf}回制）</h3>
+      <div className={`${styles["strip"]} ${styles["daily"]}`}>
+        <Cell
+          label={`E[BEST OF ${dailyBest.bestOf.toString()}] 期待日次ベスト`}
+          value={formatScore(dailyBest.expectedBest)}
+          tone="best"
+        />
+        <Cell label="日次ベスト中央値" value={formatScore(dailyBest.median)} />
+        <Cell
+          label="75% 保証ライン"
+          value={formatScore(dailyBest.guaranteed75)}
+          sub="75%の日で超える"
+        />
+        <Cell
+          label="90% 保証ライン"
+          value={formatScore(dailyBest.guaranteed90)}
+          sub="90%の日で超える"
+        />
+        <Cell
+          label="有効サンプル"
+          value={Math.floor(dailyBest.effectiveSamples).toLocaleString()}
+          sub={`n×9/25 ≥ ${MIN_RELIABLE_EFFECTIVE_SAMPLES.toString()} で信頼可`}
+        />
+      </div>
+      {/* 重みが上位2割前後へ集中するため、試行数をそのまま信頼度として読むと過大評価
+          になる。下限未満の値は上位数試行に引きずられている。 */}
+      {dailyBest.reliable ? null : (
+        <p className={styles["warning"]}>
+          {`有効サンプルが${MIN_RELIABLE_EFFECTIVE_SAMPLES.toString()}未満です。日次ベスト指標は上位わずかな試行に左右されるため、実行回数を増やしてください。`}
+        </p>
+      )}
+    </>
+  );
+}
+
 /**
  * 統計実行時の演習サマリ（Panel 02）。単一実行の`ScoreSummaryHeader`と同じstripの
  * イディオムを使うが、出すのは1回の結果ではなく標本の統計量である。
@@ -160,7 +202,10 @@ function BreakCountChart({
  * 日次ベスト指標を別枠へ強調して置くのは、スコアアタックが1日k回の最大で決まる
  * （`daily-best.ts`）ため、読むべき値が平均ではなくこちらだからである。
  */
-export function ExerciseStatisticsSummary({ report }: ExerciseStatisticsSummaryProps) {
+export function ExerciseStatisticsSummary({
+  report,
+  completionLabelOf = (completionReason) => completionReason,
+}: ExerciseStatisticsSummaryProps) {
   const { score, dailyBest } = report;
   const confidenceInterval =
     score.ciLow === null || score.ciHigh === null
@@ -205,44 +250,15 @@ export function ExerciseStatisticsSummary({ report }: ExerciseStatisticsSummaryP
         />
       </div>
 
-      <h3 className={styles["blockTitle"]}>日次ベスト指標（1日{dailyBest.bestOf}回制）</h3>
-      <div className={`${styles["strip"]} ${styles["daily"]}`}>
-        <Cell
-          label={`E[BEST OF ${dailyBest.bestOf.toString()}] 期待日次ベスト`}
-          value={formatScore(dailyBest.expectedBest)}
-          tone="best"
-        />
-        <Cell label="日次ベスト中央値" value={formatScore(dailyBest.median)} />
-        <Cell
-          label="75% 保証ライン"
-          value={formatScore(dailyBest.guaranteed75)}
-          sub="75%の日で超える"
-        />
-        <Cell
-          label="90% 保証ライン"
-          value={formatScore(dailyBest.guaranteed90)}
-          sub="90%の日で超える"
-        />
-        <Cell
-          label="有効サンプル"
-          value={Math.floor(dailyBest.effectiveSamples).toLocaleString()}
-          sub={`n×9/25 ≥ ${MIN_RELIABLE_EFFECTIVE_SAMPLES.toString()} で信頼可`}
-        />
-      </div>
-      {/* 重みが上位2割前後へ集中するため、試行数をそのまま信頼度として読むと過大評価
-          になる。下限未満の値は上位数試行に引きずられている。 */}
-      {dailyBest.reliable ? null : (
-        <p className={styles["warning"]}>
-          {`有効サンプルが${MIN_RELIABLE_EFFECTIVE_SAMPLES.toString()}未満です。日次ベスト指標は上位わずかな試行に左右されるため、実行回数を増やしてください。`}
-        </p>
-      )}
+      {dailyBest === undefined ? null : <DailyBestStrip dailyBest={dailyBest} />}
 
       <h3 className={styles["blockTitle"]}>スコア分布</h3>
       <ScoreDistributionChart
         bins={report.distribution}
         median={score.median}
-        expectedBest={dailyBest.expectedBest}
-        bestOf={dailyBest.bestOf}
+        {...(dailyBest === undefined
+          ? {}
+          : { expectedBest: dailyBest.expectedBest, bestOf: dailyBest.bestOf })}
       />
 
       <div className={styles["twoColumn"]}>
@@ -257,13 +273,15 @@ export function ExerciseStatisticsSummary({ report }: ExerciseStatisticsSummaryP
                 }`}
               >
                 <span className={styles["dot"]} />
-                {share.completionReason} {formatPercent(share.ratio)}
+                {completionLabelOf(share.completionReason)} {formatPercent(share.ratio)}
               </li>
             ))}
           </ul>
-          <p className={styles["hint"]}>
-            敗北率が高い編成は日次ベストの下振れ要因です。保証ラインと合わせて読みます。
-          </p>
+          {dailyBest === undefined ? null : (
+            <p className={styles["hint"]}>
+              敗北率が高い編成は日次ベストの下振れ要因です。保証ラインと合わせて読みます。
+            </p>
+          )}
         </section>
         <section>
           <h3 className={styles["blockTitle"]}>

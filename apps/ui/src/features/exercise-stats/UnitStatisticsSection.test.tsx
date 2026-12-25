@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UnitStatisticsSection } from "./UnitStatisticsSection.js";
+import { exerciseExportFormat } from "./statistics-export.js";
 import { buildScoreStatisticsReport, resolveAllyUnitLabels } from "./statistics-report.js";
 import type { EvaluationAggregate } from "../exercise/evaluation-chunk-plan.js";
 
@@ -38,10 +39,14 @@ function renderSection(evaluation = aggregate()) {
     <UnitStatisticsSection
       aggregate={evaluation}
       labels={labels}
-      score={buildScoreStatisticsReport(evaluation, {
-        seed: "seed-1",
-        requestedRuns: evaluation.sentRuns,
-      })}
+      exportFormat={exerciseExportFormat(
+        evaluation,
+        labels,
+        buildScoreStatisticsReport(evaluation, {
+          seed: "seed-1",
+          requestedRuns: evaluation.sentRuns,
+        }),
+      )}
     />,
   );
 }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildCombinedExerciseEvaluationRequest,
+  buildCombinedExerciseReplay,
   buildCombinedExerciseRequest,
+  mapCombinedExerciseEvaluationViolations,
   mapCombinedExerciseServerViolations,
 } from "./combined-exercise-request-mapper.js";
 import {
@@ -95,5 +98,111 @@ describe("mapCombinedExerciseServerViolations", () => {
       message: "invalid",
       severity: "error",
     });
+  });
+});
+
+describe("buildCombinedExerciseEvaluationRequest", () => {
+  it("sends the same formations as the single run in one case, without any log option", () => {
+    const draft = build(...TWO_FORMATIONS);
+    const single = buildCombinedExerciseRequest(draft);
+    const evaluation = buildCombinedExerciseEvaluationRequest(draft, {
+      seed: "study",
+      runIndices: [3, 4],
+    });
+    if (!single.ok || !evaluation.ok) {
+      throw new Error("the draft must build");
+    }
+
+    expect(evaluation.request).toEqual({
+      seed: "study",
+      cases: [
+        {
+          caseId: "combined-exercise",
+          allyFormations: single.request.allyFormations,
+          encounterId: "ENC_1",
+          runIndices: [3, 4],
+        },
+      ],
+    });
+    expect(evaluation.formationSlotMaps).toEqual(single.formationSlotMaps);
+  });
+
+  it("does not build without an encounter", () => {
+    expect(
+      buildCombinedExerciseEvaluationRequest(build(place("FRONT", 0, "UNIT_A")), {
+        seed: "study",
+        runIndices: [0],
+      }).ok,
+    ).toBe(false);
+  });
+});
+
+describe("buildCombinedExerciseReplay", () => {
+  it("UI-API-062: rebuilds the submitted formations with the identity of the evaluation response", () => {
+    const evaluation = buildCombinedExerciseEvaluationRequest(build(...TWO_FORMATIONS), {
+      seed: "study",
+      runIndices: [0],
+    });
+    if (!evaluation.ok) {
+      throw new Error("the draft must build");
+    }
+    const { allyFormations, encounterId } = evaluation.request.cases[0]!;
+
+    expect(
+      buildCombinedExerciseReplay(
+        {
+          seed: "study",
+          submission: { allyFormations, encounterId },
+          aggregate: {
+            catalogRevision: "rev-1",
+            engineRevision: "engine-1",
+            seedDerivationVersion: "V1",
+          },
+        },
+        42,
+      ),
+    ).toEqual({
+      allyFormations,
+      encounterId: "ENC_1",
+      options: { logLevel: "DETAILED" },
+      replay: {
+        seed: "study",
+        runIndex: 42,
+        expectedCatalogRevision: "rev-1",
+        expectedEngineRevision: "engine-1",
+        expectedSeedDerivationVersion: "V1",
+      },
+    });
+  });
+});
+
+describe("mapCombinedExerciseEvaluationViolations", () => {
+  function map(path: string) {
+    const result = buildCombinedExerciseEvaluationRequest(build(...TWO_FORMATIONS), {
+      seed: "study",
+      runIndices: [0],
+    });
+    if (!result.ok) {
+      throw new Error("the draft must build");
+    }
+    return mapCombinedExerciseEvaluationViolations(
+      [{ path, message: "invalid" }],
+      result.formationSlotMaps,
+    )[0];
+  }
+
+  // 編成タブ・枠・選択欄は単一実行の形のpathで違反を引くため、ケースindexは落としたまま返す。
+  it("maps a case path to the slot of the submitted formation", () => {
+    expect(map("/cases/0/allyFormations/1/units/1/position")).toMatchObject({
+      path: "/allyFormations/1/units/1/position",
+      slotKey: slotKeyOf("ally", "REAR", 2),
+      formationIndex: 1,
+    });
+  });
+
+  it("sends the encounter to its select and the run plan to the run count", () => {
+    expect(map("/cases/0/encounterId")).toMatchObject({ path: "/encounterId" });
+    expect(map("/cases/0/runIndices/3")).toMatchObject({ path: "/runCount" });
+    expect(map("/cases")).toMatchObject({ path: "/runCount" });
   });
 });
