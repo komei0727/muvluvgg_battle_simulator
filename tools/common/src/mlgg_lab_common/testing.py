@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Literal
 
 from pydantic import Field
@@ -190,6 +190,64 @@ def exercise_run(
     }
 
 
+def combined_exercise_run(
+    run_index: int, slots: Any, *, damage: int | None = None, defeated: Sequence[int] = ()
+) -> dict[str, Any]:
+    """複合戦術演習1回分の試行。`defeated` の編成は出撃して2ターン目に全滅し、ほかは5ターンを
+    戦い終える。最後の編成は撤退の処理を受けないので `ACTIVE` のまま終わる（R-CEX-07 #3）。"""
+    dealt = run_index * 10 + 1 if damage is None else damage
+    allies = [s for s in slots if s.side == "ALLY"]
+    numbers = sorted({s.formation_number for s in allies})
+    stages: list[dict[str, Any]] = []
+    for number in numbers:
+        start = stages[-1]["endTurn"] + 1 if stages else 1
+        wiped = number in defeated
+        stages.append(
+            {
+                "formationNumber": number,
+                "startTurn": start,
+                "endTurn": start + (1 if wiped else 4),
+                "endReason": "DEFEATED" if wiped else "TURN_LIMIT_REACHED",
+                "score": dealt * number,
+                "breakCount": sum(s.formation_number == number for s in allies),
+            }
+        )
+    units = []
+    for slot in slots:
+        record = unit_record(slot, damage=dealt)
+        del record["deployed"], record["reappearance"]
+        record["appearanceNumber"] = 1
+        if slot.side == "ALLY":
+            record["appearanceNumber"] += sum(
+                s.unit_definition_id == slot.unit_definition_id
+                and s.formation_number < slot.formation_number
+                for s in allies
+            )
+            if slot.formation_number in defeated:
+                record["combatStatus"] = "DEFEATED"
+            elif slot.formation_number != numbers[-1]:
+                record["combatStatus"] = "WITHDRAWN"
+        units.append(record)
+    return {
+        "runIndex": run_index,
+        "totalScore": sum(stage["score"] for stage in stages),
+        "breakCount": sum(stage["breakCount"] for stage in stages),
+        "completionReason": "ALLY_DEFEATED" if numbers[-1] in defeated else "TURN_LIMIT_REACHED",
+        "completedTurn": stages[-1]["endTurn"],
+        "stages": stages,
+        "units": units,
+        "allyUnitBreaks": [
+            {
+                "formationNumber": s.formation_number,
+                "unitIndex": s.unit_index,
+                "unitDefinitionId": s.unit_definition_id,
+                "breakCount": 1,
+            }
+            for s in allies
+        ],
+    }
+
+
 def evaluation_response(cases: list[dict[str, Any]], **header: Any) -> dict[str, Any]:
     """ヘッダーの件数（`requestedRuns` 等）はケースから数える。"""
     completed = sum(len(case["runs"]) for case in cases)
@@ -315,8 +373,11 @@ class FakeEvaluationServer:
         catalog_revision: str = "cat-1",
         seed_derivation_version: str = "MULBERRY32_FNV1A_SPLITMIX32_V1",
         script: list[Any] | None = None,
+        encounters: Mapping[str, Sequence[str]] | None = None,
         verify_expected: bool = False,
     ) -> None:
+        # 複合戦術演習の固定編成（ID → ユニットIDの並び）。要求には敵の編成が載らない。
+        self.encounters = dict(encounters or {})
         self.complete_limit = complete_limit
         self.engine_revision = engine_revision
         self.catalog_revision = catalog_revision
@@ -405,6 +466,20 @@ class FakeEvaluationServer:
         damage = int.from_bytes(digest[:4], "big")
         if (case["caseId"], run_index) in self._flipped:
             damage += 1
+        if path.endswith("combined-exercise-evaluations"):
+            enemies = self.encounters[match["encounterId"]]
+            slots = _slots_of_request(
+                {
+                    "allyFormations": match["allyFormations"],
+                    "enemyFormations": [{"units": [{"unitDefinitionId": e} for e in enemies]}],
+                }
+            )
+            return combined_exercise_run(
+                run_index,
+                slots,
+                damage=damage,
+                defeated=[n for n in (1, 2, 3) if digest[4 + n] % 3 == 0],
+            )
         slots = _slots_of_request(match)
         if path.endswith("tactical-exercise-evaluations"):
             return exercise_run(run_index, slots, damage=damage)

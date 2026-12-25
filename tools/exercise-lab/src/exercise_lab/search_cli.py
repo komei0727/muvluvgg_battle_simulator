@@ -23,7 +23,6 @@ from mlgg_lab_common.api.preview import PreviewApiError
 from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV, TargetOpt
 from mlgg_lab_common.evaluation.identity import canonical_json
-from mlgg_lab_common.evaluation.models import ExecutionSettings
 from mlgg_lab_common.evaluation.plan import PlanError
 from mlgg_lab_common.experiments.layout import create_search, open_search
 from mlgg_lab_common.experiments.search_store import (
@@ -32,7 +31,7 @@ from mlgg_lab_common.experiments.search_store import (
     SqliteSearchStore,
     check_label,
 )
-from mlgg_lab_common.inputs.catalog import Catalog, CatalogClient, LabApiError
+from mlgg_lab_common.inputs.catalog import LabApiError
 from mlgg_lab_common.inputs.library import formation_path
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import GearStat
@@ -172,7 +171,7 @@ def init(
         ):
             raise ConfigError("--id は英数字で始まり、英数字・ピリオド・_・- で指定する")
         settings = load_exercise_search_config(config).execution.api
-        catalog = _fetch_catalog(settings, access_key, target)
+        catalog = settings.fetch_catalog(access_key=access_key, target=target)
         plan = plan_exercise_search(config, method=interactive_method().binding(), catalog=catalog)
         with settings.reading_transport(access_key=access_key, target=target) as transport:
             plan.problem.provenance.warnings.extend(check_stat_constraints(plan.problem, transport))
@@ -423,7 +422,7 @@ def show(
     try:
         with open_exercise_search(directory) as store:
             settings = store.load_problem().execution.api
-            catalog = _fetch_catalog(settings, access_key, target)
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
             names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
             with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = show_candidates(
@@ -547,7 +546,7 @@ def stat_plans_command(
             problem = store.load_problem()
             [parent_id] = resolve_candidates(store, [parent])
             settings = problem.execution.api
-            catalog = _fetch_catalog(settings, access_key, target)
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
             with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = stat_plans(
                     problem,
@@ -616,7 +615,7 @@ def repair_command(
         with open_exercise_search(directory) as store:
             problem = store.load_problem()
             settings = problem.execution.api
-            catalog = _fetch_catalog(settings, access_key, target)
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
             with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = repair(
                     store,
@@ -688,7 +687,7 @@ def combine_command(
             axes = read_axes(store, base, axis, limit=limit, label_prefix=label_prefix)
             problem = store.load_problem()
             settings = problem.execution.api
-            catalog = _fetch_catalog(settings, access_key, target)
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
             with settings.reading_transport(access_key=access_key, target=target) as transport:
                 result = combine(
                     store,
@@ -814,19 +813,6 @@ def report_command(
         emit({"path": str(path), "status": status})
     except SEARCH_ERRORS as error:
         abort(error)
-
-
-def _fetch_catalog(
-    settings: ExecutionSettings, access_key: str | None, target: str | None
-) -> Catalog:
-    connection = settings.connection(target)
-    with CatalogClient(
-        connection.base_url,
-        timeout_seconds=connection.timeout_seconds,
-        access_key=connection.access_key(access_key),
-        retry=connection.retry_policy,
-    ) as client:
-        return client.fetch_catalog()
 
 
 class _CountingTransport(EvaluationTransport):

@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from ..api.client import EvaluationHttpClient
 from ..api.retry import RetryingTransport, RetryPolicy
-from ..models.formation import FormationSpec, GearGrade, GearStat, GearTier
+from ..models.formation import Column, FormationSpec, GearGrade, GearStat, GearTier, Row
 
 CATALOG_PATH = "/api/v1/battle-simulation-catalog"
 
@@ -24,7 +24,8 @@ DEFAULT_BASE_URL = "http://localhost:3000"
 DEFAULT_TIMEOUT_SECONDS = 30.0
 
 # `R-TEX-11`: ユニット定義のカテゴリ。どの形式でどちらを使えるか（演習の敵は
-# `EXERCISE_ENEMY`、それ以外はすべて `PLAYABLE`）は各ラボが決める。
+# `EXERCISE_ENEMY`、それ以外はすべて `PLAYABLE`）は各ラボが決める。複合戦術演習の敵
+# （`COMBINED_EXERCISE_ENEMY`）は固定編成の中だけに現れ、ラボの入力では指定しない。
 PLAYABLE = "PLAYABLE"
 EXERCISE_ENEMY = "EXERCISE_ENEMY"
 
@@ -71,6 +72,27 @@ class CatalogGearEffect(_Response):
     values: list[CatalogGearEffectValue] = Field(default_factory=list)
 
 
+class CatalogPosition(_Response):
+    column: Column
+    row: Row
+
+
+class CatalogEncounterUnit(_Response):
+    unit_definition_id: str = Field(alias="unitDefinitionId")
+    position: CatalogPosition
+    boss: bool = False
+
+
+class CatalogEncounter(_Response):
+    """複合戦術演習の固定編成（R-CEX-01）。"""
+
+    encounter_id: str = Field(alias="encounterId")
+    display_name: str = Field(default="", alias="displayName")
+    # 表示専用。受理条件に影響しない（R-CEX-01 #8）。
+    active: bool = False
+    units: list[CatalogEncounterUnit]
+
+
 class Catalog(_Response):
     catalog_revision: str = Field(alias="catalogRevision")
     units: list[CatalogUnit]
@@ -78,6 +100,16 @@ class Catalog(_Response):
     # ギア効果表（`R-ENH-04` #3）。応答へ後から加わった項目なので、欠けても他の
     # コマンドが止まらないよう既定を空にする。
     gear_effects: list[CatalogGearEffect] = Field(default_factory=list, alias="gearEffects")
+
+    # 固定編成。応答へ後から加わった項目なので、ギア効果表と同じく既定を空にする。
+    combined_exercise_encounters: list[CatalogEncounter] = Field(
+        default_factory=list, alias="combinedExerciseEncounters"
+    )
+
+    def encounter(self, encounter_id: str) -> CatalogEncounter | None:
+        return next(
+            (e for e in self.combined_exercise_encounters if e.encounter_id == encounter_id), None
+        )
 
     def unit(self, unit_definition_id: str) -> CatalogUnit | None:
         return next(

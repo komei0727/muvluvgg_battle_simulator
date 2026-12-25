@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../../.schema/combined-exercise.match.schema.json
+# 複合戦術演習の対戦入力サンプル。個人ファイルなしで読み込める
+# （`exercise_lab.inputs.combined.load_combined_exercise_match_file`）。
+#
+# キーはAPI（`CombinedExerciseRequest`）と同じ。味方の1～3編成を**出撃順に**並べ、敵は
+# Catalog の固定編成のIDで指定する。敵の編成とターン数は変えられないので書けない。
+# 育成状態は書かず、評価設定の inputs.playerData（手持ちデータ）で全編成へ同じものを当てる。
+#
+# 1編成内で同じユニット・同じメモリーは置けない（R-CEX-01 #3）。別の編成への再登場は可で、
+# 2回目・3回目の基礎値補正（R-CEX-02）はAPIが掛ける。同じユニットの育成とギアは、
+# どの編成でも同じにする。編成は、インラインか `{ library: <id> }` で書ける。
+
+encounterId: ENC_COMBINED_202612
+
+allyFormations:
+  - units:
+      - unitDefinitionId: UNIT_JUNKA_CHILDHOOD
+        position: { column: 0, row: FRONT }
+      - unitDefinitionId: UNIT_SAYA_BUNNY
+        position: { column: 2, row: FRONT }
+      - unitDefinitionId: UNIT_ELENA_MOODMAKER
+        position: { column: 0, row: REAR }
+      - unitDefinitionId: UNIT_LAYLA_ENTREPRENEUR
+        position: { column: 1, row: REAR }
+      - unitDefinitionId: UNIT_SUIRAN_CHAOS
+        position: { column: 2, row: REAR }
+    memoryDefinitionIds:
+      - MEM_ABSOLUTE_ORDER
+      - MEM_HEART_COLOR
+  # 2編成目。UNIT_SAYA_BUNNY は2回目、UNIT_YURIA_WILDCARD は1回目の登場になる。
+  - units:
+      - unitDefinitionId: UNIT_YURIA_WILDCARD
+        position: { column: 0, row: FRONT }
+      - unitDefinitionId: UNIT_SAYA_BUNNY
+        position: { column: 2, row: FRONT }
+      - unitDefinitionId: UNIT_RAMI_SKYWING
+        position: { column: 1, row: REAR }
+    memoryDefinitionIds:
+      - MEM_ABSOLUTE_ORDER
+  # 3編成目。UNIT_SAYA_BUNNY は3回目の登場になる。
+  - units:
+      - unitDefinitionId: UNIT_OLGA_NADYA_BOND
+        position: { column: 1, row: FRONT }
+      - unitDefinitionId: UNIT_SAYA_BUNNY
+        position: { column: 2, row: FRONT }
+    memoryDefinitionIds:
+      - MEM_HEART_COLOR

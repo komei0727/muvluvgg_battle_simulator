@@ -8,7 +8,7 @@
 どのディレクトリから実行しても同じファイルを指す。
 
 ```yaml
-format: BATTLE                  # BATTLE / TOTAL_WAR / TACTICAL_EXERCISE
+format: BATTLE                  # BATTLE / TOTAL_WAR / TACTICAL_EXERCISE / COMBINED_EXERCISE
 seed: study-1
 budget: { maxSubmittedRuns: 2000 }   # 再送込みの送信試行数の上限
 api:                            # 省略時はローカルのdevサーバー・形式ごとの既定上限
@@ -46,7 +46,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, PositiveInt, ValidationError
 
-from ..api.contracts import contract_for
+from ..api.contracts import EvaluationFormat, contract_for
 from ..inputs.catalog import Catalog
 from ..inputs.yaml_io import load_yaml_mapping
 from ..models.formation import ConfigError
@@ -81,7 +81,7 @@ class _Case(_File):
 
 
 class _ConfigFile(_File):
-    format: Literal["BATTLE", "TOTAL_WAR", "TACTICAL_EXERCISE"]
+    format: EvaluationFormat
     seed: str = Field(min_length=1)
     budget: Budget
     api: ExecutionSettings = Field(default_factory=ExecutionSettings)
@@ -210,6 +210,6 @@ def plan_from_config(
         cases,
         seed=config.seed,
         budget=config.budget,
-        settings=config.settings,
+        settings=config.settings if catalog is None else config.settings.pinned_to(catalog),
         evaluation_id=evaluation_id,
     )

@@ -6,6 +6,7 @@ import pytest
 
 from mlgg_lab_common.api.contracts import (
     BATTLE_CONTRACT,
+    COMBINED_EXERCISE_CONTRACT,
     TACTICAL_EXERCISE_CONTRACT,
     TOTAL_WAR_CONTRACT,
     EvaluationRequest,
@@ -18,6 +19,7 @@ from mlgg_lab_common.api.contracts import (
 )
 from mlgg_lab_common.testing import (
     battle_run,
+    combined_exercise_run,
     evaluation_response,
     exercise_run,
     total_war_run,
@@ -199,6 +201,7 @@ def test_every_format_has_a_contract_and_unknown_formats_are_refused():
     assert contract_for("BATTLE") is BATTLE_CONTRACT
     assert contract_for("TOTAL_WAR") is TOTAL_WAR_CONTRACT
     assert contract_for("TACTICAL_EXERCISE") is TACTICAL_EXERCISE_CONTRACT
+    assert contract_for("COMBINED_EXERCISE") is COMBINED_EXERCISE_CONTRACT
     with pytest.raises(UnsupportedFormatError, match="未知"):
         contract_for("PVP")
 
@@ -274,3 +277,87 @@ def test_exercise_ally_breaks_may_not_exceed_the_break_count():
 
     with pytest.raises(ResponseContractError, match="breakCount"):
         validate_response(request, body)
+
+
+# 複合戦術演習: 味方3編成（UNIT_A は3回登場）と、編成番号が常に1の固定編成。
+CEX_SLOTS = (
+    ExpectedSlot("ALLY", 1, 0, "UNIT_A"),
+    ExpectedSlot("ALLY", 1, 1, "UNIT_B"),
+    ExpectedSlot("ALLY", 2, 0, "UNIT_A"),
+    ExpectedSlot("ALLY", 3, 0, "UNIT_A"),
+    ExpectedSlot("ENEMY", 1, 0, "UNIT_ESCORT"),
+    ExpectedSlot("ENEMY", 1, 1, "UNIT_BOSS"),
+)
+
+
+def validate_combined(run, slots=CEX_SLOTS):
+    request = EvaluationRequest(
+        contract=COMBINED_EXERCISE_CONTRACT,
+        seed="s",
+        cases=(RequestCase("c", {}, (run["runIndex"],), slots),),
+    )
+    body = evaluation_response([{"caseId": "c", "runs": [run], "incompleteRunIndices": []}])
+    return validate_response(request, body)
+
+
+def test_combined_runs_keep_withdrawals_appearances_and_wiped_formations():
+    run = combined_exercise_run(4, CEX_SLOTS, defeated=(2,))
+    # ボスの回復がダメージを上回った編成のスコアは負になる（R-CEX-06 #8）。
+    run["stages"][1]["score"] = -10
+    run["totalScore"] = sum(stage["score"] for stage in run["stages"])
+
+    (completed,) = validate_combined(run).completed
+
+    observation = completed.observation
+    assert observation == run
+    allies = [u for u in observation["units"] if u["side"] == "ALLY"]
+    assert [u["appearanceNumber"] for u in allies] == [1, 1, 2, 3]
+    assert [u["combatStatus"] for u in allies] == ["WITHDRAWN", "WITHDRAWN", "DEFEATED", "ACTIVE"]
+    assert [s["endReason"] for s in observation["stages"]] == [
+        "TURN_LIMIT_REACHED",
+        "DEFEATED",
+        "TURN_LIMIT_REACHED",
+    ]
+
+
+@pytest.mark.parametrize("count", [1, 2])
+def test_combined_runs_have_one_stage_per_requested_formation(count):
+    slots = tuple(s for s in CEX_SLOTS if s.side == "ENEMY" or s.formation_number <= count)
+
+    assert len(validate_combined(combined_exercise_run(0, slots), slots).completed) == 1
+
+
+@pytest.mark.parametrize(
+    ("mutate", "expected"),
+    [
+        (lambda r: r["stages"].pop(), "stages の編成番号 [1, 2]"),
+        (lambda r: r["stages"].reverse(), "stages の編成番号 [3, 2, 1]"),
+        (lambda r: r["stages"][0].update(score=0), "編成別スコアの合計"),
+        (lambda r: r["stages"][0].update(breakCount=9), "編成別ブレイク数の合計"),
+        (lambda r: r["stages"][0].update(endReason="WITHDRAWN"), "契約と合わない"),
+        (lambda r: r["units"][2].update(formationNumber=1), "の集計が2件ある"),
+        (lambda r: r["units"].pop(), "の集計が無い"),
+        (lambda r: r["units"][5].update(unitDefinitionId="UNIT_OTHER"), "UNIT_OTHER"),
+        (lambda r: r["units"][0].pop("appearanceNumber"), "appearanceNumber"),
+        (lambda r: r["units"][0].pop("formationNumber"), "formationNumber"),
+        (lambda r: r["allyUnitBreaks"][0].update(formationNumber=2), "編成1 枠0"),
+        (lambda r: r["allyUnitBreaks"].pop(), "味方枠 編成3 枠0 のブレイクが無い"),
+    ],
+)
+def test_combined_runs_that_do_not_match_the_request_are_rejected(mutate, expected):
+    run = combined_exercise_run(0, CEX_SLOTS)
+    mutate(run)
+
+    with pytest.raises(ResponseContractError) as caught:
+        validate_combined(run)
+
+    assert any(expected in problem for problem in caught.value.problems), caught.value.problems
+
+
+def test_only_the_combined_exercise_knows_withdrawals():
+    run = exercise_run(0, EX_SLOTS)
+    run["units"][0]["combatStatus"] = "WITHDRAWN"
+    body = evaluation_response([{"caseId": "a", "runs": [run], "incompleteRunIndices": []}])
+
+    with pytest.raises(ResponseContractError, match="combatStatus"):
+        validate_response(exercise_request(("a", (0,))), body)

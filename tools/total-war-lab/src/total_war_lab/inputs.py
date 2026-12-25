@@ -27,7 +27,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Collection
 from pathlib import Path
 from typing import Any, Literal
@@ -47,6 +46,7 @@ from mlgg_lab_common.inputs.resolution import (
     apply_player_data_at,
     load_player_data_input,
     raise_if_invalid,
+    repeated_entry_errors,
 )
 from mlgg_lab_common.inputs.sources import load_formation_entry
 from mlgg_lab_common.inputs.yaml_io import load_yaml_mapping
@@ -91,39 +91,19 @@ class TotalWarMatch(Spec):
 
 
 def total_war_errors(match: TotalWarMatch) -> list[str]:
-    """1編成内の重複（R-TWR-01 #3／#4）をすべて返す。編成をまたぐ重複は再登場として許可する。
-
-    パスはAPIのviolationと同じく編成・枠の添字を含める（例:
-    `allyFormations[1].units[3].unitDefinitionId`）。
-    """
+    """1編成内の重複（R-TWR-01 #3／#4）をすべて返す。編成をまたぐ重複は再登場として許可する。"""
     errors: list[str] = []
     for side, field in _SIDE_FIELDS.items():
         for index, formation in enumerate(match.formations(side)):
-            where = f"{field}[{index}]"
             errors.extend(
-                f"{where}.units[{position}].unitDefinitionId: 編成内で {unit_id} が重複している"
-                "（R-TWR-01 #3。別の編成への再登場は可）"
-                for position, unit_id in _repeated(
-                    [unit.unit_definition_id for unit in formation.units]
+                repeated_entry_errors(
+                    formation,
+                    f"{field}[{index}]",
+                    unit_rule="R-TWR-01 #3",
+                    memory_rule="R-TWR-01 #4",
                 )
             )
-            errors.extend(
-                f"{where}.memoryDefinitionIds[{position}]: 編成内で {memory_id} が重複している"
-                "（R-TWR-01 #4。別の編成への再登場は可）"
-                for position, memory_id in _repeated(formation.memory_definition_ids)
-            )
     return errors
-
-
-def _repeated(values: list[str]) -> list[tuple[int, str]]:
-    """2回目以降に現れた値の添字。1回目は正当な指定なので指さない。"""
-    seen: Counter[str] = Counter()
-    repeated: list[tuple[int, str]] = []
-    for index, value in enumerate(values):
-        if seen[value]:
-            repeated.append((index, value))
-        seen[value] += 1
-    return repeated
 
 
 def validate_total_war_match(match: TotalWarMatch, where: str) -> None:

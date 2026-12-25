@@ -1,7 +1,7 @@
 """評価API（seed付き大量試行）の要求・応答の契約と、応答の検証。
 
 `docs/ddd/10_API設計.md`「戦術演習を大量試行する」「通常戦闘を大量試行する」「総力戦を大量試行する」
-の写しである。
+「複合戦術演習を大量試行する」の写しである。
 共通の部分（ヘッダー・ケース・試行番号の対応）と、形式ごとの試行の型（`FormatContract`）を
 分けて持つ。戦闘の中身は再実装せず、APIが返した試行をそのまま観測値として扱う。
 
@@ -26,7 +26,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, ValidationError
 
-EvaluationFormat = Literal["BATTLE", "TOTAL_WAR", "TACTICAL_EXERCISE"]
+EvaluationFormat = Literal["BATTLE", "TOTAL_WAR", "TACTICAL_EXERCISE", "COMBINED_EXERCISE"]
 
 # 評価APIの応答 `schemaVersion`。これ以外は読み替えずに止める。
 RESPONSE_SCHEMA_VERSION = 1
@@ -82,6 +82,8 @@ class BattleRun(_Response):
 
 
 class AllyUnitBreak(_Response):
+    # 複合戦術演習だけが持つ。
+    formation_number: StrictInt | None = Field(default=None, alias="formationNumber")
     unit_index: StrictInt = Field(alias="unitIndex", ge=0)
     unit_definition_id: str = Field(alias="unitDefinitionId")
     break_count: StrictInt = Field(alias="breakCount", ge=0)
@@ -98,6 +100,31 @@ class ExerciseRun(_Response):
     completed_turn: StrictInt = Field(alias="completedTurn", ge=1)
     units: list[UnitRecord]
     ally_unit_breaks: list[AllyUnitBreak] = Field(alias="allyUnitBreaks")
+
+
+class CombinedExerciseUnitRecord(UnitRecord):
+    # 敵の編成番号は常に1。
+    formation_number: StrictInt = Field(alias="formationNumber", ge=1, le=3)
+    # `WITHDRAWN` は5ターンを戦い終えて生存したまま退いた枠（R-CEX-04 #5）。撃破ではない。
+    combat_status: Literal["ACTIVE", "DEFEATED", "WITHDRAWN"] = Field(alias="combatStatus")
+    # 同じユニットの何回目の登場か（R-CEX-02）。
+    appearance_number: StrictInt = Field(alias="appearanceNumber", ge=1, le=3)
+
+
+class CombinedExerciseStage(_Response):
+    formation_number: StrictInt = Field(alias="formationNumber", ge=1, le=3)
+    # 通算ターン。
+    start_turn: StrictInt = Field(alias="startTurn", ge=1)
+    end_turn: StrictInt = Field(alias="endTurn", ge=1)
+    end_reason: Literal["DEFEATED", "TURN_LIMIT_REACHED"] = Field(alias="endReason")
+    # ボスの回復がダメージを上回った編成では負になる（R-CEX-06 #8）。
+    score: StrictInt
+    break_count: StrictInt = Field(alias="breakCount", ge=0)
+
+
+class CombinedExerciseRun(ExerciseRun):
+    units: list[CombinedExerciseUnitRecord]
+    stages: list[CombinedExerciseStage]
 
 
 class TotalWarStage(_Response):
@@ -166,8 +193,8 @@ class FormatContract:
     # 保存する観測値の形式の識別子。API契約が変われば変える。
     contract_id: str
     run_model: type[BaseModel]
-    # 総力戦だけが `formationNumber` / `deployed` / `reappearance` を持つ。
-    numbered_slots: bool
+    # 総力戦だけがユニット集計に `deployed` / `reappearance` を持つ。
+    deployment_flags: bool
     # APIの既定の上限（`*_EVALUATION_MAX_CASES` / `*_MAX_TOTAL_RUNS`）。配備ごとに変わり得る
     # ので、実行設定で上書きできる初期値としてだけ使う。
     default_max_cases_per_request: int
@@ -179,7 +206,7 @@ BATTLE_CONTRACT = FormatContract(
     path="/api/v1/battle-evaluations",
     contract_id="battle-evaluations/v1/schemaVersion=1",
     run_model=BattleRun,
-    numbered_slots=False,
+    deployment_flags=False,
     default_max_cases_per_request=64,
     default_max_runs_per_request=300,
 )
@@ -189,7 +216,7 @@ TACTICAL_EXERCISE_CONTRACT = FormatContract(
     path="/api/v1/tactical-exercise-evaluations",
     contract_id="tactical-exercise-evaluations/v1/schemaVersion=1",
     run_model=ExerciseRun,
-    numbered_slots=False,
+    deployment_flags=False,
     default_max_cases_per_request=32,
     default_max_runs_per_request=300,
 )
@@ -199,15 +226,26 @@ TOTAL_WAR_CONTRACT = FormatContract(
     path="/api/v1/total-war-evaluations",
     contract_id="total-war-evaluations/v1/schemaVersion=1",
     run_model=TotalWarRun,
-    numbered_slots=True,
+    deployment_flags=True,
     default_max_cases_per_request=32,
     default_max_runs_per_request=120,
+)
+
+COMBINED_EXERCISE_CONTRACT = FormatContract(
+    format="COMBINED_EXERCISE",
+    path="/api/v1/combined-exercise-evaluations",
+    contract_id="combined-exercise-evaluations/v1/schemaVersion=1",
+    run_model=CombinedExerciseRun,
+    deployment_flags=False,
+    default_max_cases_per_request=32,
+    default_max_runs_per_request=40,
 )
 
 _CONTRACTS: dict[str, FormatContract] = {
     BATTLE_CONTRACT.format: BATTLE_CONTRACT,
     TOTAL_WAR_CONTRACT.format: TOTAL_WAR_CONTRACT,
     TACTICAL_EXERCISE_CONTRACT.format: TACTICAL_EXERCISE_CONTRACT,
+    COMBINED_EXERCISE_CONTRACT.format: COMBINED_EXERCISE_CONTRACT,
 }
 
 
@@ -398,6 +436,11 @@ def _validate_case(
                 f"{where}.runIndex={run_index}: {problem}"
                 for problem in _ally_break_problems(case.expected_slots, run)
             )
+        if isinstance(run, CombinedExerciseRun):
+            problems.extend(
+                f"{where}.runIndex={run_index}: {problem}"
+                for problem in _stage_problems(case.expected_slots, run)
+            )
         completed.append(CompletedRun(case.case_id, run_index, raw))
     problems.extend(
         f"{where}: runIndex {index} が完了に{count}回ある"
@@ -444,7 +487,7 @@ def _slot_problems(
                 f"参加枠 {key} のユニットが {unit.unit_definition_id}"
                 f"（要求は {slot.unit_definition_id}）"
             )
-        if contract.numbered_slots and (unit.deployed is None or unit.reappearance is None):
+        if contract.deployment_flags and (unit.deployed is None or unit.reappearance is None):
             problems.append(f"参加枠 {key} に deployed / reappearance が無い")
     problems.extend(
         f"参加枠 {key} の集計が{count}件ある" for key, count in seen.items() if count > 1
@@ -460,24 +503,63 @@ def _ally_break_problems(expected: Sequence[ExpectedSlot], run: ExerciseRun) -> 
     0でないことは不正ではない。
     """
     problems: list[str] = []
-    allies = {slot.unit_index: slot for slot in expected if slot.side == "ALLY"}
-    seen: Counter[int] = Counter(entry.unit_index for entry in run.ally_unit_breaks)
+    allies = {
+        (slot.formation_number, slot.unit_index): slot for slot in expected if slot.side == "ALLY"
+    }
+    seen: Counter[tuple[int | None, int]] = Counter()
     for entry in run.ally_unit_breaks:
-        slot = allies.get(entry.unit_index)
+        key = (entry.formation_number, entry.unit_index)
+        seen[key] += 1
+        slot = allies.get(key)
         if slot is None:
-            problems.append(f"要求に無い味方枠 {entry.unit_index} のブレイクがある")
+            problems.append(f"要求に無い味方枠 {_ally_slot(key)} のブレイクがある")
         elif entry.unit_definition_id != slot.unit_definition_id:
             problems.append(
-                f"味方枠 {entry.unit_index} のブレイクのユニットが {entry.unit_definition_id}"
+                f"味方枠 {_ally_slot(key)} のブレイクのユニットが {entry.unit_definition_id}"
                 f"（要求は {slot.unit_definition_id}）"
             )
     problems.extend(
-        f"味方枠 {index} のブレイクが{count}件ある" for index, count in seen.items() if count > 1
+        f"味方枠 {_ally_slot(key)} のブレイクが{count}件ある"
+        for key, count in seen.items()
+        if count > 1
     )
-    problems.extend(f"味方枠 {index} のブレイクが無い" for index in allies if index not in seen)
+    problems.extend(
+        f"味方枠 {_ally_slot(key)} のブレイクが無い" for key in allies if key not in seen
+    )
     attributed = sum(entry.break_count for entry in run.ally_unit_breaks)
     if attributed > run.break_count:
         problems.append(
             f"味方枠のブレイクの和 {attributed} が breakCount={run.break_count} を超える"
         )
+    return problems
+
+
+def _ally_slot(key: tuple[int | None, int]) -> str:
+    formation_number, unit_index = key
+    if formation_number is None:
+        return str(unit_index)
+    return f"編成{formation_number} 枠{unit_index}"
+
+
+def _stage_problems(expected: Sequence[ExpectedSlot], run: CombinedExerciseRun) -> list[str]:
+    """編成別の成績は、要求した味方編成と出撃順に1件ずつ対応し、合計が総スコア・総ブレイク数と
+    一致する（R-CEX-06 #8）。途中の編成が全滅しても次の編成が出撃するので、欠ける編成は無い。
+    """
+    problems: list[str] = []
+    requested = sorted(
+        {
+            slot.formation_number
+            for slot in expected
+            if slot.side == "ALLY" and slot.formation_number is not None
+        }
+    )
+    numbers = [stage.formation_number for stage in run.stages]
+    if numbers != requested:
+        problems.append(f"stages の編成番号 {numbers} が要求した編成 {requested} と違う")
+    score = sum(stage.score for stage in run.stages)
+    if score != run.total_score:
+        problems.append(f"編成別スコアの合計 {score} が totalScore={run.total_score} と違う")
+    breaks = sum(stage.break_count for stage in run.stages)
+    if breaks != run.break_count:
+        problems.append(f"編成別ブレイク数の合計 {breaks} が breakCount={run.break_count} と違う")
     return problems

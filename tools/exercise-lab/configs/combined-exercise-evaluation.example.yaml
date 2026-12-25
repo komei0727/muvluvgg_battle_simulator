@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=../../.schema/combined-exercise.evaluation.schema.json
+# 複合戦術演習の評価設定サンプル。`exercise-lab evaluate <このファイル>` で実行する。
+#
+# パスはこのファイルの位置を基準に解決する（絶対パスも可）。1試行は全編成の戦闘全体
+# （編成ごとに分けない）。敵の枠を照合するため、計画を作るときに api.baseUrl の
+# サーバーから Catalog を1回読み、その版を計画に固定する。
+format: COMBINED_EXERCISE
+seed: example-1
+budget: { maxSubmittedRuns: 200 }
+api:
+  baseUrl: http://localhost:3000
+  # 配備の COMBINED_EXERCISE_EVALUATION_MAX_CASES / COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS
+  # 以下にする。省略するとAPIの既定値（32 / 40）を使う。戦術演習とは別の値である。
+  maxCasesPerRequest: 32
+  maxRunsPerRequest: 40
+# 手持ちデータを全編成へ当てる場合（playerDataSides は ALLY だけ）。
+# inputs:
+#   formationsDir: ../../data/inputs/formations
+#   playerData: ../../data/inputs/player-data/player-data.json
+# 評価実行の保存先（<evaluationsDir>/<evaluation-id>/evaluation.sqlite3）。tools/data/ は gitignore 済み。
+output:
+  evaluationsDir: ../../data/evaluations
+cases:
+  - caseId: example
+    match: combined-exercise-match.example.yaml
+    runs: 50

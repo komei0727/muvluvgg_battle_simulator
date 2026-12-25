@@ -39,7 +39,7 @@ import typer
 from rich.console import Console
 
 from ..api.client import EvaluationTransport
-from ..evaluation.config import load_evaluation_config
+from ..evaluation.config import EvaluationConfig, load_evaluation_config
 from ..evaluation.models import ApiConnection, EvaluationPlan
 from ..evaluation.runner import (
     EvaluationBusyError,
@@ -48,6 +48,7 @@ from ..evaluation.runner import (
     StopReason,
     run_evaluation,
 )
+from ..inputs.catalog import Catalog, LabApiError
 from ..inputs.draft import DraftError
 from ..inputs.player_data import PlayerDataError
 from ..inputs.schema import SchemaFile
@@ -81,6 +82,7 @@ _INCOMPLETE = frozenset({StopReason.BUDGET_EXHAUSTED, StopReason.REQUEST_LIMIT_R
 _INPUT_ERRORS = (
     ConfigError,
     DraftError,
+    LabApiError,
     PlayerDataError,
     ValueError,
     OSError,
@@ -96,11 +98,37 @@ class Planner(Protocol):
     ) -> EvaluationPlan: ...
 
 
+class CatalogPlanner(Protocol):
+    def __call__(
+        self, config_path: Path, *, catalog: Catalog, evaluation_id: str | None = None
+    ) -> EvaluationPlan: ...
+
+
+CatalogLoader = Callable[[ApiConnection, str | None], Catalog]
+
+
 TransportFactory = Callable[[ApiConnection, str | None], EvaluationTransport]
 
 
 def _http_transport(connection: ApiConnection, access_key: str | None) -> EvaluationTransport:
     return connection.http_client(access_key=access_key)
+
+
+def _http_catalog(connection: ApiConnection, access_key: str | None) -> Catalog:
+    return connection.fetch_catalog(access_key=access_key)
+
+
+@dataclass(frozen=True)
+class CatalogFormat:
+    """計画を作るのに Catalog が要る形式。
+
+    入力だけでは参加枠が決まらない形式（敵を固定編成のIDで指定する複合戦術演習）で使う。
+    Catalog は計画を作るときに1回だけ、この実行で選んだ接続先から取る。
+    """
+
+    format: str
+    planner: CatalogPlanner
+    analyzer: FormatAnalyzer
 
 
 @dataclass(frozen=True)
@@ -112,8 +140,36 @@ class LabCommands:
     # テストは評価APIの偽物を返す。既定は選んだ接続先のHTTPクライアント。
     transport_factory: TransportFactory = _http_transport
     sleep: Callable[[float], None] = field(default=time.sleep)
+    # 同じコマンドで扱う、`format` 以外の形式。評価設定の `format`（保存後は計画の形式）で選ぶ。
+    catalog_formats: tuple[CatalogFormat, ...] = ()
+    catalog_loader: CatalogLoader = _http_catalog
     # `schema` コマンドが共通Schemaに加えて書き出す、このラボの入力のSchema。
     schemas: tuple[SchemaFile, ...] = ()
+
+    @property
+    def formats(self) -> tuple[str, ...]:
+        return (self.format, *(entry.format for entry in self.catalog_formats))
+
+    def analyzer_for(self, evaluation_format: str) -> FormatAnalyzer:
+        for entry in self.catalog_formats:
+            if entry.format == evaluation_format:
+                return entry.analyzer
+        return self.analyzer
+
+    def plan(
+        self,
+        config_path: Path,
+        config: EvaluationConfig,
+        connection: ApiConnection,
+        *,
+        evaluation_id: str | None,
+        access_key: str | None,
+    ) -> EvaluationPlan:
+        for entry in self.catalog_formats:
+            if entry.format == config.format:
+                catalog = self.catalog_loader(connection, access_key)
+                return entry.planner(config_path, catalog=catalog, evaluation_id=evaluation_id)
+        return self.planner(config_path, evaluation_id=evaluation_id)
 
 
 def exit_code_for(reason: StopReason) -> int:
@@ -132,7 +188,7 @@ def build_lab_app(lab: LabCommands, *, help: str) -> typer.Typer:
 
 
 def register_lab_schema_command(app: typer.Typer, lab: LabCommands) -> None:
-    register_schema_command(app, format=lab.format, schemas=lab.schemas)
+    register_schema_command(app, formats=lab.formats, schemas=lab.schemas)
 
 
 EvaluationArg = Annotated[
@@ -181,10 +237,10 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
         return directory, snapshot
 
     def check_format(plan: EvaluationPlan) -> None:
-        if plan.contract.format != lab.format:
+        if plan.contract.format not in lab.formats:
             abort(
                 f"{plan.evaluation_id} は {plan.contract.format} の評価実行で、"
-                f"{lab.name}（{lab.format}）では扱わない"
+                f"{lab.name}（{' / '.join(lab.formats)}）では扱わない"
             )
 
     def run(
@@ -273,16 +329,23 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
     ) -> None:
         """評価設定を読み、入力を解決して計画を保存し、評価を実行する。"""
         try:
-            loaded = load_evaluation_config(config, expected_format=lab.format)
+            loaded = load_evaluation_config(config)
+            if loaded.format not in lab.formats:
+                abort(
+                    f"{config}: format は {' / '.join(lab.formats)} でなければならない"
+                    f"（{loaded.format}）"
+                )
             # 選べない接続先は、評価実行のディレクトリを作る前に断る。
-            loaded.settings.connection(target)
+            connection = loaded.settings.connection(target)
             destination = evaluations_dir or loaded.evaluations_dir
             if destination is None:
                 abort(
                     "評価実行の保存先が無い。評価設定に output.evaluationsDir を書くか、"
                     "--evaluations-dir を渡す"
                 )
-            plan = lab.planner(config, evaluation_id=evaluation_id)
+            plan = lab.plan(
+                config, loaded, connection, evaluation_id=evaluation_id, access_key=access_key
+            )
             directory, repository = create_evaluation(destination.expanduser().resolve(), plan)
         except _INPUT_ERRORS as error:
             abort(str(error))
@@ -344,14 +407,15 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
     ) -> None:
         """保存済みの完了結果をケース別の記述統計として表示する（APIへ接続しない）。"""
         _, snapshot = snapshot_of(evaluation)
+        analyzer = lab.analyzer_for(snapshot.plan.contract.format)
         try:
-            document = summarize_evaluation(snapshot, lab.analyzer, case_ids=case)
+            document = summarize_evaluation(snapshot, analyzer, case_ids=case)
         except KeyError as error:
             abort(str(error.args[0]))
         if as_json:
             print(json.dumps(document, ensure_ascii=False, indent=2))
             return
-        render_summary(console, document, lab.analyzer)
+        render_summary(console, document, analyzer)
 
     @app.command("export")
     def export(
@@ -366,8 +430,9 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
         SQLiteが正本で、出力は何度でも再生成できる（APIへ接続しない）。
         """
         directory, snapshot = snapshot_of(evaluation)
+        analyzer = lab.analyzer_for(snapshot.plan.contract.format)
         try:
-            result = export_evaluation(snapshot, lab.analyzer, out or directory / EXPORTS_DIR)
+            result = export_evaluation(snapshot, analyzer, out or directory / EXPORTS_DIR)
         except OSError as error:
             abort(str(error))
         pending = snapshot.counters.planned_runs - snapshot.counters.completed_trials

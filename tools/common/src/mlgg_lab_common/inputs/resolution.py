@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -31,6 +32,40 @@ class InputValidationError(ConfigError):
 def raise_if_invalid(errors: Sequence[str]) -> None:
     if errors:
         raise InputValidationError(errors)
+
+
+def repeated_entry_errors(
+    formation: FormationSpec, where: str, *, unit_rule: str, memory_rule: str
+) -> list[str]:
+    """1編成内で重複したユニット・メモリーをすべて返す。
+
+    総力戦・複合戦術演習のように、1編成内の重複を禁じ、別の編成への再登場は許す形式で使う。
+    パスはAPIのviolationと同じく編成・枠の添字を含める
+    （例: `allyFormations[1].units[3].unitDefinitionId`）。
+    """
+    return [
+        *(
+            f"{where}.units[{position}].unitDefinitionId: 編成内で {unit_id} が重複している"
+            f"（{unit_rule}。別の編成への再登場は可）"
+            for position, unit_id in _repeated([u.unit_definition_id for u in formation.units])
+        ),
+        *(
+            f"{where}.memoryDefinitionIds[{position}]: 編成内で {memory_id} が重複している"
+            f"（{memory_rule}。別の編成への再登場は可）"
+            for position, memory_id in _repeated(formation.memory_definition_ids)
+        ),
+    ]
+
+
+def _repeated(values: Sequence[str]) -> list[tuple[int, str]]:
+    """2回目以降に現れた値の添字。1回目は正当な指定なので指さない。"""
+    seen: Counter[str] = Counter()
+    repeated: list[tuple[int, str]] = []
+    for index, value in enumerate(values):
+        if seen[value]:
+            repeated.append((index, value))
+        seen[value] += 1
+    return repeated
 
 
 @dataclass(frozen=True)

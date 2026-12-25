@@ -1,4 +1,5 @@
-"""`exercise-lab` コマンド。育成情報・編成情報・Catalogの取り込みを補助し、戦術演習を評価する。
+"""`exercise-lab` コマンド。育成情報・編成情報・Catalogの取り込みを補助し、
+戦術演習・複合戦術演習を評価する。
 
     uv run exercise-lab import-draft local_storage/draft.json --out configs/formation.yaml
     uv run exercise-lab units --grep 純夏
@@ -25,6 +26,7 @@ from rich.console import Console
 from rich.table import Table
 
 from mlgg_lab_common.cli import (
+    CatalogFormat,
     LabCommands,
     register_evaluation_commands,
     register_lab_schema_command,
@@ -59,9 +61,16 @@ from mlgg_lab_common.workspace import SCHEMA_DIR, default_formations_dir, defaul
 
 from .analysis import ANALYZER
 from .analysis_cli import compare, inspect
+from .combined_analysis import ANALYZER as COMBINED_ANALYZER
+from .combined_evaluation import FORMAT as COMBINED_FORMAT
+from .combined_evaluation import plan_combined_exercise_evaluation
 from .evaluation import FORMAT, plan_exercise_evaluation
 from .inputs.exercise import dump_formation_config, load_exercise_draft
-from .inputs.schema import build_formation_json_schema, build_search_json_schema
+from .inputs.schema import (
+    build_combined_match_json_schema,
+    build_formation_json_schema,
+    build_search_json_schema,
+)
 from .search_cli import app as search_app
 from .table_output import print_unclipped
 
@@ -74,11 +83,16 @@ SCHEMAS = (
         label="探索の初期設定YAML（exercise-lab search）",
         build=build_search_json_schema,
     ),
+    SchemaFile(
+        name=schema_name(COMBINED_FORMAT, "match"),
+        label="複合戦術演習の対戦入力YAML",
+        build=build_combined_match_json_schema,
+    ),
 )
 
 app = typer.Typer(
     add_completion=False,
-    help="育成情報・編成情報・Catalogの取り込みと、戦術演習の評価・集計・出力",
+    help="育成情報・編成情報・Catalogの取り込みと、戦術演習・複合戦術演習の評価・集計・出力",
 )
 console = Console()
 error_console = Console(stderr=True)
@@ -213,7 +227,8 @@ def units(
         str | None, typer.Option("--grep", help="ID・表示名・キャラクター名の部分一致")
     ] = None,
     category: Annotated[
-        str | None, typer.Option("--category", help="PLAYABLE / EXERCISE_ENEMY")
+        str | None,
+        typer.Option("--category", help="PLAYABLE / EXERCISE_ENEMY / COMBINED_EXERCISE_ENEMY"),
     ] = None,
     owned: Annotated[bool, typer.Option("--owned", help="手持ちのユニットだけに絞る")] = False,
     player_data: Annotated[
@@ -405,6 +420,13 @@ LAB = LabCommands(
     format=FORMAT,
     planner=plan_exercise_evaluation,
     analyzer=ANALYZER,
+    catalog_formats=(
+        CatalogFormat(
+            format=COMBINED_FORMAT,
+            planner=plan_combined_exercise_evaluation,
+            analyzer=COMBINED_ANALYZER,
+        ),
+    ),
     schemas=SCHEMAS,
 )
 register_evaluation_commands(app, LAB)

@@ -1,11 +1,13 @@
 # exercise-lab
 
-戦術演習のラボ。`tools/` の uv workspace の1パッケージで、全体の構成・依存の向き・
+戦術演習と複合戦術演習のラボ。`tools/` の uv workspace の1パッケージで、全体の構成・依存の向き・
 開発コマンドは [`../README.md`](../README.md) にある。
 
 - **演習の入力**（`exercise_lab.inputs`）— 演習の編成YAML・演習ドラフトを読み、演習固有の
   受理条件（敵ちょうど1体・敵メモリーなし・敵は `EXERCISE_ENEMY`）で検証し、解決済みの演習入力
   とAPIのリクエストを作る
+- **複合戦術演習の入力**（`exercise_lab.inputs.combined`）— 味方の1～3編成（出撃順）と固定編成のIDを読み、
+  同じように検証・変換する。対応するのは評価・集計・出力だけで、探索（`search`・`compare`・`inspect`）は戦術演習だけを扱う
 - **演習固有の統計**（`exercise_lab.statistics`）— 挑戦回数別の最高値（日次ベスト指標）。UIの
   統計表示（`apps/ui/src/features/exercise-stats/`）が数値一致を検証する fixture の生成元でもある
 - **入力補助CLI**（`exercise-lab`）— ドラフトの取り込み・IDの検索・編成ライブラリの一覧・Schema生成
@@ -32,7 +34,9 @@ cd exercise-lab   # 以降の相対パス（configs/・local_storage/）はこ�
 「データの置き場所」にある。評価API（seed・試行番号指定の大量試行）での評価は `exercise-lab evaluate`
 で実行し、`status` / `resume` / `summarize` / `export` で確かめる（同「評価コマンド」「戦術演習」、
 サンプルは [`configs/evaluation.example.yaml`](configs/evaluation.example.yaml)、集計の定義は
-[`src/exercise_lab/analysis.py`](src/exercise_lab/analysis.py)）。
+[`src/exercise_lab/analysis.py`](src/exercise_lab/analysis.py)）。複合戦術演習も同じコマンドで評価する（同「複合戦術演習」、
+サンプルは [`configs/combined-exercise-evaluation.example.yaml`](configs/combined-exercise-evaluation.example.yaml)、集計の定義は
+[`src/exercise_lab/combined_analysis.py`](src/exercise_lab/combined_analysis.py)）。
 
 コマンド名は `lab` から `exercise-lab` に変わった（workspace の他のラボとの衝突を避けるため）。
 サブコマンド・オプションは変わらない。個人ファイル（`configs/*.yaml`・`configs/formations/`・
@@ -105,32 +109,34 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 
 ## 構成
 
-| モジュール                            | 役割                                                                   |
-| ------------------------------------- | ---------------------------------------------------------------------- |
-| `inputs/exercise.py`                  | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力   |
-| `inputs/schema.py`                    | 演習の編成YAML用 JSON Schema の生成                                    |
-| `statistics/daily_best.py`            | 日次ベスト指標（UI統計の参照実装）                                     |
-| `search_space.py`                     | 固定相手の探索の演習アダプター（演習対象の敵1体と配置を固定する）      |
-| `search_constraint_models.py`         | 探索設定の `constraints` の形                                          |
-| `search_constraints.py`               | 行動順・付与先の制約を、プレビューの応答から判定する                   |
-| `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                     |
-| `search_stat_plans.py`                | 制約を満たすギア案を集め、プレビューで確かめて並べる                   |
-| `search_repair.py`                    | 制約の崩れた変更案を、ギアの最少の変更で直す                           |
-| `search_combine.py`                   | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる             |
-| `search_combine_changes.py`           | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる        |
-| `search_plan.py`                      | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる             |
-| `search_stat_model.py`                | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                  |
-| `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                  |
-| `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める   |
-| `search_target_rate.py`               | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える     |
-| `search_export.py`                    | 候補をギアの変更ごと編成ライブラリの1件にする                          |
-| `cli.py`                              | `exercise-lab` コマンド（入力補助）                                    |
-| `search_comparison.py`                | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有） |
-| `notes_section.py`                    | 探索DBから `notes.md` の結果の節を作る                                 |
-| `notes_file.py`                       | `notes.md` の目印の間だけを書き換える                                  |
-| `scripts/export_ui_parity_fixture.py` | UI統計の fixture を書き出す                                            |
+| モジュール                                       | 役割                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `inputs/exercise.py`                             | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力   |
+| `inputs/combined.py`                             | 複合戦術演習の対戦入力YAMLの読み込み、固有の検証、解決済み入力         |
+| `combined_evaluation.py`・`combined_analysis.py` | 複合戦術演習の計画の作成と記述統計                                     |
+| `inputs/schema.py`                               | 演習・複合戦術演習の入力YAML用 JSON Schema の生成                      |
+| `statistics/daily_best.py`                       | 日次ベスト指標（UI統計の参照実装）                                     |
+| `search_space.py`                                | 固定相手の探索の演習アダプター（演習対象の敵1体と配置を固定する）      |
+| `search_constraint_models.py`                    | 探索設定の `constraints` の形                                          |
+| `search_constraints.py`                          | 行動順・付与先の制約を、プレビューの応答から判定する                   |
+| `search_constraint_judge.py`                     | 制約の確認（作成時）と、候補ごとのプレビュー・判定                     |
+| `search_stat_plans.py`                           | 制約を満たすギア案を集め、プレビューで確かめて並べる                   |
+| `search_repair.py`                               | 制約の崩れた変更案を、ギアの最少の変更で直す                           |
+| `search_combine.py`                              | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる             |
+| `search_combine_changes.py`                      | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる        |
+| `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる             |
+| `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                  |
+| `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                  |
+| `search_stat_program.py`                         | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める   |
+| `search_target_rate.py`                          | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える     |
+| `search_export.py`                               | 候補をギアの変更ごと編成ライブラリの1件にする                          |
+| `cli.py`                                         | `exercise-lab` コマンド（入力補助）                                    |
+| `search_comparison.py`                           | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有） |
+| `notes_section.py`                               | 探索DBから `notes.md` の結果の節を作る                                 |
+| `notes_file.py`                                  | `notes.md` の目印の間だけを書き換える                                  |
+| `scripts/export_ui_parity_fixture.py`            | UI統計の fixture を書き出す                                            |
 
-演習固有の受理条件は `inputs/exercise.py` の中だけにある。
+演習固有の受理条件は `inputs/exercise.py`、複合戦術演習固有の受理条件は `inputs/combined.py` の中だけにある。
 
 ## コマンド
 
@@ -141,7 +147,7 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `exercise-lab memories`     | Catalog のメモリーを検索してIDを引く                                                                                      |
 | `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                                           |
 | `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                                                 |
-| `exercise-lab evaluate`     | 評価設定から計画を保存し、演習の評価APIで実行する                                                                         |
+| `exercise-lab evaluate`     | 評価設定から計画を保存し、戦術演習・複合戦術演習の評価APIで実行する                                                       |
 | `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                                                                        |
 | `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                                                                  |
 | `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                                                                    |
@@ -847,12 +853,13 @@ uv run exercise-lab formations --grep olga  # 部分一致
 ### エディタ補完（`exercise-lab schema`）
 
 全ラボ共通の `schema` コマンドで、`tools/.schema/` へ JSON Schema を書き出す（生成物・参照の書き方は
-[tools/README.md「エディタ補完」](../README.md#エディタ補完lab-schema)）。演習が加えて出すのは次の2つ。
+[tools/README.md「エディタ補完」](../README.md#エディタ補完lab-schema)）。`exercise-lab` が加えて出すのは次の3つ。
 
-| 生成物                        | 対象YAML                                        |
-| ----------------------------- | ----------------------------------------------- |
-| `exercise.match.schema.json`  | 演習の編成定義（`ally` + `enemy`）              |
-| `exercise.search.schema.json` | 戦術演習の初期設定（`configs/evaluation.yaml`） |
+| 生成物                                | 対象YAML                                                   |
+| ------------------------------------- | ---------------------------------------------------------- |
+| `exercise.match.schema.json`          | 演習の編成定義（`ally` + `enemy`）                         |
+| `exercise.search.schema.json`         | 戦術演習の初期設定（`configs/evaluation.yaml`）            |
+| `combined-exercise.match.schema.json` | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`） |
 
 味方枠と敵枠には別々の enum が入るので、R-TEX-11 #1 はエディタ上で分かる。学園レベルのキー9種と、
 「`ally.academyLevels` なしにユニットの `level` / `rank` / `gears` / `module` は書けない」もSchemaで表す。
@@ -885,6 +892,9 @@ uv run exercise-lab units --grep コトハ --yaml                     # 編成YA
 - `module` の値の単位は API と同じ（`ratio` は内部表現の小数、例 `0.1` = 10%）。非有限値は拒否する。
 - 敵はちょうど 1 体・メモリーなし・強化なし。**配置は結果に影響する**。
 - 未知キーは拒否する（綴り違いを既定動作へすり替えない）。
+
+複合戦術演習の書式は [`configs/combined-exercise-match.example.yaml`](configs/combined-exercise-match.example.yaml) にあり、
+決まりは [`../README.md`](../README.md)「複合戦術演習」にある。
 
 ## 手持ちデータ（`mlgg:player-data`）
 

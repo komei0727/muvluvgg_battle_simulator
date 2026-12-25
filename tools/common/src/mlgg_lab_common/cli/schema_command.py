@@ -1,7 +1,7 @@
 """`schema` コマンド。YAML用の JSON Schema を Catalog から生成する（エディタ補完用）。
 
-共通部が持つSchema（編成ライブラリ1件・このラボの形式の評価設定）と、ラボが渡した
-`SchemaFile` を書き出す。評価設定は `format` をラボの形式に固定するので、形式の接頭辞付きの
+共通部が持つSchema（編成ライブラリ1件・このラボの形式ごとの評価設定）と、ラボが渡した
+`SchemaFile` を書き出す。評価設定は `format` を形式ごとに固定するので、形式の接頭辞付きの
 名前で出す——同じ出力先で別のラボを実行しても上書きし合わない。
 
 出力先の既定は tools ルートの `.schema/`（`workspace.default_schema_dir`）で、
@@ -29,27 +29,31 @@ from ..inputs.schema import (
 from ..workspace import default_schema_dir
 
 
-def common_schema_files(format: str) -> tuple[SchemaFile, ...]:
+def common_schema_files(formats: Sequence[str]) -> tuple[SchemaFile, ...]:
     return (
         SchemaFile(
             name=FORMATION_LIBRARY_SCHEMA,
             label="編成ライブラリYAML（data/inputs/formations/）",
             build=build_formation_library_json_schema,
         ),
-        SchemaFile(
-            name=schema_name(format, "evaluation"),
-            label=f"評価設定YAML（format: {format}）",
-            build=lambda catalog: build_evaluation_config_json_schema(catalog, format=format),
-        ),
+        *(_evaluation_schema_file(format) for format in formats),
+    )
+
+
+def _evaluation_schema_file(format: str) -> SchemaFile:
+    return SchemaFile(
+        name=schema_name(format, "evaluation"),
+        label=f"評価設定YAML（format: {format}）",
+        build=lambda catalog: build_evaluation_config_json_schema(catalog, format=format),
     )
 
 
 def register_schema_command(
-    app: typer.Typer, *, format: str, schemas: Sequence[SchemaFile]
+    app: typer.Typer, *, formats: Sequence[str], schemas: Sequence[SchemaFile]
 ) -> None:
     console = Console(highlight=False, soft_wrap=True)
     errors = Console(stderr=True, highlight=False, soft_wrap=True)
-    files = (*common_schema_files(format), *schemas)
+    files = (*common_schema_files(formats), *schemas)
 
     def abort(message: str) -> NoReturn:
         errors.print(f"[red]error[/]: {message}", markup=True)
