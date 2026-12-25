@@ -559,6 +559,48 @@ describe("detectRuntimeCounterUpdates", () => {
     ]);
   });
 
+  it("UT-RCOUNTER-M-024 [R-EFF-11]: maxHpOf TRIGGER_TARGET measures the threshold against the damaged unit's max HP at the event, not the owner's", () => {
+    const skill = passiveSkillOf("SKL_PS1", [
+      {
+        kind: "CUMULATIVE_DAMAGE_THRESHOLD",
+        counter: "RUNTIME_COUNTER_DMG",
+        scope: "SKILL_RUNTIME",
+        trigger: {
+          eventType: "DamageApplied",
+          category: "FACT",
+          sourceSelector: "ANY",
+          targetSelector: "ALLY",
+        },
+        maxHpRatio: 0.15,
+        maxHpOf: "TRIGGER_TARGET",
+      },
+    ]);
+    const bystander = createUnitDefinitionId("UNIT_BYSTANDER");
+    const owner = unit("U1", "ALLY", { row: "FRONT", column: "LEFT" }, UNIT_DEF_A);
+    const ally = unit("U2", "ALLY", { row: "FRONT", column: "CENTER" }, bystander);
+    const enemy = unit("E1", "ENEMY", { row: "FRONT", column: "LEFT" }, UNIT_DEF_A);
+    const detect = (targetMaximumHp?: Readonly<Record<string, number>>) =>
+      detectRuntimeCounterUpdates({
+        event: {
+          ...damageEvent(enemy.battleUnitId, ally.battleUnitId, 160),
+          ...(targetMaximumHp === undefined ? {} : { targetMaximumHp }),
+        },
+        units: [owner, ally, enemy],
+        unitDefinitions: new Map([
+          [UNIT_DEF_A, unitDefinitionOf(UNIT_DEF_A, [skill.skillDefinitionId])],
+          [bystander, unitDefinitionOf(bystander, [])],
+        ]),
+        skillDefinitions: new Map([[skill.skillDefinitionId, skill]]),
+      });
+
+    // 最大HP1000×0.15=150。所有者の最大HP100を分母にすると10回ぶん進んでしまう。
+    expect(detect({ [ally.battleUnitId]: 1000 }).changes).toMatchObject([
+      { ownerUnitId: owner.battleUnitId, before: 0, after: 1, carry: 10 },
+    ]);
+    // 分母を持たないイベントでは割合を測れないため、所有者の値で代用せず拒否する。
+    expect(() => detect()).toThrow(DomainValidationError);
+  });
+
   it("UT-RCOUNTER-M-006 [R-EFF-11]: still reports a change when the accumulated damage stays below the threshold, because the internal carry changed even though the public value did not (before === after but carry moved from 0 to 10)", () => {
     const skill = passiveSkillOf("SKL_PS1", [
       {

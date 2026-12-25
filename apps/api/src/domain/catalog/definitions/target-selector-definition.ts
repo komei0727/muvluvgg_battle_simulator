@@ -76,20 +76,32 @@ export interface UnitTypePriorityOrderDefinition {
   readonly unitType: UnitType;
 }
 
+/** ロール優先を比較キーにする、パラメータ付きの`order`要素。 */
+export interface RolePriorityOrderDefinition {
+  readonly kind: "ROLE_PRIORITY";
+  readonly role: Role;
+}
+
 /**
  * `order`配列の1要素。既存のパラメータなしキー（`TargetOrderKey`、フラットな
- * 文字列）に加え、Marker種別やunitTypeなどskillごとに異なるパラメータを
+ * 文字列）に加え、Marker種別やunitType・ロールなどskillごとに異なるパラメータを
  * 持つ比較キーはオブジェクト形式で表現する。既存Catalogの文字列配列はそのまま
  * 有効であり続ける（後方互換）。
  */
 export type TargetOrderEntry =
   | TargetOrderKey
   | MarkerCountOrderDefinition
-  | UnitTypePriorityOrderDefinition;
+  | UnitTypePriorityOrderDefinition
+  | RolePriorityOrderDefinition;
 
-const TARGET_ORDER_ENTRY_OBJECT_KINDS = ["MARKER_COUNT", "UNIT_TYPE_PRIORITY"] as const;
+const TARGET_ORDER_ENTRY_OBJECT_KINDS = [
+  "MARKER_COUNT",
+  "UNIT_TYPE_PRIORITY",
+  "ROLE_PRIORITY",
+] as const;
 const MARKER_COUNT_ORDER_ALLOWED_KEYS = ["kind", "markerId", "markerIds", "direction"] as const;
 const UNIT_TYPE_PRIORITY_ORDER_ALLOWED_KEYS = ["kind", "unitType"] as const;
+const ROLE_PRIORITY_ORDER_ALLOWED_KEYS = ["kind", "role"] as const;
 const ORDER_DIRECTIONS = ["ASC", "DESC"] as const;
 
 export interface TargetOrderEntryInput {
@@ -98,6 +110,7 @@ export interface TargetOrderEntryInput {
   readonly markerIds?: readonly string[];
   readonly direction?: string;
   readonly unitType?: string;
+  readonly role?: string;
 }
 
 // ---- TargetFilterDefinition ----
@@ -497,6 +510,12 @@ function createTargetOrderEntry(
     const direction = requireStringField(input.direction, `${path}.direction`);
     assertEnumValue(direction, ORDER_DIRECTIONS, `${path}.direction`);
     return { kind: "MARKER_COUNT", direction, ...markerReference };
+  }
+  if (input.kind === "ROLE_PRIORITY") {
+    assertKnownKeys(input, ROLE_PRIORITY_ORDER_ALLOWED_KEYS, path);
+    const role = requireStringField(input.role, `${path}.role`);
+    assertEnumValue(role, ROLES, `${path}.role`);
+    return { kind: "ROLE_PRIORITY", role };
   }
   assertKnownKeys(input, UNIT_TYPE_PRIORITY_ORDER_ALLOWED_KEYS, path);
   const unitType = requireStringField(input.unitType, `${path}.unitType`);

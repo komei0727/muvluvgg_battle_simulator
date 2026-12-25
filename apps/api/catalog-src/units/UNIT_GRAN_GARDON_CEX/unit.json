@@ -1,0 +1,28 @@
+{
+  "unitDefinitionId": "UNIT_GRAN_GARDON_CEX",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "CUTE",
+  "unitType": "PHYSICAL",
+  "role": "TANK",
+  "positionAptitudes": ["FRONT", "BACK"],
+  "baseStats": {
+    "maximumHp": 4542000,
+    "attack": 30864,
+    "defense": 30065,
+    "criticalRate": 0.2,
+    "actionSpeed": 508,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "extraGaugeMaximum": 6,
+  "activeSkillDefinitionIds": ["SKL_GRAN_GARDON_CEX_AS1", "SKL_GRAN_GARDON_CEX_AS2"],
+  "passiveSkillDefinitionIds": ["SKL_GRAN_GARDON_CEX_PS1", "SKL_GRAN_GARDON_CEX_PS2"],
+  "extraSkillDefinitionId": "SKL_GRAN_GARDON_CEX_EX",
+  "metadata": {
+    "affiliations": [],
+    "tags": [],
+    "displayName": "グランガルドン",
+    "characterName": "グランガルドン",
+    "characterId": "CHAR_GRAN_GARDON"
+  }
+}

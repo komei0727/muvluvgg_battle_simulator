@@ -2301,6 +2301,51 @@ describe("resolveTargets", () => {
 
       expect(targets.map((t) => t.battleUnitId)).toEqual([createBattleUnitId("OTHER_ALLY")]);
     });
+
+    it("UT-TGT-002-040 [R-TGT-09]: ROLE_PRIORITY ranks the given role first and later order keys break ties inside each group", () => {
+      const actor = unit("ACTOR", "ALLY", { column: "CENTER", row: "FRONT" });
+      const stats = (attack: number) => ({
+        combatStats: { ...actor.combatStats, attack },
+      });
+      const strongestTank = unit("TANK", "ENEMY", { column: "CENTER", row: "FRONT" }, stats(900));
+      const weakerEn = unit(
+        "EN_WEAK",
+        "ENEMY",
+        { column: "LEFT", row: "FRONT" },
+        { unitDefinitionId: createUnitDefinitionId("UNIT_EN"), ...stats(100) },
+      );
+      const strongerEn = unit(
+        "EN_STRONG",
+        "ENEMY",
+        { column: "RIGHT", row: "BACK" },
+        { unitDefinitionId: createUnitDefinitionId("UNIT_EN"), ...stats(200) },
+      );
+      const defs = unitDefinitions(
+        unitDefinition("UNIT_EN", { role: "EN_ATTACKER" }),
+        unitDefinition("UNIT_001", { role: "TANK" }),
+      );
+      const resolve = (count: number, units: readonly BattleUnit[]) =>
+        resolveTargets(
+          selector({
+            side: "ENEMY",
+            count,
+            order: [{ kind: "ROLE_PRIORITY", role: "EN_ATTACKER" }, "HIGHEST_ATTACK"],
+          }),
+          actor,
+          units,
+          undefined,
+          undefined,
+          defs,
+        ).map((t) => t.battleUnitId);
+
+      expect(resolve(3, [actor, strongestTank, weakerEn, strongerEn])).toEqual([
+        "EN_STRONG",
+        "EN_WEAK",
+        "TANK",
+      ]);
+      // 指定ロールの候補が居なければ、残りの比較キーだけで決まる。
+      expect(resolve(1, [actor, strongestTank])).toEqual(["TANK"]);
+    });
   });
 
   describe("R-TGT-08: Stealth redirect (TGT-004, Issue #167, Phase 2: AppliedEffect-based)", () => {

@@ -594,7 +594,7 @@ selector:
 
 ### order 候補
 
-`order`の各要素は、パラメータを持たない文字列（`TargetOrderKey`）か、`markerId`/`unitType`などパラメータを持つオブジェクト形式（`TargetOrderEntry`のうち`MARKER_COUNT`/`UNIT_TYPE_PRIORITY`）のいずれかで、同じ配列内に混在できる（例: `["FRONT_ROW", "NEAREST", "LEFT_TO_RIGHT"]`、`[{ kind: MARKER_COUNT, markerId: ..., direction: ASC }, "SELF_LOWEST_PRIORITY"]`）。
+`order`の各要素は、パラメータを持たない文字列（`TargetOrderKey`）か、`markerId`/`unitType`などパラメータを持つオブジェクト形式（`TargetOrderEntry`のうち`MARKER_COUNT`/`UNIT_TYPE_PRIORITY`/`ROLE_PRIORITY`）のいずれかで、同じ配列内に混在できる（例: `["FRONT_ROW", "NEAREST", "LEFT_TO_RIGHT"]`、`[{ kind: MARKER_COUNT, markerId: ..., direction: ASC }, "SELF_LOWEST_PRIORITY"]`）。
 
 | 値                                | 意味                                                 |
 | --------------------------------- | ---------------------------------------------------- |
@@ -2513,11 +2513,11 @@ counterUpdates:
     maxHpRatio: 0.4
 ```
 
-| kind                          | 追加フィールド           | 意味                                                                                                                                                                       |
-| ----------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INCREMENT`                   | `amount`（整数、1以上）  | `trigger`が成立するたびにcounterへ`amount`を加算する（`RUNTIME_COUNTER_MODULO`）。                                                                                         |
-| `CUMULATIVE_DAMAGE_THRESHOLD` | `maxHpRatio`（`(0, 1]`） | `trigger`成立時の被ダメージ量を対象の最大HP×`maxHpRatio`単位で加算し、超えた閾値の回数だけcounterを進める。端数は次回へ繰り越す（`CUMULATIVE_DAMAGE_THRESHOLD_TRIGGER`）。 |
-| `RESET`                       | なし                     | `trigger`成立時にcounterの公開値を0へ戻す（Issue #553）。`scope`は`SKILL_RUNTIME`のみ受理する。                                                                            |
+| kind                          | 追加フィールド                              | 意味                                                                                                                                                                                            |
+| ----------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INCREMENT`                   | `amount`（整数、1以上）                     | `trigger`が成立するたびにcounterへ`amount`を加算する（`RUNTIME_COUNTER_MODULO`）。                                                                                                              |
+| `CUMULATIVE_DAMAGE_THRESHOLD` | `maxHpRatio`（`(0, 1]`）、`maxHpOf`（任意） | `trigger`成立時の被ダメージ量を、`maxHpOf`が指すユニットの最大HP×`maxHpRatio`単位で加算し、超えた閾値の回数だけcounterを進める。端数は次回へ繰り越す（`CUMULATIVE_DAMAGE_THRESHOLD_TRIGGER`）。 |
+| `RESET`                       | なし                                        | `trigger`成立時にcounterの公開値を0へ戻す（Issue #553）。`scope`は`SKILL_RUNTIME`のみ受理する。                                                                                                 |
 
 `trigger`は`TriggerDefinition`と同じ形（`eventType`/`category`/`sourceSelector`/`targetSelector`/`condition`）で、対象の更新契機を独立に判定する。`scope`は`RuntimeCounter`の所有スコープ（`BATTLE`／`BATTLE_UNIT`／`SKILL_RUNTIME`／`APPLIED_EFFECT`／`EFFECT_SEQUENCE`、`05_ドメインモデル.md`「RuntimeCounter」参照）で、`SkillDefinition.counterUpdates`は`SKILL_RUNTIME`だけを受理する。`BATTLE`／`BATTLE_UNIT`はCatalogロード時点（`createRuntimeCounterUpdateDefinition`）で明示的に拒否する（Issue #143: 当初「Catalogとして受理するが評価器が実行時に拒否する」契約だったが、未対応スコープを実行前に検出できるよう変更した）。利用するproduction定義が現れるまではFeature Complete必須対象に含めず、必要な定義を追加する際にそのproduction経路と同じTaskで実装・検証する。
 
@@ -2566,6 +2566,13 @@ counterUpdates:
 ```
 
 `PassiveActivated`契機の`RESET`は、そのPSの発動直後・自身のEffectSequence解決の**前**に適用される（`R-PS-05` #4→#5の間。`activatePassiveCandidate`が`PassiveActivated`発行の直後にcounter更新を検出する既存経路）。
+
+`maxHpOf`は、閾値の基準にする最大HPの持ち主を選ぶ。
+
+- `OWNER`（省略時）: カウンターを持つスキルの所有者。「自身が累計で最大HP×X%のダメージを受けた際」に使う。
+- `TRIGGER_TARGET`: 契機のダメージを受けたユニット。最大HPは、そのダメージのイベントが記録した時点の値を使う。「味方が累計で最大HP×X%のダメージを受けた際」に使う。
+
+`SKILL_RUNTIME`のカウンターは所有者ごとに1つで、ダメージを受けたユニットごとには分かれない。味方ごとに累計する場合は、配置（`POSITION_SLOT`）で契機を絞ったカウンターを配置の数だけ宣言する（例: `SKL_PLANENO_CEX_PS2`）。1つのカウンターへ複数の味方のダメージを足すと、閾値に届いていない味方が契機の対象になる。
 
 `INCREMENT`によるカウントは、`RUNTIME_COUNTER` Conditionを対象イベント自身（`counterUpdates[].trigger`と同じ`eventType`）へ直接付与し、`modulo`で周期を絞り込む。一方`CUMULATIVE_DAMAGE_THRESHOLD`は、`counterUpdates[].trigger`（`DamageApplied`など）ごとに閾値を超えたとは限らないため、`RUNTIME_COUNTER`をそのまま使うと閾値を超えていない被ダメージでも「前回超えた時のvalueがまだ条件を満たす」まま誤って再発火しうる。そのため`CUMULATIVE_DAMAGE_THRESHOLD`を消費するPSは、`counterUpdates[].trigger`ではなく`RuntimeCounterChanged`をtriggerのeventTypeとする。
 

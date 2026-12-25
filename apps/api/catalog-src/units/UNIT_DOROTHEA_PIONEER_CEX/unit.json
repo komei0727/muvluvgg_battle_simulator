@@ -1,0 +1,28 @@
+{
+  "unitDefinitionId": "UNIT_DOROTHEA_PIONEER_CEX",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "CUTE",
+  "unitType": "ENERGY",
+  "role": "EN_ATTACKER",
+  "positionAptitudes": ["BACK"],
+  "baseStats": {
+    "maximumHp": 368016,
+    "attack": 39066,
+    "defense": 20407,
+    "criticalRate": 0.15,
+    "actionSpeed": 679,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "extraGaugeMaximum": 7,
+  "activeSkillDefinitionIds": ["SKL_DOROTHEA_PIONEER_CEX_AS1", "SKL_DOROTHEA_PIONEER_CEX_AS2"],
+  "passiveSkillDefinitionIds": ["SKL_DOROTHEA_PIONEER_CEX_PS1", "SKL_DOROTHEA_PIONEER_CEX_PS2"],
+  "extraSkillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_EX",
+  "metadata": {
+    "affiliations": ["AFF_PYXIS_MA_SOEUR"],
+    "tags": [],
+    "displayName": "【新たなる時代の導き手】ドロテア・カークランド",
+    "characterName": "ドロテア・カークランド",
+    "characterId": "CHAR_DOROTHEA_KIRKLAND"
+  }
+}

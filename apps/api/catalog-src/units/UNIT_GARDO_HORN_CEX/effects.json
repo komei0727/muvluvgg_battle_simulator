@@ -1,0 +1,130 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS1_SHIELD",
+    "kind": "APPLY_SHIELD",
+    "payload": {
+      "formula": {
+        "kind": "STAT_RATIO",
+        "source": {
+          "kind": "SKILL_SOURCE"
+        },
+        "stat": "ATTACK",
+        "ratio": 1
+      },
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1,
+          "owner": "EFFECT_SOURCE"
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS2_DAMAGE",
+    "kind": "DAMAGE",
+    "payload": {
+      "damageType": "PHYSICAL",
+      "formula": {
+        "kind": "SKILL_POWER",
+        "power": 1.56
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_AS2_HEAL",
+    "kind": "HEAL",
+    "payload": {
+      "formula": {
+        "kind": "DAMAGE_DEALT_RATIO",
+        "sourceResult": "SUM_DAMAGE_DEALT",
+        "ratio": 1
+      },
+      "overheal": "DISCARD",
+      "distribution": "EVEN"
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS1_IMMUNITY",
+    "kind": "APPLY_STATUS",
+    "payload": {
+      "status": "DAMAGE_IMMUNITY",
+      "duration": {
+        "dispellable": true,
+        "consumption": {
+          "kind": "INCOMING_HIT",
+          "maxCount": 2
+        }
+      },
+      "damageThreshold": {
+        "op": "GT",
+        "formula": {
+          "kind": "CURRENT_HP_RATIO",
+          "source": {
+            "kind": "TARGET"
+          },
+          "ratio": 0.35
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS2_SELF_LINK",
+    "kind": "APPLY_DAMAGE_LINK",
+    "payload": {
+      "linkTo": {
+        "kind": "BINDING",
+        "targetBindingId": "TGT_MOST_HP"
+      },
+      "linkRate": 0.35,
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "TURN",
+          "count": 1,
+          "countGrantTurn": true
+        }
+      },
+      "polarity": "BUFF"
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_GARDO_HORN_CEX_PS2_LEAST_HP_LINK",
+    "kind": "APPLY_DAMAGE_LINK",
+    "payload": {
+      "linkTo": {
+        "kind": "BINDING",
+        "targetBindingId": "TGT_MOST_HP"
+      },
+      "linkRate": 0.35,
+      "duration": {
+        "dispellable": true,
+        "timeLimit": {
+          "unit": "TURN",
+          "count": 1,
+          "countGrantTurn": true
+        }
+      },
+      "polarity": "BUFF"
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

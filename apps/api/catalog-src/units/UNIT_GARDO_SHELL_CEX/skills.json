@@ -1,0 +1,304 @@
+[
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": [
+              {
+                "kind": "ROLE_PRIORITY",
+                "role": "EN_ATTACKER"
+              },
+              "HIGHEST_ATTACK"
+            ]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "猛者討ち",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["BACK_ROW", "DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "後ろ狩り",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "triggers": [
+      {
+        "eventType": "UnitBeingAttacked",
+        "category": "TIMING",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "EVENT_PAYLOAD",
+              "field": "skillType",
+              "op": "EQ",
+              "value": "AS"
+            },
+            {
+              "kind": "TARGET_STATE",
+              "target": {
+                "kind": "TRIGGER_SOURCE"
+              },
+              "field": "POSITION_ROW",
+              "op": "EQ",
+              "value": "BACK"
+            },
+            {
+              "kind": "TARGET_STATE",
+              "target": {
+                "kind": "TRIGGER_TARGET"
+              },
+              "field": "POSITION_ROW",
+              "op": "EQ",
+              "value": "FRONT"
+            }
+          ]
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BACK_ROW",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "filters": [
+              {
+                "kind": "POSITION_ROW",
+                "row": "BACK"
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "TRIGGER_SOURCE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_REMOVE_BUFFS"
+            },
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_ATTACKER_ATK_DOWN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_REDIRECT"
+            },
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_COVER"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_STATE",
+            "target": {
+              "kind": "SELF"
+            },
+            "field": "HP_RATIO",
+            "op": "GTE",
+            "value": 0.5
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_BACK_ROW"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS1_BACK_ROW_ATK_DOWN"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {
+      "simultaneousActivationLimited": true
+    },
+    "metadata": {
+      "displayName": "押し寄せ止め",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_GARDO_SHELL_CEX_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": {
+        "kind": "TRIGGER_SOURCE"
+      },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "CriticalCheckResolved",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "EVENT_PAYLOAD",
+          "field": "result",
+          "op": "EQ",
+          "value": true
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "TRIGGER_SOURCE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS2_CRIT_RATE_DOWN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_GARDO_SHELL_CEX_PS2_CRIT_DMG_DOWN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "会心くじき",
+      "tags": []
+    }
+  }
+]

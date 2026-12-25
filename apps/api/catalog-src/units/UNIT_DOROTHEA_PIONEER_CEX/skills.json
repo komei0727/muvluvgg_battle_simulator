@@ -1,0 +1,411 @@
+[
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_EX",
+    "skillType": "EX",
+    "cost": {
+      "resource": "EX_GAUGE",
+      "amount": 7
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_TRIPLE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 3,
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_TRIPLE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_TRIPLE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_EX_DAMAGE_MULTI",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_EX_DAMAGE_EXTRA",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_EX_EX_DOWN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "ノーブル・プライド",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": [
+              {
+                "kind": "MARKER_COUNT",
+                "markerId": "MARKER_DOROTHEA_PIONEER_CEX_GRACE",
+                "direction": "ASC"
+              }
+            ]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS1_DEBUFF",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_DOROTHEA_PIONEER_CEX_AS1_DAMAGE"]
+              }
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS1_MARKER",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_DOROTHEA_PIONEER_CEX_AS1_DAMAGE"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "リビューク・ジ・イグノーブル",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_BASE" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_AS2_DEF_DOWN",
+              "hitCondition": {
+                "effectActionDefinitionIds": ["ACT_DOROTHEA_PIONEER_CEX_AS2_DAMAGE"]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "エッジ・オブ・グレイス",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 2
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_NEAREST",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["NEAREST"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_FARTHEST",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["FARTHEST"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_NEAREST"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_FARTHEST"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_FARTHEST"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_NEAREST"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "融和の象徴",
+      "tags": []
+    },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_DOROTHEA_PIONEER_CEX_PS1_ACTIVATIONS",
+              "op": "LT",
+              "value": 1
+            },
+            {
+              "kind": "ALIVE_UNIT_COUNT",
+              "side": "ENEMY",
+              "excludeSelf": false,
+              "op": "GT",
+              "value": 1
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_DOROTHEA_PIONEER_CEX_PS1_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_DOROTHEA_PIONEER_CEX_PS1"
+          }
+        },
+        "amount": 1
+      }
+    ]
+  },
+  {
+    "skillDefinitionId": "SKL_DOROTHEA_PIONEER_CEX_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_SHIELD_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 2,
+            "order": ["FRONT_ROW", "DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS2_SPEED_UP"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_SHIELD_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_DOROTHEA_PIONEER_CEX_PS2_SHIELD"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "新時代の先駆け",
+      "tags": []
+    },
+    "triggers": [
+      {
+        "eventType": "UnitDefeated",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ENEMY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "RUNTIME_COUNTER",
+              "counter": "SKL_DOROTHEA_PIONEER_CEX_PS2_ACTIVATIONS",
+              "op": "LT",
+              "value": 1
+            },
+            {
+              "kind": "TARGET_HAS_EFFECT",
+              "target": {
+                "kind": "TRIGGER_TARGET"
+              },
+              "categories": ["DEBUFF"],
+              "effectActionDefinitionIds": [
+                "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_FARTHEST",
+                "ACT_DOROTHEA_PIONEER_CEX_PS1_LINK_TO_NEAREST"
+              ],
+              "grantedBy": "SELF"
+            }
+          ]
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_DOROTHEA_PIONEER_CEX_PS2_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_DOROTHEA_PIONEER_CEX_PS2"
+          }
+        },
+        "amount": 1
+      }
+    ]
+  }
+]

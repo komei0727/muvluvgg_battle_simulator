@@ -65,7 +65,9 @@ function unitCoverageTargets(): readonly CoverageTarget[] {
     const skillIds = [
       ...stringsOf(unit, "activeSkillDefinitionIds"),
       ...stringsOf(unit, "passiveSkillDefinitionIds"),
-      stringOf(unit, "extraSkillDefinitionId"),
+      ...(unit["extraSkillDefinitionId"] === undefined
+        ? []
+        : [stringOf(unit, "extraSkillDefinitionId")]),
     ];
     const actionSeeds = new Set<string>();
     for (const skillId of skillIds) {

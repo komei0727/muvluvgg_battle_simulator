@@ -1,0 +1,26 @@
+{
+  "unitDefinitionId": "UNIT_GARDO_SHELL_CEX",
+  "category": "COMBINED_EXERCISE_ENEMY",
+  "attribute": "COMICAL",
+  "unitType": "PHYSICAL",
+  "role": "CONTROL",
+  "positionAptitudes": ["FRONT", "BACK"],
+  "baseStats": {
+    "maximumHp": 359833,
+    "attack": 41902,
+    "defense": 20370,
+    "criticalRate": 0.2,
+    "actionSpeed": 784,
+    "maximumAp": 4,
+    "maximumPp": 4
+  },
+  "activeSkillDefinitionIds": ["SKL_GARDO_SHELL_CEX_AS1", "SKL_GARDO_SHELL_CEX_AS2"],
+  "passiveSkillDefinitionIds": ["SKL_GARDO_SHELL_CEX_PS1", "SKL_GARDO_SHELL_CEX_PS2"],
+  "metadata": {
+    "affiliations": [],
+    "tags": [],
+    "displayName": "ガルドシェル",
+    "characterName": "ガルドシェル",
+    "characterId": "CHAR_GARDO_SHELL"
+  }
+}

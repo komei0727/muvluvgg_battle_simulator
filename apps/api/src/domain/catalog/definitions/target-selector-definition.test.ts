@@ -445,6 +445,41 @@ describe("TargetSelectorDefinition", () => {
     ]);
   });
 
+  it("UT-CAT-TSEL-051: maps a ROLE_PRIORITY order entry", () => {
+    const result = createTargetSelectorDefinition(
+      {
+        kind: "SELECT",
+        side: "ENEMY",
+        count: 1,
+        order: [{ kind: "ROLE_PRIORITY", role: "EN_ATTACKER" }, "HIGHEST_ATTACK"],
+      },
+      "selector",
+      undefined,
+    );
+    expect(result.order).toEqual([
+      { kind: "ROLE_PRIORITY", role: "EN_ATTACKER" },
+      "HIGHEST_ATTACK",
+    ]);
+  });
+
+  it.each([
+    ["an unknown role", { kind: "ROLE_PRIORITY", role: "WIZARD" }],
+    ["a missing role", { kind: "ROLE_PRIORITY" }],
+    ["a unitType on ROLE_PRIORITY", { kind: "ROLE_PRIORITY", role: "TANK", unitType: "ENERGY" }],
+    [
+      "a role on UNIT_TYPE_PRIORITY",
+      { kind: "UNIT_TYPE_PRIORITY", unitType: "ENERGY", role: "TANK" },
+    ],
+  ])("UT-CAT-TSEL-052: rejects a role order entry with %s", (_label, entry) => {
+    expect(() =>
+      createTargetSelectorDefinition(
+        { kind: "SELECT", side: "ENEMY", count: 1, order: [entry] },
+        "selector",
+        undefined,
+      ),
+    ).toThrow(DomainValidationError);
+  });
+
   it("UT-CAT-TSEL-034: rejects an order entry object with an unknown kind", () => {
     expect(() =>
       createTargetSelectorDefinition(
