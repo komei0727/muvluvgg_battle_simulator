@@ -183,6 +183,56 @@ def test_gears_the_policy_forbids_still_leave_a_unit_whose_start_has_none_writte
     assert plan["operations"][0]["gears"] == [SPEED_A]
 
 
+def test_gears_written_on_another_start_may_be_added(tmp_path, api):
+    # 攻撃力は許可の外だが、もう1つの起点の B に書いてある2個までなら変えたギアに数えない。
+    directory = init(
+        tmp_path,
+        {"UNIT_OUT": [SPEED_A, ATTACK_S, ATTACK_S, ATTACK_A]},
+        start_gears={"UNIT_B": [SPEED_A]},
+        other_start_gears={"UNIT_B": [ATTACK_S, ATTACK_A]},
+        gear="mode: ADJUSTABLE, allowedStats: [ACTION_SPEED]",
+        targeting=[aim("UNIT_B")],
+    )
+
+    [plan] = plans(directory)["plans"]
+
+    assert plan["gearEdits"] == 2
+    assert added(plan) == {"UNIT_B": ["ATTACK III-A", "ATTACK III-S"]}
+
+
+def test_forbidden_gears_of_different_starts_are_not_mixed(tmp_path, api):
+    # 会心率は起点 team の B、攻撃力は起点 other の B だけに書いてある。
+    directory = init(
+        tmp_path,
+        {"UNIT_OUT": [CRIT, ATTACK_S, ATTACK_A]},
+        start_gears={"UNIT_B": [CRIT]},
+        other_start_gears={"UNIT_B": [ATTACK_S, ATTACK_A]},
+        gear="mode: ADJUSTABLE, allowedStats: [ACTION_SPEED]",
+        targeting=[aim("UNIT_B")],
+    )
+
+    assert plans(directory, code=1)["plans"] == []
+    [plan] = plans(directory, "--removable", "UNIT_B=CRITICAL_RATE:III-A")["plans"]
+    assert added(plan) == {"UNIT_B": ["ATTACK III-A", "ATTACK III-S"]}
+
+
+def test_the_exact_gears_of_another_start_may_exceed_the_gear_count(tmp_path, api):
+    slow = {"stat": "ACTION_SPEED", "tier": "II", "grade": "D"}
+    directory = init(
+        tmp_path,
+        {"UNIT_OUT": [slow, slow]},
+        start_gears={"UNIT_B": []},
+        other_start_gears={"UNIT_B": [slow, slow]},
+        gear="mode: ADJUSTABLE, maxGearsPerUnit: 1",
+        statOrder=[order("UNIT_B", "UNIT_A")],
+    )
+
+    # 1個（+1.5%）では A に届かない。
+    [plan] = plans(directory)["plans"]
+
+    assert added(plan) == {"UNIT_B": ["ACTION_SPEED II-D"] * 2}
+
+
 def test_without_player_data_any_allowed_gear_can_be_used(tmp_path, api):
     directory = init(tmp_path, {}, player_data=False, statOrder=[order("UNIT_B", "UNIT_A")])
 

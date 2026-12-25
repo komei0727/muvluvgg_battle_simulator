@@ -296,7 +296,7 @@ def _gear_counts(gears: Sequence[Gear] | None) -> Counter[GearKey]:
 
 
 @dataclass(frozen=True)
-class _StartGears:
+class StartGears:
     """起点での、そのユニットのギア。「変えたか」はこれと比べる。
 
     起点が複数あれば、どれか1つと同じなら変えていないとみなす（候補がどの起点から来たかは
@@ -309,14 +309,14 @@ class _StartGears:
     training: bool
 
 
-def _start_gears(problem: SearchProblem, unit_id: str) -> _StartGears:
+def start_gears(problem: SearchProblem, unit_id: str) -> StartGears:
     written: list[Counter[GearKey]] = []
     training = not problem.starts
     for start in problem.starts:
         worn = [unit.gears for unit in start.units if unit.unit_definition_id == unit_id]
         written.extend(_gear_counts(gears) for gears in worn if gears is not None)
         training = training or not worn or None in worn
-    return _StartGears(written, training)
+    return StartGears(written, training)
 
 
 def _changes_gears(problem: SearchProblem, unit: CandidateUnit) -> bool:
@@ -325,7 +325,7 @@ def _changes_gears(problem: SearchProblem, unit: CandidateUnit) -> bool:
     起点にギアを書いていないユニットは、枠にギアを指定すれば変えたとみなす（中身が育成条件と
     同じでも）。起点に書いてあるユニットは、育成条件のギアへ戻すことも変更に数える。
     """
-    start = _start_gears(problem, unit.unit_definition_id)
+    start = start_gears(problem, unit.unit_definition_id)
     if unit.gears is None and start.training:
         return False
     return _gear_counts(effective_gears(problem, unit)) not in start.written
@@ -344,20 +344,19 @@ def gear_violations(policy: GearPolicy, gear: Gear) -> list[str]:
     ]
 
 
-def exempt_gears(problem: SearchProblem, unit_id: str, gears: Sequence[Gear]) -> Counter[GearKey]:
-    """能力・段階・等級の許可を当てないギアの数。`gears` のうち、これを超える分が変えたギア。
+def gear_exemptions(problem: SearchProblem, unit_id: str) -> list[Counter[GearKey]]:
+    """能力・段階・等級の許可を当てないギアの数。これを超える分が変えたギア。
 
     起点に書いてあるギアは `appliesTo` に関係なく当てない。書いていなければ、`CHANGED` では
-    育成条件のギアに当てず、`ALL` ではすべてに当てる。起点が複数あれば、`gears` の違反が最も
-    少なくなる起点を選ぶ。
+    育成条件のギアに当てず、`ALL` ではすべてに当てる。起点が複数あれば1つずつ返す。候補は
+    変えた後のギアで見て、どれか1つと比べて許可を満たせばよい（混ぜて使うことはできない）。
     """
-    start = _start_gears(problem, unit_id)
+    start = start_gears(problem, unit_id)
     options = list(start.written)
     if start.training:
         kept = problem.gear.applies_to == "CHANGED"
         options.append(_gear_counts(problem.training.for_unit(unit_id).gears if kept else None))
-    forbidden = _gear_counts([g for g in gears if gear_violations(problem.gear, g)])
-    return min(options, key=lambda option: (forbidden - option).total())
+    return options
 
 
 def _judged_gears(
@@ -365,10 +364,12 @@ def _judged_gears(
 ) -> list[tuple[int, Gear]]:
     """能力・段階・等級の許可を当てるギアと、その送るギアの並びでの番号。
 
-    変えていないギア（`exempt_gears`）を多重集合として差し引き、残ったギア（追加・置き換え）
-    だけを返す。同じギアを増やした分も変えたギアに数える。外したギアは送らないので判定しない。
+    変えていないギア（`gear_exemptions` のうち、違反が最も少なくなるもの）を多重集合として
+    差し引き、残ったギア（追加・置き換え）だけを返す。同じギアを増やした分も変えたギアに数える。外したギアは送らないので判定しない。
     """
-    kept = Counter(exempt_gears(problem, unit_id, gears))
+    forbidden = _gear_counts([g for g in gears if gear_violations(problem.gear, g)])
+    options = gear_exemptions(problem, unit_id)
+    kept = Counter(min(options, key=lambda option: (forbidden - option).total()))
     judged = []
     for j, gear in enumerate(gears):
         if kept[gear_key(gear)] > 0:

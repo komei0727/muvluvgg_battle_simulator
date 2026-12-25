@@ -280,26 +280,31 @@ def init(
     trials: str = "screeningRuns: 2, finalists: 1, confirmationRuns: 2",
     budget: int = 40,
     start_gears: dict[str, list] | None = None,
+    other_start_gears: dict[str, list] | None = None,
     **sections,
 ) -> str:
     """UNIT_A・UNIT_B・UNIT_C の編成を起点に、`gears` を手持ちとして探索を作る。
 
-    `start_gears` は起点の編成に書くギア、`settings` は設定へ足す行、`sections` は
-    `constraints` の中身。
+    `start_gears` は起点の編成に書くギア。`other_start_gears` を渡すと、同じ編成でギアだけが違う
+    2つ目の起点 `other` を足す。`settings` は設定へ足す行、`sections` は `constraints` の中身。
     """
     inputs = tmp_path / "inputs"
     inputs.mkdir(parents=True)
-    written = {uid: f", gears: {json.dumps(worn)}" for uid, worn in (start_gears or {}).items()}
-    (inputs / "team.yaml").write_text(
-        f"""\
+    starts = {"team": start_gears or {}}
+    if other_start_gears is not None:
+        starts["other"] = other_start_gears
+    for name, worn in starts.items():
+        written = {uid: f", gears: {json.dumps(items)}" for uid, items in worn.items()}
+        (inputs / f"{name}.yaml").write_text(
+            f"""\
 units:
   - {{ unitDefinitionId: UNIT_A, position: {{ column: 0, row: FRONT }}{written.get("UNIT_A", "")} }}
   - {{ unitDefinitionId: UNIT_B, position: {{ column: 1, row: REAR }}{written.get("UNIT_B", "")} }}
   - {{ unitDefinitionId: UNIT_C, position: {{ column: 2, row: REAR }}{written.get("UNIT_C", "")} }}
 memoryDefinitionIds: [{memories}]
 """,
-        encoding="utf-8",
-    )
+            encoding="utf-8",
+        )
     (inputs / "player-data.json").write_text(
         json.dumps(
             {
@@ -319,7 +324,7 @@ memoryDefinitionIds: [{memories}]
     config.write_text(
         f"""\
 enemy: {{ unitDefinitionId: UNIT_E, position: {{ column: 1, row: FRONT }} }}
-starts: [team]
+starts: [{", ".join(starts)}]
 inputs: {{ formationsDir: inputs{player} }}
 gear: {{ {gear} }}
 {overrides}objective: {{ {objective} }}
