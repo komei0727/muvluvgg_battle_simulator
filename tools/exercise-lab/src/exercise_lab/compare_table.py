@@ -34,16 +34,22 @@ def verdict(interval: Sequence[float] | None) -> str:
     return "判別不能"
 
 
-def _stopped_verdict(current: str, stop: Mapping[str, Any], best_of: int) -> str:
+def _stopped_verdict(
+    current: str, stop: Mapping[str, Any], best_of: int, other_baseline: str | None
+) -> str:
     """途中で落とした候補の判定。
 
     表の判定は、完了した試行すべてでの best-of 期待値の差から決まる。落とした根拠（指標・戦数）が
-    それと違って「上」等になるときは、根拠の方を書く。
+    それと違って「上」等になるときは、根拠の方を書く。`other_baseline` は、落としたときの基準が
+    この比較の基準と違うときの名前。落とした根拠はこの比較の差ではないので、判定は残して添える。
     """
-    if stop["metric"] == "expectedBest" and current == "下":
+    if other_baseline is None and stop["metric"] == "expectedBest" and current == "下":
         return f"下（{stop['runs']}戦で打ち切り）"
     metric = "1戦平均" if stop["metric"] == "meanScore" else f"{best_of}戦ベスト期待値"
-    return f"打ち切り（{stop['runs']}戦の{metric}が下）"
+    reason = f"{stop['runs']}戦の{metric}が下"
+    if other_baseline is not None:
+        return f"{current}（{other_baseline} との比較で打ち切り: {reason}）"
+    return f"打ち切り（{reason}）"
 
 
 def compare_rows(
@@ -91,8 +97,10 @@ def compare_rows(
     for row in ordered:
         best = row["expectedBest"]
         judged = verdict(best["confidenceInterval95"])
-        if row["candidateId"] in stopped:
-            judged = _stopped_verdict(judged, stopped[row["candidateId"]], result["bestOf"])
+        stop = stopped.get(row["candidateId"])
+        if stop is not None:
+            other = None if stop["baselineId"] == baseline_id else name(stop["baselineId"])
+            judged = _stopped_verdict(judged, stop, result["bestOf"], other)
         rows.append(
             {
                 "candidateId": row["candidateId"],
@@ -191,7 +199,7 @@ def render_markdown(
             _man(row["delta"]),
             "—" if interval is None else f"{_man(interval[0])}〜{_man(interval[1])}",
             _man(row["meanDelta"]),
-            row["verdict"],
+            _markdown_cell(row["verdict"]),
             *map(_markdown_cell, _rate_cells(row, result, "<br>")),
         ]
         lines.append("| " + " | ".join(cells) + " |")
@@ -225,7 +233,7 @@ def print_table(
             _signed(row["delta"]),
             "—" if interval is None else f"[{_signed(interval[0])}, {_signed(interval[1])}]",
             _signed(row["meanDelta"]),
-            row["verdict"],
+            Text(row["verdict"]),
             *map(Text, _rate_cells(row, result, "\n")),
         )
     print_unclipped(console or Console(), table)

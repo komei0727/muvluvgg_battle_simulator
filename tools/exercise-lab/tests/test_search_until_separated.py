@@ -479,3 +479,32 @@ def test_the_mark_keeps_the_saved_result_when_later_trials_disagree(tmp_path, se
     play(directory, "team", "bad")
 
     assert verdicts(directory)["bad"] == ("32", "打ち切り（8戦の5戦ベスト期待値が下）")
+
+
+def test_another_baseline_keeps_its_own_verdict_and_names_the_one_used_to_stop(tmp_path, server):
+    """`good` との比較で落とした案を `team` と比べても、`team` を下回ったとは読ませない。"""
+    server.deltas = DELTAS | {"MEM_RATIO": lambda i: 20_000, "MEM_CAP": lambda i: 50_000}
+    directory = start(tmp_path, objective="metric: MEAN_SCORE, bestOf: 5")
+    play(directory, "team", "bad", until=False, id="before", runs=8)
+    play(directory, "good", "bad", baseline="good")
+
+    assert verdicts(directory)["bad"] == ("8", "上（good との比較で打ち切り: 8戦の1戦平均が下）")
+    [mark] = comparison(directory)["stoppedEarly"].values()
+    assert mark["baselineId"] != comparison(directory)["baselineId"]
+
+    # 表の書式として読まれる文字を含むラベルでも、列と表示が崩れない。
+    invoke("search", "label", directory, "good", "[red]a|b")
+    row = invoke("compare", directory, "--baseline", "team", "--format", "markdown").stdout
+    assert "上（good, [red]a\\|b との比較で打ち切り" in row
+    assert (
+        "[red]a|b との比較で打ち切り" in invoke("compare", directory, "--baseline", "team").stdout
+    )
+
+
+def test_the_decision_against_the_compared_baseline_is_preferred(tmp_path, server):
+    server.deltas = DELTAS | {"MEM_CAP": lambda i: 50_000}
+    directory = start(tmp_path, objective="metric: EXPECTED_DAILY_BEST, bestOf: 5")
+    play(directory, "team", "bad")
+    play(directory, "good", "bad", id="later", baseline="good")
+
+    assert verdicts(directory)["bad"] == ("8", "下（8戦で打ち切り）")

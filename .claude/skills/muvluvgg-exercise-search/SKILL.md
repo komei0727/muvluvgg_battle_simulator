@@ -338,7 +338,9 @@ default), apply `statistics.md` to the table:
 
 - Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
   `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` were already dropped by `--until-separated` (the second
-  form names the metric and trials behind the drop when 判定 alone would not show it). Their trial counts can
+  form names the metric and trials behind the drop when 判定 alone would not show it). With
+  `上（<label> との比較で打ち切り: …）` the drop was against that other baseline, not the one of this table: the
+  word before the parenthesis is the verdict here. Their trial counts can
   differ from the others, so never rank them by 期待値 or 差.
 - Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
   `confirmationSeed`, 96 paired trials.

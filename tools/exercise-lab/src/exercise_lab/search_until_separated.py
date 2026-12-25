@@ -238,12 +238,16 @@ def stopped_candidates(
 
 
 def stopped_early(store: SqliteSearchStore, result: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """`compare` の一次試行の結果のうち、途中で落としたまま試行が足されていない候補。"""
+    """`compare` の一次試行の結果のうち、途中で落としたまま試行が足されていない候補。
+
+    複数の基準との比較で落としていれば、この比較の基準での判定を優先する。
+    """
     if result["phase"] != "screening":
         return {}
     completed = {row["candidateId"]: row["candidateRuns"] for row in result["comparisons"]}
     found: dict[str, dict[str, Any]] = {}
-    for row in stopped_candidates(store):
+    baseline = result["baselineId"]
+    for row in sorted(stopped_candidates(store), key=lambda row: row["baselineId"] == baseline):
         cid = row["candidateId"]
         if cid in completed and completed[cid] <= row["completedRuns"]:
             found[cid] = {
