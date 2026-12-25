@@ -356,6 +356,7 @@ def target_rates(
     runs: int,
     bindings: Sequence[str],
     access_key: str | None,
+    target: str | None = None,
 ) -> dict[str, Any]:
     """完了した試行を番号の小さい順に `runs` 件まで再生して数える。集計済みの試行は再生しない。"""
     problem = store.load_problem()
@@ -379,14 +380,14 @@ def target_rates(
     for cid, trials in completed.items():
         if not trials:
             raise ConfigError(f"{name(cid)}: {phase} の完了した試行が無い")
-    tallies = _boards(store, problem, {cid: registered[cid] for cid in ids}, access_key)
+    tallies = _boards(store, problem, {cid: registered[cid] for cid in ids}, access_key, target)
     requested = _requested_watches(bindings, {cid: tally.board for cid, tally in tallies.items()})
     watches = {
         cid: [_constraint_watch(aim, tally.board, registered[cid]) for aim in aims] + requested[cid]
         for cid, tally in tallies.items()
     }
 
-    replayer = TraceReplayer(access_key)
+    replayer = TraceReplayer(access_key, target)
     entries, notes = [], []
     for cid, tally in tallies.items():
         indexes = sorted(completed[cid])[:runs]
@@ -440,10 +441,11 @@ def _boards(
     problem: SearchProblem,
     candidates: Mapping[str, Candidate],
     access_key: str | None,
+    target: str | None,
 ) -> dict[str, _Tally]:
     """候補ごとの集計。まだ無い候補は、持っている指定をプレビューから写して作る。"""
     tallies = {}
-    with problem.execution.api.reading_transport(access_key=access_key) as transport:
+    with problem.execution.api.reading_transport(access_key=access_key, target=target) as transport:
         judge = ConstraintJudge(problem, store, transport)
         for cid, candidate in candidates.items():
             tallies[cid] = _Tally.load(store, cid) or _Tally.create(

@@ -12,7 +12,7 @@ import json
 import os
 import sqlite3
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from types import TracebackType
@@ -85,7 +85,28 @@ class SqliteEvaluationRepository:
     def open(cls, path: Path) -> Self:
         if not path.is_file():
             raise FileNotFoundError(f"{path}: 評価実行のDBが無い")
-        repository = cls(path, _connect(path))
+        return cls._opened(path, _connect(path))
+
+    @classmethod
+    def open_snapshot(cls, path: Path) -> Self:
+        """今の中身をメモリーへ写して開く。ファイルは読むだけで、以後の書き込みも残らない。
+
+        `open` は古い保存形式を開いたときにファイルを更新する。評価実行を変えずに読むときに使う。
+        """
+        if not path.is_file():
+            raise FileNotFoundError(f"{path}: 評価実行のDBが無い")
+        connection = _connect(Path(":memory:"))
+        try:
+            with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as source:
+                source.backup(connection)
+        except BaseException:
+            connection.close()
+            raise
+        return cls._opened(path, connection)
+
+    @classmethod
+    def _opened(cls, path: Path, connection: sqlite3.Connection) -> Self:
+        repository = cls(path, connection)
         try:
             repository._check_and_migrate()
         except BaseException:
@@ -316,7 +337,14 @@ class SqliteEvaluationRepository:
             )
         return cursor.rowcount
 
-    def reserve_attempt(self, session_id: int, request: EvaluationRequest) -> int:
+    def reserve_attempt(
+        self,
+        session_id: int,
+        request: EvaluationRequest,
+        *,
+        target_name: str | None = None,
+        base_url: str | None = None,
+    ) -> int:
         with self._transaction() as db:
             (max_runs,) = db.execute("SELECT max_submitted_runs FROM evaluations").fetchone()
             remaining = remaining_runs(max_runs, self.counters())
@@ -325,9 +353,16 @@ class SqliteEvaluationRepository:
                     f"送信予算の残り {remaining} 試行では {request.run_count} 試行を送れない"
                 )
             cursor = db.execute(
-                "INSERT INTO attempts (session_id, status, run_count, request_json, reserved_at)"
-                " VALUES (?, 'IN_FLIGHT', ?, ?, ?)",
-                (session_id, request.run_count, canonical_json(request.body()), _now()),
+                "INSERT INTO attempts (session_id, status, run_count, request_json, reserved_at,"
+                " target_name, base_url) VALUES (?, 'IN_FLIGHT', ?, ?, ?, ?, ?)",
+                (
+                    session_id,
+                    request.run_count,
+                    canonical_json(request.body()),
+                    _now(),
+                    target_name,
+                    base_url,
+                ),
             )
             attempt_id = _rowid(cursor)
             for case in request.cases:
@@ -568,7 +603,7 @@ class SqliteEvaluationRepository:
             for row in self._db.execute(
                 "SELECT attempt_id, session_id, status, run_count, http_status, transport_error,"
                 " failure_kind, failure_code, failure_message, completed_runs, new_results,"
-                " duplicate_results FROM attempts ORDER BY attempt_id"
+                " duplicate_results, target_name, base_url FROM attempts ORDER BY attempt_id"
             )
         ]
 

@@ -315,12 +315,15 @@ class FakeEvaluationServer:
         catalog_revision: str = "cat-1",
         seed_derivation_version: str = "MULBERRY32_FNV1A_SPLITMIX32_V1",
         script: list[Any] | None = None,
+        verify_expected: bool = False,
     ) -> None:
         self.complete_limit = complete_limit
         self.engine_revision = engine_revision
         self.catalog_revision = catalog_revision
         self.seed_derivation_version = seed_derivation_version
         self.script = list(script or [])
+        # 実APIと同じく、期待revisionと違えば実行せずに422を返す。既定では200で違う版を返す。
+        self.verify_expected = verify_expected
         self.requests: list[dict[str, Any]] = []
         self.executed_runs = 0
         self._flipped: set[tuple[str, int]] = set()
@@ -346,12 +349,29 @@ class FakeEvaluationServer:
             return HttpExchange(status, json.dumps(body), None, "t0", "t1")
         if action == "garbage":
             return HttpExchange(200, '{"schemaVersion": 1}', None, "t0", "t1")
+        violations = self._revision_violations(payload) if self.verify_expected else []
+        if violations:
+            error = {"code": "INVALID_COMMAND", "message": "fake", "violations": violations}
+            return HttpExchange(422, json.dumps({"error": error}), None, "t0", "t1")
         body = self._evaluate(path, payload)
         if action == "lost":
             return HttpExchange(None, None, "ReadTimeout: fake", "t0", "t1")
         if action == "interrupt":
             raise KeyboardInterrupt
         return HttpExchange(200, json.dumps(body), None, "t0", "t1")
+
+    def _revision_violations(self, payload: dict[str, Any]) -> list[dict[str, str]]:
+        return [
+            {
+                "path": f"/{field}",
+                "message": f'does not match the server {name} "{actual}", got "{payload[field]}"',
+            }
+            for field, name, actual in (
+                ("expectedCatalogRevision", "catalogRevision", self.catalog_revision),
+                ("expectedEngineRevision", "engineRevision", self.engine_revision),
+            )
+            if payload.get(field) not in (None, actual)
+        ]
 
     def _evaluate(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         budget = self.complete_limit

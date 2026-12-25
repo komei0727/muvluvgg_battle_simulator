@@ -39,6 +39,12 @@ def _stop_line(last: Mapping[str, Any] | None) -> str:
     return f"最後の停止: {last['stopReason']}{detail}"
 
 
+def _target_label(row: Mapping[str, Any]) -> str:
+    if row["baseUrl"] is None:
+        return "記録なし（接続先を記録する前の要求）"
+    return row["baseUrl"] if row["target"] is None else f"{row['target']}（{row['baseUrl']}）"
+
+
 def render_status(console: Console, status: Mapping[str, Any]) -> None:
     counters = status["counters"]
     budget = status["budget"]
@@ -52,6 +58,11 @@ def render_status(console: Console, status: Mapping[str, Any]) -> None:
         f" / 要求 {counters['attempts']} 回"
         f" / 予算 {budget['maxSubmittedRuns']}（残り {budget['remainingRuns']}）",
         "要求の結末: " + _counts(status["attemptsByStatus"]),
+        *(
+            f"接続先: {escape(_target_label(row))}: 要求 {row['attempts']} 回"
+            f" / 送信 {row['submittedRuns']} 試行 / 新規完了 {row['newResults']} 試行"
+            for row in status["attemptsByTarget"]
+        ),
         "失敗の内訳: " + _counts(status["failuresByKind"]),
         escape(_stop_line(status["lastSession"])) + f" / 実行 {status['sessions']} 回",
         "ケース:",

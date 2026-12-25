@@ -185,75 +185,80 @@ def exercise_preview(payload):
     }
 
 
+def mount_api(router, url):
+    """`url` に、評価を除く偽のAPIを置く。"""
+    router.post(url + EXERCISE_PREVIEW_PATH).mock(
+        side_effect=lambda r: httpx.Response(200, json=exercise_preview(json.loads(r.content)))
+    )
+
+    def stats(request):
+        payload = json.loads(request.content)
+        return httpx.Response(
+            200,
+            json={
+                "schemaVersion": 1,
+                "catalogRevision": "cat-1",
+                "units": [
+                    {
+                        "side": side,
+                        "unitDefinitionId": unit["unitDefinitionId"],
+                        "formationPosition": unit["position"],
+                        "maximumHp": 100,
+                        "combatStats": start_stats(unit),
+                    }
+                    for side, key in (("ALLY", "allyFormation"), ("ENEMY", "enemyFormation"))
+                    for unit in payload[key]["units"]
+                ],
+            },
+        )
+
+    router.post(url + FORMATION_STAT_PREVIEW_PATH).mock(side_effect=stats)
+    router.get(url + EVALUATION_ENVIRONMENT_PATH).respond(
+        200,
+        json={
+            "catalogRevision": "cat-1",
+            "engineRevision": "eng-1",
+            "seedDerivationVersion": "V1",
+        },
+    )
+    router.get(url + CATALOG_PATH).respond(
+        200,
+        json={
+            "catalogRevision": "cat-1",
+            "units": [
+                {"unitDefinitionId": uid, "displayName": name, "category": "PLAYABLE"}
+                for uid, name in NAMES.items()
+            ]
+            + [
+                {
+                    "unitDefinitionId": "UNIT_E",
+                    "displayName": "敵",
+                    "category": "EXERCISE_ENEMY",
+                }
+            ],
+            "memories": [
+                {"memoryDefinitionId": mid, "displayName": mid}
+                for mid in ("MEM_SLOW", "MEM_RATIO", "MEM_CAP", "MEM_PLAIN")
+            ],
+            "gearEffects": [
+                {
+                    "stat": stat,
+                    "application": "RATIO",
+                    "values": [
+                        {"tier": tier, "grade": grade, "percentagePoints": points}
+                        for (tier, grade), points in table.items()
+                    ],
+                }
+                for stat, table in POINTS.items()
+            ],
+        },
+    )
+
+
 @contextmanager
 def fake_api():
     with respx.mock(assert_all_called=False) as router:
-        router.post(URL + EXERCISE_PREVIEW_PATH).mock(
-            side_effect=lambda r: httpx.Response(200, json=exercise_preview(json.loads(r.content)))
-        )
-
-        def stats(request):
-            payload = json.loads(request.content)
-            return httpx.Response(
-                200,
-                json={
-                    "schemaVersion": 1,
-                    "catalogRevision": "cat-1",
-                    "units": [
-                        {
-                            "side": side,
-                            "unitDefinitionId": unit["unitDefinitionId"],
-                            "formationPosition": unit["position"],
-                            "maximumHp": 100,
-                            "combatStats": start_stats(unit),
-                        }
-                        for side, key in (("ALLY", "allyFormation"), ("ENEMY", "enemyFormation"))
-                        for unit in payload[key]["units"]
-                    ],
-                },
-            )
-
-        router.post(URL + FORMATION_STAT_PREVIEW_PATH).mock(side_effect=stats)
-        router.get(URL + EVALUATION_ENVIRONMENT_PATH).respond(
-            200,
-            json={
-                "catalogRevision": "cat-1",
-                "engineRevision": "eng-1",
-                "seedDerivationVersion": "V1",
-            },
-        )
-        router.get(URL + CATALOG_PATH).respond(
-            200,
-            json={
-                "catalogRevision": "cat-1",
-                "units": [
-                    {"unitDefinitionId": uid, "displayName": name, "category": "PLAYABLE"}
-                    for uid, name in NAMES.items()
-                ]
-                + [
-                    {
-                        "unitDefinitionId": "UNIT_E",
-                        "displayName": "敵",
-                        "category": "EXERCISE_ENEMY",
-                    }
-                ],
-                "memories": [
-                    {"memoryDefinitionId": mid, "displayName": mid}
-                    for mid in ("MEM_SLOW", "MEM_RATIO", "MEM_CAP", "MEM_PLAIN")
-                ],
-                "gearEffects": [
-                    {
-                        "stat": stat,
-                        "application": "RATIO",
-                        "values": [
-                            {"tier": tier, "grade": grade, "percentagePoints": points}
-                            for (tier, grade), points in table.items()
-                        ],
-                    }
-                    for stat, table in POINTS.items()
-                ],
-            },
-        )
+        mount_api(router, URL)
         yield router
 
 
@@ -279,6 +284,7 @@ def init(
     objective: str = "metric: MEAN_SCORE",
     trials: str = "screeningRuns: 2, finalists: 1, confirmationRuns: 2",
     budget: int = 40,
+    api: str = "",
     start_gears: dict[str, list] | None = None,
     other_start_gears: dict[str, list] | None = None,
     **sections,
@@ -318,6 +324,7 @@ memoryDefinitionIds: [{memories}]
         ),
         encoding="utf-8",
     )
+    limits = f"budget: {{ maxSubmittedRuns: {budget} }}{api}"
     player = ", playerData: inputs/player-data.json" if player_data else ""
     overrides = "" if player_data else "trainingOverrides: { UNIT_A: { level: 200 } }\n"
     config = tmp_path / "evaluation.yaml"
@@ -329,7 +336,7 @@ inputs: {{ formationsDir: inputs{player} }}
 gear: {{ {gear} }}
 {overrides}objective: {{ {objective} }}
 trials: {{ {trials}, confirmationSeed: holdout }}
-execution: {{ candidateSeed: gen, battleSeed: pilot, budget: {{ maxSubmittedRuns: {budget} }} }}
+execution: {{ candidateSeed: gen, battleSeed: pilot, {limits} }}
 output: {{ searchesDir: searches }}
 constraints: {json.dumps(sections)}
 {settings}""",

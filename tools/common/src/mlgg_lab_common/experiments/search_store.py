@@ -30,6 +30,8 @@ from typing import Any, Self
 
 from ..search.candidate import Candidate, Origin, dump_candidate
 from ..search.problem import SearchProblem, dump_problem, load_problem
+from ..storage.layout import open_evaluation
+from ..storage.sqlite import SqliteEvaluationRepository
 
 # "MLGS"（MuvLuv GG Search）。評価実行DB（"MLGE"）と取り違えない。
 APPLICATION_ID = 0x4D4C4753
@@ -244,9 +246,12 @@ class ClosedRequest:
 
 
 class SqliteSearchStore:
-    def __init__(self, path: Path, connection: sqlite3.Connection) -> None:
+    def __init__(
+        self, path: Path, connection: sqlite3.Connection, *, snapshot: bool = False
+    ) -> None:
         self.path = path
         self._db = connection
+        self._snapshot = snapshot
 
     @property
     def directory(self) -> Path:
@@ -255,6 +260,10 @@ class SqliteSearchStore:
     @property
     def evaluations_dir(self) -> Path:
         return self.directory / EVALUATIONS_DIR
+
+    def open_evaluation(self, evaluation_id: str) -> SqliteEvaluationRepository:
+        """ラウンドの評価実行を開く。写しとして開いた探索では、評価実行も写しで開く。"""
+        return open_evaluation(self.evaluations_dir / evaluation_id, snapshot=self._snapshot)
 
     # -- 作成・オープン ---------------------------------------------------------
 
@@ -313,11 +322,11 @@ class SqliteSearchStore:
         except sqlite3.Error as error:
             connection.close()
             raise SearchStorageError(f"{path}: 探索のDBを読めない: {error}") from error
-        return cls._opened(path, connection)
+        return cls._opened(path, connection, snapshot=True)
 
     @classmethod
-    def _opened(cls, path: Path, connection: sqlite3.Connection) -> Self:
-        store = cls(path, connection)
+    def _opened(cls, path: Path, connection: sqlite3.Connection, *, snapshot: bool = False) -> Self:
+        store = cls(path, connection, snapshot=snapshot)
         try:
             application_id = store._db.execute("PRAGMA application_id").fetchone()[0]
             version = store._db.execute("PRAGMA user_version").fetchone()[0]

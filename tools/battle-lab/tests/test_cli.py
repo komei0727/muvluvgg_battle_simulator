@@ -256,3 +256,55 @@ def test_resume_is_refused_while_another_process_runs_the_same_evaluation(worksp
     # 拒否した側は何も送らず、記録も変えない。
     after = json.loads(invoke(app_with(Offline()), "status", evaluation, "--json").output)
     assert (after["sessions"], after["running"]) == (0, False)
+
+
+TARGETS = """\
+api:
+  targets:
+    local: { baseUrl: http://fake.invalid, maxRunsPerRequest: 3 }
+    production: { baseUrl: https://production.invalid, maxRunsPerRequest: 2, sendAccessKey: true }
+"""
+
+
+def app_choosing(servers):
+    """`--target` で選ばれた接続先のURLに対応する偽物を返す。"""
+    return build_lab_app(
+        dataclasses.replace(
+            LAB,
+            transport_factory=lambda connection, key: servers[connection.base_url],
+            sleep=lambda s: None,
+        ),
+        help="test",
+    )
+
+
+def test_an_evaluation_can_be_resumed_on_another_target(workspace):
+    config = workspace / "configs/targets.yaml"
+    api = "api: { baseUrl: http://fake.invalid, maxRunsPerRequest: 3 }\n"
+    config.write_text(CONFIG.replace(api, TARGETS), encoding="utf-8")
+    local, production = FakeEvaluationServer(), FakeEvaluationServer()
+    app = app_choosing({"http://fake.invalid": local, "https://production.invalid": production})
+
+    first = invoke(app, "evaluate", config, "--evaluation-id", "t", "--max-requests", "1")
+    evaluation = workspace / "evaluations/t"
+    second = invoke(app, "resume", evaluation, "--target", "production")
+
+    assert (first.exit_code, second.exit_code) == (EXIT_INCOMPLETE, EXIT_OK), second.output
+    assert "→ local（http://fake.invalid）" in first.output
+    assert "→ production（https://production.invalid）" in second.output
+    assert (local.executed_runs, production.executed_runs) == (3, 3)
+    assert len(production.requests) == 2
+    status = invoke(app, "status", evaluation).output
+    assert "接続先: production（https://production.invalid）: 要求 2 回" in status
+
+
+def test_a_target_that_cannot_be_chosen_leaves_no_evaluation(workspace):
+    result = invoke(
+        app_with(Offline()),
+        *("evaluate", workspace / "configs/evaluation.yaml"),
+        *("--evaluation-id", "x", "--target", "production"),
+    )
+
+    assert result.exit_code == EXIT_INPUT_ERROR
+    assert "targets" in result.output
+    assert not (workspace / "evaluations/x").exists()

@@ -58,6 +58,10 @@ class AttemptRecord:
     completed_runs: int | None
     new_results: int | None
     duplicate_results: int | None
+    # 送った接続先。名前は設定に `targets` があるときだけ持つ。接続先を記録する前の要求では
+    # どちらも `None`。
+    target_name: str | None = None
+    base_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -104,7 +108,14 @@ class EvaluationRepository(Protocol):
         """前回の実行が送信中のまま終わった要求を放棄扱いにする。送信数には残す。"""
         ...
 
-    def reserve_attempt(self, session_id: int, request: EvaluationRequest) -> int:
+    def reserve_attempt(
+        self,
+        session_id: int,
+        request: EvaluationRequest,
+        *,
+        target_name: str | None = None,
+        base_url: str | None = None,
+    ) -> int:
         """予算を確保して要求を履歴へ残す。足りなければ `BudgetExhaustedError`。"""
         ...
 

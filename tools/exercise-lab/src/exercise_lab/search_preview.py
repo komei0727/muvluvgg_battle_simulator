@@ -20,7 +20,6 @@ from mlgg_lab_common.api.preview import (
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.search.candidate import Candidate, materialize
 from mlgg_lab_common.search.problem import SearchProblem
-from mlgg_lab_common.storage.layout import open_evaluation
 
 from .search_space import EXERCISE_SEARCH
 
@@ -65,7 +64,7 @@ def pinned_environment(store: SqliteSearchStore) -> ExecutionEnvironment | None:
     """探索が最初に記録した実行環境。比較・再生の対象と同じく、最初の環境に揃える。"""
     for round_ in store.rounds():
         with (
-            open_evaluation(store.evaluations_dir / round_.evaluation_id) as repo,
+            store.open_evaluation(round_.evaluation_id) as repo,
             repo.read_transaction(),
         ):
             environment = repo.environment()

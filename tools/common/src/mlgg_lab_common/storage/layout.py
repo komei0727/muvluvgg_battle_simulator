@@ -37,8 +37,12 @@ def create_evaluation(
     return directory, repository
 
 
-def open_evaluation(directory: Path) -> SqliteEvaluationRepository:
-    return SqliteEvaluationRepository.open(directory / DB_FILE)
+def open_evaluation(directory: Path, *, snapshot: bool = False) -> SqliteEvaluationRepository:
+    """評価実行を開く。`snapshot` なら写しを開き、評価実行のファイルを変えない。"""
+    path = directory / DB_FILE
+    if snapshot:
+        return SqliteEvaluationRepository.open_snapshot(path)
+    return SqliteEvaluationRepository.open(path)
 
 
 def write_manifest(directory: Path, repository: SqliteEvaluationRepository) -> Path:

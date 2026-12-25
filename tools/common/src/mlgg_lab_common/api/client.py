@@ -168,7 +168,7 @@ def classify_exchange(exchange: HttpExchange) -> Failure | None:
         )
     if exchange.status == 200:
         return None
-    code, message, paths = _error_details(exchange.body)
+    code, message, violations = _error_details(exchange.body)
     summary = f"{exchange.status} {code or '-'}: {message}"
     status = exchange.status
     if status == 429 or status in (502, 504):
@@ -179,7 +179,7 @@ def classify_exchange(exchange: HttpExchange) -> Failure | None:
             if code is None or code in _RETRYABLE_503_CODES
             else FailureKind.EXECUTION_ERROR
         )
-    elif status == 422 and any(path.lstrip("/") in _REVISION_PATHS for path in paths):
+    elif status == 422 and any(path.lstrip("/") in _REVISION_PATHS for path, _ in violations):
         kind = FailureKind.ENVIRONMENT_MISMATCH
     elif status in (400, 413, 415, 422):
         kind = FailureKind.INVALID_INPUT
@@ -189,10 +189,13 @@ def classify_exchange(exchange: HttpExchange) -> Failure | None:
         kind = FailureKind.ENDPOINT_UNAVAILABLE
     else:
         kind = FailureKind.EXECUTION_ERROR
-    return Failure(kind, code, summary + "".join(f"\n  - {p}" for p in paths))
+    # 違反の `message` には、期待した版と今の版のように、直すのに要る値が入っている。
+    details = (path + (f": {text}" if text else "") for path, text in violations)
+    return Failure(kind, code, summary + "".join(f"\n  - {detail}" for detail in details))
 
 
-def _error_details(body: str | None) -> tuple[str | None, str, list[str]]:
+def _error_details(body: str | None) -> tuple[str | None, str, list[tuple[str, str]]]:
+    """エラーの `code`・`message` と、違反ごとの（`path`、`message`）。"""
     try:
         parsed = json.loads(body or "")
     except ValueError:
@@ -201,10 +204,10 @@ def _error_details(body: str | None) -> tuple[str | None, str, list[str]]:
     if not isinstance(error, dict):
         return None, (body or "")[:200], []
     violations = error.get("violations")
-    paths = [
-        str(v.get("path"))
+    found = [
+        (str(v["path"]), str(v.get("message") or ""))
         for v in (violations if isinstance(violations, list) else [])
         if isinstance(v, dict) and v.get("path") is not None
     ]
     code = error.get("code")
-    return (code if isinstance(code, str) else None), str(error.get("message", "")), paths
+    return (code if isinstance(code, str) else None), str(error.get("message", "")), found

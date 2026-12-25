@@ -40,7 +40,7 @@ from rich.console import Console
 
 from ..api.client import EvaluationTransport
 from ..evaluation.config import load_evaluation_config
-from ..evaluation.models import EvaluationPlan, ExecutionSettings
+from ..evaluation.models import ApiConnection, EvaluationPlan
 from ..evaluation.runner import (
     EvaluationBusyError,
     RequestProgress,
@@ -96,11 +96,11 @@ class Planner(Protocol):
     ) -> EvaluationPlan: ...
 
 
-TransportFactory = Callable[[ExecutionSettings, str | None], EvaluationTransport]
+TransportFactory = Callable[[ApiConnection, str | None], EvaluationTransport]
 
 
-def _http_transport(settings: ExecutionSettings, access_key: str | None) -> EvaluationTransport:
-    return settings.http_client(access_key=access_key)
+def _http_transport(connection: ApiConnection, access_key: str | None) -> EvaluationTransport:
+    return connection.http_client(access_key=access_key)
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,7 @@ class LabCommands:
     format: str
     planner: Planner
     analyzer: FormatAnalyzer
-    # テストは評価APIの偽物を返す。既定は計画の接続先・タイムアウトのHTTPクライアント。
+    # テストは評価APIの偽物を返す。既定は選んだ接続先のHTTPクライアント。
     transport_factory: TransportFactory = _http_transport
     sleep: Callable[[float], None] = field(default=time.sleep)
     # `schema` コマンドが共通Schemaに加えて書き出す、このラボの入力のSchema。
@@ -148,7 +148,16 @@ AccessKeyOpt = Annotated[
         "--access-key",
         envvar=ACCESS_KEY_ENV,
         show_envvar=True,
-        help="評価APIのアクセスキー。保存しないので、要る配備では毎回渡す",
+        help="評価APIのアクセスキー。保存しないので、要る配備では毎回渡す。"
+        "名前付きの接続先では sendAccessKey: true の接続先にだけ送る",
+    ),
+]
+TargetOpt = Annotated[
+    str | None,
+    typer.Option(
+        "--target",
+        metavar="NAME",
+        help="この実行で使う接続先。設定の api.targets の名前。省くと defaultTarget",
     ),
 ]
 JsonOpt = Annotated[bool, typer.Option("--json", help="JSONで標準出力へ出す")]
@@ -183,17 +192,19 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
         repository: EvaluationRepository,
         max_requests: int | None,
         access_key: str | None,
+        target: str | None,
     ) -> int:
         try:
             plan = repository.load_plan()
             # 接続先は設定の読み込み時に検証済み。検証を足す前に保存された計画の不正な
             # 接続先も、未処理例外ではなく入力エラーとして止める。
-            transport = lab.transport_factory(plan.settings, access_key)
+            connection = plan.settings.connection(target)
+            transport = lab.transport_factory(connection, access_key)
         except (*_INPUT_ERRORS, httpx.InvalidURL) as error:
             abort(f"保存済みの計画で実行できない: {error}")
         console.print(
             f"実行: {plan.evaluation_id}（{plan.contract.format}、計画 {plan.planned_runs} 試行・"
-            f"予算 {plan.budget.max_submitted_runs} 試行）→ {plan.settings.base_url}"
+            f"予算 {plan.budget.max_submitted_runs} 試行）→ {connection.label}"
         )
         try:
             report = run_evaluation(
@@ -202,6 +213,7 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
                 sleep=lab.sleep,
                 max_requests=max_requests,
                 on_progress=lambda progress: console.print(_progress_line(progress)),
+                target=target,
             )
         except EvaluationBusyError as error:
             abort(f"{error}。`{lab.name} status {directory}` で状況を確かめる")
@@ -257,18 +269,21 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
         ] = False,
         max_requests: MaxRequestsOpt = None,
         access_key: AccessKeyOpt = None,
+        target: TargetOpt = None,
     ) -> None:
         """評価設定を読み、入力を解決して計画を保存し、評価を実行する。"""
         try:
             loaded = load_evaluation_config(config, expected_format=lab.format)
-            target = evaluations_dir or loaded.evaluations_dir
-            if target is None:
+            # 選べない接続先は、評価実行のディレクトリを作る前に断る。
+            loaded.settings.connection(target)
+            destination = evaluations_dir or loaded.evaluations_dir
+            if destination is None:
                 abort(
                     "評価実行の保存先が無い。評価設定に output.evaluationsDir を書くか、"
                     "--evaluations-dir を渡す"
                 )
             plan = lab.planner(config, evaluation_id=evaluation_id)
-            directory, repository = create_evaluation(target.expanduser().resolve(), plan)
+            directory, repository = create_evaluation(destination.expanduser().resolve(), plan)
         except _INPUT_ERRORS as error:
             abort(str(error))
         console.print(
@@ -278,7 +293,7 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
             if plan_only:
                 console.print(f"実行は `{lab.name} resume {directory}`")
                 return
-            code = run(directory, repository, max_requests, access_key)
+            code = run(directory, repository, max_requests, access_key, target)
         raise typer.Exit(code=code)
 
     @app.command("resume")
@@ -286,11 +301,13 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
         evaluation: EvaluationArg,
         max_requests: MaxRequestsOpt = None,
         access_key: AccessKeyOpt = None,
+        target: TargetOpt = None,
     ) -> None:
         """保存済みの計画から、結果の無い試行だけを同じseed・試行番号で実行する。
 
         元の評価設定・編成YAML・育成JSONは読み直さない（書き換えても条件は変わらない）。
-        接続先・要求上限・予算は計画を作った時の値を使う。
+        接続先の一覧・要求上限・予算は計画を作った時の値を使う。どの接続先へ送るかは
+        `--target` で実行ごとに選べる。
         """
         try:
             directory = resolve_evaluation_dir(evaluation)
@@ -303,7 +320,7 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
             except _INPUT_ERRORS as error:
                 abort(f"保存済みの計画を読めない: {error}")
             check_format(plan)
-            code = run(directory, repository, max_requests, access_key)
+            code = run(directory, repository, max_requests, access_key, target)
         raise typer.Exit(code=code)
 
     @app.command("status")

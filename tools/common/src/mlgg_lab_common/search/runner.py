@@ -129,8 +129,12 @@ def run_search(
     max_runs_per_request: int | None = None,
     max_requests: int | None = None,
     dry_run: bool = False,
+    target: str | None = None,
 ) -> SearchReport:
     """探索を実行・再開する。
+
+    `target` はこの実行で使う接続先の名前。`transport` は同じ名前で作ったものを渡す
+    （`run_evaluation` と同じ）。開いたラウンドも、別の接続先で続けられる。
 
     `close_open_round=True` は、前回止まったラウンドの評価を続けずに、その時点の部分結果
     （完了分の観測と未完了の番号）で閉じて手法へ返す。評価が続けられない（入力不正・予算切れ等）
@@ -141,7 +145,7 @@ def run_search(
     """
     with store.exclusive_run():
         return _SearchRun(
-            store, method, adapter, transport, sleep, max_runs_per_request, max_requests
+            store, method, adapter, transport, sleep, max_runs_per_request, max_requests, target
         ).run(
             max_steps=max_steps,
             should_stop=should_stop,
@@ -177,6 +181,7 @@ class _SearchRun:
         sleep: Callable[[float], None],
         max_runs_per_request: int | None,
         max_requests: int | None,
+        target: str | None,
     ) -> None:
         self.store = store
         self.method = method
@@ -185,6 +190,7 @@ class _SearchRun:
         self.sleep = sleep
         self.max_runs_per_request = max_runs_per_request
         self.max_requests = max_requests
+        self.target = target
         self.problem: SearchProblem = store.load_problem()
         if adapter.format != self.problem.format:
             raise IncompatibleMethodError(
@@ -301,7 +307,7 @@ class _SearchRun:
         )
 
     def _open_round_repository(self, evaluation_id: str) -> SqliteEvaluationRepository:
-        return open_evaluation(self.store.evaluations_dir / evaluation_id)
+        return self.store.open_evaluation(evaluation_id)
 
     # -- 実行 ------------------------------------------------------------------
 
@@ -480,6 +486,7 @@ class _SearchRun:
                     max_requests=self.max_requests,
                     max_runs_per_request=self.max_runs_per_request,
                     shrink_on_partial=self.max_runs_per_request is not None,
+                    target=self.target,
                 )
             finally:
                 write_manifest(self.store.evaluations_dir / evaluation_id, repo)

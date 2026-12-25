@@ -30,6 +30,11 @@ reference is `tools/exercise-lab/README.md`. This skill narrows them to one fixe
 - The access key reaches the CLI as `MLGG_LAB_ACCESS_KEY` from `mise.local.toml`. Never put the key
   in a command or in the conversation, never pass `--access-key`, and never read or print
   `mise.local.toml`.
+- The config lists named servers under `execution.api.targets`. Commands use `defaultTarget`; add
+  `--target local` (or `--target production`) to any command that calls the API to pick another for
+  that run. An unfinished round can be resumed on another target: only the missing trials are sent.
+  Switch when the user asks, or tell them when you do. Searches created with a plain `baseUrl`
+  reject `--target`; run them without it.
 - `tools/data/` (formation library, player data, searches) and
   `tools/exercise-lab/configs/*.yaml` are gitignored personal data. Read them; do not commit them.
 - Check memory for an earlier search of the same exercise and reuse its rules and results.
@@ -477,5 +482,7 @@ release does.
   without `--view`). `inspect` still checks the replay against the saved result and stops if
   they differ, and refuses to replay when `seedDerivationVersion` changed.
 - A round stops with `ENVIRONMENT_MISMATCH` (`EVALUATION_STOPPED`). Trials from different
-  environments are never mixed. Tell the user, then start a new search with the same config
+  environments are never mixed. The detail names the target and the versions that differ. If another
+  target still runs the recorded versions, `search resume "$search_dir" --target <name>` finishes the
+  round there. Otherwise tell the user, then start a new search with the same config
   (`search init`) and evaluate the baseline again; do not compare across the two searches.
