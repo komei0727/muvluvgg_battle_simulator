@@ -28,7 +28,8 @@ from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
-from .search_constraints import blocking_problems
+from .search_constraint_models import saved_stat_constraints
+from .search_constraints import blocking_problems, unjudged_results
 from .search_labels import resolve_candidate
 from .search_reports import formation_changes, gear_moves_view, trial_results
 from .search_round import Operation, apply_operations, saved_candidates
@@ -55,16 +56,20 @@ def parse_propose_requests(raw: str) -> list[ProposeRequest]:
 def propose(
     store: SqliteSearchStore,
     requests: Sequence[ProposeRequest],
-    judge: ConstraintJudge,
+    judge: ConstraintJudge | None,
     *,
     dry_run: bool,
 ) -> list[dict[str, Any]]:
     """案ごとに候補を作って検証し、`dry_run` でなければ違反の無い案を登録する。
 
+    `judge` が `None` なら API を呼ばず、行動順・付与先の制約は判定しない（`dry_run` 専用）。
     同じ入力の前の案で付けたラベル・作った候補は、後の案の親として使える（dry-run でも）。
     登録は全案の判定が終わってから行う（途中で判定できなくなったら1件も登録しない）。
     """
+    if judge is None and not dry_run:
+        raise ValueError("制約を判定しない案は登録できない")
     problem = store.load_problem()
+    stat_constraints = saved_stat_constraints(problem)
     known: dict[str, Candidate] = dict(saved_candidates(store))
     labels = store.labels()
     results = []
@@ -76,7 +81,11 @@ def propose(
         if candidate is not None:
             problems.extend(check_candidate(problem, EXERCISE_SEARCH, candidate))
             if problems:
-                stat_results = judge.unjudged("ほかの違反があるため判定していない")
+                stat_results = unjudged_results(
+                    stat_constraints, "ほかの違反があるため判定していない"
+                )
+            elif judge is None:
+                stat_results = unjudged_results(stat_constraints, "開始時点のプレビューが要る")
             else:
                 stat_results = judge.results(candidate)
                 # 起点は制約を満たさなくても基準として使える。

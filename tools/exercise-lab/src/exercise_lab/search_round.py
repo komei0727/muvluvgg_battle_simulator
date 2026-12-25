@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import combinations, permutations, product
 from typing import Annotated, Literal, get_args
@@ -11,7 +11,7 @@ from typing import Annotated, Literal, get_args
 from pydantic import Field, StrictInt, model_validator
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore
+from mlgg_lab_common.experiments.search_store import SqliteSearchStore, StoredRound
 from mlgg_lab_common.models import ConfigError, Gear, Position, Spec
 from mlgg_lab_common.models.formation import GearGrade, GearStat, GearTier
 from mlgg_lab_common.search import operations as ops
@@ -19,7 +19,7 @@ from mlgg_lab_common.search.candidate import Candidate, Origin, dump_candidate, 
 from mlgg_lab_common.search.constraints import check_candidate
 from mlgg_lab_common.search.method import Allocation, Proposal, SearchMethod, TrialRequest
 from mlgg_lab_common.search.problem import ComponentDescriptor, SearchProblem
-from mlgg_lab_common.search.view import CandidateEntry, SearchView
+from mlgg_lab_common.search.view import CandidateEntry, RoundSummary, SearchView
 
 from .search_config import SearchMoves, SearchObjective, SearchTrials
 from .search_space import EXERCISE_SEARCH
@@ -128,10 +128,7 @@ class RoundInput(Spec):
 def phase_seed(problem: SearchProblem, phase: Phase) -> str:
     if phase == "screening":
         return problem.execution.battle_seed
-    trials = problem.method.settings.get("trials")
-    if trials is None:
-        raise ConfigError("この探索には確認試行の seed が設定されていない")
-    return SearchTrials.model_validate(trials).confirmation_seed
+    return search_trials(problem).confirmation_seed
 
 
 def saved_candidates(store: SqliteSearchStore) -> dict[str, Candidate]:
@@ -310,6 +307,21 @@ def enumerate_candidates(
         }
 
 
+def search_trials(problem: SearchProblem) -> SearchTrials:
+    trials = problem.method.settings.get("trials")
+    if trials is None:
+        raise ConfigError("この探索には確認試行の seed が設定されていない")
+    return SearchTrials.model_validate(trials)
+
+
+def confirmation_submitted(
+    problem: SearchProblem, rounds: Iterable[RoundSummary | StoredRound]
+) -> int:
+    """閉じたラウンドで確認フェーズに送った試行数（再送を含む）。"""
+    seed = search_trials(problem).confirmation_seed
+    return sum(round_.submitted_runs or 0 for round_ in rounds if round_.seed == seed)
+
+
 def confirmation_reserve(problem: SearchProblem, start_count: int, used: int) -> int:
     settings = problem.method.settings.get("trials")
     if settings is None:
@@ -348,16 +360,15 @@ class _Interactive:
     def allocate(self, view: SearchView, _rng) -> Allocation:
         assert self.command is not None
         command = self.command
-        trials = SearchTrials.model_validate(view.problem.method.settings["trials"])
+        trials = search_trials(view.problem)
         seed = phase_seed(view.problem, command.phase)
         reserved = 0
         if command.phase == "screening":
-            used = sum(
-                round_.submitted_runs or 0
-                for round_ in view.rounds
-                if round_.seed == trials.confirmation_seed
+            reserved = confirmation_reserve(
+                view.problem,
+                len(view.start_candidate_ids),
+                confirmation_submitted(view.problem, view.rounds),
             )
-            reserved = confirmation_reserve(view.problem, len(view.start_candidate_ids), used)
         candidate_ids = dict.fromkeys(
             [*command.candidate_ids, *(p.candidate.candidate_id for p in self.proposals)]
         )

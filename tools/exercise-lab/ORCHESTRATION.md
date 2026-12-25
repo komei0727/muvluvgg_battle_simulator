@@ -43,7 +43,7 @@
    初回の試行数は `trials.screeningRuns` を目安にし、同じ比較に入れる候補には共通の `runIndices` を指定する。
    基準の結果が保存済みなら、`search status --trials` の `completedRunIndices` で新しい候補を評価する。
    追加試行では、その候補と seed で要求済みの番号を避け、新しい共通の番号を割り当てる。
-3. **予算と停止状態を確認する。** 送信前に `budget.availableForScreening` を確認する。
+3. **予算と停止状態を確認する。** 送信前に `search plan` で、一次試行と確認試行を合わせた送信数が予算に収まるかを確認する。
    部分応答や再送も送信予算を消費する。停止時は `execution.evaluationStopReason` と `openRound` を確認し、
    開いたラウンドを `search resume` で続ける。送信数を絞る場合は `--max-runs-per-request` を使う。
    継続できず完了分を確定する場合は `--close-partial` を使い、未完了の試行があったことを記録する。
