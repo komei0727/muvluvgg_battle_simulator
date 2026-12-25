@@ -47,6 +47,7 @@ def evaluation_status(snapshot: EvaluationSnapshot) -> dict[str, Any]:
             "remainingRuns": remaining_runs(plan.budget.max_submitted_runs, counters),
         },
         "attemptsByStatus": dict(sorted(Counter(a.status for a in snapshot.attempts).items())),
+        "attemptsByTarget": _attempts_by_target(snapshot),
         # 通信失敗・実行エラー等。観測結果（敗北・引き分け）とは別に数える。
         "failuresByKind": dict(
             sorted(Counter(a.failure_kind for a in snapshot.attempts if a.failure_kind).items())
@@ -72,6 +73,27 @@ def evaluation_status(snapshot: EvaluationSnapshot) -> dict[str, Any]:
             for case in plan.cases
         ],
     }
+
+
+def _attempts_by_target(snapshot: EvaluationSnapshot) -> list[dict[str, Any]]:
+    """接続先ごとの要求・送信試行・新しく保存した結果の数。初めて使った順。"""
+    rows: dict[tuple[str | None, str | None], dict[str, Any]] = {}
+    for attempt in snapshot.attempts:
+        key = (attempt.target_name, attempt.base_url)
+        row = rows.setdefault(
+            key,
+            {
+                "target": attempt.target_name,
+                "baseUrl": attempt.base_url,
+                "attempts": 0,
+                "submittedRuns": 0,
+                "newResults": 0,
+            },
+        )
+        row["attempts"] += 1
+        row["submittedRuns"] += attempt.run_count
+        row["newResults"] += attempt.new_results or 0
+    return list(rows.values())
 
 
 def environment_json(snapshot: EvaluationSnapshot) -> dict[str, str] | None:
