@@ -403,12 +403,15 @@ def _comparison(comparison: Comparison, top: int, confirmed: set[str]) -> tuple[
     evaluated = [row for row in result["comparisons"] if row["candidateRuns"]]
     if not evaluated and not result["baselineRuns"]:
         return "この段階の試行はまだ無い。", []
-    # 確認した候補は、基準と対応する試行が無くても省かない。
+    # 確認した候補は、この段階の試行や、基準と対応する試行が無くても省かない。
     unpaired = [
-        row for row in evaluated if not row["pairedRuns"] and row["candidateId"] in confirmed
+        row
+        for row in result["comparisons"]
+        if not row["pairedRuns"] and row["candidateId"] in confirmed
     ]
     unpaired_note = "、".join(
-        f"{candidate_name(row['candidateId'], comparison.labels)}（{row['candidateRuns']}試行）"
+        candidate_name(row["candidateId"], comparison.labels)
+        + (f"（{row['candidateRuns']}試行）" if row["candidateRuns"] else "（この段階の試行なし）")
         for row in unpaired
     )
     if not result["baselineRuns"]:

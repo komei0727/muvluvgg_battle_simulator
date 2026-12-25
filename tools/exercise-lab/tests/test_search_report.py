@@ -552,8 +552,36 @@ def test_confirmed_candidates_are_listed_even_if_the_baseline_was_not_confirmed(
 
     confirmation = part(text, "確認試行")
     assert not table(confirmation)
+    assert names(part(text, "一次試行")) == ["team", "good", "bad"]
     assert "team の試行が無い" in confirmation and "bad（2試行）" in confirmation
     assert "bad" in names(part(text, "候補"))
+
+
+def test_candidates_confirmed_without_screening_stay_in_the_screening_table(tmp_path, server):
+    directory = start(tmp_path)
+    play(directory, "r1", "team", "good", "fine", runs=4)
+    play(directory, "c1", "team", "bad", phase="confirmation")
+
+    screening = part(section(directory, "--top", 1), "一次試行")
+
+    assert names(screening) == ["team", "good", "bad"]
+    assert "| bad | 0 | — | — | — | — | — |" in screening
+    assert "比べられない: bad（この段階の試行なし）" in screening
+    # 残した候補は、試行が無くて省いた件数にも、上位に入らず省いた件数にも数えない。
+    assert "試行の無い候補" not in screening
+    assert "差の上位に入らない候補 1件は省いた" in screening
+
+
+def test_candidates_confirmed_without_screening_are_named_without_a_baseline(tmp_path, server):
+    directory = start(tmp_path)
+    play(directory, "r1", "good", runs=4)
+    play(directory, "c1", "team", "bad", phase="confirmation")
+
+    screening = part(section(directory), "一次試行")
+
+    assert not table(screening)
+    assert "この段階の試行がある候補 1件" in screening
+    assert "確認試行をした候補: bad（この段階の試行なし）" in screening
 
 
 def test_candidates_stopped_early_keep_their_verdict(tmp_path, server):
