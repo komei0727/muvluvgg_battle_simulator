@@ -447,7 +447,8 @@ JSON
   `units`（ユニットごと。こちらが優先）で、入れてよい編成の数の上限を決める。上限は起点にも当てる。
 - **ギア**: 固定。ギアの操作（`setGears`・`replaceGear`）と `gear` の設定は入力エラー。入れ替えで入ったユニットは手持ちデータ
   （`trainingOverrides` があればその値）のギアを使う。起点の編成に `gears` を書いてあるユニットは、手持ちデータよりそのギアを優先し、
-  どの編成に入れても同じギアで戦う。同じユニットのギアが起点・編成ごとに違うと `search init` が入力エラーにする。
+  どの編成に入れても同じギアで戦う（`gears` を書いていない編成のそのユニットにも当てる）。同じユニットに、起点・編成ごとに違う
+  `gears` を書くと `search init` が入力エラーにする。
 - **目的**: `objective` を省くと `EXPECTED_DAILY_BEST`・`bestOf: 5`（合計スコアの「5回のうちのベスト」の期待値）。
 - **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`round`・`resume`・`status`・`label` と
   `compare`（合計スコアの比較）。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。

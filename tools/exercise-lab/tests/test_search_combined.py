@@ -240,15 +240,37 @@ def test_gears_written_in_a_start_are_used_wherever_the_unit_goes(workspace):
     assert [s["level"] for s in sent] == [220, 220]
 
 
-def test_the_same_unit_cannot_wear_different_gears_in_two_formations(workspace):
-    write_formation(
-        workspace,
-        "second",
-        {"units": [unit("UNIT_B", gears=[CRITICAL])], "memoryDefinitionIds": []},
+def formation_of(uid, **extra):
+    return {"units": [unit(uid, **extra)], "memoryDefinitionIds": []}
+
+
+@pytest.mark.parametrize("written", ["second", "third"])
+@pytest.mark.parametrize("gears", [[CRITICAL], []])
+def test_a_reappearance_without_gears_wears_the_gears_written_elsewhere(workspace, written, gears):
+    # 手持ちの記録（SPEED）と違うギアを、片方の編成にだけ書く。書く側が先でも後でも同じ。
+    write_formation(workspace, "second", formation_of("UNIT_B"))
+    write_formation(workspace, "third", formation_of("UNIT_B"))
+    write_formation(workspace, written, formation_of("UNIT_B", gears=gears))
+
+    directory, created = init(
+        workspace, starts=[start("baseline", "second", "third"), start("x", "first")]
     )
 
+    [warning] = [w for w in created["warnings"] if "起点の編成に書いたギア" in w]
+    assert "UNIT_B" in warning
+    baseline, other = invoke("search", "candidates", directory)["candidates"]
+    assert baseline["effectiveGears"] == [[gears], [gears]]
+    # 別の起点の編成でも、省略したユニットは同じギアになる。
+    assert other["effectiveGears"] == [[[], gears]]
+
+
+def test_two_different_written_gears_for_one_unit_are_rejected(workspace):
+    write_formation(workspace, "second", formation_of("UNIT_B", gears=[CRITICAL]))
+    write_formation(workspace, "third", formation_of("UNIT_B", gears=[ATTACK]))
+
     message = failure("search", "init", write_config(workspace))
-    assert "UNIT_B" in message and "ギア" in message and "baseline" in message
+    assert "UNIT_B" in message and "ギア" in message
+    assert "起点 baseline の編成2" in message and "起点 baseline の編成3" in message
 
 
 # -- 変更案 --------------------------------------------------------------------

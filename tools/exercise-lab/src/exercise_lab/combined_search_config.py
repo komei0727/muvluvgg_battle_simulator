@@ -22,7 +22,7 @@ from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.inputs.resolution import load_player_data_input
 from mlgg_lab_common.inputs.sources import load_formation_entry
 from mlgg_lab_common.inputs.yaml_io import load_yaml_mapping
-from mlgg_lab_common.models import FormationSpec, InputSource, Spec
+from mlgg_lab_common.models import FormationSpec, Gear, InputSource, Spec
 from mlgg_lab_common.search.candidate import CombinedCandidate, candidate_from_formation
 from mlgg_lab_common.search.constraints import problem_problems
 from mlgg_lab_common.search.gears import gear_key
@@ -310,37 +310,41 @@ def _with_written_gears(
     """起点の編成に書いたギアを、そのユニットの育成条件へ写す。
 
     候補がユニットを別の編成へ移しても同じギアで戦わせるため、枠ではなくユニットに付ける。
-    編成ごとに違うギアになる起点は受け付けない。
+    ギアを書いていない編成のそのユニットも、書いてあるギアを使う。書いたギアどうしが違うときは、
+    どちらを使うか決められないので受け付けない。
     """
-    units = dict(training.units)
-    seen: dict[str, tuple[str, Counter]] = {}
-    warnings, problems = [], []
+    written: dict[str, tuple[str, list[Gear]]] = {}
+    problems = []
     for start, formations in zip(config.starts, starts, strict=True):
         for number, formation in enumerate(formations, start=1):
             where = f"起点 {start.id} の編成{number}"
             for unit in formation.units:
+                if unit.gears is None:
+                    continue
                 uid = unit.unit_definition_id
-                trained = training.for_unit(uid)
-                gears = trained.gears if unit.gears is None else unit.gears
-                worn = Counter(map(gear_key, gears or ()))
-                first, expected = seen.setdefault(uid, (where, worn))
-                if worn != expected:
+                first, gears = written.setdefault(uid, (where, unit.gears))
+                if _gear_counts(unit.gears) != _gear_counts(gears):
                     problems.append(
-                        f"{where}: {uid} のギアが{first}と違う。ギアは探索全体で固定なので、"
-                        "同じユニットはどの起点のどの編成でも同じギアにする"
-                        "（編成に書いた gears は手持ちデータより優先する）"
-                    )
-                elif worn != Counter(map(gear_key, trained.gears or ())) and (
-                    units.get(uid) == training.units.get(uid)
-                ):
-                    units[uid] = trained.model_copy(update={"gears": gears})
-                    warnings.append(
-                        f"{uid} は手持ちデータではなく起点の編成に書いたギアで評価する"
-                        "（ほかの編成へ入れたときも同じ）"
+                        f"{where}: {uid} に書いたギアが{first}と違う。ギアは探索全体で固定なので、"
+                        "同じユニットに書くギアはどの起点のどの編成でも同じにする"
                     )
     if problems:
         raise SearchProblemError(problems)
+
+    units, warnings = dict(training.units), []
+    for uid, (_, gears) in written.items():
+        trained = training.for_unit(uid)
+        if _gear_counts(gears) != _gear_counts(trained.gears):
+            units[uid] = trained.model_copy(update={"gears": gears})
+            warnings.append(
+                f"{uid} は手持ちデータではなく起点の編成に書いたギアで評価する"
+                "（ギアを書いていない編成や、ほかの編成へ入れたときも同じ）"
+            )
     return training.model_copy(update={"units": units}), warnings
+
+
+def _gear_counts(gears: Sequence[Gear] | None) -> Counter:
+    return Counter(map(gear_key, gears or ()))
 
 
 def _without_gears(formation: FormationSpec) -> FormationSpec:
