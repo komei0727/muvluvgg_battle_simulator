@@ -292,6 +292,21 @@ with the table or `search show`.
 Paste `--format markdown` into `notes.md` (differences in 万). Use `--format json` only when a
 value the table does not show is needed (representative trials, `expectedBest` details).
 
+When the config has `targeting` constraints, or the aim is who a buff lands on, count who was really
+picked during the battle before adopting a candidate:
+
+```bash
+mise exec -- uv run exercise-lab search target-rate "$search_dir" \
+  --candidate saya-carry-manners --candidate speed-YJERM --phase screening
+```
+
+- Count only the top candidates and the baseline, never the whole search: each trial (8 per candidate by
+  default) is replayed one by one. It costs no trial budget, and a counted trial is not replayed again.
+- `compare` then shows `付与先一致率` for the counted candidates, e.g. `meru-ps2: 92%（131/143、8試行）`. It covers
+  only the replayed trials, so always quote the counts and the number of trials with it.
+- A low rate does not drop a candidate by itself: the score decides. When the rate of a wanted target is
+  low, follow "Check the target during the battle" in targeting.md.
+
 For multi-axis searches, follow the standard sequence below before confirming.
 
 To explain a difference, replay a few trials with the baseline instead of writing a script:

@@ -25,6 +25,7 @@ from .search_cli import (
 from .search_inspect import inspect_trials
 from .search_labels import labels_by_candidate, resolve_candidates, start_label_problems
 from .search_reports import compare_report
+from .search_target_rate import saved_target_rates
 
 
 class CompareFormat(StrEnum):
@@ -60,6 +61,10 @@ def compare(
         with open_exercise_search(directory) as store:
             baseline_id, *candidate_ids = resolve_candidates(store, [baseline, *(candidate or [])])
             result, baseline_summary = compare_report(store, baseline_id, candidate_ids, phase)
+            compared = [row["candidateId"] for row in result["comparisons"]]
+            rates = saved_target_rates(store, [baseline_id, *compared], phase.value)
+            if rates:
+                result["targetRates"] = rates
             labels = labels_by_candidate(store)
             warnings = [
                 *store.load_problem().provenance.warnings,

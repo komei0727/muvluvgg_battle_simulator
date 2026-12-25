@@ -68,6 +68,8 @@ from .search_round import (
 from .search_show import show_candidates
 from .search_show_table import print_show_tables
 from .search_space import EXERCISE_SEARCH
+from .search_target_rate import target_rates
+from .search_target_rate_table import print_target_rates
 
 app = typer.Typer(help="対話型の戦術演習探索を作成・実行・再開する")
 AccessKey = Annotated[str | None, typer.Option("--access-key", envvar=ACCESS_KEY_ENV)]
@@ -326,6 +328,46 @@ def show(
             emit(result)
         else:
             print_show_tables(result)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("target-rate")
+def target_rate_command(
+    directory: Directory,
+    candidate: Annotated[
+        list[str], typer.Option(help="数える candidateId かラベル。繰り返し指定可")
+    ],
+    phase: Annotated[PhaseOption, typer.Option()] = PhaseOption.SCREENING,
+    runs: Annotated[
+        int, typer.Option(min=1, help="候補ごとに数える試行の数。番号の小さい順に使う")
+    ] = 8,
+    binding: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="ID[:TGT]",
+            help="制約に書いていない、能力値で対象を選ぶ指定も数える。スキルIDかメモリーIDに、"
+            "必要なら指定IDを付ける。繰り返し指定可",
+        ),
+    ] = None,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+    access_key: AccessKey = None,
+) -> None:
+    """完了した試行を詳細再生し、狙った相手が戦闘中に選ばれた割合を数える。試行の予算は使わない。"""
+    try:
+        with open_exercise_search(directory) as store:
+            result = target_rates(
+                store,
+                resolve_candidates(store, candidate),
+                phase.value,
+                runs,
+                binding or [],
+                access_key,
+            )
+        if output_format is ShowFormat.JSON:
+            emit(result)
+        else:
+            print_target_rates(result)
     except SEARCH_ERRORS as error:
         abort(error)
 

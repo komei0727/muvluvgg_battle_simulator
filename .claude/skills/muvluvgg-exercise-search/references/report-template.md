@@ -23,6 +23,8 @@ their label, and give each candidate's ID once.
 
 <基準値（5戦ベスト期待値・1戦平均）、seed、対応試行数を表の下に書く。>
 
+<付与先を狙った探索では、`search target-rate` の一致率を制約ごとに「92%（131/143、8試行）」の形で添える。狙いから外れた回が誰に付いたかも書く。>
+
 ## 分かったこと
 
 - <軸ごとの傾向。ログで確かめた事実と、そこからの推測を分けて書く。>
@@ -57,7 +59,7 @@ the result files in `work/`.
 
 seed `<seed>`、試行 <範囲>。<候補数>案・<戦数>戦。[指示](work/<id>.json)・[変更案](work/<name>-proposals.json)
 
-<`compare --format markdown` の表と、次の判断。説明に使った `inspect --view … --format markdown` の表と、その試行の runIndex・tracePath。>
+<`compare --format markdown` の表（付与先を狙うときは、先に `search target-rate` で上位と基準を集計しておくと列が付く）と、次の判断。説明に使った `inspect --view … --format markdown` の表と、その試行の runIndex・tracePath。>
 
 ## 確認 <ラウンドID>
 

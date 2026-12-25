@@ -44,9 +44,9 @@ The stat is a fixed value apart from buffs, and gears move it directly.
     first and the values do not tell you how far a stat must move to flip the pick.
 - A selector whose target depends on the trigger is not resolved at the start: `search show`
   lists it as `契機しだい（開始時点では解決しない）` and adds a `CONTEXT_DEPENDENT` note (`なし`
-  means the selector was resolved and found nobody, e.g. no ally below half HP). Read only those with `inspect` after a
-  round: `targetSelections` shows the attack of every ally at each selection (`--unit` narrows
-  it). The same applies to a selection later in the battle, after buffs have moved the stats.
+  means the selector was resolved and found nobody, e.g. no ally below half HP). Count those with
+  `search target-rate` after a round. The same applies to a selection later in the battle, after buffs
+  have moved the stats (see "Check the target during the battle").
 - `search stat-plans` finds the gears that move the pick for a required `targeting` constraint
   whose selector is in the table above. It says so when no gear in stock is enough.
 - Leave a margin: a buff that arrives just before the selection can flip a small gap.
@@ -69,10 +69,30 @@ stat-ordered selector.
 
 - The entry also needs an `id`. An owner outside the formation makes it `対象外`, not a violation.
 - A selector decided by its trigger can only be written with `required: false`; it is not judged at
-  the opening. Check those with `inspect`.
+  the opening. Count those with `search target-rate`.
 - `search init` warns when the selector is one of the "hard to steer" ones below.
 - `margin` needs a selector ordered by the stat alone. With an earlier key such as
   `SELF_LOWEST_PRIORITY`, keep it at 0.
+
+## Check the target during the battle
+
+The constraint and `search show` only see the opening. `search target-rate` replays finished trials and
+counts who each selector really picked; run it on the top candidates and the baseline (SKILL.md, section 8).
+
+- `一致率` = selections that picked someone in `to` / selections that picked anyone. `相手ごとの回数` says
+  who took the rest. `不明` (activated but picked nobody) and `相手なし` (nobody to pick) are left out.
+- `--binding <skill or memory ID>[:<selector>]` counts a selector the config does not list, e.g. in a search
+  made without constraints: it shows who was picked, without a rate.
+- Rule of thumb: 90% or more is on target. Below that, look at who took the misses:
+  1. Find how far the wanted unit fell short: `inspect --candidate <label> --run-index <n> --unit <owner>` lists
+     `targetSelections` with every ally's attack at each selection (`allyAttackAtSelection`; attack only).
+  2. Copy the config, set the constraint's `margin` a little above the largest shortfall plus the opening
+     margin shown by `search show`, and make it `required: true` if its selector allows it. Constraints
+     cannot be changed after `search init`, so this starts a new search: evaluate the baseline again there.
+  3. Run `search stat-plans` in the new search, evaluate the plans, and count them again.
+- When no plan reaches the margin, or the miss comes from a buff that only the rival gets, gears cannot fix it:
+  say so, and propose changing the memory, the unit, or the speed order instead.
+- A higher rate is not the goal by itself. Keep the candidate with the better score, and report its rate.
 
 ## Hard to steer with gears
 
@@ -85,7 +105,7 @@ These depend on battle state, not on a stat that gears set.
 | `HIGHEST_EX_GAUGE_RATIO`                   | depends on actions so far          | `UNIT_CLARA_SANTA`                                                                                                                                          |
 | `HIGHEST_CUMULATIVE_DAMAGE_DEALT`          | depends on damage dealt so far     | める (`UNIT_MERU_BESIDE`, ally side), `UNIT_KOTOHA_DAILY`                                                                                                   |
 
-To change these targets, change the formation (who takes or deals damage), not the gears.
+`search target-rate` still counts whom they picked. To change these targets, change the formation (who takes or deals damage), not the gears.
 `search stat-plans` keeps the pick of the ratio, gauge and cumulative-damage orders as it is and
 reports a constraint on them as `満たせない` when it does not already hold. The current-HP orders are
 planned as maximum HP, which is only right at the opening.
