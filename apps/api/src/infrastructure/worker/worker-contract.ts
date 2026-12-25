@@ -6,6 +6,7 @@ import {
 import type {
   BattleEvaluationRequestBody,
   BattleSimulationRequestBody,
+  CombinedExerciseRequestBody,
   TacticalExerciseEvaluationRequestBody,
   TacticalExerciseRequestBody,
   TotalWarEvaluationRequestBody,
@@ -17,6 +18,7 @@ import type { EvaluateTacticalExercisesResult } from "../../application/simulati
 import type { PreviewTacticalExerciseResult } from "../../application/simulation/preview-tactical-exercise-use-case.js";
 import type {
   SimulateBattleResult,
+  SimulateCombinedExerciseResult,
   SimulateTacticalExerciseResult,
   SimulateTotalWarResult,
 } from "../../application/simulation/simulation-result-assembler.js";
@@ -32,6 +34,7 @@ export type WorkerSimulationMode =
   | "TACTICAL_EXERCISE_PREVIEW"
   | "TACTICAL_EXERCISE_EVALUATION"
   | "TOTAL_WAR"
+  | "COMBINED_EXERCISE"
   | "BATTLE_EVALUATION"
   | "TOTAL_WAR_EVALUATION";
 
@@ -81,6 +84,12 @@ export interface WorkerTotalWarTask extends WorkerSimulationTaskBase {
   readonly request: TotalWarRequestBody;
 }
 
+/** R-CEX-01 #4・#6: 敵は固定編成のIDだけを運び、`turnLimit`は運ばない。 */
+export interface WorkerCombinedExerciseTask extends WorkerSimulationTaskBase {
+  readonly mode: "COMBINED_EXERCISE";
+  readonly request: CombinedExerciseRequestBody;
+}
+
 /**
  * 大量試行は1リクエストを1タスクで処理し、ケース×試行のループをタスクの内側で回す
  * （演習の大量試行と同じ理由: `WORKER_MAX_QUEUE`は本番で1である）。
@@ -102,6 +111,7 @@ export type WorkerSimulationTask =
   | WorkerTacticalExercisePreviewTask
   | WorkerTacticalExerciseEvaluationTask
   | WorkerTotalWarTask
+  | WorkerCombinedExerciseTask
   | WorkerBattleEvaluationTask
   | WorkerTotalWarEvaluationTask;
 
@@ -139,6 +149,11 @@ export type WorkerSimulationResult =
       readonly result: EvaluateTacticalExercisesResult;
     }
   | { readonly ok: true; readonly mode: "TOTAL_WAR"; readonly result: SimulateTotalWarResult }
+  | {
+      readonly ok: true;
+      readonly mode: "COMBINED_EXERCISE";
+      readonly result: SimulateCombinedExerciseResult;
+    }
   | {
       readonly ok: true;
       readonly mode: "BATTLE_EVALUATION";

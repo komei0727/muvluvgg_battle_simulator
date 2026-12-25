@@ -34,6 +34,7 @@ const CATALOG_USE_CASE: GetBattleSimulationCatalogUseCasePort = {
     gearEffects: [],
     skills: [],
     effects: [],
+    combinedExerciseEncounters: [],
   }),
 };
 

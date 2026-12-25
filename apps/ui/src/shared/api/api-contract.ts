@@ -63,7 +63,8 @@ export type CatalogGearEffect = GeneratedCatalogGearEffect;
 
 export interface BattleSimulationCatalogResponse extends Omit<
   GeneratedCatalogResponse,
-  "units" | "gearEffects" | "skills" | "effects"
+  // `combinedExerciseEncounters`は画面がまだ使わないため、受け取っても型には出さない。
+  "units" | "gearEffects" | "skills" | "effects" | "combinedExerciseEncounters"
 > {
   readonly units: readonly CatalogUnitSummary[];
   /** 効果表を公開しない旧APIと組み合わせても壊さないため任意項目にする（生成型は必須）。 */

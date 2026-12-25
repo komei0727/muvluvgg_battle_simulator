@@ -160,6 +160,25 @@ describe("loadCatalogFromDirectory with encounters.json (R-CEX-01)", () => {
     expect(loadCatalogFromDirectory(catalogDir).catalogRevision).toBe("test-encounter.1");
   });
 
+  it("IT-CAT-LOADER-020: finds a loaded encounter by id, and answers undefined for an unknown id", () => {
+    const catalog = loadCatalogFromDirectory(catalogDir);
+    const [encounterId] = [
+      ...loadBattleCatalogDirectory(catalogDir).loadSnapshot().encounters.keys(),
+    ];
+
+    expect(catalog.findEncounter(encounterId!)).toMatchObject({ encounterId });
+    expect(catalog.findEncounter("ENC_MISSING" as never)).toBeUndefined();
+  });
+
+  it("IT-CAT-LOADER-021: lists every encounter in the directory snapshot", () => {
+    const { encounters } = loadBattleCatalogDirectory(catalogDir).loadSnapshot();
+    const listed = JSON.parse(readFileSync(join(catalogDir, "encounters.json"), "utf8")) as {
+      encounterId: string;
+    }[];
+
+    expect([...encounters.keys()]).toEqual(listed.map((encounter) => encounter.encounterId));
+  });
+
   it("IT-CAT-LOADER-016: rejects an encounter that breaks the integrity rules, naming it", () => {
     replaceEncounters(
       encounterWith([

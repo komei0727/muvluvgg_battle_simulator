@@ -5,6 +5,7 @@ import {
 } from "./get-battle-simulation-catalog-use-case.js";
 import { buildGearEffects, gearEffectsFingerprint } from "./gear-effect-catalog.js";
 import type { EffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition.js";
+import { createEncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
 import { createEffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition-factory.js";
 import {
   createMemoryDefinition,
@@ -18,8 +19,10 @@ import {
   createUnitDefinition,
   type UnitDefinition,
 } from "../../domain/catalog/definitions/unit-definition.js";
-import type { BattleCatalogDirectory } from "../../domain/ports/battle-catalog-directory.js";
-import type { BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
+import type {
+  BattleCatalogDirectory,
+  BattleCatalogDirectorySnapshot,
+} from "../../domain/ports/battle-catalog-directory.js";
 
 function damageAction(id: string): EffectActionDefinition {
   return createEffectActionDefinition(
@@ -218,25 +221,28 @@ function memoryDefinition(id: string, effectActionId: string): MemoryDefinition 
 
 class FakeBattleCatalogDirectory implements BattleCatalogDirectory {
   callCount = 0;
-  private readonly snapshot: BattleCatalogSnapshot;
+  private readonly snapshot: BattleCatalogDirectorySnapshot;
 
-  constructor(snapshot: BattleCatalogSnapshot) {
+  constructor(snapshot: BattleCatalogDirectorySnapshot) {
     this.snapshot = snapshot;
   }
 
-  loadSnapshot(): BattleCatalogSnapshot {
+  loadSnapshot(): BattleCatalogDirectorySnapshot {
     this.callCount++;
     return this.snapshot;
   }
 }
 
-function snapshotOf(overrides: Partial<BattleCatalogSnapshot>): BattleCatalogSnapshot {
+function snapshotOf(
+  overrides: Partial<BattleCatalogDirectorySnapshot>,
+): BattleCatalogDirectorySnapshot {
   return {
     catalogRevision: "rev-1",
     units: new Map(),
     skills: new Map(),
     effectActions: new Map(),
     memories: new Map(),
+    encounters: new Map(),
     ...overrides,
   };
 }
@@ -290,6 +296,38 @@ describe("GetBattleSimulationCatalogUseCase", () => {
       }),
     ]);
     expect("exerciseActive" in (result.units[0] ?? {})).toBe(false);
+  });
+
+  it("UT-CATALOG-ENCOUNTER-001 [R-CEX-01] (10_API設計.md「CombinedExerciseEncounterResponse」): lists every encounter in ID order with its placement and boss, whether or not it is active", () => {
+    const encounter = (encounterId: string, active: boolean) =>
+      createEncounterDefinition({
+        encounterId,
+        displayName: `Name of ${encounterId}`,
+        active,
+        units: [
+          { unitDefinitionId: "UNIT_ESCORT", position: { column: 0, row: "REAR" } },
+          { unitDefinitionId: "UNIT_BOSS", position: { column: 1, row: "FRONT" }, boss: true },
+        ],
+      });
+    const useCase = new GetBattleSimulationCatalogUseCase({
+      battleCatalogDirectory: new FakeBattleCatalogDirectory(
+        snapshotOf({
+          encounters: toMap(
+            [encounter("ENC_B", true), encounter("ENC_A", false)],
+            (e) => e.encounterId,
+          ),
+        }),
+      ),
+    });
+
+    const units = [
+      { unitDefinitionId: "UNIT_ESCORT", position: { column: 0, row: "REAR" }, boss: false },
+      { unitDefinitionId: "UNIT_BOSS", position: { column: 1, row: "FRONT" }, boss: true },
+    ];
+    expect(useCase.execute().combinedExerciseEncounters).toEqual([
+      { encounterId: "ENC_A", displayName: "Name of ENC_A", active: false, units },
+      { encounterId: "ENC_B", displayName: "Name of ENC_B", active: true, units },
+    ]);
   });
 
   it("publishes the gear effect table and derives representationRevision from the catalogRevision and that table", () => {

@@ -1,0 +1,24 @@
+[
+  {
+    "encounterId": "ENC_001",
+    "displayName": "Combined Exercise Encounter",
+    "active": true,
+    "units": [
+      {
+        "unitDefinitionId": "UNIT_004",
+        "position": {
+          "column": 0,
+          "row": "FRONT"
+        }
+      },
+      {
+        "unitDefinitionId": "UNIT_003",
+        "position": {
+          "column": 1,
+          "row": "REAR"
+        },
+        "boss": true
+      }
+    ]
+  }
+]

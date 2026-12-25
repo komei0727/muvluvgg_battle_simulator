@@ -1,3 +1,4 @@
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   advanceBattle,
@@ -45,6 +46,7 @@ import { SequenceRandomSource } from "../../../testing/random/sequence-random-so
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
 import { DefaultUnitDefinitionMap } from "../../../testing/fixtures/default-unit-definition-map.js";
 import { testMarker } from "../../../testing/fixtures/markers.js";
+import { PROPERTY_ASSERT_CONFIG, positionArb } from "../../../testing/property/index.js";
 
 const WAITER = "UNIT_WAITER";
 const ATTACKER = "UNIT_ATTACKER";
@@ -1269,5 +1271,107 @@ describe("completion of a combined exercise (R-CEX-07)", () => {
     expect(stagesOf(run).map((stage) => stage.score)).toEqual([100, -30]);
     expect(run.battle.exercise?.totalScore).toBe(70);
     expectRestorable(run);
+  });
+});
+
+const participantArb = (kinds: readonly string[], maximumHp: fc.Arbitrary<number>) =>
+  fc.record({
+    kind: fc.constantFrom(...kinds),
+    maximumHp,
+    attack: fc.integer({ min: 1, max: 300 }),
+    defense: fc.integer({ min: 0, max: 100 }),
+    actionSpeed: fc.integer({ min: 1, max: 20 }),
+  });
+
+/** 配置が重複しない1～5体の編成。 */
+const formationArb = <T>(participant: fc.Arbitrary<T>) =>
+  fc.uniqueArray(fc.tuple(positionArb, participant), {
+    minLength: 1,
+    maxLength: 5,
+    selector: ([position]) => `${position.column}:${position.row}`,
+  });
+
+const allyFormationArb = formationArb(
+  participantArb(
+    [WAITER, ATTACKER, DOUBLE_ATTACKER, HEALING_ATTACKER, TURN_END_STRIKER],
+    fc.integer({ min: 1, max: 1_000 }),
+  ),
+);
+const enemyFormationArb = formationArb(
+  participantArb(
+    [WAITER, ATTACKER, FIRST_TURN_REACTOR, REMOVAL_REACTOR, TURN_END_HEALER],
+    fc.integer({ min: 1, max: 500 }),
+  ),
+);
+/** 1編成目の先頭のユニットが敵へ付けたデバフの期間。編成の終了で解除されるものと残るものを混ぜる。 */
+const debuffDurationArb = fc.constantFrom(
+  BY_SOURCE_ACTIONS,
+  BY_HOLDER_ACTIONS,
+  BY_TURNS,
+  UNTIL_SOURCE_FALLS,
+);
+
+describe("combined exercise state restoration properties (R-CEX-04～07)", () => {
+  it("PROP-CEX-07-001 [R-CEX-04, R-CEX-05, R-CEX-06, R-CEX-07]: for any combined exercise, initialState + every recorded delta restores the final state, the enemies stay the same units, and the stage scores and breaks add up to the totals", () => {
+    const seen = { withdrawn: 0, defeated: 0, removed: 0, broken: 0, deployed: 0 };
+    fc.assert(
+      fc.property(
+        fc.array(allyFormationArb, { minLength: 1, maxLength: 3 }),
+        enemyFormationArb,
+        fc.array(debuffDurationArb, { maxLength: 4 }),
+        (allySpecs, enemySpecs, debuffs) => {
+          let serial = 0;
+          const allies = allySpecs.map((formation) =>
+            formation.map(([position, { kind, ...stats }]) =>
+              unit(`ally:${(serial += 1).toString()}`, "ALLY", {
+                kind,
+                position,
+                // 会心率0で会心判定の乱数を消費させない（乱数列を与えずに完走させるため）。
+                stats: { ...stats, criticalRate: 0 },
+              }),
+            ),
+          );
+          const enemies = enemySpecs.map(([position, { kind, ...stats }], index) => {
+            const id = index === 0 ? BOSS_ID : createBattleUnitId(`enemy:${index.toString()}`);
+            return unit(id, "ENEMY", {
+              kind,
+              position,
+              stats: { ...stats, criticalRate: 0 },
+              overrides: {
+                appliedEffects: debuffs.map((duration, n) =>
+                  effect(`E_${index.toString()}_${n.toString()}`, "ally:1", id, duration),
+                ),
+              },
+            });
+          });
+          const run = advanceThrough(start(combined(allies, enemies)), 99);
+
+          expect(run.battle.status).toBe("COMPLETED");
+          expectRestorable(run);
+          expect(run.battle.enemyUnits.map((enemy) => enemy.battleUnitId)).toEqual(
+            enemies.map((enemy) => enemy.battleUnitId),
+          );
+          const stages = stagesOf(run);
+          const total = (pick: (stage: (typeof stages)[number]) => number): number =>
+            stages.reduce((sum, stage) => sum + pick(stage), 0);
+          expect(total((stage) => stage.score)).toBe(run.battle.exercise?.totalScore);
+          expect(total((stage) => stage.breakCount)).toBe(run.battle.exercise?.breakCount);
+
+          for (const { payload } of eventsOf(run, "FormationEnded")) {
+            seen[payload.endReason === "TURN_LIMIT_REACHED" ? "withdrawn" : "defeated"] += 1;
+          }
+          seen.removed += eventsOf(run, "EffectExpired").filter(
+            ({ payload }) => payload.reason === "SOURCE_FORMATION_ENDED",
+          ).length;
+          seen.broken += eventsOf(run, "UnitBroken").length;
+          seen.deployed += eventsOf(run, "FormationDeployed").length;
+        },
+      ),
+      { ...PROPERTY_ASSERT_CONFIG, numRuns: 100 },
+    );
+    // 生成した戦闘が、復元で確かめたい経路をすべて通っていること。
+    for (const [path, count] of Object.entries(seen)) {
+      expect(count, path).toBeGreaterThan(0);
+    }
   });
 });

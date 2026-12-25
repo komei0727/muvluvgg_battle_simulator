@@ -140,6 +140,8 @@ export async function bootstrap(): Promise<FastifyInstance> {
     exerciseUseCase: pool,
     // 総力戦（UC-05）も同じWorker Poolで実行する（Workerのタスク種別`TOTAL_WAR`）。
     totalWarUseCase: pool,
+    // 複合戦術演習（UC-06）も同じWorker Poolで実行する（タスク種別`COMBINED_EXERCISE`）。
+    combinedExerciseUseCase: pool,
     // 大量試行API（戦術演習UC-04・通常戦闘・総力戦）はローカルの分析ツール向けであり、
     // 明示的に許可した配備だけで開く。無効な配備でもルートは登録され、404を返す
     // （公開文書の形を保つため）。

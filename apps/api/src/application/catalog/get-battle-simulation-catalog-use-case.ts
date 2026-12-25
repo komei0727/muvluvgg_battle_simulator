@@ -8,6 +8,7 @@ import type {
   MemoryDefinitionId,
   UnitDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
+import type { EncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
 import type { MemoryDefinition } from "../../domain/catalog/definitions/memory-definition.js";
 import type {
   UnitCategory,
@@ -24,8 +25,10 @@ import {
   type BattleSimulationEffectSummary,
   type BattleSimulationSkillSummary,
 } from "./skill-effect-summary.js";
-import type { BattleCatalogDirectory } from "../../domain/ports/battle-catalog-directory.js";
-import type { BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
+import type {
+  BattleCatalogDirectory,
+  BattleCatalogDirectorySnapshot,
+} from "../../domain/ports/battle-catalog-directory.js";
 import { deepFreeze } from "../../domain/shared/deep-freeze.js";
 
 export interface BattleSimulationUnitSummary {
@@ -53,7 +56,7 @@ export interface BattleSimulationMemorySummary {
  * 導出元に含めないと、旧本文を持つクライアントへ304を返し続ける
  * （`10_API設計.md`「ETag」）。
  */
-export const CATALOG_PROJECTION_VERSION = 4;
+export const CATALOG_PROJECTION_VERSION = 5;
 
 export interface BattleSimulationCatalogResult {
   readonly catalogRevision: string;
@@ -65,6 +68,8 @@ export interface BattleSimulationCatalogResult {
   readonly skills: readonly BattleSimulationSkillSummary[];
   /** 戦闘ログの`effectActionDefinitionId`を表示名へ読み替えるための全EffectActionの要約。 */
   readonly effects: readonly BattleSimulationEffectSummary[];
+  /** 複合戦術演習の固定編成（R-CEX-01）。開催中でないものも含む。 */
+  readonly combinedExerciseEncounters: readonly EncounterDefinition[];
   /**
    * このread model全体の版。ETagの導出元であり、Catalogファイル由来の
    * `catalogRevision`とコード定数由来の効果表fingerprintの両方を含む
@@ -98,7 +103,7 @@ function projectMemory(memory: MemoryDefinition): BattleSimulationMemorySummary 
   };
 }
 
-function buildResult(snapshot: BattleCatalogSnapshot): BattleSimulationCatalogResult {
+function buildResult(snapshot: BattleCatalogDirectorySnapshot): BattleSimulationCatalogResult {
   const units = [...snapshot.units.values()]
     .map(projectUnit)
     .sort((a, b) => a.unitDefinitionId.localeCompare(b.unitDefinitionId));
@@ -110,6 +115,9 @@ function buildResult(snapshot: BattleCatalogSnapshot): BattleSimulationCatalogRe
   const gearEffects = buildGearEffects();
   const skills = buildSkillSummaries(snapshot.skills.values(), snapshot.units.values());
   const effects = buildEffectSummaries(snapshot.effectActions.values());
+  const combinedExerciseEncounters = [...snapshot.encounters.values()].sort((a, b) =>
+    a.encounterId.localeCompare(b.encounterId),
+  );
 
   return deepFreeze({
     catalogRevision: snapshot.catalogRevision,
@@ -118,6 +126,7 @@ function buildResult(snapshot: BattleCatalogSnapshot): BattleSimulationCatalogRe
     gearEffects,
     skills,
     effects,
+    combinedExerciseEncounters,
     representationRevision: `${snapshot.catalogRevision}+gear.${gearEffectsFingerprint(gearEffects)}+projection.${String(CATALOG_PROJECTION_VERSION)}`,
   });
 }

@@ -56,6 +56,24 @@ export function validateTotalWarFormations(
   });
 }
 
+/**
+ * R-TWR-02 #1・R-CEX-02 #1: 1陣営分の編成列（出撃順）について、参加枠ごとの登場回数を1から数える。
+ * 同じ`UnitDefinitionId`が現れた編成の数で数え、相手陣営の編成は数えないため、陣営ごとに
+ * 別々に呼ぶ。1編成内の重複は`validateTotalWarFormations`が先に拒否する前提とする。
+ */
+export function countAppearances(
+  formations: readonly FormationInput[],
+): readonly (readonly number[])[] {
+  const appearances = new Map<UnitDefinitionId, number>();
+  return formations.map((formation) =>
+    formation.slots.map(({ unitDefinitionId }) => {
+      const appearanceNumber = (appearances.get(unitDefinitionId) ?? 0) + 1;
+      appearances.set(unitDefinitionId, appearanceNumber);
+      return appearanceNumber;
+    }),
+  );
+}
+
 /** 2以上の登場回数から、その登場の基礎値係数を決める。モードごとに値だけが異なる（R-TWR-02 #2・R-CEX-02 #2）。 */
 export type ReappearanceMultiplierOf = (appearanceNumber: number) => number;
 
@@ -64,20 +82,14 @@ export type ReappearanceMultiplierOf = (appearanceNumber: number) => number;
  * 戻り値は`formations`と同じ形（編成ごと・参加枠ごと）で、より前の編成に同じ
  * `UnitDefinitionId`がいる参加枠だけが補正を受ける。既定の総力戦では3回目以降も
  * 同じ`REAPPEARANCE_BASE_STAT_MULTIPLIER`で、登場回数で累乗しない。
- *
- * 相手陣営の編成は数えないため、陣営ごとに別々に呼ぶ。1編成内の重複は
- * `validateTotalWarFormations`が先に拒否する前提で、ここでは前の編成だけを見る。
  */
 export function resolveReappearanceMultipliers(
   formations: readonly FormationInput[],
   multiplierOf: ReappearanceMultiplierOf = () => REAPPEARANCE_BASE_STAT_MULTIPLIER,
 ): readonly (readonly number[])[] {
-  const appearances = new Map<UnitDefinitionId, number>();
-  return formations.map((formation) =>
-    formation.slots.map(({ unitDefinitionId }) => {
-      const appearanceNumber = (appearances.get(unitDefinitionId) ?? 0) + 1;
-      appearances.set(unitDefinitionId, appearanceNumber);
-      return appearanceNumber === 1 ? 1 : multiplierOf(appearanceNumber);
-    }),
+  return countAppearances(formations).map((appearanceNumbers) =>
+    appearanceNumbers.map((appearanceNumber) =>
+      appearanceNumber === 1 ? 1 : multiplierOf(appearanceNumber),
+    ),
   );
 }

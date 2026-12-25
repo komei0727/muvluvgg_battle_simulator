@@ -33,6 +33,10 @@ const CATALOG_REVISION = loadCatalogFromDirectory(CATALOG_DIR).catalogRevision;
 // テストはUNIT_002（EXERCISE_ENEMY）入りのfixtureを使う。
 const EXERCISE_CATALOG_DIR = fixturePath("runtime", "valid", "exercise");
 const EXERCISE_CATALOG_REVISION = loadCatalogFromDirectory(EXERCISE_CATALOG_DIR).catalogRevision;
+const COMBINED_EXERCISE_CATALOG_DIR = fixturePath("runtime", "valid", "combined-exercise");
+const COMBINED_EXERCISE_CATALOG_REVISION = loadCatalogFromDirectory(
+  COMBINED_EXERCISE_CATALOG_DIR,
+).catalogRevision;
 const INVALID_CATALOG_DIR = fixturePath("runtime", "invalid", "dangling-reference");
 
 function minimalRequest(overrides: Record<string, unknown> = {}) {
@@ -152,6 +156,35 @@ describe("SimulationWorkerPool (tsc-compiled build, real Worker Thread)", () => 
       "enemy:2",
       "enemy:3",
     ]);
+  });
+
+  it("INT-WORKER-009 (09_アプリケーション設計.md「実行境界」): a COMBINED_EXERCISE task runs through the same compiled Worker Pool and returns the score by formation, every formation's units and the detailed log", async () => {
+    pool = await SimulationWorkerPool.create({
+      catalogDir: COMBINED_EXERCISE_CATALOG_DIR,
+      catalogRevision: COMBINED_EXERCISE_CATALOG_REVISION,
+      minThreads: 1,
+      maxThreads: 1,
+    });
+    const { allyFormation } = minimalRequest();
+
+    const result = await pool.executeCombinedExercise(
+      {
+        allyFormations: [allyFormation, allyFormation],
+        encounterId: "ENC_001",
+        options: { logLevel: "DETAILED" },
+      },
+      freshContext("req-combined-exercise-1"),
+    );
+
+    expect(result.catalogRevision).toBe(COMBINED_EXERCISE_CATALOG_REVISION);
+    expect(result.stages.reduce((total, stage) => total + stage.score, 0)).toBe(result.totalScore);
+    expect(result.unitRoster.map((entry) => entry.battleUnitId)).toEqual([
+      "ally:1",
+      "ally:2",
+      "enemy:1",
+      "enemy:2",
+    ]);
+    expect(result.events.map((event) => event.type)).toContain("FORMATION_ENDED");
   });
 
   it("INT-WORKER-002 (11_インフラストラクチャ設計.md「必要数のワーカーを初期化できなければHTTP readinessも失敗させる」): create() rejects when the expected catalogRevision does not match the Worker's loaded Catalog, so the caller never obtains a usable pool", async () => {

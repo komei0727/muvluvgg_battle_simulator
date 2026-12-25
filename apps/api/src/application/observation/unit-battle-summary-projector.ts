@@ -15,7 +15,7 @@ import type { BattleUnitId } from "../../domain/shared/ids.js";
 export interface UnitBattleSummary {
   readonly battleUnitId: BattleUnitId;
   readonly side: Side;
-  /** 総力戦のみ。所属する編成の番号（1～3）。他のモードではキー自体を持たない。 */
+  /** 総力戦と複合戦術演習のみ。所属する編成の番号（1～3）。他のモードではキー自体を持たない。 */
   readonly formationNumber?: number;
   /**
    * 総力戦のみ。一度でも出撃したか。`false`のユニットは集計値がすべて0で、`finalHp`・
@@ -136,7 +136,11 @@ export function projectUnitBattleSummaries(
     const snapshot = finalState.units[entry.battleUnitId];
     const formation =
       entry.formationNumber !== undefined
-        ? { formationNumber: entry.formationNumber, deployed: snapshot !== undefined }
+        ? {
+            formationNumber: entry.formationNumber,
+            // 複合戦術演習は全編成が必ず出撃するため、出撃の有無を持たない。
+            ...(finalState.exercise === undefined ? { deployed: snapshot !== undefined } : {}),
+          }
         : {};
     if (snapshot === undefined) {
       if (!isUndeployedReserve(entry, finalState)) {
@@ -164,7 +168,7 @@ export function projectUnitBattleSummaries(
       damageDealt: accumulator.damageDealt.get(entry.battleUnitId) ?? 0,
       damageTaken: accumulator.damageTaken.get(entry.battleUnitId) ?? 0,
       healingDone: accumulator.healingDone.get(entry.battleUnitId) ?? 0,
-      combatStatus: combatStatusOf(snapshot.hp),
+      combatStatus: combatStatusOf(snapshot),
       finalHp: snapshot.hp,
       // 戦闘中に動きうるHP上限（`APPLY_STAT_MOD(MAXIMUM_HP)`・G-09）を反映するため、
       // 開始時点の`roster.combatStats`ではなくこの時点の実効値を返す

@@ -1,3 +1,4 @@
+import { createEncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
 import { createEffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition-factory.js";
 import {
   createSkillDefinition,
@@ -29,9 +30,11 @@ const LETHAL = "ACT_LOG_LETHAL";
 
 export interface EffectLogCase {
   readonly name: string;
-  /** 状況を作るスキルを持つ敵。通常戦闘・総力戦用と演習用で同じスキルを持つ。 */
+  /** 状況を作るスキルを持つ敵。編成プールの区分ごとに、同じスキルを持つユニットを用意する。 */
   readonly casterId: string;
   readonly exerciseCasterId: string;
+  /** 複合戦術演習の固定編成。同じスキルを持つ専用カテゴリの敵1体（ボス）だけが参加する。 */
+  readonly encounterId: string;
   readonly targetUnitDefinitionId: string;
   /** スキルが対象へ順に適用する効果。最後の1つが検証対象のイベントを記録する。 */
   readonly actions: readonly string[];
@@ -46,7 +49,10 @@ export interface EffectLogCase {
 
 function effectLogCase(
   id: string,
-  entry: Omit<EffectLogCase, "casterId" | "exerciseCasterId" | "targetUnitDefinitionId"> & {
+  entry: Omit<
+    EffectLogCase,
+    "casterId" | "exerciseCasterId" | "encounterId" | "targetUnitDefinitionId"
+  > & {
     readonly targetUnitDefinitionId?: string;
   },
 ): EffectLogCase {
@@ -55,6 +61,7 @@ function effectLogCase(
     ...entry,
     casterId: `UNIT_LOG_${id}`,
     exerciseCasterId: `UNIT_LOG_${id}_TEX`,
+    encounterId: `ENC_LOG_${id}`,
   };
 }
 
@@ -288,6 +295,21 @@ export function effectLogBattleCatalog(): TestBattleCatalog {
         ...caster,
         category: "EXERCISE_ENEMY",
         exerciseActive: true,
+      }),
+      unitDefinition(`${entry.casterId}_CEX`, { ...caster, category: "COMBINED_EXERCISE_ENEMY" }),
+    );
+    builder.withEncounter(
+      createEncounterDefinition({
+        encounterId: entry.encounterId,
+        displayName: entry.name,
+        active: true,
+        units: [
+          {
+            unitDefinitionId: `${entry.casterId}_CEX`,
+            position: { column: 0, row: "FRONT" },
+            boss: true,
+          },
+        ],
       }),
     );
   }

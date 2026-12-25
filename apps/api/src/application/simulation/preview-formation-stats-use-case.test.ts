@@ -82,7 +82,7 @@ function snapshot(units: readonly UnitDefinition[]): BattleCatalogSnapshot {
 }
 
 function directory(units: readonly UnitDefinition[] = [ALLY, GROWING]): BattleCatalogDirectory {
-  return { loadSnapshot: () => snapshot(units) };
+  return { loadSnapshot: () => ({ ...snapshot(units), encounters: new Map() }) };
 }
 
 function useCase(units: readonly UnitDefinition[] = [ALLY, GROWING]): PreviewFormationStatsUseCase {
@@ -164,7 +164,7 @@ describe("PreviewFormationStatsUseCase", () => {
       battleCatalogDirectory: {
         loadSnapshot: () => {
           loadCount += 1;
-          return snapshot([ALLY, GROWING]);
+          return { ...snapshot([ALLY, GROWING]), encounters: new Map() };
         },
       },
     });

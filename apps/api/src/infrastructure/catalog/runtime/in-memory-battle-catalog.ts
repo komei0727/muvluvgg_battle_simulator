@@ -1,5 +1,6 @@
 import type {
   EffectActionDefinitionId,
+  EncounterId,
   MemoryDefinitionId,
   SkillDefinitionId,
   UnitDefinitionId,
@@ -9,8 +10,13 @@ import {
   type CatalogIndex,
 } from "../../../domain/catalog/integrity/catalog-integrity.js";
 import type { EffectActionDefinition } from "../../../domain/catalog/definitions/effect-action-definition.js";
+import type { EncounterDefinition } from "../../../domain/catalog/definitions/encounter-definition.js";
 import type { MemoryDefinition } from "../../../domain/catalog/definitions/memory-definition.js";
-import type { BattleCatalog, BattleCatalogSnapshot } from "../../../domain/ports/battle-catalog.js";
+import type {
+  BattleCatalog,
+  BattleCatalogSnapshot,
+  EncounterCatalog,
+} from "../../../domain/ports/battle-catalog.js";
 import { toReadonlyMap } from "../../../domain/shared/readonly-map.js";
 import type { SkillDefinition } from "../../../domain/catalog/definitions/skill-definition.js";
 import {
@@ -25,13 +31,17 @@ import {
  * never touches the filesystem — the whole Catalog is read and verified once
  * at process/Worker startup by `catalog-file-loader.ts`.
  */
-export class InMemoryBattleCatalog implements BattleCatalog {
+export class InMemoryBattleCatalog implements BattleCatalog, EncounterCatalog {
   readonly catalogRevision: string;
   private readonly index: CatalogIndex;
 
   constructor(catalogRevision: string, index: CatalogIndex) {
     this.catalogRevision = catalogRevision;
     this.index = index;
+  }
+
+  findEncounter(encounterId: EncounterId): EncounterDefinition | undefined {
+    return this.index.encounters.get(encounterId);
   }
 
   loadSnapshot(

@@ -1,6 +1,8 @@
 import type { CatalogIndex } from "../../../domain/catalog/integrity/catalog-integrity.js";
-import type { BattleCatalogDirectory } from "../../../domain/ports/battle-catalog-directory.js";
-import type { BattleCatalogSnapshot } from "../../../domain/ports/battle-catalog.js";
+import type {
+  BattleCatalogDirectory,
+  BattleCatalogDirectorySnapshot,
+} from "../../../domain/ports/battle-catalog-directory.js";
 
 /**
  * `BattleCatalogDirectory` Port adapter (`09_アプリケーション設計.md`,
@@ -20,13 +22,14 @@ export class InMemoryBattleCatalogDirectory implements BattleCatalogDirectory {
     this.index = index;
   }
 
-  loadSnapshot(): BattleCatalogSnapshot {
+  loadSnapshot(): BattleCatalogDirectorySnapshot {
     return {
       catalogRevision: this.catalogRevision,
       units: this.index.units,
       skills: this.index.skills,
       effectActions: this.index.effectActions,
       memories: this.index.memories,
+      encounters: this.index.encounters,
     };
   }
 }

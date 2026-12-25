@@ -25,6 +25,8 @@ import { PreviewTacticalExerciseUseCase } from "../../application/simulation/pre
 import { SimulateTacticalExerciseUseCase } from "../../application/simulation/simulate-tactical-exercise-use-case.js";
 import { toSimulateTotalWarCommand } from "../../application/simulation/simulate-total-war-request-mapper.js";
 import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-total-war-use-case.js";
+import { toSimulateCombinedExerciseCommand } from "../../application/simulation/simulate-combined-exercise-request-mapper.js";
+import { SimulateCombinedExerciseUseCase } from "../../application/simulation/simulate-combined-exercise-use-case.js";
 import type { BattleIdGenerator } from "../../domain/ports/battle-id-generator.js";
 import type { Clock } from "../../domain/ports/clock.js";
 import type { RandomSourceFactory } from "../../domain/ports/random-source-factory.js";
@@ -84,6 +86,7 @@ export function createSimulationTaskRunner(
   const useCase = new SimulateBattleUseCase(useCaseDependencies);
   const tacticalExerciseUseCase = new SimulateTacticalExerciseUseCase(useCaseDependencies);
   const totalWarUseCase = new SimulateTotalWarUseCase(useCaseDependencies);
+  const combinedExerciseUseCase = new SimulateCombinedExerciseUseCase(useCaseDependencies);
   const tacticalExercisePreviewUseCase = new PreviewTacticalExerciseUseCase(useCaseDependencies);
   const seededRandomSourceProvider =
     dependencies.seededRandomSourceProvider ?? new Mulberry32SeededRandomSourceProvider();
@@ -247,6 +250,20 @@ export function createSimulationTaskRunner(
             replayDependencies === undefined
               ? totalWarUseCase.execute(command, context)
               : new SimulateTotalWarUseCase(replayDependencies).execute(
+                  { ...command, logLevel: "DETAILED" },
+                  context,
+                ),
+        };
+      }
+      if (task.mode === "COMBINED_EXERCISE") {
+        const command = toSimulateCombinedExerciseCommand(task.request);
+        return {
+          ok: true,
+          mode: "COMBINED_EXERCISE",
+          result:
+            replayDependencies === undefined
+              ? combinedExerciseUseCase.execute(command, context)
+              : new SimulateCombinedExerciseUseCase(replayDependencies).execute(
                   { ...command, logLevel: "DETAILED" },
                   context,
                 ),

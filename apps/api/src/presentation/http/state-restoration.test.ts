@@ -1,7 +1,11 @@
 import { Ajv } from "ajv";
 import { describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
-import { buildServer, type SimulateBattleUseCasePort } from "./build-server.js";
+import {
+  buildServer,
+  type SimulateBattleUseCasePort,
+  type SimulateCombinedExerciseUseCasePort,
+} from "./build-server.js";
 import { battleSimulationResponseDocSchema } from "./schemas/simulation/simulation-schema.js";
 import type { BattleSimulationRequestBody } from "../../application/contracts/request.js";
 import type {
@@ -9,8 +13,11 @@ import type {
   BattleStateResponseBody,
   BattleUnitStateResponseBody,
   ChargeStateResponseBody,
+  CombinedExerciseResponseBody,
   CooldownStateResponseBody,
   EffectStateResponseBody,
+  FormationsDeltaResponseBody,
+  FormationsStateResponseBody,
   MarkerStateResponseBody,
   StateTransitionResponseBody,
   UnitStateDeltaResponseBody,
@@ -18,6 +25,8 @@ import type {
 } from "../../application/contracts/response.js";
 import { toSimulateBattleCommand } from "../../application/simulation/simulate-battle-request-mapper.js";
 import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
+import { toSimulateCombinedExerciseCommand } from "../../application/simulation/simulate-combined-exercise-request-mapper.js";
+import { SimulateCombinedExerciseUseCase } from "../../application/simulation/simulate-combined-exercise-use-case.js";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
 import {
   createEffectActionDefinitionId,
@@ -35,6 +44,10 @@ import type { BattleCatalog, BattleCatalogSnapshot } from "../../domain/ports/ba
 import { ManualClock } from "../../testing/clock/manual-clock.js";
 import { FixedBattleIdGenerator } from "../../testing/id/fixed-battle-id-generator.js";
 import { SequenceRandomSourceFactory } from "../../testing/random/sequence-random-source-factory.js";
+import {
+  combinedExerciseCatalog,
+  PASSIVE_ENCOUNTER,
+} from "../../testing/scenario/combined-exercise-catalog.js";
 
 /**
  * 意図的な横断テスト（`12_テスト戦略.md`の co-location 規約における `<module>.test.ts`
@@ -411,6 +424,43 @@ function applyCombatStatsDelta(
   return next as unknown as BattleUnitStateResponseBody["combatStats"];
 }
 
+/** `10_API設計.md`「BattleStateDeltaResponse」の`addedUnits`を、`units`の並び（陣営、編成番号、配置順）へ加える。 */
+function applyAddedUnits(
+  units: readonly BattleUnitStateResponseBody[],
+  addedUnits: readonly BattleUnitStateResponseBody[] | undefined,
+): readonly BattleUnitStateResponseBody[] {
+  const known = new Set(units.map((unit) => unit.battleUnitId));
+  for (const { battleUnitId } of addedUnits ?? []) {
+    if (known.has(battleUnitId)) {
+      throw new Error(`addedUnits contains ${battleUnitId}, which is already on the board`);
+    }
+  }
+  const sideOrder = ["ALLY", "ENEMY"];
+  return [...units, ...(addedUnits ?? [])].sort(
+    (a, b) =>
+      sideOrder.indexOf(a.side) - sideOrder.indexOf(b.side) ||
+      (a.formationNumber ?? 0) - (b.formationNumber ?? 0),
+  );
+}
+
+/** `10_API設計.md`「BattleStateDeltaResponse」の`formations`を陣営ごと・項目ごとに適用する。 */
+function applyFormationsDelta(
+  current: FormationsStateResponseBody,
+  delta: FormationsDeltaResponseBody,
+  path: string,
+): FormationsStateResponseBody {
+  const next = { ally: { ...current.ally }, enemy: { ...current.enemy } };
+  for (const side of ["ally", "enemy"] as const) {
+    for (const field of ["activeFormationNumber", "defeatedCount"] as const) {
+      const change = delta[side]?.[field];
+      if (change !== undefined) {
+        next[side][field] = applyValueChange(next[side][field], change, `${path}.${side}.${field}`);
+      }
+    }
+  }
+  return next;
+}
+
 function applyDelta(
   state: BattleStateResponseBody,
   transition: StateTransitionResponseBody,
@@ -428,7 +478,8 @@ function applyDelta(
   }
 
   const { delta } = transition;
-  const units: readonly BattleUnitStateResponseBody[] = state.units.map((unit) => {
+  const boardUnits = applyAddedUnits(state.units, delta.addedUnits);
+  const units: readonly BattleUnitStateResponseBody[] = boardUnits.map((unit) => {
     const unitDelta = delta.units?.[unit.battleUnitId];
     if (unitDelta === undefined) {
       return unit;
@@ -510,6 +561,15 @@ function applyDelta(
           )
         : state.cycleNumber,
     units,
+    ...(state.formations !== undefined && delta.formations !== undefined
+      ? {
+          formations: applyFormationsDelta(
+            state.formations,
+            delta.formations,
+            `stateTransitions[${index}].delta.formations`,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -527,7 +587,13 @@ function applyDelta(
  *    `stateTransitionIndex`が欠落・別indexを指す」壊れ方を見逃す
  *    （`stateTransitionIndex`を持たないイベントは単に読み飛ばすだけなので）。
  */
-function requireEventTransitionIndexConsistency(body: BattleSimulationResponseBody): void {
+/** どのモードのレスポンスも、復元に使う部分は同じ形を持つ。 */
+type RestorableResponse = Pick<
+  BattleSimulationResponseBody,
+  "initialState" | "events" | "stateTransitions"
+>;
+
+function requireEventTransitionIndexConsistency(body: RestorableResponse): void {
   for (const event of body.events) {
     if (event.stateTransitionIndex === undefined) {
       continue;
@@ -562,7 +628,7 @@ function requireEventTransitionIndexConsistency(body: BattleSimulationResponseBo
   });
 }
 
-function reconstructFinalState(body: BattleSimulationResponseBody): BattleStateResponseBody {
+function reconstructFinalState(body: RestorableResponse): BattleStateResponseBody {
   requireEventTransitionIndexConsistency(body);
   return body.stateTransitions.reduce(applyDelta, body.initialState);
 }
@@ -630,6 +696,50 @@ async function runLethalScenario(): Promise<BattleSimulationResponseBody> {
       throw new Error(`expected 200, got ${response.statusCode}: ${response.body}`);
     }
     return response.json<BattleSimulationResponseBody>();
+  } finally {
+    await app.close();
+  }
+}
+
+/** 撤退・編成終了時の解除・ブレイク・出撃をすべて含む複合戦術演習を、HTTP経由で実行する。 */
+async function runCombinedExerciseScenario(): Promise<CombinedExerciseResponseBody> {
+  const useCase = new SimulateCombinedExerciseUseCase({
+    battleCatalog: combinedExerciseCatalog(),
+    battleIdGenerator: new FixedBattleIdGenerator(["B_1"]),
+    randomSourceFactory: new SequenceRandomSourceFactory(Array.from({ length: 500 }, () => 0.5)),
+    clock: new ManualClock(0),
+  });
+  const combinedExerciseUseCase: SimulateCombinedExerciseUseCasePort = {
+    executeCombinedExercise: (request, context) =>
+      Promise.resolve(useCase.execute(toSimulateCombinedExerciseCommand(request), context)),
+  };
+  const app = await buildServer(
+    { execute: () => Promise.reject(new Error("not used in this scenario")) },
+    { combinedExerciseUseCase },
+  );
+  const formation = (...unitIds: readonly string[]) => ({
+    units: unitIds.map((unitDefinitionId, column) => ({
+      unitDefinitionId,
+      position: { column, row: "FRONT" },
+    })),
+    memoryDefinitionIds: [],
+  });
+  try {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/v1/combined-exercise-simulations",
+      payload: {
+        allyFormations: [
+          formation("UNIT_DEBUFFER", "UNIT_STRIKER"),
+          formation("UNIT_STRIKER"),
+          formation("UNIT_ALLY", "UNIT_STRIKER"),
+        ],
+        encounterId: PASSIVE_ENCOUNTER,
+        options: { logLevel: "DETAILED" },
+      },
+    });
+    expect(response.statusCode, response.body).toBe(200);
+    return response.json<CombinedExerciseResponseBody>();
   } finally {
     await app.close();
   }
@@ -1378,6 +1488,72 @@ describe("HTTP response state restoration (independent Reducer)", () => {
     };
 
     expect(() => reconstructFinalState(duplicated)).toThrow(/does not continue from/);
+  });
+
+  it("API-STATE-RESTORE-013 [R-CEX-04, R-CEX-05, R-CEX-06]: a combined exercise response restores every moment from initialState and stateTransitions — withdrawals, removals at a formation's end, breaks and deployments — and its final state and score", async () => {
+    const body = await runCombinedExerciseScenario();
+    /** 指定した連番のイベントまでを適用した状態。 */
+    const stateAfter = (sequence: number): BattleStateResponseBody =>
+      body.stateTransitions
+        .filter((transition) => transition.causedBySequence <= sequence)
+        .reduce(applyDelta, body.initialState);
+    const eventsOf = (type: string) => body.events.filter((event) => event.type === type);
+    const unitIn = (state: BattleStateResponseBody, id: string): BattleUnitStateResponseBody =>
+      state.units.find((unit) => unit.battleUnitId === id)!;
+    const bossId = body.unitRoster.find((entry) => entry.boss)!.battleUnitId;
+    const debuffsOn = (state: BattleStateResponseBody, id: string) =>
+      unitIn(state, id).effects.filter((e) => e.effectDefinitionId === "ACT_DEBUFF");
+
+    expect(reconstructFinalState(body)).toEqual(body.finalState);
+
+    // 1編成目の終了: 撤退し、その編成が自分の行動で数えるデバフだけが敵から消える。
+    const firstEnd = eventsOf("FORMATION_ENDED")[0]!;
+    const beforeEnd = stateAfter(firstEnd.sequence - 1);
+    const removals = eventsOf("EFFECT_EXPIRED").filter(
+      (event) => (event.details as { reason: string }).reason === "SOURCE_FORMATION_ENDED",
+    );
+    expect(unitIn(beforeEnd, "ally:1").combatStatus).toBe("ACTIVE");
+    // ボスは4ターン目のブレイクで効果を失うため、残っているのは5ターン目に付いた1件。
+    expect(debuffsOn(beforeEnd, bossId)).toHaveLength(1);
+    expect(unitIn(stateAfter(firstEnd.sequence), "ally:1").combatStatus).toBe("WITHDRAWN");
+    expect(removals.length).toBeGreaterThan(0);
+    expect(debuffsOn(stateAfter(removals.at(-1)!.sequence), bossId)).toEqual([]);
+
+    // 2編成目の出撃: 盤面へ加わり、撤退した1編成目も状態に残る。
+    const secondDeployment = eventsOf("FORMATION_DEPLOYED").find(
+      (event) => (event.details as { formationNumber: number }).formationNumber === 2,
+    )!;
+    const deployed = stateAfter(secondDeployment.sequence);
+    expect(deployed.formations?.ally.activeFormationNumber).toBe(2);
+    expect(
+      deployed.units.filter((unit) => unit.side === "ALLY").map((unit) => unit.formationNumber),
+    ).toEqual([1, 1, 2]);
+
+    // ブレイク: 復活の直後、ボスのHPは満タンに戻る。
+    expect(body.result.breakCount).toBeGreaterThan(0);
+    for (const revived of eventsOf("UNIT_REVIVED")) {
+      const { hp } = unitIn(stateAfter(revived.sequence), bossId);
+      expect(hp.current).toBe(hp.maximum);
+    }
+
+    // スコアとブレイク回数も、差分だけから結果の値に至る。
+    const exercise = body.stateTransitions.reduce(
+      (current, { delta }, index) => ({
+        totalScore:
+          delta.exercise?.totalScore === undefined
+            ? current.totalScore
+            : applyValueChange(current.totalScore, delta.exercise.totalScore, `${index}.score`),
+        breakCount:
+          delta.exercise?.breakCount === undefined
+            ? current.breakCount
+            : applyValueChange(current.breakCount, delta.exercise.breakCount, `${index}.breaks`),
+      }),
+      { totalScore: 0, breakCount: 0 },
+    );
+    expect(exercise).toEqual({
+      totalScore: body.result.totalScore,
+      breakCount: body.result.breakCount,
+    });
   });
 
   it("API-STATE-RESTORE-011: rejects stateTransitions whose events[].stateTransitionIndex no longer points back to the transition it claims to have caused (12_テスト戦略.md「イベントのstateTransitionIndexが対応差分を指す」)", async () => {

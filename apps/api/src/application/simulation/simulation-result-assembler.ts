@@ -23,6 +23,7 @@ import {
   isCombinedExerciseBattleResult,
   isExerciseBattleResult,
   isTotalWarBattleResult,
+  type CombinedExerciseBattleResultSnapshot,
   type CooldownState,
   type EffectSnapshot,
   type FormationsStateSnapshot,
@@ -41,8 +42,10 @@ import {
   type TotalWarStage,
   type TotalWarStageRecord,
 } from "../../domain/battle/model/total-war-stages.js";
+import type { CombinedExerciseStage } from "../../domain/battle/model/combined-exercise-stages.js";
 import type { CombatStats } from "../../domain/battle/model/starting-combat-stats.js";
 import type {
+  EncounterId,
   SkillDefinitionId,
   UnitDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
@@ -153,6 +156,62 @@ export interface SimulateTotalWarResult {
   readonly unitRoster: readonly TotalWarUnitRosterEntry[];
 }
 
+/** `09_アプリケーション設計.md`「SimulateCombinedExerciseResult」のブレイク履歴1件（R-CEX-07 #5）。 */
+export interface CombinedExerciseBreak extends ExerciseBreak {
+  /** ブレイクした時点で出撃中だった味方の編成番号。 */
+  readonly formationNumber: number;
+  readonly overkillDamage: number;
+}
+
+/** 取り巻きの撃破履歴1件（R-CEX-07 #7）。 */
+export interface CombinedExerciseEscortDefeat {
+  readonly battleUnitId: BattleUnitId;
+  readonly unitDefinitionId: UnitDefinitionId;
+  readonly turnNumber: number;
+  /** 撃破した時点で出撃中だった味方の編成番号。 */
+  readonly formationNumber: number;
+}
+
+/**
+ * `10_API設計.md`「CombinedExerciseUnitRosterResponse」のうち、集約とユースケースから決まる項目。
+ * 全編成が必ず出撃するため、総力戦の`deployed`にあたる項目は持たない。
+ */
+export interface CombinedExerciseUnitRosterEntry extends BattleUnitRosterEntry {
+  readonly formationNumber: number;
+  /** R-CEX-02 #1: 登場回数（1～3）。敵は常に1。 */
+  readonly appearanceNumber: number;
+  readonly boss: boolean;
+}
+
+/**
+ * `09_アプリケーション設計.md`「SimulateCombinedExerciseResult」。勝敗を持たず（R-CEX-07 #4）、
+ * スコアとブレイクの内訳を編成ごとに持つ。
+ */
+export interface SimulateCombinedExerciseResult {
+  readonly battleId: BattleId;
+  readonly catalogRevision: string;
+  readonly encounterId: EncounterId;
+  readonly bossBattleUnitId: BattleUnitId;
+  readonly completionReason: ExerciseCompletionReason;
+  readonly completedTurn: number;
+  readonly totalScore: number;
+  readonly breakCount: number;
+  readonly breaks: readonly CombinedExerciseBreak[];
+  readonly stages: readonly CombinedExerciseStage[];
+  readonly escortDefeats: readonly CombinedExerciseEscortDefeat[];
+  /** 味方の1番目の編成と、敵の全ユニット。 */
+  readonly initialState: BattleStateSnapshot;
+  /** `SimulateBattleResult.finalState`と同じ規約。`SUMMARY`では省略する。 */
+  readonly finalState: BattleStateSnapshot | undefined;
+  /** `SUMMARY`では空。 */
+  readonly events: readonly BattleLogEvent[];
+  /** `SUMMARY`では空。 */
+  readonly stateTransitions: readonly StateTransition[];
+  readonly unitSummaries: readonly UnitBattleSummary[];
+  /** 味方の全編成と敵の全ユニット。公開レベルに依存せず返す。 */
+  readonly unitRoster: readonly CombinedExerciseUnitRosterEntry[];
+}
+
 interface AssembleResultInputBase {
   readonly battleId: BattleId;
   readonly catalogRevision: string;
@@ -187,6 +246,14 @@ export interface AssembleTacticalExerciseResultInput extends AssembleResultInput
     readonly totalScore: number;
     readonly breakCount: number;
   };
+}
+
+export interface AssembleCombinedExerciseResultInput extends AssembleResultInputBase {
+  readonly result: CombinedExerciseBattleResultSnapshot;
+  readonly encounterId: EncounterId;
+  readonly bossBattleUnitId: BattleUnitId;
+  /** 味方の参加枠ごとの登場回数。補正と同じく、生成したユースケースだけが知っている。 */
+  readonly appearanceNumbers: ReadonlyMap<BattleUnitId, number>;
 }
 
 /**
@@ -344,12 +411,14 @@ function formationsEqual(
   );
 }
 
-/** `status`/`currentTurn`/`units`/`result`/`formations`をキー順に依存せず比較する（独立Reducerによる復元結果の検証用）。 */
+/** `status`/`currentTurn`/`units`/`result`/`exercise`/`formations`をキー順に依存せず比較する（独立Reducerによる復元結果の検証用）。 */
 function statesEqual(a: BattleStateSnapshot, b: BattleStateSnapshot): boolean {
   if (
     a.status !== b.status ||
     a.currentTurn !== b.currentTurn ||
     !resultsEqual(a.result, b.result) ||
+    a.exercise?.totalScore !== b.exercise?.totalScore ||
+    a.exercise?.breakCount !== b.exercise?.breakCount ||
     !formationsEqual(a.formations, b.formations)
   ) {
     return false;
@@ -645,7 +714,197 @@ export function assembleTotalWarResult(input: AssembleTotalWarResultInput): Simu
 }
 
 /**
- * 通常戦闘・戦術演習に共通する検証と変換。`stateVersion`の連続性を検証したうえで、
+ * R-CEX-07 #6: 編成別成績を、間引き前のイベント列から組み立てる。交代した編成は`FormationEnded`、
+ * 最後の編成は`BattleCompleted`が終わりを示す（最後の編成は`FormationEnded`を持たない）。出撃した
+ * ターンは`FormationDeployed`、ブレイク回数は`UnitBroken`が持つ編成番号から数え、集約が持つ正本とは
+ * 別の経路で求める。
+ */
+function projectCombinedExerciseStages(
+  events: readonly BattleDomainEvent[],
+  breaks: readonly CombinedExerciseBreak[],
+): readonly CombinedExerciseStage[] {
+  const breakCountOf = (formationNumber: number): number =>
+    breaks.filter((entry) => entry.formationNumber === formationNumber).length;
+  const stages: CombinedExerciseStage[] = [];
+  let deployed = { formationNumber: 1, startTurn: 1 };
+  for (const event of events) {
+    if (event.eventType === "FormationDeployed" && event.payload.side === "ALLY") {
+      deployed = {
+        formationNumber: event.payload.formationNumber,
+        startTurn: event.payload.turnNumber,
+      };
+    } else if (event.eventType === "FormationEnded") {
+      const { endTurn, endReason, score } = event.payload;
+      stages.push({
+        ...deployed,
+        endTurn,
+        endReason,
+        score,
+        breakCount: breakCountOf(deployed.formationNumber),
+      });
+    } else if (event.eventType === "BattleCompleted" && "totalScore" in event.payload) {
+      const { completedTurn, completionReason, totalScore } = event.payload;
+      stages.push({
+        ...deployed,
+        endTurn: completedTurn,
+        endReason: completionReason === "ALLY_DEFEATED" ? "DEFEATED" : "TURN_LIMIT_REACHED",
+        score: totalScore - sumOf(stages, (stage) => stage.score),
+        breakCount: breakCountOf(deployed.formationNumber),
+      });
+    }
+  }
+  return stages;
+}
+
+function sumOf<T>(items: readonly T[], valueOf: (item: T) => number): number {
+  return items.reduce((total, item) => total + valueOf(item), 0);
+}
+
+function combinedExerciseStagesEqual(
+  a: readonly CombinedExerciseStage[],
+  b: readonly CombinedExerciseStage[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((stage, index) => {
+      const other = b[index]!;
+      return (
+        stage.formationNumber === other.formationNumber &&
+        stage.startTurn === other.startTurn &&
+        stage.endTurn === other.endTurn &&
+        stage.endReason === other.endReason &&
+        stage.score === other.score &&
+        stage.breakCount === other.breakCount
+      );
+    })
+  );
+}
+
+/** R-CEX-07 #5: 戦術演習のブレイク履歴に、出撃中だった編成と超過ダメージを加える。 */
+function projectCombinedExerciseBreaks(
+  events: readonly BattleDomainEvent[],
+  unitRoster: readonly BattleUnitRosterEntry[],
+): readonly CombinedExerciseBreak[] {
+  const breakEvents = events.filter((event) => event.eventType === "UnitBroken");
+  return projectExerciseBreaks(events, unitRoster).map((entry, index) => {
+    const { formationNumber, overkillDamage } = breakEvents[index]!.payload;
+    if (formationNumber === undefined || overkillDamage === undefined) {
+      throw new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
+        {
+          reason: `UnitBroken #${entry.breakNumber} of a combined exercise carries no formation number or overkill damage`,
+        },
+      ]);
+    }
+    return { ...entry, formationNumber, overkillDamage };
+  });
+}
+
+/** R-CEX-07 #7: 倒された取り巻きを、その時点で出撃中だった編成とともに発生順に並べる。 */
+function projectEscortDefeats(
+  events: readonly BattleDomainEvent[],
+  unitRoster: readonly CombinedExerciseUnitRosterEntry[],
+): readonly CombinedExerciseEscortDefeat[] {
+  const enemies = new Map(
+    unitRoster
+      .filter((entry) => entry.side === "ENEMY")
+      .map((entry) => [entry.battleUnitId, entry.unitDefinitionId]),
+  );
+  const defeats: CombinedExerciseEscortDefeat[] = [];
+  let formationNumber = 1;
+  for (const event of events) {
+    if (event.eventType === "FormationDeployed" && event.payload.side === "ALLY") {
+      formationNumber = event.payload.formationNumber;
+    } else if (event.eventType === "UnitDefeated") {
+      const battleUnitId = event.payload.unitId;
+      const unitDefinitionId = enemies.get(battleUnitId);
+      if (unitDefinitionId !== undefined) {
+        defeats.push({
+          battleUnitId,
+          unitDefinitionId,
+          turnNumber: event.turnNumber,
+          formationNumber,
+        });
+      }
+    }
+  }
+  return defeats;
+}
+
+/**
+ * `09_アプリケーション設計.md`「SimulateCombinedExerciseResult」の組み立て。他のモードと同じ検証に
+ * 加え、編成別成績が、イベント列から組み立てた内容と、総スコア・ブレイク回数の合計の両方に
+ * 一致することを確かめる。
+ */
+export function assembleCombinedExerciseResult(
+  input: AssembleCombinedExerciseResultInput,
+): SimulateCombinedExerciseResult {
+  const { observation, events, stateTransitions, finalState, unitSummaries } =
+    buildVerifiedObservation(input);
+  const { completionReason, completedTurn, totalScore, breakCount, stages } = input.result;
+
+  const unitRoster = input.unitRoster.map((entry) => {
+    const appearanceNumber =
+      entry.side === "ENEMY" ? 1 : input.appearanceNumbers.get(entry.battleUnitId);
+    if (entry.formationNumber === undefined || appearanceNumber === undefined) {
+      throw new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
+        {
+          reason: `the combined exercise unit roster has an entry without a formation number or an appearance number (${entry.battleUnitId})`,
+        },
+      ]);
+    }
+    return {
+      ...entry,
+      formationNumber: entry.formationNumber,
+      appearanceNumber,
+      boss: entry.battleUnitId === input.bossBattleUnitId,
+    };
+  });
+
+  const breaks = projectCombinedExerciseBreaks(observation.events, input.unitRoster);
+  if (
+    !combinedExerciseStagesEqual(projectCombinedExerciseStages(observation.events, breaks), stages)
+  ) {
+    throw new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
+      {
+        reason:
+          "the formation results held by the Battle aggregate do not match the ones projected from FormationDeployed / FormationEnded / BattleCompleted",
+      },
+    ]);
+  }
+  if (
+    sumOf(stages, (stage) => stage.score) !== totalScore ||
+    sumOf(stages, (stage) => stage.breakCount) !== breakCount
+  ) {
+    throw new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
+      {
+        reason: `the formation results do not add up to the total score ${totalScore} and the break count ${breakCount}`,
+      },
+    ]);
+  }
+
+  return {
+    battleId: input.battleId,
+    catalogRevision: input.catalogRevision,
+    encounterId: input.encounterId,
+    bossBattleUnitId: input.bossBattleUnitId,
+    completionReason,
+    completedTurn,
+    totalScore,
+    breakCount,
+    breaks,
+    stages,
+    escortDefeats: projectEscortDefeats(observation.events, unitRoster),
+    initialState: observation.initialState,
+    finalState,
+    events,
+    stateTransitions,
+    unitSummaries,
+    unitRoster,
+  };
+}
+
+/**
+ * 全モードに共通する検証と変換。`stateVersion`の連続性を検証したうえで、
  * 独立Reducerで`initialState + stateTransitions`を復元し、与えられた`finalState`と
  * 一致することを検証する。`events`への変換（`parentSequence`/`rootSequence`解決）も
  * 内部イベント間のダングリング参照を検出する。

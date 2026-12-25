@@ -65,5 +65,15 @@ export function toBattleSimulationCatalogResponseBody(
         ? {}
         : { constantMagnitude: effect.constantMagnitude }),
     })),
+    combinedExerciseEncounters: result.combinedExerciseEncounters.map((encounter) => ({
+      encounterId: encounter.encounterId,
+      displayName: encounter.displayName,
+      active: encounter.active,
+      units: encounter.units.map((unit) => ({
+        unitDefinitionId: unit.unitDefinitionId,
+        position: { column: unit.position.column, row: unit.position.row },
+        boss: unit.boss,
+      })),
+    })),
   };
 }

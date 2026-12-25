@@ -13,6 +13,7 @@ function result(
     gearEffects: buildGearEffects(),
     skills: [],
     effects: [],
+    combinedExerciseEncounters: [],
     representationRevision: "rev-1+gear.0000000000000000",
     ...overrides,
   };
@@ -91,8 +92,36 @@ describe("toBattleSimulationCatalogResponseBody", () => {
         "gearEffects",
         "skills",
         "effects",
+        "combinedExerciseEncounters",
       ].sort(),
     );
+  });
+
+  it("APP-CATALOG-MAP-006 [R-CEX-01] (10_API設計.md「CombinedExerciseEncounterResponse」): maps every encounter field and marks the boss", () => {
+    const combinedExerciseEncounters = [
+      {
+        encounterId: "ENC_A",
+        displayName: "複合戦術演習",
+        active: false,
+        units: [
+          {
+            unitDefinitionId: "UNIT_ESCORT",
+            position: { column: 0, row: "FRONT" },
+            boss: false,
+          },
+          { unitDefinitionId: "UNIT_BOSS", position: { column: 1, row: "REAR" }, boss: true },
+        ],
+      },
+    ];
+
+    const body = toBattleSimulationCatalogResponseBody(
+      result({
+        combinedExerciseEncounters:
+          combinedExerciseEncounters as unknown as BattleSimulationCatalogResult["combinedExerciseEncounters"],
+      }),
+    );
+
+    expect(body.combinedExerciseEncounters).toEqual(combinedExerciseEncounters);
   });
 
   it("APP-CATALOG-MAP-003 (10_API設計.md「CatalogMemorySummaryResponse」): maps every Memory summary field", () => {

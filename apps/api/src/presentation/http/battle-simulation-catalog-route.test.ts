@@ -60,6 +60,7 @@ function fakeCatalogResult(
     ],
     skills: [],
     effects: [],
+    combinedExerciseEncounters: [],
     ...overrides,
   } as BattleSimulationCatalogResult;
 }
@@ -125,6 +126,38 @@ describe("GET /api/v1/battle-simulation-catalog", () => {
     const body = response.json<BattleSimulationCatalogResponseBody>();
     expect(body.skills).toEqual(result.skills);
     expect(body.effects).toEqual(result.effects);
+  });
+
+  it("HTTP-CATALOG-019 [R-CEX-01] (10_API設計.md「CombinedExerciseEncounterResponse」): lists the combined exercise encounters with their placement and boss, and an empty array when there are none", async () => {
+    const encounters = [
+      {
+        encounterId: "ENC_A",
+        displayName: "複合戦術演習",
+        active: true,
+        units: [
+          { unitDefinitionId: "UNIT_BOSS", position: { column: 1, row: "FRONT" }, boss: true },
+        ],
+      },
+    ];
+    for (const combinedExerciseEncounters of [encounters, []]) {
+      const server = await buildServer(UNUSED_BATTLE_USE_CASE, {
+        catalogUseCase: fakeCatalogUseCase(
+          fakeCatalogResult({
+            combinedExerciseEncounters:
+              combinedExerciseEncounters as unknown as BattleSimulationCatalogResult["combinedExerciseEncounters"],
+          }),
+        ),
+      });
+      try {
+        const response = await server.inject({ method: "GET", url: CATALOG_PATH });
+        expect(response.statusCode).toBe(200);
+        expect(
+          response.json<BattleSimulationCatalogResponseBody>().combinedExerciseEncounters,
+        ).toEqual(combinedExerciseEncounters);
+      } finally {
+        await server.close();
+      }
+    }
   });
 
   it("HTTP-CATALOG-016 (R-TEX-11 #1/#4): exposes category on every unit and exerciseActive only on EXERCISE_ENEMY units", async () => {
@@ -235,6 +268,7 @@ describe("GET /api/v1/battle-simulation-catalog", () => {
     // Skill/EffectActionは表示用要約（`skills`/`effects`）としてだけ現れる。
     expect(Object.keys(body).sort()).toEqual(
       [
+        "combinedExerciseEncounters",
         "schemaVersion",
         "catalogRevision",
         "units",

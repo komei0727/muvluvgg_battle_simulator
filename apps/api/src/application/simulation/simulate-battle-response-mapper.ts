@@ -2,7 +2,7 @@ import { shieldPoolsOf } from "../../domain/battle/combat/shield-policy.js";
 import { subUnitInstances } from "../../domain/battle/combat/sub-unit-policy.js";
 import type { BattleLogEvent } from "../observation/battle-log-event.js";
 import type { StateTransition } from "../observation/battle-observation.js";
-import { combatStatusOf } from "../observation/combat-status.js";
+import { combatStatusOf, type CombatStatus } from "../observation/combat-status.js";
 import type { UnitBattleSummary } from "../observation/unit-battle-summary-projector.js";
 import type {
   ActionReservationResponseBody,
@@ -263,7 +263,7 @@ function toUnitStateResponseBody(
     side: roster.side,
     formationPosition: toFormationPositionResponseBody(roster.position),
     coordinate: { x: roster.globalCoordinate.x, y: roster.globalCoordinate.y },
-    combatStatus: combatStatusOf(snapshot.hp),
+    combatStatus: combatStatusOf(snapshot),
     hp: { current: snapshot.hp, maximum: snapshot.combatStats.maximumHp },
     resources: {
       // G-09（M7-002A／Issue #255）: 上限も`MODIFY_RESOURCE_CAPACITY`で戦闘中に
@@ -603,11 +603,21 @@ function toBaseCombatStatsDeltaResponseBody(
   return { ...delta };
 }
 
+function combatStatusChangeOf(hp: UnitStateDelta["hp"]): ValueChangeBody<CombatStatus> | undefined {
+  if (hp === undefined) {
+    return undefined;
+  }
+  const before = combatStatusOf({ hp: hp.before });
+  const after = combatStatusOf({ hp: hp.after });
+  return before === after ? undefined : { before, after };
+}
+
 /**
  * `08_ドメインイベント.md`のフラットな`hp`/`ap`/`pp`/`extraGauge`を、
  * `10_API設計.md`「UnitStateDeltaResponse」の`hp`/`resources.{ap,pp,extraGauge}`
  * 形へ組み替える。`hp`が0を跨ぐ変化を伴う場合は、Domainが明示的には記録しない
- * `combatStatus`変化を同じ値から導出して補う（`isDefeated`と同じ規則）。
+ * `combatStatus`変化を同じ値から導出して補う（`isDefeated`と同じ規則）。複合戦術演習の撤退
+ * （R-CEX-04 #5）だけはHPから決まらず、Domainが記録した差分をそのまま使う。
  */
 function toUnitStateDeltaResponseBody(delta: UnitStateDelta): UnitStateDeltaResponseBody {
   const resources =
@@ -632,14 +642,7 @@ function toUnitStateDeltaResponseBody(delta: UnitStateDelta): UnitStateDeltaResp
           ...(delta.maximumExtraGauge !== undefined ? { extraGauge: delta.maximumExtraGauge } : {}),
         }
       : undefined;
-  const combatStatusBefore = delta.hp !== undefined ? combatStatusOf(delta.hp.before) : undefined;
-  const combatStatusAfter = delta.hp !== undefined ? combatStatusOf(delta.hp.after) : undefined;
-  const combatStatus =
-    combatStatusBefore !== undefined &&
-    combatStatusAfter !== undefined &&
-    combatStatusBefore !== combatStatusAfter
-      ? { before: combatStatusBefore, after: combatStatusAfter }
-      : undefined;
+  const combatStatus = delta.combatStatus ?? combatStatusChangeOf(delta.hp);
   const cooldowns = toCooldownEntityCollectionDeltaResponseBody(delta.cooldowns);
   const markers = toMarkerEntityCollectionDeltaResponseBody(delta.markers);
   const effects = toEffectEntityCollectionDeltaResponseBody(delta.effects);

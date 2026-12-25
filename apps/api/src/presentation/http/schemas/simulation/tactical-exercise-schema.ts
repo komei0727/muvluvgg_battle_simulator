@@ -72,7 +72,7 @@ export const tacticalExerciseRequestDocSchema = {
 } as const;
 
 /** `10_API設計.md`「ExerciseBreakResponse」（R-TEX-10 #2）。 */
-const exerciseBreakResponseSchema = {
+export const exerciseBreakResponseSchema = {
   type: "object",
   additionalProperties: false,
   required: ["breakNumber", "turnNumber", "cumulativeScoreAtBreak"],
@@ -135,7 +135,7 @@ const exerciseUnitStateDeltaResponseSchema = {
  * ——`additionalProperties: false`のまま、どちらのエンドポイントが何を返し得るかを
  * schemaで正確に表す。
  */
-const exerciseBattleStateDeltaResponseSchema = {
+export const exerciseBattleStateDeltaResponseSchema = {
   ...battleStateDeltaResponseSchema,
   properties: {
     ...battleStateDeltaResponseSchema.properties,
