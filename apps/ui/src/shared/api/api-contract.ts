@@ -463,6 +463,20 @@ export type TacticalExerciseEvaluationRunResponse =
 export type TacticalExerciseEvaluationApiResult =
   ExecutionApiResult<TacticalExerciseEvaluationResponse>;
 
+/**
+ * docs/ddd/10_API設計.md「CombinedExerciseEvaluationRunResponse」。戦術演習の試行レコードに
+ * 編成別の成績（`stages`）が加わり、枠は`(side, formationNumber, unitIndex)`で区別する。
+ */
+export type CombinedExerciseEvaluationResponse = DeepReadonly<
+  paths["/api/v1/combined-exercise-evaluations"]["post"]["responses"][200]["content"]["application/json"]
+>;
+
+export type CombinedExerciseEvaluationRunResponse =
+  CombinedExerciseEvaluationResponse["cases"][number]["runs"][number];
+
+export type CombinedExerciseEvaluationApiResult =
+  ExecutionApiResult<CombinedExerciseEvaluationResponse>;
+
 // docs/ddd/10_API設計.md「FormationStatPreviewResponse」/
 // docs/ui-design/03_API・データ連携設計.md §2.5, §9.1.
 type GeneratedPreviewResponse = DeepReadonly<
@@ -595,6 +609,20 @@ export interface CombinedExerciseRequest {
   readonly allyFormations: readonly FormationRequest[];
   readonly encounterId: string;
   readonly options: { readonly logLevel: LogLevel };
+  /** 統計実行の1試行を再生するときだけ付ける。 */
+  readonly replay?: SimulationReplay;
+}
+
+/**
+ * docs/ddd/10_API設計.md「SimulationReplay」。大量試行の1試行と同じ乱数列で単発実行する。
+ * 識別情報が実行環境と食い違うと、サーバーは別の結果を返す代わりに422で拒否する。
+ */
+export interface SimulationReplay {
+  readonly seed: string;
+  readonly runIndex: number;
+  readonly expectedCatalogRevision: string;
+  readonly expectedEngineRevision: string;
+  readonly expectedSeedDerivationVersion: string;
 }
 
 /** `10_API設計.md`「TacticalExerciseEvaluationCaseRequest」。 */
@@ -617,4 +645,18 @@ export interface TacticalExerciseEvaluationRequest {
   readonly cases: readonly TacticalExerciseEvaluationCaseRequest[];
   readonly expectedCatalogRevision?: string;
   readonly expectedEngineRevision?: string;
+}
+
+/** `10_API設計.md`「CombinedExerciseEvaluationRequest」の`cases`の要素。 */
+export interface CombinedExerciseEvaluationCaseRequest {
+  readonly caseId: string;
+  readonly allyFormations: readonly FormationRequest[];
+  readonly encounterId: string;
+  readonly runIndices: readonly number[];
+}
+
+/** `10_API設計.md`「CombinedExerciseEvaluationRequest」。`seed`と`runIndices`の規約は戦術演習と同じ。 */
+export interface CombinedExerciseEvaluationRequest {
+  readonly seed: string;
+  readonly cases: readonly CombinedExerciseEvaluationCaseRequest[];
 }

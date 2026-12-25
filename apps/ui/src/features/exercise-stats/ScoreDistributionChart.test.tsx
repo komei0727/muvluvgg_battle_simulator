@@ -58,4 +58,14 @@ describe("ScoreDistributionChart", () => {
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
     expect(screen.getByRole("img")).toBeInTheDocument();
   });
+
+  // 1日の挑戦回数の決まりが無い形式（複合戦術演習）は、日次ベストの前提を持たない。
+  it("draws only the single-run distribution when no daily best is given", () => {
+    const { container } = render(<ScoreDistributionChart bins={bins} median={350} />);
+
+    expect(container.querySelectorAll("rect")).toHaveLength(bins.length);
+    expect(container.querySelectorAll("polyline")).toHaveLength(0);
+    expect(screen.getByRole("img")).toHaveAccessibleName(/中央値350/);
+    expect(container).not.toHaveTextContent("日次ベスト");
+  });
 });

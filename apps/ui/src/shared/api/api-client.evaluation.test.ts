@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
-import { evaluateTacticalExercise } from "./api-client.js";
-import type { TacticalExerciseEvaluationRequest } from "./api-contract.js";
+import { evaluateCombinedExercise, evaluateTacticalExercise } from "./api-client.js";
+import type {
+  CombinedExerciseEvaluationRequest,
+  TacticalExerciseEvaluationRequest,
+} from "./api-contract.js";
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {
@@ -196,5 +199,44 @@ describe("evaluateTacticalExercise", () => {
 
     expect(result.ok).toBe(false);
     expect(result.ok ? undefined : result.error.kind).toBe("CANCELLED");
+  });
+});
+
+describe("evaluateCombinedExercise", () => {
+  const request: CombinedExerciseEvaluationRequest = {
+    seed: "abc",
+    cases: [
+      {
+        caseId: "combined-exercise",
+        allyFormations: [
+          {
+            units: [{ unitDefinitionId: "UNIT_ALLY", position: { column: 0, row: "FRONT" } }],
+            memoryDefinitionIds: [],
+          },
+        ],
+        encounterId: "ENC_1",
+        runIndices: [0],
+      },
+    ],
+  };
+
+  it("UI-UT-API-022: POSTs to the combined exercise endpoint and validates its own contract", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      // 編成別の成績を持たない戦術演習の応答は、このAPIの契約には合わない。
+      jsonResponse(200, { ...validResponseBody }),
+    );
+
+    const result = await evaluateCombinedExercise(request, {
+      baseUrl: "https://api.example.com",
+      signal: new AbortController().signal,
+      fetchImpl: fetchMock,
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.example.com/api/v1/combined-exercise-evaluations");
+    expect(init.cache).toBe("no-store");
+    expect(init.credentials).toBe("omit");
+    expect(JSON.parse(init.body as string)).toEqual(request);
+    expect(result.ok ? undefined : result.error.kind).toBe("RESPONSE_CONTRACT_MISMATCH");
   });
 });

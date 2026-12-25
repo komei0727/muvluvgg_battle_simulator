@@ -27,6 +27,7 @@ import type { UseExerciseStatisticsRunOptions } from "../features/exercise/use-e
 import { ScoreSummaryHeader } from "../features/exercise/ScoreSummaryHeader.js";
 import { ExerciseStatisticsSummary } from "../features/exercise-stats/ExerciseStatisticsSummary.js";
 import { UnitStatisticsSection } from "../features/exercise-stats/UnitStatisticsSection.js";
+import { exerciseExportFormat } from "../features/exercise-stats/statistics-export.js";
 import {
   buildScoreStatisticsReport,
   resolveAllyUnitLabels,
@@ -252,23 +253,23 @@ export function TacticalExerciseMode({
       ? statisticsRun.state
       : undefined;
   const readyCatalogResponse = catalog.status === "ready" ? catalog.response : undefined;
-  const statisticsDisplay = useMemo(
-    () =>
-      completedStatisticsRun === undefined || statisticsCatalogRevisionMismatch
-        ? undefined
-        : {
-            aggregate: completedStatisticsRun.aggregate,
-            score: buildScoreStatisticsReport(completedStatisticsRun.aggregate, {
-              seed: completedStatisticsRun.seed,
-              requestedRuns: completedStatisticsRun.progress.requestedRuns,
-            }),
-            labels: resolveAllyUnitLabels(
-              completedStatisticsRun.submission.allyUnitDefinitionIds,
-              readyCatalogResponse,
-            ),
-          },
-    [completedStatisticsRun, statisticsCatalogRevisionMismatch, readyCatalogResponse],
-  );
+  const statisticsDisplay = useMemo(() => {
+    if (completedStatisticsRun === undefined || statisticsCatalogRevisionMismatch) {
+      return undefined;
+    }
+    const { aggregate, submission, progress } = completedStatisticsRun;
+    const score = buildScoreStatisticsReport(aggregate, {
+      seed: completedStatisticsRun.seed,
+      requestedRuns: progress.requestedRuns,
+    });
+    const labels = resolveAllyUnitLabels(submission.allyUnitDefinitionIds, readyCatalogResponse);
+    return {
+      aggregate,
+      score,
+      labels,
+      exportFormat: exerciseExportFormat(aggregate, labels, score),
+    };
+  }, [completedStatisticsRun, statisticsCatalogRevisionMismatch, readyCatalogResponse]);
 
   const submit = () => {
     if (isStatisticsRun) {
@@ -446,7 +447,7 @@ export function TacticalExerciseMode({
               <UnitStatisticsSection
                 aggregate={statisticsDisplay.aggregate}
                 labels={statisticsDisplay.labels}
-                score={statisticsDisplay.score}
+                exportFormat={statisticsDisplay.exportFormat}
               />
             </Panel>
           </>

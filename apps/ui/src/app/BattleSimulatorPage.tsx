@@ -21,6 +21,7 @@ import type { UseFormationStatPreviewOptions } from "../features/formation/use-f
 import type { UseCatalogLoaderOptions } from "../features/catalog-selection/catalog-loader.js";
 import { useCatalogLoader } from "../features/catalog-selection/catalog-loader.js";
 import type { UseSimulationExecutionOptions } from "../features/simulation/use-simulation-execution.js";
+import type { UseCombinedExerciseStatisticsRunOptions } from "../features/combined-exercise/use-combined-exercise-statistics-run.js";
 import type { UseExerciseStatisticsRunOptions } from "../features/exercise/use-exercise-statistics-run.js";
 
 import { CombinedExerciseMode } from "./CombinedExerciseMode.js";
@@ -48,6 +49,7 @@ export interface BattleSimulatorPageProps {
   >["simulateImpl"];
   readonly previewFormationStatsImpl?: UseFormationStatPreviewOptions["previewImpl"];
   readonly evaluateTacticalExerciseImpl?: UseExerciseStatisticsRunOptions["evaluateImpl"];
+  readonly evaluateCombinedExerciseImpl?: UseCombinedExerciseStatisticsRunOptions["evaluateImpl"];
 }
 
 /**
@@ -70,6 +72,7 @@ export function BattleSimulatorPage({
   simulateTotalWarImpl,
   previewFormationStatsImpl,
   evaluateTacticalExerciseImpl,
+  evaluateCombinedExerciseImpl,
 }: BattleSimulatorPageProps) {
   const accessKeyGate = useAccessKeyGate();
   const catalogLoader = useCatalogLoader(apiBaseUrl, {
@@ -173,6 +176,7 @@ export function BattleSimulatorPage({
           onRequestSelectionDialog={setSelectionDialog}
           onCloseSelectionDialog={closeSelectionDialog}
           {...(simulateCombinedExerciseImpl !== undefined ? { simulateCombinedExerciseImpl } : {})}
+          {...(evaluateCombinedExerciseImpl !== undefined ? { evaluateCombinedExerciseImpl } : {})}
           {...(previewFormationStatsImpl !== undefined ? { previewFormationStatsImpl } : {})}
         />
         <TotalWarMode

@@ -2,18 +2,22 @@ import { expect, test } from "@playwright/test";
 import { battleActionTraceFixture } from "./fixtures/battle-action-trace.js";
 import { battleSuccessFixture } from "./fixtures/battle-success.js";
 import { catalogFixture } from "./fixtures/catalog.js";
+import { combinedExerciseSuccessFixture } from "./fixtures/combined-exercise-success.js";
 import { totalWarSuccessFixture } from "./fixtures/total-war-success.js";
 import type { EvaluationRequestRecord } from "./support/mock-api.js";
 import {
   actionTraceRegion,
+  fillCombinedExerciseFormations,
   fillMinimalFormation,
   fillTotalWarFormations,
   openBattleMode,
+  openCombinedExerciseMode,
   openTotalWarMode,
   selectDetailedLogLevel,
 } from "./support/formation.js";
 import {
   mockCatalog,
+  mockCombinedExercise,
   mockSimulationSequence,
   mockTacticalExerciseEvaluation,
   mockTotalWar,
@@ -155,6 +159,46 @@ test("desktop (1440x900) total war result screen matches the visual baseline @vi
   await expect(page.getByRole("table", { name: "戦闘履歴" })).toBeVisible();
 
   await expect(page).toHaveScreenshot("desktop-1440x900-total-war-result.png", {
+    fullPage: true,
+    animations: "disabled",
+  });
+});
+
+// 複合戦術演習（UI-UC-008）の編成画面と結果画面。編成画面は敵の固定編成と、編成2の
+// 再登場バッジを写す。
+test("desktop (1440x900) combined exercise formation screen matches the visual baseline @visual", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./");
+  await openCombinedExerciseMode(page);
+  await fillCombinedExerciseFormations(page);
+  await expect(page.getByText("再登場 −50%").first()).toBeVisible();
+  await page.locator(":focus").blur();
+
+  await expect(page).toHaveScreenshot("desktop-1440x900-combined-exercise-formation.png", {
+    fullPage: true,
+    animations: "disabled",
+  });
+});
+
+test("desktop (1440x900) combined exercise result screen matches the visual baseline @visual", async ({
+  page,
+}) => {
+  await mockCombinedExercise(page, { status: 200, body: combinedExerciseSuccessFixture });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./");
+  await openCombinedExerciseMode(page);
+  await fillCombinedExerciseFormations(page);
+  await page.getByRole("button", { name: "複合戦術演習を開始" }).click();
+  await expect(page.getByRole("table", { name: "編成別の成績" })).toBeVisible();
+  // 先頭へ戻すとカーソルの下の要素が変わり、枠のホバー表示が写る。
+  await page.mouse.move(0, 0);
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+
+  await expect(page).toHaveScreenshot("desktop-1440x900-combined-exercise-result.png", {
     fullPage: true,
     animations: "disabled",
   });

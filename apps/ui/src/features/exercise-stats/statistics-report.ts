@@ -32,6 +32,8 @@ export const DEFAULT_TOP_RUN_COUNT = TOP_RUN_CHOICES[0];
 export interface AllyUnitLabel {
   /** 応答の`allyUnit*`の列番号。編成順であり、表の行の同一性でもある。 */
   readonly unitIndex: number;
+  /** 編成を複数持つ形式（複合戦術演習）だけが持つ。表の行をこの番号の見出しで区切る。 */
+  readonly formationNumber?: number;
   readonly unitDefinitionId: string;
   readonly displayName: string;
 }
@@ -47,7 +49,8 @@ export interface ScoreDistributionBin extends HistogramBin {
   readonly dailyBestShare: number;
 }
 
-export interface ScoreStatisticsReport {
+/** 標本そのものの統計。日次ベストの前提（1日k回の最大で決まる）を持たない形式でも使う。 */
+export interface ScoreSampleReport {
   readonly seed: string;
   /** 1リクエストの最大試行数。試行番号の割り当ては変えないため再現条件ではない。 */
   readonly chunkSize: number;
@@ -67,10 +70,13 @@ export interface ScoreStatisticsReport {
    */
   readonly partial: boolean;
   readonly score: ScoreSummary;
-  readonly dailyBest: DailyBestSummary;
   readonly distribution: readonly ScoreDistributionBin[];
   readonly completionReasons: CompletionReasonSummary;
   readonly breaks: BreakCountSummary;
+}
+
+export interface ScoreStatisticsReport extends ScoreSampleReport {
+  readonly dailyBest: DailyBestSummary;
 }
 
 export interface UnitStatisticsRow {
@@ -176,8 +182,18 @@ export interface ScoreStatisticsReportContext {
 
 export function buildScoreStatisticsReport(
   aggregate: EvaluationAggregate,
-  { seed, requestedRuns }: ScoreStatisticsReportContext,
+  context: ScoreStatisticsReportContext,
 ): ScoreStatisticsReport {
+  return {
+    ...buildScoreSampleReport(aggregate, context),
+    dailyBest: summarizeDailyBest(aggregate.sample.scores),
+  };
+}
+
+export function buildScoreSampleReport(
+  aggregate: EvaluationAggregate,
+  { seed, requestedRuns }: ScoreStatisticsReportContext,
+): ScoreSampleReport {
   const { sample } = aggregate;
   return {
     seed,
@@ -191,7 +207,6 @@ export function buildScoreStatisticsReport(
     completedRuns: sample.scores.length,
     partial: sample.scores.length < requestedRuns,
     score: summarizeScores(sample.scores),
-    dailyBest: summarizeDailyBest(sample.scores),
     distribution: buildScoreDistribution(sample.scores),
     completionReasons: summarizeCompletionReasons(sample.completionReasons),
     breaks: summarizeBreakCounts(sample.breakCounts),

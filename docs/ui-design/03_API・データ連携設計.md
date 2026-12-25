@@ -235,7 +235,7 @@ X-Request-Id: ui-<UUID>
 
 - 単一実行は`allyFormations`（1〜3件、出撃順）、`encounterId`、`options.logLevel: "DETAILED"`を送る。敵編成とターン数は送らない。
 - 統計実行は§2.6と同じ手順（分割・seed規約・部分結果・中断・鮮度・応答の検証）に従う。ケースは1件（`caseId: "combined-exercise"`）とし、`allyFormations`と`encounterId`を持つ。違うのは次の2点だけとする。
-  - 最初の試行数と1リクエストの上限は、このAPIの実測値から実装時に決めてここへ記録する。サーバーの上限（`COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS`）を超えない。
+  - 最初の試行数は5、1リクエストの上限は40とする（`COMBINED_EXERCISE_CHUNK_POLICY`）。40はサーバーの既定の上限（`COMBINED_EXERCISE_EVALUATION_MAX_TOTAL_RUNS`）と同じ値である。最大構成（味方3編成・メモリー18枚）の実測は1試行が約420msで、40試行が約17秒・約270KBに収まる（[../ddd/11\_インフラストラクチャ設計.md](../ddd/11_インフラストラクチャ設計.md)）。最初の試行数を戦術演習の10より小さくするのは、1試行が最大3編成ぶんで重く、遅い環境でも最初の応答を期限内に受け取るためである。
   - 422のpathは`/cases/0`を落としてから、§13の総力戦と同じ`/allyFormations/{i}/...`の規則で対応づける。
 - 統計からの再生は、統計実行で送った`allyFormations`・`encounterId`に`replay`を付けて単一実行のAPIへ送る。`replay`の値は統計の応答の`seed`・`catalogRevision`・`engineRevision`・`seedDerivationVersion`と、選んだ試行番号から作る。
 - 一覧API（§2.1）の`combinedExerciseEncounters`は任意項目として読む。この項目を持たない旧版のAPIでは固定編成0件として扱い、他のモードはそのまま動かす。

@@ -55,6 +55,47 @@ export const catalogFixture = {
       role: "TANK",
       positionAptitudes: ["FRONT"],
     },
+    // 複合戦術演習の固定編成（`combinedExerciseEncounters`）だけが使う敵。どのモードの
+    // 選択ダイアログにも現れない。
+    {
+      unitDefinitionId: "UNIT_CEX_ESCORT",
+      displayName: "エスコートアルファ",
+      characterName: "Escort Alpha",
+      category: "COMBINED_EXERCISE_ENEMY",
+      attribute: "COOL",
+      unitType: "GUARDIAN",
+      role: "TANK",
+      positionAptitudes: ["FRONT"],
+    },
+    {
+      unitDefinitionId: "UNIT_CEX_BOSS",
+      displayName: "ボスアルファ",
+      characterName: "Boss Alpha",
+      category: "COMBINED_EXERCISE_ENEMY",
+      attribute: "COOL",
+      unitType: "ATTACKER",
+      role: "PHYSICAL_ATTACKER",
+      positionAptitudes: ["BACK"],
+    },
+  ],
+  combinedExerciseEncounters: [
+    {
+      encounterId: "ENC_E2E_ACTIVE",
+      displayName: "複合演習アルファ",
+      active: true,
+      units: [
+        {
+          unitDefinitionId: "UNIT_CEX_ESCORT",
+          position: { column: 0, row: "FRONT" },
+          boss: false,
+        },
+        {
+          unitDefinitionId: "UNIT_CEX_BOSS",
+          position: { column: 1, row: "REAR" },
+          boss: true,
+        },
+      ],
+    },
   ],
   memories: [
     {
@@ -86,6 +127,13 @@ export const catalogFixture = {
       skillType: "PASSIVE",
       ownerUnitDefinitionId: "UNIT_ENEMY_A",
       slotLabel: "PS1",
+    },
+    {
+      skillDefinitionId: "SKL_CEX_BOSS_AS",
+      displayName: "ボススラッシュ",
+      skillType: "ACTIVE",
+      ownerUnitDefinitionId: "UNIT_CEX_BOSS",
+      slotLabel: "AS1",
     },
   ],
   effects: [

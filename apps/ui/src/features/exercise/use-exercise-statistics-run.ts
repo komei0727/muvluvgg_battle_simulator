@@ -9,7 +9,7 @@ import { useAbortOnUnload } from "../../shared/async/abort-on-unload.js";
 import { useApiAccess } from "../../shared/api/access-key.js";
 import type { BattleDraft } from "../../entities/battle-draft.js";
 import type {
-  TacticalExerciseEvaluationApiResult,
+  ExecutionApiResult,
   TacticalExerciseEvaluationRequest,
   TacticalExerciseEvaluationResponse,
   UiApiError,
@@ -29,7 +29,9 @@ import type {
   EvaluationChunkPlan,
   EvaluationChunkPolicy,
   EvaluationChunkResult,
+  EvaluationMergeContext,
   EvaluationMergeResult,
+  EvaluationResponseLike,
   EvaluationRunConditionField,
 } from "./evaluation-chunk-plan.js";
 import { evaluateTacticalExercise as defaultEvaluate } from "../../shared/api/api-client.js";
@@ -44,6 +46,10 @@ import { ERROR_KIND_GUIDANCE } from "../simulation/error-guidance.js";
 // サーバーの実行期限（Q-TEX-18）を超えて部分結果になるためである。期限で完了しなかった
 // 試行番号は次のリクエストの先頭へ戻して送り直す。全リクエストが同じseedを送り、乱数列は
 // `(seed, runIndex)`だけで決まるため、送り直しても同じ観測値になる。
+//
+// 送信順序・送り直し・中断は`useStatisticsRun`だけが持ち、戦術演習と複合戦術演習の違い
+// （リクエストの組み立て・集約・試行数の決め方）は{@link StatisticsRunDefinition}で渡す
+// （UI-CMP-061）。
 
 export interface StatisticsRunProgress {
   /** 利用者が指定した総試行数。 */
@@ -104,47 +110,48 @@ export interface StatisticsRunSubmission {
   readonly formationSignature: string;
 }
 
-export type ExerciseStatisticsRunState =
+/** 送信した編成の写し（`TSubmission`）と確定した集約（`TAggregate`）だけが形式ごとに異なる。 */
+export type StatisticsRunState<TSubmission, TAggregate> =
   | { readonly status: "idle" }
   | {
       readonly status: "running";
       readonly runId: string;
       readonly seed: string;
       readonly progress: StatisticsRunProgress;
-      readonly submission: StatisticsRunSubmission;
+      readonly submission: TSubmission;
     }
-  | {
-      readonly status: "succeeded";
-      readonly runId: string;
-      readonly seed: string;
-      readonly progress: StatisticsRunProgress;
-      readonly submission: StatisticsRunSubmission;
-      readonly aggregate: EvaluationAggregate;
-    }
-  | {
-      readonly status: "cancelled";
-      readonly runId: string;
-      readonly seed: string;
-      readonly progress: StatisticsRunProgress;
-      readonly submission: StatisticsRunSubmission;
-      readonly aggregate: EvaluationAggregate;
-    }
+  | CompletedStatisticsRun<TSubmission, TAggregate>
   | {
       readonly status: "failed";
       readonly runId: string;
       readonly seed: string;
       readonly progress: StatisticsRunProgress;
-      readonly submission: StatisticsRunSubmission;
+      readonly submission: TSubmission;
       readonly error: ExerciseStatisticsRunError;
     };
 
-type StatisticsRunAction =
+/** 集約が確定した実行。中断は「完了済みチャンクまでで確定した結果」であり、失敗ではない。 */
+export interface CompletedStatisticsRun<TSubmission, TAggregate> {
+  readonly status: "succeeded" | "cancelled";
+  readonly runId: string;
+  readonly seed: string;
+  readonly progress: StatisticsRunProgress;
+  readonly submission: TSubmission;
+  readonly aggregate: TAggregate;
+}
+
+export type ExerciseStatisticsRunState = StatisticsRunState<
+  StatisticsRunSubmission,
+  EvaluationAggregate
+>;
+
+type StatisticsRunAction<TSubmission, TAggregate> =
   | {
       readonly type: "runStarted";
       readonly runId: string;
       readonly seed: string;
       readonly progress: StatisticsRunProgress;
-      readonly submission: StatisticsRunSubmission;
+      readonly submission: TSubmission;
     }
   | {
       readonly type: "chunkCompleted";
@@ -155,7 +162,7 @@ type StatisticsRunAction =
       readonly type: "runFinished";
       readonly runId: string;
       readonly status: "succeeded" | "cancelled";
-      readonly aggregate: EvaluationAggregate;
+      readonly aggregate: TAggregate;
     }
   | {
       readonly type: "runFailed";
@@ -163,16 +170,19 @@ type StatisticsRunAction =
       readonly error: ExerciseStatisticsRunError;
     };
 
-function createInitialState(): ExerciseStatisticsRunState {
+function createInitialState<TSubmission, TAggregate>(): StatisticsRunState<
+  TSubmission,
+  TAggregate
+> {
   return { status: "idle" };
 }
 
 // 実行中のrunIdと一致しないactionは捨てる。中断・再実行の直後に前の実行の応答が
 // 届いても、最新の実行のstateを上書きさせない（`execution-reducer.ts`と同じ規約）。
-function statisticsRunReducer(
-  state: ExerciseStatisticsRunState,
-  action: StatisticsRunAction,
-): ExerciseStatisticsRunState {
+function statisticsRunReducer<TSubmission, TAggregate>(
+  state: StatisticsRunState<TSubmission, TAggregate>,
+  action: StatisticsRunAction<TSubmission, TAggregate>,
+): StatisticsRunState<TSubmission, TAggregate> {
   if (action.type === "runStarted") {
     return {
       status: "running",
@@ -209,35 +219,81 @@ function statisticsRunReducer(
   }
 }
 
-export type EvaluateFn = (
-  request: TacticalExerciseEvaluationRequest,
-  options: SimulateOptions,
-) => Promise<TacticalExerciseEvaluationApiResult>;
+export type EvaluateFn<
+  TRequest = TacticalExerciseEvaluationRequest,
+  TResponse = TacticalExerciseEvaluationResponse,
+> = (request: TRequest, options: SimulateOptions) => Promise<ExecutionApiResult<TResponse>>;
 
 /** 送り直す前に待つ。中断されたら待ちを打ち切って解決する。 */
 export type SleepFn = (ms: number, signal: AbortSignal) => Promise<void>;
 
-export interface UseExerciseStatisticsRunOptions {
-  readonly evaluateImpl?: EvaluateFn;
+export interface UseStatisticsRunOptions<TRequest, TResponse> {
+  readonly evaluateImpl?: EvaluateFn<TRequest, TResponse>;
   readonly timeoutMs?: number;
-  /** 1リクエストの試行数の決め方。省略した項目は{@link DEFAULT_EVALUATION_CHUNK_POLICY}。 */
+  /** 1リクエストの試行数の決め方。省略した項目は形式ごとの既定（`chunkPolicy`）を使う。 */
   readonly chunkPolicy?: Partial<EvaluationChunkPolicy>;
   /** 1試行の所要時間を測る時計（ミリ秒）。 */
   readonly now?: () => number;
   readonly sleep?: SleepFn;
 }
 
-export interface StatisticsRunInput {
-  readonly draft: BattleDraft;
+export type UseExerciseStatisticsRunOptions = UseStatisticsRunOptions<
+  TacticalExerciseEvaluationRequest,
+  TacticalExerciseEvaluationResponse
+>;
+
+export interface StatisticsRunInput<TDraft = BattleDraft> {
+  readonly draft: TDraft;
   readonly runCount: number;
   /** 空白のみは未入力として扱い、自動生成した実行seedを使う。 */
   readonly seed: string;
 }
 
-export interface UseExerciseStatisticsRunResult {
-  readonly state: ExerciseStatisticsRunState;
-  readonly start: (input: StatisticsRunInput) => void;
+export interface UseStatisticsRunResult<TDraft, TSubmission, TAggregate> {
+  readonly state: StatisticsRunState<TSubmission, TAggregate>;
+  readonly start: (input: StatisticsRunInput<TDraft>) => void;
   readonly cancel: () => void;
+}
+
+export type UseExerciseStatisticsRunResult = UseStatisticsRunResult<
+  BattleDraft,
+  StatisticsRunSubmission,
+  EvaluationAggregate
+>;
+
+/** 実行の開始時に1度だけ組み立てる送信内容。 */
+export interface StatisticsRunBuild<TRequest, TSubmission> {
+  readonly submission: TSubmission;
+  /**
+   * 編成部分とseedは全リクエストで同一である。試行番号だけを受け取ることで、リクエスト
+   * ごとに違う編成・seedが送られる余地を残さない。
+   */
+  readonly requestFor: (runIndices: readonly number[]) => TRequest;
+}
+
+/** 統計実行の形式ごとの違い。再描画のたびに作り直さないよう、moduleの定数として持つ。 */
+export interface StatisticsRunDefinition<
+  TDraft,
+  TRequest,
+  TResponse extends EvaluationResponseLike,
+  TSubmission,
+  TAggregate extends EvaluationAggregate,
+> {
+  /** 送る唯一のケースのID。応答がこのケースへ答えているかの突き合わせに使う。 */
+  readonly caseId: string;
+  readonly chunkPolicy: EvaluationChunkPolicy;
+  readonly evaluate: EvaluateFn<TRequest, TResponse>;
+  /** 編成から組み立てられなければ`undefined`。 */
+  readonly build: (
+    draft: TDraft,
+    seed: string,
+  ) => StatisticsRunBuild<TRequest, TSubmission> | undefined;
+  /** 組み立てられなかった実行の`submission`。対応づける送信そのものが無い。 */
+  readonly emptySubmission: TSubmission;
+  readonly merge: (
+    chunks: readonly EvaluationChunkResult<TResponse>[],
+    context: EvaluationMergeContext,
+  ) => EvaluationMergeResult<TAggregate>;
 }
 
 /** 編成からリクエストを組み立てられなかった実行。対応づける送信そのものが無い。 */
@@ -329,12 +385,13 @@ const RUN_CONDITION_LABELS: Readonly<Record<EvaluationRunConditionField, string>
  * 観測値の対応（再現の鍵）が崩れる。
  */
 function runIndexMismatch(
-  response: TacticalExerciseEvaluationResponse,
+  response: EvaluationResponseLike,
   chunk: EvaluationChunkPlan,
+  caseId: string,
 ): string | undefined {
   const caseResponse = response.cases[0];
-  if (caseResponse?.caseId !== STATISTICS_EVALUATION_CASE_ID) {
-    return "Tactical exercise evaluation response does not answer the requested case.";
+  if (caseResponse?.caseId !== caseId) {
+    return "Evaluation response does not answer the requested case.";
   }
   const reported = [
     ...caseResponse.runs.map((run) => run.runIndex),
@@ -344,7 +401,7 @@ function runIndexMismatch(
   return reported.length === requested.length &&
     reported.every((runIndex, position) => runIndex === requested[position])
     ? undefined
-    : "Tactical exercise evaluation response does not report exactly the requested run indices.";
+    : "Evaluation response does not report exactly the requested run indices.";
 }
 
 export interface StatisticsRunErrorView {
@@ -403,77 +460,115 @@ export function describeStatisticsRunError(
  * 完了した統計実行の集約。成功と中断で表示するものは変わらない（中断は「完了済み
  * チャンクまでで確定した結果」であり、失敗ではない）ため、両方から同じ形で取り出す。
  */
-export function selectStatisticsAggregate(
-  state: ExerciseStatisticsRunState,
-): EvaluationAggregate | undefined {
+export function selectStatisticsAggregate<TSubmission, TAggregate>(
+  state: StatisticsRunState<TSubmission, TAggregate>,
+): TAggregate | undefined {
   return state.status === "succeeded" || state.status === "cancelled" ? state.aggregate : undefined;
 }
+
+const EXERCISE_STATISTICS_RUN: StatisticsRunDefinition<
+  BattleDraft,
+  TacticalExerciseEvaluationRequest,
+  TacticalExerciseEvaluationResponse,
+  StatisticsRunSubmission,
+  EvaluationAggregate
+> = {
+  caseId: STATISTICS_EVALUATION_CASE_ID,
+  chunkPolicy: DEFAULT_EVALUATION_CHUNK_POLICY,
+  evaluate: defaultEvaluate,
+  build: (draft, seed) => {
+    const build = buildTacticalExerciseEvaluationRequest(draft, { seed, runIndices: [] });
+    if (!build.ok) {
+      return undefined;
+    }
+    const { request } = build;
+    return {
+      submission: {
+        allyUnitSlotKeys: build.allyUnitSlotKeys,
+        enemyUnitSlotKeys: build.enemyUnitSlotKeys,
+        allyMemorySlotKeys: build.allyMemorySlotKeys,
+        enemyMemorySlotKeys: build.enemyMemorySlotKeys,
+        allyGearSlotIndices: build.allyGearSlotIndices,
+        enemyGearSlotIndices: build.enemyGearSlotIndices,
+        allyUnitDefinitionIds: (request.cases[0]?.allyFormation.units ?? []).map(
+          (unit) => unit.unitDefinitionId,
+        ),
+        formationSignature: evaluationFormationSignature(request),
+      },
+      requestFor: (runIndices) => ({
+        ...request,
+        cases: request.cases.map((caseRequest) => ({ ...caseRequest, runIndices })),
+      }),
+    };
+  },
+  emptySubmission: EMPTY_SUBMISSION,
+  merge: mergeEvaluationChunks,
+};
 
 export function useExerciseStatisticsRun(
   baseUrl: string,
   options: UseExerciseStatisticsRunOptions = {},
 ): UseExerciseStatisticsRunResult {
+  return useStatisticsRun(baseUrl, EXERCISE_STATISTICS_RUN, options);
+}
+
+export function useStatisticsRun<
+  TDraft,
+  TRequest,
+  TResponse extends EvaluationResponseLike,
+  TSubmission,
+  TAggregate extends EvaluationAggregate,
+>(
+  baseUrl: string,
+  definition: StatisticsRunDefinition<TDraft, TRequest, TResponse, TSubmission, TAggregate>,
+  options: UseStatisticsRunOptions<TRequest, TResponse> = {},
+): UseStatisticsRunResult<TDraft, TSubmission, TAggregate> {
   const {
-    evaluateImpl = defaultEvaluate,
+    evaluateImpl = definition.evaluate,
     timeoutMs,
     chunkPolicy,
     now = defaultNow,
     sleep = defaultSleep,
   } = options;
-  const [state, dispatch] = useReducer(statisticsRunReducer, undefined, createInitialState);
+  const [state, dispatch] = useReducer(
+    statisticsRunReducer<TSubmission, TAggregate>,
+    undefined,
+    createInitialState<TSubmission, TAggregate>,
+  );
   const asyncRequest = useAbortableRequest<string>();
   const { accessKey, generation, onUnauthorized } = useApiAccess();
 
   const start = useCallback(
-    (input: StatisticsRunInput) => {
+    (input: StatisticsRunInput<TDraft>) => {
       const runId = generateRunId();
       const signal = asyncRequest.start(runId);
-      const policy: EvaluationChunkPolicy = { ...DEFAULT_EVALUATION_CHUNK_POLICY, ...chunkPolicy };
+      const policy: EvaluationChunkPolicy = { ...definition.chunkPolicy, ...chunkPolicy };
 
       const trimmedSeed = input.seed.trim();
       const seed = trimmedSeed === "" ? generateEvaluationSeed() : trimmedSeed;
       let pending = allRunIndices(input.runCount);
-      // 編成部分とseedは全リクエストで同一である。1度だけ組み立てて試行番号だけ差し替える
-      // ことで、リクエストごとに違う編成・seedが送られる余地を残さない。
-      const build = buildTacticalExerciseEvaluationRequest(input.draft, {
-        seed,
-        runIndices: pending.slice(0, policy.initialSize),
-      });
-      const submission: StatisticsRunSubmission = build.ok
-        ? {
-            allyUnitSlotKeys: build.allyUnitSlotKeys,
-            enemyUnitSlotKeys: build.enemyUnitSlotKeys,
-            allyMemorySlotKeys: build.allyMemorySlotKeys,
-            enemyMemorySlotKeys: build.enemyMemorySlotKeys,
-            allyGearSlotIndices: build.allyGearSlotIndices,
-            enemyGearSlotIndices: build.enemyGearSlotIndices,
-            allyUnitDefinitionIds: (build.request.cases[0]?.allyFormation.units ?? []).map(
-              (unit) => unit.unitDefinitionId,
-            ),
-            formationSignature: evaluationFormationSignature(build.request),
-          }
-        : EMPTY_SUBMISSION;
+      const build = definition.build(input.draft, seed);
+      const submission = build?.submission ?? definition.emptySubmission;
       let progress: StatisticsRunProgress = {
         requestedRuns: input.runCount,
         completedRuns: 0,
       };
       dispatch({ type: "runStarted", runId, seed, progress, submission });
 
-      if (!build.ok) {
+      if (build === undefined) {
         dispatch({ type: "runFailed", runId, error: { kind: "REQUEST_NOT_BUILDABLE" } });
         return;
       }
-      const { request } = build;
 
       const isCurrent = () => asyncRequest.isCurrent(runId);
 
       // 送った全リクエスト。応答の無かったもの（混雑・時間切れ・中断）も送った実績として残し、
       // 送った番号の数・最大試行数・試行の出所（リクエスト番号）を応答の一覧から切り離す。
       const sentRequests: EvaluationChunkPlan[] = [];
-      const mergeResults = (results: readonly EvaluationChunkResult[]) =>
-        mergeEvaluationChunks(results, { requestedRuns: input.runCount, sentRequests });
+      const mergeResults = (results: readonly EvaluationChunkResult<TResponse>[]) =>
+        definition.merge(results, { requestedRuns: input.runCount, sentRequests });
 
-      const failWithMerge = (merged: EvaluationMergeResult & { ok: false }): void => {
+      const failWithMerge = (merged: EvaluationMergeResult<TAggregate> & { ok: false }): void => {
         dispatch({
           type: "runFailed",
           runId,
@@ -498,7 +593,7 @@ export function useExerciseStatisticsRun(
        * 混雑・時間切れなら、その失敗のほうが「なぜ完了しなかったか」を伝えるので、それを出す。
        */
       const finish = (
-        results: readonly EvaluationChunkResult[],
+        results: readonly EvaluationChunkResult<TResponse>[],
         cancelled: boolean,
         lastFailure?: ExerciseStatisticsRunError,
       ): void => {
@@ -528,7 +623,7 @@ export function useExerciseStatisticsRun(
       };
 
       void (async () => {
-        const results: EvaluationChunkResult[] = [];
+        const results: EvaluationChunkResult<TResponse>[] = [];
         let size = policy.initialSize;
         let stalled = 0;
         while (pending.length > 0) {
@@ -544,22 +639,13 @@ export function useExerciseStatisticsRun(
           sentRequests.push(chunk);
           const requestId = generateRequestId();
           const startedAt = now();
-          const result = await evaluateImpl(
-            {
-              ...request,
-              cases: request.cases.map((caseRequest) => ({
-                ...caseRequest,
-                runIndices: chunk.runIndices,
-              })),
-            },
-            {
-              baseUrl,
-              signal,
-              ...(accessKey !== undefined ? { accessKey } : {}),
-              ...(requestId !== undefined ? { requestId } : {}),
-              ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-            },
-          );
+          const result = await evaluateImpl(build.requestFor(chunk.runIndices), {
+            baseUrl,
+            signal,
+            ...(accessKey !== undefined ? { accessKey } : {}),
+            ...(requestId !== undefined ? { requestId } : {}),
+            ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+          });
           const elapsedMs = now() - startedAt;
           if (!isCurrent()) {
             return;
@@ -606,7 +692,7 @@ export function useExerciseStatisticsRun(
             });
             return;
           }
-          const mismatch = runIndexMismatch(result.response, chunk);
+          const mismatch = runIndexMismatch(result.response, chunk, definition.caseId);
           if (mismatch !== undefined) {
             dispatch({
               type: "runFailed",
@@ -648,6 +734,7 @@ export function useExerciseStatisticsRun(
     },
     [
       baseUrl,
+      definition,
       evaluateImpl,
       timeoutMs,
       chunkPolicy,

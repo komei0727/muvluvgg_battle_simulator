@@ -1,13 +1,14 @@
 import { useId, useMemo, useState } from "react";
+import type { ReactNode } from "react";
 import { Button } from "../../components/Button.js";
 import { downloadTextFile } from "../../lib/download-text-file.js";
-import { buildRunsCsv, buildStatisticsSummaryJson } from "./statistics-export.js";
+import type { StatisticsExportFormat } from "./statistics-export.js";
 import {
   DEFAULT_TOP_RUN_COUNT,
   TOP_RUN_CHOICES,
   buildUnitStatisticsReport,
 } from "./statistics-report.js";
-import type { AllyUnitLabel, ScoreStatisticsReport } from "./statistics-report.js";
+import type { AllyUnitLabel, UnitStatisticsRow } from "./statistics-report.js";
 import type { AllyUnitColumnDistribution } from "./unit-statistics.js";
 import type { EvaluationAggregate } from "../exercise/evaluation-chunk-plan.js";
 import styles from "./UnitStatisticsSection.module.css";
@@ -16,7 +17,7 @@ export interface UnitStatisticsSectionProps {
   readonly aggregate: EvaluationAggregate;
   /** 送信時の編成から引いた列の名前。列そのものは応答が決める。 */
   readonly labels: readonly AllyUnitLabel[];
-  readonly score: ScoreStatisticsReport;
+  readonly exportFormat: StatisticsExportFormat;
 }
 
 /*
@@ -28,6 +29,10 @@ const DAMAGE_BAR_HINT =
 
 const BREAK_BAR_HINT =
   "ブレイク回数の分布バーも全ユニット共通スケールです。1試行あたりの総ブレイクは20〜30回に達し、ユニットによって数回と20回以上に分かれるため、回数を少数のバケットへ畳まず分位点で出しています。「0回」はその枠が1回もブレイクを起こさなかった試行の割合で、箱が潰れる低い列でもここから読めます。";
+
+/** 編成を複数持つ形式の注記。総ブレイク数の目安は戦術演習のものなので書かない。 */
+const FORMATIONS_BREAK_BAR_HINT =
+  "ブレイク回数の分布バーも全ユニット共通スケールです。「0回」はその枠が1回もブレイクを起こさなかった試行の割合で、箱が潰れる低い列でもここから読めます。";
 
 /** 分布バー・内訳バーの座標系。位置はSVG属性、色はCSS Modulesが持つ（CSP）。 */
 const BAR_WIDTH = 300;
@@ -120,6 +125,42 @@ function DistributionBar({
   );
 }
 
+/** 見出しを付けた行の列数（ユニット・平均・上位平均・分布）。 */
+const COLUMN_COUNT = 4;
+
+/** 図の説明に使う名前。見出しは図から離れているため、編成番号も読ませる。 */
+function describedName({ formationNumber, displayName }: AllyUnitLabel): string {
+  return formationNumber === undefined
+    ? displayName
+    : `編成${formationNumber.toString()} ${displayName}`;
+}
+
+/**
+ * 表の本体。編成を複数持つ形式では編成ごとの見出しで区切る —— 同じユニットが別の編成に
+ * いれば別の行になるため、見出しが無いと読み分けられない。
+ */
+function UnitRows({
+  rows,
+  children,
+}: {
+  readonly rows: readonly UnitStatisticsRow[];
+  readonly children: (row: UnitStatisticsRow) => ReactNode;
+}) {
+  const formationNumbers = [...new Set(rows.map((row) => row.label.formationNumber))];
+  return formationNumbers.map((formationNumber) => (
+    <tbody key={formationNumber ?? 0}>
+      {formationNumber === undefined ? null : (
+        <tr>
+          <th scope="rowgroup" colSpan={COLUMN_COUNT} className={styles["formation"]}>
+            {`編成${formationNumber.toString()}`}
+          </th>
+        </tr>
+      )}
+      {rows.filter((row) => row.label.formationNumber === formationNumber).map(children)}
+    </tbody>
+  ));
+}
+
 type CopyStatus = "idle" | "succeeded" | "failed";
 
 /**
@@ -128,7 +169,11 @@ type CopyStatus = "idle" | "succeeded" | "failed";
  * 試行がどう作られたかである。Nの切り替えは手元の生値の再集計だけで済ませ、再実行
  * しない（同じseedで同じ試行をやり直すことになるため）。
  */
-export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisticsSectionProps) {
+export function UnitStatisticsSection({
+  aggregate,
+  labels,
+  exportFormat,
+}: UnitStatisticsSectionProps) {
   const [topN, setTopN] = useState<number>(DEFAULT_TOP_RUN_COUNT);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
   const [downloadFailed, setDownloadFailed] = useState(false);
@@ -141,11 +186,7 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
   const clipboard = navigator.clipboard as Clipboard | undefined;
 
   function handleDownloadCsv() {
-    const started = downloadTextFile(
-      `exercise-runs-${score.completedRuns.toString()}.csv`,
-      "text/csv",
-      buildRunsCsv(aggregate, labels, score.seed),
-    );
+    const started = downloadTextFile(exportFormat.csvFileName, "text/csv", exportFormat.buildCsv());
     setDownloadFailed(!started);
   }
 
@@ -154,7 +195,7 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
       return;
     }
     try {
-      await clipboard.writeText(buildStatisticsSummaryJson(score, report));
+      await clipboard.writeText(exportFormat.buildSummaryJson(report));
       setCopyStatus("succeeded");
     } catch {
       setCopyStatus("failed");
@@ -183,7 +224,7 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
         </div>
       </fieldset>
       <p className={styles["hint"]}>
-        {`全${score.completedRuns.toLocaleString()}run中、スコア上位${report.requestedTopN.toLocaleString()}runの平均スコア: `}
+        {`全${aggregate.completedRuns.toLocaleString()}run中、スコア上位${report.requestedTopN.toLocaleString()}runの平均スコア: `}
         <b>{formatAmount(report.topMeanScore)}</b>
         {`（全体平均 ${formatSignedPercent(report.topMeanScoreRatio)}）`}
         {/* 試行数がNに満たないときは要求Nのまま実数を添える。上位50runと書いたまま
@@ -205,8 +246,8 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
               <th scope="col">分布（min – P25 – 中央値 – P75 – max ／ ◆ = 上位平均）</th>
             </tr>
           </thead>
-          <tbody>
-            {report.rows.map((row) => (
+          <UnitRows rows={report.rows}>
+            {(row) => (
               <tr key={row.label.unitIndex}>
                 <th scope="row" className={styles["name"]}>
                   {row.label.displayName}
@@ -227,7 +268,7 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
                 </td>
                 <td className={styles["barCell"]}>
                   <DistributionBar
-                    name={row.label.displayName}
+                    name={describedName(row.label)}
                     quantity="与ダメージ"
                     distribution={row.damage}
                     topMean={row.topMeanDamage}
@@ -236,8 +277,8 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
                   />
                 </td>
               </tr>
-            ))}
-          </tbody>
+            )}
+          </UnitRows>
         </table>
       </div>
       <p className={styles["hint"]}>{DAMAGE_BAR_HINT}</p>
@@ -256,8 +297,8 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
               <th scope="col">分布（min – P25 – 中央値 – P75 – max ／ ◆ = 上位平均）</th>
             </tr>
           </thead>
-          <tbody>
-            {report.rows.map((row) => (
+          <UnitRows rows={report.rows}>
+            {(row) => (
               <tr key={row.label.unitIndex}>
                 <th scope="row" className={styles["name"]}>
                   {row.label.displayName}
@@ -274,7 +315,7 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
                 <td className={styles["topValue"]}>{formatMean(row.topMeanBreakCount)}</td>
                 <td className={styles["barCell"]}>
                   <DistributionBar
-                    name={row.label.displayName}
+                    name={describedName(row.label)}
                     quantity="ブレイク回数"
                     distribution={row.breaks}
                     topMean={row.topMeanBreakCount}
@@ -283,11 +324,15 @@ export function UnitStatisticsSection({ aggregate, labels, score }: UnitStatisti
                   />
                 </td>
               </tr>
-            ))}
-          </tbody>
+            )}
+          </UnitRows>
         </table>
       </div>
-      <p className={styles["hint"]}>{BREAK_BAR_HINT}</p>
+      <p className={styles["hint"]}>
+        {labels.some((label) => label.formationNumber !== undefined)
+          ? FORMATIONS_BREAK_BAR_HINT
+          : BREAK_BAR_HINT}
+      </p>
       {/* 残差には発生源ユニットを持たないブレイク（R-MEM-04）と、敵の枠自身が起こした
           ブレイク（R-CFS-01）の両方が入る。起源を一つに断定しない。 */}
       <p className={styles["hint"]}>

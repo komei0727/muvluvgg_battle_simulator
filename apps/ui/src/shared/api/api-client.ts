@@ -2,6 +2,8 @@ import type {
   BattleSimulationRequest,
   CatalogApiResult,
   CombinedExerciseApiResult,
+  CombinedExerciseEvaluationApiResult,
+  CombinedExerciseEvaluationRequest,
   CombinedExerciseRequest,
   ExecutionApiResult,
   FormationStatPreviewApiResult,
@@ -22,6 +24,7 @@ import {
 } from "./error-normalizer.js";
 import {
   validateCatalogResponse,
+  validateCombinedExerciseEvaluationResponse,
   validateCombinedExerciseResponse,
   validateFormationStatPreviewResponse,
   validateSimulationResponse,
@@ -43,6 +46,7 @@ const TACTICAL_EXERCISE_PATH = "/api/v1/tactical-exercises";
 const TACTICAL_EXERCISE_EVALUATION_PATH = "/api/v1/tactical-exercise-evaluations";
 const TOTAL_WAR_PATH = "/api/v1/total-war-simulations";
 const COMBINED_EXERCISE_PATH = "/api/v1/combined-exercise-simulations";
+const COMBINED_EXERCISE_EVALUATION_PATH = "/api/v1/combined-exercise-evaluations";
 const PREVIEW_PATH = "/api/v1/formation-stat-previews";
 // docs/ui-design/03_API・データ連携設計.md §2.5: プレビューは戦闘を実行せず
 // 同期的に返るため、戦闘POSTの55秒ではなく一覧GETと同じ待機上限で十分。
@@ -365,6 +369,19 @@ export async function simulateCombinedExercise(
   options: SimulateOptions,
 ): Promise<CombinedExerciseApiResult> {
   return postExecution(COMBINED_EXERCISE_PATH, request, options, validateCombinedExerciseResponse);
+}
+
+// docs/ui-design/03_API・データ連携設計.md §2.8: 複合戦術演習の統計実行の大量試行POST。
+export async function evaluateCombinedExercise(
+  request: CombinedExerciseEvaluationRequest,
+  options: SimulateOptions,
+): Promise<CombinedExerciseEvaluationApiResult> {
+  return postExecution(
+    COMBINED_EXERCISE_EVALUATION_PATH,
+    request,
+    options,
+    validateCombinedExerciseEvaluationResponse,
+  );
 }
 
 // docs/ui-design/03_API・データ連携設計.md §2.5: プレビューPOSTは戦闘POSTと
