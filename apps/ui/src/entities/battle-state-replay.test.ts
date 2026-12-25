@@ -3,6 +3,7 @@ import m4DuplicateDefinitionFixture from "../test/fixtures/m4-success-duplicate-
 import m4MinimalFixture from "../test/fixtures/m4-success-minimal.json";
 import malformedSuccessFixture from "../test/fixtures/malformed-success.json";
 import unknownEventFixture from "../test/fixtures/success-unknown-event.json";
+import combinedExerciseSuccessFixture from "../test/fixtures/combined-exercise-success.json";
 import totalWarSuccessFixture from "../test/fixtures/total-war-success.json";
 import { createBattleStateReplay } from "./battle-state-replay.js";
 import type {
@@ -25,6 +26,7 @@ const successFixtures: readonly (readonly [string, SuccessFixture])[] = [
   ["success-unknown-event.json", unknownEventFixture],
   ["malformed-success.json", malformedSuccessFixture],
   ["total-war-success.json", totalWarSuccessFixture],
+  ["combined-exercise-success.json", combinedExerciseSuccessFixture],
 ];
 
 function lastVersionOf(fixture: SuccessFixture): number {
@@ -116,6 +118,38 @@ describe("createBattleStateReplay reconstructs finalState (UI-UT-ATR-001)", () =
     const replay = createBattleStateReplay(fixture.initialState, fixture.stateTransitions, []);
 
     expect(replay.latestVersion).toBe(lastVersionOf(fixture));
+    expect(replay.stateAt(replay.latestVersion)).toEqual(fixture.finalState);
+  });
+});
+
+describe("createBattleStateReplay for a combined exercise", () => {
+  it("UI-API-063: restores the withdrawal, the removals at a formation's end and the next deployment on the way to finalState", () => {
+    const fixture = combinedExerciseSuccessFixture;
+    const replay = createBattleStateReplay<ReplaySourceState>(
+      fixture.initialState,
+      fixture.stateTransitions,
+      [],
+    );
+    const versionOf = (type: string, formationNumber: number) =>
+      fixture.events.find(
+        (event) =>
+          event.type === type &&
+          (event.details as { formationNumber?: number }).formationNumber === formationNumber,
+      )!.stateVersionAfter;
+    const unitAt = (version: number, battleUnitId: string) =>
+      replay.stateAt(version).units.find((entry) => entry["battleUnitId"] === battleUnitId);
+
+    const ended = versionOf("FORMATION_ENDED", 2);
+    expect(unitAt(ended - 1, "ally:3")).toMatchObject({ combatStatus: "ACTIVE" });
+    expect(unitAt(ended, "ally:3")).toMatchObject({ combatStatus: "WITHDRAWN" });
+    expect(unitAt(ended, "enemy:2")?.["effects"]).toHaveLength(2);
+    expect(unitAt(ended, "enemy:2")?.["markers"]).toHaveLength(3);
+
+    const deployed = versionOf("FORMATION_DEPLOYED", 3);
+    expect(unitAt(deployed - 1, "ally:4")).toBeUndefined();
+    expect(unitAt(deployed, "ally:4")).toMatchObject({ formationNumber: 3 });
+    expect(unitAt(deployed, "enemy:2")?.["effects"]).toEqual([]);
+    expect(unitAt(deployed, "enemy:2")?.["markers"]).toEqual([]);
     expect(replay.stateAt(replay.latestVersion)).toEqual(fixture.finalState);
   });
 });

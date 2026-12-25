@@ -12,6 +12,8 @@ export interface TraceActionOrderItem {
 
 export interface TraceActionOrderProps {
   readonly turnNumber: number;
+  /** 通算のターン番号だけでは足りないモードの表記。省略時は「Tn」。 */
+  readonly turnText?: string;
   readonly items: readonly TraceActionOrderItem[];
   readonly currentSegmentIndex: number;
   readonly onJump: (segmentIndex: number) => void;
@@ -19,13 +21,14 @@ export interface TraceActionOrderProps {
 
 export function TraceActionOrder({
   turnNumber,
+  turnText,
   items,
   currentSegmentIndex,
   onJump,
 }: TraceActionOrderProps) {
   return (
     <nav className={styles.order} aria-label="行動順">
-      <span className={styles.orderLabel}>T{turnNumber} 行動順</span>
+      <span className={styles.orderLabel}>{turnText ?? `T${turnNumber.toString()}`} 行動順</span>
       {items.length === 0 ? (
         <span className={styles.orderEmpty}>このターンの行動はまだありません。</span>
       ) : (

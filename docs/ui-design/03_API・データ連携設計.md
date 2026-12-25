@@ -1081,7 +1081,14 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 
 この規則を守らないと、途中から出撃したユニットの盤面・付いた効果・ステータスが黙って抜け落ちる。
 
-複合戦術演習も同じ規則に従う。加えて、`combatStatus`が`WITHDRAWN`になったユニットは、盤面の表示では戦闘不能と区別し、次の編成の出撃（`addedUnits`）から表示対象に含めない。編成内のターン数は、直近の`FORMATION_DEPLOYED`のターン（最初の編成は1）から計算する。
+複合戦術演習も同じ規則に従う。加えて、`combatStatus`が`WITHDRAWN`になったユニットは、盤面の表示では戦闘不能と区別し、次の編成の出撃（`addedUnits`）から表示対象に含めない。編成内のターン数は、`result.stages`の`startTurnNumber`・`endTurnNumber`から計算する（`selectFormationTurn`）。
+
+行動トレースへは`result.stages`を`formationStages`として渡す。渡されたときだけ次を変え、渡されない他のモードの表示は変えない。
+
+- ターンの表記（見出し・現在位置・行動順・注目の一覧・タイムライン）を「編成2・3ターン目（通算8）」にする。どの編成のターンでもない戦闘開始（ターン0）は既存の表記のままとする。
+- 出撃の見出しから陣営を省く。
+- `FORMATION_DEFEATED`を含む区間の印を、撃破の「KO」に代えて「全滅」とし、accessible nameに「編成{n}が全滅」を加える。最後の編成の全滅は`FORMATION_ENDED`を伴わず、倒した行動の区間に埋もれるためである。
+- `boss`が真のユニットのカードに、範囲の後の版の`exercise.breakCount`を「ボス・ブレイク{n}回」と出す。一度もブレイクしていない間は0回とする。詳細パネルのブレイク数もボスだけに出す。
 
 ### 12.5 行動トレースの投影（[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §8.10）
 
@@ -1106,18 +1113,19 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 イベントを`sequence`昇順に走査し、区間の配列へ分ける。全イベントがちょうど1つの区間に属する。
 
 - **行動区間**: 同じ`actionId`を持つイベント。`actionId`を持たないイベントでも、`parentSequence`の祖先が行動区間に属するものはその区間に含める。
-- **システム区間**: 上のどちらにも当たらない、連続したイベント。間に行動区間が挟まるか、`turnNumber`が変わる位置で別の区間になる —— 総力戦ではターン1の終了（`TURN_COMPLETED`）とターン2の出撃・開始（`FORMATION_DEPLOYED`・`TURN_STARTED`）が行動区間を挟まずに続き、分けないと区間のターン番号（先頭のイベントのもの）が前のターンになって、ターン単位の移動で次のターンの開始処理へ移れない。
+- **システム区間**: 上のどちらにも当たらない、連続したイベント。間に行動区間が挟まるか、`turnNumber`が変わる位置で別の区間になる —— 総力戦ではターン1の終了（`TURN_COMPLETED`）とターン2の出撃・開始（`FORMATION_DEPLOYED`・`TURN_STARTED`）が行動区間を挟まずに続き、分けないと区間のターン番号（先頭のイベントのもの）が前のターンになって、ターン単位の移動で次のターンの開始処理へ移れない。複合戦術演習の`FORMATION_ENDED`も、同じターンの終了処理に続いて届くが、そこから新しい区間を始める。編成の終了・撤退・効果の解除を1つの区切りとして見せるためである。
 - **行動者**: `ACTION_STARTED.details.actorUnitId`。無ければ区間で最初の`sourceUnitId`。陣営は行動者の陣営とする。
 - **行動本体のスキル解決**: 区間内で最初に現れる`skillUseId`のうち、そのイベント群に`PASSIVE_ACTIVATED`・`MEMORY_TRIGGERED`を含まないもの（AS・EX・チャージ解放）。スキル定義IDはそのイベント群で最初に見つかった`skillDefinitionId`とする（スキルの注目の発動の束ね方と同じく、起点typeで分岐しない）。
 - **システム区間の見出し**: 区間内で最初に見つかった次のtypeから決める。どれも無ければ「システム処理」とする。
 
-| type                                | 見出し                         |
-| ----------------------------------- | ------------------------------ |
-| `BATTLE_STARTED`                    | 戦闘開始                       |
-| `TURN_STARTED`                      | ターン {n} 開始                |
-| `TURN_COMPLETING`・`TURN_COMPLETED` | ターン {n} 終了                |
-| `FORMATION_DEPLOYED`                | {陣営}の編成{n}が出撃（§12.3） |
-| `BATTLE_COMPLETED`                  | 戦闘終了                       |
+| type                                | 見出し                                        |
+| ----------------------------------- | --------------------------------------------- |
+| `BATTLE_STARTED`                    | 戦闘開始                                      |
+| `TURN_STARTED`                      | ターン {n} 開始                               |
+| `TURN_COMPLETING`・`TURN_COMPLETED` | ターン {n} 終了                               |
+| `FORMATION_DEPLOYED`                | {陣営}の編成{n}が出撃（§12.3）                |
+| `FORMATION_ENDED`                   | 編成{n}が終了（全滅／5ターン経過・撤退{m}体） |
+| `BATTLE_COMPLETED`                  | 戦闘終了                                      |
 
 - 各区間は、ターン番号（先頭のイベントの`turnNumber`）、`sequence`の範囲、区間の前の版（先頭のイベントの`stateVersionBefore`）、区間の後の版（区間内の`stateVersionAfter`の最大）、撃破（`UNIT_DEFEATED`）を含むかを持つ。
 
@@ -1125,20 +1133,20 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 
 区間のイベントを`sequence`昇順に走査し、次の表の起点typeに当たるたびに新しいステップを始める。起点でないイベントは直前のステップへ含める。区間の先頭が起点でない場合は、そこから最初の起点の直前までを1ステップとする。全イベントがちょうど1つのステップに属する。
 
-| 種類         | 起点type                                                                                                                                                          |
-| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 行動開始     | `ACTION_STARTED`                                                                                                                                                  |
-| スキル使用   | `SKILL_USE_STARTED`                                                                                                                                               |
-| 対象選択     | `TARGETS_SELECTED`                                                                                                                                                |
-| 発動         | `PASSIVE_ACTIVATED`・`MEMORY_TRIGGERED`                                                                                                                           |
-| ヒット       | `HIT_CONFIRMED`・`EVASION_ACTIVATED`・`EFFECT_MISSED`・`SKILL_MISSED`（旧ログ）                                                                                   |
-| 特殊ダメージ | `CONTINUOUS_DAMAGE_APPLIED`・`REFLECTED_DAMAGE_GENERATED`・`LINKED_DAMAGE_GENERATED`                                                                              |
-| 回復         | `HEAL_APPLIED`・`DAMAGE_CONVERTED_TO_HEAL`・`HEALING_TRANSFERRED`                                                                                                 |
-| 効果         | `EFFECT_APPLIED`・`EFFECT_REMOVED`・`EFFECT_EXPIRED`・`MARKER_APPLIED`・`MARKER_REMOVED`                                                                          |
-| チャージ     | `CHARGE_STARTED`・`CHARGE_RELEASED`・`CHARGE_CANCELLED`                                                                                                           |
-| 戦闘不能     | `UNIT_DEFEATED`・`LETHAL_DAMAGE_SURVIVED`・`UNIT_BROKEN`・`UNIT_REVIVED`                                                                                          |
-| 行動完了     | `ACTION_COMPLETED`                                                                                                                                                |
-| システム     | `BATTLE_STARTED`・`TURN_STARTED`・`RESOURCES_RECOVERED`・`ACTION_QUEUE_CREATED`・`TURN_COMPLETED`・`FORMATION_DEPLOYED`・`FORMATION_DEFEATED`・`BATTLE_COMPLETED` |
+| 種類         | 起点type                                                                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 行動開始     | `ACTION_STARTED`                                                                                                                                                                     |
+| スキル使用   | `SKILL_USE_STARTED`                                                                                                                                                                  |
+| 対象選択     | `TARGETS_SELECTED`                                                                                                                                                                   |
+| 発動         | `PASSIVE_ACTIVATED`・`MEMORY_TRIGGERED`                                                                                                                                              |
+| ヒット       | `HIT_CONFIRMED`・`EVASION_ACTIVATED`・`EFFECT_MISSED`・`SKILL_MISSED`（旧ログ）                                                                                                      |
+| 特殊ダメージ | `CONTINUOUS_DAMAGE_APPLIED`・`REFLECTED_DAMAGE_GENERATED`・`LINKED_DAMAGE_GENERATED`                                                                                                 |
+| 回復         | `HEAL_APPLIED`・`DAMAGE_CONVERTED_TO_HEAL`・`HEALING_TRANSFERRED`                                                                                                                    |
+| 効果         | `EFFECT_APPLIED`・`EFFECT_REMOVED`・`EFFECT_EXPIRED`・`MARKER_APPLIED`・`MARKER_REMOVED`                                                                                             |
+| チャージ     | `CHARGE_STARTED`・`CHARGE_RELEASED`・`CHARGE_CANCELLED`                                                                                                                              |
+| 戦闘不能     | `UNIT_DEFEATED`・`LETHAL_DAMAGE_SURVIVED`・`UNIT_BROKEN`・`UNIT_REVIVED`                                                                                                             |
+| 行動完了     | `ACTION_COMPLETED`                                                                                                                                                                   |
+| システム     | `BATTLE_STARTED`・`TURN_STARTED`・`RESOURCES_RECOVERED`・`ACTION_QUEUE_CREATED`・`TURN_COMPLETED`・`FORMATION_DEPLOYED`・`FORMATION_DEFEATED`・`FORMATION_ENDED`・`BATTLE_COMPLETED` |
 
 - 表に無いtypeは直前のステップの「その他」になる。表の漏れは表示の粒度が粗くなるだけで、イベントの欠落にはならない。
 - **ヒットの適用中の処理**: ヒットの起点から、同じヒットの`DAMAGE_APPLIED`までの間に現れる「効果」「回復」の起点は新しいステップを始めず、ヒットのステップへ含める。シールド・サブユニットが枯渇するヒットでは`DAMAGE_CALCULATED → SHIELD_CONSUMED → EFFECT_EXPIRED → HIT_POINT_REDUCED → DAMAGE_APPLIED`の順に届く（枯渇した吸収源の失効は、`DAMAGE_APPLIED`に反応するPSが残量0の吸収源を観測しないよう、HPの減少より前に記録される）ため、`EFFECT_EXPIRED`で分けるとヒットの行に計算値だけが残り、適用結果が失効の行へ離れる。取り込みは`HIT_CONFIRMED`を起点とするヒットと、反射・リンクの生成（`REFLECTED_DAMAGE_GENERATED`・`LINKED_DAMAGE_GENERATED`）だけが持ち、次のいずれかで閉じる。閉じた後の効果・回復の起点は通常どおり新しいステップを始める。反射・リンクの生成も、反射先・リンク先の吸収源を枯渇させると`*_DAMAGE_GENERATED → SHIELD_CONSUMED → EFFECT_EXPIRED → HIT_POINT_REDUCED → DAMAGE_APPLIED`の順に届くため、取り込まないと適用結果が失効のステップへ離れる。

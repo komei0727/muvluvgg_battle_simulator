@@ -215,6 +215,17 @@ describe("buildUiFixtures", () => {
     expect(roster.filter((entry) => entry["boss"] === true)).toHaveLength(1);
     const events = body["events"] as Array<Record<string, unknown>>;
     expect(events.some((event) => event["type"] === "FORMATION_ENDED")).toBe(true);
+    // R-CEX-05: 撤退した編成が付けた効果とMarkerの、編成の終了に伴う解除。
+    for (const type of ["EFFECT_EXPIRED", "MARKER_REMOVED"]) {
+      expect(
+        events.some(
+          (event) =>
+            event["type"] === type &&
+            (event["details"] as Record<string, unknown>)["reason"] === "SOURCE_FORMATION_ENDED",
+        ),
+        type,
+      ).toBe(true);
+    }
   });
 
   it("combined-exercise-error-invalid-command.json carries the real HTTP 422 for a unit repeated within one formation, with the formation index in the path", () => {

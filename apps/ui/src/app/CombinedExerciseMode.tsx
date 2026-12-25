@@ -14,11 +14,17 @@ import {
   mapCombinedExerciseServerViolations,
 } from "../features/combined-exercise/combined-exercise-request-mapper.js";
 import { selectDefaultEncounterId } from "../features/combined-exercise/encounter-options.js";
+import {
+  describeCombinedExerciseResult,
+  selectCombinedExerciseRoster,
+} from "../features/combined-exercise/combined-exercise-result-projector.js";
+import { CombinedExerciseSummarySection } from "../features/combined-exercise/CombinedExerciseSummarySection.js";
 import { EncounterPanel } from "../features/combined-exercise/EncounterPanel.js";
 import {
   createPersistedCombinedExerciseState,
   useCombinedExercisePersistence,
 } from "../features/combined-exercise/use-combined-exercise-persistence.js";
+import { BattleDetailsSection } from "../features/details/BattleDetailsSection.js";
 import { selectCanSubmit } from "../features/formation/draft-validation.js";
 import { withPlayerEnhancement } from "../features/formation/effective-draft.js";
 import { BattleSetupLayout } from "../features/formation/BattleSetupLayout.js";
@@ -67,13 +73,13 @@ import type { BattleDraft, Side } from "../entities/battle-draft.js";
 import {
   COMBINED_EXERCISE_FORMATION_TURN_LIMIT,
   COMBINED_EXERCISE_TURN_LIMIT,
+  reappearanceLabelOf,
 } from "../entities/combined-exercise.js";
 import type { UiViolation } from "../entities/violation.js";
 import { simulateCombinedExercise } from "../shared/api/api-client.js";
 import type {
   CombinedExerciseRequest,
   CombinedExerciseResponse,
-  CombinedExerciseResultResponse,
 } from "../shared/api/api-contract.js";
 
 import { SelectionDialogs } from "./SelectionDialogs.js";
@@ -84,12 +90,6 @@ const FIXED_TURN_LIMIT_TEXT = `1編成${String(COMBINED_EXERCISE_FORMATION_TURN_
 
 // プレビューAPIは1編成ずつしか受け取らず、再登場の補正を計算できない。
 const REAPPEARANCE_PREVIEW_NOTE = "再登場による補正は含みません";
-
-/** 登場回数（2・3回目）ごとのバッジ。補正率はサーバーが持ち、ここは予告の文言だけを持つ。 */
-const REAPPEARANCE_BADGES: ReadonlyMap<number, UnitSlotBadge> = new Map([
-  [2, { label: "再登場 −50%", previewNote: REAPPEARANCE_PREVIEW_NOTE }],
-  [3, { label: "再登場 −99%", previewNote: REAPPEARANCE_PREVIEW_NOTE }],
-]);
 
 const NO_VIOLATIONS: readonly UiViolation[] = [];
 
@@ -114,10 +114,6 @@ export interface CombinedExerciseModeProps {
   readonly previewFormationStatsImpl?: UseFormationStatPreviewOptions["previewImpl"];
 }
 
-function describeCombinedExerciseResult(result: CombinedExerciseResultResponse): string {
-  return `総スコア ${result.totalScore.toLocaleString("ja-JP")} / ブレイク ${String(result.breakCount)}回 / ${result.completionReason} (turn ${String(result.completedTurn)} / ${String(COMBINED_EXERCISE_TURN_LIMIT)})`;
-}
-
 /** 表示中の編成の枠のうち、2回目以降の登場（R-CEX-02 #1）に当たる枠へバッジを付ける。 */
 function reappearanceBadges(
   appearanceNumbers: ReadonlyMap<string, number>,
@@ -127,9 +123,11 @@ function reappearanceBadges(
   return new Map(
     slotsForSide(displayed, "ally").flatMap(({ slotKey }) => {
       const appearanceNumber = appearanceNumbers.get(reappearanceSlotId(index, slotKey));
-      const badge =
-        appearanceNumber === undefined ? undefined : REAPPEARANCE_BADGES.get(appearanceNumber);
-      return badge === undefined ? [] : [[slotKey, badge] as const];
+      const label =
+        appearanceNumber === undefined ? undefined : reappearanceLabelOf(appearanceNumber);
+      return label === undefined
+        ? []
+        : [[slotKey, { label, previewNote: REAPPEARANCE_PREVIEW_NOTE }] as const];
     }),
   );
 }
@@ -238,6 +236,14 @@ export function CombinedExerciseMode({
   const catalogRevisionMismatch = selectIsCatalogRevisionMismatch(
     displayedSuccess,
     readyCatalog?.catalogRevision,
+  );
+
+  const resultRoster = useMemo(
+    () =>
+      displayedSuccess === undefined
+        ? undefined
+        : selectCombinedExerciseRoster(displayedSuccess.response, readyCatalog),
+    [displayedSuccess, readyCatalog],
   );
 
   const openSelection = useCallback(
@@ -451,6 +457,30 @@ export function CombinedExerciseMode({
           catalogRevisionMismatch={catalogRevisionMismatch}
           onReloadCatalog={onReloadCatalog}
         />
+
+        {displayedSuccess !== undefined &&
+        resultRoster !== undefined &&
+        !catalogRevisionMismatch ? (
+          <>
+            <Panel step="02" title="複合戦術演習サマリ" meta="SCORE / FORMATIONS / BREAKS / ROSTER">
+              <CombinedExerciseSummarySection
+                response={displayedSuccess.response}
+                roster={resultRoster}
+                {...(readyCatalog !== undefined ? { catalog: readyCatalog } : {})}
+                imageMap={unitImageMap}
+              />
+            </Panel>
+            <Panel step="03" title="行動トレース" meta="ACTION TRACE">
+              <BattleDetailsSection
+                response={displayedSuccess.response}
+                logLevel={displayedSuccess.request.options.logLevel}
+                roster={resultRoster}
+                formationStages={displayedSuccess.response.result.stages}
+                {...(readyCatalog !== undefined ? { catalog: readyCatalog } : {})}
+              />
+            </Panel>
+          </>
+        ) : null}
       </div>
 
       {readyCatalog !== undefined ? (

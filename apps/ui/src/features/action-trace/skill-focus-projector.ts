@@ -12,6 +12,7 @@ import {
   type FocusSegment,
   type SequenceLocator,
   type TraceStepPosition,
+  type TurnTextOf,
 } from "./trace-sequence-locator.js";
 
 // 01_UI要求・画面設計.md §8.10「注目（スキル）」/ 04_コンポーネント・状態管理設計.md `UI-CMP-057`。
@@ -93,6 +94,8 @@ export interface SkillFocusInput {
   readonly stepsBySegment: readonly (readonly DepthStep[])[];
   readonly roster: RosterIndex;
   readonly labeler?: EffectLabeler;
+  /** ターンの表記。省略時は「T2」の形で出す。 */
+  readonly turnTextOf?: TurnTextOf;
 }
 
 export const SKILL_ACTIVATION_OUTCOME_LABELS: Readonly<Record<SkillActivationOutcome, string>> = {
@@ -220,7 +223,7 @@ export function projectSkillFocus(input: SkillFocusInput): SkillFocusView {
         key: instance.skillUseId,
         skillUseId: instance.skillUseId,
         sequence: instance.startSequence,
-        when: focusWhenOf(segments, position, instance.turnNumber),
+        when: focusWhenOf(segments, position, instance.turnNumber, input.turnTextOf),
         ...(position !== undefined ? { position } : {}),
         label: labeler.skillLabel(instance.actorUnitId, instance.skillDefinitionId),
         logicalName: instance.skillDefinitionId,

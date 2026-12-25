@@ -1,7 +1,13 @@
 import { DefinitionImage } from "../../components/DefinitionImage.js";
 import { Fragment } from "react";
 import type { Side } from "../../entities/battle-draft.js";
-import { formationHeadingAt, isTotalWarRosterEntry } from "../../entities/roster.js";
+import { reappearanceLabelOf } from "../../entities/combined-exercise.js";
+import {
+  formationHeadingAt,
+  isCombinedExerciseRosterEntry,
+  isTotalWarRosterEntry,
+} from "../../entities/roster.js";
+import type { RosterEntry } from "../../entities/roster.js";
 import type { SummaryRow } from "./summary-projector.js";
 import styles from "./UnitSummaryTable.module.css";
 
@@ -26,13 +32,28 @@ function statusClassName(combatStatus: string): string | undefined {
   return undefined;
 }
 
+/** 戦闘不能と見分けるため、撤退だけは文言を添える（R-CEX-04 #3）。 */
+function statusTextOf(combatStatus: string): string {
+  return combatStatus === "WITHDRAWN" ? "撤退" : combatStatus;
+}
+
+function reappearanceBadgeOf(roster: RosterEntry): string | undefined {
+  if (isTotalWarRosterEntry(roster)) {
+    return roster.reappearance ? "再登場 −99%" : undefined;
+  }
+  return isCombinedExerciseRosterEntry(roster)
+    ? reappearanceLabelOf(roster.appearanceNumber)
+    : undefined;
+}
+
 const COLUMN_COUNT = 5;
 
 // docs/ui-design/01_UI要求・画面設計.md §7.2/§7.3: DAMAGE/DEFENSE/HEAL/STATUS
 // を敵味方別に常設し、Roster順・battleUnitId単位で別行表示する
 // (UI-AC-008, UI-AC-009)。総力戦（§7.5）は編成ごとの見出しで区切り、再登場の
 // バッジと未出撃を示す（UI-AC-063）。未出撃の行を消さないのは、控えのまま決着した
-// ことも編成の判断材料になるためである。
+// ことも編成の判断材料になるためである。複合戦術演習（§7.6）は味方だけを編成で区切り、
+// ボスに印を付ける。
 export function UnitSummaryTable({ side, rows, imageMap }: UnitSummaryTableProps) {
   return (
     <section className={styles["side"]}>
@@ -63,8 +84,9 @@ export function UnitSummaryTable({ side, rows, imageMap }: UnitSummaryTableProps
                   rows.map((row) => row.roster),
                   index,
                 );
-                const totalWar = isTotalWarRosterEntry(roster) ? roster : undefined;
-                const undeployed = totalWar?.deployed === false;
+                const undeployed = isTotalWarRosterEntry(roster) && !roster.deployed;
+                const badge = reappearanceBadgeOf(roster);
+                const boss = isCombinedExerciseRosterEntry(roster) && roster.boss;
                 return (
                   <Fragment key={roster.battleUnitId}>
                     {formationHeading !== undefined ? (
@@ -84,8 +106,9 @@ export function UnitSummaryTable({ side, rows, imageMap }: UnitSummaryTableProps
                             {...(imageMap !== undefined ? { imageMap } : {})}
                           />
                           <span className={styles["name"]}>{roster.displayName}</span>
-                          {totalWar?.reappearance === true ? (
-                            <span className={styles["badge"]}>再登場 −99%</span>
+                          {boss ? <span className={styles["bossBadge"]}>ボス</span> : null}
+                          {badge !== undefined ? (
+                            <span className={styles["badge"]}>{badge}</span>
                           ) : null}
                         </div>
                       </td>
@@ -96,7 +119,7 @@ export function UnitSummaryTable({ side, rows, imageMap }: UnitSummaryTableProps
                         <td className={styles["statusUndeployed"]}>未出撃</td>
                       ) : (
                         <td className={statusClassName(summary.combatStatus)}>
-                          {summary.combatStatus}
+                          {statusTextOf(summary.combatStatus)}
                         </td>
                       )}
                     </tr>

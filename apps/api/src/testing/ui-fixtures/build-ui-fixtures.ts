@@ -19,8 +19,13 @@ import { toSimulateTotalWarCommand } from "../../application/simulation/simulate
 import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-total-war-use-case.js";
 import { SimulationCapacityExceededError } from "../../application/simulation/simulation-capacity-exceeded-error.js";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
-import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import {
+  createEffectActionDefinitionId,
+  createMarkerId,
+  createSkillDefinitionId,
+} from "../../domain/catalog/definitions/catalog-ids.js";
 import { createEncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
+import type { SkillDefinition } from "../../domain/catalog/definitions/skill-definition.js";
 import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
 import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 import { ManualClock } from "../clock/manual-clock.js";
@@ -30,6 +35,7 @@ import { CatalogBuilder, type TestBattleCatalog } from "../scenario/catalog-buil
 import {
   attackSkill,
   damageEffectAction,
+  statModEffectAction,
   unitDefinition,
 } from "../scenario/definition-builders.js";
 
@@ -400,6 +406,8 @@ const COMBINED_EXERCISE_PATH = "/api/v1/combined-exercise-simulations";
 const COMBINED_EXERCISE_ENCOUNTER_ID = "ENC_UI_FIXTURE_ACTIVE";
 const GUARD_SKILL_ID = "SKL_UI_FIXTURE_GUARD_STRIKE";
 const BOSS_SKILL_ID = "SKL_UI_FIXTURE_BOSS_STRIKE";
+const GUARD_DEBUFF_EFFECT_ACTION_ID = "ACT_UI_FIXTURE_GUARD_DEBUFF";
+const GUARD_MARKER_EFFECT_ACTION_ID = "ACT_UI_FIXTURE_GUARD_MARKER";
 
 /** 取り巻き1体とボス1体。Catalog fixtureの固定編成と、実行に使うCatalogの固定編成を同じ配置にする。 */
 const COMBINED_EXERCISE_ENCOUNTER_UNITS = [
@@ -414,6 +422,36 @@ const COMBINED_EXERCISE_ENCOUNTER_UNITS = [
     boss: true,
   },
 ] as const;
+
+/**
+ * 守備役の攻撃。ダメージに続けて、付与者の行動で数えるデバフと「付与者が倒れると解除」の
+ * Markerを付け、撤退時の解除（R-CEX-05 #1の2種類）を応答に含める。
+ */
+function guardStrikeSkill(): SkillDefinition {
+  const strike = attackSkill(GUARD_SKILL_ID, STRIKER_EFFECT_ACTION_ID, { guaranteedHit: true });
+  if (strike.resolution.kind !== "IMMEDIATE") {
+    throw new Error("attackSkill must resolve immediately");
+  }
+  return {
+    ...strike,
+    resolution: {
+      ...strike.resolution,
+      steps: strike.resolution.steps.map((step) =>
+        step.kind === "ACTION"
+          ? {
+              ...step,
+              actions: [
+                ...step.actions,
+                ...[GUARD_DEBUFF_EFFECT_ACTION_ID, GUARD_MARKER_EFFECT_ACTION_ID].map((id) => ({
+                  effectActionDefinitionId: createEffectActionDefinitionId(id),
+                })),
+              ],
+            }
+          : step,
+      ),
+    },
+  };
+}
 
 /**
  * 味方の攻撃役はボスの1撃で倒れ、守備役は5ターン耐える。攻撃役だけの編成は全滅で、守備役の
@@ -438,11 +476,30 @@ function buildCombinedExerciseFixtureCatalog(): TestBattleCatalog {
       }),
     )
     .withSkill(
-      ...[STRIKER_SKILL_ID, GUARD_SKILL_ID, BOSS_SKILL_ID].map((skillId) =>
+      ...[STRIKER_SKILL_ID, BOSS_SKILL_ID].map((skillId) =>
         attackSkill(skillId, STRIKER_EFFECT_ACTION_ID, { guaranteedHit: true }),
       ),
+      guardStrikeSkill(),
     )
-    .withEffectAction(damageEffectAction(STRIKER_EFFECT_ACTION_ID, 1, "PREVENTED"))
+    .withEffectAction(
+      damageEffectAction(STRIKER_EFFECT_ACTION_ID, 1, "PREVENTED"),
+      // 会心は起きないため、会心率のデバフはダメージとスコアを動かさない。
+      statModEffectAction(GUARD_DEBUFF_EFFECT_ACTION_ID, {
+        stat: "CRITICAL_RATE",
+        value: -0.05,
+        timeLimit: { unit: "ACTION", count: 2, owner: "EFFECT_SOURCE" },
+      }),
+      {
+        kind: "APPLY_MARKER",
+        effectActionDefinitionId: createEffectActionDefinitionId(GUARD_MARKER_EFFECT_ACTION_ID),
+        metadata: { tags: [] },
+        payload: {
+          markerId: createMarkerId("MARKER_UI_FIXTURE_GUARD"),
+          stack: { policy: "ADD", max: 3 },
+          duration: { dispellable: true, linkedEffectGroupId: null, removeOnSourceDefeated: true },
+        },
+      },
+    )
     .withEncounter(
       createEncounterDefinition({
         encounterId: COMBINED_EXERCISE_ENCOUNTER_ID,

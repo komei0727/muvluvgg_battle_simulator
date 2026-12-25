@@ -12,6 +12,7 @@ import {
   type FocusSegment,
   type SequenceLocator,
   type TraceStepPosition,
+  type TurnTextOf,
 } from "./trace-sequence-locator.js";
 
 // 01_UI要求・画面設計.md §8.10「注目」/ 04_コンポーネント・状態管理設計.md `UI-CMP-055`。
@@ -76,6 +77,8 @@ export interface EffectFocusInput {
   readonly segments: readonly FocusSegment[];
   readonly roster: RosterIndex;
   readonly labeler?: EffectLabeler;
+  /** ターンの表記。省略時は「T2」の形で出す。 */
+  readonly turnTextOf?: TurnTextOf;
 }
 
 const MULTIPLE_ORIGINS = "複数の付与元";
@@ -206,7 +209,7 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
     return {
       kind,
       sequence,
-      when: focusWhenOf(segments, position, turnNumber),
+      when: focusWhenOf(segments, position, turnNumber, input.turnTextOf),
       ...(position !== undefined ? { position } : {}),
       text,
       ...(reason !== undefined ? { reason } : {}),

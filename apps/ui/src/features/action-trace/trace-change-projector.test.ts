@@ -98,6 +98,19 @@ describe("projectTraceChanges", () => {
     expect(enemy?.defeated).toBe(true);
   });
 
+  it("tells a withdrawal from a defeat, even when nothing else about the unit changed", () => {
+    const rows = projectTraceChanges(
+      state(unit("ally:1", "ALLY"), unit("ally:2", "ALLY", { combatStatus: "WITHDRAWN" })),
+      state(
+        unit("ally:1", "ALLY", { combatStatus: "WITHDRAWN" }),
+        unit("ally:2", "ALLY", { combatStatus: "WITHDRAWN" }),
+      ),
+      ROSTER,
+    );
+
+    expect(rows).toMatchObject([{ battleUnitId: "ally:1", defeated: false, withdrawn: true }]);
+  });
+
   it("marks a unit deployed within the range as deployed without value changes", () => {
     const before = state(unit("ally:1", "ALLY"));
     const after = state(unit("ally:1", "ALLY"), unit("ally:2", "ALLY"));
@@ -111,6 +124,7 @@ describe("projectTraceChanges", () => {
         displayName: "味方B",
         deployed: true,
         defeated: false,
+        withdrawn: false,
         values: [],
         effects: [],
       },

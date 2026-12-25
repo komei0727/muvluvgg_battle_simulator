@@ -17,6 +17,8 @@ import styles from "./ActionTraceSection.module.css";
 
 export interface TracePositionView {
   readonly turnNumber: number;
+  /** 通算のターン番号だけでは足りないモードの表記。省略時は「ターン n」。 */
+  readonly turnText?: string;
   readonly segmentNumber: number;
   readonly segmentTotal: number;
   /** 処理単位のときだけ持つ。 */
@@ -246,9 +248,15 @@ export function TraceControls({ cursor, dispatch, position, children }: TraceCon
           </select>
         </label>
         <div className={styles.position} role="status" aria-label="現在位置">
-          <span>
-            ターン <b>{position.turnNumber}</b>
-          </span>
+          {position.turnText !== undefined ? (
+            <span>
+              <b>{position.turnText}</b>
+            </span>
+          ) : (
+            <span>
+              ターン <b>{position.turnNumber}</b>
+            </span>
+          )}
           <span>
             行動 <b>{position.segmentNumber}</b> / {position.segmentTotal}
           </span>

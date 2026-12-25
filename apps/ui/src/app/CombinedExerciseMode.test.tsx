@@ -320,9 +320,33 @@ describe("CombinedExerciseMode — execution", () => {
     });
     expect(
       screen.getByText(
-        `総スコア ${SUCCESS.result.totalScore.toLocaleString("ja-JP")} / ブレイク ${String(SUCCESS.result.breakCount)}回 / ${SUCCESS.result.completionReason} (turn ${String(SUCCESS.result.completedTurn)} / 15)`,
+        `総スコア ${SUCCESS.result.totalScore.toLocaleString("ja-JP")} / ブレイク ${String(SUCCESS.result.breakCount)}回 / 最後の編成が5ターン経過 (turn ${String(SUCCESS.result.completedTurn)} / 15)`,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("UI-CT-247: shows the summary and the action trace of the run, and hides both for another catalog revision", async () => {
+    const user = userEvent.setup();
+    const simulate = succeedingSimulate();
+    renderPage({ simulate });
+    await openCombinedExercise(user);
+    await placeUnit(user, FRONT_1, ALPHA);
+    await user.click(submitButton());
+
+    expect(await screen.findByRole("heading", { name: /複合戦術演習サマリ/ })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "編成別の成績" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /行動トレース/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "JSONをダウンロード" })).toBeInTheDocument();
+
+    simulate.mockResolvedValueOnce({
+      ok: true,
+      response: { ...SUCCESS, catalogRevision: "another-revision" },
+    });
+    await user.click(submitButton());
+    await waitFor(() => {
+      expect(screen.queryByRole("heading", { name: /複合戦術演習サマリ/ })).not.toBeInTheDocument();
+    });
+    expect(screen.queryByRole("heading", { name: /行動トレース/ })).not.toBeInTheDocument();
   });
 
   it("cancels an in-flight run, and marks a shown result stale after the encounter changes", async () => {
