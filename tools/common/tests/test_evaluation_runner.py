@@ -129,6 +129,33 @@ def test_lost_responses_are_resent_with_the_same_seed_and_run_indices(tmp_path):
     assert slept == [0.5, 1.0]
 
 
+@pytest.mark.parametrize(("retry_after", "waits"), [(10.0, [10.0, 10.0]), (0.75, [0.75, 1.0])])
+def test_a_limited_request_is_not_resent_before_the_server_allows_it(
+    tmp_path, capsys, retry_after, waits
+):
+    server = FakeEvaluationServer()
+    send, limited = server.post_json, [retry_after] * 2
+
+    def post_json(path, payload):
+        if limited:
+            return HttpExchange(429, "", None, "t0", "t1", limited.pop())
+        return send(path, payload)
+
+    server.post_json = post_json
+    slept: list[float] = []
+    with make_repo(tmp_path) as repo:
+        report = run_evaluation(repo, server, sleep=slept.append)
+
+        assert report.stop_reason is StopReason.COMPLETED
+    # サーバーの指定が今の間隔より短いときは、今の間隔を保つ。
+    assert slept == waits
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert [line.split("秒")[0] for line in captured.err.splitlines()] == [
+        f"{seconds:g}" for seconds in waits
+    ]
+
+
 def test_resume_after_a_process_interruption_continues_from_unfinished_trials(tmp_path):
     path = tmp_path / "e.sqlite3"
     with make_repo(tmp_path, maxRunsPerRequest=3) as repo:

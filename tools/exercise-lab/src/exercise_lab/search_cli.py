@@ -20,8 +20,10 @@ from pydantic import ValidationError
 from mlgg_lab_common.api.client import EvaluationTransport
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.api.preview import PreviewApiError
+from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV
 from mlgg_lab_common.evaluation.identity import canonical_json
+from mlgg_lab_common.evaluation.models import ExecutionSettings
 from mlgg_lab_common.evaluation.plan import PlanError
 from mlgg_lab_common.experiments.layout import create_search, open_search
 from mlgg_lab_common.experiments.search_store import (
@@ -30,7 +32,7 @@ from mlgg_lab_common.experiments.search_store import (
     SqliteSearchStore,
     check_label,
 )
-from mlgg_lab_common.inputs.catalog import CatalogClient, LabApiError
+from mlgg_lab_common.inputs.catalog import Catalog, CatalogClient, LabApiError
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import GearStat
 from mlgg_lab_common.search.candidate import dump_candidate, effective_gears
@@ -145,12 +147,9 @@ def init(
         ):
             raise ConfigError("--id は英数字で始まり、英数字・ピリオド・_・- で指定する")
         settings = load_exercise_search_config(config).execution.api
-        with CatalogClient(
-            settings.base_url, timeout_seconds=settings.timeout_seconds, access_key=access_key
-        ) as client:
-            catalog = client.fetch_catalog()
+        catalog = _fetch_catalog(settings, access_key)
         plan = plan_exercise_search(config, method=interactive_method().binding(), catalog=catalog)
-        with settings.http_client(access_key=access_key) as transport:
+        with settings.reading_transport(access_key=access_key) as transport:
             plan.problem.provenance.warnings.extend(check_stat_constraints(plan.problem, transport))
         _, store = create_search(
             plan.searches_dir, plan.problem, EXERCISE_SEARCH, search_id=search_id
@@ -313,14 +312,9 @@ def show(
     try:
         with open_exercise_search(directory) as store:
             settings = store.load_problem().execution.api
-            with CatalogClient(
-                settings.base_url,
-                timeout_seconds=settings.timeout_seconds,
-                access_key=access_key,
-            ) as client:
-                catalog = client.fetch_catalog()
+            catalog = _fetch_catalog(settings, access_key)
             names = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
-            with settings.http_client(access_key=access_key) as transport:
+            with settings.reading_transport(access_key=access_key) as transport:
                 result = show_candidates(
                     store, resolve_candidates(store, candidate), run_index, transport, names
                 )
@@ -387,7 +381,7 @@ def propose_command(
         requests = parse_propose_requests(raw)
         with open_exercise_search(directory) as store:
             problem = store.load_problem()
-            with problem.execution.api.http_client(access_key=access_key) as transport:
+            with problem.execution.api.reading_transport(access_key=access_key) as transport:
                 judge = ConstraintJudge(problem, store, transport)
                 results = propose(store, requests, judge, dry_run=dry_run)
         emit({"dryRun": dry_run, "proposals": results})
@@ -437,11 +431,8 @@ def stat_plans_command(
             problem = store.load_problem()
             [parent_id] = resolve_candidates(store, [parent])
             settings = problem.execution.api
-            with CatalogClient(
-                settings.base_url, timeout_seconds=settings.timeout_seconds, access_key=access_key
-            ) as client:
-                catalog = client.fetch_catalog()
-            with settings.http_client(access_key=access_key) as transport:
+            catalog = _fetch_catalog(settings, access_key)
+            with settings.reading_transport(access_key=access_key) as transport:
                 result = stat_plans(
                     problem,
                     saved_candidates(store)[parent_id],
@@ -508,11 +499,8 @@ def repair_command(
         with open_exercise_search(directory) as store:
             problem = store.load_problem()
             settings = problem.execution.api
-            with CatalogClient(
-                settings.base_url, timeout_seconds=settings.timeout_seconds, access_key=access_key
-            ) as client:
-                catalog = client.fetch_catalog()
-            with settings.http_client(access_key=access_key) as transport:
+            catalog = _fetch_catalog(settings, access_key)
+            with settings.reading_transport(access_key=access_key) as transport:
                 result = repair(
                     store,
                     requests,
@@ -556,6 +544,16 @@ def label_command(
         abort(error)
 
 
+def _fetch_catalog(settings: ExecutionSettings, access_key: str | None) -> Catalog:
+    with CatalogClient(
+        settings.base_url,
+        timeout_seconds=settings.timeout_seconds,
+        access_key=access_key,
+        retry=settings.retry_policy,
+    ) as client:
+        return client.fetch_catalog()
+
+
 def _execute(
     directory: Path,
     access_key: str | None,
@@ -579,7 +577,9 @@ def _execute(
         try:
             with settings.http_client(access_key=access_key) as transport:
                 if command is not None:
-                    _check_round_constraints(store, command, transport)
+                    _check_round_constraints(
+                        store, command, RetryingTransport(transport, settings.retry_policy)
+                    )
                 report = run_search(
                     store,
                     method,

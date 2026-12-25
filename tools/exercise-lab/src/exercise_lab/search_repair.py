@@ -12,7 +12,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from mlgg_lab_common.api.client import EvaluationTransport
+from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.models import ConfigError
@@ -87,7 +87,7 @@ def repair(
     store: SqliteSearchStore,
     requests: Sequence[ProposeRequest],
     judge: ConstraintJudge,
-    transport: EvaluationTransport,
+    transport: RetryingTransport,
     catalog: Catalog,
     settings: StatPlanSettings,
 ) -> dict[str, Any]:
@@ -113,7 +113,7 @@ class _Repairer:
         self,
         problem: SearchProblem,
         judge: ConstraintJudge,
-        transport: EvaluationTransport,
+        transport: RetryingTransport,
         catalog: Catalog,
         settings: StatPlanSettings,
         name: Callable[[str], str],

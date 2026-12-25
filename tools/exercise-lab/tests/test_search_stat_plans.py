@@ -240,7 +240,7 @@ def test_a_close_win_is_a_plan_even_when_a_tie_is_lost(near_equal_gears, tmp_pat
     assert changes == [pytest.approx(0, abs=1e-6)]
 
 
-def test_solver_messages_stay_out_of_the_json_output(tmp_path, api, monkeypatch, capfd):
+def test_solver_messages_are_not_shown(tmp_path, api, monkeypatch, capfd):
     """ソルバーは Python を通さず、標準出力へ直接書くことがある。"""
     solve, libc = search_stat_program.milp, ctypes.CDLL(None)
 
@@ -254,7 +254,7 @@ def test_solver_messages_stay_out_of_the_json_output(tmp_path, api, monkeypatch,
     libc.fflush(None)
     captured = capfd.readouterr()
     assert "solver message" not in captured.out
-    assert "solver message" in captured.err
+    assert "solver message" not in captured.err
 
 
 @pytest.mark.parametrize("stock", [[ATTACK_S], [ATTACK_S, ATTACK_A]])

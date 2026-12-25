@@ -67,6 +67,10 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 - `execution.api` は `{ baseUrl: "https://muvluvgg-battle-simulator.com", maxRunsPerRequest: 20 }` にする。
   本番は1要求を30秒で打ち切り、演習の1試行に1秒前後かかる。1要求あたりの試行数を `search round` の既定（80）の
   まま送ると、打ち切られて部分結果が続く。要求あたりの試行数は、この設定値と `--max-runs-per-request` の小さい方になる。
+- 本番は、短い時間に呼び出しが集中すると 429 を返す。各コマンドは待ってから続きを送るので、そのまま待てばよい
+  （標準エラーに `10秒待って送り直す（1/3回目）: 429 …` と出る）。案の数が多い `search propose`・`search repair`・
+  `search stat-plans`・`search target-rate` で起きやすい。続けて断られて `api.maxRetries`（既定3）を超えると、エラーで止まる。
+  待ち方は [`../README.md`](../README.md)「再開・予算・停止」にある。
 - ローカルの dev サーバーで回すときは、`baseUrl` を `http://localhost:3000` に戻す（`maxRunsPerRequest` は外してよい）。
 - `units` / `memories` の `--base-url` の既定はローカルのままなので、本番を引くときは毎回渡す。
   アクセスキーは `--access-key` でも渡せるが、シェルの履歴に残るので `mise.local.toml` を使う。
@@ -403,7 +407,7 @@ mise exec -- uv run exercise-lab search stat-plans "$search_dir" --parent "$base
 
   | `kind`              | 意味                                                   |
   | ------------------- | ------------------------------------------------------ |
-  | `TIME_LIMIT`        | `--time-limit`（既定60秒）に達した                     |
+  | `TIME_LIMIT`        | `--time-limit`（既定60秒。429 などで待った時間は除く） |
   | `OPENING_LIMIT`     | 開始時のバフの相手の組が40通りを超えた                 |
   | `ESTIMATE_MISMATCH` | 見積もりとプレビューが食い違い、見落とした案があり得る |
 
@@ -439,7 +443,7 @@ mise exec -- uv run exercise-lab search repair "$search_dir" work/unit.json \
   `repair: ギア2個の変更で直した（speed-order）` のように足す。
 - **終了コード:** `UNREPAIRABLE` が1件でもあれば `1`（ほかの案は `--proposals-out` に書く）。
 - **`reasons`:** `kind` は `search stat-plans` と同じものに、手持ちでは不足を埋められない `GEAR_STOCK` を加えたもの。調べ切れなかった案は `complete` が
-  `false` になり、直せていなくても「直せない」とは限らない。`--time-limit` は1案ごとの上限。
+  `false` になり、直せていなくても「直せない」とは限らない。`--time-limit` は1案ごとの上限で、429 などで待った時間は数えない。
 
 ### 戦闘させずに候補を確かめる（`search show`）
 

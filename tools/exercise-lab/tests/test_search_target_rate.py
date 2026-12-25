@@ -14,6 +14,7 @@ from exercise_lab.search_target_rate_table import percentage, rate_text
 from mlgg_lab_common.api.preview import EVALUATION_ENVIRONMENT_PATH, EXERCISE_PREVIEW_PATH
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
 from mlgg_lab_common.testing import FakeEvaluationServer
+from rate_limit import limit
 
 URL = "http://localhost:3000"
 EVALUATION_PATH = "/api/v1/tactical-exercise-evaluations"
@@ -286,6 +287,7 @@ def battle_events(run_index):
 
 class Api:
     def __init__(self, router):
+        self.router = router
         self.server = FakeEvaluationServer()
         self.score_shift = 0
         self.events = battle_events
@@ -399,7 +401,7 @@ ENEMY = {
 def searched(tmp_path: Path, *targeting) -> str:
     """起点 team とメモリー違いの other を、それぞれ4試行評価した探索。"""
     inputs = tmp_path / "inputs"
-    inputs.mkdir()
+    inputs.mkdir(parents=True)
     for name, memory in (("team", "MEM_A"), ("other", "MEM_Z")):
         (inputs / f"{name}.yaml").write_text(
             "units:\n"
@@ -470,6 +472,18 @@ def test_every_targeting_constraint_is_counted_from_the_replayed_trials(tmp_path
     # 再生は評価の試行ではなく、トレースも残さない。
     assert json.loads(invoke("search", "status", directory).stdout)["budget"] == before
     assert not (Path(directory) / "traces").exists()
+
+
+def test_replays_wait_for_the_call_limit_and_count_the_same(tmp_path, api, slept):
+    expected = tally(searched(tmp_path / "free", TOP_TO_A), "--candidate", "team")
+    directory = searched(tmp_path / "limited", TOP_TO_A)
+    refused = limit(api.router)
+
+    result = tally(directory, "--candidate", "team")
+
+    assert result == expected
+    assert SIMULATION_PATH in refused
+    assert slept == [10.0] * len(refused)
 
 
 def test_a_binding_outside_the_constraints_can_be_watched(tmp_path, api):
