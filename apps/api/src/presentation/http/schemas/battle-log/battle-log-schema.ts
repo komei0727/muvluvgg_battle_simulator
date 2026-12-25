@@ -1444,6 +1444,38 @@ const formationDeployedDetailsSchema = {
   },
 } as const;
 
+const COMBINED_EXERCISE_FORMATION_END_REASON_ENUM = ["DEFEATED", "TURN_LIMIT_REACHED"] as const;
+
+/**
+ * `08_ドメインイベント.md`「複合戦術演習イベント」（R-CEX-04 #4）。控えを残した味方編成の終了。
+ * 複合戦術演習のレスポンスにだけ現れる。最後の編成は発行しないため、編成番号は2以下。
+ */
+const formationEndedDetailsSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["formationNumber", "endReason", "startTurn", "endTurn", "score", "withdrawnUnitIds"],
+  properties: {
+    formationNumber: { type: "integer", minimum: 1, maximum: 2 },
+    endReason: { type: "string", enum: COMBINED_EXERCISE_FORMATION_END_REASON_ENUM },
+    startTurn: { type: "integer", minimum: 1, maximum: 15 },
+    endTurn: { type: "integer", minimum: 1, maximum: 15 },
+    // R-CEX-06 #8: ボスの回復が上回った編成では負になる。
+    score: { type: "integer" },
+    // 全滅した編成では空。
+    withdrawnUnitIds: { type: "array", maxItems: 5, items: { type: "string" } },
+  },
+} as const;
+
+/** 出撃中だった編成の番号と超過ダメージを加えた`UnitBroken`（R-CEX-07 #5）。 */
+const combinedExerciseUnitBrokenDetailsSchema = {
+  ...unitBrokenDetailsSchema,
+  properties: {
+    ...unitBrokenDetailsSchema.properties,
+    formationNumber: { type: "integer", minimum: 1, maximum: 3 },
+    overkillDamage: { type: "integer", minimum: 0 },
+  },
+} as const;
+
 const unitDefeatedDetailsSchema = {
   type: "object",
   additionalProperties: false,
@@ -1559,6 +1591,34 @@ const totalWarBattleCompletedDetailsSchema = {
         enemy: { type: "integer", minimum: 0, maximum: 3 },
       },
     },
+  },
+} as const;
+
+/** `CombinedExerciseResultResponse`と`BattleCompleted`の複合戦術演習payloadが共有する編成別成績の要素（R-CEX-07 #6）。 */
+export const combinedExerciseStageResponseSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["formationNumber", "startTurn", "endTurn", "endReason", "score", "breakCount"],
+  properties: {
+    formationNumber: { type: "integer", minimum: 1, maximum: 3 },
+    startTurn: { type: "integer", minimum: 1, maximum: 15 },
+    endTurn: { type: "integer", minimum: 1, maximum: 15 },
+    endReason: { type: "string", enum: COMBINED_EXERCISE_FORMATION_END_REASON_ENUM },
+    score: { type: "integer" },
+    breakCount: { type: "integer", minimum: 0 },
+  },
+} as const;
+
+/**
+ * `08_ドメインイベント.md`「BattleCompleted payload」の複合戦術演習版（R-CEX-07）。戦術演習版と
+ * 同じく勝敗を持たず、編成別の成績を伴う。規定ターン数は全編成の合計で最大15（R-CEX-03）。
+ */
+const combinedExerciseBattleCompletedDetailsSchema = {
+  ...exerciseBattleCompletedDetailsSchema,
+  properties: {
+    ...exerciseBattleCompletedDetailsSchema.properties,
+    completedTurn: { type: "integer", minimum: 1, maximum: 15 },
+    stages: { type: "array", items: combinedExerciseStageResponseSchema },
   },
 } as const;
 
@@ -2813,6 +2873,34 @@ const markerRemovedDetailsSchema = {
 } as const;
 
 /**
+ * R-CEX-05: 付与者の編成が終了したことによる解除。複合戦術演習だけで起こるため、既存
+ * エンドポイントの列挙へは足さない（`Q-TEX-08`）。
+ */
+const SOURCE_FORMATION_ENDED_REASON = "SOURCE_FORMATION_ENDED";
+
+const combinedExerciseEffectExpiredDetailsSchema = {
+  ...effectExpiredDetailsSchema,
+  properties: {
+    ...effectExpiredDetailsSchema.properties,
+    reason: {
+      type: "string",
+      enum: [...EFFECT_EXPIRATION_REASON_ENUM, SOURCE_FORMATION_ENDED_REASON],
+    },
+  },
+} as const;
+
+const combinedExerciseMarkerRemovedDetailsSchema = {
+  ...markerRemovedDetailsSchema,
+  properties: {
+    ...markerRemovedDetailsSchema.properties,
+    reason: {
+      type: "string",
+      enum: [...MARKER_REMOVAL_REASON_ENUM, SOURCE_FORMATION_ENDED_REASON],
+    },
+  },
+} as const;
+
+/**
  * 種別ごとの`details`。同じ種別が排他的な複数の形を持つ場合だけ配列で並べ、それぞれを独立した
  * variantとして公開する。
  */
@@ -3006,7 +3094,18 @@ export const totalWarBattleLogEventResponseDocSchema = toEventDocSchema({
 export const TOTAL_WAR_ONLY_EVENT_TYPES = ["FORMATION_DEFEATED", "FORMATION_DEPLOYED"] as const;
 
 /**
- * 複合戦術演習だけが発行するイベント種別（R-CEX-04）。複合戦術演習を公開するエンドポイントは
- * まだ無いため、どの公開文書のunionにも含めない。
+ * 複合戦術演習のレスポンスが使うイベントunion（R-CEX-04～07）。演習専用・総力戦専用のvariantを
+ * どちらも含み、複合戦術演習だけの種別と`reason`を重ねる。
  */
+export const combinedExerciseBattleLogEventResponseDocSchema = toEventDocSchema({
+  ...EXERCISE_EVENT_DETAILS_SCHEMA_BY_TYPE,
+  ...TOTAL_WAR_ONLY_EVENT_DETAILS_SCHEMA_BY_TYPE,
+  BATTLE_COMPLETED: combinedExerciseBattleCompletedDetailsSchema,
+  UNIT_BROKEN: combinedExerciseUnitBrokenDetailsSchema,
+  EFFECT_EXPIRED: combinedExerciseEffectExpiredDetailsSchema,
+  MARKER_REMOVED: combinedExerciseMarkerRemovedDetailsSchema,
+  FORMATION_ENDED: formationEndedDetailsSchema,
+});
+
+/** 複合戦術演習のレスポンスにだけ現れるイベント種別。エンドポイント別unionの差分を機械照合するために公開する。 */
 export const COMBINED_EXERCISE_ONLY_EVENT_TYPES = ["FORMATION_ENDED"] as const;

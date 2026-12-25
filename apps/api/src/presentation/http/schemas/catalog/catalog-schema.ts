@@ -120,6 +120,42 @@ const catalogEffectSummaryResponseSchema = {
   },
 } as const;
 
+/** `10_API設計.md`「CombinedExerciseEncounterResponse」。 */
+const combinedExerciseEncounterResponseSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["encounterId", "displayName", "active", "units"],
+  properties: {
+    encounterId: { type: "string" },
+    displayName: { type: "string" },
+    active: { type: "boolean" },
+    units: {
+      type: "array",
+      minItems: 1,
+      maxItems: 5,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["unitDefinitionId", "position", "boss"],
+        properties: {
+          unitDefinitionId: { type: "string" },
+          // 編成入力（`FormationRequest`）の配置と同じ表記。
+          position: {
+            type: "object",
+            additionalProperties: false,
+            required: ["column", "row"],
+            properties: {
+              column: { type: "integer", minimum: 0, maximum: 2 },
+              row: { type: "string", enum: ["FRONT", "REAR"] },
+            },
+          },
+          boss: { type: "boolean" },
+        },
+      },
+    },
+  },
+} as const;
+
 /** `GET /api/v1/battle-simulation-catalog`の`200 OK`成功レスポンスbody schema。 */
 export const battleSimulationCatalogResponseSchema = {
   type: "object",
@@ -132,6 +168,7 @@ export const battleSimulationCatalogResponseSchema = {
     "gearEffects",
     "skills",
     "effects",
+    "combinedExerciseEncounters",
   ],
   properties: {
     schemaVersion: { type: "integer" },
@@ -143,5 +180,7 @@ export const battleSimulationCatalogResponseSchema = {
     // 戦闘ログの定義IDを表示名へ読み替えるための要約。完全定義は公開しない。
     skills: { type: "array", items: catalogSkillSummaryResponseSchema },
     effects: { type: "array", items: catalogEffectSummaryResponseSchema },
+    // 複合戦術演習の固定編成（R-CEX-01）。敵の名前や属性は`units[]`から引く。
+    combinedExerciseEncounters: { type: "array", items: combinedExerciseEncounterResponseSchema },
   },
 } as const;

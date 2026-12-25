@@ -1,5 +1,7 @@
 import { ApplicationError, type Violation } from "../contracts/application-error.js";
 import type { FormationInput, FormationPairCommand } from "./simulate-battle-command.js";
+import type { SimulateCombinedExerciseCommand } from "./simulate-combined-exercise-command.js";
+import type { EncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
 import type { BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
 import type { BattleMode } from "../../domain/battle/model/exercise-runtime.js";
 import type { UnitCategory } from "../../domain/catalog/definitions/unit-definition.js";
@@ -119,29 +121,28 @@ function validateRankGrowth(
 }
 
 /**
- * この検証を受け付ける戦闘モード。複合戦術演習の敵はリクエストの編成ではなく固定編成であり、
- * カテゴリはCatalogの読み込み時に検証する（R-CEX-01 #7）。
- */
-type PreflightBattleMode = Exclude<BattleMode, "COMBINED_EXERCISE">;
-
-/**
  * R-TEX-11・R-TWR-01 #6: 戦闘モードごとの編成プール。通常戦闘と総力戦は両陣営とも
  * `PLAYABLE`のみ、戦術演習は味方`PLAYABLE`・敵`EXERCISE_ENEMY`のみを受理する。`exerciseActive`
  * は表示専用の開催情報であり、ここでは参照しない（開催終了ユニットも受理する）。
  */
-const ALLOWED_CATEGORIES: Readonly<
-  Record<PreflightBattleMode, Readonly<Record<Side, UnitCategory>>>
-> = {
+const ALLOWED_CATEGORIES: Readonly<Record<BattleMode, Readonly<Record<Side, UnitCategory>>>> = {
   NORMAL: { ALLY: "PLAYABLE", ENEMY: "PLAYABLE" },
   TACTICAL_EXERCISE: { ALLY: "PLAYABLE", ENEMY: "EXERCISE_ENEMY" },
   // R-TWR-01 #6: 総力戦は対人戦のため、両陣営とも`PLAYABLE`のみ。
   TOTAL_WAR: { ALLY: "PLAYABLE", ENEMY: "PLAYABLE" },
+  // R-CEX-01 #5。敵は固定編成であり、カテゴリはCatalogの読み込み時に検証済みである（同 #7）。
+  COMBINED_EXERCISE: { ALLY: "PLAYABLE", ENEMY: "COMBINED_EXERCISE_ENEMY" },
 };
+
+/** 編成プールの違反に付けるルールID。複合戦術演習だけが、自身の規則（R-CEX-01 #5）を持つ。 */
+function categoryRuleIdOf(mode: BattleMode): string {
+  return mode === "COMBINED_EXERCISE" ? "R-CEX-01" : "R-TEX-11";
+}
 
 function validateUnitCategories(
   formations: readonly PreflightFormation[],
   snapshot: BattleCatalogSnapshot,
-  mode: PreflightBattleMode,
+  mode: BattleMode,
 ): Violation[] {
   const violations: Violation[] = [];
 
@@ -153,7 +154,7 @@ function validateUnitCategories(
         violations.push({
           path: `${key}.slots[${index}].unitDefinitionId`,
           definitionId: slot.unitDefinitionId,
-          ruleId: "R-TEX-11",
+          ruleId: categoryRuleIdOf(mode),
           reason: `must reference a ${allowed} unit in ${key} of a ${mode} battle, but "${slot.unitDefinitionId}" is ${unitDefinition.category}`,
         });
       }
@@ -171,9 +172,18 @@ function validateUnitCategories(
 export function runPreflight(
   command: FormationPairCommand,
   snapshot: BattleCatalogSnapshot,
-  mode: PreflightBattleMode,
+  mode: BattleMode,
 ): void {
   runFormationsPreflight(pairFormations(command), snapshot, mode);
+}
+
+/** 出撃順の編成列1つ分。違反のパスは編成の添字を含める。 */
+function sequenceFormations(
+  formations: readonly FormationInput[],
+  path: string,
+  side: Side,
+): readonly PreflightFormation[] {
+  return formations.map((formation, index) => ({ path: `${path}[${index}]`, side, formation }));
 }
 
 /**
@@ -187,26 +197,45 @@ export function runTotalWarPreflight(
   },
   snapshot: BattleCatalogSnapshot,
 ): void {
-  const sideFormations = (
-    formations: readonly FormationInput[],
-    path: string,
-    side: Side,
-  ): readonly PreflightFormation[] =>
-    formations.map((formation, index) => ({ path: `${path}[${index}]`, side, formation }));
   runFormationsPreflight(
     [
-      ...sideFormations(command.allyFormations, "allyFormations", "ALLY"),
-      ...sideFormations(command.enemyFormations, "enemyFormations", "ENEMY"),
+      ...sequenceFormations(command.allyFormations, "allyFormations", "ALLY"),
+      ...sequenceFormations(command.enemyFormations, "enemyFormations", "ENEMY"),
     ],
     snapshot,
     "TOTAL_WAR",
   );
 }
 
+/**
+ * `09_アプリケーション設計.md`「SimulateCombinedExerciseCommand」: 固定編成と味方の全編成の参照を
+ * まとめて検証し、解決できた固定編成を返す。敵のユニットはCatalogの読み込み時に検証済みのため、
+ * ここでは扱わない（R-CEX-01 #7）。
+ */
+export function runCombinedExercisePreflight(
+  command: Pick<SimulateCombinedExerciseCommand, "allyFormations" | "encounterId">,
+  encounter: EncounterDefinition | undefined,
+  snapshot: BattleCatalogSnapshot,
+): EncounterDefinition {
+  const formations = sequenceFormations(command.allyFormations, "allyFormations", "ALLY");
+  if (encounter === undefined) {
+    throw new ApplicationError("DEFINITION_NOT_FOUND", [
+      {
+        path: "encounterId",
+        definitionId: command.encounterId,
+        reason: `references an unknown EncounterId: "${command.encounterId}"`,
+      },
+      ...validateReferences(formations, snapshot),
+    ]);
+  }
+  runFormationsPreflight(formations, snapshot, "COMBINED_EXERCISE");
+  return encounter;
+}
+
 function runFormationsPreflight(
   formations: readonly PreflightFormation[],
   snapshot: BattleCatalogSnapshot,
-  mode: PreflightBattleMode,
+  mode: BattleMode,
 ): void {
   const referenceViolations = validateReferences(formations, snapshot);
   if (referenceViolations.length > 0) {

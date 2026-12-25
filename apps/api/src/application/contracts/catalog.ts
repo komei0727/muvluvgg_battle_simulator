@@ -76,6 +76,19 @@ export interface CatalogEffectSummaryResponseBody {
   readonly constantMagnitude?: number;
 }
 
+/** `10_API設計.md`「CombinedExerciseEncounterResponse」。複合戦術演習の固定編成（R-CEX-01）。 */
+export interface CombinedExerciseEncounterResponseBody {
+  readonly encounterId: string;
+  readonly displayName: string;
+  /** R-CEX-01 #8: 表示専用で、リクエストの受理条件に影響しない。 */
+  readonly active: boolean;
+  readonly units: readonly {
+    readonly unitDefinitionId: string;
+    readonly position: { readonly column: number; readonly row: string };
+    readonly boss: boolean;
+  }[];
+}
+
 /** `10_API設計.md`「BattleSimulationCatalogResponse」。 */
 export interface BattleSimulationCatalogResponseBody {
   readonly schemaVersion: number;
@@ -85,4 +98,5 @@ export interface BattleSimulationCatalogResponseBody {
   readonly gearEffects: readonly CatalogGearEffectResponseBody[];
   readonly skills: readonly CatalogSkillSummaryResponseBody[];
   readonly effects: readonly CatalogEffectSummaryResponseBody[];
+  readonly combinedExerciseEncounters: readonly CombinedExerciseEncounterResponseBody[];
 }

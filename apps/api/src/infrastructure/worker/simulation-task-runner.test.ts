@@ -15,6 +15,8 @@ function fixturePath(...segments: string[]): string {
 const CATALOG_DIR = fixturePath("runtime", "valid", "minimal");
 // R-TEX-11: 演習を完走させるタスクはEXERCISE_ENEMYユニット（UNIT_002）入りのfixtureを使う。
 const EXERCISE_CATALOG_DIR = fixturePath("runtime", "valid", "exercise");
+// R-CEX-01: 複合戦術演習は固定編成（ENC_001）を持つfixtureを使う。
+const COMBINED_EXERCISE_CATALOG_DIR = fixturePath("runtime", "valid", "combined-exercise");
 
 function minimalRequest(overrides: Record<string, unknown> = {}) {
   return {
@@ -60,6 +62,32 @@ function buildExerciseTask(
     expectedCatalogRevision: catalog.catalogRevision,
     ...overrides,
   };
+}
+
+function combinedExerciseRequest() {
+  const { allyFormation } = minimalRequest();
+  return { allyFormations: [allyFormation, allyFormation], encounterId: "ENC_001" };
+}
+
+function combinedExerciseTask(
+  overrides: Pick<Extract<WorkerSimulationTask, { mode: "COMBINED_EXERCISE" }>, "request">,
+): WorkerSimulationTask {
+  return {
+    mode: "COMBINED_EXERCISE",
+    requestId: "req-combined-exercise-1",
+    deadlineEpochMs: Date.now() + 30_000,
+    expectedCatalogRevision: loadCatalogFromDirectory(COMBINED_EXERCISE_CATALOG_DIR)
+      .catalogRevision,
+    ...overrides,
+  };
+}
+
+function combinedExerciseRunner() {
+  return createSimulationTaskRunner(loadCatalogFromDirectory(COMBINED_EXERCISE_CATALOG_DIR), {
+    battleIdGenerator: new FixedBattleIdGenerator(["B_CEX"]),
+    randomSourceFactory: new SequenceRandomSourceFactory(Array(2000).fill(0.5) as number[]),
+    clock: new ManualClock(Date.now()),
+  });
 }
 
 describe("createSimulationTaskRunner", () => {
@@ -437,6 +465,47 @@ describe("createSimulationTaskRunner", () => {
     });
   });
 
+  it("UT-TASKRUNNER-023 [R-CEX-01, R-CEX-02] (09_アプリケーション設計.md「実行境界」): dispatches a COMBINED_EXERCISE task to the combined exercise use case and returns its result tagged with the same mode", () => {
+    const outcome = combinedExerciseRunner()(
+      combinedExerciseTask({ request: combinedExerciseRequest() }),
+    );
+
+    if (!outcome.ok || outcome.mode !== "COMBINED_EXERCISE") {
+      expect.fail(`expected an ok COMBINED_EXERCISE outcome, got ${JSON.stringify(outcome)}`);
+    }
+    expect(outcome.result).toMatchObject({ battleId: "B_CEX", encounterId: "ENC_001" });
+    expect(
+      outcome.result.unitRoster.map((entry) => [
+        entry.battleUnitId,
+        entry.appearanceNumber,
+        entry.boss,
+      ]),
+    ).toEqual([
+      ["ally:1", 1, false],
+      ["ally:2", 2, false],
+      ["enemy:1", 1, false],
+      ["enemy:2", 1, true],
+    ]);
+    // `options.logLevel`の省略は`SUMMARY`。
+    expect(outcome.result.events).toEqual([]);
+  });
+
+  it("UT-TASKRUNNER-024 [R-CEX-01] (R-CEX-01 #7): returns DEFINITION_NOT_FOUND for a COMBINED_EXERCISE task naming an unknown encounter", () => {
+    expect(
+      combinedExerciseRunner()(
+        combinedExerciseTask({
+          request: { ...combinedExerciseRequest(), encounterId: "ENC_MISSING" },
+        }),
+      ),
+    ).toMatchObject({
+      ok: false,
+      error: {
+        code: "DEFINITION_NOT_FOUND",
+        violations: [expect.objectContaining({ path: "encounterId" })],
+      },
+    });
+  });
+
   it("UT-TASKRUNNER-014: dispatches a BATTLE_EVALUATION task with the injected engine revision and the seeded provider", () => {
     const catalog = loadCatalogFromDirectory(CATALOG_DIR);
     const runner = createSimulationTaskRunner(catalog, {
@@ -775,6 +844,28 @@ describe("createSimulationTaskRunner", () => {
           },
         }),
       ).toMatchObject({ ok: false, error: { code: "INTERNAL_INVARIANT_VIOLATION" } });
+    });
+
+    it("UT-TASKRUNNER-022 [R-CEX-07] (10_API設計.md「SimulationReplay」): a COMBINED_EXERCISE task with replay always returns the same detailed result for the same run, and another run index draws other random numbers", () => {
+      // イベントが戦闘IDを含むため、毎回同じIDを払い出す新しいrunnerで比べる。
+      const replayOf = (runIndex: number) => {
+        const { runner, replay, base } = seededRunner(COMBINED_EXERCISE_CATALOG_DIR);
+        const outcome = runner({
+          ...base,
+          mode: "COMBINED_EXERCISE",
+          request: { ...combinedExerciseRequest(), replay: { ...replay, runIndex } },
+        });
+        if (!outcome.ok || outcome.mode !== "COMBINED_EXERCISE") {
+          expect.fail(`expected an ok COMBINED_EXERCISE outcome, got ${JSON.stringify(outcome)}`);
+        }
+        return outcome.result;
+      };
+
+      const first = replayOf(RUN_INDEX);
+      expect(first.events.length).toBeGreaterThan(0);
+      expect(first.stateTransitions.length).toBeGreaterThan(0);
+      expect(replayOf(RUN_INDEX)).toEqual(first);
+      expect(replayOf(RUN_INDEX + 1).events).not.toEqual(first.events);
     });
   });
 });

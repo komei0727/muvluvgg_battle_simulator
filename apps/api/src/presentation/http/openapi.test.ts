@@ -7,6 +7,7 @@ import { BATTLE_SIMULATIONS_PATH } from "./routes/simulation-route.js";
 import { TACTICAL_EXERCISES_PATH } from "./routes/tactical-exercise-route.js";
 import { TACTICAL_EXERCISE_EVALUATIONS_PATH } from "./routes/tactical-exercise-evaluation-route.js";
 import { TOTAL_WAR_SIMULATIONS_PATH } from "./routes/total-war-route.js";
+import { COMBINED_EXERCISE_SIMULATIONS_PATH } from "./routes/combined-exercise-route.js";
 import {
   HTTP_ERROR_CODES,
   errorCodesForHttpStatus,
@@ -21,6 +22,7 @@ import {
 import {
   battleLogEventResponseDocSchema,
   battleLogEventResponseSchema,
+  combinedExerciseBattleLogEventResponseDocSchema,
   exerciseBattleLogEventResponseDocSchema,
   COMBINED_EXERCISE_ONLY_EVENT_TYPES,
   EXERCISE_ONLY_EVENT_TYPES,
@@ -392,12 +394,13 @@ describe("OpenAPI document", () => {
     }
   });
 
-  it("API-OPENAPI-046 (10_API設計.md「SimulationReplay」): the three single-run POSTs publish the same optional replay with every identity required and the run number range, and document the 404 for disabled deployments", () => {
+  it("API-OPENAPI-046 (10_API設計.md「SimulationReplay」): the four single-run POSTs publish the same optional replay with every identity required and the run number range, and document the 404 for disabled deployments", () => {
     const document = app.swagger();
     const replays = [
       "/api/v1/battle-simulations",
       TACTICAL_EXERCISES_PATH,
       TOTAL_WAR_SIMULATIONS_PATH,
+      COMBINED_EXERCISE_SIMULATIONS_PATH,
     ].map((path) => {
       const body = navigate(document, [
         "paths",
@@ -415,6 +418,7 @@ describe("OpenAPI document", () => {
 
     expect(replays[1]).toEqual(replays[0]);
     expect(replays[2]).toEqual(replays[0]);
+    expect(replays[3]).toEqual(replays[0]);
     expect(navigate(replays[0], ["additionalProperties"])).toBe(false);
     expect([...(navigate(replays[0], ["required"]) as string[])].sort()).toEqual([
       "expectedCatalogRevision",
@@ -467,6 +471,47 @@ describe("OpenAPI document", () => {
     expect(completedOutcomesOf(BATTLE_SIMULATIONS_PATH)).not.toContain("DRAW");
   });
 
+  it("API-OPENAPI-052 [R-CEX-01] (10_API設計.md「CombinedExerciseRequest」): the published combined exercise request documents 1-3 ally formations and an encounter id, and takes neither an enemy formation nor a turn limit", () => {
+    const operation = navigate(app.swagger(), [
+      "paths",
+      COMBINED_EXERCISE_SIMULATIONS_PATH,
+      "post",
+    ]);
+    const battleOperation = navigate(app.swagger(), ["paths", BATTLE_SIMULATIONS_PATH, "post"]);
+    expect(Object.keys(navigate(operation, ["responses"]) as object)).toEqual(
+      Object.keys(navigate(battleOperation, ["responses"]) as object),
+    );
+
+    const schema = navigate(operation, ["requestBody", "content", "application/json", "schema"]);
+    expect(navigate(schema, ["additionalProperties"])).toBe(false);
+    expect(navigate(schema, ["required"])).toEqual(["allyFormations", "encounterId"]);
+    expect(Object.keys(navigate(schema, ["properties"]) as object).sort()).toEqual([
+      "allyFormations",
+      "encounterId",
+      "options",
+      "replay",
+    ]);
+    expect(navigate(schema, ["properties", "allyFormations", "minItems"])).toBe(1);
+    expect(navigate(schema, ["properties", "allyFormations", "maxItems"])).toBe(3);
+  });
+
+  it("API-OPENAPI-053 [R-CEX-04, R-CEX-05] (Q-TEX-08): only the combined exercise POST publishes WITHDRAWN and SOURCE_FORMATION_ENDED, so the other endpoints keep their enums", () => {
+    const document = app.swagger();
+    const published = (path: string): string =>
+      JSON.stringify(navigate(document, ["paths", path, "post", "responses", "200"]));
+
+    for (const value of ['"WITHDRAWN"', '"SOURCE_FORMATION_ENDED"', '"FORMATION_ENDED"']) {
+      expect(published(COMBINED_EXERCISE_SIMULATIONS_PATH)).toContain(value);
+      for (const path of [
+        BATTLE_SIMULATIONS_PATH,
+        TACTICAL_EXERCISES_PATH,
+        TOTAL_WAR_SIMULATIONS_PATH,
+      ]) {
+        expect(published(path), `${path} ${value}`).not.toContain(value);
+      }
+    }
+  });
+
   it("API-OPENAPI-007 (10_API設計.md「OpenAPIへの反映」「CORS preflightと公開header」): documents an OPTIONS preflight operation for every CORS-enabled route", () => {
     interface MinimalOpenApiV3Document {
       readonly paths?: Readonly<
@@ -486,6 +531,7 @@ describe("OpenAPI document", () => {
     expect(document.paths?.["/api/v1/battle-simulations"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/tactical-exercises"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/total-war-simulations"]?.options).toBeDefined();
+    expect(document.paths?.["/api/v1/combined-exercise-simulations"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/formation-stat-previews"]?.options).toBeDefined();
     expect(document.paths?.["/api/v1/battle-simulation-catalog"]?.options).toBeDefined();
   });
@@ -1297,7 +1343,7 @@ describe("OpenAPI document", () => {
     const excluding = (...excluded: readonly (readonly string[])[]): Set<string> =>
       new Set([...expectedTypes].filter((type) => !excluded.some((list) => list.includes(type))));
 
-    // 演習・総力戦の専用種別は互いに重ならず、どちらも全種別の一部である。
+    // 各モードの専用種別は互いに重ならず、どれも全種別の一部である。
     for (const type of [
       ...EXERCISE_ONLY_EVENT_TYPES,
       ...TOTAL_WAR_ONLY_EVENT_TYPES,
@@ -1305,9 +1351,10 @@ describe("OpenAPI document", () => {
     ]) {
       expect(expectedTypes.has(type), type).toBe(true);
     }
-    // 複合戦術演習の専用種別は、公開するエンドポイントができるまでどのunionにも現れない。
-    // 各エンドポイントのunionは、全種別から他モードの専用種別をちょうど除いた集合。
-    // 3つのunionを合わせると公開する全種別を覆うため、新しい種別のschemaが無ければどれかで落ちる。
+    // 複合戦術演習は総力戦と戦術演習の両方のイベントを発行するため、全種別を公開する
+    // （R-CEX-04・06）。新しい種別のschemaが無ければここで落ちる。
+    expect(declaredTypesOf(combinedExerciseBattleLogEventResponseDocSchema)).toEqual(expectedTypes);
+    // 他のエンドポイントのunionは、全種別から他モードの専用種別をちょうど除いた集合。
     // `Q-TEX-08`「既存の`POST /api/v1/battle-simulations`の契約は変更しない」を、
     // 「他モード用variantが混ざっていない」と「他の種別は1つも落ちていない」の両方向で固定する。
     expect(declaredTypesOf(exerciseBattleLogEventResponseDocSchema)).toEqual(

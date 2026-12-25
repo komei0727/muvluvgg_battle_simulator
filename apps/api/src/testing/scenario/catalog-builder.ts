@@ -1,15 +1,21 @@
 import {
   createSkillDefinitionId,
   type EffectActionDefinitionId,
+  type EncounterId,
   type MemoryDefinitionId,
   type SkillDefinitionId,
   type UnitDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition.js";
+import type { EncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
 import type { MemoryDefinition } from "../../domain/catalog/definitions/memory-definition.js";
 import type { SkillDefinition } from "../../domain/catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../../domain/catalog/definitions/unit-definition.js";
-import type { BattleCatalog, BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
+import type {
+  BattleCatalog,
+  BattleCatalogSnapshot,
+  EncounterCatalog,
+} from "../../domain/ports/battle-catalog.js";
 import { exSkillDefinition } from "./definition-builders.js";
 
 /**
@@ -17,12 +23,18 @@ import { exSkillDefinition } from "./definition-builders.js";
  * そのまま返し、`loadSnapshot`の呼び出し回数を記録する（Applicationテストが
  * 「Catalogを戦闘中に再取得しない」ことを検証できる）。`CatalogBuilder.build()`が生成する。
  */
-export class TestBattleCatalog implements BattleCatalog {
+export class TestBattleCatalog implements BattleCatalog, EncounterCatalog {
   loadSnapshotCallCount = 0;
+  findEncounterCallCount = 0;
   private readonly snapshot: BattleCatalogSnapshot;
+  private readonly encounters: ReadonlyMap<EncounterId, EncounterDefinition>;
 
-  constructor(snapshot: BattleCatalogSnapshot) {
+  constructor(
+    snapshot: BattleCatalogSnapshot,
+    encounters: ReadonlyMap<EncounterId, EncounterDefinition> = new Map(),
+  ) {
     this.snapshot = snapshot;
+    this.encounters = encounters;
   }
 
   get catalogRevision(): string {
@@ -32,6 +44,11 @@ export class TestBattleCatalog implements BattleCatalog {
   loadSnapshot(): BattleCatalogSnapshot {
     this.loadSnapshotCallCount++;
     return this.snapshot;
+  }
+
+  findEncounter(encounterId: EncounterId): EncounterDefinition | undefined {
+    this.findEncounterCallCount++;
+    return this.encounters.get(encounterId);
   }
 }
 
@@ -46,6 +63,7 @@ export class CatalogBuilder {
   private readonly skills = new Map<SkillDefinitionId, SkillDefinition>();
   private readonly effectActions = new Map<EffectActionDefinitionId, EffectActionDefinition>();
   private readonly memories = new Map<MemoryDefinitionId, MemoryDefinition>();
+  private readonly encounters = new Map<EncounterId, EncounterDefinition>();
   private catalogRevision = "test-rev-1";
 
   withRevision(revision: string): this {
@@ -81,6 +99,13 @@ export class CatalogBuilder {
     return this;
   }
 
+  withEncounter(...encounters: readonly EncounterDefinition[]): this {
+    for (const encounter of encounters) {
+      this.encounters.set(encounter.encounterId, encounter);
+    }
+    return this;
+  }
+
   build(): TestBattleCatalog {
     for (const unit of this.units.values()) {
       const exSkillId = unit.extraSkillDefinitionId;
@@ -88,13 +113,16 @@ export class CatalogBuilder {
         this.skills.set(exSkillId, exSkillDefinition(String(exSkillId)));
       }
     }
-    return new TestBattleCatalog({
-      catalogRevision: this.catalogRevision,
-      units: new Map(this.units),
-      skills: new Map(this.skills),
-      effectActions: new Map(this.effectActions),
-      memories: new Map(this.memories),
-    });
+    return new TestBattleCatalog(
+      {
+        catalogRevision: this.catalogRevision,
+        units: new Map(this.units),
+        skills: new Map(this.skills),
+        effectActions: new Map(this.effectActions),
+        memories: new Map(this.memories),
+      },
+      new Map(this.encounters),
+    );
   }
 }
 

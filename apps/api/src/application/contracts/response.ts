@@ -193,7 +193,7 @@ export interface BattleUnitStateResponseBody {
   readonly markers?: readonly MarkerStateResponseBody[];
   readonly cooldowns: readonly CooldownStateResponseBody[];
   readonly charge?: ChargeStateResponseBody;
-  /** 総力戦のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する。 */
+  /** 総力戦と複合戦術演習のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する。 */
   readonly formationNumber?: number;
 }
 
@@ -211,7 +211,7 @@ export interface BattleStateResponseBody {
   readonly cycleNumber: number;
   readonly units: readonly BattleUnitStateResponseBody[];
   readonly actionQueue: readonly ActionReservationResponseBody[];
-  /** 総力戦のみ。陣営ごとの編成状態。他のエンドポイントでは省略する。 */
+  /** 総力戦と複合戦術演習のみ。陣営ごとの編成状態。他のエンドポイントでは省略する。 */
   readonly formations?: FormationsStateResponseBody;
 }
 
@@ -295,7 +295,7 @@ export interface UnitStateDeltaResponseBody {
   readonly charge?: ValueChangeBody<unknown>;
   /**
    * R-TEX-04のブレイク強化（`UnitRevived`が所有）が書き換えた**基礎**戦闘ステータスの
-   * 差分。戦術演習のレスポンスにだけ現れる（通常戦闘では基礎値が不変）。実効値の
+   * 差分。戦術演習と複合戦術演習のレスポンスにだけ現れる（他では基礎値が不変）。実効値の
    * 差分（`combatStats`／`hpMaximum`）とは独立に起き、公開状態へ適用先を持たない
    * 監査用の差分であるため、`UNIT_REVIVED.details.baseCombatStats`と同じく比率のまま
    * 運ぶ（`CombatStatsResponse`のパーセントポイント表記へは直さない）。`maximumHp`も
@@ -316,8 +316,8 @@ export interface ActionQueueDeltaResponseBody {
 }
 
 /**
- * `10_API設計.md`「BattleStateDeltaResponse」の`exercise`。戦術演習だけで現れる
- * （R-TEX-02／03）。累計スコアとブレイク回数は別々のイベントが所有するため独立に変わる。
+ * `10_API設計.md`「BattleStateDeltaResponse」の`exercise`。戦術演習と複合戦術演習だけで現れる
+ * （R-TEX-02／03、R-CEX-06）。累計スコアとブレイク回数は別々のイベントが所有するため独立に変わる。
  */
 export interface ExerciseDeltaResponseBody {
   readonly totalScore?: ValueChangeBody<number>;
@@ -330,11 +330,11 @@ export interface BattleStateDeltaResponseBody {
   readonly actionQueue?: ActionQueueDeltaResponseBody;
   readonly exercise?: ExerciseDeltaResponseBody;
   /**
-   * 総力戦のみ（R-TWR-04）。出撃によって盤面へ加わったユニットの開始状態を、
+   * 総力戦と複合戦術演習のみ（R-TWR-04、R-CEX-04）。出撃によって盤面へ加わったユニットの開始状態を、
    * `BattleStateResponse.units`の要素と同じ完全な形・同じ並びで運ぶ。
    */
   readonly addedUnits?: readonly BattleUnitStateResponseBody[];
-  /** 総力戦のみ（R-TWR-03／04）。`BattleStateResponse.formations`の同名フィールドへ適用する。 */
+  /** 総力戦と複合戦術演習のみ（R-TWR-03／04、R-CEX-04）。`BattleStateResponse.formations`の同名フィールドへ適用する。 */
   readonly formations?: FormationsDeltaResponseBody;
 }
 
@@ -368,7 +368,7 @@ export interface UnitBattleSummaryResponseBody {
   readonly finalHp: number;
   readonly maximumHp: number;
   readonly combatStatus: string;
-  /** 総力戦のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する。 */
+  /** 総力戦と複合戦術演習のみ。所属する編成の番号（1～3）。他のエンドポイントでは省略する。 */
   readonly formationNumber?: number;
   /** 総力戦のみ。一度でも出撃したか。他のエンドポイントでは省略する。 */
   readonly deployed?: boolean;
@@ -483,6 +483,80 @@ export interface TotalWarResponseBody {
   readonly finalState?: BattleStateResponseBody;
   /** 全編成の全ユニット。公開レベルに依存せず常に返す。 */
   readonly unitRoster: readonly TotalWarUnitRosterResponseBody[];
+  readonly unitSummaries: readonly UnitBattleSummaryResponseBody[];
+  readonly events: readonly BattleLogEventResponseBody[];
+  readonly stateTransitions: readonly StateTransitionResponseBody[];
+}
+
+/** `10_API設計.md`「CombinedExerciseBreakResponse」（R-CEX-07 #5）。 */
+export interface CombinedExerciseBreakResponseBody extends ExerciseBreakResponseBody {
+  /** ブレイクした時点で出撃中だった味方の編成番号。 */
+  readonly formationNumber: number;
+  readonly overkillDamage: number;
+}
+
+/** `10_API設計.md`「CombinedExerciseStageResponse」（R-CEX-07 #6）。 */
+export interface CombinedExerciseStageResponseBody {
+  readonly formationNumber: number;
+  readonly startTurn: number;
+  readonly endTurn: number;
+  readonly endReason: string;
+  /** ボスの回復が上回った編成では負になる（R-CEX-06 #8）。 */
+  readonly score: number;
+  readonly breakCount: number;
+}
+
+/** `10_API設計.md`「CombinedExerciseResultResponse」の`escortDefeats`の要素（R-CEX-07 #7）。 */
+export interface EscortDefeatResponseBody {
+  readonly battleUnitId: string;
+  readonly unitDefinitionId: string;
+  readonly turnNumber: number;
+  readonly formationNumber: number;
+}
+
+/**
+ * `10_API設計.md`「CombinedExerciseResultResponse」。戦術演習と同じく勝敗を持たない
+ * （R-CEX-07 #4）。
+ */
+export interface CombinedExerciseResultResponseBody {
+  readonly completionReason: string;
+  readonly completedTurn: number;
+  readonly totalScore: number;
+  readonly breakCount: number;
+  readonly breaks: readonly CombinedExerciseBreakResponseBody[];
+  readonly stages: readonly CombinedExerciseStageResponseBody[];
+  readonly escortDefeats: readonly EscortDefeatResponseBody[];
+}
+
+/** `10_API設計.md`「CombinedExerciseUnitRosterResponse」。 */
+export interface CombinedExerciseUnitRosterResponseBody {
+  readonly battleUnitId: string;
+  readonly unitDefinitionId: string;
+  readonly side: string;
+  readonly formationNumber: number;
+  readonly formationPosition: FormationPositionResponseBody;
+  readonly coordinate: GlobalCoordinateResponseBody;
+  /** 登場回数（1～3）。敵は常に1。 */
+  readonly appearanceNumber: number;
+  readonly boss: boolean;
+}
+
+/**
+ * `10_API設計.md`「CombinedExerciseResponse」。`TotalWarResponse`と同じ構造を再利用し、
+ * `result`と`unitRoster`の要素を複合戦術演習のものへ差し替える。
+ */
+export interface CombinedExerciseResponseBody {
+  readonly schemaVersion: number;
+  readonly battleId: string;
+  readonly catalogRevision: string;
+  readonly encounterId: string;
+  readonly result: CombinedExerciseResultResponseBody;
+  /** 味方の1番目の編成と、敵の全ユニットを含む。 */
+  readonly initialState: BattleStateResponseBody;
+  /** `SUMMARY`ではキーごと省略する。出撃したことのある全ユニットを含む。 */
+  readonly finalState?: BattleStateResponseBody;
+  /** 味方の全編成と敵の全ユニット。公開レベルに依存せず常に返す。 */
+  readonly unitRoster: readonly CombinedExerciseUnitRosterResponseBody[];
   readonly unitSummaries: readonly UnitBattleSummaryResponseBody[];
   readonly events: readonly BattleLogEventResponseBody[];
   readonly stateTransitions: readonly StateTransitionResponseBody[];

@@ -287,7 +287,11 @@ export interface StatModOverrides {
   readonly stat?: "ATTACK" | "DEFENSE" | "ACTION_SPEED" | "CRITICAL_RATE";
   readonly value?: number;
   readonly stackingMode?: "STACKABLE" | "NON_STACKABLE";
-  readonly timeLimit?: { readonly unit: "ACTION" | "TURN" | "BATTLE"; readonly count: number };
+  readonly timeLimit?: {
+    readonly unit: "ACTION" | "TURN" | "BATTLE";
+    readonly count: number;
+    readonly owner?: "EFFECT_SOURCE" | "EFFECT_TARGET";
+  };
 }
 
 /**

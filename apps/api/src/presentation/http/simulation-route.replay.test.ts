@@ -5,7 +5,7 @@ import { ApplicationError } from "../../application/contracts/application-error.
 import type { ErrorResponseBody } from "../../application/contracts/error.js";
 
 /**
- * 3形式の単発APIに共通する再生指定（`10_API設計.md`「SimulationReplay」）のHTTP契約。
+ * 4形式の単発APIに共通する再生指定（`10_API設計.md`「SimulationReplay」）のHTTP契約。
  *
  * 再生の実行・識別情報の照合はWorker側（`UT-TASKRUNNER-017`〜`021`、`E2E-REPLAY-*`）が
  * 担う。ここでは配備設定での開閉、構造の400、本文の素通し、Worker由来の違反パスの
@@ -39,6 +39,11 @@ const ROUTES = [
     path: "/api/v1/total-war-simulations",
     body: { allyFormations: [FORMATION], enemyFormations: [FORMATION] },
   },
+  {
+    name: "combined exercise",
+    path: "/api/v1/combined-exercise-simulations",
+    body: { allyFormations: [FORMATION], encounterId: "ENC_001" },
+  },
 ] as const;
 
 /** Worker側の照合で拒否されたことを表す。ルートが本文をそのまま渡したかを記録する。 */
@@ -67,6 +72,7 @@ describe("single-run replay over HTTP", () => {
         logger: false,
         exerciseUseCase: { executeTacticalExercise: reject },
         totalWarUseCase: { executeTotalWar: reject },
+        combinedExerciseUseCase: { executeCombinedExercise: reject },
         ...options,
       },
     );

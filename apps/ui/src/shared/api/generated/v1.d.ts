@@ -13411,6 +13411,4727 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/combined-exercise-simulations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          "application/json": {
+            allyFormations: {
+              units: {
+                unitDefinitionId: string;
+                position: {
+                  /** @enum {integer} */
+                  column: 0 | 1 | 2;
+                  /** @enum {string} */
+                  row: "FRONT" | "REAR";
+                };
+                enhancement?: {
+                  level?: number;
+                  rank?: number;
+                  /** @description At most 3 gears may share the same stat (R-ENH-04 #6). Violations come back as 422 INVALID_COMMAND with the stat in the path. */
+                  gears?: {
+                    /** @enum {string} */
+                    stat:
+                      | "MAXIMUM_HP"
+                      | "ATTACK"
+                      | "DEFENSE"
+                      | "ACTION_SPEED"
+                      | "CRITICAL_RATE"
+                      | "CRITICAL_DAMAGE_BONUS"
+                      | "AFFINITY_BONUS";
+                    /** @enum {string} */
+                    tier: "II" | "III";
+                    /** @enum {string} */
+                    grade: "D" | "C" | "B" | "A" | "S";
+                  }[];
+                };
+              }[];
+              memoryDefinitionIds: string[];
+              enhancement?: {
+                academyLevels?: {
+                  unitTypes?: {
+                    PHYSICAL?: number;
+                    ENERGY?: number;
+                    AGILE?: number;
+                  };
+                  attributes?: {
+                    AGGRESSIVE?: number;
+                    SHY?: number;
+                    CUTE?: number;
+                    SMART?: number;
+                    COMICAL?: number;
+                    CLEVER?: number;
+                  };
+                };
+              };
+            }[];
+            encounterId: string;
+            options?: {
+              /** @enum {string} */
+              logLevel?: "SUMMARY" | "DETAILED";
+            };
+            /** @description Re-runs one completed run of the matching evaluation endpoint with the detailed log. Pass the evaluated match conditions in the usual fields. Accepted only where the evaluation endpoints are enabled (404 ENDPOINT_DISABLED otherwise). options.logLevel must be omitted or DETAILED. Each identity is checked before the run, and a mismatch is rejected with 422 INVALID_COMMAND at its path. */
+            replay?: {
+              /** @description The seed of the evaluation request that produced the run. */
+              seed: string;
+              /** @description The runIndex of the run to replay. */
+              runIndex: number;
+              /** @description The catalogRevision recorded in the evaluation response. */
+              expectedCatalogRevision: string;
+              /** @description The engineRevision recorded in the evaluation response. */
+              expectedEngineRevision: string;
+              /** @description The seedDerivationVersion recorded in the evaluation response. */
+              expectedSeedDerivationVersion: string;
+            };
+          };
+        };
+      };
+      responses: {
+        /** @description Default Response */
+        200: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              battleId: string;
+              catalogRevision: string;
+              encounterId: string;
+              result: {
+                /** @enum {string} */
+                completionReason: "TURN_LIMIT_REACHED" | "ALLY_DEFEATED";
+                completedTurn: number;
+                totalScore: number;
+                breakCount: number;
+                breaks: {
+                  breakNumber: number;
+                  turnNumber: number;
+                  cumulativeScoreAtBreak: number;
+                  sourceUnitDefinitionId?: string;
+                  formationNumber: number;
+                  overkillDamage: number;
+                }[];
+                stages: {
+                  formationNumber: number;
+                  startTurn: number;
+                  endTurn: number;
+                  /** @enum {string} */
+                  endReason: "DEFEATED" | "TURN_LIMIT_REACHED";
+                  score: number;
+                  breakCount: number;
+                }[];
+                escortDefeats: {
+                  battleUnitId: string;
+                  unitDefinitionId: string;
+                  turnNumber: number;
+                  formationNumber: number;
+                }[];
+              };
+              initialState: {
+                stateVersion: number;
+                /** @enum {string} */
+                battleStatus: "READY" | "RUNNING" | "COMPLETED";
+                turnNumber: number;
+                cycleNumber: number;
+                units: {
+                  battleUnitId: string;
+                  unitDefinitionId: string;
+                  /** @enum {string} */
+                  side: "ALLY" | "ENEMY";
+                  formationPosition: {
+                    /** @enum {integer} */
+                    column: 0 | 1 | 2;
+                    /** @enum {string} */
+                    row: "FRONT" | "REAR";
+                  };
+                  coordinate: {
+                    x: number;
+                    y: number;
+                  };
+                  /** @enum {string} */
+                  combatStatus: "ACTIVE" | "DEFEATED" | "WITHDRAWN";
+                  hp: {
+                    current: number;
+                    maximum: number;
+                  };
+                  resources: {
+                    ap: {
+                      current: number;
+                      maximum: number;
+                    };
+                    pp: {
+                      current: number;
+                      maximum: number;
+                    };
+                    extraGauge: {
+                      current: number;
+                      maximum: number;
+                    };
+                  };
+                  combatStats: {
+                    attack: number;
+                    defense: number;
+                    criticalRate: number;
+                    actionSpeed: number;
+                    affinityBonus: number;
+                    criticalDamageBonus: number;
+                  };
+                  shields: {
+                    physical: number;
+                    energy: number;
+                    untyped: number;
+                  };
+                  subUnits: {
+                    subUnitInstanceId: string;
+                    subUnitDefinitionId: string;
+                    sourceUnitId?: string;
+                    durability: {
+                      current: number;
+                      maximum: number;
+                    };
+                    appliedTurnNumber: number;
+                    appliedActionId?: string;
+                  }[];
+                  effects: {
+                    effectInstanceId: string;
+                    effectDefinitionId: string;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    /** @enum {string} */
+                    category: "BUFF" | "DEBUFF" | "STATUS_ABNORMALITY";
+                    effectKindKey: string;
+                    /** @enum {string} */
+                    statusKind?:
+                      | "STUN"
+                      | "FREEZE"
+                      | "BLIND"
+                      | "STEALTH"
+                      | "EVASION"
+                      | "DAMAGE_IMMUNITY"
+                      | "CRITICAL_GUARANTEE"
+                      | "CRITICAL_PREVENTION"
+                      | "GUARANTEED_HIT"
+                      | "HIT_EVASION"
+                      | "CONFUSION"
+                      | "DAMAGE_TO_HEAL";
+                    /** @enum {string} */
+                    stackMode: "STACKABLE" | "NON_STACKING";
+                    isEffective: boolean;
+                    value: unknown;
+                    duration?: {
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN" | "SKILL_USE";
+                      remaining: number;
+                    };
+                    appliedTurnNumber: number;
+                    appliedActionId?: string;
+                  }[];
+                  markers?: {
+                    markerInstanceId: string;
+                    markerId: string;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    stackCount: number;
+                    stackMax: null | number;
+                    duration?: {
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN";
+                      remaining: number;
+                    };
+                  }[];
+                  cooldowns: (
+                    | {
+                        skillDefinitionId: string;
+                        /** @enum {unknown} */
+                        unit: "ACTION";
+                        remaining: number;
+                        setAtActionId?: string;
+                      }
+                    | {
+                        skillDefinitionId: string;
+                        /** @enum {unknown} */
+                        unit: "TURN";
+                        remaining: number;
+                        setAtTurnNumber?: number;
+                      }
+                  )[];
+                  charge?: {
+                    skillDefinitionId: string;
+                    startedActionId: string;
+                    /** @enum {string} */
+                    status: "CHARGING" | "RELEASE_READY" | "HELD_BY_FREEZE";
+                  };
+                  formationNumber?: number;
+                }[];
+                actionQueue: {
+                  order: number;
+                  battleUnitId: string;
+                  actionSpeedAtOrdering: number;
+                  /** @enum {string} */
+                  reservedActionType: "ACTIVE_SKILL" | "EXTRA_SKILL";
+                }[];
+                formations?: {
+                  ally: {
+                    formationCount: number;
+                    activeFormationNumber: number;
+                    defeatedCount: number;
+                  };
+                  enemy: {
+                    formationCount: number;
+                    activeFormationNumber: number;
+                    defeatedCount: number;
+                  };
+                };
+              };
+              finalState?: {
+                stateVersion: number;
+                /** @enum {string} */
+                battleStatus: "READY" | "RUNNING" | "COMPLETED";
+                turnNumber: number;
+                cycleNumber: number;
+                units: {
+                  battleUnitId: string;
+                  unitDefinitionId: string;
+                  /** @enum {string} */
+                  side: "ALLY" | "ENEMY";
+                  formationPosition: {
+                    /** @enum {integer} */
+                    column: 0 | 1 | 2;
+                    /** @enum {string} */
+                    row: "FRONT" | "REAR";
+                  };
+                  coordinate: {
+                    x: number;
+                    y: number;
+                  };
+                  /** @enum {string} */
+                  combatStatus: "ACTIVE" | "DEFEATED" | "WITHDRAWN";
+                  hp: {
+                    current: number;
+                    maximum: number;
+                  };
+                  resources: {
+                    ap: {
+                      current: number;
+                      maximum: number;
+                    };
+                    pp: {
+                      current: number;
+                      maximum: number;
+                    };
+                    extraGauge: {
+                      current: number;
+                      maximum: number;
+                    };
+                  };
+                  combatStats: {
+                    attack: number;
+                    defense: number;
+                    criticalRate: number;
+                    actionSpeed: number;
+                    affinityBonus: number;
+                    criticalDamageBonus: number;
+                  };
+                  shields: {
+                    physical: number;
+                    energy: number;
+                    untyped: number;
+                  };
+                  subUnits: {
+                    subUnitInstanceId: string;
+                    subUnitDefinitionId: string;
+                    sourceUnitId?: string;
+                    durability: {
+                      current: number;
+                      maximum: number;
+                    };
+                    appliedTurnNumber: number;
+                    appliedActionId?: string;
+                  }[];
+                  effects: {
+                    effectInstanceId: string;
+                    effectDefinitionId: string;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    /** @enum {string} */
+                    category: "BUFF" | "DEBUFF" | "STATUS_ABNORMALITY";
+                    effectKindKey: string;
+                    /** @enum {string} */
+                    statusKind?:
+                      | "STUN"
+                      | "FREEZE"
+                      | "BLIND"
+                      | "STEALTH"
+                      | "EVASION"
+                      | "DAMAGE_IMMUNITY"
+                      | "CRITICAL_GUARANTEE"
+                      | "CRITICAL_PREVENTION"
+                      | "GUARANTEED_HIT"
+                      | "HIT_EVASION"
+                      | "CONFUSION"
+                      | "DAMAGE_TO_HEAL";
+                    /** @enum {string} */
+                    stackMode: "STACKABLE" | "NON_STACKING";
+                    isEffective: boolean;
+                    value: unknown;
+                    duration?: {
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN" | "SKILL_USE";
+                      remaining: number;
+                    };
+                    appliedTurnNumber: number;
+                    appliedActionId?: string;
+                  }[];
+                  markers?: {
+                    markerInstanceId: string;
+                    markerId: string;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    stackCount: number;
+                    stackMax: null | number;
+                    duration?: {
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN";
+                      remaining: number;
+                    };
+                  }[];
+                  cooldowns: (
+                    | {
+                        skillDefinitionId: string;
+                        /** @enum {unknown} */
+                        unit: "ACTION";
+                        remaining: number;
+                        setAtActionId?: string;
+                      }
+                    | {
+                        skillDefinitionId: string;
+                        /** @enum {unknown} */
+                        unit: "TURN";
+                        remaining: number;
+                        setAtTurnNumber?: number;
+                      }
+                  )[];
+                  charge?: {
+                    skillDefinitionId: string;
+                    startedActionId: string;
+                    /** @enum {string} */
+                    status: "CHARGING" | "RELEASE_READY" | "HELD_BY_FREEZE";
+                  };
+                  formationNumber?: number;
+                }[];
+                actionQueue: {
+                  order: number;
+                  battleUnitId: string;
+                  actionSpeedAtOrdering: number;
+                  /** @enum {string} */
+                  reservedActionType: "ACTIVE_SKILL" | "EXTRA_SKILL";
+                }[];
+                formations?: {
+                  ally: {
+                    formationCount: number;
+                    activeFormationNumber: number;
+                    defeatedCount: number;
+                  };
+                  enemy: {
+                    formationCount: number;
+                    activeFormationNumber: number;
+                    defeatedCount: number;
+                  };
+                };
+              };
+              unitRoster: {
+                battleUnitId: string;
+                unitDefinitionId: string;
+                /** @enum {string} */
+                side: "ALLY" | "ENEMY";
+                formationNumber: number;
+                formationPosition: {
+                  /** @enum {integer} */
+                  column: 0 | 1 | 2;
+                  /** @enum {string} */
+                  row: "FRONT" | "REAR";
+                };
+                coordinate: {
+                  x: number;
+                  y: number;
+                };
+                appearanceNumber: number;
+                boss: boolean;
+              }[];
+              unitSummaries: {
+                battleUnitId: string;
+                /** @enum {string} */
+                side: "ALLY" | "ENEMY";
+                damageDealt: number;
+                damageTaken: number;
+                healingDone: number;
+                finalHp: number;
+                maximumHp: number;
+                /** @enum {string} */
+                combatStatus: "ACTIVE" | "DEFEATED" | "WITHDRAWN";
+                formationNumber: number;
+              }[];
+              events: (
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "BATTLE_STARTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      turnLimit: number;
+                      allySlotCount: number;
+                      enemySlotCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TURN_STARTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      turnNumber: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "RESOURCES_RECOVERED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      units: {
+                        battleUnitId: string;
+                        apBefore: number;
+                        apAfter: number;
+                        ppBefore: number;
+                        ppAfter: number;
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_QUEUE_CREATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      cycleNumber: number;
+                      reservations: {
+                        battleUnitId: string;
+                        /** @enum {string} */
+                        reservedActionKind: "AS" | "EX";
+                        actionSpeed: number;
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_RESERVATION_REMOVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      reason: "DEFEATED" | "INELIGIBLE";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_QUEUE_REORDERED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      before: {
+                        battleUnitId: string;
+                        actionSpeed: number;
+                      }[];
+                      after: {
+                        battleUnitId: string;
+                        actionSpeed: number;
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_STARTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      /** @enum {string} */
+                      reservedActionType: "AS" | "EX";
+                      /** @enum {string} */
+                      effectiveActionType: "AS" | "EX" | "WAIT" | "CHARGE_RELEASE";
+                      apBefore: number;
+                      apAfter: number;
+                      exBefore: number;
+                      exAfter: number;
+                      waitReason?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_WAITED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      waitReason: string;
+                      /** @enum {string} */
+                      consumedResource: "AP" | "PP" | "EX_GAUGE";
+                      consumedAmount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TARGETS_SELECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      bindings: {
+                        targetBindingId: string;
+                        selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks?: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TARGETS_SELECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      memoryDefinitionId: string;
+                      triggeredEffectIndex: number;
+                      bindings: {
+                        targetBindingId: string;
+                        selectedTargetUnitIds: string[];
+                        fallbackDepth?: number;
+                      }[];
+                      attacks: {
+                        attackKey: string;
+                        /** @enum {string} */
+                        attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                        originUnitId?: string;
+                        references: {
+                          path: string;
+                          targetUnitIds: string[];
+                        }[];
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SKILL_USE_STARTING";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      skillType: "AS" | "EX";
+                      isAttack?: boolean;
+                      actorUnitId: string;
+                      targetUnitIds: string[];
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
+                      /** @enum {string} */
+                      costResource: "AP" | "PP" | "EX_GAUGE";
+                      costAmount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SKILL_USE_STARTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      costResource: "AP" | "PP" | "EX_GAUGE";
+                      costAmount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SKILL_USE_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      skillType: "AS" | "EX";
+                      isAttack?: boolean;
+                      resolvedStepCount: number;
+                      targetUnitIds: string[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_STEP_STARTING";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      stepIndex: number;
+                      /** @enum {string} */
+                      stepKind: "ACTION" | "BRANCH" | "RANDOM_BRANCH" | "REPEAT";
+                      /** @enum {string} */
+                      conditionKind:
+                        | "TRUE"
+                        | "AND"
+                        | "OR"
+                        | "NOT"
+                        | "TARGET_STATE"
+                        | "TARGET_HAS_MARKER"
+                        | "EVENT_PAYLOAD"
+                        | "DAMAGE_MAX_HP_RATIO"
+                        | "HP_RATIO_CROSSED"
+                        | "LAST_RESULT"
+                        | "RUNTIME_COUNTER"
+                        | "TURN_NUMBER"
+                        | "ALIVE_UNIT_COUNT"
+                        | "POSITION_RELATION"
+                        | "RESOLUTION_PHASE"
+                        | "TARGET_SET_COUNT"
+                        | "TARGET_HAS_EFFECT"
+                        | "TARGET_EFFECT_COUNT"
+                        | "SELF_MEMORY_EQUIPPED"
+                        | "ATTRIBUTE_ADVANTAGE"
+                        | "SELECTED_TARGET_STATE"
+                        | "TRIGGER_SKILL_USE_HIT"
+                        | "TRIGGER_SKILL_USE_TARGET"
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_STEP_SKIPPED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      stepIndex: number;
+                      /** @enum {string} */
+                      conditionKind:
+                        | "TRUE"
+                        | "AND"
+                        | "OR"
+                        | "NOT"
+                        | "TARGET_STATE"
+                        | "TARGET_HAS_MARKER"
+                        | "EVENT_PAYLOAD"
+                        | "DAMAGE_MAX_HP_RATIO"
+                        | "HP_RATIO_CROSSED"
+                        | "LAST_RESULT"
+                        | "RUNTIME_COUNTER"
+                        | "TURN_NUMBER"
+                        | "ALIVE_UNIT_COUNT"
+                        | "POSITION_RELATION"
+                        | "RESOLUTION_PHASE"
+                        | "TARGET_SET_COUNT"
+                        | "TARGET_HAS_EFFECT"
+                        | "TARGET_EFFECT_COUNT"
+                        | "SELF_MEMORY_EQUIPPED"
+                        | "ATTRIBUTE_ADVANTAGE"
+                        | "SELECTED_TARGET_STATE"
+                        | "TRIGGER_SKILL_USE_HIT"
+                        | "TRIGGER_SKILL_USE_TARGET"
+                        | "TRIGGER_SKILL_USE_DAMAGE"
+                        | "EVENT_UNIT";
+                      /** @enum {boolean} */
+                      result: false;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_STEP_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      stepIndex: number;
+                      resolvedActionCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "RANDOM_BRANCH_SELECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      stepIndex: number;
+                      /** @enum {string} */
+                      mode: "WEIGHTED_ONE" | "INDEPENDENT";
+                      branchIndex: number;
+                      label?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_ACTION_STARTING";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      kind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      targetUnitIds: string[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_ACTION_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      effectActionKind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      targetUnitIds: string[];
+                      /** @enum {string} */
+                      resultKind: "APPLIED" | "SKIPPED" | "MISSED" | "REJECTED" | "INTERRUPTED";
+                      markerId?: string;
+                      totalStackBefore?: number;
+                      totalStackAfter?: number;
+                      stackDelta?: number;
+                      removedStackCount?: number;
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?: "REMOVE_MARKER";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectActionKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_CONTINUOUS_DAMAGE"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_BEING_ATTACKED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      damageTypes: ("PHYSICAL" | "EN")[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_ATTACKED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      attackId: string;
+                      /** @enum {string} */
+                      attackType: "SINGLE" | "MULTIPLE" | "RANGE";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "HIT_CONFIRMED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EVASION_ACTIVATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      effectInstanceId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "BLINDNESS_CHECK_RESOLVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      effectInstanceId: string;
+                      probability: number;
+                      missed: boolean;
+                      checkedEffectActionDefinitionId?: string;
+                      blindnessCheckGroupIndex?: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_MISSED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      effectActionDefinitionId?: string;
+                      checkedEffectActionDefinitionId?: string;
+                      missedByEffectInstanceIds: string[];
+                      blindnessCheckGroupIndex: number;
+                      attackId?: string;
+                      attackKey?: string;
+                      blindnessGroupKey?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SKILL_MISSED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      missedByEffectInstanceIds: string[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CRITICAL_CHECK_RESOLVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      /** @enum {string} */
+                      mode: "NORMAL" | "GUARANTEED" | "PREVENTED";
+                      baseCriticalRate: number;
+                      effectiveCriticalRate: number;
+                      result: boolean;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "DAMAGE_WILL_BE_APPLIED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      damageType: "PHYSICAL" | "EN";
+                      isCritical: boolean;
+                      criticalMultiplier: number;
+                      defenseIgnoreRate: number;
+                      shieldIgnoreRate: number;
+                      damageReductionIgnoreRate: number;
+                      outgoingDamageMultiplier: number;
+                      incomingDamageMultiplier: number;
+                      guardMultiplier?: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "DAMAGE_CALCULATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      skillDefinitionId: string;
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                      attackerAttack: number;
+                      defenderDefense: number;
+                      effectiveDefense: number;
+                      defenseIgnoreRate: number;
+                      shieldIgnoreRate: number;
+                      damageReductionIgnoreRate: number;
+                      baseDamage?: number;
+                      skillPower: number;
+                      skillPowerFormulaKind?: string;
+                      skillPowerMultiplier?: number;
+                      skillPowerBonus?: number;
+                      skillPowerAfterBonus?: number;
+                      attributeMultiplier: number;
+                      /** @enum {string} */
+                      attackerAttribute?:
+                        | "AGGRESSIVE"
+                        | "SHY"
+                        | "CUTE"
+                        | "SMART"
+                        | "COMICAL"
+                        | "CLEVER";
+                      /** @enum {string} */
+                      defenderAttribute?:
+                        | "AGGRESSIVE"
+                        | "SHY"
+                        | "CUTE"
+                        | "SMART"
+                        | "COMICAL"
+                        | "CLEVER";
+                      isFavorableAttribute?: boolean;
+                      isSubAttributeFavorable?: boolean;
+                      attackerAffinityBonus?: number;
+                      criticalMultiplier: number;
+                      outgoingDamageMultiplier: number;
+                      incomingDamageMultiplier: number;
+                      actionDamageMultiplier: number;
+                      confusionDamageMultiplier?: number;
+                      rawPreTruncationDamage?: number;
+                      preTruncationDamage: number;
+                      freezeMultiplier?: number;
+                      guardRate?: number;
+                      guardMultiplier?: number;
+                      guardMultiplierDecimal?: string;
+                      thresholdReductionMultiplier?: number;
+                      damageImmunityNullified?: boolean;
+                      finalDamage: number;
+                      /** @enum {string} */
+                      damageType: "PHYSICAL" | "EN";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SHIELD_CONSUMED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId?: string;
+                      hitIndex?: number;
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      reason: "DAMAGE_ABSORPTION" | "CONTINUOUS_DAMAGE_ABSORPTION" | "DECAY";
+                      /** @enum {string|null} */
+                      shieldType: "PHYSICAL" | "EN" | null;
+                      before: number;
+                      after: number;
+                      absorbed: number;
+                      shieldDamageMultiplier?: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SUB_UNIT_DAMAGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId?: string;
+                      hitIndex?: number;
+                      battleUnitId: string;
+                      effectInstanceId: string;
+                      subUnitDefinitionId: string;
+                      /** @enum {string} */
+                      reason: "DAMAGE_ABSORPTION" | "CONTINUOUS_DAMAGE_ABSORPTION";
+                      before: number;
+                      after: number;
+                      absorbed: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "HIT_POINT_REDUCED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                      hitPointDamage: number;
+                      hpBefore: number;
+                      hpAfter: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "DAMAGE_APPLIED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      skillType?: "AS" | "PS" | "EX";
+                      calculatedDamage: number;
+                      hpDirectDamage: number;
+                      typedShieldAbsorbed: number;
+                      untypedShieldAbsorbed: number;
+                      subUnitAbsorbed?: number;
+                      discardedDamage: number;
+                      hitPointDamage: number;
+                      hpBefore: number;
+                      hpAfter: number;
+                      defeated: boolean;
+                      /** @enum {boolean} */
+                      isReflectedDamage?: true;
+                      /** @enum {boolean} */
+                      isLinkedDamage?: true;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "DAMAGE_CONVERTED_TO_HEAL";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      targetUnitId: string;
+                      calculatedDamage: number;
+                      healRate: number;
+                      healAmount: number;
+                      appliedHeal: number;
+                      hpBefore: number;
+                      hpAfter: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "LINKED_DAMAGE_GENERATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      sourceDamageEventId: string;
+                      effectInstanceId: string;
+                      effectActionDefinitionId: string;
+                      linkedFromUnitId: string;
+                      linkToUnitId: string;
+                      sourceDamage: number;
+                      linkRate: number;
+                      linkedDamage: number;
+                      /** @enum {string} */
+                      damageType: "PHYSICAL" | "EN";
+                      shieldApplicable: boolean;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "DAMAGE_REDIRECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      hitIndex: number;
+                      /** @enum {string} */
+                      reason: "TARGET_REDIRECT" | "COVER";
+                      originalTargetUnitId: string;
+                      newTargetUnitId: string;
+                      effectInstanceId: string;
+                      causeEffectActionDefinitionId: string;
+                      damageShareRate?: number;
+                      guardRate?: number;
+                      /** @enum {boolean} */
+                      isEffectRedirect?: true;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "REFLECTED_DAMAGE_GENERATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      sourceDamageEventId: string;
+                      effectInstanceId: string;
+                      effectActionDefinitionId: string;
+                      reflectedByUnitId: string;
+                      reflectToUnitId: string;
+                      sourceDamage: number;
+                      formulaResult: number;
+                      reflectedDamage: number;
+                      /** @enum {string} */
+                      damageType: "PHYSICAL" | "EN";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "LETHAL_DAMAGE_SURVIVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      effectActionDefinitionId: string;
+                      battleUnitId: string;
+                      lethalDamage: number;
+                      hpBefore: number;
+                      survivalHp: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "HEAL_APPLIED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectActionDefinitionId: string;
+                      sourceUnitId: string;
+                      targetUnitId: string;
+                      formulaResult: number;
+                      distributionShareCount: number;
+                      healingModifierMultiplier: number;
+                      healAmount: number;
+                      transferredAmount?: number;
+                      appliedAmount: number;
+                      discardedAmount: number;
+                      hpBefore: number;
+                      hpAfter: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "HEALING_TRANSFERRED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      effectActionDefinitionId: string;
+                      fromUnitId: string;
+                      toUnitId: string;
+                      transferRate: number;
+                      transferredAmount: number;
+                      appliedAmount: number;
+                      discardedAmount: number;
+                      hpBefore: number;
+                      hpAfter: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CONTINUOUS_DAMAGE_APPLIED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      continuousDamageKind: "FIXED" | "BURN" | "POISON";
+                      /** @enum {string} */
+                      damageType: "PHYSICAL" | "EN";
+                      targetUnitId: string;
+                      snapshotAttack: number;
+                      formulaResult: number;
+                      burnStackMultiplier: number;
+                      cappedBySnapshotAttack: boolean;
+                      calculatedDamage: number;
+                      typedShieldAbsorbed: number;
+                      untypedShieldAbsorbed: number;
+                      subUnitAbsorbed?: number;
+                      discardedDamage: number;
+                      hitPointDamage: number;
+                      hpBefore: number;
+                      hpAfter: number;
+                      defeated: boolean;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_DEFEATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      unitId: string;
+                      causeEventId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_COMPLETING";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      /** @enum {string} */
+                      effectiveActionType: "AS" | "EX" | "WAIT" | "CHARGE_RELEASE";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "ACTION_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      /** @enum {string} */
+                      effectiveActionType: "AS" | "EX" | "WAIT" | "CHARGE_RELEASE";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "COOLDOWN_STARTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN";
+                      initialRemaining: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "COOLDOWN_REDUCED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN";
+                      before: number;
+                      after: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "COOLDOWN_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CHARGE_STARTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      startedActionId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CHARGE_RELEASED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      chargeStartActionId: string;
+                      releaseActionId: string;
+                      targetSelections?: (
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "PREVIEW";
+                            targetUnitIds: string[];
+                          }
+                        | {
+                            targetBindingId?: string;
+                            /** @enum {unknown} */
+                            status: "UNDETERMINED";
+                            allyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                            enemyCount: {
+                              minimum: number;
+                              maximum: number;
+                            };
+                          }
+                      )[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CHARGE_RELEASE_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      skillType: string;
+                      chargeStartActionId: string;
+                      releaseActionId: string;
+                      resolvedStepCount: number;
+                      targetUnitIds: string[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CHARGE_RELEASE_INTERRUPTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      chargeStartActionId: string;
+                      releaseActionId: string;
+                      reason: string;
+                      resolvedEffectCount: number;
+                      unresolvedEffectCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CHARGE_CANCELLED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      startedActionId: string;
+                      /** @enum {string} */
+                      reason: "STUN";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "CHARGE_HELD_BY_FREEZE";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      startedActionId: string;
+                      freezeEffectInstanceId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TURN_COMPLETING";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      turnNumber: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "TURN_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      turnNumber: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "BATTLE_COMPLETED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      /** @enum {string} */
+                      completionReason: "TURN_LIMIT_REACHED" | "ALLY_DEFEATED";
+                      completedTurn: number;
+                      totalScore: number;
+                      breakCount: number;
+                      stages?: {
+                        formationNumber: number;
+                        startTurn: number;
+                        endTurn: number;
+                        /** @enum {string} */
+                        endReason: "DEFEATED" | "TURN_LIMIT_REACHED";
+                        score: number;
+                        breakCount: number;
+                      }[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "RESOURCE_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      resource: "AP" | "PP" | "EX_GAUGE" | "HP";
+                      before: number;
+                      after: number;
+                      delta: number;
+                      baseDelta: number;
+                      /** @enum {string} */
+                      reason:
+                        | "SKILL_COST"
+                        | "WAIT_COST"
+                        | "EX_GAIN"
+                        | "EFFECT_ACTION"
+                        | "TURN_RECOVERY";
+                      /** @enum {string} */
+                      effectChangeKind?:
+                        | "DIRECT_MODIFICATION"
+                        | "CAPACITY_CLAMP"
+                        | "CAPACITY_INCREASE"
+                        | "HP_RATIO_PRESERVATION";
+                      causeEventId: string;
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          reason?: "EFFECT_ACTION";
+                        }
+                      | {
+                          /** @enum {string} */
+                          reason?: "SKILL_COST" | "WAIT_COST" | "EX_GAIN" | "TURN_RECOVERY";
+                        }
+                    );
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "PASSIVE_POINT_CONSUMED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      before: number;
+                      after: number;
+                      consumedAmount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EXTRA_GAUGE_INCREASED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      causeResource: "AP" | "PP";
+                      before: number;
+                      after: number;
+                      increasedAmount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EXTRA_GAUGE_OVERFLOW_DISCARDED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      baseDelta: number;
+                      requestedAmount: number;
+                      actualAmount: number;
+                      discardedAmount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "PASSIVE_ACTIVATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      ppBefore: number;
+                      ppAfter: number;
+                      exBefore: number;
+                      exAfter: number;
+                      triggerEventId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "PASSIVE_RESOLVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      resolvedStepCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "PASSIVE_INTERRUPTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      reason: "OWNER_DEFEATED";
+                      /** @description Exact count of unprocessed effect units left within the ACTION step that was actually open at the moment of interruption. Each remaining hit of a DAMAGE EffectAction counts as 1; each remaining application (one target x one EffectAction) of a non-DAMAGE EffectAction also counts as 1 (non-DAMAGE EffectActions always resolve to exactly one hit per application). Steps, branches, or REPEAT iterations not yet entered (including an unresolved RANDOM_BRANCH selection) always contribute 0 rather than an estimate, so INTERRUPTED with unresolvedEffectCount: 0 is a valid combination. */
+                      unresolvedEffectCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "MEMORY_TRIGGERED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      memoryDefinitionId: string;
+                      triggeredEffectIndex: number;
+                      /** @enum {string} */
+                      sourceSide: "ALLY" | "ENEMY";
+                      triggerEventId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "MEMORY_RESOLVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      memoryDefinitionId: string;
+                      triggeredEffectIndex: number;
+                      /** @enum {string} */
+                      sourceSide: "ALLY" | "ENEMY";
+                      resolvedStepCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "SKILL_USE_INTERRUPTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      actorUnitId: string;
+                      skillDefinitionId: string;
+                      /** @enum {string} */
+                      reason:
+                        | "ACTOR_DEFEATED"
+                        | "ACTIVATION_CONDITION_UNMET"
+                        | "STUNNED"
+                        | "FROZEN";
+                      resolvedEffectCount: number;
+                      /** @description Exact count of unprocessed effect units left within the ACTION step that was actually open at the moment of interruption. Each remaining hit of a DAMAGE EffectAction counts as 1; each remaining application (one target x one EffectAction) of a non-DAMAGE EffectAction also counts as 1 (non-DAMAGE EffectActions always resolve to exactly one hit per application). Steps, branches, or REPEAT iterations not yet entered (including an unresolved RANDOM_BRANCH selection) always contribute 0 rather than an estimate, so INTERRUPTED with unresolvedEffectCount: 0 is a valid combination. */
+                      unresolvedEffectCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "RUNTIME_COUNTER_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details:
+                      | {
+                          ownerUnitId: string;
+                          /** @enum {unknown} */
+                          scope: "SKILL_RUNTIME";
+                          counter: string;
+                          skillDefinitionId: string;
+                          before: number;
+                          after: number;
+                          carry: number;
+                          valueChanged: boolean;
+                        }
+                      | {
+                          ownerUnitId: string;
+                          /** @enum {unknown} */
+                          scope: "APPLIED_EFFECT";
+                          counter: string;
+                          effectInstanceId: string;
+                          before: number;
+                          after: number;
+                          carry: number;
+                          valueChanged: boolean;
+                        };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "RUNTIME_COUNTER_RESET";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      ownerUnitId: string;
+                      /** @enum {string} */
+                      scope:
+                        | "BATTLE"
+                        | "BATTLE_UNIT"
+                        | "SKILL_RUNTIME"
+                        | "APPLIED_EFFECT"
+                        | "EFFECT_SEQUENCE";
+                      counter: string;
+                      skillDefinitionId: string;
+                      before: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_APPLIED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      effectActionDefinitionId: string;
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      targetUnitId: string;
+                      duplicate: boolean;
+                      kindKey: string;
+                      /** @enum {string} */
+                      effectKind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      categories: (
+                        | "BUFF"
+                        | "DEBUFF"
+                        | "STATUS"
+                        | "MARKER"
+                        | "DAMAGE_MOD"
+                        | "SHIELD"
+                        | "SUBUNIT"
+                        | "SPECIFIC_EFFECT"
+                      )[];
+                      magnitude: number;
+                      /** @enum {string} */
+                      statusKind?:
+                        | "STUN"
+                        | "FREEZE"
+                        | "BLIND"
+                        | "STEALTH"
+                        | "EVASION"
+                        | "DAMAGE_IMMUNITY"
+                        | "CRITICAL_GUARANTEE"
+                        | "CRITICAL_PREVENTION"
+                        | "GUARANTEED_HIT"
+                        | "HIT_EVASION"
+                        | "CONFUSION"
+                        | "DAMAGE_TO_HEAL";
+                      /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
+                      /** @enum {string} */
+                      durationUnit?: "ACTION" | "TURN" | "BATTLE" | "HIT" | "SKILL_USE";
+                      /** @enum {string} */
+                      durationOwner?: "EFFECT_TARGET" | "EFFECT_SOURCE" | "BATTLE";
+                      initialRemaining?: number;
+                      remainingCount?: number;
+                      /** @enum {string} */
+                      consumptionKind?:
+                        | "NEXT_OUTGOING_ATTACK"
+                        | "NEXT_INCOMING_ATTACK"
+                        | "INCOMING_HIT"
+                        | "OUTGOING_HIT"
+                        | "STATUS_BLOCKED"
+                        | "LETHAL_DAMAGE";
+                      consumptionMaxCount?: number;
+                      consumptionRemaining?: number;
+                      expirationConditions?: (
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TRUE";
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "AND";
+                            conditions: components["schemas"]["def-0"][];
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "OR";
+                            conditions: components["schemas"]["def-0"][];
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "NOT";
+                            condition: components["schemas"]["def-0"];
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TARGET_STATE";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            /** @enum {string} */
+                            field: "IS_ALIVE" | "IS_DEFEATED";
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: boolean;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TARGET_STATE";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            /** @enum {string} */
+                            field: "HP_RATIO" | "RESOURCE_AP" | "RESOURCE_PP" | "RESOURCE_EX_GAUGE";
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: number;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TARGET_STATE";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            /** @enum {string} */
+                            field:
+                              | "ATTRIBUTE"
+                              | "UNIT_TYPE"
+                              | "ROLE"
+                              | "POSITION_ROW"
+                              | "POSITION_COLUMN"
+                              | "HAS_STATUS";
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: string;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TARGET_HAS_MARKER";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            markerId: string;
+                            countCondition?: {
+                              /** @enum {string} */
+                              op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                              value: number;
+                            };
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "EVENT_PAYLOAD";
+                            field: string;
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: string | number | boolean;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "LAST_RESULT";
+                            field: string;
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: string | number | boolean;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "RUNTIME_COUNTER";
+                            counter: string;
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: number;
+                            modulo?: number;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TURN_NUMBER";
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: number;
+                            modulo?: number;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "ALIVE_UNIT_COUNT";
+                            /** @enum {string} */
+                            side: "ALLY" | "ENEMY" | "ALL";
+                            excludeSelf: boolean;
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ" | "IN" | "CONTAINS";
+                            value: number;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "POSITION_RELATION";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            /** @enum {string} */
+                            relation: "IN_FRONT_OF";
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "RESOLUTION_PHASE";
+                            /** @enum {string} */
+                            phase: "BATTLE_START" | "TURN_START" | "TURN_END";
+                            negate: boolean;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TARGET_HAS_EFFECT";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            categories: (
+                              | "BUFF"
+                              | "DEBUFF"
+                              | "STATUS"
+                              | "DAMAGE_MOD"
+                              | "SHIELD"
+                              | "SUBUNIT"
+                            )[];
+                            continuousDamageKinds?: ("FIXED" | "BURN" | "POISON")[];
+                            statKinds?: (
+                              | "MAXIMUM_HP"
+                              | "ATTACK"
+                              | "DEFENSE"
+                              | "CRITICAL_RATE"
+                              | "CRITICAL_DAMAGE_BONUS"
+                              | "AFFINITY_BONUS"
+                              | "ACTION_SPEED"
+                            )[];
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "TARGET_EFFECT_COUNT";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                            categories: (
+                              | "BUFF"
+                              | "DEBUFF"
+                              | "STATUS"
+                              | "DAMAGE_MOD"
+                              | "SHIELD"
+                              | "SUBUNIT"
+                            )[];
+                            continuousDamageKinds?: ("FIXED" | "BURN" | "POISON")[];
+                            statKinds?: (
+                              | "MAXIMUM_HP"
+                              | "ATTACK"
+                              | "DEFENSE"
+                              | "CRITICAL_RATE"
+                              | "CRITICAL_DAMAGE_BONUS"
+                              | "AFFINITY_BONUS"
+                              | "ACTION_SPEED"
+                            )[];
+                            effectActionDefinitionIds?: string[];
+                            /** @enum {unknown} */
+                            grantedBy?: "SELF";
+                            /** @enum {string} */
+                            op: "GT" | "GTE" | "LT" | "LTE" | "EQ" | "NEQ";
+                            value: number;
+                          }
+                        | {
+                            /** @enum {unknown} */
+                            kind: "ATTRIBUTE_ADVANTAGE";
+                            target:
+                              | {
+                                  /** @enum {unknown} */
+                                  kind: "BINDING";
+                                  targetBindingId: string;
+                                }
+                              | {
+                                  /** @enum {string} */
+                                  kind:
+                                    | "SELF"
+                                    | "TRIGGER_SOURCE"
+                                    | "TRIGGER_TARGET"
+                                    | "LAST_ACTION_TARGETS"
+                                    | "LAST_DAMAGED_TARGETS";
+                                };
+                          }
+                      )[];
+                      linkedEffectGroupId: string | null;
+                      grantedActionId?: string;
+                      grantedTurnNumber?: number;
+                      snapshot?: {
+                        [key: string]: number;
+                      };
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_MERGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      reason: "POISON_REAPPLY";
+                      magnitudeBefore: number;
+                      magnitudeAfter: number;
+                      snapshotAttackBefore: number;
+                      snapshotAttackAfter: number;
+                      tickDamageBefore: number;
+                      tickDamageAfter: number;
+                      remainingBefore: number;
+                      remainingAfter: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_APPLICATION_REJECTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      effectActionDefinitionId: string;
+                      /** @enum {string} */
+                      effectKind:
+                        | "DAMAGE"
+                        | "HEAL"
+                        | "APPLY_CONTINUOUS_HEAL"
+                        | "APPLY_CONTINUOUS_DAMAGE"
+                        | "APPLY_STAT_MOD"
+                        | "APPLY_DAMAGE_MOD"
+                        | "APPLY_PIERCING_MOD"
+                        | "APPLY_HEALING_MOD"
+                        | "MODIFY_RESOURCE"
+                        | "MODIFY_RESOURCE_CAPACITY"
+                        | "APPLY_STATUS"
+                        | "APPLY_SHIELD"
+                        | "REMOVE_EFFECTS"
+                        | "EFFECT_IMMUNITY"
+                        | "APPLY_MARKER"
+                        | "REMOVE_MARKER"
+                        | "APPLY_DEATH_SURVIVAL"
+                        | "APPLY_TARGET_REDIRECT"
+                        | "APPLY_COVER"
+                        | "APPLY_REFLECT"
+                        | "APPLY_SUBUNIT"
+                        | "COOLDOWN_MANIPULATION"
+                        | "APPLY_ATTACK_DAMAGE_BONUS"
+                        | "APPLY_FOLLOW_UP_ATTACK"
+                        | "APPLY_HEALING_LINK"
+                        | "APPLY_RESOURCE_GAIN_MOD"
+                        | "APPLY_SKILL_POWER_MOD"
+                        | "APPLY_SKILL_POWER_BONUS"
+                        | "APPLY_SHIELD_DAMAGE_MOD"
+                        | "APPLY_DAMAGE_LINK";
+                      categories: (
+                        | "BUFF"
+                        | "DEBUFF"
+                        | "STATUS"
+                        | "MARKER"
+                        | "DAMAGE_MOD"
+                        | "SHIELD"
+                        | "SUBUNIT"
+                        | "SPECIFIC_EFFECT"
+                      )[];
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      blockingEffectInstanceId: string;
+                      /** @enum {string} */
+                      reason: "IMMUNITY";
+                      /** @enum {string} */
+                      statusKind?:
+                        | "STUN"
+                        | "FREEZE"
+                        | "BLIND"
+                        | "STEALTH"
+                        | "EVASION"
+                        | "DAMAGE_IMMUNITY"
+                        | "CRITICAL_GUARANTEE"
+                        | "CRITICAL_PREVENTION"
+                        | "GUARANTEED_HIT"
+                        | "HIT_EVASION"
+                        | "CONFUSION"
+                        | "DAMAGE_TO_HEAL";
+                      /** @enum {string} */
+                      continuousDamageKind?: "FIXED" | "BURN" | "POISON";
+                    } & (
+                      | {
+                          /** @enum {string} */
+                          effectKind?: "APPLY_CONTINUOUS_DAMAGE";
+                        }
+                      | {
+                          /** @enum {string} */
+                          effectKind?:
+                            | "DAMAGE"
+                            | "HEAL"
+                            | "APPLY_CONTINUOUS_HEAL"
+                            | "APPLY_STAT_MOD"
+                            | "APPLY_DAMAGE_MOD"
+                            | "APPLY_PIERCING_MOD"
+                            | "APPLY_HEALING_MOD"
+                            | "MODIFY_RESOURCE"
+                            | "MODIFY_RESOURCE_CAPACITY"
+                            | "APPLY_STATUS"
+                            | "APPLY_SHIELD"
+                            | "REMOVE_EFFECTS"
+                            | "EFFECT_IMMUNITY"
+                            | "APPLY_MARKER"
+                            | "REMOVE_MARKER"
+                            | "APPLY_DEATH_SURVIVAL"
+                            | "APPLY_TARGET_REDIRECT"
+                            | "APPLY_COVER"
+                            | "APPLY_REFLECT"
+                            | "APPLY_SUBUNIT"
+                            | "COOLDOWN_MANIPULATION"
+                            | "APPLY_ATTACK_DAMAGE_BONUS"
+                            | "APPLY_FOLLOW_UP_ATTACK"
+                            | "APPLY_HEALING_LINK"
+                            | "APPLY_RESOURCE_GAIN_MOD"
+                            | "APPLY_SKILL_POWER_MOD"
+                            | "APPLY_SKILL_POWER_BONUS"
+                            | "APPLY_SHIELD_DAMAGE_MOD"
+                            | "APPLY_DAMAGE_LINK";
+                        }
+                    );
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECTIVE_EFFECT_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      kindKey: string;
+                      before?: string;
+                      after?: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "COMBAT_STAT_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      stat:
+                        | "MAXIMUM_HP"
+                        | "ATTACK"
+                        | "DEFENSE"
+                        | "CRITICAL_RATE"
+                        | "CRITICAL_DAMAGE_BONUS"
+                        | "AFFINITY_BONUS"
+                        | "ACTION_SPEED";
+                      before: number;
+                      after: number;
+                      /** @enum {string} */
+                      reason:
+                        | "EFFECT_APPLIED"
+                        | "EFFECT_EXPIRED"
+                        | "EFFECT_REMOVED"
+                        | "BREAK_ENHANCEMENT";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "RESOURCE_CAPACITY_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      resource: "AP" | "PP" | "EX_GAUGE";
+                      before: number;
+                      after: number;
+                      /** @enum {string} */
+                      reason:
+                        | "EFFECT_APPLIED"
+                        | "EFFECT_EXPIRED"
+                        | "EFFECT_REMOVED"
+                        | "BREAK_ENHANCEMENT";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_DURATION_REDUCED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      unit: "ACTION" | "TURN" | "SKILL_USE";
+                      before: number;
+                      after: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "STUN_DURATION_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      remainingBefore: number;
+                      remainingAfter: number;
+                      /** @enum {string} */
+                      reason: "REGRANT_EXTENDED";
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "FREEZE_REMOVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      triggeringDamage: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_CONSUMPTION_CHANGED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      /** @enum {string} */
+                      kind:
+                        | "NEXT_OUTGOING_ATTACK"
+                        | "NEXT_INCOMING_ATTACK"
+                        | "INCOMING_HIT"
+                        | "OUTGOING_HIT"
+                        | "STATUS_BLOCKED"
+                        | "LETHAL_DAMAGE";
+                      before: number;
+                      after: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_EXPIRED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      effectActionDefinitionId: string;
+                      kindKey: string;
+                      /** @enum {string} */
+                      reason:
+                        | "TIME_LIMIT"
+                        | "CONSUMPTION"
+                        | "EXPIRATION_CONDITION"
+                        | "SHIELD_DEPLETED"
+                        | "SUBUNIT_DEPLETED"
+                        | "SOURCE_DEFEATED"
+                        | "LINKED_GROUP_CASCADE"
+                        | "SOURCE_FORMATION_ENDED";
+                      linkedEffectGroupId: string | null;
+                      cascaded: boolean;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EFFECT_REMOVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      effectInstanceId: string;
+                      battleUnitId: string;
+                      effectActionDefinitionId: string;
+                      kindKey: string;
+                      /** @enum {string} */
+                      reason: "REMOVED" | "LINKED_GROUP_CASCADE";
+                      linkedEffectGroupId: string | null;
+                      cascaded: boolean;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "MARKER_APPLIED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      markerInstanceId: string;
+                      markerId: string;
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      targetUnitId: string;
+                      stackCount: number;
+                      stackMax: number | null;
+                      /** @enum {string} */
+                      durationUnit?: "ACTION" | "TURN" | "BATTLE" | "HIT" | "SKILL_USE";
+                      /** @enum {string} */
+                      durationOwner?: "EFFECT_TARGET" | "EFFECT_SOURCE" | "BATTLE";
+                      initialRemaining?: number;
+                      remainingCount?: number;
+                      /** @enum {string} */
+                      consumptionKind?:
+                        | "NEXT_OUTGOING_ATTACK"
+                        | "NEXT_INCOMING_ATTACK"
+                        | "INCOMING_HIT"
+                        | "OUTGOING_HIT"
+                        | "STATUS_BLOCKED"
+                        | "LETHAL_DAMAGE";
+                      consumptionMaxCount?: number;
+                      consumptionRemaining?: number;
+                      expirationConditions?: components["schemas"]["def-0"][];
+                      linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "MARKER_UPDATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      markerInstanceId: string;
+                      markerId: string;
+                      targetUnitId: string;
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      /** @enum {string} */
+                      policy?: "ADD" | "KEEP_EXISTING" | "REFRESH" | "REPLACE";
+                      stackBefore: number;
+                      stackAfter: number;
+                      /** @enum {string} */
+                      durationUnit?: "ACTION" | "TURN";
+                      remainingBefore?: number;
+                      remainingAfter?: number;
+                      linkedEffectGroupId: string | null;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "MARKER_REMOVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      markerInstanceId: string;
+                      markerId: string;
+                      targetUnitId: string;
+                      /** @enum {string} */
+                      reason:
+                        | "REMOVED"
+                        | "TIME_LIMIT"
+                        | "CONSUMPTION"
+                        | "EXPIRATION_CONDITION"
+                        | "SOURCE_DEFEATED"
+                        | "SHIELD_DEPLETED"
+                        | "SUBUNIT_DEPLETED"
+                        | "LINKED_GROUP_CASCADE"
+                        | "STACK_DECAY"
+                        | "SOURCE_FORMATION_ENDED";
+                      linkedEffectGroupId: string | null;
+                      cascaded: boolean;
+                      totalStackBefore: number;
+                      totalStackAfter: number;
+                      stackDelta: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EXERCISE_SCORE_ACCUMULATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      targetUnitId: string;
+                      amount: number;
+                      totalScore: number;
+                      causeEventId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "EXERCISE_SCORE_DEDUCTED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      targetUnitId: string;
+                      amount: number;
+                      totalScore: number;
+                      causeEventId: string;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_BROKEN";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      unitId: string;
+                      breakNumber: number;
+                      turnNumber: number;
+                      totalScore: number;
+                      causeEventId: string;
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      formationNumber?: number;
+                      overkillDamage?: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "UNIT_REVIVED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      unitId: string;
+                      breakNumber: number;
+                      hpAfter: number;
+                      baseCombatStats: {
+                        maximumHp: number;
+                        attack: number;
+                        defense: number;
+                        criticalRate: number;
+                        actionSpeed: number;
+                        criticalDamageBonus: number;
+                        affinityBonus: number;
+                        subAffinityBonus?: number;
+                      };
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "FORMATION_DEFEATED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      /** @enum {string} */
+                      side: "ALLY" | "ENEMY";
+                      formationNumber: number;
+                      turnNumber: number;
+                      remainingReserveCount: number;
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "FORMATION_DEPLOYED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      /** @enum {string} */
+                      side: "ALLY" | "ENEMY";
+                      formationNumber: number;
+                      turnNumber: number;
+                      battleUnitIds: string[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+                | {
+                    sequence: number;
+                    /** @enum {unknown} */
+                    type: "FORMATION_ENDED";
+                    /** @enum {string} */
+                    category: "FACT" | "TIMING" | "DIAGNOSTIC";
+                    turnNumber: number;
+                    cycleNumber: number;
+                    actionId?: string;
+                    skillUseId?: string;
+                    parentSequence?: number;
+                    rootSequence: number;
+                    sourceUnitId?: string;
+                    /** @enum {string} */
+                    sourceSide?: "ALLY" | "ENEMY";
+                    targetUnitIds: string[];
+                    details: {
+                      formationNumber: number;
+                      /** @enum {string} */
+                      endReason: "DEFEATED" | "TURN_LIMIT_REACHED";
+                      startTurn: number;
+                      endTurn: number;
+                      score: number;
+                      withdrawnUnitIds: string[];
+                    };
+                    stateVersionBefore: number;
+                    stateVersionAfter: number;
+                    stateTransitionIndex?: number;
+                  }
+              )[];
+              stateTransitions: {
+                causedBySequence: number;
+                stateVersionBefore: number;
+                stateVersionAfter: number;
+                delta: {
+                  battle?: {
+                    battleStatus?: {
+                      before: string;
+                      after: string;
+                    };
+                    turnNumber?: {
+                      before: number;
+                      after: number;
+                    };
+                    cycleNumber?: {
+                      before: number;
+                      after: number;
+                    };
+                  };
+                  units?: {
+                    [key: string]: {
+                      combatStatus?: {
+                        before: string;
+                        after: string;
+                      };
+                      hp?: {
+                        before: number;
+                        after: number;
+                      };
+                      hpMaximum?: {
+                        before: number;
+                        after: number;
+                      };
+                      resources?: {
+                        ap?: {
+                          before: number;
+                          after: number;
+                        };
+                        pp?: {
+                          before: number;
+                          after: number;
+                        };
+                        extraGauge?: {
+                          before: number;
+                          after: number;
+                        };
+                      };
+                      resourceMaximums?: {
+                        ap?: {
+                          before: number;
+                          after: number;
+                        };
+                        pp?: {
+                          before: number;
+                          after: number;
+                        };
+                        extraGauge?: {
+                          before: number;
+                          after: number;
+                        };
+                      };
+                      combatStats?: {
+                        attack?: {
+                          before: number;
+                          after: number;
+                        };
+                        defense?: {
+                          before: number;
+                          after: number;
+                        };
+                        criticalRate?: {
+                          before: number;
+                          after: number;
+                        };
+                        actionSpeed?: {
+                          before: number;
+                          after: number;
+                        };
+                        affinityBonus?: {
+                          before: number;
+                          after: number;
+                        };
+                        criticalDamageBonus?: {
+                          before: number;
+                          after: number;
+                        };
+                      };
+                      shields?: {
+                        [key: string]: {
+                          before: number;
+                          after: number;
+                        };
+                      };
+                      subUnits?: {
+                        added: unknown[];
+                        updated: {
+                          id: string;
+                          before: unknown;
+                          after: unknown;
+                        }[];
+                        removed: {
+                          id: string;
+                          before: unknown;
+                        }[];
+                      };
+                      effects?: {
+                        added: unknown[];
+                        updated: {
+                          id: string;
+                          before: unknown;
+                          after: unknown;
+                        }[];
+                        removed: {
+                          id: string;
+                          before: unknown;
+                        }[];
+                      };
+                      markers?: {
+                        added: unknown[];
+                        updated: {
+                          id: string;
+                          before: unknown;
+                          after: unknown;
+                        }[];
+                        removed: {
+                          id: string;
+                          before: unknown;
+                        }[];
+                      };
+                      cooldowns?: {
+                        added: unknown[];
+                        updated: {
+                          id: string;
+                          before: unknown;
+                          after: unknown;
+                        }[];
+                        removed: {
+                          id: string;
+                          before: unknown;
+                        }[];
+                      };
+                      charge?: {
+                        before: unknown;
+                        after: unknown;
+                      };
+                      baseCombatStats?: {
+                        maximumHp?: {
+                          before: number;
+                          after: number;
+                        };
+                        attack?: {
+                          before: number;
+                          after: number;
+                        };
+                        defense?: {
+                          before: number;
+                          after: number;
+                        };
+                        criticalRate?: {
+                          before: number;
+                          after: number;
+                        };
+                        actionSpeed?: {
+                          before: number;
+                          after: number;
+                        };
+                        affinityBonus?: {
+                          before: number;
+                          after: number;
+                        };
+                        criticalDamageBonus?: {
+                          before: number;
+                          after: number;
+                        };
+                      };
+                    };
+                  };
+                  actionQueue?: {
+                    before: {
+                      order: number;
+                      battleUnitId: string;
+                      actionSpeedAtOrdering: number;
+                      /** @enum {string} */
+                      reservedActionType: "ACTIVE_SKILL" | "EXTRA_SKILL";
+                    }[];
+                    after: {
+                      order: number;
+                      battleUnitId: string;
+                      actionSpeedAtOrdering: number;
+                      /** @enum {string} */
+                      reservedActionType: "ACTIVE_SKILL" | "EXTRA_SKILL";
+                    }[];
+                  };
+                  exercise?: {
+                    totalScore?: {
+                      before: number;
+                      after: number;
+                    };
+                    breakCount?: {
+                      before: number;
+                      after: number;
+                    };
+                  };
+                  addedUnits?: {
+                    battleUnitId: string;
+                    unitDefinitionId: string;
+                    /** @enum {string} */
+                    side: "ALLY" | "ENEMY";
+                    formationPosition: {
+                      /** @enum {integer} */
+                      column: 0 | 1 | 2;
+                      /** @enum {string} */
+                      row: "FRONT" | "REAR";
+                    };
+                    coordinate: {
+                      x: number;
+                      y: number;
+                    };
+                    /** @enum {string} */
+                    combatStatus: "ACTIVE" | "DEFEATED" | "WITHDRAWN";
+                    hp: {
+                      current: number;
+                      maximum: number;
+                    };
+                    resources: {
+                      ap: {
+                        current: number;
+                        maximum: number;
+                      };
+                      pp: {
+                        current: number;
+                        maximum: number;
+                      };
+                      extraGauge: {
+                        current: number;
+                        maximum: number;
+                      };
+                    };
+                    combatStats: {
+                      attack: number;
+                      defense: number;
+                      criticalRate: number;
+                      actionSpeed: number;
+                      affinityBonus: number;
+                      criticalDamageBonus: number;
+                    };
+                    shields: {
+                      physical: number;
+                      energy: number;
+                      untyped: number;
+                    };
+                    subUnits: {
+                      subUnitInstanceId: string;
+                      subUnitDefinitionId: string;
+                      sourceUnitId?: string;
+                      durability: {
+                        current: number;
+                        maximum: number;
+                      };
+                      appliedTurnNumber: number;
+                      appliedActionId?: string;
+                    }[];
+                    effects: {
+                      effectInstanceId: string;
+                      effectDefinitionId: string;
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      /** @enum {string} */
+                      category: "BUFF" | "DEBUFF" | "STATUS_ABNORMALITY";
+                      effectKindKey: string;
+                      /** @enum {string} */
+                      statusKind?:
+                        | "STUN"
+                        | "FREEZE"
+                        | "BLIND"
+                        | "STEALTH"
+                        | "EVASION"
+                        | "DAMAGE_IMMUNITY"
+                        | "CRITICAL_GUARANTEE"
+                        | "CRITICAL_PREVENTION"
+                        | "GUARANTEED_HIT"
+                        | "HIT_EVASION"
+                        | "CONFUSION"
+                        | "DAMAGE_TO_HEAL";
+                      /** @enum {string} */
+                      stackMode: "STACKABLE" | "NON_STACKING";
+                      isEffective: boolean;
+                      value: unknown;
+                      duration?: {
+                        /** @enum {string} */
+                        unit: "ACTION" | "TURN" | "SKILL_USE";
+                        remaining: number;
+                      };
+                      appliedTurnNumber: number;
+                      appliedActionId?: string;
+                    }[];
+                    markers?: {
+                      markerInstanceId: string;
+                      markerId: string;
+                      sourceUnitId?: string;
+                      /** @enum {string} */
+                      sourceSide?: "ALLY" | "ENEMY";
+                      stackCount: number;
+                      stackMax: null | number;
+                      duration?: {
+                        /** @enum {string} */
+                        unit: "ACTION" | "TURN";
+                        remaining: number;
+                      };
+                    }[];
+                    cooldowns: (
+                      | {
+                          skillDefinitionId: string;
+                          /** @enum {unknown} */
+                          unit: "ACTION";
+                          remaining: number;
+                          setAtActionId?: string;
+                        }
+                      | {
+                          skillDefinitionId: string;
+                          /** @enum {unknown} */
+                          unit: "TURN";
+                          remaining: number;
+                          setAtTurnNumber?: number;
+                        }
+                    )[];
+                    charge?: {
+                      skillDefinitionId: string;
+                      startedActionId: string;
+                      /** @enum {string} */
+                      status: "CHARGING" | "RELEASE_READY" | "HELD_BY_FREEZE";
+                    };
+                    formationNumber?: number;
+                  }[];
+                  formations?: {
+                    ally?: {
+                      activeFormationNumber?: {
+                        before: number;
+                        after: number;
+                      };
+                      defeatedCount?: {
+                        before: number;
+                        after: number;
+                      };
+                    };
+                    enemy?: {
+                      activeFormationNumber?: {
+                        before: number;
+                        after: number;
+                      };
+                      defeatedCount?: {
+                        before: number;
+                        after: number;
+                      };
+                    };
+                  };
+                };
+              }[];
+            };
+          };
+        };
+        /** @description Default Response */
+        400: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "MALFORMED_REQUEST";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        401: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
+            "WWW-Authenticate"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "UNAUTHORIZED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        404: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "ENDPOINT_DISABLED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        406: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "NOT_ACCEPTABLE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        413: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "REQUEST_TOO_LARGE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        415: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "UNSUPPORTED_MEDIA_TYPE";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        422: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "INVALID_COMMAND" | "DEFINITION_NOT_FOUND";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        429: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Seconds to wait before retrying, when the server can estimate it. */
+            "Retry-After"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "RATE_LIMIT_EXCEEDED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        500: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code:
+                  | "INVALID_DEFINITION"
+                  | "DOMAIN_RULE_VIOLATION"
+                  | "INTERNAL_INVARIANT_VIOLATION";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        503: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            /** @description Seconds to wait before retrying, when the server can estimate it. */
+            "Retry-After"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "EXECUTION_LIMIT_EXCEEDED" | "EXECUTION_CANCELLED" | "CAPACITY_EXCEEDED";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+        /** @description Default Response */
+        504: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description no-store for battle POSTs and every error response; private, max-age=300 only for the catalog GET's 200/304 (10_API設計.md「Cache-Control」). */
+            "Cache-Control"?: string;
+            /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
+            "X-Request-Id"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "application/json": {
+              schemaVersion: number;
+              error: {
+                /** @enum {string} */
+                code: "EXECUTION_TIMEOUT";
+                message: string;
+                violations: {
+                  path?: string;
+                  definitionId?: string;
+                  ruleId?: string;
+                  message: string;
+                }[];
+                diagnosticId?: string;
+              };
+            };
+          };
+        };
+      };
+    };
+    delete?: never;
+    options: {
+      parameters: {
+        query?: never;
+        header: {
+          /** @description The requesting page's origin. Present on a genuine CORS preflight request. */
+          origin: string;
+          /** @description The HTTP method the actual request will use (GET or POST). */
+          "access-control-request-method": string;
+          /** @description Comma-separated list of headers the actual request will send. */
+          "access-control-request-headers"?: string;
+        };
+        path?: never;
+        cookie?: never;
+      };
+      requestBody?: never;
+      responses: {
+        /** @description CORS preflight response — fulfilled by @fastify/cors's onRequest hook before this handler runs for an allowed origin (11_インフラストラクチャ設計.md「CORS」). */
+        204: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            /** @description GET, POST, OPTIONS. */
+            "Access-Control-Allow-Methods"?: string;
+            /** @description Content-Type, Accept, X-Request-Id, If-None-Match, Authorization. */
+            "Access-Control-Allow-Headers"?: string;
+            [name: string]: unknown;
+          };
+          content?: never;
+        };
+        /** @description Invalid Preflight Request — returned as text/plain by @fastify/cors's onRequest hook (not this handler) when an allowed Origin sends OPTIONS without Access-Control-Request-Method (11_インフラストラクチャ設計.md「CORS」). */
+        400: {
+          headers: {
+            /** @description Present only when the request's Origin matches an allowed origin (10_API設計.md「CORS」); reflects that Origin verbatim. */
+            "Access-Control-Allow-Origin"?: string;
+            /** @description X-Request-Id, Retry-After, ETag — present only for allowed-origin requests. */
+            "Access-Control-Expose-Headers"?: string;
+            [name: string]: unknown;
+          };
+          content: {
+            "text/plain": string;
+          };
+        };
+      };
+    };
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/tactical-exercise-evaluations": {
     parameters: {
       query?: never;
@@ -16697,6 +21418,20 @@ export interface paths {
                 resource?: string;
                 operation?: string;
                 constantMagnitude?: number;
+              }[];
+              combinedExerciseEncounters: {
+                encounterId: string;
+                displayName: string;
+                active: boolean;
+                units: {
+                  unitDefinitionId: string;
+                  position: {
+                    column: number;
+                    /** @enum {string} */
+                    row: "FRONT" | "REAR";
+                  };
+                  boss: boolean;
+                }[];
               }[];
             };
           };

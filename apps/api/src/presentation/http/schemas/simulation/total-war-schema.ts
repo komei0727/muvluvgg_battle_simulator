@@ -47,8 +47,10 @@ export const totalWarRequestSchema = {
   },
 } as const;
 
-/** R-TWR-01 #1: 各陣営1～3編成。公開文書専用（実行時validationには使わない）。 */
-const formationListRequestDocSchema = {
+/**
+ * R-TWR-01 #1・R-CEX-01 #1: 1～3編成。公開文書専用（実行時validationには使わない）。
+ */
+export const formationListRequestDocSchema = {
   type: "array",
   items: formationRequestDocSchema,
   minItems: 1,
@@ -67,13 +69,13 @@ export const totalWarRequestDocSchema = {
   },
 } as const;
 
-const formationNumberSchema = { type: "integer", minimum: 1, maximum: 3 } as const;
+export const formationNumberSchema = { type: "integer", minimum: 1, maximum: 3 } as const;
 
 /**
  * 総力戦の`BattleUnitStateResponse`。所属する編成の番号を足す。通常戦闘・戦術演習の
  * 共有schemaへは足さず総力戦側だけが持つ——既存エンドポイントの公開契約を変えないため。
  */
-const totalWarBattleUnitStateResponseSchema = {
+export const totalWarBattleUnitStateResponseSchema = {
   ...battleUnitStateResponseSchema,
   properties: {
     ...battleUnitStateResponseSchema.properties,
@@ -93,7 +95,7 @@ const sideFormationStateResponseSchema = {
   },
 } as const;
 
-const totalWarBattleStateResponseSchema = {
+export const totalWarBattleStateResponseSchema = {
   ...battleStateResponseSchema,
   properties: {
     ...battleStateResponseSchema.properties,
@@ -123,7 +125,7 @@ const sideFormationDeltaResponseSchema = {
  * `10_API設計.md`「BattleStateDeltaResponse」の`addedUnits`／`formations`（R-TWR-03／04）。
  * 演習の`exercise`と同じく、総力戦だけで現れるため総力戦側だけが持つ。
  */
-const totalWarBattleStateDeltaResponseSchema = {
+export const totalWarBattleStateDeltaResponseSchema = {
   ...battleStateDeltaResponseSchema,
   properties: {
     ...battleStateDeltaResponseSchema.properties,

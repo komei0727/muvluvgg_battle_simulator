@@ -9,6 +9,7 @@ import type {
   BattleSimulationRequestBody,
   TacticalExerciseRequestBody,
   TotalWarRequestBody,
+  CombinedExerciseRequestBody,
 } from "../../application/contracts/request.js";
 import type {
   BattleEvaluationRequestBody,
@@ -26,6 +27,7 @@ import type {
   SimulateBattleResult,
   SimulateTacticalExerciseResult,
   SimulateTotalWarResult,
+  SimulateCombinedExerciseResult,
 } from "../../application/simulation/simulation-result-assembler.js";
 import type { SimulationExecutionLimits } from "../../application/simulation/battle-execution.js";
 
@@ -395,6 +397,27 @@ export class SimulationWorkerPool {
     );
     if (outcome.mode !== "TOTAL_WAR") {
       throw modeMismatchError("TOTAL_WAR", outcome.mode);
+    }
+    return outcome.result;
+  }
+
+  /** `09_アプリケーション設計.md`「実行境界」: 複合戦術演習（UC-06）。総力戦と同じく1タスクで完走させる。 */
+  async executeCombinedExercise(
+    request: CombinedExerciseRequestBody,
+    context: SimulationExecutionContext,
+  ): Promise<SimulateCombinedExerciseResult> {
+    const outcome = await this.runTask(
+      {
+        mode: "COMBINED_EXERCISE",
+        requestId: context.requestId,
+        request,
+        deadlineEpochMs: context.deadlineEpochMs,
+        expectedCatalogRevision: this.catalogRevision,
+      },
+      context,
+    );
+    if (outcome.mode !== "COMBINED_EXERCISE") {
+      throw modeMismatchError("COMBINED_EXERCISE", outcome.mode);
     }
     return outcome.result;
   }

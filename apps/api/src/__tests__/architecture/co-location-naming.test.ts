@@ -50,10 +50,11 @@ const NAMING_EXCEPTIONS: readonly string[] = [
   "presentation/http/evaluation-environment-route", // 対象は routes/evaluation-environment-route.ts
   "presentation/http/battle-evaluation-route", // 対象は routes/battle-evaluation-route.ts と routes/total-war-evaluation-route.ts
   "presentation/http/total-war-route", // 対象は routes/total-war-route.ts
+  "presentation/http/combined-exercise-route", // 対象は routes/combined-exercise-route.ts
   "presentation/http/simulation-route.log-level-projection", // 対象は routes/simulation-route.ts
   "presentation/http/simulation-route.memory-granted-marker", // 対象は routes/simulation-route.ts
-  "presentation/http/simulation-route.replay", // 対象は routes/simulation-route.ts・tactical-exercise-route.ts・total-war-route.ts の再生指定
-  "presentation/http/effect-log-contract", // 対象は3モードの詳細応答が共有する schemas/battle-log/battle-log-schema.ts
+  "presentation/http/simulation-route.replay", // 対象は routes/simulation-route.ts・tactical-exercise-route.ts・total-war-route.ts・combined-exercise-route.ts の再生指定
+  "presentation/http/effect-log-contract", // 対象は4モードの詳細応答が共有する schemas/battle-log/battle-log-schema.ts
 
   // 特定の1モジュールに対応しない横断的なOpenAPI文書検査
   "presentation/http/openapi",

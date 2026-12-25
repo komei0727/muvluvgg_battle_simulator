@@ -3,9 +3,11 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
 import { SimulateTacticalExerciseUseCase } from "../../application/simulation/simulate-tactical-exercise-use-case.js";
+import { SimulateCombinedExerciseUseCase } from "../../application/simulation/simulate-combined-exercise-use-case.js";
 import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-total-war-use-case.js";
 import { toSimulateBattleCommand } from "../../application/simulation/simulate-battle-request-mapper.js";
 import { toSimulateTacticalExerciseCommand } from "../../application/simulation/simulate-tactical-exercise-request-mapper.js";
+import { toSimulateCombinedExerciseCommand } from "../../application/simulation/simulate-combined-exercise-request-mapper.js";
 import { toSimulateTotalWarCommand } from "../../application/simulation/simulate-total-war-request-mapper.js";
 import { createBattleId } from "../../domain/shared/ids.js";
 import { ManualClock } from "../../testing/clock/manual-clock.js";
@@ -21,6 +23,7 @@ import { SequenceRandomSourceFactory } from "../../testing/random/sequence-rando
 import { buildServer } from "./build-server.js";
 import { battleSimulationResponseDocSchema } from "./schemas/simulation/simulation-schema.js";
 import { tacticalExerciseResponseDocSchema } from "./schemas/simulation/tactical-exercise-schema.js";
+import { combinedExerciseResponseDocSchema } from "./schemas/simulation/combined-exercise-schema.js";
 import { totalWarResponseDocSchema } from "./schemas/simulation/total-war-schema.js";
 
 vi.mock(import("../../domain/battle/effects/marker-removal-service.js"), async (importOriginal) => {
@@ -44,7 +47,7 @@ vi.mock(import("../../domain/battle/effects/marker-removal-service.js"), async (
  * 解除の途中で別のPSが再付与するケースだけは、戦闘の入力では起こせないため解除処理へ挟む
  * （`withRegrantDuringRemoval`）。
  */
-const MODES = ["BATTLE", "TACTICAL_EXERCISE", "TOTAL_WAR"] as const;
+const MODES = ["BATTLE", "TACTICAL_EXERCISE", "TOTAL_WAR", "COMBINED_EXERCISE"] as const;
 type Mode = (typeof MODES)[number];
 
 function formation(...unitDefinitionIds: readonly string[]) {
@@ -88,6 +91,11 @@ function requestFor(mode: Mode, entry: EffectLogCase): { url: string; payload: o
           enemyFormations: [formation(entry.casterId)],
           options,
         },
+      };
+    case "COMBINED_EXERCISE":
+      return {
+        url: "/api/v1/combined-exercise-simulations",
+        payload: { allyFormations: [ally], encounterId: entry.encounterId, options },
       };
   }
 }
@@ -164,6 +172,7 @@ describe("解除・付与成功・付与拒否・リソース変化の公開契�
     const battle = new SimulateBattleUseCase(dependencies);
     const exercise = new SimulateTacticalExerciseUseCase(dependencies);
     const totalWar = new SimulateTotalWarUseCase(dependencies);
+    const combinedExercise = new SimulateCombinedExerciseUseCase(dependencies);
     app = await buildServer(
       {
         execute: (request, context) =>
@@ -178,6 +187,12 @@ describe("解除・付与成功・付与拒否・リソース変化の公開契�
           executeTotalWar: (request, context) =>
             Promise.resolve(totalWar.execute(toSimulateTotalWarCommand(request), context)),
         },
+        combinedExerciseUseCase: {
+          executeCombinedExercise: (request, context) =>
+            Promise.resolve(
+              combinedExercise.execute(toSimulateCombinedExerciseCommand(request), context),
+            ),
+        },
       },
     );
     const compile = (schema: object) => new Ajv({ strict: false }).compile(schema);
@@ -185,6 +200,7 @@ describe("解除・付与成功・付与拒否・リソース変化の公開契�
       BATTLE: compile(battleSimulationResponseDocSchema),
       TACTICAL_EXERCISE: compile(tacticalExerciseResponseDocSchema),
       TOTAL_WAR: compile(totalWarResponseDocSchema),
+      COMBINED_EXERCISE: compile(combinedExerciseResponseDocSchema),
     };
   });
 

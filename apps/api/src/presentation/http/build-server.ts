@@ -35,6 +35,15 @@ import {
   type SimulateTotalWarUseCasePort,
 } from "./routes/total-war-route.js";
 import {
+  COMBINED_EXERCISE_SIMULATIONS_PATH,
+  registerCombinedExerciseRoute,
+  type SimulateCombinedExerciseUseCasePort,
+} from "./routes/combined-exercise-route.js";
+import {
+  combinedExerciseRequestDocSchema,
+  combinedExerciseResponseDocSchema,
+} from "./schemas/simulation/combined-exercise-schema.js";
+import {
   totalWarRequestDocSchema,
   totalWarResponseDocSchema,
 } from "./schemas/simulation/total-war-schema.js";
@@ -115,6 +124,7 @@ export type { GetEvaluationEnvironmentUseCasePort } from "./routes/evaluation-en
 export type { EvaluateBattlesUseCasePort } from "./routes/battle-evaluation-route.js";
 export type { EvaluateTotalWarsUseCasePort } from "./routes/total-war-evaluation-route.js";
 export type { SimulateTotalWarUseCasePort } from "./routes/total-war-route.js";
+export type { SimulateCombinedExerciseUseCasePort } from "./routes/combined-exercise-route.js";
 export type { GetBattleSimulationCatalogUseCasePort } from "./routes/catalog-route.js";
 
 const ALWAYS_READY: ReadinessPort = { isReady: () => true };
@@ -133,6 +143,7 @@ const EMPTY_CATALOG_RESULT: BattleSimulationCatalogResult = {
   gearEffects: [],
   skills: [],
   effects: [],
+  combinedExerciseEncounters: [],
   representationRevision: "",
 };
 const NO_CATALOG: GetBattleSimulationCatalogUseCasePort = {
@@ -168,6 +179,16 @@ const NO_TOTAL_WAR: SimulateTotalWarUseCasePort = {
     Promise.reject(
       new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
         { reason: "this server instance has no total war use case wired in" },
+      ]),
+    ),
+};
+
+/** `combinedExerciseUseCase`省略時の既定値。`NO_EXERCISE`と同じ理由で、偽の結果を返さず`500`にする。 */
+const NO_COMBINED_EXERCISE: SimulateCombinedExerciseUseCasePort = {
+  executeCombinedExercise: () =>
+    Promise.reject(
+      new ApplicationError("INTERNAL_INVARIANT_VIOLATION", [
+        { reason: "this server instance has no combined exercise use case wired in" },
       ]),
     ),
 };
@@ -312,6 +333,11 @@ export interface BuildServerOptions {
    */
   readonly totalWarUseCase?: SimulateTotalWarUseCasePort;
   /**
+   * `POST /api/v1/combined-exercise-simulations`（UC-06）の実行境界。本番では戦闘POSTと同じ
+   * `SimulationWorkerPool`を渡す。省略時は`NO_COMBINED_EXERCISE`（上の注記参照）。
+   */
+  readonly combinedExerciseUseCase?: SimulateCombinedExerciseUseCasePort;
+  /**
    * 単発APIの再生指定（`replay`）を受け付けるか。大量試行APIと同じ配備設定
    * （`EVALUATION_ENDPOINT_ENABLED`）で決める。省略時は受け付けず404を返す。
    */
@@ -392,6 +418,7 @@ export async function buildServer(
   const previewUseCase = options.previewUseCase ?? NO_PREVIEW;
   const exerciseUseCase = options.exerciseUseCase ?? NO_EXERCISE;
   const totalWarUseCase = options.totalWarUseCase ?? NO_TOTAL_WAR;
+  const combinedExerciseUseCase = options.combinedExerciseUseCase ?? NO_COMBINED_EXERCISE;
   const evaluationUseCase = options.evaluationUseCase ?? NO_EVALUATION;
   const exercisePreviewUseCase = options.exercisePreviewUseCase ?? NO_EXERCISE_PREVIEW;
   const evaluationEnvironmentUseCase =
@@ -561,6 +588,24 @@ export async function buildServer(
           url,
         };
       }
+      if (url === COMBINED_EXERCISE_SIMULATIONS_PATH) {
+        // 総力戦と同じく、値域・列挙値を持つschemaは公開文書側だけへ差し込む。
+        return {
+          schema: {
+            ...schema,
+            ...(schema.body !== undefined ? { body: combinedExerciseRequestDocSchema } : {}),
+            ...(schema.response !== undefined
+              ? {
+                  response: withResponseDoc({
+                    ...schema.response,
+                    200: combinedExerciseResponseDocSchema,
+                  }),
+                }
+              : {}),
+          },
+          url,
+        };
+      }
       const evaluationDocSchemas =
         url === BATTLE_EVALUATIONS_PATH
           ? { body: battleEvaluationRequestDocSchema, ok: battleEvaluationResponseDocSchema }
@@ -707,6 +752,12 @@ export async function buildServer(
     simulationTimeoutMs,
     replayEnabled,
   });
+  registerCombinedExerciseRoute(app, {
+    useCase: combinedExerciseUseCase,
+    shutdownGate,
+    simulationTimeoutMs,
+    replayEnabled,
+  });
   registerTacticalExerciseEvaluationRoute(app, {
     useCase: evaluationUseCase,
     shutdownGate,
@@ -736,6 +787,7 @@ export async function buildServer(
     TACTICAL_EXERCISE_EVALUATIONS_PATH,
     TACTICAL_EXERCISE_PREVIEWS_PATH,
     TOTAL_WAR_SIMULATIONS_PATH,
+    COMBINED_EXERCISE_SIMULATIONS_PATH,
     BATTLE_EVALUATIONS_PATH,
     TOTAL_WAR_EVALUATIONS_PATH,
     EVALUATION_ENVIRONMENT_PATH,

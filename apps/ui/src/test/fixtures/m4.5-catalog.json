@@ -455,5 +455,6 @@
       "valueType": "RATIO",
       "constantMagnitude": 0.05
     }
-  ]
+  ],
+  "combinedExerciseEncounters": []
 }

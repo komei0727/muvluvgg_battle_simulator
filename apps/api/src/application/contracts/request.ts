@@ -75,7 +75,7 @@ export interface SimulationOptionsRequestBody {
 
 /**
  * `10_API設計.md`「SimulationReplay」。大量試行の1試行を単発APIで再実行する指定で、
- * 3形式の単発APIが同じ形で受け取る。値域・照合は`validateSimulationReplay`（422）が行う。
+ * 4形式の単発APIが同じ形で受け取る。値域・照合は`validateSimulationReplay`（422）が行う。
  */
 export interface SimulationReplayRequestBody {
   readonly seed: string;
@@ -113,6 +113,18 @@ export interface TacticalExerciseRequestBody {
 export interface TotalWarRequestBody {
   readonly allyFormations: readonly FormationRequestBody[];
   readonly enemyFormations: readonly FormationRequestBody[];
+  readonly options?: SimulationOptionsRequestBody;
+  readonly replay?: SimulationReplayRequestBody;
+}
+
+/**
+ * `10_API設計.md`「CombinedExerciseRequest」（`POST /api/v1/combined-exercise-simulations`）の
+ * request body契約。味方の編成を出撃順に1～3件持つ。敵はCatalogの固定編成をIDで指定し
+ * （R-CEX-01 #4）、`turnLimit`は持たない（R-CEX-01 #6）。
+ */
+export interface CombinedExerciseRequestBody {
+  readonly allyFormations: readonly FormationRequestBody[];
+  readonly encounterId: string;
   readonly options?: SimulationOptionsRequestBody;
   readonly replay?: SimulationReplayRequestBody;
 }

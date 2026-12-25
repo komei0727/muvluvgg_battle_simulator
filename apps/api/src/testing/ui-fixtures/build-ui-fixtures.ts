@@ -457,6 +457,7 @@ function buildCatalogResult(): BattleSimulationCatalogResult {
         constantMagnitude: 0.05,
       },
     ],
+    combinedExerciseEncounters: [],
   } as unknown as BattleSimulationCatalogResult;
 }
 

@@ -1,10 +1,12 @@
 import type {
   EffectActionDefinitionId,
+  EncounterId,
   MemoryDefinitionId,
   SkillDefinitionId,
   UnitDefinitionId,
 } from "../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../catalog/definitions/effect-action-definition.js";
+import type { EncounterDefinition } from "../catalog/definitions/encounter-definition.js";
 import type { MemoryDefinition } from "../catalog/definitions/memory-definition.js";
 import type { SkillDefinition } from "../catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../catalog/definitions/unit-definition.js";
@@ -41,4 +43,13 @@ export interface BattleCatalog {
     unitDefinitionIds: readonly UnitDefinitionId[],
     memoryDefinitionIds: readonly MemoryDefinitionId[],
   ): BattleCatalogSnapshot;
+}
+
+/**
+ * 複合戦術演習の固定編成（R-CEX-01）を引くPort。固定編成を使うのは1モードだけなので、
+ * 他のモードの`BattleCatalog`へは要求しない。見つからないIDは`loadSnapshot`と同じく
+ * 例外にせず、呼び出し側が他の未解決の参照とまとめて報告できるようにする。
+ */
+export interface EncounterCatalog {
+  findEncounter(encounterId: EncounterId): EncounterDefinition | undefined;
 }
