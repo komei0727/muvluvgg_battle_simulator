@@ -677,8 +677,9 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   未完了の番号は、後のラウンドで同じ番号を要求すれば送り直す。
 - **実行環境**: 探索で最初に確定した実行環境（最も若いラウンドの catalog / engine / seedDerivation）を探索全体の基準にする。
   後続ラウンドの評価計画へ期待revisionとして引き継ぐので、エンジンかCatalogが変わった配備を挟むと実行前に
-  `ENVIRONMENT_MISMATCH`（`EVALUATION_STOPPED`）で止まる。`engineRevision` は `apps/api/src` を最後に変えたcommitなので、
-  サーバーの再起動やUIだけの更新では止まらない（上記「再開・予算・停止」の実行環境）。ラウンドを閉じるときも基準と照合し、
+  `ENVIRONMENT_MISMATCH`（`EVALUATION_STOPPED`）で止まる。要求で指定できない乱数導出の版は、応答を保存する前に照合して
+  同じように止まる。どちらも結果を保存しないので、元の環境へ戻せば同じラウンドを `resume` で続けられる。
+  `engineRevision` は `apps/api/src` を最後に変えたcommitなので、サーバーの再起動やUIだけの更新では止まらない（上記「再開・予算・停止」の実行環境）。ラウンドを閉じるときも基準と照合し、
   違う環境の結果は観測にせず未完了として扱う（同じ候補の標本へ混ぜない）。環境を変えて続けたいときは新しい探索を作る。
   試行を足さない確認（exercise-lab の `search show`・`inspect`）は、記録した環境で動かなければ今のサーバーの環境に
   切り替えて注意を出す（`inspect` は保存済みの結果と照合する）。

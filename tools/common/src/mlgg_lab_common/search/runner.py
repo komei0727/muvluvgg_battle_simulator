@@ -487,6 +487,7 @@ class _SearchRun:
                     max_runs_per_request=self.max_runs_per_request,
                     shrink_on_partial=self.max_runs_per_request is not None,
                     target=self.target,
+                    expected_environment=self._pinned_environment(),
                 )
             finally:
                 write_manifest(self.store.evaluations_dir / evaluation_id, repo)
@@ -501,6 +502,7 @@ class _SearchRun:
                     f" {report.stop_reason.value} で止まった: {report.detail}"
                 )
                 return reason, detail, report.stop_reason.value
+            # 保存前に照合しない版が残した評価実行は、違う環境で完了していることがある。
             mismatch = self._environment_mismatch(repo)
             if mismatch:
                 return (
@@ -516,7 +518,7 @@ class _SearchRun:
         """探索で最初に確定した実行環境（最も若いラウンドの評価実行が確定した環境）。
 
         ラウンドごとの評価実行は環境を独立に確定するので、ここで探索全体の基準を1つに決め、
-        後続ラウンドの期待revisionと、ラウンドを閉じるときの照合に使う。
+        後続ラウンドの期待revisionと、結果を保存する前・ラウンドを閉じるときの照合に使う。
         """
         if self._environment is None:
             for stored_round in self.rounds:

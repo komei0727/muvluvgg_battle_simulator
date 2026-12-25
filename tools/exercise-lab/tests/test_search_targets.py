@@ -194,6 +194,22 @@ def test_a_target_with_another_version_stops_without_saving(tmp_path, hosts):
     assert resume(directory)["openRound"] is None
 
 
+def test_a_new_round_on_a_target_with_another_seed_derivation_can_go_back(tmp_path, hosts):
+    _, production = hosts
+    directory = start(tmp_path)
+    play(directory)
+    production.server.seed_derivation_version = "V2"
+
+    stopped = play(directory, "--target", "production", name="r2", runs=12, code=2)
+
+    execution = stopped["execution"]
+    assert execution["evaluationStopReason"] == "ENVIRONMENT_MISMATCH"
+    for word in ("production", PRODUCTION, "seedDerivationVersion", "'V1'", "'V2'"):
+        assert word in execution["detail"]
+    assert stopped["openRound"]["completedRuns"] == 0
+    assert resume(directory)["openRound"] is None
+
+
 COMMANDS = {
     "show": ["search", "show", "{dir}", "team", "--format", "json"],
     "propose": ["search", "propose", "{dir}", "-", "--dry-run"],

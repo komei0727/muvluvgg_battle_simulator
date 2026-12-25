@@ -30,7 +30,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from ..api.client import EvaluationTransport, FailureKind, classify_exchange
-from ..api.contracts import EvaluationRequest, RequestCase, ResponseContractError, validate_response
+from ..api.contracts import (
+    EvaluationRequest,
+    ExecutionEnvironment,
+    RequestCase,
+    ResponseContractError,
+    validate_response,
+)
 from ..api.retry import report_wait
 from ..storage.repository import (
     EnvironmentMismatchError,
@@ -105,11 +111,15 @@ def run_evaluation(
     max_runs_per_request: int | None = None,
     shrink_on_partial: bool = False,
     target: str | None = None,
+    expected_environment: ExecutionEnvironment | None = None,
 ) -> RunReport:
     """実行する。同じ評価実行を別の実行が実行中なら `EvaluationBusyError`（何も送らない）。
 
     `target` は計画の設定にある接続先の名前で、要求の上限と履歴に使う。`transport` は同じ名前で
     作ったもの（`plan.settings.http_client(target=…)`）を渡す。
+
+    `expected_environment` は、この評価実行の外で確定済みの実行環境。乱数導出の版は要求で
+    指定できず応答で初めて分かるので、設定の期待revisionとは別に、保存の前に照合する。
 
     排他は送信中の要求を放棄扱いにする前に取る。後から来た実行が、動いている実行の
     要求を放棄にして同じ試行を二重に送らないようにするため。
@@ -126,6 +136,7 @@ def run_evaluation(
             max_runs_per_request,
             shrink_on_partial,
             target,
+            expected_environment,
         )
 
 
@@ -138,6 +149,7 @@ def _run(
     max_runs_per_request: int | None,
     shrink_on_partial: bool,
     target: str | None,
+    expected_environment: ExecutionEnvironment | None,
 ) -> RunReport:
     plan = repository.load_plan()
     settings = plan.settings
@@ -221,7 +233,9 @@ def _run(
             notify(0, f"RESPONSE_INVALID: {error}")
             return stop(StopReason.RESPONSE_INVALID, str(error))
         try:
-            outcome = repository.record_success(attempt, exchange, validated)
+            outcome = repository.record_success(
+                attempt, exchange, validated, expected_environment=expected_environment
+            )
         except EnvironmentMismatchError as error:
             notify(0, f"ENVIRONMENT_MISMATCH: {error}")
             return stop(StopReason.ENVIRONMENT_MISMATCH, _mismatch_detail(connection, str(error)))

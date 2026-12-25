@@ -129,9 +129,17 @@ class EvaluationRepository(Protocol):
     ) -> None: ...
 
     def record_success(
-        self, attempt_id: int, exchange: HttpExchange, response: ValidatedResponse
+        self,
+        attempt_id: int,
+        exchange: HttpExchange,
+        response: ValidatedResponse,
+        *,
+        expected_environment: ExecutionEnvironment | None = None,
     ) -> SaveOutcome:
         """原応答と結果を1トランザクションで保存する。
+
+        `expected_environment` は、この評価実行の外で確定済みの実行環境（探索全体の基準）。
+        実行環境がまだ確定していない評価実行でも、これと違う応答を受理しない。
 
         実行環境の不一致は `EnvironmentMismatchError`、観測値の不一致は
         `ResultConflictError` を送出し、どちらも結果を1件も保存せずに履歴へ失敗として残す。

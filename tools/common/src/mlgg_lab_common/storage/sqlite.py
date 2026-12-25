@@ -391,10 +391,21 @@ class SqliteEvaluationRepository:
             )
 
     def record_success(
-        self, attempt_id: int, exchange: HttpExchange, response: ValidatedResponse
+        self,
+        attempt_id: int,
+        exchange: HttpExchange,
+        response: ValidatedResponse,
+        *,
+        expected_environment: ExecutionEnvironment | None = None,
     ) -> SaveOutcome:
         try:
             with self._transaction() as db:
+                if expected_environment is not None:
+                    differences = expected_environment.differences(response.environment)
+                    if differences:
+                        raise EnvironmentMismatchError(
+                            "確定済みの実行環境と違う: " + "; ".join(differences)
+                        )
                 self._establish_environment(db, response.environment)
                 outcome = self._insert_results(db, attempt_id, response)
                 self._finish_attempt(
