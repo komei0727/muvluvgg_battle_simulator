@@ -21,7 +21,7 @@ import os
 import re
 import sqlite3
 from collections.abc import Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -296,7 +296,28 @@ class SqliteSearchStore:
     def open(cls, path: Path) -> Self:
         if not path.is_file():
             raise FileNotFoundError(f"{path}: 探索のDBが無い")
-        store = cls(path, _connect(path))
+        return cls._opened(path, _connect(path))
+
+    @classmethod
+    def open_snapshot(cls, path: Path) -> Self:
+        """今の中身をメモリーへ写して開く。ファイルは読むだけで、以後の書き込みも残らない。
+
+        `open` は古い保存形式を開いたときにファイルを更新する。探索を変えずに読むときに使う。
+        """
+        if not path.is_file():
+            raise FileNotFoundError(f"{path}: 探索のDBが無い")
+        connection = _connect(":memory:")
+        try:
+            with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as source:
+                source.backup(connection)
+        except sqlite3.Error as error:
+            connection.close()
+            raise SearchStorageError(f"{path}: 探索のDBを読めない: {error}") from error
+        return cls._opened(path, connection)
+
+    @classmethod
+    def _opened(cls, path: Path, connection: sqlite3.Connection) -> Self:
+        store = cls(path, connection)
         try:
             application_id = store._db.execute("PRAGMA application_id").fetchone()[0]
             version = store._db.execute("PRAGMA user_version").fetchone()[0]
@@ -700,7 +721,7 @@ def _execute_script(db: sqlite3.Connection, script: str) -> None:
             db.execute(statement)
 
 
-def _connect(path: Path) -> sqlite3.Connection:
+def _connect(path: Path | str) -> sqlite3.Connection:
     # 自動のトランザクション管理を切り、`BEGIN IMMEDIATE` を明示的に使う。
     connection = sqlite3.connect(path, isolation_level=None)
     connection.execute("PRAGMA foreign_keys = ON")

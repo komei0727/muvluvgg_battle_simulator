@@ -52,6 +52,12 @@ def _stopped_verdict(
     return f"打ち切り（{reason}）"
 
 
+def candidate_name(cid: str, labels: Mapping[str, Sequence[str]]) -> str:
+    """表での候補の名前。ラベルが無ければ候補IDの先頭。"""
+    names = labels.get(cid)
+    return ", ".join(names) if names else cid[:NAME_PREFIX_LENGTH]
+
+
 def compare_rows(
     result: Mapping[str, Any],
     baseline_summary: Mapping[str, Any],
@@ -65,8 +71,7 @@ def compare_rows(
     """
 
     def name(cid: str) -> str:
-        names = labels.get(cid)
-        return ", ".join(names) if names else cid[:NAME_PREFIX_LENGTH]
+        return candidate_name(cid, labels)
 
     baseline_id = result["baselineId"]
     rows = [
@@ -162,7 +167,8 @@ def _signed(value: float | None) -> str:
     return f"+{rounded:,}" if value >= 0 else f"{_MINUS}{abs(rounded):,}"
 
 
-def _man(value: float | None) -> str:
+def format_man(value: float | None) -> str:
+    """万単位に丸めた差。"""
     if value is None:
         return "—"
     rounded = _round(value / 10_000)
@@ -173,7 +179,7 @@ def _round(value: float) -> int:
     return int(Decimal(repr(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
-def _markdown_cell(value: str) -> str:
+def markdown_cell(value: str) -> str:
     # GitHub の表では `|` が列の区切りになる。ラベルに含まれても列がずれないようにする。
     return value.replace("\\", "\\\\").replace("|", "\\|")
 
@@ -193,14 +199,14 @@ def render_markdown(
     for row in rows:
         interval = row["interval"]
         cells = [
-            _markdown_cell(row["name"]),
+            markdown_cell(row["name"]),
             str(row["pairedRuns"]),
             _integer(row["expectedBest"]),
-            _man(row["delta"]),
-            "—" if interval is None else f"{_man(interval[0])}〜{_man(interval[1])}",
-            _man(row["meanDelta"]),
-            _markdown_cell(row["verdict"]),
-            *map(_markdown_cell, _rate_cells(row, result, "<br>")),
+            format_man(row["delta"]),
+            "—" if interval is None else f"{format_man(interval[0])}〜{format_man(interval[1])}",
+            format_man(row["meanDelta"]),
+            markdown_cell(row["verdict"]),
+            *map(markdown_cell, _rate_cells(row, result, "<br>")),
         ]
         lines.append("| " + " | ".join(cells) + " |")
     lines.append("")

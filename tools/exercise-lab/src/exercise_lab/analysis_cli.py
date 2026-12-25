@@ -22,11 +22,9 @@ from .search_cli import (
     emit,
     open_exercise_search,
 )
+from .search_comparison import compare_phase
 from .search_inspect import inspect_trials
-from .search_labels import labels_by_candidate, resolve_candidates, start_label_problems
-from .search_reports import compare_report
-from .search_target_rate import environment_notes, saved_target_rates
-from .search_until_separated import stopped_early
+from .search_labels import resolve_candidates
 
 
 class CompareFormat(StrEnum):
@@ -61,27 +59,18 @@ def compare(
         chosen = CompareFormat.JSON if as_json else (output_format or CompareFormat.TABLE)
         with open_exercise_search(directory) as store:
             baseline_id, *candidate_ids = resolve_candidates(store, [baseline, *(candidate or [])])
-            result, baseline_summary = compare_report(store, baseline_id, candidate_ids, phase)
-            compared = [row["candidateId"] for row in result["comparisons"]]
-            rates = saved_target_rates(store, [baseline_id, *compared], phase.value)
-            if rates:
-                result["targetRates"] = rates
-            stopped = stopped_early(store, result)
-            if stopped:
-                result["stoppedEarly"] = stopped
-            labels = labels_by_candidate(store)
-            warnings = [
-                *store.load_problem().provenance.warnings,
-                *start_label_problems(store),
-                *(note["message"] for note in environment_notes(rates, labels)),
-            ]
+            comparison = compare_phase(store, baseline_id, candidate_ids, phase.value)
+        result = comparison.result
         if chosen is CompareFormat.JSON:
             emit(result)
             return
         # 比較先を省くと探索の全候補が並び、この段階で試行の無い候補が大半を占める。
         # 指定された候補は、試行が無いことを確かめられるよう省かない。
         omit_empty = not candidate
-        rows = compare_rows(result, baseline_summary, labels, omit_empty=omit_empty)
+        rows = compare_rows(
+            result, comparison.baseline_summary, comparison.labels, omit_empty=omit_empty
+        )
+        warnings = [*comparison.warnings, *comparison.rate_warnings]
         omitted = empty_candidate_count(result) if omit_empty else 0
         if chosen is CompareFormat.MARKDOWN:
             typer.echo(render_markdown(rows, result, warnings=warnings, omitted=omitted))

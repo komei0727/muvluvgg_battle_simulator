@@ -710,3 +710,20 @@ def test_compare_reads_only_the_tallies_of_its_phase(tmp_path, api):
     output = invoke("compare", directory, "--baseline", "team", "--phase", "confirmation").stdout
 
     assert "付与先一致率" not in output
+
+
+def test_the_report_lists_the_saved_rates_with_who_was_picked(tmp_path, api):
+    directory = searched(tmp_path, TOP_TO_A)
+    before = invoke("search", "report", directory, "--baseline", "team", "--dry-run").stdout
+    tally(directory, "--candidate", "team", "--runs", 2)
+
+    text = invoke("search", "report", directory, "--baseline", "team", "--dry-run").stdout
+
+    assert "### 付与先一致率" not in before
+    [row] = [
+        line
+        for line in text.split("### 付与先一致率")[1].splitlines()
+        if line.startswith("| 一次 |")
+    ]
+    assert "| team | top-to-a | UNIT_A |" in row
+    assert "、2試行" in row and "UNIT_B 1" in row

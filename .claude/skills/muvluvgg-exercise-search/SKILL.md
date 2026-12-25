@@ -365,8 +365,8 @@ interval is above zero. In the report, give the mean difference with its interva
 result and the table's expected-best columns only as reference. Map `candidateId` to labels
 with the table or `search show`.
 
-Paste `--format markdown` into `notes.md` (differences in 万). Use `--format json` only when a
-value the table does not show is needed (representative trials, `expectedBest` details).
+Do not copy the table into `notes.md`; `search report` writes it there (section 9). Use `--format json`
+only when a value the table does not show is needed (representative trials, `expectedBest` details).
 
 When the config has `targeting` constraints, or the aim is who a buff lands on, count who was really
 picked during the battle before adopting a candidate:
@@ -401,9 +401,27 @@ difference; `opening-order` shows the opening queue of the replayed trial. Add
 
 ## 9. Record
 
-Write `notes.md` in the search directory as in `report-template.md`, then save the conclusion
-and any rule the user decided as a project memory (link it to earlier searches of the same
-exercise).
+Let `search report` write the results into `notes.md` in the search directory, after every round and
+again before the final report:
+
+```bash
+mise exec -- uv run exercise-lab search report "$search_dir" --baseline saya-carry-manners
+```
+
+- It rewrites only the part between `<!-- report:begin -->` and `<!-- report:end -->` (settings, candidates with
+  their changes, rounds, both comparisons, target rates, budget) and creates the file when there is none. Never
+  edit that part by hand: the next run replaces it.
+- Write the judgment outside the markers, as in `report-template.md`: rules, the start, why each round was
+  sent, what the logs showed, the adopted candidate, what to try next. Quote numbers from the generated part.
+- An error about the markers means `notes.md` was written by hand. Put the two marker lines where the results
+  should go and run it again; do not write the marker text anywhere else in the file.
+- `途中の結果` at the top means trials are missing: finish them with `search resume` before you conclude.
+- The comparison keeps the top `--top` candidates (default 20) and every confirmed one. Give important
+  candidates a label first, or the tables show only the start of their ID.
+- It calls no API and never changes the search. `--dry-run` prints the part without writing it.
+
+Then save the conclusion and any rule the user decided as a project memory (link it to earlier searches
+of the same exercise).
 
 When the adopted candidate will be the start of another search (the next exercise, or the next stage),
 offer to export it to the formation library with its gear changes, and do it once the user agrees:
