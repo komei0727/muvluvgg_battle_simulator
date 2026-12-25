@@ -68,7 +68,7 @@ Claude などのエージェントから探索を回すときも、同じく `mi
   本番は1要求を30秒で打ち切り、演習の1試行に1秒前後かかる。1要求あたりの試行数を `search round` の既定（80）の
   まま送ると、打ち切られて部分結果が続く。要求あたりの試行数は、この設定値と `--max-runs-per-request` の小さい方になる。
 - 本番は、短い時間に呼び出しが集中すると 429 を返す。各コマンドは待ってから続きを送るので、そのまま待てばよい
-  （標準エラーに `10秒待って送り直す（1/3回目）: 429 …` と出る）。案の数が多い `search propose`・`search repair`・
+  （標準エラーに `10秒待って送り直す（1/3回目）: 429 …` と出る）。案の数が多い `search propose`・`search repair`・`search combine`・
   `search stat-plans`・`search target-rate` で起きやすい。続けて断られて `api.maxRetries`（既定3）を超えると、エラーで止まる。
   待ち方は [`../README.md`](../README.md)「再開・予算・停止」にある。
 - ローカルの dev サーバーで回すときは、`baseUrl` を `http://localhost:3000` に戻す（`maxRunsPerRequest` は外してよい）。
@@ -88,6 +88,8 @@ Claude などのエージェントから探索を回すときも、同じく `mi
 | `search_constraint_judge.py`          | 制約の確認（作成時）と、候補ごとのプレビュー・判定                   |
 | `search_stat_plans.py`                | 制約を満たすギア案を集め、プレビューで確かめて並べる                 |
 | `search_repair.py`                    | 制約か在庫の崩れた変更案を、ギアの最少の変更で直す                   |
+| `search_combine.py`                   | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる           |
+| `search_combine_changes.py`           | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる      |
 | `search_stat_model.py`                | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                |
 | `search_stat_rows.py`                 | 制約を、2体の値の差の条件へ書き換える                                |
 | `search_stat_program.py`              | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める |
@@ -239,6 +241,7 @@ constraints:
 | `search round`      | 送る前に、起点以外の候補を判定する（`--dry-run` でも）。違反が1件でもあれば何も送らずに終了コード `1`                                   |
 | `search stat-plans` | 必須の `statOrder`・`targeting` を満たすギア案を出す（[使い方](#制約を満たすギア案を出すsearch-stat-plans)）                            |
 | `search repair`     | 必須の `statOrder`・`targeting` と在庫の違反を、ギアの変更で直す（[使い方](#崩れた案をギアで直すsearch-repair)）                        |
+| `search combine`    | 軸ごとの候補を合わせた組を `search repair` と同じく判定し、直す（[使い方](#別の軸の変更を組み合わせるsearch-combine)）                  |
 | `search candidates` | `units`・`placement`・`memories` だけで絞る。判定していない `statOrder`・`targeting` は `notJudgedConstraints` に出す                   |
 | `search show`       | 制約ごとに、満たす／違反／対象外／判定なし、実際の並びや相手、余裕を表と JSON の `constraints` に出す（起点も実際の結果をそのまま出す） |
 
@@ -444,6 +447,53 @@ mise exec -- uv run exercise-lab search repair "$search_dir" work/unit.json \
 - **終了コード:** `UNREPAIRABLE` が1件でもあれば `1`（ほかの案は `--proposals-out` に書く）。
 - **`reasons`:** `kind` は `search stat-plans` と同じものに、手持ちでは不足を埋められない `GEAR_STOCK` を加えたもの。調べ切れなかった案は `complete` が
   `false` になり、直せていなくても「直せない」とは限らない。`--time-limit` は1案ごとの上限で、429 などで待った時間は数えない。
+
+### 別の軸の変更を組み合わせる（`search combine`）
+
+```bash
+mise exec -- uv run exercise-lab search combine "$search_dir" --base saya-carry-manners \
+  --axis YMEJR,YMJER --axis 『こい』3枠,褒められたい3枠 --proposals-out work/combine.json \
+  [--removable UNIT=STAT:III-A,STAT:II-B] [--max-edits N] [--time-limit 60] \
+  [--limit 100] [--label-prefix combine] [--format table|json]
+```
+
+登録済みの候補を軸ごとに渡すと、各軸から1つずつ選んだ組をすべて作る。試行は送らず、候補も登録しない。
+`--axis` は2つ以上書き、候補はラベルか候補IDを `,` で区切る（`,` を含むラベルの候補は候補IDで書く）。
+
+- **変更の取り出し方:** 各候補と `--base` の候補の、編成の差を使う。操作の履歴は使わないので、何段も経て作った候補や、別の候補から
+  作った候補も渡せる。ユニットの数とメモリーの数は `--base` と同じであること。
+- **ギアと配置はユニットに付く。** ほかの軸がユニットの並びを変えても、同じユニットに当たる。
+- **`--base` を軸に書く:** 「その軸は変えない」を表す。書かなければ、その軸は必ずどれかの候補の変更を使う。
+
+| `status`       | 意味                                                                               |
+| -------------- | ---------------------------------------------------------------------------------- |
+| `OK`           | そのまま使える                                                                     |
+| `REPAIRED`     | 合わせると崩れたので、ギアを変えて直した。直すために変えたギアは `gearChanges`     |
+| `REGISTERED`   | 登録済みの候補と同じ。`registered` にラベルと評価済みの試行数を出す                |
+| `DUPLICATE`    | 先に出した組と同じ編成。`duplicateOf` はその組のラベル                             |
+| `CONFLICT`     | 変更がぶつかるので作らない。`conflicts` に、どの候補のどの変更がぶつかったかを出す |
+| `UNREPAIRABLE` | 直せない。残った違反を `problems`、理由を `reasons` に出す                         |
+
+- **衝突:** どちらかを優先することはしない。同じ内容への変更（ギアは並べた順が違ってもよい）は衝突にしない。
+
+  | `kind`                                                     | 意味                                                                                       |
+  | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+  | `MEMORY_SLOT`・`UNIT_SLOT`                                 | 同じ枠を、違うメモリー・ユニットへ変えている                                               |
+  | `UNIT_ORDER`                                               | ユニットの並びを、違う内容へ変えている                                                     |
+  | `UNIT_POSITION`・`UNIT_GEARS`                              | 同じユニットの配置・ギアを、違う内容へ変えている                                           |
+  | `REMOVED_UNIT`                                             | 片方が外したユニットの、ギア・配置・並びをもう片方が変えている                             |
+  | `DUPLICATE_MEMORY`・`DUPLICATE_UNIT`・`DUPLICATE_POSITION` | 合わせると重複する（メモリーとユニットは、`space` の設定で重複を許す探索では衝突にしない） |
+
+- **判定と修復:** 作った組は [`search repair`](#崩れた案をギアで直すsearch-repair) と同じ処理に掛ける。直すもの・選び方・`--removable`・`--max-edits`・
+  `--time-limit`（1組ごと）の意味も、`fixed`・`undoneGears`・`requested`・`result`・`complete` の読み方も同じ。
+  ギアを変えられない探索（`gear.mode: FIXED`）でも組み合わせられるが、崩れた組は直せない。
+- **`--proposals-out`:** `OK` と `REPAIRED` の組だけを案として書き出す。そのまま `search propose` に渡せる。
+- **親:** `--base` にする。`moves` で許した操作だけでは `--base` から作れない組（起点どうしの違いを含む組など）は、許した操作で
+  作れる登録済みの候補を親にする（組に使った候補を先に探す）。どの候補からも作れない組は `UNREPAIRABLE` にする。
+- **ラベル:** 元のラベルを `+` でつなぐ（例: `YMEJR+『こい』3枠`）。64文字を超える、ほかの候補が使っている、ラベルの無い候補を含む、の
+  どれかなら `<--label-prefix>-<連番>` にする。連番を付けて64文字を超えるときは、`<--label-prefix>` の後ろを削る。
+- **`--limit`:** 組の数（軸の候補の数の積）がこれを超えると、件数を示して何も作らずに止める。
+- **終了コード:** `CONFLICT` か `UNREPAIRABLE` が1件でもあれば `1`（使える組は `--proposals-out` に書く）。
 
 ### 戦闘させずに候補を確かめる（`search show`）
 
