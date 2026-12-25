@@ -129,15 +129,16 @@ uv run battle-lab schema        # 共通 + 通常戦闘
 uv run total-war-lab schema     # 共通 + 総力戦
 ```
 
-| 生成物（`tools/.schema/`）            | 出すコマンド    | 対象YAML                                                               |
-| ------------------------------------- | --------------- | ---------------------------------------------------------------------- |
-| `formation-library.schema.json`       | 全ラボ          | 編成ライブラリ1件（`data/inputs/formations/`）                         |
-| `<形式>.evaluation.schema.json`       | 各ラボ          | 評価設定（`format` を形式ごとに固定）                                  |
-| `exercise.match.schema.json`          | `exercise-lab`  | 演習の編成定義（`ally` + `enemy`）                                     |
-| `exercise.search.schema.json`         | `exercise-lab`  | 演習の探索設定（`exercise-lab search` の `evaluation.yaml`）           |
-| `combined-exercise.match.schema.json` | `exercise-lab`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`）             |
-| `battle.match.schema.json`            | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
-| `total-war.match.schema.json`         | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
+| 生成物（`tools/.schema/`）             | 出すコマンド    | 対象YAML                                                               |
+| -------------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `formation-library.schema.json`        | 全ラボ          | 編成ライブラリ1件（`data/inputs/formations/`）                         |
+| `<形式>.evaluation.schema.json`        | 各ラボ          | 評価設定（`format` を形式ごとに固定）                                  |
+| `exercise.match.schema.json`           | `exercise-lab`  | 演習の編成定義（`ally` + `enemy`）                                     |
+| `exercise.search.schema.json`          | `exercise-lab`  | 演習の探索設定（`exercise-lab search` の `evaluation.yaml`）           |
+| `combined-exercise.match.schema.json`  | `exercise-lab`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`）             |
+| `combined-exercise.search.schema.json` | `exercise-lab`  | 複合戦術演習の探索設定（`encounter` / `starts`）                       |
+| `battle.match.schema.json`             | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
+| `total-war.match.schema.json`          | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
 
 `<形式>` は `exercise` / `combined-exercise` / `battle` / `total-war`。
 
@@ -600,7 +601,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 
 ## 探索の共通基盤（固定相手）
 
-通常戦闘・戦術演習で、相手側の編成・条件を固定したまま味方編成を探索するための共通部品。
+通常戦闘・戦術演習・複合戦術演習で、相手側の編成・条件を固定したまま味方編成を探索するための共通部品。
 具体的な探索手法・目的関数・試行配分の方針は持たず、それらを後から接続する契約・実行制御・
 保存・再開だけを持つ（総力戦・PvP環境の探索は対象外）。CLIは持たず、Pythonから使う。
 
@@ -628,22 +629,24 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 | `experiments.search_store`  | 探索の履歴・チェックポイントのSQLite                                                                           |
 | `experiments.layout`        | 探索ディレクトリの作成（探索問題の検証つき）・オープン                                                         |
 | `battle_lab.search_space`   | 通常戦闘のアダプター（固定条件 = 相手編成・規定ターン数）                                                      |
-| `exercise_lab.search_space` | 戦術演習のアダプター（固定条件 = 演習対象の敵1体と配置）                                                       |
+| `exercise_lab.search_space` | 戦術演習（固定条件 = 演習対象の敵1体と配置）と複合戦術演習（固定編成のIDと中身）のアダプター                   |
 
 ### 探索問題
 
 作成時に入力を解決して写し取り、実行途中で元の編成YAML・育成JSONを読み直さない。
 
-| 項目          | 内容                                                                                                                                                     |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fixed`       | 形式別の固定条件（JSON。解釈はアダプター）。候補は味方側だけを持つので、候補操作で相手を変える経路は無い                                                 |
-| `training`    | 味方の育成条件。学園レベルと、ユニットIDごとのレベル・ランク・ギア・モジュール                                                                           |
-| `space`       | 使用可能ユニット・メモリー、置いてよい配置、人数・メモリー数の範囲、重複の可否、固定ユニット（配置）・固定メモリー（位置）                               |
-| `gear`        | `FIXED`（起点か育成条件のギアを使い、候補のギア変更を拒否）／`ADJUSTABLE`（調整してよいユニット・能力・段階・等級・1体あたりの個数・編成全体の資源上限） |
-| `constraints` | 宣言した編成の制約（ユニット・メモリーの数、配置）。無い探索では持たない                                                                                 |
-| `starts`      | 起点の候補（複数可）。作成時に合法性を検証する                                                                                                           |
-| `execution`   | `candidateSeed`（候補生成・配分の乱数）・`battleSeed`（評価APIのseed）・探索全体の送信予算・接続先                                                       |
-| `method`      | 接続した部品の識別子・版と、手法の設定（共通基盤は解釈しない）                                                                                           |
+| 項目              | 内容                                                                                                                                                     |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fixed`           | 形式別の固定条件（JSON。解釈はアダプター）。候補は味方側だけを持つので、候補操作で相手を変える経路は無い                                                 |
+| `training`        | 味方の育成条件。学園レベルと、ユニットIDごとのレベル・ランク・ギア・モジュール                                                                           |
+| `space`           | 使用可能ユニット・メモリー、置いてよい配置、人数・メモリー数の範囲、重複の可否、固定ユニット（配置）・固定メモリー（位置）                               |
+| `formationSpaces` | 複合戦術演習だけ。編成番号順の範囲（`space` と同じ形）。長さが候補に許す編成数の上限                                                                     |
+| `appearances`     | 複合戦術演習だけ。ユニットを入れてよい編成の数の上限（`default` と、優先する `units`）。無ければ制限しない                                               |
+| `gear`            | `FIXED`（起点か育成条件のギアを使い、候補のギア変更を拒否）／`ADJUSTABLE`（調整してよいユニット・能力・段階・等級・1体あたりの個数・編成全体の資源上限） |
+| `constraints`     | 宣言した編成の制約（ユニット・メモリーの数、配置）。無い探索では持たない                                                                                 |
+| `starts`          | 起点の候補（複数可）。作成時に合法性を検証する                                                                                                           |
+| `execution`       | `candidateSeed`（候補生成・配分の乱数）・`battleSeed`（評価APIのseed）・探索全体の送信予算・接続先                                                       |
+| `method`          | 接続した部品の識別子・版と、手法の設定（共通基盤は解釈しない）                                                                                           |
 
 - 育成条件は枠ではなくユニットIDに付く。入れ替えで枠へ入ったユニットにはそのユニットの育成条件が当たり、
   前のユニット向けに枠へ指定したギアは引き継がない（`replace_unit` は枠のギアを未指定へ戻す）。
@@ -665,6 +668,18 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   能力・段階・等級の許可、1体あたりの個数は、起点から変えたユニットとギアだけに掛ける（`appliesTo: ALL` でも、起点のギア
   そのものは違反にしない）。育成条件のギアへ戻すことも変更に数える。同じユニットのギアが起点ごとに違えば、どれか1つと
   比べて満たせばよい。資源上限・同じ能力の上限は、これまでどおり送るギア全体で数え、起点にも掛ける。
+
+#### 複合戦術演習の候補
+
+`format: COMBINED_EXERCISE` では、候補と起点が `CombinedCandidate`（`Candidate` を出撃順に1〜3個並べたもの）になる。
+候補の形は `format` で決まり、1編成の形式の候補ID・保存内容は変わらない。
+
+- 候補の判定には、`space` ではなく編成番号ごとの `formationSpaces` を使う。`space` は全編成のプールの和で、育成条件の写し取りと
+  Catalog との突き合わせに使う。違反の文には `編成2: ` のように編成番号が付く。
+- 1編成内の重複は `formationSpaces`、編成をまたぐ再登場は `appearances` が扱う。どちらも `space` と同じく起点にも当てる。
+- 育成条件はユニットIDごとに1つなので、同じユニットはどの編成でも同じ育成・ギアで戦う。`gear` は `FIXED` だけを受け付ける。
+- `constraints` は、どの編成に当てるかを書けないため受け付けない。
+- `materialize` は編成列を返し、アダプターの `build_input` もそのまま受け取る。観測は1試行ごとに全編成の合計を持つ。
 
 ### 候補の識別と由来
 

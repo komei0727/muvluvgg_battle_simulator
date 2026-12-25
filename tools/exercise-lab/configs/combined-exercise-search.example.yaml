@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=../../.schema/combined-exercise.search.schema.json
+# 複合戦術演習の探索の初期設定。`exercise-lab search init <このファイル>` で探索を作る。
+# starts を自分の編成IDに変えて使う。編成IDは inputs.formationsDir に置いたYAMLのファイル名から
+# 拡張子を除いたもの。パスはこのYAMLの位置を基準に解決する。
+#
+# 1〜3編成の並びを1つの候補として扱い、全編成の合計スコアで比べる。ギアは固定で、入れ替えで
+# 入ったユニットは手持ちデータのギアを使う。gear と constraints は書けない。
+encounter: ENC_COMBINED_202612
+starts:
+  # id は起点の候補のラベルになる。formations は出撃順。
+  - id: baseline
+    formations:
+      - { library: my-first-team }
+      - { library: my-second-team }
+      - { library: my-third-team }
+inputs:
+  formationsDir: ../../data/inputs/formations
+  # playerData: ../../data/inputs/player-data/player-data.json
+
+moves:
+  replaceUnits: true
+  moveUnits: true
+  replaceMemories: true
+  reorderMemories: true
+# 全編成に共通の範囲。自分の編成に合わせ、差し替え候補と全起点ですでに使うIDを含める。
+space:
+  unitPool:
+    - UNIT_JUNKA_CHILDHOOD
+    - UNIT_SAYA_BUNNY
+    - UNIT_ELENA_MOODMAKER
+    - UNIT_LAYLA_ENTREPRENEUR
+    - UNIT_SUIRAN_CHAOS
+    - UNIT_YURIA_WILDCARD
+    - UNIT_RAMI_SKYWING
+    - UNIT_OLGA_NADYA_BOND
+  memoryPool:
+    - MEM_ABSOLUTE_ORDER
+    - MEM_HEART_COLOR
+    - MEM_KOI
+# 編成番号ごとの範囲（任意）。書いた項目だけが space より優先する。固定指定はここにだけ書ける。
+formationSpaces:
+  - formationNumber: 1
+    fixedUnits:
+      - { unitDefinitionId: UNIT_SAYA_BUNNY }
+# 同じユニットを入れてよい編成の数の上限（任意）。省くと再登場を制限しない。
+# appearances:
+#   default: 1
+#   units: { UNIT_SAYA_BUNNY: 3 }
+# 手持ちデータに記録の無いユニットの育成を補う（書いた項目だけが効く）。
+# trainingOverrides:
+#   UNIT_RAMI_SKYWING: { level: 300 }
+# 省くと、合計スコアの「5回のうちのベスト」の期待値を使う。
+objective:
+  metric: EXPECTED_DAILY_BEST
+  bestOf: 5
+trials:
+  screeningRuns: 32
+  finalists: 3
+  confirmationRuns: 96
+  confirmationSeed: example-confirmation-1
+execution:
+  candidateSeed: example-candidates-1
+  battleSeed: example-screening-1
+  budget: { maxSubmittedRuns: 2000 }
+  api:
+    defaultTarget: production
+    targets:
+      # 要求あたりのケース数・試行数の上限は、省略するとAPIの既定値（32 / 40）を使う。
+      local: { baseUrl: "http://localhost:3000" }
+      production:
+        baseUrl: "https://muvluvgg-battle-simulator.com"
+        maxRunsPerRequest: 20
+        sendAccessKey: true
+output:
+  searchesDir: ../../data/searches

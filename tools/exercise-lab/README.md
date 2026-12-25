@@ -7,7 +7,7 @@
   受理条件（敵ちょうど1体・敵メモリーなし・敵は `EXERCISE_ENEMY`）で検証し、解決済みの演習入力
   とAPIのリクエストを作る
 - **複合戦術演習の入力**（`exercise_lab.inputs.combined`）— 味方の1～3編成（出撃順）と固定編成のIDを読み、
-  同じように検証・変換する。対応するのは評価・集計・出力だけで、探索（`search`・`compare`・`inspect`）は戦術演習だけを扱う
+  同じように検証・変換する。評価・集計・出力と、[探索の一部](#複合戦術演習の探索)に対応する
 - **演習固有の統計**（`exercise_lab.statistics`）— 挑戦回数別の最高値（日次ベスト指標）。UIの
   統計表示（`apps/ui/src/features/exercise-stats/`）が数値一致を検証する fixture の生成元でもある
 - **入力補助CLI**（`exercise-lab`）— ドラフトの取り込み・IDの検索・編成ライブラリの一覧・Schema生成
@@ -116,7 +116,9 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `combined_evaluation.py`・`combined_analysis.py` | 複合戦術演習の計画の作成と記述統計                                     |
 | `inputs/schema.py`                               | 演習・複合戦術演習の入力YAML用 JSON Schema の生成                      |
 | `statistics/daily_best.py`                       | 日次ベスト指標（UI統計の参照実装）                                     |
-| `search_space.py`                                | 固定相手の探索の演習アダプター（演習対象の敵1体と配置を固定する）      |
+| `search_space.py`                                | 固定相手の探索のアダプター（戦術演習・複合戦術演習）                   |
+| `search_config.py`                               | 戦術演習の探索設定の読み込みと、探索問題の作成                         |
+| `combined_search_config.py`                      | 複合戦術演習の探索設定の読み込みと、探索問題の作成                     |
 | `search_constraint_models.py`                    | 探索設定の `constraints` の形                                          |
 | `search_constraints.py`                          | 行動順・付与先の制約を、プレビューの応答から判定する                   |
 | `search_constraint_judge.py`                     | 制約の確認（作成時）と、候補ごとのプレビュー・判定                     |
@@ -414,6 +416,45 @@ mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carr
   換算した中央値。一次試行と確認試行のそれぞれに出す。この探索にそうした候補が無ければ `null`（「まだ出せない」）。足りる・足りないの判定はしない。
 - **所要時間の目安（`duration`）:** この探索で完了したラウンドの、1試行あたりの時間（待ち時間・再送を含む）から求める。実績が無ければ `null`。
 - **終了コード:** 収まれば `0`、不足か入力の誤りなら `1`。開いているラウンドがあると、`search round` と同じく先に `search resume` を求めて止まる。
+
+### 複合戦術演習の探索
+
+1〜3編成の並びを1つの候補として、全編成の合計スコアで比べる。初期設定は
+[`configs/combined-exercise-search.example.yaml`](configs/combined-exercise-search.example.yaml) を写して書く
+（`enemy` の代わりに `encounter` を書いた設定が複合戦術演習になる）。コマンドの使い方は戦術演習と同じ。
+
+```yaml
+encounter: ENC_COMBINED_202612
+starts:
+  - id: baseline # 起点の候補のラベルになる
+    formations: [{ library: first }, { library: second }, { library: third }] # 出撃順
+```
+
+```bash
+mise exec -- uv run exercise-lab search propose "$search_dir" - <<'JSON'
+{"parent": "baseline", "label": "2番目のメモリー違い", "operations": [
+  {"kind": "replaceMemory", "formationNumber": 2, "index": 0, "memoryId": "MEM_KOI"}
+]}
+JSON
+```
+
+- **候補**: 出撃順だけが違う並びも別の候補になる。編成ライブラリの参照だけを書け、中身は直接書けない。
+- **操作**: 戦術演習と同じ操作（ギアの操作を除く）に、変える編成の番号 `formationNumber`（1始まり）を必ず付ける。
+  ほかの編成は変わらない。戦術演習の探索では `formationNumber` は入力エラー。編成をまたぐ操作（出撃順の入れ替えなど）は無い。
+- **範囲**: `space` は全編成に共通の範囲。編成番号ごとに変えるときは `formationSpaces` に書き、書いた項目だけが優先する。
+  固定ユニット・固定メモリーは、どの編成のものかが分かるよう `formationSpaces` にだけ書ける。プールを省くと、全起点の全編成にあるIDを使う。
+- **再登場**: 1編成内の重複はできない。別の編成への再登場は既定で制限せず、`appearances` の `default`（全ユニット）と
+  `units`（ユニットごと。こちらが優先）で、入れてよい編成の数の上限を決める。上限は起点にも当てる。
+- **ギア**: 固定。ギアの操作（`setGears`・`replaceGear`）と `gear` の設定は入力エラー。入れ替えで入ったユニットは手持ちデータ
+  （`trainingOverrides` があればその値）のギアを使う。起点の編成に `gears` を書いてあるユニットは、手持ちデータよりそのギアを優先し、
+  どの編成に入れても同じギアで戦う。同じユニットのギアが起点・編成ごとに違うと `search init` が入力エラーにする。
+- **目的**: `objective` を省くと `EXPECTED_DAILY_BEST`・`bestOf: 5`（合計スコアの「5回のうちのベスト」の期待値）。
+- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`round`・`resume`・`status`・`label` と
+  `compare`（合計スコアの比較）。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。
+
+`search init`・`status` の `initialCandidates` は `startId`・`formationIds`・`candidateId` を返す。`propose` の `diff` と `compare` の
+`changes` は、違いのある編成だけを `formations`（`formationNumber`・`units`・`memories`）に並べる。片方の候補にしか無い編成は、`units`・`memories` の代わりに編成全体を `before`・`after` に入れる（無い側は `null`）。
+`diff.gearsFromRecord` は無い。
 
 ### 変更案を候補にする（`search propose`）とラベル
 
@@ -853,13 +894,14 @@ uv run exercise-lab formations --grep olga  # 部分一致
 ### エディタ補完（`exercise-lab schema`）
 
 全ラボ共通の `schema` コマンドで、`tools/.schema/` へ JSON Schema を書き出す（生成物・参照の書き方は
-[tools/README.md「エディタ補完」](../README.md#エディタ補完lab-schema)）。`exercise-lab` が加えて出すのは次の3つ。
+[tools/README.md「エディタ補完」](../README.md#エディタ補完lab-schema)）。`exercise-lab` が加えて出すのは次の4つ。
 
-| 生成物                                | 対象YAML                                                   |
-| ------------------------------------- | ---------------------------------------------------------- |
-| `exercise.match.schema.json`          | 演習の編成定義（`ally` + `enemy`）                         |
-| `exercise.search.schema.json`         | 戦術演習の初期設定（`configs/evaluation.yaml`）            |
-| `combined-exercise.match.schema.json` | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`） |
+| 生成物                                 | 対象YAML                                                   |
+| -------------------------------------- | ---------------------------------------------------------- |
+| `exercise.match.schema.json`           | 演習の編成定義（`ally` + `enemy`）                         |
+| `exercise.search.schema.json`          | 戦術演習の初期設定（`configs/evaluation.yaml`）            |
+| `combined-exercise.match.schema.json`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`） |
+| `combined-exercise.search.schema.json` | 複合戦術演習の探索の初期設定（`encounter` / `starts`）     |
 
 味方枠と敵枠には別々の enum が入るので、R-TEX-11 #1 はエディタ上で分かる。学園レベルのキー9種と、
 「`ally.academyLevels` なしにユニットの `level` / `rank` / `gears` / `module` は書けない」もSchemaで表す。

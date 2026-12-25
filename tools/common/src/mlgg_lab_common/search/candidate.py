@@ -1,5 +1,8 @@
 """探索の候補（味方側の編成）と、その識別・由来・編成への展開。
 
+1編成の形式の候補は `Candidate`、複合戦術演習の候補は `Candidate` を出撃順に1〜3個並べた
+`CombinedCandidate` で、どちらの形かは探索問題の `format` が決める。
+
 候補は味方のユニット（定義ID・配置・ギア）とメモリー列だけを持つ。育成条件（レベル・
 ランク・モジュール・学園レベル）は持たず、探索問題の `training` からユニットIDで引く。
 入れ替えで枠に入ったユニットへも同じ規則で育成条件が当たり、枠に残った値が別のユニットへ
@@ -17,7 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, overload
 
 from pydantic import ConfigDict, Field
 
@@ -34,6 +37,10 @@ from ..models.formation import (
 
 if TYPE_CHECKING:
     from .problem import SearchProblem
+
+
+# 複合戦術演習で1回の挑戦に出せる編成の数。
+MAX_COMBINED_FORMATIONS = 3
 
 
 class _Frozen(Spec):
@@ -61,11 +68,30 @@ class Candidate(_Frozen):
         return [unit.unit_definition_id for unit in self.units]
 
 
-def dump_candidate(candidate: Candidate) -> dict[str, Any]:
+class CombinedCandidate(_Frozen):
+    """複合戦術演習の候補。編成を出撃順に並べたもので、順序が違えば別の候補。"""
+
+    formations: tuple[Candidate, ...] = Field(min_length=1, max_length=MAX_COMBINED_FORMATIONS)
+
+    @property
+    def candidate_id(self) -> str:
+        return candidate_id(self)
+
+
+SearchCandidate = Candidate | CombinedCandidate
+
+
+def dump_candidate(candidate: SearchCandidate) -> dict[str, Any]:
     return candidate.model_dump(mode="json", by_alias=True, exclude_none=True)
 
 
-def candidate_id(candidate: Candidate) -> str:
+def load_candidate(payload: dict[str, Any]) -> SearchCandidate:
+    """`dump_candidate` の逆。どちらの形かは `formations` の有無で分かる。"""
+    model = CombinedCandidate if "formations" in payload else Candidate
+    return model.model_validate(payload)
+
+
+def candidate_id(candidate: SearchCandidate) -> str:
     """候補の内容（並び順を含む）のハッシュ。
 
     `exclude_none` で落とすので、`gears=None`（育成条件）と `()`（ギアなし）は別のIDになる。
@@ -113,8 +139,19 @@ def candidate_from_formation(formation: FormationSpec, *, keep_gears: bool = Fal
     )
 
 
-def materialize(problem: SearchProblem, candidate: Candidate) -> FormationSpec:
-    """候補へ育成条件を当てて、送信する味方編成にする。検証はしない（`constraints` が行う）。"""
+@overload
+def materialize(problem: SearchProblem, candidate: Candidate) -> FormationSpec: ...
+@overload
+def materialize(problem: SearchProblem, candidate: CombinedCandidate) -> list[FormationSpec]: ...
+def materialize(
+    problem: SearchProblem, candidate: SearchCandidate
+) -> FormationSpec | list[FormationSpec]:
+    """候補へ育成条件を当てて、送信する味方編成にする。検証はしない（`constraints` が行う）。
+
+    複合戦術演習の候補では、出撃順の編成列を返す。
+    """
+    if isinstance(candidate, CombinedCandidate):
+        return [materialize(problem, formation) for formation in candidate.formations]
     training = problem.training
     units = []
     for unit in candidate.units:

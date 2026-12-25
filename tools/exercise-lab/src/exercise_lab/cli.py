@@ -68,6 +68,7 @@ from .evaluation import FORMAT, plan_exercise_evaluation
 from .inputs.exercise import dump_formation_config, load_exercise_draft
 from .inputs.schema import (
     build_combined_match_json_schema,
+    build_combined_search_json_schema,
     build_formation_json_schema,
     build_search_json_schema,
 )
@@ -87,6 +88,11 @@ SCHEMAS = (
         name=schema_name(COMBINED_FORMAT, "match"),
         label="複合戦術演習の対戦入力YAML",
         build=build_combined_match_json_schema,
+    ),
+    SchemaFile(
+        name=schema_name(COMBINED_FORMAT, "search"),
+        label="複合戦術演習の探索の初期設定YAML",
+        build=build_combined_search_json_schema,
     ),
 )
 

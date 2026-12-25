@@ -35,10 +35,15 @@ from mlgg_lab_common.inputs.catalog import LabApiError
 from mlgg_lab_common.inputs.library import formation_path
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import GearStat
-from mlgg_lab_common.search.candidate import dump_candidate, effective_gears
+from mlgg_lab_common.search.candidate import (
+    CombinedCandidate,
+    SearchCandidate,
+    dump_candidate,
+    effective_gears,
+)
 from mlgg_lab_common.search.method import IncompatibleMethodError
 from mlgg_lab_common.search.operations import OperationError
-from mlgg_lab_common.search.problem import SearchProblemError
+from mlgg_lab_common.search.problem import SearchProblem, SearchProblemError
 from mlgg_lab_common.search.runner import (
     RunAssignment,
     SearchReport,
@@ -47,9 +52,9 @@ from mlgg_lab_common.search.runner import (
 )
 from mlgg_lab_common.workspace import default_formations_dir
 
+from .combined_search_config import load_search_config, plan_search_config
 from .notes_file import NOTES_FILE, write_section
 from .notes_section import render_section
-from .search_config import load_exercise_search_config, plan_exercise_search
 from .search_constraint_judge import (
     ConstraintJudge,
     check_stat_constraints,
@@ -85,7 +90,8 @@ from .search_round import (
 )
 from .search_show import show_candidates
 from .search_show_table import print_show_tables
-from .search_space import EXERCISE_SEARCH
+from .search_space import adapter_for
+from .search_starts import start_ids
 from .search_target_rate import target_rates
 from .search_target_rate_table import print_target_rates
 from .search_until_separated import (
@@ -118,6 +124,12 @@ SEARCH_ERRORS = (
 )
 
 
+_COMBINED_UNSUPPORTED = (
+    "このコマンドは複合戦術演習の探索に対応していない（使えるのは search init・candidates・"
+    "propose・plan・round・resume・status・label と compare）"
+)
+
+
 class KindOption(StrEnum):
     MEMORY = "memory"
     PLACEMENT = "placement"
@@ -139,11 +151,20 @@ class PhaseOption(StrEnum):
 
 
 @contextmanager
-def open_exercise_search(directory: Path, *, snapshot: bool = False) -> Iterator[SqliteSearchStore]:
-    """戦術演習の探索を開く。`snapshot` なら写しを開き、探索のファイルを変えない。"""
+def open_exercise_search(
+    directory: Path, *, snapshot: bool = False, combined: bool = False
+) -> Iterator[SqliteSearchStore]:
+    """演習の探索を開く。`snapshot` なら写しを開き、探索のファイルを変えない。
+
+    `combined` を渡さないコマンドは候補が1編成であることを前提にしているので、複合戦術演習の
+    探索を開かない（黙って1編成目だけを見ない）。
+    """
     with open_search(directory, snapshot=snapshot) as store:
-        if store.load_problem().format != EXERCISE_SEARCH.format:
-            raise ConfigError(f"{directory}: 戦術演習の探索ディレクトリが必要")
+        problem = store.load_problem()
+        if problem.is_combined and not combined:
+            raise ConfigError(f"{directory}: {_COMBINED_UNSUPPORTED}")
+        if problem.format != adapter_for(problem).format:
+            raise ConfigError(f"{directory}: 戦術演習か複合戦術演習の探索ディレクトリが必要")
         ensure_start_labels(store)
         yield store
 
@@ -170,13 +191,13 @@ def init(
             r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", search_id
         ):
             raise ConfigError("--id は英数字で始まり、英数字・ピリオド・_・- で指定する")
-        settings = load_exercise_search_config(config).execution.api
+        settings = load_search_config(config).execution.api
         catalog = settings.fetch_catalog(access_key=access_key, target=target)
-        plan = plan_exercise_search(config, method=interactive_method().binding(), catalog=catalog)
+        plan = plan_search_config(config, method=interactive_method().binding(), catalog=catalog)
         with settings.reading_transport(access_key=access_key, target=target) as transport:
             plan.problem.provenance.warnings.extend(check_stat_constraints(plan.problem, transport))
         _, store = create_search(
-            plan.searches_dir, plan.problem, EXERCISE_SEARCH, search_id=search_id
+            plan.searches_dir, plan.problem, adapter_for(plan.problem), search_id=search_id
         )
         with store:
             ensure_start_labels(store)
@@ -195,11 +216,13 @@ def candidates(
 ) -> None:
     """登録済みの候補、または起点から作れる変更候補をJSONで返す。"""
     try:
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             if (parent is None) != (kind is None):
                 raise ConfigError("--parent と --kind は両方指定する")
             registered = saved_candidates(store)
             problem = store.load_problem()
+            if parent is not None and problem.is_combined:
+                raise ConfigError("複合戦術演習の探索は変更案の列挙（--parent）に対応していない")
             if parent is None:
                 labels = labels_by_candidate(store)
                 entries = (
@@ -207,13 +230,7 @@ def candidates(
                         "candidateId": cid,
                         "labels": labels.get(cid, []),
                         "candidate": dump_candidate(candidate),
-                        "effectiveGears": [
-                            [
-                                gear.model_dump(mode="json")
-                                for gear in effective_gears(problem, unit)
-                            ]
-                            for unit in candidate.units
-                        ],
+                        "effectiveGears": _effective_gears(problem, candidate),
                     }
                     for cid, candidate in registered.items()
                 )
@@ -263,6 +280,16 @@ def candidates(
         abort(error)
 
 
+def _effective_gears(problem: SearchProblem, candidate: SearchCandidate) -> list:
+    """枠ごとの実際に送るギア。複合戦術演習では、それを編成ごとに並べる。"""
+    if isinstance(candidate, CombinedCandidate):
+        return [_effective_gears(problem, formation) for formation in candidate.formations]
+    return [
+        [gear.model_dump(mode="json") for gear in effective_gears(problem, unit)]
+        for unit in candidate.units
+    ]
+
+
 @app.command()
 def status(
     directory: Directory,
@@ -272,7 +299,7 @@ def status(
 ) -> None:
     """探索の候補・完了試行・送信予算・再開対象をJSONで返す。"""
     try:
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             emit(status_payload(store, include_trials=trials))
     except SEARCH_ERRORS as error:
         abort(error)
@@ -363,7 +390,7 @@ def plan_command(
                 else Path(proposals).read_text(encoding="utf-8")
             )
             requests = parse_propose_requests(raw)
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             result = plan_search(
                 store,
                 candidate or [],
@@ -492,7 +519,7 @@ def propose_command(
     try:
         raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
         requests = parse_propose_requests(raw)
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             problem = store.load_problem()
             settings = problem.execution.api
             with settings.reading_transport(access_key=access_key, target=target) as transport:
@@ -727,7 +754,7 @@ def label_command(
 ) -> None:
     """候補にラベルを付ける（付け替える）。"""
     try:
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             [cid] = resolve_candidates(store, [candidate])
             store.set_label(label, cid)
             emit({"label": label, "candidateId": cid, "labels": labels_by_candidate(store)[cid]})
@@ -839,7 +866,7 @@ def _execute(
     until_separated_from: str | None = None,
     target: str | None = None,
 ) -> None:
-    with open_exercise_search(directory) as store:
+    with open_exercise_search(directory, combined=True) as store:
         digest = ""
         separated = None
         if command is not None:
@@ -864,7 +891,7 @@ def _execute(
                     return run_search(
                         store,
                         interactive_method(store, round_),
-                        EXERCISE_SEARCH,
+                        adapter_for(store.load_problem()),
                         transport,
                         max_steps=0 if round_ is None else 1,
                         submission=None if round_ is None else (round_.id, round_digest),
@@ -1039,6 +1066,29 @@ def _resolve_round(store: SqliteSearchStore, command: RoundInput) -> RoundInput:
     )
 
 
+def _initial_candidates(problem: SearchProblem) -> list[dict]:
+    names = start_ids(problem)
+    if not names:
+        return [
+            {"candidateId": cid}
+            for cid in dict.fromkeys(start.candidate_id for start in problem.starts)
+        ]
+    rows = [
+        {"formationId": name, "candidateId": start.candidate_id}
+        for name, start in zip(names, problem.starts, strict=True)
+    ]
+    if not problem.is_combined:
+        return rows
+    return [
+        {
+            "startId": row["formationId"],
+            "formationIds": saved["formations"],
+            "candidateId": row["candidateId"],
+        }
+        for row, saved in zip(rows, problem.method.settings["starts"], strict=True)
+    ]
+
+
 def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) -> dict:
     problem = store.load_problem()
     rounds = []
@@ -1105,14 +1155,7 @@ def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) ->
     return {
         "searchId": store.search_id(),
         "searchDir": str(store.directory.resolve()),
-        "initialCandidates": [
-            {"formationId": formation_id, "candidateId": candidate.candidate_id}
-            for formation_id, candidate in zip(
-                problem.method.settings.get("starts", []), problem.starts, strict=True
-            )
-        ]
-        if "starts" in problem.method.settings
-        else [{"candidateId": cid} for cid in starts],
+        "initialCandidates": _initial_candidates(problem),
         "candidateCount": len(saved_candidates(store)),
         "rejectedProposals": [
             {"step": item.step, "candidateId": item.candidate_id, "problems": item.problems}

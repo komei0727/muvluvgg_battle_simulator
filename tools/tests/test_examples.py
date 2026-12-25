@@ -4,14 +4,19 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
+from jsonschema import Draft202012Validator
 
 from battle_lab.evaluation import plan_battle_evaluation
 from battle_lab.inputs import load_battle_match_file
 from battle_lab.inputs import validate_against_catalog as validate_battle
 from exercise_lab.combined_evaluation import plan_combined_exercise_evaluation
+from exercise_lab.combined_search_config import plan_search_config
 from exercise_lab.evaluation import plan_exercise_evaluation
+from exercise_lab.inputs.combined import load_combined_exercise_match_file
 from exercise_lab.inputs.exercise import load_formation_config
 from exercise_lab.inputs.exercise import validate_against_catalog as validate_exercise
+from exercise_lab.inputs.schema import build_combined_search_json_schema
 from exercise_lab.search_config import plan_exercise_search
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.inputs.library import FormationLibraryEntry, dump_formation_library_entry
@@ -129,3 +134,39 @@ def test_the_initial_settings_example_resolves_multiple_library_entries(
     assert plan.problem.fixed["enemy"]["unitDefinitionId"] == "UNIT_ANIS_SWEETDEVIL_TEX"
     assert plan.problem.method.settings["moves"]["replaceUnits"] is True
     assert plan.problem.method.settings["objective"]["bestOf"] == 5
+
+
+def test_the_combined_search_example_plans_three_library_entries(catalog, tmp_path, monkeypatch):
+    configs = TOOLS / "exercise-lab/configs"
+    sample = configs / "combined-exercise-search.example.yaml"
+    workspace = tmp_path / "tools"
+    path = workspace / "exercise-lab/configs/evaluation.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(sample.read_bytes())
+    library = workspace / "data/inputs/formations"
+    library.mkdir(parents=True)
+    match = load_combined_exercise_match_file(
+        configs / "combined-exercise-match.example.yaml"
+    ).match
+    names = ("my-first-team", "my-second-team", "my-third-team")
+    for formation_id, ally in zip(names, match.ally_formations, strict=True):
+        entry = FormationLibraryEntry(
+            units=ally.units, memoryDefinitionIds=ally.memory_definition_ids
+        )
+        (library / f"{formation_id}.yaml").write_text(
+            dump_formation_library_entry(entry), encoding="utf-8"
+        )
+    monkeypatch.chdir("/")
+    plan = plan_search_config(path, method=scripted_method([], []).binding(), catalog=catalog)
+
+    [start] = plan.problem.starts
+    assert [len(formation.units) for formation in start.formations] == [5, 3, 2]
+    assert plan.problem.fixed["encounterId"] == match.encounter_id
+    assert len(plan.problem.fixed["encounterUnits"]) == 5
+
+    validator = Draft202012Validator(build_combined_search_json_schema(catalog))
+    document = yaml.safe_load(sample.read_text(encoding="utf-8"))
+    assert validator.is_valid(document), list(validator.iter_errors(document))
+    assert not validator.is_valid(document | {"encounter": "ENC_UNKNOWN"})
+    assert not validator.is_valid(document | {"appearances": {"units": {"UNIT_UNKNOWN": 1}}})
+    assert not validator.is_valid(document | {"gear": {"mode": "ADJUSTABLE"}})

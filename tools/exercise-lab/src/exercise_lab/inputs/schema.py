@@ -26,6 +26,7 @@ from mlgg_lab_common.inputs.schema import (
     unit_enum,
 )
 
+from ..combined_search_config import CombinedSearchConfig
 from ..search_config import ExerciseSearchConfig
 from .combined import CombinedExerciseMatch
 from .exercise import FormationConfig
@@ -60,14 +61,39 @@ def build_combined_match_json_schema(catalog: Catalog) -> dict[str, Any]:
     definitions["FormationSpec"]["properties"]["memoryDefinitionIds"]["uniqueItems"] = True
     formations = schema["properties"]["allyFormations"]
     formations["items"] = formation_entry(formations["items"])
+    schema["properties"]["encounterId"] = _encounter_enum(catalog)
+    return finish_schema(schema, catalog, title="exercise-lab combined exercise match")
+
+
+def _encounter_enum(catalog: Catalog) -> dict[str, Any]:
     encounters = sorted(catalog.combined_exercise_encounters, key=lambda e: e.encounter_id)
-    schema["properties"]["encounterId"] = {
+    return {
         "type": "string",
         "description": "Catalog の固定編成。",
         "enum": [e.encounter_id for e in encounters],
         "markdownEnumDescriptions": [e.display_name for e in encounters],
     }
-    return finish_schema(schema, catalog, title="exercise-lab combined exercise match")
+
+
+def build_combined_search_json_schema(catalog: Catalog) -> dict[str, Any]:
+    """複合戦術演習の探索設定。
+
+    差し替えを有効にしたときのプールの書き忘れは、`space` と `formationSpaces` のどちらに
+    書いてもよいため、ローダーだけが落とす。
+    """
+    schema = CombinedSearchConfig.model_json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    units, memories = unit_enum(catalog, PLAYABLE), memory_enum(catalog)
+    for name in ("CombinedSpace", "FormationSpace"):
+        space = definitions[name]["properties"]
+        space["unitPool"]["items"] = units
+        space["memoryPool"]["items"] = memories
+    definitions["FixedUnit"]["properties"]["unitDefinitionId"] = units
+    definitions["FixedMemory"]["properties"]["memoryDefinitionId"] = memories
+    definitions["AppearanceLimits"]["properties"]["units"]["propertyNames"] = units
+    schema["properties"]["trainingOverrides"]["propertyNames"] = units
+    schema["properties"]["encounter"] = _encounter_enum(catalog)
+    return finish_schema(schema, catalog, title="exercise-lab combined exercise search")
 
 
 def build_search_json_schema(catalog: Catalog) -> dict[str, Any]:

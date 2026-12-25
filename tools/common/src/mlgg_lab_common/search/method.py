@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from .candidate import Candidate, Origin
+from .candidate import Origin, SearchCandidate
 from .problem import ComponentDescriptor, MethodBinding
 from .view import CandidateEntry, RoundFeedback, SearchView
 
@@ -41,7 +41,7 @@ class IncompatibleMethodError(Exception):
 
 @dataclass(frozen=True)
 class Proposal:
-    candidate: Candidate
+    candidate: SearchCandidate
     origin: Origin
 
 

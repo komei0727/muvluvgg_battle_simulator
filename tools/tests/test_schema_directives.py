@@ -137,6 +137,7 @@ def test_every_lab_sample_points_at_a_schema():
         "tools/exercise-lab/configs/evaluation.example.yaml",
         "tools/exercise-lab/configs/combined-exercise-match.example.yaml",
         "tools/exercise-lab/configs/combined-exercise-evaluation.example.yaml",
+        "tools/exercise-lab/configs/combined-exercise-search.example.yaml",
         "tools/battle-lab/configs/match.example.yaml",
         "tools/battle-lab/configs/evaluation.example.yaml",
         "tools/total-war-lab/configs/match.example.yaml",

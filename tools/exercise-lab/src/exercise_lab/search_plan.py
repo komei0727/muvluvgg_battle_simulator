@@ -35,7 +35,7 @@ from .search_round import (
     saved_candidates,
     search_trials,
 )
-from .search_space import EXERCISE_SEARCH
+from .search_space import adapter_for
 
 # 差の区間を見積もりの元にする、起点との対応のある試行数の下限。
 MIN_PAIRED_RUNS = 16
@@ -291,7 +291,7 @@ def _assignments(
     report = run_search(
         store,
         interactive_method(store, command),
-        EXERCISE_SEARCH,
+        adapter_for(store.load_problem()),
         _Offline(),
         max_steps=1,
         dry_run=True,

@@ -59,6 +59,7 @@ def test_the_common_and_the_exercise_schemas_are_written(tmp_path):
         [
             "combined-exercise.evaluation.schema.json",
             "combined-exercise.match.schema.json",
+            "combined-exercise.search.schema.json",
             "exercise.evaluation.schema.json",
             FORMATION_LIBRARY_SCHEMA,
             "exercise.match.schema.json",
