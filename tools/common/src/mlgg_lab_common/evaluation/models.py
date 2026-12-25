@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any
 
@@ -10,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, f
 
 from ..api.client import DEFAULT_TIMEOUT_SECONDS, EvaluationHttpClient
 from ..api.contracts import ExpectedSlot, FormatContract
+from ..api.retry import RetryingTransport, RetryPolicy
 
 # 計画（`EvaluationPlan`）の保存形式。DBの保存形式（`storage.migrations`）とは別に数える。
 PLAN_FORMAT_VERSION = 1
@@ -54,6 +57,10 @@ class ExecutionSettings(_Settings):
             raise ValueError(f"baseUrl {value!r} は http(s)://<ホスト>[:<ポート>] で書く")
         return value
 
+    @property
+    def retry_policy(self) -> RetryPolicy:
+        return RetryPolicy(self.max_retries, self.retry_backoff_seconds)
+
     def http_client(self, *, access_key: str | None = None) -> EvaluationHttpClient:
         """この設定の接続先・タイムアウトで評価APIのクライアントを作る。
 
@@ -62,6 +69,12 @@ class ExecutionSettings(_Settings):
         return EvaluationHttpClient(
             self.base_url, timeout_seconds=self.timeout_seconds, access_key=access_key
         )
+
+    @contextmanager
+    def reading_transport(self, *, access_key: str | None = None) -> Iterator[RetryingTransport]:
+        """プレビュー・詳細再生などの読み取り用。混雑・通信断なら待って送り直す。"""
+        with self.http_client(access_key=access_key) as client:
+            yield RetryingTransport(client, self.retry_policy)
 
     def resolved_for(self, contract: FormatContract) -> ExecutionSettings:
         return self.model_copy(

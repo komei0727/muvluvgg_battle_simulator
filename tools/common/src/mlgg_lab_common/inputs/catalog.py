@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Collection
 from types import TracebackType
 from typing import Any, Self
@@ -13,6 +14,8 @@ from typing import Any, Self
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from ..api.client import EvaluationHttpClient
+from ..api.retry import RetryingTransport, RetryPolicy
 from ..models.formation import FormationSpec, GearGrade, GearStat, GearTier
 
 CATALOG_PATH = "/api/v1/battle-simulation-catalog"
@@ -92,11 +95,12 @@ class CatalogClient:
         *,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
         access_key: str | None = None,
+        retry: RetryPolicy | None = None,
     ) -> None:
-        headers = {"Authorization": f"Bearer {access_key}"} if access_key else None
-        self._client = httpx.Client(
-            base_url=base_url.rstrip("/"), timeout=timeout_seconds, headers=headers
+        self._client = EvaluationHttpClient(
+            base_url, timeout_seconds=timeout_seconds, access_key=access_key
         )
+        self._transport = RetryingTransport(self._client, retry or RetryPolicy())
 
     def __enter__(self) -> Self:
         return self
@@ -113,26 +117,26 @@ class CatalogClient:
         self._client.close()
 
     def fetch_catalog(self) -> Catalog:
-        try:
-            response = self._client.get(CATALOG_PATH)
-        except httpx.RequestError as error:
+        exchange = self._transport.get_json(CATALOG_PATH)
+        if exchange.status is None:
             raise LabApiError(
-                f"APIへ到達できない: {error}. "
+                f"APIへ到達できない: {exchange.transport_error}. "
                 "`mise run dev`（apps/api/）でdevサーバーを起動しているか、--base-url を確認する"
-            ) from error
-        if response.status_code != httpx.codes.OK:
-            raise LabApiError(_error_message(response))
+            )
+        body = exchange.body or ""
+        if exchange.status != httpx.codes.OK:
+            raise LabApiError(_error_message(exchange.status, body))
         try:
-            return Catalog.model_validate(response.json())
+            return Catalog.model_validate(json.loads(body))
         except (ValueError, ValidationError) as error:
             raise LabApiError(f"APIの応答が契約と合わない: {error}") from error
 
 
-def _error_message(response: httpx.Response) -> str:
-    error = _error_object(response)
+def _error_message(status: int, body: str) -> str:
+    error = _error_object(body)
     code = error.get("code", "UNKNOWN")
-    message = error.get("message", response.text)
-    lines = [f"{response.status_code} {code}: {message}"]
+    message = error.get("message", body)
+    lines = [f"{status} {code}: {message}"]
     for violation in error.get("violations", []):
         path = violation.get("path", "")
         rule_id = violation.get("ruleId", "")
@@ -140,12 +144,12 @@ def _error_message(response: httpx.Response) -> str:
     return "\n".join(lines)
 
 
-def _error_object(response: httpx.Response) -> dict[str, Any]:
+def _error_object(body: str) -> dict[str, Any]:
     try:
-        body = response.json()
+        parsed = json.loads(body)
     except ValueError:
         return {}
-    error = body.get("error") if isinstance(body, dict) else None
+    error = parsed.get("error") if isinstance(parsed, dict) else None
     return error if isinstance(error, dict) else {}
 
 

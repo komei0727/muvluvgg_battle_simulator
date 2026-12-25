@@ -123,7 +123,7 @@ def test_a_response_outside_the_contract_is_an_explained_error():
 
 
 @respx.mock
-def test_an_unreachable_server_is_reported_without_a_traceback():
+def test_an_unreachable_server_is_reported_without_a_traceback(slept):
     respx.get(f"{BASE_URL}{CATALOG_PATH}").mock(side_effect=httpx.ConnectError("refused"))
 
     result = runner.invoke(app, ["units"])

@@ -9,7 +9,8 @@
 
 どこで止まっても、止まった理由（`StopReason`）を返してDBの実行履歴にも残す。
 
-- 再送できる失敗（通信断・混雑）は `max_retries` 回まで続けて再送する（間隔は倍々）。
+- 再送できる失敗（通信断・混雑）は `max_retries` 回まで続けて再送する（間隔は倍々。応答に
+  `Retry-After` があれば、その秒数以上待つ）。
 - 入力不正・実行ガード・応答不整合・実行環境の不一致・結果の衝突は記録して止まる。
 - 1件も完了しない応答が `max_consecutive_no_progress` 回続いたら止まる。
 - 送信予算が尽きたら止まる。どの経路も有限回で終わる。
@@ -27,6 +28,7 @@ from enum import StrEnum
 
 from ..api.client import EvaluationTransport, FailureKind, classify_exchange
 from ..api.contracts import EvaluationRequest, RequestCase, ResponseContractError, validate_response
+from ..api.retry import report_wait
 from ..storage.repository import (
     EnvironmentMismatchError,
     EvaluationBusyError,
@@ -188,7 +190,9 @@ def _run(
                     StopReason.RETRY_LIMIT_REACHED,
                     f"再送できる失敗が {retries} 回続いた: {failure.message}",
                 )
-            sleep(settings.retry_backoff_seconds * 2 ** (retries - 1))
+            seconds = max(settings.retry_policy.backoff(retries), exchange.retry_after or 0)
+            report_wait(failure, seconds, retries, settings.max_retries)
+            sleep(seconds)
             continue
         retries = 0
 
