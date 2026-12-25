@@ -14,7 +14,7 @@ import sys
 import time
 from bisect import bisect_left
 from collections import Counter
-from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from itertools import combinations_with_replacement
@@ -58,11 +58,17 @@ class TimeLimitError(Exception):
 
 
 class Deadline:
-    def __init__(self, seconds: float) -> None:
-        self._end = time.monotonic() + seconds
+    """`waited` は、時間に数えない待ち時間（APIの混雑が解けるのを待った秒数）の合計。"""
+
+    def __init__(self, seconds: float, waited: Callable[[], float]) -> None:
+        self._waited = waited
+        self._end = self._spent() + seconds
+
+    def _spent(self) -> float:
+        return time.monotonic() - self._waited()
 
     def left(self) -> float:
-        left = self._end - time.monotonic()
+        left = self._end - self._spent()
         if left <= 0:
             raise TimeLimitError
         return left
@@ -137,12 +143,16 @@ class _Expression:
 
 
 @contextmanager
-def _solver_output_to_stderr() -> Iterator[None]:
-    """HiGHS は診断文を標準出力へ直接書くことがあり、`--format json` の出力を壊す。"""
+def _silenced_solver() -> Iterator[None]:
+    """HiGHS は診断文を標準出力へ直接書くことがあり、`--format json` の出力を壊す。
+
+    標準エラーへ回すと、待ち時間の知らせや注意が埋もれるので捨てる。
+    """
     sys.stdout.flush()
     kept = os.dup(1)
     try:
-        os.dup2(2, 1)
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), 1)
         yield
     finally:
         # C の側にたまった分は、向き先を戻す前に出し切る。
@@ -192,7 +202,7 @@ class _Model:
             data += terms.values()
             starts.append(len(indices))
         shape = (len(self.rows), len(self.low))
-        with _solver_output_to_stderr():
+        with _silenced_solver():
             result = milp(
                 [objective.get(i, 0.0) for i in range(len(self.low))],
                 integrality=self.integer,

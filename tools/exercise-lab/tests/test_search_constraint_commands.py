@@ -1,6 +1,7 @@
 """設定に書いた制約を、`search` の各コマンドが評価の前に判定する。"""
 
 import json
+from functools import partial
 from pathlib import Path
 
 import httpx
@@ -8,10 +9,13 @@ import pytest
 import respx
 from typer.testing import CliRunner
 
+from exercise_lab import search_cli
 from exercise_lab.cli import app
 from mlgg_lab_common.api.preview import EVALUATION_ENVIRONMENT_PATH, EXERCISE_PREVIEW_PATH
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
+from mlgg_lab_common.search.runner import run_search
 from mlgg_lab_common.testing import FakeEvaluationServer
+from rate_limit import limit
 
 URL = "http://localhost:3000"
 EVALUATION_PATH = "/api/v1/tactical-exercise-evaluations"
@@ -129,6 +133,7 @@ class Api:
     """プレビュー・環境・評価の応答と、送られた内容の記録。"""
 
     def __init__(self, router):
+        self.router = router
         self.server = FakeEvaluationServer()
         self.fail_after = None
         self.previews = router.post(URL + EXERCISE_PREVIEW_PATH).mock(side_effect=self._preview)
@@ -360,7 +365,7 @@ def test_an_owner_outside_every_start_can_be_named(tmp_path, api):
     assert not [w for w in start["warnings"] if "制約" in w]
 
 
-def test_init_stops_when_the_preview_cannot_be_reached(tmp_path, api):
+def test_init_stops_when_the_preview_cannot_be_reached(tmp_path, api, slept):
     api.fail_after = 0
 
     init(tmp_path, constraints(statOrder=[A_THEN_B]), code=1)
@@ -443,7 +448,7 @@ def test_a_candidate_with_other_problems_is_not_previewed(tmp_path, api):
     assert api.previews.call_count == calls
 
 
-def test_nothing_is_registered_when_a_later_candidate_cannot_be_judged(tmp_path, api):
+def test_nothing_is_registered_when_a_later_candidate_cannot_be_judged(tmp_path, api, slept):
     directory = init(tmp_path, constraints(statOrder=[A_THEN_B]))["searchDir"]
     api.fail_after = api.previews.call_count + 1
 
@@ -569,7 +574,31 @@ def test_the_start_is_sent_even_when_it_breaks_the_constraints(tmp_path, api):
     assert result["execution"]["sentRuns"] == 2
 
 
-def test_a_round_stops_when_the_preview_cannot_be_reached(tmp_path, api):
+def test_a_round_waits_for_the_limit_and_records_every_evaluation_it_sent(
+    tmp_path, api, slept, monkeypatch
+):
+    """評価の再送は、送信予算を数える実行側だけが行う（通信の口で隠れて送り直さない）。"""
+    directory = init(tmp_path, constraints(statOrder=[A_THEN_B]))["searchDir"]
+    monkeypatch.setattr(search_cli, "run_search", partial(run_search, sleep=slept.append))
+    refused = limit(api.router, every=2)
+
+    result = json.loads(
+        invoke(
+            "search",
+            "round",
+            directory,
+            "-",
+            payload={"id": "r1", "proposals": [change(proposal(gears(0, SPEED)))], "runs": 1},
+        ).stdout
+    )
+
+    # 実行環境 → プレビュー（429）→ プレビュー → 評価（429）→ 評価。
+    assert refused == [EXERCISE_PREVIEW_PATH, EVALUATION_PATH]
+    assert slept == [10.0, 10.0]
+    assert result["execution"]["candidates"][0]["sentRuns"] == 2
+
+
+def test_a_round_stops_when_the_preview_cannot_be_reached(tmp_path, api, slept):
     directory = init(tmp_path, constraints(statOrder=[A_THEN_B]))["searchDir"]
     api.fail_after = api.previews.call_count
 

@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from itertools import count
 from typing import Any
 
-from mlgg_lab_common.api.client import EvaluationTransport
+from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import Gear, GearStat
@@ -140,7 +140,7 @@ def stat_plans(
     parent_reference: str,
     labels: Mapping[str, str],
     judge: ConstraintJudge,
-    transport: EvaluationTransport,
+    transport: RetryingTransport,
     catalog: Catalog,
     settings: StatPlanSettings,
 ) -> dict[str, Any]:
@@ -235,7 +235,7 @@ class GearPlanSearch:
         problem: SearchProblem,
         parent: Candidate,
         judge: ConstraintJudge,
-        transport: EvaluationTransport,
+        transport: RetryingTransport,
         catalog: Catalog,
         settings: StatPlanSettings,
         name: Callable[[str], str],
@@ -256,7 +256,7 @@ class GearPlanSearch:
                 "必須の statOrder・targeting の制約が無い（探索の設定の constraints に書く）"
             )
         # 時間は測定から数える。
-        self._deadline = Deadline(settings.time_limit)
+        self._deadline = Deadline(settings.time_limit, lambda: transport.waited_seconds)
         preview = judge.preview(parent)
         self._slots = self._battle_slots(preview)
         # 制約に出てくる能力と、それに加えて不足の分を替える能力。

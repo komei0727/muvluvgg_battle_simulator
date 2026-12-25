@@ -69,7 +69,7 @@ class TraceReplayer:
 
     def replay(self, trial: SavedTrial) -> Replay:
         recorded = trial.environment
-        with trial.settings.http_client(access_key=self._access_key) as client:
+        with trial.settings.reading_transport(access_key=self._access_key) as client:
             if self._current is None:
                 exchange = _post_replay(client, trial, recorded)
                 failure = classify_exchange(exchange)

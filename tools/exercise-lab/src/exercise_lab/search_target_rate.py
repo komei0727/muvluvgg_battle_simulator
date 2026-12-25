@@ -443,7 +443,7 @@ def _boards(
 ) -> dict[str, _Tally]:
     """候補ごとの集計。まだ無い候補は、持っている指定をプレビューから写して作る。"""
     tallies = {}
-    with problem.execution.api.http_client(access_key=access_key) as transport:
+    with problem.execution.api.reading_transport(access_key=access_key) as transport:
         judge = ConstraintJudge(problem, store, transport)
         for cid, candidate in candidates.items():
             tallies[cid] = _Tally.load(store, cid) or _Tally.create(

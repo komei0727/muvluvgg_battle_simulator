@@ -35,6 +35,8 @@ class HttpExchange:
     transport_error: str | None
     started_at: str
     finished_at: str
+    # サーバーが指定した、次に送るまでの秒数（`Retry-After`）。無いか読めなければ `None`。
+    retry_after: float | None = None
 
 
 class FailureKind(StrEnum):
@@ -145,7 +147,14 @@ class EvaluationHttpClient(EvaluationTransport):
             transport_error=None,
             started_at=started,
             finished_at=self._clock(),
+            retry_after=_retry_after(response),
         )
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """秒数の形だけを読む。日時の形は、手元の時計のずれで待ち時間が狂うので使わない。"""
+    value = response.headers.get("retry-after", "")
+    return float(value) if value.isascii() and value.isdigit() else None
 
 
 def classify_exchange(exchange: HttpExchange) -> Failure | None:

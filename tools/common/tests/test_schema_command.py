@@ -196,7 +196,7 @@ def test_the_console_shows_the_directive_line_for_each_schema(tmp_path):
 
 
 @respx.mock
-def test_an_unreachable_server_is_reported_without_a_traceback(tmp_path):
+def test_an_unreachable_server_is_reported_without_a_traceback(tmp_path, slept):
     respx.get(f"{DEFAULT_BASE_URL}{CATALOG_PATH}").mock(side_effect=httpx.ConnectError("refused"))
 
     result = runner.invoke(app, ["schema", "--out", str(tmp_path)])
