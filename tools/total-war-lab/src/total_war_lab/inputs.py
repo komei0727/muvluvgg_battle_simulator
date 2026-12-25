@@ -131,6 +131,10 @@ def validate_total_war_match(match: TotalWarMatch, where: str) -> None:
     for side, field in _SIDE_FIELDS.items():
         for index, formation in enumerate(match.formations(side)):
             validate_formation(formation, f"{where}: {field}[{index}]")
+    _reject_repeated(match, where)
+
+
+def _reject_repeated(match: TotalWarMatch, where: str) -> None:
     errors = total_war_errors(match)
     if errors:
         raise InputValidationError([f"{where}: {error}" for error in errors])
@@ -203,7 +207,9 @@ def load_total_war_match_file(
                 sources.append(loaded.source.model_copy(update={"applies_to": where}))
         sides[field] = formations
     match = _match_of(sides, str(path))
-    validate_total_war_match(match, str(path))
+    # 編成ごとの条件は `load_formation_entry` で見た。編成ライブラリのギアに要る学園レベルは
+    # 手持ちデータを当てるまで無いので、強化指定の組み合わせは解決時に判定する。
+    _reject_repeated(match, str(path))
     return LoadedTotalWarMatch(match=match, sources=sources)
 
 

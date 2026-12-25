@@ -218,14 +218,17 @@ def test_labs_sharing_the_output_keep_their_own_evaluation_schemas(tmp_path):
     assert total_war["properties"]["format"]["const"] == "TOTAL_WAR"
 
 
-def test_the_library_schema_rejects_unit_enhancement():
-    # 編成ライブラリは学園レベルを持てないので、参照した時点でローダーが拒否する強化指定は
-    # 書いた時点で弾く。
+def test_the_library_schema_accepts_only_gears_as_unit_enhancement():
+    # 参照した時点でローダーが拒否する強化指定は、書いた時点で弾く。
     catalog = Catalog.model_validate(CATALOG_BODY)
     validator = Draft202012Validator(build_formation_library_json_schema(catalog))
     unit = {"unitDefinitionId": "UNIT_A", "position": {"column": 0, "row": "FRONT"}}
 
     assert validator.is_valid({"units": [unit]})
-    for field, value in (("level", 240), ("rank", 5), ("gears", []), ("module", {})):
+    for field, value in (("level", 240), ("rank", 5), ("module", {})):
         assert not validator.is_valid({"units": [unit | {field: value}]}), field
     assert validator.is_valid({"units": [unit | {"level": None}]})
+    gear = {"stat": "ACTION_SPEED", "tier": "III", "grade": "A"}
+    for gears in ([], [gear]):
+        assert validator.is_valid({"units": [unit | {"gears": gears}]})
+    assert not validator.is_valid({"units": [unit | {"gears": [gear | {"tier": "IV"}]}]})

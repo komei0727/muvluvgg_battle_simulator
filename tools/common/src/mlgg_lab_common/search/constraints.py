@@ -17,14 +17,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from ..models.formation import ConfigError, Gear, Position
+from ..models.formation import MAX_GEARS_PER_STAT, ConfigError, Gear, Position
 from .adapter import FormatSearchAdapter
-from .candidate import Candidate, effective_gears, materialize
-from .gear_ledger import gear_key, gear_shortages
-from .problem import CountConstraint, SearchProblem
-
-# R-ENH-04 #6: 段階・等級にかかわらず、同じ能力はユニットごとに最大3個。
-MAX_GEARS_PER_STAT = 3
+from .candidate import Candidate, CandidateUnit, effective_gears, materialize
+from .gear_ledger import GearKey, gear_key, gear_shortages
+from .problem import CountConstraint, GearPolicy, SearchProblem
 
 ConstraintStatus = Literal["SATISFIED", "VIOLATED", "NOT_APPLICABLE", "NOT_JUDGED"]
 
@@ -252,7 +249,7 @@ def _gear_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
         problems.extend(
             f"units[{i}]: ギア固定の探索でギアを変更している（{u.unit_definition_id}）"
             for i, u in enumerate(candidate.units)
-            if u.gears is not None
+            if _changes_gears(problem, u)
         )
 
     adjustable = None if policy.adjustable_unit_ids is None else set(policy.adjustable_unit_ids)
@@ -266,22 +263,19 @@ def _gear_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
             for stat, count in Counter(gear.stat for gear in equipped).items()
             if count > MAX_GEARS_PER_STAT
         )
-        if policy.mode == "FIXED" or unit.gears is None:
+        if policy.mode == "FIXED" or not _changes_gears(problem, unit):
             continue
         if adjustable is not None and unit.unit_definition_id not in adjustable:
             problems.append(f"{where}: ギアを調整してよいユニットではない")
-        if len(unit.gears) > policy.max_gears_per_unit:
+        if len(equipped) > policy.max_gears_per_unit:
             problems.append(
-                f"{where}: ギア {len(unit.gears)} 個が上限 {policy.max_gears_per_unit} を超える"
+                f"{where}: ギア {len(equipped)} 個が上限 {policy.max_gears_per_unit} を超える"
             )
-        for j, gear in _judged_gears(problem, unit.unit_definition_id, unit.gears):
-            for label, value, allowed in (
-                ("能力", gear.stat, policy.allowed_stats),
-                ("段階", gear.tier, policy.allowed_tiers),
-                ("等級", gear.grade, policy.allowed_grades),
-            ):
-                if allowed is not None and value not in allowed:
-                    problems.append(f"{where}.gears[{j}]: {label} {value} は許可されていない")
+        problems.extend(
+            f"{where}.gears[{j}]: {value} は許可されていない"
+            for j, gear in _judged_gears(problem, unit.unit_definition_id, equipped)
+            for value in gear_violations(policy, gear)
+        )
 
     # 資源上限はギア固定でも効く。ギアを変えなくても、ユニット選抜で編成全体の使用量は変わる。
     for limit in policy.resource_limits:
@@ -297,17 +291,85 @@ def _gear_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
     return problems
 
 
+def _gear_counts(gears: Sequence[Gear] | None) -> Counter[GearKey]:
+    return Counter(map(gear_key, gears or ()))
+
+
+@dataclass(frozen=True)
+class StartGears:
+    """起点での、そのユニットのギア。「変えたか」はこれと比べる。
+
+    起点が複数あれば、どれか1つと同じなら変えていないとみなす（候補がどの起点から来たかは
+    候補の内容に残らない）。
+    """
+
+    # 起点に書いてあるギア。
+    written: list[Counter[GearKey]]
+    # ギアを書いていない起点か、そのユニットのいない起点があるか（育成条件のギアのまま）。
+    training: bool
+
+
+def start_gears(problem: SearchProblem, unit_id: str) -> StartGears:
+    written: list[Counter[GearKey]] = []
+    training = not problem.starts
+    for start in problem.starts:
+        worn = [unit.gears for unit in start.units if unit.unit_definition_id == unit_id]
+        written.extend(_gear_counts(gears) for gears in worn if gears is not None)
+        training = training or not worn or None in worn
+    return StartGears(written, training)
+
+
+def _changes_gears(problem: SearchProblem, unit: CandidateUnit) -> bool:
+    """枠のギアを起点から変えているか。
+
+    起点にギアを書いていないユニットは、枠にギアを指定すれば変えたとみなす（中身が育成条件と
+    同じでも）。起点に書いてあるユニットは、育成条件のギアへ戻すことも変更に数える。
+    """
+    start = start_gears(problem, unit.unit_definition_id)
+    if unit.gears is None and start.training:
+        return False
+    return _gear_counts(effective_gears(problem, unit)) not in start.written
+
+
+def gear_violations(policy: GearPolicy, gear: Gear) -> list[str]:
+    """能力・段階・等級の許可から外れる項目。"""
+    return [
+        f"{label} {value}"
+        for label, value, allowed in (
+            ("能力", gear.stat, policy.allowed_stats),
+            ("段階", gear.tier, policy.allowed_tiers),
+            ("等級", gear.grade, policy.allowed_grades),
+        )
+        if allowed is not None and value not in allowed
+    ]
+
+
+def gear_exemptions(problem: SearchProblem, unit_id: str) -> list[Counter[GearKey]]:
+    """能力・段階・等級の許可を当てないギアの数。これを超える分が変えたギア。
+
+    起点に書いてあるギアは `appliesTo` に関係なく当てない。書いていなければ、`CHANGED` では
+    育成条件のギアに当てず、`ALL` ではすべてに当てる。起点が複数あれば1つずつ返す。候補は
+    変えた後のギアで見て、どれか1つと比べて許可を満たせばよい（混ぜて使うことはできない）。
+    """
+    start = start_gears(problem, unit_id)
+    options = list(start.written)
+    if start.training:
+        kept = problem.gear.applies_to == "CHANGED"
+        options.append(_gear_counts(problem.training.for_unit(unit_id).gears if kept else None))
+    return options
+
+
 def _judged_gears(
     problem: SearchProblem, unit_id: str, gears: Sequence[Gear]
 ) -> list[tuple[int, Gear]]:
     """能力・段階・等級の許可を当てるギアと、その送るギアの並びでの番号。
 
-    `CHANGED` では育成条件のギアを多重集合として差し引き、残ったギア（追加・置き換え）だけを
-    返す。同じギアを増やした分も変えたギアに数える。外したギアは送らないので判定しない。
+    変えていないギア（`gear_exemptions` のうち、違反が最も少なくなるもの）を多重集合として
+    差し引き、残ったギア（追加・置き換え）だけを返す。同じギアを増やした分も変えたギアに数える。外したギアは送らないので判定しない。
     """
-    if problem.gear.applies_to == "ALL":
-        return list(enumerate(gears))
-    kept = Counter(gear_key(gear) for gear in problem.training.for_unit(unit_id).gears or ())
+    forbidden = _gear_counts([g for g in gears if gear_violations(problem.gear, g)])
+    options = gear_exemptions(problem, unit_id)
+    kept = Counter(min(options, key=lambda option: (forbidden - option).total()))
     judged = []
     for j, gear in enumerate(gears):
         if kept[gear_key(gear)] > 0:
