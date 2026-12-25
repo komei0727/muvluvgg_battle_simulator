@@ -1373,5 +1373,6 @@ describe("combined exercise state restoration properties (R-CEX-04～07)", () =>
     for (const [path, count] of Object.entries(seen)) {
       expect(count, path).toBeGreaterThan(0);
     }
-  });
+    // 100通りの戦闘を最後まで進めるため、カバレッジ計測中の遅いCIでは既定の5秒を超える。
+  }, 30_000);
 });
