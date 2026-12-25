@@ -29,7 +29,8 @@ export function toStoredTotalWarDraft(draft: TotalWarDraft, catalogRevision?: st
   };
 }
 
-function formationsOf(value: unknown): TotalWarFormations | undefined {
+/** 複合戦術演習のdraftも同じ3組の形で保存する。 */
+export function parseStoredFormations(value: unknown): TotalWarFormations | undefined {
   // 組の数は固定。長さが違う保存データは組と編成番号の対応が信じられないため全体を捨てる。
   if (!Array.isArray(value) || value.length !== 3) {
     return undefined;
@@ -47,7 +48,7 @@ export function parseStoredTotalWarDraft(value: unknown): TotalWarDraft | undefi
   if (!isRecord(value) || value["schemaVersion"] !== PERSISTENCE_SCHEMA_VERSION) {
     return undefined;
   }
-  const formations = formationsOf(value["formations"]);
+  const formations = parseStoredFormations(value["formations"]);
   const counts = value["formationCounts"];
   const logLevel = parseStoredLogLevel(value["logLevel"]);
   if (formations === undefined || !isRecord(counts) || logLevel === undefined) {

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import {
   buildServer,
   type SimulateBattleUseCasePort,
+  type SimulateCombinedExerciseUseCasePort,
   type SimulateTotalWarUseCasePort,
 } from "../../presentation/http/build-server.js";
 import {
@@ -12,17 +13,20 @@ import {
 import type { BattleSimulationCatalogResult } from "../../application/catalog/get-battle-simulation-catalog-use-case.js";
 import { toSimulateBattleCommand } from "../../application/simulation/simulate-battle-request-mapper.js";
 import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
+import { toSimulateCombinedExerciseCommand } from "../../application/simulation/simulate-combined-exercise-request-mapper.js";
+import { SimulateCombinedExerciseUseCase } from "../../application/simulation/simulate-combined-exercise-use-case.js";
 import { toSimulateTotalWarCommand } from "../../application/simulation/simulate-total-war-request-mapper.js";
 import { SimulateTotalWarUseCase } from "../../application/simulation/simulate-total-war-use-case.js";
 import { SimulationCapacityExceededError } from "../../application/simulation/simulation-capacity-exceeded-error.js";
 import type { SimulationExecutionContext } from "../../application/simulation/simulation-execution-context.js";
 import { createSkillDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import { createEncounterDefinition } from "../../domain/catalog/definitions/encounter-definition.js";
 import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
 import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 import { ManualClock } from "../clock/manual-clock.js";
 import { FixedBattleIdGenerator } from "../id/fixed-battle-id-generator.js";
 import { SequenceRandomSourceFactory } from "../random/sequence-random-source-factory.js";
-import { CatalogBuilder } from "../scenario/catalog-builder.js";
+import { CatalogBuilder, type TestBattleCatalog } from "../scenario/catalog-builder.js";
 import {
   attackSkill,
   damageEffectAction,
@@ -30,7 +34,7 @@ import {
 } from "../scenario/definition-builders.js";
 
 /**
- * `docs/ui-design/06_UIテスト戦略.md`§5が名指す10ファイル。生成器の出力キーは
+ * `docs/ui-design/06_UIテスト戦略.md`§5が名指す12ファイル。生成器の出力キーは
  * 常にこの一覧と一致する（`build-ui-fixtures.test.ts`が突き合わせる）。
  */
 export const UI_FIXTURE_FILENAMES = [
@@ -44,6 +48,8 @@ export const UI_FIXTURE_FILENAMES = [
   "total-war-success.json",
   "total-war-error-invalid-command.json",
   "effect-log-success.json",
+  "combined-exercise-success.json",
+  "combined-exercise-error-invalid-command.json",
 ] as const;
 
 export type UiFixtureFilename = (typeof UI_FIXTURE_FILENAMES)[number];
@@ -390,6 +396,134 @@ async function buildTotalWarInvalidCommandErrorFixture(): Promise<HttpFixture> {
   }
 }
 
+const COMBINED_EXERCISE_PATH = "/api/v1/combined-exercise-simulations";
+const COMBINED_EXERCISE_ENCOUNTER_ID = "ENC_UI_FIXTURE_ACTIVE";
+const GUARD_SKILL_ID = "SKL_UI_FIXTURE_GUARD_STRIKE";
+const BOSS_SKILL_ID = "SKL_UI_FIXTURE_BOSS_STRIKE";
+
+/** 取り巻き1体とボス1体。Catalog fixtureの固定編成と、実行に使うCatalogの固定編成を同じ配置にする。 */
+const COMBINED_EXERCISE_ENCOUNTER_UNITS = [
+  {
+    unitDefinitionId: "UNIT_UI_FIXTURE_CEX_ESCORT",
+    position: { column: 0, row: "FRONT" },
+    boss: false,
+  },
+  {
+    unitDefinitionId: "UNIT_UI_FIXTURE_CEX_BOSS",
+    position: { column: 1, row: "REAR" },
+    boss: true,
+  },
+] as const;
+
+/**
+ * 味方の攻撃役はボスの1撃で倒れ、守備役は5ターン耐える。攻撃役だけの編成は全滅で、守備役の
+ * いる編成は5ターン経過の撤退で終わるため、1回の実行に両方の終了理由が現れる。
+ */
+function buildCombinedExerciseFixtureCatalog(): TestBattleCatalog {
+  return new CatalogBuilder()
+    .withUnit(
+      unitDefinition("UNIT_UI_FIXTURE_ALLY", {
+        baseStats: { attack: 1000, actionSpeed: 20, maximumAp: 1 },
+        activeSkillDefinitionIds: [createSkillDefinitionId(STRIKER_SKILL_ID)],
+      }),
+      unitDefinition("UNIT_UI_FIXTURE_GUARD", {
+        baseStats: { attack: 400, defense: 100_000, actionSpeed: 15, maximumAp: 1 },
+        activeSkillDefinitionIds: [createSkillDefinitionId(GUARD_SKILL_ID)],
+      }),
+      unitDefinition("UNIT_UI_FIXTURE_CEX_ESCORT", { category: "COMBINED_EXERCISE_ENEMY" }),
+      unitDefinition("UNIT_UI_FIXTURE_CEX_BOSS", {
+        category: "COMBINED_EXERCISE_ENEMY",
+        baseStats: { maximumHp: 900, attack: 1000, maximumAp: 1 },
+        activeSkillDefinitionIds: [createSkillDefinitionId(BOSS_SKILL_ID)],
+      }),
+    )
+    .withSkill(
+      ...[STRIKER_SKILL_ID, GUARD_SKILL_ID, BOSS_SKILL_ID].map((skillId) =>
+        attackSkill(skillId, STRIKER_EFFECT_ACTION_ID, { guaranteedHit: true }),
+      ),
+    )
+    .withEffectAction(damageEffectAction(STRIKER_EFFECT_ACTION_ID, 1, "PREVENTED"))
+    .withEncounter(
+      createEncounterDefinition({
+        encounterId: COMBINED_EXERCISE_ENCOUNTER_ID,
+        displayName: "UI Fixture Encounter",
+        active: true,
+        units: COMBINED_EXERCISE_ENCOUNTER_UNITS.map(({ boss, ...unit }) => ({
+          ...unit,
+          ...(boss ? { boss } : {}),
+        })),
+      }),
+    )
+    .build();
+}
+
+async function postCombinedExercise(
+  battleId: string,
+  payload: Record<string, unknown>,
+  expectedStatus: number,
+): Promise<HttpFixture> {
+  const useCase = new SimulateCombinedExerciseUseCase({
+    battleCatalog: buildCombinedExerciseFixtureCatalog(),
+    battleIdGenerator: new FixedBattleIdGenerator([battleId]),
+    randomSourceFactory: new SequenceRandomSourceFactory(Array.from({ length: 500 }, () => 0.99)),
+    clock: new ManualClock(0),
+  });
+  const port: SimulateCombinedExerciseUseCasePort = {
+    executeCombinedExercise: (request, context: SimulationExecutionContext) =>
+      Promise.resolve(useCase.execute(toSimulateCombinedExerciseCommand(request), context)),
+  };
+  const app = await buildServer(UNUSED_BATTLE_USE_CASE, { combinedExerciseUseCase: port });
+  try {
+    const response = await app.inject({ method: "POST", url: COMBINED_EXERCISE_PATH, payload });
+    return {
+      status: requireStatus(response, expectedStatus),
+      body: response.json<Record<string, unknown>>(),
+    };
+  } finally {
+    await app.close();
+  }
+}
+
+/**
+ * 編成1は全滅、編成2・3は5ターン経過で撤退する。攻撃役は3編成すべてに居るため、
+ * 再登場（R-CEX-02）の1〜3回目がすべて`unitRoster`に現れる。
+ */
+async function buildCombinedExerciseSuccessFixture(): Promise<Record<string, unknown>> {
+  const guarded = {
+    units: [unitSlot("UNIT_UI_FIXTURE_ALLY", 0), unitSlot("UNIT_UI_FIXTURE_GUARD", 1)],
+    memoryDefinitionIds: [],
+  };
+  const { body } = await postCombinedExercise(
+    "B_UI_FIXTURE_COMBINED_EXERCISE",
+    {
+      allyFormations: [singleUnitFormation("UNIT_UI_FIXTURE_ALLY"), guarded, guarded],
+      encounterId: COMBINED_EXERCISE_ENCOUNTER_ID,
+      options: { logLevel: "DETAILED" },
+    },
+    200,
+  );
+  return body;
+}
+
+/** R-CEX-01 #3: 1編成内の同じユニット定義は、編成の添字を含むpathで422になる。 */
+function buildCombinedExerciseInvalidCommandErrorFixture(): Promise<HttpFixture> {
+  return postCombinedExercise(
+    "B_UI_FIXTURE_UNUSED",
+    {
+      allyFormations: [
+        singleUnitFormation("UNIT_UI_FIXTURE_ALLY"),
+        {
+          units: [unitSlot("UNIT_UI_FIXTURE_ALLY", 0), unitSlot("UNIT_UI_FIXTURE_ALLY", 1)],
+          memoryDefinitionIds: [],
+        },
+      ],
+      encounterId: COMBINED_EXERCISE_ENCOUNTER_ID,
+      options: { logLevel: "DETAILED" },
+    },
+    422,
+  );
+}
+
 function buildCatalogResult(): BattleSimulationCatalogResult {
   const gearEffects = buildGearEffects();
   const catalogRevision = "ui-fixture-catalog-rev-1";
@@ -430,6 +564,36 @@ function buildCatalogResult(): BattleSimulationCatalogResult {
         role: "TANK",
         positionAptitudes: ["FRONT"],
       },
+      {
+        unitDefinitionId: "UNIT_UI_FIXTURE_GUARD",
+        displayName: "UI Fixture Guard",
+        characterName: "UI Fixture Guard",
+        category: "PLAYABLE",
+        attribute: "AGGRESSIVE",
+        unitType: "PHYSICAL",
+        role: "TANK",
+        positionAptitudes: ["FRONT"],
+      },
+      {
+        unitDefinitionId: "UNIT_UI_FIXTURE_CEX_ESCORT",
+        displayName: "UI Fixture Combined Exercise Escort",
+        characterName: "UI Fixture Combined Exercise Escort",
+        category: "COMBINED_EXERCISE_ENEMY",
+        attribute: "AGGRESSIVE",
+        unitType: "PHYSICAL",
+        role: "TANK",
+        positionAptitudes: ["FRONT"],
+      },
+      {
+        unitDefinitionId: "UNIT_UI_FIXTURE_CEX_BOSS",
+        displayName: "UI Fixture Combined Exercise Boss",
+        characterName: "UI Fixture Combined Exercise Boss",
+        category: "COMBINED_EXERCISE_ENEMY",
+        attribute: "AGGRESSIVE",
+        unitType: "PHYSICAL",
+        role: "PHYSICAL_ATTACKER",
+        positionAptitudes: ["BACK"],
+      },
     ],
     memories: [
       {
@@ -457,7 +621,21 @@ function buildCatalogResult(): BattleSimulationCatalogResult {
         constantMagnitude: 0.05,
       },
     ],
-    combinedExerciseEncounters: [],
+    // 開催が終わったものを先に置く。開催中を先に並べるのはUIの役割である。
+    combinedExerciseEncounters: [
+      {
+        encounterId: "ENC_UI_FIXTURE_ENDED",
+        displayName: "UI Fixture Ended Encounter",
+        active: false,
+        units: COMBINED_EXERCISE_ENCOUNTER_UNITS.filter((unit) => unit.boss),
+      },
+      {
+        encounterId: COMBINED_EXERCISE_ENCOUNTER_ID,
+        displayName: "UI Fixture Encounter",
+        active: true,
+        units: COMBINED_EXERCISE_ENCOUNTER_UNITS,
+      },
+    ],
   } as unknown as BattleSimulationCatalogResult;
 }
 
@@ -493,5 +671,8 @@ export async function buildUiFixtures(): Promise<Record<UiFixtureFilename, unkno
     "total-war-success.json": await buildTotalWarSuccessFixture(),
     "total-war-error-invalid-command.json": await buildTotalWarInvalidCommandErrorFixture(),
     "effect-log-success.json": await buildEffectLogSuccessFixture(),
+    "combined-exercise-success.json": await buildCombinedExerciseSuccessFixture(),
+    "combined-exercise-error-invalid-command.json":
+      await buildCombinedExerciseInvalidCommandErrorFixture(),
   };
 }

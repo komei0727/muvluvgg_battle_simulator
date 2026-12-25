@@ -182,6 +182,54 @@ describe("validateCatalogResponse", () => {
     }
   });
 
+  // UI-API-060: 固定編成を公開しない旧APIの応答も受理する。
+  it("carries combinedExerciseEncounters through and accepts a response without them", () => {
+    const encounter = {
+      encounterId: "ENC_1",
+      displayName: "固定編成",
+      active: true,
+      units: [{ unitDefinitionId: "UNIT_BOSS", position: { column: 1, row: "FRONT" }, boss: true }],
+    };
+
+    const withEncounters = validateCatalogResponse(
+      validResponse({ combinedExerciseEncounters: [encounter] }),
+    );
+    const without = validateCatalogResponse(validResponse());
+
+    expect(withEncounters.ok && withEncounters.response.combinedExerciseEncounters).toEqual([
+      encounter,
+    ]);
+    expect(without.ok && "combinedExerciseEncounters" in without.response).toBe(false);
+  });
+
+  it("rejects malformed combinedExerciseEncounters rather than dropping entries", () => {
+    const unit = {
+      unitDefinitionId: "UNIT_BOSS",
+      position: { column: 1, row: "FRONT" },
+      boss: true,
+    };
+    const encounter = {
+      encounterId: "ENC_1",
+      displayName: "固定編成",
+      active: true,
+      units: [unit],
+    };
+    for (const combinedExerciseEncounters of [
+      null,
+      {},
+      [{ ...encounter, encounterId: "" }],
+      [{ ...encounter, displayName: undefined }],
+      [{ ...encounter, active: "true" }],
+      [{ ...encounter, units: [] }],
+      [{ ...encounter, units: [{ ...unit, boss: undefined }] }],
+      [{ ...encounter, units: [{ ...unit, position: { column: 3, row: "FRONT" } }] }],
+      [{ ...encounter, units: [{ ...unit, position: { column: 0, row: "MIDDLE" } }] }],
+      [encounter, encounter],
+    ]) {
+      expect(validateCatalogResponse(validResponse({ combinedExerciseEncounters })).ok).toBe(false);
+    }
+  });
+
   it("rejects schemaVersion other than 1", () => {
     const result = validateCatalogResponse(validResponse({ schemaVersion: 2 }));
 

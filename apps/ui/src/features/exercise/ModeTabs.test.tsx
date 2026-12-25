@@ -14,6 +14,18 @@ describe("ModeTabs", () => {
     expect(screen.getByRole("tab", { name: "戦術演習" })).toHaveAttribute("aria-selected", "false");
   });
 
+  // UI-AC-082: 複合戦術演習は戦術演習の次に置く。
+  it("lists the four modes in order", () => {
+    render(<ModeTabs mode="exercise" onChange={vi.fn()} />);
+
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "通常戦闘",
+      "戦術演習",
+      "複合戦術演習",
+      "総力戦",
+    ]);
+  });
+
   it("moves to the exercise mode with ArrowRight from the keyboard", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn<(mode: BattleMode) => void>();

@@ -32,6 +32,36 @@
       "role": "TANK",
       "positionAptitudes": ["FRONT"],
       "exerciseActive": true
+    },
+    {
+      "unitDefinitionId": "UNIT_UI_FIXTURE_GUARD",
+      "displayName": "UI Fixture Guard",
+      "characterName": "UI Fixture Guard",
+      "category": "PLAYABLE",
+      "attribute": "AGGRESSIVE",
+      "unitType": "PHYSICAL",
+      "role": "TANK",
+      "positionAptitudes": ["FRONT"]
+    },
+    {
+      "unitDefinitionId": "UNIT_UI_FIXTURE_CEX_ESCORT",
+      "displayName": "UI Fixture Combined Exercise Escort",
+      "characterName": "UI Fixture Combined Exercise Escort",
+      "category": "COMBINED_EXERCISE_ENEMY",
+      "attribute": "AGGRESSIVE",
+      "unitType": "PHYSICAL",
+      "role": "TANK",
+      "positionAptitudes": ["FRONT"]
+    },
+    {
+      "unitDefinitionId": "UNIT_UI_FIXTURE_CEX_BOSS",
+      "displayName": "UI Fixture Combined Exercise Boss",
+      "characterName": "UI Fixture Combined Exercise Boss",
+      "category": "COMBINED_EXERCISE_ENEMY",
+      "attribute": "AGGRESSIVE",
+      "unitType": "PHYSICAL",
+      "role": "PHYSICAL_ATTACKER",
+      "positionAptitudes": ["BACK"]
     }
   ],
   "memories": [
@@ -456,5 +486,44 @@
       "constantMagnitude": 0.05
     }
   ],
-  "combinedExerciseEncounters": []
+  "combinedExerciseEncounters": [
+    {
+      "encounterId": "ENC_UI_FIXTURE_ENDED",
+      "displayName": "UI Fixture Ended Encounter",
+      "active": false,
+      "units": [
+        {
+          "unitDefinitionId": "UNIT_UI_FIXTURE_CEX_BOSS",
+          "position": {
+            "column": 1,
+            "row": "REAR"
+          },
+          "boss": true
+        }
+      ]
+    },
+    {
+      "encounterId": "ENC_UI_FIXTURE_ACTIVE",
+      "displayName": "UI Fixture Encounter",
+      "active": true,
+      "units": [
+        {
+          "unitDefinitionId": "UNIT_UI_FIXTURE_CEX_ESCORT",
+          "position": {
+            "column": 0,
+            "row": "FRONT"
+          },
+          "boss": false
+        },
+        {
+          "unitDefinitionId": "UNIT_UI_FIXTURE_CEX_BOSS",
+          "position": {
+            "column": 1,
+            "row": "REAR"
+          },
+          "boss": true
+        }
+      ]
+    }
+  ]
 }

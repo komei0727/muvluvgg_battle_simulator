@@ -25,11 +25,11 @@ export interface FormationTabsProps {
 const SIDE_LABELS: Readonly<Record<Side, string>> = { ally: "味方", enemy: "敵" };
 
 function tabId(side: Side, index: FormationIndex): string {
-  return `total-war-${side}-formation-${String(index)}`;
+  return `${side}-formation-${String(index)}`;
 }
 
 /**
- * 01_UI要求・画面設計.md §5.10「編成タブ」。タブの番号はそのまま出撃順である。
+ * 01_UI要求・画面設計.md §5.10「編成タブ」（§5.12の味方も同じ）。タブの番号はそのまま出撃順である。
  * モードタブと入れ子になるため、タブ群のaccessible nameへ陣営名を含める。
  */
 export function FormationTabs({

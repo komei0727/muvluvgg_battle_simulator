@@ -27,14 +27,17 @@ export interface ExecutionParameterFormProps {
   readonly violations?: readonly UiViolation[];
   /**
    * UI-AC-019: 戦術演習はターン上限を持たないため、入力の代わりに固定値を示す。
-   * 指定した場合`turnLimit`と`onTurnLimitChange`は使わない。
+   * 指定した場合`turnLimit`と`onTurnLimitChange`は使わない。文字列はそのまま出す
+   * （複合戦術演習は編成ごとに数え直すため、数値1つでは表せない）。
    */
-  readonly fixedTurnLimit?: number;
+  readonly fixedTurnLimit?: number | string;
   /**
    * 指定した場合`logLevel`と`onLogLevelChange`は使わない — 演習の単一実行は常に
    * `DETAILED`で送るため、選ばせるものが無い（`exercise-request-mapper.ts`）。
    */
   readonly exerciseExecution?: ExerciseExecutionFormProps;
+  /** 選ばせる実行指定が無いモードで、ログレベルも実行モードも出さない（01_UI要求・画面設計.md §5.4）。 */
+  readonly hideRunOptions?: boolean;
   readonly onTurnLimitChange: (value: number | "") => void;
   readonly onLogLevelChange: (value: LogLevel) => void;
 }
@@ -168,6 +171,7 @@ export function ExecutionParameterForm({
   violations = [],
   fixedTurnLimit,
   exerciseExecution,
+  hideRunOptions = false,
   onTurnLimitChange,
   onLogLevelChange,
 }: ExecutionParameterFormProps) {
@@ -181,7 +185,11 @@ export function ExecutionParameterForm({
   const logLevelMessages = messagesForPath(violations, "/options/logLevel");
 
   return (
-    <div className={styles["parameters"]}>
+    <div
+      className={[styles["parameters"], hideRunOptions ? styles["withoutRunOptions"] : undefined]
+        .filter(Boolean)
+        .join(" ")}
+    >
       {fixedTurnLimit === undefined ? (
         <div className={styles["field"]}>
           <label htmlFor={turnLimitId}>ターン上限</label>
@@ -208,10 +216,14 @@ export function ExecutionParameterForm({
       ) : (
         <div className={styles["field"]}>
           <span className={styles["endpointLabel"]}>ターン上限</span>
-          <div className={styles["endpoint"]}>{fixedTurnLimit}ターン固定</div>
+          <div className={styles["endpoint"]}>
+            {typeof fixedTurnLimit === "number"
+              ? `${String(fixedTurnLimit)}ターン固定`
+              : fixedTurnLimit}
+          </div>
         </div>
       )}
-      {exerciseExecution === undefined ? (
+      {hideRunOptions ? null : exerciseExecution === undefined ? (
         <div className={styles["field"]}>
           <label htmlFor={logLevelId}>ログレベル</label>
           <select
