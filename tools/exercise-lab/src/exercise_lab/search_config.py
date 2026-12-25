@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     Field,
@@ -86,36 +86,48 @@ class SearchOutput(Spec):
     searches_dir: str = Field(alias="searchesDir", min_length=1)
 
 
-class ExerciseSearchConfig(Spec):
-    enemy: EnemySpec
-    starts: list[FormationId] = Field(min_length=1)
+def check_start_label(name: str, what: str) -> str:
+    """起点の候補には名前をラベルとして付けるので、ラベルにできない名前は受け付けない。"""
+    try:
+        check_label(name)
+    except SearchStorageError as error:
+        raise ValueError(f"starts: {what} {name} はラベルにできない: {error}") from error
+    return name
+
+
+class SearchSettings(Spec):
+    """戦術演習と複合戦術演習の探索設定に共通の項目。"""
+
     inputs: SearchInputs = Field(default_factory=SearchInputs)
-    space: ConfiguredSpace = Field(default_factory=ConfiguredSpace)
     moves: SearchMoves = Field(default_factory=SearchMoves)
-    gear: GearPolicy = Field(default_factory=GearPolicy)
     # ユニット定義IDごとの育成の上書き。手持ちデータを写した後に重ね、書いた項目だけが効く。
     training_overrides: dict[str, TrainingOverride] = Field(
         default_factory=dict, alias="trainingOverrides"
     )
-    # `space` の範囲・固定指定で書けない条件。書いたものをすべて満たすことを求める。
-    constraints: SearchConstraints = Field(default_factory=SearchConstraints)
-    objective: SearchObjective
     execution: SearchExecution
     trials: SearchTrials
     output: SearchOutput
 
+    @model_validator(mode="after")
+    def check_confirmation_seed(self) -> SearchSettings:
+        if self.trials.confirmation_seed == self.execution.battle_seed:
+            raise ValueError("trials.confirmationSeed は execution.battleSeed と別の seed にする")
+        return self
+
+
+class ExerciseSearchConfig(SearchSettings):
+    enemy: EnemySpec
+    starts: list[FormationId] = Field(min_length=1)
+    space: ConfiguredSpace = Field(default_factory=ConfiguredSpace)
+    gear: GearPolicy = Field(default_factory=GearPolicy)
+    # `space` の範囲・固定指定で書けない条件。書いたものをすべて満たすことを求める。
+    constraints: SearchConstraints = Field(default_factory=SearchConstraints)
+    objective: SearchObjective
+
     @field_validator("starts")
     @classmethod
     def check_starts_are_labels(cls, starts: list[str]) -> list[str]:
-        # 起点の候補には編成IDをラベルとして付けるので、ラベルにできない編成IDは受け付けない。
-        for formation_id in starts:
-            try:
-                check_label(formation_id)
-            except SearchStorageError as error:
-                raise ValueError(
-                    f"starts: 編成ID {formation_id} はラベルにできない: {error}"
-                ) from error
-        return starts
+        return [check_start_label(formation_id, "編成ID") for formation_id in starts]
 
     @field_validator("gear", mode="before")
     @classmethod
@@ -135,8 +147,6 @@ class ExerciseSearchConfig(Spec):
             raise ValueError("moves.replaceUnits を有効にするには space.unitPool が要る")
         if self.moves.replace_memories and not self.space.memory_pool:
             raise ValueError("moves.replaceMemories を有効にするには space.memoryPool が要る")
-        if self.trials.confirmation_seed == self.execution.battle_seed:
-            raise ValueError("trials.confirmationSeed は execution.battleSeed と別の seed にする")
         return self
 
 
@@ -147,8 +157,14 @@ class ExerciseSearchPlan:
 
 
 def load_exercise_search_config(path: Path) -> ExerciseSearchConfig:
+    return validate_config(ExerciseSearchConfig, load_yaml_mapping(path), path)
+
+
+def validate_config[Config: SearchSettings](
+    model: type[Config], raw: dict[str, Any], path: Path
+) -> Config:
     try:
-        return ExerciseSearchConfig.model_validate(load_yaml_mapping(path))
+        return model.model_validate(raw)
     except ValidationError as error:
         raise ConfigError(f"{path}: {error}") from error
 
@@ -160,7 +176,7 @@ def plan_exercise_search(
     path = path.resolve()
     config = load_exercise_search_config(path)
     base = path.parent
-    library_dir = _path(base, config.inputs.formations_dir)
+    library_dir = config_path(base, config.inputs.formations_dir)
     formations: list[FormationSpec] = []
     sources: list[InputSource] = []
     for index, formation_id in enumerate(config.starts):
@@ -190,7 +206,7 @@ def plan_exercise_search(
     training = AllyTraining()
     warnings: list[str] = []
     if config.inputs.player_data is not None:
-        loaded = load_player_data_input(_path(base, config.inputs.player_data))
+        loaded = load_player_data_input(config_path(base, config.inputs.player_data))
         training, warnings = training_from_player_data(
             space.unit_pool, loaded.data, overrides=config.training_overrides
         )
@@ -210,12 +226,7 @@ def plan_exercise_search(
     settings = config.model_dump(
         mode="json", by_alias=True, include={"starts", "moves", "objective", "trials"}
     )
-    if config.training_overrides:
-        # 育成のどの項目が設定の上書きかを残す（`search show` のギアの出どころに使う）。
-        settings["trainingOverrides"] = {
-            uid: override.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for uid, override in config.training_overrides.items()
-        }
+    settings |= overrides_setting(config)
     stat_constraints = config.constraints.stat_constraints()
     if stat_constraints:
         settings["constraints"] = stat_constraints.dump()
@@ -239,8 +250,21 @@ def plan_exercise_search(
     if problems:
         raise SearchProblemError(problems)
     problem.provenance.warnings.extend(composition_start_warnings(problem))
-    return ExerciseSearchPlan(problem, _path(base, config.output.searches_dir))
+    return ExerciseSearchPlan(problem, config_path(base, config.output.searches_dir))
 
 
-def _path(base: Path, value: str) -> Path:
+def overrides_setting(config: SearchSettings) -> dict[str, Any]:
+    """育成のどの項目が設定の上書きかの記録（`search show` のギアの出どころに使う）。"""
+    if not config.training_overrides:
+        return {}
+    return {
+        "trainingOverrides": {
+            uid: override.model_dump(mode="json", by_alias=True, exclude_none=True)
+            for uid, override in config.training_overrides.items()
+        }
+    }
+
+
+def config_path(base: Path, value: str) -> Path:
+    """設定に書いたパスを、設定ファイルのあるディレクトリ基準で解決する。"""
     return (base / Path(value).expanduser()).resolve()

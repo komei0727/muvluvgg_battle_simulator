@@ -13,6 +13,7 @@ from mlgg_lab_common.experiments.search_store import (
 from mlgg_lab_common.models import ConfigError
 
 from .search_round import saved_candidates
+from .search_starts import start_ids
 
 
 def resolve_candidate(
@@ -55,17 +56,14 @@ def labels_by_candidate(store: SqliteSearchStore) -> dict[str, list[str]]:
 
 def _starts(store: SqliteSearchStore) -> list[tuple[str, str]]:
     problem = store.load_problem()
-    formation_ids = problem.method.settings.get("starts")
-    if not isinstance(formation_ids, list):
+    names = start_ids(problem)
+    if not names:
         return []
-    return [
-        (formation_id, start.candidate_id)
-        for formation_id, start in zip(formation_ids, problem.starts, strict=True)
-    ]
+    return [(name, start.candidate_id) for name, start in zip(names, problem.starts, strict=True)]
 
 
 def ensure_start_labels(store: SqliteSearchStore) -> None:
-    """起点の候補へ、その編成IDをラベルとして付ける（無ければ）。
+    """起点の候補へ、その名前（編成ID・起点の id）をラベルとして付ける（無ければ）。
 
     ラベルの表より前に作った探索も、開いたときにここで補う。付けられない編成ID（ラベルに
     使えない名前、別の候補に付いているラベル）は付けず、`start_label_problems` が理由を返す。

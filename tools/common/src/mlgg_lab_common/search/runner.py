@@ -57,7 +57,7 @@ from ..experiments.search_store import (
 from ..storage.layout import create_evaluation, open_evaluation, write_manifest
 from ..storage.sqlite import SqliteEvaluationRepository
 from .adapter import FormatSearchAdapter
-from .candidate import Candidate, Origin, candidate_id, materialize
+from .candidate import Origin, SearchCandidate, candidate_id, materialize
 from .constraints import check_candidate
 from .method import Allocation, IncompatibleMethodError, Proposal, SearchMethod
 from .problem import SearchProblem
@@ -157,7 +157,7 @@ def run_search(
 
 @dataclass
 class _CandidateState:
-    candidate: Candidate
+    candidate: SearchCandidate
     origins: list[Origin] = field(default_factory=list)
     requested: dict[str, set[int]] = field(default_factory=dict)
     observations: list[Observation] = field(default_factory=list)
@@ -334,7 +334,7 @@ class _SearchRun:
                 reason, detail, steps, closed, self._budget(), evaluation, assignments
             )
 
-        def commit(recorded: list[tuple[str, Candidate, Origin, tuple[str, ...]]]) -> None:
+        def commit(recorded: list[tuple[str, SearchCandidate, Origin, tuple[str, ...]]]) -> None:
             if not dry_run:
                 self.store.commit_step(self.step, recorded, self._states())
 
@@ -666,8 +666,8 @@ class _SearchRun:
 
     def _register(
         self, proposals: list[Proposal]
-    ) -> list[tuple[str, Candidate, Origin, tuple[str, ...]]]:
-        recorded: list[tuple[str, Candidate, Origin, tuple[str, ...]]] = []
+    ) -> list[tuple[str, SearchCandidate, Origin, tuple[str, ...]]]:
+        recorded: list[tuple[str, SearchCandidate, Origin, tuple[str, ...]]] = []
         for proposal in proposals:
             cid = candidate_id(proposal.candidate)
             problems = tuple(check_candidate(self.problem, self.adapter, proposal.candidate))

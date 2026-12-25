@@ -19,9 +19,16 @@ from typing import Any, Literal
 
 from ..models.formation import MAX_GEARS_PER_STAT, ConfigError, Gear, Position
 from .adapter import FormatSearchAdapter
-from .candidate import Candidate, CandidateUnit, effective_gears, materialize
+from .candidate import (
+    Candidate,
+    CandidateUnit,
+    CombinedCandidate,
+    SearchCandidate,
+    effective_gears,
+    materialize,
+)
 from .gears import GearKey, gear_key
-from .problem import CountConstraint, GearPolicy, SearchProblem
+from .problem import CountConstraint, GearPolicy, SearchProblem, SearchSpace
 
 ConstraintStatus = Literal["SATISFIED", "VIOLATED", "NOT_APPLICABLE", "NOT_JUDGED"]
 
@@ -76,7 +83,44 @@ def _key(position: Position) -> tuple[int, str]:
     return (position.column, position.row)
 
 
-def candidate_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
+def candidate_problems(problem: SearchProblem, candidate: SearchCandidate) -> list[str]:
+    if isinstance(candidate, CombinedCandidate) != problem.is_combined:
+        return [f"候補の形が探索問題の形式 {problem.format} と違う"]
+    if isinstance(candidate, CombinedCandidate):
+        return _combined_problems(problem, candidate)
+    return _formation_problems(problem, candidate)
+
+
+def _combined_problems(problem: SearchProblem, candidate: CombinedCandidate) -> list[str]:
+    spaces = problem.formation_spaces or []
+    problems: list[str] = []
+    if len(candidate.formations) > len(spaces):
+        problems.append(f"編成数 {len(candidate.formations)} が上限 {len(spaces)} を超える")
+    for index, (space, formation) in enumerate(zip(spaces, candidate.formations, strict=False)):
+        # その編成番号だけの探索とみなして、1編成の形式と同じ規則で判定する。
+        view = problem.model_copy(
+            update={
+                "space": space,
+                "starts": [
+                    start.formations[index]
+                    for start in problem.starts
+                    if index < len(start.formations)
+                ],
+            }
+        )
+        problems.extend(f"編成{index + 1}: {p}" for p in _formation_problems(view, formation))
+    if problem.appearances is not None:
+        appearances = Counter(
+            uid for formation in candidate.formations for uid in set(formation.unit_ids())
+        )
+        for uid, count in sorted(appearances.items()):
+            limit = problem.appearances.limit_of(uid)
+            if limit is not None and count > limit:
+                problems.append(f"ユニット {uid} が {count} 編成にいる（登場回数の上限 {limit}）")
+    return problems
+
+
+def _formation_problems(problem: SearchProblem, candidate: Candidate) -> list[str]:
     space = problem.space
     problems: list[str] = []
     unit_ids = candidate.unit_ids()
@@ -379,7 +423,7 @@ def _judged_gears(
 
 
 def check_candidate(
-    problem: SearchProblem, adapter: FormatSearchAdapter, candidate: Candidate
+    problem: SearchProblem, adapter: FormatSearchAdapter, candidate: SearchCandidate
 ) -> list[str]:
     """評価へ送れる候補かを確かめる。共通の制約を満たしたときだけ対戦入力を組み立てる。"""
     problems = candidate_problems(problem, candidate)
@@ -392,16 +436,9 @@ def check_candidate(
     return []
 
 
-def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> list[str]:
-    space, policy, training = problem.space, problem.gear, problem.training
+def _space_problems(space: SearchSpace) -> list[str]:
+    """探索範囲そのものの矛盾（どの候補も満たせない範囲・プールに無い固定指定）。"""
     problems: list[str] = []
-    if adapter.format != problem.format:
-        problems.append(
-            f"アダプターの形式 {adapter.format} は探索問題の形式 {problem.format} と違う"
-        )
-        return problems
-    problems.extend(f"fixed: {p}" for p in adapter.fixed_problems(problem.fixed))
-
     if space.min_units > space.max_units:
         problems.append(f"minUnits {space.min_units} が maxUnits {space.max_units} より大きい")
     if space.min_memories > space.max_memories:
@@ -434,7 +471,46 @@ def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> li
             for f in space.fixed_units
             if f.position is not None and _key(f.position) not in allowed
         )
+    return problems
 
+
+def _formation_space_problems(problem: SearchProblem) -> list[str]:
+    """編成番号ごとの範囲と、登場回数の上限の誤り。"""
+    problems: list[str] = []
+    unit_pool, memory_pool = set(problem.space.unit_pool), set(problem.space.memory_pool)
+    for number, space in enumerate(problem.formation_spaces or [], start=1):
+        found = _space_problems(space)
+        found.extend(
+            f"{label}: {definition_id} が全体の使用可能プールに無い"
+            for label, ids, pool in (
+                ("unitPool", space.unit_pool, unit_pool),
+                ("memoryPool", space.memory_pool, memory_pool),
+            )
+            for definition_id in ids
+            if definition_id not in pool
+        )
+        problems.extend(f"編成{number}: {p}" for p in found)
+    if problem.appearances is not None:
+        problems.extend(
+            f"appearances.units: {uid} が使用可能プールに無い"
+            for uid in problem.appearances.units
+            if uid not in unit_pool
+        )
+    return problems
+
+
+def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> list[str]:
+    policy, training = problem.gear, problem.training
+    problems: list[str] = []
+    if adapter.format != problem.format:
+        problems.append(
+            f"アダプターの形式 {adapter.format} は探索問題の形式 {problem.format} と違う"
+        )
+        return problems
+    problems.extend(f"fixed: {p}" for p in adapter.fixed_problems(problem.fixed))
+
+    problems.extend(_space_problems(problem.space))
+    problems.extend(_formation_space_problems(problem))
     problems.extend(_declared_problems(problem))
 
     if training.academy_levels is None:
@@ -452,7 +528,7 @@ def problem_problems(problem: SearchProblem, adapter: FormatSearchAdapter) -> li
         problems.extend(
             f"gear.adjustableUnitIds: {uid} が使用可能プールに無い"
             for uid in policy.adjustable_unit_ids
-            if uid not in unit_pool
+            if uid not in problem.space.unit_pool
         )
 
     if problems:

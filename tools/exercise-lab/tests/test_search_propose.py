@@ -134,6 +134,24 @@ def test_a_dry_run_reports_the_candidate_and_its_resolved_gear_diff_without_regi
 
 
 @respx.mock
+def test_a_formation_number_is_an_error_in_a_single_formation_search(tmp_path):
+    directory, _ = init_search(tmp_path)
+    operation = {"kind": "replaceMemory", "formationNumber": 1, "index": 0, "memoryId": "MEM_Z"}
+
+    [entry] = invoke(
+        "search",
+        "propose",
+        directory,
+        "-",
+        payload={"parent": "team", "operations": [operation]},
+        code=1,
+    )["proposals"]
+
+    assert entry["status"] == "REJECTED"
+    assert "formationNumber" in entry["problems"][0]
+
+
+@respx.mock
 def test_registering_saves_the_candidate_and_label_without_sending_trials(tmp_path):
     directory, _ = init_search(tmp_path)
     evaluations = respx.post(URL + EVALUATION_PATH)

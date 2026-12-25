@@ -18,7 +18,7 @@ from mlgg_lab_common.experiments.search_store import (
     check_label,
 )
 from mlgg_lab_common.models import ConfigError, Spec
-from mlgg_lab_common.search.candidate import Candidate, Origin
+from mlgg_lab_common.search.candidate import CombinedCandidate, Origin, SearchCandidate
 from mlgg_lab_common.search.constraints import (
     ConstraintResult,
     check_candidate,
@@ -33,7 +33,7 @@ from .search_constraints import blocking_problems, unjudged_results
 from .search_labels import resolve_candidate
 from .search_reports import formation_changes, gears_from_record_view, trial_results
 from .search_round import Operation, apply_operations, saved_candidates
-from .search_space import EXERCISE_SEARCH
+from .search_space import adapter_for
 
 ProposalStatus = Literal["DRY_RUN", "REGISTERED", "ALREADY_REGISTERED", "REJECTED"]
 
@@ -70,16 +70,16 @@ def propose(
         raise ValueError("制約を判定しない案は登録できない")
     problem = store.load_problem()
     stat_constraints = saved_stat_constraints(problem)
-    known: dict[str, Candidate] = dict(saved_candidates(store))
+    known: dict[str, SearchCandidate] = dict(saved_candidates(store))
     labels = store.labels()
     results = []
-    accepted: list[tuple[Candidate, Origin, list[str]]] = []
+    accepted: list[tuple[SearchCandidate, Origin, list[str]]] = []
     for request in requests:
         parent_id, candidate, problems = requested_candidate(problem, request, known, labels)
         constraints: list[ConstraintResult] = []
         cid = None if candidate is None else candidate.candidate_id
         if candidate is not None:
-            problems.extend(check_candidate(problem, EXERCISE_SEARCH, candidate))
+            problems.extend(check_candidate(problem, adapter_for(problem), candidate))
             if problems:
                 stat_results = unjudged_results(
                     stat_constraints, "ほかの違反があるため判定していない"
@@ -127,8 +127,7 @@ def propose(
                 "constraints": [result.dump() for result in constraints],
                 "diff": None
                 if candidate is None or parent_id is None
-                else formation_changes(problem, known[parent_id], candidate)
-                | {"gearsFromRecord": gears_from_record_view(problem, candidate)},
+                else _diff(problem, known[parent_id], candidate),
             }
         )
     for candidate, origin, new_labels in accepted:
@@ -136,12 +135,22 @@ def propose(
     return results
 
 
+def _diff(
+    problem: SearchProblem, parent: SearchCandidate, candidate: SearchCandidate
+) -> dict[str, Any]:
+    changes = formation_changes(problem, parent, candidate)
+    if isinstance(candidate, CombinedCandidate):
+        # ギアは固定なので、記録との違いは候補ごとに変わらない。
+        return changes
+    return changes | {"gearsFromRecord": gears_from_record_view(problem, candidate)}
+
+
 def requested_candidate(
     problem: SearchProblem,
     request: ProposeRequest,
-    known: Mapping[str, Candidate],
+    known: Mapping[str, SearchCandidate],
     labels: Mapping[str, str],
-) -> tuple[str | None, Candidate | None, list[str]]:
+) -> tuple[str | None, SearchCandidate | None, list[str]]:
     """案の親のIDと、操作した候補。作れなければ候補は `None` で、理由を添える。"""
     parent_id = resolve_candidate(request.parent, known, labels)
     if parent_id is None:

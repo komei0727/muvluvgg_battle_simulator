@@ -7,6 +7,7 @@ import random
 from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from itertools import zip_longest
 from statistics import mean
 from typing import Any
 
@@ -14,7 +15,13 @@ from mlgg_lab_common.api.contracts import ExecutionEnvironment
 from mlgg_lab_common.evaluation.models import ExecutionSettings
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.candidate import Candidate, dump_candidate, effective_gears
+from mlgg_lab_common.search.candidate import (
+    Candidate,
+    CombinedCandidate,
+    SearchCandidate,
+    dump_candidate,
+    effective_gears,
+)
 from mlgg_lab_common.search.gears import gear_difference
 from mlgg_lab_common.search.problem import SearchProblem
 from mlgg_lab_common.storage.repository import StoredResult
@@ -176,7 +183,35 @@ def _representatives(pairs: list[tuple[SavedTrial, SavedTrial]]) -> dict:
     }
 
 
-def formation_changes(problem: SearchProblem, baseline: Candidate, candidate: Candidate) -> dict:
+def formation_changes(
+    problem: SearchProblem, baseline: SearchCandidate, candidate: SearchCandidate
+) -> dict:
+    """2つの候補の違い。複合戦術演習では、違いのある編成だけを編成番号つきで返す。"""
+    if not isinstance(baseline, CombinedCandidate) or not isinstance(candidate, CombinedCandidate):
+        return _single_formation_changes(problem, baseline, candidate)
+    pairs = zip_longest(baseline.formations, candidate.formations)
+    return {
+        "formations": [
+            {"formationNumber": number}
+            | (
+                {"before": _dumped(before), "after": _dumped(after)}
+                if before is None or after is None
+                else _single_formation_changes(problem, before, after)
+            )
+            for number, (before, after) in enumerate(pairs, start=1)
+            if before != after
+        ]
+    }
+
+
+def _dumped(formation: Candidate | None) -> dict | None:
+    """編成数の違う候補の、片方にだけある編成。"""
+    return None if formation is None else dump_candidate(formation)
+
+
+def _single_formation_changes(
+    problem: SearchProblem, baseline: Candidate, candidate: Candidate
+) -> dict:
     a, b = dump_candidate(baseline), dump_candidate(candidate)
     units = []
     for index in range(max(len(baseline.units), len(candidate.units))):

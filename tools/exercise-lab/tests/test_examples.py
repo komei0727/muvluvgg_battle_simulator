@@ -22,5 +22,6 @@ def test_the_config_templates_are_the_search_settings_and_the_combined_exercise(
     assert sorted(path.name for path in CONFIGS.glob("*.example.yaml")) == [
         "combined-exercise-evaluation.example.yaml",
         "combined-exercise-match.example.yaml",
+        "combined-exercise-search.example.yaml",
         "evaluation.example.yaml",
     ]

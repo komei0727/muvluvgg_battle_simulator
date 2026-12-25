@@ -28,8 +28,13 @@ class FormatSearchAdapter(Protocol):
         """固定条件が形式の契約を満たさない理由（満たせば空）。"""
         ...
 
-    def build_input(self, problem: SearchProblem, ally: FormationSpec) -> EvaluableInput:
-        """味方編成と固定条件から解決済みの対戦入力を作る。成立しなければ `ConfigError`。"""
+    def build_input(
+        self, problem: SearchProblem, ally: FormationSpec | list[FormationSpec]
+    ) -> EvaluableInput:
+        """味方編成と固定条件から解決済みの対戦入力を作る。成立しなければ `ConfigError`。
+
+        `ally` は `materialize` が返した形のまま渡る（複合戦術演習だけが編成列）。
+        """
         ...
 
     def catalog_problems(self, problem: SearchProblem, catalog: Catalog) -> list[str]:

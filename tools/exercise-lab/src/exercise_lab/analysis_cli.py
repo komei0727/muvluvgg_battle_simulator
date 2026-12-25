@@ -58,7 +58,7 @@ def compare(
         if as_json and output_format not in (None, CompareFormat.JSON):
             raise ConfigError("--json は --format json の別名。ほかの --format とは併用できない")
         chosen = CompareFormat.JSON if as_json else (output_format or CompareFormat.TABLE)
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             baseline_id, *candidate_ids = resolve_candidates(store, [baseline, *(candidate or [])])
             comparison = compare_phase(store, baseline_id, candidate_ids, phase.value)
         result = comparison.result

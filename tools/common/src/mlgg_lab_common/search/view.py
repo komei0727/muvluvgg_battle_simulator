@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from .candidate import Candidate, Origin
+from .candidate import Origin, SearchCandidate
 from .problem import SearchProblem
 
 
@@ -33,7 +33,7 @@ class Rejection:
 
     step: int
     candidate_id: str
-    candidate: Candidate
+    candidate: SearchCandidate
     origin: Origin
     problems: tuple[str, ...]
 
@@ -41,7 +41,7 @@ class Rejection:
 @dataclass(frozen=True)
 class CandidateEntry:
     candidate_id: str
-    candidate: Candidate
+    candidate: SearchCandidate
     origins: tuple[Origin, ...]
     # 要求済みの試行番号（未完了・評価中を含む）。
     requested_run_indices: tuple[int, ...]

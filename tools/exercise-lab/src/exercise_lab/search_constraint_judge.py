@@ -42,7 +42,8 @@ from .search_constraints import (
     stat_constraint_results,
 )
 from .search_preview import PreviewReplayer, pinned_environment, preview_request
-from .search_space import EXERCISE_SEARCH
+from .search_space import adapter_for
+from .search_starts import start_ids
 
 # 戦闘の経過で決まり、ギアで狙って動かしにくい並び順のキー。
 _HARD_TO_STEER = re.compile(r"HP_RATIO|CURRENT_HP|EX_GAUGE|CUMULATIVE_DAMAGE")
@@ -97,7 +98,7 @@ def round_constraint_problems(
             continue
         problems = blocking_problems(composition_results(problem, candidate))
         # ほかの違反がある候補は探索基盤が弾く。成立しない編成のプレビューは求めない。
-        if not problems and not check_candidate(problem, EXERCISE_SEARCH, candidate):
+        if not problems and not check_candidate(problem, adapter_for(problem), candidate):
             problems = blocking_problems(judge.results(candidate))
         if problems:
             found[candidate.candidate_id] = problems
@@ -251,7 +252,7 @@ def _with_owner(problem: SearchProblem, aim: TargetingConstraint) -> Candidate:
 def _start_warnings(
     problem: SearchProblem, index: int, results: Iterable[ConstraintResult]
 ) -> list[str]:
-    names = problem.method.settings.get("starts", [])
+    names = start_ids(problem)
     start = names[index] if index < len(names) else problem.starts[index].candidate_id
     return [f"起点 {start}: {describe_problem(r)}" for r in results if r.status == "VIOLATED"]
 

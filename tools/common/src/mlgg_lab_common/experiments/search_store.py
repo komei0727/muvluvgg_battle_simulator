@@ -28,7 +28,7 @@ from pathlib import Path
 from types import TracebackType
 from typing import Any, Self
 
-from ..search.candidate import Candidate, Origin, dump_candidate
+from ..search.candidate import Origin, SearchCandidate, dump_candidate, load_candidate
 from ..search.problem import SearchProblem, dump_problem, load_problem
 from ..storage.layout import open_evaluation
 from ..storage.sqlite import SqliteEvaluationRepository
@@ -173,7 +173,7 @@ def _json(value: Any) -> str:
 class StoredProposal:
     step: int
     candidate_id: str
-    candidate: Candidate
+    candidate: SearchCandidate
     origin: Origin
     accepted: bool
     problems: tuple[str, ...]
@@ -273,7 +273,7 @@ class SqliteSearchStore:
         path: Path,
         search_id: str,
         problem: SearchProblem,
-        starts: Sequence[tuple[str, Candidate, Origin]],
+        starts: Sequence[tuple[str, SearchCandidate, Origin]],
     ) -> Self:
         path.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -425,7 +425,7 @@ class SqliteSearchStore:
             StoredProposal(
                 step=row[0],
                 candidate_id=row[1],
-                candidate=Candidate.model_validate(json.loads(row[2])),
+                candidate=load_candidate(json.loads(row[2])),
                 origin=Origin.model_validate(json.loads(row[3])),
                 accepted=row[4] == "ACCEPTED",
                 problems=tuple(json.loads(row[5])),
@@ -518,7 +518,7 @@ class SqliteSearchStore:
     def commit_step(
         self,
         step: int,
-        proposals: Sequence[tuple[str, Candidate, Origin, Sequence[str]]],
+        proposals: Sequence[tuple[str, SearchCandidate, Origin, Sequence[str]]],
         states: dict[str, Any],
         *,
         round_number: int | None = None,
@@ -554,7 +554,7 @@ class SqliteSearchStore:
             self._insert_checkpoint(db, step, states)
 
     def register_candidate(
-        self, candidate: Candidate, origin: Origin, *, labels: Sequence[str]
+        self, candidate: SearchCandidate, origin: Origin, *, labels: Sequence[str]
     ) -> str:
         """試行を送らずに、候補を受理済みの提案として登録し、ラベルを付ける。
 
@@ -680,7 +680,7 @@ class SqliteSearchStore:
         db: sqlite3.Connection,
         step: int,
         candidate_id: str,
-        candidate: Candidate,
+        candidate: SearchCandidate,
         origin: Origin,
         problems: Sequence[str],
     ) -> None:

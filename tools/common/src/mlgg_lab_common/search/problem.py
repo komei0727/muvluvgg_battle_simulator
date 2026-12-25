@@ -7,10 +7,15 @@
 - 味方の育成 `training`: 学園レベルとユニットごとのレベル・ランク・ギア・モジュール
 - 探索範囲 `space`: 使用可能プール・配置・人数・固定指定
 - ギア条件 `gear`: 固定／調整あり・変更可能範囲・資源制約
+- 編成ごとの範囲 `formationSpaces`・登場回数の上限 `appearances`: 複合戦術演習だけが持つ
 - 編成の制約 `constraints`: `space` の範囲・固定指定で書けない、ユニットの数・配置・メモリーの条件
 - 起点編成 `starts`: 解決済みの候補（複数可）
 - 実行条件 `execution`: 探索全体の予算・候補生成用と戦闘用のseed・接続先
 - 接続情報 `method`: 手法の部品の識別子・版・手法の設定
+
+複合戦術演習（`COMBINED_EXERCISE`）では起点と候補が1〜3編成の並び（`CombinedCandidate`）に
+なる。候補の判定には `space` ではなく編成番号ごとの `formationSpaces` を使い、`space` は全編成の
+プールの和（育成条件の写し取りとCatalogとの突き合わせに使う）を持つ。
 
 固定条件は形式ごとに型が違うので、共通モデルはJSONのまま持ち、解釈は各ラボのアダプター
 （`search.adapter.FormatSearchAdapter`）が行う。候補（`search.candidate.Candidate`）は
@@ -46,13 +51,13 @@ from ..models.formation import (
     Spec,
 )
 from ..models.resolved import InputProvenance
-from .candidate import Candidate
+from .candidate import MAX_COMBINED_FORMATIONS, CombinedCandidate, SearchCandidate
 
 # 探索問題の保存形式。探索DBの保存形式（`experiments.search_store`）とは別に数える。
 SEARCH_PROBLEM_FORMAT_VERSION = 1
 
 # 固定相手の探索を扱う形式。総力戦は対象外（編成列・出撃順を持つため別の問題になる）。
-SearchFormat = Literal["BATTLE", "TACTICAL_EXERCISE"]
+SearchFormat = Literal["BATTLE", "TACTICAL_EXERCISE", "COMBINED_EXERCISE"]
 GearMode = Literal["FIXED", "ADJUSTABLE"]
 GearInventory = Literal["OWNED", "UNLIMITED"]
 
@@ -127,6 +132,26 @@ class SearchSpace(Spec):
     allow_duplicate_memories: bool = Field(default=False, alias="allowDuplicateMemories")
     fixed_units: list[FixedUnit] = Field(default_factory=list, alias="fixedUnits")
     fixed_memories: list[FixedMemory] = Field(default_factory=list, alias="fixedMemories")
+
+
+class AppearanceLimits(Spec):
+    """複合戦術演習で、1つの候補の中にユニットが登場してよい編成の数の上限。
+
+    `default` は全ユニット、`units` はユニットごとの上限で、`units` が優先する。どちらにも
+    当たらないユニットは何編成に登場してもよい（1編成の中の重複は `SearchSpace` が扱う）。
+    """
+
+    default: PositiveInt | None = None
+    units: dict[str, PositiveInt] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _has_a_limit(self) -> AppearanceLimits:
+        if self.default is None and not self.units:
+            raise ValueError("default か units が要る")
+        return self
+
+    def limit_of(self, unit_definition_id: str) -> int | None:
+        return self.units.get(unit_definition_id, self.default)
 
 
 class GearResourceLimit(Spec):
@@ -285,12 +310,18 @@ class SearchProblem(Spec):
     fixed: dict[str, Any]
     training: AllyTraining
     space: SearchSpace
+    # 複合戦術演習の編成番号順の範囲。長さが、候補に許す編成数の上限になる。
+    formation_spaces: list[SearchSpace] | None = Field(
+        default=None, alias="formationSpaces", min_length=1, max_length=MAX_COMBINED_FORMATIONS
+    )
+    # 複合戦術演習の登場回数の上限。`None` は上限なし。
+    appearances: AppearanceLimits | None = None
     gear: GearPolicy = Field(default_factory=GearPolicy)
     # 在庫を判定していた版が保存した探索を開くためだけに残す。判定には使わない。
     gear_ledger: list[GearStock] | None = Field(default=None, alias="gearLedger")
     # 宣言した編成の制約。`None` は制約なし。
     constraints: CompositionConstraints | None = None
-    starts: list[Candidate] = Field(default_factory=list)
+    starts: list[SearchCandidate] = Field(default_factory=list)
     execution: SearchExecution
     method: MethodBinding
     provenance: InputProvenance = Field(default_factory=InputProvenance)
@@ -301,6 +332,28 @@ class SearchProblem(Spec):
         if not value:
             raise ValueError("固定条件（fixed）が空")
         return value
+
+    @property
+    def is_combined(self) -> bool:
+        return self.format == "COMBINED_EXERCISE"
+
+    @model_validator(mode="after")
+    def _shape_matches_the_format(self) -> SearchProblem:
+        combined = self.is_combined
+        if any(isinstance(start, CombinedCandidate) != combined for start in self.starts):
+            raise ValueError(f"形式 {self.format} と起点（starts）の形が合わない")
+        if not combined:
+            if self.formation_spaces is not None or self.appearances is not None:
+                raise ValueError("formationSpaces・appearances は COMBINED_EXERCISE だけが持つ")
+            return self
+        if self.formation_spaces is None:
+            raise ValueError("COMBINED_EXERCISE には formationSpaces が要る")
+        # どの編成に掛けるかを書けない設定。受け取って黙って無視すると、効いていると誤解する。
+        if self.constraints is not None:
+            raise ValueError("COMBINED_EXERCISE は constraints に対応していない")
+        if self.gear.mode != "FIXED" or self.gear.resource_limits:
+            raise ValueError("COMBINED_EXERCISE はギア固定（資源上限なし）だけに対応している")
+        return self
 
 
 def dump_problem(problem: SearchProblem) -> dict[str, Any]:

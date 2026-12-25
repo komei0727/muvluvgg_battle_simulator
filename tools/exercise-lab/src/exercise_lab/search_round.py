@@ -6,23 +6,30 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from itertools import combinations, permutations, product
-from typing import Annotated, Literal, get_args
+from typing import Annotated, Any, Literal, get_args
 
-from pydantic import Field, StrictInt, model_validator
+from pydantic import Field, StrictInt, model_serializer, model_validator
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore, StoredRound
 from mlgg_lab_common.models import ConfigError, Gear, Position, Spec
 from mlgg_lab_common.models.formation import GearGrade, GearStat, GearTier
 from mlgg_lab_common.search import operations as ops
-from mlgg_lab_common.search.candidate import Candidate, Origin, dump_candidate, effective_gears
+from mlgg_lab_common.search.candidate import (
+    Candidate,
+    CombinedCandidate,
+    Origin,
+    SearchCandidate,
+    dump_candidate,
+    effective_gears,
+)
 from mlgg_lab_common.search.constraints import check_candidate
 from mlgg_lab_common.search.method import Allocation, Proposal, SearchMethod, TrialRequest
 from mlgg_lab_common.search.problem import ComponentDescriptor, SearchProblem
 from mlgg_lab_common.search.view import CandidateEntry, RoundSummary, SearchView
 
 from .search_config import SearchMoves, SearchObjective, SearchTrials
-from .search_space import EXERCISE_SEARCH
+from .search_space import adapter_for
 from .statistics.daily_best import expected_best
 
 Phase = Literal["screening", "confirmation"]
@@ -30,54 +37,71 @@ CandidateKind = Literal["memory", "placement", "gear", "unit"]
 Index = Annotated[StrictInt, Field(ge=0)]
 
 
-class ReplaceMemory(Spec):
+class FormationOperation(Spec):
+    """1つの編成への操作。`formationNumber`（1始まり）は、編成を並べる複合戦術演習でだけ書く。"""
+
+    formation_number: Annotated[StrictInt, Field(ge=1)] | None = Field(
+        default=None, alias="formationNumber"
+    )
+
+    @model_serializer(mode="wrap")
+    def _omit_missing_number(self, handler: Any) -> dict[str, Any]:
+        # 保存済みの戦術演習の指示は、この出力のハッシュで照合する。書いていない項目を足さない。
+        data = handler(self)
+        if self.formation_number is None:
+            data.pop("formationNumber", None)
+            data.pop("formation_number", None)
+        return data
+
+
+class ReplaceMemory(FormationOperation):
     kind: Literal["replaceMemory"] = "replaceMemory"
     index: Index
     memory_id: str = Field(alias="memoryId", min_length=1)
 
 
-class SwapMemories(Spec):
+class SwapMemories(FormationOperation):
     kind: Literal["swapMemories"] = "swapMemories"
     first: Index
     second: Index
 
 
-class MoveMemory(Spec):
+class MoveMemory(FormationOperation):
     kind: Literal["moveMemory"] = "moveMemory"
     index: Index
     destination: Index
 
 
-class ReplaceUnit(Spec):
+class ReplaceUnit(FormationOperation):
     kind: Literal["replaceUnit"] = "replaceUnit"
     index: Index
     unit_id: str = Field(alias="unitId", min_length=1)
 
 
-class MoveUnit(Spec):
+class MoveUnit(FormationOperation):
     kind: Literal["moveUnit"] = "moveUnit"
     index: Index
     position: Position
 
 
-class SwapPositions(Spec):
+class SwapPositions(FormationOperation):
     kind: Literal["swapPositions"] = "swapPositions"
     first: Index
     second: Index
 
 
-class SetPositions(Spec):
+class SetPositions(FormationOperation):
     kind: Literal["setPositions"] = "setPositions"
     positions: tuple[Position, ...]
 
 
-class SetGears(Spec):
+class SetGears(FormationOperation):
     kind: Literal["setGears"] = "setGears"
     index: Index
     gears: tuple[Gear, ...] | None
 
 
-class ReplaceGear(Spec):
+class ReplaceGear(FormationOperation):
     kind: Literal["replaceGear"] = "replaceGear"
     index: Index
     gear_index: Index = Field(alias="gearIndex")
@@ -131,11 +155,43 @@ def phase_seed(problem: SearchProblem, phase: Phase) -> str:
     return search_trials(problem).confirmation_seed
 
 
-def saved_candidates(store: SqliteSearchStore) -> dict[str, Candidate]:
+def saved_candidates(store: SqliteSearchStore) -> dict[str, SearchCandidate]:
     return {p.candidate_id: p.candidate for p in store.proposals() if p.accepted}
 
 
 def apply_operations(
+    problem: SearchProblem, parent: SearchCandidate, operations: list[Operation]
+) -> SearchCandidate:
+    """操作を順に当てる。複合戦術演習では、操作ごとに番号で指した編成だけを変える。"""
+    if not isinstance(parent, CombinedCandidate):
+        numbered = [change.kind for change in operations if change.formation_number is not None]
+        if numbered:
+            raise ConfigError(
+                f"{'・'.join(numbered)}: formationNumber は複合戦術演習の探索でだけ指定する"
+            )
+        return _apply_to_formation(problem, parent, operations)
+    formations = list(parent.formations)
+    for change in operations:
+        if isinstance(change, SetGears | ReplaceGear):
+            raise ConfigError(
+                f"{change.kind}: 複合戦術演習の探索はギアを変える操作に対応していない"
+            )
+        number = change.formation_number
+        if number is None:
+            raise ConfigError(
+                f"{change.kind}: どの編成を変えるかを formationNumber（1〜{len(formations)}）で"
+                "指定する"
+            )
+        if number > len(formations):
+            raise ConfigError(f"編成{number}: 元の候補の編成は {len(formations)} つ")
+        try:
+            formations[number - 1] = _apply_to_formation(problem, formations[number - 1], [change])
+        except (ConfigError, ops.OperationError) as error:
+            raise ConfigError(f"編成{number}: {error}") from error
+    return CombinedCandidate(formations=tuple(formations))
+
+
+def _apply_to_formation(
     problem: SearchProblem, parent: Candidate, operations: list[Operation]
 ) -> Candidate:
     moves = SearchMoves.model_validate(problem.method.settings["moves"])
@@ -295,7 +351,7 @@ def enumerate_candidates(
             continue
         seen.add(cid)
         proposal = ProposedChange(parentId=parent.candidate_id, operations=[change])
-        problems = check_candidate(problem, EXERCISE_SEARCH, candidate)
+        problems = check_candidate(problem, adapter_for(problem), candidate)
         if problems:
             if rejected is not None:
                 rejected.add(problems, proposal)
