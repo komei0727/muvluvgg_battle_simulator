@@ -289,6 +289,26 @@ candidates by label:
 mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json"
 ```
 
+When the round has many candidates and some are likely to be clearly worse than the baseline, let the lab
+stop those early. The instruction file is the same; the baseline must be in it:
+
+```bash
+mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json" \
+  --until-separated --baseline saya-carry-manners
+```
+
+- It judges at 8 and 16 trials and drops a candidate only when the whole 99% interval of the objective
+  difference is below zero (statistics.md). Everything else, including a candidate that looks far better,
+  runs to `runs`. Screening only; confirmation always runs its fixed number.
+- The budget is checked for the case where nothing is dropped, so `search plan` and `--dry-run` show the most
+  it can send. What was not sent stays in the budget.
+- Each checkpoint is its own round (`speed-01-8`, `speed-01-16`, `speed-01-32`). When it stops unfinished, run
+  `search resume` and then **send the same instruction again**: `resume` finishes only the open checkpoint.
+- Read `execution.untilSeparated`: `stopped` (which candidate, at how many trials, the difference and its 99%
+  interval) and `skippedRuns`. Tell the user which candidates were stopped and when.
+- To look at a stopped candidate after all, send an ordinary `search round` with the full `runs`; it continues
+  from the trials already done.
+
 A round that contains a candidate (other than a start) breaking a required constraint sends
 nothing and exits with `1`.
 
@@ -317,6 +337,11 @@ best, whatever the objective. When the objective is the expected best (`EXPECTED
 default), apply `statistics.md` to the table:
 
 - Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
+  `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` were already dropped by `--until-separated` (the second
+  form names the metric and trials behind the drop when 判定 alone would not show it). With
+  `上（<label> との比較で打ち切り: …）` the drop was against that other baseline, not the one of this table: the
+  word before the parenthesis is the verdict here. Their trial counts can
+  differ from the others, so never rank them by 期待値 or 差.
 - Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
   `confirmationSeed`, 96 paired trials.
 - Skip confirmation only when the difference is obviously large (see statistics.md), and say
