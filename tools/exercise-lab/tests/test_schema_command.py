@@ -57,6 +57,8 @@ def test_the_common_and_the_exercise_schemas_are_written(tmp_path):
     assert result.exit_code == 0, result.output
     assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
         [
+            "combined-exercise.evaluation.schema.json",
+            "combined-exercise.match.schema.json",
             "exercise.evaluation.schema.json",
             FORMATION_LIBRARY_SCHEMA,
             "exercise.match.schema.json",

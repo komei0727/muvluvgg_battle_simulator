@@ -12,14 +12,17 @@ import json
 import os
 from pathlib import Path
 
+import httpx
 import pytest
 from typer.testing import CliRunner
 
 from battle_lab.cli import app as battle_app
 from battle_lab.evaluation import plan_battle_evaluation
 from exercise_lab.cli import app as exercise_app
+from exercise_lab.combined_evaluation import plan_combined_exercise_evaluation
 from exercise_lab.evaluation import plan_exercise_evaluation
 from mlgg_lab_common.cli import EXIT_INCOMPLETE, EXIT_OK
+from mlgg_lab_common.evaluation.models import ExecutionSettings
 from mlgg_lab_common.evaluation.runner import StopReason, run_evaluation
 from mlgg_lab_common.storage.layout import create_evaluation
 from total_war_lab.cli import app as total_war_app
@@ -31,12 +34,21 @@ pytestmark = pytest.mark.skipif(LIVE_URL is None, reason="MLGG_LAB_LIVE_API_URL 
 TOOLS = Path(__file__).resolve().parents[1]
 
 
-# 演習の対戦入力は編成定義YAML（味方 + 敵1体）そのもの。
-MATCH_FILES = {"exercise-lab": "tests/fixtures/match.yaml"}
+# 戦術演習の対戦入力は編成定義YAML（味方 + 敵1体）そのもの。
+MATCH_FILES = {
+    "TACTICAL_EXERCISE": "tests/fixtures/match.yaml",
+    "COMBINED_EXERCISE": "configs/combined-exercise-match.example.yaml",
+}
+
+
+def plan_combined_with_live_catalog(path: Path):
+    assert LIVE_URL is not None
+    catalog = ExecutionSettings(baseUrl=LIVE_URL).fetch_catalog()
+    return plan_combined_exercise_evaluation(path, catalog=catalog)
 
 
 def write_config(directory: Path, fmt: str, lab: str, *, cases: list[str], **api: int) -> Path:
-    match = TOOLS / lab / MATCH_FILES.get(lab, "configs/match.example.yaml")
+    match = TOOLS / lab / MATCH_FILES.get(fmt, "configs/match.example.yaml")
     api_lines = "".join(f"  {k}: {v}\n" for k, v in api.items())
     path = directory / f"{fmt}-{len(list(directory.iterdir()))}.yaml"
     path.write_text(
@@ -68,6 +80,7 @@ def observe(plan, directory: Path):
         ("BATTLE", "battle-lab", plan_battle_evaluation),
         ("TOTAL_WAR", "total-war-lab", plan_total_war_evaluation),
         ("TACTICAL_EXERCISE", "exercise-lab", plan_exercise_evaluation),
+        ("COMBINED_EXERCISE", "exercise-lab", plan_combined_with_live_catalog),
     ],
 )
 def test_split_order_and_rerun_do_not_change_semantic_results(tmp_path, fmt, lab, planner):
@@ -104,12 +117,59 @@ def test_split_order_and_rerun_do_not_change_semantic_results(tmp_path, fmt, lab
         assert sample["completionReason"] in {"TURN_LIMIT_REACHED", "ALLY_DEFEATED"}
         assert {"totalScore", "breakCount"} <= sample.keys()
         assert len(sample["allyUnitBreaks"]) == 5
+    if fmt == "COMBINED_EXERCISE":
+        for sample in first.values():
+            assert [s["formationNumber"] for s in sample["stages"]] == [1, 2, 3]
+            assert sum(s["score"] for s in sample["stages"]) == sample["totalScore"]
+            assert {
+                u["appearanceNumber"]
+                for u in sample["units"]
+                if u["unitDefinitionId"] == "UNIT_SAYA_BUNNY"
+            } == {1, 2, 3}
     if fmt == "TOTAL_WAR":
         sample = next(iter(first.values()))
         assert {"stages", "defeatedFormationCounts"} <= sample.keys()
         assert all(
             {"deployed", "reappearance", "formationNumber"} <= u.keys() for u in sample["units"]
         )
+
+
+def test_a_combined_exercise_trial_equals_the_single_run_replay(tmp_path):
+    """保存した試行は、同じ seed・試行番号の単発APIと、総計も編成別の成績も一致する。"""
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    plan = plan_combined_with_live_catalog(
+        write_config(
+            configs,
+            "COMBINED_EXERCISE",
+            "exercise-lab",
+            cases=["  - { caseId: a, match: MATCH, runIndices: [0, 5] }\n"],
+        )
+    )
+    results, environment, _ = observe(plan, tmp_path / "evaluations")
+    assert environment is not None and len(results) == 2
+
+    with httpx.Client(base_url=plan.settings.base_url, timeout=60) as client:
+        for (_, run_index), observation in results.items():
+            response = client.post(
+                "/api/v1/combined-exercise-simulations",
+                json=plan.cases[0].match_request
+                | {
+                    "replay": {
+                        "seed": plan.seed,
+                        "runIndex": run_index,
+                        "expectedCatalogRevision": environment.catalog_revision,
+                        "expectedEngineRevision": environment.engine_revision,
+                        "expectedSeedDerivationVersion": environment.seed_derivation_version,
+                    }
+                },
+            )
+            assert response.status_code == 200, response.text[:500]
+            result = response.json()["result"]
+            assert result["totalScore"] == observation["totalScore"]
+            assert result["breakCount"] == observation["breakCount"]
+            for stage, saved in zip(result["stages"], observation["stages"], strict=True):
+                assert {key: stage[key] for key in saved} == saved
 
 
 def test_an_unexpected_engine_revision_stops_before_any_run(tmp_path):
@@ -140,6 +200,7 @@ def test_an_unexpected_engine_revision_stops_before_any_run(tmp_path):
         ("BATTLE", "battle-lab", battle_app),
         ("TOTAL_WAR", "total-war-lab", total_war_app),
         ("TACTICAL_EXERCISE", "exercise-lab", exercise_app),
+        ("COMBINED_EXERCISE", "exercise-lab", exercise_app),
     ],
 )
 def test_cli_evaluate_interrupt_resume_summarize_export(tmp_path, fmt, lab, app):

@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, f
 from ..api.client import DEFAULT_TIMEOUT_SECONDS, EvaluationHttpClient
 from ..api.contracts import ExpectedSlot, FormatContract
 from ..api.retry import RetryingTransport, RetryPolicy
+from ..inputs.catalog import Catalog, CatalogClient
 
 # 計画（`EvaluationPlan`）の保存形式。DBの保存形式（`storage.migrations`）とは別に数える。
 PLAN_FORMAT_VERSION = 1
@@ -75,6 +76,16 @@ class ExecutionSettings(_Settings):
         """プレビュー・詳細再生などの読み取り用。混雑・通信断なら待って送り直す。"""
         with self.http_client(access_key=access_key) as client:
             yield RetryingTransport(client, self.retry_policy)
+
+    def fetch_catalog(self, *, access_key: str | None = None) -> Catalog:
+        """評価と同じ接続先の Catalog。失敗は `LabApiError`。"""
+        with CatalogClient(
+            self.base_url,
+            timeout_seconds=self.timeout_seconds,
+            access_key=access_key,
+            retry=self.retry_policy,
+        ) as client:
+            return client.fetch_catalog()
 
     def resolved_for(self, contract: FormatContract) -> ExecutionSettings:
         return self.model_copy(

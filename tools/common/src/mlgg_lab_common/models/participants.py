@@ -3,7 +3,7 @@
 同じ `unitDefinitionId` を同一陣営へ複数置ける（R-FRM-03）ため、定義IDは参加者の
 識別子にならない。評価APIの試行結果と同じ `(side, formationNumber, unitIndex)` の組で
 枠を指す（`10_API設計.md`「BattleEvaluationRunResponse」）。`formation_number` は
-総力戦だけが持つ1始まりの編成番号で、他の形式では `None` にする。
+総力戦と複合戦術演習だけが持つ1始まりの編成番号で、他の形式では `None` にする。
 """
 
 from __future__ import annotations

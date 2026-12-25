@@ -1,6 +1,6 @@
 """評価設定（`evaluation.yaml`。`format` / `seed` / `cases` …）の JSON Schema。
 
-形は3形式で共通なので、骨格は `config` の読み込みモデルから起こし、`format` だけを
+形は全形式で共通なので、骨格は `config` の読み込みモデルから起こし、`format` だけを
 ラボの形式に固定する。別形式の評価設定を開いたまま気付かずに書き進めないため。
 
 ケースの `match` / `draft` の排他・`runs` と `runIndices` の組み合わせは読み込み時の

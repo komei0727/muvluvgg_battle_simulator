@@ -20,6 +20,7 @@ from jsonschema import Draft202012Validator
 
 from battle_lab.cli import LAB as BATTLE_LAB
 from exercise_lab.cli import LAB as EXERCISE_LAB
+from exercise_lab.combined_evaluation import FORMAT as COMBINED_FORMAT
 from mlgg_lab_common.cli.schema_command import common_schema_files
 from mlgg_lab_common.evaluation.schema import build_evaluation_config_json_schema
 from mlgg_lab_common.testing import catalog_of_references
@@ -31,7 +32,9 @@ TOOLS = find_tools_root(Path(__file__).parent)
 # 行頭から書いた次の2書式だけ。`##` は `import-draft` が書く書きかけの行で、`#` を1つ外すと効く。
 DIRECTIVE = re.compile(r"^##? yaml-language-server: \$schema=(?P<path>\S+)\s*$")
 LABS = (EXERCISE_LAB, BATTLE_LAB, TOTAL_WAR_LAB)
-GENERATED = {file.name for lab in LABS for file in (*common_schema_files(lab.format), *lab.schemas)}
+GENERATED = {
+    file.name for lab in LABS for file in (*common_schema_files(lab.formats), *lab.schemas)
+}
 
 
 def leading_block(text: str) -> list[str]:
@@ -119,7 +122,7 @@ def test_the_generated_names_do_not_collide_between_labs():
     names = [file.name for lab in LABS for file in lab.schemas]
 
     assert len(names) == len(set(names))
-    assert not set(names) & {file.name for file in common_schema_files("BATTLE")}
+    assert not set(names) & {file.name for file in common_schema_files(["BATTLE"])}
 
 
 def test_the_whole_repository_is_searched():
@@ -132,6 +135,8 @@ def test_every_lab_sample_points_at_a_schema():
 
     assert {
         "tools/exercise-lab/configs/evaluation.example.yaml",
+        "tools/exercise-lab/configs/combined-exercise-match.example.yaml",
+        "tools/exercise-lab/configs/combined-exercise-evaluation.example.yaml",
         "tools/battle-lab/configs/match.example.yaml",
         "tools/battle-lab/configs/evaluation.example.yaml",
         "tools/total-war-lab/configs/match.example.yaml",
@@ -154,18 +159,18 @@ def test_the_directive_resolves_to_a_generated_schema(path, target):
 
 
 @pytest.mark.parametrize(
-    ("lab", "sample"),
+    ("format", "sample"),
     [
-        (BATTLE_LAB, "battle-lab/configs/evaluation.example.yaml"),
-        (TOTAL_WAR_LAB, "total-war-lab/configs/evaluation.example.yaml"),
-        (EXERCISE_LAB, "exercise-lab/tests/fixtures/batch-evaluation.yaml"),
+        (BATTLE_LAB.format, "battle-lab/configs/evaluation.example.yaml"),
+        (TOTAL_WAR_LAB.format, "total-war-lab/configs/evaluation.example.yaml"),
+        (EXERCISE_LAB.format, "exercise-lab/tests/fixtures/batch-evaluation.yaml"),
+        (COMBINED_FORMAT, "exercise-lab/configs/combined-exercise-evaluation.example.yaml"),
     ],
-    ids=lambda value: value if isinstance(value, str) else value.name,
 )
-def test_the_evaluation_samples_pass_the_evaluation_schema(lab, sample):
+def test_the_evaluation_samples_pass_the_evaluation_schema(format, sample):
     assert TOOLS is not None
     document = yaml.safe_load((TOOLS / sample).read_text(encoding="utf-8"))
-    schema = build_evaluation_config_json_schema(catalog_of_references({}), format=lab.format)
+    schema = build_evaluation_config_json_schema(catalog_of_references({}), format=format)
     validator = Draft202012Validator(schema)
 
     assert validator.is_valid(document), list(validator.iter_errors(document))

@@ -18,5 +18,9 @@ def test_the_match_fixture_is_loadable():
     assert config.enemy.unit_definition_id.endswith("_TEX")
 
 
-def test_the_initial_settings_example_is_the_only_config_template():
-    assert [path.name for path in CONFIGS.glob("*.example.yaml")] == ["evaluation.example.yaml"]
+def test_the_config_templates_are_the_search_settings_and_the_combined_exercise():
+    assert sorted(path.name for path in CONFIGS.glob("*.example.yaml")) == [
+        "combined-exercise-evaluation.example.yaml",
+        "combined-exercise-match.example.yaml",
+        "evaluation.example.yaml",
+    ]

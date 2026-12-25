@@ -1,4 +1,4 @@
-"""演習の編成定義YAML用の JSON Schema を Catalog から生成する。
+"""演習・複合戦術演習の対戦入力と探索設定のYAML用の JSON Schema を Catalog から生成する。
 
 部品（実IDのenum・学園レベルのキー・強化指定の組み合わせ）は
 `mlgg_lab_common.inputs.schema` が持ち、ここは演習の形（味方 + 敵1体）へ当てはめる。
@@ -17,7 +17,9 @@ from typing import Any
 
 from mlgg_lab_common.inputs.catalog import EXERCISE_ENEMY, PLAYABLE, Catalog
 from mlgg_lab_common.inputs.schema import (
+    apply_formation_catalog,
     finish_schema,
+    formation_entry,
     memory_enum,
     require_academy_levels_for_unit_enhancement,
     restrict_academy_level_keys,
@@ -25,6 +27,7 @@ from mlgg_lab_common.inputs.schema import (
 )
 
 from ..search_config import ExerciseSearchConfig
+from .combined import CombinedExerciseMatch
 from .exercise import FormationConfig
 
 
@@ -43,6 +46,28 @@ def build_formation_json_schema(catalog: Catalog) -> dict[str, Any]:
     require_academy_levels_for_unit_enhancement(definitions["FormationSpec"])
 
     return finish_schema(schema, catalog, title="exercise-lab formation")
+
+
+def build_combined_match_json_schema(catalog: Catalog) -> dict[str, Any]:
+    """複合戦術演習の対戦入力（`encounterId` + `allyFormations`）。
+
+    1編成内のメモリーの重複（R-CEX-01 #3）は `uniqueItems` で表す。ユニットの重複と、編成を
+    またぐ育成・ギアの食い違いはJSON Schemaで表せないため、ローダーだけが落とす。
+    """
+    schema: dict[str, Any] = CombinedExerciseMatch.model_json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    apply_formation_catalog(definitions, catalog, PLAYABLE)
+    definitions["FormationSpec"]["properties"]["memoryDefinitionIds"]["uniqueItems"] = True
+    formations = schema["properties"]["allyFormations"]
+    formations["items"] = formation_entry(formations["items"])
+    encounters = sorted(catalog.combined_exercise_encounters, key=lambda e: e.encounter_id)
+    schema["properties"]["encounterId"] = {
+        "type": "string",
+        "description": "Catalog の固定編成。",
+        "enum": [e.encounter_id for e in encounters],
+        "markdownEnumDescriptions": [e.display_name for e in encounters],
+    }
+    return finish_schema(schema, catalog, title="exercise-lab combined exercise match")
 
 
 def build_search_json_schema(catalog: Catalog) -> dict[str, Any]:

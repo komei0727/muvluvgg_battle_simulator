@@ -8,6 +8,7 @@ import pytest
 from battle_lab.evaluation import plan_battle_evaluation
 from battle_lab.inputs import load_battle_match_file
 from battle_lab.inputs import validate_against_catalog as validate_battle
+from exercise_lab.combined_evaluation import plan_combined_exercise_evaluation
 from exercise_lab.evaluation import plan_exercise_evaluation
 from exercise_lab.inputs.exercise import load_formation_config
 from exercise_lab.inputs.exercise import validate_against_catalog as validate_exercise
@@ -30,6 +31,7 @@ def catalog():
         pytest.skip("Catalogはリポジトリ全体のcheckoutにだけある")
     units = json.loads((CATALOG_DIR / "units.json").read_text(encoding="utf-8"))
     memories = json.loads((CATALOG_DIR / "memories.json").read_text(encoding="utf-8"))
+    encounters = json.loads((CATALOG_DIR / "encounters.json").read_text(encoding="utf-8"))
     return Catalog.model_validate(
         {
             "catalogRevision": "committed",
@@ -45,6 +47,7 @@ def catalog():
             "memories": [
                 {"memoryDefinitionId": m["memoryDefinitionId"], "displayName": ""} for m in memories
             ],
+            "combinedExerciseEncounters": encounters,
         }
     )
 
@@ -66,6 +69,19 @@ def test_the_total_war_example_is_loadable_and_uses_current_ids(catalog):
 
     assert len(loaded.match.ally_formations) == 2
     assert validate_total_war(loaded.match, catalog) == []
+
+
+def test_the_combined_exercise_example_plans_against_the_committed_encounter(catalog, monkeypatch):
+    monkeypatch.chdir("/")
+    plan = plan_combined_exercise_evaluation(
+        TOOLS / "exercise-lab/configs/combined-exercise-evaluation.example.yaml", catalog=catalog
+    )
+
+    assert plan.planned_runs == 50
+    [case] = plan.cases
+    assert case.match_request["encounterId"] == "ENC_COMBINED_202612"
+    assert len(case.match_request["allyFormations"]) == 3
+    assert sum(slot.side == "ENEMY" for slot in case.expected_slots) == 5
 
 
 def test_the_evaluation_examples_plan_without_personal_files(monkeypatch):

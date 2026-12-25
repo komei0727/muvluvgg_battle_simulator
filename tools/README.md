@@ -6,7 +6,7 @@
 | パッケージ                         | import名          | 役割                                                                                                                                           |
 | ---------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`common/`](common/)               | `mlgg_lab_common` | 陣営に依らない編成・育成モデル、手持ちデータ・ドラフト・編成ライブラリ・Catalog、記述統計、評価APIの実行・保存・再開、固定相手の探索の共通基盤 |
-| [`exercise-lab/`](exercise-lab/)   | `exercise_lab`    | 戦術演習の入力・演習固有統計・入力補助と評価のCLI（`exercise-lab`）                                                                            |
+| [`exercise-lab/`](exercise-lab/)   | `exercise_lab`    | 戦術演習・複合戦術演習の入力・演習固有統計・入力補助と評価のCLI（`exercise-lab`）                                                              |
 | [`battle-lab/`](battle-lab/)       | `battle_lab`      | 通常戦闘の対戦入力（両陣営の編成・規定ターン数）・形式固有の検証・集計と評価のCLI（`battle-lab`）                                              |
 | [`total-war-lab/`](total-war-lab/) | `total_war_lab`   | 総力戦の対戦入力（両陣営の編成列・出撃順）・形式固有の検証・集計と評価のCLI（`total-war-lab`）                                                 |
 
@@ -71,21 +71,22 @@ total-war-lab ─┘
 
 意味の保持:
 
-- ユニット・メモリー・総力戦の編成は書いた順のまま送り、並べ替えない。
+- ユニット・メモリー・総力戦と複合戦術演習の編成は書いた順のまま送り、並べ替えない。
 - 強化指定の省略（`academyLevels` なし、`gears` 未記入）と空の指定（`academyLevels: {}`、`gears: []`）を区別する。
 - 編成ライブラリのユニットには、育成のうち `gears` だけを任意で書ける。書いたギアは手持ちデータより優先し、`gears: []` は
   ギアなし、書かなければ手持ちデータに従う。`level`・`rank`・`module` と、同じ能力のギア4個以上は、参照したときにエラーになる。
   ギアの強化計算には学園レベルが要るので、手持ちデータを当てない陣営で参照すると、ギアを捨てずにエラーにする。
 - 参加枠は定義IDではなく `(side, formationNumber, unitIndex)` で区別する（同じユニットを複数枠へ
-  置ける・総力戦の再登場があるため）。評価APIの試行結果と同じ組である。
+  置ける・総力戦と複合戦術演習の再登場があるため）。評価APIの試行結果と同じ組である。
 - 値はAPIの単位で持つ。手持ちデータのモジュール補正（パーセント表記）は取り込み時に1回だけ小数へ
   変換し、適用済みの編成へもう一度適用しても変わらない。
 
-| 形式     | ラボ            | 対戦条件                          | 形式固有の検証                                                       |
-| -------- | --------------- | --------------------------------- | -------------------------------------------------------------------- |
-| 戦術演習 | `exercise-lab`  | 味方編成・演習対象（敵1体と配置） | 敵ちょうど1体・敵メモリーなし・敵は `EXERCISE_ENEMY`（R-TEX-01／11） |
-| 通常戦闘 | `battle-lab`    | 両陣営の編成・規定ターン数        | ターン数1～99（R-FRM-05）・両陣営 `PLAYABLE`（R-TEX-11 #3）          |
-| 総力戦   | `total-war-lab` | 両陣営の編成列（出撃順）          | 各1～3編成・1編成内の重複禁止（別編成への再登場は可）（R-TWR-01）    |
+| 形式         | ラボ            | 対戦条件                             | 形式固有の検証                                                                                                                 |
+| ------------ | --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| 戦術演習     | `exercise-lab`  | 味方編成・演習対象（敵1体と配置）    | 敵ちょうど1体・敵メモリーなし・敵は `EXERCISE_ENEMY`（R-TEX-01／11）                                                           |
+| 複合戦術演習 | `exercise-lab`  | 味方の編成列（出撃順）・固定編成のID | 1～3編成・1編成内の重複禁止（別編成への再登場は可）・固定編成がCatalogにある（R-CEX-01）・同じユニットは全編成で同じ育成とギア |
+| 通常戦闘     | `battle-lab`    | 両陣営の編成・規定ターン数           | ターン数1～99（R-FRM-05）・両陣営 `PLAYABLE`（R-TEX-11 #3）                                                                    |
+| 総力戦       | `total-war-lab` | 両陣営の編成列（出撃順）             | 各1～3編成・1編成内の重複禁止（別編成への再登場は可）（R-TWR-01）                                                              |
 
 ## データの置き場所
 
@@ -123,21 +124,22 @@ tools/
 全ラボを同じ出力先で実行しても上書きし合わない。
 
 ```bash
-uv run exercise-lab schema      # 共通 + 演習
+uv run exercise-lab schema      # 共通 + 戦術演習・複合戦術演習
 uv run battle-lab schema        # 共通 + 通常戦闘
 uv run total-war-lab schema     # 共通 + 総力戦
 ```
 
-| 生成物（`tools/.schema/`）      | 出すコマンド    | 対象YAML                                                               |
-| ------------------------------- | --------------- | ---------------------------------------------------------------------- |
-| `formation-library.schema.json` | 全ラボ          | 編成ライブラリ1件（`data/inputs/formations/`）                         |
-| `<形式>.evaluation.schema.json` | 各ラボ          | 評価設定（`format` をそのラボの形式に固定）                            |
-| `exercise.match.schema.json`    | `exercise-lab`  | 演習の編成定義（`ally` + `enemy`）                                     |
-| `exercise.search.schema.json`   | `exercise-lab`  | 演習の探索設定（`exercise-lab search` の `evaluation.yaml`）           |
-| `battle.match.schema.json`      | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
-| `total-war.match.schema.json`   | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
+| 生成物（`tools/.schema/`）            | 出すコマンド    | 対象YAML                                                               |
+| ------------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `formation-library.schema.json`       | 全ラボ          | 編成ライブラリ1件（`data/inputs/formations/`）                         |
+| `<形式>.evaluation.schema.json`       | 各ラボ          | 評価設定（`format` を形式ごとに固定）                                  |
+| `exercise.match.schema.json`          | `exercise-lab`  | 演習の編成定義（`ally` + `enemy`）                                     |
+| `exercise.search.schema.json`         | `exercise-lab`  | 演習の探索設定（`exercise-lab search` の `evaluation.yaml`）           |
+| `combined-exercise.match.schema.json` | `exercise-lab`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`）             |
+| `battle.match.schema.json`            | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
+| `total-war.match.schema.json`         | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
 
-`<形式>` は `exercise` / `battle` / `total-war`。
+`<形式>` は `exercise` / `combined-exercise` / `battle` / `total-war`。
 
 このリポジトリでは、YAML ファイルの先頭にあるコメントと空行のブロックに、行頭から
 `# yaml-language-server: $schema=<YAMLからの相対パス>` と書く。相対パスは `tools/.schema/` の生成物を
@@ -157,7 +159,7 @@ Schema 参照の保証範囲は、Git で追跡する全 YAML の先頭コメン
 `tests/test_schema_directives.py` は、参照が YAML ファイルの位置から `tools/.schema/` 配下の生成ファイル名に
 解決されることを検査する。
 
-Schemaはローダーの受理条件をすべては表さない（配置の重複・総力戦の編成内のユニット重複は表せず、読み込み時に落ちる）。**Catalog を更新したら作り直す。**
+Schemaはローダーの受理条件をすべては表さない（配置の重複・総力戦と複合戦術演習の編成内のユニット重複は表せず、読み込み時に落ちる）。**Catalog を更新したら作り直す。**
 
 ### 入力の運用
 
@@ -241,7 +243,8 @@ uv run python -m mlgg_lab_common.inputs.migration --apply    # 写して、移�
 | `export <評価実行> [--out DIR]`              | `trials.jsonl` / `trials.csv` / `summary.json` / `cases.json` | しない      |
 
 `<評価実行>` は `data/evaluations/<evaluation-id>`（DBファイルそのものを渡してもよい）。他の形式の評価実行は
-開かない（`battle-lab` で総力戦のDBを開くと入力エラー）。
+開かない（`battle-lab` で総力戦のDBを開くと入力エラー）。`exercise-lab` は戦術演習と複合戦術演習の両方を
+扱い、評価設定の `format`（保存後は評価実行の形式）で見分ける。
 
 | オプション              | コマンド              | 内容                                                                         |
 | ----------------------- | --------------------- | ---------------------------------------------------------------------------- |
@@ -293,7 +296,7 @@ uv run battle-lab summarize data/evaluations/my-study
 uv run battle-lab export data/evaluations/my-study       # → data/evaluations/my-study/exports/
 ```
 
-総力戦は `total-war-lab`、戦術演習は `exercise-lab` で同じ手順になる。
+総力戦は `total-war-lab`、戦術演習と複合戦術演習は `exercise-lab` で同じ手順になる。
 
 ### 記述統計（`summarize`）
 
@@ -306,17 +309,18 @@ uv run battle-lab export data/evaluations/my-study       # → data/evaluations/
   （JSONでは `statistics: null`）と表示し、平均・比率を0で埋めない。
 - 比率の分母はそのケースの完了した固有試行数。
 
-| 形式     | 表示                                                                                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 共通     | 終了理由（`completionReason`）ごとの件数・比率                                                                                                                                        |
-| 戦術演習 | スコアの要約、ブレイク回数の要約と回数ごとの分布                                                                                                                                      |
-| 通常戦闘 | 勝敗（`ALLY_WIN` / `ALLY_LOSE`）の件数・比率、完了ターンの要約と分布                                                                                                                  |
-| 総力戦   | 勝敗・引き分け（`DRAW` は独立した結果）の件数・比率、撃破した/された編成数の分布、編成対戦の数の分布、編成対戦（味方×敵の編成番号）が現れた試行数、参加枠ごとの出撃試行数、完了ターン |
+| 形式         | 表示                                                                                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 共通         | 終了理由（`completionReason`）ごとの件数・比率                                                                                                                                        |
+| 戦術演習     | スコアの要約、ブレイク回数の要約と回数ごとの分布                                                                                                                                      |
+| 複合戦術演習 | 合計スコアの要約、「5回のうちのベスト」の期待値、ブレイク回数の要約と分布、編成ごとのスコア・生存ターン・終わり方（全滅の割合）・ブレイク回数                                         |
+| 通常戦闘     | 勝敗（`ALLY_WIN` / `ALLY_LOSE`）の件数・比率、完了ターンの要約と分布                                                                                                                  |
+| 総力戦       | 勝敗・引き分け（`DRAW` は独立した結果）の件数・比率、撃破した/された編成数の分布、編成対戦の数の分布、編成対戦（味方×敵の編成番号）が現れた試行数、参加枠ごとの出撃試行数、完了ターン |
 
 要約は「平均・中央値・標準偏差・最小・最大・p05・p25・p75・p95・件数」。分位点は線形補間
 （`numpy.percentile` の既定と同じ。UIの統計表示と同じ定義）、標準偏差は不偏（n−1）で標本1件なら無し。
 総力戦は勝ち抜き戦全体を1試行とし、編成対戦（`stages`）を独立した試行として数えない（編成対戦の比率も
-分母は試行数）。定義は `mlgg_lab_common/statistics/summary.py` と各ラボの `analysis.py` にあり、
+分母は試行数）。複合戦術演習も全編成の戦闘全体を1試行とし、編成ごとの成績の分母は試行数である。定義は `mlgg_lab_common/statistics/summary.py` と各ラボの `analysis.py` にあり、
 `summary.json` の `definitions` にも載る。集計の定義を変えたら `FormatAnalyzer.statistics_version` を上げる。
 
 勝率・平均スコアは観測結果の要約であり、ここから順位づけ・候補の採否・追加試行は導かない（目的関数・
@@ -327,12 +331,12 @@ uv run battle-lab export data/evaluations/my-study       # → data/evaluations/
 SQLiteが正本で、出力は同じDBから何度でも同じバイト列で作り直せる派生物（生成時刻を持たない）。
 既定の出力先は `<評価実行>/exports/`。出力形式の版は `EXPORT_FORMAT_VERSION`（現在1）。
 
-| ファイル       | 内容                                                                                                                                                                                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `trials.jsonl` | 完了した試行1件につき1行。`observation` はAPIの試行オブジェクトそのもの（ユニット集計・総力戦の `stages`・`defeatedFormationCounts`・`deployed` / `reappearance`、演習の `allyUnitBreaks` 等を含む） |
-| `trials.csv`   | 同じ試行の主要項目の表                                                                                                                                                                               |
-| `summary.json` | `summarize --json` と同じ記述統計、出所（評価実行ID・保存形式・実行環境）、各ファイルの説明と列定義                                                                                                  |
-| `cases.json`   | ケースごとの送信した対戦条件（`matchRequest`）・解決済み入力（`input`）・試行番号・完了/未完了の番号                                                                                                 |
+| ファイル       | 内容                                                                                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trials.jsonl` | 完了した試行1件につき1行。`observation` はAPIの試行オブジェクトそのもの（ユニット集計・総力戦の `stages`・`defeatedFormationCounts`・`deployed` / `reappearance`、演習の `allyUnitBreaks`、複合戦術演習の `stages`・`appearanceNumber` 等を含む） |
+| `trials.csv`   | 同じ試行の主要項目の表                                                                                                                                                                                                                            |
+| `summary.json` | `summarize --json` と同じ記述統計、出所（評価実行ID・保存形式・実行環境）、各ファイルの説明と列定義                                                                                                                                               |
+| `cases.json`   | ケースごとの送信した対戦条件（`matchRequest`）・解決済み入力（`input`）・試行番号・完了/未完了の番号                                                                                                                                              |
 
 `trials.jsonl` の各行のキー: `exportFormatVersion`・`evaluationId`・`format`・`contractId`・`caseId`・
 `runIndex`・`matchFingerprint`・`trialKey`・`seed`・`catalogRevision`・`engineRevision`・
@@ -340,15 +344,16 @@ SQLiteが正本で、出力は同じDBから何度でも同じバイト列で作
 
 `trials.csv` の列（左から）:
 
-| 列                                                                                | 形式     | 内容                                                |
-| --------------------------------------------------------------------------------- | -------- | --------------------------------------------------- |
-| `evaluation_id`・`case_id`・`run_index`                                           | 共通     | 元の評価実行・ケース・試行番号                      |
-| `match_fingerprint`・`trial_key`・`seed`                                          | 共通     | 対戦条件（`cases.json` と対応）・試行の識別         |
-| `catalog_revision`・`engine_revision`・`seed_derivation_version`                  | 共通     | 実行環境                                            |
-| `completion_reason`・`completed_turn`                                             | 共通     | 終了理由・完了ターン                                |
-| `total_score`・`break_count`                                                      | 戦術演習 | スコア・ブレイク回数                                |
-| `outcome`                                                                         | 通常戦闘 | 勝敗                                                |
-| `outcome`・`enemy_defeated_formations`・`ally_defeated_formations`・`stage_count` | 総力戦   | 勝敗・引き分け、撃破した/された編成数、編成対戦の数 |
+| 列                                                                                                                                        | 形式                   | 内容                                                                                       |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| `evaluation_id`・`case_id`・`run_index`                                                                                                   | 共通                   | 元の評価実行・ケース・試行番号                                                             |
+| `match_fingerprint`・`trial_key`・`seed`                                                                                                  | 共通                   | 対戦条件（`cases.json` と対応）・試行の識別                                                |
+| `catalog_revision`・`engine_revision`・`seed_derivation_version`                                                                          | 共通                   | 実行環境                                                                                   |
+| `completion_reason`・`completed_turn`                                                                                                     | 共通                   | 終了理由・完了ターン                                                                       |
+| `total_score`・`break_count`                                                                                                              | 戦術演習・複合戦術演習 | スコア（複合戦術演習は全編成の合計）・ブレイク回数                                         |
+| `formation1_score`・`formation1_break_count`・`formation1_survived_turns`・`formation1_end_reason`（`formation2_`・`formation3_` も同じ） | 複合戦術演習           | 編成ごとのスコア（負になり得る）・ブレイク回数・生存ターン・終わり方。出撃しない編成は空欄 |
+| `outcome`                                                                                                                                 | 通常戦闘               | 勝敗                                                                                       |
+| `outcome`・`enemy_defeated_formations`・`ally_defeated_formations`・`stage_count`                                                         | 総力戦                 | 勝敗・引き分け、撃破した/された編成数、編成対戦の数                                        |
 
 形式・試行に存在しない値は空欄にし、0や敗北へ変換しない。ユニット単位の集計・編成対戦の履歴など
 1行に収まらない詳細は `trials.jsonl` だけが持つ。完了0件・部分完了のときも `trials.*` は完了分だけを
@@ -398,10 +403,11 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 ### 評価設定
 
 [`exercise-lab/tests/fixtures/batch-evaluation.yaml`](exercise-lab/tests/fixtures/batch-evaluation.yaml)・
+[`exercise-lab/configs/combined-exercise-evaluation.example.yaml`](exercise-lab/configs/combined-exercise-evaluation.example.yaml)・
 [`battle-lab/configs/evaluation.example.yaml`](battle-lab/configs/evaluation.example.yaml)・
 [`total-war-lab/configs/evaluation.example.yaml`](total-war-lab/configs/evaluation.example.yaml) は
 `evaluate` が読む試行設定の例。Pythonからは各ラボの `plan_exercise_evaluation` / `plan_battle_evaluation` /
-`plan_total_war_evaluation` を使う。キーの一覧は `mlgg_lab_common/evaluation/config.py` の先頭にある。
+`plan_total_war_evaluation` と、Catalog を渡す `plan_combined_exercise_evaluation` を使う。キーの一覧は `mlgg_lab_common/evaluation/config.py` の先頭にある。
 保存先はいずれも `tools/data/evaluations/`。
 戦術演習のオーケストレーターに渡す初期設定は [戦術演習の初期設定](exercise-lab/README.md#戦術演習の初期設定) を参照する。
 
@@ -409,7 +415,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 - ケースは `match:`（対戦入力YAML）か `draft:`（UIドラフト）のどちらか、試行は `runs:`（件数、`runStart` で開始番号）
   か `runIndices:`（番号の列、不連続でよい）のどちらかを書く。
 - `api.maxCasesPerRequest` / `maxRunsPerRequest` は配備の上限以下にする。省略時は形式ごとのAPI既定値
-  （戦術演習 32 / 300、通常戦闘 64 / 300、総力戦 32 / 120）。全形式に同じ値を仮定しない。
+  （戦術演習 32 / 300、複合戦術演習 32 / 40、通常戦闘 64 / 300、総力戦 32 / 120）。全形式に同じ値を仮定しない。
 - `budget.maxSubmittedRuns` は再送込みの送信試行数の上限で、必須。
 - `api.baseUrl` は `http(s)://<ホスト>[:<ポート>]` であることを読み込み時に検証する（計画に保存され、再開時に
   直せないため）。
@@ -425,7 +431,8 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 - 応答は配列の位置でなく `caseId` と `runIndex` で対応づける。要求していない番号・重複・完了と未完了の
   矛盾・参加枠の欠落や取り違えは「応答不整合」として記録して止まる。
 - 観測値はAPIが返した試行オブジェクトそのもの（総力戦は勝ち抜き戦全体を1試行とし、引き分け・
-  `stages`・`defeatedFormationCounts`・全参加枠の `deployed` / `reappearance` を含む）。勝率・平均などの
+  `stages`・`defeatedFormationCounts`・全参加枠の `deployed` / `reappearance` を含む。複合戦術演習は
+  全編成の戦闘全体を1試行とし、`stages`・全参加枠の `appearanceNumber` を含む）。勝率・平均などの
   集計は保存しない。
 - 通信失敗・未完了・実行エラーは結果として保存しない（敗北・引き分け・スコア0へ変換しない）。
 
@@ -520,6 +527,37 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   味方枠のブレイクの和と `breakCount` の差は、メモリー由来と敵の自傷の両方を含む。
 - 旧契約（`runsPerCandidate`・`<seed>#<runOffset>`）向けの互換アダプターは持たない。旧UI・旧CLIの
   seed・CSVは新契約の試行番号と同じ試行ではない。
+
+### 複合戦術演習
+
+複合戦術演習の評価API（`/api/v1/combined-exercise-evaluations`、`docs/ddd/10_API設計.md`「複合戦術演習を
+大量試行する」）も `exercise-lab` から同じ基盤で評価する（`format: COMBINED_EXERCISE`）。形式固有の点は次のとおり。
+
+- 対戦入力（`match:`）は `encounterId`（固定編成のID）と `allyFormations`（味方の1～3編成を**出撃順に**）。
+  編成はインラインでも編成ライブラリの参照でもよい。敵の編成とターン数は変えられないので書けない。
+  UIのドラフト（`draft:`）は読まない。
+
+  ```yaml
+  # 例: configs/combined-december.yaml
+  encounterId: ENC_COMBINED_202612
+  allyFormations:
+    - { library: opener }
+    - { library: middle }
+    - { library: finisher }
+  ```
+
+- `evaluate` は、評価設定の `api.baseUrl` から Catalog を1回読む。固定編成の存在とIDを確かめ、応答の敵の枠を
+  照合するために固定編成の中身を計画へ写す。`resume` 以降は Catalog を読み直さない。
+- 1編成内で同じユニット・同じメモリーは入力エラー、別の編成への再登場は可（R-CEX-01 #3）。再登場の基礎値補正
+  （R-CEX-02）はAPIが掛け、ラボでは計算しない。
+- 手持ちデータは全編成へ同じものを当てる（敵には当てられない）。同じユニットの育成かギアが編成の間で違えば
+  入力エラーにする（一方の編成ライブラリだけに `gears` を書いたときなど）。
+- 試行の観測値は、合計スコア（`totalScore`）・ブレイク回数と、編成ごとの成績（`stages`: スコア・ブレイク回数・
+  開始／終了ターン・終わり方）、参加枠ごとの集計。撤退した枠は `WITHDRAWN` で、撃破（`DEFEATED`）とも
+  出撃したまま戦闘が終わった枠（`ACTIVE`）とも区別する。応答は、編成番号が要求と一致し、編成ごとのスコアと
+  ブレイク回数の合計が総計と一致することまで確かめる。
+- 「5回のうちのベスト」の期待値は、5回挑戦したときの最高スコアの期待値（不偏推定）。完了した試行が5件未満なら
+  値を出さず、試行数が少ないうちは信頼度が低いことを添える。
 
 ## 探索の共通基盤（固定相手）
 
@@ -731,8 +769,9 @@ bash scripts/check-isolated-installs.sh        # パッケージ単独のイン�
 
 実APIのテスト（`tests/test_live_evaluation_api.py`）は `MLGG_LAB_LIVE_API_URL` が無ければskipする。
 `apps/api/` で `EVALUATION_ENDPOINT_ENABLED=true PORT=3917 mise exec -- pnpm exec tsx src/main.ts` として
-起動したサーバーを相手に、戦術演習・通常戦闘・総力戦の複数ケース・複数試行を「要求を大きく」「細かく分けてケース順を逆に」
-「同条件で再実行」の3通りで実行し、意味上の観測値が一致することを確かめる。
+起動したサーバーを相手に、戦術演習・複合戦術演習・通常戦闘・総力戦の複数ケース・複数試行を「要求を大きく」「細かく分けてケース順を逆に」
+「同条件で再実行」の3通りで実行し、意味上の観測値が一致することを確かめる。複合戦術演習は、保存した試行と
+同じ seed・試行番号の単発API（`replay`）の結果が一致することも確かめる。
 
 テストは各パッケージの `tests/` と、workspace横断の `tests/`（境界・公開サンプル）にある。
 ラボのテストは別のラボをimportしない。テスト用のドラフト生成は `mlgg_lab_common.testing` にある。

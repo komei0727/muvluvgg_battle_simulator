@@ -11,8 +11,8 @@ Schemaは各ラボが、ここの部品を使って組み立て、`SchemaFile` �
 共通部が必ず書き出す。
 
 全ラボが同じ `tools/.schema/` へ書き出すため、形式ごとに内容が変わるSchemaのファイル名には
-形式の接頭辞（`exercise.` / `battle.` / `total-war.`）を付ける（{@link schema_name}）。接頭辞の
-無いファイルは、どのラボから出しても同じ内容になる。
+形式の接頭辞（`exercise.` / `combined-exercise.` / `battle.` / `total-war.`）を付ける
+（{@link schema_name}）。接頭辞の無いファイルは、どのラボから出しても同じ内容になる。
 
 **Schemaはローダーの受理条件をすべては表さない。** `models.formation.validate_formation`
 の判定のうち、学園レベルのキー（{@link restrict_academy_level_keys}）と
@@ -35,7 +35,12 @@ from .sources import LIBRARY_REFERENCE_KEY
 JSON_SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 
 FORMATION_LIBRARY_SCHEMA = "formation-library.schema.json"
-_FORMAT_PREFIXES = {"TACTICAL_EXERCISE": "exercise", "BATTLE": "battle", "TOTAL_WAR": "total-war"}
+_FORMAT_PREFIXES = {
+    "TACTICAL_EXERCISE": "exercise",
+    "COMBINED_EXERCISE": "combined-exercise",
+    "BATTLE": "battle",
+    "TOTAL_WAR": "total-war",
+}
 
 
 def schema_name(format: str, kind: str) -> str:
