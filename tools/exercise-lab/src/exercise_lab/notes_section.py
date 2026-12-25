@@ -400,26 +400,44 @@ def _comparisons(comparison: Comparison | None) -> Sequence[Mapping[str, Any]]:
 def _comparison(comparison: Comparison, top: int, confirmed: set[str]) -> tuple[str, list[str]]:
     """`compare --format markdown` と同じ表と、そこに出した候補。"""
     result = comparison.result
-    evaluated = sum(1 for row in result["comparisons"] if row["candidateRuns"])
+    evaluated = [row for row in result["comparisons"] if row["candidateRuns"]]
+    if not evaluated and not result["baselineRuns"]:
+        return "この段階の試行はまだ無い。", []
+    # 確認した候補は、基準と対応する試行が無くても省かない。
+    unpaired = [
+        row for row in evaluated if not row["pairedRuns"] and row["candidateId"] in confirmed
+    ]
+    unpaired_note = "、".join(
+        f"{candidate_name(row['candidateId'], comparison.labels)}（{row['candidateRuns']}試行）"
+        for row in unpaired
+    )
     if not result["baselineRuns"]:
-        if not evaluated:
-            return "この段階の試行はまだ無い。", []
         name = candidate_name(result["baselineId"], comparison.labels)
-        return (
-            f"基準 {name} の試行が無いので比べられない（この段階の試行がある候補 {evaluated}件）。",
-            [],
+        text = (
+            f"基準 {name} の試行が無いので比べられない"
+            f"（この段階の試行がある候補 {len(evaluated)}件）。"
         )
-    rows = compare_rows(result, comparison.baseline_summary, comparison.labels, omit_empty=True)
-    kept = {row["candidateId"] for row in _best(rows[1:], result["rankedBy"])[:top]} | confirmed
-    omitted = [row for row in rows[1:] if row["candidateId"] not in kept]
+        if unpaired:
+            text += f"\n\n- 確認試行をした候補: {unpaired_note}"
+        return text, [row["candidateId"] for row in unpaired]
+    paired = [row for row in result["comparisons"] if row["pairedRuns"]]
+    rows = compare_rows(
+        result | {"comparisons": paired + unpaired}, comparison.baseline_summary, comparison.labels
+    )
+    # `comparisons` は目的の値の差の順。表は期待値の順で、対応する試行が候補ごとに違うと
+    # 差の順と一致しないので、残す候補は表の並びからは選ばない。
+    kept = {row["candidateId"] for row in paired[:top]} | confirmed
+    omitted = [row for row in rows if not row["baseline"] and row["candidateId"] not in kept]
     rows = [row for row in rows if row["baseline"] or row["candidateId"] in kept]
     # 探索全体の注意は「設定」に1度だけ書く。
     text = render_markdown(
         rows,
         result,
         warnings=comparison.rate_warnings,
-        omitted=empty_candidate_count(result),
+        omitted=empty_candidate_count(result) - len(unpaired),
     )
+    if unpaired:
+        text += f"\n- 基準と対応する試行が無く、比べられない: {unpaired_note}"
     if omitted:
         text += "\n" + _omission(omitted, result)
     return text, [row["candidateId"] for row in rows]
@@ -429,16 +447,9 @@ def _delta(row: Mapping[str, Any], ranked_by: str) -> float | None:
     return row["meanDelta"] if ranked_by == "meanScore" else row["delta"]
 
 
-def _best(rows: Sequence[Mapping[str, Any]], ranked_by: str) -> Sequence[Mapping[str, Any]]:
-    """目的の値で上位から並べる。表の並びは5戦ベスト期待値の順なので、その目的なら変えない。"""
-    if ranked_by == "expectedBest":
-        return rows
-    return sorted(rows, key=lambda row: (row["meanDelta"] is None, -(row["meanDelta"] or 0)))
-
-
 def _omission(omitted: Sequence[Mapping[str, Any]], result: Mapping[str, Any]) -> str:
     ranked_by = result["rankedBy"]
-    text = f"- 上位に入らない候補 {len(omitted):,}件は省いた（`--top` で数を変えられる）"
+    text = f"- 差の上位に入らない候補 {len(omitted):,}件は省いた（`--top` で数を変えられる）"
     measured = [row for row in omitted if _delta(row, ranked_by) is not None]
     if not measured:
         return text

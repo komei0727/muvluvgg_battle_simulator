@@ -506,6 +506,56 @@ def test_the_mean_objective_keeps_the_best_means(tmp_path, server):
     assert "2件は省いた" in screening and "（1戦平均、4試行）" in screening
 
 
+def test_top_is_chosen_by_the_difference_when_the_paired_trials_differ(tmp_path, server):
+    """対応する試行が候補ごとに違うと、期待値の順と差の順は一致しない。"""
+    directory = start(tmp_path)
+    play(directory, "r1", "team", "good", runIndices=[0, 1])
+    # 起点のスコアが高い番号だけを試したので、差は小さくても期待値は good より高い。
+    play(directory, "r2", "team", "fine", runIndices=[10, 11])
+    assert names(compare(directory)) == ["team", "fine", "good"]
+
+    screening = part(section(directory, "--top", 1), "一次試行")
+
+    assert names(screening) == ["team", "good"]
+    assert "fine の +2万（2戦ベスト期待値、2試行）" in screening
+    # 残す候補は差で選んでも、並びは compare と同じ。
+    assert names(part(section(directory), "一次試行")) == ["team", "fine", "good"]
+
+
+def test_confirmed_candidates_without_paired_trials_are_kept(tmp_path, server):
+    directory = start(tmp_path)
+    play(directory, "r1", "team", "good", runIndices=[0, 1])
+    play(directory, "r2", "bad", "fine", runIndices=[2, 3])
+    play(directory, "c1", "team", phase="confirmation", runIndices=[0, 1])
+    play(directory, "c2", "bad", phase="confirmation", runIndices=[2, 3, 4])
+
+    text = section(directory, "--top", 1)
+
+    confirmation = part(text, "確認試行")
+    assert names(confirmation) == ["team", "bad"]
+    assert "| bad | 0 | — | — | — | — | — |" in confirmation
+    assert "比べられない: bad（3試行）" in confirmation
+    assert "2件は省いた" in confirmation
+    # 確認した候補は、一次の試行が対応しなくても残す。確認していない fine は省く。
+    screening = part(text, "一次試行")
+    assert names(screening) == ["team", "good", "bad"]
+    assert "比べられない: bad（2試行）" in screening and "1件は省いた" in screening
+    assert names(part(text, "候補")) == ["team", "good", "bad"]
+
+
+def test_confirmed_candidates_are_listed_even_if_the_baseline_was_not_confirmed(tmp_path, server):
+    directory = start(tmp_path)
+    play(directory, "r1", "team", "good", runs=4)
+    play(directory, "c1", "bad", phase="confirmation", runIndices=[0, 1])
+
+    text = section(directory, "--top", 1)
+
+    confirmation = part(text, "確認試行")
+    assert not table(confirmation)
+    assert "team の試行が無い" in confirmation and "bad（2試行）" in confirmation
+    assert "bad" in names(part(text, "候補"))
+
+
 def test_candidates_stopped_early_keep_their_verdict(tmp_path, server):
     directory = start(
         tmp_path, trials="screeningRuns: 32, finalists: 1, confirmationRuns: 2", budget=400
