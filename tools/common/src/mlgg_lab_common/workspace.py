@@ -16,6 +16,7 @@ from pathlib import Path
 
 SCHEMA_DIR = Path(".schema")
 FORMATIONS_DIR = Path("data") / "inputs" / "formations"
+RAW_DIR = Path("raw")
 
 
 def find_tools_root(start: Path | None = None) -> Path | None:
@@ -50,3 +51,9 @@ def default_schema_dir(start: Path | None = None) -> Path | None:
 def default_formations_dir(start: Path | None = None) -> Path | None:
     root = find_tools_root(start)
     return None if root is None else root / FORMATIONS_DIR
+
+
+def default_raw_dir(start: Path | None = None) -> Path | None:
+    """wiki 由来の原文の置き場所（リポジトリ直下の `raw/`）。ローカル専用で、無いことがある。"""
+    root = find_tools_root(start)
+    return None if root is None else root.parent / RAW_DIR

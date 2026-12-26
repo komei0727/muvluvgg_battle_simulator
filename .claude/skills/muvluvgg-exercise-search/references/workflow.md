@@ -43,10 +43,18 @@ changed afterwards.
      out. These commands list the names (`--base-url` picks the server, default `http://localhost:3000`):
 
      ```bash
+     # Before a config exists: every recorded unit. Leave out --owned to see the ones without a record too.
      mise exec -- uv run exercise-lab units --owned --category PLAYABLE \
-       --player-data ../data/inputs/player-data/player-data.json   # recorded units; leave out --owned and --player-data for all
+       --player-data ../data/inputs/player-data/player-data.json
      mise exec -- uv run exercise-lab memories
+     # The pools of a config, the last one or the new one before `search init`:
+     mise exec -- uv run exercise-lab units --pool configs/<file>.yaml \
+       --player-data ../data/inputs/player-data/player-data.json
+     mise exec -- uv run exercise-lab memories --pool configs/<file>.yaml
      ```
+
+     The `gears` column counts the recorded gears; `記録なし` means no record, which is not `0`. Read the `※` lines:
+     they say which part of the config was used, and which IDs the catalog does not have.
 
    - Being in the player data does not mean that a unit is trained: ask about recorded units too.
    - Ask about units and memories of the starts as well. When one is unusable, the start has to change.
@@ -85,7 +93,17 @@ Ask before editing a file in `tools/data/inputs/formations/`; create a new one i
 - Try every option of a slot only when a good one could easily be missed (typically one memory slot).
   Check the size with `search plan` first and screen with `--until-separated`.
 - Give every candidate a label, and use it wherever a candidate is named.
-- Use only units and memories of the confirmed pool.
+- Use only units and memories of the confirmed pool. Search it by condition instead of reading the catalog or `raw/`:
+
+  ```bash
+  mise exec -- uv run exercise-lab units --attribute SHY --role SUPPORT --aptitude BACK --pool configs/<file>.yaml
+  mise exec -- uv run exercise-lab memories --text 会心率 --pool configs/<file>.yaml
+  mise exec -- uv run exercise-lab units --grep エレーナ --detail   # read the skills
+  ```
+
+  `--text` and `--detail` read the wiki text in `raw/`, which only the main checkout has: in a git worktree add
+  `--raw-dir <main checkout>/raw`. `--text` finds the words, not the meaning (`会心率` also hits an effect that lowers it),
+  so read the hits with `--detail` before proposing one. The text can differ from what the engine does; the trials decide.
 
 ## 4. 事前確認
 

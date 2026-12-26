@@ -140,6 +140,8 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_target_rate.py`                          | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える        |
 | `search_export.py`                               | 候補をギアの変更ごと編成ライブラリの1件（複合戦術演習では編成ごと）にする |
 | `cli.py`                                         | `exercise-lab` コマンド（入力補助）                                       |
+| `catalog_listing.py`                             | `units`・`memories` の条件の確認・効果文での絞り込み・注記                |
+| `search_pool.py`                                 | 探索の設定ファイルから、使ってよいユニット・メモリーだけを読む            |
 | `search_comparison.py`                           | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有）    |
 | `notes_section.py`                               | 探索DBから `notes.md` の結果の節を作る                                    |
 | `notes_file.py`                                  | `notes.md` の目印の間だけを書き換える                                     |
@@ -152,8 +154,8 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | コマンド                    | 用途                                                                                                                      |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                                                                |
-| `exercise-lab units`        | Catalog のユニットを検索してIDを引く                                                                                      |
-| `exercise-lab memories`     | Catalog のメモリーを検索してIDを引く                                                                                      |
+| `exercise-lab units`        | Catalog のユニットを属性・効果文・プールなどで検索してIDを引く                                                            |
+| `exercise-lab memories`     | Catalog のメモリーを効果文・プールなどで検索してIDを引く                                                                  |
 | `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                                           |
 | `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                                                 |
 | `exercise-lab evaluate`     | 評価設定から計画を保存し、戦術演習・複合戦術演習の評価APIで実行する                                                       |
@@ -1077,7 +1079,27 @@ uv run exercise-lab units --grep 反逆                              # 表示名
 uv run exercise-lab units --category EXERCISE_ENEMY                # 演習の敵一覧
 uv run exercise-lab memories --grep 心
 uv run exercise-lab units --grep コトハ --yaml                     # 編成YAMLへ貼れる形で出す
+uv run exercise-lab units --attribute SHY --role SUPPORT --aptitude BACK --pool configs/evaluation.yaml
+uv run exercise-lab units --grep エレーナ --detail                 # スキルの原文を読む
+uv run exercise-lab memories --text 会心率 --pool configs/evaluation.yaml
 ```
+
+条件を複数書いたら、すべてを満たすものを出す。1件も無ければ、条件を添えて終了コード `1` で終わる。
+
+- **`--attribute`・`--type`・`--role`・`--aptitude`** — Catalog の値で絞る（大文字・小文字は問わない）。
+  Catalog に無い値を書くと、ある値を並べて止まる。後衛の配置適性は `BACK`（配置の `REAR` ではない）。
+- **`--text`・`--detail`** — `raw/units/`・`raw/memories/` の原文を読む。`--text` は効果文だけの部分一致で、
+  能力値（「会心率：20%」）やスキル名の行は見ない。「上昇」と「低下」は区別しないので、`--detail` で読んで確かめる。
+  - `raw/` はローカル専用で、git worktree には無い。リポジトリ直下に無ければ `--raw-dir <raw のパス>` で指定する。
+    見つからなければ理由を出して止まる。この2つを使わない検索は `raw/` を読まない。
+  - Catalog とは表示名で対応を取る。原文があるのはプレイアブルのユニットとメモリーで、演習の敵には無い。
+    ほかの条件を満たすのに原文が無いものは、件数と名前を表の下に出す。
+- **`--pool <探索の設定ファイル>`** — その設定の探索プールにあるものだけを出す。戦術演習・複合戦術演習のどちらの設定も
+  読め、`search init` の前に使える。どの範囲を使ったかを表の下に出す。プールを省いた設定では、探索と同じく
+  起点の編成にあるものを使う。`formationSpaces` で編成ごとにプールが違うときは、使える編成番号を `formations` 列に出す。
+- **`--player-data`** — レベルとギアの数を列に出す。記録の無いユニットのギアは `記録なし` で、`0` 個とは別である。
+  絞り込むのは `--owned` を付けたときだけ。
+- 表の下の `※` の注記は、`--yaml` のときと1件も無いときは標準エラーへ出す。
 
 `--yaml` の `position` は仮置きなので、貼った後に実際の配置へ直す。`--owned` のレベル列は
 レベルリンク解決後の値を出し、リンク由来の値には `*` を付ける（`250*`）。

@@ -181,14 +181,10 @@ def validate_config[Config: SearchSettings](
         raise ConfigError(f"{path}: {error}") from error
 
 
-def plan_exercise_search(
-    path: Path, *, method: MethodBinding, catalog: Catalog | None = None
-) -> ExerciseSearchPlan:
-    """起点・探索範囲・育成を解決する。探索DBの作成や試行の送信は行わない。"""
-    path = path.resolve()
-    config = load_exercise_search_config(path)
-    base = path.parent
-    library_dir = config_path(base, config.inputs.formations_dir)
+def load_exercise_starts(
+    path: Path, config: ExerciseSearchConfig
+) -> tuple[list[FormationSpec], list[InputSource]]:
+    library_dir = config_path(path.parent, config.inputs.formations_dir)
     formations: list[FormationSpec] = []
     sources: list[InputSource] = []
     for index, formation_id in enumerate(config.starts):
@@ -198,6 +194,17 @@ def plan_exercise_search(
         assert start.source is not None
         formations.append(start.formation)
         sources.append(start.source)
+    return formations, sources
+
+
+def plan_exercise_search(
+    path: Path, *, method: MethodBinding, catalog: Catalog | None = None
+) -> ExerciseSearchPlan:
+    """起点・探索範囲・育成を解決する。探索DBの作成や試行の送信は行わない。"""
+    path = path.resolve()
+    config = load_exercise_search_config(path)
+    base = path.parent
+    formations, sources = load_exercise_starts(path, config)
 
     space_values = config.space.model_dump(by_alias=True, exclude_unset=True)
     space_values.setdefault(

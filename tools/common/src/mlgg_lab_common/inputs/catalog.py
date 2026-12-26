@@ -191,17 +191,28 @@ def search_units(
     query: str | None = None,
     category: str | None = None,
     owned_ids: Collection[str] | None = None,
+    attribute: str | None = None,
+    unit_type: str | None = None,
+    role: str | None = None,
+    aptitude: str | None = None,
+    pool_ids: Collection[str] | None = None,
 ) -> list[CatalogUnit]:
     """ユニットを絞り込む。結果はID昇順（表示も貼り付けも並びが安定する）。
 
     照合はID・表示名・キャラクター名の部分一致。同じキャラの別バリアントが多いため
     キャラクター名だけでは絞り切れず、逆にIDだけだと日本語から辿れない。
+    条件を複数渡したら、すべてを満たすものだけを返す。
     """
     found = [
         unit
         for unit in catalog.units
         if (category is None or unit.category == category)
         and (owned_ids is None or unit.unit_definition_id in owned_ids)
+        and (pool_ids is None or unit.unit_definition_id in pool_ids)
+        and _is_one_of(attribute, [unit.attribute])
+        and _is_one_of(unit_type, [unit.unit_type])
+        and _is_one_of(role, [unit.role])
+        and _is_one_of(aptitude, unit.position_aptitudes)
         and (
             query is None
             or _matches(query, unit.unit_definition_id, unit.display_name, unit.character_name)
@@ -210,11 +221,18 @@ def search_units(
     return sorted(found, key=lambda unit: unit.unit_definition_id)
 
 
-def search_memories(catalog: Catalog, *, query: str | None = None) -> list[CatalogMemory]:
+def _is_one_of(value: str | None, candidates: Collection[str]) -> bool:
+    return value is None or value.upper() in candidates
+
+
+def search_memories(
+    catalog: Catalog, *, query: str | None = None, pool_ids: Collection[str] | None = None
+) -> list[CatalogMemory]:
     found = [
         memory
         for memory in catalog.memories
-        if query is None or _matches(query, memory.memory_definition_id, memory.display_name)
+        if (pool_ids is None or memory.memory_definition_id in pool_ids)
+        and (query is None or _matches(query, memory.memory_definition_id, memory.display_name))
     ]
     return sorted(found, key=lambda memory: memory.memory_definition_id)
 
