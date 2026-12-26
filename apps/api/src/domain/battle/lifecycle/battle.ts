@@ -70,7 +70,11 @@ import {
   startCombinedExerciseProgress,
 } from "../model/combined-exercise-stages.js";
 import { resolveCombinedExerciseTurnEnd } from "../outcome/combined-exercise-end-policy.js";
-import { resolveFormationEnd } from "../resolution/formation-end-resolver.js";
+import {
+  removeWipedFormationMemoryEffects,
+  resolveFormationEnd,
+  type WipedFormationContext,
+} from "../resolution/formation-end-resolver.js";
 import type { MemoryDefinition } from "../../catalog/definitions/memory-definition.js";
 import { captureBattleUnitSnapshot } from "../events/battle-unit-snapshot.js";
 import type { TargetSelectionObserver } from "../targeting/stat-target-preview.js";
@@ -1310,7 +1314,42 @@ export function advanceBattle(
     return complete(turnEnded, afterTurnEnd.completion, recorder);
   }
 
+  if (battle.mode === "TOTAL_WAR") {
+    return endTotalWarTurn(turnEnded, {
+      recorder,
+      effectActions: battle.resolutionInputs.effectActions,
+      turnNumber: nextTurnNumber,
+      resolutionScopeId: turnEndScope,
+      rootEventId: turnCompleting.eventId,
+      turnCompletedEventId: turnCompleted.eventId,
+    });
+  }
   return endCombinedExerciseTurn(turnEnded, nextTurnNumber, recorder);
+}
+
+/**
+ * R-TWR-05 #5: 総力戦で戦闘が続くとき、このターンに全滅した編成のメモリーが相手へ付けたものを
+ * 解除する。次の編成は次ターンの冒頭に出撃する（`deployPendingFormations`）。
+ */
+function endTotalWarTurn(battle: Battle, context: WipedFormationContext): Battle {
+  const { formations } = battle;
+  if (formations === undefined) {
+    return battle;
+  }
+  const wipedSides = TOTAL_WAR_SIDE_ORDER.filter((side) => isAwaitingDeployment(formations[side]));
+  if (wipedSides.length === 0) {
+    return battle;
+  }
+  const units = removeWipedFormationMemoryEffects(
+    context,
+    [...battle.allyUnits, ...battle.enemyUnits],
+    wipedSides,
+  );
+  return {
+    ...battle,
+    allyUnits: units.filter((unit) => unit.side === "ALLY"),
+    enemyUnits: units.filter((unit) => unit.side === "ENEMY"),
+  };
 }
 
 /**

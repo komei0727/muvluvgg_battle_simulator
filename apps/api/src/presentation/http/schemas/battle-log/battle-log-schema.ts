@@ -2873,12 +2873,12 @@ const markerRemovedDetailsSchema = {
 } as const;
 
 /**
- * R-CEX-05: 付与者の編成が終了したことによる解除。複合戦術演習だけで起こるため、既存
- * エンドポイントの列挙へは足さない（`Q-TEX-08`）。
+ * R-CEX-05・R-TWR-05 #5: 付与した編成が終了したことによる解除。編成が交代する複合戦術演習と
+ * 総力戦だけで起こるため、他のエンドポイントの列挙へは足さない（`Q-TEX-08`）。
  */
 const SOURCE_FORMATION_ENDED_REASON = "SOURCE_FORMATION_ENDED";
 
-const combinedExerciseEffectExpiredDetailsSchema = {
+const formationChangeEffectExpiredDetailsSchema = {
   ...effectExpiredDetailsSchema,
   properties: {
     ...effectExpiredDetailsSchema.properties,
@@ -2889,7 +2889,7 @@ const combinedExerciseEffectExpiredDetailsSchema = {
   },
 } as const;
 
-const combinedExerciseMarkerRemovedDetailsSchema = {
+const formationChangeMarkerRemovedDetailsSchema = {
   ...markerRemovedDetailsSchema,
   properties: {
     ...markerRemovedDetailsSchema.properties,
@@ -3087,6 +3087,8 @@ const TOTAL_WAR_ONLY_EVENT_DETAILS_SCHEMA_BY_TYPE: EventDetailsSchemas = {
 export const totalWarBattleLogEventResponseDocSchema = toEventDocSchema({
   ...EVENT_DETAILS_SCHEMA_BY_TYPE,
   BATTLE_COMPLETED: totalWarBattleCompletedDetailsSchema,
+  EFFECT_EXPIRED: formationChangeEffectExpiredDetailsSchema,
+  MARKER_REMOVED: formationChangeMarkerRemovedDetailsSchema,
   ...TOTAL_WAR_ONLY_EVENT_DETAILS_SCHEMA_BY_TYPE,
 });
 
@@ -3102,8 +3104,8 @@ export const combinedExerciseBattleLogEventResponseDocSchema = toEventDocSchema(
   ...TOTAL_WAR_ONLY_EVENT_DETAILS_SCHEMA_BY_TYPE,
   BATTLE_COMPLETED: combinedExerciseBattleCompletedDetailsSchema,
   UNIT_BROKEN: combinedExerciseUnitBrokenDetailsSchema,
-  EFFECT_EXPIRED: combinedExerciseEffectExpiredDetailsSchema,
-  MARKER_REMOVED: combinedExerciseMarkerRemovedDetailsSchema,
+  EFFECT_EXPIRED: formationChangeEffectExpiredDetailsSchema,
+  MARKER_REMOVED: formationChangeMarkerRemovedDetailsSchema,
   FORMATION_ENDED: formationEndedDetailsSchema,
 });
 

@@ -6,12 +6,15 @@ import type { BattlePartyMember } from "../model/battle-party.js";
 import type { FormationPosition } from "../model/formation-input.js";
 import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import { EventRecorder } from "../events/event-recorder.js";
-import type { BattleDomainEvent } from "../events/domain-event.js";
+import type { BattleDomainEvent, BattleDomainEventType } from "../events/domain-event.js";
+import { reduceStateDeltas } from "../events/state-delta-reducer.js";
+import { captureBattleState } from "./battle-state-snapshot.js";
 import { createTurnLimit } from "../model/turn-limit.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
 import {
   createEffectActionDefinitionId,
+  createRuntimeCounterId,
   createSkillDefinitionId,
   createTargetBindingId,
   createUnitDefinitionId,
@@ -85,6 +88,8 @@ function fragile(id: string, side: Side): BattleUnit {
 const TGT_ENEMY = createTargetBindingId("TGT_ENEMY");
 const ATTACK_ACTION = createEffectActionDefinitionId("ACT_ATTACK");
 const ATTACK_UP = createEffectActionDefinitionId("ACT_MEM_ATTACK_UP");
+const ATTACK_DOWN = createEffectActionDefinitionId("ACT_MEM_ATTACK_DOWN");
+const ENEMY_MARKER = createEffectActionDefinitionId("ACT_MEM_MARKER");
 
 function attackSkill(hitSelf: boolean): SkillDefinition {
   const step = (target: TargetReference) => ({
@@ -157,22 +162,55 @@ const ATTACK_UP_ACTION = {
     valueType: "RATIO",
     formula: { kind: "CONSTANT", value: 0.1 },
     stacking: { mode: "STACKABLE" },
-    duration: { dispellable: false, timeLimit: { unit: "BATTLE", count: 1 } },
+    duration: {
+      dispellable: false,
+      linkedEffectGroupId: null,
+      timeLimit: { unit: "BATTLE", count: 1 },
+    },
   },
   metadata: { tags: [] },
 } as unknown as EffectActionDefinition;
 
-/** `eventType` を契機に、`selectorSide`（Memoryの陣営から見た相対陣営）の全員へ攻撃力+10%を付与する。 */
+const ATTACK_DOWN_ACTION = {
+  ...ATTACK_UP_ACTION,
+  effectActionDefinitionId: ATTACK_DOWN,
+  payload: {
+    ...(ATTACK_UP_ACTION.payload as object),
+    formula: { kind: "CONSTANT", value: -0.1 },
+  },
+} as unknown as EffectActionDefinition;
+
+const MARKER_ACTION = {
+  effectActionDefinitionId: ENEMY_MARKER,
+  kind: "APPLY_MARKER",
+  payload: {
+    markerId: "MARKER_MEM",
+    stack: { policy: "ADD", max: 1 },
+    duration: { dispellable: false, linkedEffectGroupId: null },
+  },
+  metadata: { tags: [] },
+} as unknown as EffectActionDefinition;
+
+/**
+ * `eventType` を契機に、`selectorSide`（Memoryの陣営から見た相対陣営）の全員へ
+ * `effectActionIds`（既定は攻撃力+10%）を付与する。
+ */
 function memory(
   memoryDefinitionId: string,
-  eventType: "BattleStarted" | "TurnStarted" | "TurnCompleted",
+  eventType: "BattleStarted" | "TurnStarted" | "TurnCompleted" | "EffectExpired",
   selectorSide: "ALLY" | "ENEMY" = "ALLY",
+  effectActionIds: readonly EffectActionDefinitionId[] = [ATTACK_UP],
 ): MemoryDefinition {
   return createMemoryDefinition({
     memoryDefinitionId,
     triggeredEffects: [
       {
-        trigger: { eventType, category: "FACT", sourceSelector: "SELF", targetSelector: "SELF" },
+        trigger: {
+          eventType,
+          category: "FACT",
+          sourceSelector: eventType === "EffectExpired" ? "ANY" : "SELF",
+          targetSelector: eventType === "EffectExpired" ? "ANY" : "SELF",
+        },
         effectSequence: {
           targetBindings: [
             {
@@ -184,7 +222,7 @@ function memory(
             {
               kind: "ACTION",
               target: { kind: "BINDING", targetBindingId: "TGT_ALL" },
-              actions: [{ effectActionDefinitionId: ATTACK_UP }],
+              actions: effectActionIds.map((id) => ({ effectActionDefinitionId: id })),
             },
           ],
         },
@@ -196,6 +234,9 @@ function memory(
 
 const REACTOR_UNIT = createUnitDefinitionId("UNIT_REACTOR");
 const REACTION_PS_ID = createSkillDefinitionId("SKL_PS_REACTION_STRIKE");
+
+const REMOVAL_REACTOR_UNIT = createUnitDefinitionId("UNIT_REMOVAL_REACTOR");
+const REMOVAL_PS_ID = createSkillDefinitionId("SKL_PS_REMOVAL_STRIKE");
 
 /** 効果の付与（`EffectApplied`）に反応して敵全体へダメージを与えるPS。出撃Memoryの付与に反応する。 */
 const REACTION_STRIKE_PS: SkillDefinition = {
@@ -216,8 +257,41 @@ const REACTION_STRIKE_PS: SkillDefinition = {
   metadata: { displayName: "ReactionStrike", tags: [] },
 };
 
+/** 失効・Markerの解除・能力値の変化に反応して攻撃し、失効の回数を自分のカウンターで数えるPS。 */
+const REMOVAL_STRIKE_PS: SkillDefinition = {
+  ...REACTION_STRIKE_PS,
+  skillDefinitionId: REMOVAL_PS_ID,
+  triggers: (["EffectExpired", "MarkerRemoved", "CombatStatChanged"] as const).map((eventType) => ({
+    eventType,
+    category: "FACT" as const,
+    sourceSelector: "ANY" as const,
+    targetSelector: "ANY" as const,
+    condition: { kind: "TRUE" as const },
+  })),
+  counterUpdates: [
+    {
+      kind: "INCREMENT",
+      counter: createRuntimeCounterId("CNT_REMOVED"),
+      scope: "SKILL_RUNTIME",
+      trigger: {
+        eventType: "EffectExpired",
+        category: "FACT",
+        sourceSelector: "ANY",
+        targetSelector: "ANY",
+        condition: { kind: "TRUE" },
+      },
+      amount: 1,
+    },
+  ],
+  metadata: { displayName: "RemovalStrike", tags: [] },
+};
+
 function definitions(hitSelf = false): BattleDefinitions {
   const unitDefinitions = new DefaultUnitDefinitionMap();
+  unitDefinitions.set(REMOVAL_REACTOR_UNIT, {
+    ...unitDefinitions.get(REMOVAL_REACTOR_UNIT)!,
+    passiveSkillDefinitionIds: [REMOVAL_PS_ID],
+  });
   unitDefinitions.set(REACTOR_UNIT, {
     ...unitDefinitions.get(REACTOR_UNIT)!,
     passiveSkillDefinitionIds: [REACTION_PS_ID],
@@ -226,14 +300,20 @@ function definitions(hitSelf = false): BattleDefinitions {
     activeSkillsByUnit: new Map([
       [ATTACKER_UNIT, [attackSkill(hitSelf)]],
       [REACTOR_UNIT, [attackSkill(hitSelf)]],
+      [REMOVAL_REACTOR_UNIT, [attackSkill(hitSelf)]],
     ]),
     exSkillByUnit: new Map(),
     effectActions: new Map<EffectActionDefinitionId, EffectActionDefinition>([
       [ATTACK_ACTION, DAMAGE_ACTION],
       [ATTACK_UP, ATTACK_UP_ACTION],
+      [ATTACK_DOWN, ATTACK_DOWN_ACTION],
+      [ENEMY_MARKER, MARKER_ACTION],
     ]),
     unitDefinitions,
-    skillDefinitions: new Map([[REACTION_PS_ID, REACTION_STRIKE_PS]]),
+    skillDefinitions: new Map([
+      [REACTION_PS_ID, REACTION_STRIKE_PS],
+      [REMOVAL_PS_ID, REMOVAL_STRIKE_PS],
+    ]),
   };
 }
 
@@ -591,6 +671,163 @@ describe("Memory scope in TOTAL_WAR (R-TWR-05)", () => {
       eventType: "FormationDeployed",
       payload: { side: "ENEMY", formationNumber: 3 },
     });
+  });
+});
+
+describe("debuffs of a wiped formation's memories (R-TWR-05 #5)", () => {
+  function eventsOf<T extends BattleDomainEventType>(
+    recorder: EventRecorder,
+    eventType: T,
+  ): readonly Extract<BattleDomainEvent, { eventType: T }>[] {
+    return recorder
+      .getEvents()
+      .filter(
+        (event): event is Extract<BattleDomainEvent, { eventType: T }> =>
+          event.eventType === eventType,
+      );
+  }
+
+  function expectRestorable(initial: Battle, final: Battle, recorder: EventRecorder): void {
+    const deltas = recorder
+      .getEvents()
+      .flatMap((event) => (event.stateDelta === undefined ? [] : [event.stateDelta]));
+    expect(reduceStateDeltas(captureBattleState(initial), deltas)).toEqual(
+      captureBattleState(final),
+    );
+  }
+
+  /** 保持中の効果を「定義ID/付与した陣営」で並べる。 */
+  const held = (battle: Battle, id: string) =>
+    findUnit(battle, id).appliedEffects.map(
+      (effect) => `${effect.effectActionDefinitionId}/${effect.sourceSide ?? "UNIT"}`,
+    );
+  const debuff = (id: string) => memory(id, "BattleStarted", "ENEMY", [ATTACK_DOWN, ENEMY_MARKER]);
+
+  it("UT-R-TWR-05-017: at the end of the turn of the wipe, everything the wiped formation's memories put on the opponent is removed and the stats are recalculated, before the next formation deploys", () => {
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const battle = enemyRelayBattle([memory("MEM_A1", "BattleStarted")], [[debuff("MEM_E1")], []]);
+
+    const opened = startBattle(battle, NO_RANDOM(), recorder);
+    expect(findUnit(opened, "ally:1").combatStats.attack).toBeCloseTo(999, 6);
+    const afterTurn1 = advanceBattle(opened, NO_RANDOM(), recorder);
+
+    // 自陣営のバフは残り、相手のメモリーのデバフとMarkerだけが消える。
+    expect(held(afterTurn1, "ally:1")).toEqual(["ACT_MEM_ATTACK_UP/ALLY"]);
+    expect(findUnit(afterTurn1, "ally:1").markers.grants).toEqual([]);
+    expect(findUnit(afterTurn1, "ally:1").combatStats.attack).toBeCloseTo(999 * 1.1, 6);
+
+    const [completed] = eventsOf(recorder, "TurnCompleted");
+    const [expired] = eventsOf(recorder, "EffectExpired");
+    const [removed] = eventsOf(recorder, "MarkerRemoved");
+    for (const event of [expired!, removed!]) {
+      expect(event.payload).toMatchObject({ reason: "SOURCE_FORMATION_ENDED", cascaded: false });
+      expect(event.turnNumber).toBe(1);
+      expect(event.sequence).toBeGreaterThan(completed!.sequence);
+      expect(event.resolutionScopeId).toBe(completed!.resolutionScopeId);
+      expect(event.rootEventId).toBe(completed!.rootEventId);
+    }
+    expect(expired!.parentEventId).toBe(completed!.eventId);
+
+    const afterTurn2 = advanceBattle(afterTurn1, NO_RANDOM(), recorder);
+    expect(eventsOf(recorder, "FormationDeployed")).toHaveLength(1);
+    expectRestorable(battle, afterTurn2, recorder);
+  });
+
+  it("UT-R-TWR-05-018: when both sides granted the same definition in the same turn, only the wiped formation's instances disappear", () => {
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const battle = enemyRelayBattle(
+      [
+        memory("MEM_A1_SELF", "TurnStarted", "ALLY", [ATTACK_DOWN]),
+        memory("MEM_A1_ENEMY", "TurnStarted", "ENEMY", [ATTACK_DOWN]),
+      ],
+      [[memory("MEM_E1", "TurnStarted", "ENEMY", [ATTACK_DOWN])], []],
+    );
+
+    const afterTurn1 = run(battle, 1, recorder);
+
+    expect(eventsOf(recorder, "EffectApplied").map((event) => event.sourceSide)).toEqual([
+      "ALLY",
+      "ALLY",
+      "ENEMY",
+    ]);
+    expect(held(afterTurn1, "ally:1")).toEqual(["ACT_MEM_ATTACK_DOWN/ALLY"]);
+    // 勝ち残った編成のメモリーが相手へ付けたデバフは、相手が全滅しても解除しない。
+    expect(held(afterTurn1, "enemy:1")).toEqual(["ACT_MEM_ATTACK_DOWN/ALLY"]);
+  });
+
+  it("UT-R-TWR-05-019: a simultaneous wipe removes both formations' memory debuffs, and the next pair starts without them", () => {
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const battle = totalWar(
+      [
+        { units: [striker("ally:1")], memories: [debuff("MEM_A1")] },
+        { units: [unit("ally:2", "ALLY")] },
+      ],
+      [
+        { units: [fragile("enemy:1", "ENEMY")], memories: [debuff("MEM_E1")] },
+        { units: [unit("enemy:2", "ENEMY")] },
+      ],
+      definitions(true),
+    );
+
+    const afterTurn2 = run(battle, 2, recorder);
+
+    expect(eventsOf(recorder, "FormationDefeated").map((event) => event.payload.side)).toEqual([
+      "ALLY",
+      "ENEMY",
+    ]);
+    expect(eventsOf(recorder, "EffectExpired").map((event) => event.payload.battleUnitId)).toEqual([
+      "ally:1",
+      "enemy:1",
+    ]);
+    for (const id of ["ally:1", "ally:2", "enemy:1", "enemy:2"]) {
+      expect(held(afterTurn2, id), id).toEqual([]);
+      expect(findUnit(afterTurn2, id).markers.grants, id).toEqual([]);
+    }
+    expectRestorable(battle, afterTurn2, recorder);
+  });
+
+  it("UT-R-TWR-05-020: neither passives, counters nor memories react to the removals", () => {
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const battle = totalWar(
+      [
+        {
+          units: [
+            unit("ally:1", "ALLY", {
+              unitDefinitionId: REMOVAL_REACTOR_UNIT,
+              stats: { attack: 999 },
+            }),
+          ],
+          memories: [memory("MEM_A1_ON_REMOVAL", "EffectExpired")],
+        },
+      ],
+      [
+        { units: [fragile("enemy:1", "ENEMY")], memories: [debuff("MEM_E1")] },
+        { units: [unit("enemy:2", "ENEMY", { stats: { defense: 5000 } })] },
+      ],
+    );
+
+    run(battle, 2, recorder);
+
+    const [expired] = eventsOf(recorder, "EffectExpired");
+    expect(expired?.payload.reason).toBe("SOURCE_FORMATION_ENDED");
+    const later = recorder.getEvents().filter((event) => event.sequence > expired!.sequence);
+    expect(later.map((event) => event.eventType)).not.toContain("PassiveActivated");
+    expect(later.map((event) => event.eventType)).not.toContain("RuntimeCounterChanged");
+    expect(memoryTriggers(later)).toEqual([]);
+  });
+
+  it("UT-R-TWR-05-021: a wipe that ends the battle removes nothing", () => {
+    const recorder = new EventRecorder(createBattleId("B_1"));
+    const battle = totalWar(
+      [{ units: [striker("ally:1")] }],
+      [{ units: [fragile("enemy:1", "ENEMY")], memories: [debuff("MEM_E1")] }],
+    );
+
+    const completed = run(battle, 1, recorder);
+
+    expect(completed.status).toBe("COMPLETED");
+    expect(held(completed, "ally:1")).toEqual(["ACT_MEM_ATTACK_DOWN/ENEMY"]);
+    expect(eventsOf(recorder, "EffectExpired")).toEqual([]);
   });
 });
 

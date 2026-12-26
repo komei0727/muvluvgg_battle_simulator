@@ -18,7 +18,7 @@ import type { BattleLogEventResponse } from "../../shared/api/api-contract.js";
  * - `ONGOING`: 戦闘終了時点で保持されたまま。終端を持たない。
  * - `BREAK_REMOVED`: ブレイク復活に連動した解除（R-TEX-05 #2）。
  * - `CONSUMED`: 消費上限に達して失効した（R-EFF-07）。
- * - `SOURCE_FORMATION_ENDED`: 複合戦術演習で付与者の編成が終わった（R-CEX-05）。編成の調整では
+ * - `SOURCE_FORMATION_ENDED`: 付与した編成が終わった（R-CEX-05・R-TWR-05 #5）。編成の調整では
  *   潰せないため、消費条件を持つ効果でも「使い切れなかった」ロスには数えない。
  * - `UNUSED_EXPIRED`: 消費条件を持ちながら1度も消費されずに終わった。
  * - `PARTIALLY_CONSUMED_EXPIRED`: 消費を残したまま別の理由で終わった（時間制限・特殊失効のほか、

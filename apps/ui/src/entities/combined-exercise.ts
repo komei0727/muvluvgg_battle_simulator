@@ -33,7 +33,7 @@ const COMPLETION_REASON_LABELS: Readonly<Record<string, string>> = {
   ALLY_DEFEATED: "最後の編成が全滅",
 };
 
-/** 編成の終了に伴う解除（R-CEX-05、`SOURCE_FORMATION_ENDED`）の文言。 */
+/** 編成の終了に伴う解除（R-CEX-05・R-TWR-05 #5、`SOURCE_FORMATION_ENDED`）の文言。 */
 export const SOURCE_FORMATION_ENDED_LABEL = "付与者の編成が終了";
 
 /** 1編成の終了の区分（`endReason`）の文言。 */
