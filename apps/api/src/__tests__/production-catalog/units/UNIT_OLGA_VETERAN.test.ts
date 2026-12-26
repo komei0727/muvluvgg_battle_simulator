@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { shieldPoolsOf } from "../../../domain/battle/combat/shield-policy.js";
 import { subUnitDurabilityTotal } from "../../../domain/battle/combat/sub-unit-policy.js";
 import type { BattleDomainEvent } from "../../../domain/battle/events/domain-event.js";
+import type { BattleUnit } from "../../../domain/battle/model/battle-unit.js";
 import {
   createRuntimeCounterId,
   createSkillDefinitionId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
-import { loadProductionSnapshot, unitFrom } from "../../../testing/fixtures/index.js";
+import { loadProductionSnapshot, seedRecorder, unitFrom } from "../../../testing/fixtures/index.js";
 import { removalDeclarationOf } from "../../../testing/production-unit/removal-declaration.js";
 import {
   unexecutedEffectActionIds,
@@ -767,24 +768,44 @@ describe("production Catalog UNIT_OLGA_VETERAN (【歴戦の鉄母】オルガ�
     ).toEqual([1500, 1500, 1500]);
   });
 
-  it("IT-UNIT-OLGA-VETERAN-008 [R-SKL-06] (Q-CAT-EFF-16): AS2の「警戒」所持相手からの被ダメージ35%減少は原文に「重複可」が無く重複しない — 既に保持していればAS2を撃ち直しても付与stepごと実行されない", () => {
-    // `APPLY_DAMAGE_MOD` は `STACKABLE` しか受理せず合成側で最強1件を選ぶ経路が
-    // 無いため、2件目を作らないことで重複なしへ揃える（`BRANCH` のelse腕）。
-    const observed = observeSkillUse({
-      snapshot,
-      unitDefinitionId: UNIT_DEFINITION_ID,
-      use: { kind: "ACTIVE", skillDefinitionId: "SKL_OLGA_VETERAN_AS2" },
-      precedingActions: [
-        { effectActionDefinitionId: "ACT_OLGA_VETERAN_AS2_DMG_DOWN", target: "SELF" },
-      ],
-    });
+  it("IT-UNIT-OLGA-VETERAN-008 [R-STA-03, R-EFF-05] (Q-CAT-EFF-16): AS2の「警戒」所持相手からの被ダメージ35%減少は原文に「重複可」が無く重複しない — 続けて使って2件保持しても倍率は1件分の0.65で、古い方が切れても新しい方が効き続ける", () => {
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
+    // 2回の付与で効果のインスタンスIDが重ならないよう、同じ記録器を使う。
+    const recorder = seedRecorder("B_OLGA_VETERAN_AS2_TWICE");
+    const grant = (units: readonly BattleUnit[]) =>
+      applyPrecedingActions(
+        { ...board, units },
+        [
+          { effectActionDefinitionId: "ACT_OLGA_VETERAN_AS2_MARKER", target: "ENEMY" },
+          { effectActionDefinitionId: "ACT_OLGA_VETERAN_AS2_DMG_DOWN", target: "SELF" },
+        ],
+        { recorder },
+      );
+    const endOwnAction = (units: readonly BattleUnit[]) =>
+      observeEffectExpiry({
+        units,
+        definitions: board.definitions,
+        steps: [{ kind: "ACTION_END", actor: "ally:subject" }],
+      }).units;
+    const reductionsIn = (units: readonly BattleUnit[]) =>
+      units.find((unit) => unit.battleUnitId === "ally:subject")!.appliedEffects.length;
+    const incomingMultiplierIn = (units: readonly BattleUnit[]) =>
+      observeLifecycleDamageProbe({
+        definitions: board.definitions,
+        units,
+        attackerUnitId: units.find(
+          (unit) => unit.side === "ENEMY" && unit.markers.grants.length > 0,
+        )!.battleUnitId,
+        targetUnitId: "ally:subject",
+      }).calculated.incomingDamageMultiplier;
 
-    expect(observed.actions?.map((action) => action.effectActionDefinitionId) ?? []).not.toContain(
-      "ACT_OLGA_VETERAN_AS2_DMG_DOWN",
-    );
-    // 攻撃・回復・「警戒」付与は同じスキルの別効果であり、ガードの対象ではない。
-    expect(observed.actions?.map((action) => action.effectActionDefinitionId) ?? []).toContain(
-      "ACT_OLGA_VETERAN_AS2_MARKER",
-    );
+    // 期間は2行動なので、次の自分の行動で使い直した時点では1件目が残っている。
+    const both = grant(endOwnAction(grant(board.units)));
+    expect(reductionsIn(both)).toBe(2);
+    expect(incomingMultiplierIn(both)).toBeCloseTo(0.65, 10);
+
+    const onlyLatest = endOwnAction(both);
+    expect(reductionsIn(onlyLatest)).toBe(1);
+    expect(incomingMultiplierIn(onlyLatest)).toBeCloseTo(0.65, 10);
   });
 });

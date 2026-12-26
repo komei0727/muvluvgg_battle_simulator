@@ -303,6 +303,43 @@ describe("removeEffects (R-EFF-02)", () => {
     expect(result.units[0]!.appliedEffects).toHaveLength(1);
   });
 
+  it("UT-R-EFF-02-042 [R-EFF-02, R-STA-03]: SPECIFIC_EFFECT does not reach another unit's NON_STACKABLE buff that merely shares the derived kind key", () => {
+    const own = statModDefinition("ACT_OWN_ATK_UP");
+    const others = statModDefinition("ACT_OTHERS_ATK_UP");
+    const target = unit("target-1");
+    // 最強の1件を選ぶための鍵は能力の種類だけで決まり、付与元の違うバフも同じ値になる。
+    const kindKey = createEffectKindKey("KIND_STRONGEST_SELECTION");
+    const holder = {
+      ...target,
+      appliedEffects: [own, others].map((definition) =>
+        effect(
+          `effect-${definition.effectActionDefinitionId}`,
+          target.battleUnitId,
+          definition.effectActionDefinitionId,
+          { duplicate: false, kindKey },
+        ),
+      ),
+    };
+    const { recorder, rootEventId } = createRoot();
+
+    const result = removeEffects(
+      context(recorder, rootEventId),
+      [holder],
+      target.battleUnitId,
+      {
+        categories: ["SPECIFIC_EFFECT"],
+        effectActionDefinitionIds: [own.effectActionDefinitionId],
+      },
+      new Map([own, others].map((definition) => [definition.effectActionDefinitionId, definition])),
+      rootEventId,
+    );
+
+    expect(result.removedCount).toBe(1);
+    expect(result.units[0]!.appliedEffects.map((e) => e.effectActionDefinitionId)).toEqual([
+      others.effectActionDefinitionId,
+    ]);
+  });
+
   it("UT-R-EFF-02-013 [R-EFF-02, R-STS-01] (R-STS-01): DEBUFF removal also clears 状態異常 statuses (STUN)", () => {
     const statusDef = statusDefinition("ACT_STUN");
     const target = unit("target-1");

@@ -622,9 +622,8 @@ describe("production Catalog UNIT_URUU_SUMMER (【夏色シャイガール】波
 
   it("IT-UNIT-URUU-SUMMER-005 (R-DMG-04): ASを実経路で2回使っても被ダメージ軽減は1件のまま50%に留まる", () => {
     // `-001` の「保持済み」行は前提を合成アクションで作るため、**実際にASを2回
-    // 使った**ときの積み上がりは見ていない。`APPLY_DAMAGE_MOD` は `STACKABLE`
-    // しか受理せず（最強選択の合成経路が `APPLY_STAT_MOD` にしか無い）、2件残ると
-    // R-DMG-04の合成が `1 - 0.5 - 0.5 = 0` ＝被ダメージ100%減になる。
+    // 使った**ときの積み上がりは見ていない。このバフは戦闘終了まで続き解除もされないため、
+    // 付与側のガードで2件目を作らない。
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
       enemies: ENEMIES_WITHOUT_EN_ATTACKER,
     });

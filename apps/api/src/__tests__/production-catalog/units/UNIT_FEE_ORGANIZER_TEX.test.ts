@@ -568,7 +568,8 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
       actions: [
         PS2_ACTIONS[0],
         PS2_ACTIONS[1],
-        // 「勝負」は上限1段のため付け直さない。EX獲得バフは重複して2つ目が付く。
+        // 「勝負」は上限1段のため付け直さない。EX獲得バフは2つ目も
+        // 保持するが、原文に「重複可」が無いため効くのは1つ分（R-STA-03）。
         { ...PS2_ACTIONS[2], resultKind: "SKIPPED" },
         PS2_ACTIONS[3],
       ],

@@ -268,8 +268,9 @@ const NOTHING: RecalculationScope = { stats: "NONE", capacities: [] };
 function recalculationScopeOf(grant: SingleEffectGrant | undefined): RecalculationScope {
   switch (grant?.definition.kind) {
     case "APPLY_STAT_MOD":
-      // 採用されない補正は合成に入らない。同じ`kindKey`の定義は同じstat・`valueType`を持つ
-      // （Catalogの`INCONSISTENT_EFFECT_KIND_KEY_GROUP`）ため、採用が変わらなければ値も同じ。
+      // 採用されない補正は合成に入らない。同じ`kindKey`の効果は同じstat・`valueType`を持つ
+      // （`grantedKindKeyOf`の導出と、宣言した鍵を検査するCatalogの
+      // `INCONSISTENT_EFFECT_KIND_KEY_GROUP`）ため、採用が変わらなければ値も同じ。
       return grant.adoption !== undefined && grant.adoption.before === grant.adoption.after
         ? NOTHING
         : { stats: grant.definition.payload.stat, capacities: [] };
@@ -279,6 +280,7 @@ function recalculationScopeOf(grant: SingleEffectGrant | undefined): Recalculati
     }
     case "APPLY_DAMAGE_MOD":
     case "APPLY_SHIELD_DAMAGE_MOD":
+    case "APPLY_RESOURCE_GAIN_MOD":
     case "APPLY_CONTINUOUS_DAMAGE":
       return NOTHING;
     default:

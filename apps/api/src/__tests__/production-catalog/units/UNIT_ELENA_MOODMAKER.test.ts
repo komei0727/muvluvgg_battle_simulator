@@ -1359,6 +1359,11 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
     );
   }
 
+  function outgoingMultiplier(units: readonly BattleUnit[], attackerUnitId: string): number {
+    return observeDamageProbe({ units, attackerUnitId, targetUnitId: "enemy:front" }).calculated
+      .outgoingDamageMultiplier;
+  }
+
   it("IT-UNIT-ELENA-MOODMAKER-011 [R-STA-03] (Q-CAT-EFF-16, R-STA-03): 原文に「重複可」の無いEXの攻撃力35%増加は重複しない — EXを3回使っても対象の実効攻撃力は基準値の1.35倍にとどまる", () => {
     const { units, definitions } = useExRepeatedly(3);
 
@@ -1368,7 +1373,7 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
     expect(attackMultiplier(units, definitions, "ally:back")).toBeCloseTo(1.35, 10);
   });
 
-  it("IT-UNIT-ELENA-MOODMAKER-012 [R-STA-03] (BOUNDARY, Q-CAT-EFF-23): 同一ユニットが HIGH / LOW 両方の対象になっても、共有`kindKey`が2定義を1グループへ括るため1.35倍にとどまる", () => {
+  it("IT-UNIT-ELENA-MOODMAKER-012 [R-STA-03] (BOUNDARY, Q-CAT-EFF-16): 同一ユニットが HIGH / LOW 両方の対象になっても、2定義は同種なので攻撃力は1.35倍、与ダメージは1.1倍にとどまる", () => {
     // 味方がエレーナ1体だけの盤面では `HIGHEST_ATTACK` と `LOWEST_ATTACK` が
     // どちらも自身へ解決し、`..._HIGH` と `..._LOW` を同時に保持する。
     const { units, definitions } = useExRepeatedly(1, {
@@ -1384,36 +1389,24 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
 
     expect(attackMultiplier(units, definitions, SUBJECT_ID)).toBeCloseTo(1.35, 10);
 
-    // 与ダメージ補正のガードは「対象が既に保持しているか」で判定するため、同じ使用の
-    // 中で LOW 側のstepへ来たときにも2件目を作らない。
     expect(
-      holder.appliedEffects.filter(
-        (effect) =>
-          effect.effectActionDefinitionId === EX_DMGUP_HIGH_ID ||
-          effect.effectActionDefinitionId === EX_DMGUP_LOW_ID,
-      ),
-    ).toHaveLength(1);
-    // 追加攻撃バフはガードを持たない（R-DMG-06「重複可」。保持数がそのまま追加攻撃の
+      holder.appliedEffects
+        .map((effect) => effect.effectActionDefinitionId)
+        .filter((id) => id === EX_DMGUP_HIGH_ID || id === EX_DMGUP_LOW_ID),
+    ).toEqual([EX_DMGUP_HIGH_ID, EX_DMGUP_LOW_ID]);
+    expect(outgoingMultiplier(units, SUBJECT_ID)).toBeCloseTo(1.1, 10);
+    // 追加攻撃バフは最強選択を通らない（R-DMG-06「重複可」。保持数がそのまま追加攻撃の
     // 回数になる）ため、HIGH/LOW の両stepぶん積み増す。
     expect(
       holder.appliedEffects.filter((effect) => effect.isAttackDamageBonus === true),
     ).toHaveLength(2);
   });
 
-  it("IT-UNIT-ELENA-MOODMAKER-013 [R-SKL-06] (Q-CAT-EFF-16): 与ダメージ10%増加は付与側でガードされる — EXを3回使っても対象は1件しか保持しない", () => {
+  it("IT-UNIT-ELENA-MOODMAKER-013 [R-STA-03, R-DMG-04] (Q-CAT-EFF-16): 与ダメージ10%増加は重複しない — EXを3回使っても対象の与ダメージ倍率は1.1倍にとどまる", () => {
     const { units } = useExRepeatedly(3);
 
     for (const battleUnitId of ["ally:front", "ally:back"]) {
-      const holder = unitOf(units, battleUnitId);
-      // `APPLY_DAMAGE_MOD` は `STABLE` な最強選択の経路を持たず `STACKABLE` しか
-      // 受理しないため、2件目を作らないことで「重複しない」へ揃える。
-      expect(
-        holder.appliedEffects.filter(
-          (effect) =>
-            effect.effectActionDefinitionId === EX_DMGUP_HIGH_ID ||
-            effect.effectActionDefinitionId === EX_DMGUP_LOW_ID,
-        ),
-      ).toHaveLength(1);
+      expect(outgoingMultiplier(units, battleUnitId)).toBeCloseTo(1.1, 10);
     }
   });
 

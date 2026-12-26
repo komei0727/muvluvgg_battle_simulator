@@ -373,7 +373,7 @@
         "markerId": "MARKER_AOI_ELEGANT_UKIASHI"
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,

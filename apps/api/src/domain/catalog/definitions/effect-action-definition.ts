@@ -82,12 +82,13 @@ export type EffectActionPayload =
 export type EffectActionDefinition = EffectActionPayload & {
   readonly effectActionDefinitionId: EffectActionDefinitionId;
   /**
-   * R-STA-03／R-EFF-05（Issue #519）: この定義から付与された効果を「同種」として
-   * 括る鍵。1つのスキルが同じバフを実装都合で複数の定義へ分けている場合や、
-   * 別スキル由来の効果を同種として1グループへまとめたい場合に宣言する。
-   * 省略した定義は`EffectActionDefinitionId`そのものが鍵になる
-   * （`applied-effect.ts`の`effectKindKeyOf`が正本）ため、宣言しない限り
-   * 「同じ定義からの付与だけが同種」という従来の粒度のままである。
+   * R-STA-03／R-EFF-05: この定義から付与された効果を「同種」として括る鍵。省略した定義は
+   * `EffectActionDefinitionId`そのものが鍵になる（`applied-effect.ts`の`effectKindKeyOf`が
+   * 正本）。複数の定義へ分けた同じガード・デバフを1件に絞る場合や、名指しの解除・重複上限の
+   * 単位を定義をまたいで揃える場合に宣言する。
+   *
+   * ユニットが付与する重複なしのバフの最強選択には使わない。その同種は付与元を問わず
+   * 定義の中身から決まる（`grantedKindKeyOf`）ため、宣言は要らない。
    *
    * 定義の識別子ではない — 同じ鍵を宣言した複数の定義が1グループになるのが
    * この field の目的であり、定義を名指ししたい用途には

@@ -60,7 +60,8 @@ export function createEffectActionDefinitionId(
  * `07_戦闘ルール詳細.md` R-STA-03／R-EFF-05が「同種」を括る単位。
  * `EffectActionDefinition.kindKey`としてCatalogが宣言し、宣言の無い定義は
  * `EffectActionDefinitionId`そのものをこの鍵として扱う（`applied-effect.ts`の
- * `effectKindKeyOf`が正本）。定義IDと同じ値域を取り得るため、`EffectKindKey`を
+ * `effectKindKeyOf`が正本）。ただし、ユニットが付与した重複なしのバフの鍵は定義の中身から
+ * 導く（`grantedKindKeyOf`）。定義IDと同じ値域を取り得るため、`EffectKindKey`を
  * 定義の一意識別子として扱ってはならない — 複数の定義が同じ鍵を共有するのが
  * この型の目的である。
  *

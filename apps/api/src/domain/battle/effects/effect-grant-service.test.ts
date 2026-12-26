@@ -18,6 +18,7 @@ import type { FormationPosition } from "../model/formation-input.js";
 import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import type { DurationDefinition } from "../../catalog/definitions/duration-definition.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
+import { createEffectActionDefinition } from "../../catalog/definitions/effect-action-definition-factory.js";
 import type { StatusKind } from "../../catalog/definitions/effect-action-payload.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
@@ -177,6 +178,193 @@ describe("grantEffect", () => {
     expect(applied!.payload).toMatchObject({
       kindKey: "KIND_ATK_UP",
       effectActionDefinitionId: EFFECT_ACTION_DEFINITION_ID,
+    });
+  });
+
+  /**
+   * R-STA-03: 重複なしのバフの同種は、付与した定義ではなく「能力の種類、割合／固定値の別、
+   * 条件」で決まる。鍵は付与時に定義の中身から導かれ、`EffectApplied`にも同じ値が載る。
+   */
+  describe("R-STA-03 kind key of a NON_STACKABLE buff", () => {
+    const noDuration = { dispellable: true, linkedEffectGroupId: null };
+
+    function statBuff(
+      id: string,
+      payload: Record<string, unknown> = {},
+      kindKey?: string,
+    ): EffectActionDefinition {
+      return createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kind: "APPLY_STAT_MOD",
+          ...(kindKey === undefined ? {} : { kindKey }),
+          payload: {
+            stat: "ATTACK",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.2 },
+            stacking: { mode: "NON_STACKABLE" },
+            duration: noDuration,
+            ...payload,
+          },
+        },
+        "definition",
+      );
+    }
+
+    function damageMod(id: string, payload: Record<string, unknown> = {}): EffectActionDefinition {
+      return createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kind: "APPLY_DAMAGE_MOD",
+          payload: {
+            direction: "OUTGOING",
+            damageType: null,
+            formula: { kind: "CONSTANT", value: 0.2 },
+            stacking: { mode: "NON_STACKABLE" },
+            duration: noDuration,
+            ...payload,
+          },
+        },
+        "definition",
+      );
+    }
+
+    function exGainMod(id: string, payload: Record<string, unknown> = {}): EffectActionDefinition {
+      return createEffectActionDefinition(
+        {
+          effectActionDefinitionId: id,
+          kind: "APPLY_RESOURCE_GAIN_MOD",
+          payload: {
+            resource: "EX_GAUGE",
+            rateDelta: { kind: "CONSTANT", value: 1 },
+            stacking: { mode: "NON_STACKABLE" },
+            duration: noDuration,
+            ...payload,
+          },
+        },
+        "definition",
+      );
+    }
+
+    function grantedKindKey(
+      definition: EffectActionDefinition,
+      options: { readonly magnitude?: number; readonly fromMemory?: boolean } = {},
+    ): string {
+      const source = unit("source-1");
+      const target = unit("target-1");
+      const { recorder, rootEventId } = seedRecorder();
+      const stacking = (definition.payload as { stacking: { mode: string } }).stacking;
+      const result = grantEffect(
+        {
+          recorder,
+          turnNumber: 1,
+          cycleNumber: 0,
+          resolutionScopeId: recorder.nextResolutionScopeId(),
+          rootEventId,
+        },
+        [source, target],
+        {
+          definition,
+          ...(options.fromMemory === true
+            ? { sourceSide: "ALLY" as const }
+            : { sourceUnitId: source.battleUnitId }),
+          targetUnitId: target.battleUnitId,
+          duplicate: stacking.mode === "STACKABLE",
+          magnitude: options.magnitude ?? 0.2,
+          durationDefinition: TURN_DURATION,
+        },
+        rootEventId,
+      );
+      const applied = recorder.getEvents().find((e) => e.eventType === "EffectApplied");
+      expect((applied!.payload as { kindKey: string }).kindKey).toBe(result.appliedEffect.kindKey);
+      return result.appliedEffect.kindKey;
+    }
+
+    const hpAbove = (value: number) => ({
+      kind: "UNIT_STATE",
+      unit: "EFFECT_OWNER",
+      field: "HP_RATIO",
+      op: "GTE",
+      value,
+    });
+
+    it.each([
+      ["同じ能力の割合上昇", statBuff("ACT_A"), statBuff("ACT_B")],
+      [
+        "鍵の宣言が違っても中身が同じ割合上昇",
+        statBuff("ACT_A", {}, "KIND_A"),
+        statBuff("ACT_B", {}, "KIND_B"),
+      ],
+      ["条件の無い与ダメージ増加", damageMod("ACT_A"), damageMod("ACT_B")],
+      [
+        "同じ条件の与ダメージ増加",
+        damageMod("ACT_A", { condition: hpAbove(0.5) }),
+        damageMod("ACT_B", { condition: hpAbove(0.5) }),
+      ],
+      ["EXゲージ獲得量の増加", exGainMod("ACT_A"), exGainMod("ACT_B")],
+      [
+        "書き順だけ違う同じ獲得経路のEXゲージ獲得量の増加",
+        exGainMod("ACT_A", { gainSources: ["AS", "PS"] }),
+        exGainMod("ACT_B", { gainSources: ["PS", "AS"] }),
+      ],
+    ])("UT-R-STA-03-015: 別の定義でも同種になる — %s", (_label, first, second) => {
+      expect(grantedKindKey(first)).toBe(grantedKindKey(second));
+    });
+
+    it.each([
+      ["能力が違う", statBuff("ACT_A"), statBuff("ACT_B", { stat: "DEFENSE" })],
+      ["割合と固定値", statBuff("ACT_A"), statBuff("ACT_B", { valueType: "FIXED" })],
+      [
+        "ダメージタイプが違う",
+        damageMod("ACT_A", { damageType: "PHYSICAL" }),
+        damageMod("ACT_B", { damageType: "EN" }),
+      ],
+      ["ダメージタイプの限定の有無", damageMod("ACT_A"), damageMod("ACT_B", { damageType: "EN" })],
+      ["条件の有無", damageMod("ACT_A"), damageMod("ACT_B", { condition: hpAbove(0.5) })],
+      [
+        "条件の値が違う",
+        damageMod("ACT_A", { condition: hpAbove(0.5) }),
+        damageMod("ACT_B", { condition: hpAbove(0.3) }),
+      ],
+      ["獲得経路の限定の有無", exGainMod("ACT_A"), exGainMod("ACT_B", { gainSources: ["AS"] })],
+    ])("UT-R-STA-03-016: 同種にならない — %s", (_label, first, second) => {
+      expect(grantedKindKey(first)).not.toBe(grantedKindKey(second));
+    });
+
+    it("UT-R-STA-03-017: 被ダメージ減少は与ダメージ増加と別種で、減少どうしは同種になる", () => {
+      const reduction = (id: string) => damageMod(id, { direction: "INCOMING" });
+      expect(grantedKindKey(reduction("ACT_A"), { magnitude: -0.2 })).toBe(
+        grantedKindKey(reduction("ACT_B"), { magnitude: -0.4 }),
+      );
+      expect(grantedKindKey(reduction("ACT_A"), { magnitude: -0.2 })).not.toBe(
+        grantedKindKey(damageMod("ACT_B")),
+      );
+    });
+
+    it("UT-R-STA-03-018: デバフ・ガード・メモリー由来・重複ありの効果は、従来どおり宣言か定義IDで分かれる", () => {
+      expect(grantedKindKey(statBuff("ACT_DEBUFF"), { magnitude: -0.2 })).toBe("ACT_DEBUFF");
+      expect(
+        grantedKindKey(damageMod("ACT_DAMAGE_TAKEN_UP", { direction: "INCOMING" }), {
+          magnitude: 0.2,
+        }),
+      ).toBe("ACT_DAMAGE_TAKEN_UP");
+      expect(
+        grantedKindKey(
+          damageMod("ACT_GUARD", {
+            direction: "INCOMING",
+            guard: true,
+            formula: { kind: "CONSTANT", value: -0.5 },
+          }),
+          { magnitude: -0.5 },
+        ),
+      ).toBe("ACT_GUARD");
+      expect(grantedKindKey(statBuff("ACT_MEMORY"), { fromMemory: true })).toBe("ACT_MEMORY");
+      expect(grantedKindKey(statBuff("ACT_STACKABLE", { stacking: { mode: "STACKABLE" } }))).toBe(
+        "ACT_STACKABLE",
+      );
+      expect(grantedKindKey(statBuff("ACT_DECLARED", {}, "KIND_X"), { magnitude: -0.2 })).toBe(
+        "KIND_X",
+      );
     });
   });
 

@@ -114,7 +114,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.75 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }

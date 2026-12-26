@@ -92,10 +92,9 @@ const RESOURCE_GAIN_MOD_RESOURCE_KINDS = ["EX_GAUGE"] as const;
 const STAT_VALUE_TYPES = ["RATIO", "FIXED"] as const;
 const STACKING_MODES = ["STACKABLE"] as const;
 /**
- * M7-012（Issue #266、R-EFF-05）: `APPLY_STAT_MOD`だけは重複なし
- * （`NON_STACKABLE`）と重複上限（`max`）を宣言できる。他の`stacking`保持kindは
- * 最強選択の合成経路を持たないため`STACKING_MODES`／`STACKING_ALLOWED_KEYS`の
- * ままに留める（`effect-action-payload.ts`の`STAT_MOD_STACKING_MODES`参照）。
+ * R-EFF-05: 重複上限（`max`）を宣言できるのは`APPLY_STAT_MOD`だけである。重複なし
+ * （`NON_STACKABLE`）を受理する種別は`effect-action-payload.ts`の
+ * `STAT_MOD_STACKING_MODES`を参照。
  */
 const STAT_MOD_STACKING_ALLOWED_KEYS = ["mode", "max"] as const;
 const DAMAGE_MOD_DIRECTIONS = ["OUTGOING", "INCOMING"] as const;
@@ -563,11 +562,12 @@ function requireStackingMode(payload: Record<string, unknown>, path: string): "S
 }
 
 /**
- * R-SHD-04／R-DMG-04: `APPLY_SHIELD_DAMAGE_MOD`・`APPLY_DAMAGE_MOD`の`stacking`。合成
- * （`composeShieldDamageMultiplier`／`composeDamageModifiers`）がR-EFF-05の最強選択を通すため、
+ * R-SHD-04／R-DMG-04／R-ACT-04: `APPLY_SHIELD_DAMAGE_MOD`・`APPLY_DAMAGE_MOD`・
+ * `APPLY_RESOURCE_GAIN_MOD`の`stacking`。合成（`composeShieldDamageMultiplier`／
+ * `composeDamageModifiers`／`composeResourceGainRate`）がR-EFF-05の最強選択を通すため、
  * 重複なし（`NON_STACKABLE`）も受理する。重複上限（`max`）は持たない。
  */
-function requireShieldDamageModStacking(
+function requireSelectableStacking(
   payload: Record<string, unknown>,
   path: string,
 ): StatModStackingMode {
@@ -585,7 +585,7 @@ function requireShieldDamageModStacking(
  * M7-012（Issue #266、R-EFF-05／`STACK_LIMIT_ON_STAT_MOD`）: `APPLY_STAT_MOD`の
  * `stacking`。`mode`は重複なし（`NON_STACKABLE`）も取り、`max`は重複上限
  * （省略・`null`で上限なし）を表す。`APPLY_MARKER.stack.max`と同じ検証
- * （1以上の整数、または`null`）にする。
+ * （1以上の整数、または`null`）に加え、重複なしとの併用を拒否する。
  */
 function requireStatModStacking(
   payload: Record<string, unknown>,
@@ -600,6 +600,13 @@ function requireStatModStacking(
   assertEnumValue(mode, STAT_MOD_STACKING_MODES, `${path}.stacking.mode`);
   if (stacking.max !== undefined) {
     assertNullableInteger(stacking.max, `${path}.stacking.max`, { min: 1 });
+  }
+  // 重複なしは何件保持しても効くのが1件だけなので、上限は意味を持たない。
+  if (mode === "NON_STACKABLE" && stacking.max !== undefined && stacking.max !== null) {
+    throw new DomainValidationError(
+      `${path}.stacking.max`,
+      "cannot be combined with NON_STACKABLE",
+    );
   }
   return { mode, max: stacking.max ?? null };
 }
@@ -1067,7 +1074,7 @@ function createPayload(
         assertEnumValue(damageTypeRaw, DAMAGE_TYPES, `${path}.damageType`);
         damageType = damageTypeRaw;
       }
-      const stackingMode = requireShieldDamageModStacking(payload, path);
+      const stackingMode = requireSelectableStacking(payload, path);
       const conditionInput = payload["condition"] as Record<string, unknown> | undefined;
       const damageThresholdRaw = payload["damageThreshold"] as
         | { op?: string; formula?: FormulaDefinitionInput }
@@ -1845,7 +1852,7 @@ function createPayload(
       // 何の獲得経路にも作用しない「無効な定義」になってしまうため。
       const resource = requireField(payload["resource"] as string | undefined, `${path}.resource`);
       assertEnumValue(resource, RESOURCE_GAIN_MOD_RESOURCE_KINDS, `${path}.resource`);
-      const stackingMode = requireStackingMode(payload, path);
+      const stackingMode = requireSelectableStacking(payload, path);
       const gainSources = createResourceGainSources(payload["gainSources"], `${path}.gainSources`);
       return {
         kind: "APPLY_RESOURCE_GAIN_MOD",
@@ -1870,7 +1877,7 @@ function createPayload(
       };
     }
     case "APPLY_SHIELD_DAMAGE_MOD": {
-      const stackingMode = requireShieldDamageModStacking(payload, path);
+      const stackingMode = requireSelectableStacking(payload, path);
       return {
         kind: "APPLY_SHIELD_DAMAGE_MOD",
         payload: {

@@ -186,7 +186,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": false,
         "linkedEffectGroupId": "ELENA_SAUNA_YUAGARI_LINK",

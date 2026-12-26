@@ -42,7 +42,7 @@
         "unit": "OPPONENT",
         "markerId": "MARKER_URUU_SUMMER_SHIOSAI"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": false,
         "timeLimit": { "unit": "BATTLE", "count": 1 }

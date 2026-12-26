@@ -15,7 +15,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.35 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "timeLimit": { "unit": "ACTION", "count": 1 }, "dispellable": true }
     },
     "metadata": { "tags": [] }

@@ -67,7 +67,7 @@
       "direction": "OUTGOING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": 0.25 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 2 } }
     },
     "metadata": { "tags": [] }

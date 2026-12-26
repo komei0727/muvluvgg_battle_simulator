@@ -312,14 +312,13 @@ describe("applyEffectActionGroups: R-EFF-05 stacking mode and stack limit (M7-01
   it("UT-R-EFF-05-018 (real lifecycle wiring): a stronger NON_STACKABLE instance displaces the previous winner, emitting EffectiveEffectChanged before CombatStatChanged", () => {
     const actor = unit("ACTOR", "ALLY");
     const { recorder, rootEventId } = seedRecorder();
-    // 同じ`EffectKindKey`（＝同じ`EffectActionDefinitionId`）でなければ同種
-    // グループにならないため、効果量だけをFormulaで差し替えた同一IDの定義を使う。
-    const weak = ratioStatMod("ACT_ATK_UP", 20, { mode: "NON_STACKABLE", max: null });
-    const strong = ratioStatMod("ACT_ATK_UP", 50, { mode: "NON_STACKABLE", max: null });
+    // 重複なしのバフの同種は能力の種類で決まるため、別の定義どうしでも1件に絞られる。
+    const weak = ratioStatMod("ACT_ATK_UP_WEAK", 20, { mode: "NON_STACKABLE", max: null });
+    const strong = ratioStatMod("ACT_ATK_UP_STRONG", 50, { mode: "NON_STACKABLE", max: null });
 
     const first = applyOnce(weak, [actor], actor, recorder, rootEventId);
     const before = recorder.getEvents().length;
-    const second = applyOnce(strong, first.units, actor, recorder, rootEventId);
+    const second = applyOnce(strong, first.units, actor, recorder, rootEventId, [weak]);
 
     const emitted = recorder
       .getEvents()
@@ -341,7 +340,7 @@ describe("applyEffectActionGroups: R-EFF-05 stacking mode and stack limit (M7-01
       .appliedEffects[0]!.effectInstanceId;
     expect(changed.payload).toMatchObject({
       battleUnitId: actor.battleUnitId,
-      kindKey: "ACT_ATK_UP",
+      kindKey: "BUFF:ATTACK:FIXED",
       before: winner,
     });
 

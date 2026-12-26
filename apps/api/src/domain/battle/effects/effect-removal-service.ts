@@ -94,24 +94,29 @@ function selectRemovableEffects(
   return selected;
 }
 
-/** 指定IDの`kindKey`は、IDが一致しない候補と比べるときに初めて求め、以後の候補で使い回す。 */
+/**
+ * 種類はCatalogの定義から決まる鍵どうしで比べる。`AppliedEffect.kindKey`は重複なしのバフでは
+ * 能力の種類だけで決まるため、それと比べると別ユニットの同種バフまで解除してしまう。
+ *
+ * 鍵は、IDが一致しない候補と比べるときに初めて求め、以後の候補で使い回す。
+ */
 function specificEffectMatcher(
   referencedIds: readonly EffectActionDefinitionId[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
 ): (effect: AppliedEffect) => boolean {
   const kindKeys = new Map<EffectActionDefinitionId, string | undefined>();
-  const kindKeyOf = (referencedId: EffectActionDefinitionId): string | undefined => {
-    if (!kindKeys.has(referencedId)) {
-      const definition = effectActions.get(referencedId);
-      kindKeys.set(referencedId, definition && effectKindKeyOf(definition));
+  const kindKeyOf = (definitionId: EffectActionDefinitionId): string | undefined => {
+    if (!kindKeys.has(definitionId)) {
+      const definition = effectActions.get(definitionId);
+      kindKeys.set(definitionId, definition && effectKindKeyOf(definition));
     }
-    return kindKeys.get(referencedId);
+    return kindKeys.get(definitionId);
   };
   return (effect) =>
     referencedIds.some(
       (referencedId) =>
         referencedId === effect.effectActionDefinitionId ||
-        kindKeyOf(referencedId) === effect.kindKey,
+        kindKeyOf(referencedId) === kindKeyOf(effect.effectActionDefinitionId),
     );
 }
 

@@ -21,7 +21,7 @@
       "stat": "ACTION_SPEED",
       "valueType": "FIXED",
       "formula": { "kind": "CONSTANT", "value": 150 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }

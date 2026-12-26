@@ -169,17 +169,14 @@ export interface ApplyContinuousDamagePayload {
 }
 
 /**
- * R-EFF-05／R-STA-03（`STACK_LIMIT_ON_STAT_MOD`、M7-012、Issue #266）:
- * `APPLY_STAT_MOD`だけが持つ重複方針。`STACKABLE`（重複あり）は保持している
+ * R-EFF-05／R-STA-03: 重複方針。`STACKABLE`（重複あり）は保持している
  * 全インスタンスが常に有効、`NON_STACKABLE`（重複なし）は同じ`EffectKindKey`の
  * グループ内で最も強い1件だけが有効になる（`effective-effect-selector.ts`）。
  *
- * `NON_STACKABLE`を`APPLY_STAT_MOD`に限るのは、CombatStat合成
- * （`effect-stacking-policy.ts`の`combineEffects`）だけが重複なしグループの
- * 最強選択を実装しているためである。`APPLY_DAMAGE_MOD`/`APPLY_HEALING_MOD`/
- * `APPLY_RESOURCE_GAIN_MOD`の合成経路（`composeHealingRate`等）は保持している
- * 全インスタンスを合算するだけで、`NON_STACKABLE`を受理しても何も変わらない
- * silent partial implementationになる。
+ * `NON_STACKABLE`を受理するのは、合成が最強選択を通す`APPLY_STAT_MOD`・
+ * `APPLY_DAMAGE_MOD`・`APPLY_SHIELD_DAMAGE_MOD`・`APPLY_RESOURCE_GAIN_MOD`だけである。
+ * `APPLY_HEALING_MOD`等の合成は保持している全インスタンスを合算するため、受理しても
+ * 1件に絞られない。
  */
 export const STAT_MOD_STACKING_MODES = ["STACKABLE", "NON_STACKABLE"] as const;
 
@@ -334,7 +331,7 @@ export interface ApplyDamageModPayload {
  * （R-DMG-03）。全て0の定義は何も無視しない no-op のため、Catalog構築時点で
  * 拒否する（silent partial implementationを作らない）。
  *
- * `APPLY_DAMAGE_MOD`と同じく`stacking.mode`は`STACKABLE`のみ — 合成は
+ * `stacking.mode`は`STACKABLE`のみ — 合成は
  * `combat/piercing-policy.ts`が「無視されずに残る割合の積」として行い、
  * R-EFF-05の重複なし最強選択は使わない。
  */
@@ -483,7 +480,7 @@ export interface ApplyResourceGainModPayload {
   /** 省略時はすべての獲得経路に掛かる。 */
   readonly gainSources?: readonly ResourceGainSource[];
   readonly rateDelta: FormulaDefinition;
-  readonly stacking: { readonly mode: "STACKABLE" };
+  readonly stacking: { readonly mode: StatModStackingMode };
   readonly duration: DurationDefinition;
 }
 

@@ -111,7 +111,7 @@
         "max": 0.5,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -132,7 +132,7 @@
         "max": 0.4,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }

@@ -290,7 +290,7 @@
         "value": -0.75
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "BATTLE", "countGrantAction": true },

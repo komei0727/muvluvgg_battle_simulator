@@ -200,7 +200,6 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
-    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,
@@ -237,7 +236,6 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
-    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,

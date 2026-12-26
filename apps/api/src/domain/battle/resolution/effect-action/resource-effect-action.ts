@@ -7,8 +7,6 @@ import {
   driveRemovalSteps,
   evaluateGrantMagnitude,
   rejectIfImmune,
-  type EffectActionHandler,
-  type NonMarkerRemovalOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
 import { eventContextOf, grantSourceOf, requireActorUnit } from "./effect-action-group-context.js";
@@ -137,35 +135,49 @@ export const resolveModifyResourceCapacity: SteppedEffectActionHandler<"MODIFY_R
   };
 
 /**
- * G-05（`14_Catalog定義スキーマ.md`、M7-002）: `APPLY_STAT_MOD`と同じ評価規約で
- * `rateDelta`を付与時点に一度だけ評価し、結果を符号付き倍率として`magnitude`へ保持する。
- * EXゲージ増加量への実際の適用は`action-resolution-shared.ts`の`increaseExGauge`
- * 呼び出し側（`resource-gain-mod-composition.ts`が対象の有効なAppliedEffectを合成）が
- * 行うため、ここではCombatStatsと同様の再計算は不要。
+ * G-05（`14_Catalog定義スキーマ.md`）: `APPLY_STAT_MOD`と同じ評価規約で`rateDelta`を
+ * 付与時点に一度だけ評価し、結果を符号付き倍率として`magnitude`へ保持する。EXゲージ増加量へは
+ * `composeResourceGainRate`が獲得のたびに合成する。重複なし（`NON_STACKABLE`）で採用が
+ * 入れ替わった既存インスタンスの`EffectiveEffectChanged`は、`APPLY_STAT_MOD`と同じ再計算が
+ * 発行する。
  */
-export const resolveApplyResourceGainMod: EffectActionHandler<"APPLY_RESOURCE_GAIN_MOD"> = (
-  input,
-): NonMarkerRemovalOutcome => {
-  const { context, box, application, effectAction, startingEventId } = input;
-  const magnitude = evaluateGrantMagnitude(input, effectAction.payload.rateDelta);
-  const rejected = rejectIfImmune(input, magnitude);
-  if (rejected !== undefined) {
-    return rejected;
-  }
-  return completeGrant(
-    input,
-    grantEffect(
+export const resolveApplyResourceGainMod: SteppedEffectActionHandler<"APPLY_RESOURCE_GAIN_MOD"> =
+  function* (input) {
+    const { context, box, application, effectAction, startingEventId } = input;
+    const magnitude = evaluateGrantMagnitude(input, effectAction.payload.rateDelta);
+    const rejected = rejectIfImmune(input, magnitude);
+    if (rejected !== undefined) {
+      return rejected;
+    }
+    const beforeGrantUnits = box.units;
+    const grantResult = grantEffect(
       eventContextOf(context),
       box.units,
       {
         definition: effectAction,
         ...grantSourceOf(context),
         targetUnitId: application.targetUnitId,
-        duplicate: true,
+        duplicate: effectAction.payload.stacking.mode === "STACKABLE",
         magnitude,
         durationDefinition: effectAction.payload.duration,
       },
       startingEventId,
-    ),
-  );
-};
+    );
+    box.units = grantResult.units;
+    return completeGrant(
+      input,
+      yield* driveRemovalSteps(
+        input,
+        recalculateCombatStatsSteps(
+          eventContextOf(context),
+          beforeGrantUnits,
+          box.units,
+          application.targetUnitId,
+          context.definitions.effectActions,
+          grantResult.lastEventId,
+          "EFFECT_APPLIED",
+          grantResult.grant,
+        ),
+      ),
+    );
+  };

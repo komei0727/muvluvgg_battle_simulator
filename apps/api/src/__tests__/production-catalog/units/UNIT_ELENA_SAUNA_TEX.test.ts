@@ -404,7 +404,7 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
     expect(select(6000)).toBe("SKL_ELENA_SAUNA_TEX_AS2");
   });
 
-  it("IT-UNIT-ELENA-SAUNA-TEX-005 [R-DMG-04, R-EFF-05]: PSの67.5%軽減は重ねても1つ分しか効かず、EXの50%軽減とは加算されて被ダメージ倍率0になる", () => {
+  it("IT-UNIT-ELENA-SAUNA-TEX-005 [R-DMG-04, R-EFF-05]: 原文に「重複可」の無いPSの67.5%軽減は、重ねてもEXの50%軽減・自身の15%軽減と並んでも、最も強い67.5%の1つ分しか効かない", () => {
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID, SOLO);
     const strike = (units: readonly BattleUnit[], battleId: string) =>
       observeLifecycleDamageProbe({
@@ -427,10 +427,11 @@ describe("production Catalog UNIT_ELENA_SAUNA_TEX (【ととのう頑張り屋�
     const withEx = applyPrecedingActions(board, [
       { effectActionDefinitionId: "ACT_ELENA_SAUNA_TEX_PS1_ROW_GUARD", target: "SELF" },
       { effectActionDefinitionId: "ACT_ELENA_SAUNA_TEX_EX_GUARD", target: "SELF" },
+      { effectActionDefinitionId: "ACT_ELENA_SAUNA_TEX_PS1_SELF_GUARD", target: "SELF" },
     ]);
     expect(
       strike(withEx, "B_ELENA_SAUNA_TEX_ROW_GUARD_WITH_EX").calculated.incomingDamageMultiplier,
-    ).toBe(0);
+    ).toBeCloseTo(0.325, 10);
   });
 
   it("IT-UNIT-ELENA-SAUNA-TEX-006 [R-EFF-09]: 「湯上り」と15%軽減は敵のバフ解除では消えない", () => {

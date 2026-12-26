@@ -1,4 +1,5 @@
 import { hasExtraGauge, type BattleUnit } from "../model/battle-unit.js";
+import { selectEffectiveInstances } from "../model/effective-effect-selector.js";
 import {
   createActionPoint,
   createExtraGauge,
@@ -124,10 +125,8 @@ export interface ExGaugeIncreaseApplication {
  * G-05（`14_Catalog定義スキーマ.md`、M7-002/Issue #185）: 対象が保持する
  * 有効な`APPLY_RESOURCE_GAIN_MOD`（`resource`が一致し、`gainSources`を宣言していれば
  * 今回の獲得経路`source`を含むものだけ）の`rateDelta`
- * （付与時点で評価済み、`AppliedEffect.magnitude`）を合算する。stacking契約は
- * `APPLY_STAT_MOD`と同じ"STACKABLE"のみのため、`selectEffectiveInstances`の
- * 最強選択（R-EFF-05、重複なしグループ向け）は不要 — 保持している全インスタンス
- * が常に有効。
+ * （付与時点で評価済み、`AppliedEffect.magnitude`）を合算する。重複なし
+ * （`NON_STACKABLE`）は同種の最強1件だけを数える（R-EFF-05）。
  */
 export function composeResourceGainRate(
   unit: BattleUnit,
@@ -135,26 +134,27 @@ export function composeResourceGainRate(
   source: ResourceGainSource,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
 ): number {
-  return unit.appliedEffects
-    .filter((effect) => {
-      const definition = effectActions.get(effect.effectActionDefinitionId);
-      return (
-        definition !== undefined &&
-        definition.kind === "APPLY_RESOURCE_GAIN_MOD" &&
-        definition.payload.resource === resource &&
-        (definition.payload.gainSources === undefined ||
-          definition.payload.gainSources.includes(source))
-      );
-    })
+  const applicable = unit.appliedEffects.filter((effect) => {
+    const definition = effectActions.get(effect.effectActionDefinitionId);
+    return (
+      definition !== undefined &&
+      definition.kind === "APPLY_RESOURCE_GAIN_MOD" &&
+      definition.payload.resource === resource &&
+      (definition.payload.gainSources === undefined ||
+        definition.payload.gainSources.includes(source))
+    );
+  });
+  const effective = selectEffectiveInstances(applicable);
+  return applicable
+    .filter((effect) => effective.has(effect.effectInstanceId))
     .reduce((sum, effect) => sum + effect.magnitude, 0);
 }
 
 /**
  * R-HEAL-02（M7-005、Issue #184）: 対象が保持する有効な`APPLY_HEALING_MOD`のうち
  * `direction`が一致するものだけの補正値（付与時点で評価済み、
- * `AppliedEffect.magnitude`）を符号付き割合として合算する。`composeResourceGainRate`
- * と同じく、stacking契約が`STACKABLE`のみのため`selectEffectiveInstances`の最強選択
- * （R-EFF-05、重複なしグループ向け）は不要 — 保持している全インスタンスが常に有効。
+ * `AppliedEffect.magnitude`）を符号付き割合として合算する。stackingは`STACKABLE`のみなので、
+ * 保持している全インスタンスが常に有効（R-EFF-05の最強選択は行わない）。
  * 呼び出し側（`heal-application-service.ts`）が回復者の`OUTGOING`と対象の`INCOMING`を
  * 合算し、`1 + 合計`を倍率として（0未満は0に丸めて）適用する。
  */
@@ -189,8 +189,8 @@ export function increaseExGauge(
   resourceGainRate = 0,
 ): ExGaugeIncreaseApplication {
   const actor = requireUnit(units, actorUnitId);
-  // RESOURCE_GAIN_MODはSTACKABLEで、`composeResourceGainRate`が
-  // 保持中の全インスタンスを合算するため、負のrateが複数重なると合成後の`resourceGainRate`が
+  // `composeResourceGainRate`は保持中の重複ありのインスタンスをすべて合算するため、
+  // 負のrateが複数重なると合成後の`resourceGainRate`が
   // -100%を下回りうる（R-FRM-03で同一UnitDefinitionの複数編成が許容されるためproduction到達可能）。
   // このAPI自体は「EXゲージ増加」（R-ACT-03）であり、Modifierは増加量を0まで減衰させられるが、
   // 既存ゲージを減少させる経路ではないため、合成後の要求量を0で floor する。
