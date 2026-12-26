@@ -212,11 +212,17 @@ mise exec -- uv run exercise-lab inspect "$search_dir" --candidate <candidate> \
 
 - `--view damage-by-unit` lists each unit's score, `damage-by-skill` each skill's (PS skills by name, damage over time as
   `継続ダメージ（<unit>）`), with the share; `opening-order` shows the opening queue. Add `--format markdown` for `notes.md`.
+- To explain why the damage moved, go on to the counts, per battle and next to the baseline's:
+  - `--view skill-uses`: how often each unit used each EX, AS, and PS. Look here first: fewer uses mean less damage.
+  - `--view critical`: critical checks, criticals, and the rate per unit.
+  - `--view effects`: how often each unit or memory put each effect on whom, and its mean magnitude. A re-application counts as
+    one; how long an effect lasted is not counted. The table shows 50 rows, the largest differences first, and says how many it left
+    out: narrow it with `--unit <source or target>` or `--effect <effect ID>`.
 - Add `--phase confirmation` for a trial of the confirmation.
 - To choose trials that explain a difference, take `runIndex` from `representativeTrials` of `compare --format json`:
   `largestGain`, `largestLoss`, `medianDelta`, and `upperTail` (a high score of the candidate, for the expected best).
 - Without `--view` it prints JSON: `scoreByTurn`, `actionQueues`, `targetSelections` (who was picked, with every ally's
-  attack at that moment), and `effectEvents` (who got each buff or debuff, and which unit consumed it). Narrow it with
+  attack at that moment), and `effectEvents` (each grant, consumption, and removal in order; use it for which unit consumed a buff). Narrow it with
   `--unit <unit ID>` and `--effect <effect ID>`; each list holds `--event-limit` entries (default 12) while `count` is the full
   number.
 

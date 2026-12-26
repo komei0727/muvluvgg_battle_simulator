@@ -204,6 +204,8 @@ mise exec -- uv run exercise-lab inspect "$search_dir" --baseline <baseline> --c
   --run-index 0 --run-index 1 --formation 2 --view damage-by-unit
 ```
 
+`--view skill-uses`, `critical`, and `effects` take `--formation` too, and show why the damage moved (running-trials.md).
+
 `UNIT_A@3#2` is the unit in formation 3 on its second appearance. A warning `評価の環境が混ざった可能性がある` in `compare` means that
 trials of different environments may be mixed: stop and check `search status` before you judge.
 

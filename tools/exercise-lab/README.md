@@ -132,6 +132,7 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_formation_results.py`                    | 複合戦術演習の候補の、編成ごとの成績の比較と、食い違いの検出              |
 | `search_formation_table.py`                      | 編成ごとの成績の表（端末・markdown）                                      |
 | `inspect_roster.py`                              | 詳細再生に出るユニットの呼び名（複合戦術演習の編成と登場回数）            |
+| `inspect_count_views.py`                         | 詳細再生の効果の付与・会心・スキルの使用回数の表                          |
 | `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる                |
 | `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                     |
 | `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                     |
@@ -881,7 +882,8 @@ uv run exercise-lab compare "$search_dir" --baseline "$baseline" --phase confirm
 uv run exercise-lab inspect "$search_dir" --phase confirmation --baseline "$baseline" \
   --candidate "$candidate" --run-index "$run_index" --unit UNIT_SAYA_BUNNY
 uv run exercise-lab inspect "$search_dir" --candidate "$candidate" --run-index 0 --run-index 1 \
-  [--baseline "$baseline"] --view opening-order|damage-by-unit|damage-by-skill [--format table|markdown|json]
+  [--baseline "$baseline"] --view <見方> [--format table|markdown|json]
+# 見方: opening-order・damage-by-unit・damage-by-skill・effects・critical・skill-uses
 ```
 
 `compare` は seed と試行番号がそろった完了試行で平均スコア差・期待日次ベスト差を計算する。
@@ -950,6 +952,20 @@ Catalog の版が変わった）ときは、今のサーバーの環境を `GET 
   （`scoreBySkill` のキーは `CONTINUOUS_DAMAGE:<ユニットID>`）。
 - ダメージの表は、試行を複数指定すると試行ごとの値と平均を、`--baseline` を指定すると基準の平均・割合と差を並べる。
   平均の大きい順に並べ、最後に合計の行を置く。内訳の合計が試行のスコアと一致しないときは止める。
+- `effects`: 付与元（ユニットかメモリー）×効果×付与先ごとの、付与回数と効果量の平均。
+  - かけ直しも1回と数える。効いている時間は数えない。マーカーと、免疫で防がれた付与は入らない。
+  - 毒のかけ直しは、既存の毒と統合したときも1回と数え、効果量は統合後の値を使う。期間も効果量も変わらなかったかけ直しは
+    ログに残らないので入らない。
+  - 回数の多い順（`--baseline` を指定すると回数の差が大きい順）に50行を出し、省いた行数と付与回数を表の下に書く。
+    `--unit`・`--effect` で絞るか、`--format json` にすると全部を見られる。
+- `critical`: ユニットごとの、会心の判定回数・会心した回数・会心率。判定回数には、必ず会心になる攻撃と、会心にならない攻撃も入る。
+- `skill-uses`: ユニット×スキルごとの使用回数。種別は EX・AS・PS。
+  - 発動条件の再確認で中断した AS・EX は数えない。チャージするスキルは、解放したときに1回と数える。
+  - 一度も使わなかったスキルは行に出ない（`--baseline` を指定して片方だけが使ったスキルは、もう片方が0回になる）。
+- `effects`・`critical`・`skill-uses` は全イベントから数え、`--event-limit` の影響を受けない。
+  - 試行を複数指定すると1戦あたりの平均にする。会心率と効果量の平均は、全試行の合計から求める。
+  - `--baseline` を指定すると基準の値と差を並べる。片方にしか無い行は、もう片方を0回にし、会心率と効果量は「—」にする。
+  - `--unit` は、`effects` では付与元か付与先のどちらかに、ほかの2つではそのユニットに当たる。`--effect` は `effects` だけに効く。
 
 ### 結果を `notes.md` に書く（`search report`）
 

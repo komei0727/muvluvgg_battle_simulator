@@ -4,8 +4,10 @@
   編成ごとに出撃して最初の行動キュー。
 - `damage-by-unit`: ユニットごとのスコアと割合。メモリー起点はメモリーの行にまとめる。
 - `damage-by-skill`: スキル（メモリー）ごとのスコアと割合。
+- `effects`・`critical`・`skill-uses`: 効果の付与・会心・スキルの使用の回数
+  （`inspect_count_views`）。
 
-値はすべて詳細再生のトレースから集計し、内訳の合計が試行のスコア（編成で絞ったときは、その編成の
+値はすべて詳細再生のトレースから集計する。スコアは、内訳の合計が試行のスコア（編成で絞ったときは、その編成の
 スコア）と一致することを確かめる。
 """
 
@@ -21,12 +23,19 @@ from rich.text import Text
 
 from mlgg_lab_common.models import ConfigError
 
+from .inspect_count_views import (
+    COUNT_VIEWS,
+    CountView,
+    build_counts,
+    count_footnotes,
+    count_table,
+    count_title,
+)
 from .inspect_roster import display_name
 from .search_preview import floored_speed, format_speed
 from .table_output import print_unclipped
 
-View = Literal["opening-order", "damage-by-unit", "damage-by-skill"]
-VIEWS: tuple[View, ...] = ("opening-order", "damage-by-unit", "damage-by-skill")
+View = Literal["opening-order", "damage-by-unit", "damage-by-skill"] | CountView
 _FIELDS = {"damage-by-unit": "scoreByUnit", "damage-by-skill": "scoreBySkill"}
 _SIDES = {"ALLY": "味方", "ENEMY": "敵"}
 _MINUS = "−"
@@ -47,6 +56,8 @@ def build_view(result: Mapping[str, Any], view: View) -> dict[str, Any]:
         base["formationNumber"] = formation
     if view == "opening-order":
         return base | {"trials": [table for item in trials for table in _openings(item)]}
+    if view in COUNT_VIEWS:
+        return base | {"hasBaseline": has_baseline} | build_counts(trials, view, has_baseline)
     return base | _damage(trials, _FIELDS[view], has_baseline, formation)
 
 
@@ -221,6 +232,9 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
             tables.append((f"試行 {item['runIndex']}{place} のはじめの行動順", header, rows, 3))
         return tables
 
+    if view["view"] in COUNT_VIEWS:
+        return [(_scoped_title(count_title(view), view), *count_table(view))]
+
     runs = view["runIndices"]
     multiple = len(runs) > 1
     with_baseline = "baseline" in view["total"]
@@ -257,11 +271,21 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
         ]
     rows.append(line)
     title = "ユニット別のスコア" if view["view"] == "damage-by-unit" else "スキル別のスコア"
-    runs_label = "・".join(str(i) for i in runs)
+    return [(_scoped_title(title, view), header, rows, 1)]
+
+
+def _scoped_title(title: str, view: Mapping[str, Any]) -> str:
+    runs_label = "・".join(str(i) for i in view["runIndices"])
     scope = [view["phase"], f"seed {view['seed']}", f"試行 {runs_label}"]
     if "formationNumber" in view:
         scope.append(f"編成{view['formationNumber']}")
-    return [(f"{title}（{' / '.join(scope)}）", header, rows, 1)]
+    return f"{title}（{' / '.join(scope)}）"
+
+
+def _footer(view: Mapping[str, Any]) -> list[str]:
+    """表の下に出す、読み方と注意。"""
+    lines = count_footnotes(view) if view["view"] in COUNT_VIEWS else []
+    return [*lines, *(f"注意: {note['message']}" for note in view.get("notes", []))]
 
 
 def print_view(view: Mapping[str, Any], *, console: Console | None = None) -> None:
@@ -277,8 +301,8 @@ def print_view(view: Mapping[str, Any], *, console: Console | None = None) -> No
             # ユニット・スキルのIDは Rich のマークアップとして解釈させない。
             table.add_row(*(Text(cell) for cell in row))
         print_unclipped(console, table)
-    for note in view.get("notes", []):
-        console.print(Text(f"注意: {note['message']}"), soft_wrap=True)
+    for line in _footer(view):
+        console.print(Text(line), soft_wrap=True)
 
 
 def render_markdown(view: Mapping[str, Any]) -> str:
@@ -292,7 +316,7 @@ def render_markdown(view: Mapping[str, Any]) -> str:
             *("| " + " | ".join(cell.replace("|", "\\|") for cell in row) + " |" for row in rows),
         ]
         blocks.append("\n".join([*lines, "", f"- {title}"]))
-    notes = [f"- 注意: {note['message']}" for note in view.get("notes", [])]
+    notes = [f"- {line}" for line in _footer(view)]
     if notes:
         blocks.append("\n".join(notes))
     return "\n\n".join(blocks)
