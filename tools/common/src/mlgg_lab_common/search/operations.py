@@ -11,11 +11,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 from pydantic import ValidationError
 
 from ..models.formation import MAX_FORMATION_UNITS, MAX_MEMORIES, Gear, Position
-from .candidate import Candidate, CandidateUnit
+from .candidate import Candidate, CandidateUnit, CombinedCandidate
 
 # R-FRM-02: 横3列 × 前後2行。
 ALL_POSITIONS: tuple[Position, ...] = tuple(
@@ -185,3 +186,87 @@ def set_gears(candidate: Candidate, index: int, gears: Sequence[Gear] | None) ->
         update={"gears": None if gears is None else tuple(gears)}
     )
     return _rebuild(candidate, units=tuple(units))
+
+
+# -- 編成をまたぐ操作（複合戦術演習） ------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class FormationSlot:
+    """編成番号（1始まりの出撃順）と、その編成のユニットの添字（0始まり）。"""
+
+    formation_number: int
+    index: int
+
+
+def reorder_formations(candidate: CombinedCandidate, order: Sequence[int]) -> CombinedCandidate:
+    """編成を並べ替える。`order` は、今の編成番号を新しい出撃順に並べたもの。"""
+    count = len(candidate.formations)
+    if sorted(order) != list(range(1, count + 1)):
+        raise OperationError(
+            f"出撃順 {'-'.join(map(str, order))} は、今の編成番号 1〜{count} を"
+            "1度ずつ並べたものではない"
+        )
+    return CombinedCandidate(formations=tuple(candidate.formations[n - 1] for n in order))
+
+
+def swap_units_between(
+    candidate: CombinedCandidate,
+    first: FormationSlot,
+    second: FormationSlot,
+    *,
+    first_position: Position | None = None,
+    second_position: Position | None = None,
+) -> CombinedCandidate:
+    """別の編成にいる2体を交換する。それぞれ相手のいた枠へ入る。
+
+    `first_position` は `first` のユニットの移った先での配置で、省くと相手のいた配置。
+    ギアの指定はユニットに付いて移る。
+    """
+    a, b = _units_of_two_formations(candidate, first, second)
+    moved = _put(candidate, second, a, first_position or b.position)
+    return _put(moved, first, b, second_position or a.position)
+
+
+def copy_unit(
+    candidate: CombinedCandidate,
+    source: FormationSlot,
+    destination: FormationSlot,
+    position: Position | None = None,
+) -> CombinedCandidate:
+    """別の編成のユニットを枠へ再登場させる。元の編成にも残り、枠にいたユニットは外れる。"""
+    unit, replaced = _units_of_two_formations(candidate, source, destination)
+    return _put(candidate, destination, unit, position or replaced.position)
+
+
+def _units_of_two_formations(
+    candidate: CombinedCandidate, first: FormationSlot, second: FormationSlot
+) -> tuple[CandidateUnit, CandidateUnit]:
+    if first.formation_number == second.formation_number:
+        raise OperationError(
+            f"編成{first.formation_number}: 同じ編成の2つの枠を指している（別の編成の枠を選ぶ）"
+        )
+    return _unit_at(candidate, first), _unit_at(candidate, second)
+
+
+def _unit_at(candidate: CombinedCandidate, slot: FormationSlot) -> CandidateUnit:
+    number, count = slot.formation_number, len(candidate.formations)
+    if not 1 <= number <= count:
+        raise OperationError(f"編成{number}: 元の候補の編成は {count} つ")
+    formation = candidate.formations[number - 1]
+    try:
+        _unit_index(formation, slot.index)
+    except OperationError as error:
+        raise OperationError(f"編成{number}: {error}") from error
+    return formation.units[slot.index]
+
+
+def _put(
+    candidate: CombinedCandidate, slot: FormationSlot, unit: CandidateUnit, position: Position
+) -> CombinedCandidate:
+    formations = list(candidate.formations)
+    formation = formations[slot.formation_number - 1]
+    units = list(formation.units)
+    units[slot.index] = unit.model_copy(update={"position": position})
+    formations[slot.formation_number - 1] = formation.model_copy(update={"units": tuple(units)})
+    return CombinedCandidate(formations=tuple(formations))

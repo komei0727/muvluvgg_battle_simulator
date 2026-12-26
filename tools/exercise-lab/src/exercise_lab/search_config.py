@@ -65,6 +65,18 @@ class SearchMoves(Spec):
     reorder_memories: StrictBool = Field(default=False, alias="reorderMemories")
 
 
+class CombinedMoves(SearchMoves):
+    """複合戦術演習で許す変更。編成間の交換と再登場は `replace_units` に含める。"""
+
+    reorder_formations: StrictBool = Field(default=False, alias="reorderFormations")
+
+
+def saved_moves(problem: SearchProblem) -> SearchMoves:
+    """探索の作成時に決めた、許す変更。"""
+    model = CombinedMoves if problem.is_combined else SearchMoves
+    return model.model_validate(problem.method.settings["moves"])
+
+
 class ConfiguredSpace(SearchSpace):
     # 入れ替えない場合は、省略したプールに起点の ID を使う。
     unit_pool: list[str] = Field(default_factory=list, alias="unitPool", min_length=1)

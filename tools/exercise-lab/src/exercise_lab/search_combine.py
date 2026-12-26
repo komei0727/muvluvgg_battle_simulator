@@ -2,14 +2,17 @@
 
 各軸から1つずつ候補を選んだ組をすべて作り、`search repair` と同じ手順で判定して、制約だけが
 崩れた組をギアの最少の変更で直す。登録はせず、試行も送らない。
+
+複合戦術演習では、編成ごとに変更を合わせ、出撃順の選択肢も軸の1つとして掛け合わせる。ギアは
+固定なので、崩れた組は直さずに理由を出す。
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from itertools import count, product
+from itertools import count, permutations, product
 from math import prod
 from typing import Any
 
@@ -22,18 +25,27 @@ from mlgg_lab_common.experiments.search_store import (
 )
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.candidate import Candidate
+from mlgg_lab_common.search.candidate import Candidate, CombinedCandidate, SearchCandidate
+from mlgg_lab_common.search.constraints import check_candidate
 from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_combine_changes import Changes, Combiner, changes_from, operations_to
+from .search_combine_formations import (
+    CombinedChanges,
+    CombinedCombiner,
+    combined_changes_from,
+    combined_operations_to,
+)
 from .search_constraint_judge import ConstraintJudge
+from .search_formation_diff import Order, difference_lines, formation_size
 from .search_labels import labels_by_candidate, resolve_candidates
-from .search_propose import ProposeRequest
+from .search_propose import ProposeRequest, requested_candidate
 from .search_repair import as_request, blank_row, judge_and_repair
-from .search_reports import trial_results
+from .search_reports import formation_changes, trial_results
 from .search_round import Operation, apply_operations, saved_candidates
-from .search_stat_plans import StatPlanSettings
+from .search_space import adapter_for
+from .search_stat_plans import StatPlanSettings, require_adjustable
 
 # 使えない組。
 _BROKEN = ("CONFLICT", "UNREPAIRABLE")
@@ -41,23 +53,28 @@ _BROKEN = ("CONFLICT", "UNREPAIRABLE")
 
 @dataclass(frozen=True)
 class Source:
-    """軸に書かれた候補1つ。"""
+    """軸に書かれた候補1つか、出撃順1つ。"""
 
     reference: str
-    candidate_id: str
+    # 出撃順では `None`。
+    candidate_id: str | None
     # つなぐ名前に使うラベル。ラベルの無い候補は `None`。
     label: str | None
-    changes: Changes
+    changes: Changes | CombinedChanges
+    # 出撃順の軸の、基準の編成番号を並べたもの。
+    formation_order: Order | None = None
 
     @property
     def name(self) -> str:
-        return self.label or self.candidate_id
+        return self.label or self.candidate_id or self.reference
 
     def dump(self) -> dict[str, Any]:
+        order = self.formation_order
         return {
             "reference": self.reference,
             "candidateId": self.candidate_id,
             "label": self.label,
+            **({} if order is None else {"formationOrder": list(order)}),
         }
 
 
@@ -65,16 +82,22 @@ class Source:
 class Axes:
     base_reference: str
     base_id: str
-    base: Candidate
+    base: SearchCandidate
     sources: list[list[Source]]
 
 
 def read_axes(
-    store: SqliteSearchStore, base: str, axes: Sequence[str], *, limit: int, label_prefix: str
+    store: SqliteSearchStore,
+    base: str,
+    axes: Sequence[str],
+    *,
+    limit: int,
+    label_prefix: str,
+    formation_orders: str | None = None,
 ) -> Axes:
     """指定を読む。API を呼ばずに分かる誤りは、ここですべて止める。"""
     check_label(f"{label_prefix}-1")
-    if len(axes) < 2:
+    if formation_orders is None and len(axes) < 2:
         raise ConfigError("--axis は2つ以上書く")
     listed = [[item.strip() for item in axis.split(",")] for axis in axes]
     for axis, references in zip(axes, listed, strict=True):
@@ -86,26 +109,62 @@ def read_axes(
     for axis, chosen in zip(axes, pairs, strict=True):
         if len({cid for _, cid in chosen}) != len(chosen):
             raise ConfigError(f"--axis {axis}: 同じ候補を2度書いている")
-    total = prod(map(len, listed))
-    if total > limit:
-        raise ConfigError(
-            f"組が {total} 通り（{'×'.join(str(len(a)) for a in listed)}）あり、"
-            f"上限 {limit} を超える（軸の候補を減らすか、--limit を増やす）"
-        )
     problem, registered = store.load_problem(), saved_candidates(store)
     owners, labels = store.labels(), labels_by_candidate(store)
     start = registered[base_id]
+    orders = [] if formation_orders is None else [_order_sources(start, formation_orders)]
+    sizes = [len(axis) for axis in (*listed, *orders)]
+    total = prod(sizes)
+    if total > limit:
+        raise ConfigError(
+            f"組が {total} 通り（{'×'.join(map(str, sizes))}）あり、"
+            f"上限 {limit} を超える（軸の候補を減らすか、--limit を増やす）"
+        )
 
     def source(reference: str, cid: str) -> Source:
         # ラベルで書いたならそのラベル、候補IDで書いたなら付いているラベルを使う。
         label = reference if reference in owners else next(iter(labels.get(cid, [])), None)
-        return Source(
-            reference, cid, label, changes_from(problem, start, label or cid, registered[cid])
-        )
+        name, candidate = label or cid, registered[cid]
+        changes: Changes | CombinedChanges
+        if isinstance(start, CombinedCandidate):
+            assert isinstance(candidate, CombinedCandidate)
+            changes = combined_changes_from(
+                problem, start, name, candidate, orders_are_given=bool(orders)
+            )
+        else:
+            changes = changes_from(problem, start, name, candidate)
+        return Source(reference, cid, label, changes)
 
-    return Axes(
-        base, base_id, start, [[source(ref, cid) for ref, cid in chosen] for chosen in pairs]
-    )
+    chosen_sources = [[source(ref, cid) for ref, cid in chosen] for chosen in pairs]
+    return Axes(base, base_id, start, [*chosen_sources, *orders])
+
+
+def _order_sources(base: SearchCandidate, text: str) -> list[Source]:
+    """`--formation-orders` の出撃順。`all` は起点の並びも含む全通り。"""
+    if not isinstance(base, CombinedCandidate):
+        raise ConfigError("--formation-orders は複合戦術演習の探索でだけ指定する")
+    count = len(base.formations)
+    every = list(permutations(range(1, count + 1)))
+    if text.strip() == "all":
+        orders = every
+    else:
+        known = {"".join(map(str, order)): order for order in every}
+        names = [item.strip() for item in text.split(",")]
+        for name in names:
+            if name not in known:
+                raise ConfigError(
+                    f"--formation-orders {name}: all か、起点の編成番号 1〜{count} を1度ずつ"
+                    f"出撃順に並べたもの（例: {''.join(map(str, every[-1]))}）を , で区切って書く"
+                )
+        if len(set(names)) != len(names):
+            raise ConfigError(f"--formation-orders {text}: 同じ出撃順を2度書いている")
+        orders = [known[name] for name in names]
+    sources = []
+    for order in orders:
+        label = f"順{''.join(map(str, order))}"
+        changes = CombinedChanges(label, order)
+        sources.append(Source(label, None, label, changes, formation_order=order))
+    return sources
 
 
 def combine(
@@ -117,15 +176,19 @@ def combine(
     settings: StatPlanSettings,
 ) -> dict[str, Any]:
     problem = store.load_problem()
+    if problem.is_combined and settings.removable:
+        require_adjustable(problem)
     units = {unit.unit_definition_id: unit.display_name for unit in catalog.units}
     memories = {memory.memory_definition_id: memory.display_name for memory in catalog.memories}
-    combiner = Combiner(
-        problem,
-        axes.base,
-        axes.base_reference,
-        lambda uid: units.get(uid, uid),
-        lambda mid: memories.get(mid, mid),
-    )
+
+    def unit_name(uid: str) -> str:
+        return units.get(uid, uid)
+
+    def memory_name(mid: str) -> str:
+        return memories.get(mid, mid)
+
+    combiner_type = CombinedCombiner if problem.is_combined else Combiner
+    combiner = combiner_type(problem, axes.base, axes.base_reference, unit_name, memory_name)
     registered = saved_candidates(store)
     built = [
         (sources, *combiner.combine([source.changes for source in sources]))
@@ -147,9 +210,15 @@ def combine(
             note=f"combine: {' + '.join(source.name for source in sources)}",
             operations=operations,
         )
-        plains.append(combiner.without_gears([source.changes for source in sources]))
+        if isinstance(combiner, Combiner):
+            plains.append(combiner.without_gears([source.changes for source in sources]))
     judged: dict[str, Any] = {"proposals": [], "notes": []}
-    if requests:
+    if problem.is_combined:
+        judged["proposals"] = [
+            _judged_as_is(problem, request, registered, store.labels())
+            for request in requests.values()
+        ]
+    elif requests:
         judged = judge_and_repair(
             store, list(requests.values()), judge, transport, catalog, settings, plains
         )
@@ -167,6 +236,12 @@ def combine(
             }  # fmt: skip
         cid = row["candidateId"]
         extra: dict[str, Any] = {"duplicateOf": None}
+        if problem.is_combined:
+            diff = None if candidate is None else formation_changes(problem, axes.base, candidate)
+            extra |= {
+                "diff": diff,
+                "diffLines": [] if diff is None else difference_lines(diff, unit_name, memory_name),
+            }
         if cid in registered:
             extra["status"] = "REGISTERED"
         elif cid in written:
@@ -192,12 +267,32 @@ def combine(
     }
 
 
+def _judged_as_is(
+    problem: SearchProblem,
+    request: ProposeRequest,
+    registered: Mapping[str, SearchCandidate],
+    labels: Mapping[str, str],
+) -> dict[str, Any]:
+    """ギアの固定された複合戦術演習の案の判定。`judge_and_repair` の1件と同じ形で返す。"""
+    parent_id, candidate, problems = requested_candidate(problem, request, registered, labels)
+    if candidate is not None:
+        problems = check_candidate(problem, adapter_for(problem), candidate)
+    cid = None if candidate is None else candidate.candidate_id
+    return blank_row("UNREPAIRABLE" if problems else "OK", request.parent, parent_id) | {
+        "note": request.note,
+        "requestedCandidateId": cid,
+        "candidateId": None if problems else cid,
+        "problems": problems,
+        "operations": [op.model_dump(mode="json", by_alias=True) for op in request.operations],
+    }
+
+
 def _reach(
     problem: SearchProblem,
     axes: Axes,
-    registered: Mapping[str, Candidate],
-    used: set[str],
-    target: Candidate,
+    registered: Mapping[str, SearchCandidate],
+    used: set[str | None],
+    target: SearchCandidate,
 ) -> tuple[str, list[Operation]]:
     """`target` を許した操作だけで作れる親の候補IDと、その操作。
 
@@ -206,18 +301,29 @@ def _reach(
     どこからも作れなければ `--base` からの操作を返し、判定が使えない理由を出す。
     """
     others = [cid for cid in registered if cid != axes.base_id]
-    size = (len(target.units), len(target.memory_definition_ids))
     for cid in (axes.base_id, *sorted(others, key=lambda cid: cid not in used)):
         parent = registered[cid]
-        if (len(parent.units), len(parent.memory_definition_ids)) != size:
-            continue
-        operations = operations_to(problem, parent, target)
-        try:
-            if apply_operations(problem, parent, operations) == target:
-                return cid, operations
-        except (ConfigError, OperationError):
-            continue
-    return axes.base_id, operations_to(problem, axes.base, target)
+        for operations in _operations_to(problem, parent, target):
+            try:
+                if apply_operations(problem, parent, operations) == target:
+                    return cid, operations
+            except (ConfigError, OperationError):
+                continue
+    return axes.base_id, next(_operations_to(problem, axes.base, target))
+
+
+def _operations_to(
+    problem: SearchProblem, parent: SearchCandidate, target: SearchCandidate
+) -> Iterator[list[Operation]]:
+    """`parent` を `target` にする操作の書き方。操作だけでは作れない大きさの違いがあれば空。"""
+    if isinstance(target, CombinedCandidate):
+        assert isinstance(parent, CombinedCandidate)
+        if len(parent.formations) == len(target.formations):
+            yield from combined_operations_to(problem, parent, target)
+        return
+    assert isinstance(parent, Candidate)
+    if formation_size(parent) == formation_size(target):
+        yield operations_to(problem, parent, target)
 
 
 def combined_proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:

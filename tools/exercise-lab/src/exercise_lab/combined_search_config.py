@@ -44,6 +44,7 @@ from .inputs.combined import (
     resolve_combined_exercise_input,
 )
 from .search_config import (
+    CombinedMoves,
     ConfiguredSpace,
     ExerciseSearchConfig,
     ExerciseSearchPlan,
@@ -110,6 +111,7 @@ class FormationSpace(CombinedSpace):
 
 class CombinedSearchConfig(SearchSettings):
     encounter: str = Field(min_length=1)
+    moves: CombinedMoves = Field(default_factory=CombinedMoves)
     starts: list[CombinedStart] = Field(min_length=1)
     space: CombinedSpace = Field(default_factory=CombinedSpace)
     formation_spaces: list[FormationSpace] = Field(default_factory=list, alias="formationSpaces")

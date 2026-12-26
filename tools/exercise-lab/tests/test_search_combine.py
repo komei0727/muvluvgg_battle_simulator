@@ -736,3 +736,15 @@ def test_every_arrangement_with_repeated_units_is_read_back_exactly(tmp_path, ap
             change = changes_from(problem, base, "案", target)
             assert len(change.gears) == 3
             assert combiner.combine([change]) == (target, [])
+
+
+def test_the_sortie_order_belongs_to_the_combined_exercise(tmp_path, api):
+    directory = start(tmp_path)
+
+    result = invoke(
+        "search", "combine", directory, "--base", "team", "--formation-orders", "all", code=1
+    )  # fmt: skip
+    assert "複合戦術演習" in result.output
+
+    [row] = propose(directory, "--dry-run", x=[{"kind": "reorderFormations", "order": [1]}], code=1)
+    assert "複合戦術演習" in row["problems"][0]

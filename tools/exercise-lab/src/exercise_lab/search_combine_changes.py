@@ -15,7 +15,7 @@ from mlgg_lab_common.search.candidate import Candidate, CandidateUnit, effective
 from mlgg_lab_common.search.gears import GearKey, gear_key
 from mlgg_lab_common.search.problem import SearchProblem
 
-from .search_config import SearchMoves
+from .search_config import saved_moves
 from .search_round import (
     Operation,
     ReplaceMemory,
@@ -68,12 +68,17 @@ class Conflict:
     changes: tuple[tuple[str, str], ...]
     index: int | None = None
     unit_id: str | None = None
+    # 複合戦術演習で、衝突した編成の番号。
+    formation_number: int | None = None
 
     def dump(self) -> dict[str, Any]:
         listed = "、".join(f"{reference}: {change}" for reference, change in self.changes)
+        number = self.formation_number
         return {
             "kind": self.kind,
-            "message": f"{self.subject}（{listed}）",
+            "message": ("" if number is None else f"編成{number}: ")
+            + f"{self.subject}（{listed}）",
+            **({} if number is None else {"formationNumber": number}),
             "index": self.index,
             "unitDefinitionId": self.unit_id,
             "changes": [
@@ -412,7 +417,7 @@ def _gears_text(kinds: Sequence[GearKey]) -> str:
 
 def operations_to(problem: SearchProblem, base: Candidate, target: Candidate) -> list[Operation]:
     """`base` を `target` にする操作。人数とメモリー数は同じであること。"""
-    moves = SearchMoves.model_validate(problem.method.settings["moves"])
+    moves = saved_moves(problem)
     operations: list[Operation] = []
     memories = list(base.memory_definition_ids)
     for index, memory in enumerate(target.memory_definition_ids):

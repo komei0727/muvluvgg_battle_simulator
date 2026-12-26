@@ -28,7 +28,7 @@ from mlgg_lab_common.search.method import Allocation, Proposal, SearchMethod, Tr
 from mlgg_lab_common.search.problem import ComponentDescriptor, SearchProblem
 from mlgg_lab_common.search.view import CandidateEntry, RoundSummary, SearchView
 
-from .search_config import SearchMoves, SearchObjective, SearchTrials
+from .search_config import CombinedMoves, SearchObjective, SearchTrials, saved_moves
 from .search_space import adapter_for
 from .statistics.daily_best import expected_best
 
@@ -108,6 +108,50 @@ class ReplaceGear(FormationOperation):
     gear: Gear | None
 
 
+class UnitSlot(Spec):
+    """編成番号（1始まり）と、その編成のユニットの枠（0始まり）。"""
+
+    formation_number: Annotated[StrictInt, Field(ge=1)] = Field(alias="formationNumber")
+    index: Index
+
+    def slot(self) -> ops.FormationSlot:
+        return ops.FormationSlot(self.formation_number, self.index)
+
+
+class MovedUnitSlot(UnitSlot):
+    # このユニットの、移った先での配置。省くと相手のいた配置。
+    position: Position | None = None
+
+
+class AcrossFormations(Spec):
+    """編成をまたぐ操作。複合戦術演習でだけ書ける。"""
+
+
+class SwapFormations(AcrossFormations):
+    kind: Literal["swapFormations"] = "swapFormations"
+    formation_numbers: tuple[StrictInt, StrictInt] = Field(alias="formationNumbers")
+
+
+class ReorderFormations(AcrossFormations):
+    kind: Literal["reorderFormations"] = "reorderFormations"
+    # 今の編成番号を、新しい出撃順に並べたもの。
+    order: tuple[StrictInt, ...] = Field(min_length=1)
+
+
+class SwapUnits(AcrossFormations):
+    kind: Literal["swapUnits"] = "swapUnits"
+    first: MovedUnitSlot
+    second: MovedUnitSlot
+
+
+class CopyUnit(AcrossFormations):
+    kind: Literal["copyUnit"] = "copyUnit"
+    source: UnitSlot
+    destination: UnitSlot
+    # 再登場する先での配置。省くと、その枠にいたユニットの配置。
+    position: Position | None = None
+
+
 Operation = Annotated[
     ReplaceMemory
     | SwapMemories
@@ -117,7 +161,11 @@ Operation = Annotated[
     | SwapPositions
     | SetPositions
     | SetGears
-    | ReplaceGear,
+    | ReplaceGear
+    | SwapFormations
+    | ReorderFormations
+    | SwapUnits
+    | CopyUnit,
     Field(discriminator="kind"),
 ]
 
@@ -162,16 +210,26 @@ def saved_candidates(store: SqliteSearchStore) -> dict[str, SearchCandidate]:
 def apply_operations(
     problem: SearchProblem, parent: SearchCandidate, operations: list[Operation]
 ) -> SearchCandidate:
-    """操作を順に当てる。複合戦術演習では、操作ごとに番号で指した編成だけを変える。"""
+    """操作を順に当てる。
+
+    複合戦術演習では、操作ごとに番号で指した編成だけを変える。番号は、その操作の時点の出撃順。
+    """
     if not isinstance(parent, CombinedCandidate):
+        across = [change.kind for change in operations if isinstance(change, AcrossFormations)]
+        if across:
+            raise ConfigError(f"{'・'.join(across)}: 複合戦術演習の探索でだけ使える操作")
         numbered = [change.kind for change in operations if change.formation_number is not None]
         if numbered:
             raise ConfigError(
                 f"{'・'.join(numbered)}: formationNumber は複合戦術演習の探索でだけ指定する"
             )
         return _apply_to_formation(problem, parent, operations)
-    formations = list(parent.formations)
+    candidate = parent
     for change in operations:
+        if isinstance(change, AcrossFormations):
+            candidate = _apply_across(problem, candidate, change)
+            continue
+        formations = list(candidate.formations)
         if isinstance(change, SetGears | ReplaceGear):
             raise ConfigError(
                 f"{change.kind}: 複合戦術演習の探索はギアを変える操作に対応していない"
@@ -188,13 +246,52 @@ def apply_operations(
             formations[number - 1] = _apply_to_formation(problem, formations[number - 1], [change])
         except (ConfigError, ops.OperationError) as error:
             raise ConfigError(f"編成{number}: {error}") from error
-    return CombinedCandidate(formations=tuple(formations))
+        candidate = CombinedCandidate(formations=tuple(formations))
+    return candidate
+
+
+def _apply_across(
+    problem: SearchProblem, candidate: CombinedCandidate, change: AcrossFormations
+) -> CombinedCandidate:
+    moves = saved_moves(problem)
+    assert isinstance(moves, CombinedMoves)
+    match change:
+        case SwapFormations(formation_numbers=(first, second)):
+            _allow(moves.reorder_formations, change.kind)
+            order = list(range(1, len(candidate.formations) + 1))
+            for number in (first, second):
+                if number not in order:
+                    raise ConfigError(f"編成{number}: 元の候補の編成は {len(order)} つ")
+            if first == second:
+                raise ConfigError(f"{change.kind}: 同じ編成どうしは入れ替えられない")
+            order[first - 1], order[second - 1] = second, first
+            return ops.reorder_formations(candidate, order)
+        case ReorderFormations(order=order):
+            _allow(moves.reorder_formations, change.kind)
+            return ops.reorder_formations(candidate, order)
+        case SwapUnits(first=first, second=second):
+            _allow(moves.replace_units, change.kind)
+            if first.position is not None or second.position is not None:
+                _allow(moves.move_units, f"{change.kind} の position")
+            return ops.swap_units_between(
+                candidate,
+                first.slot(),
+                second.slot(),
+                first_position=first.position,
+                second_position=second.position,
+            )
+        case CopyUnit(source=source, destination=destination, position=position):
+            _allow(moves.replace_units, change.kind)
+            if position is not None:
+                _allow(moves.move_units, f"{change.kind} の position")
+            return ops.copy_unit(candidate, source.slot(), destination.slot(), position)
+    raise AssertionError(change)
 
 
 def _apply_to_formation(
     problem: SearchProblem, parent: Candidate, operations: list[Operation]
 ) -> Candidate:
-    moves = SearchMoves.model_validate(problem.method.settings["moves"])
+    moves = saved_moves(problem)
     candidate = parent
     for change in operations:
         match change:
@@ -248,7 +345,7 @@ def _allow(enabled: bool, kind: str) -> None:
 def _operations(
     problem: SearchProblem, parent: Candidate, kind: CandidateKind
 ) -> Iterator[Operation]:
-    moves = SearchMoves.model_validate(problem.method.settings["moves"])
+    moves = saved_moves(problem)
     memory_ids = parent.memory_definition_ids
     unit_ids = parent.unit_ids()
     if kind == "memory":

@@ -126,6 +126,8 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_repair.py`                               | 制約の崩れた変更案を、ギアの最少の変更で直す                           |
 | `search_combine.py`                              | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる             |
 | `search_combine_changes.py`                      | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる        |
+| `search_combine_formations.py`                   | 複合戦術演習で、編成ごとの差と出撃順を1つの候補に合わせる              |
+| `search_formation_diff.py`                       | 複合戦術演習の候補どうしの、出撃順の違いと編成間のユニットの移動       |
 | `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる             |
 | `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                  |
 | `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                  |
@@ -440,7 +442,7 @@ JSON
 
 - **候補**: 出撃順だけが違う並びも別の候補になる。編成ライブラリの参照だけを書け、中身は直接書けない。
 - **操作**: 戦術演習と同じ操作（ギアの操作を除く）に、変える編成の番号 `formationNumber`（1始まり）を必ず付ける。
-  ほかの編成は変わらない。戦術演習の探索では `formationNumber` は入力エラー。編成をまたぐ操作（出撃順の入れ替えなど）は無い。
+  ほかの編成は変わらない。戦術演習の探索では `formationNumber` は入力エラー。編成をまたぐ操作は[次の節](#編成をまたぐ変更出撃順ユニットの交換再登場)にある。
 - **範囲**: `space` は全編成に共通の範囲。編成番号ごとに変えるときは `formationSpaces` に書き、書いた項目だけが優先する。
   固定ユニット・固定メモリーは、どの編成のものかが分かるよう `formationSpaces` にだけ書ける。プールを省くと、全起点の全編成にあるIDを使う。
 - **再登場**: 1編成内の重複はできない。別の編成への再登場は既定で制限せず、`appearances` の `default`（全ユニット）と
@@ -450,12 +452,80 @@ JSON
   どの編成に入れても同じギアで戦う（`gears` を書いていない編成のそのユニットにも当てる）。同じユニットに、起点・編成ごとに違う
   `gears` を書くと `search init` が入力エラーにする。
 - **目的**: `objective` を省くと `EXPECTED_DAILY_BEST`・`bestOf: 5`（合計スコアの「5回のうちのベスト」の期待値）。
-- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`round`・`resume`・`status`・`label` と
+- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`combine`・`round`・`resume`・`status`・`label` と
   `compare`（合計スコアの比較）。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。
 
-`search init`・`status` の `initialCandidates` は `startId`・`formationIds`・`candidateId` を返す。`propose` の `diff` と `compare` の
-`changes` は、違いのある編成だけを `formations`（`formationNumber`・`units`・`memories`）に並べる。片方の候補にしか無い編成は、`units`・`memories` の代わりに編成全体を `before`・`after` に入れる（無い側は `null`）。
-`diff.gearsFromRecord` は無い。
+`search init`・`status` の `initialCandidates` は `startId`・`formationIds`・`candidateId` を返す。
+
+#### 編成をまたぐ変更（出撃順・ユニットの交換・再登場）
+
+| `kind`              | 操作に必要な項目                                                                                                       | 要る `moves`        |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| `swapFormations`    | `formationNumbers`（入れ替える2つの編成の番号）                                                                        | `reorderFormations` |
+| `reorderFormations` | `order`（今の編成番号を、新しい出撃順に並べたもの。`[3, 1, 2]` は3番目の編成を最初に出す）                             | `reorderFormations` |
+| `swapUnits`         | `first`・`second`（それぞれ `formationNumber`・`index`）。別の編成にいる2体を交換する                                  | `replaceUnits`      |
+| `copyUnit`          | `source`・`destination`（それぞれ `formationNumber`・`index`）。`source` のユニットを `destination` の枠へ再登場させる | `replaceUnits`      |
+
+```json
+{
+  "parent": "baseline",
+  "label": "白奈とラミを交換して逆順",
+  "operations": [
+    {
+      "kind": "swapUnits",
+      "first": { "formationNumber": 1, "index": 1 },
+      "second": { "formationNumber": 2, "index": 0 }
+    },
+    { "kind": "reorderFormations", "order": [3, 2, 1] }
+  ]
+}
+```
+
+- **番号**: その操作の時点の出撃順で数える（出撃順を変えた後の操作では、変えた後の番号）。
+- **配置**: 相手のいた枠と配置に入る。変えるときは `swapUnits` の `first`・`second`、または `copyUnit` に `position` を書く
+  （移った先での配置。`moves.moveUnits` も要る）。`position` で埋まっている配置を選ぶと違反になる。
+- **育成とギア**: ユニットに付いて移る。
+- **再登場**: `copyUnit` は元の編成にもユニットを残し、`destination` の枠にいたユニットを外す。
+- **候補ID**: できあがった編成の並びだけで決まる。違う操作で同じ並びになれば、同じ候補になる。
+- **編成番号ごとの範囲**: `formationSpaces` は並べ替えた後の番号に当てる。1番目に固定したユニットのいる編成を2番目へ移すと違反になる。
+
+`propose` の `diff` と `compare` の `changes` は次を返す。`diff.gearsFromRecord` は無い。
+
+- `formationOrder`: 出撃順の違い。候補の出撃順に、元（親・基準）の編成番号を並べたもの。変わらなければ `null`
+- `unitMoves`: 編成が変わったユニット。`kind` は `MOVED`（移った）・`REAPPEARED`（元の編成にも残して登場を増やした）・`WITHDRAWN`（登場を減らした）。
+  `before`・`after` は、そのユニットのいる枠のすべて（`formationNumber`・`index`。`before` は元の番号、`after` は候補の番号）。
+  出撃順も変えた候補では番号の意味が変わるので、`after` の枠には、その編成の元の番号 `beforeFormationNumber` も入る。
+  編成が丸ごと動いただけのユニットは出さない
+- `formations`: 対応する編成どうしの、違いのあるものだけ。`formationNumber` は候補の番号、`beforeFormationNumber` は比べた元の編成の番号、
+  中身は `units`・`memories`
+
+編成の対応は、ユニットとメモリーの数が合う編成どうしのうち、出入りするユニットとメモリーが最も少なくなる並びで決める（同数なら出撃順は変わっていないとみなす）。そのため、半分を超えるユニットを
+交換した案は「出撃順を変えて、残りを交換した」と出ることがある。編成の数が違う候補は同じ番号どうしで比べ、片方にしか無い編成は、
+`units`・`memories` の代わりに編成全体を `before`・`after` に入れる（無い側は `null`）。
+
+#### 出撃順と編成の変更を掛け合わせる
+
+```bash
+# 出撃順の全通り（起点も含めて、2編成なら2通り、3編成なら6通り）
+mise exec -- uv run exercise-lab search combine "$search_dir" --base baseline --formation-orders all
+# 登録済みの交換の案と掛け合わせ、そのまま propose へ渡せる形で書き出す
+mise exec -- uv run exercise-lab search combine "$search_dir" --base baseline \
+  --axis baseline,白奈とラミ --formation-orders 321,213 --proposals-out work/orders.json
+```
+
+[`search combine`](#別の軸の変更を組み合わせるsearch-combine) を使う。違うところは次のとおり。
+
+- **`--formation-orders`**: `all` か、`--base` の編成番号を新しい出撃順に並べたものを `,` で区切る（`321` は逆順）。1つの軸として、ほかの軸の変更を
+  合わせた後に当てる。`--axis` は1つでも、無くてもよい。ラベルは `順321`。
+- **編成の変更**: 候補と `--base` の、同じ番号の編成どうしの違いを使い、編成ごとに合わせる。衝突は `formationNumber` 付きで出す。
+  編成の数が違う候補は組み合わせられない。
+- **出撃順だけを変えた候補**は、`--formation-orders` が無ければ `--axis` にも書ける。出撃順の変更として合わせ、違う出撃順どうしは `FORMATION_ORDER` の衝突になる。
+  出撃順と編成の中身の両方を変えた候補を掛け合わせるときは、その出撃順の候補を `--base` にする。
+- **違反**: ギアを変えないので直さない。登場回数の上限や編成ごとの範囲に触れる組は `UNREPAIRABLE` になり、`problems` に理由が出る。`--removable` は入力エラー。
+- **差分**: 組ごとに、`--base` との差を `diff`（上と同じ形）と `diffLines`（表示名で書いた文）に出す。表では `起点との差` の列に出る。
+  文の編成番号は、出撃順を変えた組でも、すべて `--base` の番号。
+
+良し悪しの予測や絞り込みはしない。送る数は `search plan --proposals work/orders.json` で見積もる。
 
 ### 変更案を候補にする（`search propose`）とラベル
 
@@ -591,6 +661,7 @@ mise exec -- uv run exercise-lab search combine "$search_dir" --base saya-carry-
 
 登録済みの候補を軸ごとに渡すと、各軸から1つずつ選んだ組をすべて作る。試行は送らず、候補も登録しない。
 `--axis` は2つ以上書き、候補はラベルか候補IDを `,` で区切る（`,` を含むラベルの候補は候補IDで書く）。
+複合戦術演習の探索では、出撃順も軸にできる（[使い方](#出撃順と編成の変更を掛け合わせる)）。
 
 - **変更の取り出し方:** 各候補と `--base` の候補の、編成の差を使う。操作の履歴は使わないので、何段も経て作った候補や、別の候補から
   作った候補も渡せる。ユニットの数とメモリーの数は `--base` と同じであること。

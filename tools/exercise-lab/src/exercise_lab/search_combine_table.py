@@ -29,29 +29,24 @@ def print_combinations(result: Mapping[str, Any], console: Console | None = None
     table = Table(
         title=f"組み合わせ（起点 {escape(result['base']['reference'])}）", show_lines=True
     )
-    for column in (
-        "組",
-        "結果",
-        "ラベル",
-        "行動順（切り捨て後の速度）",
-        "付与先",
-        "制約",
-        "直すために変えるギア",
-    ):
+    # 複合戦術演習の組は、開始時点のプレビューもギアの変更も無い代わりに、編成の差を持つ。
+    combined = "diffLines" in rows[0]
+    columns = (
+        ["起点との差"]
+        if combined
+        else ["行動順（切り捨て後の速度）", "付与先", "制約", "直すために変えるギア"]
+    )
+    for column in ("組", "結果", "ラベル", *columns):
         table.add_column(column)
     lines = []
     for row in rows:
         name = " + ".join(source["reference"] for source in row["sources"])
-        # 直せなかった組では、直す前の行動順と付与先を出す。
-        shown = row["result"] or row["requested"]
+        cells = [escape("\n".join(row["diffLines"])) or "-"] if combined else _stat_cells(row)
         table.add_row(
             escape("\n".join(source["reference"] for source in row["sources"])),
             escape(_status_cell(row)),
             escape(row["label"] or "-"),
-            escape(order_cell(shown["actionOrder"])) if shown else "-",
-            escape(targets_cell(shown["targets"])) if shown else "-",
-            escape(constraints_cell(row["constraints"])) or "-",
-            changes_cell(row["gearChanges"]) or "-",
+            *cells,
         )
         lines += [f"衝突（{name}）: {conflict['message']}" for conflict in row["conflicts"]]
         lines += detail_lines(name, row)
@@ -67,6 +62,17 @@ def print_combinations(result: Mapping[str, Any], console: Console | None = None
         *(f"注意: {note['message']}" for note in result["notes"]),
     ):
         console.print(escape(line), soft_wrap=True)
+
+
+def _stat_cells(row: Mapping[str, Any]) -> list[str]:
+    # 直せなかった組では、直す前の行動順と付与先を出す。
+    shown = row["result"] or row["requested"]
+    return [
+        escape(order_cell(shown["actionOrder"])) if shown else "-",
+        escape(targets_cell(shown["targets"])) if shown else "-",
+        escape(constraints_cell(row["constraints"])) or "-",
+        changes_cell(row["gearChanges"]) or "-",
+    ]
 
 
 def _status_cell(row: Mapping[str, Any]) -> str:
