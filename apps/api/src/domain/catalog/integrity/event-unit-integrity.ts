@@ -172,6 +172,8 @@ function formulaPathsEvaluatedOnResolution(
       return /^payload\.powerDelta\b/u;
     case "APPLY_SUBUNIT":
       return /^payload\.durability\.formula\b/u;
+    case "APPLY_FOLLOW_UP_ATTACK":
+      return /^payload\.damage\.formula\b/u;
     case "APPLY_CONTINUOUS_HEAL":
       return effectAction.payload.evaluation === "ON_APPLY" ? /^payload\.formula\b/u : undefined;
     default:

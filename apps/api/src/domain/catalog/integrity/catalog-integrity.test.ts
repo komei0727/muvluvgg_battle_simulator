@@ -5958,6 +5958,17 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
       }
     });
 
+    it("UT-R-FUP-01-020 [R-FUP-01, R-MEM-04]: rejects a Memory granting APPLY_FOLLOW_UP_ATTACK (its base damage is the granting unit's attack)", () => {
+      const defs = baseDefinitions();
+      expect(
+        rulesOf({
+          ...defs,
+          effectActions: [...defs.effectActions, followUpAttackAction("ACT_MEMORY_FOLLOW_UP")],
+          memories: [memoryWithTrigger("MEM_FOLLOW_UP", { kind: "TRUE" }, "ACT_MEMORY_FOLLOW_UP")],
+        }),
+      ).toContain("MEMORY_REQUIRES_SOURCE_UNIT");
+    });
+
     it("UT-R-PS-04-022: rejects TRIGGER_PRIMARY_TARGET / TRIGGER_SKILL_USE_HIT in a Memory, both in the trigger condition and as an EffectSequence target (the primary enemy is relative to an owner unit, R-MEM-04)", () => {
       const defs = baseDefinitions();
       const withMemory = (memory: ReturnType<typeof createMemoryDefinition>) =>

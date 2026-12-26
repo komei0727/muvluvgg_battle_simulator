@@ -567,6 +567,8 @@ describe("攻撃ごとの実行記録（UnitAttacked・attackId）", () => {
     },
   });
   const rider = effect("TEST_RIDER", "ally:attacker", {
+    // 付与時の攻撃力100 × 威力0.5。
+    magnitude: 50,
     categories: ["BUFF"],
     isFollowUpAttack: true,
   });

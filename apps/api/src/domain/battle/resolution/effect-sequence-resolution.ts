@@ -193,6 +193,7 @@ export function* resolveEffectSequencePlan(
     linkedGroupGrants: new Map(),
     subUnitAdditions,
     heldAttackConsumptions: [],
+    consumedOutgoingModifierKeys: new Set(),
     heldAttackScopes,
     blindnessCheckCounter: { next: 0 },
   };
@@ -306,6 +307,10 @@ export function* resolveEffectSequencePlan(
         interruptedUnresolvedCount = 0;
         break;
       }
+      // 追撃のために残した与ダメージ補正は最後の追撃が失効させる。追撃を行わずに終わった場合
+      // （失効の連鎖で使用者が倒れた等）だけ、ここに残る。
+      lastEventId = (yield* releasePendingSubUnitAdditionsSteps(context, box, lastEventId))
+        .lastEventId;
       yield* completeAttacks(attackExecutions.completeAwaiting(), context, lastEventId);
     }
   }

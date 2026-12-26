@@ -1,7 +1,9 @@
 import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import {
   applyOneAdditionalAttackHitSteps,
+  grantedDamageFormula,
   type AdditionalAttackHitSpec,
+  type AdditionalAttackOnHitGrant,
 } from "./additional-attack-hit.js";
 import type { DamageEventContext, DamageStep, HitInterception } from "./damage-event-context.js";
 import { driveRemovalSteps } from "./damage-hit-chain.js";
@@ -9,14 +11,12 @@ import { settleAttackDeathSurvivalsSteps } from "./damage-hit-point-application.
 import type { AttackId, DomainEventId } from "../../shared/event-ids.js";
 import type { DamageType } from "../../catalog/definitions/catalog-enums.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
 /**
  * R-FUP-01（Issue #474）: 1回のスキル使用に相乗りする追撃1件分の解決素材。
- * 元の`AppliedEffect`はスキル途中（最初のDAMAGE EffectAction末尾の
- * `NEXT_OUTGOING_ATTACK`消費）で失効しているため、呼び出し側（lifecycle層）が
+ * 元の`AppliedEffect`は追撃の前に失効しているため、呼び出し側が捕捉時に写した値と
  * Catalogから引き直した定義内容を平データとして渡す。
  */
 export interface FollowUpAttackRider {
@@ -24,7 +24,8 @@ export interface FollowUpAttackRider {
   /** ライダーを付与したユニット（onHitEffectの帰属先）。Memory由来等では`undefined`。 */
   readonly sourceUnitId?: BattleUnitId;
   readonly damageType: DamageType;
-  readonly formula: FormulaDefinition;
+  /** 付与時に確定した、付与者の攻撃力 × 威力（R-FUP-01 #7）。 */
+  readonly magnitude: number;
   readonly onHitEffectActionDefinitionIds?: readonly EffectActionDefinitionId[];
   /** 相乗りした攻撃。追撃は独立した攻撃として採番せず、この攻撃のヒットとして記録する。 */
   readonly attackId?: AttackId;
@@ -41,10 +42,8 @@ export interface FollowUpAttackResult {
  * R-FUP-01: スキル使用のDAMAGE区間の終わりに1回だけ、捕捉済みの
  * ライダーごと×攻撃対象ごとに追撃ヒットを解決する。
  *
- * 1ヒット分の解決は`applyOneAdditionalAttackHitSteps`（追加攻撃と共通）へ委譲する。
- * 追撃固有の差分は、必中扱い（呼び出し側が`capture.anyApplied`でゲート済み）・元攻撃から
- * 継承した会心・`SKILL_SOURCE`＝保持者（R-FUP-01 #7。ライダーの付与者のステータスは
- * 一切参照しない）の3点である。
+ * 1ヒット分の計算と解決は`applyOneAdditionalAttackHitSteps`（R-DMG-10）へ委譲する。
+ * 会心は`criticalTargetUnitIds`（元の攻撃がスキル使用の中で会心を当てた対象）に従う。
  *
  * ライダーの並びと対象列は解決を始める前に確定済み（`FollowUpAttackCapture`）であり、
  * 追撃自身のPS/Memory連鎖が新しいライダーを付与しても同じ攻撃で連鎖的に追撃は増えない
@@ -57,7 +56,7 @@ export function* applyFollowUpAttacksSteps(
   attackerUnitId: BattleUnitId,
   riders: readonly FollowUpAttackRider[],
   targetUnitIds: readonly BattleUnitId[],
-  inheritedCritical: boolean,
+  criticalTargetUnitIds: ReadonlySet<BattleUnitId>,
   parentEventId: DomainEventId,
   /** 1件の追撃を、致死耐えの精算と効果の失効まで終えるたびに呼ぶ。中断した追撃では呼ばない。 */
   onRiderResolved?: (riderIndex: number, lastEventId: DomainEventId) => void,
@@ -93,7 +92,12 @@ export function* applyFollowUpAttacksSteps(
         random,
         attackerUnitId,
         targetUnitId,
-        followUpAttackHitSpec(rider, hitIndex, attackerUnitId, inheritedCritical),
+        followUpAttackHitSpec(
+          riderContext,
+          rider,
+          hitIndex,
+          criticalTargetUnitIds.has(targetUnitId),
+        ),
         lastEventId,
       );
       lastEventId = followUpHit.lastEventId;
@@ -140,27 +144,34 @@ function* settleFollowUpDeathSurvivalsSteps(
 }
 
 function followUpAttackHitSpec(
+  context: DamageEventContext,
   rider: FollowUpAttackRider,
   hitIndex: number,
-  attackerUnitId: BattleUnitId,
-  inheritedCritical: boolean,
+  critical: boolean,
 ): AdditionalAttackHitSpec {
+  const grantOnHit = context.grantFollowUpOnHitEffect;
   return {
     effectActionDefinitionId: rider.effectActionDefinitionId,
     hitIndex,
     damageType: rider.damageType,
-    skillPowerFormula: rider.formula,
-    // R-FUP-01 #5: 元攻撃のいずれかのヒットが会心なら追撃も会心、1発も会心でなければ
-    // 非会心（どちらも乱数を消費しない）。
-    criticalMode: inheritedCritical ? "GUARANTEED" : "PREVENTED",
-    // R-FUP-01 #7: `SKILL_SOURCE`は保持者（攻撃した味方）自身。
-    skillSourceUnitId: attackerUnitId,
-    ...(rider.onHitEffectActionDefinitionIds !== undefined
+    // 元の攻撃が命中した場合だけ呼ばれる（乱数非消費）。
+    accuracyMode: "GUARANTEED",
+    critical,
+    damageFormula: grantedDamageFormula(rider.magnitude),
+    ...(grantOnHit !== undefined && rider.onHitEffectActionDefinitionIds !== undefined
       ? {
-          onHitEffects: rider.onHitEffectActionDefinitionIds.map((effectActionDefinitionId) => ({
-            effectActionDefinitionId,
-            sourceUnitId: rider.sourceUnitId,
-          })),
+          onHitGrants: rider.onHitEffectActionDefinitionIds.map(
+            (effectActionDefinitionId): AdditionalAttackOnHitGrant =>
+              (targetUnitId, attackerUnitId, units, parentEventId) =>
+                grantOnHit(
+                  targetUnitId,
+                  effectActionDefinitionId,
+                  attackerUnitId,
+                  rider.sourceUnitId,
+                  units,
+                  parentEventId,
+                ),
+          ),
         }
       : {}),
   };

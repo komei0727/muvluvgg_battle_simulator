@@ -319,12 +319,22 @@ describe("契機イベントの役割を参照する定義の読込時検査", (
         }),
       ).toEqual([UNSUPPORTED]);
     }
-    expect(
-      rulesOf({
-        skills: [ps([transferred()], { steps: [act("ACT_TESTED")] })],
-        effectActions: [statMod("ACT_TESTED", FROM_MAX_HP)],
+    // 追撃の基本ダメージは付与時に確定する（R-FUP-01 #7）ため、能力補正と同じく参照できる。
+    const evaluatedOnGrant: readonly EffectActionDefinition[] = [
+      statMod("ACT_TESTED", FROM_MAX_HP),
+      effect("ACT_TESTED", "APPLY_FOLLOW_UP_ATTACK", {
+        damage: { damageType: "PHYSICAL", formula: FROM_MAX_HP },
+        duration: { ...DURATION, consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 } },
       }),
-    ).toEqual([]);
+    ];
+    for (const effectAction of evaluatedOnGrant) {
+      expect(
+        rulesOf({
+          skills: [ps([transferred()], { steps: [act("ACT_TESTED")] })],
+          effectActions: [effectAction],
+        }),
+      ).toEqual([]);
+    }
   });
 
   it("UT-CAT-EVU-009 [R-HEAL-04]: 役割の無い参照・未知の役割・役割を持てない参照と条件を拒否する", () => {

@@ -559,7 +559,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         {
           unitId: "ally:front",
           effectActionDefinitionId: "ACT_SUIRAN_CHAOS_PS3_FOLLOW_UP",
-          magnitude: 0,
+          magnitude: 358.8,
           consumption: {
             kind: "NEXT_OUTGOING_ATTACK",
             maxCount: 1,
@@ -769,7 +769,7 @@ describe("production Catalog UNIT_SUIRAN_CHAOS (【混沌の立役者】劉翠�
     ).toEqual(["SKL_SUIRAN_CHAOS_PS3"]);
   });
 
-  it("IT-UNIT-SUIRAN-CHAOS-011 [R-FUP-01] (R-FUP-01): the rider SKL_SUIRAN_CHAOS_PS3 grants makes the ally's own AS deliver the follow-up — computed from the ally's stats, critical inherited from the boosted attack, speed-down applied to the hit enemy, and both buffs spent by that one attack", () => {
+  it("IT-UNIT-SUIRAN-CHAOS-011 [R-FUP-01] (R-FUP-01): the rider SKL_SUIRAN_CHAOS_PS3 grants makes the ally's own AS deliver the follow-up — computed from Suiran's attack at the grant, critical inherited from the boosted attack, speed-down applied to the hit enemy, and both buffs spent by that one attack", () => {
     const board = passiveBoard();
     // PS3の付与は実trigger経由（IT-004と同じ）。会心+15%と追撃バフが味方へ載る。
     const realSkillUseStarting = emitRealSkillUseStarting(board);
@@ -825,10 +825,10 @@ describe("production Catalog UNIT_SUIRAN_CHAOS (【混沌の立役者】劉翠�
       recorder.nextResolutionScopeId(),
     );
 
-    // AS本体: (1000 - 500) x 会心1.5 = 750。追撃: (1000 - 500) x 0.3588 x 会心継承1.5
-    // = 269.1 → 269（味方のステータス・会心ダメージボーナスで計算。翠蘭は参照しない）。
+    // AS本体: (1000 - 500) x 会心1.5 = 750。追撃: 付与者（翠蘭）の攻撃力
+    // 1000 x 0.3588 x 会心1.5 = 538.2 → 538。
     const enemyAfter = unitOf(result.units, board.enemy.battleUnitId);
-    expect(enemyAfter.currentHp).toBe(board.enemy.currentHp - 750 - 269);
+    expect(enemyAfter.currentHp).toBe(board.enemy.currentHp - 750 - 538);
     // 追撃がヒットした敵へ1行動の速度-200デバフ。
     expect(enemyAfter.appliedEffects).toHaveLength(1);
     expect(enemyAfter.appliedEffects[0]).toMatchObject({
@@ -839,7 +839,7 @@ describe("production Catalog UNIT_SUIRAN_CHAOS (【混沌の立役者】劉翠�
     // どちらのバフも「次の攻撃1回」で消費・失効している。
     const allyAfter = unitOf(result.units, board.frontAlly.battleUnitId);
     expect(allyAfter.appliedEffects).toEqual([]);
-    // 追撃の`DamageCalculated`は味方の攻撃力・会心継承倍率で記録される。
+    // 追撃の`DamageCalculated`は攻撃した味方を攻撃側とし、基本ダメージに付与者の攻撃力由来の値を載せる。
     const followUpDamage = recorder
       .getEvents()
       .filter(
@@ -852,7 +852,7 @@ describe("production Catalog UNIT_SUIRAN_CHAOS (【混沌の立役者】劉翠�
     expect(followUpDamage[0]?.payload).toMatchObject({
       attackerAttack: PASSIVE_COMBAT_STATS.attack,
       criticalMultiplier: 1.5,
-      finalDamage: 269,
+      finalDamage: 538,
       damageType: "EN",
     });
   });

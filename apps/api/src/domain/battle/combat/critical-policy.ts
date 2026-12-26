@@ -20,9 +20,8 @@ import type { BattleUnit } from "../model/battle-unit.js";
  * 構造的に保証する。
  *
  * `PREVENTED`が`GUARANTEED`より強いのは、会心不可が会心の発生自体を禁じる制限で
- * あり会心保証は発生を確定させる緩和にすぎないためである。この順序は同時に、会心の
- * 項を持たないサブユニット追加ダメージ（R-SUB-02の`PREVENTED`固定）が使用者の会心
- * 保証で会心し始めることも防ぐ。
+ * あり会心保証は発生を確定させる緩和にすぎないためである。この順序は同時に、元の
+ * 攻撃の会心に従う追加ダメージ（R-DMG-10）が使用者の会心保証だけで会心し始めることも防ぐ。
  */
 export function resolveEffectiveCriticalMode(
   attacker: BattleUnit,

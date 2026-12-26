@@ -71,7 +71,7 @@ function flag(
 
 /**
  * 属性倍率1が「有利でない」のか「有利だが有利属性ダメージ0%」なのかを`isFavorableAttribute`
- * で語に分ける。R-SUB-02の追加ヒットは属性相性の欄を持たないため、その場合は出さない。
+ * で語に分ける。この欄を持たない古いログでは断定せず、出さない。
  */
 function matchupTerm(calculation: HitCalculation): HitCalculationTerm | undefined {
   const favorable = calculation.isFavorableAttribute;

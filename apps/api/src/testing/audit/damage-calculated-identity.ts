@@ -9,8 +9,8 @@ import {
  * （`DamageCalculated`）の計算項目だけから評価する。記録済みの中間値を使わず、
  * 基礎ダメージから最終ダメージまでを導く。
  *
- * 省略された項目は乗算の中立値1（加算値・率は0）として読む。R-SUB-02の追加ヒットは
- * 基礎ダメージの項を持たず、`skillPower`がFormula評価結果そのものになるためである。
+ * 省略された項目は乗算の中立値1（加算値・率は0）として読む。項目を足す前に録取したログ
+ * でも成り立たせるためである。
  */
 export interface ReproducedDamage {
   readonly rawPreTruncationDamage: number;

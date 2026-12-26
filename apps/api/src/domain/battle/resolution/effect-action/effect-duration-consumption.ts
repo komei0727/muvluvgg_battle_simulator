@@ -1,5 +1,8 @@
 import type { ChainNotification } from "../../events/marker-reduction-notice.js";
-import type { DamageEventContext } from "../../combat/damage-application-service.js";
+import type {
+  DamageEventContext,
+  FollowUpAttackCapture,
+} from "../../combat/damage-application-service.js";
 import {
   emitEffectConsumptionChangedEvents,
   expireEffectsSteps,
@@ -18,7 +21,7 @@ import {
 } from "./effect-action-group-context.js";
 
 export type { AttackConsumptionScope };
-import type { BattleUnit } from "../../model/battle-unit.js";
+import { isDefeated, type BattleUnit } from "../../model/battle-unit.js";
 import type { AppliedEffect } from "../../model/applied-effect.js";
 import type { BattleUnitId } from "../../../shared/ids.js";
 import type { DomainEventId, EffectInstanceId } from "../../../shared/event-ids.js";
@@ -235,6 +238,33 @@ function* consumeInstanceSteps(
   };
 }
 
+/** R-DMG-10: 元の攻撃と追撃を合わせて1回と数える、攻撃側の与ダメージ補正か。 */
+function isNextAttackOutgoingModifier(
+  units: readonly BattleUnit[],
+  key: { readonly battleUnitId: BattleUnitId; readonly effectInstanceId: EffectInstanceId },
+): boolean {
+  const effect = units
+    .find((unit) => unit.battleUnitId === key.battleUnitId)
+    ?.appliedEffects.find((candidate) => candidate.effectInstanceId === key.effectInstanceId);
+  return (
+    effect?.damageModifier?.direction === "OUTGOING" &&
+    effect.duration.definition.consumption?.kind === "NEXT_OUTGOING_ATTACK"
+  );
+}
+
+/**
+ * R-FUP-01: 捕捉した追撃をこれから解決できるか。元の攻撃が1発も命中しなかった場合と、使用者が
+ * 戦闘不能の場合（R-SKL-01）は追撃を行わない。
+ */
+export function canResolveFollowUps(
+  context: EffectActionGroupContext,
+  capture: FollowUpAttackCapture,
+  units: readonly BattleUnit[],
+): boolean {
+  const actor = units.find((unit) => unit.battleUnitId === context.actorUnitId);
+  return capture.riders.size > 0 && capture.anyApplied && actor !== undefined && !isDefeated(actor);
+}
+
 /**
  * R-EFF-07「STATUS_BLOCKED」: 状態異常の付与を免疫で防いだ直後の消費。免疫で消費するのは
  * 実際に防いだ`blockingEffectInstanceId`だけで、防いでいない別の免疫は消費しない。免疫では
@@ -292,10 +322,15 @@ export function* consumeStatusBlockedSteps(
  * インスタンスは即座には失効させず`attackScope.pendingExpirySeeds`へ貯める。
  * `finalizeConsumedEffectDurations`がそれをまとめて失効させる。呼び出し側は攻撃の最後の
  * 適用でだけ`finalizeConsumedEffectDurations`を渡す。
+ *
+ * `followUp`は追撃（R-FUP-01）の解決で渡す。追撃はライダーごとに別の攻撃なので使い切った効果を
+ * その追撃の終わりで失効させるが、攻撃側の与ダメージ補正だけは元の攻撃と全ての追撃を合わせて
+ * 1回と数え（R-DMG-10）、失効を`heldAttackConsumptions`へ預ける。
  */
 export function buildConsumeEffectDurationHooks(
   context: EffectActionGroupContext,
   initialAttackScope: AttackConsumptionScope = createAttackConsumptionScope(),
+  { followUp = false }: { readonly followUp?: boolean } = {},
 ): {
   readonly consumeEffectDuration: NonNullable<DamageEventContext["consumeEffectDuration"]>;
   readonly finalizeConsumedEffectDurations: NonNullable<
@@ -341,9 +376,14 @@ export function buildConsumeEffectDurationHooks(
       for (const plannedChange of visibleChanges) {
         // 多段ヒットの2ヒット目以降・2体目以降の対象は、同じ攻撃の続きであり新たな1回ではない。
         const attackKey = instanceKeyOf(plannedChange);
-        if (perAttack && attackScope.consumedInstanceKeys.has(attackKey)) {
+        if (
+          perAttack &&
+          (attackScope.consumedInstanceKeys.has(attackKey) ||
+            (followUp && context.consumedOutgoingModifierKeys?.has(attackKey) === true))
+        ) {
           continue;
         }
+        const isOutgoingModifier = isNextAttackOutgoingModifier(workingUnits, plannedChange);
         const consumed = yield* consumeInstanceSteps(
           context,
           workingUnits,
@@ -353,6 +393,9 @@ export function buildConsumeEffectDurationHooks(
           () => {
             if (perAttack) {
               attackScope.consumedInstanceKeys.add(attackKey);
+              if (isOutgoingModifier) {
+                context.consumedOutgoingModifierKeys?.add(attackKey);
+              }
             }
           },
         );
@@ -409,14 +452,24 @@ export function buildConsumeEffectDurationHooks(
     // R-EFF-07＋R-SUB-02: スキル使用の中では、使い切った効果をDAMAGE区間の終わり（最後の
     // DAMAGEと保留した追加ヒットの解決後、追撃の前）まで残し、同じスキル使用の後続のDAMAGE・
     // 追加ヒットにも効かせる（残数0のため後続のDAMAGEでは消費しない）。
-    if (context.heldAttackConsumptions !== undefined) {
-      context.heldAttackConsumptions.push(...seeds);
+    const expiring: ExpirationSeed[] = [];
+    for (const seed of seeds) {
+      if (
+        context.heldAttackConsumptions !== undefined &&
+        (!followUp || isNextAttackOutgoingModifier(units, seed))
+      ) {
+        context.heldAttackConsumptions.push(seed);
+      } else {
+        expiring.push(seed);
+      }
+    }
+    if (expiring.length === 0) {
       return { units, lastEventId: parentEventId };
     }
     const expiry = yield* expireEffectsSteps(
       eventContext,
       units,
-      seeds,
+      expiring,
       context.definitions.effectActions,
       parentEventId,
     );
@@ -434,6 +487,9 @@ export function buildConsumeEffectDurationHooks(
 /**
  * R-SUB-02＋R-EFF-07: サブユニット追加ヒットの解決まで待たせていた、元攻撃が消費して0にした
  * 効果を失効させる（DAMAGE区間の終わり、追加ヒットを解決した後。中断時も同じ）。
+ *
+ * これから追撃を解決するなら、追撃にも効く攻撃側の与ダメージ補正（R-DMG-10）は残す。残した分は
+ * 追撃の後にもう一度呼んで失効させる。
  */
 export function* expireHeldAttackConsumptionsSteps(
   context: EffectActionGroupContext,
@@ -444,7 +500,15 @@ export function* expireHeldAttackConsumptionsSteps(
   { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
   readonly BattleUnit[] | undefined
 > {
-  const seeds = context.heldAttackConsumptions?.splice(0) ?? [];
+  const capture = context.followUpAttackCapture;
+  const awaitsFollowUps =
+    capture !== undefined && !capture.resolved && canResolveFollowUps(context, capture, units);
+  const seeds: ExpirationSeed[] = [];
+  const kept: ExpirationSeed[] = [];
+  for (const seed of context.heldAttackConsumptions?.splice(0) ?? []) {
+    (awaitsFollowUps && isNextAttackOutgoingModifier(units, seed) ? kept : seeds).push(seed);
+  }
+  context.heldAttackConsumptions?.push(...kept);
   if (seeds.length === 0) {
     return { units, lastEventId: parentEventId };
   }

@@ -220,14 +220,15 @@ export function* applyDamageActionSteps(
     // R-FUP-01（Issue #474）: このヒットは命中判定へ到達する（直下の`observeHitSteps`が
     // `NEXT_OUTGOING_ATTACK`を消費する）ため、その時点で攻撃側が保持している追撃バフと
     // 攻撃対象を捕捉する。消費と同じ到達点で捕捉することで、「相乗りする攻撃」と
-    // 「バフを消費する攻撃」が常に一致する。命中/会心の集計（`anyApplied`/`anyCritical`）は
-    // ループ後にoutcomesから合算する。
+    // 「バフを消費する攻撃」が常に一致する。命中/会心の集計は
+    // ループ後にoutcomesから行う。
     if (context.followUpAttackCapture !== undefined) {
       const capture = context.followUpAttackCapture;
       for (const effect of currentAttacker.appliedEffects) {
         if (effect.isFollowUpAttack === true && !capture.riders.has(effect.effectInstanceId)) {
           capture.riders.set(effect.effectInstanceId, {
             effectActionDefinitionId: effect.effectActionDefinitionId,
+            magnitude: effect.magnitude,
             ...(effect.sourceUnitId !== undefined ? { sourceUnitId: effect.sourceUnitId } : {}),
             ...(context.attackId !== undefined ? { attackId: context.attackId } : {}),
             ...(context.interception !== undefined ? { interception: context.interception } : {}),
@@ -795,7 +796,7 @@ export function* applyDamageActionSteps(
   // R-DMG-06: 保持者が追加攻撃バフを持っていれば、この攻撃で実際に当てた対象ごとに
   // 独立した1ヒットを加える。R-SUB-02と同じ位置（全ヒットの解決後）に置くのは、数える
   // 単位がヒットではなくDAMAGE EffectActionと攻撃対象だからである。`outcomes`へは
-  // 積まないため、R-FUP-01の命中・会心集計（`anyApplied`/`anyCritical`）はこのヒットを
+  // 積まないため、R-FUP-01の命中・会心集計はこのヒットを
   // 数えない。R-SKL-08の直前結果と`SUM_DAMAGE_*`の累計へは、通常ヒット・R-SUB-02の
   // 追加ヒット・R-FUP-01の追撃と同じく`applyConfirmedDamageSteps`が記録する
   // （R-DMG-06 #9）。
@@ -843,17 +844,18 @@ export function* applyDamageActionSteps(
     lastEventId = finalized.lastEventId;
   }
 
-  // R-FUP-01: 追撃の発生可否（1発でも命中したか）と会心継承（1発でも会心になったか）は
-  // スキル使用内の全DAMAGE EffectActionを合算する。サブユニット追加ヒット（R-SUB-02）は
+  // R-FUP-01: 追撃の発生可否（1発でも命中したか）と、対象ごとの会心継承（その対象へ1発でも
+  // 会心を当てたか）はスキル使用内の全DAMAGE EffectActionを合算する。対象は狙った側で数える
+  // （`outcomes`は`hits`と同じ並び）。サブユニット追加ヒット（R-SUB-02）は
   // `outcomes`に含まれないため集計対象にならない — 元の攻撃の会心を写しただけの追加ヒットが
   // 継承判定へ二重に数えられることも、追撃が追撃を誘発することもない。
   if (context.followUpAttackCapture !== undefined) {
     const capture = context.followUpAttackCapture;
-    for (const outcome of outcomes) {
+    for (const [index, outcome] of outcomes.entries()) {
       if (outcome.applied) {
         capture.anyApplied = true;
         if (outcome.isCritical) {
-          capture.anyCritical = true;
+          capture.criticalTargetUnitIds.add(hits[index]!.targetUnitId);
         }
       }
     }

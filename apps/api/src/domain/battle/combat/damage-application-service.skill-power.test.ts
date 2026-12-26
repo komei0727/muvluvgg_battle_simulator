@@ -53,7 +53,7 @@ describe("skill power modifier on damage application (R-DMG-08)", () => {
     }
   });
 
-  it("UT-R-DMG-08-009: also scales the holder's follow-up attack, which uses a SKILL_POWER formula", () => {
+  it("UT-R-DMG-08-009 [R-DMG-08, R-DMG-10]: does not scale the holder's follow-up attack, whose damage is fixed at the grant", () => {
     const context = damageEventContext();
     const attacker: BattleUnit = {
       ...unit("ATTACKER", "ALLY", { attack: 60 }),
@@ -75,11 +75,11 @@ describe("skill power modifier on damage application (R-DMG-08)", () => {
           effectActionDefinitionId: createEffectActionDefinitionId("ACT_FOLLOW_UP_RIDER"),
           sourceUnitId: createBattleUnitId("GRANTOR"),
           damageType: "EN",
-          formula: { kind: "SKILL_POWER", power: 1 },
+          magnitude: 50,
         },
       ],
       [target.battleUnitId],
-      false,
+      new Set(),
       context.parentEventId,
     );
     let step = gen.next();
@@ -89,15 +89,15 @@ describe("skill power modifier on damage application (R-DMG-08)", () => {
     const result: FollowUpAttackResult = step.value;
 
     expect(result.interrupted).toBe(false);
-    expect(working.get(target.battleUnitId)?.currentHp).toBe(500 - 12);
+    expect(working.get(target.battleUnitId)?.currentHp).toBe(500 - 50);
     expect(damageCalculatedPayloads(context)[0]).toMatchObject({
-      skillPowerMultiplier: 0.25,
-      finalDamage: 12,
+      skillPowerMultiplier: 1,
+      finalDamage: 50,
     });
   });
 });
 
-/** R-DMG-08: 攻撃側のスキル威力の加算値が、多段攻撃の各ヒットと追撃に乗ること。 */
+/** R-DMG-08: 攻撃側のスキル威力の加算値が、多段攻撃の各ヒットに乗り、追撃には乗らないこと。 */
 describe("skill power bonus on damage application (R-DMG-08)", () => {
   it("UT-R-DMG-08-020: adds the bonus to every hit of a multi-hit DAMAGE and records it", () => {
     const context = damageEventContext();
@@ -166,7 +166,7 @@ describe("skill power bonus on damage application (R-DMG-08)", () => {
     expect(reproduceDamageCalculated(payload!).finalDamage).toBe(923);
   });
 
-  it("UT-R-DMG-08-021: also adds the bonus to the holder's follow-up attack", () => {
+  it("UT-R-DMG-08-021 [R-DMG-08, R-DMG-10]: does not add the bonus to the holder's follow-up attack", () => {
     const context = damageEventContext();
     const attacker: BattleUnit = {
       ...unit("ATTACKER", "ALLY", { attack: 60 }),
@@ -188,11 +188,11 @@ describe("skill power bonus on damage application (R-DMG-08)", () => {
           effectActionDefinitionId: createEffectActionDefinitionId("ACT_FOLLOW_UP_RIDER"),
           sourceUnitId: createBattleUnitId("GRANTOR"),
           damageType: "EN",
-          formula: { kind: "SKILL_POWER", power: 1 },
+          magnitude: 50,
         },
       ],
       [target.battleUnitId],
-      false,
+      new Set(),
       context.parentEventId,
     );
     let step = gen.next();
@@ -200,11 +200,10 @@ describe("skill power bonus on damage application (R-DMG-08)", () => {
       step = gen.next(step.value.units);
     }
 
-    // (60 - 10) × (1 + 0.5) = 75。
-    expect(working.get(target.battleUnitId)?.currentHp).toBe(500 - 75);
+    expect(working.get(target.battleUnitId)?.currentHp).toBe(500 - 50);
     expect(damageCalculatedPayloads(context)[0]).toMatchObject({
-      skillPowerBonus: 0.5,
-      finalDamage: 75,
+      skillPowerBonus: 0,
+      finalDamage: 50,
     });
   });
 });

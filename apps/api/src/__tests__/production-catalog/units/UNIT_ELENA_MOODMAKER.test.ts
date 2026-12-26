@@ -1194,17 +1194,17 @@ describe("production Catalog UNIT_ELENA_MOODMAKER (【心色見つめるムー�
     );
     expect(withBonus[1]).toMatchObject({
       effectActionDefinitionId: createEffectActionDefinitionId(EX_BONUS_DAMAGE_ID),
-      // `CONSTANT` Formulaのため基礎ダメージは焼き込んだ加算量そのもの。敵の防御力500は
-      // 差し引かれない（R-DMG-01「`SKILL_POWER`以外は評価結果そのものが基礎ダメージ」）。
+      // 基本ダメージは焼き込んだ加算量そのもの。所持者の攻撃力が敵の防御力500を上回るため
+      // 減衰しない（R-DMG-10）。
       baseDamage: 202.5,
       skillPowerFormulaKind: "CONSTANT",
       damageType: withBonus[0]!.damageType,
     });
-    // 与ダメージ+10%（同じEXが配る `..._DMGUP_LOW`）は追加攻撃には乗らない（R-DMG-06 #5）。
+    // 与ダメージ+10%（同じEXが配る `..._DMGUP_LOW`）は追加攻撃にも乗る（R-DMG-10）。
     expect(withBonus[1]).toMatchObject({
-      outgoingDamageMultiplier: 1,
+      outgoingDamageMultiplier: 1.1,
       attributeMultiplier: 1,
-      finalDamage: Math.floor(202.5),
+      finalDamage: Math.floor(202.5 * 1.1),
     });
   });
 

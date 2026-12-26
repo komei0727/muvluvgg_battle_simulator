@@ -6,10 +6,14 @@ import type {
   FollowUpAttackCapture,
 } from "../combat/damage-application-service.js";
 import { expireEffectsSteps } from "../effects/duration-expiry-service.js";
-import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import type { BattleUnit } from "../model/battle-unit.js";
 import { grantOnHitEffectSteps } from "./effect-action/on-hit-effect-grant.js";
 import { applyDeathSurvivalHealSteps } from "./effect-action/attack-settlement.js";
-import { buildConsumeEffectDurationHooks } from "./effect-action/effect-duration-consumption.js";
+import {
+  buildConsumeEffectDurationHooks,
+  canResolveFollowUps,
+  expireHeldAttackConsumptionsSteps,
+} from "./effect-action/effect-duration-consumption.js";
 import {
   eventContextOf,
   requireSkillDefinitionId,
@@ -27,8 +31,8 @@ import { recordUnitAttacked } from "./unit-attacked-recorder.js";
  *   追撃自体を行わない（ライダーの消費はヒット観測時点で既に済んでいる）
  * - ライダーの`AppliedEffect`はスキル途中で失効済みのため、`effectActionDefinitionId`
  *   からCatalog定義を引き直して解決素材（`FollowUpAttackRider`）を組む
- * - 会心は元攻撃の`capture.anyCritical`から継承し、命中は必中として扱う（追撃側は
- *   どちらの判定も行わず乱数を消費しない）
+ * - 会心は対象ごとに元攻撃から継承し（`capture.criticalTargetUnitIds`）、命中は必中として
+ *   扱う（追撃側はどちらの判定も行わず乱数を消費しない）
  */
 export function resolveFollowUpAttacksAfterSkillUse(
   context: EffectActionGroupContext,
@@ -46,12 +50,8 @@ export function resolveFollowUpAttacksAfterSkillUse(
    */
   readonly interrupted: boolean;
 } {
-  if (capture.riders.size === 0 || !capture.anyApplied || context.actorUnitId === undefined) {
-    return { units, lastEventId: parentEventId, interrupted: false };
-  }
-  const actor = units.find((unit) => unit.battleUnitId === context.actorUnitId);
-  if (actor === undefined || isDefeated(actor)) {
-    // R-SKL-01: 使用者が既に戦闘不能なら追撃も行わない（中断経路はここへ到達しない）。
+  const { actorUnitId } = context;
+  if (actorUnitId === undefined || !canResolveFollowUps(context, capture, units)) {
     return { units, lastEventId: parentEventId, interrupted: false };
   }
   const riders: FollowUpAttackRider[] = [];
@@ -66,11 +66,11 @@ export function resolveFollowUpAttacksAfterSkillUse(
     riderInstanceIds.push(effectInstanceId);
     riders.push({
       effectActionDefinitionId: captured.effectActionDefinitionId,
+      magnitude: captured.magnitude,
       ...(captured.sourceUnitId !== undefined ? { sourceUnitId: captured.sourceUnitId } : {}),
       ...(captured.attackId !== undefined ? { attackId: captured.attackId } : {}),
       ...(captured.interception !== undefined ? { interception: captured.interception } : {}),
       damageType: definition.payload.damage.damageType,
-      formula: definition.payload.damage.formula,
       ...(definition.payload.onHitEffects !== undefined
         ? {
             onHitEffectActionDefinitionIds: definition.payload.onHitEffects.map(
@@ -84,11 +84,24 @@ export function resolveFollowUpAttacksAfterSkillUse(
     return { units, lastEventId: parentEventId, interrupted: false };
   }
 
-  // R-EFF-07: 追撃はライダーごとに別の攻撃のため、使い切った効果はスキル使用の終わりまで残さず
-  // その追撃の終わりで失効させる（`heldAttackConsumptions`へ預けない）。
-  const { heldAttackConsumptions: _held, ...followUpContext } = context;
-  const { consumeEffectDuration, finalizeConsumedEffectDurations, beginNextAttack } =
-    buildConsumeEffectDurationHooks(followUpContext);
+  const {
+    consumeEffectDuration,
+    finalizeConsumedEffectDurations: finalizeRider,
+    beginNextAttack,
+  } = buildConsumeEffectDurationHooks(context, undefined, { followUp: true });
+  let unfinishedRiders = riders.length;
+  // R-DMG-10: 追撃まで残した与ダメージ補正は、最後の追撃の失効と同じ時点（相乗りした攻撃の
+  // 完了より前、R-ATM-03）で失効させる。
+  const finalizeConsumedEffectDurations: typeof finalizeRider = function* (
+    unitsForExpiry,
+    expiryParentEventId,
+  ) {
+    const finalized = yield* finalizeRider(unitsForExpiry, expiryParentEventId);
+    unfinishedRiders -= 1;
+    return unfinishedRiders > 0
+      ? finalized
+      : yield* expireHeldAttackConsumptionsSteps(context, finalized.units, finalized.lastEventId);
+  };
   const skillType = skillTypeOf(context);
   const damageContext: DamageEventContext = {
     ...eventContextOf(context),
@@ -169,10 +182,10 @@ export function resolveFollowUpAttacksAfterSkillUse(
     damageContext,
     working,
     context.random,
-    actor.battleUnitId,
+    actorUnitId,
     riders,
     capture.attackedTargetUnitIds,
-    capture.anyCritical,
+    capture.criticalTargetUnitIds,
     parentEventId,
     // R-ATM-03: 相乗りした追撃がこれで終わった攻撃を、次の追撃より先に記録する。
     (riderIndex, riderEventId) => {
@@ -198,7 +211,7 @@ export function resolveFollowUpAttacksAfterSkillUse(
   const finalizeGen = driveRemovalSteps(
     damageContext,
     working,
-    finalizeConsumedEffectDurations(Array.from(working.values()), result.lastEventId),
+    finalizeRider(Array.from(working.values()), result.lastEventId),
   );
   let finalizeStep = finalizeGen.next();
   while (!finalizeStep.done) {

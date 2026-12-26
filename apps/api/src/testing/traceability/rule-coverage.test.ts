@@ -115,8 +115,10 @@ describe("Rule coverage ledger", () => {
     // 複合戦術演習のR-CEX-01〜07を新設し159→166 — 味方の複数編成が順に同じ敵へ挑み、
     // ボスだけがブレイクする規則は、戦術演習・総力戦のどちらの領域でも表せなかった。
     // 実装はRoadmap #1069の後続Issueが行うため、空カバレッジで登録する。
+    // 追加ダメージの共通式（R-DMG-10）を新設し166→167 — サブユニット・追撃・攻撃時追加攻撃の
+    // 計算が発生元ごとの規則に分かれており、共通の倍率・会心・減衰を1か所で表せなかった。
     // 新しいRuleを設計・発見した場合は本カウントを同じPRで更新する。
-    expect(RULE_COVERAGE).toHaveLength(166);
+    expect(RULE_COVERAGE).toHaveLength(167);
   });
 
   it("UT-TRACEABILITY-002: ledger rule IDs match spec exactly", () => {

@@ -471,9 +471,7 @@ export interface BattleDomainEventPayloadMap {
      * `attackerAttack <= effectiveDefense`かつ`baseDamage > 0`として現れるため、
      * 専用のフラグは持たない。
      *
-     * R-SUB-02のサブユニット追加ヒットは「通常の防御力減衰を行わない」＝基礎ダメージの
-     * 概念自体を持たない（Formula評価結果が`skillPower`として直接ダメージ量になる）ため
-     * この欄を持たない。省略は乗算の中立値1として読む。
+     * 追加ダメージ（R-DMG-10）では特殊減衰後の基本ダメージで、0以下もそのまま載る。
      */
     readonly baseDamage?: number;
     readonly skillPower: number;
@@ -485,18 +483,17 @@ export interface BattleDomainEventPayloadMap {
     /**
      * R-DMG-08: スキル威力へ掛けた攻撃側の`APPLY_SKILL_POWER_MOD`の倍率。`skillPower`は
      * Catalogの威力のまま残すため、補正後の威力は両者の積である。`SKILL_POWER`以外の
-     * Formula・サブユニット追加ヒットでは常に1。
+     * Formulaでは常に1。
      */
     readonly skillPowerMultiplier: number;
     /**
      * R-DMG-08: スキル威力へ足した攻撃側の`APPLY_SKILL_POWER_BONUS`の合計（内訳表示用）。
-     * `SKILL_POWER`以外のFormula・サブユニット追加ヒットでは常に0。
+     * `SKILL_POWER`以外のFormulaでは常に0。
      */
     readonly skillPowerBonus: number;
     /**
      * R-DMG-08 #10: 威力と全加算値を10進で合計し0下限を適用した直後、`skillPowerMultiplier`を
      * 掛ける前の威力。恒等式はこの値を使う。加算が無ければ`max(0, skillPower)`。
-     * サブユニット追加ヒットではFormula評価結果をそのまま記録し、0下限を適用しない（負になり得る）。
      */
     readonly skillPowerAfterBonus: number;
     readonly attributeMultiplier: number;
@@ -505,9 +502,6 @@ export interface BattleDomainEventPayloadMap {
      * 「有利だが属性相性ボーナスが0」の2通りあり、`isFavorableAttribute`だけが
      * 両者を分ける。`attackerAffinityBonus`は攻撃側の戦闘中`affinityBonus`
      * （既定値25%＝Q-CAT-05を含む、R-ATR-02）そのものである。
-     *
-     * R-SUB-02のサブユニット追加ヒットも、所持者の属性で同じ有利判定をして4欄を持つ
-     * （Issue #704）。
      */
     readonly attackerAttribute?: Attribute;
     readonly defenderAttribute?: Attribute;

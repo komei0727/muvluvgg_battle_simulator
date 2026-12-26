@@ -379,8 +379,8 @@ export interface ApplyHealingLinkPayload {
  *   動的な再評価ではなく付与時snapshot）。評価の`SKILL_SOURCE`は**付与者**であり、
  *   バフを受け取る側のステータスは参照しない（R-DMG-06 #1）
  * - 解決は`combat/attack-bonus-attack.ts`が行う。単位はヒットではなく
- *   「DAMAGE EffectAction × 実際に当てた対象」で、焼き込んだ`magnitude`をそのまま
- *   基礎ダメージにするため対象の防御力では減衰しない（R-DMG-06 #2/#5）
+ *   「DAMAGE EffectAction × 実際に当てた対象」で、焼き込んだ`magnitude`から追加
+ *   ダメージの共通式（R-DMG-10）で求める（R-DMG-06 #2/#5）
  * - `stacking`を持たず常に重複可（保持数がそのまま追加攻撃の回数になる）
  */
 export interface ApplyAttackDamageBonusPayload {
@@ -393,12 +393,9 @@ export interface ApplyAttackDamageBonusPayload {
  * （raw原文「当該攻撃に威力Xのダメージ…を追加する」、production例:
  * `SKL_SUIRAN_CHAOS_PS3`/`SKL_CHIYURU_MAZE_PS2`/`SKL_FEE_ACTOR_PS1`）。
  *
- * - `damage.formula`は付与時snapshotではなく追撃解決時に、**保持者**（攻撃した
- *   味方）を`SKILL_SOURCE`として評価する — 追撃のダメージ計算は付与者ではなく
- *   攻撃者のステータスで行うためである。`APPLY_ATTACK_DAMAGE_BONUS`（R-DMG-06）も
- *   同じく追加攻撃を発生させるが、あちらは**付与者**基準の値を付与時に焼き込む。
- *   両者は評価時点と基準ユニットで分かれ、1ヒットの解決経路
- *   （`combat/additional-attack-hit.ts`）と会心・命中の継承は共有する
+ * - `damage.formula`は付与時点に一度だけ、**付与者**の攻撃力 × 威力として評価し、
+ *   `AppliedEffect.magnitude`へ焼き込む。`APPLY_ATTACK_DAMAGE_BONUS`（R-DMG-06）と
+ *   同じ規約であり、1ヒットの解決経路（`combat/additional-attack-hit.ts`、R-DMG-10）も共有する
  * - `onHitEffect`は追撃ヒットが適用された対象へ付与する効果への参照。参照先は
  *   `APPLY_STAT_MOD`または`APPLY_CONTINUOUS_DAMAGE`に限る（`catalog-integrity.ts`が
  *   ロード時に拒否する）

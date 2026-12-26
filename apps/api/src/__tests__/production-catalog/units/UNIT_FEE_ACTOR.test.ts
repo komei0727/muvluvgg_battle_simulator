@@ -145,7 +145,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         {
           unitId: "ally:front",
           effectActionDefinitionId: "ACT_FEE_ACTOR_PS1_FOLLOW_UP",
-          magnitude: 0,
+          magnitude: 280.8,
           consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
         },
         {
@@ -183,7 +183,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         {
           unitId: "ally:front",
           effectActionDefinitionId: "ACT_FEE_ACTOR_PS1_FOLLOW_UP",
-          magnitude: 0,
+          magnitude: 280.8,
           consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
         },
       ],
@@ -538,7 +538,7 @@ describe("production Catalog UNIT_FEE_ACTOR (【空っぽのアクター】フ�
     expect(withoutBuff.hpDeltas).toEqual({ "enemy:front": -500 });
   });
 
-  it("IT-UNIT-FEE-ACTOR-006 [R-FUP-01] (R-FUP-01): 他の味方が実ASで攻撃するとPS1がそのSkillUseStartingで発動して追撃バフを付与し、当該攻撃の後に威力28.08のEN追撃が味方のステータスで入り、バフはその1回で失効する", () => {
+  it("IT-UNIT-FEE-ACTOR-006 [R-FUP-01] (R-FUP-01): 他の味方が実ASで攻撃するとPS1がそのSkillUseStartingで発動して追撃バフを付与し、当該攻撃の後に威力28.08のEN追撃が付与者の攻撃力で入り、バフはその1回で失効する", () => {
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
     // 付与→捕捉→相乗りの全周を1本の実AS使用で観測する — 合成ASの`SkillUseStarting`で
     // フィーのPS1（OTHER_ALLY）が実際に発動し、その場で付与されたバフが同じ攻撃に
@@ -556,12 +556,12 @@ describe("production Catalog UNIT_FEE_ACTOR (【空っぽのアクター】フ�
         .map((event) => (event.payload as { skillDefinitionId?: string }).skillDefinitionId),
     ).toEqual(["SKL_FEE_ACTOR_PS1"]);
 
-    // AS本体: (1000 - 500) x 1.0 = 500。追撃: (1000 - 500) x 0.2808 = 140（非会心継承・EN）。
+    // AS本体: (1000 - 500) x 1.0 = 500。追撃: 付与者の攻撃力1000 x 0.2808 = 280（非会心継承・EN）。
     const attacked = units.filter(
       (unit) => unit.side === "ENEMY" && unit.currentHp < unit.combatStats.maximumHp / 2,
     );
     expect(attacked).toHaveLength(1);
-    expect(attacked[0]!.currentHp).toBe(5000 - 500 - 140);
+    expect(attacked[0]!.currentHp).toBe(5000 - 500 - 280);
     const followUpDamage = recorder
       .getEvents()
       .filter(
@@ -574,7 +574,7 @@ describe("production Catalog UNIT_FEE_ACTOR (【空っぽのアクター】フ�
     expect(followUpDamage[0]?.payload).toMatchObject({
       attackerAttack: 1000,
       criticalMultiplier: 1,
-      finalDamage: 140,
+      finalDamage: 280,
       damageType: "EN",
     });
     // バフは「次の攻撃1回」で消費・失効している。
@@ -635,18 +635,18 @@ describe("production Catalog UNIT_FEE_ACTOR (【空っぽのアクター】フ�
     expect(types.indexOf("SkillUseStarting")).toBeLessThan(ps1At);
     expect(ps1At).toBeLessThan(types.indexOf("DamageApplied"));
 
-    // 解放本体: (1000 - 500) x 1.0 = 500。追撃: (1000 - 500) x 0.2808 = 140（EN）。
+    // 解放本体: (1000 - 500) x 1.0 = 500。追撃: 付与者の攻撃力1000 x 0.2808 = 280（EN）。
     const followUpDamage = releaseEvents.filter(
       (event) =>
         event.eventType === "DamageCalculated" &&
         event.payload.effectActionDefinitionId === "ACT_FEE_ACTOR_PS1_FOLLOW_UP",
     );
     expect(followUpDamage).toHaveLength(1);
-    expect(followUpDamage[0]?.payload).toMatchObject({ finalDamage: 140, damageType: "EN" });
+    expect(followUpDamage[0]?.payload).toMatchObject({ finalDamage: 280, damageType: "EN" });
     const attacked = units.filter(
       (unit) => unit.side === "ENEMY" && unit.currentHp < unit.combatStats.maximumHp / 2,
     );
-    expect(attacked.map((unit) => unit.currentHp)).toEqual([5000 - 500 - 140]);
+    expect(attacked.map((unit) => unit.currentHp)).toEqual([5000 - 500 - 280]);
     const holderAfter = units.find((unit) => unit.battleUnitId === "ally:front")!;
     expect(holderAfter.appliedEffects.some((effect) => effect.isFollowUpAttack)).toBe(false);
     expect(types).toContain("ChargeReleaseCompleted");
