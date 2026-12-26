@@ -35,7 +35,7 @@
         "perUnit": 0.0175,
         "max": 0.07
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1, "scope": "ACTION" }

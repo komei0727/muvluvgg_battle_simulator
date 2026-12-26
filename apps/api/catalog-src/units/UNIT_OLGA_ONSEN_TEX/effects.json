@@ -177,7 +177,6 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS2_SELF_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
-    "kindKey": "KIND_OLGA_ONSEN_TEX_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,

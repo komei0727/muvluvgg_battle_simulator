@@ -173,7 +173,7 @@
         "markerId": "MARKER_OLGA_VETERAN_VIGILANCE"
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,

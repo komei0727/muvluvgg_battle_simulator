@@ -42,37 +42,16 @@
           ]
         },
         {
-          "kind": "BRANCH",
-          "condition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": {
-                "kind": "BINDING",
-                "targetBindingId": "TGT_HIGH"
-              },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": [
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH",
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW"
-              ]
-            }
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_HIGH"
           },
-          "thenSteps": [
+          "actions": [
             {
-              "kind": "ACTION",
-              "target": {
-                "kind": "BINDING",
-                "targetBindingId": "TGT_HIGH"
-              },
-              "actions": [
-                {
-                  "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH"
-                }
-              ]
+              "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH"
             }
-          ],
-          "elseSteps": []
+          ]
         },
         {
           "kind": "ACTION",
@@ -99,37 +78,16 @@
           ]
         },
         {
-          "kind": "BRANCH",
-          "condition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": {
-                "kind": "BINDING",
-                "targetBindingId": "TGT_LOW"
-              },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": [
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH",
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW"
-              ]
-            }
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_LOW"
           },
-          "thenSteps": [
+          "actions": [
             {
-              "kind": "ACTION",
-              "target": {
-                "kind": "BINDING",
-                "targetBindingId": "TGT_LOW"
-              },
-              "actions": [
-                {
-                  "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW"
-                }
-              ]
+              "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW"
             }
-          ],
-          "elseSteps": []
+          ]
         },
         {
           "kind": "ACTION",

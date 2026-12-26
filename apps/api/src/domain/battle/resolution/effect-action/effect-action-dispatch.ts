@@ -102,7 +102,7 @@ function* resolveByKind(input: EffectActionApplicationInput): EffectActionResolu
     case "MODIFY_RESOURCE_CAPACITY":
       return yield* resolveModifyResourceCapacity({ ...input, effectAction });
     case "APPLY_RESOURCE_GAIN_MOD":
-      return resolveApplyResourceGainMod({ ...input, effectAction });
+      return yield* resolveApplyResourceGainMod({ ...input, effectAction });
     case "APPLY_HEALING_MOD":
     case "APPLY_CONTINUOUS_HEAL":
       return resolveContinuousModifier({ ...input, effectAction });

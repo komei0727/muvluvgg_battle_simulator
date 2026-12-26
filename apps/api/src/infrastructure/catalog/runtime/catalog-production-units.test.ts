@@ -736,7 +736,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `UnitAttacked` へ移した。回避・肩代わりでも発動し、範囲攻撃の巻き込みでは発動しない。
     // `2026-12-25.1` は複合戦術演習（2026年12月）の敵5体と固定編成 `ENC_COMBINED_202612` の
     // 新規投入。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-25.1");
+    // `2026-12-26.1` は原文に「重複可」の無いユニットのバフ51定義を `NON_STACKABLE` へ直し、
+    // それを付与側で補っていたガード（エレーナ・葵・オルガ）を外した。数値は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-26.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

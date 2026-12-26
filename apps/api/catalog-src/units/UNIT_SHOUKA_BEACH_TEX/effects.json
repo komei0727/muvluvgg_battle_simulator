@@ -78,7 +78,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "BATTLE", "count": 1 }
@@ -171,7 +171,7 @@
         "max": 0.17,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "BATTLE", "countGrantAction": true }
@@ -186,7 +186,7 @@
       "stat": "MAXIMUM_HP",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.8 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": false,
         "timeLimit": { "unit": "BATTLE", "count": 1 }

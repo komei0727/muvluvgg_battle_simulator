@@ -18,6 +18,7 @@ import type { EffectActionDefinition } from "../../catalog/definitions/effect-ac
 import type { ResourceGainSource } from "../../catalog/definitions/effect-action-payload.js";
 import {
   createEffectActionDefinitionId,
+  createEffectKindKey,
   createUnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
 import {
@@ -288,6 +289,33 @@ describe("composeResourceGainRate (G-05, M7-002 Issue #185, APPLY_RESOURCE_GAIN_
     for (const source of ["AS", "PS", "WAIT"] as const) {
       expect(composeResourceGainRate(target, "EX_GAUGE", source, effectActions)).toBe(0.5);
     }
+  });
+
+  it("UT-R-ACT-04-027 [R-ACT-04, R-EFF-05]: of the NON_STACKABLE modifiers of one kind only the strongest counts, next to the STACKABLE ones", () => {
+    const strong = resourceGainModAction("ACT_EX_BUFF_STRONG", 1);
+    const weak = resourceGainModAction("ACT_EX_BUFF_WEAK", 0.5);
+    const stackable = resourceGainModAction("ACT_EX_BUFF_STACKABLE", 0.2);
+    const targetUnitId = createBattleUnitId("ACTOR");
+    const sameKind = { duplicate: false, kindKey: createEffectKindKey("KIND_EX_GAIN") };
+    const target = unit("ACTOR", [
+      {
+        ...resourceGainModEffect("eff-1", targetUnitId, weak.effectActionDefinitionId, 0.5),
+        ...sameKind,
+      },
+      {
+        ...resourceGainModEffect("eff-2", targetUnitId, strong.effectActionDefinitionId, 1),
+        ...sameKind,
+      },
+      resourceGainModEffect("eff-3", targetUnitId, stackable.effectActionDefinitionId, 0.2),
+    ]);
+    const effectActions = new Map(
+      [strong, weak, stackable].map((definition) => [
+        definition.effectActionDefinitionId,
+        definition,
+      ]),
+    );
+
+    expect(composeResourceGainRate(target, "EX_GAUGE", "AS", effectActions)).toBeCloseTo(1.2);
   });
 });
 

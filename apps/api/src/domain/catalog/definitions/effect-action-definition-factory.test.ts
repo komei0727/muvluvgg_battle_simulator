@@ -3041,9 +3041,10 @@ describe("EffectActionDefinition", () => {
     for (const [kind, base] of Object.entries(payloadsByKind)) {
       // 重複なし最強選択の合成経路を持たないkindでは`NON_STACKABLE`を許可しない
       // （受理しても全インスタンスを合算するだけで何も変わらない silent partial
-      // implementation になるため）。`APPLY_DAMAGE_MOD`は`composeDamageModifiers`が
-      // 最強選択を通すため受理する（UT-CAT-ACT-166）。
-      if (kind !== "APPLY_DAMAGE_MOD") {
+      // implementation になるため）。`APPLY_DAMAGE_MOD`は`composeDamageModifiers`が、
+      // `APPLY_RESOURCE_GAIN_MOD`は`composeResourceGainRate`が最強選択を通すため受理する
+      // （UT-CAT-ACT-166／176）。
+      if (kind !== "APPLY_DAMAGE_MOD" && kind !== "APPLY_RESOURCE_GAIN_MOD") {
         expect(() =>
           createEffectActionDefinition(
             {
@@ -3067,6 +3068,45 @@ describe("EffectActionDefinition", () => {
         ),
       ).toThrow(DomainValidationError);
     }
+  });
+
+  it("UT-CAT-ACT-176 [R-ACT-04, R-EFF-05]: maps APPLY_RESOURCE_GAIN_MOD with STACKABLE or NON_STACKABLE stacking", () => {
+    for (const mode of ["STACKABLE", "NON_STACKABLE"] as const) {
+      expect(
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: "ACT_EX_GAIN",
+            kind: "APPLY_RESOURCE_GAIN_MOD",
+            payload: {
+              resource: "EX_GAUGE",
+              rateDelta: { kind: "CONSTANT", value: 1 },
+              stacking: { mode },
+              duration: { timeLimit: { unit: "ACTION", count: 1 } },
+            },
+          },
+          "effectAction",
+        ).payload,
+      ).toMatchObject({ stacking: { mode } });
+    }
+  });
+
+  it("UT-CAT-ACT-177 [R-EFF-05]: rejects stacking.max together with NON_STACKABLE", () => {
+    expect(() =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_STAT_MOD_NON_STACKABLE_MAX",
+          kind: "APPLY_STAT_MOD",
+          payload: {
+            stat: "ATTACK",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.2 },
+            stacking: { mode: "NON_STACKABLE", max: 2 },
+            duration: { timeLimit: { unit: "BATTLE", count: 1 } },
+          },
+        },
+        "effectAction",
+      ),
+    ).toThrow(/stacking\.max/);
   });
 
   // Issue #519（R-STA-03／R-EFF-05）: 同種グループの鍵をCatalogが宣言する

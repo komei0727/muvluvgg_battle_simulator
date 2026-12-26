@@ -1442,24 +1442,9 @@
           ]
         },
         {
-          "kind": "BRANCH",
-          "condition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": { "kind": "SELF" },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": ["ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD"]
-            }
-          },
-          "thenSteps": [
-            {
-              "kind": "ACTION",
-              "target": { "kind": "SELF" },
-              "actions": [{ "effectActionDefinitionId": "ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD" }]
-            }
-          ],
-          "elseSteps": []
+          "kind": "ACTION",
+          "target": { "kind": "SELF" },
+          "actions": [{ "effectActionDefinitionId": "ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD" }]
         },
         {
           "kind": "ACTION",
@@ -4801,27 +4786,9 @@
           "actions": [{ "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_ATK_UP_HIGH" }]
         },
         {
-          "kind": "BRANCH",
-          "condition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGH" },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": [
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH",
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW"
-              ]
-            }
-          },
-          "thenSteps": [
-            {
-              "kind": "ACTION",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGH" },
-              "actions": [{ "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH" }]
-            }
-          ],
-          "elseSteps": []
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGH" },
+          "actions": [{ "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH" }]
         },
         {
           "kind": "ACTION",
@@ -4834,27 +4801,9 @@
           "actions": [{ "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_ATK_UP_LOW" }]
         },
         {
-          "kind": "BRANCH",
-          "condition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_LOW" },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": [
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_HIGH",
-                "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW"
-              ]
-            }
-          },
-          "thenSteps": [
-            {
-              "kind": "ACTION",
-              "target": { "kind": "BINDING", "targetBindingId": "TGT_LOW" },
-              "actions": [{ "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW" }]
-            }
-          ],
-          "elseSteps": []
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_LOW" },
+          "actions": [{ "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW" }]
         },
         {
           "kind": "ACTION",
@@ -23867,24 +23816,9 @@
           ]
         },
         {
-          "kind": "BRANCH",
-          "condition": {
-            "kind": "NOT",
-            "condition": {
-              "kind": "TARGET_HAS_EFFECT",
-              "target": { "kind": "SELF" },
-              "categories": ["DAMAGE_MOD"],
-              "effectActionDefinitionIds": ["ACT_OLGA_VETERAN_AS2_DMG_DOWN"]
-            }
-          },
-          "thenSteps": [
-            {
-              "kind": "ACTION",
-              "target": { "kind": "SELF" },
-              "actions": [{ "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS2_DMG_DOWN" }]
-            }
-          ],
-          "elseSteps": []
+          "kind": "ACTION",
+          "target": { "kind": "SELF" },
+          "actions": [{ "effectActionDefinitionId": "ACT_OLGA_VETERAN_AS2_DMG_DOWN" }]
         }
       ]
     },

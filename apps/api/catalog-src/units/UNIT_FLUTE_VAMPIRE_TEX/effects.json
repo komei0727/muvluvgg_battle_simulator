@@ -89,7 +89,7 @@
         "value": 0.25
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,

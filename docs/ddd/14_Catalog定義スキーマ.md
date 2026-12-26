@@ -157,7 +157,7 @@ pnpm --filter api run check-catalog-src catalog-src catalog
 
 ID は ASCII 英数字、ハイフン、アンダースコアのみ許可する。Catalog 全体で同種 ID は一意でなければならない。
 
-`EffectKindKey`（`EffectActionDefinition.kindKey`）だけは一意性の要件が逆で、**複数の定義が同じ値を共有することが目的**である（`R-STA-03` の同種グループ、Issue #519）。詳細は「[kindKey（同種グループの鍵）](#kindkey同種グループの鍵r-sta-03--r-eff-05issue-519)」を参照。
+`EffectKindKey`（`EffectActionDefinition.kindKey`）だけは一意性の要件が逆で、**複数の定義が同じ値を共有することが目的**である（同種グループ、Issue #519）。詳細は「[kindKey（同種グループの鍵）](#kindkey同種グループの鍵r-sta-03--r-eff-05issue-519)」を参照。
 
 ---
 
@@ -1156,13 +1156,14 @@ payload:
 `stacking.mode`（`R-EFF-05` / `R-STA-03`、`M7-012`／Issue #266）:
 
 - `STACKABLE`（重複あり）は保持している全インスタンスを合成する。
-- `NON_STACKABLE`（重複なし）は同じ `EffectKindKey` のグループ内で最も強い1件だけを合成する。グループの単位は下記の `kindKey` が決める。
-- `NON_STACKABLE` は `APPLY_STAT_MOD`・`APPLY_SHIELD_DAMAGE_MOD`・`APPLY_DAMAGE_MOD` だけが宣言できる（`APPLY_DAMAGE_MOD` は `damageThreshold` との併用不可）。他の `stacking` 保持kind（`APPLY_HEALING_MOD`・`APPLY_RESOURCE_GAIN_MOD`・`APPLY_SKILL_POWER_MOD`・`APPLY_SKILL_POWER_BONUS`）は合成経路が全インスタンスの合算（`APPLY_SKILL_POWER_MOD`は乗算）だけを実装しており、受理しても何も変わらない「受理されるが効かない定義」になるため、Mapperは引き続き `STACKABLE` のみを許可する。
+- `NON_STACKABLE`（重複なし）は同じ `EffectKindKey` のグループ内で最も強い1件だけを合成する。グループの単位は下記の「kindKey」が決める。**原文に「重複可」の無いバフは必ず `NON_STACKABLE` とする**（`Q-CAT-EFF-16`）。
+- `NON_STACKABLE` と `stacking.max` は併用できない。最強の1件しか効かないため上限に意味が無く、受理すると弱い1件の保持が後から来る強い1件の付与を拒んでしまう。
+- `NON_STACKABLE` は `APPLY_STAT_MOD`・`APPLY_SHIELD_DAMAGE_MOD`・`APPLY_DAMAGE_MOD`・`APPLY_RESOURCE_GAIN_MOD` だけが宣言できる（`APPLY_DAMAGE_MOD` は `damageThreshold` との併用不可）。他の `stacking` 保持kind（`APPLY_HEALING_MOD`・`APPLY_PIERCING_MOD`・`APPLY_SKILL_POWER_MOD`・`APPLY_SKILL_POWER_BONUS`）は合成経路が全インスタンスの合算（`APPLY_SKILL_POWER_MOD`は乗算）だけを実装しており、受理しても何も変わらない「受理されるが効かない定義」になるため、Mapperは引き続き `STACKABLE` のみを許可する。
 
 `stacking.max`（重複上限、`APPLY_MARKER` の `stack.max` に対応、`APPLY_STAT_MOD` 専用）:
 
 - 1以上の整数、または `null`（上限なし）。省略時は `null`。
-- 対象が同じ `EffectKindKey` のインスタンスを `max` 件保持している場合、それ以上の付与を行わない（`EffectApplied` を発行せず、`EffectActionCompleted.resultKind` は `SKIPPED` になる）。数える単位は `NON_STACKABLE` の最強選択と同じ `EffectKindKey` であり、`kindKey` を宣言した定義群では定義をまたいで1つの上限を数える（Issue #519）。
+- 対象が同じ `EffectKindKey` のインスタンスを `max` 件保持している場合、それ以上の付与を行わない（`EffectApplied` を発行せず、`EffectActionCompleted.resultKind` は `SKIPPED` になる）。数える単位は定義の `kindKey`（省略時は `EffectActionDefinitionId`）であり、`kindKey` を宣言した定義群では定義をまたいで1つの上限を数える（Issue #519）。
 - production例は `ACT_TARISA_TROUBLEMAKER_PS1_ATK_UP`（`max: 14`）。Marker「負けん気」の `stack.max: 14` と1対1で対応する攻撃力バフである。`kindKey` を宣言していないため、従来どおり定義ID単位で数える。
 
 ```yaml
@@ -1173,12 +1174,28 @@ stacking:
 
 #### kindKey（同種グループの鍵、`R-STA-03` / `R-EFF-05`、Issue #519）
 
-`EffectActionDefinition` の任意フィールドであり、`payload` ではなく `effectActionDefinitionId` と同じ定義直下に置く。
+効果を付与するとき、同種グループの鍵 `EffectKindKey` を次の順に決める。
+
+1. **ユニットが付与する `NON_STACKABLE` のバフ**（ガードを除く）は、定義の中身から `BUFF:<種類>` を導く。`kindKey` は宣言しない。付与したユニット・スキル・定義が違っても、下表の内容がすべて同じなら同種になる。
+2. それ以外（デバフ・ガード・メモリーの効果・`STACKABLE`）は、定義が `kindKey` を宣言していればその値、宣言が無ければ `EffectActionDefinitionId` そのものとする。
+
+| 種別                      | 同種とみなす内容                       | 鍵の例                            |
+| ------------------------- | -------------------------------------- | --------------------------------- |
+| `APPLY_STAT_MOD`          | `stat`・`valueType`                    | `BUFF:ATTACK:RATIO`               |
+| `APPLY_DAMAGE_MOD`        | `direction`・`damageType`・`condition` | `BUFF:DAMAGE_OUTGOING:ANY`        |
+| `APPLY_SHIELD_DAMAGE_MOD` | 種別だけ                               | `BUFF:SHIELD_DAMAGE`              |
+| `APPLY_RESOURCE_GAIN_MOD` | `resource`・`gainSources`              | `BUFF:RESOURCE_GAIN:EX_GAUGE:ANY` |
+
+`condition` と `gainSources` は、同じ適用範囲なら書き方が違っても同じ鍵になるように正規化してから比べる（`buff-scope-key.ts`）。`condition` の省略は `TRUE`、`gainSources` の省略は全経路の列挙と同じとみなし、`AND`／`OR` の並び順・入れ子・重複、二重の `NOT`、比較の左右の入れ替え、マーカーの段数の省略と「1段以上」もそろえる。
+
+バフかどうかは解除・免疫と同じ分類（`EffectSnapshot.categories` が `BUFF` を含むか）で、付与時に決まる。
+
+`kindKey` は `EffectActionDefinition` の任意フィールドであり、`payload` ではなく `effectActionDefinitionId` と同じ定義直下に置く。
 
 ```yaml
-effectActionDefinitionId: ACT_ELENA_MOODMAKER_EX_ATK_UP_HIGH
-kindKey: KIND_ELENA_MOODMAKER_EX_ATK_UP
-kind: APPLY_STAT_MOD
+effectActionDefinitionId: ACT_OLGA_NADYA_BOND_PS2_GUARD_30
+kindKey: KIND_OLGA_NADYA_BOND_PS2_GUARD
+kind: APPLY_DAMAGE_MOD
 payload: ...
 ```
 
@@ -1186,11 +1203,10 @@ payload: ...
 | ---------- | ------ | ---- | -------------------------------------- |
 | `kindKey`  | string | —    | prefix `KIND_`。ID体系の文字種に従う。 |
 
-- 同じ `kindKey` を宣言した定義群が `R-STA-03` の1グループになる（`NON_STACKABLE` の最強選択と `stacking.max` の重複数が、この単位で解決される）。
-- **省略した定義は `EffectActionDefinitionId` そのものが `EffectKindKey` になる。** したがって `kindKey` を宣言しない定義は「同じ定義からの付与だけが同種」という粒度のままであり、宣言を追加しない限り挙動は変わらない。
-- 宣言する用途は、1つのスキルが同一のバフを実装都合で複数の定義へ分けて配る構造である（`SKL_ELENA_MOODMAKER_EX` は攻撃力35%増加を `HIGHEST_ATTACK` / `LOWEST_ATTACK` の2対象へ配るため `..._HIGH` / `..._LOW` の2定義に分かれる）。定義ID単位のままでは両方が有効になり加算されてしまう。
+- 宣言する用途は、1つのスキルが同一のデバフ・ガードを実装都合で複数の定義へ分けて配る構造である。定義ID単位のままでは両方が有効になる。ユニットのスキルとメモリーが1つの重複上限を共有する場合（ヒイロの「闘志」）にも使う。
+- **省略した定義は `EffectActionDefinitionId` そのものが鍵になる。** 「同じ定義からの付与だけが同種」という粒度に留まる。
+- `REMOVE_EFFECTS` の `SPECIFIC_EFFECT` と `stacking.max` は、上記1.の鍵ではなく常に定義の `kindKey`（省略時は定義ID）で種類を括る。
 - 定義の一意識別子ではない — 同じ鍵を複数の定義が共有するのがこの field の目的である。定義を名指しする参照（`REMOVE_EFFECTS.effectActionDefinitionIds` や `TARGET_HAS_EFFECT` 等）には引き続き `effectActionDefinitionId` を使う。
-- 構造（`stat`・`valueType`・符号）からの自動導出は採らない。別ユニット由来の同種バフまで1グループへ畳んでしまい、実ゲームの「別キャラのバフは重複する」と食い違うためである。
 
 Catalogロード時点で、同じ `kindKey` を共有する定義群へ次を強制する（違反は `INCONSISTENT_EFFECT_KIND_KEY_GROUP`）。グループは単一の規則で解決されるため、規則が食い違う定義群を受理すると「どの定義から付与されたか」で結果が変わり、グループ鍵の意味が失われる。
 
@@ -1200,7 +1216,7 @@ Catalogロード時点で、同じ `kindKey` を共有する定義群へ次を�
 - `NON_STACKABLE` のグループでは `kind` が一致していること（最強選択は種別を問わず鍵で絞り込むが、合成は種別ごとに別の値へ掛かる。混在を受理すると、たとえば `APPLY_SHIELD_DAMAGE_MOD` が `APPLY_STAT_MOD` に押しのけられたと記録されつつ、吸収計算では掛かってしまう）。
 - `NON_STACKABLE` の `APPLY_DAMAGE_MOD` どうしでは `direction`・`damageType`・`condition`・`guard` が一致していること（最強1件を選んでからそのヒットに効くかを判定するため、適用範囲が食い違うと、効かない補正が効く補正を押しのける。`guard` は加算合成と独立倍率という別の経路に入るため、混ぜると一方の経路の補正が他方を押しのける。`R-DMG-09`）。
 
-`kindKey` は `EffectApplied.details.kindKey` として公開APIへ出る（`08_ドメインイベント.md`）。宣言した定義ではこの値が定義IDから `KIND_*` へ変わるが、スキーマ形状は変わらず、`effectActionDefinitionId` も併せて運び続ける。
+付与時に決まった鍵は `EffectApplied.details.kindKey` として公開APIへ出る（`08_ドメインイベント.md`）。値は `BUFF:...`・`KIND_...`・定義IDのいずれかであり、解析せず一致だけを見る。`effectActionDefinitionId` も併せて運ぶ。
 
 `AFFINITY_BONUS` と `CRITICAL_DAMAGE_BONUS` は Unit の `baseStats` に保持する。Catalog作成時の初期値はそれぞれ `0.25` と `0.5` だが、Unitごとの上書きと `APPLY_STAT_MOD` による一時補正の対象にできる。
 
@@ -1443,7 +1459,7 @@ payload:
 | `resource`    | enum               | `EX_GAUGE`固定。合成経路（`composeResourceGainRate`／`increaseExGauge`呼び出し側）がEXゲージ増加だけを対象にするため、AP/PP/HPは受理しない（獲得イベント自体が存在せず合成先を持たないため）                                                                                                             |
 | `rateDelta`   | FormulaDefinition  | 符号付き倍率（例: `+0.5`＝+50%）。付与時点で一度だけ評価する                                                                                                                                                                                                                                             |
 | `gainSources` | enum[]（省略可）   | 補正を掛ける獲得経路。`AS`（AS使用）・`PS`（PS発動）・`WAIT`（AP消費を伴う待機。通常・気絶中・凍結中を含む）の部分集合。省略時は全経路。空配列・重複・未知の値は拒否する。原文が「アクティブスキルの使用で獲得するEXゲージ」のように経路を限る補正を `[AS]` で表す（`ACT_FEE_ORGANIZER_PS2_EX_GAIN_UP`） |
-| `stacking`    | object             | `STACKABLE`のみ許可。保持している全インスタンスの`rateDelta`を合算する（重複なしグループの最強選択は不要）                                                                                                                                                                                               |
+| `stacking`    | object             | `STACKABLE`／`NON_STACKABLE`。`STACKABLE`は保持している全インスタンスの`rateDelta`を合算し、`NON_STACKABLE`は`gainSources`まで同じものの中で最も強い1件だけを合算に含める                                                                                                                                |
 | `duration`    | DurationDefinition | —                                                                                                                                                                                                                                                                                                        |
 
 `MODIFY_RESOURCE`の一回限りの加減算には適用しない。合成後の倍率は下限を持たない（`-50%`のModifierを3個以上重ねると`-150%`のように`-100%`を下回りうる。R-FRM-03は同一UnitDefinitionの複数編成を許可するためproduction Catalogでも到達可能）が、`increaseExGauge`（`action-resolution-shared.ts`）は`amount * (1 + rate)`の結果を0で floor してから適用するため、既存のEXゲージを減少させることはない（獲得量が0になるだけ）。
@@ -2082,7 +2098,7 @@ payload:
 
 **`linkedEffects`（Issue #673レビュー対応）**: このMarkerが逓減で1スタック失うたびに、宣言した各`EffectActionDefinitionId`についても保持している中から1インスタンスだけを`EffectRemoved`（`reason: REMOVED`）で解除する（`REMOVE_EFFECTS`の`SPECIFIC_EFFECT`と同じ「付与順の先頭から件数指定」規則）。Markerの付与分に補正を紐づけるには`linkedEffectGroupScope: SKILL_USE`の親子連動（R-EFF-09）を使う — 逓減で消えた付与分の子だけが連動して失効する。production Catalogの「闘志」（`UNIT_HIIRO_FREEWOLF`・`MEM_FATHERS_AND_MY_WISH`）はこの親子連動で補正1組を各付与分へ紐づけ、`linkedEffects`は使わない。
 
-除去側の一致判定（`effect-removal-service.ts`の`selectRemovableEffects`）は、`SPECIFIC_EFFECT`が名指しした`effectActionDefinitionId`自身だけでなく、同じ`kindKey`（R-EFF-05/R-STA-03）を共有する**他の**`EffectActionDefinition`由来のインスタンスも一致とする。これにより、同じ「1スタック分のバフ」をユニット自身のスキル付与分とMemory付与分など複数の`EffectActionDefinition`（catalog-src生成が要求するディレクトリ内自己完結のため定義を分けざるを得ない場合）へ分散付与していても、`decay.linkedEffects`や`REMOVE_EFFECTS`はどちらの由来かを問わず正しく1個ずつ数える。`kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で一意）ため、この拡張は`kindKey`を明示的に共有しない既存の全`REMOVE_EFFECTS`宣言の挙動を変えない。
+除去側の一致判定（`effect-removal-service.ts`の`selectRemovableEffects`）は、`SPECIFIC_EFFECT`が名指しした`effectActionDefinitionId`自身だけでなく、定義に同じ`kindKey`を宣言した**他の**`EffectActionDefinition`由来のインスタンスも一致とする。比べるのは定義どうしの鍵であり、付与された重複なしのバフが持つ`BUFF:...`の鍵では比べない（別ユニットの同種バフまで解除してしまうため）。これにより、同じ「1スタック分のバフ」をユニット自身のスキル付与分とMemory付与分など複数の`EffectActionDefinition`（catalog-src生成が要求するディレクトリ内自己完結のため定義を分けざるを得ない場合）へ分散付与していても、`decay.linkedEffects`や`REMOVE_EFFECTS`はどちらの由来かを問わず正しく1個ずつ数える。`kindKey`未宣言の定義は`effectActionDefinitionId`自身が鍵になる（`DUPLICATE_ID`で一意）ため、この拡張は`kindKey`を明示的に共有しない既存の全`REMOVE_EFFECTS`宣言の挙動を変えない。
 
 ### COOLDOWN_MANIPULATION
 

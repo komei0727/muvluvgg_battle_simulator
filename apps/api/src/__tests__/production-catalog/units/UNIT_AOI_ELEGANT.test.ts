@@ -906,31 +906,25 @@ describe("production Catalog UNIT_AOI_ELEGANT (【優雅なる規律の花】生
     expect(effectiveValue).toBeCloseTo(baseValue - 0.25, 10);
   });
 
-  it("IT-UNIT-AOI-ELEGANT-011 [R-SKL-06] (Q-CAT-EFF-16): PS2の「浮足」所持相手からの被ダメージ40%減少は原文に「重複可」が無く重複しない — 既に保持していれば毎ターンの発動でも付与stepごと実行されない", () => {
-    // `APPLY_DAMAGE_MOD` は `STACKABLE` しか受理せず合成側で最強1件を選ぶ経路が
-    // 無いため、2件目を作らないことで重複なしへ揃える（`BRANCH` のelse腕）。
-    // 期間が `BATTLE` である以上、ターン開始ごとの再発動は必ず重なる。
-    const observed = observeSkillUse({
-      snapshot,
-      unitDefinitionId: UNIT_DEFINITION_ID,
-      use: {
-        kind: "PASSIVE",
-        skillDefinitionId: "SKL_AOI_ELEGANT_PS2",
-        trigger: turnStarted({ turnNumber: 1 }),
-        triggeredBy: "ally:subject",
-      },
-      precedingActions: [
-        { effectActionDefinitionId: "ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD", target: "SELF" },
-      ],
+  it("IT-UNIT-AOI-ELEGANT-011 [R-STA-03, R-DMG-04] (Q-CAT-EFF-16): PS2の「浮足」所持相手からの被ダメージ40%減少は原文に「重複可」が無く重複しない — 毎ターン発動して2件保持しても倍率は1件分の0.6にとどまる", () => {
+    // 期間が `BATTLE` である以上、ターン開始ごとの再発動は必ず重なる。付与そのものは
+    // 止めず、同種の最強1件だけが計算に使われる。
+    const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
+    const units = applyPrecedingActions(board, [
+      { effectActionDefinitionId: "ACT_AOI_ELEGANT_PS2_MARKER_UKIASHI", target: "ENEMY" },
+      { effectActionDefinitionId: "ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD", target: "SELF" },
+      { effectActionDefinitionId: "ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD", target: "SELF" },
+    ]);
+    expect(units.find((unit) => unit.battleUnitId === "ally:subject")!.appliedEffects).toHaveLength(
+      2,
+    );
+    const attacker = units.find((unit) => unit.side === "ENEMY" && unit.markers.grants.length > 0)!;
+    const probe = observeDamageProbe({
+      units,
+      attackerUnitId: attacker.battleUnitId,
+      targetUnitId: "ally:subject",
     });
-
-    expect(observed.actions?.map((action) => action.effectActionDefinitionId) ?? []).not.toContain(
-      "ACT_AOI_ELEGANT_PS2_SELF_DAMAGE_MOD",
-    );
-    // 会心デバフと「浮足」付与は同じスキルの別効果であり、ガードの対象ではない。
-    expect(observed.actions?.map((action) => action.effectActionDefinitionId) ?? []).toContain(
-      "ACT_AOI_ELEGANT_PS2_MARKER_UKIASHI",
-    );
+    expect(probe.calculated.incomingDamageMultiplier).toBeCloseTo(0.6, 10);
   });
 
   it("IT-UNIT-AOI-ELEGANT-012 [R-CRT-04] (R-CRT-04): AS2の「対象が「浮足」を所持している場合、追加で対象の現在HP×20%のダメージ」は会心判定を行わない — 同じAS2の威力84.8側は従来どおり会心する", () => {

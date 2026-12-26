@@ -26,6 +26,7 @@ import type {
   ShieldDecayDefinition,
   StatusKind,
 } from "../../catalog/definitions/effect-action-payload.js";
+import { damageModConditionKey, resourceGainSourcesKey } from "./buff-scope-key.js";
 import type { RuntimeCounterMap } from "./runtime-counter-state.js";
 
 /**
@@ -296,29 +297,12 @@ export const CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY = "sourceAttack";
 export type { EffectKindKey };
 
 /**
- * `07_戦闘ルール詳細.md` R-STA-03: 重複なし効果を同種としてグループ化する鍵
- * （`08_ドメインイベント.md`「EffectApplied payload」）。R-EFF-05の最強選択
- * （`effective-effect-selector.ts`）と重複上限（`isStackLimitReached`）の
- * 両方がこの鍵を使う。
+ * Catalogの定義から決まる種類の鍵。`EffectActionDefinition.kindKey`を宣言していれば
+ * その値、宣言が無ければ`EffectActionDefinitionId`そのもの。名指しの解除
+ * （`SPECIFIC_EFFECT`）と重複上限（`stacking.max`）はこの鍵で種類を括る。
  *
- * 導出規則（Issue #519、`14_Catalog定義スキーマ.md`「kindKey」）:
- * Catalogが`EffectActionDefinition.kindKey`を宣言していればその値、
- * 宣言が無ければ`EffectActionDefinitionId`そのもの。宣言の無い定義は
- * 「同じ効果アクション定義からの付与だけが同種」という粒度に留まり、
- * 宣言した定義群だけが定義をまたいで1グループになる。
- *
- * 宣言できるようにしたのは、1つのスキルが同一のバフを実装都合で複数の定義へ
- * 分けて配る構造（`SKL_ELENA_MOODMAKER_EX`の攻撃力35%増加が
- * `..._HIGH`/`..._LOW`の2定義）では、定義ID単位の同種判定がR-STA-03
- * 「同種バフは最も強い1件だけ」を実現できず両方が加算されてしまうためである。
- * 構造（`stat`・`valueType`・符号）からの自動導出は採らない — 別ユニット由来の
- * 同種バフまで1グループへ畳んでしまい、実ゲームの「別キャラのバフは重複する」と
- * 食い違う。
- *
- * この値は`EffectApplied`イベントの`details.kindKey`として
- * `BattleLogEventResponse`経由で外部公開されるが、**定義の一意識別子ではない** —
- * 同じ鍵を複数の定義が共有するのがこの型の目的であり、定義を名指しする用途には
- * 併せて運んでいる`effectActionDefinitionId`を使う。
+ * 付与された効果が持つ`AppliedEffect.kindKey`は{@link grantedKindKeyOf}が決める。
+ * 重複なしのバフではこの鍵と異なるため、両者を直接比べてはならない。
  */
 export function effectKindKeyOf(definition: EffectActionDefinition): EffectKindKey {
   return definition.kindKey ?? effectKindKeyFromDefinitionId(definition.effectActionDefinitionId);
@@ -330,6 +314,67 @@ export function effectKindKeyOf(definition: EffectActionDefinition): EffectKindK
  */
 export function effectKindKeyFromDefinitionId(id: EffectActionDefinitionId): EffectKindKey {
   return id as unknown as EffectKindKey;
+}
+
+/**
+ * R-STA-03: 付与する効果の同種グループの鍵。R-EFF-05の最強選択
+ * （`effective-effect-selector.ts`）はこの鍵で効果を括る。
+ *
+ * ユニットが付与する重複なしのバフは、付与したユニット・スキルが違っても、能力の種類・
+ * 割合／固定値の別・条件がすべて同じなら同種になる。鍵を定義の中身から導くのは、
+ * 定義どうしに同じ鍵を宣言させると、宣言の漏れた1件が黙って加算されるためである。
+ *
+ * 次の効果は{@link effectKindKeyOf}のままとし、付与元をまたいで括らない。
+ * - デバフ。
+ * - ガード（R-DMG-09）。独立倍率であり、加算合成の補正と1件に絞り合わない。
+ * - メモリー由来の効果。原文に「重複可」が無くてもユニットのバフとは別に加算する。
+ * - 重複ありの効果。最強選択を受けない。
+ *
+ * この値は`EffectApplied`イベントの`details.kindKey`として公開されるが、**定義の
+ * 一意識別子ではない**。定義を名指しする用途には`effectActionDefinitionId`を使う。
+ */
+export function grantedKindKeyOf(
+  definition: EffectActionDefinition,
+  grant: {
+    readonly categories: readonly EffectImmunityCategory[];
+    readonly fromMemory: boolean;
+  },
+): EffectKindKey {
+  const buffKind =
+    grant.fromMemory || !grant.categories.includes("BUFF")
+      ? undefined
+      : nonStackableBuffKindOf(definition);
+  return buffKind === undefined
+    ? effectKindKeyOf(definition)
+    : (`BUFF:${buffKind}` as unknown as EffectKindKey);
+}
+
+/** 重複なしのバフの種類。付与元をまたいで括らない定義では`undefined`。 */
+function nonStackableBuffKindOf(definition: EffectActionDefinition): string | undefined {
+  switch (definition.kind) {
+    case "APPLY_STAT_MOD": {
+      const { stacking, stat, valueType } = definition.payload;
+      return stacking.mode === "NON_STACKABLE" ? `${stat}:${valueType}` : undefined;
+    }
+    case "APPLY_DAMAGE_MOD": {
+      const { stacking, direction, damageType, condition, guard } = definition.payload;
+      if (stacking.mode !== "NON_STACKABLE" || guard === true) {
+        return undefined;
+      }
+      const conditionKey = damageModConditionKey(condition);
+      return `DAMAGE_${direction}:${damageType ?? "ANY"}${conditionKey === undefined ? "" : `:${conditionKey}`}`;
+    }
+    case "APPLY_SHIELD_DAMAGE_MOD":
+      return definition.payload.stacking.mode === "NON_STACKABLE" ? "SHIELD_DAMAGE" : undefined;
+    case "APPLY_RESOURCE_GAIN_MOD": {
+      const { stacking, resource, gainSources } = definition.payload;
+      return stacking.mode === "NON_STACKABLE"
+        ? `RESOURCE_GAIN:${resource}:${resourceGainSourcesKey(gainSources) ?? "ANY"}`
+        : undefined;
+    }
+    default:
+      return undefined;
+  }
 }
 
 /**

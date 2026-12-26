@@ -739,7 +739,7 @@
         "unit": "OPPONENT",
         "markerId": "MARKER_AOI_ELEGANT_UKIASHI"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -1694,7 +1694,7 @@
       "stat": "MAXIMUM_HP",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.3 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -2342,7 +2342,6 @@
   {
     "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_ATK_UP_HIGH",
     "kind": "APPLY_STAT_MOD",
-    "kindKey": "KIND_ELENA_MOODMAKER_EX_ATK_UP",
     "payload": {
       "stat": "ATTACK",
       "valueType": "RATIO",
@@ -2359,7 +2358,7 @@
       "direction": "OUTGOING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": 0.1 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -2367,7 +2366,6 @@
   {
     "effectActionDefinitionId": "ACT_ELENA_MOODMAKER_EX_ATK_UP_LOW",
     "kind": "APPLY_STAT_MOD",
-    "kindKey": "KIND_ELENA_MOODMAKER_EX_ATK_UP",
     "payload": {
       "stat": "ATTACK",
       "valueType": "RATIO",
@@ -2384,7 +2382,7 @@
       "direction": "OUTGOING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": 0.1 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -2654,7 +2652,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": false,
         "linkedEffectGroupId": "ELENA_SAUNA_YUAGARI_LINK",
@@ -2833,7 +2831,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": false,
         "linkedEffectGroupId": "ELENA_SAUNA_TEX_YUAGARI_LINK",
@@ -3457,7 +3455,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -3727,7 +3725,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1 },
@@ -3781,7 +3779,7 @@
       "resource": "EX_GAUGE",
       "gainSources": ["AS"],
       "rateDelta": { "kind": "CONSTANT", "value": 1 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -3891,7 +3889,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1 },
@@ -3945,7 +3943,7 @@
       "resource": "EX_GAUGE",
       "gainSources": ["AS"],
       "rateDelta": { "kind": "CONSTANT", "value": 1 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -4082,7 +4080,7 @@
       "direction": "OUTGOING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": 0.25 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 2 } }
     },
     "metadata": { "tags": [] }
@@ -4197,7 +4195,7 @@
       "direction": "OUTGOING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": 0.25 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 2 } }
     },
     "metadata": { "tags": [] }
@@ -5206,7 +5204,7 @@
       "stat": "AFFINITY_BONUS",
       "valueType": "FIXED",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -5701,7 +5699,7 @@
     "payload": {
       "resource": "EX_GAUGE",
       "rateDelta": { "kind": "CONSTANT", "value": 0.5 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -5838,7 +5836,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.75 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -5942,7 +5940,7 @@
       "stat": "MAXIMUM_HP",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.2 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -5961,7 +5959,7 @@
         "op": "GTE",
         "value": 0.65
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -6420,7 +6418,7 @@
         "perUnit": 0.0175,
         "max": 0.07
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1, "scope": "ACTION" }
@@ -6908,7 +6906,7 @@
       "stat": "ACTION_SPEED",
       "valueType": "FIXED",
       "formula": { "kind": "CONSTANT", "value": 150 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -7157,7 +7155,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.35 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "timeLimit": { "unit": "ACTION", "count": 1 }, "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -8865,7 +8863,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.2 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -8883,7 +8881,7 @@
         "max": 0.4,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -8904,7 +8902,7 @@
         "max": 0.25,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -9648,7 +9646,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.4 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -10012,7 +10010,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.1 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 2 } }
     },
     "metadata": { "tags": [] }
@@ -10426,7 +10424,7 @@
       "direction": "INCOMING",
       "damageType": "EN",
       "formula": { "kind": "CONSTANT", "value": -0.3 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_INCOMING_ATTACK", "maxCount": 3, "damageType": "EN" }
@@ -11594,7 +11592,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.35 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -11830,7 +11828,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.35 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -11984,7 +11982,6 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_SELF_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
-    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,
@@ -12006,7 +12003,6 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_AS2_ALLY_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
-    "kindKey": "KIND_OLGA_ONSEN_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,
@@ -12160,7 +12156,6 @@
   {
     "effectActionDefinitionId": "ACT_OLGA_ONSEN_TEX_AS2_SELF_GUARD",
     "kind": "APPLY_DAMAGE_MOD",
-    "kindKey": "KIND_OLGA_ONSEN_TEX_AS2_GUARD",
     "payload": {
       "direction": "INCOMING",
       "damageType": null,
@@ -12316,7 +12311,7 @@
         "unit": "OPPONENT",
         "markerId": "MARKER_OLGA_VETERAN_VIGILANCE"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 2 } }
     },
     "metadata": { "tags": [] }
@@ -13101,7 +13096,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.225 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -13113,7 +13108,7 @@
       "stat": "DEFENSE",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.225 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -13125,7 +13120,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -13137,7 +13132,7 @@
       "stat": "DEFENSE",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -13149,7 +13144,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.075 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -13161,7 +13156,7 @@
       "stat": "DEFENSE",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.075 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true }
     },
     "metadata": { "tags": [] }
@@ -13600,7 +13595,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.75 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "BATTLE", "countGrantAction": true },
         "dispellable": true,
@@ -13763,7 +13758,7 @@
       "direction": "INCOMING",
       "damageType": null,
       "formula": { "kind": "CONSTANT", "value": -0.75 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "BATTLE", "countGrantAction": true },
         "dispellable": true,
@@ -13842,7 +13837,7 @@
       "stat": "CRITICAL_RATE",
       "valueType": "FIXED",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -13994,7 +13989,7 @@
         "max": 0.5,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -14015,7 +14010,7 @@
         "max": 0.4,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "consumption": { "kind": "NEXT_OUTGOING_ATTACK", "maxCount": 1 }
@@ -14110,7 +14105,7 @@
       "stat": "DEFENSE",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.35 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "EFFECT_SOURCE" }
@@ -14528,7 +14523,7 @@
       "stat": "DEFENSE",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.35 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -14745,7 +14740,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -14822,7 +14817,7 @@
         "max": 0.17,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "BATTLE", "countGrantAction": true }
@@ -14837,7 +14832,7 @@
       "stat": "MAXIMUM_HP",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.8 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -14929,7 +14924,7 @@
       "stat": "ATTACK",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.15 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -15006,7 +15001,7 @@
         "max": 0.17,
         "direction": "HIGHER_HP_IS_MAX"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": {
         "dispellable": true,
         "timeLimit": { "unit": "ACTION", "count": 1, "owner": "BATTLE", "countGrantAction": true }
@@ -15021,7 +15016,7 @@
       "stat": "MAXIMUM_HP",
       "valueType": "RATIO",
       "formula": { "kind": "CONSTANT", "value": 0.8 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -16184,7 +16179,7 @@
         "unit": "OPPONENT",
         "markerId": "MARKER_URUU_SUMMER_SHIOSAI"
       },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },
     "metadata": { "tags": [] }
@@ -16407,7 +16402,7 @@
       "stat": "CRITICAL_RATE",
       "valueType": "FIXED",
       "formula": { "kind": "CONSTANT", "value": 0.1 },
-      "stacking": { "mode": "STACKABLE" },
+      "stacking": { "mode": "NON_STACKABLE" },
       "duration": { "dispellable": true, "timeLimit": { "unit": "ACTION", "count": 2 } }
     },
     "metadata": { "tags": [] }

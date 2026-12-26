@@ -1293,10 +1293,8 @@ export interface BattleDomainEventPayloadMap {
   /**
    * `05_ドメインモデル.md`「AppliedEffect」/`08_ドメインイベント.md`「EffectApplied
    * payload」（R-EFF-01）。新しい効果インスタンスを追加した直後に発行する。
-   * `kindKey`はR-STA-03の同種グループ鍵（`EffectKindKey`）である。Catalogが
-   * `EffectActionDefinition.kindKey`を宣言していればその値、宣言が無ければ
-   * `EffectActionDefinitionId`そのものになる（Issue #519、`applied-effect.ts`の
-   * `effectKindKeyOf`が正本）。複数の定義が同じ鍵を共有し得るため、付与元の定義を
+   * `kindKey`はR-STA-03の同種グループ鍵（`EffectKindKey`、`applied-effect.ts`の
+   * `grantedKindKeyOf`が正本）である。複数の定義が同じ鍵を共有し得るため、付与元の定義を
    * 名指ししたい参照先は併せて運ぶ`effectActionDefinitionId`である。
    * `durationUnit`/`durationOwner`/`initialRemaining`は
    * `timeLimit`を持つ場合だけ（`durationOwner`はさらに`timeLimit.owner`が

@@ -237,7 +237,7 @@
         "value": 0.2
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,
@@ -267,7 +267,7 @@
         "direction": "HIGHER_HP_IS_MAX"
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,
@@ -297,7 +297,7 @@
         "direction": "HIGHER_HP_IS_MAX"
       },
       "stacking": {
-        "mode": "STACKABLE"
+        "mode": "NON_STACKABLE"
       },
       "duration": {
         "dispellable": true,

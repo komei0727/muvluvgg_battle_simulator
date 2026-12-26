@@ -1,6 +1,7 @@
 import {
   buildInitialDurationState,
   effectKindKeyOf,
+  grantedKindKeyOf,
   type AppliedEffect,
   type ContinuousDamageState,
   type CoverState,
@@ -238,7 +239,9 @@ export function resolveDurationOnReapply(
  * 重複数の単位は`EffectKindKey`（`applied-effect.ts`の`effectKindKeyOf`）—
  * R-EFF-05「同時に保持できる同種インスタンス数」が同種を括る単位と同じものを使う。
  * `kindKey`を宣言しない定義ではこれが定義IDそのものになり、別定義由来の同種stat
- * バフを巻き込まない。宣言した定義群は、意図どおり定義をまたいで1つの上限を数える
+ * バフを巻き込まない。上限は重複ありにだけ宣言できる（Catalogのfactoryが検証する）ため、
+ * 付与元をまたぐ重複なしのバフの鍵（`grantedKindKeyOf`）と比べることは無い。
+ * 宣言した定義群は、意図どおり定義をまたいで1つの上限を数える
  * （鍵を共有する定義群が食い違う`max`を宣言していないことはCatalogロード時に
  * `INCONSISTENT_EFFECT_KIND_KEY_GROUP`が保証する）。
  *
@@ -276,7 +279,6 @@ export function grantEffect(
 ): GrantEffectResult {
   const target = requireUnit(units, request.targetUnitId);
   const effectActionDefinitionId = request.definition.effectActionDefinitionId;
-  const kindKey = effectKindKeyOf(request.definition);
   // R-EFF-12（M7-014、Issue #268）: 以降はCatalog上の`durationDefinition`ではなく
   // 再付与解決後のものを正本にする（`AppliedEffect.duration.definition`にも
   // これが入り、次回の再付与判定は解決後の残り回数と比較される）。
@@ -294,6 +296,10 @@ export function grantEffect(
     },
     request.definition,
   );
+  const kindKey = grantedKindKeyOf(request.definition, {
+    categories,
+    fromMemory: request.sourceSide !== undefined,
+  });
 
   const effectInstanceId = context.recorder.nextEffectInstanceId();
   const linkedGroupAnchor =

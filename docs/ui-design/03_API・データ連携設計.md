@@ -1044,7 +1044,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
 
 `EntityCollectionDelta`は件数（`+n / ~n / -n`）に加えて、`added`／`updated`／`removed`ごとに1行を出す。
 
-- エンティティ名は`10_API設計.md`が定義するID項目（`effectInstanceId`／`subUnitInstanceId`／`markerInstanceId`／`id`と、`effectDefinitionId`／`subUnitDefinitionId`／`markerId`／`skillDefinitionId`）から取る。定義IDの命名規則を解析しない。`effectKindKey`は`R-STA-03`の同種グループ鍵であって定義識別子ではなく、Catalogが`kindKey`を宣言した定義群では複数の定義が同じ値を共有する（Issue #519）ため、定義側の名前としては使わない。
+- エンティティ名は`10_API設計.md`が定義するID項目（`effectInstanceId`／`subUnitInstanceId`／`markerInstanceId`／`id`と、`effectDefinitionId`／`subUnitDefinitionId`／`markerId`／`skillDefinitionId`）から取る。定義IDの命名規則を解析しない。`effectKindKey`は`R-STA-03`の同種グループ鍵であって定義識別子ではなく、重複なしのバフやCatalogが`kindKey`を宣言した定義群では複数の定義が同じ値を共有するため、定義側の名前としては使わない。
 - `updated`は`before`/`after`を再帰比較し、変わったleafだけを`path before → after`として出す。
 - IDが読めない未知shapeはcompact JSONへ退避する。件数へ黙って畳まないことで、将来のエンティティ種別も可視のまま残る。
 - 差分が公開projectionに現れない`updated`は「表示可能な変更項目なし」と明示する。`EffectStateResponse.value`はDMG-004/005時点で`{ magnitude }`だけを持ち、シールド残量・サブユニット耐久の増減を運ばないため、この文言が実際に出うる。
@@ -1197,7 +1197,7 @@ formatter本体はイベントカテゴリ別のファイルが持ち、それ�
   2. 基本と内訳の合計が、版`v`の状態の値と浮動小数の誤差（`1e-6`）を超えて食い違う。
   3. 帰属を確定できない: 純増減が0でない内訳のうち効果インスタンスに帰属するものが、版`v`の状態で採用中の効果（`effects[]`に在り`isEffective`が`false`でない）でない。失効・解除しても実効値が変わらず`COMBAT_STAT_CHANGED`が出ない場合（最大HPを固定する効果がある間にバフが失効した場合など）、失効した効果の増加分が相殺されずに残り、合計は一致したまま内訳だけが誤る。例: 基本100にバフAで+20、続いて最大HPを150に固定する効果で+30、その後Aが失効しても実効は150のままで、内訳はA +20・固定 +30が残る。ブレイク強化と「その他」の内訳はこの判定に含めない。
   4. 最大HPを指定値に固定する効果が採用中: 版`v`の状態で採用中の効果のうち、Catalog効果要約が`kind: MODIFY_RESOURCE_CAPACITY`・`resource: HP`・`operation: SET`を示すものがあれば、最大HPの項目は内訳不明とする。`SET`は他の補正を上書きして基準を置き換える（`R-ACTN-03`）ため、上書きされた補正の付与・失効では`COMBAT_STAT_CHANGED`が出ず、内訳が付与順で変わる。例: 基本100にバフ+20、続いて150への固定を付けると「バフ +20・固定 +30」、逆順では「固定 +50」になり、どちらも両効果が採用中で合計も一致するため1〜3では検出できない。`resource`が`HP`でないもの（最大AP+1など）と`operation: ADD`は対象にしない。判定の入力は次の順に引く。
-     1. 効果の種類: 状態の`effectDefinitionId`でCatalog効果要約を引き、その`kind`を使う。要約が引けない（要約一覧が無い・定義IDが無い）ときは、同じ`effectInstanceId`を持つ`EFFECT_APPLIED`の`details.effectKind`を使う。状態の`effectKindKey`は重複判定の同種キーであり効果の種類ではない（Catalogが`kindKey`を宣言しなければ定義IDと同じ値になる）ため使わない。
+     1. 効果の種類: 状態の`effectDefinitionId`でCatalog効果要約を引き、その`kind`を使う。要約が引けない（要約一覧が無い・定義IDが無い）ときは、同じ`effectInstanceId`を持つ`EFFECT_APPLIED`の`details.effectKind`を使う。状態の`effectKindKey`は重複判定の同種キーであり効果の種類ではないため使わない。
      2. 種類が`MODIFY_RESOURCE_CAPACITY`のとき、`resource`・`operation`は要約からだけ引く（`EFFECT_APPLIED`はこれらを持たない）。要約が引けない、または要約がこれらを持たない（追加前のAPI）ときは固定の可能性を否定できないため、最大HPを内訳不明とする。
      3. 要約からも`EFFECT_APPLIED`からも種類が分からない採用中の効果があるときも、最大HPを内訳不明とする。
   5. 最大HPの固定に関わる補正の増減を内訳へ帰属できない: 固定が付いている間、最大HPの補正（種類が`APPLY_STAT_MOD`で要約の`stat`が`MAXIMUM_HP`か不明、`MODIFY_RESOURCE_CAPACITY`で`resource`が`HP`かつ`operation`が`ADD`でないか不明、または種類不明）の付与・失効・解除・採用の切り替え（`EFFECTIVE_EFFECT_CHANGED`の`before`・`after`）は最大HPを変えず`COMBAT_STAT_CHANGED`が出ないため、その増減は固定の失効時の変化と付け替わって残る。例: 基本1000に+200、続いて1500への固定、固定中に+100と−100を付与し、固定が失効すると実効は1200に戻るが、+100・−100の付与の差分は記録されていない。`operation: ADD`は固定の結果に加算され（`R-ACTN-03`）、増減が記録されるため当たらない。固定し得る効果（4の判定）自身と、同じユニットに固定し得る効果が付いていた間（その効果の付与から失効・解除まで）に上の出来事が起きた補正を「固定に関わるインスタンス」とし、次のとおり扱う。
