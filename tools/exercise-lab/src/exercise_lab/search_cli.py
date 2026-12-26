@@ -66,9 +66,8 @@ from .search_constraints import unjudged_results
 from .search_export import (
     check_formation_id,
     compare_with_existing,
-    export_formation,
-    gear_unit_ids,
-    write_formation,
+    export_candidate,
+    write_formations,
 )
 from .search_labels import (
     ensure_start_labels,
@@ -126,7 +125,8 @@ SEARCH_ERRORS = (
 
 _COMBINED_UNSUPPORTED = (
     "このコマンドは複合戦術演習の探索に対応していない（使えるのは search init・candidates・"
-    "propose・plan・combine・round・resume・status・label と compare）"
+    "propose・plan・combine・round・resume・status・label・report・export-formation と"
+    " compare・inspect）"
 )
 
 
@@ -785,7 +785,12 @@ def export_formation_command(
     directory: Directory,
     candidate: Annotated[str, typer.Argument(help="書き出す candidateId かラベル")],
     formation_id: Annotated[
-        str, typer.Option("--as", help="編成ID（ファイル名。探索の starts に書く名前）")
+        str,
+        typer.Option(
+            "--as",
+            help="編成ID（ファイル名。探索の starts に書く名前）。複合戦術演習では出撃順の番号を"
+            "付け、編成ごとに <ID>-1.yaml から書く",
+        ),
     ],
     note: Annotated[
         str | None, typer.Option(help="編成ライブラリの note（この編成を組んだ意図・狙い）")
@@ -806,27 +811,50 @@ def export_formation_command(
             raise ConfigError(
                 "tools/ の uv workspace の外で実行している。--formations-dir で場所を指定する"
             )
-        with open_exercise_search(directory) as store:
-            export = export_formation(store, candidate, note)
+        with open_exercise_search(directory, combined=True) as store:
+            combined = store.load_problem().is_combined
+            export = export_candidate(store, candidate, formation_id, note)
         if dry_run:
-            typer.echo(export.document, nl=False)
+            for file in export.files:
+                if combined:
+                    typer.echo(f"---\n# {file.formation_id}.yaml")
+                typer.echo(file.document, nl=False)
             for message in export.notes:
                 typer.echo(f"注意: {message}", err=True)
-            if compare_with_existing(library, formation_id, export):
-                typer.echo(f"{formation_id} は同じ内容で登録済み", err=True)
+            for file in export.files:
+                if compare_with_existing(library, file):
+                    typer.echo(f"{file.formation_id} は同じ内容で登録済み", err=True)
             return
-        status = write_formation(library, formation_id, export)
-        emit(
+        written = [
             {
-                "formationId": formation_id,
-                "path": str(formation_path(library, formation_id).resolve()),
+                "formationId": file.formation_id,
+                "path": str(formation_path(library, file.formation_id).resolve()),
                 "status": status,
-                "candidateId": export.candidate_id,
-                "labels": export.labels,
-                "gearUnitIds": gear_unit_ids(export.entry.units),
-                "notes": export.notes,
+                "gearUnitIds": file.gear_unit_ids(),
             }
-        )
+            for file, status in zip(
+                export.files, write_formations(library, export.files), strict=True
+            )
+        ]
+        source = {"candidateId": export.candidate_id, "labels": export.labels}
+        if combined:
+            references = [{"library": file.formation_id} for file in export.files]
+            emit(
+                source
+                | {
+                    "formations": [
+                        {"formationNumber": number} | item
+                        for number, item in enumerate(written, start=1)
+                    ],
+                    # 次の探索の `starts` へそのまま写せる形。
+                    "start": {"id": formation_id, "formations": references},
+                    "notes": export.notes,
+                }
+            )
+            return
+        [item] = written
+        gear_unit_ids = item.pop("gearUnitIds")
+        emit(item | source | {"gearUnitIds": gear_unit_ids, "notes": export.notes})
     except SEARCH_ERRORS as error:
         abort(error)
 
@@ -847,7 +875,7 @@ def report_command(
 ) -> None:
     """notes.md の結果の節を探索DBから書き直す。探索は変えず、APIも呼ばない。"""
     try:
-        with open_exercise_search(directory, snapshot=True) as store:
+        with open_exercise_search(directory, snapshot=True, combined=True) as store:
             [baseline_id] = resolve_candidates(store, [baseline])
             section = render_section(store, status_payload(store), baseline_id, top)
         if dry_run:

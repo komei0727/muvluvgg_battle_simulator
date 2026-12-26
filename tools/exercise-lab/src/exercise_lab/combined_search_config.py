@@ -60,6 +60,10 @@ from .search_config import (
 )
 from .search_space import COMBINED_SEARCH, combined_fixed_conditions
 
+# 起点の編成にギアを書いたユニット。候補の枠はギアを持たないので、手持ちデータにないギアで
+# 戦わせていたことが後から分かるように残す（`search_export` が読む）。
+WRITTEN_GEARS_SETTING = "writtenGearUnits"
+
 # 設定に書けない項目と、その理由。
 _UNSUPPORTED = {
     "enemy": "敵は encounter の固定編成で決まる",
@@ -214,7 +218,7 @@ def _plan_combined_search(
         sources.append(loaded.source.model_copy(update={"applies_to": "allyFormations"}))
     else:
         training, warnings = training_from_overrides(config.training_overrides)
-    training, gear_warnings = _with_written_gears(config, starts, training)
+    training, written_gear_units, gear_warnings = _with_written_gears(config, starts, training)
 
     # ここで解決するのは固定編成と由来だけ。学園レベルは `training` が持つので、学園レベルの
     # 無い編成としては受理されないギアを外して渡す。
@@ -237,6 +241,7 @@ def _plan_combined_search(
         {"id": start.id, "formations": start.formation_ids()} for start in config.starts
     ]
     settings |= overrides_setting(config)
+    settings[WRITTEN_GEARS_SETTING] = written_gear_units
     problem = SearchProblem(
         format=COMBINED_SEARCH.format,
         fixed=combined_fixed_conditions(resolved),
@@ -308,12 +313,12 @@ def _formation_spaces(
 
 def _with_written_gears(
     config: CombinedSearchConfig, starts: Sequence[Sequence[FormationSpec]], training: AllyTraining
-) -> tuple[AllyTraining, list[str]]:
+) -> tuple[AllyTraining, list[str], list[str]]:
     """起点の編成に書いたギアを、そのユニットの育成条件へ写す。
 
     候補がユニットを別の編成へ移しても同じギアで戦わせるため、枠ではなくユニットに付ける。
     ギアを書いていない編成のそのユニットも、書いてあるギアを使う。書いたギアどうしが違うときは、
-    どちらを使うか決められないので受け付けない。
+    どちらを使うか決められないので受け付けない。戻り値は、育成条件・ギアを書いたユニット・注意。
     """
     written: dict[str, tuple[str, list[Gear]]] = {}
     problems = []
@@ -342,7 +347,7 @@ def _with_written_gears(
                 f"{uid} は手持ちデータではなく起点の編成に書いたギアで評価する"
                 "（ギアを書いていない編成や、ほかの編成へ入れたときも同じ）"
             )
-    return training.model_copy(update={"units": units}), warnings
+    return training.model_copy(update={"units": units}), list(written), warnings
 
 
 def _gear_counts(gears: Sequence[Gear] | None) -> Counter:

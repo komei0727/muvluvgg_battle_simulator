@@ -64,7 +64,7 @@ def _lines(result: Mapping[str, Any]) -> Iterator[str]:
     )
     if not result["fits"]:
         yield from _shortage_lines(result)
-    yield f"見分けられる差の目安: {_difference(result['detectableDifference'])}"
+    yield from _difference_lines(result["detectableDifference"])
     yield f"所要時間の目安: {_duration(result['duration'])}"
     for row in result["rejected"]:
         yield f"数えていない案（{row['name']}）: {'; '.join(row['problems'])}"
@@ -94,23 +94,35 @@ def _shortage_lines(result: Mapping[str, Any]) -> Iterator[str]:
     )
 
 
-def _difference(estimate: Mapping[str, Any] | None) -> str:
+def _difference_lines(estimate: Mapping[str, Any] | None) -> Iterator[str]:
+    title = "見分けられる差の目安"
+    unknown = f"{_UNKNOWN}（起点と16戦以上そろった候補が無い）"
     if estimate is None:
-        return f"{_UNKNOWN}（起点と16戦以上そろった候補が無い）"
+        yield f"{title}: {unknown}"
+        return
     metric = (
         "1戦平均" if estimate["metric"] == "MEAN_SCORE" else f"{estimate['bestOf']}戦ベスト期待値"
     )
-    widths = "、".join(
+    if "formations" not in estimate:
+        yield (
+            f"{title}: {_widths(estimate)}（{metric}の差の95%区間の半幅。{estimate['baseline']} と"
+            f"比べた{estimate['candidates']:,}案の中央値）"
+        )
+        return
+    yield f"{title}（{metric}の差の95%区間の半幅。最も近い起点と比べた案の中央値）:"
+    for row in estimate["formations"]:
+        value = f"{_widths(row)}（{row['candidates']:,}案）" if row["candidates"] else unknown
+        yield f"  編成{row['formationNumber']}から変えた案: {value}"
+
+
+def _widths(estimate: Mapping[str, Any]) -> str:
+    return "、".join(
         f"{label} {phase['runs']:,}戦で "
         + (_UNKNOWN if phase["halfWidth"] is None else f"±{phase['halfWidth'] / 10_000:,.0f}万")
         for label, phase in (
             ("一次", estimate["screening"]),
             ("確認", estimate["confirmation"]),
         )
-    )
-    return (
-        f"{widths}（{metric}の差の95%区間の半幅。{estimate['baseline']} と比べた"
-        f"{estimate['candidates']:,}案の中央値）"
     )
 
 
