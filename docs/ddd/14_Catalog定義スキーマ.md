@@ -1186,6 +1186,8 @@ stacking:
 | `APPLY_SHIELD_DAMAGE_MOD` | 種別だけ                               | `BUFF:SHIELD_DAMAGE`              |
 | `APPLY_RESOURCE_GAIN_MOD` | `resource`・`gainSources`              | `BUFF:RESOURCE_GAIN:EX_GAUGE:ANY` |
 
+`condition` と `gainSources` は、同じ適用範囲なら書き方が違っても同じ鍵になるように正規化してから比べる（`buff-scope-key.ts`）。`condition` の省略は `TRUE`、`gainSources` の省略は全経路の列挙と同じとみなし、`AND`／`OR` の並び順・入れ子・重複、二重の `NOT`、比較の左右の入れ替え、マーカーの段数の省略と「1段以上」もそろえる。
+
 バフかどうかは解除・免疫と同じ分類（`EffectSnapshot.categories` が `BUFF` を含むか）で、付与時に決まる。
 
 `kindKey` は `EffectActionDefinition` の任意フィールドであり、`payload` ではなく `effectActionDefinitionId` と同じ定義直下に置く。

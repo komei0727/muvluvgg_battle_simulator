@@ -288,6 +288,17 @@ describe("grantEffect", () => {
       value,
     });
 
+    const opponentMarked = { kind: "UNIT_HAS_MARKER", unit: "OPPONENT", markerId: "MARKER_X" };
+    const allOf = (...conditions: readonly object[]) => ({ kind: "AND", conditions });
+    const anyOf = (...conditions: readonly object[]) => ({ kind: "OR", conditions });
+    const not = (condition: object) => ({ kind: "NOT", condition });
+    const hpRatioCompared = (left: string, op: string, right: string) => ({
+      kind: "HP_RATIO_COMPARISON",
+      left,
+      op,
+      right,
+    });
+
     it.each([
       ["同じ能力の割合上昇", statBuff("ACT_A"), statBuff("ACT_B")],
       [
@@ -306,6 +317,44 @@ describe("grantEffect", () => {
         "書き順だけ違う同じ獲得経路のEXゲージ獲得量の増加",
         exGainMod("ACT_A", { gainSources: ["AS", "PS"] }),
         exGainMod("ACT_B", { gainSources: ["PS", "AS"] }),
+      ],
+      [
+        "条件の省略と常に成立する条件",
+        damageMod("ACT_A"),
+        damageMod("ACT_B", { condition: { kind: "TRUE" } }),
+      ],
+      [
+        "獲得経路の省略と全経路の列挙",
+        exGainMod("ACT_A"),
+        exGainMod("ACT_B", { gainSources: ["WAIT", "AS", "PS"] }),
+      ],
+      [
+        "書き順・入れ子・重複・常に成立する条件だけが違う複合条件",
+        damageMod("ACT_A", { condition: allOf(hpAbove(0.5), opponentMarked) }),
+        damageMod("ACT_B", {
+          condition: allOf(
+            opponentMarked,
+            { kind: "TRUE" },
+            allOf(hpAbove(0.5), not(not(opponentMarked))),
+          ),
+        }),
+      ],
+      [
+        "いずれかが常に成立する条件と無条件",
+        damageMod("ACT_A"),
+        damageMod("ACT_B", { condition: anyOf(hpAbove(0.5), { kind: "TRUE" }) }),
+      ],
+      [
+        "段数を指定しないマーカー条件と1段以上",
+        damageMod("ACT_A", { condition: opponentMarked }),
+        damageMod("ACT_B", {
+          condition: { ...opponentMarked, countCondition: { op: "GTE", value: 1 } },
+        }),
+      ],
+      [
+        "左右を入れ替えた同じHP割合の比較",
+        damageMod("ACT_A", { condition: hpRatioCompared("OPPONENT", "GT", "EFFECT_OWNER") }),
+        damageMod("ACT_B", { condition: hpRatioCompared("EFFECT_OWNER", "LT", "OPPONENT") }),
       ],
     ])("UT-R-STA-03-015: 別の定義でも同種になる — %s", (_label, first, second) => {
       expect(grantedKindKey(first)).toBe(grantedKindKey(second));
@@ -327,6 +376,26 @@ describe("grantEffect", () => {
         damageMod("ACT_B", { condition: hpAbove(0.3) }),
       ],
       ["獲得経路の限定の有無", exGainMod("ACT_A"), exGainMod("ACT_B", { gainSources: ["AS"] })],
+      [
+        "すべて成立といずれか成立",
+        damageMod("ACT_A", { condition: allOf(hpAbove(0.5), opponentMarked) }),
+        damageMod("ACT_B", { condition: anyOf(hpAbove(0.5), opponentMarked) }),
+      ],
+      [
+        "条件とその否定",
+        damageMod("ACT_A", { condition: opponentMarked }),
+        damageMod("ACT_B", { condition: not(opponentMarked) }),
+      ],
+      [
+        "無条件と決して成立しない条件",
+        damageMod("ACT_A"),
+        damageMod("ACT_B", { condition: not({ kind: "TRUE" }) }),
+      ],
+      [
+        "向きが逆のHP割合の比較",
+        damageMod("ACT_A", { condition: hpRatioCompared("OPPONENT", "GT", "EFFECT_OWNER") }),
+        damageMod("ACT_B", { condition: hpRatioCompared("OPPONENT", "LT", "EFFECT_OWNER") }),
+      ],
     ])("UT-R-STA-03-016: 同種にならない — %s", (_label, first, second) => {
       expect(grantedKindKey(first)).not.toBe(grantedKindKey(second));
     });

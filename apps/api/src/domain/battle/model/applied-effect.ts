@@ -26,6 +26,7 @@ import type {
   ShieldDecayDefinition,
   StatusKind,
 } from "../../catalog/definitions/effect-action-payload.js";
+import { damageModConditionKey, resourceGainSourcesKey } from "./buff-scope-key.js";
 import type { RuntimeCounterMap } from "./runtime-counter-state.js";
 
 /**
@@ -360,16 +361,15 @@ function nonStackableBuffKindOf(definition: EffectActionDefinition): string | un
       if (stacking.mode !== "NON_STACKABLE" || guard === true) {
         return undefined;
       }
-      // 条件のキー順はCatalogのfactoryが固定するため、文字列の一致で同じ条件と判定できる。
-      const conditionKey = condition === undefined ? "" : `:${JSON.stringify(condition)}`;
-      return `DAMAGE_${direction}:${damageType ?? "ANY"}${conditionKey}`;
+      const conditionKey = damageModConditionKey(condition);
+      return `DAMAGE_${direction}:${damageType ?? "ANY"}${conditionKey === undefined ? "" : `:${conditionKey}`}`;
     }
     case "APPLY_SHIELD_DAMAGE_MOD":
       return definition.payload.stacking.mode === "NON_STACKABLE" ? "SHIELD_DAMAGE" : undefined;
     case "APPLY_RESOURCE_GAIN_MOD": {
       const { stacking, resource, gainSources } = definition.payload;
       return stacking.mode === "NON_STACKABLE"
-        ? `RESOURCE_GAIN:${resource}:${gainSources === undefined ? "ANY" : [...gainSources].sort().join("+")}`
+        ? `RESOURCE_GAIN:${resource}:${resourceGainSourcesKey(gainSources) ?? "ANY"}`
         : undefined;
     }
     default:
