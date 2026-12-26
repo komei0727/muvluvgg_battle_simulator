@@ -11,6 +11,8 @@ from exercise_lab.cli import app
 from exercise_lab.compare_table import (
     compare_rows,
     empty_candidate_count,
+    format_man,
+    format_signed,
     render_markdown,
     verdict,
 )
@@ -154,6 +156,13 @@ def test_markdown_rounds_differences_to_ten_thousands_for_notes():
         in lines
     )
     assert "- 注意: UNIT_X は手持ちデータに無い" in lines
+
+
+@pytest.mark.parametrize(("value", "shown"), [(-0.4, "−0"), (0.0, "+0"), (0.4, "+0")])
+def test_the_sign_comes_from_the_value_before_rounding(value, shown):
+    """`−0` は0より下と読める。`+0` は0ちょうどかもしれないので、丸めていない JSON で確かめる。"""
+    assert format_signed(value) == shown
+    assert format_man(value) == f"{shown}万"
 
 
 def invoke(*args, payload=None, code=0):

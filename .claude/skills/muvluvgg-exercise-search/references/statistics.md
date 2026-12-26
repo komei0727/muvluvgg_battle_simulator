@@ -17,7 +17,8 @@ E[best of k] = Σ_i C(i-1, k-1) / C(n, k) · x_(i)
   paired trial numbers. `compare` does this for you.
 - With `objective.metric: MEAN_SCORE`, every rule below (drop, rank, confirm, adopt) applies to
   1戦平均の差 and 1戦平均の95%区間 of the `compare` table, not to 差・95%区間・判定, which always
-  describe the expected best (see running-trials.md, "Read the comparison").
+  describe the expected best. When rounding hides which side of zero or which order it is, use the
+  unrounded JSON values (see running-trials.md, "Read the comparison").
 - `compare` also shows the mean score difference and its interval (`1戦平均の差`, `1戦平均の95%区間`;
   `meanScore` in JSON). Report it
   next to the objective: a gain in the mean with an interval above zero supports a candidate

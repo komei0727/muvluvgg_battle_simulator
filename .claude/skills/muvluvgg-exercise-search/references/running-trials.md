@@ -182,6 +182,21 @@ Apply the same rules to them: drop a candidate whose whole 1戦平均の95%区�
 confirmation, and adopt the largest difference whose interval is above zero. In the report, give the mean difference with its interval as the
 result and the table's expected-best columns only as reference.
 
+The table rounds to whole numbers (`--format markdown` and `notes.md` to 万), so decide from the default table, and from the unrounded
+values in JSON when the table cannot tell:
+
+- the lower end of 1戦平均の95%区間 is `+0`: it is either exactly zero (`判別不能`) or just above it (`上`). `−0` is always below zero;
+- candidates whose order matters (the next parent, the third finalist, the one to adopt) show the same 1戦平均の差.
+
+```bash
+mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
+  --candidate <candidate> --phase screening --format json \
+  | jq -r '.comparisons[] | [.candidateId, .pairedRuns, .meanScore.delta,
+      (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
+```
+
+With this objective the JSON rows are already sorted by the mean difference. Map `candidateId` to labels with `search candidates`.
+
 Do not copy the table into `notes.md`; `search report` writes it there. Use `--format json`
 only when a value the table does not show is needed (representative trials, `expectedBest` details).
 
