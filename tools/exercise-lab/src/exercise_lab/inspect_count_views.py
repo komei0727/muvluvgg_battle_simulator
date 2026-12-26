@@ -183,14 +183,18 @@ def count_table(view: Mapping[str, Any]) -> tuple[list[str], list[list[str]], in
         return header, lines, 3
     if view["view"] == "critical":
         header = ["ユニット", f"判定回数{per_battle}", f"会心{per_battle}", "会心率"]
-        header += ["基準の判定回数", "基準の会心", "基準の会心率", "会心率の差"] if compared else []
+        if compared:
+            header += ["基準の判定回数", "基準の会心", "基準の会心率"]
+            header += ["判定回数の差", "会心の差", "会心率の差"]
         lines = []
         for row in rows:
             line = [_name(row["unitId"])]
             for values in [row, row["baseline"]] if compared else [row]:
                 line += [_number(values["checks"]), _number(values["hits"]), _rate(values["rate"])]
             if compared:
-                line.append(_rate_difference(row["delta"]["rate"]))
+                delta = row["delta"]
+                line += [_signed(delta["checks"]), _signed(delta["hits"])]
+                line.append(_rate_difference(delta["rate"]))
             lines.append(line)
         return header, lines, 1
     header = ["ユニット", "種別", "スキル", f"使用回数{per_battle}"]

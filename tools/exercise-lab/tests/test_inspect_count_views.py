@@ -216,7 +216,9 @@ def test_the_critical_rate_comes_from_the_summed_counts():
     assert (row["checks"], row["hits"], row["rate"]) == (2, 0.5, 0.25)  # 100%と0%の平均ではない
     assert row["baseline"] == {"checks": 3, "hits": 0, "rate": 0}
     assert row["delta"] == {"checks": -1, "hits": 0.5, "rate": 0.25}
-    assert "| UNIT_A | 2 | 0.5 | 25.0% | 3 | 0 | 0.0% | +25.0pt |" in render_markdown(view)
+    text = render_markdown(view)
+    assert "| 判定回数の差 | 会心の差 | 会心率の差 |" in text
+    assert "| UNIT_A | 2 | 0.5 | 25.0% | 3 | 0 | 0.0% | −1 | +0.5 | +25.0pt |" in text
 
 
 def test_rows_that_only_one_side_has_count_as_zero_on_the_other():
@@ -240,6 +242,9 @@ def test_rows_that_only_one_side_has_count_as_zero_on_the_other():
     rates = rows_of(view_of("critical", [ours], [theirs]), "unitId")
     assert rates["UNIT_B",]["rate"] is None and rates["UNIT_B",]["delta"]["rate"] is None
     assert rates["UNIT_B",]["delta"]["checks"] == -1
+    text = render_markdown(view_of("critical", [ours], [theirs]))
+    # 片方にしか無い行も、回数の差は出す。率の差は出せない。
+    assert "| UNIT_B | 0 | 0 | — | 1 | 1 | 100.0% | −1 | −1 | — |" in text
 
     view = view_of("skill-uses", [ours], [theirs])
     uses = rows_of(view, "skillId")
