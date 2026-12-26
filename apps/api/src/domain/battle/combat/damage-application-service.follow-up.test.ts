@@ -76,7 +76,7 @@ describe("applyDamageAction follow-up capture (R-FUP-01)", () => {
       duplicate: true,
       sourceUnitId: createBattleUnitId(grantorId),
       targetUnitId: createBattleUnitId(holderId),
-      magnitude: 0,
+      magnitude: 45,
       categories: ["BUFF"],
       isFollowUpAttack: true,
       duration: {
@@ -123,11 +123,12 @@ describe("applyDamageAction follow-up capture (R-FUP-01)", () => {
     expect(capture.riders.get(createEffectInstanceId("RIDER_1"))).toMatchObject({
       effectActionDefinitionId: RIDER_DEFINITION_ID,
       sourceUnitId: createBattleUnitId("GRANTOR"),
+      magnitude: 45,
     });
     // 同一対象への2ヒットは対象1件にまとまる。
     expect(capture.attackedTargetUnitIds).toEqual([createBattleUnitId("TARGET")]);
     expect(capture.anyApplied).toBe(true);
-    expect(capture.anyCritical).toBe(true);
+    expect([...capture.criticalTargetUnitIds]).toEqual([createBattleUnitId("TARGET")]);
   });
 
   it("UT-R-FUP-01-002: an all-evaded attack still captures the rider (NEXT_OUTGOING_ATTACK reached) but reports no applied hit and no critical", () => {
@@ -156,7 +157,7 @@ describe("applyDamageAction follow-up capture (R-FUP-01)", () => {
     expect([...capture.riders.keys()]).toEqual([createEffectInstanceId("RIDER_1")]);
     expect(capture.attackedTargetUnitIds).toEqual([createBattleUnitId("TARGET")]);
     expect(capture.anyApplied).toBe(false);
-    expect(capture.anyCritical).toBe(false);
+    expect([...capture.criticalTargetUnitIds]).toEqual([]);
   });
 
   it("UT-R-FUP-01-003: a hit skipped for an already defeated target neither captures riders nor counts the target", () => {
@@ -185,7 +186,7 @@ describe("applyDamageAction follow-up capture (R-FUP-01)", () => {
 
 /**
  * R-FUP-01（Issue #474）: 追撃ヒットそのものの解決。命中・会心を独自判定せず
- * （乱数非消費）、保持者のステータスで通常ダメージ計算を行い、onHitEffectを
+ * （乱数非消費）、付与時に確定したダメージを追加ダメージの式（R-DMG-10）で加え、onHitEffectを
  * ヒット適用対象へ付与する。
  */
 describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
@@ -196,7 +197,7 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
       effectActionDefinitionId: RIDER_DEFINITION_ID,
       sourceUnitId: createBattleUnitId("GRANTOR"),
       damageType: "EN",
-      formula: { kind: "SKILL_POWER", power: 1 },
+      magnitude: 45,
       ...overrides,
     };
   }
@@ -207,7 +208,7 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
     attackerId: string,
     riders: readonly FollowUpAttackRider[],
     targetUnitIdSeeds: readonly string[],
-    inheritedCritical: boolean,
+    criticalTargetIds: readonly string[],
   ): FollowUpAttackResult {
     const gen = applyFollowUpAttacksSteps(
       context,
@@ -216,7 +217,7 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
       createBattleUnitId(attackerId),
       riders,
       targetUnitIdSeeds.map((id) => createBattleUnitId(id)),
-      inheritedCritical,
+      new Set(criticalTargetIds.map((id) => createBattleUnitId(id))),
       context.parentEventId,
     );
     let step = gen.next();
@@ -226,7 +227,7 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
     return step.value;
   }
 
-  it("UT-R-FUP-01-004: resolves one guaranteed non-critical hit per rider x target with the holder's stats (no random consumption)", () => {
+  it("UT-R-FUP-01-004: resolves one guaranteed non-critical hit per rider x target from the damage fixed at the grant (no random consumption)", () => {
     const context = damageEventContext();
     const attacker = unit("ATTACKER", "ALLY", { attack: 60 });
     const target = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 500 });
@@ -235,12 +236,12 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
       [target.battleUnitId, target],
     ]);
 
-    const result = drive(context, working, "ATTACKER", [rider()], ["TARGET"], false);
+    const result = drive(context, working, "ATTACKER", [rider()], ["TARGET"], []);
 
     expect(result.interrupted).toBe(false);
     const after = working.get(target.battleUnitId)!;
-    // (60 attack x 1.0 power - 10 defense) x 会心倍率1 = 50。
-    expect(after.currentHp).toBe(500 - 50);
+    // 付与時に確定した45。所持者の攻撃力60は防御力10を上回るため減衰しない。
+    expect(after.currentHp).toBe(500 - 45);
     const damageCalculated = context.recorder
       .getEvents()
       .filter((event) => event.eventType === "DamageCalculated");
@@ -248,26 +249,28 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
     expect(damageCalculated[0]?.payload).toMatchObject({
       effectActionDefinitionId: RIDER_DEFINITION_ID,
       attackerAttack: 60,
+      baseDamage: 45,
+      skillPower: 1,
       criticalMultiplier: 1,
-      finalDamage: 50,
+      finalDamage: 45,
       damageType: "EN",
     });
   });
 
-  it("UT-R-FUP-01-005: an inherited critical applies the holder's critical damage bonus without consuming randomness", () => {
+  it("UT-R-FUP-01-005: an inherited critical multiplies by a fixed 1.5, not the holder's critical damage bonus, without consuming randomness", () => {
     const context = damageEventContext();
-    const attacker = unit("ATTACKER", "ALLY", { attack: 60, criticalDamageBonus: 0.5 });
+    const attacker = unit("ATTACKER", "ALLY", { attack: 60, criticalDamageBonus: 1 });
     const target = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 500 });
     const working = new Map<BattleUnitId, BattleUnit>([
       [attacker.battleUnitId, attacker],
       [target.battleUnitId, target],
     ]);
 
-    drive(context, working, "ATTACKER", [rider()], ["TARGET"], true);
+    drive(context, working, "ATTACKER", [rider()], ["TARGET"], ["TARGET"]);
 
     const after = working.get(target.battleUnitId)!;
-    // (60 - 10) x (1 + 0.5) = 75。
-    expect(after.currentHp).toBe(500 - 75);
+    // 45 × 1.5 = 67.5 → 67。
+    expect(after.currentHp).toBe(500 - 67);
     const criticalChecks = context.recorder
       .getEvents()
       .filter((event) => event.eventType === "CriticalCheckResolved");
@@ -312,7 +315,7 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
       "ATTACKER",
       [rider({ onHitEffectActionDefinitionIds: [createEffectActionDefinitionId("ACT_KO")] })],
       ["TARGET_A", "TARGET_B"],
-      false,
+      [],
     );
 
     expect(result.interrupted).toBe(true);
@@ -376,7 +379,7 @@ describe("applyFollowUpAttacksSteps (R-FUP-01)", () => {
         }),
       ],
       ["TARGET_A", "TARGET_B"],
-      false,
+      [],
     );
 
     expect(grantedCalls).toEqual([

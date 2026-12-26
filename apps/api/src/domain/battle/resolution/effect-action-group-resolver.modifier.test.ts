@@ -66,7 +66,7 @@ describe("applyEffectActionGroups", () => {
     });
   });
 
-  it("UT-R-FUP-01-007 (Issue #474, mirrors SKL_SUIRAN_CHAOS_PS3): an APPLY_FOLLOW_UP_ATTACK ACTION step grants an isFollowUpAttack AppliedEffect that keeps its NEXT_OUTGOING_ATTACK consumption and stacks with an existing instance", () => {
+  it("UT-R-FUP-01-007 (Issue #474, mirrors SKL_SUIRAN_CHAOS_PS3): an APPLY_FOLLOW_UP_ATTACK ACTION step grants an isFollowUpAttack AppliedEffect that carries the grantor's attack × power, keeps its NEXT_OUTGOING_ATTACK consumption and stacks with an existing instance", () => {
     const actor = unit("ACTOR", "ALLY");
     const ally = unit("ALLY_ATTACKER", "ALLY");
     const rider: EffectActionDefinition = {
@@ -109,6 +109,8 @@ describe("applyEffectActionGroups", () => {
         duplicate: true,
         duration: { consumptionRemaining: 1 },
       });
+      // 付与者(ACTOR)の攻撃力20 × 威力0.3588。
+      expect(effect.magnitude).toBeCloseTo(7.176, 9);
     }
   });
 });

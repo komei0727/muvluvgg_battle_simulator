@@ -2046,10 +2046,10 @@ describe("attack bonus attack (R-DMG-06)", () => {
     expect(hpOf(result.units, "TARGET")).toBe(100);
   });
 
-  it("UT-R-BON-ATTACK-DMG-005 [R-DMG-06] (R-DMG-06, critical inheritance): the bonus attack inherits the attack's critical — a critical attack multiplies the bonus by the holder's critical damage bonus without drawing again", () => {
+  it("UT-R-BON-ATTACK-DMG-005 [R-DMG-06] (R-DMG-06, critical inheritance): the bonus attack inherits the attack's critical — a critical attack multiplies the bonus by a fixed 1.5, not the holder's critical damage bonus, without drawing again", () => {
     const bonus = attackDamageBonusEffect("eff-bonus", "ATTACKER", 6);
     const attacker = {
-      ...unit("ATTACKER", "ALLY", { attack: 30, criticalDamageBonus: 0.5 }),
+      ...unit("ATTACKER", "ALLY", { attack: 30, criticalDamageBonus: 1 }),
       appliedEffects: [bonus],
     };
     const target = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 100 });
@@ -2070,11 +2070,11 @@ describe("attack bonus attack (R-DMG-06)", () => {
       criticalMultiplier: 1.5,
       finalDamage: 9,
     });
-    // 元の攻撃 20 × 1.5 = 30、追加攻撃 6 × 1.5 = 9。
-    expect(hpOf(result.units, "TARGET")).toBe(100 - 30 - 9);
+    // 元の攻撃 20 × 2 = 40、追加攻撃 6 × 1.5 = 9。
+    expect(hpOf(result.units, "TARGET")).toBe(100 - 40 - 9);
   });
 
-  it("UT-R-BON-ATTACK-DMG-006 [R-DMG-06] (R-DMG-06, R-ATR-02, R-DMG-04): the bonus attack takes neither the attribute multiplier nor the holder's outgoing damage modifier, while the original attack takes both", () => {
+  it("UT-R-BON-ATTACK-DMG-006 [R-DMG-06] (R-DMG-06, R-ATR-02, R-DMG-04): the bonus attack takes the holder's attribute multiplier and outgoing damage modifier, like the original attack", () => {
     const bonus = attackDamageBonusEffect("eff-bonus", "ATTACKER", 6);
     const outgoing: AppliedEffect = {
       effectInstanceId: createEffectInstanceId("DMG_MOD"),
@@ -2106,13 +2106,13 @@ describe("attack bonus attack (R-DMG-06)", () => {
     );
 
     expect(bonusDamageCalculated(context)[0]).toMatchObject({
-      attributeMultiplier: 1,
+      attributeMultiplier: 1.25,
       isFavorableAttribute: true,
-      outgoingDamageMultiplier: 1,
-      finalDamage: 6,
+      outgoingDamageMultiplier: 1.1,
+      finalDamage: 8,
     });
-    // 元の攻撃 20 × 1.25 × 1.1 = 27.5 → 27。
-    expect(hpOf(result.units, "TARGET")).toBe(100 - 27 - 6);
+    // 元の攻撃 20 × 1.25 × 1.1 = 27.5 → 27、追加攻撃 6 × 1.25 × 1.1 = 8.25 → 8。
+    expect(hpOf(result.units, "TARGET")).toBe(100 - 27 - 8);
   });
 
   it("UT-R-BON-ATTACK-DMG-007 [R-DMG-06] (R-DMG-06, per EffectAction): a 3-hit attack still produces exactly one bonus attack — the unit is the DAMAGE EffectAction, not the hit", () => {

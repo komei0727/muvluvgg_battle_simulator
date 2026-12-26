@@ -324,7 +324,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         {
           unitId: "ally:front",
           effectActionDefinitionId: "ACT_CHIYURU_MAZE_PS2_FOLLOW_UP",
-          magnitude: 0,
+          magnitude: 381.6,
           consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
         },
       ],
@@ -601,7 +601,7 @@ describe("production Catalog UNIT_CHIYURU_MAZE (【博識なメイズの探求�
     ).toEqual([tick("ACT_CHIYURU_MAZE_PS1_POISON", 5000)]);
   });
 
-  it("IT-UNIT-CHIYURU-MAZE-006 [R-FUP-01] (R-FUP-01): PS2の追撃バフを保持した味方が実ASで攻撃すると、当該攻撃の後に威力38.16の追撃が味方のステータスで入り、ヒットした敵へ毒が付与され、バフはその1回で失効する", () => {
+  it("IT-UNIT-CHIYURU-MAZE-006 [R-FUP-01] (R-FUP-01): PS2の追撃バフを保持した味方が実ASで攻撃すると、当該攻撃の後に威力38.16の追撃が付与者の攻撃力で入り、ヒットした敵へ毒が付与され、バフはその1回で失効する", () => {
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID);
     // 付与は実productionの`APPLY_FOLLOW_UP_ATTACK` resolver経由（PS発動から付与までは
     // `-001`表が固定済み。ここは相乗りの解決だけを観測する）。
@@ -620,20 +620,20 @@ describe("production Catalog UNIT_CHIYURU_MAZE (【博識なメイズの探求�
       battleId: "B_CHIYURU_MAZE_PS2_RIDE",
     });
 
-    // AS本体: (1000 - 500) x 1.0 = 500。追撃: (1000 - 500) x 0.3816 = 190（非会心継承）。
+    // AS本体: (1000 - 500) x 1.0 = 500。追撃: 付与者の攻撃力1000 x 0.3816 = 381（非会心継承）。
     const attacked = units.filter(
       (unit) => unit.side === "ENEMY" && unit.currentHp < unit.combatStats.maximumHp / 2,
     );
     expect(attacked).toHaveLength(1);
     const enemyAfter = attacked[0]!;
-    expect(enemyAfter.currentHp).toBe(5000 - 500 - 190);
+    expect(enemyAfter.currentHp).toBe(5000 - 500 - 381);
     // onHitEffect（毒3行動）が追撃ヒット対象へ付与される。効果量は付与時点の現在HPx10%。
     const poison = enemyAfter.appliedEffects.filter(
       (effect) => effect.effectActionDefinitionId === "ACT_CHIYURU_MAZE_PS2_POISON",
     );
     expect(poison).toHaveLength(1);
     expect(poison[0]).toMatchObject({
-      magnitude: 431,
+      magnitude: expect.closeTo(411.9, 6) as number,
       continuousDamage: { continuousDamageKind: "POISON", damageType: "PHYSICAL" },
     });
     // バフは「次の攻撃1回」で消費・失効している。

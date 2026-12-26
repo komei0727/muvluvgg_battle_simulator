@@ -769,10 +769,7 @@ const damageCalculatedDetailsSchema = {
      * `10_API設計.md`「バージョニング」に従い、`schemaVersion: 1`のまま既存イベントへ
      * **必須**項目を足すのは後方互換でないため、`confusionDamageMultiplier`
      * （DMG-009）・`subUnitAbsorbed`（DMG-005）と同じく任意項目として追加する。
-     *
-     * `baseDamage`と属性相性4欄はR-SUB-02のサブユニット追加ヒットでは
-     * Response Mapperも値を持たない（計算式にその項が無い）。それ以外の欄は
-     * 全経路で常に値を設定する。
+     * Response Mapperは全経路で常に値を設定する。
      */
     baseDamage: { type: "number" },
     skillPower: { type: "number" },

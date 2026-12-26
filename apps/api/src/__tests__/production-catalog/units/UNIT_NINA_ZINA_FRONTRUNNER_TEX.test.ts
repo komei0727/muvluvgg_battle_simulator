@@ -403,7 +403,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     expected: {
       // PS2が自身のASの直前に発動し、威力53の追撃が相乗りする。
       // 本体: 刻痕は合算3つ → 1 + 3 = 4ヒット。1ヒット (1000 − 500) × 0.702 = 351 → 計1404。
-      // 追撃: (1000 − 500) × 0.53 = 265。継続回復は付与時の不足HP 5000 × 1.25% = 62。
+      // 追撃: 付与時の攻撃力1000 × 0.53 = 530。継続回復は付与時の不足HP 5000 × 1.25% = 62。
       actions: [
         {
           effectActionDefinitionId: "ACT_NINA_ZINA_FRONTRUNNER_TEX_PS2_FOLLOW_UP",
@@ -418,7 +418,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
           targets: ["ally:subject"],
         },
       ],
-      hpDeltas: { "enemy:front": -1669 },
+      hpDeltas: { "enemy:front": -1934 },
       effectsApplied: [
         {
           unitId: "ally:subject",
@@ -496,8 +496,8 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     use: { kind: "ACTIVE", skillDefinitionId: "SKL_NINA_ZINA_FRONTRUNNER_TEX_AS2" },
     board: SCAR_RANKED_ENEMIES,
     expected: {
-      // (1000 − 500) × 1.696 = 848 に、PS2の追撃 (1000 − 500) × 0.53 = 265 が横一列の
-      // 2体それぞれへ乗って1113。AS2の刻痕は前列左が合算4つ（PS2の刻痕も数える）の
+      // (1000 − 500) × 1.696 = 848 に、PS2の追撃 1000 × 0.53 = 530 が横一列の
+      // 2体それぞれへ乗って1378。AS2の刻痕は前列左が合算4つ（PS2の刻痕も数える）の
       // ため付与されない。一方で追撃が配る1行動の刻痕は原文に4つ以上の除外が無く、
       // 前列左にも乗る（プレイアブル版と同じ非対称）。
       actions: [
@@ -526,7 +526,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
           targets: ["enemy:front"],
         },
       ],
-      hpDeltas: { "enemy:front": -1113, "enemy:left": -1113 },
+      hpDeltas: { "enemy:front": -1378, "enemy:left": -1378 },
       // R-FUP-01 #3: 追撃はDAMAGE区間の終わり（AS2の刻痕stepより前）で解決するため、
       // 追撃が配る1行動の刻痕が先に付く。
       effectsApplied: [
@@ -697,7 +697,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         {
           unitId: "ally:subject",
           effectActionDefinitionId: "ACT_NINA_ZINA_FRONTRUNNER_TEX_PS2_FOLLOW_UP",
-          magnitude: 0,
+          magnitude: 530,
           consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
         },
       ],
@@ -822,8 +822,8 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER_TEX (破壊：ニーナ�
     expect(order.indexOf("ACT_NINA_ZINA_FRONTRUNNER_TEX_PS2_FOLLOW_UP")).toBeLessThan(
       order.indexOf("ACT_NINA_ZINA_FRONTRUNNER_TEX_AS2_DAMAGE"),
     );
-    // 本体848 + 追撃265。追撃が「次の攻撃」ではなく当該攻撃へ乗ったことの証拠。
-    expect(observed.hpDeltas!["enemy:front"]).toBe(-1113);
+    // 本体848 + 追撃530。追撃が「次の攻撃」ではなく当該攻撃へ乗ったことの証拠。
+    expect(observed.hpDeltas!["enemy:front"]).toBe(-1378);
     // 追撃自体は`SkillUseStarting`を発行しないため、PS2は1回しか発動しない。
     expect(order.filter((id) => id === "ACT_NINA_ZINA_FRONTRUNNER_TEX_PS2_FOLLOW_UP")).toHaveLength(
       1,

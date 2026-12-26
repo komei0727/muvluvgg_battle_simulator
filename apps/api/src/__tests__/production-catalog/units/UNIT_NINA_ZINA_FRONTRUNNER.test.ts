@@ -710,7 +710,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
         {
           unitId: "ally:front",
           effectActionDefinitionId: "ACT_NINA_ZINA_FRONTRUNNER_PS2_FOLLOW_UP",
-          magnitude: 0,
+          magnitude: 530,
           consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount: 1 },
         },
       ],
@@ -859,17 +859,17 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
       SCAR_TEMP_DEBUFFS.includes(effect.effectActionDefinitionId),
     );
 
-  it("IT-UNIT-NINA-ZINA-FRONTRUNNER-004 [R-FUP-01]: PS2の追撃バフを保持した味方が実ASで攻撃すると、威力53の追撃が味方のステータスで入り、ヒットした敵へ1行動の刻痕（攻撃力-8%・与ダメージ-5%）が付与され、刻痕の付与者はニーナになる", () => {
+  it("IT-UNIT-NINA-ZINA-FRONTRUNNER-004 [R-FUP-01]: PS2の追撃バフを保持した味方が実ASで攻撃すると、威力53の追撃が付与者の攻撃力で入り、ヒットした敵へ1行動の刻痕（攻撃力-8%・与ダメージ-5%）が付与され、刻痕の付与者はニーナになる", () => {
     const { board, holder, units } = rideScarTemp("B_NINA_ZINA_PS2_RIDE");
     expect(holder).toBeDefined();
 
-    // AS本体: (1000 − 500) × 1.0 = 500。追撃: (1000 − 500) × 0.53 = 265（非会心継承）。
+    // AS本体: (1000 − 500) × 1.0 = 500。追撃: 付与者の攻撃力1000 × 0.53 = 530（非会心継承）。
     const attacked = units.filter(
       (unit) => unit.side === "ENEMY" && unit.currentHp < unit.combatStats.maximumHp / 2,
     );
     expect(attacked).toHaveLength(1);
     const enemyAfter = attacked[0]!;
-    expect(enemyAfter.currentHp).toBe(5000 - 500 - 265);
+    expect(enemyAfter.currentHp).toBe(5000 - 500 - 530);
 
     const scarTemp = enemyAfter.markers.grants.find((marker) => marker.markerId === SCAR_TEMP);
     expect(scarTemp).toMatchObject({
@@ -1306,10 +1306,10 @@ describe("production Catalog UNIT_NINA_ZINA_FRONTRUNNER (【双翼のフロン�
     expect(ps2Activations(startEvents)).toEqual([]);
     expect(ps2Activations(releaseEvents)).toHaveLength(1);
 
-    // 解放本体: (1000 − 500) × 1.0 = 500。追撃: (1000 − 500) × 0.53 = 265。
+    // 解放本体: (1000 − 500) × 1.0 = 500。追撃: 付与者の攻撃力1000 × 0.53 = 530。
     const attacked = units.filter(
       (unit) => unit.side === "ENEMY" && unit.currentHp < unit.combatStats.maximumHp / 2,
     );
-    expect(attacked.map((unit) => unit.currentHp)).toEqual([5000 - 500 - 265]);
+    expect(attacked.map((unit) => unit.currentHp)).toEqual([5000 - 500 - 530]);
   });
 });

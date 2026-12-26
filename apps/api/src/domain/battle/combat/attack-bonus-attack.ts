@@ -2,6 +2,7 @@ import { isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import type { AppliedEffect } from "../model/applied-effect.js";
 import {
   applyOneAdditionalAttackHitSteps,
+  grantedDamageFormula,
   type AdditionalAttackHitSpec,
 } from "./additional-attack-hit.js";
 import type { DamageEventContext, DamageHitOutcome, DamageStep } from "./damage-event-context.js";
@@ -32,15 +33,13 @@ export interface AttackBonusAttackResult {
  *   では追加攻撃自体を行わない — 原文「攻撃時に…ダメージを追加する」が当たった攻撃を
  *   指すためであり、自前の命中判定を持つR-SUB-02の追加ヒットとはここが異なる
  * - 保持インスタンスごとに1回ずつ加える（重複可。保持数がそのまま追加攻撃回数になる）
- * - ダメージは付与時に焼き込んだ`magnitude`をそのまま基礎ダメージにする（`CONSTANT`
- *   Formula）。R-DMG-01「`SKILL_POWER`以外のFormulaは評価結果そのものが基礎ダメージに
- *   なる」により、対象の防御力で減衰しないことが構造的に成立する
+ * - ダメージは付与時に焼き込んだ`magnitude`（付与者の付与時の攻撃力 × 倍率）から、他の
+ *   追加ダメージと同じ式（R-DMG-10）で求める
  * - `damageType`は契機になった攻撃から継承する
  * - 使用者が途中で戦闘不能になり残りのヒットを中断した場合（R-SKL-01/R-SKL-03）は
  *   追加攻撃も行わない。既に戦闘不能になった対象も飛ばす（R-ACTN-01 #2）
  *
- * 1ヒットの解決（必中・会心継承・防御介入・被ダメージ補正・閾値付き軽減・ダメージ
- * 無効・シールド吸収・リンク・反射・PS/Memory連鎖）は追撃（R-FUP-01）と共有する
+ * 1ヒットの解決はサブユニット（R-SUB-02）・追撃（R-FUP-01）と共有する
  * `applyOneAdditionalAttackHitSteps`が行う。R-DMG-06 #9: 追加攻撃ヒットは呼び出し側の
  * `outcomes`へは積まれない（R-FUP-01の命中・会心集計を汚さない）が、R-SKL-08の直前結果と
  * `SUM_DAMAGE_*`の累計へは`applyConfirmedDamageSteps`が通常ヒットと同じく記録する。
@@ -116,7 +115,7 @@ export function* applyAttackBonusAttacksSteps(
         random,
         owner.battleUnitId,
         target.battleUnitId,
-        attackBonusHitSpec(bonus, hitIndex, attackerUnitId, damageAction, outcomes, targetUnitId),
+        attackBonusHitSpec(bonus, hitIndex, damageAction, outcomes, targetUnitId),
         lastEventId,
       );
       lastEventId = bonusHit.lastEventId;
@@ -131,7 +130,6 @@ export function* applyAttackBonusAttacksSteps(
 function attackBonusHitSpec(
   bonus: AppliedEffect,
   hitIndex: number,
-  attackerUnitId: BattleUnitId,
   damageAction: Extract<EffectActionDefinition, { kind: "DAMAGE" }>,
   outcomes: readonly DamageHitOutcome[],
   targetUnitId: BattleUnitId,
@@ -142,20 +140,11 @@ function attackBonusHitSpec(
     // 原文「攻撃時に…ダメージを追加する」は追加分が元の攻撃と同じ種別であることを
     // 含意するため、payloadに項を足さず契機の攻撃から継承する。
     damageType: damageAction.payload.damageType,
-    // 付与時に焼き込んだ加算量をそのまま基礎ダメージにする（防御力減衰なし）。
-    skillPowerFormula: { kind: "CONSTANT", value: bonus.magnitude },
-    // 会心は**その対象へ当たったヒット**のいずれかが会心なら会心とする。R-FUP-01 #5は
-    // スキル使用単位で集計するが、本ルールはDAMAGE EffectAction単位・対象ごとに
-    // 解決するため対象単位で継承する（単体攻撃では両者は一致する）。
-    criticalMode: outcomes.some(
+    // 実際に当てた対象にだけ加えるため、命中を改めて判定しない（乱数非消費）。
+    accuracyMode: "GUARANTEED",
+    critical: outcomes.some(
       (outcome) => outcome.applied && outcome.targetUnitId === targetUnitId && outcome.isCritical,
-    )
-      ? "GUARANTEED"
-      : "PREVENTED",
-    // 追加攻撃を行うのは保持者自身。付与者のステータスは`magnitude`（付与時snapshot）
-    // に既に畳み込まれており、解決時には参照しない。
-    skillSourceUnitId: attackerUnitId,
-    // R-DMG-06 #5: 攻撃時追加攻撃には属性相性と与ダメージ補正が乗らない（実機確認）。
-    excludesAttackerDamageBonuses: true,
+    ),
+    damageFormula: grantedDamageFormula(bonus.magnitude),
   };
 }

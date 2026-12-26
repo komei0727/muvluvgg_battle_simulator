@@ -56,6 +56,8 @@ const SOURCE_UNIT_REQUIRING_EFFECT_ACTION_KINDS = new Set<EffectActionDefinition
   // 回復者（回復量Formulaの基準・`HealApplied.sourceUnitId`）を必要とする。
   "HEAL",
   "APPLY_CONTINUOUS_HEAL",
+  // 追撃の基本ダメージは付与者の付与時の攻撃力で決まる（R-FUP-01 #7）。
+  "APPLY_FOLLOW_UP_ATTACK",
   // `ModifyResourceEventContext`/`CooldownManipulationEventContext`が発生源ユニットを要求する。
   "MODIFY_RESOURCE",
   "COOLDOWN_MANIPULATION",

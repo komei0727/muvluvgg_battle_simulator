@@ -1123,4 +1123,15 @@ describe("production Catalog UNIT_MERU_BESIDE (【隣歩む想い】桃園める
       [MAGOKORO_TIMED, 1],
     ]);
   });
+
+  it("IT-UNIT-MERU-BESIDE-011 [R-SUB-02, R-DMG-10]: 「願い星」 declares its additional damage as EN, 10% of Meru's attack (演習版の実戦の1ヒットは `UNIT_MERU_BESIDE_TEX` のテストが確かめる)", () => {
+    const wishStar = effectActionFrom(snapshot, "ACT_MERU_BESIDE_EX_SUBUNIT");
+    expect(wishStar.kind).toBe("APPLY_SUBUNIT");
+    if (wishStar.kind === "APPLY_SUBUNIT") {
+      expect(wishStar.payload.additionalDamage).toMatchObject({
+        damageType: "EN",
+        formula: { kind: "SUBUNIT_ADDITIONAL_DAMAGE", skillMultiplier: 0.1 },
+      });
+    }
+  });
 });

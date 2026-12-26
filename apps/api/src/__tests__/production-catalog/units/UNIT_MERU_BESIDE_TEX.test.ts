@@ -657,7 +657,7 @@ describe("production Catalog UNIT_MERU_BESIDE_TEX (【隣歩む想い】桃園�
   );
 
   it.each(["PHYSICAL", "EN"] as const)(
-    "IT-UNIT-MERU-BESIDE-TEX-007 [R-SUB-02]: 「願い星」 adds one hit of the provider's attack × 10% to a %s attack by the holder, in that attack's damage type",
+    "IT-UNIT-MERU-BESIDE-TEX-007 [R-SUB-02]: 「願い星」 adds one hit of the provider's attack × 10% to a %s attack by the holder, always as EN",
     (damageType) => {
       const board = withConstantWishStarDurability(
         productionBoard(snapshot, UNIT_DEFINITION_ID, SOLO),
@@ -676,9 +676,8 @@ describe("production Catalog UNIT_MERU_BESIDE_TEX (【隣歩む想い】桃園�
       });
 
       // 追加ダメージ = 付与者（自身）の付与時攻撃力1000 × 10% = 100。所持者の攻撃力1000 ≥
-      // 対象の防御力500 のため防御による減衰はない（R-SUB-02）。願い星はタイプを宣言しないため、
-      // 契機の攻撃のタイプを引き継ぐ。実戦でめるが攻撃するのはENのEXであり、タイプが変わると
-      // タイプ付きシールドの適用先が変わるため、両方のタイプで確かめる。
+      // 対象の防御力500 のため防御による減衰はない（R-DMG-10）。願い星はENと宣言しており、契機の
+      // 攻撃が物理でもENで加わる。
       expect(damageCalculationsOf(observed.recorder)).toEqual([
         {
           effectActionDefinitionId: "ACT_TEST_DAMAGE_PROBE",
@@ -688,8 +687,8 @@ describe("production Catalog UNIT_MERU_BESIDE_TEX (【隣歩む想い】桃園�
         },
         {
           effectActionDefinitionId: WISH_STAR,
-          damageType,
-          skillPower: 100,
+          damageType: "EN",
+          skillPower: 1,
           finalDamage: 100,
         },
       ]);

@@ -183,7 +183,7 @@ export function* grantOnHitEffectSteps(
             )
           : (() => {
               // R-DOT-01「付与時に付与者の攻撃力をスナップショットとして記録する」:
-              // 追撃の付随効果もダメージ計算と同じく攻撃者のステータスを参照する。
+              // 追撃の付随効果は、付与者ではなく攻撃者のステータスを参照する（R-FUP-01 #9）。
               const grantRequest = {
                 definition,
                 sourceUnitId,

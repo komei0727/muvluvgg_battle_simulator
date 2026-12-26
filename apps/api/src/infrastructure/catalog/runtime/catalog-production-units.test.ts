@@ -738,7 +738,8 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // 新規投入。既存の定義は変更していない。
     // `2026-12-26.1` は原文に「重複可」の無いユニットのバフ51定義を `NON_STACKABLE` へ直し、
     // それを付与側で補っていたガード（エレーナ・葵・オルガ）を外した。数値は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-26.1");
+    // `2026-12-26.2` はめるの「願い星」（通常版・演習版）の追加ダメージをENと明示した。
+    expect(catalog.catalogRevision).toBe("2026-12-26.2");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

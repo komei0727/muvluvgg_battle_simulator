@@ -135,9 +135,16 @@ export interface EffectActionGroupContext {
    * 終わり（最後のDAMAGEと保留した追加ヒットの解決後、追撃の前）まで待たせる失効
    * （`finalizeConsumedEffectDurations`がここへ移す）。使い切った効果を同じスキル使用の後続の
    * DAMAGE・追加ヒットにも効かせるためである。`resolveEffectSequencePlan`がEffectSequenceごとに
-   * 新規生成する。追撃はライダーごとに別の攻撃のため、ここへ預けない。
+   * 新規生成する。追撃はライダーごとに別の攻撃のため、追撃が使い切った効果はここへ預けない。
+   * 例外は攻撃側の与ダメージ補正で、追撃まで効かせるため追撃の後まで残す（R-DMG-10）。
    */
   readonly heldAttackConsumptions?: ExpirationSeed[];
+  /**
+   * R-DMG-10: このスキル使用の攻撃と追撃が`NEXT_OUTGOING_ATTACK`で消費した攻撃側の与ダメージ
+   * 補正（`instanceKeyOf`）。追撃は元の攻撃と合わせて1回と数えるため、ここにあるものを
+   * 改めて消費しない。`resolveEffectSequencePlan`がEffectSequenceごとに新規生成する。
+   */
+  readonly consumedOutgoingModifierKeys?: Set<string>;
   /**
    * R-INT-01 #5＋R-SUB-02: 本体のヒットを終え、自身の追加ヒットの解決を待つDAMAGE参照
    * （待ち始めた順）。追加ヒットは元攻撃の一部のため、致死耐えの精算（回数の消費・攻撃後の

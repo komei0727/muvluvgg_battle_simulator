@@ -106,8 +106,8 @@ function auditRateTerm(label: string, value: unknown): string | undefined {
 
 /**
  * R-ATR-01／R-ATR-02（DMG-012）: 属性倍率1が「有利でない」のか「有利だが属性相性
- * ボーナスが0」なのかを読み分けられるようにする。R-SUB-02の追加ヒットは計算式に
- * 属性相性の項を持たず4欄とも省略されるため、その場合はこの語自体を出さない。
+ * ボーナスが0」なのかを読み分けられるようにする。この欄を持たない
+ * 古いログでは有利・不利を断定せず、この語自体を出さない。
  */
 function attributeTerm(details: Record<string, unknown>): string | undefined {
   const favorable = details["isFavorableAttribute"];

@@ -530,8 +530,8 @@ export interface AppliedEffect {
   /**
    * M7-004（ON_ATTACK_BONUS_DAMAGE_BUFF、Issue #183）: `APPLY_ATTACK_DAMAGE_BONUS`
    * 由来の付与だけが`true`を持つkind判別子。`magnitude`（付与時点で評価済みの
-   * Formula結果、`APPLY_STAT_MOD`と同じ「付与時snapshot」規約）を、保持者自身の
-   * DAMAGE EffectActionのヒットごとに加算するボーナスダメージ量として扱う。
+   * Formula結果、`APPLY_STAT_MOD`と同じ「付与時snapshot」規約）は、保持者自身の
+   * DAMAGE EffectActionの後に加える追加攻撃1回分の、付与時の値（R-DMG-10）になる。
    * `combat/damage-application-service.ts`はCatalogの`effectActions`マップを
    * 引けない（`domain/battle/combat`のmodule境界）ため、`AppliedEffect`自身に
    * kindを持たせて判別する（`statusKind`/`immunity`と同じ理由）。
@@ -539,10 +539,11 @@ export interface AppliedEffect {
   readonly isAttackDamageBonus?: true;
   /**
    * R-FUP-01（Issue #474）: `APPLY_FOLLOW_UP_ATTACK`由来の付与だけが`true`を持つ
-   * kind判別子。保持者のAS/EXスキル使用の攻撃に追撃を相乗りさせる。
+   * kind判別子。保持者のAS/EXスキル使用の攻撃に追撃を相乗りさせる。`magnitude`は
+   * 付与者の付与時の攻撃力 × 威力（R-DMG-10の付与時の値）。
    * `combat/damage-application-service.ts`はCatalogの`effectActions`マップを
    * 引けないため、攻撃時のライダー捕捉はこの判別子で行い（`isAttackDamageBonus`と
-   * 同じ理由）、追撃のダメージ定義・onHitEffect参照は解決側（lifecycle層）が
+   * 同じ理由）、追撃のダメージタイプ・onHitEffect参照は解決側（lifecycle層）が
    * `effectActionDefinitionId`からCatalogを引き直す。
    */
   readonly isFollowUpAttack?: true;

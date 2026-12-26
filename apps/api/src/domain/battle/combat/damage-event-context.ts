@@ -103,11 +103,13 @@ export interface DamageHitOutcome {
  * - `riders`: 攻撃側がヒット観測開始時点で保持していた`isFollowUpAttack`効果。
  *   `NEXT_OUTGOING_ATTACK`の消費と同じ到達点で捕捉することで、「相乗りする攻撃」と
  *   「バフを消費する攻撃」を同一に保つ。インスタンス自身は最初のDAMAGE EffectActionの
- *   末尾で失効するため、追撃解決に必要な定義参照だけをここへ写す
+ *   末尾で失効するため、追撃の解決に必要な値だけをここへ写す
  * - `attackedTargetUnitIds`: 命中判定へ到達したヒットの対象（初出順・重複なし。
  *   R-SUB-02「攻撃が誰を狙ったか」と同じ規約で、戦闘不能スキップは含めない）
- * - `anyApplied`/`anyCritical`: スキル使用内の全DAMAGE EffectActionを合算した
- *   「1発でも命中したか」「1発でも会心になったか」。追撃の発生可否と会心継承の素材
+ * - `anyApplied`: スキル使用内の全DAMAGE EffectActionを合算した「1発でも命中したか」。
+ *   追撃の発生可否になる
+ * - `criticalTargetUnitIds`: 同じ範囲で、1発でも会心を当てた対象。`attackedTargetUnitIds`と
+ *   同じ「狙った対象」で持ち、追撃の会心を対象ごとに決める
  */
 export interface FollowUpAttackCapture {
   readonly riders: Map<
@@ -115,6 +117,8 @@ export interface FollowUpAttackCapture {
     {
       readonly effectActionDefinitionId: EffectActionDefinitionId;
       readonly sourceUnitId?: BattleUnitId;
+      /** 付与時に確定した、付与者の攻撃力 × 威力。 */
+      readonly magnitude: number;
       /** 相乗りした攻撃。追撃のヒットはこの攻撃に属する。 */
       readonly attackId?: AttackId;
       readonly interception?: HitInterception;
@@ -122,7 +126,7 @@ export interface FollowUpAttackCapture {
   >;
   readonly attackedTargetUnitIds: BattleUnitId[];
   anyApplied: boolean;
-  anyCritical: boolean;
+  readonly criticalTargetUnitIds: Set<BattleUnitId>;
   /** R-FUP-01 #3: このスキル使用の追撃を解決済みか（DAMAGE区間の終わりで1回だけ解決する）。 */
   resolved: boolean;
 }
@@ -133,7 +137,7 @@ export function emptyFollowUpAttackCapture(): FollowUpAttackCapture {
     riders: new Map(),
     attackedTargetUnitIds: [],
     anyApplied: false,
-    anyCritical: false,
+    criticalTargetUnitIds: new Set(),
     resolved: false,
   };
 }

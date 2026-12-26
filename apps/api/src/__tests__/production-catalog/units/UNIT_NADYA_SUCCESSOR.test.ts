@@ -601,7 +601,7 @@ describe("production Catalog UNIT_NADYA_SUCCESSOR (【輝ける次代の娘】�
     // 防御力500 のため防御による減衰なし、R-SUB-02）。
     const additional = SUBUNIT_MULTIPLIERS.map(({ effectActionDefinitionId, skillMultiplier }) => ({
       effectActionDefinitionId,
-      skillPower: 1000 * skillMultiplier,
+      skillPower: 1,
       finalDamage: Math.floor(1000 * skillMultiplier),
     }));
     expect(strike("PHYSICAL")).toEqual([

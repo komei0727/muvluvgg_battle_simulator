@@ -9,7 +9,7 @@ import {
   type NonMarkerRemovalOutcome,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
-import { eventContextOf, grantSourceOf } from "./effect-action-group-context.js";
+import { eventContextOf, grantSourceOf, requireActorUnit } from "./effect-action-group-context.js";
 
 /**
  * 付与時点でFormulaを一度だけ評価し、その結果を`AppliedEffect.magnitude`として
@@ -282,7 +282,13 @@ export const resolveApplyFollowUpAttack: EffectActionHandler<"APPLY_FOLLOW_UP_AT
   input,
 ): NonMarkerRemovalOutcome => {
   const { context, box, application, effectAction, startingEventId } = input;
-  const magnitude = 0;
+  // R-FUP-01 #7・R-DMG-10: 追撃の基本ダメージは付与者の付与時の攻撃力で確定する。以後に付与者の
+  // 攻撃力が変わっても戦闘不能になっても動かないよう、付与時に評価して焼き込む。
+  const { formula } = effectAction.payload.damage;
+  const magnitude =
+    formula.kind === "SKILL_POWER"
+      ? requireActorUnit(context, box).combatStats.attack * formula.power
+      : evaluateGrantMagnitude(input, formula);
   const rejected = rejectIfImmune(input, magnitude);
   if (rejected !== undefined) {
     return rejected;

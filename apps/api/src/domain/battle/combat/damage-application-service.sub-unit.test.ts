@@ -350,10 +350,11 @@ describe("applyDamageAction sub-units (R-SUB-01/R-SUB-02)", () => {
       defenseIgnoreRate: 0,
       attributeMultiplier: 1,
       criticalMultiplier: 1,
-      // R-DMG-08: 追加ヒットの威力の項はFormula評価結果そのもので、0下限を適用しない。
-      skillPower: -990,
+      // R-DMG-10: 減衰後の基本ダメージは0下限を適用せず、最終ダメージの最低1だけが効く。
+      baseDamage: -990,
+      skillPower: 1,
       skillPowerBonus: 0,
-      skillPowerAfterBonus: -990,
+      skillPowerAfterBonus: 1,
       finalDamage: 1,
     });
   });
@@ -385,22 +386,28 @@ describe("applyDamageAction sub-units (R-SUB-01/R-SUB-02)", () => {
       attacker: { attribute: "AGGRESSIVE" },
       favorable: true,
       subFavorable: false,
+      multiplier: 1.25,
+      finalDamage: 62,
     },
     {
       label: "only the sub attribute favorable",
       attacker: { attribute: "CUTE", subAttribute: "AGGRESSIVE" },
       favorable: false,
       subFavorable: true,
+      multiplier: 1.15,
+      finalDamage: 57,
     },
     {
       label: "not favorable",
       attacker: { attribute: "CUTE" },
       favorable: false,
       subFavorable: false,
+      multiplier: 1,
+      finalDamage: 50,
     },
   ] as const)(
-    "UT-R-SUB-02-020 [R-ATR-02, R-ATR-03]: the additional damage does not apply the holder's attribute affinity, while still recording the favorability ($label)",
-    ({ attacker: attributes, favorable, subFavorable }) => {
+    "UT-R-SUB-02-020 [R-ATR-02, R-ATR-03]: the additional damage applies the holder's own attribute affinity ($label)",
+    ({ attacker: attributes, favorable, subFavorable, multiplier, finalDamage }) => {
       const context = damageEventContext();
       const attacker = unit("ATTACKER", "ALLY", {
         attack: 30,
@@ -423,13 +430,13 @@ describe("applyDamageAction sub-units (R-SUB-01/R-SUB-02)", () => {
         context,
       );
 
-      // 基礎値は 付与者100 × 0.5 = 50（所持者の攻撃力30 ≥ 防御力10）。属性倍率は掛けない。
+      // 基礎値は 付与者100 × 0.5 = 50（所持者の攻撃力30 ≥ 防御力10）。
       expect(additionalCalculations(context).get(createBattleUnitId("TARGET"))).toMatchObject({
-        attributeMultiplier: 1,
+        attributeMultiplier: multiplier,
         isFavorableAttribute: favorable,
         isSubAttributeFavorable: subFavorable,
         criticalMultiplier: 1,
-        finalDamage: 50,
+        finalDamage,
       });
     },
   );
@@ -923,7 +930,7 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
     expect(additionalCalculated).toHaveLength(1);
     // 所持者30 ≥ 防御10 のため 付与者100×0.5 = 50、被ダメージ-50%で 25。
     expect(additionalCalculated[0]!.payload).toMatchObject({
-      skillPower: 50,
+      baseDamage: 50,
       incomingDamageMultiplier: 0.5,
       outgoingDamageMultiplier: 1,
       preTruncationDamage: 25,
@@ -945,7 +952,7 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
     });
   });
 
-  it("UT-R-SUB-02-024 [R-DMG-04]: the holder's outgoing damage modifier does not reach the additional damage, and DamageWillBeApplied advertises it as 1", () => {
+  it("UT-R-SUB-02-024 [R-DMG-04]: the holder's outgoing damage modifier applies to the additional damage, and DamageWillBeApplied advertises the same value", () => {
     const context = damageEventContext();
     const outgoingDouble: AppliedEffect = {
       effectInstanceId: createEffectInstanceId("OUTGOING_UP"),
@@ -980,13 +987,13 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
             (event.payload as { effectActionDefinitionId: string }).effectActionDefinitionId ===
               SUBUNIT_DEFINITION_ID,
         );
-    // 所持者30 ≥ 防御10 のため 付与者100×0.5 = 50。与ダメージ+100%は掛けない。
+    // 所持者30 ≥ 防御10 のため 付与者100×0.5 = 50、与ダメージ+100%で 100。
     expect(ofSubUnit("DamageCalculated")[0]!.payload).toMatchObject({
-      outgoingDamageMultiplier: 1,
-      finalDamage: 50,
+      outgoingDamageMultiplier: 2,
+      finalDamage: 100,
     });
     expect(ofSubUnit("DamageWillBeApplied")[0]!.payload).toMatchObject({
-      outgoingDamageMultiplier: 1,
+      outgoingDamageMultiplier: 2,
     });
   });
 
@@ -1027,7 +1034,7 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
       );
     // 付与者100×0.5 = 50、50%ガードで 25（被ダメージ倍率は1のまま）。
     expect(additionalCalculated[0]!.payload).toMatchObject({
-      skillPower: 50,
+      baseDamage: 50,
       incomingDamageMultiplier: 1,
       guardMultiplier: 0.5,
       preTruncationDamage: 25,
@@ -1095,7 +1102,7 @@ describe("sub-unit additional damage is a real hit (R-SUB-02 / R-SKL-03)", () =>
       );
     expect(additionalCalculated).toHaveLength(1);
     expect(additionalCalculated[0]!.payload).toMatchObject({
-      skillPower: 50,
+      baseDamage: 50,
       incomingDamageMultiplier: 1,
       outgoingDamageMultiplier: 1,
       finalDamage: 25,

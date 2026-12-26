@@ -704,13 +704,13 @@ describe("production Catalog UNIT_SHIRANA_SORA (【期待応える輝きの穹�
       {
         effectActionDefinitionId: AS1_SUBUNIT,
         damageType: "EN",
-        skillPower: 312,
+        skillPower: 1,
         finalDamage: 312,
       },
       {
         effectActionDefinitionId: AS1_SUBUNIT,
         damageType: "EN",
-        skillPower: 312,
+        skillPower: 1,
         finalDamage: 312,
       },
     ]);

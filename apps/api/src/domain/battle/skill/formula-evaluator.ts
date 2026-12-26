@@ -416,6 +416,20 @@ export function recordDamageResult(
 }
 
 /**
+ * R-DMG-10: 追加ダメージ（サブユニット・追撃・攻撃時追加攻撃）の基本ダメージ。所持者の
+ * 攻撃力が対象の防御力以上なら`granted`（付与時に確定した、付与者の攻撃力 × 倍率）のまま、
+ * 下回るときだけその差を引く。通常ヒットの防御力減衰（R-DMG-01）とは別の式で、防御力無視
+ * （R-DMG-03）は使わず、現在の防御力とそのまま比べる。0以下にもなり得る。
+ */
+export function attenuateAdditionalDamage(
+  granted: number,
+  ownerAttack: number,
+  targetDefense: number,
+): number {
+  return ownerAttack >= targetDefense ? granted : granted - (targetDefense - ownerAttack);
+}
+
+/**
  * R-NUM-04のFormulaEvaluator: `FormulaDefinition`を状態変更なしに数値へ評価する。
  * `SUM`/`MIN`/`MAX`/`CLAMP`は子Formulaの評価結果を丸めずに合成する
  * （このファイル自身がどこにも`Math.round`/`Math.floor`を持たないことで保証する
@@ -434,12 +448,8 @@ export function evaluateFormula(
     case "SKILL_POWER":
       return formula.power;
     case "SUBUNIT_ADDITIONAL_DAMAGE": {
-      // R-SUB-02（Issue #704）: 追加ダメージは防御力による減衰を受けず
-      // `付与者の付与時攻撃力 × スキル倍率` になる。ただし所持者の攻撃力が対象の防御力を
-      // 下回る場合だけ、特殊減衰式 `所持者の攻撃力 + 付与者の付与時攻撃力 × スキル倍率 -
-      // 対象の防御力`（Q-EFF-04）を使う。両式は攻撃力＝防御力で一致する。この式は
-      // `damage-calculator.ts`の防御力減衰（`defenseIgnoreRate`込みの実効防御）を経由せず
-      // 対象の現在防御力をそのまま比べる。最終切り捨てと最低1ダメージは適用側の責務である
+      // R-SUB-02・R-DMG-10: 付与者の付与時攻撃力 × スキル倍率を、所持者の攻撃力が対象の
+      // 防御力を下回る場合だけ減衰させる。最終切り捨てと最低1ダメージは適用側の責務である
       // （このファイルはどこでも丸めない）。
       if (context.skillSource === undefined) {
         throw new DomainValidationError(
@@ -455,10 +465,11 @@ export function evaluateFormula(
       }
       const ownerAttack = context.skillSource.combatStats.attack;
       const targetDefense = context.target.combatStats.defense;
-      const providerDamage = context.subUnitProviderAttack * formula.skillMultiplier;
-      return ownerAttack >= targetDefense
-        ? providerDamage
-        : ownerAttack + providerDamage - targetDefense;
+      return attenuateAdditionalDamage(
+        context.subUnitProviderAttack * formula.skillMultiplier,
+        ownerAttack,
+        targetDefense,
+      );
     }
     case "STAT_RATIO": {
       const source = resolveSourceUnit(formula.source, context, `${path}.source`);

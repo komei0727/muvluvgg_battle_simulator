@@ -166,8 +166,8 @@ const SUBUNIT_III: PrecedingAction = {
   effectActionDefinitionId: "ACT_LYDIA_SUMMER_PS2_SUBUNIT",
   target: "SELF",
 };
-/** フィーPS1の追撃1ヒット: 所持者攻撃1000・防御500で `(1000-500)×0.2808` の切り捨て140。 */
-const FEE_FOLLOW_UP_HIT = 140;
+/** フィーPS1の追撃1ヒット: 付与者の付与時の攻撃力1000×0.2808の切り捨て280（R-DMG-10）。 */
+const FEE_FOLLOW_UP_HIT = 280;
 const FEE_FOLLOW_UP: PrecedingAction = {
   effectActionDefinitionId: "ACT_FEE_ACTOR_PS1_FOLLOW_UP",
   target: "SELF",
@@ -216,13 +216,13 @@ describe("FIX-08 吸収は当該攻撃の本体＋所属する追加の計算ダ
     );
   });
 
-  it("IT-CAT-ATKSUM-014 [R-SKL-08] [R-FUP-01] (SR-408): 唯依AS1は追撃（フィーPS1、140）を含む1113＋140＝1253の30%で375回復する", () => {
+  it("IT-CAT-ATKSUM-014 [R-SKL-08] [R-FUP-01] (SR-408): 唯依AS1は追撃（フィーPS1、280）を含む1113＋280＝1393の30%で417回復する", () => {
     expect(selfHeal("UNIT_YUI_HEIR", "SKL_YUI_HEIR_AS1", [FEE_FOLLOW_UP])).toBe(
       Math.floor((3 * 371 + FEE_FOLLOW_UP_HIT) * 0.3),
     );
   });
 
-  it("IT-CAT-ATKSUM-015 [R-SKL-08] [R-FUP-01] (SR-363): オルガAS2は追撃（フィーPS1、140）を含む1060＋140＝1200の17.5%で210回復する", () => {
+  it("IT-CAT-ATKSUM-015 [R-SKL-08] [R-FUP-01] (SR-363): オルガAS2は追撃（フィーPS1、280）を含む1060＋280＝1340の17.5%で234回復する", () => {
     expect(selfHeal("UNIT_OLGA_VETERAN", "SKL_OLGA_VETERAN_AS2", [FEE_FOLLOW_UP])).toBe(
       Math.floor((1060 + FEE_FOLLOW_UP_HIT) * 0.175),
     );
@@ -381,19 +381,19 @@ describe("FIX-08 追撃をDAMAGE区間の終わりで解決しても、既存の
     );
   }
 
-  it("IT-CAT-ATKSUM-016 [R-SKL-08] [R-FUP-01]: 冥夜AS2の自己吸収（70%）は本体780＋追撃140＝920から644で、追撃1ヒットの98にしない", () => {
+  it("IT-CAT-ATKSUM-016 [R-SKL-08] [R-FUP-01]: 冥夜AS2の自己吸収（70%）は本体780＋追撃280＝1060から742で、追撃1ヒットの196にしない", () => {
     expectAbsorbIncludesFollowUp("UNIT_MEIYA_FATED", "SKL_MEIYA_FATED_AS2", 0.7);
   });
 
-  it("IT-CAT-ATKSUM-017 [R-SKL-08] [R-FUP-01]: 沙耶AS1の自己吸収（50%）は本体＋追撃140の合計で決まり、追撃1ヒットの70にしない", () => {
+  it("IT-CAT-ATKSUM-017 [R-SKL-08] [R-FUP-01]: 沙耶AS1の自己吸収（50%）は本体＋追撃280の合計で決まり、追撃1ヒットの140にしない", () => {
     expectAbsorbIncludesFollowUp("UNIT_SAYA_LONGING", "SKL_SAYA_LONGING_AS1", 0.5);
   });
 
-  it("IT-CAT-ATKSUM-018 [R-SKL-08] [R-FUP-01]: タリサAS3の自己吸収（35%）は本体＋追撃140の合計で決まり、追撃1ヒットの49にしない", () => {
+  it("IT-CAT-ATKSUM-018 [R-SKL-08] [R-FUP-01]: タリサAS3の自己吸収（35%）は本体＋追撃280の合計で決まり、追撃1ヒットの98にしない", () => {
     expectAbsorbIncludesFollowUp("UNIT_TARISA_TROUBLEMAKER", "SKL_TARISA_TROUBLEMAKER_AS3", 0.35);
   });
 
-  it("IT-CAT-ATKSUM-019 [R-SKL-08] [R-FUP-01]: ルーシーAS1の味方への吸収（与ダメージ35%）は追撃140を含む合計で増え、追撃1ヒットだけへ減らない", () => {
+  it("IT-CAT-ATKSUM-019 [R-SKL-08] [R-FUP-01]: ルーシーAS1の味方への吸収（与ダメージ35%）は追撃280を含む合計で増え、追撃1ヒットだけへ減らない", () => {
     const body = bodyDamage("UNIT_LUCIE_COMPANION", "SKL_LUCIE_COMPANION_AS1");
     const without = allyHealTotal("UNIT_LUCIE_COMPANION", "SKL_LUCIE_COMPANION_AS1");
     const withFollowUp = allyHealTotal("UNIT_LUCIE_COMPANION", "SKL_LUCIE_COMPANION_AS1", [

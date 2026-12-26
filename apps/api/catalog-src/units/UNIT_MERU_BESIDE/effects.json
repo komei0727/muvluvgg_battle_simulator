@@ -42,6 +42,7 @@
         }
       },
       "additionalDamage": {
+        "damageType": "EN",
         "formula": {
           "kind": "SUBUNIT_ADDITIONAL_DAMAGE",
           "ownerAttack": "CURRENT_ATTACK",

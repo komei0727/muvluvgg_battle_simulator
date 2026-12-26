@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { EventRecorder } from "../events/event-recorder.js";
 import type { BattleDomainEvent } from "../events/domain-event.js";
 import { createHitPoint } from "../model/resource-gauge.js";
-import { effectKindKeyFromDefinitionId, type AppliedEffect } from "../model/applied-effect.js";
+import {
+  effectKindKeyFromDefinitionId,
+  SUBUNIT_PROVIDER_ATTACK_KEY,
+  type AppliedEffect,
+} from "../model/applied-effect.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { createEffectInstanceId } from "../../shared/event-ids.js";
 import { createBattleId, createBattleUnitId } from "../../shared/ids.js";
@@ -19,6 +23,10 @@ import type { SkillDefinition } from "../../catalog/definitions/skill-definition
 import type { BattleDefinitions } from "../model/battle-definitions.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { testBattleUnit } from "../../../testing/fixtures/battle-actors.js";
+import {
+  attackDamageBonusEffect,
+  hitCountEvasionEffect,
+} from "../../../testing/fixtures/damage-application.js";
 import { testUnitDefinition } from "../../../testing/fixtures/unit-definitions.js";
 import { createActionId } from "../../shared/event-ids.js";
 import { resolveSkillUse } from "../../../testing/fixtures/indexed-resolution.js";
@@ -148,7 +156,8 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
       duplicate: true,
       sourceUnitId: createBattleUnitId("ally:grantor"),
       targetUnitId: createBattleUnitId(holderId),
-      magnitude: 0,
+      // 付与者の付与時の攻撃力80 × 威力0.5。
+      magnitude: 40,
       categories: ["BUFF"],
       isFollowUpAttack: true,
       duration: {
@@ -234,13 +243,23 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
     skillId: string,
     battleId: string,
   ): { result: ReturnType<typeof resolveSkillUse>; recorder: EventRecorder } {
+    return resolveIn(attacker, [attacker, enemy], battleDefinitions, skillId, battleId);
+  }
+
+  function resolveIn(
+    actor: BattleUnit,
+    units: readonly BattleUnit[],
+    battleDefinitions: BattleDefinitions,
+    skillId: string,
+    battleId: string,
+  ): { result: ReturnType<typeof resolveSkillUse>; recorder: EventRecorder } {
     const recorder = new EventRecorder(createBattleId(battleId));
     const result = resolveSkillUse(
-      attacker,
+      actor,
       battleDefinitions.skillDefinitions.get(createSkillDefinitionId(skillId))!,
       "AS",
       "AS",
-      [attacker, enemy],
+      units,
       battleDefinitions,
       new SequenceRandomSource([]),
       recorder,
@@ -250,6 +269,66 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
       recorder.nextResolutionScopeId(),
     );
     return { result, recorder };
+  }
+
+  /** 受けたダメージの100%を攻撃者へ返す反射（R-INT-03）。 */
+  function reflectFollowUps(holderId: string): AppliedEffect {
+    const definitionId = createEffectActionDefinitionId("ACT_TEST_FUP_REFLECT");
+    return {
+      effectInstanceId: createEffectInstanceId("REFLECT_1"),
+      effectActionDefinitionId: definitionId,
+      kindKey: effectKindKeyFromDefinitionId(definitionId),
+      duplicate: true,
+      targetUnitId: createBattleUnitId(holderId),
+      magnitude: 0,
+      categories: ["BUFF"],
+      reflect: {
+        formula: { kind: "DAMAGE_RECEIVED_RATIO", sourceResult: "LAST_DAMAGE_RECEIVED", ratio: 1 },
+        allowRecursiveReflect: false,
+      },
+      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+      appliedTurnNumber: 1,
+    };
+  }
+
+  /** 「次の攻撃」`maxCount`回だけ効く与ダメージ+100%の定義と、攻撃者が保持するその効果。 */
+  function nextAttackBoost(maxCount: number): {
+    readonly boost: EffectActionDefinition;
+    readonly held: AppliedEffect;
+  } {
+    const boostId = createEffectActionDefinitionId("ACT_TEST_FUP_BOOST");
+    const duration = {
+      consumption: { kind: "NEXT_OUTGOING_ATTACK", maxCount },
+      dispellable: true,
+      linkedEffectGroupId: null,
+    } as const;
+    return {
+      boost: {
+        kind: "APPLY_DAMAGE_MOD",
+        effectActionDefinitionId: boostId,
+        metadata: { tags: [] },
+        payload: {
+          direction: "OUTGOING",
+          damageType: null,
+          formula: { kind: "CONSTANT", value: 1 },
+          stacking: { mode: "STACKABLE" },
+          duration,
+        },
+      },
+      held: {
+        effectInstanceId: createEffectInstanceId("BOOST_1"),
+        effectActionDefinitionId: boostId,
+        kindKey: effectKindKeyFromDefinitionId(boostId),
+        duplicate: true,
+        sourceUnitId: createBattleUnitId("ally:attacker"),
+        targetUnitId: createBattleUnitId("ally:attacker"),
+        magnitude: 1,
+        categories: ["BUFF"],
+        damageModifier: { direction: "OUTGOING", damageType: null },
+        duration: { definition: duration, consumptionRemaining: maxCount },
+        appliedTurnNumber: 1,
+      },
+    };
   }
 
   function followUpDamageEvents(recorder: EventRecorder): readonly BattleDomainEvent[] {
@@ -282,7 +361,7 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
     );
 
     const enemyAfter = result.units.find((unit) => unit.battleUnitId === enemy.battleUnitId)!;
-    // AS本体: (100 - 20) x 1.0 = 80。追撃: (100 - 20) x 0.5 = 40（非会心継承・必中）。
+    // AS本体: (100 - 20) x 1.0 = 80。追撃: 付与時に確定した40（非会心継承・必中）。
     expect(enemyAfter.currentHp).toBe(1000 - 80 - 40);
     // onHitEffect（速度-200）が追撃ヒット対象へ付与される。
     expect(
@@ -645,6 +724,228 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
     ).toEqual([80, 40]);
   });
 
+  it("UT-R-FUP-01-019 [R-FUP-01, R-DMG-10]: the follow-up's base damage is the grantor's attack at the grant — changing the grantor's attack or defeating the grantor afterwards does not move it", () => {
+    const GRANT_ID = "SKL_TEST_FUP_GRANT";
+    const grant = attackSkill([RIDER_ID], GRANT_ID);
+    const grantSkill: SkillDefinition = {
+      ...grant,
+      resolution: {
+        ...grant.resolution,
+        targetBindings: grant.resolution.targetBindings.map((binding) => ({
+          ...binding,
+          selector: {
+            kind: "SELECT",
+            side: "ALLY",
+            count: "ALL",
+            filters: [],
+            order: ["DEFAULT"],
+            includeDefeated: false,
+          },
+        })),
+      },
+    };
+    const battleDefinitions = definitions([grantSkill]);
+    const { attacker, enemy } = board({ attackerEffects: [] });
+    const grantor: BattleUnit = {
+      ...testBattleUnit({
+        battleUnitId: "ally:grantor",
+        unitDefinitionId: "UNIT_TEST_ATTACKER",
+        combatStats: { attack: 300, defense: 10, maximumHp: 1000, criticalRate: 0 },
+        overrides: {},
+      }),
+      currentAp: 2,
+    };
+    const granted = resolveIn(
+      grantor,
+      [grantor, attacker, enemy],
+      battleDefinitions,
+      GRANT_ID,
+      "B_FUP_GRANT",
+    ).result.units;
+
+    for (const change of [
+      (unit: BattleUnit): BattleUnit => unit,
+      (unit: BattleUnit): BattleUnit => ({
+        ...unit,
+        combatStats: { ...unit.combatStats, attack: 900 },
+      }),
+      (unit: BattleUnit): BattleUnit => ({
+        ...unit,
+        currentHp: createHitPoint(0, unit.combatStats.maximumHp),
+      }),
+    ]) {
+      const units = granted.map((unit) =>
+        unit.battleUnitId === grantor.battleUnitId ? change(unit) : unit,
+      );
+      const holder = units.find((unit) => unit.battleUnitId === attacker.battleUnitId)!;
+      const { recorder } = resolveIn(holder, units, battleDefinitions, AS_ID, "B_FUP_RIDE");
+
+      // 付与者300 × 威力0.5。所持者の攻撃力100は対象の防御力20を上回るため減衰しない。
+      expect(followUpDamageEvents(recorder).map((event) => event.payload)).toMatchObject([
+        { baseDamage: 150, finalDamage: 150 },
+      ]);
+    }
+  });
+
+  it.each([
+    { maxCount: 1, remaining: [] },
+    { maxCount: 2, remaining: [1] },
+  ])(
+    "UT-R-EFF-07-044 [R-EFF-07, R-DMG-10]: an outgoing modifier for the next $maxCount attack(s) boosts the attack, its bonus hit, its sub-unit hit and every follow-up, and spends a single use on all of them",
+    ({ maxCount, remaining }) => {
+      const { boost, held } = nextAttackBoost(maxCount);
+      const subUnitId = createEffectActionDefinitionId("ACT_TEST_FUP_SUBUNIT");
+      const { attacker, enemy } = board({
+        attackerEffects: [
+          riderEffect("ally:attacker", "RIDER_1"),
+          riderEffect("ally:attacker", "RIDER_2"),
+          attackDamageBonusEffect("BONUS", "ally:attacker", 30),
+          {
+            effectInstanceId: createEffectInstanceId("SUB"),
+            effectActionDefinitionId: subUnitId,
+            kindKey: effectKindKeyFromDefinitionId(subUnitId),
+            duplicate: true,
+            targetUnitId: createBattleUnitId("ally:attacker"),
+            magnitude: 10,
+            categories: ["SUBUNIT"],
+            subUnit: {
+              durability: 10,
+              additionalDamage: {
+                formula: {
+                  kind: "SUBUNIT_ADDITIONAL_DAMAGE",
+                  ownerAttack: "CURRENT_ATTACK",
+                  providerAttack: "SOURCE_SNAPSHOT_ATTACK",
+                  skillMultiplier: 0.1,
+                  targetDefense: "TARGET_CURRENT_DEFENSE",
+                },
+              },
+            },
+            snapshot: { [SUBUNIT_PROVIDER_ATTACK_KEY]: 200 },
+            duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
+            appliedTurnNumber: 1,
+          },
+          held,
+        ],
+      });
+
+      const { result, recorder } = useSkill(
+        attacker,
+        enemy,
+        definitions([], [boost]),
+        AS_ID,
+        "B_FUP_BOOST",
+      );
+
+      expect(
+        recorder
+          .getEvents()
+          .filter((event) => event.eventType === "DamageCalculated")
+          .map((event) => {
+            const payload = event.payload as {
+              effectActionDefinitionId: string;
+              outgoingDamageMultiplier: number;
+              finalDamage: number;
+            };
+            return [
+              payload.effectActionDefinitionId,
+              payload.outgoingDamageMultiplier,
+              payload.finalDamage,
+            ];
+          }),
+      ).toEqual([
+        [AS_DAMAGE_ID, 2, 160],
+        ["ACT_ATTACK_DAMAGE_BONUS", 2, 60],
+        ["ACT_TEST_FUP_SUBUNIT", 2, 40],
+        [RIDER_ID, 2, 80],
+        [RIDER_ID, 2, 80],
+      ]);
+      expect(
+        recorder
+          .getEvents()
+          .filter(
+            (event) =>
+              event.eventType === "EffectConsumptionChanged" &&
+              (event.payload as { effectInstanceId: string }).effectInstanceId === "BOOST_1",
+          )
+          .map((event) => event.payload),
+      ).toMatchObject([{ before: maxCount, after: maxCount - 1 }]);
+      const boostsAfter = result.units
+        .find((unit) => unit.battleUnitId === attacker.battleUnitId)!
+        .appliedEffects.filter((effect) => effect.effectInstanceId === "BOOST_1");
+      expect(boostsAfter.map((effect) => effect.duration.consumptionRemaining)).toEqual(remaining);
+      // 使い切った補正は、追撃まで終えてからスキル使用の中で失効する。
+      const events = recorder.getEvents();
+      const expired = events.findIndex(
+        (event) =>
+          event.eventType === "EffectExpired" &&
+          (event.payload as { effectInstanceId: string }).effectInstanceId === "BOOST_1",
+      );
+      if (maxCount === 1) {
+        const lastDamage = events.map((event) => event.eventType).lastIndexOf("DamageApplied");
+        expect(expired).toBeGreaterThan(lastDamage);
+        expect(expired).toBeLessThan(
+          events.findIndex((event) => event.eventType === "SkillUseCompleted"),
+        );
+      } else {
+        expect(expired).toBe(-1);
+      }
+    },
+  );
+
+  it.each([
+    { label: "every hit was evaded", evaded: true, reflects: false, followUps: 0 },
+    { label: "a follow-up defeats the attacker", evaded: false, reflects: true, followUps: 1 },
+  ])(
+    "UT-R-EFF-07-045 [R-EFF-07, R-DMG-10]: a spent outgoing modifier still expires within the skill use when $label",
+    ({ evaded, reflects, followUps }) => {
+      const { boost, held } = nextAttackBoost(1);
+      const { attacker, enemy } = board({
+        attackerEffects: [
+          riderEffect("ally:attacker", "RIDER_1"),
+          riderEffect("ally:attacker", "RIDER_2"),
+          held,
+        ],
+      });
+      const defender: BattleUnit = {
+        ...enemy,
+        appliedEffects: [
+          ...(evaded ? [hitCountEvasionEffect("EVADE", enemy.battleUnitId, "EVASION", 1)] : []),
+          ...(reflects ? [reflectFollowUps(enemy.battleUnitId)] : []),
+        ],
+      };
+      const fragile: BattleUnit = reflects
+        ? { ...attacker, currentHp: createHitPoint(200, attacker.combatStats.maximumHp) }
+        : attacker;
+
+      const { result, recorder } = useSkill(
+        fragile,
+        defender,
+        definitions([], [boost]),
+        AS_ID,
+        "B_FUP_BOOST_END",
+      );
+
+      expect(followUpDamageEvents(recorder)).toHaveLength(followUps);
+      const events = recorder.getEvents();
+      const expired = events.filter(
+        (event) =>
+          event.eventType === "EffectExpired" &&
+          (event.payload as { effectInstanceId: string }).effectInstanceId === "BOOST_1",
+      );
+      expect(expired).toHaveLength(1);
+      expect(events.indexOf(expired[0]!)).toBeLessThan(
+        events.findIndex((event) =>
+          ["SkillUseCompleted", "SkillUseInterrupted"].includes(event.eventType),
+        ),
+      );
+      expect(
+        result.units
+          .find((unit) => unit.battleUnitId === attacker.battleUnitId)!
+          .appliedEffects.some((effect) => effect.effectInstanceId === "BOOST_1"),
+      ).toBe(false);
+    },
+  );
+
   it("UT-R-FUP-01-011: a skill without any DAMAGE action neither consumes the rider nor triggers a follow-up", () => {
     const BUFF_AS_ID = "SKL_TEST_FUP_BUFF_AS";
     const battleDefinitions = definitions([attackSkill([SPEED_DOWN_ID], BUFF_AS_ID)]);
@@ -673,29 +974,13 @@ describe("resolveFollowUpAttacksAfterSkillUse via resolveSkillUse (R-FUP-01)", (
     // 1件目の追撃40の反射で使用者が戦闘不能になる。2件目のライダーは未解決のまま
     // 中断され、完了契機PS・SKILL_USE期間減算を誤って走らせないため
     // `SkillUseCompleted`ではなく`SkillUseInterrupted`を発行する（R-SKL-01／R-FUP-01 #6）。
-    const reflectDefinitionId = createEffectActionDefinitionId("ACT_TEST_FUP_REFLECT");
-    const reflect: AppliedEffect = {
-      effectInstanceId: createEffectInstanceId("REFLECT_1"),
-      effectActionDefinitionId: reflectDefinitionId,
-      kindKey: effectKindKeyFromDefinitionId(reflectDefinitionId),
-      duplicate: true,
-      targetUnitId: createBattleUnitId("enemy:1"),
-      magnitude: 0,
-      categories: ["BUFF"],
-      reflect: {
-        formula: { kind: "DAMAGE_RECEIVED_RATIO", sourceResult: "LAST_DAMAGE_RECEIVED", ratio: 1 },
-        allowRecursiveReflect: false,
-      },
-      duration: { definition: { dispellable: true, linkedEffectGroupId: null } },
-      appliedTurnNumber: 1,
-    };
     const { attacker, enemy } = board({
       attackerEffects: [
         riderEffect("ally:attacker", "RIDER_1"),
         riderEffect("ally:attacker", "RIDER_2"),
       ],
       attackerHp: 100,
-      enemyEffects: [reflect],
+      enemyEffects: [reflectFollowUps("enemy:1")],
     });
     const battleDefinitions = definitions();
 

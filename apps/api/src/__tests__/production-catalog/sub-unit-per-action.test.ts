@@ -625,8 +625,8 @@ describe("FIX-12 肩代わり・後続stepでも追加ヒットは元攻撃の�
   });
 });
 
-describe("追加ヒットには所持者の与ダメージ補正が乗らない（R-SUB-02・R-EFF-07）", () => {
-  it("IT-CAT-SUBACT-013 [R-SUB-02, R-EFF-07]: リディアAS2で中央への攻撃が使い切った「次の攻撃の与ダメージ−60%」は、中央を含むどの追加ヒットにも乗らず全員85", () => {
+describe("追加ヒットにも所持者の与ダメージ補正が乗る（R-SUB-02・R-DMG-10・R-EFF-07）", () => {
+  it("IT-CAT-SUBACT-013 [R-SUB-02, R-DMG-10, R-EFF-07]: リディアAS2で中央への攻撃が使い切った「次の攻撃の与ダメージ−60%」は、同じスキル使用のどの追加ヒットにも乗って全員34（85×0.4）", () => {
     const calculations = damageCalculations(
       eventsOfSkillUseWithSubUnit(
         "UNIT_LYDIA_SUMMER",
@@ -646,9 +646,9 @@ describe("追加ヒットには所持者の与ダメージ補正が乗らない�
       .filter((payload) => payload.effectActionDefinitionId === "ACT_LYDIA_SUMMER_PS2_SUBUNIT")
       .map((payload) => [payload.targetUnitId, payload.finalDamage]);
     expect(additions).toEqual([
-      ["enemy:back", 85],
-      ["enemy:left", 85],
-      ["enemy:right", 85],
+      ["enemy:back", 34],
+      ["enemy:left", 34],
+      ["enemy:right", 34],
     ]);
   });
 });
