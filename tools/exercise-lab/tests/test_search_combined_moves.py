@@ -6,6 +6,7 @@ from itertools import permutations
 import pytest
 
 from combined_search import (
+    ATTACK,
     CONFIG,
     FRONT,
     REAR,
@@ -437,6 +438,60 @@ def test_orders_and_swaps_are_crossed_and_handed_to_propose_and_round(teams):
         payload={"id": "r", "runs": 1, "candidateIds": ["baseline", "BとC+X+順321"]},
     )  # fmt: skip
     assert done["openRound"] is None and done["budget"]["submitted"] == 2
+
+
+@pytest.fixture
+def geared_teams(teams):
+    """編成ファイルにギアを書いた2編成と、書いていない1編成。"""
+    for name, (uids, memories) in TEAMS.items():
+        gears = {"alpha": [ATTACK], "bravo": []}.get(name)
+        extra = {} if gears is None else {"gears": gears}
+        units = [unit(uid, at, **extra) for uid, at in zip(uids, (FRONT, REAR), strict=True)]
+        write_formation(teams, name, {"units": units, "memoryDefinitionIds": memories})
+    return teams
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ([swap(slot(1, 0), slot(2, 0))], [swap(slot(1, 1), slot(3, 0))]),
+        # 登場をやめた枠のユニットを、別の軸が再登場させている。
+        ([replace(1, 0, "UNIT_E")], [copy_to(slot(1, 0), slot(2, 0))]),
+        ([copy_to(slot(1, 0), slot(3, 0))], [copy_to(slot(2, 1), slot(3, 1))]),
+    ],
+    ids=["swaps", "replaced-and-reappearing", "reappearances"],
+)
+def test_moves_of_units_with_written_gears_are_combined(geared_teams, first, second):
+    directory = create(geared_teams)
+    propose(directory, *first, label="甲")
+    propose(directory, *second, label="乙")
+    out = geared_teams / "combine.json"
+
+    rows = combine(
+        directory,
+        "--axis", "甲", "--axis", "乙", "--formation-orders", "123,321", "--proposals-out", out,
+    )  # fmt: skip
+
+    assert [row["status"] for row in rows] == ["OK", "OK"]
+    # 再登場の元は、入れ替えて外す前に写す。
+    by_hand = [*second, *first]
+    expected = [propose(directory, *by_hand), propose(directory, *by_hand, reorder(3, 2, 1))]
+    assert [row["candidateId"] for row in rows] == [entry["candidateId"] for entry in expected]
+    assert len(json.loads(out.read_text(encoding="utf-8"))) == 2
+
+    server = serve()
+    command = {"id": "r", "runs": 1, "candidateIds": [row["candidateId"] for row in rows]}
+    invoke("search", "round", directory, "-", payload=command)
+    # 移った先でも、編成ファイルに書いたギアを着ける。
+    written = {"UNIT_A": [ATTACK], "UNIT_B": [ATTACK], "UNIT_C": [], "UNIT_D": []}
+    worn = [
+        (u["unitDefinitionId"], u.get("enhancement", {}).get("gears") or [])
+        for case in server.requests[0]["cases"]
+        for formation in case["allyFormations"]
+        for u in formation["units"]
+        if u["unitDefinitionId"] in written
+    ]
+    assert worn and all(gears == written[uid] for uid, gears in worn)
 
 
 def test_a_registered_order_can_be_an_axis(teams):

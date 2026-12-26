@@ -114,6 +114,9 @@ def combined_operations_to(
 
     探索が許していない操作を含むことがある。ユニットかメモリーの数が違う編成を対応させる
     書き方は無いので飛ばす。
+
+    編成をまたいで動いたユニットも `replaceUnit` で書ける。起点の編成に書いたギアは
+    育成条件へ写してあり、候補の枠はギアを持たないので、動いた先でも同じギアになる。
     """
     for order in formation_orders(base, target):
         pairs = [
