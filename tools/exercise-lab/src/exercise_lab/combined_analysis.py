@@ -36,7 +36,7 @@ DEFEATED = "DEFEATED"
 END_REASONS = (DEFEATED, "TURN_LIMIT_REACHED")
 
 
-def _survived_turns(stage: Mapping[str, Any]) -> int:
+def survived_turns(stage: Mapping[str, Any]) -> int:
     return int(stage["endTurn"]) - int(stage["startTurn"]) + 1
 
 
@@ -75,7 +75,7 @@ def _expected_best(scores: Sequence[int]) -> dict[str, Any]:
 
 
 def _formation_statistics(stages: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    turns = [_survived_turns(stage) for stage in stages]
+    turns = [survived_turns(stage) for stage in stages]
     return {
         "score": numeric_summary([int(s["score"]) for s in stages]).to_dict(),
         "survivedTurns": {
@@ -130,7 +130,7 @@ def _stage_columns(number: int) -> tuple[CsvColumn, ...]:
     return (
         column("score", lambda s: s["score"], "スコア（負になり得る）"),
         column("break_count", lambda s: s["breakCount"], "出撃中のブレイク回数"),
-        column("survived_turns", _survived_turns, "生存ターン（編成内のターン数）"),
+        column("survived_turns", survived_turns, "生存ターン（編成内のターン数）"),
         column(
             "end_reason",
             lambda s: s["endReason"],

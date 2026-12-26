@@ -120,3 +120,97 @@ def serve(**options) -> FakeEvaluationServer:
 
 def change(*operations, parent="baseline", **extra):
     return {"parent": parent, "operations": list(operations)} | extra
+
+
+# -- 単発APIの再生 ---------------------------------------------------------------
+
+REPLAY_PATH = "/api/v1/combined-exercise-simulations"
+
+
+def event(sequence, kind, details=None, *, turn=1, **extra):
+    return {
+        "sequence": sequence,
+        "type": kind,
+        "turnNumber": turn,
+        "details": details or {},
+    } | extra
+
+
+def roster_of(formations, enemies):
+    """応答の `unitRoster`。`formations` は編成ごとのユニット定義IDの並び。"""
+    rows, seen = [], []
+    for number, units in enumerate(formations, start=1):
+        for uid in units:
+            seen.append(uid)
+            rows.append((f"ally:{len(seen)}", uid, "ALLY", number, seen.count(uid)))
+    rows += [(f"enemy:{i}", uid, "ENEMY", 1, 1) for i, uid in enumerate(enemies, start=1)]
+    keys = ("battleUnitId", "unitDefinitionId", "side", "formationNumber", "appearanceNumber")
+    return [dict(zip(keys, row, strict=True)) | {"boss": row[1] == "UNIT_BOSS"} for row in rows]
+
+
+def serve_replays(server, *, stage_shift=None):
+    """保存した試行と同じ結果を返す単発API。
+
+    編成ごとに、はじめの行動順を1つと、先頭のユニットのAS（編成のスコアの全部）だけを記録する。
+    `stage_shift` を渡すと、合計を変えずに編成1から2へスコアを移す。
+    """
+    sent = []
+
+    def replay(request):
+        payload = json.loads(request.content)
+        sent.append(payload)
+        spec = payload["replay"]
+        match = {key: payload[key] for key in ("allyFormations", "encounterId")}
+        case = match | {"caseId": "replay", "runIndices": [spec["runIndex"]]}
+        body = server.post_json(EVALUATION_PATH, {"seed": spec["seed"], "cases": [case]}).body
+        run = json.loads(body)["cases"][0]["runs"][0]
+        if stage_shift is not None:
+            run["stages"][0]["score"] -= stage_shift
+            run["stages"][1]["score"] += stage_shift
+        roster = roster_of(
+            [[u["unitDefinitionId"] for u in f["units"]] for f in match["allyFormations"]],
+            server.encounters[match["encounterId"]],
+        )
+        states = [row | {"combatStats": {"attack": 100 * row["formationNumber"]}} for row in roster]
+        events, transitions, total = [], [], 0
+
+        def add(kind, details, **extra):
+            events.append(event(len(events) + 1, kind, details, **extra))
+
+        for stage in run["stages"]:
+            number, turn = stage["formationNumber"], stage["startTurn"]
+            own = [row for row in states if row["side"] == "ALLY"]
+            own = [row for row in own if row["formationNumber"] == number]
+            if number > 1:
+                transitions.append({"delta": {"addedUnits": own}})
+                add(
+                    "FORMATION_DEPLOYED",
+                    {"side": "ALLY", "formationNumber": number},
+                    turn=turn,
+                    stateTransitionIndex=len(transitions) - 1,
+                )
+            order = [*own, *(row for row in states if row["side"] == "ENEMY")]
+            queue = [
+                {"battleUnitId": row["battleUnitId"], "actionSpeed": 1000 - i}
+                for i, row in enumerate(order)
+            ]
+            add("ACTION_QUEUE_CREATED", {"cycleNumber": 1, "reservations": queue}, turn=turn)
+            actor, use = own[0]["battleUnitId"], {"skillUseId": f"use:{number}"}
+            skill = {"skillDefinitionId": f"SKL_{own[0]['unitDefinitionId']}_AS1"}
+            add("SKILL_USE_STARTING", skill | {"actorUnitId": actor}, turn=turn, **use)
+            total += stage["score"]
+            add("EXERCISE_SCORE_ACCUMULATED", {"totalScore": total}, turn=turn, **use)
+        body = {
+            "catalogRevision": server.catalog_revision,
+            "result": {key: run[key] for key in run if key not in ("units", "allyUnitBreaks")},
+            "unitRoster": roster,
+            "initialState": {
+                "units": [r for r in states if r["side"] == "ENEMY" or r["formationNumber"] == 1]
+            },
+            "stateTransitions": transitions,
+            "events": events,
+        }
+        return httpx.Response(200, json=body)
+
+    respx.post(URL + REPLAY_PATH).mock(side_effect=replay)
+    return sent

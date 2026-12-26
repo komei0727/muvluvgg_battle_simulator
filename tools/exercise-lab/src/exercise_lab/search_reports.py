@@ -28,6 +28,11 @@ from mlgg_lab_common.storage.repository import StoredResult
 
 from .search_config import SearchObjective
 from .search_formation_diff import formation_orders, unchanged_order, unit_moves
+from .search_formation_results import (
+    formation_comparison,
+    formation_mismatches,
+    formation_summaries,
+)
 from .search_round import Phase, phase_seed, saved_candidates
 from .statistics.daily_best import expected_best
 
@@ -422,6 +427,13 @@ def compare_report(
                 "representativeTrials": _representatives(pairs),
             }
         )
+        before, after = registered[baseline], registered[cid]
+        if isinstance(before, CombinedCandidate) and isinstance(after, CombinedCandidate):
+            results[-1]["formations"] = formation_comparison(
+                before,
+                after,
+                [(first.result.observation, second.result.observation) for first, second in pairs],
+            )
     metric = _ranked_by(objective)
     results.sort(
         key=lambda row: (
@@ -438,7 +450,23 @@ def compare_report(
         else None,
         "meanScore": mean(reference_scores) if reference_scores else None,
     }
-    return {
+    mismatches = []
+    if problem.is_combined:
+        baseline_summary["formations"] = formation_summaries(
+            [trial.result.observation for trial in reference.values()]
+        )
+        mismatches = formation_mismatches(
+            {
+                cid: candidate
+                for cid in [baseline, *selected]
+                if isinstance(candidate := registered[cid], CombinedCandidate)
+            },
+            {
+                cid: {index: trial.result.observation for index, trial in trials.items()}
+                for cid, trials in observations.items()
+            },
+        )
+    report = {
         "baselineId": baseline,
         "baselineRuns": len(reference),
         "phase": phase,
@@ -447,4 +475,7 @@ def compare_report(
         "rankedBy": metric,
         "bootstrapSamples": BOOTSTRAP_SAMPLES,
         "comparisons": results,
-    }, baseline_summary
+    }
+    if mismatches:
+        report["formationMismatches"] = mismatches
+    return report, baseline_summary

@@ -12,6 +12,7 @@ from mlgg_lab_common.cli.commands import TargetOpt
 from mlgg_lab_common.models import ConfigError
 
 from .compare_table import compare_rows, empty_candidate_count, print_table, render_markdown
+from .inputs.combined import MAX_FORMATIONS
 from .inspect_views import build_view, print_view
 from .inspect_views import render_markdown as render_view_markdown
 from .search_cli import (
@@ -24,6 +25,7 @@ from .search_cli import (
     open_exercise_search,
 )
 from .search_comparison import compare_phase
+from .search_formation_table import print_formation_table, render_formation_markdown
 from .search_inspect import inspect_trials
 from .search_labels import resolve_candidates
 
@@ -71,12 +73,18 @@ def compare(
         rows = compare_rows(
             result, comparison.baseline_summary, comparison.labels, omit_empty=omit_empty
         )
-        warnings = [*comparison.warnings, *comparison.rate_warnings]
+        warnings = [*comparison.warnings, *comparison.phase_warnings]
         omitted = empty_candidate_count(result) if omit_empty else 0
         if chosen is CompareFormat.MARKDOWN:
             typer.echo(render_markdown(rows, result, warnings=warnings, omitted=omitted))
+            if comparison.combined and (
+                text := render_formation_markdown(rows, result, comparison.baseline_summary)
+            ):
+                typer.echo(f"\n{text}")
         else:
             print_table(rows, result, warnings=warnings, omitted=omitted)
+            if comparison.combined:
+                print_formation_table(rows, result, comparison.baseline_summary)
     except SEARCH_ERRORS as error:
         abort(error)
 
@@ -92,8 +100,18 @@ def inspect(
     ] = None,
     phase: Annotated[PhaseOption, typer.Option()] = PhaseOption.SCREENING,
     evaluation_id: Annotated[str | None, typer.Option(help="試行参照の evaluationId")] = None,
+    formation: Annotated[
+        int | None,
+        typer.Option(
+            min=1, max=MAX_FORMATIONS, help="複合戦術演習で、この編成が出撃している間だけを要約する"
+        ),
+    ] = None,
     unit: Annotated[
-        list[str] | None, typer.Option(help="抜粋するユニット定義ID。繰り返し指定可")
+        list[str] | None,
+        typer.Option(
+            help="抜粋するユニット定義ID。複合戦術演習では UNIT_A@2 のように編成も選べる。"
+            "繰り返し指定可"
+        ),
     ] = None,
     effect: Annotated[
         list[str] | None, typer.Option(help="抜粋する効果定義ID。繰り返し指定可")
@@ -114,7 +132,7 @@ def inspect(
     try:
         if view is None and output_format is not None:
             raise ConfigError("--format は --view と一緒に指定する")
-        with open_exercise_search(directory) as store:
+        with open_exercise_search(directory, combined=True) as store:
             candidate_id, *baseline_ids = resolve_candidates(
                 store, [candidate, *([] if baseline is None else [baseline])]
             )
@@ -131,6 +149,7 @@ def inspect(
                 access_key,
                 include_views=view is not None,
                 target=target,
+                formation=formation,
             )
         notes = result.pop("notes")
         if view is None:

@@ -191,10 +191,18 @@ def exercise_run(
 
 
 def combined_exercise_run(
-    run_index: int, slots: Any, *, damage: int | None = None, defeated: Sequence[int] = ()
+    run_index: int,
+    slots: Any,
+    *,
+    damage: int | None = None,
+    defeated: Sequence[int] = (),
+    scores: Mapping[int, int] | None = None,
 ) -> dict[str, Any]:
     """複合戦術演習1回分の試行。`defeated` の編成は出撃して2ターン目に全滅し、ほかは5ターンを
-    戦い終える。最後の編成は撤退の処理を受けないので `ACTIVE` のまま終わる（R-CEX-07 #3）。"""
+    戦い終える。最後の編成は撤退の処理を受けないので `ACTIVE` のまま終わる（R-CEX-07 #3）。
+
+    `scores` は編成番号ごとのスコア。省くと `damage` から決める。
+    """
     dealt = run_index * 10 + 1 if damage is None else damage
     allies = [s for s in slots if s.side == "ALLY"]
     numbers = sorted({s.formation_number for s in allies})
@@ -208,7 +216,7 @@ def combined_exercise_run(
                 "startTurn": start,
                 "endTurn": start + (1 if wiped else 4),
                 "endReason": "DEFEATED" if wiped else "TURN_LIMIT_REACHED",
-                "score": dealt * number,
+                "score": dealt * number if scores is None else scores[number],
                 "breakCount": sum(s.formation_number == number for s in allies),
             }
         )
@@ -463,7 +471,7 @@ class FakeEvaluationServer:
         self, path: str, seed: str, case: dict[str, Any], match: dict[str, Any], run_index: int
     ) -> dict[str, Any]:
         digest = hashlib.sha256(canonical_json([seed, match, run_index]).encode()).digest()
-        damage = int.from_bytes(digest[:4], "big")
+        damage = unflipped = int.from_bytes(digest[:4], "big")
         if (case["caseId"], run_index) in self._flipped:
             damage += 1
         if path.endswith("combined-exercise-evaluations"):
@@ -474,11 +482,28 @@ class FakeEvaluationServer:
                     "enemyFormations": [{"units": [{"unitDefinitionId": e} for e in enemies]}],
                 }
             )
+            # 実APIと同じく、編成の成績は後ろの編成に依らない。
+            by_formation = {
+                number: hashlib.sha256(
+                    canonical_json(
+                        [
+                            seed,
+                            match | {"allyFormations": match["allyFormations"][:number]},
+                            run_index,
+                        ]
+                    ).encode()
+                ).digest()
+                for number in range(1, len(match["allyFormations"]) + 1)
+            }
             return combined_exercise_run(
                 run_index,
                 slots,
                 damage=damage,
-                defeated=[n for n in (1, 2, 3) if digest[4 + n] % 3 == 0],
+                defeated=[n for n, d in by_formation.items() if d[4] % 3 == 0],
+                scores={
+                    n: int.from_bytes(d[:4], "big") + damage - unflipped
+                    for n, d in by_formation.items()
+                },
             )
         slots = _slots_of_request(match)
         if path.endswith("tactical-exercise-evaluations"):

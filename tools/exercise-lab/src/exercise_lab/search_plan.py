@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import heapq
 from bisect import bisect_left
+from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,10 +20,12 @@ from mlgg_lab_common.api.client import EvaluationTransport, HttpExchange
 from mlgg_lab_common.evaluation.runner import StopReason
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
+from mlgg_lab_common.search.candidate import CombinedCandidate
 from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_search
 
 from .search_config import SearchObjective
 from .search_constraint_models import saved_stat_constraints
+from .search_formation_results import first_changed_formation
 from .search_labels import labels_by_candidate, resolve_candidates
 from .search_propose import ProposeRequest, propose
 from .search_reports import compare_candidates
@@ -316,29 +319,82 @@ def _detectable_difference(
     objective = SearchObjective.model_validate(
         store.load_problem().method.settings.get("objective")
     )
+    if store.load_problem().is_combined:
+        return _combined_difference(store, objective, starts, screening_runs, confirmation_runs)
     # 起点が複数あるときは、比べられる候補の最も多い起点を使う。
     measured = [(start, _scaled_widths(store, start)) for start in starts]
     start, widths = max(measured, key=lambda item: len(item[1]))
     if not widths:
         return None
-    width = median(widths)
-
-    def at(runs: int) -> dict[str, Any]:
-        # best-of の期待値は、その戦数に満たない試行からは求められない。
-        short = objective.metric == "EXPECTED_DAILY_BEST" and runs < objective.best_of
-        return {"runs": runs, "halfWidth": None if short else width / sqrt(runs)}
-
+    width = median(widths.values())
     return {
         "metric": objective.metric,
         "bestOf": objective.best_of,
         "baseline": names.get(start, start),
         "candidates": len(widths),
-        "screening": at(screening_runs),
-        "confirmation": at(confirmation_runs),
+        "screening": _half_width(objective, width, screening_runs),
+        "confirmation": _half_width(objective, width, confirmation_runs),
     }
 
 
-def _scaled_widths(store: SqliteSearchStore, start: str) -> list[float]:
+def _combined_difference(
+    store: SqliteSearchStore,
+    objective: SearchObjective,
+    starts: Sequence[str],
+    screening_runs: int,
+    confirmation_runs: int,
+) -> dict[str, Any] | None:
+    """変えた編成のうち最も前の番号ごとの、見分けられる差。元がどの番号にも無ければ `None`。
+
+    前の編成を変えるほど乱数のそろわない範囲が広く、差のばらつきが大きいので、混ぜて数えない。
+    候補は、変え始めの編成が最も後ろになる（最も近い）起点と比べる。起点どうしは1組を1度だけ
+    数える。
+    """
+    registered = {
+        cid: candidate
+        for cid, candidate in saved_candidates(store).items()
+        if isinstance(candidate, CombinedCandidate)
+    }
+    widths: dict[int, list[float]] = defaultdict(list)
+    closest: dict[str, tuple[int, float]] = {}
+    for index, start in enumerate(starts):
+        for cid, width in _scaled_widths(store, start).items():
+            if cid in starts[:index]:
+                continue
+            number = first_changed_formation(registered[start], registered[cid])
+            if number > closest.get(cid, (0, 0.0))[0]:
+                closest[cid] = (number, width)
+    for number, width in closest.values():
+        widths[number].append(width)
+    if not widths:
+        return None
+    count = max(len(candidate.formations) for candidate in registered.values())
+    return {
+        "metric": objective.metric,
+        "bestOf": objective.best_of,
+        "formations": [
+            {"formationNumber": number, "candidates": len(widths[number])}
+            | {
+                name: _half_width(objective, median(widths[number]), runs)
+                if widths[number]
+                else None
+                for name, runs in (
+                    ("screening", screening_runs),
+                    ("confirmation", confirmation_runs),
+                )
+            }
+            for number in range(1, count + 1)
+        ],
+    }
+
+
+def _half_width(objective: SearchObjective, width: float, runs: int) -> dict[str, Any]:
+    # best-of の期待値は、その戦数に満たない試行からは求められない。
+    short = objective.metric == "EXPECTED_DAILY_BEST" and runs < objective.best_of
+    return {"runs": runs, "halfWidth": None if short else width / sqrt(runs)}
+
+
+def _scaled_widths(store: SqliteSearchStore, start: str) -> dict[str, float]:
     """候補ごとの、区間の半幅×√試行数。両方のフェーズにあれば試行の多い方を使う。"""
     found: dict[str, tuple[int, float]] = {}
     for phase in ("screening", "confirmation"):
@@ -350,7 +406,7 @@ def _scaled_widths(store: SqliteSearchStore, start: str) -> list[float]:
             if pairs > found.get(row["candidateId"], (0, 0.0))[0]:
                 half = (interval[1] - interval[0]) / 2
                 found[row["candidateId"]] = (pairs, half * sqrt(pairs))
-    return [width for _, width in found.values()]
+    return {cid: width for cid, (_, width) in found.items()}
 
 
 def _duration(store: SqliteSearchStore, screening: int, confirmation: int) -> dict[str, Any] | None:

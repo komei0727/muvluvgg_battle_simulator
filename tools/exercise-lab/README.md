@@ -109,36 +109,39 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 
 ## 構成
 
-| モジュール                                       | 役割                                                                   |
-| ------------------------------------------------ | ---------------------------------------------------------------------- |
-| `inputs/exercise.py`                             | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力   |
-| `inputs/combined.py`                             | 複合戦術演習の対戦入力YAMLの読み込み、固有の検証、解決済み入力         |
-| `combined_evaluation.py`・`combined_analysis.py` | 複合戦術演習の計画の作成と記述統計                                     |
-| `inputs/schema.py`                               | 演習・複合戦術演習の入力YAML用 JSON Schema の生成                      |
-| `statistics/daily_best.py`                       | 日次ベスト指標（UI統計の参照実装）                                     |
-| `search_space.py`                                | 固定相手の探索のアダプター（戦術演習・複合戦術演習）                   |
-| `search_config.py`                               | 戦術演習の探索設定の読み込みと、探索問題の作成                         |
-| `combined_search_config.py`                      | 複合戦術演習の探索設定の読み込みと、探索問題の作成                     |
-| `search_constraint_models.py`                    | 探索設定の `constraints` の形                                          |
-| `search_constraints.py`                          | 行動順・付与先の制約を、プレビューの応答から判定する                   |
-| `search_constraint_judge.py`                     | 制約の確認（作成時）と、候補ごとのプレビュー・判定                     |
-| `search_stat_plans.py`                           | 制約を満たすギア案を集め、プレビューで確かめて並べる                   |
-| `search_repair.py`                               | 制約の崩れた変更案を、ギアの最少の変更で直す                           |
-| `search_combine.py`                              | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる             |
-| `search_combine_changes.py`                      | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる        |
-| `search_combine_formations.py`                   | 複合戦術演習で、編成ごとの差と出撃順を1つの候補に合わせる              |
-| `search_formation_diff.py`                       | 複合戦術演習の候補どうしの、出撃順の違いと編成間のユニットの移動       |
-| `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる             |
-| `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                  |
-| `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                  |
-| `search_stat_program.py`                         | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める   |
-| `search_target_rate.py`                          | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える     |
-| `search_export.py`                               | 候補をギアの変更ごと編成ライブラリの1件にする                          |
-| `cli.py`                                         | `exercise-lab` コマンド（入力補助）                                    |
-| `search_comparison.py`                           | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有） |
-| `notes_section.py`                               | 探索DBから `notes.md` の結果の節を作る                                 |
-| `notes_file.py`                                  | `notes.md` の目印の間だけを書き換える                                  |
-| `scripts/export_ui_parity_fixture.py`            | UI統計の fixture を書き出す                                            |
+| モジュール                                       | 役割                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `inputs/exercise.py`                             | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力      |
+| `inputs/combined.py`                             | 複合戦術演習の対戦入力YAMLの読み込み、固有の検証、解決済み入力            |
+| `combined_evaluation.py`・`combined_analysis.py` | 複合戦術演習の計画の作成と記述統計                                        |
+| `inputs/schema.py`                               | 演習・複合戦術演習の入力YAML用 JSON Schema の生成                         |
+| `statistics/daily_best.py`                       | 日次ベスト指標（UI統計の参照実装）                                        |
+| `search_space.py`                                | 固定相手の探索のアダプター（戦術演習・複合戦術演習）                      |
+| `search_config.py`                               | 戦術演習の探索設定の読み込みと、探索問題の作成                            |
+| `combined_search_config.py`                      | 複合戦術演習の探索設定の読み込みと、探索問題の作成                        |
+| `search_constraint_models.py`                    | 探索設定の `constraints` の形                                             |
+| `search_constraints.py`                          | 行動順・付与先の制約を、プレビューの応答から判定する                      |
+| `search_constraint_judge.py`                     | 制約の確認（作成時）と、候補ごとのプレビュー・判定                        |
+| `search_stat_plans.py`                           | 制約を満たすギア案を集め、プレビューで確かめて並べる                      |
+| `search_repair.py`                               | 制約の崩れた変更案を、ギアの最少の変更で直す                              |
+| `search_combine.py`                              | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる                |
+| `search_combine_changes.py`                      | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる           |
+| `search_combine_formations.py`                   | 複合戦術演習で、編成ごとの差と出撃順を1つの候補に合わせる                 |
+| `search_formation_diff.py`                       | 複合戦術演習の候補どうしの、出撃順の違いと編成間のユニットの移動          |
+| `search_formation_results.py`                    | 複合戦術演習の候補の、編成ごとの成績の比較と、食い違いの検出              |
+| `search_formation_table.py`                      | 編成ごとの成績の表（端末・markdown）                                      |
+| `inspect_roster.py`                              | 詳細再生に出るユニットの呼び名（複合戦術演習の編成と登場回数）            |
+| `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる                |
+| `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                     |
+| `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                     |
+| `search_stat_program.py`                         | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める      |
+| `search_target_rate.py`                          | 試行を再生し、能力値で対象を選ぶ指定が戦闘中に誰を選んだかを数える        |
+| `search_export.py`                               | 候補をギアの変更ごと編成ライブラリの1件（複合戦術演習では編成ごと）にする |
+| `cli.py`                                         | `exercise-lab` コマンド（入力補助）                                       |
+| `search_comparison.py`                           | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有）    |
+| `notes_section.py`                               | 探索DBから `notes.md` の結果の節を作る                                    |
+| `notes_file.py`                                  | `notes.md` の目印の間だけを書き換える                                     |
+| `scripts/export_ui_parity_fixture.py`            | UI統計の fixture を書き出す                                               |
 
 演習固有の受理条件は `inputs/exercise.py`、複合戦術演習固有の受理条件は `inputs/combined.py` の中だけにある。
 
@@ -416,6 +419,7 @@ mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carr
   送れない）、`runs` は案を変えずに何戦までか（`null` は1戦も送れない）。
 - **見分けられる差の目安（`detectableDifference`）:** 起点と16戦以上そろった候補の、目的の値（`objective`）の差の95%区間の半幅を、1/√試行数 で
   換算した中央値。一次試行と確認試行のそれぞれに出す。この探索にそうした候補が無ければ `null`（「まだ出せない」）。足りる・足りないの判定はしない。
+  複合戦術演習では[変えた編成ごとに分ける](#編成ごとの成績を調べて採用案を残す)。
 - **所要時間の目安（`duration`）:** この探索で完了したラウンドの、1試行あたりの時間（待ち時間・再送を含む）から求める。実績が無ければ `null`。
 - **終了コード:** 収まれば `0`、不足か入力の誤りなら `1`。開いているラウンドがあると、`search round` と同じく先に `search resume` を求めて止まる。
 
@@ -452,8 +456,8 @@ JSON
   どの編成に入れても同じギアで戦う（`gears` を書いていない編成のそのユニットにも当てる）。同じユニットに、起点・編成ごとに違う
   `gears` を書くと `search init` が入力エラーにする。
 - **目的**: `objective` を省くと `EXPECTED_DAILY_BEST`・`bestOf: 5`（合計スコアの「5回のうちのベスト」の期待値）。
-- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`combine`・`round`・`resume`・`status`・`label` と
-  `compare`（合計スコアの比較）。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。
+- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`combine`・`round`・`resume`・`status`・`label`・
+  `report`・`export-formation` と `compare`・`inspect`。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。
 
 `search init`・`status` の `initialCandidates` は `startId`・`formationIds`・`candidateId` を返す。
 
@@ -526,6 +530,43 @@ mise exec -- uv run exercise-lab search combine "$search_dir" --base baseline \
   文の編成番号は、出撃順を変えた組でも、すべて `--base` の番号。
 
 良し悪しの予測や絞り込みはしない。送る数は `search plan --proposals work/orders.json` で見積もる。
+
+#### 編成ごとの成績を調べて採用案を残す
+
+```bash
+# どの編成が伸びたか
+mise exec -- uv run exercise-lab compare "$search_dir" --baseline baseline --candidate 2番目のメモリー違い
+# 差の出た編成だけを再生して調べる
+mise exec -- uv run exercise-lab inspect "$search_dir" --baseline baseline --candidate 2番目のメモリー違い \
+  --run-index 3 --formation 2 --view damage-by-unit
+# 採用案を saya-1.yaml・saya-2.yaml・saya-3.yaml に書き出す
+mise exec -- uv run exercise-lab search export-formation "$search_dir" 2番目のメモリー違い --as saya
+```
+
+採否は合計スコア（「5回のうちのベスト」の期待値の差と区間）で決める。編成ごとの値は、差の理由を調べるために出す。
+編成ごとのスコアは、その編成の出撃から次の編成の出撃までに入ったスコア。前の編成が残した継続ダメージも、出撃中の編成のスコアになる。
+
+- **`compare`**: 合計の表の下に、編成ごとの平均スコア・基準との差・ブレイク数・生存ターン・全滅した試行の割合を出す。
+  - 「変更」は、その番号の編成が基準と違うか（`同じ`・`変更`・`追加`）。前の編成だけを変えた案でも、敵の残り方が変わるので後ろの編成の成績は動く。
+  - 編成の数が違う候補では、無い編成を `なし` にする（0点ではない）。
+  - JSON では `comparisons[].formations` に入る。無い側は `null`。
+  - そこまでの編成がすべて同じ候補どうしは、同じ seed・試行番号でその編成の成績も一致する。違えば、評価の環境が混ざった可能性があるので
+    警告する（JSON の `formationMismatches`。該当が無ければ項目ごと無い）。
+- **`search plan`**: 見分けられる差の目安を、変えた編成のうち最も前の番号ごとに出す。前の編成を変えるほど後ろの戦闘も変わり、ばらつきが
+  大きいため。起点が複数あるときは、前から最も多くの編成が同じ起点と比べる。元にできる候補が無い番号は「まだ出せない」。
+- **`inspect`**: 単発API `POST /api/v1/combined-exercise-simulations` で再生し、合計に加えて編成ごとの成績も保存した結果と照合する。
+  - `--formation 2` は、その編成が出撃している間だけを要約する。`--view` の表の合計は、その編成のスコアになる。
+  - 味方のユニットは `UNIT_A@1`（1番目の編成）、2回目以降の登場は `UNIT_A@3#2`（3番目の編成・2回目）と呼び分ける。表では
+    「UNIT_A（編成3・2回目）」。スキルのキーには使い手の編成が、メモリーのキーには出撃中だった編成が付く。敵のIDはそのまま。
+  - `--unit UNIT_A` はすべての登場に、`--unit UNIT_A@3` は3番目の編成の1体だけに当たる（表に出る `UNIT_A@3#2` も使える）。
+  - `opening-order` は、編成ごとに出撃して最初の行動順を出し、`--baseline` とは同じ番号の編成どうしで並べる。
+  - `delta.stages` に、編成ごとのスコア・ブレイク数・生存ターンの差が入る。
+- **`search report`**: 「出撃順の編成」（起点・基準・確認試行をした候補）と、比較の表の下の「編成ごとの成績」が加わる。
+- **`search export-formation`**: 編成ごとに `<ID>-1.yaml` から出撃順の番号を付けて書く。
+  - 出撃順と、一緒に採用した組は、各ファイルの `note` と、出力の `start` に残る。`start` は次の探索の `starts` にそのまま写せ、同じ候補IDになる。
+  - 1つでも内容の違う同じIDのファイルがあれば、どれも書かない。
+  - ギアは、起点の編成に `gears` を書いたユニットと `trainingOverrides` で補ったユニットにだけ、登場するすべての編成に書く。
+    起点に書いたギアの記録が無い探索（この機能より前に作ったもの）では、全員のギアを書く。
 
 ### 変更案を候補にする（`search propose`）とラベル
 
@@ -801,6 +842,7 @@ APIは呼ばず、手持ちデータも書き換えない。
 - **上書きしない:** 同じIDで内容の同じ編成があれば `status` は `ALREADY_REGISTERED`（終了コード `0`）、`note` だけでも違えば
   書かずに終了コード `1`。出どころのコメントは比べない。
 - **`--dry-run`:** ファイルの中身を標準出力へ、注意を標準エラーへ出す。ファイルは書かない。
+- **複合戦術演習:** 編成ごとに1ファイルに分ける（[詳しく](#編成ごとの成績を調べて採用案を残す)）。
 - **編成ID:** 次の探索で起点のラベルになるので、ラベルにできない名前（`c-` で始まるものなど）は使えない。
 
 書き出した後にゲームでギアを付け替えて手持ちデータを取り直しても、書いたギアはそのまま使われる。
@@ -846,7 +888,8 @@ JSON は編成差分、候補の由来、最大改善・最大悪化・差分の
   端末では端末の幅に従う。`search show` と一覧コマンドの表も同じ。
 
 `inspect` に代表試行の `runIndex` を渡し、必要に応じて `--evaluation-id` でその参照に絞る。
-`inspect` は保存した編成と乱数・実行環境の識別情報を `POST /api/v1/tactical-exercises` に渡す。
+`inspect` は保存した編成と乱数・実行環境の識別情報を `POST /api/v1/tactical-exercises`（複合戦術演習では
+[別のAPI](#編成ごとの成績を調べて採用案を残す)）に渡す。
 リクエストの `replay` を使って詳細ログを取得し、保存したスコア・ブレイク回数・終了理由・完了ターンと照合する。
 一致しなければ止める。
 

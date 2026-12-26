@@ -12,7 +12,13 @@ from typing import Any
 
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import Gear, Position
-from mlgg_lab_common.search.candidate import Candidate, CandidateUnit, effective_gears
+from mlgg_lab_common.search.candidate import (
+    Candidate,
+    CandidateUnit,
+    CombinedCandidate,
+    SearchCandidate,
+    effective_gears,
+)
 from mlgg_lab_common.search.constraints import composition_results
 from mlgg_lab_common.search.problem import SearchProblem
 
@@ -28,8 +34,10 @@ from .search_combine_changes import changes_from
 from .search_comparison import Comparison, compare_phase, search_warnings
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import unjudged_results
+from .search_formation_diff import difference_lines
+from .search_formation_table import render_formation_markdown
 from .search_labels import labels_by_candidate
-from .search_reports import trial_results
+from .search_reports import formation_changes, trial_results
 from .search_round import Phase, phase_seed, saved_candidates
 from .search_show_table import ROW_LABELS
 from .search_target_rate_table import rate_text
@@ -66,6 +74,7 @@ def render_section(
     for heading, body in (
         ("設定", _settings(store, problem, labels, comparisons["screening"].result)),
         ("候補", _candidates(store, problem, labels, [baseline_id, *shown], top)),
+        ("出撃順の編成", _formations(store, problem, labels, [baseline_id, *confirmed])),
         ("ラウンド", _rounds(store, problem, status)),
         *tables,
         ("付与先一致率", _target_rates(comparisons)),
@@ -135,18 +144,19 @@ def _progress(store: SqliteSearchStore, status: Mapping[str, Any], labels: Label
 def _settings(
     store: SqliteSearchStore, problem: SearchProblem, labels: Labels, result: Mapping[str, Any]
 ) -> str:
-    enemy = problem.fixed["enemy"]
-    enemy_place = _place(Position.model_validate(enemy["position"]))
     settings = problem.method.settings
     starts = dict.fromkeys(start.candidate_id for start in problem.starts)
     lines = [
-        f"- 相手: `{enemy['unitDefinitionId']}`（{enemy_place}）",
-        "- 起点: " + "、".join(f"{candidate_name(cid, labels)}（`{cid}`）" for cid in starts),
+        f"- 相手: {_enemy(problem)}",
+        "- 起点: " + "、".join(_start(problem, cid, labels) for cid in starts),
         f"- 比べる基準: {candidate_name(result['baselineId'], labels)}",
         f"- 指標: {_metric_name(result['rankedBy'], result['bestOf'])}",
     ]
-    constraints = _constraints(problem)
-    lines.append(_nested("制約", constraints) if constraints else "- 制約: なし")
+    if problem.is_combined:
+        lines.append(f"- 登場できる編成の数: {_appearances(problem)}")
+    else:
+        constraints = _constraints(problem)
+        lines.append(_nested("制約", constraints) if constraints else "- 制約: なし")
     lines.append(f"- ギア: {_gear_policy(problem)}")
     overrides = settings.get("trainingOverrides", {})
     lines.append(
@@ -160,6 +170,39 @@ def _settings(
     if warnings := search_warnings(store):
         lines.append(_nested("注意", warnings))
     return "\n".join(lines)
+
+
+def _enemy(problem: SearchProblem) -> str:
+    if problem.is_combined:
+        units = "、".join(
+            f"{unit['unitDefinitionId']} {_place(Position.model_validate(unit['position']))}"
+            for unit in problem.fixed["encounterUnits"]
+        )
+        return f"`{problem.fixed['encounterId']}`（{units}）"
+    enemy = problem.fixed["enemy"]
+    return f"`{enemy['unitDefinitionId']}`（{_place(Position.model_validate(enemy['position']))}）"
+
+
+def _start(problem: SearchProblem, cid: str, labels: Labels) -> str:
+    text = f"{candidate_name(cid, labels)}（`{cid}`）"
+    if not problem.is_combined:
+        return text
+    # 同じ並びの起点を別の id で書いたときは、最初の id の編成を挙げる。
+    formations = next(
+        start["formations"]
+        for start, candidate in zip(problem.method.settings["starts"], problem.starts, strict=True)
+        if candidate.candidate_id == cid
+    )
+    return f"{text} {' → '.join(formations)}"
+
+
+def _appearances(problem: SearchProblem) -> str:
+    limits = problem.appearances
+    if limits is None:
+        return "制限なし"
+    default = "制限なし" if limits.default is None else f"{limits.default}つまで"
+    units = "、".join(f"{uid} は {count}つまで" for uid, count in limits.units.items())
+    return default + (f"（{units}）" if units else "")
 
 
 def _metric_name(ranked_by: str, best_of: int) -> str:
@@ -279,7 +322,43 @@ def _candidates(
     return text
 
 
-def _roots(store: SqliteSearchStore, starts: Mapping[str, Candidate]) -> dict[str, str]:
+def _formations(
+    store: SqliteSearchStore, problem: SearchProblem, labels: Labels, shown: Iterable[str]
+) -> str:
+    """起点・基準・確認試行をした候補の、出撃順に並べた編成。戦術演習では空。"""
+    if not problem.is_combined:
+        return ""
+    registered = saved_candidates(store)
+    listed = dict.fromkeys(start.candidate_id for start in problem.starts)
+    # `shown` は順の決まらない集合から作られるので、登録順にそろえる。
+    wanted = set(shown)
+    listed |= dict.fromkeys(cid for cid in registered if cid in wanted)
+    rows = []
+    for cid in listed:
+        candidate = registered[cid]
+        assert isinstance(candidate, CombinedCandidate)
+        seen: Counter = Counter()
+        for number, formation in enumerate(candidate.formations, start=1):
+            seen.update(formation.unit_ids())
+            units = [
+                f"{uid}（{_place(unit.position)}"
+                + (f"・{seen[uid]}回目" if seen[uid] > 1 else "")
+                + "）"
+                for unit in formation.units
+                for uid in [unit.unit_definition_id]
+            ]
+            rows.append(
+                [
+                    candidate_name(cid, labels),
+                    str(number),
+                    "、".join(units),
+                    "、".join(formation.memory_definition_ids) or "なし",
+                ]
+            )
+    return _table(["案", "編成", "ユニット", "メモリー"], rows, numeric=(1,))
+
+
+def _roots(store: SqliteSearchStore, starts: Mapping[str, SearchCandidate]) -> dict[str, str]:
     """候補ごとの、変更の元をたどって着く起点。"""
     roots = {cid: cid for cid in starts}
     for proposal in store.proposals():
@@ -290,7 +369,11 @@ def _roots(store: SqliteSearchStore, starts: Mapping[str, Candidate]) -> dict[st
     return roots
 
 
-def _changes(problem: SearchProblem, start: Candidate, candidate: Candidate) -> list[str]:
+def _changes(
+    problem: SearchProblem, start: SearchCandidate, candidate: SearchCandidate
+) -> list[str]:
+    if not isinstance(start, Candidate) or not isinstance(candidate, Candidate):
+        return difference_lines(formation_changes(problem, start, candidate), str, str)
     changes = changes_from(problem, start, "", candidate)
     lines = [
         f"メモリー{index + 1}枠: {start.memory_definition_ids[index]} → {after}"
@@ -434,9 +517,12 @@ def _comparison(comparison: Comparison, top: int, confirmed: set[str]) -> tuple[
     text = render_markdown(
         rows,
         result,
-        warnings=comparison.rate_warnings,
+        warnings=comparison.phase_warnings,
         omitted=empty_candidate_count(result) - len(unpaired),
     )
+    if comparison.combined:
+        formations = render_formation_markdown(rows, result, comparison.baseline_summary)
+        text += f"\n\n{formations}" if formations else ""
     if unpaired:
         text += f"\n- 基準と対応する試行が無く、比べられない: {unpaired_note}"
     if omitted:

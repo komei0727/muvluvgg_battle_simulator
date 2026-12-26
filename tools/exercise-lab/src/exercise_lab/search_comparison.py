@@ -11,6 +11,8 @@ from typing import Any
 
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 
+from .compare_table import candidate_name
+from .search_formation_results import mismatch_warning
 from .search_labels import labels_by_candidate, start_label_problems
 from .search_reports import compare_report
 from .search_round import Phase
@@ -24,11 +26,13 @@ class Comparison:
     result: dict[str, Any]
     # 基準の全試行での期待値・1戦平均。
     baseline_summary: dict[str, Any]
+    # 複合戦術演習か。編成ごとの成績は、このときだけ持つ。
+    combined: bool
     labels: Mapping[str, Sequence[str]]
     # 探索全体の注意。
     warnings: list[str]
-    # この段階の付与先一致率についての注意。
-    rate_warnings: list[str]
+    # この段階の試行についての注意（付与先一致率・編成ごとの成績の食い違い）。
+    phase_warnings: list[str]
 
 
 def compare_phase(
@@ -44,12 +48,17 @@ def compare_phase(
     if stopped:
         result["stoppedEarly"] = stopped
     labels = labels_by_candidate(store)
+    mismatches = [
+        mismatch_warning(item, [candidate_name(cid, labels) for cid in item["candidateIds"]])
+        for item in result.get("formationMismatches", [])
+    ]
     return Comparison(
         result,
         baseline_summary,
+        store.load_problem().is_combined,
         labels,
         search_warnings(store),
-        [note["message"] for note in environment_notes(rates, labels)],
+        [*mismatches, *(note["message"] for note in environment_notes(rates, labels))],
     )
 
 

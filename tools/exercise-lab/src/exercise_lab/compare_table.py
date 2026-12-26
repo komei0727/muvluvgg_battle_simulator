@@ -156,11 +156,11 @@ def _rate_cells(row: Mapping[str, Any], result: Mapping[str, Any], line_break: s
     return [line_break.join(constraint_lines(result["targetRates"].get(row["candidateId"])))]
 
 
-def _integer(value: float | None) -> str:
+def format_integer(value: float | None) -> str:
     return "—" if value is None else f"{_round(value):,}"
 
 
-def _signed(value: float | None) -> str:
+def format_signed(value: float | None) -> str:
     if value is None:
         return "—"
     rounded = _round(value)
@@ -201,7 +201,7 @@ def render_markdown(
         cells = [
             markdown_cell(row["name"]),
             str(row["pairedRuns"]),
-            _integer(row["expectedBest"]),
+            format_integer(row["expectedBest"]),
             format_man(row["delta"]),
             "—" if interval is None else f"{format_man(interval[0])}〜{format_man(interval[1])}",
             format_man(row["meanDelta"]),
@@ -235,10 +235,12 @@ def print_table(
         table.add_row(
             Text(row["name"]),
             str(row["pairedRuns"]),
-            _integer(row["expectedBest"]),
-            _signed(row["delta"]),
-            "—" if interval is None else f"[{_signed(interval[0])}, {_signed(interval[1])}]",
-            _signed(row["meanDelta"]),
+            format_integer(row["expectedBest"]),
+            format_signed(row["delta"]),
+            "—"
+            if interval is None
+            else f"[{format_signed(interval[0])}, {format_signed(interval[1])}]",
+            format_signed(row["meanDelta"]),
             Text(row["verdict"]),
             *map(Text, _rate_cells(row, result, "\n")),
         )

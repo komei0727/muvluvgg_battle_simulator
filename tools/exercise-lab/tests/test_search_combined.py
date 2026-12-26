@@ -367,10 +367,7 @@ def test_completed_trials_are_reused_and_the_budget_stops_the_round(workspace):
         ("search", "stat-plans", "DIR", "--parent", "baseline"),
         ("search", "repair", "DIR", "-"),
         ("search", "target-rate", "DIR", "--candidate", "baseline"),
-        ("search", "export-formation", "DIR", "baseline", "--as", "x", "--formations-dir", "DIR"),
-        ("search", "report", "DIR", "--baseline", "baseline"),
         ("search", "candidates", "DIR", "--parent", "baseline", "--kind", "memory"),
-        ("inspect", "DIR", "--candidate", "baseline", "--run-index", "0"),
     ],
 )
 def test_commands_that_read_one_formation_say_they_are_unsupported(workspace, args):

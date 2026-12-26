@@ -5,8 +5,9 @@ from __future__ import annotations
 import json
 import tempfile
 from collections import Counter
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
@@ -21,25 +22,18 @@ from mlgg_lab_common.api.preview import PreviewApiError, request_current_environ
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.models import ConfigError
 
+from .combined_analysis import survived_turns
+from .inspect_roster import CONTINUOUS_DAMAGE_PREFIX, MEMORY_KEY, BattleRoster, formation_suffix
+from .search_formation_results import STAGE_FIELDS
 from .search_preview import environment_changed_note
 from .search_reports import SavedTrial, trial_results
 from .search_round import Phase, phase_seed
 
 SIMULATION_PATH = "/api/v1/tactical-exercises"
+COMBINED_SIMULATION_PATH = "/api/v1/combined-exercise-simulations"
 SUMMARY_FIELDS = ("totalScore", "breakCount", "completionReason", "completedTurn")
-# メモリー起点のスコアをまとめるユニット別の行。
-MEMORY_KEY = "MEMORY"
-# スキル使用に結びつかない継続ダメージ（毒など）のスキル別の行。後ろに付与したユニットのIDが付く。
-CONTINUOUS_DAMAGE_PREFIX = "CONTINUOUS_DAMAGE:"
 # `--view` 用の集計。指定しないときの JSON には載せない（従来の出力を変えない）。
 VIEW_FIELDS = ("scoreByUnit", "openingOrder")
-
-
-def _side(battle_unit_id: str, sides: dict[str, str | None]) -> str:
-    side = sides.get(battle_unit_id)
-    if side is not None:
-        return side
-    return "ENEMY" if battle_unit_id.startswith("enemy:") else "ALLY"
 
 
 @dataclass(frozen=True)
@@ -120,7 +114,17 @@ def _post_replay(
             "expectedSeedDerivationVersion": environment.seed_derivation_version,
         },
     }
-    return client.post_json(SIMULATION_PATH, body)
+    return client.post_json(
+        COMBINED_SIMULATION_PATH if _is_combined(trial) else SIMULATION_PATH, body
+    )
+
+
+def _is_combined(trial: SavedTrial) -> bool:
+    return "stages" in trial.result.observation
+
+
+def _stages(result: Mapping[str, Any]) -> list[dict[str, Any]]:
+    return [{field: stage[field] for field in STAGE_FIELDS} for stage in result["stages"]]
 
 
 def _verified(
@@ -139,6 +143,8 @@ def _verified(
         mismatches = [
             name for name in SUMMARY_FIELDS if result[name] != trial.result.observation[name]
         ]
+        if _is_combined(trial) and _stages(result) != _stages(trial.result.observation):
+            mismatches.append("stages")
         if response["catalogRevision"] != environment.catalog_revision:
             mismatches.append("catalogRevision")
         if mismatches:
@@ -181,11 +187,21 @@ def _save_trace(store: SqliteSearchStore, trial: SavedTrial, body: str) -> Path:
     return path.resolve()
 
 
-def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -> dict:
-    roster = {
-        unit["battleUnitId"]: unit["unitDefinitionId"] for unit in response["initialState"]["units"]
-    }
-    sides = {unit["battleUnitId"]: unit.get("side") for unit in response["initialState"]["units"]}
+def _summarize(
+    response: dict,
+    units: set[str],
+    effects: set[str],
+    limit: int,
+    formation: int | None = None,
+) -> dict:
+    """再生1件の要約。
+
+    `formation` は複合戦術演習の編成番号。その編成が出撃している間の出来事だけにする
+    （編成のスコアと同じく、前の編成が残した継続ダメージもその間なら含める）。
+    """
+    roster = BattleRoster(response)
+    unit_id = roster.name
+    units = roster.matching(units)
     attacks = {
         unit["battleUnitId"]: unit["combatStats"]["attack"]
         for unit in response["initialState"]["units"]
@@ -204,19 +220,20 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
         and (event["type"] in {"SKILL_USE_STARTING", "SKILL_USE_STARTED", "SKILL_USE_COMPLETED"})
     ]
     skills = {event["skillUseId"]: event["details"]["skillDefinitionId"] for event in skill_events}
+    # スキル別の行に付ける使い手。PS も含める。
+    casters: dict[str, str | None] = {}
     # PS は `SKILL_USE_*` を出さず、発動の事実だけが PS のスキル使用IDを持つ。
     for event in events:
         if event["type"] == "PASSIVE_ACTIVATED" and "skillUseId" in event:
             skills.setdefault(event["skillUseId"], event["details"]["skillDefinitionId"])
+            casters.setdefault(event["skillUseId"], event["details"].get("actorUnitId"))
     # スキル起点のスコアはスキルの使い手へ帰属させる（`scoreBySkill` と同じ起点の判定）。
     skill_users: dict[str, str] = {}
     for event in skill_events:
         user = event["details"].get("actorUnitId") or event.get("sourceUnitId")
         if user is not None:
             skill_users.setdefault(event["skillUseId"], user)
-
-    def unit_id(battle_unit: str | None) -> str | None:
-        return roster.get(battle_unit, battle_unit)
+    casters |= skill_users
 
     def ancestors(event: dict) -> Iterator[dict]:
         ceiling = event["sequence"]
@@ -237,13 +254,23 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
                 return unit_id(source)
         return unit_id(actions.get(event.get("actionId")))
 
+    # 出撃中の編成。戦術演習では1のまま。
+    active = 1
+
+    def in_scope() -> bool:
+        return formation is None or active == formation
+
     def relevant(*ids: str | None) -> bool:
-        return not units or bool(units.intersection(ids))
+        return in_scope() and (not units or bool(units.intersection(ids)))
 
     score_by_turn: Counter = Counter()
     score_by_skill: Counter = Counter()
     score_by_unit: Counter = Counter()
-    opening_order: list[dict] | None = None
+    opening_order: list[dict] = []
+    # はじめの行動キューを記録した編成。
+    opened: set[int] = set()
+    # メモリーの発動（イベント番号）ごとの、メモリーIDとそのとき出撃していた編成。
+    triggered_memories: dict[int, tuple[str, str]] = {}
     critical_checks: Counter = Counter()
     critical_hits: Counter = Counter()
     memory_triggers: Counter = Counter()
@@ -253,13 +280,19 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
     for event in events:
         kind, details = event["type"], event["details"]
         record = {"turn": event["turnNumber"], "sequence": event["sequence"]}
+        if kind == "FORMATION_DEPLOYED":
+            active = details["formationNumber"]
+        number_field = {"formationNumber": active} if roster.combined else {}
+        record |= number_field
         source = unit_id(event.get("sourceUnitId") or details.get("sourceUnitId"))
-        if kind == "ACTION_QUEUE_CREATED":
-            if opening_order is None and event["turnNumber"] == 1:
-                opening_order = [
-                    {
+        if kind == "ACTION_QUEUE_CREATED" and in_scope():
+            if active not in opened and (roster.combined or event["turnNumber"] == 1):
+                opened.add(active)
+                opening_order += [
+                    number_field
+                    | {
                         "order": number,
-                        "side": _side(row["battleUnitId"], sides),
+                        "side": roster.side(row["battleUnitId"]),
                         "unitId": unit_id(row["battleUnitId"]),
                         "actionSpeed": row["actionSpeed"],
                     }
@@ -275,7 +308,7 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
                     ],
                 }
             )
-        elif kind == "ACTION_STARTED":
+        elif kind == "ACTION_STARTED" and in_scope():
             actions_taken.append(
                 record
                 | {
@@ -310,7 +343,7 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
                         "allyAttackAtSelection": [
                             {"unitId": unit_id(uid), "battleUnitId": uid, "attack": value}
                             for uid, value in attacks.items()
-                            if uid.startswith("ally:")
+                            if roster.in_battle(uid, active)
                         ],
                     }
                 )
@@ -369,61 +402,71 @@ def _summarize(response: dict, units: set[str], effects: set[str], limit: int) -
             critical_checks[source] += 1
             critical_hits[source] += bool(details["result"])
         elif kind == "MEMORY_TRIGGERED":
-            memory_triggers[details["memoryDefinitionId"]] += 1
+            memory = details["memoryDefinitionId"]
+            place = formation_suffix(active) if roster.combined else ""
+            triggered_memories[event["sequence"]] = (memory, place)
+            if in_scope():
+                memory_triggers[memory + place] += 1
         elif kind in {"EXERCISE_SCORE_ACCUMULATED", "EXERCISE_SCORE_DEDUCTED"}:
             latest = details["totalScore"]
             delta = latest - score
             score = latest
-            score_by_turn[str(event["turnNumber"])] += delta
-            memory = next(
-                (
-                    parent["details"]["memoryDefinitionId"]
-                    for parent in ancestors(event)
-                    if parent["type"] == "MEMORY_TRIGGERED"
-                ),
-                None,
-            )
-            continuous = next(
-                (
-                    parent
-                    for parent in ancestors(event)
-                    if parent["type"] == "CONTINUOUS_DAMAGE_APPLIED"
-                ),
-                None,
-            )
-            origin = (
-                memory
-                or skills.get(event.get("skillUseId"))
-                or (
-                    f"{CONTINUOUS_DAMAGE_PREFIX}{unit_id(continuous.get('sourceUnitId'))}"
-                    if continuous is not None
-                    else None
+            if in_scope():
+                score_by_turn[str(event["turnNumber"])] += delta
+                memory = next(
+                    (
+                        triggered_memories[parent["sequence"]]
+                        for parent in ancestors(event)
+                        if parent["type"] == "MEMORY_TRIGGERED"
+                    ),
+                    None,
                 )
-                or actor(event)
-                or source
-                or kind
-            )
-            score_by_skill[origin] += delta
-            user = unit_id(skill_users.get(event.get("skillUseId")))
-            score_by_unit[MEMORY_KEY if memory else (user or actor(event) or source or kind)] += (
-                delta
-            )
+                continuous = next(
+                    (
+                        parent
+                        for parent in ancestors(event)
+                        if parent["type"] == "CONTINUOUS_DAMAGE_APPLIED"
+                    ),
+                    None,
+                )
+                use = event.get("skillUseId")
+                skill = skills.get(use)
+                origin = (
+                    (None if memory is None else "".join(memory))
+                    or (None if skill is None else skill + roster.suffix(casters.get(use)))
+                    or (
+                        f"{CONTINUOUS_DAMAGE_PREFIX}{unit_id(continuous.get('sourceUnitId'))}"
+                        if continuous is not None
+                        else None
+                    )
+                    or actor(event)
+                    or source
+                    or kind
+                )
+                score_by_skill[origin] += delta
+                user = unit_id(skill_users.get(use))
+                score_by_unit[
+                    MEMORY_KEY + memory[1] if memory else (user or actor(event) or source or kind)
+                ] += delta
 
         transition = event.get("stateTransitionIndex")
         if transition is not None:
-            changes = response["stateTransitions"][transition]["delta"].get("units", {})
-            for uid, change in changes.items():
+            state_delta = response["stateTransitions"][transition]["delta"]
+            for unit in state_delta.get("addedUnits", []):
+                attacks[unit["battleUnitId"]] = unit["combatStats"]["attack"]
+            for uid, change in state_delta.get("units", {}).items():
                 attack = change.get("combatStats", {}).get("attack")
                 if attack is not None:
                     attacks[uid] = attack["after"]
 
     return {
         "result": response["result"],
+        **({"units": roster.rows()} if roster.combined else {}),
         "eventCount": len(events),
         "scoreByTurn": dict(score_by_turn),
         "scoreBySkill": dict(score_by_skill),
         "scoreByUnit": dict(score_by_unit),
-        "openingOrder": opening_order or [],
+        "openingOrder": opening_order,
         "critical": {
             uid: {"checks": count, "hits": critical_hits[uid]}
             for uid, count in critical_checks.items()
@@ -450,9 +493,13 @@ def inspect_trials(
     *,
     include_views: bool = False,
     target: str | None = None,
+    formation: int | None = None,
 ) -> dict:
     """試行を詳細再生して要約する。`include_views` なら `--view` 用の集計も残す。"""
-    seed = phase_seed(store.load_problem(), phase)
+    problem = store.load_problem()
+    if formation is not None and not problem.is_combined:
+        raise ConfigError("--formation は複合戦術演習の探索でだけ使える")
+    seed = phase_seed(problem, phase)
     ids = {candidate} if baseline is None else {candidate, baseline}
     found = {
         (trial.candidate_id, trial.result.run_index): trial
@@ -467,6 +514,9 @@ def inspect_trials(
         for index in indices:
             if (cid, index) not in found:
                 raise ConfigError(f"完了した試行が見つからない: {cid} / {phase} / {index}")
+            stages = found[cid, index].result.observation.get("stages", [])
+            if formation is not None and formation > len(stages):
+                raise ConfigError(f"{cid} に編成{formation}は無い（編成は{len(stages)}つ）")
     replayer = TraceReplayer(access_key, target)
     entries = []
     for index in dict.fromkeys(indices):
@@ -476,7 +526,7 @@ def inspect_trials(
             replay = replayer.replay(trial)
             path = _save_trace(store, trial, replay.body)
             try:
-                trace = _summarize(replay.response, set(units), set(effects), limit)
+                trace = _summarize(replay.response, set(units), set(effects), limit, formation)
             except (IndexError, KeyError, TypeError) as error:
                 raise ConfigError(f"再生APIの詳細ログを読めない: {error}") from error
             if not include_views:
@@ -491,6 +541,8 @@ def inspect_trials(
                 field: b["result"][field] - a["result"][field]
                 for field in ("totalScore", "breakCount")
             }
+            if problem.is_combined:
+                item["delta"]["stages"] = _stage_deltas(a["result"], b["result"])
             for field in ("scoreByTurn", "scoreBySkill"):
                 item["delta"][field] = {
                     key: b[field].get(key, 0) - a[field].get(key, 0)
@@ -499,4 +551,26 @@ def inspect_trials(
         entries.append(item)
     # 今のサーバーの環境で再生したときの注意。`--view` なしの JSON には載せない
     # （従来の出力のまま）。
-    return {"seed": seed, "phase": phase, "trials": entries, "notes": replayer.notes}
+    scope = {} if formation is None else {"formationNumber": formation}
+    return {"seed": seed, "phase": phase} | scope | {"trials": entries, "notes": replayer.notes}
+
+
+def _stage_deltas(
+    baseline: Mapping[str, Any], candidate: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """編成番号ごとの成績の差。片方に無い編成は `None`（0ではない）。"""
+    values = {
+        "score": lambda stage: stage["score"],
+        "breakCount": lambda stage: stage["breakCount"],
+        "survivedTurns": survived_turns,
+    }
+    return [
+        {"formationNumber": number}
+        | {
+            name: None if a is None or b is None else value(b) - value(a)
+            for name, value in values.items()
+        }
+        for number, (a, b) in enumerate(
+            zip_longest(baseline["stages"], candidate["stages"]), start=1
+        )
+    ]

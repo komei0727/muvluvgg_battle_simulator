@@ -1,10 +1,12 @@
 """inspect --view の表示。詳細再生の要約（`inspect_trials`）から表を組み立てる。
 
-- `opening-order`: 試行ごとに、1ターン目の最初の行動キュー（はじめの行動順）。
+- `opening-order`: 試行ごとに、1ターン目の最初の行動キュー（はじめの行動順）。複合戦術演習では、
+  編成ごとに出撃して最初の行動キュー。
 - `damage-by-unit`: ユニットごとのスコアと割合。メモリー起点はメモリーの行にまとめる。
 - `damage-by-skill`: スキル（メモリー）ごとのスコアと割合。
 
-値はすべて詳細再生のトレースから集計し、内訳の合計が試行のスコアと一致することを確かめる。
+値はすべて詳細再生のトレースから集計し、内訳の合計が試行のスコア（編成で絞ったときは、その編成の
+スコア）と一致することを確かめる。
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from rich.text import Text
 
 from mlgg_lab_common.models import ConfigError
 
-from .search_inspect import CONTINUOUS_DAMAGE_PREFIX, MEMORY_KEY
+from .inspect_roster import display_name
 from .search_preview import floored_speed, format_speed
 from .table_output import print_unclipped
 
@@ -40,12 +42,35 @@ def build_view(result: Mapping[str, Any], view: View) -> dict[str, Any]:
         "phase": result["phase"],
         "notes": list(result.get("notes", [])),
     }
+    formation = result.get("formationNumber")
+    if formation is not None:
+        base["formationNumber"] = formation
     if view == "opening-order":
-        return base | {"trials": [_opening(item, has_baseline) for item in trials]}
-    return base | _damage(trials, _FIELDS[view], has_baseline)
+        return base | {"trials": [table for item in trials for table in _openings(item)]}
+    return base | _damage(trials, _FIELDS[view], has_baseline, formation)
 
 
-def _opening(item: Mapping[str, Any], has_baseline: bool) -> dict[str, Any]:
+def _openings(item: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """試行1件の行動順。複合戦術演習では編成ごとに分け、同じ番号の編成どうしで並べる。"""
+    orders = [item[side]["openingOrder"] for side in ("candidate", "baseline") if side in item]
+    run_index = {"runIndex": item["candidate"]["trial"]["runIndex"]}
+    numbers = {entry.get("formationNumber") for order in orders for entry in order} - {None}
+    if not numbers:
+        return [run_index | _opening(*orders)]
+    return [
+        run_index
+        | {"formationNumber": number}
+        | _opening(
+            *([entry for entry in order if entry["formationNumber"] == number] for order in orders)
+        )
+        for number in sorted(numbers)
+    ]
+
+
+def _opening(
+    candidate: Sequence[Mapping[str, Any]],
+    baseline_order: Sequence[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
     def row(entry: Mapping[str, Any]) -> dict[str, Any]:
         return {
             "order": entry["order"],
@@ -58,9 +83,9 @@ def _opening(item: Mapping[str, Any], has_baseline: bool) -> dict[str, Any]:
     def empty(order: int) -> dict[str, Any]:
         return {"order": order} | dict.fromkeys(("side", "unitId", "actionSpeed", "flooredSpeed"))
 
-    rows = [row(entry) for entry in item["candidate"]["openingOrder"]]
-    if has_baseline:
-        baseline = [row(entry) for entry in item["baseline"]["openingOrder"]]
+    rows = [row(entry) for entry in candidate]
+    if baseline_order is not None:
+        baseline = [row(entry) for entry in baseline_order]
         # 編成の人数が違うと行動キューの長さも違う。長い方に合わせ、片側に無い順位は空にする。
         rows += [empty(index + 1) for index in range(len(rows), len(baseline))]
         for index, entry in enumerate(rows):
@@ -70,32 +95,34 @@ def _opening(item: Mapping[str, Any], has_baseline: bool) -> dict[str, Any]:
                 if other is None
                 else {key: other[key] for key in ("unitId", "side", "flooredSpeed")}
             )
-    return {"runIndex": item["candidate"]["trial"]["runIndex"], "rows": rows}
+    return {"rows": rows}
 
 
-def _label(key: str) -> str:
-    if key == MEMORY_KEY:
-        return "メモリー"
-    if key.startswith(CONTINUOUS_DAMAGE_PREFIX):
-        return f"継続ダメージ（{key.removeprefix(CONTINUOUS_DAMAGE_PREFIX)}）"
-    return key
-
-
-def _checked(replay: Mapping[str, Any], field: str) -> dict[str, float]:
+def _checked(replay: Mapping[str, Any], field: str, formation: int | None) -> dict[str, float]:
     values = dict(replay[field])
-    total = replay["result"]["totalScore"]
+    result = replay["result"]
+    total = result["totalScore"] if formation is None else result["stages"][formation - 1]["score"]
     if sum(values.values()) != total:
         raise ConfigError(
             f"試行 {replay['trial']['runIndex']} の内訳の合計 {sum(values.values())} が"
-            f"試行のスコア {total} と一致しない"
+            f"{'試行' if formation is None else f'編成{formation}'}のスコア {total} と一致しない"
         )
     return values
 
 
-def _damage(trials: Sequence[Mapping[str, Any]], field: str, has_baseline: bool) -> dict[str, Any]:
+def _share(value: float, total: float) -> float | None:
+    # 編成ごとのスコアは負にもなる。そのときの割合は意味を持たない。
+    return value / total if total > 0 else None
+
+
+def _damage(
+    trials: Sequence[Mapping[str, Any]], field: str, has_baseline: bool, formation: int | None
+) -> dict[str, Any]:
     run_indices = [item["candidate"]["trial"]["runIndex"] for item in trials]
-    candidate = [_checked(item["candidate"], field) for item in trials]
-    baseline = [_checked(item["baseline"], field) for item in trials] if has_baseline else []
+    candidate = [_checked(item["candidate"], field, formation) for item in trials]
+    baseline = (
+        [_checked(item["baseline"], field, formation) for item in trials] if has_baseline else []
+    )
     keys = dict.fromkeys(key for values in [*candidate, *baseline] for key in values)
 
     def mean(series: Sequence[Mapping[str, float]], key: str | None = None) -> float:
@@ -108,18 +135,18 @@ def _damage(trials: Sequence[Mapping[str, Any]], field: str, has_baseline: bool)
     for key in keys:
         row: dict[str, Any] = {
             "key": key,
-            "label": _label(key),
+            "label": display_name(key),
             "values": {
                 str(i): values.get(key, 0) for i, values in zip(run_indices, candidate, strict=True)
             },
             "mean": mean(candidate, key),
-            "share": mean(candidate, key) / total if total else None,
+            "share": _share(mean(candidate, key), total),
         }
         if has_baseline:
             assert baseline_total is not None
             row["baseline"] = {
                 "mean": mean(baseline, key),
-                "share": mean(baseline, key) / baseline_total if baseline_total else None,
+                "share": _share(mean(baseline, key), baseline_total),
             }
             row["delta"] = row["mean"] - row["baseline"]["mean"]
         rows.append(row)
@@ -171,7 +198,7 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
                     if row["unitId"] is None
                     else [
                         _SIDES.get(row["side"], row["side"]),
-                        row["unitId"],
+                        display_name(row["unitId"]),
                         format_speed(row["actionSpeed"]),
                         str(row["flooredSpeed"]),
                     ]
@@ -184,12 +211,14 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
                         if other is None
                         else [
                             _SIDES.get(other["side"], other["side"]),
-                            other["unitId"],
+                            display_name(other["unitId"]),
                             str(other["flooredSpeed"]),
                         ]
                     )
                 rows.append(cells)
-            tables.append((f"試行 {item['runIndex']} のはじめの行動順", header, rows, 3))
+            number = item.get("formationNumber")
+            place = "" if number is None else f"・編成{number}"
+            tables.append((f"試行 {item['runIndex']}{place} のはじめの行動順", header, rows, 3))
         return tables
 
     runs = view["runIndices"]
@@ -219,19 +248,20 @@ def _tables(view: Mapping[str, Any]) -> list[tuple[str, list[str], list[list[str
             ]
         rows.append(line)
     total = view["total"]
-    line = cells("合計", total["values"], total["mean"], 1.0 if total["mean"] else None)
+    line = cells("合計", total["values"], total["mean"], _share(total["mean"], total["mean"]))
     if with_baseline:
         line += [
             _integer(total["baseline"]),
-            _percent(1.0 if total["baseline"] else None),
+            _percent(_share(total["baseline"], total["baseline"])),
             _signed(total["mean"] - total["baseline"]),
         ]
     rows.append(line)
     title = "ユニット別のスコア" if view["view"] == "damage-by-unit" else "スキル別のスコア"
     runs_label = "・".join(str(i) for i in runs)
-    return [
-        (f"{title}（{view['phase']} / seed {view['seed']} / 試行 {runs_label}）", header, rows, 1)
-    ]
+    scope = [view["phase"], f"seed {view['seed']}", f"試行 {runs_label}"]
+    if "formationNumber" in view:
+        scope.append(f"編成{view['formationNumber']}")
+    return [(f"{title}（{' / '.join(scope)}）", header, rows, 1)]
 
 
 def print_view(view: Mapping[str, Any], *, console: Console | None = None) -> None:
