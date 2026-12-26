@@ -71,7 +71,8 @@ execution:
       local: { baseUrl: "http://localhost:3000" }
       production:
         baseUrl: "https://muvluvgg-battle-simulator.com"
-        maxRunsPerRequest: 20
+        # 本番は1要求を30秒で打ち切る。3編成の1試行は約1.6秒なので、20だと途中で切られて送り直しになる。
+        maxRunsPerRequest: 10
         sendAccessKey: true
 output:
   searchesDir: ../../data/searches

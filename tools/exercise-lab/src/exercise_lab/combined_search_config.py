@@ -19,6 +19,7 @@ from typing import Annotated, Any
 from pydantic import Field, field_validator, model_validator
 
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.inputs.player_data import PlayerData
 from mlgg_lab_common.inputs.resolution import load_player_data_input
 from mlgg_lab_common.inputs.sources import load_formation_entry
 from mlgg_lab_common.inputs.yaml_io import load_yaml_mapping
@@ -63,6 +64,9 @@ from .search_space import COMBINED_SEARCH, combined_fixed_conditions
 # 起点の編成にギアを書いたユニット。候補の枠はギアを持たないので、手持ちデータにないギアで
 # 戦わせていたことが後から分かるように残す（`search_export` が読む）。
 WRITTEN_GEARS_SETTING = "writtenGearUnits"
+
+# 9枠のうち、記録がこれ未満のユニットは「ギアの記録が少ない」と知らせる。
+FEW_GEARS = 3
 
 # 設定に書けない項目と、その理由。
 _UNSUPPORTED = {
@@ -219,6 +223,8 @@ def _plan_combined_search(
     else:
         training, warnings = training_from_overrides(config.training_overrides)
     training, written_gear_units, gear_warnings = _with_written_gears(config, starts, training)
+    if config.inputs.player_data is not None:
+        gear_warnings.extend(_few_gears_warnings(training, loaded.data))
 
     # ここで解決するのは固定編成と由来だけ。学園レベルは `training` が持つので、学園レベルの
     # 無い編成としては受理されないギアを外して渡す。
@@ -357,3 +363,17 @@ def _gear_counts(gears: Sequence[Gear] | None) -> Counter:
 def _without_gears(formation: FormationSpec) -> FormationSpec:
     units = [unit.model_copy(update={"gears": None}) for unit in formation.units]
     return formation.model_copy(update={"units": units})
+
+
+def _few_gears_warnings(training: AllyTraining, data: PlayerData) -> list[str]:
+    """ギアの少ない育成済みユニットを、1行にまとめて知らせる。
+
+    ギアは探索で変えられないので、付け替え前のユニットは本来より低く評価される。手持ちデータに
+    無いユニットには別の注意が出るので、ここには含めない。
+    """
+    few = [
+        f"{uid}（{len(unit.gears)}個）"
+        for uid, unit in training.units.items()
+        if uid in data.units and len(unit.gears) < FEW_GEARS
+    ]
+    return [f"ギアの記録が少ないユニットは低く評価される: {'・'.join(few)}"] if few else []

@@ -155,6 +155,25 @@ def test_a_reappearance_without_gears_wears_the_gears_written_elsewhere(workspac
     assert other["effectiveGears"] == [[[], gears]]
 
 
+def test_units_recorded_with_few_gears_are_named_in_one_warning(workspace):
+    # ギアは固定なので、記録の少ないユニットを候補に入れると、その状態のまま低く評価される。
+    _, created = init(workspace)
+
+    [warning] = [w for w in created["warnings"] if "ギアの記録が少ない" in w]
+    assert "UNIT_B（1個）" in warning and "UNIT_C（0個）" in warning
+    # 記録そのものが無いユニットには、別の注意が出る。
+    assert "UNIT_A" not in warning
+
+
+def test_gears_written_in_a_start_count_as_the_gears_of_the_unit(workspace):
+    three = [ATTACK, CRITICAL, SPEED]
+    write_formation(workspace, "third", formation_of("UNIT_C", gears=three))
+    _, created = init(workspace)
+
+    [warning] = [w for w in created["warnings"] if "ギアの記録が少ない" in w]
+    assert "UNIT_B（1個）" in warning and "UNIT_C" not in warning
+
+
 def test_two_different_written_gears_for_one_unit_are_rejected(workspace):
     write_formation(workspace, "second", formation_of("UNIT_B", gears=[CRITICAL]))
     write_formation(workspace, "third", formation_of("UNIT_B", gears=[ATTACK]))

@@ -1,6 +1,6 @@
 ---
 name: muvluvgg-exercise-search
-description: Search and compare tactical-exercise (戦術演習) formations for the muvluvgg_battle_simulator repository with exercise-lab. Use when the user asks to search or compare exercise formations, or to tune speed order, memories, units, placement, or gears, or to steer which ally a buff or debuff lands on, e.g. "〜の演習編成を探索したい", "速度順を〜にしたい", "メモリーを比べて", "ギアで付与先を調整して".
+description: Search and compare tactical-exercise (戦術演習) formations for the muvluvgg_battle_simulator repository with exercise-lab. Use when the user asks to search or compare exercise formations, or to tune speed order, memories, units, placement, or gears, or to steer which ally a buff or debuff lands on, e.g. "〜の演習編成を探索したい", "速度順を〜にしたい", "メモリーを比べて", "ギアで付与先を調整して". Not for combined tactical exercises (複合戦術演習, one to three formations sent in order); use muvluvgg-combined-exercise-search for those.
 ---
 
 # Search tactical-exercise formations
@@ -9,7 +9,9 @@ Run a formation search with the exercise-lab CLI, judge it with paired trials, a
 the same way every time. Write every message to the user in Japanese; this file is in English
 only for the agent.
 
-Read the references when the step points to them:
+Read [references/running-trials.md](references/running-trials.md) before the first command: servers,
+labels, budget, rounds, `compare`, `notes.md`, and environment changes. The steps below only add what
+is specific to 戦術演習. Read the other references when the step points to them:
 
 - [references/domain-rules.md](references/domain-rules.md): speed, gear limits, opening speed
   bonuses, units without a player-data record, trial-number reuse.
@@ -25,19 +27,8 @@ reference is `tools/exercise-lab/README.md`. This skill narrows them to one fixe
 
 ## 1. Check the prerequisites
 
-- Run every lab command as `mise exec -- uv run exercise-lab ...` from `tools/exercise-lab/`
-  (config paths in the configs are relative to it).
-- The access key reaches the CLI as `MLGG_LAB_ACCESS_KEY` from `mise.local.toml`. Never put the key
-  in a command or in the conversation, never pass `--access-key`, and never read or print
-  `mise.local.toml`.
-- The config lists named servers under `execution.api.targets`. Commands use `defaultTarget`; add
-  `--target local` (or `--target production`) to any command that calls the API to pick another for
-  that run. An unfinished round can be resumed on another target: only the missing trials are sent.
-  Switch when the user asks, or tell them when you do. Searches created with a plain `baseUrl`
-  reject `--target`; run them without it.
-- `tools/data/` (formation library, player data, searches) and
-  `tools/exercise-lab/configs/*.yaml` are gitignored personal data. Read them; do not commit them.
-- Check memory for an earlier search of the same exercise and reuse its rules and results.
+Follow "Prerequisites" and "Servers" in running-trials.md. The configs here use `production` as
+`defaultTarget`.
 
 ## 2. Restate the request
 
@@ -84,11 +75,8 @@ the message lists the selectors that exist.
 
 ## 5. Build candidates
 
-Register every candidate with `search propose` and a label before any trial is sent. Labels
-replace candidate IDs in `search show`, the round instruction (`candidateIds`,
-`proposals[].parentId`), `compare`, and `inspect`. Use short ASCII-or-Japanese names that say
-what changed (`speed-YJERM`, `mem-koi`, `新A`); they must be unique in the search and must not
-start with `c-`.
+Register every candidate with a label (running-trials.md, "Labels and proposals"), e.g. `speed-YJERM`,
+`mem-koi`, `新A`. Labels also replace candidate IDs in `search show`.
 
 - **Memory, placement, gear, unit moves:** take `proposal.operations` from
   `search candidates "$search_dir" --parent <label> --kind <memory|placement|gear|unit>`. When it
@@ -180,16 +168,11 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
   usable ones, labelled `<label>+<label>` (or `combine-<n>` when that name is too long or taken).
 - More than `--limit` combinations (default 100) stops before anything is built. Cut the axes to the
   best few candidates before raising it, and check the trial budget with `search plan --proposals`
-  (section 7) before registering the output file.
+  (running-trials.md) before registering the output file.
 
 ### Register the candidates
 
-Write the proposals as a JSON array (one object per candidate) in
-`$search_dir/work/<name>-proposals.json`, then check them without registering:
-
-```bash
-mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/<name>-proposals.json" --dry-run
-```
+Follow running-trials.md, "Labels and proposals". The entries look like this:
 
 ```json
 [
@@ -217,13 +200,8 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 (`setGears` replaces the unit's whole gear list; take it from `search stat-plans` rather than typing
 it.)
 
-Read each entry: `status` must be `DRY_RUN`, `problems` empty, and `diff` must show only the
-intended change (gears in `diff` are the resolved values). A required constraint that is broken
-appears in `problems` with the real order or target; `constraints` lists the result of each one. Fix or drop any entry with problems,
-then run the same command without `--dry-run`. Exit code `1` means at least one entry was
-`REJECTED`: that entry is not saved, but the valid entries of the same input are, so fix and send
-only the rejected ones. `ALREADY_REGISTERED` means the same candidate exists (the label was added
-to it). To move a label later, use `search label "$search_dir" <id> <label>`.
+In the `--dry-run` result, gears in `diff` are the resolved values. A required constraint that is broken
+appears in `problems` with the real order or target; `constraints` lists the result of each one.
 
 ## 6. Check candidates before trials
 
@@ -257,122 +235,16 @@ register it under a new label, and check it again. Report a tie or a missing rec
 
 ## 7. Screen
 
-Before building many candidates, and again before every round, check that the first pass and the
-confirmation after it fit the budget:
-
-```bash
-mise exec -- uv run exercise-lab search plan "$search_dir" --candidate saya-carry-manners \
-  --candidate speed-YJERM --candidate mem-koi --runs 32
-```
-
-- Always name the baseline with `--candidate`; it is not added by itself. For proposals not registered
-  yet add `--proposals <file>`, and for candidates not written yet `--count <n>`. It calls no API and
-  sends nothing.
-- `送る` is what `search round` would send for the same candidates and `runs`. `確認試行` is the most the
-  confirmation can need, with the trials already finished taken off.
-- `不足` (exit code `1`): `収めるには` gives the two ways to fit: how many candidates from the top of the list
-  at the same `runs`, or how many `runs` for the same candidates. Drop the weakest candidates or cut the
-  axes before cutting `runs`: fewer trials widen every interval. When neither fits, tell the user: the budget of a search cannot
-  be raised after `search init`.
-- `見分けられる差の目安` is about the smallest difference the trials can tell apart (the half width of the
-  95% interval). When the gain you look for is smaller, more candidates will not help: test fewer
-  candidates with more trials. It is a guide, not a pass mark.
-- Tell the user `所要時間の目安` before a long round.
-
-Send the screening round with 32 trials per candidate and the baseline on the same trials, naming
-candidates by label:
-
-```json
-{
-  "id": "speed-01",
-  "phase": "screening",
-  "candidateIds": ["saya-carry-manners", "speed-YJERM", "mem-koi"],
-  "runs": 32
-}
-```
-
-```bash
-mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json"
-```
-
-When the round has many candidates and some are likely to be clearly worse than the baseline, let the lab
-stop those early. The instruction file is the same; the baseline must be in it:
-
-```bash
-mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/speed-01.json" \
-  --until-separated --baseline saya-carry-manners
-```
-
-- It judges at 8 and 16 trials and drops a candidate only when the whole 99% interval of the objective
-  difference is below zero (statistics.md). Everything else, including a candidate that looks far better,
-  runs to `runs`. Screening only; confirmation always runs its fixed number.
-- The budget is checked for the case where nothing is dropped, so `search plan` and `--dry-run` show the most
-  it can send. What was not sent stays in the budget.
-- Each checkpoint is its own round (`speed-01-8`, `speed-01-16`, `speed-01-32`). When it stops unfinished, run
-  `search resume` and then **send the same instruction again**: `resume` finishes only the open checkpoint.
-- Read `execution.untilSeparated`: `stopped` (which candidate, at how many trials, the difference and its 99%
-  interval) and `skippedRuns`. Tell the user which candidates were stopped and when.
-- To look at a stopped candidate after all, send an ordinary `search round` with the full `runs`; it continues
-  from the trials already done.
+Follow running-trials.md: check the budget with `search plan`, then send the baseline and the new
+candidates in one round of 32 trials, with `--until-separated` when many candidates are likely to be
+clearly worse.
 
 A round that contains a candidate (other than a start) breaking a required constraint sends
 nothing and exits with `1`.
 
-Save each instruction as `$search_dir/work/<round-id>.json`. Run the round in the background and
-wait for it to finish; do not poll. Exit code `2` means it stopped unfinished: check
-`search status "$search_dir"` and continue with `search resume`. `"runs": N` means trials 0 to
-N−1 for every candidate in the round: already-evaluated trials are reused and only the missing
-ones are sent, so put the baseline and all new candidates in one round with the same `runs`
-(e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the new ones). After
-the round, `execution.sentRuns` is what was actually sent (retries included). A round whose
-candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`. Do not relabel a
-candidate between resending the same round `id`.
-
 ## 8. Judge
 
-Compare by label; the table is the default and is what to read:
-
-```bash
-mise exec -- uv run exercise-lab compare "$search_dir" --baseline saya-carry-manners \
-  --candidate speed-YJERM --candidate mem-koi --phase screening
-```
-
-Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95%区間 against the baseline,
-1戦平均の差, and 判定 (`上` / `下` / `判別不能`). 差, 95%区間 and 判定 always describe the expected
-best, whatever the objective. When the objective is the expected best (`EXPECTED_DAILY_BEST`, the
-default), apply `statistics.md` to the table:
-
-- Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
-  `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` were already dropped by `--until-separated` (the second
-  form names the metric and trials behind the drop when 判定 alone would not show it). With
-  `上（<label> との比較で打ち切り: …）` the drop was against that other baseline, not the one of this table: the
-  word before the parenthesis is the verdict here. Their trial counts can
-  differ from the others, so never rank them by 期待値 or 差.
-- Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
-  `confirmationSeed`, 96 paired trials.
-- Skip confirmation only when the difference is obviously large (see statistics.md), and say
-  in the report that it was skipped and why.
-
-When the user asked for the mean (`objective.metric: MEAN_SCORE`), do not drop, rank, or
-confirm by the table: a candidate can raise the mean while lowering the expected best, and the
-table would mark it `下`. Read the mean difference and its interval from JSON (`rankedBy` is
-`meanScore` and the comparisons are already sorted by it):
-
-```bash
-mise exec -- uv run exercise-lab compare "$search_dir" --baseline saya-carry-manners \
-  --candidate speed-YJERM --candidate mem-koi --phase screening --format json \
-  | jq -r '.comparisons[] | [.candidateId, .pairedRuns, .meanScore.delta,
-      (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
-```
-
-Apply the same rules to `meanScore`: drop a candidate whose whole interval is below zero, send
-the top three by `meanScore.delta` to confirmation, and adopt the largest difference whose
-interval is above zero. In the report, give the mean difference with its interval as the
-result and the table's expected-best columns only as reference. Map `candidateId` to labels
-with the table or `search show`.
-
-Do not copy the table into `notes.md`; `search report` writes it there (section 9). Use `--format json`
-only when a value the table does not show is needed (representative trials, `expectedBest` details).
+Follow running-trials.md, "Read the comparison", and statistics.md.
 
 When the config has `targeting` constraints, or the aim is who a buff lands on, count who was really
 picked during the battle before adopting a candidate:
@@ -407,27 +279,8 @@ difference; `opening-order` shows the opening queue of the replayed trial. Add
 
 ## 9. Record
 
-Let `search report` write the results into `notes.md` in the search directory, after every round and
-again before the final report:
-
-```bash
-mise exec -- uv run exercise-lab search report "$search_dir" --baseline saya-carry-manners
-```
-
-- It rewrites only the part between `<!-- report:begin -->` and `<!-- report:end -->` (settings, candidates with
-  their changes, rounds, both comparisons, target rates, budget) and creates the file when there is none. Never
-  edit that part by hand: the next run replaces it.
-- Write the judgment outside the markers, as in `report-template.md`: rules, the start, why each round was
-  sent, what the logs showed, the adopted candidate, what to try next. Quote numbers from the generated part.
-- An error about the markers means `notes.md` was written by hand. Put the two marker lines where the results
-  should go and run it again; do not write the marker text anywhere else in the file.
-- `途中の結果` at the top means trials are missing: finish them with `search resume` before you conclude.
-- The comparison keeps the top `--top` candidates (default 20) and every confirmed one. Give important
-  candidates a label first, or the tables show only the start of their ID.
-- It calls no API and never changes the search. `--dry-run` prints the part without writing it.
-
-Then save the conclusion and any rule the user decided as a project memory (link it to earlier searches
-of the same exercise).
+Follow running-trials.md, "Write the results down". `search report` also writes the target rates of the
+candidates counted with `search target-rate`.
 
 When the adopted candidate will be the start of another search (the next exercise, or the next stage),
 offer to export it to the formation library with its gear changes, and do it once the user agrees:
@@ -470,20 +323,3 @@ Report in Japanese using `report-template.md`.
   fixed.
 - **Decide yourself:** seed names, labels, how to split rounds, what to do with candidates that cannot be
   separated (keep the cheaper or the one closer to the start, and say so in the report).
-
-## When the server environment changes
-
-Every search pins the environment (`catalogRevision`, `engineRevision`,
-`seedDerivationVersion`) of its first round. The engine revision is the last commit that changed
-`apps/api/src`, so a pod restart or a UI-only release does not change it; an engine or catalog
-release does.
-
-- `search show` and `inspect` still work: they try the recorded environment, then switch to the
-  current server's and say so in a note (`inspect` prints it under the table, or on stderr
-  without `--view`). `inspect` still checks the replay against the saved result and stops if
-  they differ, and refuses to replay when `seedDerivationVersion` changed.
-- A round stops with `ENVIRONMENT_MISMATCH` (`EVALUATION_STOPPED`). Trials from different
-  environments are never mixed. The detail names the target and the versions that differ. If another
-  target still runs the recorded versions, `search resume "$search_dir" --target <name>` finishes the
-  round there. Otherwise tell the user, then start a new search with the same config
-  (`search init`) and evaluate the baseline again; do not compare across the two searches.
