@@ -115,7 +115,7 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `inputs/exercise.py`                             | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力      |
 | `inputs/combined.py`                             | 複合戦術演習の対戦入力YAMLの読み込み、固有の検証、解決済み入力            |
 | `combined_evaluation.py`・`combined_analysis.py` | 複合戦術演習の計画の作成と記述統計                                        |
-| `inputs/schema.py`                               | 演習・複合戦術演習の入力YAML用 JSON Schema の生成                         |
+| `inputs/schema.py`                               | 演習・複合戦術演習の入力YAMLと、探索の変更案の JSON Schema の生成         |
 | `statistics/daily_best.py`                       | 日次ベスト指標（UI統計の参照実装）                                        |
 | `search_space.py`                                | 固定相手の探索のアダプター（戦術演習・複合戦術演習）                      |
 | `search_config.py`                               | 戦術演習の探索設定の読み込みと、探索問題の作成                            |
@@ -133,6 +133,9 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_formation_table.py`                      | 編成ごとの成績の表（端末・markdown）                                      |
 | `inspect_roster.py`                              | 詳細再生に出るユニットの呼び名（複合戦術演習の編成と登場回数）            |
 | `inspect_count_views.py`                         | 詳細再生の効果の付与・会心・スキルの使用回数の表                          |
+| `search_written_formation.py`                    | 編成全体で書いた変更案を、親からの操作に直す                              |
+| `search_execute.py`                              | ラウンドを予算と制約を確かめてから送る（`search round`・`search try`）    |
+| `search_try.py`                                  | 案の検証・見積もり・登録・一次試行・比較を続けて行う                      |
 | `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる                |
 | `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                     |
 | `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                     |
@@ -151,21 +154,21 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 
 ## コマンド
 
-| コマンド                    | 用途                                                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                                                                |
-| `exercise-lab units`        | Catalog のユニットを属性・効果文・プールなどで検索してIDを引く                                                            |
-| `exercise-lab memories`     | Catalog のメモリーを効果文・プールなどで検索してIDを引く                                                                  |
-| `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                                           |
-| `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                                                 |
-| `exercise-lab evaluate`     | 評価設定から計画を保存し、戦術演習・複合戦術演習の評価APIで実行する                                                       |
-| `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                                                                        |
-| `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                                                                  |
-| `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                                                                    |
-| `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                                                                  |
-| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・再開・確認・付与先の集計・`notes.md` の結果の節・編成ライブラリへの書き出し |
-| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）                                                              |
-| `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                                                                          |
+| コマンド                    | 用途                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `exercise-lab import-draft` | UIで組んだ演習編成を編成定義YAMLへ変換する                                                                                            |
+| `exercise-lab units`        | Catalog のユニットを属性・効果文・プールなどで検索してIDを引く                                                                        |
+| `exercise-lab memories`     | Catalog のメモリーを効果文・プールなどで検索してIDを引く                                                                              |
+| `exercise-lab formations`   | 編成ライブラリ（`tools/data/inputs/formations/`）のIDを一覧する                                                                       |
+| `exercise-lab schema`       | エディタ補完用の JSON Schema を `tools/.schema/` へ生成する（全ラボ共通）                                                             |
+| `exercise-lab evaluate`     | 評価設定から計画を保存し、戦術演習・複合戦術演習の評価APIで実行する                                                                   |
+| `exercise-lab resume`       | 保存済みの評価実行の続きを実行する                                                                                                    |
+| `exercise-lab status`       | 評価実行の進捗・予算・停止理由を表示する                                                                                              |
+| `exercise-lab summarize`    | 保存結果のスコア等をケース別に要約する                                                                                                |
+| `exercise-lab export`       | 保存結果を JSONL / CSV / JSON へ書き出す                                                                                              |
+| `exercise-lab search`       | 対話型探索の作成・候補の登録・見積もり・実行・一括の試行・再開・確認・付与先の集計・`notes.md` の結果の節・編成ライブラリへの書き出し |
+| `exercise-lab compare`      | 基準編成と変更候補を対応試行で比較する（表・markdown・JSON）                                                                          |
+| `exercise-lab inspect`      | 保存した試行の詳細ログを再生し、スコア差を調べる                                                                                      |
 
 評価コマンドのオプション・終了コード・出力形式は [`../README.md`](../README.md)「評価コマンド」にある。
 `summarize` のスコア要約は観測結果の確認用で、日次ベスト等の目的関数（`exercise_lab.statistics`）は使わない。
@@ -286,6 +289,7 @@ constraints:
 | `search init`       | 起点を判定する。違反は `warnings` に出すだけで、探索は作る。IDの誤り、存在しないスキル・指定は入力エラー                                |
 | `search propose`    | `--dry-run` でも判定する。必須の違反は `REJECTED`                                                                                       |
 | `search round`      | 送る前に、起点以外の候補を判定する（`--dry-run` でも）。違反が1件でもあれば何も送らずに終了コード `1`                                   |
+| `search try`        | 登録の前に、案と `--candidate` の候補を判定する。違反があれば、何も登録・送信しない（`--skip-rejected` なら除いて進む）                 |
 | `search stat-plans` | 必須の `statOrder`・`targeting` を満たすギア案を出す（[使い方](#制約を満たすギア案を出すsearch-stat-plans)）                            |
 | `search repair`     | 必須の `statOrder`・`targeting` の違反を、ギアの変更で直す（[使い方](#崩れた案をギアで直すsearch-repair)）                              |
 | `search combine`    | 軸ごとの候補を合わせた組を `search repair` と同じく判定し、直す（[使い方](#別の軸の変更を組み合わせるsearch-combine)）                  |
@@ -397,6 +401,34 @@ mise exec -- uv run exercise-lab search round "$search_dir" work/round.json --un
   `--close-partial` で欠けたまま閉じた時点では、試行のそろわない案を判定せずに次の時点へ進める。
 - **落とした案を調べる:** ふつうの `search round` で `runs` を指定すると、続きから足せる。
 
+### 案の検証から比較までを1度に行う（`search try`）
+
+```bash
+mise exec -- uv run exercise-lab search try "$search_dir" work/units.json --baseline saya-carry-manners \
+  --round-id round-03 --runs 32 --until-separated [--candidate 新A] [--skip-rejected] [--dry-run] \
+  [--finalists 3] [--confirmation-runs 96] [--format table|json] [--target local]
+```
+
+一次試行を、`search propose` → `search plan` → `search round` → `compare` の順に続けて行い、比較の表まで出す。判定と計算は
+それぞれのコマンドと同じで、送る試行も結果も1つずつ実行したときと変わらない。確認試行は送らない。
+
+- **案:** `search propose` と同じ形の JSON（`-` は標準入力）。登録済みの候補は `--candidate`（ラベルか候補ID）で一緒に試せる。
+  `--candidate` だけなら案のファイルは省く。
+- **基準:** `--baseline` の候補は、書かなくても同じラウンドに入る。評価済みの試行は再利用する。
+- **送る前に止まるとき:** 次のどちらかなら、案の登録も試行の送信もせずに、見積もりの表と理由を出して終了コード `1` で終わる。
+  - 使えない案がある（`REJECTED`）。`--skip-rejected` を付けると、その案を除いて進む。使える案が1つも無ければ止まる。
+  - 確認試行まで含めて予算に収まらない（`SHORTAGE`）。`search plan` の `不足` と同じ判定で、減らす数（`収めるには`）も同じ。
+- **`--dry-run`:** 検証と見積もりまでを行い、何も保存しない。`search plan` と違い、`statOrder`・`targeting` も判定する。
+- **`--until-separated`:** [`search round` と同じ](#起点を下回る案を途中で落とすsearch-round---until-separated)。
+- **中断と再実行:** 途中で止まったら（終了コード `2`・`130`）、`search resume` の後に同じコマンドをもう一度実行する。案は二重に登録されず、
+  足りない試行だけを送って比較まで進む。始めた指示の続きは、見積もりの不足では止めない（予算は送る前にも確かめる）。
+  案・`--runs`・`--baseline` を変えるときは、新しい `--round-id` を付ける。
+- **表の出力:** 比較の表に続けて、除いた案と理由、途中で落とした案、この指示で送った試行数の合計、残りの予算を出す。
+- **JSON:** `status`（`COMPLETED`・`STOPPED`・`REJECTED`・`SHORTAGE`・`DRY_RUN`）、`proposals`（`search propose` の結果。親との差分は
+  `diff`）、`rejected`、`plan`（`search plan` の結果）、`execution`（`search round` の結果）、`sentRuns`、`budget`、
+  `comparison`（`compare --format json` の結果）。進まなかった段階は `null`。
+- **終了コード:** 送る前に止まれば `1`、送り始めてからは [`search round`](#チャットから探索を進める) と同じ。
+
 ### 送る前に試行数と予算を見積もる（`search plan`）
 
 ```bash
@@ -456,6 +488,7 @@ JSON
 - **候補**: 出撃順だけが違う並びも別の候補になる。編成ライブラリの参照だけを書け、中身は直接書けない。
 - **操作**: 戦術演習と同じ操作（ギアの操作を除く）に、変える編成の番号 `formationNumber`（1始まり）を必ず付ける。
   ほかの編成は変わらない。戦術演習の探索では `formationNumber` は入力エラー。編成をまたぐ操作は[次の節](#編成をまたぐ変更出撃順ユニットの交換再登場)にある。
+- **編成全体で書く**: 操作の代わりに、変える編成だけを `formations` に書ける（[書き方](#変更後の編成で案を書く)）。
 - **範囲**: `space` は全編成に共通の範囲。編成番号ごとに変えるときは `formationSpaces` に書き、書いた項目だけが優先する。
   固定ユニット・固定メモリーは、どの編成のものかが分かるよう `formationSpaces` にだけ書ける。プールを省くと、全起点の全編成にあるIDを使う。
 - **再登場**: 1編成内の重複はできない。別の編成への再登場は既定で制限せず、`appearances` の `default`（全ユニット）と
@@ -465,7 +498,7 @@ JSON
   どの編成に入れても同じギアで戦う（`gears` を書いていない編成のそのユニットにも当てる）。同じユニットに、起点・編成ごとに違う
   `gears` を書くと `search init` が入力エラーにする。
 - **目的**: `objective` を省くと `EXPECTED_DAILY_BEST`・`bestOf: 5`（合計スコアの「5回のうちのベスト」の期待値）。
-- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`combine`・`round`・`resume`・`status`・`label`・
+- **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`try`・`combine`・`round`・`resume`・`status`・`label`・
   `report`・`export-formation` と `compare`・`inspect`。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。
 
 `search init`・`status` の `initialCandidates` は `startId`・`formationIds`・`candidateId` を返す。
@@ -611,6 +644,37 @@ JSON
 変更案を、試行を送らずに候補IDにする。入力は1件のオブジェクトか、その配列。`operations` はラウンド指示の
 `proposals[].operations` と同じ（上の表）。`parent` には候補IDかラベルを書く。同じ入力の前の案で付けたラベルも
 親に使える。
+
+#### 変更後の編成で案を書く
+
+`operations` の代わりに、変更後の編成を書ける。戦術演習は `formation`、複合戦術演習は変える編成だけを `formations` に書く。
+`operations`・`formation`・`formations` は、1つの案にどれか1つだけ書く。`search propose`・`search plan`・`search repair`・`search try` で使える。
+
+```json
+{
+  "parent": "baseline",
+  "label": "2番目を組み直す",
+  "formations": [
+    {
+      "formationNumber": 2,
+      "units": [
+        { "unitDefinitionId": "UNIT_SAYA_BUNNY", "position": { "column": 1, "row": "REAR" } },
+        { "unitDefinitionId": "UNIT_SHIRANA_LUCKY", "position": { "column": 0, "row": "FRONT" } }
+      ],
+      "memoryDefinitionIds": ["MEM_KOI", "MEM_HEART_COLOR"]
+    }
+  ]
+}
+```
+
+- 書いた内容は親からの操作に直してから当てる。同じ編成になる操作の列と同じ候補IDになり、許可していない変更・プール外のID・
+  固定した枠は、操作で書いたときと同じ理由で違反になる。`diff` の形も同じ。
+- `units` と `memoryDefinitionIds` は必ず書き、数は親の編成とそろえる（メモリーが無ければ `[]`）。`formations` に無い編成番号は親のまま。
+- `gears` を省いたユニットは、親の編成にいれば親のギア、いなければ手持ちデータのギアになる。`[]` はギアなし。複合戦術演習では
+  ギアが固定なので書けない。
+- 親と同じ編成を書いた案は違反になる。
+
+#### 結果とラベル
 
 案ごとに次を返す。
 
@@ -1057,14 +1121,16 @@ uv run exercise-lab formations --grep olga  # 部分一致
 ### エディタ補完（`exercise-lab schema`）
 
 全ラボ共通の `schema` コマンドで、`tools/.schema/` へ JSON Schema を書き出す（生成物・参照の書き方は
-[tools/README.md「エディタ補完」](../README.md#エディタ補完lab-schema)）。`exercise-lab` が加えて出すのは次の4つ。
+[tools/README.md「エディタ補完」](../README.md#エディタ補完lab-schema)）。`exercise-lab` が加えて出すのは次の6つ。
 
-| 生成物                                 | 対象YAML                                                   |
-| -------------------------------------- | ---------------------------------------------------------- |
-| `exercise.match.schema.json`           | 演習の編成定義（`ally` + `enemy`）                         |
-| `exercise.search.schema.json`          | 戦術演習の初期設定（`configs/evaluation.yaml`）            |
-| `combined-exercise.match.schema.json`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`） |
-| `combined-exercise.search.schema.json` | 複合戦術演習の探索の初期設定（`encounter` / `starts`）     |
+| 生成物                                    | 対象                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------- |
+| `exercise.match.schema.json`              | 演習の編成定義（`ally` + `enemy`）                                  |
+| `exercise.search.schema.json`             | 戦術演習の初期設定（`configs/evaluation.yaml`）                     |
+| `combined-exercise.match.schema.json`     | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`）          |
+| `combined-exercise.search.schema.json`    | 複合戦術演習の探索の初期設定（`encounter` / `starts`）              |
+| `exercise.proposals.schema.json`          | 戦術演習の探索の変更案（JSON。`search try`・`search propose` など） |
+| `combined-exercise.proposals.schema.json` | 複合戦術演習の探索の変更案（JSON）                                  |
 
 味方枠と敵枠には別々の enum が入るので、R-TEX-11 #1 はエディタ上で分かる。学園レベルのキー9種と、
 「`ally.academyLevels` なしにユニットの `level` / `rank` / `gears` / `module` は書けない」もSchemaで表す。

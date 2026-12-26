@@ -105,7 +105,7 @@ mise exec -- uv run exercise-lab search combine "$search_dir" --base <start> --f
 
 - Do this before anything else: the order alone moved the expected best by more than 10% in a real search, and units and
   memories depend on it. The labels are `順321` and so on, numbered by the formations of `--base`.
-- The command only writes the file. Register and test the orders with `<start>` as the parent.
+- The command only writes the file. Test the orders with `search try` and `--baseline <start>`.
 - Do not judge an order by the first formation alone. A strong first formation raises the boss's breaks for the
   ones behind it.
 - When the second best order cannot be separated from the best, keep it for stage 6.
@@ -149,12 +149,35 @@ mise exec -- uv run exercise-lab search combine "$search_dir" --base <start> --f
 ]
 ```
 
-- `formationNumber` starts at 1 and `index` at 0; both count in the parent. The unit field is `unitId`, not
+When several slots of a formation change, write the formation as it should be instead of counting slots. Only the
+formations that change are listed, each with all its units and memories, as many as the parent has:
+
+```json
+[
+  {
+    "parent": "順321",
+    "label": "2を組み直す",
+    "note": "編成2を沙耶中心に",
+    "formations": [
+      {
+        "formationNumber": 2,
+        "units": [
+          { "unitDefinitionId": "UNIT_SAYA_BUNNY", "position": { "column": 1, "row": "REAR" } },
+          { "unitDefinitionId": "UNIT_SHIRANA_LUCKY", "position": { "column": 0, "row": "FRONT" } }
+        ],
+        "memoryDefinitionIds": ["MEM_KOI", "MEM_HEART_COLOR"]
+      }
+    ]
+  }
+]
+```
+
+- In `operations`, `formationNumber` starts at 1 and `index` at 0; both count in the parent. The unit field is `unitId`, not
   `unitDefinitionId`.
 - Try in this order: a strong unit that no formation uses yet, a swap between formations, then a reappearance.
   Before a reappearance, count the appearances in sortie order: a copy into an **earlier** formation weakens the unit in
   the formation where it was strong.
-- Check `unitMoves` in the `--dry-run` result: `MOVED`, `REAPPEARED`, or `WITHDRAWN` must match the intent.
+- Check `proposals[].diff.unitMoves` of `search try --dry-run --format json`: `MOVED`, `REAPPEARED`, or `WITHDRAWN` must match the intent.
 
 ### Placement, then memories, from the front formation back
 
@@ -187,7 +210,7 @@ changes everything behind it. Use `swapPositions`, `moveUnit`, and `replaceMemor
 
 ## 4. 事前確認
 
-`search propose --dry-run` checks `appearances`, `formationSpaces`, the pools, and `unitMoves`. Nothing shows the opening
+`search try --dry-run` checks the budget, `appearances`, `formationSpaces`, the pools, and `unitMoves`. Nothing shows the opening
 order before a battle: when an order matters, read it from the first trials with
 `inspect --view opening-order --formation <n>`, and replace a candidate whose order misses its aim.
 

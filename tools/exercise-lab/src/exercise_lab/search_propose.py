@@ -1,16 +1,17 @@
 """変更案を試行なしで候補にする（dry-run・登録・ラベル）。
 
-`round` の `proposals` と同じ操作で候補を作り、制約の違反・親との差分・評価済みかを返す。
-登録は受理済みの提案として探索DBへ残すだけで、試行は送らない。違反のある案は登録しない。
+`round` の `proposals` と同じ操作か、変更後の編成で候補を作り、制約の違反・親との差分・
+評価済みかを返す。登録は受理済みの提案として探索DBへ残すだけで、試行は送らない。違反のある案は登録しない。
 行動順・付与先の制約がある探索では、開始時点プレビューを呼んで判定する。
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any, Literal
+from dataclasses import dataclass
+from typing import Any, Literal, NamedTuple, Self
 
-from pydantic import Field, TypeAdapter
+from pydantic import Field, TypeAdapter, model_validator
 
 from mlgg_lab_common.experiments.search_store import (
     SearchStorageError,
@@ -34,6 +35,7 @@ from .search_labels import resolve_candidate
 from .search_reports import formation_changes, gears_from_record_view, trial_results
 from .search_round import Operation, apply_operations, saved_candidates
 from .search_space import adapter_for
+from .search_written_formation import NumberedFormation, WrittenFormation, operations_for
 
 ProposalStatus = Literal["DRY_RUN", "REGISTERED", "ALREADY_REGISTERED", "REJECTED"]
 
@@ -42,7 +44,20 @@ class ProposeRequest(Spec):
     parent: str = Field(min_length=1)
     label: str | None = None
     note: str | None = None
-    operations: list[Operation] = Field(min_length=1)
+    # 変更は、操作の列か、変更後の編成（複合戦術演習は変える編成だけの `formations`）で書く。
+    operations: list[Operation] | None = Field(default=None, min_length=1)
+    formation: WrittenFormation | None = None
+    formations: list[NumberedFormation] | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def check_one_way(self) -> Self:
+        ways = (self.operations, self.formation, self.formations)
+        if sum(way is not None for way in ways) != 1:
+            raise ValueError("operations・formation・formations のどれか1つだけを書く")
+        numbers = [item.formation_number for item in self.formations or ()]
+        if len(set(numbers)) != len(numbers):
+            raise ValueError("formations の formationNumber が重複している")
+        return self
 
 
 PROPOSE_REQUESTS = TypeAdapter(ProposeRequest | list[ProposeRequest])
@@ -51,6 +66,35 @@ PROPOSE_REQUESTS = TypeAdapter(ProposeRequest | list[ProposeRequest])
 def parse_propose_requests(raw: str) -> list[ProposeRequest]:
     parsed = PROPOSE_REQUESTS.validate_json(raw)
     return parsed if isinstance(parsed, list) else [parsed]
+
+
+class Requested(NamedTuple):
+    """案の親と、変更を当てた候補。作れなければ候補は `None` で、理由を添える。"""
+
+    # 編成で書いた案は、操作で書いた形に直してある（直せなければ元のまま）。
+    request: ProposeRequest
+    parent_id: str | None
+    candidate: SearchCandidate | None
+    problems: list[str]
+
+
+@dataclass(frozen=True)
+class JudgedProposals:
+    """`propose` の結果と、違反が無く登録できる案。"""
+
+    # `status` は登録したときの値。
+    results: list[dict[str, Any]]
+    accepted: list[tuple[SearchCandidate, Origin, list[str]]]
+
+    def dry_run_results(self) -> list[dict[str, Any]]:
+        return [
+            row if row["status"] == "REJECTED" else row | {"status": "DRY_RUN"}
+            for row in self.results
+        ]
+
+    def register(self, store: SqliteSearchStore) -> None:
+        for candidate, origin, labels in self.accepted:
+            store.register_candidate(candidate, origin, labels=labels)
 
 
 def propose(
@@ -62,20 +106,35 @@ def propose(
 ) -> list[dict[str, Any]]:
     """案ごとに候補を作って検証し、`dry_run` でなければ違反の無い案を登録する。
 
-    `judge` が `None` なら API を呼ばず、行動順・付与先の制約は判定しない（`dry_run` 専用）。
-    同じ入力の前の案で付けたラベル・作った候補は、後の案の親として使える（dry-run でも）。
     登録は全案の判定が終わってから行う（途中で判定できなくなったら1件も登録しない）。
     """
     if judge is None and not dry_run:
         raise ValueError("制約を判定しない案は登録できない")
+    judged = judge_proposals(store, requests, judge)
+    if dry_run:
+        return judged.dry_run_results()
+    judged.register(store)
+    return judged.results
+
+
+def judge_proposals(
+    store: SqliteSearchStore, requests: Sequence[ProposeRequest], judge: ConstraintJudge | None
+) -> JudgedProposals:
+    """案ごとに候補を作って検証する。登録はしない。
+
+    `judge` が `None` なら API を呼ばず、行動順・付与先の制約は判定しない。
+    同じ入力の前の案で付けたラベル・作った候補は、後の案の親として使える。
+    """
     problem = store.load_problem()
     stat_constraints = saved_stat_constraints(problem)
     known: dict[str, SearchCandidate] = dict(saved_candidates(store))
     labels = store.labels()
     results = []
     accepted: list[tuple[SearchCandidate, Origin, list[str]]] = []
-    for request in requests:
-        parent_id, candidate, problems = requested_candidate(problem, request, known, labels)
+    for written in requests:
+        request, parent_id, candidate, problems = requested_candidate(
+            problem, written, known, labels
+        )
         constraints: list[ConstraintResult] = []
         cid = None if candidate is None else candidate.candidate_id
         if candidate is not None:
@@ -99,8 +158,6 @@ def propose(
         status: ProposalStatus
         if problems or candidate is None or cid is None:
             status = "REJECTED"
-        elif dry_run:
-            status = "DRY_RUN"
         else:
             status = "ALREADY_REGISTERED" if cid in known else "REGISTERED"
             accepted.append(
@@ -130,9 +187,7 @@ def propose(
                 else _diff(problem, known[parent_id], candidate),
             }
         )
-    for candidate, origin, new_labels in accepted:
-        store.register_candidate(candidate, origin, labels=new_labels)
-    return results
+    return JudgedProposals(results, accepted)
 
 
 def _diff(
@@ -150,17 +205,24 @@ def requested_candidate(
     request: ProposeRequest,
     known: Mapping[str, SearchCandidate],
     labels: Mapping[str, str],
-) -> tuple[str | None, SearchCandidate | None, list[str]]:
-    """案の親のIDと、操作した候補。作れなければ候補は `None` で、理由を添える。"""
+) -> Requested:
     parent_id = resolve_candidate(request.parent, known, labels)
     if parent_id is None:
-        return None, None, [f"起点 {request.parent} は候補IDにもラベルにも無い"]
+        return Requested(request, None, None, [f"起点 {request.parent} は候補IDにもラベルにも無い"])
+    parent = known[parent_id]
     try:
-        return parent_id, apply_operations(problem, known[parent_id], request.operations), []
+        if request.operations is None:
+            operations = operations_for(problem, parent, request.formation, request.formations)
+            request = request.model_copy(
+                update={"operations": operations, "formation": None, "formations": None}
+            )
+        return Requested(
+            request, parent_id, apply_operations(problem, parent, request.operations or []), []
+        )
     except (ConfigError, OperationError) as error:
-        return parent_id, None, [str(error)]
+        return Requested(request, parent_id, None, [str(error)])
     except IndexError:
-        return parent_id, None, ["変更する枠が範囲外"]
+        return Requested(request, parent_id, None, ["変更する枠が範囲外"])
 
 
 def label_problems(label: str, cid: str | None, labels: Mapping[str, str]) -> list[str]:
@@ -179,8 +241,9 @@ def _completed_runs(store: SqliteSearchStore, cid: str) -> int:
 
 
 def _origin(parent_id: str | None, request: ProposeRequest) -> Origin:
+    operations = request.operations or []
     note: dict[str, Any] = {
-        "changes": [op.model_dump(mode="json", by_alias=True) for op in request.operations]
+        "changes": [op.model_dump(mode="json", by_alias=True) for op in operations]
     }
     if request.label is not None:
         note["label"] = request.label
@@ -189,6 +252,6 @@ def _origin(parent_id: str | None, request: ProposeRequest) -> Origin:
     return Origin(
         kind="PROPOSED",
         parents=() if parent_id is None else (parent_id,),
-        operations=tuple(op.kind for op in request.operations),
+        operations=tuple(op.kind for op in operations),
         note=note,
     )

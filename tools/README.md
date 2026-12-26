@@ -129,16 +129,18 @@ uv run battle-lab schema        # 共通 + 通常戦闘
 uv run total-war-lab schema     # 共通 + 総力戦
 ```
 
-| 生成物（`tools/.schema/`）             | 出すコマンド    | 対象YAML                                                               |
-| -------------------------------------- | --------------- | ---------------------------------------------------------------------- |
-| `formation-library.schema.json`        | 全ラボ          | 編成ライブラリ1件（`data/inputs/formations/`）                         |
-| `<形式>.evaluation.schema.json`        | 各ラボ          | 評価設定（`format` を形式ごとに固定）                                  |
-| `exercise.match.schema.json`           | `exercise-lab`  | 演習の編成定義（`ally` + `enemy`）                                     |
-| `exercise.search.schema.json`          | `exercise-lab`  | 演習の探索設定（`exercise-lab search` の `evaluation.yaml`）           |
-| `combined-exercise.match.schema.json`  | `exercise-lab`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`）             |
-| `combined-exercise.search.schema.json` | `exercise-lab`  | 複合戦術演習の探索設定（`encounter` / `starts`）                       |
-| `battle.match.schema.json`             | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
-| `total-war.match.schema.json`          | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
+| 生成物（`tools/.schema/`）                | 出すコマンド    | 対象YAML                                                               |
+| ----------------------------------------- | --------------- | ---------------------------------------------------------------------- |
+| `formation-library.schema.json`           | 全ラボ          | 編成ライブラリ1件（`data/inputs/formations/`）                         |
+| `<形式>.evaluation.schema.json`           | 各ラボ          | 評価設定（`format` を形式ごとに固定）                                  |
+| `exercise.match.schema.json`              | `exercise-lab`  | 演習の編成定義（`ally` + `enemy`）                                     |
+| `exercise.search.schema.json`             | `exercise-lab`  | 演習の探索設定（`exercise-lab search` の `evaluation.yaml`）           |
+| `combined-exercise.match.schema.json`     | `exercise-lab`  | 複合戦術演習の対戦入力（`encounterId` / `allyFormations`）             |
+| `combined-exercise.search.schema.json`    | `exercise-lab`  | 複合戦術演習の探索設定（`encounter` / `starts`）                       |
+| `exercise.proposals.schema.json`          | `exercise-lab`  | 演習の探索の変更案（JSON。`search try`・`search propose` など）        |
+| `combined-exercise.proposals.schema.json` | `exercise-lab`  | 複合戦術演習の探索の変更案（JSON）                                     |
+| `battle.match.schema.json`                | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
+| `total-war.match.schema.json`             | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
 
 `<形式>` は `exercise` / `combined-exercise` / `battle` / `total-war`。
 

@@ -11,7 +11,7 @@ from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.cli.commands import TargetOpt
 from mlgg_lab_common.models import ConfigError
 
-from .compare_table import compare_rows, empty_candidate_count, print_table, render_markdown
+from .compare_table import compare_rows, empty_candidate_count, render_markdown
 from .inputs.combined import MAX_FORMATIONS
 from .inspect_views import build_view, print_view
 from .inspect_views import render_markdown as render_view_markdown
@@ -24,8 +24,8 @@ from .search_cli import (
     emit,
     open_exercise_search,
 )
-from .search_comparison import compare_phase
-from .search_formation_table import print_formation_table, render_formation_markdown
+from .search_comparison import compare_phase, print_comparison
+from .search_formation_table import render_formation_markdown
 from .search_inspect import inspect_trials
 from .search_labels import resolve_candidates
 
@@ -73,21 +73,19 @@ def compare(
         # 比較先を省くと探索の全候補が並び、この段階で試行の無い候補が大半を占める。
         # 指定された候補は、試行が無いことを確かめられるよう省かない。
         omit_empty = not candidate
+        if chosen is CompareFormat.TABLE:
+            print_comparison(comparison, omit_empty=omit_empty)
+            return
         rows = compare_rows(
             result, comparison.baseline_summary, comparison.labels, omit_empty=omit_empty
         )
         warnings = [*comparison.warnings, *comparison.phase_warnings]
         omitted = empty_candidate_count(result) if omit_empty else 0
-        if chosen is CompareFormat.MARKDOWN:
-            typer.echo(render_markdown(rows, result, warnings=warnings, omitted=omitted))
-            if comparison.combined and (
-                text := render_formation_markdown(rows, result, comparison.baseline_summary)
-            ):
-                typer.echo(f"\n{text}")
-        else:
-            print_table(rows, result, warnings=warnings, omitted=omitted)
-            if comparison.combined:
-                print_formation_table(rows, result, comparison.baseline_summary)
+        typer.echo(render_markdown(rows, result, warnings=warnings, omitted=omitted))
+        if comparison.combined and (
+            text := render_formation_markdown(rows, result, comparison.baseline_summary)
+        ):
+            typer.echo(f"\n{text}")
     except SEARCH_ERRORS as error:
         abort(error)
 

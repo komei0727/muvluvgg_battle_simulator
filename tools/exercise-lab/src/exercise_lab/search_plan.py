@@ -142,8 +142,12 @@ def plan_search(
     references: Sequence[str],
     requests: Sequence[ProposeRequest],
     settings: PlanSettings,
+    judged: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """候補を `references`・`requests`・`settings.count` の順に並べて見積もる。"""
+    """候補を `references`・`requests`・`settings.count` の順に並べて見積もる。
+
+    `judged` は、行動順・付与先の制約まで判定し終えた `requests` の結果。渡すと判定し直さない。
+    """
     problem = store.load_problem()
     trials = search_trials(problem)
     runs = settings.runs or trials.screening_runs
@@ -153,12 +157,15 @@ def plan_search(
     registered = saved_candidates(store)
     names = {cid: names[0] for cid, names in labels_by_candidate(store).items()}
     chosen: dict[str, None] = dict.fromkeys(resolve_candidates(store, references))
-    proposed = propose(store, requests, None, dry_run=True) if requests else []
+    proposed = judged
+    if proposed is None:
+        proposed = propose(store, requests, None, dry_run=True) if requests else []
     rejected = []
-    for row in proposed:
+    for number, row in enumerate(proposed, start=1):
         cid = row["candidateId"]
         if row["status"] == "REJECTED":
-            rejected.append({"name": row["label"] or cid, "problems": row["problems"]})
+            name = row["label"] or cid or f"{number}件目"
+            rejected.append({"name": name, "problems": row["problems"]})
             continue
         chosen.setdefault(cid)
         if row["label"] is not None:
@@ -227,7 +234,11 @@ def plan_search(
     planned = totals.screening + confirmation
     shortage = totals.shortage
     notes = []
-    if any(row["status"] != "REJECTED" for row in proposed) and saved_stat_constraints(problem):
+    if (
+        judged is None
+        and any(row["status"] != "REJECTED" for row in proposed)
+        and saved_stat_constraints(problem)
+    ):
         notes.append(
             "行動順・付与先の制約は判定していない（search propose が違反とした案は登録されず、"
             "送る数が減る）"

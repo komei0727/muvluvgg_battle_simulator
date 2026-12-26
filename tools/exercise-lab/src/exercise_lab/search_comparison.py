@@ -11,8 +11,9 @@ from typing import Any
 
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 
-from .compare_table import candidate_name
+from .compare_table import candidate_name, compare_rows, empty_candidate_count, print_table
 from .search_formation_results import mismatch_warning
+from .search_formation_table import print_formation_table
 from .search_labels import labels_by_candidate, start_label_problems
 from .search_reports import compare_report
 from .search_round import Phase
@@ -60,6 +61,20 @@ def compare_phase(
         search_warnings(store),
         [*mismatches, *(note["message"] for note in environment_notes(rates, labels))],
     )
+
+
+def print_comparison(comparison: Comparison, *, omit_empty: bool = False) -> None:
+    """`compare` の表。`omit_empty` は、基準と対応する試行の無い候補を省く。"""
+    result, baseline_summary = comparison.result, comparison.baseline_summary
+    rows = compare_rows(result, baseline_summary, comparison.labels, omit_empty=omit_empty)
+    print_table(
+        rows,
+        result,
+        warnings=[*comparison.warnings, *comparison.phase_warnings],
+        omitted=empty_candidate_count(result) if omit_empty else 0,
+    )
+    if comparison.combined:
+        print_formation_table(rows, result, baseline_summary)
 
 
 def search_warnings(store: SqliteSearchStore) -> list[str]:

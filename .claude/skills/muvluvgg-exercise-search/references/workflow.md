@@ -109,17 +109,18 @@ Ask before editing a file in `tools/data/inputs/formations/`; create a new one i
 
 Before spending trials, check with the commands the exercise supports (SKILL.md):
 
-- `search propose --dry-run`: `problems` is empty and `diff` shows only the intended change;
+- `search try --dry-run` (running-trials.md, "Try a set of proposals"): no proposal is refused, the round and the
+  confirmation after it fit the budget, and `proposals[].diff` of `--format json` shows only the intended change;
 - the constraints and the opening order.
 
 Replace a candidate that misses its aim instead of sending it.
 
 ## 5. ふるい分け
 
-1. `search plan` with the parent and the new candidates: the round and the confirmation after it must fit.
-2. One `search round` of 32 trials with the parent and every new candidate, with
-   `--until-separated --baseline <parent>` when some candidates are likely to be clearly worse.
-3. `compare --baseline <parent>`, and give every candidate a **verdict on the objective** of the config:
+1. One `search try --baseline <parent>` of 32 trials with the proposals file, with `--until-separated` when some
+   candidates are likely to be clearly worse. It checks the proposals and the budget, registers, sends, and prints the
+   comparison. When it stops before sending, nothing was registered: fix the file or cut candidates and run it again.
+2. Read the table and give every candidate a **verdict on the objective** of the config:
    - `EXPECTED_DAILY_BEST` (the default): the 判定 column of the table.
    - `MEAN_SCORE`: **not the 判定 column**, which always describes the expected best. Read 1戦平均の差
      and 1戦平均の95%区間 of the table (running-trials.md, "Read the comparison"): `上` when the whole interval
@@ -130,7 +131,7 @@ Replace a candidate that misses its aim instead of sending it.
    the parent of the next axis; when there is no `上`, the parent stays. Everywhere in these skills, `上`, `下`, and
    `判別不能` mean this verdict.
 
-4. `search report`, then write the reason for the round and the next decision into `notes.md`.
+3. `search report`, then write the reason for the round and the next decision into `notes.md`.
 
 Look into the battle when a difference is surprising or gives the idea for the next candidate: start with the damage
 views, then `skill-uses`, `critical`, and `effects` for the units that moved. Keep what

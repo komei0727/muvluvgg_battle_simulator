@@ -1,4 +1,4 @@
-"""演習・複合戦術演習の対戦入力と探索設定のYAML用の JSON Schema を Catalog から生成する。
+"""演習・複合戦術演習の対戦入力・探索設定・探索の変更案の JSON Schema を Catalog から生成する。
 
 部品（実IDのenum・学園レベルのキー・強化指定の組み合わせ）は
 `mlgg_lab_common.inputs.schema` が持ち、ここは演習の形（味方 + 敵1体）へ当てはめる。
@@ -28,6 +28,7 @@ from mlgg_lab_common.inputs.schema import (
 
 from ..combined_search_config import CombinedSearchConfig
 from ..search_config import ExerciseSearchConfig
+from ..search_propose import PROPOSE_REQUESTS
 from .combined import CombinedExerciseMatch
 from .exercise import FormationConfig
 
@@ -127,3 +128,41 @@ def build_search_json_schema(catalog: Catalog) -> dict[str, Any]:
         for move, pool in (("replaceUnits", "unitPool"), ("replaceMemories", "memoryPool"))
     ]
     return finish_schema(schema, catalog, title="exercise-lab evaluation setup")
+
+
+def build_proposals_json_schema(catalog: Catalog) -> dict[str, Any]:
+    return _proposals_schema(catalog, "formation", title="exercise-lab exercise proposals")
+
+
+def build_combined_proposals_json_schema(catalog: Catalog) -> dict[str, Any]:
+    return _proposals_schema(catalog, "formations", title="exercise-lab combined proposals")
+
+
+def _proposals_schema(catalog: Catalog, written: str, *, title: str) -> dict[str, Any]:
+    """`search propose`・`search try` などへ渡す変更案（1件か配列）。
+
+    `written` は、その形式で変更後の編成を書く項目。使える操作とプールは探索ごとに違うため、
+    Schemaでは絞らず、コマンドが判定する。
+    """
+    schema = PROPOSE_REQUESTS.json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    units, memories = unit_enum(catalog, PLAYABLE), memory_enum(catalog)
+    definitions["CandidateUnit"]["properties"]["unitDefinitionId"] = units
+    definitions["ReplaceUnit"]["properties"]["unitId"] = units
+    definitions["ReplaceMemory"]["properties"]["memoryId"] = memories
+    for definition in definitions.values():
+        properties = definition.get("properties", {})
+        if "memoryDefinitionIds" in properties:
+            properties["memoryDefinitionIds"]["items"] = memories
+        if "kind" in properties:
+            # 操作の種類は `kind` で選ぶので、既定値があっても省けない。
+            definition["required"] = ["kind", *definition.get("required", [])]
+    request = definitions["ProposeRequest"]
+    properties = request["properties"]
+    # `null` は書けなくし、書いた項目の有無だけで、どちらで書いたかが決まるようにする。
+    shapes = {way: properties[way]["anyOf"][0] for way in ("operations", written)}
+    for way in ("operations", "formation", "formations"):
+        del properties[way]
+    properties |= shapes
+    request["oneOf"] = [{"required": ["operations"]}, {"required": [written]}]
+    return finish_schema(schema, catalog, title=title)

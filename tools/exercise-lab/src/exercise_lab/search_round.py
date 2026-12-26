@@ -34,6 +34,7 @@ from .statistics.daily_best import expected_best
 
 Phase = Literal["screening", "confirmation"]
 CandidateKind = Literal["memory", "placement", "gear", "unit"]
+ROUND_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
 Index = Annotated[StrictInt, Field(ge=0)]
 
 
@@ -176,7 +177,7 @@ class ProposedChange(Spec):
 
 
 class RoundInput(Spec):
-    id: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+    id: str = Field(pattern=ROUND_ID_PATTERN)
     phase: Phase = "screening"
     candidate_ids: list[str] = Field(default_factory=list, alias="candidateIds")
     proposals: list[ProposedChange] = Field(default_factory=list)
