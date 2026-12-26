@@ -164,7 +164,8 @@ Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95
 best, whatever the objective. When the objective is the expected best (`EXPECTED_DAILY_BEST`, the
 default), apply `statistics.md` to the table:
 
-- 判定 `下` is a drop, and so are `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` from `--until-separated` (the second
+- 判定 `下` is a drop.
+- `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` were already dropped by `--until-separated`, whatever the objective (the second
   form names the metric and trials behind the drop when 判定 alone would not show it). With
   `上（<label> との比較で打ち切り: …）` the drop was against that other baseline, not the one of this table: the
   word before the parenthesis is the verdict here. Their trial counts can
@@ -182,7 +183,9 @@ mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
       (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
 ```
 
-Apply the rules of statistics.md to `meanScore` instead. In the report, give the mean difference with its interval as the
+Apply the same rules to `meanScore`: drop a candidate whose whole interval is below zero, take the largest
+`meanScore.delta` whose interval is above zero as the next parent, send the top three by `meanScore.delta` to
+confirmation, and adopt the largest difference whose interval is above zero. In the report, give the mean difference with its interval as the
 result and the table's expected-best columns only as reference. Map `candidateId` to labels
 with the table or `search candidates`.
 

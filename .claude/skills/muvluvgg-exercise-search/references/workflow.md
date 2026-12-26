@@ -100,8 +100,16 @@ Replace a candidate that misses its aim instead of sending it.
 1. `search plan` with the parent and the new candidates: the round and the confirmation after it must fit.
 2. One `search round` of 32 trials with the parent and every new candidate, with
    `--until-separated --baseline <parent>` when some candidates are likely to be clearly worse.
-3. `compare --baseline <parent>`. Drop 判定 `下`. What is left, `上` or `判別不能`, **survives**. The best `上` becomes
-   the parent of the next axis; when there is no `上`, the parent stays.
+3. `compare --baseline <parent>`, and give every candidate a **verdict on the objective** of the config:
+   - `EXPECTED_DAILY_BEST` (the default): the 判定 column of the table.
+   - `MEAN_SCORE`: **not the 判定 column**, which always describes the expected best. Read `meanScore` from
+     `compare --format json` (running-trials.md, "Read the comparison"): `上` when the whole 95% interval of its
+     difference is above zero, `下` when it is below, `判別不能` otherwise.
+
+   Drop `下`. What is left, `上` or `判別不能`, **survives**. The `上` with the largest difference in the objective becomes
+   the parent of the next axis; when there is no `上`, the parent stays. Everywhere in these skills, `上`, `下`, and
+   `判別不能` mean this verdict.
+
 4. `search report`, then write the reason for the round and the next decision into `notes.md`.
 
 Look into the battle when a difference is surprising or gives the idea for the next candidate. Keep what
@@ -127,9 +135,10 @@ with `search combine` instead of by hand, then take them through stages 4 and 5:
 
 ### Confirm
 
-1. **Choose the finalists from one table:** `compare --phase screening` with the baseline of stage 2 and the survivors of every
+1. **Choose the finalists from one comparison:** `compare --phase screening` with the baseline of stage 2 and the survivors of every
    axis, combinations included. The axes were compared with different parents, so their differences cannot be ranked against
-   each other. Rank only candidates that finished all the trials.
+   each other. Rank by the difference in the objective (`meanScore.delta` for `MEAN_SCORE`), and only candidates that
+   finished all the trials.
 2. **Decide the number of trials before sending** (statistics.md, "Confirmation"). Never add trials after seeing the result to
    judge again.
 3. Send the top three and the baseline with `phase: confirmation`, compare against the baseline, and also against the
