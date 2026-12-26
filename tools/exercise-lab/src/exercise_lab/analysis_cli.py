@@ -40,6 +40,9 @@ class InspectView(StrEnum):
     OPENING_ORDER = "opening-order"
     DAMAGE_BY_UNIT = "damage-by-unit"
     DAMAGE_BY_SKILL = "damage-by-skill"
+    EFFECTS = "effects"
+    CRITICAL = "critical"
+    SKILL_USES = "skill-uses"
 
 
 def compare(

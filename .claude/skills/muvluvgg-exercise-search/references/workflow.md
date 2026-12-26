@@ -73,7 +73,8 @@ Ask before editing a file in `tools/data/inputs/formations/`; create a new one i
    and read, before writing any candidate:
    - which units and skills make the damage (`--view damage-by-unit`, `--view damage-by-skill`);
    - the opening order (`--view opening-order`);
-   - who the important buffs and debuffs land on, and which attack consumes them (`effectEvents`).
+   - who the important buffs and debuffs land on (`--view effects`), and which attack consumes them (`effectEvents`);
+   - how often the main skills are used and how often they are critical (`--view skill-uses`, `--view critical`).
 
 ## 3. 候補作り
 
@@ -113,7 +114,8 @@ Replace a candidate that misses its aim instead of sending it.
 
 4. `search report`, then write the reason for the round and the next decision into `notes.md`.
 
-Look into the battle when a difference is surprising or gives the idea for the next candidate. Keep what
+Look into the battle when a difference is surprising or gives the idea for the next candidate: start with the damage
+views, then `skill-uses`, `critical`, and `effects` for the units that moved. Keep what
 the log shows and what you conclude from it apart, and check the conclusion on another trial.
 
 ## 6. 組み合わせと確認

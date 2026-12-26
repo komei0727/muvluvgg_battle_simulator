@@ -198,6 +198,7 @@ def serve_replays(server, *, stage_shift=None):
             actor, use = own[0]["battleUnitId"], {"skillUseId": f"use:{number}"}
             skill = {"skillDefinitionId": f"SKL_{own[0]['unitDefinitionId']}_AS1"}
             add("SKILL_USE_STARTING", skill | {"actorUnitId": actor}, turn=turn, **use)
+            add("SKILL_USE_STARTED", skill, turn=turn, sourceUnitId=actor, **use)
             total += stage["score"]
             add("EXERCISE_SCORE_ACCUMULATED", {"totalScore": total}, turn=turn, **use)
         body = {

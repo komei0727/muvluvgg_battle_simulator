@@ -33,7 +33,7 @@ SIMULATION_PATH = "/api/v1/tactical-exercises"
 COMBINED_SIMULATION_PATH = "/api/v1/combined-exercise-simulations"
 SUMMARY_FIELDS = ("totalScore", "breakCount", "completionReason", "completedTurn")
 # `--view` 用の集計。指定しないときの JSON には載せない（従来の出力を変えない）。
-VIEW_FIELDS = ("scoreByUnit", "openingOrder")
+VIEW_FIELDS = ("scoreByUnit", "openingOrder", "effectGrants", "skillUses")
 
 
 @dataclass(frozen=True)
@@ -220,6 +220,11 @@ def _summarize(
         and (event["type"] in {"SKILL_USE_STARTING", "SKILL_USE_STARTED", "SKILL_USE_COMPLETED"})
     ]
     skills = {event["skillUseId"]: event["details"]["skillDefinitionId"] for event in skill_events}
+    skill_types = {
+        event["skillUseId"]: event["details"].get("skillType")
+        for event in skill_events
+        if event["type"] == "SKILL_USE_STARTING"
+    }
     # スキル別の行に付ける使い手。PS も含める。
     casters: dict[str, str | None] = {}
     # PS は `SKILL_USE_*` を出さず、発動の事実だけが PS のスキル使用IDを持つ。
@@ -274,6 +279,33 @@ def _summarize(
     critical_checks: Counter = Counter()
     critical_hits: Counter = Counter()
     memory_triggers: Counter = Counter()
+    # `--view` 用の回数。抜粋の上限（`limit`）では切らない。
+    skill_uses: Counter = Counter()
+    grants: dict[tuple[str | None, str, str | None], list[float]] = {}
+
+    def triggering_memory(event: dict) -> tuple[str, str] | None:
+        return next(
+            (
+                triggered_memories[parent["sequence"]]
+                for parent in ancestors(event)
+                if parent["type"] == "MEMORY_TRIGGERED"
+            ),
+            None,
+        )
+
+    def count_grant(
+        event: dict, effect: str, source: str | None, target: str | None, magnitude: float
+    ) -> None:
+        if (effects and effect not in effects) or not relevant(source, target):
+            return
+        if source is None:
+            # メモリーの付与は付与元のユニットを持たない。行動中でも、その行動者の付与ではない。
+            memory = triggering_memory(event)
+            source = None if memory is None else "".join(memory)
+        total = grants.setdefault((source, effect, target), [0, 0])
+        total[0] += 1
+        total[1] += magnitude
+
     effect_instances: dict[str, dict] = {}
     queues, actions_taken, target_rows, effect_rows = [], [], [], []
     score = 0
@@ -360,8 +392,30 @@ def _summarize(
                 "consumptionKind": details.get("consumptionKind"),
             }
             effect_instances[details["effectInstanceId"]] = entry
+            count_grant(event, effect, source, target, details["magnitude"])
             if (not effects or effect in effects) and relevant(source, target):
                 effect_rows.append(entry)
+        elif kind == "EFFECT_MERGED":
+            # 毒のかけ直しは新しい付与を作らず、統合だけを記録する。記録の効果IDは統合で残った側の
+            # ものなので、かけ直した効果は親（効果の開始）から読む。
+            parent = by_sequence.get(event.get("parentSequence"), event)
+            effect = parent["details"].get(
+                "effectActionDefinitionId", details["effectActionDefinitionId"]
+            )
+            count_grant(
+                event, effect, source, unit_id(details["battleUnitId"]), details["magnitudeAfter"]
+            )
+        elif kind in {"SKILL_USE_STARTED", "CHARGE_RELEASED", "PASSIVE_ACTIVATED"}:
+            # AS・EX は、発動条件の再確認を通って始まった使用だけを数える。チャージは解放で1回。
+            # PS は `SKILL_USE_*` を出さないので、発動の事実で数える。
+            user = unit_id(details.get("actorUnitId")) or source
+            if relevant(user):
+                skill_type = (
+                    "PS"
+                    if kind == "PASSIVE_ACTIVATED"
+                    else skill_types.get(event.get("skillUseId"))
+                )
+                skill_uses[user, skill_type, details["skillDefinitionId"]] += 1
         elif kind == "EFFECT_CONSUMPTION_CHANGED":
             applied = effect_instances.get(details["effectInstanceId"], {})
             effect = applied.get("effectId")
@@ -413,14 +467,7 @@ def _summarize(
             score = latest
             if in_scope():
                 score_by_turn[str(event["turnNumber"])] += delta
-                memory = next(
-                    (
-                        triggered_memories[parent["sequence"]]
-                        for parent in ancestors(event)
-                        if parent["type"] == "MEMORY_TRIGGERED"
-                    ),
-                    None,
-                )
+                memory = triggering_memory(event)
                 continuous = next(
                     (
                         parent
@@ -471,6 +518,20 @@ def _summarize(
             uid: {"checks": count, "hits": critical_hits[uid]}
             for uid, count in critical_checks.items()
         },
+        "effectGrants": [
+            {
+                "source": grantor,
+                "effectId": effect,
+                "target": receiver,
+                "count": count,
+                "magnitudeTotal": magnitude,
+            }
+            for (grantor, effect, receiver), (count, magnitude) in grants.items()
+        ],
+        "skillUses": [
+            {"unitId": user, "skillType": skill_type, "skillId": skill, "count": count}
+            for (user, skill_type, skill), count in skill_uses.items()
+        ],
         "memoryTriggers": dict(memory_triggers),
         "actionQueues": queues,
         "actionsTaken": actions_taken,
