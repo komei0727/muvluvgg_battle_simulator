@@ -294,6 +294,11 @@ constraints:
 
 ### チャットから探索を進める
 
+ここにはコマンドの仕様を書く。Claude Code に探索を任せるときの手順は Skill にある。戦術演習は `muvluvgg-exercise-search`
+（[`SKILL.md`](../../.claude/skills/muvluvgg-exercise-search/SKILL.md)）、複合戦術演習は `muvluvgg-combined-exercise-search`
+（[`SKILL.md`](../../.claude/skills/muvluvgg-combined-exercise-search/SKILL.md)）を使う。編成の知見は
+[`ORCHESTRATION.md`](ORCHESTRATION.md) にある。
+
 大量試行と詳細再生を利用できる API で実行する。開発サーバーには `EVALUATION_ENDPOINT_ENABLED=true` を設定する。
 本番の API へは、[本番の API へつなぐ](#本番の-api-へつなぐ) のとおり `mise exec --` を付けてキーを渡す。
 
@@ -461,10 +466,6 @@ JSON
   `report`・`export-formation` と `compare`・`inspect`。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。
 
 `search init`・`status` の `initialCandidates` は `startId`・`formationIds`・`candidateId` を返す。
-
-Claude Code に探索を任せるときの手順は、Skill `muvluvgg-combined-exercise-search`
-（[`SKILL.md`](../../.claude/skills/muvluvgg-combined-exercise-search/SKILL.md)）にある。戦術演習の探索は
-`muvluvgg-exercise-search` を使う。
 
 `search init` の `warnings` には、手持ちデータに無いユニットに加えて、ギアの記録が3個未満のユニットも出る。ギアは固定なので、
 どちらも本来より低く評価される。
@@ -944,7 +945,6 @@ Catalog の版が変わった）ときは、今のサーバーの環境を `GET 
   （`scoreBySkill` のキーは `CONTINUOUS_DAMAGE:<ユニットID>`）。
 - ダメージの表は、試行を複数指定すると試行ごとの値と平均を、`--baseline` を指定すると基準の平均・割合と差を並べる。
   平均の大きい順に並べ、最後に合計の行を置く。内訳の合計が試行のスコアと一致しないときは止める。
-  この根拠を使って次の変更を `search round` で試し、有望な編成を確認 seed で評価する。
 
 ### 結果を `notes.md` に書く（`search report`）
 

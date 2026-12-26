@@ -17,6 +17,9 @@ https://muvluvgg-battle-simulator.com`) and its position. Use the position the u
   per search.
 - Budget: screening `32 × (candidates + baseline)` per round, plus the confirmation reserve
   `96 × (finalists + starts)`. Ask the user before setting a budget above about 4000.
+- `space.unitPool`, `space.memoryPool`: only what the user confirmed as usable (workflow.md, stage 1), those of the starts
+  included. Note the date of the confirmation in a comment. When a move is off, its pool may be left out; keep the
+  confirmed list as a comment for the next config.
 - `constraints`: the rules every candidate must satisfy (section E).
 
 ## A. Fixed members: memories and speed order (Olga)
@@ -38,7 +41,7 @@ moves:
   replaceMemories: true
   reorderMemories: false
 space:
-  memoryPool:
+  memoryPool: # confirmed with the user on <date>
     # The start's six memories, then the candidates, each with a one-line reason.
     - MEM_DONT_SCORCH_ME
     - MEM_KOI # 中央列後衛の物理与ダメージ+10.5%
@@ -120,7 +123,7 @@ moves:
   replaceMemories: false
   reorderMemories: false
 space:
-  unitPool:
+  unitPool: # confirmed with the user on <date>
     - UNIT_SAYA_BUNNY
     - UNIT_JUNKA_CHILDHOOD
     - UNIT_EVIE_ECO # candidate, with a one-line reason
@@ -136,8 +139,8 @@ domain-rules.md).
 ## D. Fill in a unit without a record (`trainingOverrides`)
 
 Add to any recipe. Only the written items (`level`, `rank`, `gears`, `module`) replace the
-player data; the rest stays as recorded (or the API defaults). Ask the user for the real
-training before writing it.
+player data; the rest stays as recorded (or the API defaults). Always ask the user for the real
+training before writing it (workflow.md, stage 1).
 
 ```yaml
 trainingOverrides:

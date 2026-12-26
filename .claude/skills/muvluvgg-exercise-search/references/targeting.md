@@ -77,7 +77,7 @@ stat-ordered selector.
 ## Check the target during the battle
 
 The constraint and `search show` only see the opening. `search target-rate` replays finished trials and
-counts who each selector really picked; run it on the top candidates and the baseline (SKILL.md, section 8).
+counts who each selector really picked; run it on the top candidates and the baseline (SKILL.md, stage 5).
 
 - `一致率` = selections that picked someone in `to` / selections that picked anyone. `相手ごとの回数` says
   who took the rest. `不明` (activated but picked nobody) and `相手なし` (nobody to pick) are left out.

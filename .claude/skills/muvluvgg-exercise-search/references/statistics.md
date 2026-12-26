@@ -51,8 +51,15 @@ is empty (`null`); add trials. `判定` reads the interval for you: `上` above 
 
 ## Confirmation
 
-- Take the top three (`trials.finalists`) and the baseline; run 96 paired trials
-  (`trials.confirmationRuns`) with the confirmation seed (`phase: confirmation`).
+- Take the top three (`trials.finalists`) and the baseline; run the same paired trials with the confirmation
+  seed (`phase: confirmation`).
+- **Decide the number of trials before sending.** Name the smallest gain worth adopting, then read 確認試行 under
+  `見分けられる差の目安` of `search plan` for the finalists. The default is 96 (`trials.confirmationRuns`); when the guide at 96
+  is larger than that gain, try more with `--confirmation-runs <n>` until it is smaller or the budget ends, and send
+  that number as `runs`. Screening gains shrink, so do not take the screening difference itself as the gain to find.
+- **Do not add trials after seeing the result to judge again:** looking repeatedly finds differences that are not
+  there. An interval across zero is the result. Finishing trials that an interrupted round left out is not
+  adding trials.
 - Adopt the candidate with the largest objective difference whose interval is above zero. If
   none is above zero, say that no candidate was shown to beat the baseline and report the best
   one with its interval.

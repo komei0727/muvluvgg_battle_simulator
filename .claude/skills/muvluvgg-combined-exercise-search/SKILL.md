@@ -9,15 +9,17 @@ Run a search over one to three formations with the exercise-lab CLI, judge it by
 paired trials, and report it. Write every message to the user in Japanese; this file is in English
 only for the agent.
 
-Read before the first command:
+Follow [workflow.md](../muvluvgg-exercise-search/references/workflow.md), shared with 戦術演習: the seven
+stages, what to settle with the user before `search init`, when to drop, combine, confirm, and report. The sections below
+have the same numbers and only add what is specific to 複合戦術演習. Read before the first command:
 
+- [workflow.md](../muvluvgg-exercise-search/references/workflow.md): the procedure.
 - [running-trials.md](../muvluvgg-exercise-search/references/running-trials.md): servers and the local
-  API, labels, budget, rounds, `compare`, `notes.md`, environment changes. Shared with 戦術演習; the steps
-  below only add what is specific to 複合戦術演習.
+  API, labels, budget, rounds, `compare`, `inspect`, `notes.md`, environment changes.
 - [statistics.md](../muvluvgg-exercise-search/references/statistics.md): `EXPECTED_DAILY_BEST`, intervals,
-  when to drop, confirm, or skip confirmation. Shared.
+  when to drop, confirm, or skip confirmation.
 
-Read when the step points to them:
+Read when a step points to them:
 
 - [references/config-template.md](references/config-template.md): the search config.
 - [references/report-template.md](references/report-template.md): the user report.
@@ -26,6 +28,8 @@ Read when the step points to them:
 
 The command reference is `tools/exercise-lab/README.md` (「複合戦術演習の探索」); the battle rules are
 R-CEX-01 to R-CEX-07 in `docs/ddd/07_戦闘ルール詳細.md`.
+
+**Axis order:** sortie order → unit → placement → memory.
 
 ## What is different from 戦術演習
 
@@ -45,39 +49,35 @@ R-CEX-01 to R-CEX-07 in `docs/ddd/07_戦闘ルール詳細.md`.
   `search candidates --parent`. Nothing checks the opening order before a battle; read it afterwards with
   `inspect --view opening-order`.
 
-## 1. Restate the request
+## 1. 前提確認
 
-Restate in one to three lines: the encounter, the units the user wants to use, what is fixed (a formation, a unit
-in a formation, a memory), the axes (sortie order, units, placement, memories), and the server.
+Do workflow.md, stage 1, including the pool and the training, before the `search init` below.
 
-Do not ask what the files already say. Read the active encounter (`"active": true` under
-`apps/api/catalog-src/encounters/`), the formation library (`exercise-lab formations`), and the player data
-first. Ask only when an answer would change the search and nothing in the files settles it. Defaults: the
-objective is the expected best of 5 attempts, nothing is fixed, units may reappear, and the server is the
-config's `defaultTarget`.
+- Read the active encounter (`"active": true` under `apps/api/catalog-src/encounters/`; no command lists it) and the
+  formation library (`exercise-lab formations`) before asking. Defaults: nothing is fixed, units may reappear, and the
+  server is the config's `defaultTarget`.
+- **Count the recorded gears** before choosing units:
 
-## 2. Choose two or three starts
+  ```bash
+  jq -r '.units | to_entries[] | [.key, ([.value.gears[] | select(. != null)] | length)] | @tsv' \
+    ../data/inputs/player-data/player-data.json | sort -k2n
+  ```
+
+  A unit with few gears scores lower than it would once equipped, and gears are fixed here. Leave it out of the pool
+  unless the user wants it or a start uses it. When one is in, tell the user, and never conclude from its score that the
+  unit itself is weak.
+
+### Choose two or three starts
 
 Build the starts from formations the user already has. Make them differ in the sortie order or in how the main attackers are split, and prefer
 three formations: an added last formation costs the earlier ones nothing.
 
 - Put units that no other formation uses into at least one start. A formation made only of second and third
   appearances is usually defeated at once and scores almost nothing.
-- When the library has too few formations, write a new file in `tools/data/inputs/formations/` from recorded
-  units that are still free, and tell the user. Ask before editing an existing file.
+- When the library has too few formations, write a new file in `tools/data/inputs/formations/` from units of the
+  confirmed pool that are still free, and tell the user.
 
-Count the recorded gears before choosing units:
-
-```bash
-jq -r '.units | to_entries[] | [.key, ([.value.gears[] | select(. != null)] | length)] | @tsv' \
-  ../data/inputs/player-data/player-data.json | sort -k2n
-```
-
-A unit with no record is evaluated with no gears, and a unit with few gears as it is; both score lower than
-they would once equipped. Leave them out of the unit pool unless the user wants them or a start uses them.
-When one is in, tell the user, and never conclude from its score that the unit itself is weak.
-
-## 3. Write the config and initialize
+### Write the config and initialize
 
 Write `tools/exercise-lab/configs/combined.<encounter>_<topic>.yaml` from config-template.md, then format it
 (the file is gitignored, so Prettier needs `--ignore-path /dev/null`) and create the search:
@@ -87,46 +87,33 @@ mise exec -- pnpm exec prettier --write --ignore-path /dev/null tools/exercise-l
 mise exec -- uv run exercise-lab search init configs/<file>.yaml                                         # tools/exercise-lab
 ```
 
-Record `searchDir`. Each start is labelled with its `id`. Tell the user every entry of `warnings` (units without a
-record, units with few gears, gears taken from a start).
+Each start is labelled with its `id`. `warnings` also lists units with few gears and gears taken from a start.
 
-## How every stage ends
+## 2. 起点の分析
 
-Steps 5 to 8 only differ in how the proposals are made. Writing a proposal file tests nothing: finish each
-stage with all of the following (commands in running-trials.md) before you go to the next one.
+Read the per-formation table of `compare`: 平均スコア, ブレイク, 生存ターン, 全滅. A formation that is defeated early or
+scores close to nothing is the first place to improve. Replay one formation at a time with `--formation <n>`.
 
-1. `search propose --dry-run`, read `problems` and `diff`, then `search propose` without it.
-2. `search plan` with the stage's parent and the new candidates.
-3. One `search round`, 32 trials, with the parent and every new candidate, `--until-separated --baseline <parent>`.
-4. `compare --baseline <parent>`. Drop 判定 `下`. What is left, `上` or `判別不能`, **survives** the stage; the best `上`
-   becomes the parent of the next stage. When there is no `上`, the parent stays.
+## 3. 候補作り
 
-## 4. Evaluate the starts
+`search candidates --parent` is not available, so write the proposals by hand, one stage per axis. To try every memory
+in one slot, write one entry per memory of the pool.
 
-Send all starts in one round of 32 trials and compare them. The best one is the **baseline** of the final
-report; keep it for the whole search even when later stages compare against a better parent.
-
-Read the per-formation table: 平均スコア, ブレイク, 生存ターン, 全滅. A formation that is defeated early or scores close to
-nothing is the first place to improve.
-
-## 5. Compare the sortie orders
+### Sortie order
 
 ```bash
 mise exec -- uv run exercise-lab search combine "$search_dir" --base <start> --formation-orders all \
   --proposals-out "$search_dir/work/orders.json"
 ```
 
-- Do this before anything else: the order alone moved the expected best by more than 10% in a real search, and units and memories depend
-  on it. The labels are `順321` and so on, numbered by the formations of `--base`.
-- The command only writes the file. Register and test the orders as in "How every stage ends", with `<start>` as the parent.
+- Do this before anything else: the order alone moved the expected best by more than 10% in a real search, and units and
+  memories depend on it. The labels are `順321` and so on, numbered by the formations of `--base`.
+- The command only writes the file. Register and test the orders with `<start>` as the parent.
 - Do not judge an order by the first formation alone. A strong first formation raises the boss's breaks for the
   ones behind it.
-- Take the best order to the next step. When the second best cannot be separated from it, carry both and combine them again in step 8.
+- When the second best order cannot be separated from the best, keep it for stage 6.
 
-## 6. Compare how units are split
-
-Write a few proposals with a reason each, parent = the best candidate so far, then register and test them as in
-"How every stage ends":
+### Units
 
 ```json
 [
@@ -172,10 +159,10 @@ Write a few proposals with a reason each, parent = the best candidate so far, th
   the formation where it was strong.
 - Check `unitMoves` in the `--dry-run` result: `MOVED`, `REAPPEARED`, or `WITHDRAWN` must match the intent.
 
-## 7. Tune placement and memories, from the front formation back
+### Placement, then memories, from the front formation back
 
-Work on formation 1, then 2, then 3, because a change in front changes everything behind it. Use
-`replaceMemory`, `swapPositions`, and `moveUnit` with `formationNumber`, and finish as in "How every stage ends":
+Two axes: placement first, then memories. In each, work on formation 1, then 2, then 3, because a change in front
+changes everything behind it. Use `swapPositions`, `moveUnit`, and `replaceMemory` with `formationNumber`:
 
 ```json
 [
@@ -197,45 +184,17 @@ Work on formation 1, then 2, then 3, because a change in front changes everythin
 
 - Choose the number of trials by the first formation that changes. `search plan` lists `見分けられる差の目安` by that number:
   in a real search with 32 trials it was about ±430万 for formation 1 and ±280万 to ±360万 for formation 2, and much smaller for the
-  last formation. When the gain you expect is below it, raise `runs` for that round or test fewer candidates; do not adopt a
-  `判別不能` gain.
+  last formation. When the gain you expect is below it, raise `runs` before you send that round, or test fewer candidates; do not
+  adopt a `判別不能` gain.
 - A change in the last formation needs few trials, one in the first formation needs many.
 
-## 8. Combine what worked
+## 4. 事前確認
 
-Changes that survived separately were never tested together, and the second-best order was never tested with them.
-Do this step when two or more changes survived, or when one survived and step 5 left an order that could not be separated.
-Otherwise go on.
+`search propose --dry-run` checks `appearances`, `formationSpaces`, the pools, and `unitMoves`. Nothing shows the opening
+order before a battle: when an order matters, read it from the first trials with
+`inspect --view opening-order --formation <n>`, and replace a candidate whose order misses its aim.
 
-1. **Build** the combinations. `--base` is the candidate that the changes have as their parent, one `--axis` holds the
-   alternatives for one thing, and the base in an axis means "leave it alone":
-
-   ```bash
-   mise exec -- uv run exercise-lab search combine "$search_dir" --base 1に沙耶 \
-     --axis 1に沙耶,1沙耶を後衛 --axis "1に沙耶,1メモ幸運→こい" --formation-orders 123,132 \
-     --proposals-out "$search_dir/work/combine.json"
-   ```
-
-   - The numbers of `--formation-orders` count in `--base`, not in the start that the labels of step 5 count in: here
-     `123` keeps the order of the base. Check `出撃順` in the table. Leave the option out when no other order survived.
-   - `登録済み` means that the combination is one of the candidates you already have. When every row says so, the base is
-     wrong: an earlier candidate than the parent makes each change include the parent's own changes.
-   - `UNREPAIRABLE` means that the combination breaks `appearances` or `formationSpaces`; nothing is repaired because
-     gears are fixed.
-
-2. **Register** the file, after shortening long labels in it. Nothing was tested or saved until here:
-
-   ```bash
-   mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/combine.json" --dry-run
-   mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/combine.json"
-   ```
-
-3. **Check the budget, test, and compare** as in "How every stage ends", with `--base` as the parent. When `search plan` says
-   `不足`, keep the combinations of the best survivors.
-
-The combinations that survive are candidates for the confirmation like every other survivor.
-
-## 9. Explain a difference
+## 5. ふるい分け
 
 Look at the formation where the per-formation table shows the difference:
 
@@ -247,41 +206,29 @@ mise exec -- uv run exercise-lab inspect "$search_dir" --baseline <baseline> --c
 `UNIT_A@3#2` is the unit in formation 3 on its second appearance. A warning `評価の環境が混ざった可能性がある` in `compare` means that
 trials of different environments may be mixed: stop and check `search status` before you judge.
 
-## 10. Confirm
+## 6. 組み合わせと確認
 
-Choose the finalists from one table: `compare --phase screening` with the baseline of step 4 and the survivors of **every**
-stage, combinations included. The stages were compared with different parents, so their differences cannot be ranked
-against each other. Rank only candidates that finished all 32 trials.
-
-Send the top three and the baseline with `phase: confirmation` (statistics.md). Compare against the baseline of
-step 4, and also against the runner-up when the winner has more changes than it:
+Combine also when only one change survived but the sortie order left one that could not be separated:
 
 ```bash
-mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
-  --candidate <candidate> --phase confirmation
+mise exec -- uv run exercise-lab search combine "$search_dir" --base 1に沙耶 \
+  --axis 1に沙耶,1沙耶を後衛 --axis "1に沙耶,1メモ幸運→こい" --formation-orders 123,132 \
+  --proposals-out "$search_dir/work/combine.json"
 ```
 
-When no candidate has its whole interval above zero, report that nothing was shown to beat the baseline.
-When two finalists cannot be separated, keep the one with fewer changes.
+- The numbers of `--formation-orders` count in `--base`, not in the start that the labels of stage 3 count in: here
+  `123` keeps the order of the base. Check `出撃順` in the table. Leave the option out when no other order survived.
+- `UNREPAIRABLE` means that the combination breaks `appearances` or `formationSpaces`; nothing is repaired because
+  gears are fixed.
 
-## 11. Record and export
+## 7. 報告と記録
 
-Write the results down (running-trials.md). In the generated part, the formation numbers in 「起点からの変更」 are those of
-the start, so they differ from the numbers in your labels once the order changed; the table 「出撃順の編成」 uses the
-candidate's own order. When a candidate is adopted, offer to export it, show the
-`--dry-run` output, and write it once the user agrees:
-
-```bash
-mise exec -- uv run exercise-lab search export-formation "$search_dir" <candidate> \
-  --as <id> --note "<encounter>の採用案" --dry-run
-```
-
-It writes `<id>-1.yaml` to `<id>-3.yaml` in sortie order. `start` in the output can be pasted into the `starts` of
-the next config.
-
-## 12. Report
-
-Report in Japanese using references/report-template.md.
+- Report with references/report-template.md.
+- In the generated part of `notes.md`, the formation numbers in 「起点からの変更」 are those of the start, so they differ
+  from the numbers in your labels once the order changed; the table 「出撃順の編成」 uses the candidate's own order.
+- `search export-formation` writes `<id>-1.yaml` to `<id>-3.yaml` in sortie order. `start` in the output can be pasted into
+  the `starts` of the next config.
+- **Leave out** gear changes. When the battle log suggests one, mention it under 注意 as something this search did not test.
 
 ## Servers and time
 
@@ -293,11 +240,3 @@ for long rounds when a local API runs the same versions, and tell the user.
   finished trials are kept, but the rest are sent again and count against the budget.
 - The lab sends one request at a time. Do not run two rounds of one search at once.
 - When a round stops with `ENVIRONMENT_MISMATCH`, follow running-trials.md, "When the server environment changes".
-
-## Ask or decide
-
-- **Ask the user:** when the budget may run out, before editing an existing formation file, before exporting, and
-  before changing a unit or formation they called fixed.
-- **Decide yourself:** starts, labels, seeds, how to split rounds, which server to use when both run the same versions,
-  and what to do with candidates that cannot be separated (keep the one closer to the baseline and say so).
-- **Leave out:** gear changes. When the battle log suggests one, mention it under 注意 as something this search did not test.

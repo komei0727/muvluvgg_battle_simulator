@@ -1,8 +1,9 @@
 # Running trials
 
 Shared by `muvluvgg-exercise-search` (戦術演習) and `muvluvgg-combined-exercise-search`
-(複合戦術演習). How to reach the servers, register candidates, check the budget, send rounds, read
-`compare`, and write the results down. `<baseline>`, `<candidate>` stand for labels.
+(複合戦術演習). How to use the commands: reach the servers, register candidates, check the budget, send rounds, read
+`compare`, look into a battle, and write the results down. When to do what is in [workflow.md](workflow.md).
+`<baseline>`, `<candidate>` stand for labels.
 
 ## Prerequisites
 
@@ -14,7 +15,6 @@ Shared by `muvluvgg-exercise-search` (戦術演習) and `muvluvgg-combined-exerc
 - `tools/data/` (formation library, player data, searches) and
   `tools/exercise-lab/configs/*.yaml` are gitignored personal data. Read them; do not commit them.
   A new git worktree does not have them.
-- Check memory for an earlier search of the same enemy and reuse its rules and results.
 
 ## Servers
 
@@ -99,8 +99,7 @@ mise exec -- uv run exercise-lab search plan "$search_dir" --candidate <baseline
 
 ## Send a round
 
-Send the screening round with 32 trials per candidate and the baseline on the same trials, naming
-candidates by label:
+Name the candidates by label and put the baseline in the same round:
 
 ```json
 {
@@ -122,7 +121,10 @@ mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/ro
   with the same `runs` (e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the
   new ones). After the round, `execution.sentRuns` is what was actually sent (retries included).
 - Exit code `2` means it stopped unfinished: check `search status "$search_dir"` and continue with
-  `search resume`.
+  `search resume`. When it cannot go on (for example the budget ran out), `search resume --close-partial` keeps the
+  finished trials and closes the round; write in `notes.md` that trials are missing.
+- For the confirmation use `"phase": "confirmation"` and the `runs` decided beforehand (statistics.md,
+  "Confirmation"). The lab then uses the config's `confirmationSeed`.
 - A round whose candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`. Do not
   relabel a candidate between resending the same round `id`.
 
@@ -162,16 +164,11 @@ Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95
 best, whatever the objective. When the objective is the expected best (`EXPECTED_DAILY_BEST`, the
 default), apply `statistics.md` to the table:
 
-- Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
-  `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` were already dropped by `--until-separated` (the second
+- 判定 `下` is a drop, and so are `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` from `--until-separated` (the second
   form names the metric and trials behind the drop when 判定 alone would not show it). With
   `上（<label> との比較で打ち切り: …）` the drop was against that other baseline, not the one of this table: the
   word before the parenthesis is the verdict here. Their trial counts can
   differ from the others, so never rank them by 期待値 or 差.
-- Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
-  `confirmationSeed`, 96 paired trials.
-- Skip confirmation only when the difference is obviously large (see statistics.md), and say
-  in the report that it was skipped and why.
 
 When the user asked for the mean (`objective.metric: MEAN_SCORE`), do not drop, rank, or
 confirm by the table: a candidate can raise the mean while lowering the expected best, and the
@@ -185,14 +182,32 @@ mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
       (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
 ```
 
-Apply the same rules to `meanScore`: drop a candidate whose whole interval is below zero, send
-the top three by `meanScore.delta` to confirmation, and adopt the largest difference whose
-interval is above zero. In the report, give the mean difference with its interval as the
+Apply the rules of statistics.md to `meanScore` instead. In the report, give the mean difference with its interval as the
 result and the table's expected-best columns only as reference. Map `candidateId` to labels
 with the table or `search candidates`.
 
 Do not copy the table into `notes.md`; `search report` writes it there. Use `--format json`
 only when a value the table does not show is needed (representative trials, `expectedBest` details).
+
+## Look into the battle
+
+Replay a few trials instead of writing a script. With `--baseline` the same trials of the baseline are replayed too
+and the tables show the difference; leave it out to look at one candidate alone:
+
+```bash
+mise exec -- uv run exercise-lab inspect "$search_dir" --candidate <candidate> \
+  --baseline <baseline> --run-index 0 --run-index 1 --view damage-by-skill
+```
+
+- `--view damage-by-unit` lists each unit's score, `damage-by-skill` each skill's (PS skills by name, damage over time as
+  `継続ダメージ（<unit>）`), with the share; `opening-order` shows the opening queue. Add `--format markdown` for `notes.md`.
+- Add `--phase confirmation` for a trial of the confirmation.
+- To choose trials that explain a difference, take `runIndex` from `representativeTrials` of `compare --format json`:
+  `largestGain`, `largestLoss`, `medianDelta`, and `upperTail` (a high score of the candidate, for the expected best).
+- Without `--view` it prints JSON: `scoreByTurn`, `actionQueues`, `targetSelections` (who was picked, with every ally's
+  attack at that moment), and `effectEvents` (who got each buff or debuff, and which unit consumed it). Narrow it with
+  `--unit <unit ID>` and `--effect <effect ID>`; each list holds `--event-limit` entries (default 12) while `count` is the full
+  number.
 
 ## Write the results down
 

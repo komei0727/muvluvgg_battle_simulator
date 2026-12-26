@@ -9,80 +9,102 @@ Run a formation search with the exercise-lab CLI, judge it with paired trials, a
 the same way every time. Write every message to the user in Japanese; this file is in English
 only for the agent.
 
-Read [references/running-trials.md](references/running-trials.md) before the first command: servers,
-labels, budget, rounds, `compare`, `notes.md`, and environment changes. The steps below only add what
-is specific to 戦術演習. Read the other references when the step points to them:
+Follow [references/workflow.md](references/workflow.md): the seven stages, what to settle with the user before
+`search init`, when to drop, combine, confirm, and report. The sections below have the same numbers and only add
+what is specific to 戦術演習. Read before the first command:
+
+- [references/workflow.md](references/workflow.md): the procedure.
+- [references/running-trials.md](references/running-trials.md): servers, labels, budget, rounds,
+  `compare`, `inspect`, `notes.md`, and environment changes.
+- [references/statistics.md](references/statistics.md): `EXPECTED_DAILY_BEST`, intervals, when to
+  drop, confirm, or skip confirmation.
+
+Read when a step points to them:
 
 - [references/domain-rules.md](references/domain-rules.md): speed, gear limits, opening speed
   bonuses, units without a player-data record, trial-number reuse.
-- [references/statistics.md](references/statistics.md): `EXPECTED_DAILY_BEST`, intervals, when to
-  drop, confirm, or skip confirmation.
 - [references/targeting.md](references/targeting.md): which catalog target selectors read a stat,
   and which of them gears can steer.
 - [references/config-recipes.md](references/config-recipes.md): evaluation config templates.
 - [references/report-template.md](references/report-template.md): the user report and `notes.md`.
 
-The general orchestration guide is `tools/exercise-lab/ORCHESTRATION.md`, and the command
-reference is `tools/exercise-lab/README.md`. This skill narrows them to one fixed procedure.
+The command reference is `tools/exercise-lab/README.md`.
 
-## 1. Check the prerequisites
+**Axis order:** unit → placement → memory → gear. Search only the axes the user asked for, in this order. A
+speed order or a buff target that must hold is a constraint, not an axis: keep it satisfied in every stage.
 
-Follow "Prerequisites" and "Servers" in running-trials.md. The configs here use `production` as
-`defaultTarget`.
+## 1. 前提確認
 
-## 2. Restate the request
+Do workflow.md, stage 1, including the pool and the training, before the `search init` below.
 
-Split the request into three parts and restate it to the user in one to three lines:
+- **Rules that a candidate must satisfy**, such as a speed order ("翠蘭 right before 沙耶"), who a buff lands on, or a
+  required role, go into the config's `constraints` (config-recipes.md, section E; targeting.md for buff
+  targets), so the lab rejects a candidate that breaks one before any trial.
+- Points that are often unclear: whether a speed order must hold only at the opening or in every cycle
+  (default: opening only, see domain-rules.md), and whether every kind of gear may be used (default: yes;
+  gears have no stock).
+- The configs use `production` as `defaultTarget`.
 
-- **Fixed:** what must not change (units, placement, memories, a unit's gears, ...).
-- **Axes:** what is searched (unit, placement, memory, speed order, gear, buff target).
-- **Constraints:** rules every candidate must satisfy, such as a speed order ("翠蘭 right before
-  沙耶"), who a buff lands on, or a required role. They go into the config's `constraints`.
-
-Ask about every point that can be read two ways before going on, for example whether a speed
-order must hold only at the opening or in every cycle (default: opening only, see
-domain-rules.md), or whether every kind of gear may be used (default: yes; gears have no stock).
-
-## 3. Write the config
-
-Copy the closest template from `config-recipes.md` to
-`tools/exercise-lab/configs/evaluation.<exercise>_<topic>.yaml`. Write every constraint of the
-request in `constraints` (config-recipes.md, section E; targeting.md for buff targets), so the lab
-rejects a candidate that breaks one before any trial. Constraints cannot be added after
-`search init`. Then check the format:
+Copy the closest template from config-recipes.md to
+`tools/exercise-lab/configs/evaluation.<exercise>_<topic>.yaml`, then check the format from the repository root
+(`--ignore-path /dev/null` is needed because the configs are gitignored) and create the search from
+`tools/exercise-lab/`:
 
 ```bash
 mise exec -- pnpm exec prettier --check --ignore-path /dev/null tools/exercise-lab/configs/<file>.yaml
-```
-
-(`--ignore-path /dev/null` is needed because the configs are gitignored and Prettier skips
-ignored files otherwise.) Ask before editing a formation file in
-`tools/data/inputs/formations/`; create a new one instead when the start must differ. To start from the
-adopted candidate of an earlier search, export it first (section 9) and name the new formation in `starts`.
-
-## 4. Initialize
-
-```bash
 mise exec -- uv run exercise-lab search init configs/<file>.yaml
 ```
 
-Record `searchDir`. Each start candidate is labelled with its formation ID (e.g.
-`saya-carry-manners`); use that label wherever a candidate is named. Always tell the user every
-entry of `warnings`; a unit with no player-data record is evaluated at the link level, LR+5,
-with no gears, which can change the result. A start that breaks a constraint is only warned about:
-it stays usable as the baseline. A wrong ID, skill, or selector in `constraints` stops the command;
-the message lists the selectors that exist.
+Each start candidate is labelled with its formation ID (e.g. `saya-carry-manners`). A start that breaks a
+constraint is only warned about: it stays usable as the baseline. A wrong ID, skill, or selector in
+`constraints` stops the command; the message lists the selectors that exist.
 
-## 5. Build candidates
+## 2. 起点の分析
 
-Register every candidate with a label (running-trials.md, "Labels and proposals"), e.g. `speed-YJERM`,
-`mem-koi`, `新A`. Labels also replace candidate IDs in `search show`.
+Besides the replay, `search show` on the start lists the opening order and who each stat-ordered selector picks
+at the opening (stage 4). `search target-rate` counts who was picked during the battle (stage 5).
 
-- **Memory, placement, gear, unit moves:** take `proposal.operations` from
-  `search candidates "$search_dir" --parent <label> --kind <memory|placement|gear|unit>`. When it
-  lists nothing, read `rejected` (domain-rules.md, Gears).
-- **Speed orders and buff targets:** write the wish as a constraint (section 3) and let
-  `search stat-plans` build the gear operations (below).
+## 3. 候補作り
+
+- **Unit, placement, memory, single gears:** take `proposal.operations` from
+  `search candidates "$search_dir" --parent <label> --kind <memory|placement|gear|unit>`. It lists every
+  valid change of that kind (`--limit`, `--offset` with `nextOffset`), so it also serves to try every option of a slot. When it lists nothing, read
+  `rejected` (domain-rules.md, Gears).
+- **Speed orders and buff targets:** write the wish as a constraint (stage 1) and let `search stat-plans`
+  build the gear operations (below).
+- Pass the proposals of the unit and memory axes through `search repair` before `search propose`: a new unit or
+  memory can break the speed order or a buff target.
+
+Register the candidates as in running-trials.md, "Labels and proposals":
+
+```json
+[
+  {
+    "parent": "saya-carry-manners",
+    "label": "speed-YJERM",
+    "note": "める・エレーナの順を入れ替え",
+    "operations": [
+      {
+        "kind": "setGears",
+        "index": 2,
+        "gears": [{ "stat": "ACTION_SPEED", "tier": "III", "grade": "A" }]
+      }
+    ]
+  },
+  {
+    "parent": "saya-carry-manners",
+    "label": "mem-koi",
+    "note": "1枠目をコイに",
+    "operations": [{ "kind": "replaceMemory", "index": 0, "memoryId": "MEM_KOI" }]
+  }
+]
+```
+
+(`setGears` replaces the unit's whole gear list; take it from `search stat-plans` rather than typing
+it.)
+
+In the `--dry-run` result, gears in `diff` are the resolved values. A required constraint that is broken
+appears in `problems` with the real order or target; `constraints` lists the result of each one.
 
 ### Gear plans for a speed order or a buff target
 
@@ -141,69 +163,7 @@ mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/
 - For an `UNREPAIRABLE` proposal, tell the user the reason; drop it, or ask which constraint or gear may
   give way. `調べ切れていない` does not prove that no repair exists: raise `--time-limit`.
 
-### Combine changes from different axes
-
-When changes of different axes (speed order, memory, unit, placement) each did well, do not write their
-combinations by hand. Name the registered candidates per axis and let `search combine` build every
-combination of one candidate from each axis:
-
-```bash
-mise exec -- uv run exercise-lab search combine "$search_dir" --base saya-carry-manners \
-  --axis speed-YMEJR,speed-YMJER,saya-carry-manners --axis mem-koi,mem-praised,saya-carry-manners \
-  --proposals-out "$search_dir/work/combine.json"
-mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/combine.json"
-```
-
-- The change of each candidate is its difference from `--base`. Writing the base in an axis means "leave
-  this axis alone"; without it, every combination changes that axis.
-- `衝突` (`CONFLICT`): two candidates change the same memory slot, unit slot, placement, unit order, or gears
-  in different ways, one removes a unit the other changes, or a memory, unit, or position would appear
-  twice. The combination is not built. Decide which change matters more, or write that one by hand.
-- `直した` (`REPAIRED`) and `直せない` (`UNREPAIRABLE`) mean the same as in `search repair`, and so do
-  `--removable`, `--max-edits`, and `--time-limit`. No separate `search repair` run is needed. Say in the
-  report which gears were changed to repair a combination: its score mixes their effect too.
-- `登録済み` (`REGISTERED`) shows the existing label and its finished trials, and `ほかの組と同じ`
-  (`DUPLICATE`) an earlier combination with the same formation. Neither is in the output file.
-- Exit code `1` means some combinations conflict or cannot be repaired; the output file still holds the
-  usable ones, labelled `<label>+<label>` (or `combine-<n>` when that name is too long or taken).
-- More than `--limit` combinations (default 100) stops before anything is built. Cut the axes to the
-  best few candidates before raising it, and check the trial budget with `search plan --proposals`
-  (running-trials.md) before registering the output file.
-
-### Register the candidates
-
-Follow running-trials.md, "Labels and proposals". The entries look like this:
-
-```json
-[
-  {
-    "parent": "saya-carry-manners",
-    "label": "speed-YJERM",
-    "note": "める・エレーナの順を入れ替え",
-    "operations": [
-      {
-        "kind": "setGears",
-        "index": 2,
-        "gears": [{ "stat": "ACTION_SPEED", "tier": "III", "grade": "A" }]
-      }
-    ]
-  },
-  {
-    "parent": "saya-carry-manners",
-    "label": "mem-koi",
-    "note": "1枠目をコイに",
-    "operations": [{ "kind": "replaceMemory", "index": 0, "memoryId": "MEM_KOI" }]
-  }
-]
-```
-
-(`setGears` replaces the unit's whole gear list; take it from `search stat-plans` rather than typing
-it.)
-
-In the `--dry-run` result, gears in `diff` are the resolved values. A required constraint that is broken
-appears in `problems` with the real order or target; `constraints` lists the result of each one.
-
-## 6. Check candidates before trials
+## 4. 事前確認
 
 Run `search show` on the parent and the new candidates. It builds the same input as a round and
 asks the engine for the board just before the first action, without fighting, so it costs no
@@ -233,18 +193,10 @@ For each candidate, check:
 Do not send a candidate whose order, target, or gears miss the aim. Build a replacement,
 register it under a new label, and check it again. Report a tie or a missing record to the user.
 
-## 7. Screen
-
-Follow running-trials.md: check the budget with `search plan`, then send the baseline and the new
-candidates in one round of 32 trials, with `--until-separated` when many candidates are likely to be
-clearly worse.
-
 A round that contains a candidate (other than a start) breaking a required constraint sends
 nothing and exits with `1`.
 
-## 8. Judge
-
-Follow running-trials.md, "Read the comparison", and statistics.md.
+## 5. ふるい分け
 
 When the config has `targeting` constraints, or the aim is who a buff lands on, count who was really
 picked during the battle before adopting a candidate:
@@ -263,63 +215,30 @@ mise exec -- uv run exercise-lab search target-rate "$search_dir" \
 - A low rate does not drop a candidate by itself: the score decides. When the rate of a wanted target is
   low, follow "Check the target during the battle" in targeting.md.
 
-For multi-axis searches, follow the standard sequence below before confirming.
-
-To explain a difference, replay a few trials with the baseline instead of writing a script:
+## 6. 組み合わせと確認
 
 ```bash
-mise exec -- uv run exercise-lab inspect "$search_dir" --candidate speed-YJERM \
-  --baseline saya-carry-manners --run-index 0 --run-index 1 --view damage-by-skill
+mise exec -- uv run exercise-lab search combine "$search_dir" --base saya-carry-manners \
+  --axis speed-YMEJR,speed-YMJER,saya-carry-manners --axis mem-koi,mem-praised,saya-carry-manners \
+  --proposals-out "$search_dir/work/combine.json"
 ```
 
-`--view damage-by-unit` lists each unit's score, `damage-by-skill` each skill's (PS skills by
-name, damage over time as `継続ダメージ（<unit>）`), with share, the baseline's, and the
-difference; `opening-order` shows the opening queue of the replayed trial. Add
-`--format markdown` for `notes.md`.
+- Changes conflict when they touch the same memory slot, unit slot, placement, unit order, or gears in different ways,
+  when one removes a unit the other changes, or when a memory, unit, or position would appear twice.
+- It repairs broken constraints with gears itself; no separate `search repair` run is needed. `直した`
+  (`REPAIRED`), `直せない` (`UNREPAIRABLE`), `--removable`, `--max-edits`, and `--time-limit` mean the same as there.
+  Say in the report which gears were changed to repair a combination: its score mixes their effect too.
 
-## 9. Record
+## 7. 報告と記録
 
-Follow running-trials.md, "Write the results down". `search report` also writes the target rates of the
-candidates counted with `search target-rate`.
-
-When the adopted candidate will be the start of another search (the next exercise, or the next stage),
-offer to export it to the formation library with its gear changes, and do it once the user agrees:
-
-```bash
-mise exec -- uv run exercise-lab search export-formation "$search_dir" speed-YJERM \
-  --as saya-carry-fast --note "オルガ演習の採用案"
-```
-
-- Name the formation for what it is; the ID becomes the label of the start in the next search. Add
-  `--dry-run` first to show the user the file.
-- Only the units whose gears differ from the player data carry `gears`; everything else still follows the
-  player data. Tell the user every entry of `notes`: it lists what the next config must repeat in
-  `trainingOverrides`.
-- It never overwrites. `ALREADY_REGISTERED` means the same formation is already there; on a conflict pick
-  another ID instead of editing the existing file.
+- Report with report-template.md. `search report` also writes the target rates of the candidates counted with
+  `search target-rate`.
+- An exported formation is one file, `<id>.yaml`; the ID becomes the label of the start in the next search. Only
+  the units whose gears differ from the player data carry `gears`; everything else still follows the player data.
+  `notes` lists what the next config must repeat in `trainingOverrides`.
 - Gear limits of the next config (`gear.mode`, `adjustableUnitIds`, `allowedStats`, ...) apply to what
   changes from the start, so the exported gears are fine even with `gear.mode: FIXED`.
 
-## 10. Report
-
-Report in Japanese using `report-template.md`.
-
-## Standard sequence for a multi-axis search
-
-1. Search the axes in the order unit → placement → memory → stats (gears). Carry the top two or
-   three of each stage as the starts of the next.
-2. Pass the proposals of the unit, placement, and memory stages through `search repair` before
-   `search propose`: a new unit or memory can break the speed order or a buff target.
-   When the gears themselves are the axis, use `search stat-plans --parent <label>` to list several
-   plans instead.
-3. Finally, build the cross-axis combinations of the survivors with `search combine` (it repairs them
-   itself) and test them in one round on common trials.
-
 ## Ask or decide
 
-- **Ask the user:** when the budget may run out (`search plan` reports `不足` and cutting
-  candidates or trials would change what was asked), when a constraint can be read two ways, before
-  editing a start formation file, before giving up a non-speed gear or changing a unit the user called
-  fixed.
-- **Decide yourself:** seed names, labels, how to split rounds, what to do with candidates that cannot be
-  separated (keep the cheaper or the one closer to the start, and say so in the report).
+In addition to workflow.md: ask before giving up a non-speed gear (`--removable`).

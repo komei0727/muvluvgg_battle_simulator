@@ -89,16 +89,16 @@ bonus, passive skills too.
 ## Units without a player-data record
 
 A unit missing from the player data is evaluated at the link level, rank LR+5, and no gears
-(`search init` lists it in `warnings`). Tell the user and ask for the unit's real training;
-fill it in with `trainingOverrides` (config-recipes.md, recipe D) rather than editing the player
-data file. If the user cannot say, note in the report how much of the damage the unit
-contributes, because a real record can change the result (Evie: 白奈 at Lv368 with no gears,
+(`search init` lists it in `warnings`). Ask for the unit's real training before
+`search init` (workflow.md, stage 1) and fill it in with `trainingOverrides` (config-recipes.md, recipe D) rather than editing the
+player data file. When the user wants it evaluated with an assumed value, name the unit and the value in the report, and how much
+of the damage the unit contributes, because a real record can change the result (Evie: 白奈 at Lv368 with no gears,
 speed 1047, about 2% of the damage).
 
 ## Trials
 
 - `"runs": N` aligns every candidate of the round on trials 0 to N−1 of the phase seed.
   Already-evaluated trials are reused (not sent, not counted against the budget), and trials
-  left incomplete by a closed round are sent again. For extra trials raise N for all compared
-  candidates together, e.g. 32 → 64.
+  left incomplete by a closed round are sent again. For extra screening trials raise N for all compared
+  candidates together, e.g. 32 → 64. Never extend a confirmation this way (statistics.md).
 - Screening and confirmation use different seeds (`battleSeed` and `confirmationSeed`).
