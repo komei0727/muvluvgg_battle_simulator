@@ -91,7 +91,8 @@ Each start is labelled with its `id`. `warnings` also lists units with few gears
 
 ## 2. 起点の分析
 
-Read the per-formation table of `compare`: 平均スコア, ブレイク, 生存ターン, 全滅. A formation that is defeated early or
+The columns 編成1, 編成2, 編成3 of the `compare` table say which formation gained and which lost against the baseline.
+For the reason, read the per-formation table below it: 平均スコア, ブレイク, 生存ターン, 全滅. A formation that is defeated early or
 scores close to nothing is the first place to improve. Replay one formation at a time with `--formation <n>`.
 
 ## 3. 候補作り

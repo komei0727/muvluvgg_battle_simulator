@@ -79,8 +79,10 @@ def test_the_formation_results_are_those_of_compare(workspace):
     text = report(directory)
 
     compared = run("compare", directory, "--baseline", "baseline", "--format", "markdown").output
-    table = compared[compared.index("**編成ごとの成績**") :].strip()
-    assert table in section(text, "一次試行")
+    total, table = compared.split("\n\n**編成ごとの成績**")
+    assert "| 1戦平均の95%区間 | 編成1 | 編成2 | 編成3 | 判定 |" in total
+    assert total.split("\n\n")[0] in section(text, "一次試行")
+    assert table.strip() in section(text, "一次試行")
     assert "編成ごとの成績" not in section(text, "確認試行")
 
 

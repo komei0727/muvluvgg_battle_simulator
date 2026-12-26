@@ -11,6 +11,8 @@ from exercise_lab.cli import app
 from exercise_lab.compare_table import (
     compare_rows,
     empty_candidate_count,
+    format_man,
+    format_signed,
     render_markdown,
     verdict,
 )
@@ -89,6 +91,8 @@ def test_the_baseline_comes_first_and_the_rest_follow_the_expected_best():
         "delta": None,
         "interval": None,
         "meanDelta": None,
+        "meanInterval": None,
+        "formationDeltas": None,
         "verdict": "基準",
     }
     assert rows[1]["delta"] == pytest.approx(2_710_315.1)
@@ -135,17 +139,30 @@ def test_markdown_rounds_differences_to_ten_thousands_for_notes():
     )
 
     lines = text.splitlines()
-    assert lines[0] == "| 案 | 試行 | 5戦ベスト期待値 | 差 | 95%区間 | 1戦平均の差 | 判定 |"
-    assert lines[1] == "|---|---:|---:|---:|---:|---:|---|"
-    assert lines[2] == "| c-14d4e53c9e | 96 | 179,022,822 | — | — | — | 基準 |"
-    assert lines[3] == "| c-882895e806 | 96 | 181,733,137 | +271万 | +71万〜+482万 | +260万 | 上 |"
-    assert lines[5] == "| c-4b63734955 | 96 | 178,478,225 | −54万 | −292万〜−0万 | +34万 | 下 |"
-    assert lines[6] == "| c-0000000000 | 1 | — | — | — | −1,069万 | — |"
+    assert lines[0] == (
+        "| 案 | 試行 | 5戦ベスト期待値 | 差 | 95%区間 | 1戦平均の差 | 1戦平均の95%区間 | 判定 |"
+    )
+    assert lines[1] == "|---|---:|---:|---:|---:|---:|---:|---|"
+    assert lines[2] == "| c-14d4e53c9e | 96 | 179,022,822 | — | — | — | — | 基準 |"
+    assert lines[3] == (
+        "| c-882895e806 | 96 | 181,733,137 | +271万 | +71万〜+482万 | +260万 | −46万〜+561万 | 上 |"
+    )
+    assert lines[5] == (
+        "| c-4b63734955 | 96 | 178,478,225 | −54万 | −292万〜−0万 | +34万 | −270万〜+334万 | 下 |"
+    )
+    assert lines[6] == "| c-0000000000 | 1 | — | — | — | −1,069万 | — | — |"
     assert (
         "- confirmation / seed `olga-onsen-confirmation-1` / bestOf 5 / ブートストラップ 1,000回"
         in lines
     )
     assert "- 注意: UNIT_X は手持ちデータに無い" in lines
+
+
+@pytest.mark.parametrize(("value", "shown"), [(-0.4, "−0"), (0.0, "+0"), (0.4, "+0")])
+def test_the_sign_comes_from_the_value_before_rounding(value, shown):
+    """`−0` は0より下と読める。`+0` は0ちょうどかもしれないので、丸めていない JSON で確かめる。"""
+    assert format_signed(value) == shown
+    assert format_man(value) == f"{shown}万"
 
 
 def invoke(*args, payload=None, code=0):
@@ -224,7 +241,7 @@ output: {searchesDir: searches}
     named = invoke(
         "compare", directory, "--baseline", "first", "--candidate", "third", "--format", "markdown"
     )
-    assert "| third | 0 | — | — | — | — | — |" in named.splitlines()
+    assert "| third | 0 | — | — | — | — | — | — |" in named.splitlines()
     assert "省いた" not in named
     invoke("compare", directory, "--baseline", "first", "--json", "--format", "table", code=1)
 
@@ -236,7 +253,7 @@ def test_markdown_escapes_pipes_in_labels_so_the_columns_stay_aligned():
         compare_rows(RESULT, BASELINE, labels), RESULT, warnings=[]
     ).splitlines()[2]
 
-    assert line == r"| A\|B | 96 | 179,022,822 | — | — | — | 基準 |"
+    assert line == r"| A\|B | 96 | 179,022,822 | — | — | — | — | 基準 |"
 
 
 def test_the_terminal_table_prints_labels_and_warnings_as_plain_text():
@@ -303,6 +320,8 @@ def test_the_table_is_widened_instead_of_clipped_when_the_output_is_not_a_termin
     assert "…" not in output
     assert "181,733,137" in output
     assert "[+709,436, +4,821,934]" in output
+    assert "1戦平均の95%区間" in output
+    assert "[−460,212, +5,612,904]" in output
     assert "5戦ベスト期待値" in output
 
 
