@@ -24,8 +24,8 @@ moves:
   reorderMemories: false
   reorderFormations: true
 space:
-  unitPool: [] # every unit of every start, then the candidates
-  memoryPool: [] # every memory of every start, then the candidates
+  unitPool: [] # confirmed with the user on <date>. Every unit of every start, then the candidates
+  memoryPool: [] # confirmed with the user on <date>. Every memory of every start, then the candidates
 objective: { metric: EXPECTED_DAILY_BEST, bestOf: 5 }
 trials:
   screeningRuns: 32
@@ -49,8 +49,9 @@ output:
 ```
 
 - **Everything is decided at `search init`.** The pools, moves, budget, seeds, and targets cannot be changed later, so
-  put in every unit and memory you may want to try.
-- **Pools:** replace the empty lists; an ID of a start that is missing from its pool is an error. Leave units
+  put in every unit and memory you may want to try among those the user can really use.
+- **Pools:** replace the empty lists with what the user confirmed as usable (workflow.md, stage 1), and keep the date of the
+  confirmation in the comment; an ID of a start that is missing from its pool is an error. Leave units
   without a record or with few gears out, unless a start uses them or the user wants them.
 - **Fixed parts:** write them per formation number. The number is the place in the sortie order, so a fixed
   unit also blocks the orders that move its formation.
@@ -64,5 +65,6 @@ output:
 
 - **Reappearance:** unlimited by default. `appearances: { default: 1 }` forbids it, and
   `units: { UNIT_MERU_BESIDE: 2 }` under it sets one unit. The limit also applies to the starts.
-- **Training:** `trainingOverrides` fills in a unit without a record; ask the user for the real values first.
+- **Training:** `trainingOverrides` fills in a unit without a record; always ask the user for the real values first (workflow.md,
+  stage 1).
 - **Seeds:** unique per search. **Budget:** ask the user before going above about 4000.
