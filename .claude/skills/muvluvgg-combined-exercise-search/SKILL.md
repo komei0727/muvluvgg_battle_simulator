@@ -90,6 +90,17 @@ mise exec -- uv run exercise-lab search init configs/<file>.yaml                
 Record `searchDir`. Each start is labelled with its `id`. Tell the user every entry of `warnings` (units without a
 record, units with few gears, gears taken from a start).
 
+## How every stage ends
+
+Steps 5 to 8 only differ in how the proposals are made. Writing a proposal file tests nothing: finish each
+stage with all of the following (commands in running-trials.md) before you go to the next one.
+
+1. `search propose --dry-run`, read `problems` and `diff`, then `search propose` without it.
+2. `search plan` with the stage's parent and the new candidates.
+3. One `search round`, 32 trials, with the parent and every new candidate, `--until-separated --baseline <parent>`.
+4. `compare --baseline <parent>`. Drop 判定 `下`. What is left, `上` or `判別不能`, **survives** the stage; the best `上`
+   becomes the parent of the next stage. When there is no `上`, the parent stays.
+
 ## 4. Evaluate the starts
 
 Send all starts in one round of 32 trials and compare them. The best one is the **baseline** of the final
@@ -103,20 +114,19 @@ nothing is the first place to improve.
 ```bash
 mise exec -- uv run exercise-lab search combine "$search_dir" --base <start> --formation-orders all \
   --proposals-out "$search_dir/work/orders.json"
-mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/orders.json"
 ```
 
 - Do this before anything else: the order alone moved the expected best by more than 10% in a real search, and units and memories depend
   on it. The labels are `順321` and so on, numbered by the formations of `--base`.
-- Send all orders with `--until-separated --baseline <start>`.
+- The command only writes the file. Register and test the orders as in "How every stage ends", with `<start>` as the parent.
 - Do not judge an order by the first formation alone. A strong first formation raises the boss's breaks for the
   ones behind it.
 - Take the best order to the next step. When the second best cannot be separated from it, carry both and combine them again in step 8.
 
 ## 6. Compare how units are split
 
-Write a few proposals with a reason each, parent = the best candidate so far, and send them with
-`--until-separated`:
+Write a few proposals with a reason each, parent = the best candidate so far, then register and test them as in
+"How every stage ends":
 
 ```json
 [
@@ -165,7 +175,7 @@ Write a few proposals with a reason each, parent = the best candidate so far, an
 ## 7. Tune placement and memories, from the front formation back
 
 Work on formation 1, then 2, then 3, because a change in front changes everything behind it. Use
-`replaceMemory`, `swapPositions`, and `moveUnit` with `formationNumber`:
+`replaceMemory`, `swapPositions`, and `moveUnit` with `formationNumber`, and finish as in "How every stage ends":
 
 ```json
 [
@@ -193,16 +203,37 @@ Work on formation 1, then 2, then 3, because a change in front changes everythin
 
 ## 8. Combine what worked
 
-Combine the surviving changes, and the orders that could not be separated, instead of writing them by hand:
+Changes that survived separately were never tested together, and the second-best order was never tested with them.
+Do this step when two or more changes survived, or when one survived and step 5 left an order that could not be separated.
+Otherwise go on.
 
-```bash
-mise exec -- uv run exercise-lab search combine "$search_dir" --base 順321 \
-  --axis 順321,1に沙耶 --axis 順321,2メモ友達→心 \
-  --proposals-out "$search_dir/work/combine.json"
-```
+1. **Build** the combinations. `--base` is the candidate that the changes have as their parent, one `--axis` holds the
+   alternatives for one thing, and the base in an axis means "leave it alone":
 
-`UNREPAIRABLE` here means that the combination breaks `appearances` or `formationSpaces`; nothing is repaired because
-gears are fixed. Skip this step when fewer than two changes survived.
+   ```bash
+   mise exec -- uv run exercise-lab search combine "$search_dir" --base 1に沙耶 \
+     --axis 1に沙耶,1沙耶を後衛 --axis "1に沙耶,1メモ幸運→こい" --formation-orders 123,132 \
+     --proposals-out "$search_dir/work/combine.json"
+   ```
+
+   - The numbers of `--formation-orders` count in `--base`, not in the start that the labels of step 5 count in: here
+     `123` keeps the order of the base. Check `出撃順` in the table. Leave the option out when no other order survived.
+   - `登録済み` means that the combination is one of the candidates you already have. When every row says so, the base is
+     wrong: an earlier candidate than the parent makes each change include the parent's own changes.
+   - `UNREPAIRABLE` means that the combination breaks `appearances` or `formationSpaces`; nothing is repaired because
+     gears are fixed.
+
+2. **Register** the file, after shortening long labels in it. Nothing was tested or saved until here:
+
+   ```bash
+   mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/combine.json" --dry-run
+   mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/combine.json"
+   ```
+
+3. **Check the budget, test, and compare** as in "How every stage ends", with `--base` as the parent. When `search plan` says
+   `不足`, keep the combinations of the best survivors.
+
+The combinations that survive are candidates for the confirmation like every other survivor.
 
 ## 9. Explain a difference
 
@@ -217,6 +248,10 @@ mise exec -- uv run exercise-lab inspect "$search_dir" --baseline <baseline> --c
 trials of different environments may be mixed: stop and check `search status` before you judge.
 
 ## 10. Confirm
+
+Choose the finalists from one table: `compare --phase screening` with the baseline of step 4 and the survivors of **every**
+stage, combinations included. The stages were compared with different parents, so their differences cannot be ranked
+against each other. Rank only candidates that finished all 32 trials.
 
 Send the top three and the baseline with `phase: confirmation` (statistics.md). Compare against the baseline of
 step 4, and also against the runner-up when the winner has more changes than it:
