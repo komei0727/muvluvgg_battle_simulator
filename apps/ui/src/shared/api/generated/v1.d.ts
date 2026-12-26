@@ -12461,7 +12461,8 @@ export interface paths {
                         | "SHIELD_DEPLETED"
                         | "SUBUNIT_DEPLETED"
                         | "SOURCE_DEFEATED"
-                        | "LINKED_GROUP_CASCADE";
+                        | "LINKED_GROUP_CASCADE"
+                        | "SOURCE_FORMATION_ENDED";
                       linkedEffectGroupId: string | null;
                       cascaded: boolean;
                     };
@@ -12620,7 +12621,8 @@ export interface paths {
                         | "SHIELD_DEPLETED"
                         | "SUBUNIT_DEPLETED"
                         | "LINKED_GROUP_CASCADE"
-                        | "STACK_DECAY";
+                        | "STACK_DECAY"
+                        | "SOURCE_FORMATION_ENDED";
                       linkedEffectGroupId: string | null;
                       cascaded: boolean;
                       totalStackBefore: number;

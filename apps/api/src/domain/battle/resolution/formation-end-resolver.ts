@@ -1,11 +1,16 @@
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import { driveCascadeSteps } from "../effects/duration-expiry-service.js";
-import { formationEndRemovalSeeds } from "../effects/formation-end-removal.js";
+import {
+  formationEndRemovalSeeds,
+  wipedFormationMemorySeeds,
+} from "../effects/formation-end-removal.js";
 import { planGroupRemovals, removeGroupMembersSteps } from "../effects/linked-group-cascade.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import { isDefeated, withdrawUnit, type BattleUnit } from "../model/battle-unit.js";
 import type { CombinedExerciseStage } from "../model/combined-exercise-stages.js";
 import type { ExerciseRuntime } from "../model/exercise-runtime.js";
+import type { DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
+import type { Side } from "../../shared/side.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 
@@ -69,10 +74,7 @@ export function resolveFormationEnd(
   // 先に反映すると、解除した親に連動する子だけが撤退した側へ取り残される（R-CEX-05 #5）。
   const removals = planGroupRemovals(
     units,
-    formationEndRemovalSeeds(
-      units.filter((unit) => unit.side === "ENEMY"),
-      new Set(members.map((unit) => unit.battleUnitId)),
-    ),
+    formationEndRemovalSeeds(units, new Set(members.map((unit) => unit.battleUnitId))),
   );
   const removalContext = withExerciseResolution(
     {
@@ -93,6 +95,47 @@ export function resolveFormationEnd(
       removals,
       effectActions,
       ended.eventId,
+      "EffectExpired",
+    ),
+  ).units;
+}
+
+/** 総力戦で編成の全滅を確定させた、ターン終了処理の解決スコープ。 */
+export interface WipedFormationContext {
+  readonly recorder: EventRecorder;
+  readonly effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>;
+  readonly turnNumber: number;
+  readonly resolutionScopeId: ResolutionScopeId;
+  readonly rootEventId: DomainEventId;
+  readonly turnCompletedEventId: DomainEventId;
+}
+
+/**
+ * R-TWR-05 #5: 総力戦で全滅した編成のメモリーが相手陣営へ付けた効果・Markerを、次の編成が
+ * 出撃する前に解除し、相手の能力値を再計算する。総力戦には`FormationEnded`が無いため、
+ * ターン終了処理のスコープに`TurnCompleted`の子として続ける。
+ *
+ * `resolveFormationEnd`と同じく観測専用とし、連鎖へ渡す先を持たせない。
+ */
+export function removeWipedFormationMemoryEffects(
+  context: WipedFormationContext,
+  units: readonly BattleUnit[],
+  wipedSides: readonly Side[],
+): readonly BattleUnit[] {
+  const { recorder, effectActions, turnNumber, resolutionScopeId, rootEventId } = context;
+  const removalContext = withExerciseResolution(
+    { recorder, turnNumber, cycleNumber: 0, resolutionScopeId, rootEventId },
+    undefined,
+    effectActions,
+  );
+  return driveCascadeSteps(
+    removalContext,
+    removeGroupMembersSteps(
+      removalContext,
+      units,
+      planGroupRemovals(units, wipedFormationMemorySeeds(units, wipedSides)),
+      effectActions,
+      context.turnCompletedEventId,
       "EffectExpired",
     ),
   ).units;

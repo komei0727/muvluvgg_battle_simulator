@@ -204,6 +204,47 @@ describe("combined exercise scenarios (production catalog)", () => {
     LONG_BATTLE_TIMEOUT_MS,
   );
 
+  it(
+    "SCN-BTL-068 [R-CEX-05]: an enemy-debuffing memory brought by every formation never stacks, and leaves with the formation that brought it",
+    () => {
+      const DEBUFF = "ACT_MEM_OJOSAMA_MANNERS_ENEMY_DMG_UP";
+      /** 各編成の最初のターンに行動が始まる時点で、敵が保持するデバフの大きさ（保持者ごと）。 */
+      const debuffsAtOpening = (
+        memories: readonly (readonly string[])[],
+      ): readonly (readonly (readonly number[])[])[] => {
+        const result = run(
+          memories.map((ids) => formation([["UNIT_FEE_ORGANIZER", DURABLE]], ids)),
+        );
+        return result.stages.map(({ startTurn }) => {
+          const queue = eventsOf(result, "ACTION_QUEUE_CREATED").find(
+            ({ turnNumber }) => turnNumber === startTurn,
+          )!;
+          return enemyStates(stateAfter(result, queue.sequence))
+            .map(([, enemy]) =>
+              (enemy.effects ?? [])
+                .filter(({ effectDefinitionId }) => effectDefinitionId === DEBUFF)
+                .map(({ magnitude }) => magnitude),
+            )
+            .filter((magnitudes) => magnitudes.length > 0);
+        });
+      };
+
+      const manners = ["MEM_OJOSAMA_MANNERS"];
+      const everyFormation = debuffsAtOpening([manners, manners, manners]);
+      expect(everyFormation).toHaveLength(3);
+      for (const holders of everyFormation) {
+        expect(holders.length).toBeGreaterThan(0);
+        expect(holders.every((magnitudes) => magnitudes.length === 1)).toBe(true);
+        expect(new Set(holders.flat())).toEqual(new Set([0.075]));
+      }
+
+      const [first, second] = debuffsAtOpening([manners, []]);
+      expect(first).toEqual(everyFormation[0]);
+      expect(second).toEqual([]);
+    },
+    LONG_BATTLE_TIMEOUT_MS,
+  );
+
   it("SCN-BTL-065 [R-CEX-04, R-CEX-07]: a formation wiped mid-turn has the rest of its turn cut short but the turn still ends normally, also for the last formation, and only then the battle ends as ALLY_DEFEATED", () => {
     const result = run([
       formation([["UNIT_FEE_ORGANIZER", ONE_HP]]),

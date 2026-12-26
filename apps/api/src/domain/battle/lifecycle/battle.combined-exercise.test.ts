@@ -498,13 +498,18 @@ function effect(
 
 function marker(
   id: string,
-  sourceUnitId: string,
+  sourceUnitId: string | undefined,
   definition: Partial<DurationDefinition>,
 ): MarkerState {
   const full: DurationDefinition = { dispellable: true, linkedEffectGroupId: null, ...definition };
+  const { sourceUnitId: _source, ...base } = testMarker(boss(), `MARKER_${id}`, {
+    markerInstanceId: id,
+  });
   return {
-    ...testMarker(boss(), `MARKER_${id}`, { markerInstanceId: id }),
-    sourceUnitId: createBattleUnitId(sourceUnitId),
+    ...base,
+    ...(sourceUnitId !== undefined
+      ? { sourceUnitId: createBattleUnitId(sourceUnitId) }
+      : { sourceSide: "ALLY" as const }),
     duration: {
       definition: full,
       ...(full.timeLimit !== undefined ? { timeLimitRemaining: full.timeLimit.count } : {}),
@@ -521,8 +526,8 @@ const BY_HOLDER_ACTIONS = {
 const BY_TURNS = { timeLimit: { unit: "TURN", count: 99, owner: "EFFECT_SOURCE" } } as const;
 const UNTIL_SOURCE_FALLS = { removeOnSourceDefeated: true } as const;
 
-/** `BattleStarted`で味方全体の攻撃力を上げるメモリー。 */
-function openingMemory(id: string): MemoryDefinition {
+/** `BattleStarted`で、味方全体の攻撃力を上げるか、敵全体の攻撃力を下げるメモリー。 */
+function openingMemory(id: string, side: "ALLY" | "ENEMY" = "ALLY"): MemoryDefinition {
   return createMemoryDefinition({
     memoryDefinitionId: id,
     triggeredEffects: [
@@ -537,14 +542,16 @@ function openingMemory(id: string): MemoryDefinition {
           targetBindings: [
             {
               targetBindingId: "TGT_ALL",
-              selector: { kind: "SELECT", side: "ALLY", count: "ALL" },
+              selector: { kind: "SELECT", side, count: "ALL" },
             },
           ],
           steps: [
             {
               kind: "ACTION",
               target: { kind: "BINDING", targetBindingId: "TGT_ALL" },
-              actions: [{ effectActionDefinitionId: ACT_ATTACK_UP }],
+              actions: [
+                { effectActionDefinitionId: side === "ALLY" ? ACT_ATTACK_UP : ACT_ATTACK_DOWN },
+              ],
             },
           ],
         },
@@ -955,7 +962,7 @@ describe("effects removed when a formation ends (R-CEX-05)", () => {
           effect("E_TURNS", "ally:1", BOSS_ID, BY_TURNS),
           effect("E_HOLDER_ACTIONS", "ally:1", BOSS_ID, BY_HOLDER_ACTIONS),
           effect("E_UNLIMITED", "ally:1", BOSS_ID, {}),
-          effect("E_MEMORY", undefined, BOSS_ID, UNTIL_SOURCE_FALLS),
+          effect("E_MEMORY", undefined, BOSS_ID, { dispellable: false }),
           effect("E_ENEMY", BOSS_ID, BOSS_ID, BY_SOURCE_ACTIONS),
         ],
         markers: markerHoldingsOf([
@@ -965,6 +972,7 @@ describe("effects removed when a formation ends (R-CEX-05)", () => {
             ...group("PARENT"),
           }),
           marker("M_TURNS", "ally:1", BY_TURNS),
+          marker("M_MEMORY", undefined, { dispellable: false }),
         ]),
       },
     });
@@ -974,7 +982,7 @@ describe("effects removed when a formation ends (R-CEX-05)", () => {
     position: { column: "LEFT", row: "BACK" },
     overrides: { currentHp: 0 },
   };
-  const REMAINING = ["E_TURNS", "E_HOLDER_ACTIONS", "E_UNLIMITED", "E_MEMORY", "E_ENEMY"];
+  const REMAINING = ["E_TURNS", "E_HOLDER_ACTIONS", "E_UNLIMITED", "E_ENEMY"];
 
   function expectRemovals(run: Run): void {
     const [ended] = eventsOf(run, "FormationEnded");
@@ -982,9 +990,11 @@ describe("effects removed when a formation ends (R-CEX-05)", () => {
     expect(expired.map((event) => [event.payload.effectInstanceId, event.payload.reason])).toEqual([
       ["E_CHILD", "LINKED_GROUP_CASCADE"],
       ["E_SOURCE_ACTIONS", "SOURCE_FORMATION_ENDED"],
+      ["E_MEMORY", "SOURCE_FORMATION_ENDED"],
     ]);
     const removed = eventsOf(run, "MarkerRemoved");
     expect(removed.map((event) => [event.payload.markerInstanceId, event.payload.reason])).toEqual([
+      ["M_MEMORY", "SOURCE_FORMATION_ENDED"],
       ["M_PARENT", "SOURCE_FORMATION_ENDED"],
     ]);
     for (const event of [...expired, ...removed]) {
@@ -996,7 +1006,7 @@ describe("effects removed when a formation ends (R-CEX-05)", () => {
     expect(holder.markers.grants.map((held) => held.markerInstanceId)).toEqual(["M_TURNS"]);
   }
 
-  it("UT-R-CEX-05-001: withdrawing removes only what counts on the source's actions or falls with the source, dispellable or not", () => {
+  it("UT-R-CEX-05-001: withdrawing removes only what counts on the source's actions, falls with the source or came from the formation's memories, dispellable or not", () => {
     const run = start(
       combined(
         [[unit("ally:1", "ALLY"), unit("ally:dead", "ALLY", DEAD)], [unit("ally:2", "ALLY")]],
@@ -1066,6 +1076,65 @@ describe("effects removed when a formation ends (R-CEX-05)", () => {
     expect(find(run, BOSS_ID).currentHp).toBe(800);
     expect(typesOf(run)).not.toContain("ExerciseScoreDeducted");
     expectRestorable(run);
+  });
+});
+
+describe("memory debuffs across formations (R-CEX-05)", () => {
+  const debuffing = (id: string) => [openingMemory(id, "ENEMY")];
+  /** 各ターンの終わりの、敵の攻撃力とメモリーのデバフの件数。 */
+  function observe(run: Run, turns: readonly number[]) {
+    return turns.map((turn) => {
+      advanceThrough(run, turn);
+      return run.battle.enemyUnits.map((enemy) => [
+        enemy.combatStats.attack,
+        enemy.appliedEffects.length,
+      ]);
+    });
+  }
+
+  it("UT-R-CEX-05-005: three formations with the same debuffing memory never stack it on the enemies", () => {
+    const run = start(
+      combined(
+        [[unit("ally:1", "ALLY")], [unit("ally:2", "ALLY")], [unit("ally:3", "ALLY")]],
+        [boss({ stats: { attack: 1000 } })],
+        { allyMemories: [debuffing("MEM_1"), debuffing("MEM_2"), debuffing("MEM_3")] },
+      ),
+    );
+    expect(observe(run, [1, 6, 11])).toEqual([[[500, 1]], [[500, 1]], [[500, 1]]]);
+    expectRestorable(run);
+  });
+
+  it("UT-R-CEX-05-006: the next formation fights without the debuff of the previous formation's memory, whether that one withdrew or was wiped", () => {
+    const withdrawn = start(
+      combined(
+        [[unit("ally:1", "ALLY")], [unit("ally:2", "ALLY")]],
+        [boss({ stats: { attack: 1000 } })],
+        { allyMemories: [debuffing("MEM_1"), []] },
+      ),
+    );
+    expect(observe(withdrawn, [4, 6])).toEqual([[[500, 1]], [[1000, 0]]]);
+    expectRestorable(withdrawn);
+
+    const wiped = start(
+      combined(
+        [[fragile("ally:1")], [unit("ally:2", "ALLY", { stats: { defense: 9999 } })]],
+        [strikingBoss({ stats: { attack: 1000 } })],
+        { allyMemories: [debuffing("MEM_1"), []] },
+      ),
+    );
+    expect(observe(wiped, [2])).toEqual([[[1000, 0]]]);
+    expect(eventsOf(wiped, "FormationEnded")[0]!.payload.endReason).toBe("DEFEATED");
+    expectRestorable(wiped);
+  });
+
+  it("UT-R-CEX-05-007: the last formation's memory debuffs stay, since no end-of-formation processing runs for it", () => {
+    const run = start(
+      combined([[unit("ally:1", "ALLY")]], [boss({ stats: { attack: 1000 } })], {
+        allyMemories: [debuffing("MEM_1")],
+      }),
+    );
+    expect(observe(run, [99])).toEqual([[[500, 1]]]);
+    expect(eventsOf(run, "EffectExpired")).toEqual([]);
   });
 });
 
@@ -1303,13 +1372,14 @@ const enemyFormationArb = formationArb(
     fc.integer({ min: 1, max: 500 }),
   ),
 );
-/** 1編成目の先頭のユニットが敵へ付けたデバフの期間。編成の終了で解除されるものと残るものを混ぜる。 */
-const debuffDurationArb = fc.constantFrom(
-  BY_SOURCE_ACTIONS,
-  BY_HOLDER_ACTIONS,
-  BY_TURNS,
-  UNTIL_SOURCE_FALLS,
-);
+/**
+ * 1編成目の先頭のユニットかメモリー（付与者なし）が敵へ付けたデバフ。編成の終了で解除されるものと
+ * 残るものを混ぜる。
+ */
+const debuffArb = fc.record({
+  sourceUnitId: fc.constantFrom("ally:1", undefined),
+  duration: fc.constantFrom(BY_SOURCE_ACTIONS, BY_HOLDER_ACTIONS, BY_TURNS, UNTIL_SOURCE_FALLS),
+});
 
 describe("combined exercise state restoration properties (R-CEX-04～07)", () => {
   it("PROP-CEX-07-001 [R-CEX-04, R-CEX-05, R-CEX-06, R-CEX-07]: for any combined exercise, initialState + every recorded delta restores the final state, the enemies stay the same units, and the stage scores and breaks add up to the totals", () => {
@@ -1318,7 +1388,7 @@ describe("combined exercise state restoration properties (R-CEX-04～07)", () =>
       fc.property(
         fc.array(allyFormationArb, { minLength: 1, maxLength: 3 }),
         enemyFormationArb,
-        fc.array(debuffDurationArb, { maxLength: 4 }),
+        fc.array(debuffArb, { maxLength: 4 }),
         (allySpecs, enemySpecs, debuffs) => {
           let serial = 0;
           const allies = allySpecs.map((formation) =>
@@ -1338,8 +1408,8 @@ describe("combined exercise state restoration properties (R-CEX-04～07)", () =>
               position,
               stats: { ...stats, criticalRate: 0 },
               overrides: {
-                appliedEffects: debuffs.map((duration, n) =>
-                  effect(`E_${index.toString()}_${n.toString()}`, "ally:1", id, duration),
+                appliedEffects: debuffs.map(({ sourceUnitId, duration }, n) =>
+                  effect(`E_${index.toString()}_${n.toString()}`, sourceUnitId, id, duration),
                 ),
               },
             });

@@ -496,12 +496,12 @@ describe("OpenAPI document", () => {
     expect(navigate(schema, ["properties", "allyFormations", "maxItems"])).toBe(3);
   });
 
-  it("API-OPENAPI-053 [R-CEX-04, R-CEX-05] (Q-TEX-08): only the combined exercise POST publishes WITHDRAWN and SOURCE_FORMATION_ENDED, so the other endpoints keep their enums", () => {
+  it("API-OPENAPI-053 [R-CEX-04, R-CEX-05] (Q-TEX-08): only the combined exercise POST publishes WITHDRAWN and FORMATION_ENDED, so the other endpoints keep their enums", () => {
     const document = app.swagger();
     const published = (path: string): string =>
       JSON.stringify(navigate(document, ["paths", path, "post", "responses", "200"]));
 
-    for (const value of ['"WITHDRAWN"', '"SOURCE_FORMATION_ENDED"', '"FORMATION_ENDED"']) {
+    for (const value of ['"WITHDRAWN"', '"FORMATION_ENDED"']) {
       expect(published(COMBINED_EXERCISE_SIMULATIONS_PATH)).toContain(value);
       for (const path of [
         BATTLE_SIMULATIONS_PATH,
@@ -509,6 +509,44 @@ describe("OpenAPI document", () => {
         TOTAL_WAR_SIMULATIONS_PATH,
       ]) {
         expect(published(path), `${path} ${value}`).not.toContain(value);
+      }
+    }
+  });
+
+  it("API-OPENAPI-055 [R-CEX-05, R-TWR-05] (Q-TEX-08): SOURCE_FORMATION_ENDED is published only where formations change, by the combined exercise and the total war POST", () => {
+    const document = app.swagger();
+    const reasonsOf = (path: string, eventType: string): readonly unknown[] => {
+      const items = navigate(document, [
+        "paths",
+        path,
+        "post",
+        "responses",
+        "200",
+        "content",
+        "application/json",
+        "schema",
+        "properties",
+        "events",
+        "items",
+        "oneOf",
+      ]) as readonly {
+        readonly properties: {
+          readonly type: { readonly const?: string; readonly enum?: readonly string[] };
+          readonly details: { readonly properties: { readonly reason: { enum: unknown[] } } };
+        };
+      }[];
+      const variant = items.find(({ properties: { type } }) =>
+        [type.const, ...(type.enum ?? [])].includes(eventType),
+      );
+      return variant!.properties.details.properties.reason.enum;
+    };
+
+    for (const eventType of ["EFFECT_EXPIRED", "MARKER_REMOVED"]) {
+      for (const path of [COMBINED_EXERCISE_SIMULATIONS_PATH, TOTAL_WAR_SIMULATIONS_PATH]) {
+        expect(reasonsOf(path, eventType), path).toContain("SOURCE_FORMATION_ENDED");
+      }
+      for (const path of [BATTLE_SIMULATIONS_PATH, TACTICAL_EXERCISES_PATH]) {
+        expect(reasonsOf(path, eventType), path).not.toContain("SOURCE_FORMATION_ENDED");
       }
     }
   });

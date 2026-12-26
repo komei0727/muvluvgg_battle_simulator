@@ -407,6 +407,45 @@ describe("total war scenarios (production catalog)", () => {
     expect(absoluteOrderEffect(result.finalState!)).toHaveLength(1);
   });
 
+  it("SCN-BTL-069 [R-TWR-05]: a wiped formation takes its memory debuffs away from the opponent before the next formation deploys, while the surviving formation keeps its own buffs and debuffs", () => {
+    const manners = ["MEM_OJOSAMA_MANNERS"];
+    const result = runTotalWar(
+      [
+        formation(
+          [slot("UNIT_TARISA_TROUBLEMAKER", 1, "FRONT", OVERWHELMING)],
+          [...manners, "MEM_ABSOLUTE_ORDER"],
+        ),
+      ],
+      [
+        formation([slot("UNIT_LUCIE_COMPANION", 1, "FRONT", ONE_HP)], manners),
+        single("UNIT_TATIANA_SAGE", ONE_HP),
+      ],
+    );
+    const deployed = onlyEvent(result, "FORMATION_DEPLOYED");
+    const effectsAt = (sequence: number, battleUnitId: string) =>
+      (unitState(stateAfter(result, sequence), battleUnitId).effects ?? [])
+        .map(({ effectDefinitionId, sourceSide }) => `${effectDefinitionId}/${String(sourceSide)}`)
+        .filter((held) => held.startsWith("ACT_MEM_"));
+    const DEBUFF = "ACT_MEM_OJOSAMA_MANNERS_ENEMY_DMG_UP";
+
+    const before = effectsAt(turnEvent(result, "TURN_COMPLETED", 1).sequence, "ally:1");
+    const after = effectsAt(deployed.sequence - 1, "ally:1");
+    expect(before).toContain(`${DEBUFF}/ENEMY`);
+    expect(before.some((held) => held.startsWith("ACT_MEM_ABSOLUTE_ORDER_"))).toBe(true);
+    expect(after).toEqual(before.filter((held) => held !== `${DEBUFF}/ENEMY`));
+    expect(effectsAt(deployed.sequence - 1, "enemy:1")).toContain(`${DEBUFF}/ALLY`);
+
+    const expired = onlyEvent(
+      result,
+      "EFFECT_EXPIRED",
+      (event) => details(event).reason === "SOURCE_FORMATION_ENDED",
+    );
+    expect(details(expired)).toMatchObject({
+      effectActionDefinitionId: DEBUFF,
+      battleUnitId: "ally:1",
+    });
+  });
+
   it("SCN-BTL-032 [R-TWR-02]: a unit's second and third appearances on the same side get 0.01 x HP, attack and defense base values, while the opponent's same unit is not affected", () => {
     // 味方は3編成とも同じマイア。敵の1編成目も同じマイア（相手陣営の登場は数えない）。
     // 敵の2編成目は圧倒的に強く、味方の編成を1ターンに1つずつ全滅させて全編成を出撃させる。
