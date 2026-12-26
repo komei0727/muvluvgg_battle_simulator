@@ -9,7 +9,7 @@ import pytest
 import respx
 from typer.testing import CliRunner
 
-from exercise_lab import search_cli
+from exercise_lab import search_execute
 from exercise_lab.cli import app
 from mlgg_lab_common.api.preview import EVALUATION_ENVIRONMENT_PATH, EXERCISE_PREVIEW_PATH
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
@@ -579,7 +579,7 @@ def test_a_round_waits_for_the_limit_and_records_every_evaluation_it_sent(
 ):
     """評価の再送は、送信予算を数える実行側だけが行う（通信の口で隠れて送り直さない）。"""
     directory = init(tmp_path, constraints(statOrder=[A_THEN_B]))["searchDir"]
-    monkeypatch.setattr(search_cli, "run_search", partial(run_search, sleep=slept.append))
+    monkeypatch.setattr(search_execute, "run_search", partial(run_search, sleep=slept.append))
     refused = limit(api.router, every=2)
 
     result = json.loads(

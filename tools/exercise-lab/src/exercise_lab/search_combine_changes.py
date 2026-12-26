@@ -99,7 +99,7 @@ def changes_from(
                 f"{reference}: {label}の数が --base と違うので組み合わせられない"
                 f"（{len(after)} と {len(before)}）"
             )
-    members = _members(base, candidate)
+    members = match_members(base, candidate)
     slots, positions, gears, regeared = {}, {}, {}, set()
     for slot, (member, unit) in enumerate(zip(members, candidate.units, strict=True)):
         origin = base.units[member.index]
@@ -125,7 +125,7 @@ def changes_from(
             if before != after
         },
         slots=slots,
-        removed=frozenset(member for member in _members(base, base) if member not in kept),
+        removed=frozenset(member for member in match_members(base, base) if member not in kept),
         order={member: slot for slot, member in slots.items() if not member.joined},
         positions=positions,
         gears=gears,
@@ -133,7 +133,7 @@ def changes_from(
     )
 
 
-def _members(base: Candidate, candidate: Candidate) -> list[Member]:
+def match_members(base: Candidate, candidate: Candidate) -> list[Member]:
     """候補の枠ごとのユニット。同じ枠に残るユニットを先に、残りを枠の順に対応付ける。"""
     before, after = base.unit_ids(), candidate.unit_ids()
     left = [i for i, uid in enumerate(before) if after[i] != uid]
@@ -177,7 +177,7 @@ class Combiner:
         if conflicts:
             return None, conflicts
         memories = list(self._base.memory_definition_ids)
-        members = _members(self._base, self._base)
+        members = match_members(self._base, self._base)
         positions: dict[Member, Position] = {}
         for change in changes:
             for index, memory in change.memories.items():
@@ -265,7 +265,7 @@ class Combiner:
 
     def _removed_conflicts(self, changes: Sequence[Changes]) -> list[Conflict]:
         found = []
-        for member in _members(self._base, self._base):
+        for member in match_members(self._base, self._base):
             removing = [c.reference for c in changes if member in c.removed]
             touching = [(c.reference, text) for c in changes if (text := self._touch(c, member))]
             if removing and touching:

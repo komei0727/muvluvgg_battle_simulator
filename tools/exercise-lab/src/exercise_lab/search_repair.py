@@ -172,9 +172,9 @@ class _Repairer:
         plains: Sequence[Candidate] | None = None,
     ) -> dict[str, Any]:
         rows, unworn = [], list(self._removable)
-        for number, request in enumerate(requests):
-            parent_id, requested, problems = requested_candidate(
-                self._problem, request, known, labels
+        for number, written in enumerate(requests):
+            request, parent_id, requested, problems = requested_candidate(
+                self._problem, written, known, labels
             )
             if parent_id is None or requested is None:
                 rows.append(self._unusable(request, parent_id, None, problems))
@@ -282,7 +282,9 @@ class _Repairer:
     # -- 元の案が書いたギア ------------------------------------------------------
 
     def _without_gear_operations(self, request: ProposeRequest, parent: Candidate) -> Candidate:
-        others = [op for op in request.operations if not isinstance(op, SetGears | ReplaceGear)]
+        others = [
+            op for op in request.operations or [] if not isinstance(op, SetGears | ReplaceGear)
+        ]
         return apply_operations(self._problem, parent, others)
 
     def _kinds(self, candidate: Candidate, slot: int) -> Counter[GearKey]:
@@ -329,7 +331,9 @@ class _Repairer:
             "label": request.label,
             "note": request.note,
             "requestedCandidateId": None if requested is None else requested.candidate_id,
-            "operations": [op.model_dump(mode="json", by_alias=True) for op in request.operations],
+            "operations": [
+                op.model_dump(mode="json", by_alias=True) for op in request.operations or []
+            ],
         }
 
     def _unusable(

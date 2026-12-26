@@ -72,10 +72,11 @@ at the opening (stage 4). `search target-rate` counts who was picked during the 
   `rejected` (domain-rules.md, Gears).
 - **Speed orders and buff targets:** write the wish as a constraint (stage 1) and let `search stat-plans`
   build the gear operations (below).
-- Pass the proposals of the unit and memory axes through `search repair` before `search propose`: a new unit or
+- Pass the proposals of the unit and memory axes through `search repair` first: a new unit or
   memory can break the speed order or a buff target.
 
-Register the candidates as in running-trials.md, "Labels and proposals":
+Write the proposals as in running-trials.md, "Labels and proposals". Stage 4 needs them registered (`search show`), so
+register them there ("Register without sending"); stage 5 then takes the same file with `search try`:
 
 ```json
 [

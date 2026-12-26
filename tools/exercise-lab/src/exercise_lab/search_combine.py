@@ -274,7 +274,9 @@ def _judged_as_is(
     labels: Mapping[str, str],
 ) -> dict[str, Any]:
     """ギアの固定された複合戦術演習の案の判定。`judge_and_repair` の1件と同じ形で返す。"""
-    parent_id, candidate, problems = requested_candidate(problem, request, registered, labels)
+    request, parent_id, candidate, problems = requested_candidate(
+        problem, request, registered, labels
+    )
     if candidate is not None:
         problems = check_candidate(problem, adapter_for(problem), candidate)
     cid = None if candidate is None else candidate.candidate_id
@@ -283,7 +285,9 @@ def _judged_as_is(
         "requestedCandidateId": cid,
         "candidateId": None if problems else cid,
         "problems": problems,
-        "operations": [op.model_dump(mode="json", by_alias=True) for op in request.operations],
+        "operations": [
+            op.model_dump(mode="json", by_alias=True) for op in request.operations or []
+        ],
     }
 
 

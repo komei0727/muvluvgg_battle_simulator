@@ -59,10 +59,12 @@ def test_the_common_and_the_exercise_schemas_are_written(tmp_path):
         [
             "combined-exercise.evaluation.schema.json",
             "combined-exercise.match.schema.json",
+            "combined-exercise.proposals.schema.json",
             "combined-exercise.search.schema.json",
             "exercise.evaluation.schema.json",
             FORMATION_LIBRARY_SCHEMA,
             "exercise.match.schema.json",
+            "exercise.proposals.schema.json",
             "exercise.search.schema.json",
         ]
     )
@@ -144,3 +146,44 @@ def test_the_search_schema_carries_the_catalog_enums_and_requires_enabled_pools(
     assert not validator.is_valid(with_pools | {"gear": gear | {"appliesTo": "SOME"}})
     # 廃止した `inventory` は、エディタでも補完せず誤りとして示す。
     assert not validator.is_valid(with_pools | {"gear": gear | {"inventory": "UNLIMITED"}})
+
+
+@respx.mock
+def test_the_proposals_schemas_accept_what_each_format_can_write(tmp_path):
+    mock_catalog()
+    result = runner.invoke(app, ["schema", "--out", str(tmp_path)])
+    assert result.exit_code == 0, result.output
+
+    def validator(name):
+        text = (tmp_path / f"{name}.proposals.schema.json").read_text(encoding="utf-8")
+        schema = json.loads(text)
+        Draft202012Validator.check_schema(schema)
+        return Draft202012Validator(schema)
+
+    def formation(unit="UNIT_A", memory="MEM_A"):
+        position = {"column": 0, "row": "FRONT"}
+        return {
+            "units": [{"unitDefinitionId": unit, "position": position}],
+            "memoryDefinitionIds": [memory],
+        }
+
+    single, combined = validator("exercise"), validator("combined-exercise")
+    parent = {"parent": "team", "label": "案"}
+    replace = {"kind": "replaceUnit", "index": 0, "unitId": "UNIT_A"}
+    operations = parent | {"operations": [replace]}
+    whole = parent | {"formation": formation()}
+    numbered = parent | {"formations": [{"formationNumber": 2} | formation()]}
+
+    for schema in (single, combined):
+        # 1件でも、案の配列でも書ける。
+        assert schema.is_valid(operations) and schema.is_valid([operations, operations])
+        assert not schema.is_valid(parent)
+        assert not schema.is_valid(parent | {"operations": [replace | {"unitId": "UNIT_X"}]})
+        assert not schema.is_valid(
+            parent | {"operations": [{key: replace[key] for key in ("index", "unitId")}]}
+        )
+    assert single.is_valid(whole) and not single.is_valid(numbered)
+    assert combined.is_valid([numbered]) and not combined.is_valid(whole)
+    assert not single.is_valid(operations | whole)
+    assert not single.is_valid(parent | {"formation": formation(unit="UNIT_ENEMY")})
+    assert not single.is_valid(parent | {"formation": formation(memory="MEM_X")})

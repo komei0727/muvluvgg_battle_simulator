@@ -1,7 +1,7 @@
 # Running trials
 
 Shared by `muvluvgg-exercise-search` (戦術演習) and `muvluvgg-combined-exercise-search`
-(複合戦術演習). How to use the commands: reach the servers, register candidates, check the budget, send rounds, read
+(複合戦術演習). How to use the commands: reach the servers, write and try proposals, check the budget, send rounds, read
 `compare`, look into a battle, and write the results down. When to do what is in [workflow.md](workflow.md).
 `<baseline>`, `<candidate>` stand for labels.
 
@@ -55,13 +55,61 @@ means that the checkout is ahead of or behind the deployed version.
 
 ## Labels and proposals
 
-Register every candidate with `search propose` and a label before any trial is sent. Labels replace
-candidate IDs in the round instruction (`candidateIds`, `proposals[].parentId`), `compare`, `inspect`,
-and `search plan`. Use short names that say what changed; they must be unique in the search and must
-not start with `c-`.
+Give every candidate a label. Labels replace candidate IDs in every command and in the round instruction. Use
+short names that say what changed; they must be unique in the search and must not start with `c-`.
 
-Write the proposals as a JSON array (one object per candidate: `parent`, `label`, `note`,
-`operations`) in `$search_dir/work/<name>-proposals.json`, then check them without registering:
+Write the proposals as a JSON array in `$search_dir/work/<name>-proposals.json`, one object per candidate: `parent`,
+`label`, `note`, and **one** way to say the change:
+
+- `operations`: the steps from the parent. Best for one or two changes.
+- the whole formation after the change: `formation` (戦術演習), or `formations` with only the formations that change
+  (複合戦術演習). Best when several slots change, because there is no `index` to count:
+
+  ```json
+  {
+    "parent": "<baseline>",
+    "label": "team-b",
+    "formation": {
+      "units": [
+        { "unitDefinitionId": "UNIT_SAYA_BUNNY", "position": { "column": 1, "row": "REAR" } },
+        { "unitDefinitionId": "UNIT_SHIRANA_LUCKY", "position": { "column": 0, "row": "FRONT" } }
+      ],
+      "memoryDefinitionIds": ["MEM_KOI", "MEM_HEART_COLOR"]
+    }
+  }
+  ```
+
+  Write every unit and memory, as many as the parent has. A unit without `gears` keeps the parent's gears when the parent
+  has it, and wears its recorded gears otherwise. Both ways give the same candidate and the same refusals.
+
+## Try a set of proposals
+
+`search try` takes the proposals file from the check to the comparison table in one command. Use it for every screening:
+
+```bash
+mise exec -- uv run exercise-lab search try "$search_dir" "$search_dir/work/<name>-proposals.json" \
+  --baseline <baseline> --round-id round-01 --runs 32 --until-separated --dry-run
+```
+
+- With `--dry-run` it checks the proposals and the budget and saves nothing. Add `--format json` and read
+  `proposals[].diff`: it must show only the intended change. Then run the same command without `--dry-run`, in the
+  background, and wait for it to finish; do not poll.
+- The baseline joins the round by itself. Add candidates that are already registered with `--candidate <label>`; with
+  those alone, leave the file out. Trials already done are reused.
+- Exit code `1` before sending means that nothing was registered or sent. Either a proposal was refused (fix it, or drop
+  it with `--skip-rejected`), or the budget is short: `収めるには` says how far to cut ("Check the budget").
+- `--until-separated` drops clearly worse candidates early ("Stop clearly worse candidates early").
+- Exit code `2` (or `130`) means it stopped in the middle: `search resume`, then **the same command again**. It registers nothing twice
+  and goes on to the comparison. Use a new `--round-id` when the proposals, `--runs`, or `--baseline` change.
+- Below the table it lists what was left out and why, what was dropped early, the trials sent, and the budget left. Read the table as in
+  "Read the comparison".
+
+The commands behind it, below, are for the confirmation, for a round that stopped, and for checks that need a
+registered candidate before any trial (`search show`).
+
+## Register without sending
+
+Check, then register by running the same command without `--dry-run`:
 
 ```bash
 mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/<name>-proposals.json" --dry-run
@@ -75,8 +123,7 @@ input are, so fix and send only the rejected ones. `ALREADY_REGISTERED` means th
 
 ## Check the budget
 
-Before building many candidates, and again before every round, check that the first pass and the
-confirmation after it fit the budget:
+`search try` makes this check itself. Use `search plan` before building many candidates, and before the confirmation:
 
 ```bash
 mise exec -- uv run exercise-lab search plan "$search_dir" --candidate <baseline> \
@@ -99,19 +146,19 @@ mise exec -- uv run exercise-lab search plan "$search_dir" --candidate <baseline
 
 ## Send a round
 
-Name the candidates by label and put the baseline in the same round:
+Screening goes through `search try`. For the confirmation, name the candidates by label and put the baseline in the same round:
 
 ```json
 {
-  "id": "round-01",
-  "phase": "screening",
+  "id": "confirm-01",
+  "phase": "confirmation",
   "candidateIds": ["<baseline>", "<candidate>"],
-  "runs": 32
+  "runs": 96
 }
 ```
 
 ```bash
-mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/round-01.json"
+mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/confirm-01.json"
 ```
 
 - Save each instruction as `$search_dir/work/<round-id>.json`. Run the round in the background and wait
@@ -131,12 +178,8 @@ mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/ro
 ### Stop clearly worse candidates early
 
 When the round has many candidates and some are likely to be clearly worse than the baseline, let the lab
-stop those early. The instruction file is the same; the baseline must be in it:
-
-```bash
-mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/round-01.json" \
-  --until-separated --baseline <baseline>
-```
+stop those early with `search try --until-separated` (`search round` takes the option too, with `--baseline <baseline>` and
+the baseline in its instruction).
 
 - It judges at 8 and 16 trials and drops a candidate only when the whole 99% interval of the objective
   difference is below zero (statistics.md). Everything else, including a candidate that looks far better,
@@ -144,7 +187,7 @@ mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/ro
 - The budget is checked for the case where nothing is dropped, so `search plan` and `--dry-run` show the most
   it can send. What was not sent stays in the budget.
 - Each checkpoint is its own round (`round-01-8`, `round-01-16`, `round-01-32`). When it stops unfinished, run
-  `search resume` and then **send the same instruction again**: `resume` finishes only the open checkpoint.
+  `search resume` and then **run the same command again**: `resume` finishes only the open checkpoint.
 - Read `execution.untilSeparated`: `stopped` (which candidate, at how many trials, the difference and its 99%
   interval) and `skippedRuns`. Tell the user which candidates were stopped and when.
 - To look at a stopped candidate after all, send an ordinary `search round` with the full `runs`; it continues

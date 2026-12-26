@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import sys
-from collections import defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from contextlib import contextmanager
 from enum import StrEnum
 from itertools import islice
@@ -17,12 +15,9 @@ from typing import Annotated, NoReturn, get_args
 import typer
 from pydantic import ValidationError
 
-from mlgg_lab_common.api.client import EvaluationTransport, HttpExchange
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.api.preview import PreviewApiError
-from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.cli.commands import ACCESS_KEY_ENV, TargetOpt
-from mlgg_lab_common.evaluation.identity import canonical_json
 from mlgg_lab_common.evaluation.plan import PlanError
 from mlgg_lab_common.experiments.layout import create_search, open_search
 from mlgg_lab_common.experiments.search_store import (
@@ -44,12 +39,6 @@ from mlgg_lab_common.search.candidate import (
 from mlgg_lab_common.search.method import IncompatibleMethodError
 from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblem, SearchProblemError
-from mlgg_lab_common.search.runner import (
-    RunAssignment,
-    SearchReport,
-    SearchStopReason,
-    run_search,
-)
 from mlgg_lab_common.workspace import default_formations_dir
 
 from .combined_search_config import load_search_config, plan_search_config
@@ -58,11 +47,10 @@ from .notes_section import render_section
 from .search_constraint_judge import (
     ConstraintJudge,
     check_stat_constraints,
-    round_constraint_problems,
-    round_error,
 )
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import unjudged_results
+from .search_execute import RoundOptions, execute_round, resolve_round, status_payload
 from .search_export import (
     check_formation_id,
     compare_with_existing,
@@ -73,32 +61,25 @@ from .search_labels import (
     ensure_start_labels,
     labels_by_candidate,
     resolve_candidates,
-    start_label_problems,
 )
 from .search_plan import PlanSettings, plan_search
 from .search_plan_table import print_search_plan
-from .search_propose import parse_propose_requests, propose
+from .search_propose import ProposeRequest, parse_propose_requests, propose
 from .search_round import (
+    ROUND_ID_PATTERN,
     RejectionSummary,
     RoundInput,
-    confirmation_reserve,
     enumerate_candidates,
     interactive_method,
-    round_proposals,
     saved_candidates,
 )
 from .search_show import show_candidates
 from .search_show_table import print_show_tables
 from .search_space import adapter_for
-from .search_starts import start_ids
 from .search_target_rate import target_rates
 from .search_target_rate_table import print_target_rates
-from .search_until_separated import (
-    UntilSeparated,
-    check_id,
-    separated_ids,
-    stopped_candidates,
-)
+from .search_try import TrySettings, try_candidates
+from .search_try_table import print_try
 
 app = typer.Typer(help="対話型の戦術演習探索を作成・実行・再開する")
 AccessKey = Annotated[str | None, typer.Option("--access-key", envvar=ACCESS_KEY_ENV)]
@@ -125,7 +106,7 @@ SEARCH_ERRORS = (
 
 _COMBINED_UNSUPPORTED = (
     "このコマンドは複合戦術演習の探索に対応していない（使えるのは search init・candidates・"
-    "propose・plan・combine・round・resume・status・label・report・export-formation と"
+    "propose・plan・try・combine・round・resume・status・label・report・export-formation と"
     " compare・inspect）"
 )
 
@@ -309,7 +290,7 @@ def status(
 
 
 @app.command("round")
-def execute_round(
+def round_command(
     directory: Directory,
     request: Annotated[str, typer.Argument(help="ラウンド指示のJSONファイル。- は標準入力")],
     max_runs_per_request: RequestCap = 80,
@@ -387,12 +368,7 @@ def plan_command(
     try:
         requests = []
         if proposals is not None:
-            raw = (
-                sys.stdin.read()
-                if proposals == "-"
-                else Path(proposals).read_text(encoding="utf-8")
-            )
-            requests = parse_propose_requests(raw)
+            requests = _read_proposals(proposals)
         with open_exercise_search(directory, combined=True) as store:
             result = plan_search(
                 store,
@@ -408,6 +384,89 @@ def plan_command(
             raise typer.Exit(1)
     except SEARCH_ERRORS as error:
         abort(error)
+
+
+@app.command("try")
+def try_command(
+    directory: Directory,
+    baseline: Annotated[str, typer.Option(help="比べる基準の candidateId かラベル")],
+    round_id: Annotated[str, typer.Option(help="ラウンドの ID。中断した後の再実行でも同じにする")],
+    request: Annotated[
+        str | None,
+        typer.Argument(
+            help="search propose と同じ形の変更案のJSONファイル。- は標準入力。"
+            "--candidate だけで試すなら省く"
+        ),
+    ] = None,
+    candidate: Annotated[
+        list[str] | None,
+        typer.Option(help="一緒に試す登録済みの candidateId かラベル。繰り返し指定可"),
+    ] = None,
+    runs: Annotated[
+        int | None,
+        typer.Option(min=1, max=MAX_RUN_INDEX + 1, help="1案の試行数。省くと trials.screeningRuns"),
+    ] = None,
+    until_separated: Annotated[
+        bool,
+        typer.Option(
+            "--until-separated",
+            help="search round と同じく、基準を下回ると分かった案を途中で落とす",
+        ),
+    ] = False,
+    skip_rejected: Annotated[
+        bool, typer.Option("--skip-rejected", help="違反のある案を除いて進む")
+    ] = False,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="検証と見積もりまでを出し、何も保存しない")
+    ] = False,
+    finalists: Annotated[
+        int | None, typer.Option(min=1, help="確認へ残す候補の数。省くと trials.finalists")
+    ] = None,
+    confirmation_runs: Annotated[
+        int | None,
+        typer.Option(
+            min=1, max=MAX_RUN_INDEX + 1, help="確認の試行数。省くと trials.confirmationRuns"
+        ),
+    ] = None,
+    max_runs_per_request: RequestCap = 80,
+    max_requests: RequestLimit = None,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+    access_key: AccessKey = None,
+    target: TargetOpt = None,
+) -> None:
+    """変更案の検証・見積もり・登録・一次試行・基準との比較を続けて行う。"""
+    try:
+        if not re.fullmatch(ROUND_ID_PATTERN, round_id):
+            raise ConfigError("--round-id は英数字で始まり、英数字・ピリオド・_・- で指定する")
+        requests = [] if request is None else _read_proposals(request)
+        with open_exercise_search(directory, combined=True) as store:
+            outcome = try_candidates(
+                store,
+                requests,
+                TrySettings(
+                    baseline=baseline,
+                    candidates=candidate or (),
+                    round_id=round_id,
+                    plan=PlanSettings(0, runs, finalists, confirmation_runs),
+                    until_separated=until_separated,
+                    skip_rejected=skip_rejected,
+                    dry_run=dry_run,
+                ),
+                RoundOptions(access_key, target, max_runs_per_request, max_requests),
+            )
+        if output_format is ShowFormat.JSON:
+            emit(outcome.payload)
+        else:
+            print_try(outcome)
+        if outcome.exit_code:
+            raise typer.Exit(outcome.exit_code)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+def _read_proposals(path: str) -> list[ProposeRequest]:
+    raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    return parse_propose_requests(raw)
 
 
 @app.command()
@@ -520,8 +579,7 @@ def propose_command(
 ) -> None:
     """変更案を候補にする。違反・親との差分・評価済みかを返し、試行は送らない。"""
     try:
-        raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
-        requests = parse_propose_requests(raw)
+        requests = _read_proposals(request)
         with open_exercise_search(directory, combined=True) as store:
             problem = store.load_problem()
             settings = problem.execution.api
@@ -640,8 +698,7 @@ def repair_command(
     from .search_stat_plans import StatPlanSettings
 
     try:
-        raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
-        requests = parse_propose_requests(raw)
+        requests = _read_proposals(request)
         with open_exercise_search(directory) as store:
             problem = store.load_problem()
             settings = problem.execution.api
@@ -888,18 +945,6 @@ def report_command(
         abort(error)
 
 
-class _CountingTransport(EvaluationTransport):
-    """送った要求を数える。1つのコマンドで何ラウンド送っても、上限を通しで守るため。"""
-
-    def __init__(self, transport: EvaluationTransport) -> None:
-        self._transport = transport
-        self.requests = 0
-
-    def post_json(self, path: str, payload: dict) -> HttpExchange:
-        self.requests += 1
-        return self._transport.post_json(path, payload)
-
-
 def _execute(
     directory: Path,
     access_key: str | None,
@@ -913,310 +958,14 @@ def _execute(
     target: str | None = None,
 ) -> None:
     with open_exercise_search(directory, combined=True) as store:
-        digest = ""
-        separated = None
-        if command is not None:
-            # ラベルは付け替えられるので、解決した候補IDで指示を同定する。
-            command = _resolve_round(store, command)
-            digest = hashlib.sha256(
-                canonical_json(command.model_dump(mode="json", by_alias=True)).encode()
-            ).hexdigest()
-            if until_separated_from is None:
-                # 時点のラウンドは元の指示 ID を持たないので、探索基盤の照合では見つからない。
-                check_id(command.id, digest, separated_ids(store))
-            else:
-                separated = UntilSeparated(store, command, until_separated_from)
-        settings = store.load_problem().execution.api
-        try:
-            with settings.http_client(access_key=access_key, target=target) as client:
-                transport = _CountingTransport(client)
-
-                def submit(
-                    round_: RoundInput | None, round_digest: str, *, only_estimate: bool = dry_run
-                ) -> SearchReport:
-                    return run_search(
-                        store,
-                        interactive_method(store, round_),
-                        adapter_for(store.load_problem()),
-                        transport,
-                        max_steps=0 if round_ is None else 1,
-                        submission=None if round_ is None else (round_.id, round_digest),
-                        max_runs_per_request=max_runs_per_request,
-                        max_requests=None
-                        if max_requests is None
-                        else max_requests - transport.requests,
-                        close_open_round=close_partial,
-                        dry_run=only_estimate,
-                        target=target,
-                    )
-
-                if command is not None and not (separated is not None and separated.started):
-                    _check_round_constraints(
-                        store, command, RetryingTransport(client, settings.retry_policy)
-                    )
-                report: SearchReport | None
-                if separated is None:
-                    report = submit(command, digest)
-                elif dry_run:
-                    # 落ちる案は送ってみるまで分からないので、上限まで送る場合の数を返す。
-                    report = (
-                        None
-                        if separated.finished
-                        else submit(separated.round_for(separated.limit), separated.digest)
-                    )
-                else:
-                    report = separated.run(
-                        submit, lambda round_, key: submit(round_, key, only_estimate=True)
-                    )
-        except KeyboardInterrupt:
-            payload = status_payload(store)
-            payload["execution"] = {"stopReason": "INTERRUPTED"}
-            emit(payload)
-            raise typer.Exit(130) from None
-        payload = status_payload(store)
-        stop_reason = SearchStopReason.ALREADY_COMPLETE if report is None else report.stop_reason
-        execution = payload["execution"] = {
-            "stopReason": stop_reason,
-            "evaluationStopReason": None if report is None else report.evaluation_stop_reason,
-            "detail": "起点のほかの候補がすべて途中で落ちたので終えた"
-            if report is None or (separated is not None and separated.finished)
-            else report.detail,
-        }
-        if separated is None:
-            assert report is not None
-            execution["roundsClosed"] = report.rounds_closed
-        if report is not None and report.assignments and (separated is None or dry_run):
-            execution.update(
-                _assignment_payload(store, report.assignments, None if dry_run else command)
-            )
-        if separated is not None:
-            if not dry_run:
-                execution.update(_separated_payload(store, separated))
-            execution["untilSeparated"] = separated.summary()
-        if dry_run:
-            payload = {"dryRun": True, **payload}
-        if command is not None:
-            execution["roundId"] = command.id
-        else:
-            assert report is not None
-            attempted = payload["rounds"][-1] if report.rounds_closed else payload["openRound"]
-            if attempted is not None:
-                execution["roundId"] = attempted["roundId"]
-        emit(payload)
-        if stop_reason is SearchStopReason.INVALID_REQUEST:
-            raise typer.Exit(1)
-        if stop_reason not in (
-            SearchStopReason.STEP_LIMIT_REACHED,
-            SearchStopReason.ALREADY_COMPLETE,
-            SearchStopReason.DRY_RUN,
-        ):
-            raise typer.Exit(2 if payload["openRound"] is not None else 1)
-
-
-def _check_round_constraints(
-    store: SqliteSearchStore, command: RoundInput, transport: EvaluationTransport
-) -> None:
-    """違反する候補が1つでもあれば、送る前に止める。"""
-    if any(r.submission_id == command.id or r.status == "OPEN" for r in store.rounds()):
-        # 送信済みの指示の再送と、開いているラウンドの扱いは探索基盤が決める。
-        return
-    problem = store.load_problem()
-    registered = saved_candidates(store)
-    candidates = {cid: registered[cid] for cid in command.candidate_ids if cid in registered}
-    for proposal in round_proposals(store, command):
-        candidates[proposal.candidate.candidate_id] = proposal.candidate
-    problems = round_constraint_problems(
-        problem, ConstraintJudge(problem, store, transport), candidates.values()
-    )
-    if problems:
-        raise ConfigError(round_error(problems, labels_by_candidate(store)))
-
-
-def _assignment_payload(
-    store: SqliteSearchStore,
-    assignments: tuple[RunAssignment, ...],
-    command: RoundInput | None,
-) -> dict:
-    """候補ごとの再利用・送信予定と、（実行したなら）実際に送った・完了した試行数。
-
-    送信予定（`planned*`）は割り当て時の番号で、送信の上限や予算で止まれば送らない分を含む。
-    実績（`sentRuns`）は評価実行の送信履歴から数え、再送も含む（送信予算と同じ数え方）。
-    dry-run では実績を返さない。
-    """
-    rows = [
-        {
-            "candidateId": item.candidate_id,
-            "reusedRuns": len(item.reused),
-            "reusedRunIndices": list(item.reused),
-            "plannedRuns": len(item.sent),
-            "plannedRunIndices": list(item.sent),
-        }
-        for item in assignments
-    ]
-    payload: dict = {"candidates": rows, "plannedRuns": sum(len(i.sent) for i in assignments)}
-    if command is None:
-        return payload
-    sent, completed = _run_counts(store, [command.id])
-    for row in rows:
-        row["sentRuns"] = sent[row["candidateId"]]
-        row["completedRuns"] = completed[row["candidateId"]]
-    payload["sentRuns"] = sum(sent.values())
-    return payload
-
-
-def _separated_payload(store: SqliteSearchStore, separated: UntilSeparated) -> dict:
-    """途中で落とす指示の、全時点を合わせた候補ごとの実績。前の実行で送ったぶんも含む。"""
-    sent, completed = _run_counts(store, separated.round_ids)
-    return {
-        "candidates": [
-            {"candidateId": cid, "sentRuns": sent[cid], "completedRuns": completed[cid]}
-            for cid in separated.candidate_ids
-        ],
-        "sentRuns": sum(sent.values()),
-    }
-
-
-def _run_counts(
-    store: SqliteSearchStore, round_ids: Sequence[str]
-) -> tuple[dict[str, int], dict[str, int]]:
-    """指示のラウンドで、候補ごとに送った試行数（再送を含む）と完了した試行数。"""
-    sent: dict[str, int] = defaultdict(int)
-    completed: dict[str, int] = defaultdict(int)
-    requests = store.requests()
-    for round_ in store.rounds():
-        if round_.submission_id not in round_ids:
-            continue
-        cases = {
-            request.case_id: request.candidate_id
-            for request in requests
-            if request.round_number == round_.round_number
-        }
-        with store.open_evaluation(round_.evaluation_id) as repo:
-            for case_id, count in repo.submitted_runs_by_case().items():
-                sent[cases[case_id]] += count
-            for result in repo.results():
-                completed[cases[result.case_id]] += 1
-    return sent, completed
-
-
-def _resolve_round(store: SqliteSearchStore, command: RoundInput) -> RoundInput:
-    parents = resolve_candidates(store, [change.parent_id for change in command.proposals])
-    return command.model_copy(
-        update={
-            "candidate_ids": resolve_candidates(store, command.candidate_ids),
-            "proposals": [
-                change.model_copy(update={"parent_id": parent_id})
-                for change, parent_id in zip(command.proposals, parents, strict=True)
-            ],
-        }
-    )
-
-
-def _initial_candidates(problem: SearchProblem) -> list[dict]:
-    names = start_ids(problem)
-    if not names:
-        return [
-            {"candidateId": cid}
-            for cid in dict.fromkeys(start.candidate_id for start in problem.starts)
-        ]
-    rows = [
-        {"formationId": name, "candidateId": start.candidate_id}
-        for name, start in zip(names, problem.starts, strict=True)
-    ]
-    if not problem.is_combined:
-        return rows
-    return [
-        {
-            "startId": row["formationId"],
-            "formationIds": saved["formations"],
-            "candidateId": row["candidateId"],
-        }
-        for row, saved in zip(rows, problem.method.settings["starts"], strict=True)
-    ]
-
-
-def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) -> dict:
-    problem = store.load_problem()
-    rounds = []
-    saved_rounds = store.rounds()
-    requests = defaultdict(list)
-    for request in store.requests():
-        requests[request.round_number].append(request)
-    submitted = confirmation_submitted = 0
-    for round_ in saved_rounds:
-        with store.open_evaluation(round_.evaluation_id) as repo:
-            plan = repo.load_plan()
-            with repo.read_transaction():
-                counters = repo.counters()
-                sessions = repo.sessions()
-                completed = defaultdict(list)
-                if include_trials and round_.status == "OPEN":
-                    for result in repo.results():
-                        completed[result.case_id].append(result.run_index)
-            if sessions:
-                last_reason = sessions[-1].stop_reason
-                if last_reason is None:
-                    last_reason = "RUNNING" if repo.is_running() else "INTERRUPTED"
-            else:
-                last_reason = None
-        rows = []
-        for request in requests[round_.round_number]:
-            row = {
-                "candidateId": request.candidate_id,
-                "caseId": request.case_id,
-                "plannedRuns": len(request.run_indices),
-            }
-            if include_trials:
-                row.update(
-                    {
-                        "runIndices": request.run_indices,
-                        "completedRunIndices": (
-                            request.completed
-                            if request.completed is not None
-                            else sorted(completed[request.case_id])
-                        ),
-                    }
-                )
-            rows.append(row)
-        rounds.append(
-            {
-                "roundNumber": round_.round_number,
-                "roundId": round_.submission_id,
-                "evaluationId": round_.evaluation_id,
-                "status": round_.status,
-                "seed": plan.seed,
-                "plannedRuns": counters.planned_runs,
-                "completedRuns": counters.completed_trials,
-                "submittedRuns": counters.submitted_runs,
-                "requests": rows,
-                "evaluationStopReason": round_.evaluation_stop_reason or last_reason,
-            }
+        outcome = execute_round(
+            store,
+            None if command is None else resolve_round(store, command),
+            RoundOptions(access_key, target, max_runs_per_request, max_requests),
+            close_partial=close_partial,
+            dry_run=dry_run,
+            until_separated_from=until_separated_from,
         )
-        submitted += counters.submitted_runs
-        if plan.seed == problem.method.settings.get("trials", {}).get("confirmationSeed"):
-            confirmation_submitted += counters.submitted_runs
-    total = problem.execution.budget.max_submitted_runs
-    starts = list(dict.fromkeys(candidate.candidate_id for candidate in problem.starts))
-    reserve = confirmation_reserve(problem, len(starts), confirmation_submitted)
-    return {
-        "searchId": store.search_id(),
-        "searchDir": str(store.directory.resolve()),
-        "initialCandidates": _initial_candidates(problem),
-        "candidateCount": len(saved_candidates(store)),
-        "rejectedProposals": [
-            {"step": item.step, "candidateId": item.candidate_id, "problems": item.problems}
-            for item in [p for p in store.proposals() if not p.accepted][-10:]
-        ],
-        "budget": {
-            "total": total,
-            "submitted": submitted,
-            "remaining": max(0, total - submitted),
-            "reservedForConfirmation": reserve,
-            "availableForScreening": max(0, total - submitted - reserve),
-        },
-        "rounds": rounds,
-        # `search round --until-separated` が途中で落とした候補。
-        "stoppedCandidates": stopped_candidates(store),
-        "openRound": next((row for row in rounds if row["status"] == "OPEN"), None),
-        "warnings": [*problem.provenance.warnings, *start_label_problems(store)],
-    }
+        emit(outcome.payload)
+        if outcome.exit_code:
+            raise typer.Exit(outcome.exit_code)
