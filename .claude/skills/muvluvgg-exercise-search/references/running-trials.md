@@ -1,0 +1,236 @@
+# Running trials
+
+Shared by `muvluvgg-exercise-search` (戦術演習) and `muvluvgg-combined-exercise-search`
+(複合戦術演習). How to reach the servers, register candidates, check the budget, send rounds, read
+`compare`, and write the results down. `<baseline>`, `<candidate>` stand for labels.
+
+## Prerequisites
+
+- Run every lab command as `mise exec -- uv run exercise-lab ...` from `tools/exercise-lab/`
+  (paths in the configs are relative to the config file).
+- The access key reaches the CLI as `MLGG_LAB_ACCESS_KEY` from `mise.local.toml`. Never put the key
+  in a command or in the conversation, never pass `--access-key`, and never read or print
+  `mise.local.toml`.
+- `tools/data/` (formation library, player data, searches) and
+  `tools/exercise-lab/configs/*.yaml` are gitignored personal data. Read them; do not commit them.
+  A new git worktree does not have them.
+- Check memory for an earlier search of the same enemy and reuse its rules and results.
+
+## Servers
+
+The config lists named servers under `execution.api.targets`. Commands use `defaultTarget`; add
+`--target local` (or `--target production`) to any command that calls the API to pick another for
+that run. Trials do not depend on the server, so targets that run the same versions can be mixed,
+and an unfinished round can be resumed on another target: only the missing trials are sent. Switch
+when the user asks, or tell them when you do. Searches created with a plain `baseUrl` reject
+`--target`; run them without it.
+
+### Start and stop the local API
+
+1. Check whether something already answers, and which catalog it serves:
+
+   ```bash
+   lsof -nP -iTCP:3000 -sTCP:LISTEN
+   mise exec -- uv run exercise-lab units --grep コトハ --base-url http://localhost:3000
+   ```
+
+   When it answers, use it as it is and never stop it: it belongs to the user or to another session.
+
+2. When nothing listens, start it from the repository root as a background task, and wait until the
+   `units` command above answers:
+
+   ```bash
+   mise run dev
+   ```
+
+   When port 3000 is taken by something else, start on another port (`PORT=3100 mise run dev`) and
+   write that `baseUrl` in the config before `search init`; targets cannot be changed afterwards.
+
+3. When the search is over, stop **only the task you started**, through that task. Never kill by port
+   or process name. Tell the user when you leave a server of yours running.
+
+The engine revision of a local server is the last commit that changed `apps/api/src` in its checkout,
+with a mark when that folder has uncommitted changes. A mismatch with production therefore usually
+means that the checkout is ahead of or behind the deployed version.
+
+## Labels and proposals
+
+Register every candidate with `search propose` and a label before any trial is sent. Labels replace
+candidate IDs in the round instruction (`candidateIds`, `proposals[].parentId`), `compare`, `inspect`,
+and `search plan`. Use short names that say what changed; they must be unique in the search and must
+not start with `c-`.
+
+Write the proposals as a JSON array (one object per candidate: `parent`, `label`, `note`,
+`operations`) in `$search_dir/work/<name>-proposals.json`, then check them without registering:
+
+```bash
+mise exec -- uv run exercise-lab search propose "$search_dir" "$search_dir/work/<name>-proposals.json" --dry-run
+```
+
+Read each entry: `status` must be `DRY_RUN`, `problems` empty, and `diff` must show only the intended
+change. Fix or drop any entry with problems, then run the same command without `--dry-run`. Exit code
+`1` means at least one entry was `REJECTED`: that entry is not saved, but the valid entries of the same
+input are, so fix and send only the rejected ones. `ALREADY_REGISTERED` means the same candidate exists
+(the label was added to it). To move a label later, use `search label "$search_dir" <id> <label>`.
+
+## Check the budget
+
+Before building many candidates, and again before every round, check that the first pass and the
+confirmation after it fit the budget:
+
+```bash
+mise exec -- uv run exercise-lab search plan "$search_dir" --candidate <baseline> \
+  --candidate <candidate> --runs 32
+```
+
+- Always name the baseline with `--candidate`; it is not added by itself. For proposals not registered
+  yet add `--proposals <file>`, and for candidates not written yet `--count <n>`. It calls no API and
+  sends nothing.
+- `送る` is what `search round` would send for the same candidates and `runs`. `確認試行` is the most the
+  confirmation can need, with the trials already finished taken off.
+- `不足` (exit code `1`): `収めるには` gives the two ways to fit: how many candidates from the top of the list
+  at the same `runs`, or how many `runs` for the same candidates. Drop the weakest candidates or cut the
+  axes before cutting `runs`: fewer trials widen every interval. When neither fits, tell the user: the budget of a search cannot
+  be raised after `search init`.
+- `見分けられる差の目安` is about the smallest difference the trials can tell apart (the half width of the
+  95% interval). When the gain you look for is smaller, more candidates will not help: test fewer
+  candidates with more trials. It is a guide, not a pass mark.
+- Tell the user `所要時間の目安` before a long round.
+
+## Send a round
+
+Send the screening round with 32 trials per candidate and the baseline on the same trials, naming
+candidates by label:
+
+```json
+{
+  "id": "round-01",
+  "phase": "screening",
+  "candidateIds": ["<baseline>", "<candidate>"],
+  "runs": 32
+}
+```
+
+```bash
+mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/round-01.json"
+```
+
+- Save each instruction as `$search_dir/work/<round-id>.json`. Run the round in the background and wait
+  for it to finish; do not poll.
+- `"runs": N` means trials 0 to N−1 for every candidate in the round: already-evaluated trials are
+  reused and only the missing ones are sent, so put the baseline and all new candidates in one round
+  with the same `runs` (e.g. baseline done on 0–31 plus new candidates with `"runs": 32` sends only the
+  new ones). After the round, `execution.sentRuns` is what was actually sent (retries included).
+- Exit code `2` means it stopped unfinished: check `search status "$search_dir"` and continue with
+  `search resume`.
+- A round whose candidates are all complete sends nothing and ends with `ALREADY_COMPLETE`. Do not
+  relabel a candidate between resending the same round `id`.
+
+### Stop clearly worse candidates early
+
+When the round has many candidates and some are likely to be clearly worse than the baseline, let the lab
+stop those early. The instruction file is the same; the baseline must be in it:
+
+```bash
+mise exec -- uv run exercise-lab search round "$search_dir" "$search_dir/work/round-01.json" \
+  --until-separated --baseline <baseline>
+```
+
+- It judges at 8 and 16 trials and drops a candidate only when the whole 99% interval of the objective
+  difference is below zero (statistics.md). Everything else, including a candidate that looks far better,
+  runs to `runs`. Screening only; confirmation always runs its fixed number.
+- The budget is checked for the case where nothing is dropped, so `search plan` and `--dry-run` show the most
+  it can send. What was not sent stays in the budget.
+- Each checkpoint is its own round (`round-01-8`, `round-01-16`, `round-01-32`). When it stops unfinished, run
+  `search resume` and then **send the same instruction again**: `resume` finishes only the open checkpoint.
+- Read `execution.untilSeparated`: `stopped` (which candidate, at how many trials, the difference and its 99%
+  interval) and `skippedRuns`. Tell the user which candidates were stopped and when.
+- To look at a stopped candidate after all, send an ordinary `search round` with the full `runs`; it continues
+  from the trials already done.
+
+## Read the comparison
+
+Compare by label; the table is the default and is what to read:
+
+```bash
+mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
+  --candidate <candidate> --phase screening
+```
+
+Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95%区間 against the baseline,
+1戦平均の差, and 判定 (`上` / `下` / `判別不能`). 差, 95%区間 and 判定 always describe the expected
+best, whatever the objective. When the objective is the expected best (`EXPECTED_DAILY_BEST`, the
+default), apply `statistics.md` to the table:
+
+- Drop a candidate whose whole 95% interval of the objective difference is negative (判定 `下`).
+  `下（8戦で打ち切り）` and `打ち切り（8戦の1戦平均が下）` were already dropped by `--until-separated` (the second
+  form names the metric and trials behind the drop when 判定 alone would not show it). With
+  `上（<label> との比較で打ち切り: …）` the drop was against that other baseline, not the one of this table: the
+  word before the parenthesis is the verdict here. Their trial counts can
+  differ from the others, so never rank them by 期待値 or 差.
+- Send the top three and the baseline to confirmation: `phase: confirmation`, the config's
+  `confirmationSeed`, 96 paired trials.
+- Skip confirmation only when the difference is obviously large (see statistics.md), and say
+  in the report that it was skipped and why.
+
+When the user asked for the mean (`objective.metric: MEAN_SCORE`), do not drop, rank, or
+confirm by the table: a candidate can raise the mean while lowering the expected best, and the
+table would mark it `下`. Read the mean difference and its interval from JSON (`rankedBy` is
+`meanScore` and the comparisons are already sorted by it):
+
+```bash
+mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
+  --candidate <candidate> --phase screening --format json \
+  | jq -r '.comparisons[] | [.candidateId, .pairedRuns, .meanScore.delta,
+      (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
+```
+
+Apply the same rules to `meanScore`: drop a candidate whose whole interval is below zero, send
+the top three by `meanScore.delta` to confirmation, and adopt the largest difference whose
+interval is above zero. In the report, give the mean difference with its interval as the
+result and the table's expected-best columns only as reference. Map `candidateId` to labels
+with the table or `search candidates`.
+
+Do not copy the table into `notes.md`; `search report` writes it there. Use `--format json`
+only when a value the table does not show is needed (representative trials, `expectedBest` details).
+
+## Write the results down
+
+Let `search report` write the results into `notes.md` in the search directory, after every round and
+again before the final report:
+
+```bash
+mise exec -- uv run exercise-lab search report "$search_dir" --baseline <baseline>
+```
+
+- It rewrites only the part between `<!-- report:begin -->` and `<!-- report:end -->` (settings, candidates with
+  their changes, rounds, both comparisons, budget, and what the format adds to them) and creates the file when
+  there is none. Never edit that part by hand: the next run replaces it.
+- Write the judgment outside the markers, as in `report-template.md`: rules, the start, why each round was
+  sent, what the logs showed, the adopted candidate, what to try next. Quote numbers from the generated part.
+- An error about the markers means `notes.md` was written by hand. Put the two marker lines where the results
+  should go and run it again; do not write the marker text anywhere else in the file.
+- `途中の結果` at the top means trials are missing: finish them with `search resume` before you conclude.
+- The comparison keeps the top `--top` candidates (default 20) and every confirmed one. Give important
+  candidates a label first, or the tables show only the start of their ID.
+- It calls no API and never changes the search. `--dry-run` prints the part without writing it.
+
+Then save the conclusion and any rule the user decided as a project memory (link it to earlier searches
+of the same enemy).
+
+## When the server environment changes
+
+Every search pins the environment (`catalogRevision`, `engineRevision`,
+`seedDerivationVersion`) of its first round. The engine revision is the last commit that changed
+`apps/api/src`, so a pod restart or a UI-only release does not change it; an engine or catalog
+release does.
+
+- `inspect` (and `search show` in a 戦術演習 search) still works: it tries the recorded environment,
+  then switches to the current server's and says so in a note (`inspect` prints it under the table, or
+  on stderr without `--view`). `inspect` still checks the replay against the saved result and stops if
+  they differ, and refuses to replay when `seedDerivationVersion` changed.
+- A round stops with `ENVIRONMENT_MISMATCH` (`EVALUATION_STOPPED`). Trials from different
+  environments are never mixed. The detail names the target and the versions that differ. If another
+  target still runs the recorded versions, `search resume "$search_dir" --target <name>` finishes the
+  round there. Otherwise tell the user, then start a new search with the same config
+  (`search init`) and evaluate the baseline again; do not compare across the two searches.

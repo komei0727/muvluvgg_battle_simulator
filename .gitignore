@@ -22,8 +22,9 @@ raw/
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/muvluvgg-implement-issue/
-# The exercise-search skill is the shared procedure for agent-run exercise searches.
+# The exercise-search skills are the shared procedure for agent-run exercise searches.
 !.claude/skills/muvluvgg-exercise-search/
+!.claude/skills/muvluvgg-combined-exercise-search/
 
 apps/ui/playwright-report/
 apps/ui/test-results/
