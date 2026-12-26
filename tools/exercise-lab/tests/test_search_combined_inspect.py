@@ -274,6 +274,10 @@ def test_events_name_the_appearance_and_a_unit_filter_accepts_the_plain_id():
 
     assert targets({"UNIT_A"}) == [(1, "UNIT_A@1"), (2, "UNIT_A@2#2")]
     assert targets({"UNIT_A@2#2"}) == [(2, "UNIT_A@2#2")]
+    # 1編成に同じユニットは1体なので、編成番号だけでも再登場を選べる。
+    assert targets({"UNIT_A@2"}) == [(2, "UNIT_A@2#2")]
+    assert targets({"UNIT_A@1"}) == [(1, "UNIT_A@1")]
+    assert targets({"UNIT_B@1"}) == []
     assert targets(set(), formation=1) == [(1, "UNIT_A@1")]
     [selected] = _summarize(body, set(), set(), 12)["targetSelections"]["events"]
     # 退いた編成のユニットは、選択時の味方の攻撃力に出さない。

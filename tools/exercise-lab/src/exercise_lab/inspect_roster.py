@@ -55,15 +55,18 @@ class BattleRoster:
         return unit.get("side") == "ALLY" and unit["formationNumber"] == formation
 
     def matching(self, wanted: set[str]) -> set[str]:
-        """絞り込みの指定に、当たる呼び名を足す。定義IDだけなら、すべての登場に当たる。
+        """絞り込みの指定に、当たる呼び名を足す。
 
-        当たるユニットがいなくても指定は残す（空は「絞り込まない」の意味になる）。
+        定義IDだけならすべての登場に、編成番号まで（`UNIT_A@3`）なら何回目の登場でも、その編成の
+        1体に当たる（1編成に同じユニットは入れない）。当たるユニットがいなくても指定は残す
+        （空は「絞り込まない」の意味になる）。
         """
-        return wanted | {
-            unit["unitDefinitionId"] + self.suffix(battle_unit)
-            for battle_unit, unit in self._by_id.items()
-            if unit["unitDefinitionId"] in wanted
-        }
+        found = set()
+        for battle_unit, unit in self._by_id.items():
+            name = unit["unitDefinitionId"] + self.suffix(battle_unit)
+            if not wanted.isdisjoint({unit["unitDefinitionId"], name.partition("#")[0]}):
+                found.add(name)
+        return wanted | found
 
     def rows(self) -> list[dict[str, Any]]:
         fields = ("unitDefinitionId", "side", "formationNumber", "appearanceNumber")
