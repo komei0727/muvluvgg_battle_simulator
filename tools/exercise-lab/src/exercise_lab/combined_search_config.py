@@ -203,8 +203,8 @@ def _plan_combined_search(
     path: Path, config: CombinedSearchConfig, *, method: MethodBinding, catalog: Catalog
 ) -> ExerciseSearchPlan:
     base = path.parent
-    starts, sources = _load_starts(path, config)
-    spaces = _formation_spaces(config, starts)
+    starts, sources = load_combined_starts(path, config)
+    spaces = formation_spaces(config, starts)
     space = SearchSpace(
         unitPool=list(dict.fromkeys(uid for s in spaces for uid in s.unit_pool)),
         memoryPool=list(dict.fromkeys(mid for s in spaces for mid in s.memory_pool)),
@@ -273,7 +273,7 @@ def _plan_combined_search(
     return ExerciseSearchPlan(problem, config_path(base, config.output.searches_dir))
 
 
-def _load_starts(
+def load_combined_starts(
     path: Path, config: CombinedSearchConfig
 ) -> tuple[list[list[FormationSpec]], list[InputSource]]:
     library = config_path(path.parent, config.inputs.formations_dir)
@@ -292,7 +292,7 @@ def _load_starts(
     return starts, sources
 
 
-def _formation_spaces(
+def formation_spaces(
     config: CombinedSearchConfig, starts: Sequence[Sequence[FormationSpec]]
 ) -> list[SearchSpace]:
     """編成番号順の、共通の範囲と編成ごとの範囲を重ねた範囲。

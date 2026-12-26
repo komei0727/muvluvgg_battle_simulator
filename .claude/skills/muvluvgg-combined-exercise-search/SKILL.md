@@ -56,12 +56,8 @@ Do workflow.md, stage 1, including the pool and the training, before the `search
 - Read the active encounter (`"active": true` under `apps/api/catalog-src/encounters/`; no command lists it) and the
   formation library (`exercise-lab formations`) before asking. Defaults: nothing is fixed, units may reappear, and the
   server is the config's `defaultTarget`.
-- **Count the recorded gears** before choosing units:
-
-  ```bash
-  jq -r '.units | to_entries[] | [.key, ([.value.gears[] | select(. != null)] | length)] | @tsv' \
-    ../data/inputs/player-data/player-data.json | sort -k2n
-  ```
+- **Count the recorded gears** before choosing units: the `gears` column of `exercise-lab units --player-data`
+  (workflow.md, stage 1).
 
   A unit with few gears scores lower than it would once equipped, and gears are fixed here. Leave it out of the pool
   unless the user wants it or a start uses it. When one is in, tell the user, and never conclude from its score that the

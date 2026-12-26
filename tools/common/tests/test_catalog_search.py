@@ -1,5 +1,7 @@
 """Catalogの検索（ID・表示名・キャラクター名の部分一致、カテゴリ・手持ちの絞り込み）。"""
 
+import pytest
+
 from mlgg_lab_common.inputs.catalog import Catalog, search_memories, search_units
 
 CATALOG_BODY = {
@@ -87,3 +89,53 @@ def test_memories_are_searched_by_display_name_and_id():
     assert [memory.memory_definition_id for memory in search_memories(CATALOG, query="ORDER")] == [
         "MEM_ABSOLUTE_ORDER"
     ]
+
+
+TRAITS = Catalog.model_validate(
+    {
+        "catalogRevision": "r",
+        "memories": [{"memoryDefinitionId": m, "displayName": m} for m in ("MEM_A", "MEM_B")],
+        "units": [
+            {
+                "unitDefinitionId": uid,
+                "displayName": uid,
+                "category": "PLAYABLE",
+                "attribute": attribute,
+                "unitType": unit_type,
+                "role": role,
+                "positionAptitudes": aptitudes,
+            }
+            for uid, attribute, unit_type, role, aptitudes in (
+                ("UNIT_A", "SHY", "ENERGY", "SUPPORT", ["FRONT", "BACK"]),
+                ("UNIT_B", "SHY", "AGILE", "SUPPORT", ["FRONT"]),
+                ("UNIT_C", "CUTE", "ENERGY", "TANK", ["BACK"]),
+            )
+        ],
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("conditions", "expected"),
+    [
+        ({"attribute": "SHY"}, ["UNIT_A", "UNIT_B"]),
+        ({"attribute": "shy"}, ["UNIT_A", "UNIT_B"]),
+        ({"unit_type": "ENERGY"}, ["UNIT_A", "UNIT_C"]),
+        ({"role": "TANK"}, ["UNIT_C"]),
+        ({"aptitude": "BACK"}, ["UNIT_A", "UNIT_C"]),
+        ({"pool_ids": {"UNIT_B", "UNIT_C"}}, ["UNIT_B", "UNIT_C"]),
+        ({"attribute": "SHY", "role": "SUPPORT", "aptitude": "BACK"}, ["UNIT_A"]),
+        ({"attribute": "SHY", "pool_ids": {"UNIT_C"}}, []),
+        ({"owned_ids": {"UNIT_A", "UNIT_B"}, "pool_ids": {"UNIT_B", "UNIT_C"}}, ["UNIT_B"]),
+    ],
+)
+def test_units_must_meet_every_condition(conditions, expected):
+    found = search_units(TRAITS, **conditions)
+
+    assert [unit.unit_definition_id for unit in found] == expected
+
+
+def test_memories_are_narrowed_to_the_pool():
+    found = search_memories(TRAITS, pool_ids={"MEM_B"})
+
+    assert [memory.memory_definition_id for memory in found] == ["MEM_B"]
