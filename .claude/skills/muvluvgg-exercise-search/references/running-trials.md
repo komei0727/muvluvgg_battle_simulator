@@ -160,7 +160,9 @@ mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
 ```
 
 Columns: 案 (label), 試行 (paired trials), 5戦ベスト期待値, 差 and 95%区間 against the baseline,
-1戦平均の差, and 判定 (`上` / `下` / `判別不能`). 差, 95%区間 and 判定 always describe the expected
+1戦平均の差 and 1戦平均の95%区間 (the same for the mean score), and 判定 (`上` / `下` / `判別不能`). Combined
+exercises also have 編成1, 編成2, 編成3 before 判定: the mean score difference of each formation, which explains a
+difference and never decides one. 差, 95%区間, 判定 and the order of the rows always describe the expected
 best, whatever the objective. When the objective is the expected best (`EXPECTED_DAILY_BEST`, the
 default), apply `statistics.md` to the table:
 
@@ -172,22 +174,13 @@ default), apply `statistics.md` to the table:
   differ from the others, so never rank them by 期待値 or 差.
 
 When the user asked for the mean (`objective.metric: MEAN_SCORE`), do not drop, rank, or
-confirm by the table: a candidate can raise the mean while lowering the expected best, and the
-table would mark it `下`. Read the mean difference and its interval from JSON (`rankedBy` is
-`meanScore` and the comparisons are already sorted by it):
+confirm by 判定 or by the order of the rows: a candidate can raise the mean while lowering the expected best, and the
+table would mark it `下`. Read 1戦平均の差 and 1戦平均の95%区間 of the same table instead.
 
-```bash
-mise exec -- uv run exercise-lab compare "$search_dir" --baseline <baseline> \
-  --candidate <candidate> --phase screening --format json \
-  | jq -r '.comparisons[] | [.candidateId, .pairedRuns, .meanScore.delta,
-      (.meanScore.confidenceInterval95 // [] | map(tostring) | join(" 〜 "))] | @tsv'
-```
-
-Apply the same rules to `meanScore`: drop a candidate whose whole interval is below zero, take the largest
-`meanScore.delta` whose interval is above zero as the next parent, send the top three by `meanScore.delta` to
+Apply the same rules to them: drop a candidate whose whole 1戦平均の95%区間 is below zero, take the largest
+1戦平均の差 whose interval is above zero as the next parent, send the top three by 1戦平均の差 to
 confirmation, and adopt the largest difference whose interval is above zero. In the report, give the mean difference with its interval as the
-result and the table's expected-best columns only as reference. Map `candidateId` to labels
-with the table or `search candidates`.
+result and the table's expected-best columns only as reference.
 
 Do not copy the table into `notes.md`; `search report` writes it there. Use `--format json`
 only when a value the table does not show is needed (representative trials, `expectedBest` details).

@@ -2,12 +2,13 @@
 
 値はすべて `compare_candidates` の集計（JSON と同じもの）から取り、ここで集計し直さない。
 基準の行の期待値・1戦平均だけは、基準の全試行での値（`baseline_summary`）を使う。
-付与先一致率の列は、集計（`search target-rate`）が1件でもあるときだけ出す。
+編成ごとの差の列は複合戦術演習だけ、付与先一致率の列は集計（`search target-rate`）が
+1件でもあるときだけ出す。
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
@@ -15,6 +16,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from .inputs.combined import MAX_FORMATIONS
 from .search_target_rate_table import constraint_lines
 from .table_output import print_unclipped
 
@@ -58,6 +60,12 @@ def candidate_name(cid: str, labels: Mapping[str, Sequence[str]]) -> str:
     return ", ".join(names) if names else cid[:NAME_PREFIX_LENGTH]
 
 
+def _formation_deltas(formations: Sequence[Mapping[str, Any]]) -> list[float | None]:
+    """出撃順の編成ごとの差。起点か候補に無い編成と、対応する試行が無い候補では `None`。"""
+    deltas = [formation["scoreDelta"] for formation in formations]
+    return [*deltas, *[None] * (MAX_FORMATIONS - len(deltas))]
+
+
 def compare_rows(
     result: Mapping[str, Any],
     baseline_summary: Mapping[str, Any],
@@ -68,12 +76,14 @@ def compare_rows(
     """基準を先頭に、残りを候補の best-of 期待値の高い順（無いものは最後）に並べる。
 
     `omit_empty` なら、この段階で基準と対応する試行が0件の候補を省く。
+    `formationDeltas` は複合戦術演習の編成ごとの差で、戦術演習では `None`。
     """
 
     def name(cid: str) -> str:
         return candidate_name(cid, labels)
 
     baseline_id = result["baselineId"]
+    combined = "formations" in baseline_summary
     rows = [
         {
             "candidateId": baseline_id,
@@ -84,6 +94,8 @@ def compare_rows(
             "delta": None,
             "interval": None,
             "meanDelta": None,
+            "meanInterval": None,
+            "formationDeltas": _formation_deltas([]) if combined else None,
             "verdict": "基準",
         }
     ]
@@ -116,6 +128,8 @@ def compare_rows(
                 "delta": best["delta"],
                 "interval": best["confidenceInterval95"],
                 "meanDelta": row["meanScore"]["delta"],
+                "meanInterval": row["meanScore"]["confidenceInterval95"],
+                "formationDeltas": _formation_deltas(row["formations"]) if combined else None,
                 "verdict": judged,
             }
         )
@@ -143,17 +157,55 @@ def footer_lines(
     return lines
 
 
-def _header(result: Mapping[str, Any]) -> list[str]:
-    best_of = result["bestOf"]
-    header = ["案", "試行", f"{best_of}戦ベスト期待値", "差", "95%区間", "1戦平均の差", "判定"]
-    return [*header, "付与先一致率"] if "targetRates" in result else header
+def _columns(
+    rows: Sequence[Mapping[str, Any]],
+    result: Mapping[str, Any],
+    *,
+    delta: Callable[[float | None], str],
+    interval: Callable[[str, str], str],
+    line_break: str,
+) -> list[tuple[str, bool, list[str]]]:
+    """表の列（見出し・数値の列か・行ごとの値）。差と区間の書き方だけが出力先で違う。"""
 
+    def deltas(values: Sequence[float | None]) -> list[str]:
+        return [delta(value) for value in values]
 
-def _rate_cells(row: Mapping[str, Any], result: Mapping[str, Any], line_break: str) -> list[str]:
-    """付与先一致率の欄。集計の無い比較では列ごと無い。"""
-    if "targetRates" not in result:
-        return []
-    return [line_break.join(constraint_lines(result["targetRates"].get(row["candidateId"])))]
+    def intervals(key: str) -> list[str]:
+        return [
+            "—" if row[key] is None else interval(delta(row[key][0]), delta(row[key][1]))
+            for row in rows
+        ]
+
+    columns = [
+        ("案", False, [row["name"] for row in rows]),
+        ("試行", True, [str(row["pairedRuns"]) for row in rows]),
+        (
+            f"{result['bestOf']}戦ベスト期待値",
+            True,
+            [format_integer(row["expectedBest"]) for row in rows],
+        ),
+        ("差", True, deltas([row["delta"] for row in rows])),
+        ("95%区間", True, intervals("interval")),
+        ("1戦平均の差", True, deltas([row["meanDelta"] for row in rows])),
+        ("1戦平均の95%区間", True, intervals("meanInterval")),
+    ]
+    by_formation = [row["formationDeltas"] for row in rows]
+    if all(values is not None for values in by_formation):
+        columns.extend(
+            (f"編成{number}", True, deltas(values))
+            for number, values in enumerate(zip(*by_formation, strict=True), start=1)
+        )
+    columns.append(("判定", False, [row["verdict"] for row in rows]))
+    if "targetRates" in result:
+        rates = result["targetRates"]
+        columns.append(
+            (
+                "付与先一致率",
+                False,
+                [line_break.join(constraint_lines(rates.get(row["candidateId"]))) for row in rows],
+            )
+        )
+    return columns
 
 
 def format_integer(value: float | None) -> str:
@@ -192,23 +244,19 @@ def render_markdown(
     omitted: int = 0,
 ) -> str:
     """notes.md へそのまま貼れる GitHub 形式の表。差は万単位に丸める。"""
+    columns = _columns(
+        rows,
+        result,
+        delta=format_man,
+        interval=lambda low, high: f"{low}〜{high}",
+        line_break="<br>",
+    )
     lines = [
-        "| " + " | ".join(_header(result)) + " |",
-        "|---|---:|---:|---:|---:|---:|---|" + ("---|" if "targetRates" in result else ""),
+        "| " + " | ".join(header for header, _, _ in columns) + " |",
+        "|" + "|".join("---:" if numeric else "---" for _, numeric, _ in columns) + "|",
     ]
-    for row in rows:
-        interval = row["interval"]
-        cells = [
-            markdown_cell(row["name"]),
-            str(row["pairedRuns"]),
-            format_integer(row["expectedBest"]),
-            format_man(row["delta"]),
-            "—" if interval is None else f"{format_man(interval[0])}〜{format_man(interval[1])}",
-            format_man(row["meanDelta"]),
-            markdown_cell(row["verdict"]),
-            *map(markdown_cell, _rate_cells(row, result, "<br>")),
-        ]
-        lines.append("| " + " | ".join(cells) + " |")
+    for cells in zip(*(values for _, _, values in columns), strict=True):
+        lines.append("| " + " | ".join(map(markdown_cell, cells)) + " |")
     lines.append("")
     lines.extend(f"- {line}" for line in footer_lines(result, warnings, omitted=omitted))
     return "\n".join(lines)
@@ -228,20 +276,15 @@ def print_table(
         caption=Text("\n".join(footer_lines(result, warnings, omitted=omitted))),
         caption_justify="left",
     )
-    for index, header in enumerate(_header(result)):
-        table.add_column(header, justify="right" if 1 <= index <= 5 else "left")
-    for row in rows:
-        interval = row["interval"]
-        table.add_row(
-            Text(row["name"]),
-            str(row["pairedRuns"]),
-            format_integer(row["expectedBest"]),
-            format_signed(row["delta"]),
-            "—"
-            if interval is None
-            else f"[{format_signed(interval[0])}, {format_signed(interval[1])}]",
-            format_signed(row["meanDelta"]),
-            Text(row["verdict"]),
-            *map(Text, _rate_cells(row, result, "\n")),
-        )
+    columns = _columns(
+        rows,
+        result,
+        delta=format_signed,
+        interval=lambda low, high: f"[{low}, {high}]",
+        line_break="\n",
+    )
+    for header, numeric, _ in columns:
+        table.add_column(header, justify="right" if numeric else "left")
+    for cells in zip(*(values for _, _, values in columns), strict=True):
+        table.add_row(*map(Text, cells))
     print_unclipped(console or Console(), table)

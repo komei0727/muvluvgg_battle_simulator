@@ -102,9 +102,9 @@ Replace a candidate that misses its aim instead of sending it.
    `--until-separated --baseline <parent>` when some candidates are likely to be clearly worse.
 3. `compare --baseline <parent>`, and give every candidate a **verdict on the objective** of the config:
    - `EXPECTED_DAILY_BEST` (the default): the 判定 column of the table.
-   - `MEAN_SCORE`: **not the 判定 column**, which always describes the expected best. Read `meanScore` from
-     `compare --format json` (running-trials.md, "Read the comparison"): `上` when the whole 95% interval of its
-     difference is above zero, `下` when it is below, `判別不能` otherwise.
+   - `MEAN_SCORE`: **not the 判定 column**, which always describes the expected best. Read 1戦平均の差
+     and 1戦平均の95%区間 of the table (running-trials.md, "Read the comparison"): `上` when the whole interval
+     is above zero, `下` when it is below, `判別不能` otherwise.
 
    Drop `下`. What is left, `上` or `判別不能`, **survives**. The `上` with the largest difference in the objective becomes
    the parent of the next axis; when there is no `上`, the parent stays. Everywhere in these skills, `上`, `下`, and
@@ -137,7 +137,7 @@ with `search combine` instead of by hand, then take them through stages 4 and 5:
 
 1. **Choose the finalists from one comparison:** `compare --phase screening` with the baseline of stage 2 and the survivors of every
    axis, combinations included. The axes were compared with different parents, so their differences cannot be ranked against
-   each other. Rank by the difference in the objective (`meanScore.delta` for `MEAN_SCORE`), and only candidates that
+   each other. Rank by the difference in the objective (1戦平均の差 for `MEAN_SCORE`), and only candidates that
    finished all the trials.
 2. **Decide the number of trials before sending** (statistics.md, "Confirmation"). Never add trials after seeing the result to
    judge again.

@@ -3,6 +3,7 @@
 import pytest
 
 from combined_search import change, init, invoke, run, serve, start
+from exercise_lab.compare_table import compare_rows, format_man, format_signed, render_markdown
 
 SWAP_FIRST = {"kind": "moveUnit", "formationNumber": 1, "index": 0}
 FIRST = SWAP_FIRST | {"position": {"column": 2, "row": "FRONT"}}
@@ -24,6 +25,17 @@ def play(directory, *references, name="r1", runs=8, code=0, **options):
 def register(directory):
     payload = [change(operation, label=label) for label, operation in CHANGES.items()]
     invoke("search", "propose", directory, "-", payload=payload)
+
+
+def total_table(output):
+    """markdown の出力のうち、合計の表の行。案の名前から、列の名前ごとの値を引く。"""
+    table = [cells(line) for line in output.split("編成ごとの成績")[0].splitlines() if "|" in line]
+    header, separator, *rows = table
+    assert {len(row) for row in table} == {len(header)}
+    assert [cell == "---:" for cell in separator] == [
+        name not in ("案", "判定", "付与先一致率") for name in header
+    ]
+    return {row[0]: dict(zip(header, row, strict=True)) for row in rows}
 
 
 def compared(directory, *references, baseline="baseline"):
@@ -169,6 +181,105 @@ def test_the_table_shows_which_formation_was_changed(workspace):
     assert "reversed" not in {row[0] for row in rows}
     table = run("compare", directory, "--baseline", "baseline")
     assert table.exit_code == 0 and "編成ごとの成績" in table.output
+
+
+def test_the_total_table_shows_the_difference_of_each_formation_in_the_same_row(workspace):
+    directory, _ = init(workspace)
+    register(directory)
+    serve()
+    play(directory, "baseline", *CHANGES)
+    rows = by_label(directory, compared(directory, *CHANGES))
+
+    output = run("compare", directory, "--baseline", "baseline", "--format", "markdown").output
+    table = total_table(output)
+
+    assert list(table["変更2"]) == [
+        "案",
+        "試行",
+        "5戦ベスト期待値",
+        "差",
+        "95%区間",
+        "1戦平均の差",
+        "1戦平均の95%区間",
+        "編成1",
+        "編成2",
+        "編成3",
+        "判定",
+    ]
+    assert [table["baseline"][f"編成{n}"] for n in (1, 2, 3)] == ["—"] * 3
+    plain = run("compare", directory, "--baseline", "baseline").output
+    for label, row in rows.items():
+        low, high = row["meanScore"]["confidenceInterval95"]
+        assert table[label]["1戦平均の95%区間"] == f"{format_man(low)}〜{format_man(high)}"
+        deltas = [formation["scoreDelta"] for formation in row["formations"]]
+        assert [table[label][f"編成{n}"] for n in (1, 2, 3)] == [format_man(d) for d in deltas]
+        # 端末でない出力先の表には、整数のまま切れずに出る。
+        [line] = [
+            line for line in plain.split("編成ごとの成績")[0].splitlines() if f" {label} " in line
+        ]
+        shown = [cell.strip() for cell in line.strip("│").split("│")]
+        assert shown[6:10] == [
+            f"[{format_signed(low)}, {format_signed(high)}]",
+            *map(format_signed, deltas),
+        ]
+
+
+def test_a_formation_missing_on_either_side_has_no_difference_in_the_total_table(workspace):
+    directory, _ = init(
+        workspace, starts=[start("baseline", "first", "second"), start("x", "first")]
+    )
+    serve()
+    play(directory, "baseline", "x")
+
+    for baseline, other in (("baseline", "x"), ("x", "baseline")):
+        output = run("compare", directory, "--baseline", baseline, "--format", "markdown").output
+        row = total_table(output)[other]
+        assert [row[f"編成{n}"] for n in (1, 2, 3)] == ["+0万", "—", "—"]
+
+
+@pytest.mark.parametrize("runs", [0, 1])
+def test_too_few_paired_trials_keep_the_columns_of_the_total_table(workspace, runs):
+    directory, _ = init(workspace)
+    serve()
+    play(directory, "baseline")
+    if runs:
+        play(directory, "reversed", name="r2", runs=runs)
+
+    flags = ("--baseline", "baseline", "--candidate", "reversed", "--format", "markdown")
+    row = total_table(run("compare", directory, *flags).output)["reversed"]
+
+    assert (row["試行"], row["1戦平均の95%区間"], row["判定"]) == (str(runs), "—", "—")
+    assert [row[f"編成{n}"] == "—" for n in (1, 2, 3)] == [not runs] * 3
+
+
+def test_stopped_marks_and_target_rates_do_not_shift_the_formation_columns():
+    comparison = {
+        "candidateId": "c-stopped",
+        "pairedRuns": 8,
+        "expectedBest": {"candidate": 1, "delta": -5, "confidenceInterval95": [-9, -1]},
+        "meanScore": {"delta": -30_000, "confidenceInterval95": [-50_000, -10_000]},
+        "formations": [{"scoreDelta": -40_000}, {"scoreDelta": 10_000}, {"scoreDelta": None}],
+    }
+    result = {
+        "baselineId": "c-base",
+        "phase": "screening",
+        "seed": "s",
+        "bestOf": 5,
+        "bootstrapSamples": 1000,
+        "comparisons": [comparison],
+        "stoppedEarly": {
+            "c-stopped": {"baselineId": "c-base", "metric": "expectedBest", "runs": 8}
+        },
+        "targetRates": {},
+    }
+    summary = {"runs": 8, "expectedBest": 6, "formations": []}
+
+    text = render_markdown(compare_rows(result, summary, {}), result, warnings=[])
+    row = total_table(text)["c-stopped"]
+
+    assert row["1戦平均の95%区間"] == "−5万〜−1万"
+    assert [row[f"編成{n}"] for n in (1, 2, 3)] == ["−4万", "+1万", "—"]
+    assert (row["判定"], row["付与先一致率"]) == ("下（8戦で打ち切り）", "—")
 
 
 def test_no_paired_trials_leaves_the_formations_empty(workspace):
