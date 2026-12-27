@@ -95,13 +95,18 @@ jobs:
       # No org.opencontainers.image.source label: it links the package to this
       # public repository, and a package first created that way is Public.
       # Write access comes from each package's Manage Actions access instead.
+      #
+      # --provenance=false: the default attestation makes one release three
+      # versions (index, image, attestation) in Artifact Registry, whose cleanup
+      # policy counts versions. The images to roll back to would be deleted
+      # after one or two releases.
       - name: Build API image (linux/amd64)
         id: build-api
         env:
           SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
           ENGINE_REVISION: ${{ steps.engine.outputs.revision }}
         run: |
-          docker build --platform linux/amd64 \
+          docker build --platform linux/amd64 --provenance=false \
             --build-arg "ENGINE_REVISION=${ENGINE_REVISION}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
             -t "${API_IMAGE}:${SORTABLE_TAG}" -t "${API_IMAGE}:${GITHUB_SHA}" .
