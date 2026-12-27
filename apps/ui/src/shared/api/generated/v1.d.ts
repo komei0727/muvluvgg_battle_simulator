@@ -242,6 +242,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -3993,6 +3997,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4024,6 +4032,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -4057,6 +4069,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4088,6 +4104,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4119,6 +4139,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4150,6 +4174,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4181,6 +4209,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4212,6 +4244,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -4245,6 +4281,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4279,6 +4319,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -4312,6 +4356,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -4534,6 +4582,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8448,6 +8500,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8479,6 +8535,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -8512,6 +8572,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8543,6 +8607,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8574,6 +8642,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8605,6 +8677,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8636,6 +8712,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8667,6 +8747,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -8700,6 +8784,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8734,6 +8822,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -8767,6 +8859,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -8989,6 +9085,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13021,6 +13121,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13052,6 +13156,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -13085,6 +13193,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13116,6 +13228,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13147,6 +13263,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13178,6 +13298,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13209,6 +13333,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13240,6 +13368,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -13273,6 +13405,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13307,6 +13443,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -13340,6 +13480,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -13514,6 +13658,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17742,6 +17890,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17773,6 +17925,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -17806,6 +17962,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17837,6 +17997,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17868,6 +18032,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17899,6 +18067,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17930,6 +18102,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -17961,6 +18137,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -17994,6 +18174,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18028,6 +18212,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -18061,6 +18249,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18279,6 +18471,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18341,6 +18537,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18372,6 +18572,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -18405,6 +18609,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18436,6 +18644,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18467,6 +18679,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18498,6 +18714,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18529,6 +18749,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18560,6 +18784,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -18593,6 +18821,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18627,6 +18859,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -18660,6 +18896,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -18882,6 +19122,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19074,6 +19318,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19105,6 +19353,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -19138,6 +19390,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19169,6 +19425,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19200,6 +19460,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19231,6 +19495,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19262,6 +19530,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19293,6 +19565,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -19326,6 +19602,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19360,6 +19640,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -19393,6 +19677,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19611,6 +19899,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19671,6 +19963,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19702,6 +19998,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -19735,6 +20035,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19766,6 +20070,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19797,6 +20105,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19828,6 +20140,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19859,6 +20175,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19890,6 +20210,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -19923,6 +20247,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -19957,6 +20285,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -19990,6 +20322,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20209,6 +20545,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20281,6 +20621,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20312,6 +20656,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -20345,6 +20693,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20376,6 +20728,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20407,6 +20763,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20438,6 +20798,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20469,6 +20833,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20500,6 +20868,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -20533,6 +20905,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20567,6 +20943,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -20600,6 +20980,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20769,6 +21153,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20841,6 +21229,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20872,6 +21264,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -20905,6 +21301,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20936,6 +21336,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20967,6 +21371,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -20998,6 +21406,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21029,6 +21441,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21060,6 +21476,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -21093,6 +21513,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21127,6 +21551,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Seconds to wait before retrying, when the server can estimate it. */
             "Retry-After"?: string;
             [name: string]: unknown;
@@ -21160,6 +21588,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21260,6 +21692,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21282,6 +21718,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -21315,6 +21755,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21346,6 +21790,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21377,6 +21825,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21589,6 +22041,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21638,6 +22094,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21669,6 +22129,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -21702,6 +22166,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21733,6 +22201,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21764,6 +22236,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21795,6 +22271,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21826,6 +22306,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -21929,7 +22413,11 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
-            /** @description Strong validator derived from catalogRevision; send it back as If-None-Match to get a 304. */
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
+            /** @description Weak validator derived from catalogRevision, shared by every Content-Encoding; send it back as If-None-Match to get a 304. */
             ETag?: string;
             [name: string]: unknown;
           };
@@ -22009,7 +22497,11 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
-            /** @description Strong validator derived from catalogRevision; send it back as If-None-Match to get a 304. */
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
+            /** @description Weak validator derived from catalogRevision, shared by every Content-Encoding; send it back as If-None-Match to get a 304. */
             ETag?: string;
             [name: string]: unknown;
           };
@@ -22028,6 +22520,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             /** @description Always "Bearer": send the access key as Authorization: Bearer <key>. */
             "WWW-Authenticate"?: string;
             [name: string]: unknown;
@@ -22061,6 +22557,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {
@@ -22092,6 +22592,10 @@ export interface paths {
             "Cache-Control"?: string;
             /** @description Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors. */
             "X-Request-Id"?: string;
+            /** @description gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them. */
+            "Content-Encoding"?: string;
+            /** @description Lists Accept-Encoding and Origin. */
+            Vary?: string;
             [name: string]: unknown;
           };
           content: {

@@ -325,7 +325,7 @@ GET /health/ready
 | `Content-Type`    | 条件 | 本文を持つ戦闘POSTでは必須。`application/json` を指定する。Catalog GETでは送らない。     |
 | `Accept`          | 任意 | 省略時は `application/json` とみなす。                                                   |
 | `X-Request-Id`    | 任意 | 呼び出し側の追跡ID。許容形式を満たさない場合はサーバー側で再生成する。                   |
-| `Accept-Encoding` | 任意 | 大きなレスポンス向けに圧縮方式を指定できる。                                             |
+| `Accept-Encoding` | 任意 | 受け取れる圧縮方式。`gzip`・`br` に対応する。省略時と `identity` では圧縮しない。        |
 | `If-None-Match`   | 任意 | Catalog一覧GETで直前のETagを指定する。                                                   |
 | `Authorization`   | 条件 | アクセスキーを要求する配備では `/api/v1/*` に必須。`Bearer <key>` 形式（下記「認証」）。 |
 
@@ -338,7 +338,8 @@ GET /health/ready
 | `Content-Type`     | JSON本文を持つresponseでは `application/json; charset=utf-8`。304では送らない。 |
 | `X-Request-Id`     | サーバーが採用した追跡ID                                                        |
 | `Cache-Control`    | エンドポイント別。戦闘POSTは `no-store`。Catalog一覧GETは下記cache規則。        |
-| `Content-Encoding` | 圧縮した場合に設定する。                                                        |
+| `Content-Encoding` | 圧縮した場合に `gzip` または `br` を設定する。                                  |
+| `Vary`             | `Accept-Encoding` と `Origin` を示す。圧縮しなかった応答と304にも付ける。       |
 | `ETag`             | Catalog一覧GETの200応答で設定する。                                             |
 | `WWW-Authenticate` | アクセスキー認証の `401` でだけ `Bearer` を設定する（下記「認証」）。           |
 
@@ -346,7 +347,7 @@ GET /health/ready
 
 `Cache-Control: no-store`は戦闘シミュレーションPOSTとエラーレスポンスへ適用する。Catalog一覧GETの200応答は不変のrepresentation版をETagとして使い、`Cache-Control: private, max-age=300` を返す。`public` にしないのは、`Authorization` 付きrequestへの応答を共有キャッシュへ保存させないためである（RFC 9111 §3.5は `public` が付くと共有キャッシュでの保存を許す）。browser自身のcacheとETag再検証は `private` でも従来どおり働く。`If-None-Match`が現在のETagと一致する場合は本文なしの304を返す。Catalog更新は新しいapplication deploymentであり、同一revisionの内容を稼働中に変更しない。
 
-ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfingerprintと、一覧の射影版（`CATALOG_PROJECTION_VERSION`）から導出する。効果表はCatalog定義ファイルではなくコード定数であり `catalogRevision` に紐づかないため、`catalogRevision` だけを導出元にすると、効果表だけを変更したデプロイでETagが変わらず、クライアントが古い表を304で保持し続ける。射影版も同じ理由で含める——`skills`／`effects` の追加のように、Catalogファイルが同じでもレスポンスに載せる項目を変えたデプロイでは本文が変わるため、射影を変えたら版を上げる。ETagは不透明な文字列であり、導出元を増やしてもクライアント契約（比較して一致するかだけを見る）は変わらない。
+ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfingerprintと、一覧の射影版（`CATALOG_PROJECTION_VERSION`）から導出する。効果表はCatalog定義ファイルではなくコード定数であり `catalogRevision` に紐づかないため、`catalogRevision` だけを導出元にすると、効果表だけを変更したデプロイでETagが変わらず、クライアントが古い表を304で保持し続ける。射影版も同じ理由で含める——`skills`／`effects` の追加のように、Catalogファイルが同じでもレスポンスに載せる項目を変えたデプロイでは本文が変わるため、射影を変えたら版を上げる。圧縮の有無や方式で本文のbyte列が変わっても同じETagを返すため、弱いETag（`W/"..."`）とする（RFC 9110 §8.8.1）。`If-None-Match` は弱い比較を使うので、`W/` の有無は一致の判定に影響しない。ETagは不透明な文字列であり、導出元を増やしてもクライアント契約（比較して一致するかだけを見る）は変わらない。
 
 ## 戦闘シミュレーション用Catalogレスポンス
 
@@ -2089,7 +2090,8 @@ ID文字列、配列要素、オブジェクト階層にも上限を設け、巨
 - 状態差分はイベントへ複製せず、`stateTransitionIndex` で参照する。
 - 完全状態は `initialState` と `finalState` だけ返す。
 - 中間状態は差分で返し、イベントごとの完全な `stateAfter` は返さない。
-- HTTP圧縮を有効にできる。
+- 本文が1 KiB以上なら、`Accept-Encoding` に応じてgzipまたはbrで圧縮する。同じ優先度ならbrを選ぶ。圧縮しても展開後の本文は変わらない。
+- リクエスト本文の圧縮（`Content-Encoding`）は受け付けない。
 - ログを件数で途中切り捨てして成功扱いにしない。
 - 実行前に正確な応答サイズを予測できないため、イベント総数などの実行保護で上限を管理する。
 

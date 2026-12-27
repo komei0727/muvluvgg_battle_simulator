@@ -63,7 +63,7 @@ export function registerTotalWarEvaluationRoute(
         },
         "total war evaluation completed",
       );
-      void reply.code(200).send(toTotalWarEvaluationResponseBody(result));
+      return reply.code(200).send(toTotalWarEvaluationResponseBody(result));
     },
   );
 }

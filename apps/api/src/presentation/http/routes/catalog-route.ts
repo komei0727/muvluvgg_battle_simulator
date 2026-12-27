@@ -54,7 +54,10 @@ export function registerCatalogRoute(
       // `If-None-Match`が一致し続けて古い表がクライアントに残るため
       // （`10_API設計.md`「ETag」）。
       const opaqueTag = toOpaqueEntityTag(result.representationRevision);
-      const etag = `"${opaqueTag}"`;
+      // 弱いETagにする。圧縮の有無や方式で本文のbyte列が変わるため、全ての符号化で共有する
+      // 値は強いETagにできない（RFC 9110 §8.8.1）。符号化ごとに値を分けると、304が返す
+      // ETagとクライアントが持つETagが食い違い得る。
+      const etag = `W/"${opaqueTag}"`;
       reply.header("ETag", etag);
       if (matchesIfNoneMatch(request.headers["if-none-match"], opaqueTag)) {
         // `10_API設計.md`「304では送らない」: Content-Typeを含む本文関連

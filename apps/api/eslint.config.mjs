@@ -117,6 +117,24 @@ export default tseslint.config(
     },
   },
 
+  // An async handler that calls `reply.send()` without returning it finishes before a
+  // compressed (streamed) response has started. Fastify then takes the response as missing and
+  // sends an empty body over it, which truncates what the client receives.
+  {
+    files: ["src/presentation/http/routes/**/*.ts"],
+    ignores: ["src/presentation/**/*.test.ts", "src/presentation/**/*.spec.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            ":function[async=true] :matches(ExpressionStatement > CallExpression, UnaryExpression[operator='void'] > CallExpression)[callee.property.name='send']",
+          message: "Return the reply from an async handler: `return reply.code(...).send(...)`.",
+        },
+      ],
+    },
+  },
+
   // Layer boundary: infrastructure must not import from presentation or bootstrap
   {
     files: ["src/infrastructure/**/*.ts"],

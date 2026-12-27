@@ -157,7 +157,7 @@ export function registerSimulationRoute(
         },
         "battle completed",
       );
-      void reply.code(200).send(body);
+      return reply.code(200).send(body);
     },
   );
 }

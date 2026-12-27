@@ -63,7 +63,7 @@ export function registerCombinedExerciseEvaluationRoute(
         },
         "combined exercise evaluation completed",
       );
-      void reply.code(200).send(toCombinedExerciseEvaluationResponseBody(result));
+      return reply.code(200).send(toCombinedExerciseEvaluationResponseBody(result));
     },
   );
 }
