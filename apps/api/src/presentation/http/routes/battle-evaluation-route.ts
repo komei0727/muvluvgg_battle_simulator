@@ -97,7 +97,7 @@ export function registerBattleEvaluationRoute(
         },
         "battle evaluation completed",
       );
-      void reply.code(200).send(toBattleEvaluationResponseBody(result));
+      return reply.code(200).send(toBattleEvaluationResponseBody(result));
     },
   );
 }

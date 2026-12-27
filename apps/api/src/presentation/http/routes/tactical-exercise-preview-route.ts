@@ -63,7 +63,7 @@ export function registerTacticalExercisePreviewRoute(
         },
         "tactical exercise preview completed",
       );
-      void reply.code(200).send(toTacticalExercisePreviewResponseBody(result));
+      return reply.code(200).send(toTacticalExercisePreviewResponseBody(result));
     },
   );
 }

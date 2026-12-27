@@ -1,3 +1,7 @@
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { connect } from "node:net";
+import type { Readable } from "node:stream";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildServer, type SimulateBattleUseCasePort } from "./build-server.js";
 import { ApplicationError } from "../../application/contracts/application-error.js";
@@ -307,5 +311,60 @@ describe("buildServer — real TCP disconnect detection (not app.inject())", () 
     await new Promise((resolve) => setImmediate(resolve));
 
     expect(server.spyOnReplyEnd().calls).toBe(0);
+  });
+
+  it("INT-HTTP-DISCONNECT-004 (11_インフラストラクチャ設計.md「圧縮」): a client that disconnects while a compressed body is still being sent releases the compressor, logs no error, and leaves the server able to answer the next request", async () => {
+    const logLevels: number[] = [];
+    const app = await buildServer(
+      { execute: () => Promise.reject(new Error("not used in this test")) },
+      {
+        logger: {
+          level: "info",
+          stream: {
+            write: (line: string) => {
+              logLevels.push((JSON.parse(line) as { level: number }).level);
+            },
+          },
+        },
+      },
+    );
+    close = () => app.close();
+
+    // 圧縮しても数MB残る乱数の本文。読まないクライアントのsocket bufferには収まらないため、
+    // 切断した時点で送信が必ず途中になる。
+    const body = JSON.stringify(randomBytes(12 * 1024 * 1024).toString("base64"));
+    app.get("/large", (_request, reply) => {
+      void reply.type("application/json").send(body);
+    });
+    const piped = new Promise<Readable>((resolve) => {
+      app.addHook("onRequest", (_request, reply, done) => {
+        reply.raw.once("pipe", resolve);
+        done();
+      });
+    });
+    await app.listen({ port: 0, host: "127.0.0.1" });
+    const address = app.server.address();
+    if (address === null || typeof address === "string") {
+      throw new Error("expected a bound TCP address");
+    }
+
+    const client = connect(address.port, "127.0.0.1");
+    client.write("GET /large HTTP/1.1\r\nHost: localhost\r\nAccept-Encoding: gzip\r\n\r\n");
+    const compressed = await piped;
+    const [firstChunk] = (await once(client, "data")) as [Buffer];
+    client.pause();
+    expect(firstChunk.toString("latin1").toLowerCase()).toContain("content-encoding: gzip");
+    expect(compressed.readableEnded).toBe(false);
+
+    const compressorClosed = once(compressed, "close");
+    client.destroy();
+    await compressorClosed;
+
+    expect(compressed.destroyed).toBe(true);
+    expect(compressed.readableEnded).toBe(false);
+    // Pinoの50はerror。切断はクライアントの都合で起き、サーバーの障害ではない。
+    expect(logLevels.filter((level) => level >= 50)).toEqual([]);
+    const next = await fetch(`http://127.0.0.1:${address.port}/health/live`);
+    expect(next.status).toBe(200);
   });
 });

@@ -1177,6 +1177,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -13874,6 +13886,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -13956,6 +13980,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -14044,6 +14080,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -14126,6 +14174,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -14208,6 +14268,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -14290,6 +14362,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -14372,6 +14456,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -14454,6 +14550,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -14542,6 +14650,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -14628,6 +14748,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -14720,6 +14852,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -15274,6 +15418,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -28604,6 +28760,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -28686,6 +28854,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -28774,6 +28954,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -28856,6 +29048,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -28938,6 +29142,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -29020,6 +29236,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -29102,6 +29330,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -29184,6 +29424,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -29272,6 +29524,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -29358,6 +29622,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -29450,6 +29726,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -30014,6 +30302,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -43800,6 +44100,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -43882,6 +44194,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -43970,6 +44294,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -44052,6 +44388,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -44134,6 +44482,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -44216,6 +44576,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -44298,6 +44670,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -44380,6 +44764,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -44468,6 +44864,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -44554,6 +44962,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -44646,6 +45066,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -45053,6 +45485,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -59593,6 +60037,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -59675,6 +60131,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -59763,6 +60231,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -59845,6 +60325,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -59927,6 +60419,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -60009,6 +60513,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -60091,6 +60607,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -60173,6 +60701,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -60261,6 +60801,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -60347,6 +60899,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -60439,6 +61003,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -60986,6 +61562,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61210,6 +61798,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61292,6 +61892,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -61380,6 +61992,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61462,6 +62086,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61544,6 +62180,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61626,6 +62274,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61708,6 +62368,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61790,6 +62462,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -61878,6 +62562,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -61964,6 +62660,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -62056,6 +62764,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -62610,6 +63330,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63276,6 +64008,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63358,6 +64102,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -63446,6 +64202,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63528,6 +64296,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63610,6 +64390,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63692,6 +64484,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63774,6 +64578,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -63856,6 +64672,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -63944,6 +64772,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -64030,6 +64870,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -64122,6 +64974,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -64679,6 +65543,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -64880,6 +65756,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -64962,6 +65850,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -65050,6 +65950,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -65132,6 +66044,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -65214,6 +66138,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -65296,6 +66232,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -65378,6 +66326,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -65460,6 +66420,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -65548,6 +66520,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -65634,6 +66618,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -65726,6 +66722,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -66284,6 +67292,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -66556,6 +67576,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -66638,6 +67670,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -66726,6 +67770,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -66808,6 +67864,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -66890,6 +67958,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -66972,6 +68052,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -67054,6 +68146,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -67136,6 +68240,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -67224,6 +68340,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -67310,6 +68438,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -67402,6 +68542,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -67801,6 +68953,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68082,6 +69246,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68164,6 +69340,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -68252,6 +69440,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68334,6 +69534,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68416,6 +69628,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68498,6 +69722,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68580,6 +69816,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68662,6 +69910,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -68750,6 +70010,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -68836,6 +70108,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "Retry-After": {
                 "schema": {
@@ -68928,6 +70212,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -69108,6 +70404,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -69158,6 +70466,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -69246,6 +70566,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -69328,6 +70660,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -69410,6 +70754,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -69922,6 +71278,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70080,6 +71448,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70162,6 +71542,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -70250,6 +71642,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70332,6 +71736,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70414,6 +71830,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70496,6 +71924,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70578,6 +72018,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -70763,11 +72215,23 @@
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
               },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
-                "description": "Strong validator derived from catalogRevision; send it back as If-None-Match to get a 304."
+                "description": "Weak validator derived from catalogRevision, shared by every Content-Encoding; send it back as If-None-Match to get a 304."
               }
             },
             "content": {
@@ -71045,11 +72509,23 @@
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
               },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
+              },
               "ETag": {
                 "schema": {
                   "type": "string"
                 },
-                "description": "Strong validator derived from catalogRevision; send it back as If-None-Match to get a 304."
+                "description": "Weak validator derived from catalogRevision, shared by every Content-Encoding; send it back as If-None-Match to get a 304."
               }
             },
             "content": {
@@ -71086,6 +72562,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               },
               "WWW-Authenticate": {
                 "schema": {
@@ -71174,6 +72662,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {
@@ -71256,6 +72756,18 @@
                   "type": "string"
                 },
                 "description": "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors."
+              },
+              "Content-Encoding": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them."
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Lists Accept-Encoding and Origin."
               }
             },
             "content": {

@@ -121,6 +121,7 @@ import {
   trackRequestExecution,
   getRequestExecutionState,
 } from "./protocol/request-id/request-id.js";
+import { registerCompression } from "./protocol/compression/compression.js";
 import { acceptsJson } from "./protocol/content-negotiation/content-negotiation.js";
 import { registerAccessKeyGuard, type ApiAccessKey } from "./protocol/access-key/access-key.js";
 
@@ -249,8 +250,8 @@ const ACCESS_KEY_SECURITY_SCHEME = "accessKey";
 const DEFAULT_BODY_LIMIT_BYTES = 1_048_576; // 1 MiB。`10_API設計.md`「編成入力自体は小さい」ための暫定上限。
 
 /**
- * `onSend`フックが全レスポンスへ無条件に付ける protocol header
- * （`10_API設計.md`「HTTPヘッダー」「レスポンス」）。CORSと違いoriginに依存しない。
+ * どのレスポンスにも付き得る protocol header（`10_API設計.md`「HTTPヘッダー」
+ * 「レスポンス」）。CORSと違いoriginに依存しない。
  */
 const PROTOCOL_RESPONSE_HEADERS_DOC = {
   "Cache-Control": {
@@ -263,6 +264,15 @@ const PROTOCOL_RESPONSE_HEADERS_DOC = {
     description:
       "Echoes the request's X-Request-Id when supplied, otherwise the server-generated one. Present on every response, including errors.",
   },
+  "Content-Encoding": {
+    type: "string",
+    description:
+      "gzip or br. Present only when the response was compressed: the body is at least 1 KiB and Accept-Encoding allows one of them.",
+  },
+  Vary: {
+    type: "string",
+    description: "Lists Accept-Encoding and Origin.",
+  },
 } as const;
 
 /** Catalog一覧GETの条件付きリクエスト用（`10_API設計.md`「ETag」）。 */
@@ -270,7 +280,7 @@ const ETAG_RESPONSE_HEADER_DOC = {
   ETag: {
     type: "string",
     description:
-      "Strong validator derived from catalogRevision; send it back as If-None-Match to get a 304.",
+      "Weak validator derived from catalogRevision, shared by every Content-Encoding; send it back as If-None-Match to get a 304.",
   },
 } as const;
 
@@ -465,6 +475,9 @@ export async function buildServer(
       },
     },
   });
+
+  // CORSプラグインは既存の`Vary`へ`Origin`を足すため、`Vary`を設定する圧縮を先に登録する。
+  await registerCompression(app);
 
   // `11_インフラストラクチャ設計.md`「サーバー生成」「CORSプラグイン」をroute登録前に設定する。
   await registerCors(app, options.corsAllowedOrigins ?? DEFAULT_CORS_ALLOWED_ORIGINS);

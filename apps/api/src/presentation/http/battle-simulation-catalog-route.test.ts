@@ -204,7 +204,7 @@ describe("GET /api/v1/battle-simulation-catalog", () => {
     const response = await app.inject({ method: "GET", url: CATALOG_PATH });
 
     expect(response.statusCode).toBe(200);
-    expect(response.headers["etag"]).toBe(`"${result.representationRevision}"`);
+    expect(response.headers["etag"]).toBe(`W/"${result.representationRevision}"`);
     expect(response.headers["cache-control"]).toBe("private, max-age=300");
     expect(response.headers["content-type"]).toBe("application/json; charset=utf-8");
   });
@@ -227,7 +227,7 @@ describe("GET /api/v1/battle-simulation-catalog", () => {
     expect(response.statusCode).toBe(304);
     expect(response.body).toBe("");
     expect(response.headers["content-type"]).toBeUndefined();
-    expect(response.headers["etag"]).toBe('"rev-42"');
+    expect(response.headers["etag"]).toBe('W/"rev-42"');
   });
 
   it("HTTP-CATALOG-004: a stale If-None-Match (older revision) still returns 200 with the current body", async () => {
@@ -414,7 +414,7 @@ describe("GET /api/v1/battle-simulation-catalog", () => {
     expect(typeof etag).toBe("string");
     // RFC 9110 §8.8.3 opaque-tag = DQUOTE *etagc DQUOTE, etagc = %x21 / %x23-7E
     // (no raw DQUOTE, backslash, or control characters inside).
-    expect(etag as string).toMatch(/^"[\x21\x23-\x7E]*"$/);
+    expect(etag as string).toMatch(/^W\/"[\x21\x23-\x7E]*"$/);
 
     const secondResponse = await app.inject({
       method: "GET",
