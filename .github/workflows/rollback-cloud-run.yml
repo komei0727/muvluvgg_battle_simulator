@@ -1,0 +1,86 @@
+name: Rollback Cloud Run Traffic
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_revision:
+        description: "Rollback先のCloud Run revision名（空欄なら`stable-previous` tagが指す直前のpromote済みrevisionを自動検出）"
+        required: false
+        default: ""
+
+jobs:
+  rollback:
+    name: Roll back production traffic
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    # deploy（reusable-deploy-api.yml）と同じgroup。rollbackとdeployが並んで
+    # trafficを書き換えないようにする。
+    concurrency:
+      group: cloud-run-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'asia-northeast1' }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REGISTRY_REPOSITORY || 'muvluvgg-battle-simulator' }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_SERVICE || 'muvluvgg-battle-simulator-api' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: mise run install
+
+      # Workload Identity Federationで短期credentialを取得する。Google Cloudの
+      # service account keyなどの長期credentialは、GitHub Secretsへ保存しない。
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      # authだけではgcloud CLIは認証済みにならない（client library向けの
+      # credential fileを出すだけ）ため、setup-gcloudで引き継ぐ。
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Shift 100% traffic to the target revision
+        id: rollback
+        env:
+          TARGET_REVISION: ${{ inputs.target_revision }}
+        run: scripts/cloud-run/ci-rollback-traffic.sh
+
+      - name: Resolve service URL
+        id: service
+        run: |
+          service_url="$(gcloud run services describe "$SERVICE" \
+            --region="$REGION" \
+            --project="$PROJECT_ID" \
+            --format='value(status.url)')"
+          echo "url=$service_url" >> "$GITHUB_OUTPUT"
+
+      # 戻す先は統計実行を閉じていた時期の版でもあり得るため、統計実行と
+      # engineRevisionは確認しない。
+      - name: Smoke test the rolled-back service
+        env:
+          SERVICE_URL: ${{ steps.service.outputs.url }}
+          API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
+        run: scripts/cloud-run/ci-smoke-test.sh
+
+      # trafficを切り替えた後にsmoke testが失敗しても、切り替え先を記録に残す。
+      - name: Record rollback summary
+        if: always() && steps.rollback.outcome == 'success'
+        env:
+          TARGET_REVISION: ${{ steps.rollback.outputs.target_revision }}
+          ROLLBACK_ACTOR: ${{ github.actor }}
+        run: |
+          {
+            echo "### Cloud Run rollback"
+            echo "- Rolled back to: \`${TARGET_REVISION}\`"
+            echo "- Triggered by: \`${ROLLBACK_ACTOR}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

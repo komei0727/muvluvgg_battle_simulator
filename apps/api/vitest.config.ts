@@ -29,6 +29,15 @@ export default defineConfig({
         // without mocking away the behavior under test (Issue #593).
         "src/infrastructure/worker/simulation-worker-pool.ts",
         "src/infrastructure/worker/simulation-worker-entry.ts",
+        // CLI entry points called by the Cloud Run deploy scripts (argv/env
+        // wiring only); the functions they call are unit-tested.
+        "src/infrastructure/deploy/build-simulation-smoke-request-cli.ts",
+        "src/infrastructure/deploy/clone-serving-revision-cli.ts",
+        "src/infrastructure/deploy/render-cloud-run-manifest-cli.ts",
+        "src/infrastructure/deploy/resolve-current-revision-cli.ts",
+        "src/infrastructure/deploy/resolve-revision-name-cli.ts",
+        "src/infrastructure/deploy/resolve-tagged-revision-cli.ts",
+        "src/infrastructure/deploy/verify-cloned-revision-cli.ts",
       ],
       // Floor is baseline (measured after the Issue #593 population fix:
       // lines 94.66 / branches 89.83 / functions 97.45 / statements 94.70)

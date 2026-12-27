@@ -1,0 +1,118 @@
+name: Deploy API to Cloud Run (reusable)
+
+# リリース（release-images.yml）と手動再deploy（redeploy-cloud-run.yml）が同じ手順で
+# Cloud Runへ配置する。新revisionを0% trafficで作り、smoke testに通ってから
+# trafficを切り替える流れを1箇所に保ち、手動の経路だけ安全手順を飛ばさないようにする。
+on:
+  workflow_call:
+    inputs:
+      trigger:
+        description: "push | redeploy。revision名の決め方とsummaryの表記に使う"
+        required: true
+        type: string
+      image-digest:
+        description: "配置するimageのdigest（sha256:...）。pushでだけ渡す。redeployは今動いている版を複製する"
+        required: false
+        default: ""
+        type: string
+      engine-revision:
+        description: "smoke testで一致を確かめるengineRevision。pushでだけ渡す"
+        required: false
+        default: ""
+        type: string
+      reason:
+        description: "手動再deployの理由（summaryへ記録する）"
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  deploy:
+    name: Deploy to Cloud Run
+    runs-on: ubuntu-latest
+    environment: production
+    # リリース・手動再deploy・rollbackが並んでtrafficを書き換えないようにする
+    # （rollback-cloud-run.ymlも同じgroup）。進行中のdeployは打ち切らない。
+    concurrency:
+      group: cloud-run-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      REGION: ${{ vars.GCP_REGION || 'asia-northeast1' }}
+      REPOSITORY: ${{ vars.GCP_ARTIFACT_REGISTRY_REPOSITORY || 'muvluvgg-battle-simulator' }}
+      SERVICE: ${{ vars.GCP_CLOUD_RUN_SERVICE || 'muvluvgg-battle-simulator-api' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: mise run install
+
+      # Workload Identity Federationで短期credentialを取得する。Google Cloudの
+      # service account keyなどの長期credentialは、GitHub Secretsへ保存しない。
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      # authだけではgcloud CLIは認証済みにならない（client library向けの
+      # credential fileを出すだけ）ため、setup-gcloudで引き継ぐ。
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      # この時点では既存revisionのtrafficを動かさない。
+      - name: Deploy candidate revision (0% traffic)
+        id: deploy_candidate
+        env:
+          DEPLOY_TRIGGER: ${{ inputs.trigger }}
+          IMAGE_DIGEST: ${{ inputs.image-digest }}
+          ENGINE_REVISION: ${{ inputs.engine-revision }}
+        run: scripts/cloud-run/ci-deploy-candidate.sh
+
+      # 失敗するとjobがここで止まり、新revisionへtrafficは流れない。secretはstep単位で
+      # 渡し、他のstepや第三者のactionへ見せない。
+      - name: Smoke test candidate revision
+        id: smoke
+        env:
+          SERVICE_URL: ${{ steps.deploy_candidate.outputs.candidate_url }}
+          SMOKE_EVALUATION: ${{ steps.deploy_candidate.outputs.evaluation_enabled }}
+          EXPECTED_ENGINE_REVISION: ${{ steps.deploy_candidate.outputs.engine_revision }}
+          API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
+        run: scripts/cloud-run/ci-smoke-test.sh
+
+      - name: Promote candidate revision to 100% traffic
+        env:
+          REVISION_NAME: ${{ steps.deploy_candidate.outputs.revision_name }}
+        run: scripts/cloud-run/ci-promote-traffic.sh
+
+      # reasonは利用者の自由入力なので、run scriptへ式展開せずenv経由で渡す。
+      - name: Record deploy summary
+        env:
+          DEPLOY_TRIGGER: ${{ inputs.trigger }}
+          DEPLOY_REASON: ${{ inputs.reason }}
+          DEPLOY_ACTOR: ${{ github.actor }}
+          IMAGE_DIGEST: ${{ steps.deploy_candidate.outputs.image_digest }}
+          ENGINE_REVISION: ${{ steps.deploy_candidate.outputs.engine_revision }}
+          REVISION_NAME: ${{ steps.deploy_candidate.outputs.revision_name }}
+          PREVIOUS_REVISION_NAME: ${{ steps.deploy_candidate.outputs.previous_revision_name }}
+          CATALOG_REVISION: ${{ steps.smoke.outputs.catalog_revision }}
+        run: |
+          {
+            echo "### Cloud Run deploy"
+            echo "- Trigger: \`${DEPLOY_TRIGGER}\`"
+            if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
+              echo "- Reason: ${DEPLOY_REASON}"
+              echo "- Triggered by: \`${DEPLOY_ACTOR}\`"
+            fi
+            echo "- Image digest: \`${IMAGE_DIGEST}\`"
+            echo "- Cloud Run revision: \`${REVISION_NAME}\`"
+            echo "- Previous revision: \`${PREVIOUS_REVISION_NAME}\`"
+            echo "- Engine revision: \`${ENGINE_REVISION:-unknown (no label)}\`"
+            echo "- Catalog revision: \`${CATALOG_REVISION}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

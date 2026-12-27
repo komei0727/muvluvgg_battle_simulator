@@ -1,12 +1,16 @@
-# Releases the API and UI container images for the self-hosted Kubernetes
-# cluster (11_インフラストラクチャ設計.md「Container契約」). Deploying them is
-# the deployment repository's job; this workflow only publishes them to the
-# private GitHub Container Registry.
+# Releases the API and UI container images and deploys the API to Cloud Run
+# (11_インフラストラクチャ設計.md「Container契約」「配備」).
+#
+# - Both images go to the private GitHub Container Registry for the
+#   self-hosted Kubernetes cluster. Deploying them there is the deployment
+#   repository's job.
+# - The same API image, not a rebuild, also goes to Artifact Registry and is
+#   deployed to Cloud Run by digest.
 #
 # Any change that the CI classification maps to the API or UI (code, shared
-# dependencies, container or workflow config) releases BOTH images from the
-# same commit, so the cluster always gets a matching pair. Documentation-only
-# changes release nothing.
+# dependencies, container, deploy or workflow config) releases BOTH images
+# from the same commit, so the cluster always gets a matching pair.
+# Documentation-only changes release nothing.
 name: Release Images
 
 on:
@@ -44,9 +48,15 @@ jobs:
     needs: [quality, ui]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Workload Identity Federation only accepts jobs of this environment.
+    environment: production
     permissions:
       contents: read
       packages: write
+      id-token: write
+    outputs:
+      api-digest: ${{ steps.push-api-gar.outputs.digest }}
+      engine-revision: ${{ steps.engine.outputs.revision }}
     env:
       API_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-api
       UI_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-ui
@@ -165,6 +175,7 @@ jobs:
           cat release.json
 
       - name: Upload release.json
+        id: upload-release
         uses: actions/upload-artifact@v4
         with:
           name: release
@@ -193,6 +204,34 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # From here on: Artifact Registry, for Cloud Run. It comes after
+      # release.json so that a Google Cloud failure cannot stop the cluster's
+      # release, and after the builds because the auth action writes a
+      # credential file into the workspace, which is the Docker build context.
+      - name: Authenticate to Google Cloud
+        id: auth-gcp
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT_EMAIL }}
+
+      # The auth action alone does not sign in the gcloud CLI.
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Push API image to Artifact Registry
+        id: push-api-gar
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ vars.GCP_REGION || 'asia-northeast1' }}
+          REPOSITORY: ${{ vars.GCP_ARTIFACT_REGISTRY_REPOSITORY || 'muvluvgg-battle-simulator' }}
+        run: |
+          gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+          image="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/api"
+          docker tag "${API_IMAGE}:${GITHUB_SHA}" "${image}:${GITHUB_SHA}"
+          bash scripts/ci/push-image.sh "$image" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
       # A half-finished release (e.g. the API pushed but the UI failed) is not
       # a release: say which step failed and what, if anything, was pushed.
       - name: Record incomplete release
@@ -200,10 +239,16 @@ jobs:
         env:
           API_DIGEST: ${{ steps.push-api.outputs.digest }}
           UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
+          RELEASE_JSON: ${{ steps.upload-release.outcome }}
         run: |
           {
-            echo "### ❌ Release incomplete — no release.json"
-            echo "Both images must be built, smoke-tested and pushed before a release is recorded."
+            if [ "$RELEASE_JSON" = "success" ]; then
+              echo "### ❌ Cloud Run image not pushed — the API is not deployed"
+              echo "release.json was written, so the GHCR images are complete. Re-run the failed jobs to retry."
+            else
+              echo "### ❌ Release incomplete — no release.json"
+              echo "Both images must be built, smoke-tested and pushed before a release is recorded."
+            fi
             echo "| step | outcome |"
             echo "| --- | --- |"
             echo "| build API | ${{ steps.build-api.outcome }} |"
@@ -213,6 +258,8 @@ jobs:
             echo "| check packages private | ${{ steps.check-private.outcome }} |"
             echo "| push API | ${{ steps.push-api.outcome }} |"
             echo "| push UI | ${{ steps.push-ui.outcome }} |"
+            echo "| authenticate to Google Cloud | ${{ steps.auth-gcp.outcome }} |"
+            echo "| push API to Artifact Registry | ${{ steps.push-api-gar.outcome }} |"
             echo
             if [ -s "${RUNNER_TEMP}/package-check.md" ]; then
               echo "Package visibility check (nothing is pushed unless both are OK):"
@@ -224,3 +271,18 @@ jobs:
             echo
             echo "Tags pushed before the failure (they stay in the registry) are listed above as \"pushed ...\"."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # To retry a failed deploy, re-run this run's failed jobs: the digest of the
+  # release job is reused. Do not do that once a newer release has been
+  # deployed, because it would bring the older version back.
+  deploy-api:
+    needs: release
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/reusable-deploy-api.yml
+    with:
+      trigger: push
+      image-digest: ${{ needs.release.outputs.api-digest }}
+      engine-revision: ${{ needs.release.outputs.engine-revision }}
+    secrets: inherit

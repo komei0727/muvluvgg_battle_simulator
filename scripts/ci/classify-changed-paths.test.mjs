@@ -35,6 +35,16 @@ test(".dockerignore change runs the API gate", () => {
   assert.deepEqual(result, { runApi: true, runUi: true });
 });
 
+test("Cloud Run deploy config change runs the API gate, so it is deployed", () => {
+  const result = classifyChangedPaths(["deploy/cloud-run/service.json"]);
+  assert.deepEqual(result, { runApi: true, runUi: true });
+});
+
+test("Cloud Run deploy script change runs the API gate", () => {
+  const result = classifyChangedPaths(["scripts/cloud-run/ci-deploy-candidate.sh"]);
+  assert.deepEqual(result, { runApi: true, runUi: true });
+});
+
 test("container smoke test script change runs the API gate", () => {
   const result = classifyChangedPaths(["scripts/container-smoke-test.sh"]);
   assert.deepEqual(result, { runApi: true, runUi: true });
