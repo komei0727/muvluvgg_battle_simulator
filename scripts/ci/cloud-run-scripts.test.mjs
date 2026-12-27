@@ -371,6 +371,16 @@ test("a redeploy does not depend on how the serving revision is named", () => {
   assert.equal(name, `${SERVICE}-daaaaaaaaaaaa-r7`);
 });
 
+test("a serving revision that names its image by tag is copied by the digest it actually runs, even after the tag has moved", () => {
+  const revision = oldRevision();
+  revision.spec.containers[0].image = `${REGISTRY}/api:latest`;
+  const cloud = createCloud({ revision });
+  const outputs = cloud.ok("ci-deploy-candidate.sh", REDEPLOY_ENV);
+  const copy = cloud.revision(outputs.revision_name);
+  assert.equal(outputs.image_digest, OLD_DIGEST);
+  assert.deepEqual(contentOf(copy), contentOf(oldRevision()));
+});
+
 test("a redeploy is refused before creating a revision when a copy could not work or would not be safe", () => {
   const otherAccount = oldRevision();
   otherAccount.spec.serviceAccountName = "1-compute@developer.gserviceaccount.com";
@@ -378,14 +388,14 @@ test("a redeploy is refused before creating a revision when a copy could not wor
   pinnedKeys.spec.containers[0].env.at(-1).valueFrom.secretKeyRef.key = "3";
   const noKeys = oldRevision();
   noKeys.spec.containers[0].env.pop();
-  const taggedImage = oldRevision();
-  taggedImage.spec.containers[0].image = `${REGISTRY}/api:latest`;
+  const unresolvedImage = oldRevision();
+  delete unresolvedImage.status.imageDigest;
 
   for (const [options, reason] of [
     [{ revision: otherAccount }, /service account/],
     [{ revision: pinnedKeys }, /API_ACCESS_KEYS/],
     [{ revision: noKeys }, /API_ACCESS_KEYS/],
-    [{ revision: taggedImage }, /digest/],
+    [{ revision: unresolvedImage }, /digest/],
     [{ images: [NEW_DIGEST] }, /Image not found/],
   ]) {
     const cloud = createCloud(options);

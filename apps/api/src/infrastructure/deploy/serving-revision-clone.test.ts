@@ -90,7 +90,7 @@ describe("cloneServingRevision", () => {
     expect(() => clone(serving({ serviceAccountName: "1-compute@example.test" }))).toThrow(
       /service account/,
     );
-    expect(() => clone(serving({ containers: [{ image: "api:latest" }] }))).toThrow(/digest/);
+    expect(() => clone({ ...serving(), status: {} })).toThrow(/digest/);
     expect(() => clone(serving({ containers: [] }))).toThrow(/digest/);
     // 認証を導入する前の版と、secretのversionを固定した版。
     expect(() => clone(serving({ containers: [{ image: IMAGE }] }))).toThrow(/API_ACCESS_KEYS/);
@@ -102,6 +102,24 @@ describe("cloneServingRevision", () => {
 });
 
 describe("differencesFromClone", () => {
+  it("IT-INFRA-CICD-037: takes the image from what the revision runs, so a tag in its settings is copied as a digest and is not a difference", () => {
+    const pinned = serving();
+    const tagged = serving({ containers: [{ ...pinned.spec.containers[0], image: "api:latest" }] });
+
+    expect(clone(tagged).spec.template.spec).toEqual(pinned.spec);
+    expect(
+      differencesFromClone({ service, revision: tagged }, { service, revision: pinned }),
+    ).toEqual([]);
+
+    const otherImage = { imageDigest: IMAGE.replace(/a{64}$/, "b".repeat(64)) };
+    expect(
+      differencesFromClone(
+        { service, revision: tagged },
+        { service, revision: { ...pinned, status: otherImage } },
+      ),
+    ).toEqual(["imageDigest"]);
+  });
+
   it("IT-INFRA-CICD-036: ignores the name and what Cloud Run records, and names every setting that differs without showing its value", () => {
     const original = { service, revision: serving() };
     const copied = serving();

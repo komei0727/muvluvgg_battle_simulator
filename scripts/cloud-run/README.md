@@ -30,7 +30,7 @@ APIをCloud Runへ配備するスクリプト。通常はGitHub Actionsから動
 - **手動再デプロイは、稼働中の版の複製である。** 変えるのはrevision名だけで、imageも設定も入力では
   受け取らない。mainの`service.json`へ値を差し込む形にすると、差し込み忘れた項目がmainの値に変わる。
   作った後にimageと設定を元の版と比べ、1つでも違えば止める。設定の変更はリリースで反映する。
-- **複製しても意味がない版と、安全でない版は複製しない。** imageがdigestで指定されていない、または
+- **複製しても意味がない版と、安全でない版は複製しない。** imageのdigestが分からない、または
   Artifact Registryに残っていない版、専用のservice accountで動いていない版、`API_ACCESS_KEYS`を
   secretの`latest`から読んでいない版は、新しいrevisionを作る前に止める。
 - **再デプロイは稼働中のURLへ問い合わせない。** アクセスキーの更新中は、起動済みのinstanceが古いキーを

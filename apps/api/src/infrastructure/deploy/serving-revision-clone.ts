@@ -59,13 +59,26 @@ function ownLabels(metadata: ResourceMetadata): Record<string, string> {
 
 const ACCESS_KEYS_ENV = "API_ACCESS_KEYS";
 
+/**
+ * imageを実際に動いているもので表したspec。設定に書かれたimageはtagのことがあり、tagは後から
+ * 別のimageへ動かせるため、`status.imageDigest`を使う。
+ */
+function runningSpec(revision: DescribedRevision, image: string | undefined) {
+  const spec = structuredClone(revision.spec);
+  return {
+    ...spec,
+    containers: spec.containers.map((container, index) =>
+      index === 0 ? { ...container, image: image ?? "" } : container,
+    ),
+  };
+}
+
 /** 複製しても目的を果たせない版と、公開serviceで動かしてはいけない版を拒否する。 */
 function assertCloneable(revision: DescribedRevision, runtimeServiceAccount: string): void {
   const container = revision.spec.containers[0];
-  if (container === undefined || !DIGEST_PINNED_IMAGE_PATTERN.test(container.image)) {
-    throw new Error(
-      `The serving image is not pinned by digest: ${JSON.stringify(container?.image)}`,
-    );
+  const image = revision.status?.imageDigest;
+  if (container === undefined || image === undefined || !DIGEST_PINNED_IMAGE_PATTERN.test(image)) {
+    throw new Error(`Cannot tell the digest of the serving image: ${JSON.stringify(image)}`);
   }
   if (revision.spec.serviceAccountName !== runtimeServiceAccount) {
     throw new Error(
@@ -111,7 +124,7 @@ export function cloneServingRevision(options: CloneServingRevisionOptions): Knat
           annotations: settingAnnotations(revision.metadata),
           labels: ownLabels(revision.metadata),
         },
-        spec: structuredClone(revision.spec),
+        spec: runningSpec(revision, revision.status?.imageDigest),
       },
       traffic: options.traffic,
     },
@@ -136,8 +149,12 @@ export function differencesFromClone(original: DeployedState, clone: DeployedSta
     "revision annotations": settingAnnotations(revision.metadata),
     "revision labels": ownLabels(revision.metadata),
     imageDigest: revision.status?.imageDigest,
+    // imageは上の`imageDigest`で比べる。
     ...Object.fromEntries(
-      Object.entries(revision.spec).map(([key, value]) => [`spec.${key}`, value]),
+      Object.entries(runningSpec(revision, undefined)).map(([key, value]) => [
+        `spec.${key}`,
+        value,
+      ]),
     ),
   });
   const before = settings(original);

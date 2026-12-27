@@ -88,8 +88,13 @@ if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
   # 稼働中のURLへは問い合わせない。アクセスキーの更新中は、起動済みのinstanceが古いキーを
   # 持ったままなので、GitHubに登録した新しいキーでは401になる。
   describe_revision "$PREVIOUS_REVISION_NAME" > "$CURRENT_REVISION_JSON"
-  IMAGE="$(jq -r '.spec.containers[0].image' "$CURRENT_REVISION_JSON")"
+  # 設定に書かれたimageではなく、実際に動いているimageを使う。
+  IMAGE="$(jq -r '.status.imageDigest // empty' "$CURRENT_REVISION_JSON")"
   IMAGE_DIGEST="${IMAGE##*@}"
+  if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "ERROR: 稼働中の版のimageのdigestが分かりません（受け取った値: '$IMAGE'）" >&2
+    exit 1
+  fi
 else
   IMAGE="${API_IMAGE}@${IMAGE_DIGEST}"
 fi
