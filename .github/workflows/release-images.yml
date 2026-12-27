@@ -280,82 +280,26 @@ jobs:
             echo "Tags pushed before the failure (they stay in the registry) are listed above as \"pushed ...\"."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # To retry a failed deploy, re-run this run's failed jobs: the digest of the
-  # release job is reused. Do not do that once a newer release has been
-  # deployed, because it would bring the older version back.
-  deploy-api:
+  # Changes production, one release at a time: the next release may not switch the
+  # API while this one is still deploying its UI. The manual redeploy and the
+  # rollback wait in the same queue. `queue: max`, because by default a waiting
+  # deploy is cancelled by the next one to arrive.
+  #
+  # The queue is ordered by arrival, not by commit, so each deploy also refuses
+  # to run once a newer release has changed production
+  # (scripts/ci/check-newer-release.sh). That covers re-running the failed jobs
+  # of an old run, too.
+  deploy:
     needs: release
+    concurrency:
+      group: production-deploy
+      queue: max
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-deploy-api.yml
+      actions: read
+    uses: ./.github/workflows/reusable-deploy-release.yml
     with:
-      trigger: push
       image-digest: ${{ needs.release.outputs.api-digest }}
       engine-revision: ${{ needs.release.outputs.engine-revision }}
     secrets: inherit
-
-  # After deploy-api: the UI may rely on what this commit's API returns. The
-  # rule above about re-running applies here too.
-  deploy-ui:
-    name: Deploy UI to Cloudflare Workers
-    needs: deploy-api
-    runs-on: ubuntu-latest
-    environment: production
-    # Two releases in a row must not deploy at the same time. A running deploy
-    # is never cancelled.
-    concurrency:
-      group: cloudflare-workers-production
-      cancel-in-progress: false
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: jdx/mise-action@v2
-
-      - name: Install dependencies
-        run: mise run install
-
-      # Root path, API on the same origin (VITE_API_BASE_URL unset).
-      - name: Build UI
-        run: mise run ui:build
-        env:
-          VITE_BASE_PATH: /
-          VITE_BUILD_REVISION: ${{ github.sha }}
-
-      # Tests the very files that are deployed below — nothing is rebuilt.
-      - name: Smoke-test UI and Worker locally
-        run: mise run edge:smoke
-        env:
-          SMOKE_SKIP_BUILD: "true"
-
-      # API_ORIGIN is a secret, not a variable, so that the public log masks it.
-      # Secrets are passed per step to keep them away from the other steps.
-      - name: Deploy
-        id: deploy
-        env:
-          API_ORIGIN: ${{ secrets.API_ORIGIN }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: "false"
-        run: mise exec -- bash scripts/ci/deploy-edge.sh
-
-      - name: Record deploy summary
-        env:
-          VERSION_ID: ${{ steps.deploy.outputs.version_id }}
-        run: |
-          {
-            echo "### Cloudflare Workers deploy"
-            echo "- Commit: \`${GITHUB_SHA}\`"
-            echo "- Worker version: \`${VERSION_ID}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      # The new version is already serving when this fails. To go back:
-      # docs/運用手順.md「WorkerとUI」.
-      - name: Smoke-test the deployed Worker
-        env:
-          EDGE_URL: ${{ steps.deploy.outputs.url }}
-          API_ORIGIN: ${{ secrets.API_ORIGIN }}
-          API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
-        run: mise run edge:smoke

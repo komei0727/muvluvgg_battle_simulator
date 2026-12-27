@@ -1,0 +1,97 @@
+name: Deploy a release (reusable)
+
+# Deploys the API to Cloud Run and then the UI to Cloudflare Workers, both from
+# the commit of the calling run. It is a workflow of its own so that the caller
+# can hold one concurrency group around both jobs. Do not add a group here: two
+# releases could interleave between the jobs.
+on:
+  workflow_call:
+    inputs:
+      image-digest:
+        description: "Digest (sha256:...) of the API image in Artifact Registry"
+        required: true
+        type: string
+      engine-revision:
+        description: "engineRevision that the deployed API must report"
+        required: true
+        type: string
+
+jobs:
+  # To retry a failed deploy, re-run the run's failed jobs: the digest of the
+  # release job is reused.
+  deploy-api:
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    uses: ./.github/workflows/reusable-deploy-api.yml
+    with:
+      trigger: push
+      image-digest: ${{ inputs.image-digest }}
+      engine-revision: ${{ inputs.engine-revision }}
+    secrets: inherit
+
+  # After deploy-api: the UI may rely on what this commit's API returns.
+  deploy-ui:
+    name: Deploy UI to Cloudflare Workers
+    needs: deploy-api
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: mise run install
+
+      # Root path, API on the same origin (VITE_API_BASE_URL unset).
+      - name: Build UI
+        run: mise run ui:build
+        env:
+          VITE_BASE_PATH: /
+          VITE_BUILD_REVISION: ${{ github.sha }}
+
+      # Tests the very files that are deployed below — nothing is rebuilt.
+      - name: Smoke-test UI and Worker locally
+        run: mise run edge:smoke
+        env:
+          SMOKE_SKIP_BUILD: "true"
+
+      - name: Check that no newer release is deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/check-newer-release.sh
+
+      # API_ORIGIN is a secret, not a variable, so that the public log masks it.
+      # Secrets are passed per step to keep them away from the other steps.
+      - name: Deploy UI and Worker to Cloudflare
+        id: deploy
+        env:
+          API_ORIGIN: ${{ secrets.API_ORIGIN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        run: mise exec -- bash scripts/ci/deploy-edge.sh
+
+      - name: Record deploy summary
+        env:
+          VERSION_ID: ${{ steps.deploy.outputs.version_id }}
+        run: |
+          {
+            echo "### Cloudflare Workers deploy"
+            echo "- Commit: \`${GITHUB_SHA}\`"
+            echo "- Worker version: \`${VERSION_ID}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The new version is already serving when this fails. To go back:
+      # docs/運用手順.md「WorkerとUI」.
+      - name: Smoke-test the deployed Worker
+        env:
+          EDGE_URL: ${{ steps.deploy.outputs.url }}
+          API_ORIGIN: ${{ secrets.API_ORIGIN }}
+          API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
+        run: mise run edge:smoke

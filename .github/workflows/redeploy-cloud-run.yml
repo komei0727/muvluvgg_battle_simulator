@@ -21,9 +21,14 @@ jobs:
     name: Redeploy to Cloud Run
     # scriptはmainのものだけを使う。他のbranchの内容を本番へ出さない。
     if: github.ref == 'refs/heads/main'
+    # リリース・rollbackと同じ待ち行列に並び、並んで本番を変えないようにする。
+    concurrency:
+      group: production-deploy
+      queue: max
     permissions:
       contents: read
       id-token: write
+      actions: read
     uses: ./.github/workflows/reusable-deploy-api.yml
     with:
       trigger: redeploy
