@@ -14,11 +14,10 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
-    # deploy（reusable-deploy-api.yml）と同じgroup。rollbackとdeployが並んで
-    # trafficを書き換えないようにする。
+    # リリース・手動再deployと同じ待ち行列に並び、並んで本番を変えないようにする。
     concurrency:
-      group: cloud-run-production
-      cancel-in-progress: false
+      group: production-deploy
+      queue: max
     permissions:
       contents: read
       id-token: write

@@ -104,6 +104,9 @@ depends = [
   "ui:check:circular",
   "ui:test",
   "ui:build",
+  "edge:typecheck",
+  "edge:lint",
+  "edge:test",
   "ci:test",
 ]
 
@@ -162,6 +165,26 @@ run = "pnpm --filter ui run test:e2e"
 [tasks."ui:e2e:visual"]
 description = "Run apps/ui/ Playwright visual regression tests (@visual only; baselines are Linux-only, CI-use is expected)"
 run = "pnpm --filter ui run test:e2e:visual"
+
+[tasks."edge:typecheck"]
+description = "Type-check the apps/edge/ workspace (Cloudflare Worker)"
+run = "pnpm --filter edge run typecheck"
+
+[tasks."edge:lint"]
+description = "Lint the apps/edge/ workspace"
+run = "pnpm --filter edge run lint"
+
+[tasks."edge:test"]
+description = "Run apps/edge/ unit tests"
+run = "pnpm --filter edge run test"
+
+[tasks."edge:test:coverage"]
+description = "Run apps/edge/ unit tests with coverage report and threshold check (PR CI equivalent)"
+run = "pnpm --filter edge run test:coverage"
+
+[tasks."edge:smoke"]
+description = "Build the UI and smoke-test it with the Worker under `wrangler dev` (env: SMOKE_SKIP_BUILD=true reuses apps/ui/dist; EDGE_URL, API_ORIGIN, API_ACCESS_KEY test a deployed Worker instead)"
+run = "node apps/edge/scripts/smoke-test.mjs"
 
 [tasks."ui:dev"]
 # Defaults to the dev task's port so the two work together out of the box;

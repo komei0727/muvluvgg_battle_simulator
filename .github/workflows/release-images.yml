@@ -1,4 +1,5 @@
-# Releases the API and UI container images and deploys the API to Cloud Run
+# Releases the API and UI container images, deploys the API to Cloud Run and
+# then the UI to Cloudflare Workers
 # (11_インフラストラクチャ設計.md「Container契約」「配備」).
 #
 # - Both images go to the private GitHub Container Registry for the
@@ -6,6 +7,8 @@
 #   repository's job.
 # - The same API image, not a rebuild, also goes to Artifact Registry and is
 #   deployed to Cloud Run by digest.
+# - The UI goes to Cloudflare Workers as static files, together with the Worker
+#   that forwards /api/* to Cloud Run (apps/edge).
 #
 # Any change that the CI classification maps to the API or UI (code, shared
 # dependencies, container, deploy or workflow config) releases BOTH images
@@ -277,17 +280,26 @@ jobs:
             echo "Tags pushed before the failure (they stay in the registry) are listed above as \"pushed ...\"."
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # To retry a failed deploy, re-run this run's failed jobs: the digest of the
-  # release job is reused. Do not do that once a newer release has been
-  # deployed, because it would bring the older version back.
-  deploy-api:
+  # Changes production, one release at a time: the next release may not switch the
+  # API while this one is still deploying its UI. The manual redeploy and the
+  # rollback wait in the same queue. `queue: max`, because by default a waiting
+  # deploy is cancelled by the next one to arrive.
+  #
+  # The queue is ordered by arrival, not by commit, so each deploy also refuses
+  # to run once a newer release has changed production
+  # (scripts/ci/check-newer-release.sh). That covers re-running the failed jobs
+  # of an old run, too.
+  deploy:
     needs: release
+    concurrency:
+      group: production-deploy
+      queue: max
     permissions:
       contents: read
       id-token: write
-    uses: ./.github/workflows/reusable-deploy-api.yml
+      actions: read
+    uses: ./.github/workflows/reusable-deploy-release.yml
     with:
-      trigger: push
       image-digest: ${{ needs.release.outputs.api-digest }}
       engine-revision: ${{ needs.release.outputs.engine-revision }}
     secrets: inherit

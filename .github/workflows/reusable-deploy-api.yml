@@ -31,14 +31,12 @@ jobs:
     name: Deploy to Cloud Run
     runs-on: ubuntu-latest
     environment: production
-    # リリース・手動再deploy・rollbackが並んでtrafficを書き換えないようにする
-    # （rollback-cloud-run.ymlも同じgroup）。進行中のdeployは打ち切らない。
-    concurrency:
-      group: cloud-run-production
-      cancel-in-progress: false
+    # 並んでtrafficを書き換えないための待ち行列（production-deploy）は、呼び出し側が持つ。
+    # リリースは、続くUIの配備まで含めて1つにまとめる必要があるため。
     permissions:
       contents: read
       id-token: write
+      actions: read
     env:
       PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
       REGION: ${{ vars.GCP_REGION || 'asia-northeast1' }}
@@ -65,6 +63,12 @@ jobs:
       # credential fileを出すだけ）ため、setup-gcloudで引き継ぐ。
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
+
+      - name: Check that no newer release is deployed
+        if: inputs.trigger == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/check-newer-release.sh
 
       # この時点では既存revisionのtrafficを動かさない。
       - name: Deploy candidate revision (0% traffic)

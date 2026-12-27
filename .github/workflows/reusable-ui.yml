@@ -1,4 +1,4 @@
-# Shared UI quality gate called by pr.yml (visual-regression: true,
+# Shared quality gate for the UI and the Worker that serves it, called by pr.yml (visual-regression: true,
 # container: true) and release-images.yml (both false). A CI step added here reaches both
 # workflows without double editing.
 name: UI Quality Gate (reusable)
@@ -62,6 +62,21 @@ jobs:
         run: mise run ui:build
         env:
           VITE_BASE_PATH: /
+
+      - name: Worker type check
+        run: mise run edge:typecheck
+
+      - name: Worker lint
+        run: mise run edge:lint
+
+      - name: Worker unit tests with coverage
+        run: mise run edge:test:coverage
+
+      # Serves the build above with the real Workers runtime.
+      - name: Worker local smoke test
+        run: mise run edge:smoke
+        env:
+          SMOKE_SKIP_BUILD: "true"
 
       - name: UI container build and local Docker smoke test
         if: inputs.container

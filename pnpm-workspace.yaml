@@ -1,5 +1,6 @@
 packages:
   - "apps/api"
+  - "apps/edge"
   - "apps/ui"
 
 minimumReleaseAge: 1440
@@ -8,3 +9,6 @@ trustPolicy: no-downgrade
 blockExoticSubdeps: true
 allowBuilds:
   esbuild@0.28.1: true
+  # The platform packages already ship these binaries; the install scripts only verify them.
+  esbuild@0.28.2: false
+  workerd@1.20261217.1: false
