@@ -5,10 +5,11 @@
  * 再実行・手動再deployのたびに名前が変わることをここで固定する。
  */
 import { describe, expect, it } from "vitest";
-import { commitPrefixOfRevisionName, resolveRevisionName } from "./revision-name.js";
+import { resolveRevisionName } from "./revision-name.js";
 
 const SERVICE = "muvluvgg-battle-simulator-api";
 const SHA = "87c814ce19b2cac4add3d9da148d96918c9b14af";
+const DIGEST = `sha256:8371a7f1d16c${"0".repeat(52)}`;
 
 describe("resolveRevisionName", () => {
   it("IT-INFRA-CICD-024: names a push deploy after the 12-character commit SHA", () => {
@@ -26,33 +27,47 @@ describe("resolveRevisionName", () => {
     ).toBe(`${SERVICE}-87c814ce19b2`);
   });
 
-  it("IT-INFRA-CICD-026: names a manual redeploy with its run number, so it never collides with the push deploy of the same commit", () => {
-    expect(
-      resolveRevisionName({ service: SERVICE, commitSha: SHA, trigger: "redeploy", runNumber: 3 }),
-    ).toBe(`${SERVICE}-87c814ce19b2-r3`);
+  it("IT-INFRA-CICD-026: names a manual redeploy after the image digest and its run number, so it does not depend on the serving revision's name", () => {
+    // 稼働中の版は`<service>-00001-btn`のようにcommitを含まない名前でもあり得る。
     expect(
       resolveRevisionName({
         service: SERVICE,
-        commitSha: SHA,
         trigger: "redeploy",
+        imageDigest: DIGEST,
+        runNumber: 3,
+      }),
+    ).toBe(`${SERVICE}-d8371a7f1d16c-r3`);
+    expect(
+      resolveRevisionName({
+        service: SERVICE,
+        trigger: "redeploy",
+        imageDigest: DIGEST,
         runNumber: 3,
         runAttempt: 2,
       }),
-    ).toBe(`${SERVICE}-87c814ce19b2-r3-a2`);
+    ).toBe(`${SERVICE}-d8371a7f1d16c-r3-a2`);
   });
 
-  it("IT-INFRA-CICD-027: rejects a redeploy without a run number instead of reusing the push revision name", () => {
+  it("IT-INFRA-CICD-027: rejects a redeploy without a run number or a digest instead of reusing an existing revision name", () => {
     expect(() =>
-      resolveRevisionName({ service: SERVICE, commitSha: SHA, trigger: "redeploy" }),
+      resolveRevisionName({ service: SERVICE, trigger: "redeploy", imageDigest: DIGEST }),
     ).toThrow(/run number/);
+    expect(() =>
+      resolveRevisionName({
+        service: SERVICE,
+        trigger: "redeploy",
+        imageDigest: "latest",
+        runNumber: 3,
+      }),
+    ).toThrow(/digest/);
   });
 
   it("IT-INFRA-CICD-028: prefers an explicit suffix over the derived one", () => {
     expect(
       resolveRevisionName({
         service: SERVICE,
-        commitSha: SHA,
         trigger: "redeploy",
+        imageDigest: DIGEST,
         runNumber: 3,
         suffixOverride: "manual-1",
       }),
@@ -81,50 +96,14 @@ describe("resolveRevisionName", () => {
     ).toThrow(/commit SHA/);
   });
 
-  it("IT-INFRA-CICD-032: accepts the 12-character prefix taken from an existing revision name", () => {
-    expect(
-      resolveRevisionName({
-        service: SERVICE,
-        commitSha: "87c814ce19b2",
-        trigger: "redeploy",
-        runNumber: 4,
-      }),
-    ).toBe(`${SERVICE}-87c814ce19b2-r4`);
-  });
-
   it("IT-INFRA-CICD-030: keeps the longest derived name within the 63-character limit", () => {
     const name = resolveRevisionName({
       service: SERVICE,
-      commitSha: SHA,
       trigger: "redeploy",
+      imageDigest: DIGEST,
       runNumber: 99999,
       runAttempt: 99,
     });
     expect(name.length).toBeLessThanOrEqual(63);
-  });
-});
-
-/**
- * 手動再deployは今動いている版と同じimageから新revisionを作る。名前には、mainの
- * 最新commitではなく、そのimageを作ったcommitを残す。
- */
-describe("commitPrefixOfRevisionName", () => {
-  it("IT-INFRA-CICD-033: reads the commit from push, re-run, and redeploy revision names", () => {
-    for (const suffix of ["", "-a2", "-r3", "-r3-a2"]) {
-      expect(commitPrefixOfRevisionName(SERVICE, `${SERVICE}-87c814ce19b2${suffix}`)).toBe(
-        "87c814ce19b2",
-      );
-    }
-  });
-
-  it("IT-INFRA-CICD-034: rejects a name that does not carry a commit instead of guessing one", () => {
-    for (const name of [
-      `${SERVICE}-manual-1`,
-      `${SERVICE}-00012-abc`,
-      `${SERVICE}-87c814ce19b2ff`,
-      "another-service-87c814ce19b2",
-    ]) {
-      expect(() => commitPrefixOfRevisionName(SERVICE, name)).toThrow(/commit/);
-    }
   });
 });

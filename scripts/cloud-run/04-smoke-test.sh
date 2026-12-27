@@ -85,6 +85,8 @@ if [ -n "${EXPECTED_ENGINE_REVISION:-}" ]; then
     exit 1
   fi
   echo "OK: engineRevision -> $ENGINE_REVISION"
+else
+  echo "SKIP: engine revision（EXPECTED_ENGINE_REVISION未指定）"
 fi
 
 echo "== CORS preflight smoke test =="

@@ -8,7 +8,7 @@ import {
 /**
  * `MANIFEST_TEMPLATE_PATH`・`IMAGE`・`REVISION_NAME`・`PREVIOUS_REVISION_NAME`・
  * `RUNTIME_SERVICE_ACCOUNT_EMAIL`（必須）、`STABLE_PREVIOUS_REVISION_NAME`・
- * `TRAFFIC_TAG`（省略可）を環境変数から読み、描画したCloud Run Knative Service
+ * `TRAFFIC_TAG`・`ENGINE_REVISION`（省略可）を環境変数から読み、描画したCloud Run Knative Service
  * manifestをJSONでstdoutへ書く。`scripts/cloud-run/ci-deploy-candidate.sh`から
  * 呼ばれる。
  *
@@ -43,6 +43,8 @@ const stablePreviousRevisionName = optionalEnv("STABLE_PREVIOUS_REVISION_NAME");
 const trafficTag = process.env["TRAFFIC_TAG"] ?? "candidate";
 const serviceAccountName = requireEnv("RUNTIME_SERVICE_ACCOUNT_EMAIL");
 
+const engineRevision = optionalEnv("ENGINE_REVISION");
+
 const template = JSON.parse(readFileSync(manifestTemplatePath, "utf-8")) as KnativeServiceManifest;
 
 const traffic = buildCandidateTrafficTargets({
@@ -58,5 +60,6 @@ const rendered = renderCloudRunManifest({
   revisionName,
   traffic,
   serviceAccountName,
+  ...(engineRevision !== undefined ? { engineRevision } : {}),
 });
 process.stdout.write(`${JSON.stringify(rendered, null, 2)}\n`);

@@ -101,6 +101,24 @@ describe("renderCloudRunManifest", () => {
     expect(rendered.spec.template.spec.containers[0]?.["env"]).toEqual([secretEnv]);
   });
 
+  it("IT-INFRA-CICD-032: records the engine revision as a revision label, so a redeploy can read it without calling the serving revision", () => {
+    const render = (engineRevision?: string) =>
+      renderCloudRunManifest({
+        template: minimalTemplate(),
+        image: IMAGE,
+        revisionName: "muvluvgg-battle-simulator-api-abc123",
+        traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
+        serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+        ...(engineRevision !== undefined ? { engineRevision } : {}),
+      });
+    const revision = "0123456789abcdef0123456789abcdef01234567";
+
+    expect(render(revision).spec.template.metadata.labels).toEqual({ "engine-revision": revision });
+    // ラベルを付ける前の版から再deployするときは、分からない値を書かない。
+    expect(render().spec.template.metadata.labels).toBeUndefined();
+    expect(() => render("Not A Label")).toThrow(/engine revision/);
+  });
+
   it("IT-INFRA-CICD-031: rejects an image that is not pinned by digest, because a tag can be moved to an image that never passed the smoke test", () => {
     for (const image of [
       "asia-northeast1-docker.pkg.dev/p/r/api:abc123",

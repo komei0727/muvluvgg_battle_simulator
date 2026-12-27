@@ -1,8 +1,4 @@
-import {
-  commitPrefixOfRevisionName,
-  resolveRevisionName,
-  type DeployTrigger,
-} from "./revision-name.js";
+import { resolveRevisionName, type DeployTrigger } from "./revision-name.js";
 
 /**
  * `scripts/cloud-run/ci-deploy-candidate.sh`から呼ばれ、新revisionの名前をstdoutへ書く。
@@ -10,7 +6,7 @@ import {
  * - `SERVICE`（必須）
  * - `DEPLOY_TRIGGER`（`push` | `redeploy`、既定は`push`）
  * - `COMMIT_SHA`（`push`で必須。imageを作ったcommit）
- * - `CURRENT_REVISION_NAME`（`redeploy`で必須。今動いている版の名前からcommitを読む）
+ * - `IMAGE_DIGEST`（`redeploy`で必須。今動いている版と同じimageのdigest）
  * - `GITHUB_RUN_NUMBER`・`GITHUB_RUN_ATTEMPT`（GitHub Actionsが設定する）
  * - `REVISION_SUFFIX`（任意。指定されたらsuffixをこの値にする）
  */
@@ -44,21 +40,18 @@ function parseTrigger(value: string | undefined): DeployTrigger {
   throw new Error(`DEPLOY_TRIGGER must be "push" or "redeploy": ${JSON.stringify(value)}`);
 }
 
-const service = requireEnv("SERVICE");
 const trigger = parseTrigger(process.env["DEPLOY_TRIGGER"]);
-const commitSha =
-  trigger === "redeploy"
-    ? commitPrefixOfRevisionName(service, requireEnv("CURRENT_REVISION_NAME"))
-    : requireEnv("COMMIT_SHA");
 const runNumber = optionalInteger("GITHUB_RUN_NUMBER");
 const runAttempt = optionalInteger("GITHUB_RUN_ATTEMPT");
 const suffixOverride = process.env["REVISION_SUFFIX"];
 
 process.stdout.write(
   resolveRevisionName({
-    service,
-    commitSha,
+    service: requireEnv("SERVICE"),
     trigger,
+    ...(trigger === "redeploy"
+      ? { imageDigest: requireEnv("IMAGE_DIGEST") }
+      : { commitSha: requireEnv("COMMIT_SHA") }),
     ...(runNumber !== undefined ? { runNumber } : {}),
     ...(runAttempt !== undefined ? { runAttempt } : {}),
     ...(suffixOverride !== undefined ? { suffixOverride } : {}),

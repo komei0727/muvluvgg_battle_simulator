@@ -25,7 +25,11 @@ export interface KnativeServiceManifest {
   metadata: { name: string; annotations: Record<string, string> };
   spec: {
     template: {
-      metadata: { name?: string; annotations: Record<string, string> };
+      metadata: {
+        name?: string;
+        annotations: Record<string, string>;
+        labels?: Record<string, string>;
+      };
       spec: {
         containerConcurrency: number;
         timeoutSeconds: number;
@@ -48,7 +52,18 @@ export interface RenderCloudRunManifestOptions {
   // Compute Engine SA(既定でroles/editorを持つ)をruntime identityとして使う。
   // 本serviceはallUsersへ公開されているため、指定を必須にする。
   serviceAccountName: string;
+  /** imageの`engineRevision`。分からない場合（ラベルを付ける前の版からの再deploy）は省く。 */
+  engineRevision?: string;
 }
+
+/**
+ * revisionへ`engineRevision`を記録するラベル。手動再deployは、smoke testの期待値を
+ * ここから読む。稼働中の版へ問い合わせると、アクセスキーの更新中は起動済みのinstanceが
+ * 古いキーを持ったままなので、新しいキーでは401になる。
+ */
+export const ENGINE_REVISION_LABEL = "engine-revision";
+// Google Cloudのラベル値の制約。
+const LABEL_VALUE_PATTERN = /^[a-z0-9_-]{1,63}$/;
 
 const DIGEST_PINNED_IMAGE_PATTERN = /^[^@\s]+@sha256:[0-9a-f]{64}$/;
 
@@ -58,6 +73,11 @@ export function renderCloudRunManifest(
   if (!DIGEST_PINNED_IMAGE_PATTERN.test(options.image)) {
     throw new Error(`The image must be pinned by digest: ${JSON.stringify(options.image)}`);
   }
+  if (options.engineRevision !== undefined && !LABEL_VALUE_PATTERN.test(options.engineRevision)) {
+    throw new Error(
+      `The engine revision cannot be a label value: ${JSON.stringify(options.engineRevision)}`,
+    );
+  }
   const rendered = structuredClone(options.template);
   const container = rendered.spec.template.spec.containers[0];
   if (container === undefined) {
@@ -65,6 +85,12 @@ export function renderCloudRunManifest(
   }
   container.image = options.image;
   rendered.spec.template.metadata.name = options.revisionName;
+  if (options.engineRevision !== undefined) {
+    rendered.spec.template.metadata.labels = {
+      ...rendered.spec.template.metadata.labels,
+      [ENGINE_REVISION_LABEL]: options.engineRevision,
+    };
+  }
   rendered.spec.template.spec.serviceAccountName = options.serviceAccountName;
   rendered.spec.traffic = options.traffic;
   return rendered;

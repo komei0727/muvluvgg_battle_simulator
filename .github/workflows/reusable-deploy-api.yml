@@ -16,7 +16,7 @@ on:
         default: ""
         type: string
       engine-revision:
-        description: "smoke testで一致を確かめるengineRevision。redeployでは渡さず、今動いている版の値と比べる"
+        description: "smoke testで一致を確かめるengineRevision。redeployでは渡さず、今動いている版のラベルの値と比べる"
         required: false
         default: ""
         type: string
@@ -71,38 +71,25 @@ jobs:
         if: inputs.trigger == 'redeploy'
         run: scripts/cloud-run/ci-resolve-serving-revision.sh
 
-      # secretはstep単位で渡し、他のstepや第三者のactionへ見せない。
-      - name: Read the serving engine revision
-        id: serving_engine
-        if: inputs.trigger == 'redeploy'
-        env:
-          SERVICE_URL: ${{ steps.serving.outputs.service_url }}
-          API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
-        run: |
-          curl -fsS -o "$RUNNER_TEMP/environment.json" \
-            -H "Authorization: Bearer $API_ACCESS_KEY" "$SERVICE_URL/api/v1/evaluation-environment"
-          engine_revision="$(jq -er '.engineRevision' "$RUNNER_TEMP/environment.json")"
-          echo "engine_revision=$engine_revision" >> "$GITHUB_OUTPUT"
-
       # この時点では既存revisionのtrafficを動かさない。
       - name: Deploy candidate revision (0% traffic)
         id: deploy_candidate
         env:
           DEPLOY_TRIGGER: ${{ inputs.trigger }}
           IMAGE_DIGEST: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.image_digest || inputs.image-digest }}
+          ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
         run: scripts/cloud-run/ci-deploy-candidate.sh
 
-      # 失敗するとjobがここで止まり、新revisionへtrafficは流れない。
+      # 失敗するとjobがここで止まり、新revisionへtrafficは流れない。secretはstep単位で
+      # 渡し、他のstepや第三者のactionへ見せない。
       - name: Smoke test candidate revision
         id: smoke
         env:
           SERVICE_URL: ${{ steps.deploy_candidate.outputs.candidate_url }}
           SMOKE_EVALUATION: "true"
-          EXPECTED_ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving_engine.outputs.engine_revision || inputs.engine-revision }}
+          EXPECTED_ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
           API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
-        run: |
-          : "${EXPECTED_ENGINE_REVISION:?the expected engine revision is empty}"
-          scripts/cloud-run/ci-smoke-test.sh
+        run: scripts/cloud-run/ci-smoke-test.sh
 
       - name: Promote candidate revision to 100% traffic
         env:
@@ -116,7 +103,7 @@ jobs:
           DEPLOY_REASON: ${{ inputs.reason }}
           DEPLOY_ACTOR: ${{ github.actor }}
           IMAGE_DIGEST: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.image_digest || inputs.image-digest }}
-          ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving_engine.outputs.engine_revision || inputs.engine-revision }}
+          ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
           REVISION_NAME: ${{ steps.deploy_candidate.outputs.revision_name }}
           PREVIOUS_REVISION_NAME: ${{ steps.deploy_candidate.outputs.previous_revision_name }}
           CATALOG_REVISION: ${{ steps.smoke.outputs.catalog_revision }}
@@ -131,6 +118,6 @@ jobs:
             echo "- Image digest: \`${IMAGE_DIGEST}\`"
             echo "- Cloud Run revision: \`${REVISION_NAME}\`"
             echo "- Previous revision: \`${PREVIOUS_REVISION_NAME}\`"
-            echo "- Engine revision: \`${ENGINE_REVISION}\`"
+            echo "- Engine revision: \`${ENGINE_REVISION:-unknown}\`"
             echo "- Catalog revision: \`${CATALOG_REVISION}\`"
           } >> "$GITHUB_STEP_SUMMARY"

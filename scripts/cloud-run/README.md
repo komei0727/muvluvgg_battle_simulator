@@ -7,7 +7,7 @@ APIをCloud Runへ配備するスクリプト。通常はGitHub Actionsから動
 | スクリプト                       | 呼び出し元                             | 内容                                                                                           |
 | -------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | `common.sh`                      | すべて                                 | project・region・serviceなどの共通の値                                                         |
-| `ci-resolve-serving-revision.sh` | 手動再デプロイ                         | 100%のtrafficを受けているrevisionと、そのimageのdigestを調べる                                 |
+| `ci-resolve-serving-revision.sh` | 手動再デプロイ                         | 100%のtrafficを受けているrevisionと、そのimageのdigest・`engineRevision`を調べる               |
 | `ci-deploy-candidate.sh`         | リリース・手動再デプロイ               | 今の版へ100%を固定したまま、`IMAGE_DIGEST`のimageから新しいrevisionを`candidate` tag・0%で作る |
 | `ci-smoke-test.sh`               | リリース・手動再デプロイ・ロールバック | Catalogから最小の戦闘のrequestを組み立て、`04-smoke-test.sh`を実行する                         |
 | `04-smoke-test.sh`               | `ci-smoke-test.sh`                     | health・Catalog・認証・CORS・戦闘・統計実行・`engineRevision`を確かめる                        |
@@ -25,7 +25,12 @@ APIをCloud Runへ配備するスクリプト。通常はGitHub Actionsから動
 - **trafficの切り替えとtagの更新は、1回の`update-traffic`で行う。** 分けると、片方だけ失敗したときに
   tagが実際のtrafficと食い違い、次のロールバック先を誤る。
 - **revision名は実行ごとに変える。** 同じ名前だとCloud Runは新しいrevisionを作らず、更新した
-  secretが読まれない。push: `<sha12>`、再実行: `-a<回数>`、手動再デプロイ: `-r<実行番号>`。
+  secretが読まれない。push: `<sha12>`、再実行: `-a<回数>`、手動再デプロイ:
+  `d<imageのdigest12>-r<実行番号>`。再デプロイの名前は稼働中の版の名前から作らない。手で作った版など、
+  commitを含まない名前の版へ戻した後でも再デプロイできるようにするためである。
+- **再デプロイは稼働中のURLへ問い合わせない。** アクセスキーの更新中は、起動済みのinstanceが古いキーを
+  持ったままで、新しいキーでは401になる。`engineRevision`は、配備のときにrevisionへ付けたラベル
+  `engine-revision`から読む。
 
 ## 前提（設定済み）
 

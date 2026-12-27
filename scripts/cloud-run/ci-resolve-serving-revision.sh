@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# CI: 今100% trafficを受けているrevisionと、そのimageのdigestを調べる。
+# CI: 今100% trafficを受けているrevisionと、そのimageのdigest・engineRevisionを調べる。
 # 手動再deploy（redeploy-cloud-run.yml）は、このdigestから新revisionを作る。
 # mainの最新には進めないため、rollback中にキーを更新しても、戻す前の版は復活しない。
+#
+# 稼働中のURLへは問い合わせない。アクセスキーの更新中は、起動済みのinstanceが古いキーを
+# 持ったままなので、GitHubに登録した新しいキーでは401になる。
 set -euo pipefail
 
 source "$(cd "$(dirname "$0")" && pwd)/common.sh"
@@ -22,23 +25,29 @@ fi
 
 # `status.imageDigest`は`<image>@sha256:...`。manifestへtagで書いたrevisionでも、
 # 実際に動いているimageを指す。
-RESOLVED_IMAGE="$(gcloud run revisions describe "$REVISION_NAME" \
+REVISION_JSON="$(gcloud run revisions describe "$REVISION_NAME" \
   --region="$REGION" \
   --project="$PROJECT_ID" \
-  --format='value(status.imageDigest)')"
+  --format=json)"
+RESOLVED_IMAGE="$(jq -r '.status.imageDigest // empty' <<< "$REVISION_JSON")"
 IMAGE_DIGEST="${RESOLVED_IMAGE##*@}"
 if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   echo "ERROR: revision '$REVISION_NAME' のimage digestを特定できませんでした（受け取った値: '$RESOLVED_IMAGE'）" >&2
   exit 1
 fi
-SERVICE_URL="$(jq -er '.status.url' <<< "$SERVICE_JSON")"
+# ラベルは配備のときに付ける（cloud-run-manifest.ts）。付ける前に作った版では空になる。
+ENGINE_REVISION="$(jq -r '.metadata.labels["engine-revision"] // empty' <<< "$REVISION_JSON")"
+if [ -z "$ENGINE_REVISION" ]; then
+  echo "WARNING: revision '$REVISION_NAME' はengineRevisionを記録していません。smoke testで値を比べません。" >&2
+fi
 
 echo "REVISION_NAME=$REVISION_NAME"
 echo "IMAGE_DIGEST=$IMAGE_DIGEST"
+echo "ENGINE_REVISION=$ENGINE_REVISION"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   {
     echo "revision_name=$REVISION_NAME"
     echo "image_digest=$IMAGE_DIGEST"
-    echo "service_url=$SERVICE_URL"
+    echo "engine_revision=$ENGINE_REVISION"
   } >> "$GITHUB_OUTPUT"
 fi
