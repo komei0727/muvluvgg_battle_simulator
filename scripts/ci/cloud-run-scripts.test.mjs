@@ -114,14 +114,14 @@ test("resolving the serving revision fails when Cloud Run reports no digest or n
 });
 
 // The serving instance may still hold the old access keys while GitHub already
-// has the new one, so nothing on this path may need a key for the serving URL.
-test("a serving revision without the engine label is still resolved, with an empty engine revision", () => {
+// has the new one, so the value comes from the label, never from the serving URL.
+test("a serving revision without the engine label stops the redeploy, because the smoke test would have nothing to compare", () => {
   const { status, outputs, stderr } = runScript("ci-resolve-serving-revision.sh", {
     revision: { metadata: { labels: {} }, status: SERVING_REVISION.status },
   });
-  assert.equal(status, 0, stderr);
-  assert.equal(outputs.engine_revision, "");
-  assert.equal(outputs.image_digest, DIGEST);
+  assert.notEqual(status, 0);
+  assert.deepEqual(outputs, {});
+  assert.match(stderr, /engineRevision/);
 });
 
 test("a release stages the pushed digest at 0% and leaves all traffic on the serving revision", () => {
@@ -151,19 +151,22 @@ test("a redeploy works from any serving revision name and is named after the ima
         ],
       },
     },
-    env: { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: "redeploy", COMMIT_SHA, ENGINE_REVISION: "" },
+    env: { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: "redeploy", COMMIT_SHA, ENGINE_REVISION },
   });
   assert.equal(status, 0, stderr);
   assert.equal(outputs.revision_name, `${SERVICE}-daaaaaaaaaaaa-r7`);
-  assert.equal(manifest.spec.template.metadata.labels, undefined);
+  // Carried over, so the next redeploy can check it too.
+  assert.equal(manifest.spec.template.metadata.labels["engine-revision"], ENGINE_REVISION);
 });
 
-test("a release without an engine revision is refused, because the smoke test could not check it", () => {
-  const { status, manifest } = runScript("ci-deploy-candidate.sh", {
-    env: { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: "push", COMMIT_SHA, ENGINE_REVISION: "" },
-  });
-  assert.notEqual(status, 0);
-  assert.equal(manifest, null);
+test("no trigger can deploy a candidate without an engine revision", () => {
+  for (const trigger of ["push", "redeploy"]) {
+    const { status, manifest } = runScript("ci-deploy-candidate.sh", {
+      env: { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: trigger, COMMIT_SHA, ENGINE_REVISION: "" },
+    });
+    assert.notEqual(status, 0);
+    assert.equal(manifest, null);
+  }
 });
 
 test("nothing is deployed when the serving revision is unknown or the image is not a digest", () => {

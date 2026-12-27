@@ -35,10 +35,14 @@ if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   echo "ERROR: revision '$REVISION_NAME' のimage digestを特定できませんでした（受け取った値: '$RESOLVED_IMAGE'）" >&2
   exit 1
 fi
-# ラベルは配備のときに付ける（cloud-run-manifest.ts）。付ける前に作った版では空になる。
+# ラベルは配備のときに付ける（cloud-run-manifest.ts）。無い版はこの仕組みより前のもので、
+# imageにも`ENGINE_REVISION`が入っていない。比べる値が存在しないので、確認を省いて
+# 昇格させず、ここで止める。
 ENGINE_REVISION="$(jq -r '.metadata.labels["engine-revision"] // empty' <<< "$REVISION_JSON")"
 if [ -z "$ENGINE_REVISION" ]; then
-  echo "WARNING: revision '$REVISION_NAME' はengineRevisionを記録していません。smoke testで値を比べません。" >&2
+  echo "ERROR: revision '$REVISION_NAME' にengineRevisionのラベルがないため、再デプロイできません。" >&2
+  echo "       mainへのリリース（release-images.yml）で新しい版を配備してください。" >&2
+  exit 1
 fi
 
 echo "REVISION_NAME=$REVISION_NAME"

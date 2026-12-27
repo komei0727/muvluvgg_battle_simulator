@@ -17,13 +17,8 @@ if [[ ! "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
 fi
 IMAGE="${API_IMAGE}@${IMAGE_DIGEST}"
 
-# リリースでは値が必ず分かる。空のまま進めると、smoke testで版の一致を確かめられない。
-# 再デプロイでは、ラベルを付ける前に作った版から始める場合だけ空になる。
-ENGINE_REVISION="${ENGINE_REVISION:-}"
-if [ "${DEPLOY_TRIGGER:-push}" != "redeploy" ] && [ -z "$ENGINE_REVISION" ]; then
-  echo "ERROR: ENGINE_REVISIONを設定してください" >&2
-  exit 1
-fi
+# 空のまま進めると、smoke testでimageの版を確かめられず、作ったrevisionにも値が残らない。
+: "${ENGINE_REVISION:?ENGINE_REVISIONを設定してください}"
 
 MANIFEST_TEMPLATE="$REPO_ROOT/deploy/cloud-run/service.json"
 RENDERED_MANIFEST="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-candidate.json.XXXXXX")"

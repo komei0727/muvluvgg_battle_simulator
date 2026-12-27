@@ -52,8 +52,8 @@ export interface RenderCloudRunManifestOptions {
   // Compute Engine SA(既定でroles/editorを持つ)をruntime identityとして使う。
   // 本serviceはallUsersへ公開されているため、指定を必須にする。
   serviceAccountName: string;
-  /** imageの`engineRevision`。分からない場合（ラベルを付ける前の版からの再deploy）は省く。 */
-  engineRevision?: string;
+  /** imageの`engineRevision`。次の再deployのsmoke testもこの値と比べるため、必ず記録する。 */
+  engineRevision: string;
 }
 
 /**
@@ -73,7 +73,7 @@ export function renderCloudRunManifest(
   if (!DIGEST_PINNED_IMAGE_PATTERN.test(options.image)) {
     throw new Error(`The image must be pinned by digest: ${JSON.stringify(options.image)}`);
   }
-  if (options.engineRevision !== undefined && !LABEL_VALUE_PATTERN.test(options.engineRevision)) {
+  if (!LABEL_VALUE_PATTERN.test(options.engineRevision)) {
     throw new Error(
       `The engine revision cannot be a label value: ${JSON.stringify(options.engineRevision)}`,
     );
@@ -85,12 +85,10 @@ export function renderCloudRunManifest(
   }
   container.image = options.image;
   rendered.spec.template.metadata.name = options.revisionName;
-  if (options.engineRevision !== undefined) {
-    rendered.spec.template.metadata.labels = {
-      ...rendered.spec.template.metadata.labels,
-      [ENGINE_REVISION_LABEL]: options.engineRevision,
-    };
-  }
+  rendered.spec.template.metadata.labels = {
+    ...rendered.spec.template.metadata.labels,
+    [ENGINE_REVISION_LABEL]: options.engineRevision,
+  };
   rendered.spec.template.spec.serviceAccountName = options.serviceAccountName;
   rendered.spec.traffic = options.traffic;
   return rendered;

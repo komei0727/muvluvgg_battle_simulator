@@ -13,6 +13,8 @@ import {
 
 const IMAGE = `asia-northeast1-docker.pkg.dev/p/r/api@sha256:${"a".repeat(64)}`;
 
+const ENGINE_REVISION = "fedcba9876543210fedcba9876543210fedcba98";
+
 function minimalTemplate(): KnativeServiceManifest {
   return {
     apiVersion: "serving.knative.dev/v1",
@@ -39,6 +41,7 @@ describe("renderCloudRunManifest", () => {
       revisionName: "muvluvgg-battle-simulator-api-abc123",
       traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
       serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+      engineRevision: ENGINE_REVISION,
     });
     expect(rendered.spec.template.spec.containers[0]?.image).toBe(IMAGE);
   });
@@ -50,6 +53,7 @@ describe("renderCloudRunManifest", () => {
       revisionName: "muvluvgg-battle-simulator-api-abc123",
       traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
       serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+      engineRevision: ENGINE_REVISION,
     });
     expect(rendered.spec.template.metadata.name).toBe("muvluvgg-battle-simulator-api-abc123");
   });
@@ -65,6 +69,7 @@ describe("renderCloudRunManifest", () => {
       revisionName: "muvluvgg-battle-simulator-api-abc123",
       traffic,
       serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+      engineRevision: ENGINE_REVISION,
     });
     expect(rendered.spec.traffic).toEqual(traffic);
   });
@@ -76,6 +81,7 @@ describe("renderCloudRunManifest", () => {
       revisionName: "muvluvgg-battle-simulator-api-abc123",
       traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
       serviceAccountName: "battle-sim-api-runtime@p.iam.gserviceaccount.com",
+      engineRevision: ENGINE_REVISION,
     });
     expect(rendered.spec.template.spec.serviceAccountName).toBe(
       "battle-sim-api-runtime@p.iam.gserviceaccount.com",
@@ -96,26 +102,26 @@ describe("renderCloudRunManifest", () => {
       revisionName: "muvluvgg-battle-simulator-api-abc123",
       traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
       serviceAccountName: "battle-sim-api-runtime@p.iam.gserviceaccount.com",
+      engineRevision: ENGINE_REVISION,
     });
 
     expect(rendered.spec.template.spec.containers[0]?.["env"]).toEqual([secretEnv]);
   });
 
   it("IT-INFRA-CICD-032: records the engine revision as a revision label, so a redeploy can read it without calling the serving revision", () => {
-    const render = (engineRevision?: string) =>
+    const render = (engineRevision: string) =>
       renderCloudRunManifest({
         template: minimalTemplate(),
         image: IMAGE,
         revisionName: "muvluvgg-battle-simulator-api-abc123",
         traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
         serviceAccountName: "runtime@p.iam.gserviceaccount.com",
-        ...(engineRevision !== undefined ? { engineRevision } : {}),
+        engineRevision,
       });
     const revision = "0123456789abcdef0123456789abcdef01234567";
 
     expect(render(revision).spec.template.metadata.labels).toEqual({ "engine-revision": revision });
-    // ラベルを付ける前の版から再deployするときは、分からない値を書かない。
-    expect(render().spec.template.metadata.labels).toBeUndefined();
+    expect(() => render("")).toThrow(/engine revision/);
     expect(() => render("Not A Label")).toThrow(/engine revision/);
   });
 
@@ -133,6 +139,7 @@ describe("renderCloudRunManifest", () => {
           revisionName: "muvluvgg-battle-simulator-api-abc123",
           traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
           serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+          engineRevision: ENGINE_REVISION,
         }),
       ).toThrow(/digest/);
     }
@@ -147,6 +154,7 @@ describe("renderCloudRunManifest", () => {
       revisionName: "muvluvgg-battle-simulator-api-abc123",
       traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
       serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+      engineRevision: ENGINE_REVISION,
     });
     expect(template).toEqual(snapshot);
   });

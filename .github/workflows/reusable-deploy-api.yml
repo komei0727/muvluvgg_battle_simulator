@@ -89,7 +89,9 @@ jobs:
           SMOKE_EVALUATION: "true"
           EXPECTED_ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
           API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
-        run: scripts/cloud-run/ci-smoke-test.sh
+        run: |
+          : "${EXPECTED_ENGINE_REVISION:?the expected engine revision is empty}"
+          scripts/cloud-run/ci-smoke-test.sh
 
       - name: Promote candidate revision to 100% traffic
         env:
@@ -118,6 +120,6 @@ jobs:
             echo "- Image digest: \`${IMAGE_DIGEST}\`"
             echo "- Cloud Run revision: \`${REVISION_NAME}\`"
             echo "- Previous revision: \`${PREVIOUS_REVISION_NAME}\`"
-            echo "- Engine revision: \`${ENGINE_REVISION:-unknown}\`"
+            echo "- Engine revision: \`${ENGINE_REVISION}\`"
             echo "- Catalog revision: \`${CATALOG_REVISION}\`"
           } >> "$GITHUB_STEP_SUMMARY"
