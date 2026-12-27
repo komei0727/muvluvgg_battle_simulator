@@ -2125,7 +2125,7 @@ Battle実行期限を最も短くし、HTTP接続が強制終了される前に�
 - IDをファイルパスやSQLへ直接連結しない。
 - JSONの深さ、配列長、文字列長を制限する。
 - 最大の公開レベルである `DETAILED` のレスポンスにも内部例外や秘密情報を含めない。
-- TLS終端は配備先（クラスタの公開経路）に委ねる。
+- TLS終端は配備先（Cloud Run、クラスタの公開経路）に委ねる。
 - CORSはbrowser origin制御であり認証ではない。public APIへの直接requestは本文上限、timeout、bounded queueで保護する。
 - 利用者の限定はアプリケーション層のアクセスキー（下記「認証」）で行う。
 
@@ -2137,7 +2137,7 @@ APIを特定の利用者だけに使わせるため、利用者ごとに発行�
 - クライアントは `Authorization: Bearer <key>` を送る。auth-schemeの大文字小文字は区別しない。
 - 欠落・不一致・`Bearer` 以外のschemeは `401 UNAUTHORIZED` とし、`WWW-Authenticate: Bearer` を付ける（OpenAPIでも401のresponse headerとして文書化する）。認証は `Accept` 判定（406）より先に行い、未認証requestへは `Accept` に関わらず401を返す。存在しないpathもroutingより前に401とし、エンドポイントの有無を明かさない。
 - 401は共通の `ErrorResponse` で返し、許可originならCORS headerを付ける（UIがキー入力へ誘導できるようにする）。
-- 有効なキーの集合は配備設定 `API_ACCESS_KEYS`（`11_インフラストラクチャ設計.md`「設定項目」）が持つ。未設定の配備では認証を行わない。productionはクラスタのSecretから注入する（同「アクセスキーの保管」）。
+- 有効なキーの集合は配備設定 `API_ACCESS_KEYS`（`11_インフラストラクチャ設計.md`「設定項目」）が持つ。未設定の配備では認証を行わない。productionはSecret Manager（Cloud Run）とクラスタのSecretから注入する（同「アクセスキーの保管」）。
 - キーにはラベルを付け、認証に通ったrequestのログへラベルと一致したroute pattern（`url`）を載せる。キー本体はログ・エラー本文のどちらにも出さない。
 - OpenAPIでは `accessKey`（HTTP bearer）security schemeとして全 `/api/v1/*` operationへ宣言する。認証が無効な配備でも公開文書の形は変えない。
 

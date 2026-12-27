@@ -5,11 +5,11 @@
 // (workflow-level `on.*.paths` filters are avoided so required status checks
 // report success/skipped instead of never triggering); its output feeds
 // job-level `if:` guards on the API/UI quality gates, and release-images.yml
-// releases both images whenever either flag is set.
+// releases both images and deploys the API whenever either flag is set.
 
 // raw/ is intentionally absent: it is gitignored, so it can never appear
 // in a git diff (a prefix for it would be a dead condition).
-const API_PATH_PREFIXES = ["apps/api/"];
+const API_PATH_PREFIXES = ["apps/api/", "deploy/", "scripts/cloud-run/"];
 const API_EXACT_PATHS = new Set(["Dockerfile", ".dockerignore", "scripts/container-smoke-test.sh"]);
 const UI_PATH_PREFIXES = ["apps/ui/"];
 // The UI image's Dockerfile and nginx config live under apps/ui/; only its

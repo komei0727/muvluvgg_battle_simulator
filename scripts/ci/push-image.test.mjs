@@ -13,7 +13,11 @@ import { fileURLToPath } from "node:url";
 const SCRIPT = fileURLToPath(new URL("./push-image.sh", import.meta.url));
 const DIGEST = "sha256:" + "a".repeat(64);
 
-function runPushImage({ failPushTag = "", failInspectRef = "" } = {}) {
+function runPushImage({
+  failPushTag = "",
+  failInspectRef = "",
+  tags = ["20261212000000-abcdef0", "abcdef0123"],
+} = {}) {
   const dir = mkdtempSync(join(tmpdir(), "push-image-test-"));
   const dockerStub = join(dir, "docker");
   writeFileSync(
@@ -41,20 +45,16 @@ exit 2
   chmodSync(dockerStub, 0o755);
   const summaryFile = join(dir, "summary.md");
   writeFileSync(summaryFile, "");
-  const result = spawnSync(
-    "bash",
-    [SCRIPT, "ghcr.io/example/app", "20261212000000-abcdef0", "abcdef0123"],
-    {
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: `${dir}:${process.env["PATH"] ?? ""}`,
-        FAIL_PUSH_TAG: failPushTag,
-        FAIL_INSPECT_REF: failInspectRef,
-        GITHUB_STEP_SUMMARY: summaryFile,
-      },
+  const result = spawnSync("bash", [SCRIPT, "ghcr.io/example/app", ...tags], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      PATH: `${dir}:${process.env["PATH"] ?? ""}`,
+      FAIL_PUSH_TAG: failPushTag,
+      FAIL_INSPECT_REF: failInspectRef,
+      GITHUB_STEP_SUMMARY: summaryFile,
     },
-  );
+  });
   return { ...result, summary: readFileSync(summaryFile, "utf8") };
 }
 
@@ -93,4 +93,15 @@ test("when the digest lookup fails after a successful push, the tag is still rec
   assert.equal(stdout.trim(), "");
   assert.match(summary, /ghcr\.io\/example\/app:20261212000000-abcdef0.*sha256:a{64}/);
   assert.match(summary, /ghcr\.io\/example\/app:abcdef0123.*digest未確認/);
+});
+
+test("a registry that needs only the commit SHA tag can be pushed with a single tag", () => {
+  const { status, stdout, summary } = runPushImage({ tags: ["abcdef0123"] });
+  assert.equal(status, 0);
+  assert.equal(stdout.trim(), `digest=${DIGEST}`);
+  assert.match(summary, /ghcr\.io\/example\/app:abcdef0123.*sha256:a{64}/);
+});
+
+test("pushing without any tag is refused", () => {
+  assert.equal(runPushImage({ tags: [] }).status, 2);
 });

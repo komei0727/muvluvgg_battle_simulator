@@ -36,7 +36,7 @@ pnpm install
 | `mise run test:container`       | production containerをbuildし、local Docker smoke testを実行（Docker必須）                                                                 |
 | `mise run build`                | TypeScript ビルド (`tsc -p tsconfig.json`)                                                                                                 |
 | `mise run check:circular`       | 循環依存検査 (`madge --circular ...`)                                                                                                      |
-| `mise run ci:test`              | CI変更判定ロジックのテスト (`scripts/ci/*.test.mjs`)                                                                                       |
+| `mise run ci:test`              | CI変更判定・デプロイ用スクリプトのテスト (`scripts/ci/*.test.mjs`)                                                                         |
 | `mise run validate-catalog`     | Catalog ディレクトリのスキーマ検証（引数: `<catalog-dir>`。パスは `apps/api/` 相対）                                                       |
 | `mise run generate-catalog`     | `catalog-src/` から `catalog/` を決定的に再生成（引数: `<catalog-src-dir> <catalog-dir> <catalogRevision>`。パスは `apps/api/` 相対）      |
 | `mise run check-catalog-src`    | `catalog/` が `catalog-src/` からの再生成結果と drift していないか検査（引数: `<catalog-src-dir> <catalog-dir>`。パスは `apps/api/` 相対） |
@@ -111,7 +111,8 @@ workspace以外の主なディレクトリ:
 
 - `raw/` — wiki 由来のユニット・メモリー原文マークダウン（`units/` `memories/`。Catalog 生成の入力）とキャラクター画像原本（`images/units/` `images/memories/`。`ui:assets:sync` の入力）。gitignore 対象のローカル専用ディレクトリで、CI checkout には存在しない
 - `docs/` — DDD 設計書（`docs/ddd/`）・UI 設計書ほか
-- `scripts/` — 品質ゲート正本 (`run-quality-gates.sh`)・CI 変更判定とimage push (`ci/`)・API／UI のコンテナ smoke test
+- `scripts/` — 品質ゲート正本 (`run-quality-gates.sh`)・CI 変更判定とimage push (`ci/`)・Cloud Run へのデプロイ (`cloud-run/`)・API／UI のコンテナ smoke test
+- `deploy/` — Cloud Run のマニフェスト・Artifact Registry の保持数・ログベース指標
 
 ## レイヤー構成（`apps/api/src/`）
 
@@ -162,6 +163,6 @@ apps/ui/src/
 
 `changes`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
 
-`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が同じコミットから API・UI の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず非公開 GHCR へ push し、両方の push が成功したときだけ `release.json` を出力する。Cloud Run・GitHub Pages への deploy はない（配備は別の配備リポジトリ）。
+`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が同じコミットから API・UI の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず非公開 GHCR へ push し、両方の push が成功したときだけ `release.json` を出力する。続けて同じ API image を Artifact Registry へも push し、`deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備する（traffic 0% → smoke test → 100%）。公開URLを配信しているクラスタへの配備は別の配備リポジトリが行う。
 
 **branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されていれば失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。
