@@ -95,13 +95,13 @@ describe("Cloud Run service manifest", () => {
     expect(manifest.spec.template.spec.timeoutSeconds).toBe(40);
   });
 
-  it("IT-INFRA-CLOUDRUN-006: declares 2 vCPU, so two evaluation requests run at once, and the 2 GiB memory limit", () => {
+  it("IT-INFRA-CLOUDRUN-006: declares 4 vCPU and the 2 GiB memory limit", () => {
     // `LOAD-MEMORY-001`の実測: Worker 1本・並行度2で最大応答(24.1 MB)を流したときの
     // process peak RSSは837〜868 MB。V8は既定のold-space上限(64bitで約4 GB)まで
     // containerの制限を知らないため、超過はgraceful degradationではなくOOM killになる。
     const manifest = loadManifest();
     const container = manifest.spec.template.spec.containers[0];
-    expect(container?.resources.limits.cpu).toBe("2");
+    expect(container?.resources.limits.cpu).toBe("4");
     expect(container?.resources.limits.memory).toBe("2Gi");
   });
 
@@ -168,7 +168,7 @@ describe("Cloud Run service manifest", () => {
     expect(container?.readinessProbe.httpGet.port).toBe(containerPort);
   });
 
-  it("IT-INFRA-CLOUDRUN-015: pins WORKER_MIN_THREADS/WORKER_MAX_THREADS to the CPU allocation (2 of each) instead of letting Piscina size the pool from the host's parallelism", () => {
+  it("IT-INFRA-CLOUDRUN-015: pins WORKER_MIN_THREADS/WORKER_MAX_THREADS to 2 instead of letting Piscina size the pool from the host's parallelism, and leaves CPU to spare when both are busy", () => {
     // Piscinaは未設定時に`minThreads = max(floor(availableParallelism/2), 1)`
     // `maxThreads = availableParallelism * 1.5`を採る。`os.availableParallelism()`は
     // hostのCPU数／affinityを見るのであって、Cloud Runの割り当てCPU（cgroup quota）
@@ -180,8 +180,9 @@ describe("Cloud Run service manifest", () => {
 
     expect(minThreads).toBe(2);
     expect(maxThreads).toBe(2);
-    // Worker本数はCPU数を超えない（`11_インフラストラクチャ設計.md`「配備設定」）。
-    expect(maxThreads).toBeLessThanOrEqual(cpuLimit);
+    // Cloud RunはCPU使用率が90%を超えると、同時に渡すrequest数を自動で減らす。Workerだけで
+    // そこへ届くと、軽い要求までWorkerが空くまで手前で待たされ、超過分の503も返らない。
+    expect(maxThreads / cpuLimit).toBeLessThan(0.9);
   });
 
   it("IT-INFRA-CLOUDRUN-016: declares every SimulationExecutionGuard limit explicitly rather than depending on the code defaults", () => {
