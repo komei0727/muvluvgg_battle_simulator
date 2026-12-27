@@ -11,12 +11,12 @@ on:
         required: true
         type: string
       image-digest:
-        description: "配置するimageのdigest（sha256:...）。redeployでは渡さず、今動いている版と同じimageを使う"
+        description: "配置するimageのdigest（sha256:...）。pushでだけ渡す。redeployは今動いている版を複製する"
         required: false
         default: ""
         type: string
       engine-revision:
-        description: "smoke testで一致を確かめるengineRevision。redeployでは渡さず、今動いている版のラベルの値と比べる（ラベルのない版ではimageのdigestで確かめる）"
+        description: "smoke testで一致を確かめるengineRevision。pushでだけ渡す"
         required: false
         default: ""
         type: string
@@ -66,18 +66,13 @@ jobs:
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
 
-      - name: Resolve the serving revision and its image
-        id: serving
-        if: inputs.trigger == 'redeploy'
-        run: scripts/cloud-run/ci-resolve-serving-revision.sh
-
       # この時点では既存revisionのtrafficを動かさない。
       - name: Deploy candidate revision (0% traffic)
         id: deploy_candidate
         env:
           DEPLOY_TRIGGER: ${{ inputs.trigger }}
-          IMAGE_DIGEST: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.image_digest || inputs.image-digest }}
-          ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
+          IMAGE_DIGEST: ${{ inputs.image-digest }}
+          ENGINE_REVISION: ${{ inputs.engine-revision }}
         run: scripts/cloud-run/ci-deploy-candidate.sh
 
       # 失敗するとjobがここで止まり、新revisionへtrafficは流れない。secretはstep単位で
@@ -86,8 +81,8 @@ jobs:
         id: smoke
         env:
           SERVICE_URL: ${{ steps.deploy_candidate.outputs.candidate_url }}
-          SMOKE_EVALUATION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.evaluation_enabled || 'true' }}
-          EXPECTED_ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
+          SMOKE_EVALUATION: ${{ steps.deploy_candidate.outputs.evaluation_enabled }}
+          EXPECTED_ENGINE_REVISION: ${{ steps.deploy_candidate.outputs.engine_revision }}
           API_ACCESS_KEY: ${{ secrets.API_ACCESS_KEY }}
         run: scripts/cloud-run/ci-smoke-test.sh
 
@@ -102,8 +97,8 @@ jobs:
           DEPLOY_TRIGGER: ${{ inputs.trigger }}
           DEPLOY_REASON: ${{ inputs.reason }}
           DEPLOY_ACTOR: ${{ github.actor }}
-          IMAGE_DIGEST: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.image_digest || inputs.image-digest }}
-          ENGINE_REVISION: ${{ inputs.trigger == 'redeploy' && steps.serving.outputs.engine_revision || inputs.engine-revision }}
+          IMAGE_DIGEST: ${{ steps.deploy_candidate.outputs.image_digest }}
+          ENGINE_REVISION: ${{ steps.deploy_candidate.outputs.engine_revision }}
           REVISION_NAME: ${{ steps.deploy_candidate.outputs.revision_name }}
           PREVIOUS_REVISION_NAME: ${{ steps.deploy_candidate.outputs.previous_revision_name }}
           CATALOG_REVISION: ${{ steps.smoke.outputs.catalog_revision }}

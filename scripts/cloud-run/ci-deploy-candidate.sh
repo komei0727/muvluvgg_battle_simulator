@@ -10,40 +10,56 @@ require_command gcloud
 require_command jq
 require_command mise
 
-# tagは後から別のimageへ動かせる。smoke testを通ったimageそのものを配置するため、
-# digest以外は受け付けない。
-if [[ ! "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-  echo "ERROR: IMAGE_DIGESTにsha256:<64桁>を設定してください（受け取った値: '${IMAGE_DIGEST:-}'）" >&2
-  exit 1
-fi
-IMAGE="${API_IMAGE}@${IMAGE_DIGEST}"
-
-# リリースでは値が必ず分かるため、空なら渡し忘れとして止める。再デプロイでは、ラベルを
-# 付ける前に配備した版から始めるときだけ空になる。
+# push: リリース。IMAGE_DIGESTのimageを、mainのservice.jsonの設定で配置する。
+# redeploy: 手動再デプロイ。稼働中の版を複製する。imageも設定も入力では受け取らない。
 DEPLOY_TRIGGER="${DEPLOY_TRIGGER:-push}"
 export DEPLOY_TRIGGER
-ENGINE_REVISION="${ENGINE_REVISION:-}"
-if [ "$DEPLOY_TRIGGER" != "redeploy" ] && [ -z "$ENGINE_REVISION" ]; then
-  echo "ERROR: ENGINE_REVISIONを設定してください" >&2
-  exit 1
-fi
+case "$DEPLOY_TRIGGER" in
+  push)
+    # tagは後から別のimageへ動かせる。smoke testを通ったimageそのものを配置するため、
+    # digest以外は受け付けない。
+    if [[ ! "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      echo "ERROR: IMAGE_DIGESTにsha256:<64桁>を設定してください（受け取った値: '${IMAGE_DIGEST:-}'）" >&2
+      exit 1
+    fi
+    : "${ENGINE_REVISION:?ENGINE_REVISIONを設定してください}"
+    ;;
+  redeploy) ;;
+  *)
+    echo "ERROR: DEPLOY_TRIGGERはpushかredeployにしてください（受け取った値: '$DEPLOY_TRIGGER'）" >&2
+    exit 1
+    ;;
+esac
+
+DEPLOY_SRC="$REPO_ROOT/apps/api/src/infrastructure/deploy"
+run_deploy_cli() {
+  local cli="$1"
+  shift
+  mise exec -- pnpm --filter api exec tsx "$DEPLOY_SRC/$cli" "$@"
+}
+describe_service() {
+  gcloud run services describe "$SERVICE" --region="$REGION" --project="$PROJECT_ID" --format=json
+}
+describe_revision() {
+  gcloud run revisions describe "$1" --region="$REGION" --project="$PROJECT_ID" --format=json
+}
 
 MANIFEST_TEMPLATE="$REPO_ROOT/deploy/cloud-run/service.json"
-RENDERED_MANIFEST="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-candidate.json.XXXXXX")"
-CURRENT_SERVICE_JSON="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-current-service.json.XXXXXX")"
-DESCRIBE_STDERR="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-describe-stderr.XXXXXX")"
-SERVING_REVISION_JSON="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-serving-revision.json.XXXXXX")"
-trap 'rm -f "$RENDERED_MANIFEST" "$CURRENT_SERVICE_JSON" "$DESCRIBE_STDERR" "$SERVING_REVISION_JSON"' EXIT
+WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/muvluvgg-cloud-run-candidate.XXXXXX")"
+trap 'rm -rf "$WORK_DIR"' EXIT
+RENDERED_MANIFEST="$WORK_DIR/manifest.json"
+CURRENT_SERVICE_JSON="$WORK_DIR/current-service.json"
+CURRENT_REVISION_JSON="$WORK_DIR/current-revision.json"
+CANDIDATE_SERVICE_JSON="$WORK_DIR/candidate-service.json"
+CANDIDATE_REVISION_JSON="$WORK_DIR/candidate-revision.json"
+DESCRIBE_STDERR="$WORK_DIR/describe-stderr"
 
 TRAFFIC_TAG="${TRAFFIC_TAG:-candidate}"
 
 print_deploy_context
-echo "IMAGE=$IMAGE"
+echo "DEPLOY_TRIGGER=$DEPLOY_TRIGGER"
 
-if ! gcloud run services describe "$SERVICE" \
-  --region="$REGION" \
-  --project="$PROJECT_ID" \
-  --format=json > "$CURRENT_SERVICE_JSON" 2>"$DESCRIBE_STDERR"; then
+if ! describe_service > "$CURRENT_SERVICE_JSON" 2>"$DESCRIBE_STDERR"; then
   echo '{}' > "$CURRENT_SERVICE_JSON"
   echo "WARNING: gcloud run services describe failed for service '$SERVICE':" >&2
   cat "$DESCRIBE_STDERR" >&2
@@ -54,9 +70,7 @@ echo "== resolve current production revision =="
 # いないcandidateもReadyになり得るため、次回deployでそれへtraffic 100%を
 # 誤って固定してしまう。`status.traffic`の
 # percent===100 revisionだけを正とする（`resolveCurrentRevisionName`）。
-PREVIOUS_REVISION_NAME="$(mise exec -- pnpm --filter api exec tsx \
-  "$REPO_ROOT/apps/api/src/infrastructure/deploy/resolve-current-revision-cli.ts" \
-  < "$CURRENT_SERVICE_JSON")"
+PREVIOUS_REVISION_NAME="$(run_deploy_cli resolve-current-revision-cli.ts < "$CURRENT_SERVICE_JSON")"
 
 # serviceは作成済みで、CIは更新だけを行う。describeの失敗（上記WARNING）を
 # 「初回deploy」とみなすと、smoke testを通っていない新revisionへ即100% trafficを
@@ -69,47 +83,45 @@ if [ -z "$PREVIOUS_REVISION_NAME" ]; then
 fi
 echo "PREVIOUS_REVISION_NAME=$PREVIOUS_REVISION_NAME"
 
-# 再実行（-a<回数>）と手動再deploy（DEPLOY_TRIGGER=redeploy、-r<実行番号>）では
-# 必ず別の名前にする。名前が同じだとCloud Runは既存の（起動に失敗したものを
-# 含む）revisionを返すだけで、更新したsecretを読み直さない（revision-name.ts）。
+if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
+  echo "== read the serving revision to clone =="
+  # 稼働中のURLへは問い合わせない。アクセスキーの更新中は、起動済みのinstanceが古いキーを
+  # 持ったままなので、GitHubに登録した新しいキーでは401になる。
+  describe_revision "$PREVIOUS_REVISION_NAME" > "$CURRENT_REVISION_JSON"
+  IMAGE="$(jq -r '.spec.containers[0].image' "$CURRENT_REVISION_JSON")"
+  IMAGE_DIGEST="${IMAGE##*@}"
+else
+  IMAGE="${API_IMAGE}@${IMAGE_DIGEST}"
+fi
+echo "IMAGE=$IMAGE"
+
+# 再実行（-a<回数>）と手動再deploy（-r<実行番号>）では必ず別の名前にする。名前が同じだと
+# Cloud Runは既存の（起動に失敗したものを含む）revisionを返すだけで、更新したsecretを
+# 読み直さない（revision-name.ts）。
 REVISION_NAME="$(COMMIT_SHA="${COMMIT_SHA:-${GITHUB_SHA:-}}" SERVICE="$SERVICE" \
-  IMAGE_DIGEST="$IMAGE_DIGEST" \
-  mise exec -- pnpm --filter api exec tsx \
-  "$REPO_ROOT/apps/api/src/infrastructure/deploy/resolve-revision-name-cli.ts")"
+  IMAGE_DIGEST="$IMAGE_DIGEST" run_deploy_cli resolve-revision-name-cli.ts)"
 echo "REVISION_NAME=$REVISION_NAME"
 
 echo "== resolve current stable-previous tag (preserved across this deploy attempt) =="
 # `services replace`はspec.traffic全体をこのdeployの新しいdesired stateとして
 # 適用するため、既存のstable-previous tagをmanifestへ明示的に含めないと、
 # deploy attempt（成功・失敗いずれでも）ごとに失われてしまう。
-STABLE_PREVIOUS_REVISION_NAME="$(TAG_NAME=stable-previous mise exec -- pnpm --filter api exec tsx \
-  "$REPO_ROOT/apps/api/src/infrastructure/deploy/resolve-tagged-revision-cli.ts" \
-  < "$CURRENT_SERVICE_JSON")"
+STABLE_PREVIOUS_REVISION_NAME="$(TAG_NAME=stable-previous \
+  run_deploy_cli resolve-tagged-revision-cli.ts < "$CURRENT_SERVICE_JSON")"
 echo "STABLE_PREVIOUS_REVISION_NAME=${STABLE_PREVIOUS_REVISION_NAME:-<none>}"
 
-# 再デプロイは設定も稼働中の版から引き継ぐ。mainの雛形を使うと、ロールバック中に
-# 古いimageと新しい設定という、確かめていない組み合わせを作ってしまう。
-SERVING_REVISION_PATH=""
-if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
-  gcloud run revisions describe "$PREVIOUS_REVISION_NAME" \
-    --region="$REGION" \
-    --project="$PROJECT_ID" \
-    --format=json > "$SERVING_REVISION_JSON"
-  SERVING_REVISION_PATH="$SERVING_REVISION_JSON"
-fi
-
 echo "== render Cloud Run manifest (candidate at 0% traffic) =="
-MANIFEST_TEMPLATE_PATH="$MANIFEST_TEMPLATE" \
-  IMAGE="$IMAGE" \
-  REVISION_NAME="$REVISION_NAME" \
-  PREVIOUS_REVISION_NAME="$PREVIOUS_REVISION_NAME" \
-  STABLE_PREVIOUS_REVISION_NAME="$STABLE_PREVIOUS_REVISION_NAME" \
-  TRAFFIC_TAG="$TRAFFIC_TAG" \
-  ENGINE_REVISION="$ENGINE_REVISION" \
-  SERVING_REVISION_PATH="$SERVING_REVISION_PATH" \
-  RUNTIME_SERVICE_ACCOUNT_EMAIL="$RUNTIME_SERVICE_ACCOUNT_EMAIL" \
-  mise exec -- pnpm --filter api exec tsx "$REPO_ROOT/apps/api/src/infrastructure/deploy/render-cloud-run-manifest-cli.ts" \
-  > "$RENDERED_MANIFEST"
+export REVISION_NAME PREVIOUS_REVISION_NAME STABLE_PREVIOUS_REVISION_NAME TRAFFIC_TAG \
+  RUNTIME_SERVICE_ACCOUNT_EMAIL
+if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
+  SERVICE_PATH="$CURRENT_SERVICE_JSON" REVISION_PATH="$CURRENT_REVISION_JSON" \
+    run_deploy_cli clone-serving-revision-cli.ts > "$RENDERED_MANIFEST"
+  # 古い版のimageは保持数を超えると消える。新しいrevisionを作る前に確かめる。
+  gcloud artifacts docker images describe "$IMAGE" --project="$PROJECT_ID" >/dev/null
+else
+  MANIFEST_TEMPLATE_PATH="$MANIFEST_TEMPLATE" IMAGE="$IMAGE" ENGINE_REVISION="$ENGINE_REVISION" \
+    run_deploy_cli render-cloud-run-manifest-cli.ts > "$RENDERED_MANIFEST"
+fi
 
 echo "== deploy candidate revision =="
 # unauthenticated invocation (allUsers -> roles/run.invoker) はservice単位のIAM
@@ -118,52 +130,42 @@ echo "== deploy candidate revision =="
 gcloud run services replace "$RENDERED_MANIFEST" \
   --region="$REGION" \
   --project="$PROJECT_ID"
+describe_service > "$CANDIDATE_SERVICE_JSON"
 
-# 再デプロイは「同じimageを動かし直す」ことが約束なので、実際に動いたimageで確かめる。
-# engineRevisionを返さない古いimageでは、これが版の一致を確かめる唯一の手段になる。
 if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
-  CANDIDATE_IMAGE="$(gcloud run revisions describe "$REVISION_NAME" \
-    --region="$REGION" \
-    --project="$PROJECT_ID" \
-    --format=json | jq -r '.status.imageDigest // empty')"
-  if [ "${CANDIDATE_IMAGE##*@}" != "$IMAGE_DIGEST" ]; then
-    echo "ERROR: revision '$REVISION_NAME' のimageが稼働中の版と一致しません（'$CANDIDATE_IMAGE'）" >&2
-    exit 1
-  fi
-  echo "OK: 稼働中の版と同じimageを動かしています"
+  echo "== verify the candidate is an exact copy of the serving revision =="
+  describe_revision "$REVISION_NAME" > "$CANDIDATE_REVISION_JSON"
+  run_deploy_cli verify-cloned-revision-cli.ts "$CURRENT_SERVICE_JSON" "$CURRENT_REVISION_JSON" \
+    "$CANDIDATE_SERVICE_JSON" "$CANDIDATE_REVISION_JSON"
+  echo "OK: image・設定とも稼働中の版と同じです"
 fi
 
-CANDIDATE_URL="$(gcloud run services describe "$SERVICE" \
-  --region="$REGION" \
-  --project="$PROJECT_ID" \
-  --format=json | TRAFFIC_TAG="$TRAFFIC_TAG" mise exec -- node --input-type=module -e '
-    const chunks = [];
-    for await (const chunk of process.stdin) chunks.push(chunk);
-    const service = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    const target = (service.status?.traffic ?? []).find((t) => t.tag === process.env.TRAFFIC_TAG);
-    if (!target?.url) {
-      console.error(`ERROR: no traffic target tagged "${process.env.TRAFFIC_TAG}"`);
-      process.exit(1);
-    }
-    process.stdout.write(target.url);
-  ')"
-
+CANDIDATE_URL="$(jq -r --arg tag "$TRAFFIC_TAG" \
+  'first(.status.traffic[]? | select(.tag == $tag) | .url) // empty' "$CANDIDATE_SERVICE_JSON")"
 if [ -z "$CANDIDATE_URL" ]; then
   echo "ERROR: could not resolve candidate URL for tag '$TRAFFIC_TAG'" >&2
   exit 1
 fi
 
-echo
-echo "REVISION_NAME=$REVISION_NAME"
-echo "PREVIOUS_REVISION_NAME=$PREVIOUS_REVISION_NAME"
-echo "CANDIDATE_URL=$CANDIDATE_URL"
+# smoke testは、配置した版が提供する機能だけを確かめる。自動デプロイを始める前の版には
+# engineRevisionのラベルがなく、統計実行も閉じている。
+CANDIDATE_ENGINE_REVISION="$(jq -r \
+  '.spec.template.metadata.labels["engine-revision"] // empty' "$RENDERED_MANIFEST")"
+EVALUATION_ENABLED="$(jq -r 'any(.spec.template.spec.containers[0].env[]?;
+  .name == "EVALUATION_ENDPOINT_ENABLED" and .value == "true")' "$RENDERED_MANIFEST")"
 
+print_outputs() {
+  echo "revision_name=$REVISION_NAME"
+  echo "previous_revision_name=$PREVIOUS_REVISION_NAME"
+  echo "candidate_url=$CANDIDATE_URL"
+  echo "image_digest=$IMAGE_DIGEST"
+  echo "engine_revision=$CANDIDATE_ENGINE_REVISION"
+  echo "evaluation_enabled=$EVALUATION_ENABLED"
+}
+echo
+print_outputs
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
-  {
-    echo "revision_name=$REVISION_NAME"
-    echo "previous_revision_name=$PREVIOUS_REVISION_NAME"
-    echo "candidate_url=$CANDIDATE_URL"
-  } >> "$GITHUB_OUTPUT"
+  print_outputs >> "$GITHUB_OUTPUT"
 fi
 
 echo "NEXT: candidate URLへsmoke testを実行し、成功したらci-promote-traffic.shでtrafficを切り替えてください。"

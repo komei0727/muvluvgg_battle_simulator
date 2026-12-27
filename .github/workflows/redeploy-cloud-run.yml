@@ -1,12 +1,12 @@
 name: Redeploy Cloud Run
 
-# 今100% trafficを受けている版と同じimageから新revisionを作り、リリースと同じ手順
+# 今100% trafficを受けている版を、revision名だけ変えて複製し、リリースと同じ手順
 # （0% traffic → smoke test → 昇格）で切り替える。環境変数へ注入したsecret
 # （API_ACCESS_KEYS）の`latest`はinstance起動時にしか読まれないため、キーの追加・失効を
 # 全instanceへ揃えて反映するには新revisionが要る（docs/運用手順.md「アクセスキー」）。
 #
-# imageは作らず、mainの最新にも進めない。CPUや環境変数などの設定も、今動いている版から
-# 引き継ぐ。失敗したデプロイのやり直しには使わず、
+# imageは作らず、mainの最新にも進めない。CPUや環境変数などの設定も、今動いている版と
+# 同じにする。設定の変更はリリースで反映する。失敗したデプロイのやり直しには使わず、
 # release-images.ymlの失敗したjobを再実行する。
 on:
   workflow_dispatch:

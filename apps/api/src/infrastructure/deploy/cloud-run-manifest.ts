@@ -1,5 +1,5 @@
 /**
- * `gcloud run services replace`が読むKnative Service manifestへ、CIが決定した
+ * リリースで`gcloud run services replace`が読むKnative Service manifestへ、CIが決定した
  * imageとdeterministicなrevision nameを差し込み、`spec.traffic`を宣言する。
  *
  * `gcloud run services replace`は`--no-traffic`フラグを持たないため、
@@ -22,7 +22,7 @@ export interface KnativeContainer {
 export interface KnativeServiceManifest {
   apiVersion: string;
   kind: string;
-  metadata: { name: string; annotations: Record<string, string> };
+  metadata: { name: string; annotations: Record<string, string>; labels?: Record<string, string> };
   spec: {
     template: {
       metadata: {
@@ -52,11 +52,8 @@ export interface RenderCloudRunManifestOptions {
   // Compute Engine SA(既定でroles/editorを持つ)をruntime identityとして使う。
   // 本serviceはallUsersへ公開されているため、指定を必須にする。
   serviceAccountName: string;
-  /**
-   * imageの`engineRevision`。次の再deployのsmoke testもこの値と比べる。ラベルのない版から
-   * 再deployするときだけ`undefined`になる。書き忘れと区別するため、省略は許さない。
-   */
-  engineRevision: string | undefined;
+  /** imageの`engineRevision`。次の再deployのsmoke testもこの値と比べるため、必ず記録する。 */
+  engineRevision: string;
 }
 
 /**
@@ -68,7 +65,7 @@ export const ENGINE_REVISION_LABEL = "engine-revision";
 // Google Cloudのラベル値の制約。
 const LABEL_VALUE_PATTERN = /^[a-z0-9_-]{1,63}$/;
 
-const DIGEST_PINNED_IMAGE_PATTERN = /^[^@\s]+@sha256:[0-9a-f]{64}$/;
+export const DIGEST_PINNED_IMAGE_PATTERN = /^[^@\s]+@sha256:[0-9a-f]{64}$/;
 
 export function renderCloudRunManifest(
   options: RenderCloudRunManifestOptions,
@@ -76,7 +73,7 @@ export function renderCloudRunManifest(
   if (!DIGEST_PINNED_IMAGE_PATTERN.test(options.image)) {
     throw new Error(`The image must be pinned by digest: ${JSON.stringify(options.image)}`);
   }
-  if (options.engineRevision !== undefined && !LABEL_VALUE_PATTERN.test(options.engineRevision)) {
+  if (!LABEL_VALUE_PATTERN.test(options.engineRevision)) {
     throw new Error(
       `The engine revision cannot be a label value: ${JSON.stringify(options.engineRevision)}`,
     );
@@ -88,58 +85,13 @@ export function renderCloudRunManifest(
   }
   container.image = options.image;
   rendered.spec.template.metadata.name = options.revisionName;
-  if (options.engineRevision !== undefined) {
-    rendered.spec.template.metadata.labels = {
-      ...rendered.spec.template.metadata.labels,
-      [ENGINE_REVISION_LABEL]: options.engineRevision,
-    };
-  }
+  rendered.spec.template.metadata.labels = {
+    ...rendered.spec.template.metadata.labels,
+    [ENGINE_REVISION_LABEL]: options.engineRevision,
+  };
   rendered.spec.template.spec.serviceAccountName = options.serviceAccountName;
   rendered.spec.traffic = options.traffic;
   return rendered;
-}
-
-/** `gcloud run revisions describe --format=json`のうち、再deployで引き継ぐ部分。 */
-export interface ServingRevision {
-  metadata: { annotations?: Record<string, string> };
-  spec: KnativeServiceManifest["spec"]["template"]["spec"];
-}
-
-// Cloud Runとgcloudがrevisionへ書き込む記録。設定ではないため引き継がない。
-const RECORD_ANNOTATIONS = new Set([
-  "client.knative.dev/user-image",
-  "run.googleapis.com/client-name",
-  "run.googleapis.com/client-version",
-  "run.googleapis.com/operation-id",
-  "serving.knative.dev/creator",
-  "serving.knative.dev/lastModifier",
-]);
-
-/**
- * 稼働中の版の設定（CPU・同時実行数・環境変数など）で、manifestの雛形を作る。
- *
- * 手動再deployがmainの雛形を使うと、rollback中は古いimageへ新しい設定を当てることになり、
- * 一度も確かめていない組み合わせが本番へ出る。
- */
-export function templateFromServingRevision(
-  template: KnativeServiceManifest,
-  revision: ServingRevision,
-): KnativeServiceManifest {
-  return {
-    ...structuredClone(template),
-    spec: {
-      template: {
-        metadata: {
-          annotations: Object.fromEntries(
-            Object.entries(revision.metadata.annotations ?? {}).filter(
-              ([key]) => !RECORD_ANNOTATIONS.has(key),
-            ),
-          ),
-        },
-        spec: structuredClone(revision.spec),
-      },
-    },
-  };
 }
 
 /** promote成功時にだけ更新される、rollback先を永続的に識別するためのtag名。 */
