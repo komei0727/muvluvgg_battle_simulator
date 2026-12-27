@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildCandidateTrafficTargets,
   renderCloudRunManifest,
+  templateFromServingRevision,
   type KnativeServiceManifest,
 } from "./cloud-run-manifest.js";
 
@@ -123,6 +124,47 @@ describe("renderCloudRunManifest", () => {
     expect(render(revision).spec.template.metadata.labels).toEqual({ "engine-revision": revision });
     expect(() => render("")).toThrow(/engine revision/);
     expect(() => render("Not A Label")).toThrow(/engine revision/);
+  });
+
+  it("IT-INFRA-CICD-033: rebuilds the template from the serving revision, so a redeploy keeps the settings its image was tested with", () => {
+    const servingSpec = {
+      containerConcurrency: 2,
+      timeoutSeconds: 40,
+      containers: [
+        { name: "api-1", image: IMAGE, env: [{ name: "WORKER_MAX_THREADS", value: "1" }] },
+      ],
+    };
+    const template = templateFromServingRevision(minimalTemplate(), {
+      metadata: {
+        annotations: {
+          "autoscaling.knative.dev/maxScale": "1",
+          "run.googleapis.com/cpu-throttling": "true",
+          "run.googleapis.com/operation-id": "792b4c0b",
+          "serving.knative.dev/creator": "deployer@example.test",
+        },
+      },
+      spec: servingSpec,
+    });
+
+    expect(template.metadata).toEqual(minimalTemplate().metadata);
+    expect(template.spec.template.spec).toEqual(servingSpec);
+    // Cloud Runが付けた記録は設定ではないので、新しいrevisionへ持ち込まない。
+    expect(template.spec.template.metadata.annotations).toEqual({
+      "autoscaling.knative.dev/maxScale": "1",
+      "run.googleapis.com/cpu-throttling": "true",
+    });
+  });
+
+  it("IT-INFRA-CICD-034: writes no engine label when the serving revision has none, instead of inventing a value", () => {
+    const rendered = renderCloudRunManifest({
+      template: minimalTemplate(),
+      image: IMAGE,
+      revisionName: "muvluvgg-battle-simulator-api-abc123",
+      traffic: [{ revisionName: "muvluvgg-battle-simulator-api-abc123", percent: 100 }],
+      serviceAccountName: "runtime@p.iam.gserviceaccount.com",
+      engineRevision: undefined,
+    });
+    expect(rendered.spec.template.metadata.labels).toBeUndefined();
   });
 
   it("IT-INFRA-CICD-031: rejects an image that is not pinned by digest, because a tag can be moved to an image that never passed the smoke test", () => {

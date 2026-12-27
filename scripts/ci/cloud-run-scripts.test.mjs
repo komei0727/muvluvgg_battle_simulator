@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 
 // The Cloud Run scripts talk to Google Cloud only through `gcloud`, so a stub
 // on PATH stands in for it: `services describe` returns SERVICE_JSON,
-// `revisions describe` returns REVISION_JSON, and `services replace`
+// `revisions describe` returns the serving revision
+// (the candidate once a manifest was applied), and `services replace`
 // stores the manifest it was given.
 const SCRIPTS = fileURLToPath(new URL("../cloud-run/", import.meta.url));
 const SERVICE = "muvluvgg-battle-simulator-api";
@@ -34,13 +35,47 @@ const SERVING_SERVICE = {
 
 const ENGINE_REVISION = "fedcba9876543210fedcba9876543210fedcba98";
 const SERVING_REVISION = {
-  metadata: { labels: { "engine-revision": ENGINE_REVISION } },
+  metadata: {
+    labels: { "engine-revision": ENGINE_REVISION },
+    annotations: { "autoscaling.knative.dev/maxScale": "1" },
+  },
+  spec: {
+    containerConcurrency: 2,
+    timeoutSeconds: 40,
+    containers: [
+      {
+        image: `${REGISTRY}/api@${DIGEST}`,
+        env: [{ name: "EVALUATION_ENDPOINT_ENABLED", value: "true" }],
+      },
+    ],
+  },
   status: { imageDigest: `${REGISTRY}/api@${DIGEST}` },
+};
+
+// Deployed before the label existed; its image reports no engine revision either.
+const UNLABELLED_REVISION = {
+  ...SERVING_REVISION,
+  metadata: { annotations: SERVING_REVISION.metadata.annotations },
+  spec: {
+    ...SERVING_REVISION.spec,
+    containers: [
+      {
+        image: `${REGISTRY}/api@${DIGEST}`,
+        env: [{ name: "EVALUATION_ENDPOINT_ENABLED", value: "false" }],
+      },
+    ],
+  },
 };
 
 function runScript(
   name,
-  { service = SERVING_SERVICE, revision = SERVING_REVISION, describeFails = false, env = {} } = {},
+  {
+    service = SERVING_SERVICE,
+    revision = SERVING_REVISION,
+    candidate = revision,
+    describeFails = false,
+    env = {},
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), "cloud-run-scripts-test-"));
   const manifestFile = join(dir, "replaced.json");
@@ -50,6 +85,8 @@ function runScript(
   writeFileSync(serviceFile, JSON.stringify(service));
   const revisionFile = join(dir, "revision.json");
   writeFileSync(revisionFile, JSON.stringify(revision));
+  const candidateFile = join(dir, "candidate.json");
+  writeFileSync(candidateFile, JSON.stringify(candidate));
   const stub = join(dir, "gcloud");
   writeFileSync(
     stub,
@@ -58,7 +95,8 @@ case "$1 $2 $3" in
   "run services describe")
     if [ -n "$STUB_DESCRIBE_FAILS" ]; then echo "describe failed" >&2; exit 1; fi
     cat "$STUB_SERVICE_FILE" ;;
-  "run revisions describe") cat "$STUB_REVISION_FILE" ;;
+  "run revisions describe")
+    if [ -e "$STUB_MANIFEST_FILE" ]; then cat "$STUB_CANDIDATE_FILE"; else cat "$STUB_REVISION_FILE"; fi ;;
   "run services replace") cp "$4" "$STUB_MANIFEST_FILE" ;;
   *) echo "unexpected gcloud call: $*" >&2; exit 2 ;;
 esac
@@ -76,6 +114,7 @@ esac
       STUB_MANIFEST_FILE: manifestFile,
       STUB_DESCRIBE_FAILS: describeFails ? "1" : "",
       STUB_REVISION_FILE: revisionFile,
+      STUB_CANDIDATE_FILE: candidateFile,
       GITHUB_RUN_NUMBER: "7",
       GITHUB_RUN_ATTEMPT: "1",
       ...env,
@@ -98,6 +137,7 @@ test("the serving revision is resolved to the digest it runs, not to the newest 
     revision_name: SERVING,
     image_digest: DIGEST,
     engine_revision: ENGINE_REVISION,
+    evaluation_enabled: "true",
   });
 });
 
@@ -115,13 +155,15 @@ test("resolving the serving revision fails when Cloud Run reports no digest or n
 
 // The serving instance may still hold the old access keys while GitHub already
 // has the new one, so the value comes from the label, never from the serving URL.
-test("a serving revision without the engine label stops the redeploy, because the smoke test would have nothing to compare", () => {
+test("a serving revision without the engine label is still resolved, so a rollback to it can be redeployed", () => {
   const { status, outputs, stderr } = runScript("ci-resolve-serving-revision.sh", {
-    revision: { metadata: { labels: {} }, status: SERVING_REVISION.status },
+    revision: UNLABELLED_REVISION,
   });
-  assert.notEqual(status, 0);
-  assert.deepEqual(outputs, {});
-  assert.match(stderr, /engineRevision/);
+  assert.equal(status, 0, stderr);
+  assert.equal(outputs.image_digest, DIGEST);
+  assert.equal(outputs.engine_revision, "");
+  // Its image was deployed with the evaluation API off, so the smoke test must not call it.
+  assert.equal(outputs.evaluation_enabled, "false");
 });
 
 test("a release stages the pushed digest at 0% and leaves all traffic on the serving revision", () => {
@@ -157,16 +199,34 @@ test("a redeploy works from any serving revision name and is named after the ima
   assert.equal(outputs.revision_name, `${SERVICE}-daaaaaaaaaaaa-r7`);
   // Carried over, so the next redeploy can check it too.
   assert.equal(manifest.spec.template.metadata.labels["engine-revision"], ENGINE_REVISION);
+  assert.equal(manifest.spec.template.spec.containerConcurrency, 2);
 });
 
-test("no trigger can deploy a candidate without an engine revision", () => {
-  for (const trigger of ["push", "redeploy"]) {
-    const { status, manifest } = runScript("ci-deploy-candidate.sh", {
-      env: { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: trigger, COMMIT_SHA, ENGINE_REVISION: "" },
-    });
-    assert.notEqual(status, 0);
-    assert.equal(manifest, null);
-  }
+test("a redeploy without the engine label keeps the serving image and settings, and checks the digest instead", () => {
+  const env = { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: "redeploy", COMMIT_SHA, ENGINE_REVISION: "" };
+  const { status, manifest, stderr } = runScript("ci-deploy-candidate.sh", {
+    revision: UNLABELLED_REVISION,
+    env,
+  });
+  assert.equal(status, 0, stderr);
+  assert.equal(manifest.spec.template.metadata.labels, undefined);
+  assert.deepEqual(manifest.spec.template.spec.containers, UNLABELLED_REVISION.spec.containers);
+
+  const otherImage = runScript("ci-deploy-candidate.sh", {
+    revision: UNLABELLED_REVISION,
+    candidate: { status: { imageDigest: `${REGISTRY}/api@sha256:${"b".repeat(64)}` } },
+    env,
+  });
+  assert.notEqual(otherImage.status, 0);
+  assert.equal(otherImage.outputs.candidate_url, undefined);
+});
+
+test("a release without an engine revision is refused, because its value is always known", () => {
+  const { status, manifest } = runScript("ci-deploy-candidate.sh", {
+    env: { IMAGE_DIGEST: DIGEST, DEPLOY_TRIGGER: "push", COMMIT_SHA, ENGINE_REVISION: "" },
+  });
+  assert.notEqual(status, 0);
+  assert.equal(manifest, null);
 });
 
 test("nothing is deployed when the serving revision is unknown or the image is not a digest", () => {

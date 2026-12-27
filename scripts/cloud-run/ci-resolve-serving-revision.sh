@@ -36,22 +36,25 @@ if [[ ! "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
   exit 1
 fi
 # ラベルは配備のときに付ける（cloud-run-manifest.ts）。無い版はこの仕組みより前のもので、
-# imageにも`ENGINE_REVISION`が入っていない。比べる値が存在しないので、確認を省いて
-# 昇格させず、ここで止める。
+# imageもengineRevisionを返さない。そのときは値を比べず、同じdigestのimageが動いたことを
+# ci-deploy-candidate.shが確かめる。
 ENGINE_REVISION="$(jq -r '.metadata.labels["engine-revision"] // empty' <<< "$REVISION_JSON")"
 if [ -z "$ENGINE_REVISION" ]; then
-  echo "ERROR: revision '$REVISION_NAME' にengineRevisionのラベルがないため、再デプロイできません。" >&2
-  echo "       mainへのリリース（release-images.yml）で新しい版を配備してください。" >&2
-  exit 1
+  echo "NOTE: revision '$REVISION_NAME' にengineRevisionのラベルがないため、imageのdigestで一致を確かめます。" >&2
 fi
+# 再デプロイは設定も引き継ぐ。統計実行を閉じて配備した版では、smoke testでも呼ばない。
+EVALUATION_ENABLED="$(jq -r 'any(.spec.containers[0].env[]?;
+  .name == "EVALUATION_ENDPOINT_ENABLED" and .value == "true")' <<< "$REVISION_JSON")"
 
 echo "REVISION_NAME=$REVISION_NAME"
 echo "IMAGE_DIGEST=$IMAGE_DIGEST"
 echo "ENGINE_REVISION=$ENGINE_REVISION"
+echo "EVALUATION_ENABLED=$EVALUATION_ENABLED"
 if [ -n "${GITHUB_OUTPUT:-}" ]; then
   {
     echo "revision_name=$REVISION_NAME"
     echo "image_digest=$IMAGE_DIGEST"
     echo "engine_revision=$ENGINE_REVISION"
+    echo "evaluation_enabled=$EVALUATION_ENABLED"
   } >> "$GITHUB_OUTPUT"
 fi

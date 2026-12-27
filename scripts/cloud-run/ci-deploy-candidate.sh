@@ -7,6 +7,7 @@ set -euo pipefail
 
 source "$(cd "$(dirname "$0")" && pwd)/common.sh"
 require_command gcloud
+require_command jq
 require_command mise
 
 # tagは後から別のimageへ動かせる。smoke testを通ったimageそのものを配置するため、
@@ -17,14 +18,22 @@ if [[ ! "${IMAGE_DIGEST:-}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
 fi
 IMAGE="${API_IMAGE}@${IMAGE_DIGEST}"
 
-# 空のまま進めると、smoke testでimageの版を確かめられず、作ったrevisionにも値が残らない。
-: "${ENGINE_REVISION:?ENGINE_REVISIONを設定してください}"
+# リリースでは値が必ず分かるため、空なら渡し忘れとして止める。再デプロイでは、ラベルを
+# 付ける前に配備した版から始めるときだけ空になる。
+DEPLOY_TRIGGER="${DEPLOY_TRIGGER:-push}"
+export DEPLOY_TRIGGER
+ENGINE_REVISION="${ENGINE_REVISION:-}"
+if [ "$DEPLOY_TRIGGER" != "redeploy" ] && [ -z "$ENGINE_REVISION" ]; then
+  echo "ERROR: ENGINE_REVISIONを設定してください" >&2
+  exit 1
+fi
 
 MANIFEST_TEMPLATE="$REPO_ROOT/deploy/cloud-run/service.json"
 RENDERED_MANIFEST="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-candidate.json.XXXXXX")"
 CURRENT_SERVICE_JSON="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-current-service.json.XXXXXX")"
 DESCRIBE_STDERR="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-describe-stderr.XXXXXX")"
-trap 'rm -f "$RENDERED_MANIFEST" "$CURRENT_SERVICE_JSON" "$DESCRIBE_STDERR"' EXIT
+SERVING_REVISION_JSON="$(mktemp "${TMPDIR:-/tmp}/muvluvgg-cloud-run-serving-revision.json.XXXXXX")"
+trap 'rm -f "$RENDERED_MANIFEST" "$CURRENT_SERVICE_JSON" "$DESCRIBE_STDERR" "$SERVING_REVISION_JSON"' EXIT
 
 TRAFFIC_TAG="${TRAFFIC_TAG:-candidate}"
 
@@ -78,6 +87,17 @@ STABLE_PREVIOUS_REVISION_NAME="$(TAG_NAME=stable-previous mise exec -- pnpm --fi
   < "$CURRENT_SERVICE_JSON")"
 echo "STABLE_PREVIOUS_REVISION_NAME=${STABLE_PREVIOUS_REVISION_NAME:-<none>}"
 
+# 再デプロイは設定も稼働中の版から引き継ぐ。mainの雛形を使うと、ロールバック中に
+# 古いimageと新しい設定という、確かめていない組み合わせを作ってしまう。
+SERVING_REVISION_PATH=""
+if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
+  gcloud run revisions describe "$PREVIOUS_REVISION_NAME" \
+    --region="$REGION" \
+    --project="$PROJECT_ID" \
+    --format=json > "$SERVING_REVISION_JSON"
+  SERVING_REVISION_PATH="$SERVING_REVISION_JSON"
+fi
+
 echo "== render Cloud Run manifest (candidate at 0% traffic) =="
 MANIFEST_TEMPLATE_PATH="$MANIFEST_TEMPLATE" \
   IMAGE="$IMAGE" \
@@ -86,6 +106,7 @@ MANIFEST_TEMPLATE_PATH="$MANIFEST_TEMPLATE" \
   STABLE_PREVIOUS_REVISION_NAME="$STABLE_PREVIOUS_REVISION_NAME" \
   TRAFFIC_TAG="$TRAFFIC_TAG" \
   ENGINE_REVISION="$ENGINE_REVISION" \
+  SERVING_REVISION_PATH="$SERVING_REVISION_PATH" \
   RUNTIME_SERVICE_ACCOUNT_EMAIL="$RUNTIME_SERVICE_ACCOUNT_EMAIL" \
   mise exec -- pnpm --filter api exec tsx "$REPO_ROOT/apps/api/src/infrastructure/deploy/render-cloud-run-manifest-cli.ts" \
   > "$RENDERED_MANIFEST"
@@ -97,6 +118,20 @@ echo "== deploy candidate revision =="
 gcloud run services replace "$RENDERED_MANIFEST" \
   --region="$REGION" \
   --project="$PROJECT_ID"
+
+# 再デプロイは「同じimageを動かし直す」ことが約束なので、実際に動いたimageで確かめる。
+# engineRevisionを返さない古いimageでは、これが版の一致を確かめる唯一の手段になる。
+if [ "$DEPLOY_TRIGGER" = "redeploy" ]; then
+  CANDIDATE_IMAGE="$(gcloud run revisions describe "$REVISION_NAME" \
+    --region="$REGION" \
+    --project="$PROJECT_ID" \
+    --format=json | jq -r '.status.imageDigest // empty')"
+  if [ "${CANDIDATE_IMAGE##*@}" != "$IMAGE_DIGEST" ]; then
+    echo "ERROR: revision '$REVISION_NAME' のimageが稼働中の版と一致しません（'$CANDIDATE_IMAGE'）" >&2
+    exit 1
+  fi
+  echo "OK: 稼働中の版と同じimageを動かしています"
+fi
 
 CANDIDATE_URL="$(gcloud run services describe "$SERVICE" \
   --region="$REGION" \

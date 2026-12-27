@@ -2,13 +2,15 @@ import { readFileSync } from "node:fs";
 import {
   buildCandidateTrafficTargets,
   renderCloudRunManifest,
+  templateFromServingRevision,
   type KnativeServiceManifest,
+  type ServingRevision,
 } from "./cloud-run-manifest.js";
 
 /**
  * `MANIFEST_TEMPLATE_PATH`・`IMAGE`・`REVISION_NAME`・`PREVIOUS_REVISION_NAME`・
- * `RUNTIME_SERVICE_ACCOUNT_EMAIL`・`ENGINE_REVISION`（必須）、`STABLE_PREVIOUS_REVISION_NAME`・
- * `TRAFFIC_TAG`（省略可）を環境変数から読み、描画したCloud Run Knative Service
+ * `RUNTIME_SERVICE_ACCOUNT_EMAIL`（必須）、`STABLE_PREVIOUS_REVISION_NAME`・
+ * `TRAFFIC_TAG`・`ENGINE_REVISION`・`SERVING_REVISION_PATH`（省略可）を環境変数から読み、描画したCloud Run Knative Service
  * manifestをJSONでstdoutへ書く。`scripts/cloud-run/ci-deploy-candidate.sh`から
  * 呼ばれる。
  *
@@ -43,9 +45,20 @@ const stablePreviousRevisionName = optionalEnv("STABLE_PREVIOUS_REVISION_NAME");
 const trafficTag = process.env["TRAFFIC_TAG"] ?? "candidate";
 const serviceAccountName = requireEnv("RUNTIME_SERVICE_ACCOUNT_EMAIL");
 
-const engineRevision = requireEnv("ENGINE_REVISION");
+const engineRevision = optionalEnv("ENGINE_REVISION");
+// 手動再deployだけが渡す。稼働中の版の`gcloud run revisions describe --format=json`。
+const servingRevisionPath = optionalEnv("SERVING_REVISION_PATH");
 
-const template = JSON.parse(readFileSync(manifestTemplatePath, "utf-8")) as KnativeServiceManifest;
+const baseTemplate = JSON.parse(
+  readFileSync(manifestTemplatePath, "utf-8"),
+) as KnativeServiceManifest;
+const template =
+  servingRevisionPath === undefined
+    ? baseTemplate
+    : templateFromServingRevision(
+        baseTemplate,
+        JSON.parse(readFileSync(servingRevisionPath, "utf-8")) as ServingRevision,
+      );
 
 const traffic = buildCandidateTrafficTargets({
   newRevisionName: revisionName,
