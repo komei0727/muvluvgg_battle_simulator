@@ -275,7 +275,7 @@ test("scenario: a release goes out at 0% first and takes all traffic only when p
   // The release takes its settings from service.json, not from the serving revision.
   const { spec, metadata } = cloud.revision(NEW);
   assert.equal(spec.containers[0].image, `${REGISTRY}/api@${NEW_DIGEST}`);
-  assert.equal(spec.containers[0].resources.limits.cpu, "2");
+  assert.equal(spec.containers[0].resources.limits.cpu, "4");
   assert.equal(spec.serviceAccountName, RUNTIME_ACCOUNT);
   assert.equal(metadata.labels["engine-revision"], ENGINE_REVISION);
 
