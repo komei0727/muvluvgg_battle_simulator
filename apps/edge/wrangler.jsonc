@@ -1,0 +1,20 @@
+{
+  "name": "muvluvgg-battle-simulator",
+  "main": "src/index.ts",
+  // 固定した wrangler が持つ workerd の日付に合わせる。先の日付にすると、
+  // `wrangler dev` と本番で動作が変わる。
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  // 版ごとのURLを作らない。古い版への入口を残さないため。
+  "preview_urls": false,
+  // API_ORIGIN はここに書かず、デプロイ時に `--var` で渡す。
+  "assets": {
+    "directory": "../ui/dist",
+    "run_worker_first": ["/api/*"],
+  },
+  // 要求ごとの自動記録は止め、Worker が書く失敗の記録だけを残す。
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+  },
+}

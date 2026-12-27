@@ -70,3 +70,6 @@ apps/ui/src/assets/memories/
 # 配備先へ登録するアクセスキーを手元に置くファイル。
 # 秘密値なので、repository内に置いても追跡しない。
 api-access-key*.txt
+
+# wrangler dev の作業ディレクトリ
+.wrangler/

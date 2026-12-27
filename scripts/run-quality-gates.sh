@@ -35,13 +35,18 @@ mise run check-ui-fixtures
 # container job (apps/api, Docker required)
 mise run test:container
 
-# ui job (apps/ui)
+# ui job (apps/ui, apps/edge)
 mise run ui:typecheck
 mise run ui:lint
 mise run ui:openapi:check
 mise run ui:check:circular
 mise run ui:test:coverage
 mise run ui:build
+mise run edge:typecheck
+mise run edge:lint
+mise run edge:test:coverage
+# Builds the UI itself: a local .env.local must not leak into the tested files.
+mise run edge:smoke
 mise run ui:test:container
 if [[ "$(uname -s)" == "Linux" ]]; then
   # Same as PR CI: install OS-level browser dependencies too (uses apt,

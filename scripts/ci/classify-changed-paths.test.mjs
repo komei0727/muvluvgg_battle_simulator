@@ -60,6 +60,11 @@ test("UI Dockerfile and nginx config changes run only the UI gate", () => {
   assert.deepEqual(result, { runApi: false, runUi: true });
 });
 
+test("Worker (apps/edge) change runs only the UI gate", () => {
+  const result = classifyChangedPaths(["apps/edge/src/index.ts", "apps/edge/wrangler.jsonc"]);
+  assert.deepEqual(result, { runApi: false, runUi: true });
+});
+
 test("release workflow change runs both gates", () => {
   const result = classifyChangedPaths([".github/workflows/release-images.yml"]);
   assert.deepEqual(result, { runApi: true, runUi: true });
