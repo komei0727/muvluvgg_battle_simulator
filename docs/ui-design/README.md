@@ -2,7 +2,7 @@
 
 ## 目的
 
-本ディレクトリは、container imageとして配信する戦闘シミュレーションUIの設計上の正本である。
+本ディレクトリは、Cloudflare Workersで配信する戦闘シミュレーションUIの設計上の正本である。
 人間によるレビューだけでなく、AIが要求を推測せず実装・テストできる粒度を目指す。
 
 採用済みの画面イメージは [battle-simulator-mock.html](./battle-simulator-mock.html) とする。
