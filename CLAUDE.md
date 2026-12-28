@@ -117,7 +117,7 @@ workspace以外の主なディレクトリ:
 - `raw/` — wiki 由来のユニット・メモリー原文マークダウン（`units/` `memories/`。Catalog 生成の入力）とキャラクター画像原本（`images/units/` `images/memories/`。`ui:assets:sync` の入力）。gitignore 対象のローカル専用ディレクトリで、CI checkout には存在しない
 - `docs/` — DDD 設計書（`docs/ddd/`）・UI 設計書ほか
 - `scripts/` — 品質ゲート正本 (`run-quality-gates.sh`)・CI 変更判定とimage push (`ci/`)・Cloud Run へのデプロイ (`cloud-run/`)・Cloudflare へのデプロイ (`ci/deploy-edge.sh`)・API／UI のコンテナ smoke test
-- `deploy/` — Cloud Run のマニフェスト・Artifact Registry の保持数・ログベース指標・以前の GitHub Pages の案内ページ
+- `deploy/` — Cloud Run のマニフェスト・Artifact Registry の保持数・ログベース指標
 
 ## レイヤー構成（`apps/api/src/`）
 
@@ -168,6 +168,6 @@ apps/ui/src/
 
 `changes`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
 
-`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。以前の GitHub Pages のURLは、`pages-redirect.yml` が公開URLへの案内ページだけを配る。
+`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。
 
 **branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されていれば失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。
