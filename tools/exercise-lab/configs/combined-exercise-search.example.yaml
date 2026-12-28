@@ -70,7 +70,7 @@ execution:
       # 要求あたりのケース数・試行数の上限は、省略するとAPIの既定値（32 / 40）を使う。
       local: { baseUrl: "http://localhost:3000" }
       production:
-        baseUrl: "https://muvluvgg-battle-simulator.com"
+        baseUrl: "https://muvluvgg.yamamotech.com"
         # 本番は1要求を30秒で打ち切る。3編成の1試行は約1.6秒なので、20だと途中で切られて送り直しになる。
         maxRunsPerRequest: 10
         sendAccessKey: true

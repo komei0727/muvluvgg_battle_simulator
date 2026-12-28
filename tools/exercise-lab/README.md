@@ -47,7 +47,7 @@ Catalog を引くコマンドはローカルの dev サーバー（`apps/api/` �
 
 ### 本番の API へつなぐ
 
-サンプル（`configs/evaluation.example.yaml`）の接続先は、本番の API（`https://muvluvgg-battle-simulator.com`）にしてある。
+サンプル（`configs/evaluation.example.yaml`）の接続先は、本番の API（`https://muvluvgg.yamamotech.com`）にしてある。
 自分の設定（`configs/*.yaml`、git の管理外）も同じ形に書き換える。
 接続先は名前付きで並べてあり、ローカルへはコマンドごとに `--target local` で切り替える（下の「接続先を選ぶ」）。
 本番は Catalog の取得を含むすべての API にアクセスキーが要る。キーはリポジトリのルートの `mise.local.toml`
@@ -63,7 +63,7 @@ MLGG_LAB_ACCESS_KEY = "<自分のアクセスキー>"
 ```bash
 mise trust mise.local.toml   # 初回だけ（リポジトリのルートで）
 mise exec -- uv run exercise-lab search init configs/evaluation.yaml
-mise exec -- uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg-battle-simulator.com
+mise exec -- uv run exercise-lab units --grep 反逆 --base-url https://muvluvgg.yamamotech.com
 ```
 
 Claude などのエージェントから探索を回すときも、同じく `mise exec -- uv run ...` で実行させる。
@@ -89,7 +89,7 @@ execution:
     targets:
       local: { baseUrl: "http://localhost:3000" }
       production:
-        baseUrl: "https://muvluvgg-battle-simulator.com"
+        baseUrl: "https://muvluvgg.yamamotech.com"
         maxRunsPerRequest: 20
         sendAccessKey: true
 ```

@@ -4,7 +4,9 @@
   // 固定した wrangler が持つ workerd の日付に合わせる。先の日付にすると、
   // `wrangler dev` と本番で動作が変わる。
   "compatibility_date": "2026-12-17",
-  "workers_dev": true,
+  // `workers.dev`は止める。ドメインに設定したレート制限を通らない入口になるため。
+  "workers_dev": false,
+  "routes": [{ "pattern": "muvluvgg.yamamotech.com", "custom_domain": true }],
   // 版ごとのURLを作らない。古い版への入口を残さないため。
   "preview_urls": false,
   // API_ORIGIN はここに書かず、デプロイ時に `--var` で渡す。

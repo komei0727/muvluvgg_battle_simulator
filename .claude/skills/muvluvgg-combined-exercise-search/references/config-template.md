@@ -41,7 +41,7 @@ execution:
     targets:
       local: { baseUrl: "http://localhost:3000" }
       production:
-        baseUrl: "https://muvluvgg-battle-simulator.com"
+        baseUrl: "https://muvluvgg.yamamotech.com"
         maxRunsPerRequest: 10
         sendAccessKey: true
 output:

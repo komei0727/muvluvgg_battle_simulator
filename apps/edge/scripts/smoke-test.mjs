@@ -5,18 +5,18 @@
 //     SMOKE_SKIP_BUILD=true  今ある apps/ui/dist をそのまま使う（デプロイするものを検証するため）
 //
 //     利用者の切断がAPIへ伝わることは確かめない。`wrangler dev`の中継が切断を伝えないため
-//     （`src/index.test.ts`と、デプロイ後の実測で確かめる）。
+//     （`src/index.test.ts`で確かめる）。
 //
 //   EDGE_URL=… API_ORIGIN=… API_ACCESS_KEY=… node scripts/smoke-test.mjs
-//     デプロイ済みのWorkerを、APIを直接呼んだ結果と比べる。
+//     デプロイ済みのWorkerを、APIを直接呼んだ結果と比べる。デプロイした apps/ui/dist が要る
+//     （同じbuildが返るまで待ってから確かめるため）。
 //
-// 接続先のURLとキーは表示しない（公開リポジトリのActionsのログは誰でも読めるため）。
+// APIの接続先とキーは表示しない（公開リポジトリのActionsのログは誰でも読めるため）。
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, readdirSync } from "node:fs";
-import { createServer, request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import {
   brotliCompressSync,
@@ -25,6 +25,8 @@ import {
   gunzipSync,
   gzipSync,
 } from "node:zlib";
+import { send } from "./send.mjs";
+import { waitForBuild } from "./wait-for-build.mjs";
 
 const EDGE_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DIST_DIR = fileURLToPath(new URL("../../ui/dist", import.meta.url));
@@ -50,31 +52,6 @@ async function check(label, run) {
     throw new Error(`${label}: ${error.message}`, { cause: error });
   }
   console.log(`OK: ${label}`);
-}
-
-/** 圧縮を解かず、リダイレクトも追わずに応答を受け取る（`fetch`は自動で解凍するため使わない）。 */
-function send(url, { method = "GET", headers = {}, body } = {}) {
-  return new Promise((resolve, reject) => {
-    const start = url.startsWith("https:") ? httpsRequest : httpRequest;
-    const request = start(url, { method, headers }, (response) => {
-      const chunks = [];
-      response.on("data", (chunk) => chunks.push(chunk));
-      response.on("error", reject);
-      response.on("end", () => {
-        if (!response.complete) {
-          reject(new Error("the response was cut off"));
-          return;
-        }
-        resolve({
-          status: response.statusCode,
-          headers: response.headers,
-          body: Buffer.concat(chunks),
-        });
-      });
-    });
-    request.on("error", reject);
-    request.end(body);
-  });
 }
 
 function decode(response) {
@@ -377,12 +354,14 @@ async function smokeTestDeployed(edge) {
   assert.ok(origin, "API_ORIGIN is required with EDGE_URL");
   assert.ok(key, "API_ACCESS_KEY is required with EDGE_URL");
 
-  // 初めてのデプロイでは、URLが使えるまで時間がかかることがある。
-  await waitUntil("the deployed Worker", () =>
-    send(`${edge}/`).then(
-      (response) => response.status === 200,
-      () => false,
-    ),
+  await check("the deployed build is served consistently", () =>
+    waitForBuild({
+      expectedHtml: readFileSync(`${DIST_DIR}/index.html`, "utf8"),
+      load: async () => {
+        const response = await send(`${edge}/`);
+        return { status: response.status, html: decode(response).toString("utf8") };
+      },
+    }),
   );
   await checkStaticAssets(edge);
 

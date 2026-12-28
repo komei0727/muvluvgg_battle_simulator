@@ -2,8 +2,8 @@
 # release-images.ymlから、smoke test済みの`apps/ui/dist`とWorker（`apps/edge`）を
 # Cloudflareへデプロイする。
 #
-# 公開リポジトリのActionsのログは誰でも読めるため、APIの接続先とデプロイ先のURLを
-# ログへ出さない。wranglerはデプロイ先のURLを表示するので、出力から取り除く。
+# 公開リポジトリのActionsのログは誰でも読めるため、APIの接続先と、アカウントの
+# `workers.dev`のsubdomainをログへ出さない。
 #
 # `url`と`version_id`を$GITHUB_OUTPUTへ書く。
 set -euo pipefail
@@ -35,16 +35,16 @@ pnpm --filter edge exec wrangler deploy \
   --message "commit ${GITHUB_SHA}" 2>&1 \
   | sed -E 's#(https://)?[A-Za-z0-9.-]+\.workers\.dev#<workers.dev>#g'
 
-url="$(jq -r 'select(.type == "deploy") | .targets[]? | select(endswith(".workers.dev"))' \
+# Custom Domainは、`<host> (custom domain)`の形で返る。
+host="$(jq -r 'select(.type == "deploy") | .targets[]?
+    | capture("^(?<host>[A-Za-z0-9.-]+) \\(custom domain") | .host' \
   "$WRANGLER_OUTPUT_FILE_PATH" | head -n1)"
 version_id="$(jq -r 'select(.type == "deploy") | .version_id' "$WRANGLER_OUTPUT_FILE_PATH")"
-if [ -z "$url" ]; then
-  echo "ERROR: deployed, but wrangler reported no workers.dev URL to smoke-test" >&2
+if [ -z "$host" ]; then
+  echo "ERROR: deployed, but wrangler reported no custom domain to smoke-test" >&2
   exit 1
 fi
-echo "::add-mask::${url}"
-echo "::add-mask::${url#https://}"
 {
-  echo "url=${url}"
+  echo "url=https://${host}"
   echo "version_id=${version_id}"
 } >> "$GITHUB_OUTPUT"

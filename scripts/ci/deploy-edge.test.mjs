@@ -7,13 +7,14 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 // deploy-edge.sh talks to Cloudflare only through `pnpm ... wrangler`, so a stub
-// on PATH stands in for it: it prints what wrangler prints, URL included, and
+// on PATH stands in for it: it prints what wrangler may print, URL included, and
 // writes the machine-readable result wrangler writes.
 const SCRIPT = fileURLToPath(new URL("./deploy-edge.sh", import.meta.url));
 const API_ORIGIN = "https://api-example.a.run.app";
-const EDGE_URL = "https://muvluvgg-battle-simulator.example.workers.dev";
+const HOST = "simulator.example.com";
+const WORKERS_DEV_URL = "https://muvluvgg-battle-simulator.example.workers.dev";
 
-function runDeploy({ env = {}, wranglerExit = 0, targets = [EDGE_URL] } = {}) {
+function runDeploy({ env = {}, wranglerExit = 0, targets = [`${HOST} (custom domain)`] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "deploy-edge-test-"));
   const stub = join(dir, "pnpm");
   const callFile = join(dir, "call");
@@ -24,7 +25,7 @@ function runDeploy({ env = {}, wranglerExit = 0, targets = [EDGE_URL] } = {}) {
     `#!/usr/bin/env bash
 printf '%s\\n' "$@" > "${callFile}"
 echo "Deployed muvluvgg-battle-simulator triggers"
-echo "  ${EDGE_URL}" >&2
+echo "  ${WORKERS_DEV_URL}" >&2
 [ "${String(wranglerExit)}" = "0" ] || exit ${String(wranglerExit)}
 echo '{"type":"wrangler-session"}' > "$WRANGLER_OUTPUT_FILE_PATH"
 echo '${JSON.stringify({ type: "deploy", version_id: "v-1", targets })}' >> "$WRANGLER_OUTPUT_FILE_PATH"
@@ -57,18 +58,16 @@ test("deploys with the API origin and hands the URL and version to later steps",
   assert.equal(status, 0);
   assert.ok(call.includes("deploy"));
   assert.ok(call.includes(`API_ORIGIN:${API_ORIGIN}`));
-  assert.equal(output, `url=${EDGE_URL}\nversion_id=v-1\n`);
+  assert.equal(output, `url=https://${HOST}\nversion_id=v-1\n`);
 });
 
-// The Actions log of a public repository is readable by anyone. The URL reaches
-// the log only as the mask command, which the runner does not print.
-test("the log never shows the deployed URL, on success or on failure", () => {
+// The Actions log of a public repository is readable by anyone.
+test("the log never shows the account's workers.dev subdomain, on success or on failure", () => {
   for (const wranglerExit of [0, 1]) {
     const { log } = runDeploy({ wranglerExit });
-    assert.doesNotMatch(log.replaceAll(/^::add-mask::.*$/gm, ""), /example\.workers\.dev/);
+    assert.doesNotMatch(log, /example\.workers\.dev/);
     assert.match(log, /<workers\.dev>/);
   }
-  assert.match(runDeploy().log, new RegExp(`^::add-mask::${EDGE_URL}$`, "m"));
 });
 
 test("a failed wrangler deploy fails the step and hands nothing over", () => {
@@ -77,10 +76,17 @@ test("a failed wrangler deploy fails the step and hands nothing over", () => {
   assert.equal(output, "");
 });
 
-test("a deploy without a workers.dev URL fails, because nothing could be smoke-tested", () => {
-  const { status, output } = runDeploy({ targets: [] });
-  assert.notEqual(status, 0);
-  assert.equal(output, "");
+test("a deploy without a custom domain fails, because nothing could be smoke-tested", () => {
+  for (const targets of [[], [WORKERS_DEV_URL]]) {
+    const { status, output } = runDeploy({ targets });
+    assert.notEqual(status, 0);
+    assert.equal(output, "");
+  }
+});
+
+test("finds the custom domain among other targets and with its zone shown", () => {
+  const targets = [WORKERS_DEV_URL, `${HOST} (custom domain - zone name: example.com)`];
+  assert.match(runDeploy({ targets }).output, new RegExp(`^url=https://${HOST}$`, "m"));
 });
 
 test("a missing setting stops the deploy and is named", () => {
