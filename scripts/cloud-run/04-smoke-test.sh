@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 公開URLでhealth・Catalog・OpenAPI・Swagger・認証・CORSを確認する。次の環境変数を
+# 公開URLでhealth・Catalog・OpenAPI・Swagger・認証を確認する。次の環境変数を
 # 渡すと、その項目も確認する。
 #
 #   SMOKE_SIMULATION_BODY_FILE  最小の戦闘のrequest body
@@ -10,7 +10,6 @@ set -euo pipefail
 source "$(cd "$(dirname "$0")" && pwd)/common.sh"
 require_command curl
 require_command gcloud
-require_command grep
 require_command jq
 
 SERVICE_URL="${SERVICE_URL:-$(gcloud run services describe "$SERVICE" \
@@ -32,8 +31,6 @@ if [ "${REQUIRE_API_ACCESS_KEY:-false}" = "true" ] && [ -z "${API_ACCESS_KEY:-}"
 fi
 WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/muvluvgg-smoke.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
-CORS_PREFLIGHT_HEADERS="$WORK_DIR/cors-preflight-headers"
-CORS_GET_HEADERS="$WORK_DIR/cors-get-headers"
 API_AUTH_ARGS=()
 if [ -n "${API_ACCESS_KEY:-}" ]; then
   API_AUTH_ARGS=(-H "Authorization: Bearer ${API_ACCESS_KEY}")
@@ -89,57 +86,23 @@ else
   echo "SKIP: engine revision（EXPECTED_ENGINE_REVISION未指定）"
 fi
 
-echo "== CORS preflight smoke test =="
-curl -sS -o /dev/null -D "$CORS_PREFLIGHT_HEADERS" -X OPTIONS \
-  "$SERVICE_URL/api/v1/battle-simulations" \
-  -H 'Origin: https://komei0727.github.io' \
-  -H 'Access-Control-Request-Method: POST' \
-  -H 'Access-Control-Request-Headers: Content-Type, Authorization'
-
-if ! grep -Eiq '^access-control-allow-origin:[[:space:]]*https://komei0727\.github\.io[[:space:]]*$' "$CORS_PREFLIGHT_HEADERS"; then
-  echo "ERROR: expected GitHub Pages Access-Control-Allow-Origin header on preflight" >&2
-  cat "$CORS_PREFLIGHT_HEADERS" >&2
-  exit 1
-fi
-echo "OK: CORS preflight (OPTIONS) allows https://komei0727.github.io"
-
-# preflightだけでなく、実際のcross-origin GETでもAccess-Control-Allow-Origin
-# が付くことを確認する（preflightはbrowserが送るrequestそのものではない）。
-curl -sS -o /dev/null -D "$CORS_GET_HEADERS" ${API_AUTH_ARGS[@]+"${API_AUTH_ARGS[@]}"} \
-  "$SERVICE_URL/api/v1/battle-simulation-catalog" \
-  -H 'Origin: https://komei0727.github.io'
-
-if ! grep -Eiq '^access-control-allow-origin:[[:space:]]*https://komei0727\.github\.io[[:space:]]*$' "$CORS_GET_HEADERS"; then
-  echo "ERROR: expected GitHub Pages Access-Control-Allow-Origin header on an actual GET" >&2
-  cat "$CORS_GET_HEADERS" >&2
-  exit 1
-fi
-echo "OK: CORS actual GET (Catalog) allows https://komei0727.github.io"
-
 if [ -n "${SMOKE_SIMULATION_BODY_FILE:-}" ]; then
   if [ ! -f "$SMOKE_SIMULATION_BODY_FILE" ]; then
     echo "ERROR: SMOKE_SIMULATION_BODY_FILE does not exist: $SMOKE_SIMULATION_BODY_FILE" >&2
     exit 1
   fi
-  echo "== battle simulation smoke test (with GitHub Pages Origin, actual cross-origin POST) =="
-  CORS_POST_HEADERS="$WORK_DIR/cors-post-headers"
-  SIMULATION_STATUS="$(curl -sS -o "$WORK_DIR/simulation.json" -D "$CORS_POST_HEADERS" -w '%{http_code}' \
+  echo "== battle simulation smoke test =="
+  SIMULATION_STATUS="$(curl -sS -o "$WORK_DIR/simulation.json" -w '%{http_code}' \
     -X POST "$SERVICE_URL/api/v1/battle-simulations" \
     ${API_AUTH_ARGS[@]+"${API_AUTH_ARGS[@]}"} \
     -H 'Content-Type: application/json' \
-    -H 'Origin: https://komei0727.github.io' \
     --data-binary "@$SMOKE_SIMULATION_BODY_FILE")"
   if [ "$SIMULATION_STATUS" != "200" ]; then
     echo "ERROR: simulation expected HTTP 200, got $SIMULATION_STATUS" >&2
     cat "$WORK_DIR/simulation.json" >&2
     exit 1
   fi
-  if ! grep -Eiq '^access-control-allow-origin:[[:space:]]*https://komei0727\.github\.io[[:space:]]*$' "$CORS_POST_HEADERS"; then
-    echo "ERROR: expected GitHub Pages Access-Control-Allow-Origin header on the actual POST" >&2
-    cat "$CORS_POST_HEADERS" >&2
-    exit 1
-  fi
-  echo "OK: battle simulation -> HTTP 200, CORS allows https://komei0727.github.io"
+  echo "OK: battle simulation -> HTTP 200"
 else
   echo "SKIP: battle simulation（SMOKE_SIMULATION_BODY_FILE未指定）"
 fi

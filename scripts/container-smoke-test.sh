@@ -241,7 +241,6 @@ docker run -d --name "$PROD_CONTAINER" -p "${PROD_PORT}:8080" \
   -e PORT=8080 \
   -e WORKER_MAX_QUEUE=1 \
   -e SHUTDOWN_GRACE_MS=8000 \
-  -e CORS_ALLOWED_ORIGINS=https://komei0727.github.io \
   "$IMAGE_TAG" >/dev/null
 
 RUN_USER=$(docker exec "$PROD_CONTAINER" whoami)

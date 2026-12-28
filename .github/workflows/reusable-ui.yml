@@ -1,5 +1,5 @@
-# Shared quality gate for the UI and the Worker that serves it, called by pr.yml (visual-regression: true,
-# container: true) and release-images.yml (both false). A CI step added here reaches both
+# Shared quality gate for the UI and the Worker that serves it, called by pr.yml (visual-regression: true)
+# and release-images.yml (false). A CI step added here reaches both
 # workflows without double editing.
 name: UI Quality Gate (reusable)
 
@@ -11,14 +11,6 @@ on:
           Also run the visual regression suite and upload the Playwright
           report on failure — the PR gate. The release gate keeps this
           false: a merge commit already passed visual regression on its PR.
-        required: false
-        type: boolean
-        default: false
-      container:
-        description: >
-          Also build the UI container image and run its local Docker smoke
-          test — the PR gate. The release gate keeps this false: the
-          release job smoke-tests the very image it pushes.
         required: false
         type: boolean
         default: false
@@ -56,9 +48,9 @@ jobs:
           name: ui-coverage-report
           path: apps/ui/coverage/
 
-      # Same configuration as the container image: root path, API on the
-      # same origin (VITE_API_BASE_URL unset).
-      - name: UI build (container configuration)
+      # Same configuration as the deployed UI: root path, API on the same origin
+      # (VITE_API_BASE_URL unset).
+      - name: UI build (production configuration)
         run: mise run ui:build
         env:
           VITE_BASE_PATH: /
@@ -77,10 +69,6 @@ jobs:
         run: mise run edge:smoke
         env:
           SMOKE_SKIP_BUILD: "true"
-
-      - name: UI container build and local Docker smoke test
-        if: inputs.container
-        run: mise run ui:test:container
 
       - name: Install Playwright browser
         run: pnpm --filter ui exec playwright install --with-deps chromium

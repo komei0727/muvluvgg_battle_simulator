@@ -9,7 +9,7 @@ APIをCloud Runへ配備するスクリプト。通常はGitHub Actionsから動
 | `common.sh`                   | すべて                                 | project・region・serviceなどの共通の値                                                                                                                      |
 | `ci-deploy-candidate.sh`      | リリース・手動再デプロイ               | 今の版へ100%を固定したまま、新しいrevisionを`candidate` tag・0%で作る。リリースは`IMAGE_DIGEST`と`service.json`から、手動再デプロイは稼働中の版の複製で作る |
 | `ci-smoke-test.sh`            | リリース・手動再デプロイ・ロールバック | Catalogから最小の戦闘のrequestを組み立て、`04-smoke-test.sh`を実行する                                                                                      |
-| `04-smoke-test.sh`            | `ci-smoke-test.sh`                     | health・Catalog・認証・CORS・戦闘・統計実行・`engineRevision`を確かめる                                                                                     |
+| `04-smoke-test.sh`            | `ci-smoke-test.sh`                     | health・Catalog・認証・戦闘・統計実行・`engineRevision`を確かめる                                                                                           |
 | `ci-promote-traffic.sh`       | リリース・手動再デプロイ               | smoke testの後に100%へ切り替え、`stable`／`stable-previous` tagを回す                                                                                       |
 | `ci-rollback-traffic.sh`      | ロールバック                           | 指定したrevision、または`stable-previous`へ100%戻す                                                                                                         |
 | `07-configure-access-keys.sh` | 手動                                   | アクセスキーのsecretへ新しいversionを足し、キー別のログベース指標を更新する                                                                                 |

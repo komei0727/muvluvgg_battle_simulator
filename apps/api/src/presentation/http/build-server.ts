@@ -379,9 +379,8 @@ export interface BuildServerOptions {
   /** 省略時は404を返す（`EVALUATION_ENDPOINT_ENABLED`が無効な配備）。 */
   readonly combinedExerciseEvaluationUseCase?: EvaluateCombinedExercisesUseCasePort;
   /**
-   * `10_API設計.md`「CORS」「productionの許可originは`https://komei0727.github.io`を
-   * 完全一致で設定する」。既定は空配列（全origin拒否）——`bootstrap/index.ts`が
-   * `CORS_ALLOWED_ORIGINS`から検証済みの値を渡す。
+   * `10_API設計.md`「CORS」。既定は空配列（全origin拒否）で、productionもこの状態で
+   * 動かす。`bootstrap/index.ts`が`CORS_ALLOWED_ORIGINS`から検証済みの値を渡す。
    */
   readonly corsAllowedOrigins?: readonly string[];
   /**

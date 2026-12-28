@@ -51,7 +51,6 @@ pnpm install
 | `mise run ui:test`              | apps/ui の unit / component テスト (Vitest)                                                                                                |
 | `mise run ui:test:coverage`     | 同上 + カバレッジ計測・80% 下限検証（PR CI と同等）                                                                                        |
 | `mise run ui:build`             | apps/ui の production ビルド (Vite)                                                                                                        |
-| `mise run ui:test:container`    | UI の container image（`apps/ui/Dockerfile`）をbuildし、local Docker smoke testを実行（Docker必須）                                        |
 | `mise run edge:typecheck`       | apps/edge（Cloudflare Worker）の TypeScript 型検査                                                                                         |
 | `mise run edge:lint`            | apps/edge の ESLint                                                                                                                        |
 | `mise run edge:test`            | apps/edge の unit テスト (Vitest)                                                                                                          |
@@ -74,7 +73,7 @@ bash scripts/run-quality-gates.sh
 # quality:   typecheck → lint → test:coverage → check:circular → check-ui-fixtures
 # container: test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
 # ui:        ui:typecheck → ui:lint → ui:test:coverage → ui:build
-#            → edge:typecheck → edge:lint → edge:test:coverage → edge:smoke → ui:test:container
+#            → edge:typecheck → edge:lint → edge:test:coverage → edge:smoke
 #            → playwright install chromium → ui:e2e
 #            → ui:e2e:visual（Linux のみ。baseline が Linux 専用のため他OSではskip）
 ```
@@ -118,7 +117,7 @@ workspace以外の主なディレクトリ:
 - `raw/` — wiki 由来のユニット・メモリー原文マークダウン（`units/` `memories/`。Catalog 生成の入力）とキャラクター画像原本（`images/units/` `images/memories/`。`ui:assets:sync` の入力）。gitignore 対象のローカル専用ディレクトリで、CI checkout には存在しない
 - `docs/` — DDD 設計書（`docs/ddd/`）・UI 設計書ほか
 - `scripts/` — 品質ゲート正本 (`run-quality-gates.sh`)・CI 変更判定とimage push (`ci/`)・Cloud Run へのデプロイ (`cloud-run/`)・Cloudflare へのデプロイ (`ci/deploy-edge.sh`)・API／UI のコンテナ smoke test
-- `deploy/` — Cloud Run のマニフェスト・Artifact Registry の保持数・ログベース指標
+- `deploy/` — Cloud Run のマニフェスト・Artifact Registry の保持数・ログベース指標・以前の GitHub Pages の案内ページ
 
 ## レイヤー構成（`apps/api/src/`）
 
@@ -169,6 +168,6 @@ apps/ui/src/
 
 `changes`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
 
-`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が同じコミットから API・UI の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず非公開 GHCR へ push し、両方の push が成功したときだけ `release.json` を出力する。続けて同じ API image を Artifact Registry へも push し、`deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備する（traffic 0% → smoke test → 100%）。その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。以前の公開URLを配信しているクラスタへの配備は別の配備リポジトリが行う。
+`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。以前の GitHub Pages のURLは、`pages-redirect.yml` が公開URLへの案内ページだけを配る。
 
 **branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されていれば失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。

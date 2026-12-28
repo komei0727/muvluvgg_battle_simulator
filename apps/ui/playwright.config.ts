@@ -1,8 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import { PREVIEW_ORIGIN, PREVIEW_PORT } from "./e2e/support/constants.js";
 
-// Mirrors the served container image (apps/ui/Dockerfile): the UI at the root
-// path, the API on the same origin.
+// Mirrors the deployed UI (apps/edge): the UI at the root path, the API on the
+// same origin.
 const basePath = "/";
 const port = PREVIEW_PORT;
 const baseURL = `${PREVIEW_ORIGIN}${basePath}`;

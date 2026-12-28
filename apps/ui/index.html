@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <!--
-      05_非機能・アクセシビリティ設計.md §11 CSP推奨値: GitHub Pagesはresponse
-      headerを設定できないため、HTML meta CSPを使う。Vite buildはinline
+      05_非機能・アクセシビリティ設計.md §11 CSP推奨値: HTML meta CSPを正本にし、
+      metaでは効かないframe-ancestorsだけをresponse headerで送る。Vite buildはinline
       script/styleを生成しない構成のため 'unsafe-inline' は含めない。
       connect-srcの追加originはVite組み込みのHTML env置換(VITE_API_BASE_URL)で、
-      buildごとの実際のCloud Run service URLへ静的に展開される(動的文字列連結はしない)。
+      buildごとに静的に展開される(動的文字列連結はしない)。未設定なら'self'だけになる。
     -->
     <meta
       http-equiv="Content-Security-Policy"

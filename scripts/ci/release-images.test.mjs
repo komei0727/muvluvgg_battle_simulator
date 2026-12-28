@@ -17,6 +17,29 @@ test("the API image is built without a provenance attestation, so one release is
   assert.match(step, /docker build [^#]*--provenance=false/);
 });
 
+// Cloud Run runs the pushed image as it is. Pushing it untested, or building it
+// again after the test, would deploy something nobody checked.
+test("the API image is smoke-tested before it is pushed, and is pushed without a rebuild", () => {
+  assert.equal(workflow.match(/docker build /g)?.length, 1);
+  const order = [
+    "docker build ",
+    "bash scripts/container-smoke-test.sh",
+    "bash scripts/ci/push-image.sh",
+  ];
+  const positions = order.map((step) => workflow.indexOf(step));
+  assert.ok(positions.every((position) => position !== -1));
+  assert.deepEqual(
+    positions,
+    positions.toSorted((a, b) => a - b),
+  );
+});
+
+// Artifact Registry is reached through Workload Identity Federation, so the
+// workflow token never needs to write packages.
+test("the release cannot write GitHub packages", () => {
+  assert.doesNotMatch(workflow, /packages: write|ghcr\.io/);
+});
+
 const readWorkflow = (file) =>
   readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), "utf8");
 const deployRelease = readWorkflow("reusable-deploy-release.yml");
