@@ -22,7 +22,7 @@ import { ManualClock } from "../../testing/clock/manual-clock.js";
 import { FixedBattleIdGenerator } from "../../testing/id/fixed-battle-id-generator.js";
 import { SequenceRandomSourceFactory } from "../../testing/random/sequence-random-source-factory.js";
 
-const ALLOWED_ORIGIN = "https://komei0727.github.io";
+const ALLOWED_ORIGIN = "https://ui.example.com";
 const DISALLOWED_ORIGIN = "https://evil.example.com";
 
 /**

@@ -1,18 +1,15 @@
-# Releases the API and UI container images, deploys the API to Cloud Run and
-# then the UI to Cloudflare Workers
+# Builds the API container image, deploys the API to Cloud Run and then the UI
+# to Cloudflare Workers
 # (11_インフラストラクチャ設計.md「Container契約」「配備」).
 #
-# - Both images go to the private GitHub Container Registry for the
-#   self-hosted Kubernetes cluster. Deploying them there is the deployment
-#   repository's job.
-# - The same API image, not a rebuild, also goes to Artifact Registry and is
-#   deployed to Cloud Run by digest.
+# - The API image goes to Artifact Registry and is deployed to Cloud Run by
+#   digest.
 # - The UI goes to Cloudflare Workers as static files, together with the Worker
 #   that forwards /api/* to Cloud Run (apps/edge).
 #
 # Any change that the CI classification maps to the API or UI (code, shared
-# dependencies, container, deploy or workflow config) releases BOTH images
-# from the same commit, so the cluster always gets a matching pair.
+# dependencies, container, deploy or workflow config) deploys BOTH from the same
+# commit, so the UI never runs against the API of another commit.
 # Documentation-only changes release nothing.
 name: Release Images
 
@@ -31,7 +28,7 @@ jobs:
       merge-base-diff: false
 
   # Both gates run whenever anything releasable changed, even for a UI-only
-  # change: the release publishes both images, so both must be verified.
+  # change: the release deploys both, so both must be verified.
   quality:
     needs: changes
     if: needs.changes.outputs.run_api == 'true' || needs.changes.outputs.run_ui == 'true'
@@ -45,9 +42,9 @@ jobs:
     uses: ./.github/workflows/reusable-ui.yml
 
   release:
-    name: Build, smoke-test and publish images
+    name: Build, smoke-test and push the API image
     # No always(): a failed or skipped gate skips the release, so a commit
-    # that did not pass both gates never gets images.
+    # that did not pass both gates never gets an image.
     needs: [quality, ui]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -55,14 +52,12 @@ jobs:
     environment: production
     permissions:
       contents: read
-      packages: write
       id-token: write
     outputs:
-      api-digest: ${{ steps.push-api-gar.outputs.digest }}
+      api-digest: ${{ steps.push-api.outputs.digest }}
       engine-revision: ${{ steps.engine.outputs.revision }}
     env:
-      API_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-api
-      UI_IMAGE: ghcr.io/komei0727/muvluvgg-battle-simulator-ui
+      API_IMAGE: muvluvgg-battle-simulator-api
     steps:
       # Full history: the engine revision is the last commit that changed
       # apps/api/src, which a shallow clone cannot see.
@@ -73,15 +68,7 @@ jobs:
       # The smoke tests time SIGTERM handling with `mise exec -- node`.
       - uses: jdx/mise-action@v2
 
-      # `<commit time UTC YYYYMMDDHHmmss>-<sha7>` sorts by commit time, so the
-      # cluster can pick the newest by comparing tags. Never `latest`.
-      - name: Compute tags
-        id: tags
-        run: |
-          committed_at=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d%H%M%S HEAD)
-          echo "sortable=${committed_at}-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-
-      # The engine revision changes only when the engine source does, so a pod
+      # The engine revision changes only when the engine source does, so a
       # restart or a UI-only release keeps running searches resumable
       # (11_インフラストラクチャ設計.md「大量試行APIの実行境界」). The Catalog is
       # matched separately by catalogRevision.
@@ -95,10 +82,6 @@ jobs:
           fi
           echo "revision=${engine_revision}" >> "$GITHUB_OUTPUT"
 
-      # No org.opencontainers.image.source label: it links the package to this
-      # public repository, and a package first created that way is Public.
-      # Write access comes from each package's Manage Actions access instead.
-      #
       # --provenance=false: the default attestation makes one release three
       # versions (index, image, attestation) in Artifact Registry, whose cleanup
       # policy counts versions. The images to roll back to would be deleted
@@ -106,116 +89,23 @@ jobs:
       - name: Build API image (linux/amd64)
         id: build-api
         env:
-          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
           ENGINE_REVISION: ${{ steps.engine.outputs.revision }}
         run: |
           docker build --platform linux/amd64 --provenance=false \
             --build-arg "ENGINE_REVISION=${ENGINE_REVISION}" \
             --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            -t "${API_IMAGE}:${SORTABLE_TAG}" -t "${API_IMAGE}:${GITHUB_SHA}" .
+            -t "${API_IMAGE}:${GITHUB_SHA}" .
 
-      - name: Build UI image (linux/amd64)
-        id: build-ui
-        env:
-          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
-        run: |
-          docker build --platform linux/amd64 -f apps/ui/Dockerfile \
-            --build-arg "VITE_BUILD_REVISION=${GITHUB_SHA}" \
-            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
-            -t "${UI_IMAGE}:${SORTABLE_TAG}" -t "${UI_IMAGE}:${GITHUB_SHA}" .
-
-      # Smoke-test the very images that are pushed below — nothing is rebuilt
-      # after this point. The UI test also fails when the image cannot be read
-      # or contains any .webp file.
+      # Smoke-test the very image that is pushed below — nothing is rebuilt after
+      # this point.
       - name: Smoke-test API image
         id: smoke-api
         env:
           SMOKE_ENGINE_REVISION: ${{ steps.engine.outputs.revision }}
         run: SMOKE_IMAGE="${API_IMAGE}:${GITHUB_SHA}" bash scripts/container-smoke-test.sh
 
-      - name: Smoke-test UI image
-        id: smoke-ui
-        run: SMOKE_IMAGE="${UI_IMAGE}:${GITHUB_SHA}" bash scripts/ui-container-smoke-test.sh
-
-      - name: Log in to GHCR
-        uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Pushing to a package that does not exist yet would create it Public
-      # (11_インフラストラクチャ設計.md「Container契約」). Push only when BOTH
-      # packages already exist and are confirmed Private, so neither image is
-      # pushed when either check fails.
-      - name: Check packages are private
-        id: check-private
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          PACKAGE_CHECK_REPORT="${RUNNER_TEMP}/package-check.md" \
-            bash scripts/ci/check-package-private.sh "$API_IMAGE" "$UI_IMAGE"
-
-      - name: Push API image
-        id: push-api
-        env:
-          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
-        run: bash scripts/ci/push-image.sh "$API_IMAGE" "$SORTABLE_TAG" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-
-      - name: Push UI image
-        id: push-ui
-        env:
-          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
-        run: bash scripts/ci/push-image.sh "$UI_IMAGE" "$SORTABLE_TAG" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-
-      # Written only after both pushes succeeded: a release.json always names
-      # a matching, fully published pair.
-      - name: Write release.json
-        env:
-          API_DIGEST: ${{ steps.push-api.outputs.digest }}
-          UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
-        run: |
-          jq -n \
-            --arg commit "$GITHUB_SHA" \
-            --arg api "${API_IMAGE}@${API_DIGEST}" \
-            --arg ui "${UI_IMAGE}@${UI_DIGEST}" \
-            '{commit: $commit, images: {api: $api, ui: $ui}}' > release.json
-          cat release.json
-
-      - name: Upload release.json
-        id: upload-release
-        uses: actions/upload-artifact@v4
-        with:
-          name: release
-          path: release.json
-          retention-days: 90
-          # 再実行（運用手順「パッケージの公開範囲の確認」）では同じrunに同名の
-          # artifactが既にあるため、作り直したdigestで置き換える。
-          overwrite: true
-
-      - name: Record release
-        env:
-          SORTABLE_TAG: ${{ steps.tags.outputs.sortable }}
-          API_DIGEST: ${{ steps.push-api.outputs.digest }}
-          UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
-        run: |
-          {
-            echo "### Released images"
-            echo "| image | tags | digest |"
-            echo "| --- | --- | --- |"
-            echo "| \`${API_IMAGE}\` | \`${SORTABLE_TAG}\`, \`${GITHUB_SHA}\` | \`${API_DIGEST}\` |"
-            echo "| \`${UI_IMAGE}\` | \`${SORTABLE_TAG}\`, \`${GITHUB_SHA}\` | \`${UI_DIGEST}\` |"
-            echo
-            echo "\`release.json\`:"
-            echo '```json'
-            cat release.json
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      # From here on: Artifact Registry, for Cloud Run. It comes after
-      # release.json so that a Google Cloud failure cannot stop the cluster's
-      # release, and after the builds because the auth action writes a
-      # credential file into the workspace, which is the Docker build context.
+      # After the build, because the auth action writes a credential file into the
+      # workspace, which is the Docker build context.
       - name: Authenticate to Google Cloud
         id: auth-gcp
         uses: google-github-actions/auth@v2
@@ -229,7 +119,7 @@ jobs:
         uses: google-github-actions/setup-gcloud@v2
 
       - name: Push API image to Artifact Registry
-        id: push-api-gar
+        id: push-api
         env:
           PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
           REGION: ${{ vars.GCP_REGION || 'asia-northeast1' }}
@@ -238,46 +128,19 @@ jobs:
           gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
           image="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORY}/api"
           docker tag "${API_IMAGE}:${GITHUB_SHA}" "${image}:${GITHUB_SHA}"
-          bash scripts/ci/push-image.sh "$image" "$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          bash scripts/ci/push-image.sh "${image}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
-      # A half-finished release (e.g. the API pushed but the UI failed) is not
-      # a release: say which step failed and what, if anything, was pushed.
       - name: Record incomplete release
         if: failure()
-        env:
-          API_DIGEST: ${{ steps.push-api.outputs.digest }}
-          UI_DIGEST: ${{ steps.push-ui.outputs.digest }}
-          RELEASE_JSON: ${{ steps.upload-release.outcome }}
         run: |
           {
-            if [ "$RELEASE_JSON" = "success" ]; then
-              echo "### ❌ Cloud Run image not pushed — the API is not deployed"
-              echo "release.json was written, so the GHCR images are complete. Re-run the failed jobs to retry."
-            else
-              echo "### ❌ Release incomplete — no release.json"
-              echo "Both images must be built, smoke-tested and pushed before a release is recorded."
-            fi
+            echo "### ❌ Release incomplete — nothing is deployed"
             echo "| step | outcome |"
             echo "| --- | --- |"
             echo "| build API | ${{ steps.build-api.outcome }} |"
-            echo "| build UI | ${{ steps.build-ui.outcome }} |"
             echo "| smoke-test API | ${{ steps.smoke-api.outcome }} |"
-            echo "| smoke-test UI | ${{ steps.smoke-ui.outcome }} |"
-            echo "| check packages private | ${{ steps.check-private.outcome }} |"
-            echo "| push API | ${{ steps.push-api.outcome }} |"
-            echo "| push UI | ${{ steps.push-ui.outcome }} |"
             echo "| authenticate to Google Cloud | ${{ steps.auth-gcp.outcome }} |"
-            echo "| push API to Artifact Registry | ${{ steps.push-api-gar.outcome }} |"
-            echo
-            if [ -s "${RUNNER_TEMP}/package-check.md" ]; then
-              echo "Package visibility check (nothing is pushed unless both are OK):"
-              cat "${RUNNER_TEMP}/package-check.md"
-              echo
-            fi
-            echo "- API: both tags pushed: ${API_DIGEST:-no}"
-            echo "- UI: both tags pushed: ${UI_DIGEST:-no}"
-            echo
-            echo "Tags pushed before the failure (they stay in the registry) are listed above as \"pushed ...\"."
+            echo "| push API to Artifact Registry | ${{ steps.push-api.outcome }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Changes production, one release at a time: the next release may not switch the

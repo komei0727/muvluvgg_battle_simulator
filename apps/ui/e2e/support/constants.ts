@@ -1,5 +1,5 @@
-// Shared with playwright.config.ts. The build under test is the served
-// image's configuration: VITE_API_BASE_URL is unset, so the UI calls the API
+// Shared with playwright.config.ts. The build under test is the deployed
+// UI's configuration: VITE_API_BASE_URL is unset, so the UI calls the API
 // on its own origin (`/api/v1/*`) and every spec that mocks network calls
 // targets the preview server's origin via page.route
 // (docs/ui-design/06_UIテスト戦略.md §6 「Mock API E2E」).

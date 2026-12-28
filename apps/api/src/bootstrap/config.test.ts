@@ -100,20 +100,17 @@ describe("loadConfig", () => {
   });
 
   it("CFG-016: parses a single valid CORS_ALLOWED_ORIGINS origin", () => {
-    const config = loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://komei0727.github.io" }));
-    expect(config.corsAllowedOrigins).toEqual(["https://komei0727.github.io"]);
+    const config = loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://ui.example.com" }));
+    expect(config.corsAllowedOrigins).toEqual(["https://ui.example.com"]);
   });
 
   it("CFG-017: parses comma-separated CORS_ALLOWED_ORIGINS and trims whitespace", () => {
     const config = loadConfig(
       envWith({
-        CORS_ALLOWED_ORIGINS: " https://komei0727.github.io , http://localhost:5173 ",
+        CORS_ALLOWED_ORIGINS: " https://ui.example.com , http://localhost:5173 ",
       }),
     );
-    expect(config.corsAllowedOrigins).toEqual([
-      "https://komei0727.github.io",
-      "http://localhost:5173",
-    ]);
+    expect(config.corsAllowedOrigins).toEqual(["https://ui.example.com", "http://localhost:5173"]);
   });
 
   it("CFG-018 (11_インフラストラクチャ設計.md「wildcard、path、重複、不正URLを拒否する」): throws ConfigError for a wildcard CORS_ALLOWED_ORIGINS entry", () => {
@@ -122,19 +119,19 @@ describe("loadConfig", () => {
 
   it("CFG-019: throws ConfigError when a CORS_ALLOWED_ORIGINS entry has a path", () => {
     expect(() =>
-      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://komei0727.github.io/app" })),
+      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://ui.example.com/app" })),
     ).toThrow(ConfigError);
   });
 
   it("CFG-020: throws ConfigError when a CORS_ALLOWED_ORIGINS entry has a query string", () => {
     expect(() =>
-      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://komei0727.github.io?x=1" })),
+      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://ui.example.com?x=1" })),
     ).toThrow(ConfigError);
   });
 
   it("CFG-021: throws ConfigError when a CORS_ALLOWED_ORIGINS entry has userinfo", () => {
     expect(() =>
-      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://user:pass@komei0727.github.io" })),
+      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://user:pass@ui.example.com" })),
     ).toThrow(ConfigError);
   });
 
@@ -142,7 +139,7 @@ describe("loadConfig", () => {
     expect(() =>
       loadConfig(
         envWith({
-          CORS_ALLOWED_ORIGINS: "https://komei0727.github.io,https://komei0727.github.io",
+          CORS_ALLOWED_ORIGINS: "https://ui.example.com,https://ui.example.com",
         }),
       ),
     ).toThrow(ConfigError);
@@ -157,9 +154,9 @@ describe("loadConfig", () => {
   });
 
   it("CFG-025: throws ConfigError for an empty CORS_ALLOWED_ORIGINS entry produced by a stray comma", () => {
-    expect(() =>
-      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://komei0727.github.io,," })),
-    ).toThrow(ConfigError);
+    expect(() => loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://ui.example.com,," }))).toThrow(
+      ConfigError,
+    );
   });
 
   it('CFG-026: throws ConfigError for a hostless CORS_ALLOWED_ORIGINS entry (file:///), which would otherwise become the opaque origin "null"', () => {
@@ -173,9 +170,9 @@ describe("loadConfig", () => {
   });
 
   it("CFG-028: throws ConfigError for a CORS_ALLOWED_ORIGINS entry with a trailing slash, which is not an exact scheme+host origin", () => {
-    expect(() =>
-      loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://komei0727.github.io/" })),
-    ).toThrow(ConfigError);
+    expect(() => loadConfig(envWith({ CORS_ALLOWED_ORIGINS: "https://ui.example.com/" }))).toThrow(
+      ConfigError,
+    );
   });
 
   it("CFG-029 (11_インフラストラクチャ設計.md「SimulationExecutionGuard」「上限値は設定から受け取る」): returns the code defaults for every execution guard limit when unset", () => {

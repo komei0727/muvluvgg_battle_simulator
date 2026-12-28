@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import { readJsonItem, removeJsonItem, writeJsonItem } from "../../lib/storage.js";
 
-// docs/ui-design/03_API・データ連携設計.md §2.4: GitHub Pagesは秘密を持てないため、
+// docs/ui-design/03_API・データ連携設計.md §2.4: 静的に配信するUIは秘密を持てないため、
 // アクセスキーは利用者本人が入力し、このブラウザのlocalStorageにだけ保存する。
 export const ACCESS_KEY_STORAGE_KEY = "mlgg:access-key";
 

@@ -133,7 +133,6 @@ describe("BattleSimulatorPage — アクセスキー", () => {
 
     await screen.findByLabelText("アクセスキー");
     const link = within(screen.getByRole("banner")).getByRole("link", { name: /マニュアル/ });
-    // vitestのBASE_URLは"/"。サブパス配信の解決はresolveManualUrlのテストが持つ。
     expect(link).toHaveAttribute("href", "/manual/index.html");
   });
 

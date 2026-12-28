@@ -4,13 +4,9 @@ import { defineConfig, type ViteUserConfig } from "vitest/config";
 import { loadEnv } from "vite";
 import type { Plugin } from "vite";
 
-// The served image (apps/ui/Dockerfile) sits at the host root; VITE_BASE_PATH
-// can move it under a subpath.
-const basePath = process.env["VITE_BASE_PATH"] ?? "/";
-
 const uiRoot = fileURLToPath(new URL(".", import.meta.url));
 
-// The served image calls the API on the same origin, so VITE_API_BASE_URL is
+// The deployed UI calls the API on the same origin, so VITE_API_BASE_URL is
 // left unset there. Vite leaves an undefined `%VITE_API_BASE_URL%` in
 // index.html verbatim, which would put a bogus source into the CSP
 // connect-src; defining it as empty keeps connect-src at 'self' and lets
@@ -42,7 +38,6 @@ function stripDevCspMeta(): Plugin {
 }
 
 const config: ViteUserConfig = {
-  base: basePath,
   plugins: [react(), stripDevCspMeta()],
   build: {
     outDir: "dist",

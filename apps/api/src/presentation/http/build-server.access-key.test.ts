@@ -15,7 +15,7 @@ import type { BattleSimulationCatalogResult } from "../../application/catalog/ge
  * 実サーバーを通さないと観測できないため、ここに置く。
  */
 const CATALOG_PATH = "/api/v1/battle-simulation-catalog";
-const ALLOWED_ORIGIN = "https://komei0727.github.io";
+const ALLOWED_ORIGIN = "https://ui.example.com";
 const ALICE: ApiAccessKey = { label: "alice", key: "a".repeat(32) };
 const BOB: ApiAccessKey = { label: "bob", key: "b".repeat(44) };
 

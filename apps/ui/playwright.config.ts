@@ -1,11 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 import { PREVIEW_ORIGIN, PREVIEW_PORT } from "./e2e/support/constants.js";
 
-// Mirrors the served container image (apps/ui/Dockerfile): the UI at the root
-// path, the API on the same origin.
-const basePath = "/";
+// Mirrors the deployed UI (apps/edge): the UI at the root path, the API on the
+// same origin.
 const port = PREVIEW_PORT;
-const baseURL = `${PREVIEW_ORIGIN}${basePath}`;
+const baseURL = `${PREVIEW_ORIGIN}/`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -23,8 +22,7 @@ export default defineConfig({
     reuseExistingServer: !process.env["CI"],
     timeout: 60_000,
     env: {
-      VITE_BASE_PATH: basePath,
-      // Empty, as in the image: the UI calls `/api/v1/*` on its own origin and
+      // Empty, as in the deployed UI: the UI calls `/api/v1/*` on its own origin and
       // every spec mocks those paths via page.route (e2e/support/mock-api.ts).
       // Set explicitly so an exported VITE_API_BASE_URL cannot leak in.
       VITE_API_BASE_URL: "",

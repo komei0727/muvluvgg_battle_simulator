@@ -22,7 +22,7 @@ import { buildOpenApiTestUseCase } from "../../testing/http/openapi-test-use-cas
  */
 const CATALOG_PATH = "/api/v1/battle-simulation-catalog";
 const SIMULATION_PATH = "/api/v1/battle-simulations";
-const ALLOWED_ORIGIN = "https://komei0727.github.io";
+const ALLOWED_ORIGIN = "https://ui.example.com";
 
 const UNUSED_BATTLE_USE_CASE: SimulateBattleUseCasePort = {
   execute: () => {

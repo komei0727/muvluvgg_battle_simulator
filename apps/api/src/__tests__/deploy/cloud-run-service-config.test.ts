@@ -111,9 +111,11 @@ describe("Cloud Run service manifest", () => {
     expect(envValue(manifest, "SHUTDOWN_GRACE_MS")).toBe("8000");
   });
 
-  it("IT-INFRA-CLOUDRUN-008: allows only the GitHub Pages origin for CORS", () => {
+  it("IT-INFRA-CLOUDRUN-008: allows no other origin, because the UI calls the API on its own origin", () => {
     const manifest = loadManifest();
-    expect(envValue(manifest, "CORS_ALLOWED_ORIGINS")).toBe("https://komei0727.github.io");
+    const env = manifest.spec.template.spec.containers[0]?.env.map((entry) => entry.name);
+    expect(env).toContain("WORKER_MAX_QUEUE");
+    expect(env).not.toContain("CORS_ALLOWED_ORIGINS");
   });
 
   it("IT-INFRA-CLOUDRUN-009: keeps SIMULATION_TIMEOUT_MS below the Cloud Run request timeout", () => {

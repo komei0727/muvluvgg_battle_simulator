@@ -48,11 +48,10 @@ jobs:
       - name: Install dependencies
         run: mise run install
 
-      # Root path, API on the same origin (VITE_API_BASE_URL unset).
+      # The API is on the same origin (VITE_API_BASE_URL unset).
       - name: Build UI
         run: mise run ui:build
         env:
-          VITE_BASE_PATH: /
           VITE_BUILD_REVISION: ${{ github.sha }}
 
       # Tests the very files that are deployed below — nothing is rebuilt.

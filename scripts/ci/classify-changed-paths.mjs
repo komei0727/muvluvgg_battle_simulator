@@ -5,7 +5,7 @@
 // (workflow-level `on.*.paths` filters are avoided so required status checks
 // report success/skipped instead of never triggering); its output feeds
 // job-level `if:` guards on the API/UI quality gates, and release-images.yml
-// releases both images and deploys the API, then the UI, whenever either flag
+// deploys the API, then the UI, whenever either flag
 // is set.
 
 // raw/ is intentionally absent: it is gitignored, so it can never appear
@@ -14,9 +14,6 @@ const API_PATH_PREFIXES = ["apps/api/", "deploy/", "scripts/cloud-run/"];
 const API_EXACT_PATHS = new Set(["Dockerfile", ".dockerignore", "scripts/container-smoke-test.sh"]);
 // apps/edge/ is the Worker that serves the UI and forwards /api/*; the UI gate tests it.
 const UI_PATH_PREFIXES = ["apps/ui/", "apps/edge/"];
-// The UI image's Dockerfile and nginx config live under apps/ui/; only its
-// smoke test sits outside the workspace.
-const UI_EXACT_PATHS = new Set(["scripts/ui-container-smoke-test.sh"]);
 
 // Root-level config that affects both workspaces (dependency graph, tool
 // versions, or the CI decision logic itself) — run both gates when touched.
@@ -47,7 +44,7 @@ function isApiPath(path) {
 }
 
 function isUiPath(path) {
-  return startsWithAny(path, UI_PATH_PREFIXES) || UI_EXACT_PATHS.has(path);
+  return startsWithAny(path, UI_PATH_PREFIXES);
 }
 
 function isSharedPath(path) {
