@@ -285,7 +285,6 @@ async function smokeTestLocally() {
   } else {
     // 手元の`.env.local`のAPIのURLをbuildへ持ち込まない。
     await run("pnpm", ["--filter", "ui", "run", "build"], {
-      VITE_BASE_PATH: "/",
       VITE_API_BASE_URL: "",
       VITE_BUILD_REVISION: "edge-smoke-test",
     });

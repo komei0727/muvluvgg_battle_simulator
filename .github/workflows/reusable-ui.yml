@@ -48,12 +48,10 @@ jobs:
           name: ui-coverage-report
           path: apps/ui/coverage/
 
-      # Same configuration as the deployed UI: root path, API on the same origin
+      # Same configuration as the deployed UI: the API on the same origin
       # (VITE_API_BASE_URL unset).
       - name: UI build (production configuration)
         run: mise run ui:build
-        env:
-          VITE_BASE_PATH: /
 
       - name: Worker type check
         run: mise run edge:typecheck

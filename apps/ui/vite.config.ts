@@ -4,10 +4,6 @@ import { defineConfig, type ViteUserConfig } from "vitest/config";
 import { loadEnv } from "vite";
 import type { Plugin } from "vite";
 
-// The deployed UI sits at the host root; VITE_BASE_PATH can move it under a
-// subpath.
-const basePath = process.env["VITE_BASE_PATH"] ?? "/";
-
 const uiRoot = fileURLToPath(new URL(".", import.meta.url));
 
 // The deployed UI calls the API on the same origin, so VITE_API_BASE_URL is
@@ -42,7 +38,6 @@ function stripDevCspMeta(): Plugin {
 }
 
 const config: ViteUserConfig = {
-  base: basePath,
   plugins: [react(), stripDevCspMeta()],
   build: {
     outDir: "dist",
