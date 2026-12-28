@@ -68,7 +68,7 @@ APIの実装と設計書が食い違う場合、UI側で黙って吸収せずAPI
 - 総力戦のAPI（`POST /api/v1/total-war-simulations`）は公開済みである（Roadmap #766 の TW-008）。UIの総力戦モードは TW-010a〜f（#786〜#791）で追加する。
 - 複合戦術演習（`UI-UC-008`）のAPIは公開済みである（Roadmap #1069）。UIは編成・単一実行・結果サマリ・行動トレース・統計実行・試行の再生まで実装済みである。
 - Unit・Memory一覧API（`GET /api/v1/battle-simulation-catalog`）とAPIのCORSはM4.5で実装済みであり、UIはこれを前提に動作している。
-- UI・APIは自前のKubernetesクラスタでcontainerとして動き、UIは同一オリジンの`/api/v1/*`を呼ぶ（`UI-ADR-016`）。配備は別の配備リポジトリが行う。
+- UIはCloudflare Workersの静的配信、APIはCloud Runで動き、Workerが`/api/*`をAPIへ転送する。UIは同一オリジンの`/api/v1/*`を呼ぶ（`UI-ADR-016`の同一オリジンの方針を引き継ぐ。`11_インフラストラクチャ設計.md`「WorkerとUIの配信」）。以前の公開URLだけは、自前のKubernetesクラスタが動かす。
 - UIは一覧APIの取得に成功するまで編成編集を開始させない。
 - 編成入力と味方の育成データはブラウザのlocalStorageへ保存する（`UI-ADR-012`、[01_UI要求・画面設計.md](./01_UI要求・画面設計.md) §5.9）。サーバー側の構成は変わらない。
 - 認証、サーバー保存、デバイス間同期、共有URL、結果保存、複数回比較は初期スコープ外である。

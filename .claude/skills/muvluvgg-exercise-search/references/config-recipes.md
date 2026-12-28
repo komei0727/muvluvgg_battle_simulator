@@ -8,7 +8,7 @@ Paths are relative to the config. The schema is `exercise.search.schema.json` (g
 Fill in, for every recipe:
 
 - `enemy`: the exercise enemy (`exercise-lab units --category EXERCISE_ENEMY --base-url
-https://muvluvgg-battle-simulator.com`) and its position. Use the position the user plays; it
+https://muvluvgg.yamamotech.com`) and its position. Use the position the user plays; it
   changes the result.
 - `starts`: formation IDs from `tools/data/inputs/formations/` (file name without `.yaml`). The
   first one is the usual baseline. A unit may carry `gears` there (`search export-formation` writes
@@ -80,7 +80,7 @@ execution:
     targets:
       local: { baseUrl: "http://localhost:3000" }
       production:
-        baseUrl: "https://muvluvgg-battle-simulator.com"
+        baseUrl: "https://muvluvgg.yamamotech.com"
         maxRunsPerRequest: 20
         sendAccessKey: true
 output:
