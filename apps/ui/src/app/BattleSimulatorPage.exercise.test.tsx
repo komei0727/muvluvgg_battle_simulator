@@ -541,7 +541,7 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
         }),
     );
 
-    await startStatisticsRun(user, evaluateImpl, "600");
+    await startStatisticsRun(user, evaluateImpl, "300");
     await screen.findByRole("progressbar", { name: "統計実行の進捗" });
 
     await switchMode(user, "通常戦闘");

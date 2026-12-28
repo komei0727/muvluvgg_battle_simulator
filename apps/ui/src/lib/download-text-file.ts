@@ -19,7 +19,7 @@ export function downloadTextFile(fileName: string, mediaType: string, text: stri
     anchor.click();
   } finally {
     anchor.remove();
-    // 開放しないとタブを閉じるまでBlobがメモリに残る。2,000試行のCSVは数MBになる。
+    // 開放しないとタブを閉じるまでBlobがメモリに残る。試行数の多いCSVほど大きい。
     URL.revokeObjectURL(url);
   }
   return true;

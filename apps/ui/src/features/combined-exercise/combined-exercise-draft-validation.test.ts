@@ -157,4 +157,23 @@ describe("validateCombinedExerciseDraft (UI-UT-CEX-004)", () => {
       ),
     ).toMatchObject([{ path: "/runCount", code: "RUN_COUNT_OUT_OF_RANGE" }]);
   });
+
+  // 1試行が戦術演習より長いため、上限を別に持つ。
+  it("caps the run count at 100, below the limit of the tactical exercise", () => {
+    const validate = (runCount: number) =>
+      validateCombinedExerciseDraft(
+        { ...build(...VALID), execution: { mode: "STATISTICS", runCount, seed: "" } },
+        CATALOG,
+      );
+
+    expect(validate(100)).toEqual([]);
+    expect(validate(101)).toMatchObject([
+      {
+        path: "/runCount",
+        code: "RUN_COUNT_OUT_OF_RANGE",
+        message: "実行回数は1～100の整数で入力してください。",
+        severity: "error",
+      },
+    ]);
+  });
 });

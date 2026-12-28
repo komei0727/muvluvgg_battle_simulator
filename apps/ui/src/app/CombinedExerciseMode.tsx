@@ -49,6 +49,7 @@ import { SubmitControls } from "../features/formation/SubmitControls.js";
 import {
   canOpenUnitEnhancementDialog,
   enhancementForSide,
+  MAX_COMBINED_EXERCISE_RUN_COUNT,
   memorySlotsForSide,
   slotsForSide,
 } from "../features/formation/types.js";
@@ -385,6 +386,7 @@ export function CombinedExerciseMode({
 
   const exerciseExecutionForm: ExerciseExecutionFormProps = {
     value: state.draft.execution,
+    maxRunCount: MAX_COMBINED_EXERCISE_RUN_COUNT,
     onModeChange: (value) => {
       dispatch({ type: "exerciseExecutionModeChanged", value });
     },

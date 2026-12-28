@@ -226,6 +226,7 @@ describe("ExecutionParameterForm — 戦術演習の実行モード (UI-CT-083/0
   ): ExerciseExecutionFormProps {
     return {
       value,
+      maxRunCount: 300,
       onModeChange: vi.fn(),
       onRunCountChange: vi.fn(),
       onSeedChange: vi.fn(),
@@ -321,6 +322,7 @@ describe("ExecutionParameterForm — 戦術演習の実行モード (UI-CT-083/0
         fixedTurnLimit={5}
         exerciseExecution={{
           value: execution,
+          maxRunCount: 300,
           onModeChange: vi.fn(),
           onRunCountChange: (value) => {
             setExecution((current) => ({ ...current, runCount: value }));
@@ -359,18 +361,24 @@ describe("ExecutionParameterForm — 戦術演習の実行モード (UI-CT-083/0
     expect(onSeedChange).toHaveBeenLastCalledWith("abc123");
   });
 
+  it("limits the run count input to the maximum of the mode", () => {
+    renderExercise({ mode: "STATISTICS", runCount: 100, seed: "" }, { maxRunCount: 123 });
+
+    expect(screen.getByLabelText("実行回数")).toHaveAttribute("max", "123");
+  });
+
   it("UI-CT-111: marks the run count invalid and shows the message for a /runCount violation", () => {
     renderExercise({ mode: "STATISTICS", runCount: 5000, seed: "" }, {}, [
       {
         path: "/runCount",
         code: "RUN_COUNT_OUT_OF_RANGE",
-        message: "実行回数は1～2,000の整数で入力してください。",
+        message: "実行回数は1～300の整数で入力してください。",
         severity: "error",
       },
     ]);
 
     expect(screen.getByLabelText("実行回数")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByText("実行回数は1～2,000の整数で入力してください。")).toBeInTheDocument();
+    expect(screen.getByText("実行回数は1～300の整数で入力してください。")).toBeInTheDocument();
   });
 
   it("disables the execution mode inputs when disabled is true", () => {

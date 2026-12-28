@@ -5,7 +5,7 @@ import type {
   LogLevel,
 } from "../../entities/battle-draft.js";
 import type { UiViolation } from "../../entities/violation.js";
-import { MAX_EXERCISE_RUN_COUNT, MIN_EXERCISE_RUN_COUNT } from "./types.js";
+import { MIN_EXERCISE_RUN_COUNT } from "./types.js";
 import styles from "./ExecutionParameterForm.module.css";
 
 /**
@@ -14,6 +14,8 @@ import styles from "./ExecutionParameterForm.module.css";
  */
 export interface ExerciseExecutionFormProps {
   readonly value: ExerciseExecutionInput;
+  /** 送信前検証と同じ上限を渡す。戦術演習と複合戦術演習で異なる。 */
+  readonly maxRunCount: number;
   readonly onModeChange: (value: ExerciseExecutionMode) => void;
   readonly onRunCountChange: (value: number | "") => void;
   readonly onSeedChange: (value: string) => void;
@@ -109,7 +111,7 @@ function ExerciseStatisticsFields({
   const runCountErrorId = useId();
   const seedHintId = useId();
 
-  const { value, onRunCountChange, onSeedChange } = execution;
+  const { value, maxRunCount, onRunCountChange, onSeedChange } = execution;
   // 送信前検証も評価APIの試行計画への422も同じ`/runCount`を指す（`exercise-draft-validation.ts`の
   // `RUN_COUNT_VIOLATION_PATH`）。
   const runCountMessages = messagesForPath(violations, "/runCount");
@@ -122,7 +124,7 @@ function ExerciseStatisticsFields({
           id={runCountId}
           type="number"
           min={MIN_EXERCISE_RUN_COUNT}
-          max={MAX_EXERCISE_RUN_COUNT}
+          max={maxRunCount}
           value={value.runCount}
           disabled={disabled}
           aria-invalid={runCountMessages.length > 0}

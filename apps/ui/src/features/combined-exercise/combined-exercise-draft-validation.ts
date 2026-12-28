@@ -9,6 +9,7 @@ import {
 } from "../total-war/side-formation-validation.js";
 import { FORMATION_INDICES } from "../total-war/total-war-draft.js";
 import { validateDraftWithRules } from "../formation/draft-validation.js";
+import { MAX_COMBINED_EXERCISE_RUN_COUNT } from "../formation/types.js";
 import type { UiViolation } from "../../entities/violation.js";
 import type { BattleSimulationCatalogResponse } from "../../shared/api/api-contract.js";
 
@@ -60,6 +61,6 @@ export function validateCombinedExerciseDraft(
         ...validateDuplicatesInFormation(formation, "ally", index),
       ];
     }),
-    ...validateExerciseExecution(draft.execution),
+    ...validateExerciseExecution(draft.execution, MAX_COMBINED_EXERCISE_RUN_COUNT),
   ];
 }

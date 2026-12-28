@@ -232,9 +232,13 @@ describe("統計実行の実行回数の検証 (UI-UT-VAL-012)", () => {
     ).toBe(true);
   });
 
-  // 上限は1リクエストの上限ではなく画面が許す総試行数（チャンク分割は統計実行基盤
-  // が担う）。値そのものを台帳として固定する。
-  it("caps the run count at 2,000", () => {
-    expect(MAX_EXERCISE_RUN_COUNT).toBe(2000);
+  // 値そのものを台帳として固定する。1回の実行が本番の計算枠を占有する時間が、これで決まる。
+  it("caps the run count at 300 and says so", () => {
+    expect(MAX_EXERCISE_RUN_COUNT).toBe(300);
+    expect(
+      validateExerciseDraft(withExecution("STATISTICS", 301), catalog).map(
+        (violation) => violation.message,
+      ),
+    ).toContain("実行回数は1～300の整数で入力してください。");
   });
 });

@@ -59,6 +59,7 @@ import { StatPreviewModeToggle } from "../features/formation/StatPreviewModeTogg
 import {
   canOpenUnitEnhancementDialog,
   enhancementForSide,
+  MAX_EXERCISE_RUN_COUNT,
   memorySlotsForSide,
   slotsForSide,
 } from "../features/formation/types.js";
@@ -197,6 +198,7 @@ export function TacticalExerciseMode({
   // UI-AC-041: 演習の実行指定。ログレベル選択の置き換え。
   const exerciseExecutionForm: ExerciseExecutionFormProps = {
     value: exerciseState.draft.exerciseExecution,
+    maxRunCount: MAX_EXERCISE_RUN_COUNT,
     onModeChange: (value) => {
       dispatch({ type: "exerciseExecutionModeChanged", value });
     },

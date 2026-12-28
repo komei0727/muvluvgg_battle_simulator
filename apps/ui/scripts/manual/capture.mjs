@@ -638,7 +638,7 @@ async function captureCombinedExercise(page) {
 
   if (wantedAny("32-combined-stats", "33-combined-unit-stats", "34-combined-replay")) {
     await page.getByLabel("実行モード").selectOption({ label: "統計実行（大量実行）" });
-    await page.getByLabel("実行回数").fill("200");
+    await page.getByLabel("実行回数").fill("100");
     await page.getByLabel("シード").fill("20261219");
     await page.getByRole("button", { name: "複合戦術演習を開始" }).click();
     await waitForResult(page, "統計実行が完了しました。", 600_000);
