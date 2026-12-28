@@ -13,7 +13,8 @@ function bundlesOf(html) {
  *
  * @param {object} options
  * @param {string} options.expectedHtml デプロイした`index.html`
- * @param {() => Promise<{ status: number, html: string }>} options.load 今返っているページを読む
+ * @param {() => Promise<{ status: number, html: string }>} options.load 今返っているページを読む。
+ *   期限は呼び出しの合間に確かめるため、応答が止まっても必ず終わること
  */
 export async function waitForBuild({
   expectedHtml,

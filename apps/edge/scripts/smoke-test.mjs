@@ -16,8 +16,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { createServer, request as httpRequest } from "node:http";
-import { request as httpsRequest } from "node:https";
+import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
 import {
   brotliCompressSync,
@@ -26,6 +25,7 @@ import {
   gunzipSync,
   gzipSync,
 } from "node:zlib";
+import { send } from "./send.mjs";
 import { waitForBuild } from "./wait-for-build.mjs";
 
 const EDGE_DIR = fileURLToPath(new URL("..", import.meta.url));
@@ -52,31 +52,6 @@ async function check(label, run) {
     throw new Error(`${label}: ${error.message}`, { cause: error });
   }
   console.log(`OK: ${label}`);
-}
-
-/** 圧縮を解かず、リダイレクトも追わずに応答を受け取る（`fetch`は自動で解凍するため使わない）。 */
-function send(url, { method = "GET", headers = {}, body } = {}) {
-  return new Promise((resolve, reject) => {
-    const start = url.startsWith("https:") ? httpsRequest : httpRequest;
-    const request = start(url, { method, headers }, (response) => {
-      const chunks = [];
-      response.on("data", (chunk) => chunks.push(chunk));
-      response.on("error", reject);
-      response.on("end", () => {
-        if (!response.complete) {
-          reject(new Error("the response was cut off"));
-          return;
-        }
-        resolve({
-          status: response.statusCode,
-          headers: response.headers,
-          body: Buffer.concat(chunks),
-        });
-      });
-    });
-    request.on("error", reject);
-    request.end(body);
-  });
 }
 
 function decode(response) {
