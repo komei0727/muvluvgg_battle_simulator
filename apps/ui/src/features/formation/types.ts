@@ -114,11 +114,12 @@ export const DEFAULT_UNIT_RANK = 5;
 export const DEFAULT_EXERCISE_RUN_COUNT = 100;
 export const MIN_EXERCISE_RUN_COUNT = 1;
 /**
- * UI-AC-041: 統計実行が許す総試行数の上限。1リクエストの上限（`TACTICAL_EXERCISE_EVALUATION_MAX_TOTAL_RUNS`）
- * ではなく画面が受け付ける総数であり、これを超える分の分割送信は統計実行基盤が担う。
- * 上限を置くのは、桁を打ち間違えた実行が延々とブラウザを占有するのを防ぐため。
+ * UI-AC-041: 戦術演習の統計実行が許す総試行数の上限。1リクエストの上限ではなく、画面が受け付ける
+ * 総数である。1回の実行が、本番の計算枠を長く占有したり無料枠を使い切ったりするのを防ぐ。
  */
-export const MAX_EXERCISE_RUN_COUNT = 2000;
+export const MAX_EXERCISE_RUN_COUNT = 300;
+/** 複合戦術演習の上限。1試行で最大3編成ぶん戦い、戦術演習より時間がかかるため別に持つ。 */
+export const MAX_COMBINED_EXERCISE_RUN_COUNT = 100;
 
 export function slotKeyOf(side: Side, row: UiRow, column: UiColumn): string {
   return `${side}:${row}:${column}`;

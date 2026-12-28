@@ -29,6 +29,7 @@ export const RUN_COUNT_VIOLATION_PATH = "/runCount";
  */
 export function validateExerciseExecution(
   execution: ExerciseExecutionInput,
+  maxRunCount: number,
 ): readonly UiViolation[] {
   if (execution.mode !== "STATISTICS") {
     return [];
@@ -38,7 +39,7 @@ export function validateExerciseExecution(
     runCount !== "" &&
     Number.isInteger(runCount) &&
     runCount >= MIN_EXERCISE_RUN_COUNT &&
-    runCount <= MAX_EXERCISE_RUN_COUNT;
+    runCount <= maxRunCount;
   if (isValid) {
     return [];
   }
@@ -46,7 +47,7 @@ export function validateExerciseExecution(
     {
       path: RUN_COUNT_VIOLATION_PATH,
       code: "RUN_COUNT_OUT_OF_RANGE",
-      message: `実行回数は${MIN_EXERCISE_RUN_COUNT}～${MAX_EXERCISE_RUN_COUNT.toLocaleString("en-US")}の整数で入力してください。`,
+      message: `実行回数は${MIN_EXERCISE_RUN_COUNT}～${maxRunCount.toLocaleString("en-US")}の整数で入力してください。`,
       severity: "error",
     },
   ];
@@ -58,6 +59,6 @@ export function validateExerciseDraft(
 ): readonly UiViolation[] {
   return [
     ...validateDraftWithRules(draft, catalog, EXERCISE_RULES),
-    ...validateExerciseExecution(draft.exerciseExecution),
+    ...validateExerciseExecution(draft.exerciseExecution, MAX_EXERCISE_RUN_COUNT),
   ];
 }

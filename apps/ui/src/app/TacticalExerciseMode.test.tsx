@@ -610,7 +610,8 @@ describe("BattleSimulatorPage — 戦術演習の実行モード (UI-CT-084/110)
     await user.clear(screen.getByLabelText("実行回数"));
 
     expect(screen.getByLabelText("実行回数")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getAllByText(/実行回数は1～2,000の整数/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/実行回数は1～300の整数/).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("実行回数")).toHaveAttribute("max", "300");
   });
 });
 
@@ -646,16 +647,16 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
       Promise.resolve({ ok: true, response: evaluationResponseFor(request) }),
     );
 
-    await startStatisticsRun(user, evaluateImpl, "301");
+    await startStatisticsRun(user, evaluateImpl, "300");
 
     await waitFor(() => {
-      expect(screen.getByText(/301試行を集計しました/)).toBeInTheDocument();
+      expect(screen.getByText(/300試行を集計しました/)).toBeInTheDocument();
     });
     // 最初のリクエストは既定の10試行で、以降の試行数は応答の速さで決まる。
     const runIndices = evaluateImpl.mock.calls.map(([request]) => request.cases[0]?.runIndices);
     expect(runIndices[0]).toEqual(Array.from({ length: 10 }, (_value, index) => index));
     expect(runIndices.flatMap((indices) => indices ?? [])).toEqual(
-      Array.from({ length: 301 }, (_value, index) => index),
+      Array.from({ length: 300 }, (_value, index) => index),
     );
     expect(new Set(evaluateImpl.mock.calls.map(([request]) => request.seed))).toEqual(
       new Set(["abc"]),
@@ -673,11 +674,11 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
         }),
     );
 
-    await startStatisticsRun(user, evaluateImpl, "600");
+    await startStatisticsRun(user, evaluateImpl, "300");
 
     expect(await screen.findByRole("progressbar", { name: "統計実行の進捗" })).toHaveAttribute(
       "max",
-      "600",
+      "300",
     );
     expect(screen.getByRole("button", { name: "中断して結果を見る" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "実行中…" })).toBeDisabled();
@@ -705,7 +706,7 @@ describe("BattleSimulatorPage — 統計実行 (UI-CT-086)", () => {
       });
     });
 
-    await startStatisticsRun(user, evaluateImpl, "900");
+    await startStatisticsRun(user, evaluateImpl, "300");
 
     await waitFor(() => {
       expect(evaluateImpl).toHaveBeenCalledTimes(2);
@@ -923,7 +924,7 @@ describe("BattleSimulatorPage — 統計可視化パネル (UI-CT-091)", () => {
     await placeUnit(user, "enemy", "エクサ");
     await user.selectOptions(screen.getByLabelText("実行モード"), "STATISTICS");
     await user.clear(screen.getByLabelText("実行回数"));
-    await user.type(screen.getByLabelText("実行回数"), "600");
+    await user.type(screen.getByLabelText("実行回数"), "300");
     await user.type(screen.getByLabelText("シード"), "abc");
     await user.click(screen.getByRole("button", { name: "戦術演習を開始" }));
 
@@ -934,9 +935,9 @@ describe("BattleSimulatorPage — 統計可視化パネル (UI-CT-091)", () => {
     await screen.findByText(/10試行を集計しました/);
 
     // 実行結果の要約と統計サマリが同じ「要求」を指す。
-    expect(screen.getByText(/10試行を集計しました/).closest("p")).toHaveTextContent("要求 600試行");
-    expect(screen.getByText("完了 RUN").closest("div")).toHaveTextContent("/ 600 要求");
-    expect(screen.getByText(/600試行の要求に対し10試行/)).toBeInTheDocument();
+    expect(screen.getByText(/10試行を集計しました/).closest("p")).toHaveTextContent("要求 300試行");
+    expect(screen.getByText("完了 RUN").closest("div")).toHaveTextContent("/ 300 要求");
+    expect(screen.getByText(/300試行の要求に対し10試行/)).toBeInTheDocument();
   });
 
   it("shows the single-run panels when the mode is a single run", async () => {

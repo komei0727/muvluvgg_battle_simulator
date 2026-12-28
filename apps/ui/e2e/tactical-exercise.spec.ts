@@ -237,17 +237,17 @@ test("runs the statistics mode as same-seed requests covering every run index on
   await expect(page.getByLabel("実行回数")).toHaveValue("100");
   await expect(page.getByLabel("シード")).toHaveValue("");
 
-  await page.getByLabel("実行回数").fill("400");
+  await page.getByLabel("実行回数").fill("300");
   await page.getByLabel("シード").fill("e2e-seed");
   await page.getByRole("button", { name: "戦術演習を開始" }).click();
 
   await expect(page.getByText("統計実行が完了しました。")).toBeVisible();
-  await expect(page.getByText(/400試行を集計しました/)).toBeVisible();
+  await expect(page.getByText(/300試行を集計しました/)).toBeVisible();
   // seedは全リクエスト共通で、リクエストの区別は全体の通し試行番号が担う。
   expect(new Set(requests.map((request) => request.seed))).toEqual(new Set(["e2e-seed"]));
   expect(requests.length).toBeGreaterThan(1);
   expect(requests.flatMap((request) => request.runIndices)).toEqual(
-    Array.from({ length: 400 }, (_value, index) => index),
+    Array.from({ length: 300 }, (_value, index) => index),
   );
 
   await page.getByLabel("実行モード").selectOption("SINGLE");

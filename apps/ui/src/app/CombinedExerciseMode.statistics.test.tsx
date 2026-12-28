@@ -125,6 +125,19 @@ function stageStatistics() {
 }
 
 describe("CombinedExerciseMode — statistics run (UI-AC-088)", () => {
+  it("does not send more than 100 trials", async () => {
+    const user = userEvent.setup();
+    const { evaluate } = renderPage();
+    await setUpStatistics(user, "101");
+
+    const input = screen.getByRole("spinbutton", { name: "実行回数" });
+    expect(input).toHaveAttribute("max", "100");
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getAllByText(/実行回数は1～100の整数/).length).toBeGreaterThan(0);
+    expect(submitButton()).toBeDisabled();
+    expect(evaluate).not.toHaveBeenCalled();
+  });
+
   it("UI-CT-254: runs the requested trials and shows the formation statistics and the units under formation headings", async () => {
     const user = userEvent.setup();
     const { evaluate, simulate } = renderPage();
