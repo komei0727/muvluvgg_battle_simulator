@@ -19,6 +19,12 @@
     "defense": 94,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 354,
+    "attack": 346,
+    "defense": 152,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_MERU_SIRIUS_AS1", "SKL_MERU_SIRIUS_AS2"],
   "passiveSkillDefinitionIds": ["SKL_MERU_SIRIUS_PS1", "SKL_MERU_SIRIUS_PS2"],

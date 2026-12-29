@@ -6,7 +6,7 @@
   "positionAptitudes": ["FRONT"],
   "baseStats": {
     "maximumHp": 33352,
-    "attack": 19224,
+    "attack": 19227,
     "defense": 11516,
     "criticalRate": 0.2,
     "actionSpeed": 775,
@@ -18,6 +18,12 @@
     "attack": 171,
     "defense": 106,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 504,
+    "attack": 281,
+    "defense": 170,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_NINA_ZINA_FRONTRUNNER_AS1", "SKL_NINA_ZINA_FRONTRUNNER_AS2"],

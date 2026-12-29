@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 481,
+    "attack": 278,
+    "defense": 167,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_FLUTE_INFLUENCER_AS1", "SKL_FLUTE_INFLUENCER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_FLUTE_INFLUENCER_PS1", "SKL_FLUTE_INFLUENCER_PS2"],

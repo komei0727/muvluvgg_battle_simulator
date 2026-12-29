@@ -9,7 +9,7 @@
     "maximumHp": 38689,
     "attack": 16389,
     "defense": 12262,
-    "criticalRate": 0.2,
+    "criticalRate": 0.25,
     "actionSpeed": 763,
     "maximumAp": 4,
     "maximumPp": 4
@@ -19,6 +19,12 @@
     "attack": 141,
     "defense": 112,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 592,
+    "attack": 234,
+    "defense": 183,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 10,
   "activeSkillDefinitionIds": ["SKL_OLGA_NADYA_BOND_AS1", "SKL_OLGA_NADYA_BOND_AS2"],

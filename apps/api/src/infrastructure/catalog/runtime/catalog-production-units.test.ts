@@ -739,7 +739,10 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `2026-12-26.1` は原文に「重複可」の無いユニットのバフ51定義を `NON_STACKABLE` へ直し、
     // それを付与側で補っていたガード（エレーナ・葵・オルガ）を外した。数値は変更していない。
     // `2026-12-26.2` はめるの「願い星」（通常版・演習版）の追加ダメージをENと明示した。
-    expect(catalog.catalogRevision).toBe("2026-12-26.2");
+    // `2026-12-30.1` はレベル・ランクの上昇量をSSR・レベル1の値から求めた値へ揃えた。
+    // `levelGrowth` 14項目と `rankGrowth` 1項目を直し、`rankGrowth` の無かった85体へ追加した。
+    // `baseStats` の転記ミスも12体・18項目直した。Skill・Effect・Memoryは変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-30.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {
@@ -1275,9 +1278,8 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
         violations.push(`${unitDefinitionId}: no levelGrowth`);
         continue;
       }
-      // 実測値へ差し替えていく前提のため、仮値の算式ではなく「4ステータスが
-      // 非負整数で揃っている」ことだけを縛る（`14_Catalog定義スキーマ.md`
-      // 「levelGrowth の仮値」の目視更新を将来この検査が妨げないように）。
+      // 値そのものは`stat-growth-ledger.test.ts`が検査する。ここでは4ステータスが
+      // 非負整数で揃っていることだけを見る。
       for (const [stat, value] of Object.entries(growth)) {
         if (!Number.isInteger(value) || value < 0) {
           violations.push(`${unitDefinitionId}.${stat}: ${String(value)}`);
@@ -1288,7 +1290,7 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     expect(violations, `Units without a usable levelGrowth: ${violations.join(", ")}`).toEqual([]);
   });
 
-  it("IT-CAT-PROD-016 [R-ENH-07] (ENH-007, Issue #636, R-ENH-07 #2): every COMICAL/CLEVER playable production Unit declares a rankGrowth, so a rank other than 5 is usable for all of them", () => {
+  it("IT-CAT-PROD-016 [R-ENH-07] (ENH-007, Issue #636, R-ENH-07 #2): every playable production Unit declares a rankGrowth, so a rank other than 5 is usable for all of them", () => {
     const catalog = loadCatalogFromDirectory(catalogPath());
     const unitDefinitionIds = allProductionUnitIds(catalogPath());
     expect(unitDefinitionIds.length).toBeGreaterThan(0);
@@ -1296,11 +1298,7 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     const snapshot = catalog.loadSnapshot(unitDefinitionIds as never[], []);
     const violations: string[] = [];
     for (const unitDefinitionId of unitDefinitionIds) {
-      const unit = snapshot.units.get(unitDefinitionId as never);
-      if (unit?.attribute !== "COMICAL" && unit?.attribute !== "CLEVER") {
-        continue;
-      }
-      const growth = unit.rankGrowth;
+      const growth = snapshot.units.get(unitDefinitionId as never)?.rankGrowth;
       if (growth === undefined) {
         violations.push(`${unitDefinitionId}: no rankGrowth`);
         continue;
@@ -1312,9 +1310,6 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
       }
     }
 
-    expect(
-      violations,
-      `COMICAL/CLEVER units without a usable rankGrowth: ${violations.join(", ")}`,
-    ).toEqual([]);
+    expect(violations, `Units without a usable rankGrowth: ${violations.join(", ")}`).toEqual([]);
   });
 });

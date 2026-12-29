@@ -19,6 +19,12 @@
     "defense": 135,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 496,
+    "attack": 261,
+    "defense": 223,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_SENKA_CHRISTMAS_AS1", "SKL_SENKA_CHRISTMAS_AS2"],
   "passiveSkillDefinitionIds": ["SKL_SENKA_CHRISTMAS_PS1", "SKL_SENKA_CHRISTMAS_PS2"],

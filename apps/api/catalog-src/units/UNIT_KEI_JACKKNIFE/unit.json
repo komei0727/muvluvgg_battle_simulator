@@ -19,6 +19,12 @@
     "defense": 118,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 508,
+    "attack": 255,
+    "defense": 191,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_KEI_JACKKNIFE_AS1", "SKL_KEI_JACKKNIFE_AS2"],
   "passiveSkillDefinitionIds": ["SKL_KEI_JACKKNIFE_PS1", "SKL_KEI_JACKKNIFE_PS2"],

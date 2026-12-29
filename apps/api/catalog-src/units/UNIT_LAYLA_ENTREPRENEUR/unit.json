@@ -19,6 +19,12 @@
     "defense": 112,
     "actionSpeed": 3
   },
+  "rankGrowth": {
+    "hp": 383,
+    "attack": 294,
+    "defense": 178,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_LAYLA_ENTREPRENEUR_AS1", "SKL_LAYLA_ENTREPRENEUR_AS2"],
   "passiveSkillDefinitionIds": ["SKL_LAYLA_ENTREPRENEUR_PS1", "SKL_LAYLA_ENTREPRENEUR_PS2"],

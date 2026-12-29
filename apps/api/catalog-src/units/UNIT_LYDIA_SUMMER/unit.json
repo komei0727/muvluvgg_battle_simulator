@@ -14,10 +14,16 @@
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 253,
+    "hp": 259,
     "attack": 200,
     "defense": 100,
     "actionSpeed": 3
+  },
+  "rankGrowth": {
+    "hp": 415,
+    "attack": 326,
+    "defense": 165,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_LYDIA_SUMMER_AS1", "SKL_LYDIA_SUMMER_AS2"],

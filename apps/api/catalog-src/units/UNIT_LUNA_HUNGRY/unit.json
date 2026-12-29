@@ -19,6 +19,12 @@
     "defense": 112,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 505,
+    "attack": 265,
+    "defense": 182,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_LUNA_HUNGRY_AS1"],
   "passiveSkillDefinitionIds": [

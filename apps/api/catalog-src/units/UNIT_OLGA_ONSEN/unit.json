@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 3
   },
+  "rankGrowth": {
+    "hp": 428,
+    "attack": 300,
+    "defense": 163,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_OLGA_ONSEN_AS1", "SKL_OLGA_ONSEN_AS2"],
   "passiveSkillDefinitionIds": ["SKL_OLGA_ONSEN_PS1", "SKL_OLGA_ONSEN_PS2"],

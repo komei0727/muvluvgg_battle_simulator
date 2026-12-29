@@ -19,6 +19,12 @@
     "defense": 106,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 484,
+    "attack": 309,
+    "defense": 170,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_YIFEI_STORM_AS1", "SKL_YIFEI_STORM_AS2"],
   "passiveSkillDefinitionIds": ["SKL_YIFEI_STORM_PS1", "SKL_YIFEI_STORM_PS2"],

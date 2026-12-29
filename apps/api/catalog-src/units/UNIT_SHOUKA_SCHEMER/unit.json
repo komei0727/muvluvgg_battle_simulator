@@ -19,6 +19,12 @@
     "defense": 94,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 340,
+    "attack": 322,
+    "defense": 156,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": [
     "SKL_SHOUKA_SCHEMER_AS1",

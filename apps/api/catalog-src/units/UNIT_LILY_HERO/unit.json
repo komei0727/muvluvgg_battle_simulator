@@ -19,6 +19,12 @@
     "defense": 106,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 447,
+    "attack": 271,
+    "defense": 170,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_LILY_HERO_AS1", "SKL_LILY_HERO_AS2"],
   "passiveSkillDefinitionIds": ["SKL_LILY_HERO_PS1", "SKL_LILY_HERO_PS2"],

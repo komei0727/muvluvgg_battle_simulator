@@ -16,8 +16,14 @@
   "levelGrowth": {
     "hp": 300,
     "attack": 182,
-    "defense": 129,
+    "defense": 135,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 484,
+    "attack": 292,
+    "defense": 218,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_CHIZURU_DOMESTIC_AS1"],

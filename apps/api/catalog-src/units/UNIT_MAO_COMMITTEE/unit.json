@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 461,
+    "attack": 348,
+    "defense": 164,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_MAO_COMMITTEE_AS1", "SKL_MAO_COMMITTEE_AS2"],
   "passiveSkillDefinitionIds": ["SKL_MAO_COMMITTEE_PS1", "SKL_MAO_COMMITTEE_PS2"],

@@ -21,6 +21,12 @@
     "defense": 147,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 582,
+    "attack": 235,
+    "defense": 237,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 9,
   "activeSkillDefinitionIds": ["SKL_SHOUKA_BEACH_AS1", "SKL_SHOUKA_BEACH_AS2"],
   "passiveSkillDefinitionIds": ["SKL_SHOUKA_BEACH_PS1", "SKL_SHOUKA_BEACH_PS2"],

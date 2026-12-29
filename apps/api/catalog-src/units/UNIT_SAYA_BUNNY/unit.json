@@ -19,6 +19,12 @@
     "defense": 153,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 486,
+    "attack": 280,
+    "defense": 251,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_SAYA_BUNNY_AS1", "SKL_SAYA_BUNNY_AS2", "SKL_SAYA_BUNNY_AS3"],
   "passiveSkillDefinitionIds": ["SKL_SAYA_BUNNY_PS1"],

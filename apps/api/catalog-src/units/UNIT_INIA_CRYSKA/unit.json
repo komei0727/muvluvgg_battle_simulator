@@ -20,6 +20,12 @@
     "defense": 94,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 405,
+    "attack": 368,
+    "defense": 152,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_INIA_CRYSKA_AS1"],
   "passiveSkillDefinitionIds": [

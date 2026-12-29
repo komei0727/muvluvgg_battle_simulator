@@ -19,6 +19,12 @@
     "defense": 94,
     "actionSpeed": 3
   },
+  "rankGrowth": {
+    "hp": 397,
+    "attack": 355,
+    "defense": 156,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_SAYA_LONGING_AS1", "SKL_SAYA_LONGING_AS2"],
   "passiveSkillDefinitionIds": ["SKL_SAYA_LONGING_PS1", "SKL_SAYA_LONGING_PS2"],

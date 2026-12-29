@@ -13,28 +13,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 349965,
+      "cumulativeScoreAtBreak": 349883,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 761703,
+      "cumulativeScoreAtBreak": 761581,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1220818,
+      "cumulativeScoreAtBreak": 1220553,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 1741052,
+      "cumulativeScoreAtBreak": 1740666,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 4,
@@ -103,7 +103,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2107728,
+  "totalScore": 2107229,
 }
 `;
 
@@ -120,28 +120,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 383963,
+      "cumulativeScoreAtBreak": 383887,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 848497,
+      "cumulativeScoreAtBreak": 848324,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1406102,
+      "cumulativeScoreAtBreak": 1405795,
       "sourceUnitDefinitionId": "UNIT_AOI_GUARDIAN",
       "sourceUnitId": "ally:4",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2017854,
+      "cumulativeScoreAtBreak": 2017418,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 5,
@@ -210,7 +210,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2225979,
+  "totalScore": 2225465,
 }
 `;
 
@@ -227,28 +227,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 442872,
+      "cumulativeScoreAtBreak": 442832,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 964509,
+      "cumulativeScoreAtBreak": 964369,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1561520,
+      "cumulativeScoreAtBreak": 1561300,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 4,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2237793,
+      "cumulativeScoreAtBreak": 2237473,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 5,
@@ -317,7 +317,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_DEFEATED": 1,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2354913,
+  "totalScore": 2354593,
 }
 `;
 
@@ -334,14 +334,14 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 729303,
+      "cumulativeScoreAtBreak": 729192,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1588515,
+      "cumulativeScoreAtBreak": 1588170,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 4,
@@ -410,7 +410,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 2,
     "UNIT_REVIVED": 2,
   },
-  "totalScore": 2432705,
+  "totalScore": 2432185,
 }
 `;
 
@@ -427,14 +427,14 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 641813,
+      "cumulativeScoreAtBreak": 641693,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1423211,
+      "cumulativeScoreAtBreak": 1422856,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 4,
@@ -501,7 +501,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 2,
     "UNIT_REVIVED": 2,
   },
-  "totalScore": 1953279,
+  "totalScore": 1952756,
 }
 `;
 
@@ -518,28 +518,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 424753,
+      "cumulativeScoreAtBreak": 424653,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 919970,
+      "cumulativeScoreAtBreak": 919824,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1503934,
+      "cumulativeScoreAtBreak": 1503645,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2164221,
+      "cumulativeScoreAtBreak": 2163786,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 4,
@@ -608,7 +608,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2793806,
+  "totalScore": 2793193,
 }
 `;
 
@@ -625,28 +625,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 414596,
+      "cumulativeScoreAtBreak": 414510,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 940724,
+      "cumulativeScoreAtBreak": 940517,
       "sourceUnitDefinitionId": "UNIT_AOI_GUARDIAN",
       "sourceUnitId": "ally:4",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1509615,
+      "cumulativeScoreAtBreak": 1509316,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2154627,
+      "cumulativeScoreAtBreak": 2154076,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 5,
@@ -717,7 +717,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_DEFEATED": 1,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2451777,
+  "totalScore": 2451126,
 }
 `;
 
@@ -734,28 +734,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 396321,
+      "cumulativeScoreAtBreak": 396241,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 864691,
+      "cumulativeScoreAtBreak": 864577,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1399323,
+      "cumulativeScoreAtBreak": 1399069,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 1994226,
+      "cumulativeScoreAtBreak": 1993832,
       "sourceUnitDefinitionId": "UNIT_AOI_GUARDIAN",
       "sourceUnitId": "ally:4",
       "turnNumber": 4,
@@ -824,7 +824,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2567978,
+  "totalScore": 2567443,
 }
 `;
 
@@ -841,28 +841,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 453288,
+      "cumulativeScoreAtBreak": 453234,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 985962,
+      "cumulativeScoreAtBreak": 985808,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1611150,
+      "cumulativeScoreAtBreak": 1610893,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 4,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2309896,
+      "cumulativeScoreAtBreak": 2317710,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 5,
@@ -872,7 +872,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_LAYLA_NURSE_TEX",
   "eventCount": 7138,
-  "eventSequenceHash": "sha256:ea66286ccb598a43",
+  "eventSequenceHash": "sha256:1ea6f887c4c08aa7",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 141,
     "ACTION_COMPLETING": 141,
@@ -932,7 +932,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2376525,
+  "totalScore": 2376074,
 }
 `;
 
@@ -949,28 +949,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 437883,
+      "cumulativeScoreAtBreak": 437803,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 981766,
+      "cumulativeScoreAtBreak": 981543,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1610465,
+      "cumulativeScoreAtBreak": 1610079,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 4,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2308373,
+      "cumulativeScoreAtBreak": 2307841,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 5,
@@ -1039,7 +1039,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2308373,
+  "totalScore": 2307841,
 }
 `;
 
@@ -1056,21 +1056,21 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 273192,
+      "cumulativeScoreAtBreak": 273144,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 745288,
+      "cumulativeScoreAtBreak": 745154,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1301431,
+      "cumulativeScoreAtBreak": 1301189,
       "sourceUnitDefinitionId": "UNIT_AOI_GUARDIAN",
       "sourceUnitId": "ally:4",
       "turnNumber": 4,
@@ -1138,7 +1138,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 1763273,
+  "totalScore": 1762946,
 }
 `;
 
@@ -1155,31 +1155,31 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 475732,
+      "cumulativeScoreAtBreak": 475620,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1041243,
+      "cumulativeScoreAtBreak": 1041031,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1696600,
-      "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
-      "sourceUnitId": "ally:3",
+      "cumulativeScoreAtBreak": 1707284,
+      "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
+      "sourceUnitId": "ally:5",
       "turnNumber": 5,
     },
   ],
   "completedTurn": 5,
   "completionReason": "TURN_LIMIT_REACHED",
   "enemyUnitDefinitionId": "UNIT_MERU_BESIDE_TEX",
-  "eventCount": 6681,
-  "eventSequenceHash": "sha256:01e1bc12b8fe82b2",
+  "eventCount": 6683,
+  "eventSequenceHash": "sha256:f7b165230a3d5f35",
   "eventTypeCounts": {
     "ACTION_COMPLETED": 140,
     "ACTION_COMPLETING": 140,
@@ -1202,18 +1202,18 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "EFFECT_ACTION_COMPLETED": 422,
     "EFFECT_ACTION_STARTING": 422,
     "EFFECT_APPLIED": 169,
-    "EFFECT_DURATION_REDUCED": 103,
-    "EFFECT_EXPIRED": 107,
-    "EFFECT_REMOVED": 11,
+    "EFFECT_DURATION_REDUCED": 107,
+    "EFFECT_EXPIRED": 110,
+    "EFFECT_REMOVED": 7,
     "EFFECT_STEP_COMPLETED": 444,
     "EFFECT_STEP_STARTING": 444,
-    "EXERCISE_SCORE_ACCUMULATED": 320,
+    "EXERCISE_SCORE_ACCUMULATED": 321,
     "EXTRA_GAUGE_OVERFLOW_DISCARDED": 1,
     "HEAL_APPLIED": 32,
     "HIT_CONFIRMED": 318,
     "HIT_POINT_REDUCED": 318,
     "MARKER_APPLIED": 49,
-    "MARKER_REMOVED": 26,
+    "MARKER_REMOVED": 25,
     "MARKER_UPDATED": 7,
     "PASSIVE_ACTIVATED": 40,
     "PASSIVE_RESOLVED": 40,
@@ -1221,11 +1221,11 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "RESOURCES_RECOVERED": 5,
     "RESOURCE_CHANGED": 440,
     "RUNTIME_COUNTER_CHANGED": 1,
-    "SHIELD_CONSUMED": 41,
+    "SHIELD_CONSUMED": 39,
     "SKILL_USE_COMPLETED": 140,
     "SKILL_USE_STARTED": 140,
     "SKILL_USE_STARTING": 140,
-    "SUB_UNIT_DAMAGED": 5,
+    "SUB_UNIT_DAMAGED": 6,
     "TARGETS_SELECTED": 180,
     "TURN_COMPLETED": 5,
     "TURN_COMPLETING": 5,
@@ -1235,7 +1235,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 1703751,
+  "totalScore": 1716805,
 }
 `;
 
@@ -1252,21 +1252,21 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 422861,
+      "cumulativeScoreAtBreak": 422781,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 927075,
+      "cumulativeScoreAtBreak": 926894,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1521171,
+      "cumulativeScoreAtBreak": 1520859,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 4,
@@ -1334,7 +1334,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 1661668,
+  "totalScore": 1661310,
 }
 `;
 
@@ -1351,21 +1351,21 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 538825,
+      "cumulativeScoreAtBreak": 538744,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1199092,
+      "cumulativeScoreAtBreak": 1198820,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1971128,
+      "cumulativeScoreAtBreak": 1970642,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 5,
@@ -1437,7 +1437,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 2401004,
+  "totalScore": 2400398,
 }
 `;
 
@@ -1454,21 +1454,21 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 564567,
+      "cumulativeScoreAtBreak": 564488,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1249824,
+      "cumulativeScoreAtBreak": 1249604,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 2023384,
+      "cumulativeScoreAtBreak": 2023020,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 4,
@@ -1537,7 +1537,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 2535958,
+  "totalScore": 2535454,
 }
 `;
 
@@ -1554,21 +1554,21 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 496518,
+      "cumulativeScoreAtBreak": 496436,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1107379,
+      "cumulativeScoreAtBreak": 1107157,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1807876,
+      "cumulativeScoreAtBreak": 1807474,
       "sourceUnitDefinitionId": "UNIT_AOI_GUARDIAN",
       "sourceUnitId": "ally:4",
       "turnNumber": 4,
@@ -1637,7 +1637,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 2327617,
+  "totalScore": 2327074,
 }
 `;
 
@@ -1654,28 +1654,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 364748,
+      "cumulativeScoreAtBreak": 364667,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 806014,
+      "cumulativeScoreAtBreak": 805831,
       "sourceUnitDefinitionId": "UNIT_ANIS_SWEETDEVIL",
       "sourceUnitId": "ally:1",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1343804,
+      "cumulativeScoreAtBreak": 1343478,
       "sourceUnitDefinitionId": "UNIT_AOI_GUARDIAN",
       "sourceUnitId": "ally:4",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 1899281,
+      "cumulativeScoreAtBreak": 1898772,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 5,
@@ -1744,7 +1744,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2164298,
+  "totalScore": 2163749,
 }
 `;
 
@@ -1761,28 +1761,28 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 422939,
+      "cumulativeScoreAtBreak": 422859,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 1,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 920651,
+      "cumulativeScoreAtBreak": 920463,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 2,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 1505688,
+      "cumulativeScoreAtBreak": 1505374,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 3,
     },
     {
       "breakNumber": 4,
-      "cumulativeScoreAtBreak": 2168270,
+      "cumulativeScoreAtBreak": 2167797,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 5,
@@ -1850,7 +1850,7 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 4,
     "UNIT_REVIVED": 4,
   },
-  "totalScore": 2451128,
+  "totalScore": 2450529,
 }
 `;
 
@@ -1867,21 +1867,21 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
   "breaks": [
     {
       "breakNumber": 1,
-      "cumulativeScoreAtBreak": 664476,
+      "cumulativeScoreAtBreak": 664386,
       "sourceUnitDefinitionId": "UNIT_AOI_ELEGANT",
       "sourceUnitId": "ally:3",
       "turnNumber": 2,
     },
     {
       "breakNumber": 2,
-      "cumulativeScoreAtBreak": 1391406,
+      "cumulativeScoreAtBreak": 1391158,
       "sourceUnitDefinitionId": "UNIT_AYA_WARRIOR",
       "sourceUnitId": "ally:5",
       "turnNumber": 3,
     },
     {
       "breakNumber": 3,
-      "cumulativeScoreAtBreak": 2197199,
+      "cumulativeScoreAtBreak": 2196752,
       "sourceUnitDefinitionId": "UNIT_ANIS_TROUBLEMAKER",
       "sourceUnitId": "ally:2",
       "turnNumber": 4,
@@ -1950,6 +1950,6 @@ exports[`production tactical exercise golden battles > E2E-GOLDEN-TEX: exercise 
     "UNIT_BROKEN": 3,
     "UNIT_REVIVED": 3,
   },
-  "totalScore": 2748492,
+  "totalScore": 2747868,
 }
 `;

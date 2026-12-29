@@ -14,10 +14,16 @@
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 253,
+    "hp": 247,
     "attack": 206,
     "defense": 100,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 401,
+    "attack": 334,
+    "defense": 166,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_AYA_WARRIOR_AS1"],

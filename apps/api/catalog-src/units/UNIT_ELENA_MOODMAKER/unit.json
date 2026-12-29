@@ -19,6 +19,12 @@
     "defense": 118,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 544,
+    "attack": 251,
+    "defense": 195,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_ELENA_MOODMAKER_AS1", "SKL_ELENA_MOODMAKER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_ELENA_MOODMAKER_PS1", "SKL_ELENA_MOODMAKER_PS2"],

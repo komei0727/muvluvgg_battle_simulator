@@ -15,9 +15,15 @@
   },
   "levelGrowth": {
     "hp": 200,
-    "attack": 112,
-    "defense": 76,
+    "attack": 171,
+    "defense": 82,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 320,
+    "attack": 185,
+    "defense": 90,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_CHIYURU_SKYWING_AS1", "SKL_CHIYURU_SKYWING_AS2"],

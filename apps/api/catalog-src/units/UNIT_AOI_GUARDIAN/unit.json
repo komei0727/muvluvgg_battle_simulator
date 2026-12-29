@@ -5,8 +5,8 @@
   "role": "TANK",
   "positionAptitudes": ["FRONT"],
   "baseStats": {
-    "maximumHp": 30227,
-    "attack": 19597,
+    "maximumHp": 30213,
+    "attack": 19577,
     "defense": 11738,
     "criticalRate": 0.2,
     "actionSpeed": 737,
@@ -18,6 +18,12 @@
     "attack": 177,
     "defense": 106,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 451,
+    "attack": 287,
+    "defense": 174,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_AOI_GUARDIAN_AS1", "SKL_AOI_GUARDIAN_AS2"],

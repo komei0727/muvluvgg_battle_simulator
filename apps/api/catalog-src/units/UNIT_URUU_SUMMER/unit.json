@@ -7,7 +7,7 @@
   "baseStats": {
     "maximumHp": 28468,
     "attack": 22281,
-    "defense": 11152,
+    "defense": 11512,
     "criticalRate": 0.2,
     "criticalDamageBonus": 0.5,
     "affinityBonus": 0.25,

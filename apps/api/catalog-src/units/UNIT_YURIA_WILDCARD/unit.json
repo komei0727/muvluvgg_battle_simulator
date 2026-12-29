@@ -19,6 +19,12 @@
     "defense": 118,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 486,
+    "attack": 266,
+    "defense": 189,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_YURIA_WILDCARD_AS1", "SKL_YURIA_WILDCARD_AS2"],
   "passiveSkillDefinitionIds": ["SKL_YURIA_WILDCARD_PS1", "SKL_YURIA_WILDCARD_PS2"],

@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 392,
+    "attack": 333,
+    "defense": 164,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_KOKORO_SPORTSDAY_AS1"],
   "passiveSkillDefinitionIds": [

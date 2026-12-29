@@ -19,6 +19,12 @@
     "defense": 129,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 504,
+    "attack": 280,
+    "defense": 210,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": [
     "SKL_SUIRAN_CASINO_AS1",

@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 328,
+    "attack": 394,
+    "defense": 161,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_FLUTE_VAMPIRE_AS1"],
   "passiveSkillDefinitionIds": [

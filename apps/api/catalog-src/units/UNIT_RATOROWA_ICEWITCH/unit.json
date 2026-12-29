@@ -14,10 +14,16 @@
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 336,
+    "hp": 330,
     "attack": 182,
     "defense": 153,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 528,
+    "attack": 294,
+    "defense": 244,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_RATOROWA_ICEWITCH_AS1", "SKL_RATOROWA_ICEWITCH_AS2"],

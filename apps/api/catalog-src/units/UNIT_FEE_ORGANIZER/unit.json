@@ -14,10 +14,16 @@
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 257,
-    "attack": 183,
-    "defense": 101,
+    "hp": 265,
+    "attack": 182,
+    "defense": 100,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 424,
+    "attack": 300,
+    "defense": 165,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_FEE_ORGANIZER_AS1", "SKL_FEE_ORGANIZER_AS2"],

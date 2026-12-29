@@ -19,6 +19,12 @@
     "defense": 76,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 484,
+    "attack": 331,
+    "defense": 130,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_SHIRANA_SORA_AS1", "SKL_SHIRANA_SORA_AS2"],
   "passiveSkillDefinitionIds": ["SKL_SHIRANA_SORA_PS1", "SKL_SHIRANA_SORA_PS2"],

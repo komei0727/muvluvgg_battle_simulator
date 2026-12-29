@@ -19,6 +19,12 @@
     "defense": 165,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 485,
+    "attack": 272,
+    "defense": 270,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_SUIRAN_CHAOS_AS1"],
   "passiveSkillDefinitionIds": [
