@@ -7,6 +7,7 @@ import {
   createRuntimeCounterId,
   createSkillDefinitionId,
 } from "../../../domain/catalog/definitions/catalog-ids.js";
+import { createBattleUnitId } from "../../../domain/shared/ids.js";
 import { loadProductionSnapshot, seedRecorder, unitFrom } from "../../../testing/fixtures/index.js";
 import { removalDeclarationOf } from "../../../testing/production-unit/removal-declaration.js";
 import {
@@ -51,9 +52,17 @@ const UNIT_DEFINITION_ID = "UNIT_OLGA_VETERAN";
  */
 const SHIELD_ACTION_ID = "ACT_MEIYA_FATED_PS1_SHIELD";
 
+/**
+ * 敵の引き寄せ・肩代わりの出どころ。`observeSkillUse` の敵は標準ユニットで自前のPSを
+ * 持たないため、実 production の定義をオルガへ付け、引き受け手だけを敵へ差し替える。
+ */
+const COVERING_UNIT_ID = "UNIT_EVIE_ECO";
+const COVERER = createBattleUnitId("enemy:back");
+
 const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
   UNIT_DEFINITION_ID,
   "UNIT_MEIYA_FATED",
+  COVERING_UNIT_ID,
 ]);
 
 const VIGILANCE = "MARKER_OLGA_VETERAN_VIGILANCE";
@@ -807,5 +816,68 @@ describe("production Catalog UNIT_OLGA_VETERAN (【歴戦の鉄母】オルガ�
     const onlyLatest = endOwnAction(both);
     expect(reductionsIn(onlyLatest)).toBe(1);
     expect(incomingMultiplierIn(onlyLatest)).toBeCloseTo(0.65, 10);
+  });
+
+  it("IT-UNIT-OLGA-VETERAN-009 [R-INT-01, R-INT-02, R-CFS-01] (R-INT-01/R-INT-02, BOUNDARY): 敵が引き寄せ・肩代わりを成立させていても、AS1の味方前列への攻撃と後続効果は味方前列に付く。敵への攻撃は今までどおり引き受けられる。混乱で味方を攻撃する場合も同じ", () => {
+    const coveredByEnemy = applyPrecedingActions(productionBoard(snapshot, COVERING_UNIT_ID), [
+      { effectActionDefinitionId: "ACT_EVIE_ECO_PS1_REDIRECT", target: "SELF" },
+      { effectActionDefinitionId: "ACT_EVIE_ECO_PS1_COVER", target: "SELF" },
+    ])
+      .find((unit) => unit.battleUnitId === "ally:subject")!
+      .appliedEffects.map((effect) => ({
+        ...effect,
+        sourceUnitId: COVERER,
+        sourceSide: "ENEMY" as const,
+        ...(effect.targetRedirect === undefined
+          ? {}
+          : { targetRedirect: { ...effect.targetRedirect, redirectToUnitId: COVERER } }),
+        ...(effect.cover === undefined
+          ? {}
+          : { cover: { ...effect.cover, covererUnitId: COVERER } }),
+      }));
+    expect(coveredByEnemy).toHaveLength(2);
+
+    const covered = observeSkillUse({
+      snapshot,
+      unitDefinitionId: UNIT_DEFINITION_ID,
+      use: { kind: "ACTIVE", skillDefinitionId: "SKL_OLGA_VETERAN_AS1" },
+      board: {
+        ...SUBJECT_IN_BACK_ROW,
+        subject: { ...SUBJECT_IN_BACK_ROW.subject, state: { appliedEffects: coveredByEnemy } },
+      },
+    });
+    // 敵の横一列のうち1体分は enemy:back が50%を軽減して引き受ける（858→429）。味方前列へは
+    // 引き受けの無い場合と同じ125が入り、EXゲージと与ダメージ増加も味方前列に付く。
+    // 回復は合計 858+429+125=1412 の12.5%＝176（切り捨て）。
+    expect(covered.hpDeltas).toEqual({
+      "enemy:front": -858,
+      "enemy:back": -429,
+      "ally:front": -125,
+      "ally:subject": 176,
+    });
+    expect(covered.effectsApplied).toEqual([
+      expect.objectContaining({
+        unitId: "ally:front",
+        effectActionDefinitionId: "ACT_OLGA_VETERAN_AS1_ALLY_DMG_UP",
+      }),
+    ]);
+    expect(covered.resources).toContainEqual({
+      unitId: "ally:front",
+      resource: "EX_GAUGE",
+      delta: 1,
+    });
+
+    // 混乱中は攻撃の対象が自陣営になる。敵の引き寄せ・肩代わりは、この攻撃も引き受けない。
+    expect(
+      observeSkillUse({
+        snapshot,
+        unitDefinitionId: UNIT_DEFINITION_ID,
+        use: { kind: "ACTIVE", skillDefinitionId: "SKL_OLGA_VETERAN_AS1" },
+        board: { subject: { state: { appliedEffects: coveredByEnemy } } },
+        precedingActions: [
+          { effectActionDefinitionId: "ACT_OLGA_VETERAN_EX_CONFUSION", target: "SELF" },
+        ],
+      }).hpDeltas,
+    ).toEqual({ "ally:subject": -450, "ally:front": -600 });
   });
 });

@@ -5,6 +5,7 @@ import {
   selectCover,
   selectDamageLinks,
   selectDeathSurvival,
+  selectInterceptedTarget,
   selectReflects,
   selectTargetRedirect,
 } from "./defensive-intervention-policy.js";
@@ -250,6 +251,47 @@ describe("defensive intervention policy (DMG-006, R-INT-01〜03)", () => {
         selectTargetRedirect(attacker, TARGET, "DAMAGE", unitMap(target, first, second, attacker))
           ?.destination.battleUnitId,
       ).toBe(first.battleUnitId);
+    });
+  });
+
+  describe("R-INT-01 / R-INT-02 attacks against the attacker's own side", () => {
+    const heldByAttacker = [
+      redirectEffect("E1", "ATTACKER", "COVERER"),
+      coverEffect("E2", "ATTACKER", "COVERER", 0.5),
+    ];
+
+    it("UT-R-INT-01-009: neither a redirect nor a cover takes over an attack on the attacker's own side, while an attack on the other side is still taken over", () => {
+      const ownSide = unit("TARGET", "ALLY");
+      const otherSide = unit("OPPONENT", "ENEMY");
+      const coverer = unit("COVERER", "ENEMY");
+      const attacker = { ...unit("ATTACKER", "ALLY"), appliedEffects: heldByAttacker };
+      const units = unitMap(ownSide, otherSide, coverer, attacker);
+
+      expect(selectTargetRedirect(attacker, TARGET, "DAMAGE", units)).toBeUndefined();
+      expect(selectCover(attacker, TARGET, "DAMAGE", units)).toBeUndefined();
+      expect(
+        selectTargetRedirect(attacker, otherSide.battleUnitId, "DAMAGE", units)?.destination,
+      ).toBe(coverer);
+      expect(selectCover(attacker, otherSide.battleUnitId, "DAMAGE", units)?.covererUnitId).toBe(
+        coverer.battleUnitId,
+      );
+    });
+
+    it("UT-R-INT-01-015: a range attack over both sides picks the taken-over unit from the other side only, and picks none when it covers the own side alone", () => {
+      const ownSide = unit("TARGET", "ALLY");
+      const otherSide = unit("OPPONENT", "ENEMY");
+      const coverer = unit("COVERER", "ENEMY");
+      const attacker = { ...unit("ATTACKER", "ALLY"), appliedEffects: heldByAttacker };
+      const units = [ownSide, attacker, otherSide, coverer];
+      const interceptedIn = (...targets: readonly BattleUnit[]) =>
+        selectInterceptedTarget(
+          attacker,
+          { kind: "RANGE", targetUnitIds: new Set(targets.map((target) => target.battleUnitId)) },
+          units,
+        );
+
+      expect(interceptedIn(ownSide, otherSide)).toBe(otherSide.battleUnitId);
+      expect(interceptedIn(ownSide)).toBeUndefined();
     });
   });
 
