@@ -103,6 +103,7 @@ export const STAT_GROWTH_LEDGER: Readonly<Record<string, StatGrowthEntry>> = {
   },
   UNIT_LILY_HERO: { initial: { hp: 1117, attack: 677, defense: 424 } },
   UNIT_LILY_SINGER: { initial: { hp: 1249, attack: 750, defense: 408 } },
+  UNIT_LILYA_SAINT: { initial: { hp: 1139, attack: 793, defense: 573 } },
   UNIT_LUCIE_COMPANION: { initial: { hp: 1038, attack: 801, defense: 402 } },
   UNIT_LUCIE_MAID: { initial: { hp: 1203, attack: 744, defense: 380 } },
   UNIT_LUNA_HUNGRY: { initial: { hp: 1263, attack: 663, defense: 455 } },

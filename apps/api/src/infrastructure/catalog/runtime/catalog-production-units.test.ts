@@ -742,7 +742,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `2026-12-30.1` はレベル・ランクの上昇量をSSR・レベル1の値から求めた値へ揃えた。
     // `levelGrowth` 14項目と `rankGrowth` 1項目を直し、`rankGrowth` の無かった85体へ追加した。
     // `baseStats` の転記ミスも12体・18項目直した。Skill・Effect・Memoryは変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-30.1");
+    // `2026-12-30.2` は新ユニット `UNIT_LILYA_SAINT`（【聖導神国の聖女】リーリヤ・オリエンス）の
+    // 新規投入。既存の定義は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-30.2");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

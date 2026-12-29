@@ -183,6 +183,10 @@ export const BUFF_STACKING_LEDGER: Readonly<Record<string, BuffStacking>> = {
   UNIT_LILY_SINGER: {
     stacks: ["PS1_EN_DAMAGE_DOWN", "PS2_ATK_UP"],
   },
+  UNIT_LILYA_SAINT: {
+    stacks: ["AS2_CRIT_UP", "EX_DMG_UP", "PS2_ATK_UP", "PS2_DEF_UP"],
+    strongestOnly: ["AS1_ATK_UP", "AS1_DEF_UP", "AS1_DMG_DOWN", "EX_MAX_HP_UP"],
+  },
   UNIT_LUCIE_COMPANION: {
     stacks: ["AS3_HEAL_UP"],
     strongestOnly: ["EX_ATK_UP"],

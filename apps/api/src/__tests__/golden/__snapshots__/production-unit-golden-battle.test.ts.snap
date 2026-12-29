@@ -1977,6 +1977,46 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LILY_SINGER completes
 }
 `;
 
+exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LILYA_SAINT completes a deterministic mirror battle and holds battle invariants 1`] = `
+{
+  "completedTurn": 5,
+  "completionReason": "TURN_LIMIT_REACHED",
+  "eventCount": 1116,
+  "eventSequenceHash": "sha256:d2707c4a4e8bf047",
+  "eventTypeCounts": {
+    "ACTION_COMPLETED": 44,
+    "ACTION_COMPLETING": 44,
+    "ACTION_QUEUE_CREATED": 22,
+    "ACTION_STARTED": 44,
+    "BATTLE_COMPLETED": 1,
+    "BATTLE_STARTED": 1,
+    "COMBAT_STAT_CHANGED": 8,
+    "EFFECTIVE_EFFECT_CHANGED": 8,
+    "EFFECT_ACTION_COMPLETED": 100,
+    "EFFECT_ACTION_STARTING": 100,
+    "EFFECT_APPLIED": 52,
+    "EFFECT_DURATION_REDUCED": 50,
+    "EFFECT_EXPIRED": 50,
+    "EFFECT_STEP_COMPLETED": 140,
+    "EFFECT_STEP_STARTING": 140,
+    "MARKER_APPLIED": 4,
+    "MARKER_REMOVED": 4,
+    "MARKER_UPDATED": 4,
+    "RESOURCES_RECOVERED": 5,
+    "RESOURCE_CHANGED": 104,
+    "SKILL_USE_COMPLETED": 44,
+    "SKILL_USE_STARTED": 44,
+    "SKILL_USE_STARTING": 44,
+    "TARGETS_SELECTED": 44,
+    "TURN_COMPLETED": 5,
+    "TURN_COMPLETING": 5,
+    "TURN_STARTED": 5,
+  },
+  "outcome": "ALLY_LOSE",
+  "unitDefinitionId": "UNIT_LILYA_SAINT",
+}
+`;
+
 exports[`production Unit golden battles > E2E-GOLDEN: UNIT_LUCIE_COMPANION completes a deterministic mirror battle and holds battle invariants 1`] = `
 {
   "completedTurn": 5,
