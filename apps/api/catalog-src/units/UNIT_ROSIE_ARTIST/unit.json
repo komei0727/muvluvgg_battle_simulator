@@ -5,8 +5,8 @@
   "role": "PHYSICAL_ATTACKER",
   "positionAptitudes": ["FRONT"],
   "baseStats": {
-    "maximumHp": 24848,
-    "attack": 22798,
+    "maximumHp": 24834,
+    "attack": 22778,
     "defense": 10428,
     "criticalRate": 0.2,
     "actionSpeed": 785,
@@ -18,6 +18,12 @@
     "attack": 212,
     "defense": 94,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 362,
+    "attack": 340,
+    "defense": 152,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_ROSIE_ARTIST_AS1"],

@@ -19,6 +19,12 @@
     "defense": 94,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 404,
+    "attack": 328,
+    "defense": 158,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_NADYA_SUCCESSOR_AS1"],
   "passiveSkillDefinitionIds": [

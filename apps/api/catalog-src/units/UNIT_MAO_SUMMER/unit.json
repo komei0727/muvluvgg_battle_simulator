@@ -21,6 +21,12 @@
     "defense": 94,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 421,
+    "attack": 328,
+    "defense": 152,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_MAO_SUMMER_AS1", "SKL_MAO_SUMMER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_MAO_SUMMER_PS1", "SKL_MAO_SUMMER_PS2"],

@@ -21,6 +21,12 @@
     "defense": 135,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 441,
+    "attack": 317,
+    "defense": 220,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_ANIS_SWEETDEVIL_AS1"],
   "passiveSkillDefinitionIds": [

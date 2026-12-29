@@ -19,6 +19,12 @@
     "defense": 129,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 482,
+    "attack": 264,
+    "defense": 215,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_EVIE_ORGANIZER_AS1"],
   "passiveSkillDefinitionIds": [

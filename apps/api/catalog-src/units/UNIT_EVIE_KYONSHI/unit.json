@@ -19,6 +19,12 @@
     "defense": 112,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 440,
+    "attack": 297,
+    "defense": 183,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_EVIE_KYONSHI_AS1", "SKL_EVIE_KYONSHI_AS2"],
   "passiveSkillDefinitionIds": ["SKL_EVIE_KYONSHI_PS1", "SKL_EVIE_KYONSHI_PS2"],

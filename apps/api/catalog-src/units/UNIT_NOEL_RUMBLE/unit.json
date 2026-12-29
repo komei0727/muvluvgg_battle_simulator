@@ -19,6 +19,12 @@
     "defense": 153,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 505,
+    "attack": 265,
+    "defense": 245,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_NOEL_RUMBLE_AS1", "SKL_NOEL_RUMBLE_AS2"],
   "passiveSkillDefinitionIds": ["SKL_NOEL_RUMBLE_PS1", "SKL_NOEL_RUMBLE_PS2"],

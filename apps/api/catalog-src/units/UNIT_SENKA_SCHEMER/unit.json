@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 423,
+    "attack": 312,
+    "defense": 161,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_SENKA_SCHEMER_AS1", "SKL_SENKA_SCHEMER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_SENKA_SCHEMER_PS1", "SKL_SENKA_SCHEMER_PS2"],

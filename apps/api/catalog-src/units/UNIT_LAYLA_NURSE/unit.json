@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 451,
+    "attack": 328,
+    "defense": 165,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_LAYLA_NURSE_AS1"],
   "passiveSkillDefinitionIds": [

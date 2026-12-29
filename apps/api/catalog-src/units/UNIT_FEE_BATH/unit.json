@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 420,
+    "attack": 312,
+    "defense": 165,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_FEE_BATH_AS1", "SKL_FEE_BATH_AS2"],
   "passiveSkillDefinitionIds": ["SKL_FEE_BATH_PS1", "SKL_FEE_BATH_PS2"],

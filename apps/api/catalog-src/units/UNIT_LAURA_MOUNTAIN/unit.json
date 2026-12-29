@@ -19,6 +19,12 @@
     "defense": 88,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 320,
+    "attack": 372,
+    "defense": 148,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_LAURA_MOUNTAIN_AS1"],
   "passiveSkillDefinitionIds": [

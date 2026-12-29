@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 426,
+    "attack": 342,
+    "defense": 164,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_ROSIE_CAMPAIGN_AS1"],
   "passiveSkillDefinitionIds": [

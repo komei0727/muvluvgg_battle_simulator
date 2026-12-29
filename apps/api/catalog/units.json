@@ -17,6 +17,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 277, "attack": 194, "defense": 135, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 441, "attack": 317, "defense": 220, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_ANIS_SWEETDEVIL_AS1"],
     "passiveSkillDefinitionIds": [
@@ -82,6 +83,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 212, "attack": 200, "defense": 100, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 340, "attack": 322, "defense": 168, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_ANIS_TROUBLEMAKER_AS1", "SKL_ANIS_TROUBLEMAKER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_ANIS_TROUBLEMAKER_PS1", "SKL_ANIS_TROUBLEMAKER_PS2"],
@@ -110,6 +112,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 206, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 420, "attack": 328, "defense": 172, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_AOI_ELEGANT_AS1", "SKL_AOI_ELEGANT_AS2"],
     "passiveSkillDefinitionIds": ["SKL_AOI_ELEGANT_PS1", "SKL_AOI_ELEGANT_PS2"],
@@ -129,8 +132,8 @@
     "role": "TANK",
     "positionAptitudes": ["FRONT"],
     "baseStats": {
-      "maximumHp": 30227,
-      "attack": 19597,
+      "maximumHp": 30213,
+      "attack": 19577,
       "defense": 11738,
       "criticalRate": 0.2,
       "actionSpeed": 737,
@@ -138,6 +141,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 177, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 451, "attack": 287, "defense": 174, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_AOI_GUARDIAN_AS1", "SKL_AOI_GUARDIAN_AS2"],
     "passiveSkillDefinitionIds": ["SKL_AOI_GUARDIAN_PS1", "SKL_AOI_GUARDIAN_PS2"],
@@ -194,7 +198,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 253, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 247, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 401, "attack": 334, "defense": 166, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_AYA_WARRIOR_AS1"],
     "passiveSkillDefinitionIds": [
@@ -227,6 +232,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 218, "attack": 212, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 354, "attack": 346, "defense": 154, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_CHIYURU_MAZE_AS1", "SKL_CHIYURU_MAZE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_CHIYURU_MAZE_PS1", "SKL_CHIYURU_MAZE_PS2"],
@@ -255,6 +261,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 188, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 500, "attack": 300, "defense": 167, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_CHIYURU_NEWYEAR_AS1", "SKL_CHIYURU_NEWYEAR_AS2"],
     "passiveSkillDefinitionIds": ["SKL_CHIYURU_NEWYEAR_PS1", "SKL_CHIYURU_NEWYEAR_PS2"],
@@ -282,7 +289,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 200, "attack": 112, "defense": 76, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 200, "attack": 171, "defense": 82, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 320, "attack": 185, "defense": 90, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_CHIYURU_SKYWING_AS1", "SKL_CHIYURU_SKYWING_AS2"],
     "passiveSkillDefinitionIds": ["SKL_CHIYURU_SKYWING_PS1", "SKL_CHIYURU_SKYWING_PS2"],
@@ -339,7 +347,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 300, "attack": 182, "defense": 129, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 300, "attack": 182, "defense": 135, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 484, "attack": 292, "defense": 218, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_CHIZURU_DOMESTIC_AS1"],
     "passiveSkillDefinitionIds": [
@@ -365,13 +374,14 @@
     "baseStats": {
       "maximumHp": 26967,
       "attack": 21262,
-      "defense": 17425,
+      "defense": 11218,
       "criticalRate": 0.2,
       "actionSpeed": 685,
       "maximumAp": 4,
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 247, "attack": 194, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 397, "attack": 315, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 5,
     "activeSkillDefinitionIds": [
       "SKL_CLARA_SANTA_AS1",
@@ -404,6 +414,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 188, "attack": 241, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 305, "attack": 392, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_CLARA_TSUNDERE_AS1", "SKL_CLARA_TSUNDERE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_CLARA_TSUNDERE_PS1", "SKL_CLARA_TSUNDERE_PS2"],
@@ -465,6 +476,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 277, "attack": 200, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 445, "attack": 326, "defense": 156, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_DOROTHEA_PIONEER_AS1", "SKL_DOROTHEA_PIONEER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_DOROTHEA_PIONEER_PS1", "SKL_DOROTHEA_PIONEER_PS2"],
@@ -521,6 +533,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 342, "attack": 153, "defense": 118, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 544, "attack": 251, "defense": 195, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_ELENA_MOODMAKER_AS1", "SKL_ELENA_MOODMAKER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_ELENA_MOODMAKER_PS1", "SKL_ELENA_MOODMAKER_PS2"],
@@ -549,6 +562,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 377, "attack": 141, "defense": 112, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 607, "attack": 230, "defense": 183, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": [
       "SKL_ELENA_SAUNA_AS1",
@@ -614,6 +628,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 342, "attack": 141, "defense": 165, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 544, "attack": 231, "defense": 263, "criticalRate": 0.01 },
     "extraGaugeMaximum": 5,
     "activeSkillDefinitionIds": ["SKL_EVIE_ECO_AS1", "SKL_EVIE_ECO_AS2"],
     "passiveSkillDefinitionIds": ["SKL_EVIE_ECO_PS1", "SKL_EVIE_ECO_PS2"],
@@ -642,6 +657,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 271, "attack": 182, "defense": 112, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 440, "attack": 297, "defense": 183, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_EVIE_KYONSHI_AS1", "SKL_EVIE_KYONSHI_AS2"],
     "passiveSkillDefinitionIds": ["SKL_EVIE_KYONSHI_PS1", "SKL_EVIE_KYONSHI_PS2"],
@@ -670,6 +686,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 165, "defense": 129, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 482, "attack": 264, "defense": 215, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_EVIE_ORGANIZER_AS1"],
     "passiveSkillDefinitionIds": [
@@ -735,6 +752,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 236, "attack": 218, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 383, "attack": 348, "defense": 170, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_FEE_ACTOR_AS1"],
     "passiveSkillDefinitionIds": ["SKL_FEE_ACTOR_PS1", "SKL_FEE_ACTOR_PS2", "SKL_FEE_ACTOR_PS3"],
@@ -763,6 +781,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 194, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 420, "attack": 312, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_FEE_BATH_AS1", "SKL_FEE_BATH_AS2"],
     "passiveSkillDefinitionIds": ["SKL_FEE_BATH_PS1", "SKL_FEE_BATH_PS2"],
@@ -790,7 +809,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 257, "attack": 183, "defense": 101, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 265, "attack": 182, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 424, "attack": 300, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_FEE_ORGANIZER_AS1", "SKL_FEE_ORGANIZER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_FEE_ORGANIZER_PS1", "SKL_FEE_ORGANIZER_PS2"],
@@ -848,6 +868,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 171, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 481, "attack": 278, "defense": 167, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_FLUTE_INFLUENCER_AS1", "SKL_FLUTE_INFLUENCER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_FLUTE_INFLUENCER_PS1", "SKL_FLUTE_INFLUENCER_PS2"],
@@ -876,6 +897,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 200, "attack": 247, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 328, "attack": 394, "defense": 161, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_FLUTE_VAMPIRE_AS1"],
     "passiveSkillDefinitionIds": [
@@ -1021,6 +1043,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 265, "attack": 200, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 425, "attack": 320, "defense": 155, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_HARRIET_SAGE_AS1", "SKL_HARRIET_SAGE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_HARRIET_SAGE_PS1", "SKL_HARRIET_SAGE_PS2"],
@@ -1040,7 +1063,7 @@
     "role": "PHYSICAL_ATTACKER",
     "positionAptitudes": ["FRONT", "BACK"],
     "baseStats": {
-      "maximumHp": 32136,
+      "maximumHp": 31896,
       "attack": 21719,
       "defense": 13035,
       "criticalRate": 0.2,
@@ -1048,7 +1071,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 359, "attack": 200, "defense": 123, "actionSpeed": 3 },
+    "levelGrowth": { "hp": 300, "attack": 200, "defense": 118, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 479, "attack": 322, "defense": 196, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_HIIRO_FREEWOLF_AS1", "SKL_HIIRO_FREEWOLF_AS2"],
     "passiveSkillDefinitionIds": ["SKL_HIIRO_FREEWOLF_PS1", "SKL_HIIRO_FREEWOLF_PS2"],
@@ -1136,6 +1160,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 253, "attack": 230, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 405, "attack": 368, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_INIA_CRYSKA_AS1"],
     "passiveSkillDefinitionIds": [
@@ -1168,6 +1193,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 177, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 420, "attack": 287, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_JULIE_SNOW_AS1", "SKL_JULIE_SNOW_AS2"],
     "passiveSkillDefinitionIds": ["SKL_JULIE_SNOW_PS1", "SKL_JULIE_SNOW_PS2"],
@@ -1196,6 +1222,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 177, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 503, "attack": 289, "defense": 171, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_JUNKA_CHILDHOOD_AS1", "SKL_JUNKA_CHILDHOOD_AS2"],
     "passiveSkillDefinitionIds": ["SKL_JUNKA_CHILDHOOD_PS1", "SKL_JUNKA_CHILDHOOD_PS2"],
@@ -1224,6 +1251,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 182, "defense": 123, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 482, "attack": 291, "defense": 200, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_KARINA_DOWNER_AS1", "SKL_KARINA_DOWNER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_KARINA_DOWNER_PS1", "SKL_KARINA_DOWNER_PS2"],
@@ -1252,6 +1280,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 241, "attack": 224, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 392, "attack": 365, "defense": 158, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": [
       "SKL_KATE_PALADIN_AS1",
@@ -1284,6 +1313,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 318, "attack": 159, "defense": 118, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 508, "attack": 255, "defense": 191, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_KEI_JACKKNIFE_AS1", "SKL_KEI_JACKKNIFE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_KEI_JACKKNIFE_PS1", "SKL_KEI_JACKKNIFE_PS2"],
@@ -1312,6 +1342,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 241, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 392, "attack": 333, "defense": 164, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_KOKORO_SPORTSDAY_AS1"],
     "passiveSkillDefinitionIds": [
@@ -1344,6 +1375,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 271, "attack": 194, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 434, "attack": 314, "defense": 173, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": [
       "SKL_KOTOHA_DAILY_AS1",
@@ -1376,7 +1408,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 194, "defense": 118, "actionSpeed": 2 },
-    "rankGrowth": { "hp": 421, "attack": 312, "defense": 190, "criticalRate": 0.01 },
+    "rankGrowth": { "hp": 421, "attack": 313, "defense": 190, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_KOTOHA_REBEL_AS1", "SKL_KOTOHA_REBEL_AS2"],
     "passiveSkillDefinitionIds": ["SKL_KOTOHA_REBEL_PS1", "SKL_KOTOHA_REBEL_PS2"],
@@ -1405,6 +1437,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 200, "attack": 230, "defense": 88, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 320, "attack": 372, "defense": 148, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_LAURA_MOUNTAIN_AS1"],
     "passiveSkillDefinitionIds": [
@@ -1437,6 +1470,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 236, "attack": 182, "defense": 112, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 383, "attack": 294, "defense": 178, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_LAYLA_ENTREPRENEUR_AS1", "SKL_LAYLA_ENTREPRENEUR_AS2"],
     "passiveSkillDefinitionIds": ["SKL_LAYLA_ENTREPRENEUR_PS1", "SKL_LAYLA_ENTREPRENEUR_PS2"],
@@ -1465,6 +1499,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 451, "attack": 328, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_LAYLA_NURSE_AS1"],
     "passiveSkillDefinitionIds": [
@@ -1530,6 +1565,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 277, "attack": 165, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 447, "attack": 271, "defense": 170, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_LILY_HERO_AS1", "SKL_LILY_HERO_AS2"],
     "passiveSkillDefinitionIds": ["SKL_LILY_HERO_PS1", "SKL_LILY_HERO_PS2"],
@@ -1558,6 +1594,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 188, "defense": 100, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 500, "attack": 300, "defense": 163, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_LILY_SINGER_AS1", "SKL_LILY_SINGER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_LILY_SINGER_PS1", "SKL_LILY_SINGER_PS2"],
@@ -1586,6 +1623,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 200, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 415, "attack": 320, "defense": 161, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": [
       "SKL_LUCIE_COMPANION_AS1",
@@ -1618,6 +1656,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 182, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 481, "attack": 298, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_LUCIE_MAID_AS1", "SKL_LUCIE_MAID_AS2"],
     "passiveSkillDefinitionIds": ["SKL_LUCIE_MAID_PS1", "SKL_LUCIE_MAID_PS2"],
@@ -1646,6 +1685,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 165, "defense": 112, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 505, "attack": 265, "defense": 182, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_LUNA_HUNGRY_AS1"],
     "passiveSkillDefinitionIds": [
@@ -1706,7 +1746,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 253, "attack": 200, "defense": 100, "actionSpeed": 3 },
+    "levelGrowth": { "hp": 259, "attack": 200, "defense": 100, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 415, "attack": 326, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_LYDIA_SUMMER_AS1", "SKL_LYDIA_SUMMER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_LYDIA_SUMMER_PS1", "SKL_LYDIA_SUMMER_PS2"],
@@ -1764,6 +1805,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 200, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 451, "attack": 320, "defense": 163, "criticalRate": 0.01 },
     "extraGaugeMaximum": 5,
     "activeSkillDefinitionIds": [
       "SKL_MAIA_LAZY_AS1",
@@ -1797,6 +1839,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 182, "defense": 153, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 498, "attack": 291, "defense": 252, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_MAIA_SALON_AS1", "SKL_MAIA_SALON_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MAIA_SALON_PS1", "SKL_MAIA_SALON_PS2"],
@@ -1825,6 +1868,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 289, "attack": 218, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 461, "attack": 348, "defense": 164, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_MAO_COMMITTEE_AS1", "SKL_MAO_COMMITTEE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MAO_COMMITTEE_PS1", "SKL_MAO_COMMITTEE_PS2"],
@@ -1855,6 +1899,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 206, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 421, "attack": 328, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_MAO_SUMMER_AS1", "SKL_MAO_SUMMER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MAO_SUMMER_PS1", "SKL_MAO_SUMMER_PS2"],
@@ -1912,6 +1957,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 241, "attack": 182, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 387, "attack": 294, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_MEIYA_FATED_AS1", "SKL_MEIYA_FATED_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MEIYA_FATED_PS1", "SKL_MEIYA_FATED_PS2"],
@@ -1940,6 +1986,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 265, "attack": 206, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 424, "attack": 328, "defense": 176, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_MERU_BESIDE_AS1", "SKL_MERU_BESIDE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MERU_BESIDE_PS1", "SKL_MERU_BESIDE_PS2"],
@@ -2030,6 +2077,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 218, "attack": 212, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 354, "attack": 346, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_MERU_SIRIUS_AS1", "SKL_MERU_SIRIUS_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MERU_SIRIUS_PS1", "SKL_MERU_SIRIUS_PS2"],
@@ -2058,6 +2106,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 265, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 428, "attack": 333, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_MIHIME_SNIPER_AS1", "SKL_MIHIME_SNIPER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MIHIME_SNIPER_PS1", "SKL_MIHIME_SNIPER_PS2"],
@@ -2086,6 +2135,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 253, "attack": 182, "defense": 106, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 408, "attack": 299, "defense": 169, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_MIKOTO_SURVIVOR_AS1", "SKL_MIKOTO_SURVIVOR_AS2"],
     "passiveSkillDefinitionIds": ["SKL_MIKOTO_SURVIVOR_PS1", "SKL_MIKOTO_SURVIVOR_PS2"],
@@ -2114,6 +2164,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 253, "attack": 224, "defense": 88, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 408, "attack": 365, "defense": 140, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": [
       "SKL_MIRIAM_MAGE_AS1",
@@ -2146,6 +2197,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 253, "attack": 206, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 404, "attack": 328, "defense": 158, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_NADYA_SUCCESSOR_AS1"],
     "passiveSkillDefinitionIds": [
@@ -2178,6 +2230,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 253, "attack": 212, "defense": 129, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 405, "attack": 338, "defense": 206, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_NANAE_COMMANDER_AS1", "SKL_NANAE_COMMANDER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_NANAE_COMMANDER_PS1", "SKL_NANAE_COMMANDER_PS2"],
@@ -2197,15 +2250,16 @@
     "role": "TANK",
     "positionAptitudes": ["FRONT"],
     "baseStats": {
-      "maximumHp": 32613,
-      "attack": 21058,
-      "defense": 12088,
+      "maximumHp": 32733,
+      "attack": 21148,
+      "defense": 12138,
       "criticalRate": 0.15,
       "actionSpeed": 681,
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 277, "attack": 171, "defense": 100, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 306, "attack": 194, "defense": 112, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 493, "attack": 313, "defense": 180, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_NANAE_SOVEREIGN_AS1"],
     "passiveSkillDefinitionIds": [
@@ -2263,7 +2317,7 @@
     "positionAptitudes": ["FRONT"],
     "baseStats": {
       "maximumHp": 33352,
-      "attack": 19224,
+      "attack": 19227,
       "defense": 11516,
       "criticalRate": 0.2,
       "actionSpeed": 775,
@@ -2271,6 +2325,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 171, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 504, "attack": 281, "defense": 170, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_NINA_ZINA_FRONTRUNNER_AS1", "SKL_NINA_ZINA_FRONTRUNNER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_NINA_ZINA_FRONTRUNNER_PS1", "SKL_NINA_ZINA_FRONTRUNNER_PS2"],
@@ -2334,6 +2389,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 165, "defense": 153, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 505, "attack": 265, "defense": 245, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_NOEL_RUMBLE_AS1", "SKL_NOEL_RUMBLE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_NOEL_RUMBLE_PS1", "SKL_NOEL_RUMBLE_PS2"],
@@ -2357,12 +2413,13 @@
       "maximumHp": 38689,
       "attack": 16389,
       "defense": 12262,
-      "criticalRate": 0.2,
+      "criticalRate": 0.25,
       "actionSpeed": 763,
       "maximumAp": 4,
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 371, "attack": 141, "defense": 112, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 592, "attack": 234, "defense": 183, "criticalRate": 0.01 },
     "extraGaugeMaximum": 10,
     "activeSkillDefinitionIds": ["SKL_OLGA_NADYA_BOND_AS1", "SKL_OLGA_NADYA_BOND_AS2"],
     "passiveSkillDefinitionIds": ["SKL_OLGA_NADYA_BOND_PS1", "SKL_OLGA_NADYA_BOND_PS2"],
@@ -2421,6 +2478,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 265, "attack": 188, "defense": 100, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 428, "attack": 300, "defense": 163, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_OLGA_ONSEN_AS1", "SKL_OLGA_ONSEN_AS2"],
     "passiveSkillDefinitionIds": ["SKL_OLGA_ONSEN_PS1", "SKL_OLGA_ONSEN_PS2"],
@@ -2524,7 +2582,7 @@
     "role": "CONTROL",
     "positionAptitudes": ["FRONT"],
     "baseStats": {
-      "maximumHp": 30225,
+      "maximumHp": 30205,
       "attack": 21735,
       "defense": 11607,
       "criticalRate": 0.2,
@@ -2533,6 +2591,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 200, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 451, "attack": 323, "defense": 172, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": [
       "SKL_RAMI_NEWYEAR_AS1",
@@ -2565,6 +2624,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 259, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 415, "attack": 329, "defense": 161, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": [
       "SKL_RAMI_SKYWING_AS1",
@@ -2588,8 +2648,8 @@
     "role": "TANK",
     "positionAptitudes": ["FRONT"],
     "baseStats": {
-      "maximumHp": 24848,
-      "attack": 22542,
+      "maximumHp": 24834,
+      "attack": 22522,
       "defense": 10428,
       "criticalRate": 0.2,
       "actionSpeed": 750,
@@ -2597,6 +2657,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 224, "attack": 206, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 362, "attack": 336, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_RAMI_UNYIELDING_AS1"],
     "passiveSkillDefinitionIds": [
@@ -2628,7 +2689,8 @@
       "maximumAp": 4,
       "maximumPp": 4
     },
-    "levelGrowth": { "hp": 336, "attack": 182, "defense": 153, "actionSpeed": 2 },
+    "levelGrowth": { "hp": 330, "attack": 182, "defense": 153, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 528, "attack": 294, "defense": 244, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_RATOROWA_ICEWITCH_AS1", "SKL_RATOROWA_ICEWITCH_AS2"],
     "passiveSkillDefinitionIds": ["SKL_RATOROWA_ICEWITCH_PS1", "SKL_RATOROWA_ICEWITCH_PS2"],
@@ -2657,6 +2719,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 200, "attack": 241, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 326, "attack": 389, "defense": 156, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_RAVEL_MODEL_AS1", "SKL_RAVEL_MODEL_AS2"],
     "passiveSkillDefinitionIds": ["SKL_RAVEL_MODEL_PS1", "SKL_RAVEL_MODEL_PS2"],
@@ -2676,8 +2739,8 @@
     "role": "PHYSICAL_ATTACKER",
     "positionAptitudes": ["FRONT"],
     "baseStats": {
-      "maximumHp": 24848,
-      "attack": 22798,
+      "maximumHp": 24834,
+      "attack": 22778,
       "defense": 10428,
       "criticalRate": 0.2,
       "actionSpeed": 785,
@@ -2685,6 +2748,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 224, "attack": 212, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 362, "attack": 340, "defense": 152, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_ROSIE_ARTIST_AS1"],
     "passiveSkillDefinitionIds": [
@@ -2717,6 +2781,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 265, "attack": 212, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 426, "attack": 342, "defense": 164, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_ROSIE_CAMPAIGN_AS1"],
     "passiveSkillDefinitionIds": [
@@ -2782,6 +2847,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 171, "defense": 153, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 486, "attack": 280, "defense": 251, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_SAYA_BUNNY_AS1", "SKL_SAYA_BUNNY_AS2", "SKL_SAYA_BUNNY_AS3"],
     "passiveSkillDefinitionIds": ["SKL_SAYA_BUNNY_PS1"],
@@ -2810,6 +2876,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 247, "attack": 218, "defense": 94, "actionSpeed": 3 },
+    "rankGrowth": { "hp": 397, "attack": 355, "defense": 156, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_SAYA_LONGING_AS1", "SKL_SAYA_LONGING_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SAYA_LONGING_PS1", "SKL_SAYA_LONGING_PS2"],
@@ -2838,6 +2905,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 306, "attack": 159, "defense": 135, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 496, "attack": 261, "defense": 223, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_SENKA_CHRISTMAS_AS1", "SKL_SENKA_CHRISTMAS_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SENKA_CHRISTMAS_PS1", "SKL_SENKA_CHRISTMAS_PS2"],
@@ -2866,6 +2934,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 265, "attack": 194, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 423, "attack": 312, "defense": 161, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_SENKA_SCHEMER_AS1", "SKL_SENKA_SCHEMER_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SENKA_SCHEMER_PS1", "SKL_SENKA_SCHEMER_PS2"],
@@ -2885,8 +2954,8 @@
     "role": "TANK",
     "positionAptitudes": ["FRONT"],
     "baseStats": {
-      "maximumHp": 32511,
-      "attack": 18308,
+      "maximumHp": 32497,
+      "attack": 18288,
       "defense": 14903,
       "criticalRate": 0.15,
       "actionSpeed": 713,
@@ -2894,6 +2963,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 306, "attack": 165, "defense": 141, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 489, "attack": 265, "defense": 227, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_SHIRANA_LUCKY_AS1", "SKL_SHIRANA_LUCKY_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SHIRANA_LUCKY_PS1", "SKL_SHIRANA_LUCKY_PS2"],
@@ -2951,6 +3021,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 206, "defense": 76, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 484, "attack": 331, "defense": 130, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_SHIRANA_SORA_AS1", "SKL_SHIRANA_SORA_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SHIRANA_SORA_PS1", "SKL_SHIRANA_SORA_PS2"],
@@ -2981,6 +3052,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 365, "attack": 147, "defense": 147, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 582, "attack": 235, "defense": 237, "criticalRate": 0.01 },
     "extraGaugeMaximum": 9,
     "activeSkillDefinitionIds": ["SKL_SHOUKA_BEACH_AS1", "SKL_SHOUKA_BEACH_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SHOUKA_BEACH_PS1", "SKL_SHOUKA_BEACH_PS2"],
@@ -3038,6 +3110,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 212, "attack": 200, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 340, "attack": 322, "defense": 156, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": [
       "SKL_SHOUKA_SCHEMER_AS1",
@@ -3070,6 +3143,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 206, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 451, "attack": 328, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_SIENA_DIVA_AS1", "SKL_SIENA_DIVA_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SIENA_DIVA_PS1", "SKL_SIENA_DIVA_PS2"],
@@ -3098,6 +3172,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 218, "attack": 230, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 348, "attack": 372, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_SIENA_OFFSTAGE_AS1", "SKL_SIENA_OFFSTAGE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_SIENA_OFFSTAGE_PS1", "SKL_SIENA_OFFSTAGE_PS2"],
@@ -3126,6 +3201,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 171, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 452, "attack": 277, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_STELLA_STATUE_AS1", "SKL_STELLA_STATUE_AS2"],
     "passiveSkillDefinitionIds": ["SKL_STELLA_STATUE_PS1", "SKL_STELLA_STATUE_PS2"],
@@ -3154,6 +3230,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 312, "attack": 171, "defense": 129, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 504, "attack": 280, "defense": 210, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": [
       "SKL_SUIRAN_CASINO_AS1",
@@ -3186,6 +3263,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 171, "defense": 165, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 485, "attack": 272, "defense": 270, "criticalRate": 0.01 },
     "extraGaugeMaximum": 8,
     "activeSkillDefinitionIds": ["SKL_SUIRAN_CHAOS_AS1"],
     "passiveSkillDefinitionIds": [
@@ -3218,6 +3296,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 283, "attack": 171, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 452, "attack": 277, "defense": 169, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": [
       "SKL_TARISA_TROUBLEMAKER_AS1",
@@ -3250,6 +3329,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 330, "attack": 182, "defense": 100, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 527, "attack": 294, "defense": 165, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": [
       "SKL_TATIANA_SAGE_AS1",
@@ -3275,7 +3355,7 @@
     "baseStats": {
       "maximumHp": 28468,
       "attack": 22281,
-      "defense": 11152,
+      "defense": 11512,
       "criticalRate": 0.2,
       "criticalDamageBonus": 0.5,
       "affinityBonus": 0.25,
@@ -3308,7 +3388,7 @@
     "role": "EN_ATTACKER",
     "positionAptitudes": ["BACK"],
     "baseStats": {
-      "maximumHp": 21872,
+      "maximumHp": 21852,
       "attack": 25872,
       "defense": 10694,
       "criticalRate": 0.25,
@@ -3317,6 +3397,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 194, "attack": 241, "defense": 94, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 312, "attack": 392, "defense": 156, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_URUU_TIMID_AS1"],
     "passiveSkillDefinitionIds": ["SKL_URUU_TIMID_PS1", "SKL_URUU_TIMID_PS2", "SKL_URUU_TIMID_PS3"],
@@ -3345,6 +3426,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 188, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 484, "attack": 309, "defense": 170, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_YIFEI_STORM_AS1", "SKL_YIFEI_STORM_AS2"],
     "passiveSkillDefinitionIds": ["SKL_YIFEI_STORM_PS1", "SKL_YIFEI_STORM_PS2"],
@@ -3373,6 +3455,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 306, "attack": 177, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 495, "attack": 287, "defense": 174, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_YUI_HEIR_AS1", "SKL_YUI_HEIR_AS2"],
     "passiveSkillDefinitionIds": ["SKL_YUI_HEIR_PS1", "SKL_YUI_HEIR_PS2"],
@@ -3430,6 +3513,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 300, "attack": 165, "defense": 118, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 486, "attack": 266, "defense": 189, "criticalRate": 0.01 },
     "extraGaugeMaximum": 7,
     "activeSkillDefinitionIds": ["SKL_YURIA_WILDCARD_AS1", "SKL_YURIA_WILDCARD_AS2"],
     "passiveSkillDefinitionIds": ["SKL_YURIA_WILDCARD_PS1", "SKL_YURIA_WILDCARD_PS2"],
@@ -3458,6 +3542,7 @@
       "maximumPp": 4
     },
     "levelGrowth": { "hp": 306, "attack": 171, "defense": 106, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 488, "attack": 278, "defense": 170, "criticalRate": 0.01 },
     "extraGaugeMaximum": 6,
     "activeSkillDefinitionIds": ["SKL_YURIA_YUKATA_AS1", "SKL_YURIA_YUKATA_AS2"],
     "passiveSkillDefinitionIds": ["SKL_YURIA_YUKATA_PS1", "SKL_YURIA_YUKATA_PS2"],

@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 451,
+    "attack": 320,
+    "defense": 163,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 5,
   "activeSkillDefinitionIds": [
     "SKL_MAIA_LAZY_AS1",

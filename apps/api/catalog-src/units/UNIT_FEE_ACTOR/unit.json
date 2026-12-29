@@ -19,6 +19,12 @@
     "defense": 106,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 383,
+    "attack": 348,
+    "defense": 170,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_FEE_ACTOR_AS1"],
   "passiveSkillDefinitionIds": ["SKL_FEE_ACTOR_PS1", "SKL_FEE_ACTOR_PS2", "SKL_FEE_ACTOR_PS3"],

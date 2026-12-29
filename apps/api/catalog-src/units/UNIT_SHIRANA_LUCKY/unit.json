@@ -5,8 +5,8 @@
   "role": "TANK",
   "positionAptitudes": ["FRONT"],
   "baseStats": {
-    "maximumHp": 32511,
-    "attack": 18308,
+    "maximumHp": 32497,
+    "attack": 18288,
     "defense": 14903,
     "criticalRate": 0.15,
     "actionSpeed": 713,
@@ -18,6 +18,12 @@
     "attack": 165,
     "defense": 141,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 489,
+    "attack": 265,
+    "defense": 227,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_SHIRANA_LUCKY_AS1", "SKL_SHIRANA_LUCKY_AS2"],

@@ -19,6 +19,12 @@
     "defense": 106,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 424,
+    "attack": 328,
+    "defense": 176,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_MERU_BESIDE_AS1", "SKL_MERU_BESIDE_AS2"],
   "passiveSkillDefinitionIds": ["SKL_MERU_BESIDE_PS1", "SKL_MERU_BESIDE_PS2"],

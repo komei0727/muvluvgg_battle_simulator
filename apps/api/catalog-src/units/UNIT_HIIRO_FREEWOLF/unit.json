@@ -5,7 +5,7 @@
   "role": "PHYSICAL_ATTACKER",
   "positionAptitudes": ["FRONT", "BACK"],
   "baseStats": {
-    "maximumHp": 32136,
+    "maximumHp": 31896,
     "attack": 21719,
     "defense": 13035,
     "criticalRate": 0.2,
@@ -14,10 +14,16 @@
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 359,
+    "hp": 300,
     "attack": 200,
-    "defense": 123,
+    "defense": 118,
     "actionSpeed": 3
+  },
+  "rankGrowth": {
+    "hp": 479,
+    "attack": 322,
+    "defense": 196,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_HIIRO_FREEWOLF_AS1", "SKL_HIIRO_FREEWOLF_AS2"],

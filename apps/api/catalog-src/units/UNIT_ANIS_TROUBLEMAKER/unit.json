@@ -19,6 +19,12 @@
     "defense": 100,
     "actionSpeed": 3
   },
+  "rankGrowth": {
+    "hp": 340,
+    "attack": 322,
+    "defense": 168,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_ANIS_TROUBLEMAKER_AS1", "SKL_ANIS_TROUBLEMAKER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_ANIS_TROUBLEMAKER_PS1", "SKL_ANIS_TROUBLEMAKER_PS2"],

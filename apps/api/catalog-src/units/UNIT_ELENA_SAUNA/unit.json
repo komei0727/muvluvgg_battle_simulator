@@ -19,6 +19,12 @@
     "defense": 112,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 607,
+    "attack": 230,
+    "defense": 183,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_ELENA_SAUNA_AS1", "SKL_ELENA_SAUNA_AS2", "SKL_ELENA_SAUNA_AS3"],
   "passiveSkillDefinitionIds": ["SKL_ELENA_SAUNA_PS1"],

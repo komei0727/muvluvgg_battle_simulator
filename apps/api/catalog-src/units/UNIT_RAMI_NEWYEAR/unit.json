@@ -5,7 +5,7 @@
   "role": "CONTROL",
   "positionAptitudes": ["FRONT"],
   "baseStats": {
-    "maximumHp": 30225,
+    "maximumHp": 30205,
     "attack": 21735,
     "defense": 11607,
     "criticalRate": 0.2,
@@ -18,6 +18,12 @@
     "attack": 200,
     "defense": 106,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 451,
+    "attack": 323,
+    "defense": 172,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": [

@@ -19,6 +19,12 @@
     "defense": 129,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 405,
+    "attack": 338,
+    "defense": 206,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_NANAE_COMMANDER_AS1", "SKL_NANAE_COMMANDER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_NANAE_COMMANDER_PS1", "SKL_NANAE_COMMANDER_PS2"],

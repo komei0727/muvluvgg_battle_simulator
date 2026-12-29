@@ -5,19 +5,25 @@
   "role": "TANK",
   "positionAptitudes": ["FRONT"],
   "baseStats": {
-    "maximumHp": 32613,
-    "attack": 21058,
-    "defense": 12088,
+    "maximumHp": 32733,
+    "attack": 21148,
+    "defense": 12138,
     "criticalRate": 0.15,
     "actionSpeed": 681,
     "maximumAp": 4,
     "maximumPp": 4
   },
   "levelGrowth": {
-    "hp": 277,
-    "attack": 171,
-    "defense": 100,
+    "hp": 306,
+    "attack": 194,
+    "defense": 112,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 493,
+    "attack": 313,
+    "defense": 180,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_NANAE_SOVEREIGN_AS1"],

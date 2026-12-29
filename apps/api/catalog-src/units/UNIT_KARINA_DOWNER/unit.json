@@ -19,6 +19,12 @@
     "defense": 123,
     "actionSpeed": 2
   },
+  "rankGrowth": {
+    "hp": 482,
+    "attack": 291,
+    "defense": 200,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 7,
   "activeSkillDefinitionIds": ["SKL_KARINA_DOWNER_AS1", "SKL_KARINA_DOWNER_AS2"],
   "passiveSkillDefinitionIds": ["SKL_KARINA_DOWNER_PS1", "SKL_KARINA_DOWNER_PS2"],

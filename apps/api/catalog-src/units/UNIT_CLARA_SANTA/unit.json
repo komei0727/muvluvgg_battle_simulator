@@ -7,7 +7,7 @@
   "baseStats": {
     "maximumHp": 26967,
     "attack": 21262,
-    "defense": 17425,
+    "defense": 11218,
     "criticalRate": 0.2,
     "actionSpeed": 685,
     "maximumAp": 4,
@@ -18,6 +18,12 @@
     "attack": 194,
     "defense": 100,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 397,
+    "attack": 315,
+    "defense": 165,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 5,
   "activeSkillDefinitionIds": ["SKL_CLARA_SANTA_AS1", "SKL_CLARA_SANTA_AS2", "SKL_CLARA_SANTA_AS3"],

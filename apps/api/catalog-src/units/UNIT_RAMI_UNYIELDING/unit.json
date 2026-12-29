@@ -5,8 +5,8 @@
   "role": "TANK",
   "positionAptitudes": ["FRONT"],
   "baseStats": {
-    "maximumHp": 24848,
-    "attack": 22542,
+    "maximumHp": 24834,
+    "attack": 22522,
     "defense": 10428,
     "criticalRate": 0.2,
     "actionSpeed": 750,
@@ -18,6 +18,12 @@
     "attack": 206,
     "defense": 94,
     "actionSpeed": 2
+  },
+  "rankGrowth": {
+    "hp": 362,
+    "attack": 336,
+    "defense": 152,
+    "criticalRate": 0.01
   },
   "extraGaugeMaximum": 6,
   "activeSkillDefinitionIds": ["SKL_RAMI_UNYIELDING_AS1"],

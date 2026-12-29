@@ -19,6 +19,12 @@
     "defense": 106,
     "actionSpeed": 3
   },
+  "rankGrowth": {
+    "hp": 408,
+    "attack": 299,
+    "defense": 169,
+    "criticalRate": 0.01
+  },
   "extraGaugeMaximum": 8,
   "activeSkillDefinitionIds": ["SKL_MIKOTO_SURVIVOR_AS1", "SKL_MIKOTO_SURVIVOR_AS2"],
   "passiveSkillDefinitionIds": ["SKL_MIKOTO_SURVIVOR_PS1", "SKL_MIKOTO_SURVIVOR_PS2"],
