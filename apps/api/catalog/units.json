@@ -1608,6 +1608,35 @@
     }
   },
   {
+    "unitDefinitionId": "UNIT_LILYA_SAINT",
+    "attribute": "COMICAL",
+    "unitType": "ENERGY",
+    "role": "SUPPORT",
+    "positionAptitudes": ["BACK"],
+    "baseStats": {
+      "maximumHp": 30482,
+      "attack": 21417,
+      "defense": 15054,
+      "criticalRate": 0.15,
+      "actionSpeed": 641,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "levelGrowth": { "hp": 283, "attack": 194, "defense": 141, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 456, "attack": 317, "defense": 229, "criticalRate": 0.01 },
+    "extraGaugeMaximum": 7,
+    "activeSkillDefinitionIds": ["SKL_LILYA_SAINT_AS1", "SKL_LILYA_SAINT_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_LILYA_SAINT_PS1", "SKL_LILYA_SAINT_PS2"],
+    "extraSkillDefinitionId": "SKL_LILYA_SAINT_EX",
+    "metadata": {
+      "affiliations": [],
+      "tags": [],
+      "displayName": "【聖導神国の聖女】リーリヤ・オリエンス",
+      "characterName": "リーリヤ・オリエンス",
+      "characterId": "CHAR_LILYA_ORIENS"
+    }
+  },
+  {
     "unitDefinitionId": "UNIT_LUCIE_COMPANION",
     "attribute": "SMART",
     "unitType": "ENERGY",

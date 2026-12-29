@@ -14982,6 +14982,407 @@
     ]
   },
   {
+    "skillDefinitionId": "SKL_LILYA_SAINT_EX",
+    "skillType": "EX",
+    "cost": { "resource": "EX_GAUGE", "amount": 7 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALLIES",
+          "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL", "order": ["DEFAULT"] }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_EX_REMOVE_DEBUFF" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_EX_MARKER" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_EX_DMG_UP" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_EX_MAX_HP_UP" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_EX_DEBUFF_IMMUNITY" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "あなたに祝福を", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_LILYA_SAINT_AS1",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "activationCondition": {
+      "kind": "AND",
+      "conditions": [
+        {
+          "kind": "TARGET_SET_COUNT",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_DAMAGED_ALLIES" },
+          "op": "GTE",
+          "value": 1
+        },
+        {
+          "kind": "TARGET_SET_COUNT",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_OTHER_ALLIES" },
+          "op": "GTE",
+          "value": 1
+        }
+      ]
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALLIES",
+          "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL", "order": ["DEFAULT"] }
+        },
+        {
+          "targetBindingId": "TGT_HIGHEST",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "order": ["HIGHEST_HP_RATIO"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_LOWEST",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 1,
+            "filters": [
+              {
+                "kind": "EXCLUDE_RESOLVED_UNIT",
+                "reference": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST" }
+              }
+            ],
+            "order": ["LOWEST_HP_RATIO"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_DAMAGED_ALLIES",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [{ "kind": "HP_RATIO", "op": "LT", "value": 1 }]
+          }
+        },
+        {
+          "targetBindingId": "TGT_OTHER_ALLIES",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [{ "kind": "EXCLUDE_RESOLVED_UNIT", "reference": { "kind": "SELF" } }]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_ALLIES" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_REMOVE_SHUKUFUKU" }]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_STATE",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST" },
+            "field": "POSITION_ROW",
+            "op": "EQ",
+            "value": "FRONT"
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST" },
+              "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_EX_GAUGE_UP" }]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_HEAL" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_HIGHEST" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_SHUKUFUKU_MARKER" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_ATK_UP" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_DEF_UP" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_EVASION" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_DMG_DOWN" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_LINK_TO_LOWEST" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_LOWEST" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_SHUKUFUKU_MARKER" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_ATK_UP" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_DEF_UP" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_EVASION" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_DMG_DOWN" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS1_LINK_TO_HIGHEST" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "聖女の祈り", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_LILYA_SAINT_AS2",
+    "skillType": "AS",
+    "cost": { "resource": "AP", "amount": 1 },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_TWO",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": 2,
+            "order": [
+              {
+                "kind": "MARKER_COUNT",
+                "markerId": "MARKER_LILYA_SAINT_SHUKUFUKU",
+                "direction": "DESC"
+              },
+              "DEFAULT"
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_TWO" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_AS2_REMOVE_DEBUFF" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_TWO" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_AS2_DEBUFF_IMMUNITY" }]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_TWO" },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": { "kind": "BINDING", "targetBindingId": "TGT_TWO" },
+            "markerId": "MARKER_LILYA_SAINT_SHUKUFUKU"
+          },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS2_CRIT_UP" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_AS2_GUARANTEED_HIT" }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "神のご加護", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_LILYA_SAINT_PS1",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "activationCondition": {
+      "kind": "TARGET_STATE",
+      "target": { "kind": "TRIGGER_TARGET" },
+      "field": "IS_ALIVE",
+      "op": "EQ",
+      "value": true
+    },
+    "triggers": [
+      {
+        "eventType": "EffectApplied",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "EVENT_PAYLOAD",
+          "field": "categories",
+          "op": "CONTAINS",
+          "value": "DEBUFF"
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_FASTEST",
+          "selector": { "kind": "SELECT", "side": "ENEMY", "count": 1, "order": ["FASTEST"] }
+        },
+        {
+          "targetBindingId": "TGT_BLESSED",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [{ "kind": "HAS_MARKER", "markerId": "MARKER_LILYA_SAINT_SHUKUFUKU" }]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": { "kind": "BINDING", "targetBindingId": "TGT_FASTEST" }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_TARGET" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_PS1_REMOVE_DEBUFF" },
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_PS1_SHIELD" }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_FASTEST" },
+          "actions": [
+            { "effectActionDefinitionId": "ACT_LILYA_SAINT_PS1_DAMAGE", "attackKey": "MAIN" },
+            {
+              "effectActionDefinitionId": "ACT_LILYA_SAINT_PS1_SPEED_DOWN",
+              "hitCondition": { "effectActionDefinitionIds": ["ACT_LILYA_SAINT_PS1_DAMAGE"] }
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": { "kind": "BINDING", "targetBindingId": "TGT_BLESSED" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_PS1_HEAL" }]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 1 },
+    "traits": {},
+    "metadata": { "displayName": "今手助けしますね", "tags": [] }
+  },
+  {
+    "skillDefinitionId": "SKL_LILYA_SAINT_PS2",
+    "skillType": "PS",
+    "cost": { "resource": "PP", "amount": 1 },
+    "triggers": [
+      {
+        "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "HP_RATIO_CROSSED", "threshold": 0.5, "direction": "DOWN" },
+            {
+              "kind": "POSITION_RELATION",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "relation": "ADJACENT_ORTHOGONAL"
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            { "kind": "HP_RATIO_CROSSED", "threshold": 0.5, "direction": "DOWN" },
+            {
+              "kind": "POSITION_RELATION",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "relation": "ADJACENT_ORTHOGONAL"
+            }
+          ]
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": { "kind": "TRIGGER_TARGET" },
+          "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_PS2_SHIELD" }]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_STATE",
+            "target": { "kind": "TRIGGER_TARGET_SINGLE" },
+            "field": "POSITION_ROW",
+            "op": "EQ",
+            "value": "FRONT"
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "SELF" },
+              "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_PS2_DEF_UP" }]
+            },
+            {
+              "kind": "ACTION",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_PS2_DEF_UP" }]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "SELF" },
+              "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_PS2_ATK_UP" }]
+            },
+            {
+              "kind": "ACTION",
+              "target": { "kind": "TRIGGER_TARGET" },
+              "actions": [{ "effectActionDefinitionId": "ACT_LILYA_SAINT_PS2_ATK_UP" }]
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": { "unit": "ACTION", "count": 0 },
+    "traits": {},
+    "metadata": { "displayName": "善意の差し伸べ", "tags": [] }
+  },
+  {
     "skillDefinitionId": "SKL_LUCIE_COMPANION_EX",
     "skillType": "EX",
     "cost": { "resource": "EX_GAUGE", "amount": 8 },
