@@ -2095,6 +2095,8 @@ const COMPARISON_OPERATOR_ENUM = ["GT", "GTE", "LT", "LTE", "EQ", "NEQ", "IN", "
 // Issue #649: `TARGET_EFFECT_COUNT.op`はDomain側（`condition-definition.ts`の
 // `NUMERIC_COMPARISON_OPERATORS`）が数値比較6種のみを受理するため、公開契約も揃える。
 const NUMERIC_COMPARISON_OPERATOR_ENUM = ["GT", "GTE", "LT", "LTE", "EQ", "NEQ"] as const;
+/** 値集合の正本はDomainの`POSITION_RELATIONS`。一致は`API-OPENAPI-028`が固定する。 */
+export const POSITION_RELATION_ENUM = ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"] as const;
 const jsonPrimitiveSchema = { type: ["string", "number", "boolean"] } as const;
 /**
  * `references.ts`の`createTargetReference`と1:1対応する制約: `BINDING`は`targetBindingId`必須、それ以外のkindは同fieldを禁止する
@@ -2334,7 +2336,7 @@ export const conditionDefinitionDetailsSchema = {
       properties: {
         kind: { const: "POSITION_RELATION" },
         target: targetReferenceDetailsSchema,
-        relation: { type: "string", enum: ["IN_FRONT_OF"] },
+        relation: { type: "string", enum: POSITION_RELATION_ENUM },
       },
     },
     {

@@ -458,7 +458,7 @@
               },
               "relation": {
                 "type": "string",
-                "enum": ["IN_FRONT_OF"]
+                "enum": ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"]
               }
             }
           },
@@ -11152,7 +11152,7 @@
                                             },
                                             "relation": {
                                               "type": "string",
-                                              "enum": ["IN_FRONT_OF"]
+                                              "enum": ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"]
                                             }
                                           }
                                         },
@@ -25428,7 +25428,7 @@
                                             },
                                             "relation": {
                                               "type": "string",
-                                              "enum": ["IN_FRONT_OF"]
+                                              "enum": ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"]
                                             }
                                           }
                                         },
@@ -40632,7 +40632,7 @@
                                             },
                                             "relation": {
                                               "type": "string",
-                                              "enum": ["IN_FRONT_OF"]
+                                              "enum": ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"]
                                             }
                                           }
                                         },
@@ -55842,7 +55842,7 @@
                                             },
                                             "relation": {
                                               "type": "string",
-                                              "enum": ["IN_FRONT_OF"]
+                                              "enum": ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"]
                                             }
                                           }
                                         },
