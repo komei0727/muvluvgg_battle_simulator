@@ -3093,7 +3093,7 @@ export interface paths {
                                     | "LAST_DAMAGED_TARGETS";
                                 };
                             /** @enum {string} */
-                            relation: "IN_FRONT_OF";
+                            relation: "IN_FRONT_OF" | "ADJACENT_ORTHOGONAL";
                           }
                         | {
                             /** @enum {unknown} */
@@ -7431,7 +7431,7 @@ export interface paths {
                                     | "LAST_DAMAGED_TARGETS";
                                 };
                             /** @enum {string} */
-                            relation: "IN_FRONT_OF";
+                            relation: "IN_FRONT_OF" | "ADJACENT_ORTHOGONAL";
                           }
                         | {
                             /** @enum {unknown} */
@@ -12007,7 +12007,7 @@ export interface paths {
                                     | "LAST_DAMAGED_TARGETS";
                                 };
                             /** @enum {string} */
-                            relation: "IN_FRONT_OF";
+                            relation: "IN_FRONT_OF" | "ADJACENT_ORTHOGONAL";
                           }
                         | {
                             /** @enum {unknown} */
@@ -16580,7 +16580,7 @@ export interface paths {
                                     | "LAST_DAMAGED_TARGETS";
                                 };
                             /** @enum {string} */
-                            relation: "IN_FRONT_OF";
+                            relation: "IN_FRONT_OF" | "ADJACENT_ORTHOGONAL";
                           }
                         | {
                             /** @enum {unknown} */
@@ -22897,7 +22897,7 @@ export interface components {
                   | "LAST_DAMAGED_TARGETS";
               };
           /** @enum {string} */
-          relation: "IN_FRONT_OF";
+          relation: "IN_FRONT_OF" | "ADJACENT_ORTHOGONAL";
         }
       | {
           /** @enum {unknown} */

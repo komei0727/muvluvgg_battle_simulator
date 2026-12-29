@@ -34,6 +34,7 @@ import {
   effectDurationReducedDetailsSchema,
   CONDITION_KIND_ENUM,
   EFFECT_ACTION_KIND_ENUM,
+  POSITION_RELATION_ENUM,
   STATUS_KIND_ENUM,
 } from "./schemas/battle-log/battle-log-schema.js";
 import type { BattleLogEventResponseBody } from "../../application/contracts/battle-log.js";
@@ -41,7 +42,10 @@ import type { BattleSimulationResponseBody } from "../../application/contracts/r
 import { GEAR_STAT_APPLICATION_ENUM } from "./schemas/catalog/catalog-schema.js";
 import { BATTLE_DOMAIN_EVENT_TYPES } from "../../domain/battle/events/domain-event.js";
 import { GEAR_STAT_APPLICATION_KINDS } from "../../domain/battle/model/gear-customization-policy.js";
-import { CONDITION_KINDS } from "../../domain/catalog/definitions/condition-definition.js";
+import {
+  CONDITION_KINDS,
+  POSITION_RELATIONS,
+} from "../../domain/catalog/definitions/condition-definition.js";
 import { EFFECT_ACTION_KINDS } from "../../domain/catalog/definitions/effect-action-definition.js";
 import { STATUS_KINDS } from "../../domain/catalog/definitions/effect-action-payload.js";
 import { buildOpenApiTestUseCase } from "../../testing/http/openapi-test-use-case.js";
@@ -1929,6 +1933,11 @@ describe("OpenAPI document", () => {
       { published: CONDITION_KIND_ENUM, domain: CONDITION_KINDS, name: "conditionKind" },
       { published: EFFECT_ACTION_KIND_ENUM, domain: EFFECT_ACTION_KINDS, name: "effectKind" },
       { published: STATUS_KIND_ENUM, domain: STATUS_KINDS, name: "statusKind" },
+      {
+        published: POSITION_RELATION_ENUM,
+        domain: POSITION_RELATIONS,
+        name: "positionRelation",
+      },
     ] as const;
 
     for (const { published, domain, name } of bindings) {

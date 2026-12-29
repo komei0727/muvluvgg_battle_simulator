@@ -386,8 +386,8 @@ export type EventUnitRelation = (typeof EVENT_UNIT_RELATIONS)[number];
 export type GrantedByReference = "SELF" | EventUnitReference;
 const SIDES = ["ALLY", "ENEMY", "ALL"] as const;
 
-/** `14_Catalog定義スキーマ.md`「POSITION_RELATION」（M6、Issue #144）。「目の前」を候補とする。 */
-export const POSITION_RELATIONS = ["IN_FRONT_OF"] as const;
+/** `14_Catalog定義スキーマ.md`「POSITION_RELATION」。「目の前」（R-TGT-05）と「隣接」（R-TGT-04）。 */
+export const POSITION_RELATIONS = ["IN_FRONT_OF", "ADJACENT_ORTHOGONAL"] as const;
 export type PositionRelation = (typeof POSITION_RELATIONS)[number];
 
 /** R-PS-01: `HP_RATIO_CROSSED`の向き。HPが減って閾値を跨ぐ`DOWN`だけを実装する。 */

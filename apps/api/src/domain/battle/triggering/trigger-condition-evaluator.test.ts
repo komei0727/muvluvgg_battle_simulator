@@ -615,6 +615,87 @@ describe("evaluateTriggerCondition", () => {
     });
   });
 
+  describe("POSITION_RELATION ADJACENT_ORTHOGONAL (R-TGT-04, Issue #1156)", () => {
+    const adjacentTriggerTarget: ConditionDefinition = {
+      kind: "POSITION_RELATION",
+      target: { kind: "TRIGGER_TARGET" },
+      relation: "ADJACENT_ORTHOGONAL",
+    };
+
+    function matchesAdjacent(owner: BattleUnit, ...targets: readonly BattleUnit[]): boolean {
+      return evaluateTriggerCondition(
+        adjacentTriggerTarget,
+        {
+          eventType: "TurnStarted",
+          payload: {},
+          targetUnitIds: targets.map((target) => target.battleUnitId),
+        },
+        {
+          owner,
+          skillDefinitionId: SKILL_ID,
+          getUnit: (id) => [owner, ...targets].find((unit) => unit.battleUnitId === id),
+        },
+      );
+    }
+
+    // 所有者の位置ごとに、隣接する位置だけを列挙する。残りの位置は全て不成立になる。
+    const ADJACENT_POSITIONS = [
+      { ownerAt: "FRONT/LEFT", adjacent: ["FRONT/CENTER", "BACK/LEFT"] },
+      { ownerAt: "FRONT/CENTER", adjacent: ["FRONT/LEFT", "FRONT/RIGHT", "BACK/CENTER"] },
+      { ownerAt: "FRONT/RIGHT", adjacent: ["FRONT/CENTER", "BACK/RIGHT"] },
+      { ownerAt: "BACK/LEFT", adjacent: ["BACK/CENTER", "FRONT/LEFT"] },
+      { ownerAt: "BACK/CENTER", adjacent: ["BACK/LEFT", "BACK/RIGHT", "FRONT/CENTER"] },
+      { ownerAt: "BACK/RIGHT", adjacent: ["BACK/CENTER", "FRONT/RIGHT"] },
+    ] as const;
+    const ALL_POSITIONS = ADJACENT_POSITIONS.map(({ ownerAt }) => ownerAt);
+
+    function unitAtPosition(id: string, side: Side, at: (typeof ALL_POSITIONS)[number]) {
+      const [row, column] = at.split("/") as [PositionRow, PositionColumn];
+      return unitAt(id, side, row, column);
+    }
+
+    it.each(
+      (["ALLY", "ENEMY"] as const).flatMap((side) =>
+        ADJACENT_POSITIONS.map((positions) => ({ side, ...positions })),
+      ),
+    )(
+      "UT-R-PS-01-194: $side owner at $ownerAt matches only $adjacent",
+      ({ side, ownerAt, adjacent }) => {
+        const owner = unitAtPosition("OWNER", side, ownerAt);
+        const matched = ALL_POSITIONS.filter(
+          (at) => at !== ownerAt && matchesAdjacent(owner, unitAtPosition("TARGET", side, at)),
+        );
+        expect([...matched].sort()).toEqual([...adjacent].sort());
+      },
+    );
+
+    it("UT-R-PS-01-195: a unit across the side boundary does not match, even at a neighbouring coordinate", () => {
+      const allyFront = unitAt("ALLY_FRONT", "ALLY", "FRONT", "LEFT");
+      const enemyFront = unitAt("ENEMY_FRONT", "ENEMY", "FRONT", "LEFT");
+      expect(matchesAdjacent(allyFront, enemyFront)).toBe(false);
+      expect(matchesAdjacent(enemyFront, allyFront)).toBe(false);
+    });
+
+    it("UT-R-PS-01-196: the owner is not adjacent to itself", () => {
+      const owner = unitAt("OWNER", "ALLY", "BACK", "CENTER");
+      expect(matchesAdjacent(owner, owner)).toBe(false);
+    });
+
+    it("UT-R-PS-01-197: a defeated adjacent unit does not match", () => {
+      const owner = unitAt("OWNER", "ALLY", "BACK", "CENTER");
+      const defeated = unitAt("TARGET", "ALLY", "FRONT", "CENTER", { currentHp: 0 });
+      expect(matchesAdjacent(owner, defeated)).toBe(false);
+    });
+
+    it("UT-R-PS-01-198: matches if any of multiple targets is adjacent", () => {
+      const owner = unitAt("OWNER", "ALLY", "BACK", "LEFT");
+      const diagonal = unitAt("DIAGONAL", "ALLY", "FRONT", "CENTER");
+      const beside = unitAt("BESIDE", "ALLY", "BACK", "CENTER");
+      expect(matchesAdjacent(owner, diagonal)).toBe(false);
+      expect(matchesAdjacent(owner, diagonal, beside)).toBe(true);
+    });
+  });
+
   describe("RESOLUTION_PHASE (Issue #144, TRIGGER_EXCLUSION_TIMING)", () => {
     const owner = ownerWithCounter();
 

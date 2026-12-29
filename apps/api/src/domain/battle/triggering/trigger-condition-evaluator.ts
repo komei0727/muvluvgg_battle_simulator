@@ -32,7 +32,7 @@ import {
   holdsMatchingEffect,
 } from "../model/applied-effect-query.js";
 import type { RuntimeCounterMap } from "../model/runtime-counter-state.js";
-import { frontDirectionStep } from "../targeting/position-policy.js";
+import { frontDirectionStep, manhattanDistance } from "../targeting/position-policy.js";
 import { matchesRelativeSideOf, resolveTargets } from "../targeting/target-selection-policy.js";
 import { hasAttributeAdvantage } from "../model/attribute-advantage.js";
 import { compareWithOperator } from "../skill/comparison-operator.js";
@@ -235,7 +235,7 @@ function grantedByUnitIdOf(
   return eventUnitIdOf(event, grantedBy.role);
 }
 
-/** R-POS-02由来の`frontDirectionStep`で、`owner`から見て`relation`が成立する`target`かどうかを判定する。 */
+/** `owner`から見て`target`が`relation`の位置（R-TGT-04・R-TGT-05）にいるかを判定する。 */
 function matchesPositionRelation(
   owner: BattleUnit,
   target: BattleUnit,
@@ -246,6 +246,12 @@ function matchesPositionRelation(
       return (
         target.globalCoordinate.x === owner.globalCoordinate.x &&
         target.globalCoordinate.y === owner.globalCoordinate.y + frontDirectionStep(owner.side)
+      );
+    // R-TGT-04: 両陣営の前列は共通座標で隣り合うため、距離だけでなく陣営も照合する。
+    case "ADJACENT_ORTHOGONAL":
+      return (
+        target.side === owner.side &&
+        manhattanDistance(target.globalCoordinate, owner.globalCoordinate) === 1
       );
   }
 }

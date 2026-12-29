@@ -355,6 +355,24 @@ describe("ConditionDefinition", () => {
     });
   });
 
+  it("UT-CAT-COND-080: maps a POSITION_RELATION condition with the adjacent relation (Issue #1156)", () => {
+    expect(
+      createConditionDefinition(
+        {
+          kind: "POSITION_RELATION",
+          target: { kind: "TRIGGER_TARGET" },
+          relation: "ADJACENT_ORTHOGONAL",
+        },
+        "condition",
+        undefined,
+      ),
+    ).toEqual({
+      kind: "POSITION_RELATION",
+      target: { kind: "TRIGGER_TARGET" },
+      relation: "ADJACENT_ORTHOGONAL",
+    });
+  });
+
   it("UT-CAT-COND-022: rejects POSITION_RELATION with an unknown relation", () => {
     expect(() =>
       createConditionDefinition(
