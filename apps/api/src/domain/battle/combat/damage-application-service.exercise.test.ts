@@ -377,7 +377,8 @@ describe("applyDamageAction exercise score accumulation (R-TEX-02)", () => {
       ...unit("ATTACKER", "ALLY", { attack: 30 }),
       appliedEffects: [redirectHeldByAttacker("REDIRECT", "ATTACKER", "TARGET")],
     };
-    const originalTarget = unit("ORIGINAL", "ALLY", { defense: 10, maximumHp: 100 });
+    // 元の対象は演習の敵（"TARGET"）ではない別のユニットにし、計上先を引き寄せ先だけにする。
+    const originalTarget = unit("ORIGINAL", "ENEMY", { defense: 10, maximumHp: 100 });
     const redirectDestination = unit("TARGET", "ENEMY", { defense: 10, maximumHp: 100 });
     const context = damageEventContext({ exercise });
 

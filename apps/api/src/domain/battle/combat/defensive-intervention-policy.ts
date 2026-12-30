@@ -68,6 +68,19 @@ export function unitLookupOf(units: readonly BattleUnit[]): UnitLookup {
   return { get: (id) => units.find((unit) => unit.battleUnitId === id) };
 }
 
+/**
+ * R-INT-01: `attacker`が自陣営のユニットを攻撃しているか。引き寄せ・肩代わりは敵の攻撃から
+ * 味方を守る介入であり、自陣営への攻撃（味方も攻撃するスキル・混乱）は引き受けない。
+ * 状態は攻撃側が保持したまま同じ行動の別の攻撃にも残るため、攻撃の対象ごとに確かめる。
+ */
+function attacksOwnSide(
+  attacker: BattleUnit,
+  targetUnitId: BattleUnitId,
+  units: UnitLookup,
+): boolean {
+  return units.get(targetUnitId)?.side === attacker.side;
+}
+
 /** R-INT-01 #1: この攻撃の対象を差し替える引き寄せ。 */
 export interface TargetRedirectSelection {
   readonly effectInstanceId: EffectInstanceId;
@@ -81,6 +94,7 @@ export interface TargetRedirectSelection {
  * 適用されるものを1件選ぶ。
  *
  * 次の場合は成立しない（`undefined`）。
+ * - 攻撃の対象が`attacker`と同じ陣営（`attacksOwnSide`）
  * - `appliesTo.actionKinds`がこの攻撃の種別を含まない
  * - 引き寄せ先が盤面から引けない、または戦闘不能（R-ACTN-01 #2。攻撃は元の対象へ向かう）
  * - 引き寄せ先が既にこの攻撃の対象（差し替える先が同じなら`DamageRedirected`も発行しない）
@@ -91,6 +105,9 @@ export function selectTargetRedirect(
   actionKind: ActionKind,
   units: UnitLookup,
 ): TargetRedirectSelection | undefined {
+  if (attacksOwnSide(attacker, currentTargetUnitId, units)) {
+    return undefined;
+  }
   for (const effect of attacker.appliedEffects) {
     const redirect = effect.targetRedirect;
     if (redirect === undefined || !appliesToActionKind(redirect.actionKinds, actionKind)) {
@@ -130,7 +147,8 @@ export interface CoverSelection {
  * 肩代わり者が既に対象自身の場合も成立させる（`undefined`にしない）— production定義
  * （`ACT_EVIE_ECO_PS1_COVER`、引き寄せと同じPSで自身へ引き寄せてから50%ガードして
  * 肩代わりする）では防御側は変わらないが`guardRate`の軽減は起きるためである。
- * 戦闘不能な肩代わり者は成立させない（R-ACTN-01 #2）。
+ * 戦闘不能な肩代わり者は成立させない（R-ACTN-01 #2）。`attacker`と同じ陣営への攻撃でも
+ * 成立させない（`attacksOwnSide`）。
  */
 export function selectCover(
   attacker: BattleUnit,
@@ -138,6 +156,9 @@ export function selectCover(
   actionKind: ActionKind,
   units: UnitLookup,
 ): CoverSelection | undefined {
+  if (attacksOwnSide(attacker, currentTargetUnitId, units)) {
+    return undefined;
+  }
   const effect = firstMatching(attacker, (candidate) => {
     const cover = candidate.cover;
     if (cover === undefined || !appliesToActionKind(cover.actionKinds, actionKind)) {
@@ -174,8 +195,8 @@ export type InterceptionCandidates =
  * R-INT-02: `attacker`の1回の攻撃で、引き寄せ・肩代わりが引き受ける元の対象1体を選ぶ。
  *
  * 範囲攻撃では、別のユニットが引き受けられる生存対象のうち前列・絶対左列を優先する。処理順や
- * 起点は優先順に影響しない。該当がなければ、肩代わり者自身が受ける分だけが残る（防御側は
- * 変わらず`guardRate`の軽減だけが成立する）。
+ * 起点は優先順に影響しない。`attacker`と同じ陣営の対象は候補にならない。該当がなければ、
+ * 肩代わり者自身が受ける分だけが残る（防御側は変わらず`guardRate`の軽減だけが成立する）。
  */
 export function selectInterceptedTarget(
   attacker: BattleUnit,

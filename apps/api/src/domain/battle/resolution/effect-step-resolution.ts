@@ -141,7 +141,8 @@ function redirectTo(
  * 肩代わりされていれば、最終的にダメージを受けたユニットへ向け直す（ヒイロPS1のPP削り）。
  * 命中の有無は問わない効果のため、全ヒット回避でDAMAGEが誰にも当たらなければ（防御介入は
  * 命中確定後に評価されるため、振り替えも起きていない）元の対象へそのまま付く。別のstepの
- * 効果は対象を明示した別の適用として扱い、向け直さない。使用者自身への効果も向け直さない。
+ * 効果は対象を明示した別の適用として扱い、向け直さない。使用者の陣営への攻撃は引き受けられない
+ * （R-INT-01）ため、自傷や味方への攻撃に続く効果は元の対象に残る。
  */
 function followUpRecipientApplications(
   application: EffectActionApplication,
@@ -155,8 +156,6 @@ function followUpRecipientApplications(
     if (
       defenders === undefined ||
       defenders.size === 0 ||
-      // 使用者自身への効果（自傷ダメージ後の自己バフ等）は、自傷がかばわれても使用者に残す。
-      application.targetUnitId === context.actorUnitId ||
       kind === undefined ||
       NON_REDIRECTED_FOLLOW_UP_KINDS.has(kind)
     ) {
@@ -188,7 +187,8 @@ function followUpRecipientApplications(
  *
  * 引き寄せは攻撃スキル全体に働くため、ダメージ用と同じ`"DAMAGE"`の適用範囲で選ぶ。肩代わり
  * （R-INT-01 #2）の軽減はダメージが無いため評価しない。使用者の味方への効果（支援）は攻撃ではない
- * ため向け直さない。それ以外のstepと、使用者を持たない解決（Memory）では`undefined`を返す。
+ * ため引き寄せが成立しない（R-INT-01）。それ以外のstepと、使用者を持たない解決（Memory）では
+ * `undefined`を返す。
  */
 function attackRedirectResolverFor(
   step: EffectStepDefinition,
@@ -202,9 +202,6 @@ function attackRedirectResolverFor(
   }
   return (target) => {
     const actor = requireUnit(box.units, actorUnitId);
-    if (target.side === actor.side) {
-      return undefined;
-    }
     // 束縛の後（攻撃前PS等）で元の対象が戦闘不能になっていれば向け直さない。束縛が持つのは
     // 束縛時点のスナップショットのため最新状態で確かめ、元の対象への適用として戦闘不能者の
     // 規則（R-ACTN-01 #2・R-TGT-10。明示指定が無ければスキップ）に従わせる。
