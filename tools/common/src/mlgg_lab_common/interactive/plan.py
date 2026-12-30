@@ -35,7 +35,7 @@ from .rounds import (
     saved_candidates,
     search_trials,
 )
-from .trials import INTERVAL_95, trials_by_index
+from .trials import INTERVAL_95, candidate_trials
 
 # 差の区間を見積もりの元にする、起点との対応のある試行数の下限。
 MIN_PAIRED_RUNS = 16
@@ -60,13 +60,13 @@ class CandidateLoad:
     """候補1つの評価済みの試行。"""
 
     is_start: bool = False
-    # 一次試行で評価済みの番号（昇順）。
+    # 一次試行で評価済みの番号（昇順）。相手が複数ある形式では、対戦ごとに1つずつ並ぶ。
     screened: tuple[int, ...] = ()
     # 確認試行の番号のうち評価済みの数。
     confirmed: int = 0
 
     def reused(self, runs: int) -> int:
-        """試行0〜`runs`−1 のうち評価済みの数。"""
+        """試行0〜`runs`−1 のうち評価済みの対戦の数。"""
         return bisect_left(self.screened, runs)
 
 
@@ -93,6 +93,8 @@ class TrialBudget:
     confirmation_runs: int
     # 起点の確認試行で送る数。
     start_runs: int
+    # 試行番号1つにつき行う対戦の数。`confirmation_runs` は掛けた後の数。
+    matchups: int = 1
 
     def totals(self, loads: Sequence[CandidateLoad], runs: int) -> PlanTotals:
         *_, last = self._running(loads, runs)
@@ -104,7 +106,7 @@ class TrialBudget:
         # 確認で足りない数の多い順に `finalists` 件。残る候補が分からないので多い方で数える。
         kept: list[int] = []
         for load in loads:
-            screening += runs - load.reused(runs)
+            screening += runs * self.matchups - load.reused(runs)
             if not load.is_start:
                 heapq.heappush(kept, self.confirmation_runs - load.confirmed)
                 if len(kept) > self.finalists:
@@ -149,6 +151,7 @@ def plan_search(
     """
     problem = store.load_problem()
     trials = search_trials(problem)
+    matchups = len(problem.trial_matchups)
     runs = settings.runs or trials.screening_runs
     confirmation_runs = settings.confirmation_runs or trials.confirmation_runs
     finalists = settings.finalists or trials.finalists
@@ -185,7 +188,7 @@ def plan_search(
     )
     screening = _assignments(store, profile, "screening", known, runs)
 
-    def reused(assignments: Mapping[str, RunAssignment], cid: str) -> tuple[int, ...]:
+    def reused(assignments: Mapping[str, _Assigned], cid: str) -> tuple[int, ...]:
         return assignments[cid].reused if cid in assignments else ()
 
     loads = [
@@ -201,8 +204,9 @@ def plan_search(
         remaining,
         reserve,
         finalists,
-        confirmation_runs,
-        start_runs=sum(len(confirming[cid].sent) for cid in starts),
+        confirmation_runs * matchups,
+        start_runs=sum(confirming[cid].sent for cid in starts),
+        matchups=matchups,
     )
     totals = budget.totals(loads, runs)
 
@@ -215,7 +219,7 @@ def plan_search(
             "name": name(cid),
             "status": "REGISTERED" if cid in registered else "NEW",
             "reusedRuns": load.reused(runs),
-            "plannedRuns": runs - load.reused(runs),
+            "plannedRuns": runs * matchups - load.reused(runs),
         }
         for cid, load in zip(chosen, loads, strict=False)
     ]
@@ -224,12 +228,12 @@ def plan_search(
             "candidateId": cid,
             "name": name(cid),
             "reusedRuns": len(confirming[cid].reused),
-            "plannedRuns": len(confirming[cid].sent),
+            "plannedRuns": confirming[cid].sent,
         }
         for cid in starts
     ]
     confirmation = totals.finalist_runs + budget.start_runs
-    finalist_reused = finalists * confirmation_runs - totals.finalist_runs
+    finalist_reused = finalists * confirmation_runs * matchups - totals.finalist_runs
     planned = totals.screening + confirmation
     shortage = totals.shortage
     notes = []
@@ -239,7 +243,9 @@ def plan_search(
         and profile.unjudged(problem, "")
     ):
         notes.append(profile.unjudged_note)
-    return {
+    # `runs` は1つの対戦あたり、`…Runs` は全対戦を合わせた試行数。
+    counted = {} if problem.matchups is None else {"matchups": matchups}
+    return counted | {
         "screening": {
             "runs": runs,
             "candidateCount": len(loads),
@@ -284,6 +290,14 @@ def plan_search(
     }
 
 
+@dataclass(frozen=True)
+class _Assigned:
+    """候補1つの、全対戦を合わせた再利用と送る数。"""
+
+    reused: tuple[int, ...]
+    sent: int
+
+
 class _Offline(EvaluationTransport):
     """割り当てだけを求める実行に渡す口。送ろうとしたら誤り。"""
 
@@ -297,7 +311,7 @@ def _assignments(
     phase: Phase,
     candidate_ids: list[str],
     runs: int,
-) -> dict[str, RunAssignment]:
+) -> dict[str, _Assigned]:
     """`search round --dry-run` が求める、登録済みの候補ごとの再利用と送る番号。"""
     if not candidate_ids:
         return {}
@@ -313,7 +327,16 @@ def _assignments(
     # 予算の不足はここでは止めず、割り当てを使って計画全体で判定する。
     if report.stop_reason not in (SearchStopReason.DRY_RUN, SearchStopReason.BUDGET_EXHAUSTED):
         raise ConfigError(report.detail or report.stop_reason.value)
-    return {item.candidate_id: item for item in report.assignments}
+    grouped: dict[str, list[RunAssignment]] = defaultdict(list)
+    for item in report.assignments:
+        grouped[item.candidate_id].append(item)
+    return {
+        cid: _Assigned(
+            tuple(sorted(index for item in items for index in item.reused)),
+            sum(len(item.sent) for item in items),
+        )
+        for cid, items in grouped.items()
+    }
 
 
 # -- 目安 ------------------------------------------------------------------------
@@ -408,7 +431,12 @@ def _scaled_widths(store: SqliteSearchStore, objective: Objective, start: str) -
     registered = set(saved_candidates(store))
     found: dict[str, tuple[int, float]] = {}
     for phase in PHASES:
-        trials = trials_by_index(store, phase_seed(problem, phase), registered)
+        trials = {
+            cid: found.complete
+            for cid, found in candidate_trials(
+                store, phase_seed(problem, phase), registered
+            ).items()
+        }
         reference = trials[start]
         for cid in registered - {start}:
             shared = sorted(reference.keys() & trials[cid].keys())
@@ -416,8 +444,8 @@ def _scaled_widths(store: SqliteSearchStore, objective: Objective, start: str) -
             if pairs < MIN_PAIRED_RUNS or pairs <= found.get(cid, (0, 0.0))[0]:
                 continue
             interval = objective.difference(
-                [reference[i].result.observation for i in shared],
-                [trials[cid][i].result.observation for i in shared],
+                [reference[i] for i in shared],
+                [trials[cid][i] for i in shared],
                 INTERVAL_95,
             ).interval
             if interval is not None:

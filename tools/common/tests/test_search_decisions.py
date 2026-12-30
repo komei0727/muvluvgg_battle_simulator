@@ -7,7 +7,7 @@ import pytest
 from mlgg_lab_common.experiments.layout import open_search
 from mlgg_lab_common.experiments.search_store import SearchStorageError, StoredDecision
 
-from .test_search_runner import make_search
+from .test_search_runner import drop_matchups, make_search
 
 
 def test_a_decision_is_kept_and_the_first_one_wins(tmp_path):
@@ -29,6 +29,7 @@ def test_a_search_saved_before_decisions_existed_opens_and_gets_the_table(tmp_pa
     with sqlite3.connect(path) as db:
         db.execute("DROP TABLE round_decisions")
         db.execute("DROP TABLE instructions")
+        drop_matchups(db)
         db.execute("PRAGMA user_version = 3")
 
     with open_search(directory) as migrated:
@@ -55,6 +56,7 @@ def test_a_snapshot_reads_an_old_search_without_changing_the_file(tmp_path):
     with sqlite3.connect(path) as db:
         db.execute("DROP TABLE round_decisions")
         db.execute("DROP TABLE instructions")
+        drop_matchups(db)
         db.execute("PRAGMA user_version = 3")
     before = path.read_bytes()
 

@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from ..models.formation import MAX_GEARS_PER_STAT, ConfigError, Gear, Position
-from .adapter import FormatSearchAdapter
+from .adapter import FormatSearchAdapter, build_trial_input
 from .candidate import (
     Candidate,
     CandidateUnit,
@@ -430,7 +430,10 @@ def check_candidate(
     if problems:
         return problems
     try:
-        adapter.build_input(problem, materialize(problem, candidate))
+        # 相手によって候補の合否は変わらないので、1戦ぶんだけ組み立てる。
+        build_trial_input(
+            adapter, problem, materialize(problem, candidate), problem.trial_matchups[0]
+        )
     except ConfigError as error:
         return [f"対戦入力として成立しない: {error}"]
     return []

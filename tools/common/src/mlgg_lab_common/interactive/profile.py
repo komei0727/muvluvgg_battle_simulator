@@ -16,12 +16,14 @@ from ..experiments.search_store import SqliteSearchStore
 from ..search.adapter import FormatSearchAdapter
 from ..search.candidate import Candidate, SearchCandidate
 from ..search.constraints import ConstraintResult
-from ..search.problem import ComponentDescriptor, SearchProblem
+from ..search.problem import ComponentDescriptor, Matchup, SearchProblem
 from .settings import SearchMoves
 
 Phase = Literal["screening", "confirmation"]
 # 保存した1試行の観測値（評価APIの応答の1件）。
 Observation = Mapping[str, Any]
+# 目的の値を求める単位。相手が複数ある形式では、同じ番号の全対戦の観測値の組。
+Trial = Observation | Mapping[Matchup, Observation]
 # 区間の両端の確率。
 Bounds = tuple[float, float]
 
@@ -52,14 +54,12 @@ class Objective(Protocol):
         """見積もりの結果に添える、目的の説明。"""
         ...
 
-    def estimate(self, observations: Sequence[Observation]) -> dict[str, Any]:
-        """1つの候補の、1つの seed の試行から作る評価情報（探索DBに残る）。"""
+    def estimate(self, observations: Sequence[Any]) -> dict[str, Any]:
+        """1つの候補の、1つの seed の試行（`Trial`）から作る評価情報（探索DBに残る）。"""
         ...
 
-    def difference(
-        self, before: Sequence[Observation], after: Sequence[Observation], bounds: Bounds
-    ) -> Difference:
-        """同じ並びで対応する試行どうしの差。どちらも1件以上あること。"""
+    def difference(self, before: Sequence[Any], after: Sequence[Any], bounds: Bounds) -> Difference:
+        """同じ並びで対応する試行（`Trial`）どうしの差。どちらも1件以上あること。"""
         ...
 
 
@@ -85,7 +85,7 @@ class ChangeRules(Protocol):
         """操作を順に当てる。許していないか当てられない操作は、理由を付けた例外にする。"""
         ...
 
-    def choices(self, problem: SearchProblem, parent: Candidate, kind: str) -> Iterator[Any]:
+    def choices(self, problem: SearchProblem, parent: SearchCandidate, kind: str) -> Iterator[Any]:
         """`kind` の種類のうち、親に1回だけ当てる操作の列挙。"""
         ...
 

@@ -10,13 +10,15 @@ import threading
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import groupby
+from typing import Any
 
 from ..api.client import EvaluationTransport, HttpExchange
 from ..api.retry import RetryingTransport
 from ..evaluation.identity import canonical_json
 from ..experiments.search_store import SqliteSearchStore
 from ..models import ConfigError
-from ..search.problem import SearchProblem
+from ..search.problem import Matchup, SearchProblem
 from ..search.runner import (
     RunAssignment,
     SearchReport,
@@ -222,6 +224,10 @@ def _check_round_constraints(
         raise ConfigError(round_error(problems, labels_by_candidate(store)))
 
 
+def _matchup_view(matchup: Matchup | None) -> dict[str, Any]:
+    return {} if matchup is None else matchup.model_dump(by_alias=True)
+
+
 def _assignment_payload(
     store: SqliteSearchStore,
     assignments: tuple[RunAssignment, ...],
@@ -233,16 +239,26 @@ def _assignment_payload(
     実績（`sentRuns`）は評価実行の送信履歴から数え、再送も含む（送信予算と同じ数え方）。
     dry-run では実績を返さない。
     """
-    rows = [
-        {
-            "candidateId": item.candidate_id,
-            "reusedRuns": len(item.reused),
-            "reusedRunIndices": list(item.reused),
-            "plannedRuns": len(item.sent),
-            "plannedRunIndices": list(item.sent),
-        }
-        for item in assignments
-    ]
+    rows = []
+    for cid, items in groupby(assignments, key=lambda item: item.candidate_id):
+        shares = [
+            {
+                "reusedRuns": len(item.reused),
+                "reusedRunIndices": list(item.reused),
+                "plannedRuns": len(item.sent),
+                "plannedRunIndices": list(item.sent),
+            }
+            | _matchup_view(item.matchup)
+            for item in items
+        ]
+        if "opponentId" not in shares[0]:
+            rows.extend({"candidateId": cid} | share for share in shares)
+            continue
+        rows.append(
+            {"candidateId": cid}
+            | {key: sum(share[key] for share in shares) for key in ("reusedRuns", "plannedRuns")}
+            | {"matchups": shares}
+        )
     payload: dict = {"candidates": rows, "plannedRuns": sum(len(i.sent) for i in assignments)}
     if command is None:
         return payload
@@ -356,7 +372,7 @@ def status_payload(store: SqliteSearchStore, *, include_trials: bool = False) ->
                 "candidateId": request.candidate_id,
                 "caseId": request.case_id,
                 "plannedRuns": len(request.run_indices),
-            }
+            } | _matchup_view(request.matchup)
             if include_trials:
                 row.update(
                     {

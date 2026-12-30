@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .candidate import Origin, SearchCandidate
-from .problem import SearchProblem
+from .problem import Matchup, SearchProblem
 
 
 @dataclass(frozen=True)
@@ -25,6 +25,8 @@ class Observation:
     evaluation_id: str
     case_id: str
     seed: str = ""
+    # 相手が複数ある形式での、相手と自分の陣営。
+    matchup: Matchup | None = None
 
 
 @dataclass(frozen=True)
@@ -43,10 +45,10 @@ class CandidateEntry:
     candidate_id: str
     candidate: SearchCandidate
     origins: tuple[Origin, ...]
-    # 要求済みの試行番号（未完了・評価中を含む）。
+    # 要求済みの試行番号（未完了・評価中を含む）。相手が複数あれば、どれかで要求した番号。
     requested_run_indices: tuple[int, ...]
     observations: tuple[Observation, ...]
-    # 閉じたラウンドで結果が得られなかった番号。
+    # 閉じたラウンドで結果が得られなかった番号。相手が複数あれば、どれかで欠けた番号。
     incomplete_run_indices: tuple[int, ...]
     # 最後に推定した評価情報（推定前は `None`）。
     estimate: Mapping[str, Any] | None
@@ -67,6 +69,7 @@ class RequestOutcome:
     run_indices: tuple[int, ...]
     observations: tuple[Observation, ...]
     incomplete_run_indices: tuple[int, ...]
+    matchup: Matchup | None = None
 
 
 @dataclass(frozen=True)

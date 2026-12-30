@@ -25,6 +25,9 @@
 番号で要求した試行（`run_indices`）のうち、その候補・seedで完了済みのものは再利用して送らず、
 足りない番号（閉じたラウンドで完了しなかった番号を含む）だけを送る。
 
+相手が複数ある形式では、要求1つを相手と陣営の組（`SearchProblem.matchups`）ごとのケースに分ける。
+再利用と送る番号も組ごとに決め、予算はすべての組の試行数で数える。
+
 どこで止まっても、確定済みのステップ・閉じたラウンドと手法の状態はDBに残る。再開は同じ関数を
 もう一度呼ぶだけでよく、開いたラウンドがあれば先にその評価を続ける。閉じたラウンドの観測は
 ラウンドごとに1回だけ手法へ渡り、予算は段階2が数えた送信試行数（再送込み）で数える。
@@ -56,11 +59,11 @@ from ..experiments.search_store import (
 )
 from ..storage.layout import create_evaluation, open_evaluation, write_manifest
 from ..storage.sqlite import SqliteEvaluationRepository
-from .adapter import FormatSearchAdapter
+from .adapter import FormatSearchAdapter, build_trial_input
 from .candidate import Origin, SearchCandidate, candidate_id, materialize
 from .constraints import check_candidate
 from .method import Allocation, IncompatibleMethodError, Proposal, SearchMethod
-from .problem import SearchProblem
+from .problem import Matchup, SearchProblem
 from .view import (
     BudgetView,
     CandidateEntry,
@@ -90,11 +93,15 @@ class SearchStopReason(StrEnum):
 
 @dataclass(frozen=True)
 class RunAssignment:
-    """要求1つの割り当て。`reused` は完了済みで送らない番号、`sent` は送る番号。"""
+    """要求1つの割り当て。`reused` は完了済みで送らない番号、`sent` は送る番号。
+
+    相手が複数ある形式では、相手と陣営の組ごとに1つ。
+    """
 
     candidate_id: str
     reused: tuple[int, ...]
     sent: tuple[int, ...]
+    matchup: Matchup | None = None
 
 
 @dataclass(frozen=True)
@@ -155,20 +162,27 @@ def run_search(
         )
 
 
+# 試行番号を数える単位。seed と、相手が複数ある形式では相手と陣営の組。
+_Stream = tuple[str, Matchup | None]
+
+
 @dataclass
 class _CandidateState:
     candidate: SearchCandidate
     origins: list[Origin] = field(default_factory=list)
-    requested: dict[str, set[int]] = field(default_factory=dict)
+    requested: dict[_Stream, set[int]] = field(default_factory=dict)
     observations: list[Observation] = field(default_factory=list)
-    incomplete: dict[str, list[int]] = field(default_factory=dict)
+    incomplete: dict[_Stream, list[int]] = field(default_factory=dict)
     estimate: dict[str, Any] | None = None
 
-    def add_incomplete(self, seed: str, indices: tuple[int, ...] | list[int]) -> None:
+    def completed(self, stream: _Stream) -> set[int]:
+        return {o.run_index for o in self.observations if (o.seed, o.matchup) == stream}
+
+    def add_incomplete(self, stream: _Stream, indices: tuple[int, ...] | list[int]) -> None:
         """未完了の番号を足し、後のラウンドで送り直して完了した番号は外す。"""
-        done = {o.run_index for o in self.observations if o.seed == seed}
-        merged = dict.fromkeys([*self.incomplete.get(seed, ()), *indices])
-        self.incomplete[seed] = [i for i in merged if i not in done]
+        done = self.completed(stream)
+        merged = dict.fromkeys([*self.incomplete.get(stream, ()), *indices])
+        self.incomplete[stream] = [i for i in merged if i not in done]
 
 
 class _SearchRun:
@@ -262,7 +276,7 @@ class _SearchRun:
         for request in self.store.requests():
             requests_by_round.setdefault(request.round_number, []).append(request)
             self.candidates[request.candidate_id].requested.setdefault(
-                seeds[request.round_number], set()
+                (seeds[request.round_number], request.matchup), set()
             ).update(request.run_indices)
         for stored_round in self.rounds:
             if stored_round.status != "CLOSED":
@@ -283,7 +297,9 @@ class _SearchRun:
                     )
                     for index in completed
                 )
-                state.add_incomplete(seeds[stored_round.round_number], request.incomplete or ())
+                state.add_incomplete(
+                    (seeds[stored_round.round_number], request.matchup), request.incomplete or ()
+                )
         for _round, estimated_id, estimate in self.store.estimates():
             self.candidates[estimated_id].estimate = estimate
 
@@ -304,6 +320,7 @@ class _SearchRun:
             evaluation_id=evaluation_id,
             case_id=request.case_id,
             seed=seed,
+            matchup=request.matchup,
         )
 
     def _open_round_repository(self, evaluation_id: str) -> SqliteEvaluationRepository:
@@ -463,9 +480,9 @@ class _SearchRun:
                 submission=submission,
             )
             for request in requests:
-                self.candidates[request.candidate_id].requested.setdefault(seed, set()).update(
-                    request.run_indices
-                )
+                self.candidates[request.candidate_id].requested.setdefault(
+                    (seed, request.matchup), set()
+                ).update(request.run_indices)
             self.rounds = self.store.rounds()
 
             report = self._evaluate_round(round_number, evaluation_id)
@@ -568,7 +585,7 @@ class _SearchRun:
             incomplete = tuple(i for i in request.run_indices if i not in set(completed))
             state = self.candidates[request.candidate_id]
             state.observations.extend(observations)
-            state.add_incomplete(seed, incomplete)
+            state.add_incomplete((seed, request.matchup), incomplete)
             outcomes.append(
                 RequestOutcome(
                     request_number=request.request_number,
@@ -578,6 +595,7 @@ class _SearchRun:
                     run_indices=request.run_indices,
                     observations=observations,
                     incomplete_run_indices=incomplete,
+                    matchup=request.matchup,
                 )
             )
             closed.append(ClosedRequest(request.request_number, completed, incomplete))
@@ -617,9 +635,11 @@ class _SearchRun:
         cases = [
             CaseSpec(
                 request.case_id,
-                self.adapter.build_input(
+                build_trial_input(
+                    self.adapter,
                     self.problem,
                     materialize(self.problem, self.candidates[request.candidate_id].candidate),
+                    request.matchup,
                 ),
                 request.run_indices,
             )
@@ -688,17 +708,19 @@ class _SearchRun:
 
         `runs` はその候補でまだ要求していない番号から割り当てる。`run_indices` はその候補・
         seedで完了済みの番号を再利用し、残りを送る（閉じたラウンドの未完了の番号は送り直す）。
-        送る番号が1つも無い要求はラウンドに載せない。
+        送る番号が1つも無い要求はラウンドに載せない。相手が複数ある形式では、要求1つを相手と
+        陣営の組ごとの要求に分け、それぞれで同じ番号をそろえる。
         """
         problems: list[str] = []
         requests: list[NewRequest] = []
         assignments: list[RunAssignment] = []
-        used = {cid: set(state.requested.get(seed, ())) for cid, state in self.candidates.items()}
-        completed = {
-            cid: {o.run_index for o in state.observations if o.seed == seed}
+        matchups = self.problem.trial_matchups
+        used = {
+            (cid, matchup): set(state.requested.get((seed, matchup), ()))
             for cid, state in self.candidates.items()
+            for matchup in matchups
         }
-        planned: dict[str, set[int]] = {cid: set() for cid in self.candidates}
+        planned: dict[tuple[str, Matchup | None], set[int]] = {key: set() for key in used}
         for number, request in enumerate(allocation.requests, start=1):
             where = f"requests[{number - 1}]"
             cid = request.candidate_id
@@ -712,8 +734,8 @@ class _SearchRun:
                 if isinstance(request.runs, bool) or request.runs < 1:
                     problems.append(f"{where}: runs は1以上")
                     continue
-                indices = unused_run_indices(used[cid] | planned[cid], request.runs)
-                reused: tuple[int, ...] = ()
+                taken = (used[cid, matchup] | planned[cid, matchup] for matchup in matchups)
+                wanted = unused_run_indices(set().union(*taken), request.runs)
             else:
                 wanted = tuple(request.run_indices or ())
                 bad = [
@@ -727,39 +749,45 @@ class _SearchRun:
                 if len(set(wanted)) != len(wanted):
                     problems.append(f"{where}: 試行番号が重複している")
                     continue
-                reused = tuple(sorted(set(wanted) & completed[cid]))
-                indices = tuple(i for i in wanted if i not in completed[cid])
-            twice = sorted(set(indices) & planned[cid])
-            if twice:
-                problems.append(
-                    f"{where}: {cid} の試行番号 {twice} をこのラウンドで二重に要求している"
+            state = self.candidates[cid]
+            for offset, matchup in enumerate(matchups):
+                key, stream = (cid, matchup), (seed, matchup)
+                completed = state.completed(stream)
+                reused = tuple(sorted(set(wanted) & completed))
+                indices = tuple(i for i in wanted if i not in completed)
+                twice = sorted(set(indices) & planned[key])
+                if twice:
+                    problems.append(
+                        f"{where}: {cid} の試行番号 {twice} をこのラウンドで二重に要求している"
+                    )
+                    break
+                # 要求済みで完了も未完了も記録されていない番号は、開いたラウンドで評価中のもの。
+                failed = set(state.incomplete.get(stream, ()))
+                running = sorted(set(indices) & (used[key] - completed - failed))
+                if running:
+                    problems.append(
+                        f"{where}: {cid} の試行番号 {running} は進行中のラウンドにある。"
+                        "先に resume する"
+                    )
+                    break
+                if indices and max(indices) > MAX_RUN_INDEX:
+                    problems.append(f"{where}: 試行番号が上限 {MAX_RUN_INDEX} を超える")
+                    break
+                planned[key].update(indices)
+                assignments.append(RunAssignment(cid, reused, tuple(sorted(indices)), matchup))
+                if not indices:
+                    continue
+                case_number = (number - 1) * len(matchups) + offset + 1
+                requests.append(
+                    NewRequest(
+                        request_number=case_number,
+                        candidate_id=cid,
+                        case_id=f"q{case_number:03d}-{cid.removeprefix('c-')[:12]}",
+                        tag=request.tag,
+                        run_indices=indices,
+                        matchup=matchup,
+                    )
                 )
-                continue
-            # 要求済みで完了も未完了も記録されていない番号は、開いたラウンドで評価中のもの。
-            failed = set(self.candidates[cid].incomplete.get(seed, ()))
-            running = sorted(set(indices) & (used[cid] - completed[cid] - failed))
-            if running:
-                problems.append(
-                    f"{where}: {cid} の試行番号 {running} は進行中のラウンドにある。"
-                    "先に resume する"
-                )
-                continue
-            if indices and max(indices) > MAX_RUN_INDEX:
-                problems.append(f"{where}: 試行番号が上限 {MAX_RUN_INDEX} を超える")
-                continue
-            planned[cid].update(indices)
-            assignments.append(RunAssignment(cid, reused, tuple(sorted(indices))))
-            if not indices:
-                continue
-            requests.append(
-                NewRequest(
-                    request_number=number,
-                    candidate_id=cid,
-                    case_id=f"q{number:03d}-{cid.removeprefix('c-')[:12]}",
-                    tag=request.tag,
-                    run_indices=indices,
-                )
-            )
         return requests, tuple(assignments), problems
 
     # -- 写し・状態 ----------------------------------------------------------------
@@ -767,13 +795,18 @@ class _SearchRun:
     def _entry(self, cid: str) -> CandidateEntry:
         state = self.candidates[cid]
         seed = self.problem.execution.battle_seed
+        streams = [(seed, matchup) for matchup in self.problem.trial_matchups]
         return CandidateEntry(
             candidate_id=cid,
             candidate=state.candidate,
             origins=tuple(state.origins),
-            requested_run_indices=tuple(sorted(state.requested.get(seed, ()))),
+            requested_run_indices=tuple(
+                sorted(set().union(*(state.requested.get(stream, ()) for stream in streams)))
+            ),
             observations=tuple(state.observations),
-            incomplete_run_indices=tuple(state.incomplete.get(seed, ())),
+            incomplete_run_indices=tuple(
+                dict.fromkeys(i for stream in streams for i in state.incomplete.get(stream, ()))
+            ),
             estimate=state.estimate,
         )
 

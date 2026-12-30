@@ -42,7 +42,7 @@ class ProposeRequest(Spec):
     parent: str = Field(min_length=1)
     label: str | None = None
     note: str | None = None
-    # 変更は、操作の列か、変更後の編成（複合戦術演習は変える編成だけの `formations`）で書く。
+    # 変更は、操作の列か、変更後の編成（編成を並べる形式は変える編成だけの `formations`）で書く。
     operations: list[Operation] | None = Field(default=None, min_length=1)
     formation: WrittenFormation | None = None
     formations: list[NumberedFormation] | None = Field(default=None, min_length=1)

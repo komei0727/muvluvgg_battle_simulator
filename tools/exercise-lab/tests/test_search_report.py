@@ -234,6 +234,8 @@ def test_the_search_is_not_changed_and_the_api_is_not_called(tmp_path, api, serv
         db.execute("DROP TABLE round_decisions")
         db.execute("DROP TABLE instructions")
         db.execute("DELETE FROM labels WHERE label = 'team'")
+        db.execute("ALTER TABLE round_requests DROP COLUMN opponent_id")
+        db.execute("ALTER TABLE round_requests DROP COLUMN side")
         db.execute("PRAGMA user_version = 3")
     before, calls = snapshot(directory), len(api.calls)
 

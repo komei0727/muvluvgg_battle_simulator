@@ -28,7 +28,7 @@ from .models import (
     validate_formation,
 )
 from .search.method import Allocation, Proposal, SearchMethod
-from .search.problem import ComponentDescriptor, SearchProblem
+from .search.problem import ComponentDescriptor, Matchup, SearchProblem
 from .search.view import CandidateEntry, RoundFeedback, SearchView
 
 
@@ -643,6 +643,33 @@ class FakeBattleSearchAdapter:
                 enemyFormation=FormationSpec.model_validate(problem.fixed["enemyFormation"]),
                 turnLimit=problem.fixed["turnLimit"],
             )
+        )
+
+    def catalog_problems(self, problem: SearchProblem, catalog: Any) -> list[str]:
+        return []
+
+
+class FakeTotalWarSearchAdapter:
+    """総力戦の形式別アダプターの代役。固定条件は `{"opponents": {ID: 編成列}}`。"""
+
+    format = "TOTAL_WAR"
+
+    def fixed_problems(self, fixed: Mapping[str, Any]) -> list[str]:
+        return [] if "opponents" in fixed else ["opponents が無い"]
+
+    def build_input(self, problem: SearchProblem, ally: Any) -> FakeTotalWarInput:
+        raise AssertionError("相手が複数ある形式では使わない")
+
+    def build_matchup_input(
+        self, problem: SearchProblem, own: list[FormationSpec], matchup: Matchup
+    ) -> FakeTotalWarInput:
+        other = [
+            FormationSpec.model_validate(formation)
+            for formation in problem.fixed["opponents"][matchup.opponent_id]
+        ]
+        ally, enemy = (own, other) if matchup.side == "ALLY" else (other, own)
+        return FakeTotalWarInput(
+            match=FakeTotalWarMatch(allyFormations=ally, enemyFormations=enemy)
         )
 
     def catalog_problems(self, problem: SearchProblem, catalog: Any) -> list[str]:
