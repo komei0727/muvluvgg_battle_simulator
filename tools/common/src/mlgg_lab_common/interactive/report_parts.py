@@ -47,34 +47,37 @@ def nested_list(title: str, items: Sequence[str]) -> str:
     return "\n".join([f"- {title}:", *(f"  - {item}" for item in items)])
 
 
-def progress_part(store: SqliteSearchStore, status: Mapping[str, Any], labels: Labels) -> str:
-    """結果がまだそろっていないこと。そろっていれば空。"""
+def progress_part(
+    store: SqliteSearchStore, status: Mapping[str, Any], labels: Labels, *, sent: str = "試行"
+) -> str:
+    """結果がまだそろっていないこと。そろっていれば空。`sent` は送った数の単位。"""
     lines = [
         f"ラウンド {_round_name(row)} が開いている（完了 {row['completedRuns']}/"
-        f"{row['plannedRuns']} 試行）。`search status` で止まった理由を確かめ、"
+        f"{row['plannedRuns']} {sent}）。`search status` で止まった理由を確かめ、"
         "`search resume` で続きを送る"
         for row in status["rounds"]
         if row["status"] == "OPEN"
     ]
     seeds = {row["roundNumber"]: row["seed"] for row in status["rounds"]}
     missing = {
-        (seeds[request.round_number], request.candidate_id, index)
+        (seeds[request.round_number], request.candidate_id, request.matchup, index)
         for request in store.requests()
         for index in request.incomplete or ()
     }
     if missing:
         # 未完了のまま閉じたラウンドの試行は、後のラウンドで埋まっていることがある。
         missing -= {
-            (trial.seed, trial.candidate_id, trial.result.run_index)
+            (trial.seed, trial.candidate_id, trial.matchup, trial.result.run_index)
             for trial in trial_results(store)
         }
     if missing:
-        counts = Counter(cid for _, cid, _ in missing)
+        counts = Counter(cid for _, cid, _, _ in missing)
         listed = "、".join(
             f"{candidate_name(cid, labels)} {count}" for cid, count in sorted(counts.items())
         )
         lines.append(
-            f"未完了のまま閉じたラウンドの試行が、まだ {len(missing)}試行埋まっていない（{listed}）"
+            "未完了のまま閉じたラウンドの試行が、"
+            f"まだ {len(missing)}{sent}埋まっていない（{listed}）"
         )
     if not lines:
         return ""
@@ -303,7 +306,13 @@ def _round_name(row: Mapping[str, Any]) -> str:
     return row["roundId"] or row["evaluationId"]
 
 
-def rounds_part(store: SqliteSearchStore, problem: SearchProblem, status: Mapping[str, Any]) -> str:
+def rounds_part(
+    store: SqliteSearchStore,
+    problem: SearchProblem,
+    status: Mapping[str, Any],
+    *,
+    sent: str = "試行",
+) -> str:
     if not status["rounds"]:
         return "ラウンドはまだ無い。"
     phases = {
@@ -338,13 +347,14 @@ def rounds_part(store: SqliteSearchStore, problem: SearchProblem, status: Mappin
         + (f"（{'、'.join(rounds)}）" if len(environments) > 1 else "")
         for (engine, catalog), rounds in environments.items()
     ]
-    table = markdown_table(["ラウンド", "段階", "候補数", "試行数", "状態"], rows, numeric=(2, 3))
+    header = ["ラウンド", "段階", "候補数", f"{sent}数", "状態"]
+    table = markdown_table(header, rows, numeric=(2, 3))
     return "\n".join([table, "", *lines]).rstrip()
 
 
-def budget_part(budget: Mapping[str, int]) -> str:
+def budget_part(budget: Mapping[str, int], *, sent: str = "試行") -> str:
     return (
-        f"- 送った試行 {budget['submitted']:,} / {budget['total']:,}（再送を含む）、"
+        f"- 送った{sent} {budget['submitted']:,} / {budget['total']:,}（再送を含む）、"
         f"残り {budget['remaining']:,}（うち確認試行に確保 {budget['reservedForConfirmation']:,}、"
         f"一次試行に使える {budget['availableForScreening']:,}）"
     )

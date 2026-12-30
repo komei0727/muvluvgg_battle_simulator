@@ -11,10 +11,9 @@ from rich.text import Text
 
 from mlgg_lab_common.cli.table_output import print_unclipped
 
-from .search_courses import RESULT_TEXT, WINNER_TEXT
+from .search_courses import RESULT_TEXT, SIDE_TEXT, WINNER_TEXT
 from .search_opponent_tables import percent
 
-_SIDE_TEXT = {"ALLY": "味方側", "ENEMY": "敵側"}
 _WON_TEXT = {"WIN": "勝った", "LOSE": "負けた", "DRAW": "引き分けた"}
 _PHASE_TEXT = {"screening": "一次試行", "confirmation": "確認試行"}
 _REASON_TEXT = {"SIMULTANEOUS_DEFEAT": "同時に全滅", "TURN_LIMIT_REACHED": "ターン切れ"}
@@ -39,7 +38,7 @@ def print_battle(found: Mapping[str, Any], name: str, console: Console | None = 
                 course["text"],
                 str(course["battles"]),
                 percent(course["share"]),
-                f"{course['example']['runIndex']}（{_SIDE_TEXT[course['example']['side']]}）",
+                f"{course['example']['runIndex']}（{SIDE_TEXT[course['example']['side']]}）",
             ]
             for course in courses[:_SHOWN_COURSES]
         ],
@@ -103,7 +102,7 @@ def _heading(found: Mapping[str, Any], name: str) -> Iterable[str]:
     yield f"{name} 対 {opponent['id']}{weakest}{rate}"
     reason = _REASON_TEXT.get(found["completionReason"])
     yield (
-        f"再生した試合: 試行番号 {trial['runIndex']}・{_SIDE_TEXT[found['side']]}"
+        f"再生した試合: 試行番号 {trial['runIndex']}・{SIDE_TEXT[found['side']]}"
         f"（{_PHASE_TEXT[found['phase']]}、seed {trial['seed']}）。"
         f"{found['completedTurn']}ターンで{RESULT_TEXT[found['result']]}"
         + (f"（{reason}）" if reason else "")

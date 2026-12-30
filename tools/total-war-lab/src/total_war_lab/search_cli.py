@@ -12,6 +12,8 @@ import typer
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.cli.commands import TargetOpt
+from mlgg_lab_common.cli.export_command import register_export_command
+from mlgg_lab_common.cli.report_command import register_report_command
 from mlgg_lab_common.cli.search_commands import (
     SEARCH_ERRORS,
     AccessKey,
@@ -39,6 +41,7 @@ from .search_inspect import inspect_battle
 from .search_inspect_table import print_battle
 from .search_objective import WIN_RATE_TABLE
 from .search_profile import TOTAL_WAR_PROFILE
+from .search_report import render_section
 from .search_space import FORMAT
 
 
@@ -61,8 +64,10 @@ class ResultOption(StrEnum):
 
 
 @contextmanager
-def open_total_war_search(directory: Path) -> Iterator[SqliteSearchStore]:
-    with open_search(directory) as store:
+def open_total_war_search(
+    directory: Path, *, snapshot: bool = False
+) -> Iterator[SqliteSearchStore]:
+    with open_search(directory, snapshot=snapshot) as store:
         if store.load_problem().format != FORMAT:
             raise ConfigError(f"{directory}: 総力戦の探索ディレクトリが必要")
         ensure_start_labels(store)
@@ -83,6 +88,10 @@ register_search_commands(
         print_comparison=print_comparison,
     ),
 )
+register_report_command(
+    app, lambda directory: open_total_war_search(directory, snapshot=True), render_section
+)
+register_export_command(app, open_total_war_search, command="total-war-lab", contest="総力戦")
 
 
 def compare(

@@ -15,6 +15,7 @@ from mlgg_lab_common.models import Side
 Winner = Literal["OWN", "OPPONENT", "BOTH_DEFEATED", "UNDECIDED"]
 Result = Literal["WIN", "LOSE", "DRAW"]
 
+SIDE_TEXT: Mapping[Side, str] = {"ALLY": "味方側", "ENEMY": "敵側"}
 RESULT_TEXT: Mapping[Result, str] = {"WIN": "勝ち", "LOSE": "負け", "DRAW": "引き分け"}
 WINNER_TEXT: Mapping[Winner, str] = {
     "OWN": "勝ち",

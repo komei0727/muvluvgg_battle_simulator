@@ -153,53 +153,64 @@ def _partial_runs(trials: CandidateTrials, battles: int) -> int:
 
 def print_comparison(comparison: Comparison, console: Console | None = None) -> None:
     console = console or Console()
+    header, rows = summary_table(comparison, comparison.result["comparisons"])
+    table = Table()
+    for index, name in enumerate(header):
+        table.add_column(name, justify="right" if index in SUMMARY_NUMERIC else "left")
+    for row in rows:
+        # ラベルは利用者の書いた文字列なので、Rich のマークアップとして解釈させない。
+        table.add_row(*map(Text, row))
+    print_unclipped(console, table)
+    for note in comparison_notes(comparison):
+        console.print(Text(note), soft_wrap=True)
+    print_opponent_tables(comparison.result, comparison.labels, comparison.named, console)
+
+
+SUMMARY_NUMERIC = (1, 2, 3, 4)
+
+
+def summary_table(
+    comparison: Comparison, compared: Sequence[Mapping[str, Any]]
+) -> tuple[list[str], list[list[str]]]:
+    """重み付きの勝率の表の、見出しと行。基準を先頭に、`compared`（`comparisons` の行）を並べる。"""
     result, labels = comparison.result, comparison.labels
-    several = len(result["opponents"]) > 1
-    table = Table(caption=Text("\n".join(_notes(comparison))), caption_justify="left")
-    for header, right in (
-        ("案", False),
-        ("試行", True),
-        ("勝率", True),
-        ("差", True),
-        ("95%区間", True),
-        ("判定", False),
-        *([("最も苦手な相手", False)] if several else []),
-    ):
-        table.add_column(header, justify="right" if right else "left")
-    # ラベルは利用者の書いた文字列なので、Rich のマークアップとして解釈させない。
-    table.add_row(
-        Text(f"{candidate_name(result['baselineId'], labels)}（基準）"),
-        str(result["baselineRuns"]),
-        percent(result["baselineWinRate"]),
-        "—",
-        "—",
-        "—",
-        *([_weakest_text(result["baselineByOpponent"])] if several else []),
-    )
-    for row in result["comparisons"]:
+    header = ["案", "試行", "勝率", "差", "95%区間", "判定"]
+    rows = [
+        [
+            f"{candidate_name(result['baselineId'], labels)}（基準）",
+            str(result["baselineRuns"]),
+            percent(result["baselineWinRate"]),
+            "—",
+            "—",
+            "—",
+        ]
+    ]
+    weakest = [_weakest_text(result["baselineByOpponent"])]
+    for row in compared:
         rate = row["winRate"]
         interval = rate["confidenceInterval95"]
-        table.add_row(
-            Text(candidate_name(row["candidateId"], labels)),
-            str(row["pairedRuns"]),
-            percent(rate["candidate"]),
-            points(rate["delta"]),
-            "—" if interval is None else Text(f"[{points(interval[0])}, {points(interval[1])}]"),
-            Text(_verdict(comparison, row)),
-            *(
-                [_weakest_text([o["candidate"] | {"id": o["id"]} for o in row["byOpponent"]])]
-                if several
-                else []
-            ),
+        rows.append(
+            [
+                candidate_name(row["candidateId"], labels),
+                str(row["pairedRuns"]),
+                percent(rate["candidate"]),
+                points(rate["delta"]),
+                "—" if interval is None else f"[{points(interval[0])}, {points(interval[1])}]",
+                _verdict(comparison, row),
+            ]
         )
-    print_unclipped(console, table)
-    print_opponent_tables(result, labels, comparison.named, console)
+        records = [{"id": found["id"], **found["candidate"]} for found in row["byOpponent"]]
+        weakest.append(_weakest_text(records))
+    if len(result["opponents"]) > 1:
+        header.append("最も苦手な相手")
+        rows = [[*row, text] for row, text in zip(rows, weakest, strict=True)]
+    return header, rows
 
 
-def _weakest_text(records: Sequence[Mapping[str, Any]]) -> Text:
+def _weakest_text(records: Sequence[Mapping[str, Any]]) -> str:
     rates = {record["id"]: record["winRate"]["value"] for record in records}
     weakest = weakest_opponent(rates)
-    return Text("—" if weakest is None else f"{weakest} {percent(rates[weakest])}")
+    return "—" if weakest is None else f"{weakest} {percent(rates[weakest])}"
 
 
 def _verdict(comparison: Comparison, row: Mapping[str, Any]) -> str:
@@ -219,8 +230,15 @@ def _verdict(comparison: Comparison, row: Mapping[str, Any]) -> str:
     return f"下（{stopped['runs']}試行で打ち切り）" if current == "下" else f"打ち切り（{reason}）"
 
 
-def _notes(comparison: Comparison) -> list[str]:
-    result = comparison.result
+def comparison_notes(comparison: Comparison) -> list[str]:
+    notes = phase_notes(comparison.result)
+    if not comparison.named and comparison.result["comparisons"]:
+        notes.append("相手別の成績は基準だけを出す。ほかの案は --candidate で指定すると出る")
+    return notes + [f"注意: {warning}" for warning in comparison.result["warnings"]]
+
+
+def phase_notes(result: Mapping[str, Any]) -> list[str]:
+    """この段階の、比べ方と含めなかった試行。"""
     total = sum(opponent["weight"] for opponent in result["opponents"])
     shares = "・".join(f"{o['id']} {o['weight'] / total:.0%}" for o in result["opponents"])
     phase = "一次試行" if result["phase"] == "screening" else "確認試行"
@@ -234,6 +252,4 @@ def _notes(comparison: Comparison) -> list[str]:
     )
     if partial:
         notes.append(f"一部の対戦しか終わっていない試行番号が {partial} あり、比較に含めていない")
-    if not comparison.named and result["comparisons"]:
-        notes.append("相手別の成績は基準だけを出す。ほかの案は --candidate で指定すると出る")
-    return notes + [f"注意: {warning}" for warning in result["warnings"]]
+    return notes
