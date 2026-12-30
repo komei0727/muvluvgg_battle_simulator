@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -64,10 +65,13 @@ class _CountingTransport(EvaluationTransport):
 
     def __init__(self, transport: EvaluationTransport) -> None:
         self._transport = transport
+        # 要求を同時に送る設定では、別々のスレッドから呼ばれる。
+        self._lock = threading.Lock()
         self.requests = 0
 
     def post_json(self, path: str, payload: dict) -> HttpExchange:
-        self.requests += 1
+        with self._lock:
+            self.requests += 1
         return self._transport.post_json(path, payload)
 
 

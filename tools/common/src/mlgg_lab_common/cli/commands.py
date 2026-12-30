@@ -258,9 +258,11 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
             transport = lab.transport_factory(connection, access_key)
         except (*_INPUT_ERRORS, httpx.InvalidURL) as error:
             abort(f"保存済みの計画で実行できない: {error}")
+        concurrency = connection.max_concurrent_requests
         console.print(
             f"実行: {plan.evaluation_id}（{plan.contract.format}、計画 {plan.planned_runs} 試行・"
             f"予算 {plan.budget.max_submitted_runs} 試行）→ {connection.label}"
+            + (f"、同時 {concurrency} 要求" if concurrency > 1 else "")
         )
         try:
             report = run_evaluation(
