@@ -26,7 +26,8 @@ fi
 mise run format:check
 mise run ci:test
 
-# quality job (apps/api)
+# quality job (apps/api). The CI splits test:coverage into shards and merges
+# their coverage; one run here covers the same tests and thresholds.
 mise run typecheck
 mise run lint
 mise run test:coverage

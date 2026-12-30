@@ -37,6 +37,14 @@ run = "pnpm --filter api run test"
 description = "Run unit/scenario/contract tests with coverage report"
 run = "pnpm --filter api run test:coverage"
 
+[tasks."test:coverage:shard"]
+description = "Run one shard of test:coverage and write its report to apps/api/.vitest-reports/, without checking the coverage thresholds (CI; args: <index>/<count>)"
+run = "pnpm --filter api run test:coverage:shard"
+
+[tasks."test:coverage:merge"]
+description = "Merge the reports of every shard and check the coverage thresholds (CI)"
+run = "pnpm --filter api run test:coverage:merge"
+
 [tasks."test:integration"]
 description = "Run Worker and HTTP integration tests"
 run = "pnpm --filter api run test:integration"
