@@ -91,8 +91,8 @@ const SUBJECT_READY_FOR_PS2: BoardOverrides = {
 };
 
 /**
- * PS3の閾値到達を作る一撃。自身(NANAE)の最大HP×20%＝2000ちょうどのダメージを
- * OTHER_ALLYへ与え、`CUMULATIVE_DAMAGE_THRESHOLD`をちょうど跨がせる。
+ * PS3の閾値到達を作る一撃。被弾する味方の最大HP×20%＝2000ちょうどのダメージを
+ * その味方へ与え、`CUMULATIVE_DAMAGE_THRESHOLD`をちょうど跨がせる。
  * 対象タイプ（PHYSICAL/AGILE/ENERGY）は被弾する`ally:front`側のboard設定で作り分ける。
  */
 const REVENGE_HIT = realDamage({

@@ -25,6 +25,8 @@ type MarkerChangeDetails = BattleDomainEventPayloadMap["MarkerRemoved"] &
 const catalog = loadCatalogFromDirectory(PRODUCTION_CATALOG_DIR);
 const pool = loadBattleEventAuditPool();
 const TRIALS = [0, 1, 2, 3];
+/** 通常戦闘は、`TRIALS`の範囲で`REMOVE_MARKER`が1度も実行されないため、実行される試行を足す。 */
+const BATTLE_MARKER_REMOVAL_TRIALS = [...TRIALS, 12];
 /** 本番Catalogで複数の戦闘を走らせるケースは、カバレッジ計測下でVitest既定の5秒を超える。 */
 const PRODUCTION_TIMEOUT_MS = 60_000;
 
@@ -88,7 +90,7 @@ describe("candidate diagnostics over production battles", () => {
     ({ mode }) => {
       let removedByOperation = 0;
       let removedByOtherCauses = 0;
-      for (const trial of TRIALS) {
+      for (const trial of mode === "BATTLE" ? BATTLE_MARKER_REMOVAL_TRIALS : TRIALS) {
         const candidateDiagnostics = new CandidateDiagnostics({ catalogRevision: "audit" });
         const outcome = runBattleEventAuditInput(
           catalog,

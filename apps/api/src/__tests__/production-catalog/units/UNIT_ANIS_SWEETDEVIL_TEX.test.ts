@@ -596,9 +596,9 @@ describe("production Catalog UNIT_ANIS_SWEETDEVIL_TEX (【渚のスイートデ�
   });
 
   it("IT-UNIT-ANIS-SWEETDEVIL-TEX-005: PS2+は自身の被弾を集計し、自身を回復する — 単騎の演習敵でも死にスキルにならない", () => {
-    // プレイアブル版は集計・回復の対象から自身を除いていた（`targetSelector:
-    // OTHER_ALLY` ＋ `EXCLUDE_RESOLVED_UNIT SELF`）。演習敵は単騎で「味方」が
-    // 自身しか居ないため、その2箇所を外したことが差分点になる。単騎の盤面で
+    // プレイアブル版は集計の対象から自身を除く（`targetSelector: OTHER_ALLY`）。
+    // 演習敵は単騎で「味方」が自身しか居ないため、`ALLY` としたことが差分点になる。
+    // 単騎の盤面で
     // 「自身の被弾で発動し、自身が回復する」ところまで実経路で固定する。
     const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
       allies: [],

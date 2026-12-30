@@ -262,18 +262,7 @@
     "resolution": {
       "kind": "IMMEDIATE",
       "targetBindings": [
-        {
-          "targetBindingId": "TGT_SHIOKAZE_ALLY",
-          "selector": {
-            "kind": "SELECT",
-            "side": "ALLY",
-            "count": 1,
-            "filters": [
-              { "kind": "HAS_MARKER", "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE" }
-            ],
-            "order": ["LOWEST_HP_RATIO"]
-          }
-        }
+        { "targetBindingId": "TGT_SHIOKAZE_ALLY", "selector": { "kind": "TRIGGER_TARGET" } }
       ],
       "steps": [
         {
@@ -314,10 +303,27 @@
     },
     "metadata": { "displayName": "アクア・セービング+", "tags": [] },
     "activationCondition": {
-      "kind": "RUNTIME_COUNTER",
-      "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_HEATUP_LOVE_IN_SCOPE",
-      "op": "LT",
-      "value": 1
+      "kind": "AND",
+      "conditions": [
+        {
+          "kind": "RUNTIME_COUNTER",
+          "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_HEATUP_LOVE_IN_SCOPE",
+          "op": "LT",
+          "value": 1
+        },
+        {
+          "kind": "TARGET_STATE",
+          "target": { "kind": "TRIGGER_TARGET" },
+          "field": "IS_ALIVE",
+          "op": "EQ",
+          "value": true
+        },
+        {
+          "kind": "TARGET_HAS_MARKER",
+          "target": { "kind": "TRIGGER_TARGET" },
+          "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+        }
+      ]
     },
     "triggers": [
       {
@@ -331,8 +337,15 @@
             {
               "kind": "EVENT_PAYLOAD",
               "field": "counter",
-              "op": "EQ",
-              "value": "SKL_ANIS_SWEETDEVIL_TEX_PS2_THRESHOLD_COUNT"
+              "op": "IN",
+              "value": [
+                "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_FRONT_LEFT",
+                "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_FRONT_CENTER",
+                "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_FRONT_RIGHT",
+                "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_BACK_LEFT",
+                "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_BACK_CENTER",
+                "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_BACK_RIGHT"
+              ]
             },
             { "kind": "EVENT_PAYLOAD", "field": "valueChanged", "op": "EQ", "value": true }
           ]
@@ -342,7 +355,7 @@
     "counterUpdates": [
       {
         "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
-        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_THRESHOLD_COUNT",
+        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_FRONT_LEFT",
         "scope": "SKILL_RUNTIME",
         "trigger": {
           "eventType": "DamageApplied",
@@ -350,12 +363,217 @@
           "sourceSelector": "ENEMY",
           "targetSelector": "ALLY",
           "condition": {
-            "kind": "TARGET_HAS_MARKER",
-            "target": { "kind": "TRIGGER_TARGET" },
-            "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
           }
         },
-        "maxHpRatio": 0.015
+        "maxHpRatio": 0.015,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_FRONT_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.015,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_FRONT_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.015,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_BACK_LEFT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.015,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_BACK_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.015,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_ANIS_SWEETDEVIL_TEX_PS2_DAMAGE_RATIO_BACK_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_HAS_MARKER",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "markerId": "MARKER_ANIS_SWEETDEVIL_TEX_SHIOKAZE"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.015,
+        "maxHpOf": "TRIGGER_TARGET"
       },
       {
         "kind": "INCREMENT",

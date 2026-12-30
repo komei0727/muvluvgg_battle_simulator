@@ -299,8 +299,15 @@
             {
               "kind": "EVENT_PAYLOAD",
               "field": "counter",
-              "op": "EQ",
-              "value": "SKL_NANAE_SOVEREIGN_PS3_REVENGE_COUNT"
+              "op": "IN",
+              "value": [
+                "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_FRONT_LEFT",
+                "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_FRONT_CENTER",
+                "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_FRONT_RIGHT",
+                "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_BACK_LEFT",
+                "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_BACK_CENTER",
+                "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_BACK_RIGHT"
+              ]
             },
             { "kind": "EVENT_PAYLOAD", "field": "valueChanged", "op": "EQ", "value": true }
           ]
@@ -310,16 +317,195 @@
     "counterUpdates": [
       {
         "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
-        "counter": "SKL_NANAE_SOVEREIGN_PS3_REVENGE_COUNT",
+        "counter": "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_FRONT_LEFT",
         "scope": "SKILL_RUNTIME",
         "trigger": {
           "eventType": "DamageApplied",
           "category": "FACT",
           "sourceSelector": "ENEMY",
           "targetSelector": "OTHER_ALLY",
-          "condition": { "kind": "TRUE" }
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
         },
-        "maxHpRatio": 0.2
+        "maxHpRatio": 0.2,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_FRONT_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "OTHER_ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.2,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_FRONT_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "OTHER_ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "FRONT"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.2,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_BACK_LEFT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "OTHER_ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "LEFT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.2,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_BACK_CENTER",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "OTHER_ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "CENTER"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.2,
+        "maxHpOf": "TRIGGER_TARGET"
+      },
+      {
+        "kind": "CUMULATIVE_DAMAGE_THRESHOLD",
+        "counter": "SKL_NANAE_SOVEREIGN_PS3_DAMAGE_RATIO_BACK_RIGHT",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "DamageApplied",
+          "category": "FACT",
+          "sourceSelector": "ENEMY",
+          "targetSelector": "OTHER_ALLY",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_ROW",
+                "op": "EQ",
+                "value": "BACK"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": { "kind": "TRIGGER_TARGET" },
+                "field": "POSITION_COLUMN",
+                "op": "EQ",
+                "value": "RIGHT"
+              }
+            ]
+          }
+        },
+        "maxHpRatio": 0.2,
+        "maxHpOf": "TRIGGER_TARGET"
       }
     ]
   }
