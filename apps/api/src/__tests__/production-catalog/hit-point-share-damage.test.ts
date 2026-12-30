@@ -184,7 +184,7 @@ function hitWith(
     },
   );
   return seeded.recorder.getEvents().find((event) => event.eventType === "DamageCalculated")!
-    .payload as Record<string, unknown>;
+    .payload;
 }
 
 const damageUp = incomingDamageModEffect("UP", TARGET_ID, 1);
