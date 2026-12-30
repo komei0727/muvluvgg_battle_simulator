@@ -86,7 +86,7 @@ bash scripts/run-quality-gates.sh --serial   # 調査用。1工程ずつ、出�
 - 工程ごとの出力はログファイルに分かれ、最後に工程別の時間と置き場所を表示する。失敗した工程はログの末尾も表示する。
 - 片方の系統が失敗しても、もう片方は最後まで実行する。失敗した系統の残りの工程は `not run` と表示する。
 - `test:coverage` と `test:container` は同時に動かさない（API テストが時間切れになるため）。同じ系統に置いて保証しているので、別の系統へ移さない。
-- Vitest の worker 数は CPU を2系統で分けて決める（`VITEST_MAX_WORKERS`）。`--serial` では制限しない。
+- Vitest の worker 数は、使用可能な CPU を2系統で分けて決める（`VITEST_MAX_WORKERS`）。`--serial` では制限しない。
 
 前提: Docker daemon が起動していること。Playwright Chromium はスクリプトが自動インストールする
 （Linux では PR CI と同じ `--with-deps` で OS 依存ライブラリも導入する。CI 外では sudo を求められることがある）。

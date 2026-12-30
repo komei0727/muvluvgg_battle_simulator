@@ -27,9 +27,10 @@ const ALL = [...COMMON, ...QUALITY, "test:container", ...UI];
 
 /**
  * 工程の代わりに、開始と終了だけを記録する`mise`をPATHの先頭に置いて実行する。
- * `steps`は工程名ごとの動作（bashの断片）。
+ * `steps`は工程名（bashのcaseのパターン）ごとの動作（bashの断片）。`cpus`は、Nodeが答える
+ * 使用可能なCPU数の代役。渡さなければ本物のNodeに答えさせる。
  */
-function startGate({ args = [], os = "Darwin", docker = 0, steps = {}, env = {} } = {}) {
+function startGate({ args = [], os = "Darwin", docker = 0, steps = {}, cpus } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "quality-gates-test-"));
   const callsFile = join(dir, "calls");
   writeFileSync(callsFile, "");
@@ -41,7 +42,11 @@ function startGate({ args = [], os = "Darwin", docker = 0, steps = {}, env = {} 
   stub("uname", `echo ${os}`);
   stub(
     "mise",
-    `step="$2"
+    `if [ "$1 $3" = "exec node" ]; then
+  shift 3
+  ${cpus === undefined ? `exec "${process.execPath}" "$@"` : `echo ${String(cpus)}; exit`}
+fi
+step="$2"
 [ "$1" = run ] || step="$*"
 echo "start $step \${VITEST_MAX_WORKERS:-unset}" >> "${callsFile}"
 case "$step" in
@@ -54,7 +59,7 @@ echo "end $step" >> "${callsFile}"`,
   const inherited = { ...process.env };
   delete inherited["VITEST_MAX_WORKERS"];
   const child = spawn("bash", [SCRIPT, ...args], {
-    env: { ...inherited, PATH: `${dir}:${process.env["PATH"]}`, TMPDIR: dir, STUB: dir, ...env },
+    env: { ...inherited, PATH: `${dir}:${process.env["PATH"]}`, TMPDIR: dir, STUB: dir },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let output = "";
@@ -160,12 +165,18 @@ test("runs the two lanes at the same time, and one step at a time with --serial"
   );
 });
 
-test("splits the CPUs between the two Vitest runs, but not with --serial", async () => {
-  const parallel = await runGate();
-  const api = Number(parallel.workersOf("test:coverage"));
-  const ui = Number(parallel.workersOf("ui:test:coverage"));
-  assert.ok(api >= 1 && ui >= 1, `${String(api)} / ${String(ui)}`);
-  assert.ok(api + ui <= Math.max(2, availableParallelism()), `${String(api)} + ${String(ui)}`);
+test("splits the usable CPUs between the two Vitest runs, but not with --serial", async () => {
+  const workers = async (options) => {
+    const { workersOf } = await runGate(options);
+    return ["test:coverage", "ui:test:coverage"].map((step) => Number(workersOf(step)));
+  };
+  assert.deepEqual(await workers({ cpus: 10 }), [6, 4]);
+  // コンテナやtasksetで、マシンのCPUの一部しか使えない場合。
+  assert.deepEqual(await workers({ cpus: 2 }), [1, 1]);
+  assert.deepEqual(await workers({ cpus: 1 }), [1, 1]);
+
+  const [api, ui] = await workers();
+  assert.equal(api + ui, Math.max(2, availableParallelism()));
 
   const serial = await runGate({ args: ["--serial"] });
   assert.equal(serial.workersOf("test:coverage"), "unset");
@@ -230,6 +241,45 @@ describe("when interrupted", { concurrency: true }, () => {
       }
     });
   }
+
+  for (const { signal, code } of [
+    { signal: "SIGINT", code: 130 },
+    { signal: "SIGTERM", code: 143 },
+  ]) {
+    test(`${signal} while the browser is being installed leaves none of its processes`, async () => {
+      const gate = startGate({
+        steps: {
+          "*playwright*": `sleep 300 & echo "$$ $!" > "$STUB/new"; mv "$STUB/new" "$STUB/pids"; sleep 300`,
+        },
+      });
+      const pidFile = join(gate.dir, "pids");
+      let pids = [];
+      try {
+        await waitForFile(pidFile);
+        pids = readFileSync(pidFile, "utf8").trim().split(" ").map(Number);
+        assert.ok(pids.every(isAlive));
+
+        gate.child.kill(signal);
+        const exitCode = await Promise.race([
+          new Promise((resolve) => gate.child.on("exit", resolve)),
+          new Promise((resolve) => setTimeout(resolve, 40_000, "still running").unref()),
+        ]);
+        assert.equal(exitCode, code);
+        assert.deepEqual(pids.filter(isAlive), []);
+      } finally {
+        for (const pid of pids.filter(isAlive)) process.kill(pid, "SIGKILL");
+      }
+      const { started } = await gate.done;
+      assert.equal(started.length, 1);
+      assert.ok(isInstall(started[0]));
+    });
+  }
+});
+
+test("runs no step when the browser cannot be installed", async () => {
+  const { code, started } = await runGate({ steps: { "*playwright*": "exit 3" } });
+  assert.notEqual(code, 0);
+  assert.equal(started.length, 1);
 });
 
 test("starts nothing when Docker is not available, or for an unknown option", async () => {

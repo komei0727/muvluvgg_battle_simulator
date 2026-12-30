@@ -58,12 +58,8 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-# In the foreground, before the lanes: on Linux it uses apt and may prompt for
-# sudo, which a background lane cannot answer.
-mise exec -- pnpm --filter ui exec "${playwright_install[@]}"
-
 log_dir="$(mktemp -d "${TMPDIR:-/tmp}/quality-gates.XXXXXX")"
-lane_pids=""
+running_pids=""
 
 # run_lane <name> <step>...: runs the steps in order and stops at the first
 # failure. Each step's output goes to its own log.
@@ -102,11 +98,12 @@ run_lane() {
   done
 }
 
-# Prints the PIDs that belong to the running lanes: their process groups, every
-# descendant, and those of the PIDs given as arguments. Some steps start servers
-# in a process group of their own, which a signal to the lane does not reach.
-lane_processes() {
-  ps -axo pid=,ppid=,pgid=,stat= | awk -v seeds="$lane_pids $*" '
+# Prints the PIDs that belong to what is running (the browser installation or the
+# lanes): their process groups, every descendant, and those of the PIDs given as
+# arguments. Some steps start servers in a process group of their own, which a
+# signal to the lane does not reach.
+running_processes() {
+  ps -axo pid=,ppid=,pgid=,stat= | awk -v seeds="$running_pids $*" '
     BEGIN { n = split(seeds, list, " "); for (i = 1; i <= n; i++) seed[list[i]] = 1 }
     { pid[NR] = $1; ppid[NR] = $2; pgid[NR] = $3; stat[NR] = $4 }
     END {
@@ -126,14 +123,14 @@ lane_processes() {
 # SIGINT first, as with Ctrl-C: the tools and the container smoke test then clean
 # up after themselves. The PIDs seen so far are kept, because a process whose
 # parent is gone can no longer be found as a descendant.
-stop_lanes() {
+stop_running() {
   trap '' INT TERM HUP
-  [[ -n "$lane_pids" ]] || return 0
+  [[ -n "$running_pids" ]] || return 0
   local signal attempt pids=""
   for signal in INT TERM KILL; do
     for ((attempt = 0; attempt < 20; attempt++)); do
       # shellcheck disable=SC2086
-      pids="$(lane_processes $pids)"
+      pids="$(running_processes $pids)"
       [[ -n "$pids" ]] || return 0
       if ((attempt == 0)); then
         echo "stopping the running steps (SIG$signal)" >&2
@@ -145,10 +142,19 @@ stop_lanes() {
   done
   echo "warning: still running: $pids" >&2
 }
-trap stop_lanes EXIT
+trap stop_running EXIT
 trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
+
+# Before the lanes: on Linux it uses apt and may prompt for sudo, which a lane
+# cannot answer. It stays in this script's process group and keeps its stdin, so
+# that it can use the terminal; waiting for it in the background lets the traps
+# above run at once.
+mise exec -- pnpm --filter ui exec "${playwright_install[@]}" <&0 &
+running_pids=$!
+wait "$running_pids"
+running_pids=""
 
 # Job control puts each lane in its own process group, named by its PID.
 start_lane() {
@@ -156,7 +162,7 @@ start_lane() {
   run_lane "$@" </dev/null &
   lane_pid=$!
   set +m
-  lane_pids="$lane_pids $lane_pid"
+  running_pids="$running_pids $lane_pid"
 }
 
 failed=false
@@ -164,9 +170,11 @@ if $serial; then
   start_lane all "${common[@]}" "${quality[@]}" "${container[@]}" "${ui[@]}"
   wait "$lane_pid" || failed=true
 else
-  # Vitest starts as many workers as there are CPUs, and the two suites run at
-  # the same time. The API suite takes longer, so it gets the larger share.
-  cpus="$(getconf _NPROCESSORS_ONLN)"
+  # Vitest starts about as many workers as there are CPUs, and the two suites
+  # run at the same time. The API suite takes longer, so it gets the larger share.
+  # Asking Node, as Vitest does, counts only the CPUs this process may use;
+  # getconf ignores CPU affinity.
+  cpus="$(mise exec -- node -p 'os.availableParallelism()')"
   api_workers=$((cpus * 6 / 10 > 0 ? cpus * 6 / 10 : 1))
   ui_workers=$((cpus - api_workers > 0 ? cpus - api_workers : 1))
   # test:coverage and test:container must not overlap: the container build slows
@@ -178,7 +186,7 @@ else
   wait "$api_pid" || failed=true
   wait "$ui_pid" || failed=true
 fi
-lane_pids=""
+running_pids=""
 
 echo
 for summary in "$log_dir"/*.summary; do
