@@ -7,11 +7,13 @@
 from __future__ import annotations
 
 import threading
+from collections import deque
 from dataclasses import dataclass
 from queue import SimpleQueue
 
 from ..api.client import EvaluationTransport, HttpExchange
 from ..api.contracts import EvaluationRequest
+from .interrupts import InterruptGate
 
 
 @dataclass(frozen=True)
@@ -23,13 +25,27 @@ class SentRequest:
 
 
 class RequestDispatcher:
-    """`concurrent=False` なら、`receive` が呼び出し元のスレッドで1件ずつ送る。"""
+    """`concurrent=False` なら、`receive` が呼び出し元のスレッドで1件ずつ送る。
 
-    def __init__(self, transport: EvaluationTransport, path: str, *, concurrent: bool) -> None:
+    Ctrl-C は `gate` を通して、応答を待っている間にだけ受け取る。1件ずつ送るときは、その要求をやめて
+    止まる（応答は受け取れない）。
+    """
+
+    def __init__(
+        self,
+        transport: EvaluationTransport,
+        path: str,
+        gate: InterruptGate,
+        *,
+        concurrent: bool,
+    ) -> None:
         self._transport = transport
         self._path = path
+        self._gate = gate
         self._concurrent = concurrent
-        self._answers: SimpleQueue[tuple[SentRequest, HttpExchange | BaseException]] = SimpleQueue()
+        self._answers: deque[tuple[SentRequest, HttpExchange | BaseException]] = deque()
+        # 応答が増えた知らせ。待っている間の中断で知らせを失っても、応答は `_answers` に残る。
+        self._arrivals: SimpleQueue[None] = SimpleQueue()
         self._in_flight: dict[int, SentRequest] = {}
 
     def __len__(self) -> int:
@@ -45,28 +61,23 @@ class RequestDispatcher:
         }
 
     def send(self, sent: SentRequest) -> None:
-        if not self._concurrent:
-            self._in_flight[sent.attempt_id] = sent
-            return
-        # 応答を待たずに止める（2回目の Ctrl-C）とき、プロセスの終了を待たせないよう daemon にする。
-        thread = threading.Thread(target=self._exchange, args=(sent,), daemon=True)
-        try:
-            # 先に登録する。始めた後にすると、その間の中断で、送った要求の応答を待たずに止まる。
-            self._in_flight[sent.attempt_id] = sent
-            thread.start()
-        except BaseException:
-            if thread.ident is None:
-                # 始まっていないなら応答は来ない。待ち続けないように外す。
-                self._in_flight.pop(sent.attempt_id, None)
-            raise
+        if self._concurrent:
+            # 応答を待たずに止めるとき、プロセスの終了を待たせないよう daemon にする。
+            threading.Thread(target=self._exchange, args=(sent,), daemon=True).start()
+        # スレッドを始められなければ登録しない。来ない応答を待ち続けるため。
+        self._in_flight[sent.attempt_id] = sent
 
     def receive(self) -> tuple[SentRequest, HttpExchange]:
         """次に返ってきた応答を待つ。送信中の例外は、ここで呼び出し元へ伝える。"""
         if not self._concurrent:
             _, sent = self._in_flight.popitem()
-            return sent, self._transport.post_json(self._path, sent.request.body())
-        sent, answer = self._answers.get()
-        self._in_flight.pop(sent.attempt_id, None)
+            return sent, self._gate.allow(
+                lambda: self._transport.post_json(self._path, sent.request.body())
+            )
+        while not self._answers:
+            self._gate.allow(self._arrivals.get)
+        sent, answer = self._answers.popleft()
+        del self._in_flight[sent.attempt_id]
         if isinstance(answer, BaseException):
             raise answer
         return sent, answer
@@ -77,4 +88,5 @@ class RequestDispatcher:
             answer = self._transport.post_json(self._path, sent.request.body())
         except BaseException as error:
             answer = error
-        self._answers.put((sent, answer))
+        self._answers.append((sent, answer))
+        self._arrivals.put(None)

@@ -436,6 +436,26 @@ def test_an_error_of_the_caller_does_not_lose_the_answers_in_flight(tmp_path):
         assert (len(server.inner.requests), repo.counters().completed_trials) == (4, 8)
 
 
+def test_a_request_that_could_not_be_sent_is_not_waited_for(tmp_path, monkeypatch, hang_fails):
+    server = GatheringServer(FakeEvaluationServer(), [1, 2])
+    start = threading.Thread.start
+    started = []
+
+    def limited(thread):
+        started.append(thread)
+        if len(started) == 4:
+            raise RuntimeError("can't start new thread")
+        start(thread)
+
+    with make_repo(tmp_path) as repo:
+        monkeypatch.setattr(threading.Thread, "start", limited)
+        hang_fails()
+        with pytest.raises(RuntimeError, match="can't start new thread"):
+            run_evaluation(repo, server, sleep=no_sleep)
+
+        assert (len(server.inner.requests), repo.counters().completed_trials) == (3, 6)
+
+
 def test_ctrl_c_stops_the_wait_that_follows_an_error(tmp_path, monkeypatch, ctrl_c):
     notice = Notice()
     monkeypatch.setattr(sys, "stderr", notice)
@@ -458,6 +478,235 @@ def test_ctrl_c_stops_the_wait_that_follows_an_error(tmp_path, monkeypatch, ctrl
         stopped.set()
 
         assert repo.counters().completed_trials == 2
+
+
+class CtrlCAtLine:
+    """実行と保存のコードで、`target` の行を初めて通るときに Ctrl-C を押す。
+
+    同じ行でも、呼び出し元の行が違えば別に数える（中断を受け取る処理は、何か所からも呼ばれる）。
+    `target` が無ければ、通った行を集めるだけにする。
+    """
+
+    FILES = (
+        "evaluation/runner.py",
+        "evaluation/dispatch.py",
+        "evaluation/interrupts.py",
+        "storage/sqlite.py",
+    )
+
+    def __init__(self, target=None):
+        self.target = target
+        self.lines = {}
+        self.pressed = False
+
+    def __enter__(self):
+        sys.settrace(self._called)
+
+    def __exit__(self, *_):
+        sys.settrace(None)
+
+    def _called(self, frame, _event, _arg):
+        return self._line if frame.f_code.co_filename.endswith(self.FILES) else None
+
+    def _line(self, frame, event, _arg):
+        if event == "line":
+            line = (frame.f_code.co_filename, frame.f_lineno, frame.f_back.f_lineno)
+            self.lines[line] = None
+            if line == self.target and not self.pressed:
+                self.pressed = True
+                signal.raise_signal(signal.SIGINT)
+        return self._line
+
+
+@pytest.fixture
+def hang_fails():
+    """応答を待ち続けたら、テストを止めずに失敗させる。"""
+
+    def hung(*_):
+        pytest.fail("止まらない")
+
+    previous = signal.signal(signal.SIGALRM, hung)
+    yield lambda: signal.setitimer(signal.ITIMER_REAL, ARRIVAL_TIMEOUT)
+    signal.setitimer(signal.ITIMER_REAL, 0)
+    signal.signal(signal.SIGALRM, previous)
+
+
+@pytest.mark.parametrize("concurrency", [1, 3])
+def test_ctrl_c_at_any_line_stops_and_loses_no_answer(
+    tmp_path, monkeypatch, ctrl_c, hang_fails, concurrency
+):
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+
+    def play(name, press):
+        server = GatheringServer(FakeEvaluationServer(), [])
+        with make_repo(tmp_path, name=name, runs=3, concurrency=concurrency) as repo:
+            hang_fails()
+            try:
+                with press:
+                    run_evaluation(repo, server, sleep=no_sleep)
+                stopped = False
+            except KeyboardInterrupt:
+                stopped = True
+            lost = server.inner.executed_runs - repo.counters().completed_trials
+            return stopped, len(server.active), lost
+
+    survey = CtrlCAtLine()
+    assert play("survey", survey) == (False, 0, 0)
+
+    outcomes = {
+        line: play(str(number), CtrlCAtLine(line)) for number, line in enumerate(survey.lines)
+    }
+
+    assert len(outcomes) > 100
+    unexpected = {line: o for line, o in outcomes.items() if o != (True, 0, 0)}
+    if concurrency == 1:
+        # 1件ずつ送るときは、その要求をやめて止まる。応答が返った瞬間と重なれば、残らない。
+        giving_up = [line for line in unexpected if line[0].endswith("evaluation/interrupts.py")]
+        assert [unexpected.pop(line) for line in giving_up] == [(True, 0, 2)]
+    assert unexpected == {}
+
+
+def test_one_at_a_time_ctrl_c_gives_up_the_request_being_sent(tmp_path, ctrl_c):
+    server = FakeEvaluationServer()
+    answered = []
+
+    class Slow:
+        def post_json(self, path, payload):
+            exchange = server.post_json(path, payload)
+            ctrl_c()
+            answered.append(exchange)
+            return exchange
+
+    with make_repo(tmp_path, concurrency=1) as repo:
+        with pytest.raises(KeyboardInterrupt):
+            run_evaluation(repo, Slow(), sleep=no_sleep)
+
+        assert (answered, len(server.requests)) == ([], 1)
+        assert repo.counters().completed_trials == 0
+
+
+def test_ctrl_c_while_an_answer_is_handled_sends_nothing_more(tmp_path, monkeypatch, ctrl_c):
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    server = GatheringServer(FakeEvaluationServer(), [1, 3])
+    handled = []
+
+    def press_once(progress):
+        if progress.requests == 2:
+            ctrl_c()
+        handled.append(progress.requests)
+
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(KeyboardInterrupt):
+            run_evaluation(repo, server, sleep=no_sleep, on_progress=press_once)
+
+        # 押した時点で送っていた分は、最後まで処理する。
+        assert handled == [1, 2, 3, 4]
+        assert (len(server.inner.requests), repo.counters().completed_trials) == (4, 8)
+
+
+def test_ctrl_c_twice_while_an_answer_is_handled_stops_without_waiting(
+    tmp_path, monkeypatch, ctrl_c
+):
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    stopped = threading.Event()
+
+    class Stuck(GatheringServer):
+        def answer(self, number, exchange):
+            if number in (2, 3):
+                assert stopped.wait(ARRIVAL_TIMEOUT)
+            return exchange
+
+    def press_twice(progress):
+        if progress.requests == 2:
+            ctrl_c()
+            ctrl_c()
+
+    server = Stuck(FakeEvaluationServer(), [1, 3])
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(KeyboardInterrupt):
+            run_evaluation(repo, server, sleep=no_sleep, on_progress=press_twice)
+        assert len(server.active) == 2
+        stopped.set()
+
+        assert repo.counters().completed_trials == 4
+
+
+def test_ctrl_c_while_the_last_answer_is_handled_is_not_ignored(tmp_path, ctrl_c):
+    """結果はすべて保存済みでも、呼び出し元が次の実行へ進まないよう伝える。"""
+
+    def press_at_the_end(progress):
+        if progress.counters.completed_trials == 18:
+            ctrl_c()
+
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(KeyboardInterrupt):
+            run_evaluation(
+                repo, FakeEvaluationServer(), sleep=no_sleep, on_progress=press_at_the_end
+            )
+
+        assert repo.counters().completed_trials == 18
+        assert repo.sessions()[-1].stop_reason == "COMPLETED"
+
+
+def test_ctrl_c_ends_the_wait_before_a_retry_at_once(tmp_path, monkeypatch, ctrl_c):
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    waited = []
+
+    def sleep(seconds):
+        ctrl_c()
+        waited.append(seconds)
+
+    with make_repo(tmp_path) as repo, pytest.raises(KeyboardInterrupt):
+        run_evaluation(repo, FakeEvaluationServer(script=["lost"]), sleep=sleep)
+
+    assert waited == []
+
+
+def test_an_error_is_not_replaced_by_a_ctrl_c_that_came_with_it(tmp_path, ctrl_c):
+    def broken_display(_progress):
+        ctrl_c()
+        raise RuntimeError("broken display")
+
+    with make_repo(tmp_path) as repo, pytest.raises(RuntimeError, match="broken display"):
+        run_evaluation(repo, FakeEvaluationServer(), sleep=no_sleep, on_progress=broken_display)
+
+
+def test_the_handling_of_ctrl_c_is_given_back_after_the_run(tmp_path, ctrl_c):
+    def broken_display(_progress):
+        raise RuntimeError("broken display")
+
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(RuntimeError):
+            run_evaluation(repo, FakeEvaluationServer(), on_progress=broken_display)
+        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+        run_evaluation(repo, FakeEvaluationServer(), sleep=no_sleep)
+        assert signal.getsignal(signal.SIGINT) is signal.default_int_handler
+
+
+def test_a_process_that_ignores_ctrl_c_keeps_ignoring_it(tmp_path, ctrl_c):
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+    with make_repo(tmp_path) as repo:
+        report = run_evaluation(
+            repo, FakeEvaluationServer(), sleep=no_sleep, on_progress=lambda _: ctrl_c()
+        )
+
+    assert report.stop_reason is StopReason.COMPLETED
+
+
+def test_a_run_outside_the_main_thread_works(tmp_path):
+    reports = []
+
+    def run():
+        with make_repo(tmp_path) as repo:
+            reports.append(run_evaluation(repo, FakeEvaluationServer(), sleep=no_sleep))
+
+    thread = threading.Thread(target=run)
+    thread.start()
+    thread.join()
+
+    assert [report.stop_reason for report in reports] == [StopReason.COMPLETED]
 
 
 def test_search_rounds_overlap_from_the_first_request_once_the_version_is_known(tmp_path):

@@ -27,6 +27,9 @@
 - 止まるときは新しい要求を出さず、送信中の応答を保存してから止まる。Ctrl-C と予期しない例外も
   同じで、その間に（もう一度）Ctrl-C を押すと待たずに止まる。
 
+Ctrl-C は、応答か再送を待っている間と、次の要求を送る前にだけ受け取る（`InterruptGate`）。応答を
+検証・保存している間に押されたら、その応答を保存してから止まる。
+
 通信失敗・未完了・実行エラーは結果として保存しない（敗北・引き分け・スコア0へ変換しない）。
 """
 
@@ -38,6 +41,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 
 from ..api.client import (
     EvaluationTransport,
@@ -63,6 +67,7 @@ from ..storage.repository import (
 from .batching import split_pending
 from .budget import BudgetExhaustedError, Counters, remaining_runs
 from .dispatch import RequestDispatcher, SentRequest
+from .interrupts import InterruptGate
 from .models import ApiConnection, EvaluationPlan
 
 
@@ -144,10 +149,11 @@ def run_evaluation(
     """
     if max_runs_per_request is not None and max_runs_per_request < 1:
         raise ValueError("要求あたりの試行数は1以上")
-    with repository.exclusive_run():
+    with InterruptGate() as gate, repository.exclusive_run():
         return _EvaluationRun(
             repository,
             transport,
+            gate,
             sleep,
             max_requests,
             on_progress,
@@ -169,6 +175,7 @@ class _EvaluationRun:
         self,
         repository: EvaluationRepository,
         transport: EvaluationTransport,
+        gate: InterruptGate,
         sleep: Callable[[float], None],
         max_requests: int | None,
         on_progress: ProgressCallback | None,
@@ -178,6 +185,7 @@ class _EvaluationRun:
         expected_environment: ExecutionEnvironment | None,
     ) -> None:
         self.repository = repository
+        self.gate = gate
         self.sleep = sleep
         self.max_requests = max_requests
         self.on_progress = on_progress
@@ -192,6 +200,7 @@ class _EvaluationRun:
         self.dispatcher = RequestDispatcher(
             transport,
             self.plan.contract.path,
+            gate,
             concurrent=self.connection.max_concurrent_requests > 1,
         )
         repository.abandon_in_flight()
@@ -246,7 +255,7 @@ class _EvaluationRun:
             if self.pause is not None:
                 seconds, failure = self.pause
                 report_wait(failure, seconds, self.retries, self.settings.max_retries)
-                self.sleep(seconds)
+                self.gate.allow(partial(self.sleep, seconds))
                 self.pause = None
 
     def _save_in_flight(self, cause: BaseException) -> None:
@@ -297,6 +306,7 @@ class _EvaluationRun:
             )
         cap = min(remaining, self.max_runs_per_request or remaining)
         request = _next_request(self.plan, self._environment(), self.connection, pending, cap)
+        self.gate.check()
         try:
             attempt = self.repository.reserve_attempt(
                 self.session,
