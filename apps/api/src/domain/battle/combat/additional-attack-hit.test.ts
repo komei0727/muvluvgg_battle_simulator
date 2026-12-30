@@ -305,6 +305,25 @@ describe("additional damage shared by sub-units, follow-ups and attack bonuses (
   );
 
   it.each(KINDS)(
+    "UT-R-DMG-10-009 [R-DMG-10, R-DMG-09, R-DMG-02]: %s with a negative attenuated base still deals 1 to a target holding a guard",
+    (kind) => {
+      const calculation = single(kind, {
+        granted: 15_000,
+        attacker: { attack: 100_000 },
+        target: { defense: 120_000 },
+        targetEffects: [incomingDamageModEffect("GUARD", "TARGET", -0.5, { guard: true })],
+      });
+      expect(calculation).toMatchObject({
+        baseDamage: -5_000,
+        guardMultiplier: 0.5,
+        preTruncationDamage: -2_500,
+        finalDamage: 1,
+      });
+      expect(reproduceDamageCalculated(calculation).finalDamage).toBe(1);
+    },
+  );
+
+  it.each(KINDS)(
     "UT-R-DMG-10-007 [R-DMG-10, R-DMG-08]: %s ignores the holder's skill power modifiers",
     (kind) => {
       expect(
