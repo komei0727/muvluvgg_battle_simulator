@@ -744,7 +744,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `baseStats` の転記ミスも12体・18項目直した。Skill・Effect・Memoryは変更していない。
     // `2026-12-30.2` は新ユニット `UNIT_LILYA_SAINT`（【聖導神国の聖女】リーリヤ・オリエンス）の
     // 新規投入。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-30.3");
+    // `2026-12-30.4` は新ユニット `UNIT_FLUTE_SANTA`（【＃聖夜のアゲぽよサンタギャル】
+    // フルート・メルヴィル）の新規投入。既存の定義は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-30.4");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

@@ -1,0 +1,1668 @@
+[
+  {
+    "skillDefinitionId": "SKL_FLUTE_SANTA_EX",
+    "skillType": "EX",
+    "cost": {
+      "resource": "EX_GAUGE",
+      "amount": 8
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_DRAW_1",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALL",
+            "count": 1,
+            "order": ["RANDOM"],
+            "sideWeights": {
+              "ally": 20,
+              "enemy": 80
+            }
+          }
+        },
+        {
+          "targetBindingId": "TGT_DRAW_2",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALL",
+            "count": 1,
+            "order": ["RANDOM"],
+            "sideWeights": {
+              "ally": 20,
+              "enemy": 80
+            }
+          }
+        },
+        {
+          "targetBindingId": "TGT_DRAW_3",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALL",
+            "count": 1,
+            "order": ["RANDOM"],
+            "sideWeights": {
+              "ally": 20,
+              "enemy": 80
+            }
+          }
+        },
+        {
+          "targetBindingId": "TGT_DRAW_4",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALL",
+            "count": 1,
+            "order": ["RANDOM"],
+            "sideWeights": {
+              "ally": 20,
+              "enemy": 80
+            }
+          }
+        },
+        {
+          "targetBindingId": "TGT_DRAW_5",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALL",
+            "count": 1,
+            "order": ["RANDOM"],
+            "sideWeights": {
+              "ally": 20,
+              "enemy": 80
+            }
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "DRAW_1",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_DRAW_1"
+          }
+        },
+        {
+          "attackKey": "DRAW_2",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_DRAW_2"
+          }
+        },
+        {
+          "attackKey": "DRAW_3",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_DRAW_3"
+          }
+        },
+        {
+          "attackKey": "DRAW_4",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_DRAW_4"
+          }
+        },
+        {
+          "attackKey": "DRAW_5",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_DRAW_5"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": {
+              "kind": "SELF"
+            },
+            "markerId": "MARKER_FLUTE_SANTA_AGEPOYO"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ATK_UP"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_1"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ENEMY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_1"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_1"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_1",
+                  "attackKey": "DRAW_1"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_MARKER",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_1"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_HEALING_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_1"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_EX_GAIN_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_1"]
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_1"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_1"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_SAGEPOYO",
+                "countCondition": {
+                  "op": "GTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_STUN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_1"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_CLEAR_SAGEPOYO",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_1"]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_1"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_1"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_1"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ALLY_DAMAGE",
+                  "attackKey": "DRAW_1"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AGEPOYO_MARKER"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "SELF"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_AGEPOYO",
+                "countCondition": {
+                  "op": "LTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ATK_UP_GAINED"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_2"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ENEMY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_2"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_2"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_2",
+                  "attackKey": "DRAW_2"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_MARKER",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_2"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_HEALING_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_2"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_EX_GAIN_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_2"]
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_2"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_2"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_SAGEPOYO",
+                "countCondition": {
+                  "op": "GTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_STUN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_2"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_CLEAR_SAGEPOYO",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_2"]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_2"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_2"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_2"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ALLY_DAMAGE",
+                  "attackKey": "DRAW_2"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AGEPOYO_MARKER"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "SELF"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_AGEPOYO",
+                "countCondition": {
+                  "op": "LTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ATK_UP_GAINED"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_3"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ENEMY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_3"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_3"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_3",
+                  "attackKey": "DRAW_3"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_MARKER",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_3"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_HEALING_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_3"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_EX_GAIN_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_3"]
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_3"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_3"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_SAGEPOYO",
+                "countCondition": {
+                  "op": "GTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_STUN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_3"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_CLEAR_SAGEPOYO",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_3"]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_3"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_3"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_3"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ALLY_DAMAGE",
+                  "attackKey": "DRAW_3"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AGEPOYO_MARKER"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "SELF"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_AGEPOYO",
+                "countCondition": {
+                  "op": "LTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ATK_UP_GAINED"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_4"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ENEMY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_4"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_4"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_4",
+                  "attackKey": "DRAW_4"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_MARKER",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_4"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_HEALING_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_4"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_EX_GAIN_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_4"]
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_4"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_4"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_SAGEPOYO",
+                "countCondition": {
+                  "op": "GTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_STUN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_4"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_CLEAR_SAGEPOYO",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_4"]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_4"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_4"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_4"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ALLY_DAMAGE",
+                  "attackKey": "DRAW_4"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AGEPOYO_MARKER"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "SELF"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_AGEPOYO",
+                "countCondition": {
+                  "op": "LTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ATK_UP_GAINED"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_5"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ENEMY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_5"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_5"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_5",
+                  "attackKey": "DRAW_5"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_MARKER",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_5"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_HEALING_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_5"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_EX_GAIN_DOWN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_5"]
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_5"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_5"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_SAGEPOYO",
+                "countCondition": {
+                  "op": "GTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_STUN",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_5"]
+                  }
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_CLEAR_SAGEPOYO",
+                  "hitCondition": {
+                    "effectActionDefinitionIds": ["ACT_FLUTE_SANTA_EX_ENEMY_DAMAGE_5"]
+                  }
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_5"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_DRAW_5"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_DRAW_5"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ALLY_DAMAGE",
+                  "attackKey": "DRAW_5"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AGEPOYO_MARKER"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "targetCondition": {
+                "kind": "TARGET_HAS_MARKER",
+                "target": {
+                  "kind": "SELF"
+                },
+                "markerId": "MARKER_FLUTE_SANTA_AGEPOYO",
+                "countCondition": {
+                  "op": "LTE",
+                  "value": 5
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_EX_ATK_UP_GAINED"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "#豪華ケーキを食べてみた♪",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_FLUTE_SANTA_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 2
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_BASE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_ROW",
+          "selector": {
+            "kind": "BINDING_DERIVED",
+            "side": "ENEMY",
+            "base": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_BASE"
+            },
+            "area": {
+              "kind": "SAME_ROW_AS_BASE",
+              "includeBase": true
+            }
+          }
+        },
+        {
+          "targetBindingId": "TGT_ALLY_FRONT",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "filters": [
+              {
+                "kind": "POSITION_ROW",
+                "row": "FRONT"
+              }
+            ],
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "RANGE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_BASE"
+          }
+        },
+        {
+          "attackKey": "ALLY_FRONT",
+          "attackType": "RANGE",
+          "origin": {
+            "kind": "FIRST_OF_BINDING",
+            "targetBindingId": "TGT_ALLY_FRONT"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ROW"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_HEAL"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_STATE",
+            "target": {
+              "kind": "SELF"
+            },
+            "field": "POSITION_ROW",
+            "op": "EQ",
+            "value": "BACK"
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "stepCondition": {
+                "kind": "TARGET_SET_COUNT",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_ALLY_FRONT"
+                },
+                "countOf": "ALIVE",
+                "op": "GTE",
+                "value": 1
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "stepCondition": {
+                "kind": "TARGET_SET_COUNT",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_ALLY_FRONT"
+                },
+                "countOf": "ALIVE",
+                "op": "GTE",
+                "value": 2
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "stepCondition": {
+                "kind": "TARGET_SET_COUNT",
+                "target": {
+                  "kind": "BINDING",
+                  "targetBindingId": "TGT_ALLY_FRONT"
+                },
+                "countOf": "ALIVE",
+                "op": "GTE",
+                "value": 3
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "BINDING",
+                "targetBindingId": "TGT_ALLY_FRONT"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_ALLY_DAMAGE",
+                  "attackKey": "ALLY_FRONT"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_AS1_ALLY_REGEN"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "パリピなサプライズ！",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_FLUTE_SANTA_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "activationCondition": {
+      "kind": "AND",
+      "conditions": [
+        {
+          "kind": "RUNTIME_COUNTER",
+          "counter": "SKL_FLUTE_SANTA_PS1_ACTIVATIONS",
+          "op": "LT",
+          "value": 1
+        },
+        {
+          "kind": "RUNTIME_COUNTER",
+          "counter": "SKL_FLUTE_SANTA_PS1_SNOW_ARCHIVE_IN_SCOPE",
+          "op": "LT",
+          "value": 1
+        }
+      ]
+    },
+    "triggers": [
+      {
+        "eventType": "UnitDefeated",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "OTHER_ALLY"
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_FLUTE_SANTA_PS1_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_FLUTE_SANTA_PS1"
+          }
+        },
+        "amount": 1
+      },
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_FLUTE_SANTA_PS1_SNOW_ARCHIVE_IN_SCOPE",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_FLUTE_SANTA_PS2"
+          }
+        },
+        "amount": 1,
+        "resetScope": "RESOLUTION_SCOPE"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ALLIES",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ALLY",
+            "count": "ALL",
+            "order": ["DEFAULT"]
+          }
+        },
+        {
+          "targetBindingId": "TGT_ENEMIES",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ALLIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_PS1_REGEN"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMIES"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_MARKER"
+            },
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_HEALING_DOWN"
+            },
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_SAGEPOYO_EX_GAIN_DOWN"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_PS1_RESET_PS2_COOLDOWN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "#クリぼっち集まれ〜！",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_FLUTE_SANTA_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 2
+    },
+    "activationCondition": {
+      "kind": "AND",
+      "conditions": [
+        {
+          "kind": "RUNTIME_COUNTER",
+          "counter": "SKL_FLUTE_SANTA_PS2_KURIBOCCHI_IN_SCOPE",
+          "op": "LT",
+          "value": 1
+        },
+        {
+          "kind": "NOT",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": false
+              },
+              {
+                "kind": "RUNTIME_COUNTER",
+                "counter": "SKL_FLUTE_SANTA_PS2_KURIBOCCHI_ACTIVATIONS",
+                "op": "LT",
+                "value": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "triggers": [
+      {
+        "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ENEMY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.15,
+          "direction": "DOWN"
+        }
+      },
+      {
+        "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.15,
+          "direction": "DOWN"
+        }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ENEMY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.15,
+          "direction": "DOWN"
+        }
+      },
+      {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "OTHER_ALLY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.15,
+          "direction": "DOWN"
+        }
+      }
+    ],
+    "counterUpdates": [
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_FLUTE_SANTA_PS2_KURIBOCCHI_ACTIVATIONS",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_FLUTE_SANTA_PS1"
+          }
+        },
+        "amount": 1
+      },
+      {
+        "kind": "INCREMENT",
+        "counter": "SKL_FLUTE_SANTA_PS2_KURIBOCCHI_IN_SCOPE",
+        "scope": "SKILL_RUNTIME",
+        "trigger": {
+          "eventType": "PassiveActivated",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "ANY",
+          "condition": {
+            "kind": "EVENT_PAYLOAD",
+            "field": "skillDefinitionId",
+            "op": "EQ",
+            "value": "SKL_FLUTE_SANTA_PS1"
+          }
+        },
+        "amount": 1,
+        "resetScope": "RESOLUTION_SCOPE"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_THREE",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 3,
+            "order": ["TRIGGER_TARGET_FIRST", "DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "MULTIPLE",
+          "origin": {
+            "kind": "FIRST_OF_BINDING",
+            "targetBindingId": "TGT_THREE"
+          }
+        },
+        {
+          "attackKey": "ALLY",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "TRIGGER_TARGET_SINGLE"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_THREE"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_PS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "AND",
+            "conditions": [
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET_SINGLE"
+                },
+                "field": "SIDE",
+                "op": "EQ",
+                "value": "ALLY"
+              },
+              {
+                "kind": "TARGET_STATE",
+                "target": {
+                  "kind": "TRIGGER_TARGET_SINGLE"
+                },
+                "field": "IS_ALIVE",
+                "op": "EQ",
+                "value": true
+              }
+            ]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "TRIGGER_TARGET_SINGLE"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_FLUTE_SANTA_PS2_DAMAGE",
+                  "attackKey": "ALLY"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "TURN",
+      "count": 99
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "スノー・アーカイブ",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_FLUTE_SANTA_PS3",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "triggers": [
+      {
+        "eventType": "SkillUseCompleted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "EVENT_PAYLOAD",
+          "field": "skillType",
+          "op": "EQ",
+          "value": "EX"
+        }
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_SAGEPOYO",
+          "optional": true,
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": "ALL",
+            "filters": [
+              {
+                "kind": "HAS_MARKER",
+                "markerId": "MARKER_FLUTE_SANTA_SAGEPOYO"
+              }
+            ],
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_SAGEPOYO"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_PS3_DOT"
+            }
+          ]
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_FLUTE_SANTA_AGEPOYO_MARKER"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "ぽよなサンタの贈り物",
+      "tags": []
+    }
+  }
+]
