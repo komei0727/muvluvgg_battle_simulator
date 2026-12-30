@@ -1,29 +1,43 @@
 """対話型探索の共通部。どのラボのものでもない見本の形式を差し込み、共通部だけで動くことを確かめる。
 
-見本は、勝率を目的にして `UNIT_BANNED` を制約で弾く通常戦闘の探索。
+見本は、勝率を目的にして `UNIT_BANNED` を制約で弾き、共通の操作に無い変更 `rotateUnits` を持つ
+通常戦闘の探索。
 """
 
 import json
 from dataclasses import dataclass
+from typing import Annotated, Literal
 
 import httpx
 import pytest
 import respx
+from pydantic import Field, StrictBool, StrictInt, ValidationError
 
 from mlgg_lab_common.experiments.layout import create_search
-from mlgg_lab_common.interactive.execute import RoundOptions, execute_round, status_payload
+from mlgg_lab_common.interactive.execute import (
+    RoundOptions,
+    execute_round,
+    resolve_round,
+    status_payload,
+)
 from mlgg_lab_common.interactive.labels import ensure_start_labels
 from mlgg_lab_common.interactive.plan import PlanSettings, plan_search
 from mlgg_lab_common.interactive.profile import Difference
-from mlgg_lab_common.interactive.propose import ProposeRequest, propose
+from mlgg_lab_common.interactive.propose import ProposeRequest, parse_propose_requests, propose
 from mlgg_lab_common.interactive.rounds import (
+    FormationChanges,
+    Operation,
     RoundInput,
+    check_allowed,
     enumerate_candidates,
     interactive_method,
+    parse_round,
+    saved_candidates,
 )
+from mlgg_lab_common.interactive.settings import SearchMoves
 from mlgg_lab_common.interactive.trials import INTERVAL_95, paired_bootstrap, trials_by_index
 from mlgg_lab_common.interactive.try_candidates import TrySettings, try_candidates
-from mlgg_lab_common.models import ConfigError
+from mlgg_lab_common.models import ConfigError, Spec
 from mlgg_lab_common.search.constraints import ConstraintResult
 from mlgg_lab_common.search.method import IncompatibleMethodError
 from mlgg_lab_common.search.problem import ComponentDescriptor, SearchProblem
@@ -33,6 +47,7 @@ URL = "http://lab.test"
 OPTIONS = RoundOptions(access_key=None, target=None, max_runs_per_request=120, max_requests=None)
 # 2枠目のユニットごとの、勝つ試行番号。
 WINS = {
+    "UNIT_A": lambda i: False,
     "UNIT_B": lambda i: i % 2 == 0,
     "UNIT_GOOD": lambda i: True,
     "UNIT_BAD": lambda i: False,
@@ -78,6 +93,41 @@ class BannedUnitJudge:
         ]  # fmt: skip
 
 
+class RotateUnits(Spec):
+    """配置を残したまま、ユニットを後ろの枠へ `steps` ずつずらす。"""
+
+    kind: Literal["rotateUnits"] = "rotateUnits"
+    steps: StrictInt
+
+
+class SampleMoves(SearchMoves):
+    rotate_units: StrictBool = Field(default=False, alias="rotateUnits")
+
+
+class SampleChanges(FormationChanges):
+    operation = Annotated[Operation | RotateUnits, Field(discriminator="kind")]
+
+    def __init__(self):
+        super().__init__(lambda problem: SampleMoves)
+
+    def apply_one(self, problem, moves, candidate, change):
+        if not isinstance(change, RotateUnits):
+            return super().apply_one(problem, moves, candidate, change)
+        check_allowed(moves.rotate_units, change.kind)
+        ids = candidate.unit_ids()
+        units = tuple(
+            unit.model_copy(update={"unit_definition_id": ids[(slot - change.steps) % len(ids)]})
+            for slot, unit in enumerate(candidate.units)
+        )
+        return candidate.model_copy(update={"units": units})
+
+    def choices(self, problem, parent, kind):
+        if kind == "rotation":
+            yield from (RotateUnits(steps=steps) for steps in range(1, len(parent.units)))
+        else:
+            yield from super().choices(problem, parent, kind)
+
+
 @dataclass(frozen=True)
 class WinRateComparison:
     result: dict
@@ -85,6 +135,7 @@ class WinRateComparison:
 
 class SampleProfile:
     unjudged_note = "見本の制約は判定していない"
+    changes = SampleChanges()
 
     def __init__(self, component_id="sample.interactive"):
         self.component = ComponentDescriptor(componentId=component_id, version="1")
@@ -140,13 +191,13 @@ def server():
         yield fake
 
 
-def problem(profile=PROFILE, budget=400):
+def problem(profile=PROFILE, budget=400, moves=None):
     def unit(unit_id, column):
         return {"unitDefinitionId": unit_id, "position": {"column": column, "row": "FRONT"}}
 
     settings = {
         "starts": ["team"],
-        "moves": {"replaceUnits": True},
+        "moves": moves or {"replaceUnits": True, "rotateUnits": True},
         "trials": {
             "screeningRuns": 32,
             "finalists": 1,
@@ -176,11 +227,23 @@ def problem(profile=PROFILE, budget=400):
 
 
 @pytest.fixture
-def store(tmp_path):
-    _, created = create_search(tmp_path, problem(), FakeBattleSearchAdapter())
-    with created:
+def make_store(tmp_path):
+    stores = []
+
+    def make(**fields):
+        _, created = create_search(tmp_path, problem(**fields), FakeBattleSearchAdapter())
+        stores.append(created)
         ensure_start_labels(created)
-        yield created
+        return created
+
+    yield make
+    for created in stores:
+        created.close()
+
+
+@pytest.fixture
+def store(make_store):
+    return make_store()
 
 
 def change(label, unit_id):
@@ -296,10 +359,108 @@ def test_the_plan_reads_the_spread_of_the_plugged_in_objective(store, server):
 def test_candidates_are_listed_through_the_given_adapter(store):
     saved = store.load_problem()
 
-    found = enumerate_candidates(saved, FakeBattleSearchAdapter(), saved.starts[0], "unit")
+    found = enumerate_candidates(
+        saved, FakeBattleSearchAdapter(), PROFILE.changes, saved.starts[0], "unit"
+    )
 
     # 1枠目・2枠目のどちらかを、編成にいない3体のどれかへ替える。
     assert len(list(found)) == 2 * 3
+
+
+def unit_ids(store, cid):
+    return saved_candidates(store)[cid].unit_ids()
+
+
+def rotation(**fields):
+    """共通の操作の後に、見本に固有の操作を当てる案。"""
+    return fields | {
+        "operations": [
+            {"kind": "replaceUnit", "index": 0, "unitId": "UNIT_GOOD"},
+            {"kind": "rotateUnits", "steps": 1},
+        ]
+    }
+
+
+def round_with_rotation():
+    proposals = [rotation(parentId="team")]
+    return json.dumps({"id": "r1", "candidateIds": ["team"], "runs": 8, "proposals": proposals})
+
+
+def test_a_change_only_this_format_has_is_registered_with_the_shared_ones(store):
+    requests = parse_propose_requests(
+        PROFILE.changes, json.dumps(rotation(parent="team", label="rotated"))
+    )
+
+    [rotated] = register(store, *requests)
+
+    assert rotated["status"] == "REGISTERED"
+    assert unit_ids(store, rotated["candidateId"]) == ["UNIT_B", "UNIT_GOOD"]
+    [origin] = [p.origin for p in store.proposals() if p.candidate_id == rotated["candidateId"]]
+    assert origin.operations == ("replaceUnit", "rotateUnits")
+    assert origin.note["changes"][1] == {"kind": "rotateUnits", "steps": 1}
+
+
+def test_a_change_only_this_format_has_runs_in_a_round_and_is_resumed(store, server):
+    command = resolve_round(store, parse_round(PROFILE.changes, round_with_rotation()))
+    server.complete_limit = 5
+    limited = RoundOptions(None, None, max_runs_per_request=120, max_requests=1)
+
+    stopped = execute_round(store, PROFILE, command, limited)
+    server.complete_limit = None
+    # 同じ指示として照合できなければ、続きにならない。
+    resumed = execute_round(store, PROFILE, command, OPTIONS)
+
+    assert (stopped.exit_code, resumed.exit_code) == (2, 0)
+    assert server.sent() == 16 + 11
+    [rotated] = set(saved_candidates(store)) - {store.labels()["team"]}
+    assert unit_ids(store, rotated) == ["UNIT_B", "UNIT_GOOD"]
+
+
+def test_a_change_only_this_format_has_follows_the_moves_of_the_search(make_store):
+    store = make_store(moves={"replaceUnits": True})
+    requests = parse_propose_requests(PROFILE.changes, json.dumps(rotation(parent="team")))
+
+    [refused] = register(store, *requests)
+
+    assert (refused["status"], refused["problems"]) == (
+        "REJECTED",
+        ["rotateUnits は初期設定で無効"],
+    )
+
+
+def test_a_change_across_formations_is_refused_for_a_single_formation(store):
+    operations = [{"kind": "swapFormations", "formationNumbers": [1, 2]}]
+    raw = json.dumps({"parent": "team", "operations": operations})
+
+    [refused] = register(store, *parse_propose_requests(PROFILE.changes, raw))
+
+    assert (refused["status"], refused["problems"]) == (
+        "REJECTED",
+        ["swapFormations: 複合戦術演習の探索でだけ使える操作"],
+    )
+
+
+def test_a_change_only_this_format_has_is_listed(store):
+    saved = store.load_problem()
+
+    [found] = enumerate_candidates(
+        saved, FakeBattleSearchAdapter(), PROFILE.changes, saved.starts[0], "rotation"
+    )
+
+    assert found["proposal"]["operations"] == [{"kind": "rotateUnits", "steps": 1}]
+    assert [unit["unitDefinitionId"] for unit in found["candidate"]["units"]] == [
+        "UNIT_B",
+        "UNIT_A",
+    ]
+
+
+def test_a_format_accepts_only_its_own_kinds_of_changes():
+    shared = FormationChanges(lambda problem: SearchMoves)
+
+    with pytest.raises(ValidationError, match="rotateUnits"):
+        parse_propose_requests(shared, json.dumps(rotation(parent="team")))
+    with pytest.raises(ValidationError, match="rotateUnits"):
+        parse_round(shared, round_with_rotation())
 
 
 def test_a_search_opens_only_with_the_component_it_was_made_with(store, server):

@@ -21,7 +21,6 @@ from mlgg_lab_common.interactive.propose import ProposeRequest, label_problems, 
 from mlgg_lab_common.interactive.rounds import (
     ReplaceGear,
     SetGears,
-    apply_operations,
     saved_candidates,
 )
 from mlgg_lab_common.models import ConfigError
@@ -32,7 +31,7 @@ from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
 from .search_constraint_models import saved_stat_constraints
-from .search_space import EXERCISE_SEARCH
+from .search_space import EXERCISE_CHANGES, EXERCISE_SEARCH
 from .search_stat_model import Readings, read_preview
 from .search_stat_plans import (
     AcceptedPlan,
@@ -179,7 +178,7 @@ class _Repairer:
         rows, unworn = [], list(self._removable)
         for number, written in enumerate(requests):
             request, parent_id, requested, problems = requested_candidate(
-                self._problem, written, known, labels
+                self._problem, EXERCISE_CHANGES, written, known, labels
             )
             if parent_id is None or requested is None:
                 rows.append(self._unusable(request, parent_id, None, problems))
@@ -290,7 +289,7 @@ class _Repairer:
         others = [
             op for op in request.operations or [] if not isinstance(op, SetGears | ReplaceGear)
         ]
-        return apply_operations(self._problem, parent, others)
+        return EXERCISE_CHANGES.apply(self._problem, parent, others)
 
     def _kinds(self, candidate: Candidate, slot: int) -> Counter[GearKey]:
         return Counter(map(gear_key, effective_gears(self._problem, candidate.units[slot])))

@@ -206,7 +206,7 @@ def _check_round_constraints(
     problem = store.load_problem()
     registered = saved_candidates(store)
     candidates = {cid: registered[cid] for cid in command.candidate_ids if cid in registered}
-    for proposal in round_proposals(store, command):
+    for proposal in round_proposals(store, profile, command):
         candidates[proposal.candidate.candidate_id] = proposal.candidate
     problems = round_constraint_problems(
         problem,

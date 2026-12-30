@@ -18,7 +18,7 @@ from .search_constraint_judge import ConstraintJudge
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import unjudged_results
 from .search_objective import ScoreObjective
-from .search_space import adapter_for
+from .search_space import EXERCISE_CHANGES, adapter_for
 
 
 class ExerciseSearchProfile:
@@ -27,6 +27,7 @@ class ExerciseSearchProfile:
         "行動順・付与先の制約は判定していない（search propose が違反とした案は登録されず、"
         "送る数が減る）"
     )
+    changes = EXERCISE_CHANGES
 
     def adapter(self, problem: SearchProblem) -> FormatSearchAdapter:
         return adapter_for(problem)

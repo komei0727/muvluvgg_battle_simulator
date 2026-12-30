@@ -68,7 +68,7 @@ class UntilSeparated:
             dict.fromkeys(
                 [
                     *command.candidate_ids,
-                    *(p.candidate.candidate_id for p in round_proposals(store, command)),
+                    *(p.candidate.candidate_id for p in round_proposals(store, profile, command)),
                 ]
             )
         )

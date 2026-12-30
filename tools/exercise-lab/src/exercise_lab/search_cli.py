@@ -47,6 +47,7 @@ from mlgg_lab_common.interactive.rounds import (
     RoundInput,
     enumerate_candidates,
     interactive_method,
+    parse_round,
     saved_candidates,
 )
 from mlgg_lab_common.interactive.try_candidates import TrySettings, try_candidates
@@ -82,7 +83,7 @@ from .search_plan_table import print_search_plan
 from .search_profile import EXERCISE_PROFILE
 from .search_show import show_candidates
 from .search_show_table import print_show_tables
-from .search_space import adapter_for
+from .search_space import EXERCISE_CHANGES, adapter_for
 from .search_target_rate import target_rates
 from .search_target_rate_table import print_target_rates
 from .search_try_table import print_try
@@ -240,7 +241,12 @@ def candidates(
             # 弾いた理由の内訳は全件を見ないと決まらないので、最後まで列挙する。
             valid = list(
                 enumerate_candidates(
-                    problem, adapter_for(problem), registered[parent_id], kind, rejected
+                    problem,
+                    adapter_for(problem),
+                    EXERCISE_CHANGES,
+                    registered[parent_id],
+                    kind,
+                    rejected,
                 )
             )
             emit(
@@ -333,7 +339,7 @@ def round_command(
         if baseline is not None and not until_separated:
             raise ConfigError("--baseline は --until-separated と一緒に指定する")
         raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
-        command = RoundInput.model_validate_json(raw)
+        command = parse_round(EXERCISE_CHANGES, raw)
         _execute(
             directory,
             access_key,
@@ -480,7 +486,7 @@ def try_command(
 
 def _read_proposals(path: str) -> list[ProposeRequest]:
     raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
-    return parse_propose_requests(raw)
+    return parse_propose_requests(EXERCISE_CHANGES, raw)
 
 
 @app.command()

@@ -9,7 +9,7 @@ from pydantic import Field, PositiveInt, StrictBool, ValidationError, model_vali
 
 from ..experiments.search_store import SearchStorageError, check_label
 from ..models import ConfigError, Spec
-from ..search.problem import SearchExecution, SearchProblem, SearchSpace
+from ..search.problem import SearchExecution, SearchSpace
 from ..search.training import TrainingOverride
 
 FormationId = Annotated[str, Field(min_length=1, pattern=r"^[^/\\]+$")]
@@ -33,12 +33,6 @@ class CombinedMoves(SearchMoves):
     """複合戦術演習で許す変更。編成間の交換と再登場は `replace_units` に含める。"""
 
     reorder_formations: StrictBool = Field(default=False, alias="reorderFormations")
-
-
-def saved_moves(problem: SearchProblem) -> SearchMoves:
-    """探索の作成時に決めた、許す変更。"""
-    model = CombinedMoves if problem.is_combined else SearchMoves
-    return model.model_validate(problem.method.settings["moves"])
 
 
 class ConfiguredSpace(SearchSpace):

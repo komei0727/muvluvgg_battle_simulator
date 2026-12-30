@@ -22,7 +22,7 @@ from .rounds import (
     SetPositions,
     SwapMemories,
 )
-from .settings import saved_moves
+from .settings import SearchMoves
 
 Gears = tuple[Gear, ...] | None
 
@@ -414,9 +414,8 @@ def _gears_text(kinds: Sequence[GearKey]) -> str:
 # -- 操作への書き直し ----------------------------------------------------------------
 
 
-def operations_to(problem: SearchProblem, base: Candidate, target: Candidate) -> list[Operation]:
-    """`base` を `target` にする操作。人数とメモリー数は同じであること。"""
-    moves = saved_moves(problem)
+def operations_to(moves: SearchMoves, base: Candidate, target: Candidate) -> list[Operation]:
+    """`base` を `target` にする共通の操作。人数とメモリー数は同じであること。"""
     operations: list[Operation] = []
     memories = list(base.memory_definition_ids)
     for index, memory in enumerate(target.memory_definition_ids):

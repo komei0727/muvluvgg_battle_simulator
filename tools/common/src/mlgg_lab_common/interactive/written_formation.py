@@ -1,7 +1,7 @@
 """案に書いた変更後の編成（`formation`・`formations`）を、親からの操作に直す。
 
-操作へ直してから当てるので、許していない変更は操作で書いたときと同じ理由で弾かれ、同じ編成に
-なる操作の列と同じ候補になる。
+共通の操作へ直してから当てるので、許していない変更は操作で書いたときと同じ理由で弾かれ、同じ
+編成になる操作の列と同じ候補になる。形式に固有の操作は使わない。
 """
 
 from __future__ import annotations
@@ -24,7 +24,9 @@ from ..search.problem import SearchProblem
 from .changes import match_members, operations_to
 from .formation_changes import combined_operations_to
 from .formation_diff import formation_size
-from .rounds import Operation, apply_operations
+from .profile import ChangeRules
+from .rounds import Operation
+from .settings import SearchMoves
 
 
 class WrittenFormation(Spec):
@@ -41,6 +43,7 @@ class NumberedFormation(WrittenFormation):
 
 def operations_for(
     problem: SearchProblem,
+    changes: ChangeRules,
     parent: SearchCandidate,
     formation: WrittenFormation | None,
     formations: Sequence[NumberedFormation] | None,
@@ -50,9 +53,9 @@ def operations_for(
     if target == parent:
         raise ConfigError("書いた編成は親と同じで、変更が無い")
     refused: ConfigError | OperationError | None = None
-    for operations in _operations_to(problem, parent, target):
+    for operations in _operations_to(changes.moves(problem), parent, target):
         try:
-            if apply_operations(problem, parent, operations) == target:
+            if changes.apply(problem, parent, operations) == target:
                 return operations
         except (ConfigError, OperationError) as error:
             # 書き方が複数あれば、変更の最も少ないものの理由を出す。
@@ -106,12 +109,12 @@ def _filled(parent: Candidate, written: WrittenFormation) -> Candidate:
 
 
 def _operations_to(
-    problem: SearchProblem, parent: SearchCandidate, target: SearchCandidate
+    moves: SearchMoves, parent: SearchCandidate, target: SearchCandidate
 ) -> Iterator[list[Operation]]:
     if isinstance(target, CombinedCandidate):
         assert isinstance(parent, CombinedCandidate)
-        yield from combined_operations_to(problem, parent, target)
+        yield from combined_operations_to(moves, parent, target)
         return
     assert isinstance(parent, Candidate)
     if formation_size(parent) == formation_size(target):
-        yield operations_to(problem, parent, target)
+        yield operations_to(moves, parent, target)

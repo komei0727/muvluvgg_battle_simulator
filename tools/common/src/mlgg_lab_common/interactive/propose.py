@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, Self
 
-from pydantic import Field, TypeAdapter, model_validator
+from pydantic import Field, TypeAdapter, create_model, model_validator
 
 from ..experiments.search_store import (
     SearchStorageError,
@@ -30,8 +30,8 @@ from ..search.problem import SearchProblem
 from .formation_diff import formation_changes, gears_from_record_view
 from .judging import blocking_problems
 from .labels import resolve_candidate
-from .profile import CandidateJudge, SearchProfile
-from .rounds import Operation, apply_operations, saved_candidates
+from .profile import CandidateJudge, ChangeRules, SearchProfile
+from .rounds import Operation, saved_candidates
 from .trials import trial_results
 from .written_formation import NumberedFormation, WrittenFormation, operations_for
 
@@ -58,11 +58,15 @@ class ProposeRequest(Spec):
         return self
 
 
-PROPOSE_REQUESTS = TypeAdapter(ProposeRequest | list[ProposeRequest])
+def propose_requests(changes: ChangeRules) -> TypeAdapter:
+    """変更案の入力（1件か配列）。形式が受け付ける操作だけを書ける。"""
+    operations = (list[changes.operation] | None, Field(default=None, min_length=1))
+    request = create_model("ProposeRequest", __base__=ProposeRequest, operations=operations)
+    return TypeAdapter(request | list[request])
 
 
-def parse_propose_requests(raw: str) -> list[ProposeRequest]:
-    parsed = PROPOSE_REQUESTS.validate_json(raw)
+def parse_propose_requests(changes: ChangeRules, raw: str) -> list[ProposeRequest]:
+    parsed = propose_requests(changes).validate_json(raw)
     return parsed if isinstance(parsed, list) else [parsed]
 
 
@@ -134,7 +138,7 @@ def judge_proposals(
     accepted: list[tuple[SearchCandidate, Origin, list[str]]] = []
     for written in requests:
         request, parent_id, candidate, problems = requested_candidate(
-            problem, written, known, labels
+            problem, profile.changes, written, known, labels
         )
         constraints: list[ConstraintResult] = []
         cid = None if candidate is None else candidate.candidate_id
@@ -201,6 +205,7 @@ def _diff(
 
 def requested_candidate(
     problem: SearchProblem,
+    changes: ChangeRules,
     request: ProposeRequest,
     known: Mapping[str, SearchCandidate],
     labels: Mapping[str, str],
@@ -211,12 +216,14 @@ def requested_candidate(
     parent = known[parent_id]
     try:
         if request.operations is None:
-            operations = operations_for(problem, parent, request.formation, request.formations)
+            operations = operations_for(
+                problem, changes, parent, request.formation, request.formations
+            )
             request = request.model_copy(
                 update={"operations": operations, "formation": None, "formations": None}
             )
         return Requested(
-            request, parent_id, apply_operations(problem, parent, request.operations or []), []
+            request, parent_id, changes.apply(problem, parent, request.operations or []), []
         )
     except (ConfigError, OperationError) as error:
         return Requested(request, parent_id, None, [str(error)])
