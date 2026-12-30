@@ -1928,6 +1928,79 @@ describe("EffectActionDefinition", () => {
     }
   });
 
+  describe("DAMAGE selfMarkerHits (R-SKL-03)", () => {
+    const HITS = { markerId: "MARKER_GIFT", formula: { kind: "SKILL_POWER", power: 1.06 }, max: 3 };
+    const damageWith = (selfMarkerHits: unknown, payload: Readonly<Record<string, unknown>> = {}) =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_DAMAGE_GIFT",
+          kind: "DAMAGE",
+          payload: {
+            damageType: "PHYSICAL",
+            formula: { kind: "SKILL_POWER", power: 2.12 },
+            selfMarkerHits,
+            ...payload,
+          },
+        },
+        "effectAction",
+      );
+
+    it("UT-CAT-ACT-180 [R-SKL-03]: maps the marker, the own formula, max and the preceding effects, and omits what is absent", () => {
+      const mapped = (hits: unknown) => {
+        const result = damageWith(hits);
+        return result.kind === "DAMAGE" ? result.payload.selfMarkerHits : undefined;
+      };
+
+      expect(mapped(HITS)).toEqual(HITS);
+      const precedingEffects = [{ effectActionDefinitionId: "ACT_DEFENSE_DOWN" }];
+      expect(mapped({ ...HITS, precedingEffects })).toEqual({ ...HITS, precedingEffects });
+      const plain = damageWith(undefined);
+      expect(plain.kind === "DAMAGE" && "selfMarkerHits" in plain.payload).toBe(false);
+    });
+
+    it.each([
+      ["a missing marker", { ...HITS, markerId: undefined }],
+      ["several markers", { ...HITS, markerIds: ["MARKER_GIFT", "MARKER_OTHER"] }],
+      ["a missing formula", { ...HITS, formula: undefined }],
+      ["a missing max", { ...HITS, max: undefined }],
+      ["max 0", { ...HITS, max: 0 }],
+      ["a fractional max", { ...HITS, max: 1.5 }],
+      ["empty precedingEffects", { ...HITS, precedingEffects: [] }],
+      [
+        "duplicated precedingEffects",
+        {
+          ...HITS,
+          precedingEffects: [
+            { effectActionDefinitionId: "ACT_DEFENSE_DOWN" },
+            { effectActionDefinitionId: "ACT_DEFENSE_DOWN" },
+          ],
+        },
+      ],
+    ])("UT-CAT-ACT-181 [R-SKL-03]: rejects %s", (_label, hits) => {
+      expect(() => damageWith(hits)).toThrow(DomainValidationError);
+    });
+
+    it("UT-CAT-ACT-182 [R-SKL-03, R-DMG-02, R-SKL-08]: rejects damageCap and continueHitsAfterTargetDefeated, whose meaning for the added hits is undefined", () => {
+      const hitPointShare = { kind: "MAX_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.1 };
+      const share = { formula: hitPointShare, critical: { mode: "PREVENTED" } };
+      expect(() => damageWith(HITS, share)).not.toThrow();
+      expect(() =>
+        damageWith(HITS, { ...share, damageCap: { kind: "CONSTANT", value: 100 } }),
+      ).toThrow(/damageCap/);
+      expect(() => damageWith(HITS, { continueHitsAfterTargetDefeated: true })).toThrow(
+        /continueHitsAfterTargetDefeated/,
+      );
+    });
+
+    it("UT-CAT-ACT-183 [R-SKL-03, R-CRT-04]: requires critical.mode when only the added hits derive from a hit point ratio", () => {
+      const formula = { kind: "MAX_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.1 };
+      expect(() => damageWith({ ...HITS, formula })).toThrow(/critical/);
+      expect(() =>
+        damageWith({ ...HITS, formula }, { critical: { mode: "NORMAL" } }),
+      ).not.toThrow();
+    });
+  });
+
   it("UT-CAT-ACT-036: maps DAMAGE with critical/accuracy modes and a link", () => {
     const result = createEffectActionDefinition(
       {

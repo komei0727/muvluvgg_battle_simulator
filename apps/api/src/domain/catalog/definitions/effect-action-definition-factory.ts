@@ -50,6 +50,8 @@ import {
   DEATH_SURVIVAL_HEAL_TIMINGS,
   type ConfusionDefinition,
   type DamageBonusHits,
+  type DamageSelfMarkerHits,
+  type GrantedEffectReferences,
   type DeathSurvivalHealTiming,
   type DamageModConditionDefinition,
   type DamageThreshold,
@@ -112,6 +114,12 @@ const EFFECT_IMMUNITY_CATEGORIES = [
 ] as const;
 /** DMG-007（Issue #187）: `APPLY_DAMAGE_LINK.polarity`。`EFFECT_IMMUNITY.polarity`も同じ値集合を使う。 */
 const DAMAGE_BONUS_HITS_ALLOWED_KEYS = ["markerId", "markerIds", "perStack", "max"] as const;
+const DAMAGE_SELF_MARKER_HITS_ALLOWED_KEYS = [
+  "markerId",
+  "formula",
+  "max",
+  "precedingEffects",
+] as const;
 const DAMAGE_LINK_POLARITIES = ["BUFF", "DEBUFF"] as const;
 const MARKER_STACK_POLICIES = ["ADD", "KEEP_EXISTING", "REFRESH", "REPLACE"] as const;
 const OVERHEAL_POLICIES = ["DISCARD"] as const;
@@ -124,6 +132,7 @@ const PAYLOAD_ALLOWED_KEYS: Record<EffectActionKind, readonly string[]> = {
     "formula",
     "hitCount",
     "bonusHits",
+    "selfMarkerHits",
     "critical",
     "accuracy",
     "piercing",
@@ -788,6 +797,33 @@ function createDamageBonusHits(input: unknown, path: string): DamageBonusHits | 
   return { ...createMarkerReference(raw, path), perStack, max };
 }
 
+/** R-SKL-03: `DAMAGE.selfMarkerHits`。`max`はヒット数そのものを数えるため正の整数。 */
+function createDamageSelfMarkerHits(
+  input: unknown,
+  path: string,
+): DamageSelfMarkerHits | undefined {
+  if (input === undefined) {
+    return undefined;
+  }
+  const raw = input as Record<string, unknown>;
+  assertKnownKeys(raw, DAMAGE_SELF_MARKER_HITS_ALLOWED_KEYS, path);
+  const max = requireField(raw["max"] as number | undefined, `${path}.max`);
+  assertInteger(max, `${path}.max`, { min: 1 });
+  const precedingEffects = createDamageGrantedEffects(
+    raw["precedingEffects"],
+    `${path}.precedingEffects`,
+  );
+  return {
+    markerId: createMarkerId(
+      requireField(raw["markerId"] as string | undefined, `${path}.markerId`),
+      `${path}.markerId`,
+    ),
+    formula: createFormulaField(raw, "formula", path),
+    max,
+    ...(precedingEffects !== undefined ? { precedingEffects } : {}),
+  };
+}
+
 /**
  * R-FUP-01: 追撃ヒット時に付与する効果。単一の`onHitEffect`（既存定義の書式）と
  * 複数の`onHitEffects`のどちらか一方を受け付け、定義順の配列へ正規化する。
@@ -832,13 +868,14 @@ function createFollowUpOnHitEffects(
 }
 
 /**
- * R-DMG-05 #2a: DAMAGEの命中確定時付与。追撃の`onHitEffects`と同じ要素形を持ち、
+ * DAMAGEが命中した対象へ付与する効果（R-DMG-05 #2aの`hitConfirmedEffects`、R-SKL-03の
+ * `selfMarkerHits.precedingEffects`）。追撃の`onHitEffects`と同じ要素形を持ち、
  * 同じ定義の重複は二重付与になり宣言者の意図と黙ってずれるため拒否する。
  */
-function createDamageHitConfirmedEffects(
+function createDamageGrantedEffects(
   raw: unknown,
   path: string,
-): readonly { readonly effectActionDefinitionId: EffectActionDefinitionId }[] | undefined {
+): GrantedEffectReferences | undefined {
   if (raw === undefined) {
     return undefined;
   }
@@ -875,6 +912,10 @@ function createPayload(
       const hitCount = (payload["hitCount"] as number | undefined) ?? 1;
       assertInteger(hitCount, `${path}.hitCount`, { min: 1 });
       const bonusHits = createDamageBonusHits(payload["bonusHits"], `${path}.bonusHits`);
+      const selfMarkerHits = createDamageSelfMarkerHits(
+        payload["selfMarkerHits"],
+        `${path}.selfMarkerHits`,
+      );
       const criticalRaw = payload["critical"] as { mode?: string } | undefined;
       if (criticalRaw !== undefined) {
         assertKnownKeys(criticalRaw, DAMAGE_CRITICAL_ALLOWED_KEYS, `${path}.critical`);
@@ -887,7 +928,10 @@ function createPayload(
       // `ACT_LILY_HERO_AS1_DAMAGE_HPCOST`は同じ`MAX_HP_RATIO`/`SKILL_SOURCE`で結論が
       // 逆になる）。既定の`NORMAL`へ黙って倒すと、原文が「HP×N%分のダメージ」型の
       // 定義を追加したときに会心する側へ黙って倒れるため、明示を必須にする。
-      if (criticalRaw?.mode === undefined && referencesHitPointRatio(formula)) {
+      const derivesFromHitPointRatio =
+        referencesHitPointRatio(formula) ||
+        (selfMarkerHits !== undefined && referencesHitPointRatio(selfMarkerHits.formula));
+      if (criticalRaw?.mode === undefined && derivesFromHitPointRatio) {
         throw new DomainValidationError(
           `${path}.critical`,
           "is required when the damage formula derives from a hit point ratio (R-CRT-04) — declare mode PREVENTED for 「HP×N%分のダメージ」 or NORMAL for 「消費分HP×N%のダメージ」",
@@ -955,13 +999,28 @@ function createPayload(
         assertBoolean(linkRaw.enabled, `${path}.link.enabled`);
         linkEnabled = linkRaw.enabled;
       }
-      const hitConfirmedEffects = createDamageHitConfirmedEffects(
+      const hitConfirmedEffects = createDamageGrantedEffects(
         payload["hitConfirmedEffects"],
         `${path}.hitConfirmedEffects`,
       );
       const continueRaw = payload["continueHitsAfterTargetDefeated"];
       if (continueRaw !== undefined) {
         assertBoolean(continueRaw, `${path}.continueHitsAfterTargetDefeated`);
+      }
+      // R-SKL-03: 上限を足すヒットにも掛けるか、撃破後の計算だけのヒットでもマーカーを消費するかを
+      // 定めていないため、どちらかへ黙って倒さず併用を拒否する。
+      if (selfMarkerHits !== undefined) {
+        for (const [key, declared] of [
+          ["damageCap", damageCap !== undefined],
+          ["continueHitsAfterTargetDefeated", continueRaw === true],
+        ] as const) {
+          if (declared) {
+            throw new DomainValidationError(
+              `${path}.${key}`,
+              "cannot be combined with selfMarkerHits (R-SKL-03)",
+            );
+          }
+        }
       }
       return {
         kind: "DAMAGE",
@@ -970,6 +1029,7 @@ function createPayload(
           formula,
           hitCount,
           ...(bonusHits !== undefined ? { bonusHits } : {}),
+          ...(selfMarkerHits !== undefined ? { selfMarkerHits } : {}),
           critical: { mode: criticalMode },
           accuracy: { mode: accuracyMode },
           piercing: { defenseIgnoreRate, shieldIgnoreRate, damageReductionIgnoreRate },

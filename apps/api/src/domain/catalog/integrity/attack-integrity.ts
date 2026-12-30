@@ -207,12 +207,29 @@ export function validateSequenceAttacks(
   violations: CatalogIntegrityViolation[],
 ): void {
   const at = (reference: LocatedActionReference): string => `${path}.${reference.path}`;
+  const singleAttackKeys = new Set(
+    (sequence.attacks ?? [])
+      .filter(({ attackType }) => attackType === "SINGLE")
+      .map((attack) => attack.attackKey),
+  );
   for (const located of locateActionReferences(sequence.steps)) {
     const { effectActionDefinitionId, attackKey } = located.reference;
+    const effectAction = effectActions.get(effectActionDefinitionId);
+    // R-SKL-03: 足すヒット数は対象ごとに使用者の所持数から決めるため、対象が複数いると
+    // 所持数より多くのヒットが足される。
+    if (
+      effectAction?.kind === "DAMAGE" &&
+      effectAction.payload.selfMarkerHits !== undefined &&
+      (attackKey === undefined || !singleAttackKeys.has(attackKey))
+    ) {
+      violations.push({
+        targetId,
+        rule: "SELF_MARKER_HITS_ON_MULTIPLE_TARGETS",
+        message: `${at(located)}: DAMAGE "${effectActionDefinitionId}" declares selfMarkerHits, which only an attack of attackType SINGLE can use`,
+      });
+    }
     // 対象が`SELF`のDAMAGEはHPコストであり、攻撃ではない（R-ATM-02）。
-    const isAttack =
-      effectActions.get(effectActionDefinitionId)?.kind === "DAMAGE" &&
-      located.target.kind !== "SELF";
+    const isAttack = effectAction?.kind === "DAMAGE" && located.target.kind !== "SELF";
     if (isAttack && attackKey === undefined) {
       violations.push({
         targetId,

@@ -1,3 +1,4 @@
+import { damageGrantedEffects } from "../definitions/damage-granted-effects.js";
 import type { EffectActionDefinitionId } from "../definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import type { TargetReference } from "../definitions/references.js";
@@ -503,7 +504,7 @@ function readsTriggerSkillUseDamage(value: unknown): boolean {
 }
 
 /**
- * ACTION stepが参照するEffectAction（DAMAGEの`hitConfirmedEffects`を含む）と、
+ * ACTION stepが参照するEffectAction（DAMAGEが命中した対象へ付与する効果を含む）と、
  * step条件の`TRIGGER_SKILL_USE_DAMAGE`のどちらかが契機スキル使用の合計を読むか。
  */
 function sequenceReadsTriggerSkillUseDamage(
@@ -517,7 +518,7 @@ function sequenceReadsTriggerSkillUseDamage(
     }
     const confirmed =
       action.kind === "DAMAGE"
-        ? (action.payload.hitConfirmedEffects ?? []).flatMap((effect) => {
+        ? damageGrantedEffects(action.payload).flatMap((effect) => {
             const granted = effectActions.get(effect.effectActionDefinitionId);
             return granted === undefined ? [] : [granted];
           })

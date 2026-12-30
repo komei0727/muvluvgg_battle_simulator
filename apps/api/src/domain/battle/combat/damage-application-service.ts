@@ -27,6 +27,7 @@ import {
   driveRemovalSteps,
   settleReadyAttacksBeforeHit,
   findUnit,
+  revalidateHit,
 } from "./damage-hit-chain.js";
 import { removeFreezeEffectSteps } from "./damage-effect-expiry.js";
 import { observeHitSteps, type HitConfirmedGrant } from "./damage-hit-observation.js";
@@ -52,6 +53,8 @@ import {
 } from "./damage-to-heal-conversion.js";
 import type { ResolvedEffectApplication } from "../skill/skill-resolution-service.js";
 import type { SkillType } from "../../catalog/definitions/catalog-enums.js";
+import type { GrantedEffectReferences } from "../../catalog/definitions/effect-action-payload.js";
+import type { BattleUnitId } from "../../shared/ids.js";
 import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
 import { isHitPointShareDamage } from "../../catalog/definitions/hit-point-share-damage.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
@@ -186,6 +189,29 @@ export function* applyDamageActionSteps(
         }
       : undefined;
 
+  // R-SKL-03: 本体のヒットがすべて終わった時点で1回だけ付与する。足すヒットが無ければ
+  // ループの後がその時点になる。
+  const selfMarkerHits = damageAction.payload.selfMarkerHits;
+  let precedingEffectsPending = selfMarkerHits?.precedingEffects !== undefined;
+  const settlePrecedingEffects = function* (): Generator<
+    DamageStep,
+    void,
+    readonly BattleUnit[] | undefined
+  > {
+    if (!precedingEffectsPending) {
+      return;
+    }
+    precedingEffectsPending = false;
+    lastEventId = yield* grantPrecedingEffectsSteps(
+      context,
+      working,
+      attacker.battleUnitId,
+      outcomes,
+      selfMarkerHits?.precedingEffects ?? [],
+      lastEventId,
+    );
+  };
+
   // R-SKL-08（`continueHitsAfterTargetDefeated`）: このDAMAGEの途中で撃破された対象だけを
   // 残りヒットの計算対象に残す。開始時点で既に戦闘不能な対象は従来どおりスキップする。
   const aliveAtStart = new Set(
@@ -197,7 +223,10 @@ export function* applyDamageActionSteps(
   for (let i = 0; i < hits.length; i++) {
     const hit = hits[i]!;
     lastEventId = yield* settleReadyAttacksBeforeHit(context, working, lastEventId);
-    const currentAttacker = findUnit(working, attacker.battleUnitId, "attacker.battleUnitId");
+    if (hit.selfMarkerHit === true) {
+      yield* settlePrecedingEffects();
+    }
+    let currentAttacker = findUnit(working, attacker.battleUnitId, "attacker.battleUnitId");
 
     // R-SKL-01/R-SKL-03: 使用者が戦闘不能になったら残りの未解決ヒットを中断する。
     if (isDefeated(currentAttacker)) {
@@ -214,11 +243,14 @@ export function* applyDamageActionSteps(
       damageAction.payload.continueHitsAfterTargetDefeated === true &&
       isDefeated(target) &&
       aliveAtStart.has(hit.targetUnitId);
-    const hitContext: DamageEventContext = calculationOnly
-      ? { ...context, includeDefeated: true }
-      : context;
+    // R-SKL-03: マーカーを消費して足すヒットは、戦闘不能の対象も攻撃する指定
+    // （`includeDefeated`）でも、倒れた対象へは行わず、マーカーも減らさない。
+    const hitContext: DamageEventContext =
+      calculationOnly || hit.selfMarkerHit === true
+        ? { ...context, includeDefeated: calculationOnly }
+        : context;
 
-    if (!calculationOnly && !(context.includeDefeated ?? false) && isDefeated(target)) {
+    if (!(hitContext.includeDefeated ?? false) && isDefeated(target)) {
       outcomes.push(skip(hit));
       // R-SKL-08: 対象不在で適用されなかったこのヒットも「同じ解決スコープ内の直前結果」に
       // なる。以前の成功したDAMAGE結果を透けて見せ続けないよう0として記録する
@@ -233,6 +265,25 @@ export function* applyDamageActionSteps(
       );
       continue;
     }
+
+    // R-SKL-03: 足すヒットは行うことが決まった時点でマーカーを1つ消費する。命中判定より前なので、
+    // 回避されても消費は戻らない。戦闘不能の再判定は直後の`observeHitSteps`が行う。
+    const spendsMarker = hit.selfMarkerHit === true && selfMarkerHits !== undefined;
+    if (spendsMarker && context.spendAttackerMarker !== undefined) {
+      const spent = yield* driveRemovalSteps(
+        context,
+        working,
+        context.spendAttackerMarker(
+          attacker.battleUnitId,
+          selfMarkerHits.markerId,
+          Array.from(working.values()),
+          lastEventId,
+        ),
+      );
+      lastEventId = spent.lastEventId;
+      currentAttacker = findUnit(working, attacker.battleUnitId, "attacker.battleUnitId");
+    }
+    const skillPowerFormula = spendsMarker ? selfMarkerHits.formula : damageAction.payload.formula;
 
     // R-FUP-01（Issue #474）: このヒットは命中判定へ到達する（直下の`observeHitSteps`が
     // `NEXT_OUTGOING_ATTACK`を消費する）ため、その時点で攻撃側が保持している追撃バフと
@@ -312,7 +363,7 @@ export function* applyDamageActionSteps(
           lastEventId,
         }
       : yield* resolveDefensiveInterventionsSteps(
-          context,
+          hitContext,
           working,
           attacker.battleUnitId,
           hit.targetUnitId,
@@ -421,7 +472,10 @@ export function* applyDamageActionSteps(
       attackStartHitPoints: context.attackStartHitPoints,
       skillUseId: context.skillUseId,
     });
-    const excludesAttributeAffinity = isHitPointShareDamage(damageAction.payload);
+    const excludesAttributeAffinity = isHitPointShareDamage({
+      formula: skillPowerFormula,
+      critical: damageAction.payload.critical,
+    });
     const confusionInput = resolveConfusion(attackerBeforeDamage, context.skillType);
     const rawDamageResult = calculateDamage({
       attackerAttack: attackerBeforeDamage.combatStats.attack,
@@ -435,7 +489,7 @@ export function* applyDamageActionSteps(
       defenderDefense: targetBeforeDamage.combatStats.defense,
       defenderAttribute: targetBeforeDamage.attribute,
       defenseIgnoreRate,
-      skillPowerFormula: damageAction.payload.formula,
+      skillPowerFormula,
       damageModifiers: damageAction.payload.damageModifiers,
       criticalMultiplier: critical.multiplier,
       outgoingDamageMultiplier: damageModifierMultipliers.outgoingMultiplier,
@@ -701,7 +755,7 @@ export function* applyDamageActionSteps(
     // `HitPointReduced`→`DamageApplied`→`UnitDefeated`→連鎖→R-EFF-07のヒット消費）も、
     // サブユニット追加ダメージ（R-SUB-02）と共有する`applyConfirmedDamageSteps`が行う。
     const application = yield* applyConfirmedDamageSteps(
-      context,
+      hitContext,
       working,
       attackerBeforeDamage.battleUnitId,
       targetBeforeDamage.battleUnitId,
@@ -777,6 +831,10 @@ export function* applyDamageActionSteps(
       outcomes.push(...hits.slice(i + 1).map(skip));
       break;
     }
+  }
+
+  if (!interrupted) {
+    yield* settlePrecedingEffects();
   }
 
   // R-INT-02: 相乗りする追加ヒットは、ヒットを実際に受けたユニットへ向かう。引き寄せ・肩代わりを
@@ -891,6 +949,50 @@ export function* applyDamageActionSteps(
     interrupted,
     lastEventId,
   };
+}
+
+/**
+ * R-SKL-03: `selfMarkerHits.precedingEffects`を、ここまでのヒットを実際に受けて生存している
+ * ユニットへ1回ずつ付与する。命中後の付与と同じく、引き寄せ・肩代わりの後の防御側へ付ける
+ * （R-INT-02第2項）。使用者が戦闘不能なら以降の効果を解決しない（R-SKL-01）。
+ */
+function* grantPrecedingEffectsSteps(
+  context: DamageEventContext,
+  working: Map<BattleUnitId, BattleUnit>,
+  attackerUnitId: BattleUnitId,
+  outcomes: readonly DamageHitOutcome[],
+  effects: GrantedEffectReferences,
+  parentEventId: DomainEventId,
+): Generator<DamageStep, DomainEventId, readonly BattleUnit[] | undefined> {
+  let lastEventId = parentEventId;
+  // 戦闘不能の対象も攻撃する指定（`includeDefeated`）でも、付与は生存しているユニットに限る。
+  const aliveOnly: DamageEventContext = { ...context, includeDefeated: false };
+  const targetUnitIds = new Set(
+    outcomes.filter(({ applied }) => applied).map(({ targetUnitId }) => targetUnitId),
+  );
+  for (const targetUnitId of targetUnitIds) {
+    for (const { effectActionDefinitionId } of effects) {
+      if (
+        context.grantHitConfirmedEffect === undefined ||
+        revalidateHit(aliveOnly, working, attackerUnitId, targetUnitId).kind !== "CONTINUE"
+      ) {
+        break;
+      }
+      const granted = yield* driveRemovalSteps(
+        context,
+        working,
+        context.grantHitConfirmedEffect(
+          targetUnitId,
+          effectActionDefinitionId,
+          attackerUnitId,
+          Array.from(working.values()),
+          lastEventId,
+        ),
+      );
+      lastEventId = granted.lastEventId;
+    }
+  }
+  return lastEventId;
 }
 
 /**

@@ -196,6 +196,50 @@ describe("InMemoryBattleCatalog.loadSnapshot", () => {
     expect(snapshot.effectActions.has("ACT_DAMAGE_CHARGE_RELEASE" as never)).toBe(true);
   });
 
+  it("includes the EffectActions a DAMAGE grants before its selfMarkerHits, which no step references", () => {
+    const defs: CatalogDefinitions = {
+      units: [unit("UNIT_001")],
+      skills: [asSkill("SKL_AS1"), exSkill("SKL_EX1", 7)],
+      effectActions: [
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: "ACT_DAMAGE_AS",
+            kind: "DAMAGE",
+            payload: {
+              damageType: "PHYSICAL",
+              formula: { kind: "SKILL_POWER", power: 1 },
+              selfMarkerHits: {
+                markerId: "MARKER_GIFT",
+                formula: { kind: "SKILL_POWER", power: 0.5 },
+                max: 2,
+                precedingEffects: [{ effectActionDefinitionId: "ACT_GIFT" }],
+              },
+            },
+          },
+          "effectAction",
+        ),
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: "ACT_GIFT",
+            kind: "APPLY_MARKER",
+            payload: {
+              markerId: "MARKER_GIFT",
+              stack: { policy: "ADD", max: null },
+              duration: { dispellable: true, linkedEffectGroupId: null },
+            },
+          },
+          "effectAction",
+        ),
+      ],
+      memories: [],
+    };
+    const snapshot = new InMemoryBattleCatalog("rev-1", buildCatalogIndex(defs)).loadSnapshot(
+      ["UNIT_001" as never],
+      [],
+    );
+    expect(snapshot.effectActions.has("ACT_GIFT" as never)).toBe(true);
+  });
+
   it("omits a requested Memory id that does not exist in the Catalog rather than throwing", () => {
     const defs: CatalogDefinitions = {
       units: [],
