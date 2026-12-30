@@ -32,6 +32,7 @@ function extractBaselineScenarioIdsFromSpec(): string[] {
 /**
  * 凍結する基準シナリオ集合。生成元は`12_テスト戦略.md`「基準シナリオ」表であり、
  * 新しいシナリオを追加するときは同じPRで表へ行を足せばこの集合へ自動反映される。
+ * 行のないシナリオは、消えても検出できない。そのため足し忘れも不合格にする。
  */
 const BASELINE_SCENARIO_IDS: readonly string[] = extractBaselineScenarioIdsFromSpec();
 
@@ -44,8 +45,8 @@ const RETIRED_SCENARIO_IDS: readonly string[] = RETIRED_TEST_CASE_IDS.map(
 ).filter((id) => id.startsWith("SCN-BTL-"));
 
 describe("baseline scenario coverage", () => {
-  it("UT-SCN-COVERAGE-001: every baseline scenario exists as an executable test, and retired IDs stay gaps", () => {
-    expect(BASELINE_SCENARIO_IDS).toHaveLength(45);
+  it("UT-SCN-COVERAGE-001: the baseline scenario table and the executable scenario tests list the same IDs, and retired IDs stay gaps", () => {
+    expect(BASELINE_SCENARIO_IDS).toHaveLength(65);
 
     // 実行対象のテストとして実在すること。`it.skip`/`todo`/条件付き無効化・
     // コメント内・文字列内は `collectTestCaseDefinitions` が除いている。
@@ -56,6 +57,14 @@ describe("baseline scenario coverage", () => {
     expect(
       missing,
       `baseline scenarios that no longer have an executable test: ${JSON.stringify(missing)}`,
+    ).toEqual([]);
+
+    const unlisted = [...definitions.keys()].filter(
+      (id) => id.startsWith("SCN-BTL-") && !BASELINE_SCENARIO_IDS.includes(id),
+    );
+    expect(
+      unlisted,
+      `scenario tests without a row in the baseline scenario table: ${JSON.stringify(unlisted)}`,
     ).toEqual([]);
 
     // 退役IDのテストが復活していないこと（欠番の実効性）。
