@@ -218,7 +218,25 @@ def hit_points(powers, uid):
     return 100 * powers[uid] + 100
 
 
-def replay_response(server, payload, **changes):
+def unit_summaries(server, payload, roster):
+    """同じ試行を評価APIで実行したときと同じ、ユニットごとの結果。`roster` にも出撃の有無を写す。"""
+    match = {key: payload[key] for key in ("allyFormations", "enemyFormations")}
+    replay = payload["replay"]
+    observed = server._observe(
+        EVALUATION_PATH, replay["seed"], {"caseId": "replay"}, match, replay["runIndex"]
+    )
+    summaries = []
+    for entry, found in zip(roster, observed["units"], strict=True):
+        assert entry["unitDefinitionId"] == found["unitDefinitionId"]
+        entry |= {key: found[key] for key in ("deployed", "reappearance")}
+        summaries.append(
+            {"battleUnitId": entry["battleUnitId"]}
+            | {k: v for k, v in found.items() if k not in ("unitIndex", "unitDefinitionId")}
+        )
+    return summaries
+
+
+def replay_response(server, payload, *, unit_changes=None, **changes):
     """`fight` と同じ流れの詳細ログ。残った編成のHPは、残りの強さに比例して減る。
 
     敵味方のどちらも、編成が倒れてから次の編成が出るまでの間に HP が5だけ回復する。
@@ -247,6 +265,8 @@ def replay_response(server, payload, **changes):
     now = dict(full)
     line = {k: sum(powers[u["unitDefinitionId"]] for u in roster if u["battleUnitId"] in v)
             for k, v in ids.items()}  # fmt: skip
+    summaries = unit_summaries(server, payload, roster)
+    summaries[0] |= unit_changes or {}
     events, transitions = [], []
 
     def record(kind, details, delta=None):
@@ -287,6 +307,7 @@ def replay_response(server, payload, **changes):
         "catalogRevision": payload["replay"]["expectedCatalogRevision"],
         "result": result_of(outcome, stages) | changes,
         "unitRoster": roster,
+        "unitSummaries": summaries,
         "initialState": {"units": initial},
         "events": events,
         "stateTransitions": transitions,
@@ -294,7 +315,8 @@ def replay_response(server, payload, **changes):
 
 
 def serve_replays(server, **changes):
-    """再生APIを立て、受け取った要求の一覧を返す。`changes` は `result` の上書き。"""
+    """再生APIを立て、受け取った要求の一覧を返す。`changes` は `result` の、
+    `unit_changes` は味方の先頭のユニットの結果の上書き。"""
     sent = []
 
     def replay(request):

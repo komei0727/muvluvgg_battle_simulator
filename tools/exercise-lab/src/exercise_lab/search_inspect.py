@@ -33,8 +33,8 @@ def _stages(result: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [{field: stage[field] for field in STAGE_FIELDS} for stage in result["stages"]]
 
 
-def _mismatches(trial: SavedTrial, result: Mapping[str, Any]) -> list[str]:
-    saved = trial.result.observation
+def _mismatches(trial: SavedTrial, response: Mapping[str, Any]) -> list[str]:
+    result, saved = response["result"], trial.result.observation
     found = [name for name in SUMMARY_FIELDS if result[name] != saved[name]]
     if _is_combined(trial) and _stages(result) != _stages(saved):
         found.append("stages")

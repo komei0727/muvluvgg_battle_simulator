@@ -165,6 +165,30 @@ def test_a_replay_that_differs_from_the_saved_trial_is_refused(tmp_path, api):
 
 
 @pytest.mark.parametrize(
+    "changed",
+    [
+        {"finalHp": 123456},
+        {"maximumHp": 123456},
+        {"damageDealt": 1},
+        {"damageTaken": 1},
+        {"healingDone": 1},
+        {"combatStatus": "UNKNOWN"},
+    ],
+)
+def test_a_replay_with_other_unit_results_is_refused(tmp_path, api, changed):
+    # 勝敗・決着ターン・編成の交代は同じで、ユニットの結果だけが違う。
+    directory, server = played(tmp_path)
+    serve_replays(server, unit_changes=changed)
+
+    message = failure(directory)
+
+    [name] = changed
+    assert "再生結果が一致しない" in message
+    assert f"units.{name}" in message
+    assert not (Path(directory) / "traces").exists()
+
+
+@pytest.mark.parametrize(
     ("flags", "expected"),
     [
         (("--opponent", "nobody"), "rival・weak"),

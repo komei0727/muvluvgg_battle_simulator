@@ -39,12 +39,44 @@ _UNIT_FIELDS = (
     "combatStatus",
 )
 
-TOTAL_WAR_REPLAY = ReplayApi(
-    path=lambda trial: SIMULATION_PATH,
-    mismatches=lambda trial, result: [
-        name for name in _COMPARED if result[name] != trial.result.observation[name]
-    ],
-)
+
+def _mismatches(trial: SavedTrial, response: Mapping[str, Any]) -> list[str]:
+    result, saved = response["result"], trial.result.observation
+    found = [name for name in _COMPARED if result[name] != saved[name]]
+    # 勝敗や編成の交代が同じでも、エンジンや Catalog が変わるとダメージや残りHPは変わり得る。
+    replayed, units = _replayed_units(response), {_slot(unit): unit for unit in saved["units"]}
+    if replayed.keys() != units.keys():
+        return [*found, "units"]
+    return found + [
+        f"units.{field}"
+        for field in _UNIT_FIELDS
+        if any(replayed[slot][field] != unit[field] for slot, unit in units.items())
+    ]
+
+
+def _slot(unit: Mapping[str, Any]) -> tuple[str, int, int]:
+    return unit["side"], unit["formationNumber"], unit["unitIndex"]
+
+
+def _replayed_units(
+    response: Mapping[str, Any],
+) -> dict[tuple[str, int, int], dict[str, Any]]:
+    """再生したユニットごとの結果を、評価APIの `units` と同じ形にする。
+
+    `unitRoster` は、陣営・編成ごとに、編成へ書いた順に並んでいる。
+    """
+    summaries = {summary["battleUnitId"]: summary for summary in response["unitSummaries"]}
+    placed: Counter[tuple[str, int]] = Counter()
+    found = {}
+    for entry in response["unitRoster"]:
+        formation = entry["side"], entry["formationNumber"]
+        unit = summaries[entry["battleUnitId"]] | entry | {"unitIndex": placed[formation]}
+        placed[formation] += 1
+        found[_slot(unit)] = unit
+    return found
+
+
+TOTAL_WAR_REPLAY = ReplayApi(path=lambda trial: SIMULATION_PATH, mismatches=_mismatches)
 
 
 def inspect_battle(

@@ -23,7 +23,8 @@ class ReplayApi:
 
     # 再生に使う単発APIのパス。
     path: Callable[[SavedTrial], str]
-    # 再生した `result` が保存済みの観測値と違う項目の名前。
+    # 再生APIの応答のうち、保存済みの観測値と違う項目の名前。保存した値と再生した値を並べて見せる
+    # 項目は、すべてここで比べる。
     mismatches: Callable[[SavedTrial, Mapping[str, Any]], list[str]]
 
 
@@ -134,8 +135,7 @@ def _verified(
     """
     try:
         response = json.loads(exchange.body or "")
-        result = response["result"]
-        mismatches = list(api.mismatches(trial, result))
+        mismatches = list(api.mismatches(trial, response))
         if response["catalogRevision"] != environment.catalog_revision:
             mismatches.append("catalogRevision")
         if mismatches:
