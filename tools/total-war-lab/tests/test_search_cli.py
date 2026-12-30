@@ -158,7 +158,7 @@ def test_the_table_says_which_side_the_difference_falls(tmp_path, api, first, se
     lines = run("compare", directory, "--baseline", "team").stdout.splitlines()
 
     [row] = [line for line in lines if "swapped" in line]
-    assert row.split("│")[-2].strip() == verdict
+    assert row.split("│")[6].strip() == verdict
 
 
 def test_a_drop_against_another_baseline_is_named_as_such(tmp_path, api):
@@ -177,7 +177,7 @@ def test_a_drop_against_another_baseline_is_named_as_such(tmp_path, api):
     def verdict(baseline):
         lines = run("compare", directory, "--baseline", baseline).stdout.splitlines()
         [row] = [line for line in lines if "swapped" in line]
-        return row.split("│")[-2].strip()
+        return row.split("│")[6].strip()
 
     assert verdict("strong") == "下（8試行で打ち切り）"
     assert verdict("team") == "下（strong との比較で打ち切り: 8試行の勝率が下）"

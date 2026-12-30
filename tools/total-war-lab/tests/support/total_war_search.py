@@ -132,6 +132,74 @@ class WinServer(FakeEvaluationServer):
         return super()._observe(path, seed, case, match, run_index) | {"outcome": outcome}
 
 
+def fight(match, powers):
+    """勝ち抜き戦を、編成の強さの引き算で進める。
+
+    強さはユニットの `powers` の合計。大きい方が残り、相手の強さぶんだけ弱って次の編成と戦う。
+    同じなら相打ち。戻り値は（勝敗, 戦闘履歴, 戦ごとの終わりの残りの強さ）。
+    """
+    sides = {"ALLY": "allyFormations", "ENEMY": "enemyFormations"}
+    lines = {
+        side: [sum(powers[u["unitDefinitionId"]] for u in f["units"]) for f in match[key]]
+        for side, key in sides.items()
+    }
+    number = {side: 1 for side in sides}
+    left = {side: line[0] for side, line in lines.items()}
+    stages, remaining = [], []
+    while all(number[side] <= len(lines[side]) for side in sides):
+        low = min(left.values())
+        beaten = [side for side in sides if left[side] == low]
+        left = {side: value - low for side, value in left.items()}
+        turn = len(stages) + 1
+        stages.append(
+            {
+                "stageNumber": turn,
+                "allyFormationNumber": number["ALLY"],
+                "enemyFormationNumber": number["ENEMY"],
+                "startTurn": turn,
+                "endTurn": turn,
+                "defeatedSides": beaten,
+            }
+        )
+        remaining.append(dict(left))
+        for side in beaten:
+            number[side] += 1
+            if number[side] <= len(lines[side]):
+                left[side] = lines[side][number[side] - 1]
+    alive = [side for side in sides if number[side] <= len(lines[side])]
+    outcome = "DRAW" if not alive else "ALLY_WIN" if alive == ["ALLY"] else "ALLY_LOSE"
+    return outcome, stages, remaining
+
+
+class FightServer(FakeEvaluationServer):
+    """勝ち抜き戦の流れまで決まる評価API。`powers` の値は、試行番号を受け取る関数でもよい。"""
+
+    def __init__(self, powers, **options):
+        super().__init__(catalog_revision=CATALOG.catalog_revision, **options)
+        self.powers = powers
+
+    def powers_at(self, run_index):
+        return {u: p(run_index) if callable(p) else p for u, p in self.powers.items()}
+
+    def _observe(self, path, seed, case, match, run_index):
+        outcome, stages, _ = fight(match, self.powers_at(run_index))
+        return super()._observe(path, seed, case, match, run_index) | result_of(outcome, stages)
+
+
+def result_of(outcome, stages):
+    reason = {"ALLY_WIN": "ENEMY_DEFEATED", "ALLY_LOSE": "ALLY_DEFEATED"}
+    return {
+        "outcome": outcome,
+        "completionReason": reason.get(outcome, "SIMULTANEOUS_DEFEAT"),
+        "completedTurn": len(stages),
+        "stages": stages,
+        "defeatedFormationCounts": {
+            "ally": sum("ALLY" in stage["defeatedSides"] for stage in stages),
+            "enemy": sum("ENEMY" in stage["defeatedSides"] for stage in stages),
+        },
+    }
+
+
 def serve(server) -> FakeEvaluationServer:
     respx.get(URL + CATALOG_PATH).respond(200, json=CATALOG.model_dump(mode="json", by_alias=True))
 

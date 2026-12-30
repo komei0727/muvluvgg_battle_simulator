@@ -25,7 +25,9 @@ from mlgg_lab_common.interactive.until_separated import stopped_early
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.problem import SearchProblem
 
-from .search_objective import WinRateObjective, WinRateSettings
+from .search_matchups import opponent_difference, opponent_report
+from .search_objective import MatchupTrial, WinRateObjective, WinRateSettings
+from .search_opponent_tables import percent, points, print_opponent_tables
 from .search_space import read_fixed
 
 
@@ -44,6 +46,8 @@ class Comparison:
     # `compare --format json` の中身。
     result: dict[str, Any]
     labels: Mapping[str, Sequence[str]]
+    # 比べる案として名前を挙げられた候補。相手別の表は、全候補では長すぎるので、これだけに出す。
+    named: frozenset[str]
 
 
 def compare_phase(
@@ -78,6 +82,7 @@ def compare_phase(
                     "delta": None if difference is None else difference.delta,
                     "confidenceInterval95": None if difference is None else difference.interval,
                 },
+                "byOpponent": _by_opponent(objective, before, after) if shared else [],
             }
         )
     rows.sort(
@@ -88,12 +93,20 @@ def compare_phase(
         )
     )
     every = list(reference.complete.values())
+    records = [
+        {"id": oid, "weight": weight, **opponent_report(objective, every, oid)}
+        for oid, weight in (objective.weights.items() if every else ())
+    ]
     result = {
         "baselineId": baseline_id,
         # 完了した全試行での、基準の成績。差は対応のある試行だけから求める。
         "baselineRuns": len(every),
         "baselineWinRate": objective.estimate(every)["winRate"] if every else None,
         "baselinePartialRuns": _partial_runs(reference, battles),
+        "baselineByOpponent": records,
+        "baselineWeakestOpponent": weakest_opponent(
+            {record["id"]: record["winRate"]["value"] for record in records}
+        ),
         "phase": phase,
         "seed": seed,
         "rankedBy": objective.ranked_by,
@@ -106,7 +119,31 @@ def compare_phase(
     stopped = stopped_early(store, result)
     if stopped:
         result["stoppedEarly"] = stopped
-    return Comparison(result, labels_by_candidate(store))
+    return Comparison(result, labels_by_candidate(store), frozenset(candidate_ids))
+
+
+def _by_opponent(
+    objective: WinRateObjective, before: Sequence[MatchupTrial], after: Sequence[MatchupTrial]
+) -> list[dict[str, Any]]:
+    found = []
+    for oid, weight in objective.weights.items():
+        difference = opponent_difference(objective, before, after, oid)
+        found.append(
+            {
+                "id": oid,
+                "weight": weight,
+                "baseline": opponent_report(objective, before, oid),
+                "candidate": opponent_report(objective, after, oid),
+                "delta": difference.delta,
+                "confidenceInterval95": difference.interval,
+            }
+        )
+    return found
+
+
+def weakest_opponent(rates: Mapping[str, float]) -> str | None:
+    """勝率の最も低い相手。同じなら先に書いた相手。"""
+    return min(rates, key=lambda oid: rates[oid], default=None)
 
 
 def _partial_runs(trials: CandidateTrials, battles: int) -> int:
@@ -115,7 +152,9 @@ def _partial_runs(trials: CandidateTrials, battles: int) -> int:
 
 
 def print_comparison(comparison: Comparison, console: Console | None = None) -> None:
+    console = console or Console()
     result, labels = comparison.result, comparison.labels
+    several = len(result["opponents"]) > 1
     table = Table(caption=Text("\n".join(_notes(comparison))), caption_justify="left")
     for header, right in (
         ("案", False),
@@ -124,16 +163,18 @@ def print_comparison(comparison: Comparison, console: Console | None = None) -> 
         ("差", True),
         ("95%区間", True),
         ("判定", False),
+        *([("最も苦手な相手", False)] if several else []),
     ):
         table.add_column(header, justify="right" if right else "left")
     # ラベルは利用者の書いた文字列なので、Rich のマークアップとして解釈させない。
     table.add_row(
         Text(f"{candidate_name(result['baselineId'], labels)}（基準）"),
         str(result["baselineRuns"]),
-        _percent(result["baselineWinRate"]),
+        percent(result["baselineWinRate"]),
         "—",
         "—",
         "—",
+        *([_weakest_text(result["baselineByOpponent"])] if several else []),
     )
     for row in result["comparisons"]:
         rate = row["winRate"]
@@ -141,12 +182,24 @@ def print_comparison(comparison: Comparison, console: Console | None = None) -> 
         table.add_row(
             Text(candidate_name(row["candidateId"], labels)),
             str(row["pairedRuns"]),
-            _percent(rate["candidate"]),
-            _points(rate["delta"]),
-            "—" if interval is None else Text(f"[{_points(interval[0])}, {_points(interval[1])}]"),
+            percent(rate["candidate"]),
+            points(rate["delta"]),
+            "—" if interval is None else Text(f"[{points(interval[0])}, {points(interval[1])}]"),
             Text(_verdict(comparison, row)),
+            *(
+                [_weakest_text([o["candidate"] | {"id": o["id"]} for o in row["byOpponent"]])]
+                if several
+                else []
+            ),
         )
-    print_unclipped(console or Console(), table)
+    print_unclipped(console, table)
+    print_opponent_tables(result, labels, comparison.named, console)
+
+
+def _weakest_text(records: Sequence[Mapping[str, Any]]) -> Text:
+    rates = {record["id"]: record["winRate"]["value"] for record in records}
+    weakest = weakest_opponent(rates)
+    return Text("—" if weakest is None else f"{weakest} {percent(rates[weakest])}")
 
 
 def _verdict(comparison: Comparison, row: Mapping[str, Any]) -> str:
@@ -181,12 +234,6 @@ def _notes(comparison: Comparison) -> list[str]:
     )
     if partial:
         notes.append(f"一部の対戦しか終わっていない試行番号が {partial} あり、比較に含めていない")
+    if not comparison.named and result["comparisons"]:
+        notes.append("相手別の成績は基準だけを出す。ほかの案は --candidate で指定すると出る")
     return notes + [f"注意: {warning}" for warning in result["warnings"]]
-
-
-def _percent(value: float | None) -> str:
-    return "—" if value is None else f"{value * 100:.1f}%"
-
-
-def _points(value: float | None) -> str:
-    return "—" if value is None else f"{value * 100:+.1f}"
