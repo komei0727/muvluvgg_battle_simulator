@@ -3,7 +3,8 @@
 import copy
 
 import pytest
-from total_war_search import CATALOG, CONFIG, write_config
+import yaml
+from total_war_search import CATALOG, CONFIG, REAR, unit, write_config
 
 from mlgg_lab_common.interactive.rounds import interactive_method
 from mlgg_lab_common.models import ConfigError
@@ -115,4 +116,15 @@ def test_an_opponent_outside_the_catalog_is_refused(tmp_path):
             write_config(tmp_path),
             method=interactive_method(TOTAL_WAR_PROFILE).binding(),
             catalog=catalog,
+        )
+
+
+def test_an_opponent_formation_cannot_repeat_a_unit(tmp_path):
+    path = write_config(tmp_path)
+    repeated = {"units": [unit("UNIT_F"), unit("UNIT_F", REAR)], "memoryDefinitionIds": []}
+    (tmp_path / "formations/weak.yaml").write_text(yaml.safe_dump(repeated), encoding="utf-8")
+
+    with pytest.raises(SearchProblemError, match=r"相手 weak の編成1.*UNIT_F"):
+        plan_search_config(
+            path, method=interactive_method(TOTAL_WAR_PROFILE).binding(), catalog=CATALOG
         )

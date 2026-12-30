@@ -4,7 +4,7 @@
 開発コマンドは [`../README.md`](../README.md) にある。
 
 対戦入力の基盤と、評価設定から試行計画を作る口（`evaluation`）を持つ。評価APIの分割実行・保存・再開は
-共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）と評価コマンド（`total-war-lab`）を持つ。探索は後続の段階で足す。
+共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）・評価コマンド・編成の探索（`search`・`compare`）を持つ。
 
 ## 対戦入力
 
@@ -79,12 +79,60 @@ uv run total-war-lab export data/evaluations/example      # trials.jsonl / trial
 
 総力戦は勝ち抜き戦全体を1試行として集計し、引き分け（`DRAW`）を勝敗へ換算しない。編成対戦（`stages`）の比率も分母は試行数である。
 
+## 編成の探索（`total-war-lab search`・`compare`）
+
+自分の1〜3編成（出撃順）を1つの案とし、予想される複数の相手と戦わせて、勝率の高い案を探す。設定は
+[`configs/total-war-search.example.yaml`](configs/total-war-search.example.yaml) を写して `configs/evaluation.yaml` に書く。
+
+```bash
+cd tools
+uv run total-war-lab search init total-war-lab/configs/evaluation.yaml   # searchDir を返す
+search_dir=data/searches/<search-id>
+
+# 使える変更を並べる（order / placement / unit / memory）。proposal をそのまま案に使える
+uv run total-war-lab search candidates "$search_dir" --parent baseline --kind order
+# 案の検証・見積もり・登録・一次試行・起点との比較を続けて行う
+uv run total-war-lab search try "$search_dir" proposals.json --baseline baseline --round-id r1
+uv run total-war-lab compare "$search_dir" --baseline baseline
+# 残した案を、別の seed で確かめる
+uv run total-war-lab search round "$search_dir" confirmation.json
+uv run total-war-lab compare "$search_dir" --baseline baseline --phase confirmation
+```
+
+`proposals.json` は `{ parent, label, operations: [...] }` か、`formations` に編成全体を書いたもの。形は `schema` コマンドが
+出す `total-war.proposals.schema.json` にある。`confirmation.json` は
+`{ "id": "c1", "phase": "confirmation", "candidateIds": ["baseline", "<ラベル>"] }`。`search status`・`plan`・`propose`・
+`label`・`resume` の使い方と規則は、演習の探索と同じ（[`../exercise-lab/README.md`](../exercise-lab/README.md)）。
+
+- **1試行 = 全部の相手 × 両方の陣営で1戦ずつ。** 相手が2組なら4戦になる。行動速度が同じなら味方が先に動く（R-ORD-02）ので、
+  片方の陣営だけでは勝率が偏る。`runs` は試行の数、`budget` と見積もりは戦闘の数で数える。
+- **勝率は、相手ごとに両陣営を平均し、`weight` で平均した値。** 引き分けは `objective.drawValue` 勝（既定0.5）と数える。
+- **比較は、相手・陣営・試行番号をそろえた差で行う。** 中断などで一部の対戦しか終わっていない試行番号は使わず、数だけ
+  `partialRuns` に出す。
+- 95%区間は、対応のある差に「差が +1・−1 の試行を半分ずつ、0 の試行を1つ」足してから正規近似で求める。勝率が 0% や 100% に
+  寄ると全試行で差が同じになり、復元抽出の区間は幅が0になって、数戦で断定してしまうため。
+- **育成は、自分と相手ごとに別々に当てる。** 自分は `inputs.playerData`・`inputs.academyLevels`・`trainingOverrides`、相手は
+  `opponents[].playerData`・`academyLevels`。相手の手持ちデータを書かないと、レベル200・ギアなし（編成に書いたギアは使う）で
+  評価し、`warnings` と比較の表に注意を出す。学園レベルも書かなければ、相手には強化計算が掛からない。
+- ギアは固定。同じユニットの別編成への再登場は `appearances` で上限を決める（省くと制限しない）。
+- 行動順・付与先の制約（`constraints`）と、相手別の成績の表示はまだ無い。
+
+| モジュール             | 役割                                               |
+| ---------------------- | -------------------------------------------------- |
+| `search_config.py`     | 探索設定の読み込みと、探索問題の作成               |
+| `search_space.py`      | 固定した相手と自分の編成から、対戦入力を組み立てる |
+| `search_objective.py`  | 重み付きの勝率と、対応のある差の区間               |
+| `search_comparison.py` | 比較に要る値を集め、表にする                       |
+| `search_profile.py`    | 対話型探索の共通部へ差し込む部分をまとめる         |
+| `search_cli.py`        | `search` と `compare` の入口                       |
+
 ## エディタ補完（`total-war-lab schema`）
 
 ```bash
 uv run total-war-lab schema   # tools/.schema/ へ出す（どこから実行しても同じ）
 ```
 
-共通の `formation-library.schema.json` に加えて、`total-war.match.schema.json`（総力戦の対戦入力）と
-`total-war.evaluation.schema.json`（`format` を固定した評価設定）を出す。`configs/*.example.yaml` の先頭行が
+共通の `formation-library.schema.json` に加えて、`total-war.match.schema.json`（総力戦の対戦入力）・
+`total-war.evaluation.schema.json`（`format` を固定した評価設定）・`total-war.search.schema.json`（探索設定）・
+`total-war.proposals.schema.json`（探索の変更案）を出す。`configs/*.example.yaml` の先頭行が
 参照の例になっている。生成物の一覧と参照の書き方は [`../README.md`](../README.md)「エディタ補完」にある。

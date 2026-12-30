@@ -142,6 +142,7 @@ def test_every_lab_sample_points_at_a_schema():
         "tools/battle-lab/configs/evaluation.example.yaml",
         "tools/total-war-lab/configs/match.example.yaml",
         "tools/total-war-lab/configs/evaluation.example.yaml",
+        "tools/total-war-lab/configs/total-war-search.example.yaml",
     } <= pointed
 
 

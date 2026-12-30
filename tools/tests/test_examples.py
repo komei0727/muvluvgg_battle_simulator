@@ -24,6 +24,8 @@ from mlgg_lab_common.testing import scripted_method
 from total_war_lab.evaluation import plan_total_war_evaluation
 from total_war_lab.inputs import load_total_war_match_file
 from total_war_lab.inputs import validate_against_catalog as validate_total_war
+from total_war_lab.schema import build_total_war_search_json_schema
+from total_war_lab.search_config import plan_search_config as plan_total_war_search
 
 TOOLS = Path(__file__).resolve().parents[1]
 CATALOG_DIR = TOOLS.parent / "apps/api/catalog"
@@ -169,4 +171,55 @@ def test_the_combined_search_example_plans_three_library_entries(catalog, tmp_pa
     assert validator.is_valid(document), list(validator.iter_errors(document))
     assert not validator.is_valid(document | {"encounter": "ENC_UNKNOWN"})
     assert not validator.is_valid(document | {"appearances": {"units": {"UNIT_UNKNOWN": 1}}})
+    assert not validator.is_valid(document | {"gear": {"mode": "ADJUSTABLE"}})
+
+
+def test_the_total_war_search_example_plans_two_opponents(catalog, tmp_path, monkeypatch):
+    configs = TOOLS / "total-war-lab/configs"
+    sample = configs / "total-war-search.example.yaml"
+    workspace = tmp_path / "tools"
+    path = workspace / "total-war-lab/configs/evaluation.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(sample.read_bytes())
+    library = workspace / "data/inputs/formations"
+    library.mkdir(parents=True)
+    match = load_total_war_match_file(configs / "match.example.yaml").match
+    document = yaml.safe_load(sample.read_text(encoding="utf-8"))
+    first, second = match.ally_formations
+    [rival] = match.enemy_formations
+    # 起点は1ユニット1編成まで（`appearances`）なので、再登場しない組にする。
+    alone = second.model_copy(update={"units": second.units[1:], "memory_definition_ids": []})
+    last = alone.model_copy(
+        update={
+            "units": [
+                second.units[1].model_copy(update={"unit_definition_id": "UNIT_KOTOHA_DAILY"})
+            ]
+        }
+    )
+    written = {"my-first-team": first, "my-second-team": alone, "my-third-team": last}
+    for opponent in document["opponents"]:
+        written |= {entry["library"]: rival for entry in opponent["formations"]}
+    for formation_id, formation in written.items():
+        entry = FormationLibraryEntry(
+            units=formation.units, memoryDefinitionIds=formation.memory_definition_ids
+        )
+        (library / f"{formation_id}.yaml").write_text(
+            dump_formation_library_entry(entry), encoding="utf-8"
+        )
+    monkeypatch.chdir("/")
+    plan = plan_total_war_search(path, method=scripted_method([], []).binding(), catalog=catalog)
+
+    assert plan.searches_dir == workspace / "data/searches"
+    assert len(plan.problem.starts[0].formations) == 3
+    assert [(m.opponent_id, m.side) for m in plan.problem.trial_matchups] == [
+        (opponent, side) for opponent in ("fast", "durable") for side in ("ALLY", "ENEMY")
+    ]
+
+    validator = Draft202012Validator(build_total_war_search_json_schema(catalog))
+    assert validator.is_valid(document), list(validator.iter_errors(document))
+    unknown = {"unitPool": ["UNIT_UNKNOWN"], "memoryPool": []}
+    assert not validator.is_valid(document | {"space": unknown})
+    levels = {"unitTypes": {}, "attributes": {"UNKNOWN": 1}}
+    opponents = [document["opponents"][0] | {"academyLevels": levels}]
+    assert not validator.is_valid(document | {"opponents": opponents})
     assert not validator.is_valid(document | {"gear": {"mode": "ADJUSTABLE"}})

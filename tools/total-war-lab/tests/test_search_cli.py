@@ -1,6 +1,9 @@
 """`total-war-lab search` と `compare`。起点の評価から案の比較まで、コマンドだけで進める。"""
 
 import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 
 import pytest
 import respx
@@ -141,5 +144,36 @@ def test_the_plan_table_counts_the_battles(tmp_path, api):
     assert "勝率の差の95%区間の半幅" in text and "ポイント" in text
 
 
-def test_a_search_of_another_format_is_not_opened(tmp_path):
-    assert run("search", "status", tmp_path).exit_code == 1
+@pytest.mark.parametrize(
+    ("first", "second", "verdict"),
+    [(0, 9, "上"), (9, 0, "下"), (9, 9, "区別できない")],
+)
+def test_the_table_says_which_side_the_difference_falls(tmp_path, api, first, second, verdict):
+    serve(WinServer(STRONG | {"UNIT_A": first, "UNIT_B": second}))
+    directory = init(tmp_path)
+    invoke("search", "propose", directory, "-", payload=SWAP)
+    command = {"id": "r1", "candidateIds": ["team", "swapped"], "runs": 8}
+    invoke("search", "round", directory, "-", payload=command)
+
+    lines = run("compare", directory, "--baseline", "team").stdout.splitlines()
+
+    [row] = [line for line in lines if "swapped" in line]
+    assert row.split("│")[-2].strip() == verdict
+
+
+def test_a_search_of_another_format_is_not_opened(tmp_path, api):
+    serve(WinServer(STRONG))
+    directory = Path(init(tmp_path))
+    with closing(sqlite3.connect(directory / "search.sqlite3")) as connection, connection:
+        [(document,)] = connection.execute("SELECT problem_json FROM search").fetchall()
+        problem = json.loads(document) | {"format": "COMBINED_EXERCISE"}
+        problem.pop("matchups")
+        connection.execute(
+            "UPDATE search SET format = 'COMBINED_EXERCISE', problem_json = ?",
+            [json.dumps(problem)],
+        )
+
+    result = run("search", "status", directory)
+
+    assert result.exit_code == 1
+    assert "総力戦の探索ディレクトリが必要" in result.output
