@@ -24,8 +24,8 @@
 - 再送できる失敗は、送信中の応答がそろうのを待ってから送り直す。同時に送った分の失敗はまとめて
   1回と数える（サーバーが止まると送信中の全件が失敗し、数えるとすぐ上限になるため）。1件も完了
   しない応答も同じ。
-- 止まるときは新しい要求を出さず、送信中の応答を保存してから止まる。Ctrl-C も同じで、もう一度
-  押すと待たずに止まる。
+- 止まるときは新しい要求を出さず、送信中の応答を保存してから止まる。Ctrl-C と予期しない例外も
+  同じで、その間に（もう一度）Ctrl-C を押すと待たずに止まる。
 
 通信失敗・未完了・実行エラーは結果として保存しない（敗北・引き分け・スコア0へ変換しない）。
 """
@@ -135,8 +135,9 @@ def run_evaluation(
     `target` は計画の設定にある接続先の名前で、要求の上限と履歴に使う。`transport` は同じ名前で
     作ったもの（`plan.settings.http_client(target=…)`）を渡す。
 
-    `expected_environment` は、この評価実行の外で確定済みの実行環境。乱数導出の版は要求で
-    指定できず応答で初めて分かるので、設定の期待revisionとは別に、保存の前に照合する。
+    `expected_environment` は、この評価実行の外で確定済みの実行環境。Catalog・エンジンの版は要求に
+    付け、違う接続先では1試行も実行させない。乱数導出の版は要求で指定できず応答で初めて分かる
+    ので、保存の前にも照合する。
 
     排他は送信中の要求を放棄扱いにする前に取る。後から来た実行が、動いている実行の
     要求を放棄にして同じ試行を二重に送らないようにするため。
@@ -217,8 +218,8 @@ class _EvaluationRun:
     def run(self) -> RunReport:
         try:
             stop = self._run()
-        except KeyboardInterrupt:
-            self._save_in_flight()
+        except BaseException as error:
+            self._save_in_flight(error)
             raise
         self.repository.finish_session(self.session, stop.reason.value, stop.detail)
         return RunReport(stop.reason, stop.detail, self.repository.counters(), self.requests)
@@ -248,20 +249,33 @@ class _EvaluationRun:
                 self.sleep(seconds)
                 self.pause = None
 
-    def _save_in_flight(self) -> None:
+    def _save_in_flight(self, cause: BaseException) -> None:
+        """`cause` で止まる前に、送信中の応答を保存する。
+
+        残して抜けると、次の実行が放棄扱いにして、サーバーで動いている試行を重ねて送る。
+        """
         waiting = len(self.dispatcher)
         if waiting:
+            again = "もう一度 " if isinstance(cause, KeyboardInterrupt) else ""
             print(
                 f"送信中の {waiting} 要求の応答を待ってから止める"
-                "（もう一度 Ctrl-C を押すと待たずに止める）",
+                f"（{again}Ctrl-C を押すと待たずに止める）",
                 file=sys.stderr,
                 flush=True,
             )
         while len(self.dispatcher):
-            self._settle(*self.dispatcher.receive())
+            try:
+                self._settle(*self.dispatcher.receive())
+            except Exception as error:
+                # 止まる原因は `cause` なので、残りの受信を続け、ほかの例外は添えるだけにする。
+                cause.add_note(f"送信中だったほかの要求の処理でも例外が起きた: {error!r}")
+
+    def _environment(self) -> ExecutionEnvironment | None:
+        """確定済みの実行環境。"""
+        return self.repository.environment() or self.expected_environment
 
     def _concurrency(self) -> int:
-        known = self.expected_environment is not None or self.repository.environment() is not None
+        known = self._environment() is not None
         return self.connection.max_concurrent_requests if known and self.retries == 0 else 1
 
     def _send_next(self) -> _Stop | None:
@@ -282,7 +296,7 @@ class _EvaluationRun:
                 f"送信予算 {budget} 試行を使い切った（未完了 {len(pending)} 試行）",
             )
         cap = min(remaining, self.max_runs_per_request or remaining)
-        request = _next_request(self.plan, self.repository, self.connection, pending, cap)
+        request = _next_request(self.plan, self._environment(), self.connection, pending, cap)
         try:
             attempt = self.repository.reserve_attempt(
                 self.session,
@@ -389,7 +403,7 @@ def _next_partial_cap(completed: int, submitted: int) -> int:
 
 def _next_request(
     plan: EvaluationPlan,
-    repository: EvaluationRepository,
+    environment: ExecutionEnvironment | None,
     connection: ApiConnection,
     pending: list[tuple[str, int]],
     remaining: int,
@@ -399,7 +413,6 @@ def _next_request(
     max_runs = connection.max_runs_per_request or plan.contract.default_max_runs_per_request
     batch = split_pending(pending, max_cases=max_cases, max_runs=min(max_runs, remaining))[0]
     cases = {case.case_id: case for case in plan.cases}
-    environment = repository.environment()
     return EvaluationRequest(
         contract=plan.contract,
         seed=plan.seed,

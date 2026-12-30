@@ -145,19 +145,37 @@ def test_only_one_request_goes_to_a_server_whose_version_is_not_known_yet(tmp_pa
     assert (report.stop_reason, report.requests) == (StopReason.ENVIRONMENT_MISMATCH, 1)
 
 
+def known_environment(repo):
+    contract_id = repo.load_plan().contract.contract_id
+    return ExecutionEnvironment("cat-1", "eng-1", "MULBERRY32_FNV1A_SPLITMIX32_V1", contract_id)
+
+
 def test_a_version_known_beforehand_lets_the_first_requests_overlap(tmp_path):
     server = GatheringServer(FakeEvaluationServer(), [3, 3, 3])
 
     with make_repo(tmp_path) as repo:
-        environment = ExecutionEnvironment(
-            "cat-1",
-            "eng-1",
-            "MULBERRY32_FNV1A_SPLITMIX32_V1",
-            repo.load_plan().contract.contract_id,
+        report = run_evaluation(
+            repo, server, sleep=no_sleep, expected_environment=known_environment(repo)
         )
-        report = run_evaluation(repo, server, sleep=no_sleep, expected_environment=environment)
 
     assert report.stop_reason is StopReason.COMPLETED
+
+
+def test_a_server_of_another_version_runs_none_of_the_requests_sent_together(tmp_path):
+    inner = FakeEvaluationServer(engine_revision="eng-2", verify_expected=True)
+
+    with make_repo(tmp_path) as repo:
+        report = run_evaluation(
+            repo,
+            GatheringServer(inner, [3]),
+            sleep=no_sleep,
+            expected_environment=known_environment(repo),
+        )
+
+    assert (report.stop_reason, report.requests) == (StopReason.ENVIRONMENT_MISMATCH, 3)
+    assert inner.executed_runs == 0
+    asked = {(r["expectedCatalogRevision"], r["expectedEngineRevision"]) for r in inner.requests}
+    assert asked == {("cat-1", "eng-1")}
 
 
 def test_requests_in_flight_count_against_the_budget(tmp_path):
@@ -372,15 +390,74 @@ def test_a_second_ctrl_c_stops_without_waiting(tmp_path, monkeypatch, ctrl_c):
         assert [a.status for a in repo.attempts()][1:4] == ["ABANDONED"] * 3
 
 
-def test_an_unexpected_error_while_sending_reaches_the_caller(tmp_path):
+def test_an_unexpected_error_is_raised_after_saving_the_answers_in_flight(tmp_path, monkeypatch):
+    notice = Notice()
+    monkeypatch.setattr(sys, "stderr", notice)
+
     class Broken(GatheringServer):
+        """2件目が壊れる。残りの2件は、その例外が届いてから返り、4件目も壊れる。"""
+
         def answer(self, number, exchange):
-            if number == 2:
-                raise RuntimeError("broken transport")
+            if number in (2, 3):
+                assert notice.shown.wait(ARRIVAL_TIMEOUT)
+            if number in (1, 3):
+                raise RuntimeError(f"broken {number}")
             return exchange
 
-    with make_repo(tmp_path) as repo, pytest.raises(RuntimeError, match="broken transport"):
-        run_evaluation(repo, Broken(FakeEvaluationServer(), [1, 3]), sleep=no_sleep)
+    server = Broken(FakeEvaluationServer(), [1, 3])
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(RuntimeError, match="broken 1") as raised:
+            run_evaluation(repo, server, sleep=no_sleep)
+
+        assert server.active == []
+        assert "2 要求の応答を待ってから止める" in notice.getvalue()
+        assert any("broken 3" in note for note in raised.value.__notes__)
+        assert repo.counters().completed_trials == 4
+
+        rest = FakeEvaluationServer()
+        run_evaluation(repo, rest, sleep=no_sleep)
+        statuses = [a.status for a in repo.attempts()]
+        assert statuses[:4] == ["SUCCEEDED", "ABANDONED", "SUCCEEDED", "ABANDONED"]
+        # 応答を受け取れた試行は、送り直さない。
+        assert rest.executed_runs == 18 - 4
+
+
+def test_an_error_of_the_caller_does_not_lose_the_answers_in_flight(tmp_path):
+    server = GatheringServer(FakeEvaluationServer(), [1, 3])
+
+    def broken_display(progress):
+        if progress.requests >= 2:
+            raise RuntimeError("broken display")
+
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(RuntimeError, match="broken display"):
+            run_evaluation(repo, server, sleep=no_sleep, on_progress=broken_display)
+
+        assert (len(server.inner.requests), repo.counters().completed_trials) == (4, 8)
+
+
+def test_ctrl_c_stops_the_wait_that_follows_an_error(tmp_path, monkeypatch, ctrl_c):
+    notice = Notice()
+    monkeypatch.setattr(sys, "stderr", notice)
+    stopped = threading.Event()
+
+    class Stuck(GatheringServer):
+        def answer(self, number, exchange):
+            if number == 1:
+                raise RuntimeError("broken transport")
+            if number == 2:
+                assert notice.shown.wait(ARRIVAL_TIMEOUT)
+                ctrl_c()
+            if number in (2, 3):
+                assert stopped.wait(ARRIVAL_TIMEOUT)
+            return exchange
+
+    with make_repo(tmp_path) as repo:
+        with pytest.raises(KeyboardInterrupt):
+            run_evaluation(repo, Stuck(FakeEvaluationServer(), [1, 3]), sleep=no_sleep)
+        stopped.set()
+
+        assert repo.counters().completed_trials == 2
 
 
 def test_search_rounds_overlap_from_the_first_request_once_the_version_is_known(tmp_path):
