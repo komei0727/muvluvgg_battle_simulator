@@ -8,8 +8,9 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from mlgg_lab_common.cli.table_output import print_unclipped
+
 from .search_preview import format_speed
-from .table_output import print_unclipped
 
 GEAR_SOURCE_LABELS = {
     "CANDIDATE": "候補の上書き",

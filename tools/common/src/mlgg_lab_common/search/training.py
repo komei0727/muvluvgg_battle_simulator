@@ -118,15 +118,15 @@ def training_from_player_data(
 
 
 def training_from_overrides(
-    overrides: Mapping[str, TrainingOverride],
+    overrides: Mapping[str, TrainingOverride], *, academy_levels: AcademyLevels | None = None
 ) -> tuple[AllyTraining, list[str]]:
     """手持ちデータの無い探索の育成条件。書いた項目だけを持ち、残りはAPIの既定値のまま。
 
     レベル・ギア等の指定には強化計算が要るため、学園レベルは明示した空の学園レベル
-    （全系統1）にする。上書きが無ければ従来どおり強化計算を使わない。
+    （全系統1）にする。上書きも `academy_levels` も無ければ強化計算を使わない。
     """
     if not overrides:
-        return AllyTraining(), []
+        return AllyTraining(academyLevels=academy_levels), []
     units = {
         unit_id: UnitTraining.model_validate(override.model_dump(by_alias=True))
         for unit_id, override in overrides.items()
@@ -137,8 +137,12 @@ def training_from_overrides(
         for unit_id, override in overrides.items()
         if override.written()
     ]
-    warnings.append(f"手持ちデータが無いため、{_SOURCE}の強化計算は学園レベルを全系統1として行う")
-    return AllyTraining(academyLevels=AcademyLevels(), units=units), warnings
+    if academy_levels is None:
+        academy_levels = AcademyLevels()
+        warnings.append(
+            f"手持ちデータが無いため、{_SOURCE}の強化計算は学園レベルを全系統1として行う"
+        )
+    return AllyTraining(academyLevels=academy_levels, units=units), warnings
 
 
 def _describe(training: UnitTraining) -> str:

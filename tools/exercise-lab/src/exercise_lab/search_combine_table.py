@@ -9,9 +9,10 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from mlgg_lab_common.cli.table_output import print_unclipped
+
 from .search_repair_table import STATUS_LABELS, detail_lines
 from .search_stat_plans_table import changes_cell, constraints_cell, order_cell, targets_cell
-from .table_output import print_unclipped
 
 _LABELS = {
     "OK": "そのまま使える",

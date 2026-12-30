@@ -11,13 +11,10 @@ from typer.testing import CliRunner
 
 import combined_search
 from exercise_lab.cli import app
-from exercise_lab.combined_search_config import (
-    formation_spaces,
-    load_combined_starts,
-    load_search_config,
-)
+from exercise_lab.combined_search_config import load_search_config
 from exercise_lab.search_pool import load_search_pool
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
+from mlgg_lab_common.interactive.combined_settings import formation_spaces, load_combined_starts
 
 BASE_URL = "http://localhost:3000"
 GEAR = {"stat": "ATTACK", "tier": "III", "grade": "S"}

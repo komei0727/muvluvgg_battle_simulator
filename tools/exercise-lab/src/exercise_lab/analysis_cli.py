@@ -9,6 +9,14 @@ import typer
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.cli.commands import TargetOpt
+from mlgg_lab_common.cli.search_commands import (
+    SEARCH_ERRORS,
+    AccessKey,
+    Directory,
+    PhaseOption,
+    abort,
+    emit,
+)
 from mlgg_lab_common.interactive.labels import resolve_candidates
 from mlgg_lab_common.models import ConfigError
 
@@ -16,15 +24,7 @@ from .compare_table import compare_rows, empty_candidate_count, render_markdown
 from .inputs.combined import MAX_FORMATIONS
 from .inspect_views import build_view, print_view
 from .inspect_views import render_markdown as render_view_markdown
-from .search_cli import (
-    SEARCH_ERRORS,
-    AccessKey,
-    Directory,
-    PhaseOption,
-    abort,
-    emit,
-    open_exercise_search,
-)
+from .search_cli import open_exercise_search
 from .search_comparison import compare_phase, print_comparison
 from .search_formation_table import render_formation_markdown
 from .search_inspect import inspect_trials

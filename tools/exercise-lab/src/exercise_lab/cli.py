@@ -33,6 +33,7 @@ from mlgg_lab_common.cli import (
     register_lab_schema_command,
 )
 from mlgg_lab_common.cli.commands import AccessKeyOpt
+from mlgg_lab_common.cli.table_output import print_unclipped
 from mlgg_lab_common.inputs.catalog import (
     DEFAULT_BASE_URL,
     Catalog,
@@ -86,7 +87,6 @@ from .inputs.schema import (
 )
 from .search_cli import app as search_app
 from .search_pool import PoolKind, SearchPool, load_search_pool
-from .table_output import print_unclipped
 
 MATCH_SCHEMA = schema_name(FORMAT, "match")
 SEARCH_SCHEMA = schema_name(FORMAT, "search")

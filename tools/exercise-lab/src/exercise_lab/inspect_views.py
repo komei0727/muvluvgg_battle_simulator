@@ -21,6 +21,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from mlgg_lab_common.cli.table_output import print_unclipped
 from mlgg_lab_common.models import ConfigError
 
 from .inspect_count_views import (
@@ -33,7 +34,6 @@ from .inspect_count_views import (
 )
 from .inspect_roster import display_name
 from .search_preview import floored_speed, format_speed
-from .table_output import print_unclipped
 
 View = Literal["opening-order", "damage-by-unit", "damage-by-skill"] | CountView
 _FIELDS = {"damage-by-unit": "scoreByUnit", "damage-by-skill": "scoreBySkill"}

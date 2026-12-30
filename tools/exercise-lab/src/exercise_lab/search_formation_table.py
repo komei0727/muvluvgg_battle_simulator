@@ -12,13 +12,14 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from mlgg_lab_common.cli.table_output import print_unclipped
+
 from .compare_table import (
     format_integer,
     format_man,
     format_signed,
     markdown_cell,
 )
-from .table_output import print_unclipped
 
 TITLE = "編成ごとの成績"
 _HEADER = ("案", "編成", "変更", "平均スコア", "差", "ブレイク", "生存ターン", "全滅")

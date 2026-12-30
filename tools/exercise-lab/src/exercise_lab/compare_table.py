@@ -16,11 +16,12 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from mlgg_lab_common.cli.table_output import print_unclipped
+from mlgg_lab_common.interactive.labels import candidate_name
+
 from .inputs.combined import MAX_FORMATIONS
 from .search_target_rate_table import constraint_lines
-from .table_output import print_unclipped
 
-NAME_PREFIX_LENGTH = 12
 _MINUS = "−"
 
 
@@ -52,12 +53,6 @@ def _stopped_verdict(
     if other_baseline is not None:
         return f"{current}（{other_baseline} との比較で打ち切り: {reason}）"
     return f"打ち切り（{reason}）"
-
-
-def candidate_name(cid: str, labels: Mapping[str, Sequence[str]]) -> str:
-    """表での候補の名前。ラベルが無ければ候補IDの先頭。"""
-    names = labels.get(cid)
-    return ", ".join(names) if names else cid[:NAME_PREFIX_LENGTH]
 
 
 def _formation_deltas(formations: Sequence[Mapping[str, Any]]) -> list[float | None]:

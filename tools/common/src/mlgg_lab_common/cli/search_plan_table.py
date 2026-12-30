@@ -1,8 +1,9 @@
-"""`search plan` の表の出力。値は `search_plan.plan_search` の結果をそのまま写す。"""
+"""`search plan` の表の出力。値は `interactive.plan.plan_search` の結果をそのまま写す。"""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 from math import ceil
 from typing import Any
 
@@ -16,10 +17,29 @@ _STATUS_LABELS = {"REGISTERED": "登録済み", "NEW": "未登録"}
 _UNKNOWN = "まだ出せない"
 
 
-def print_search_plan(result: Mapping[str, Any], console: Console | None = None) -> None:
+@dataclass(frozen=True)
+class DifferenceFormat:
+    """目的の値の差の書き方。値の単位は形式ごとに違う。"""
+
+    # 見積もりの `detectableDifference` から、値の名前を作る。
+    name: Callable[[Mapping[str, Any]], str]
+    # 区間の半幅を、単位を付けて書く。
+    width: Callable[[float], str]
+
+
+def _battles(result: Mapping[str, Any]) -> str:
+    """相手が複数ある形式で、試行番号1つにつき行う対戦の数。"""
+    return f" × {result['matchups']}対戦" if "matchups" in result else ""
+
+
+def print_search_plan(
+    result: Mapping[str, Any], difference: DifferenceFormat, console: Console | None = None
+) -> None:
     console = console or Console()
     screening = result["screening"]
-    table = Table(title=f"一次試行（1案 {screening['runs']}戦）", show_footer=True)
+    table = Table(
+        title=f"一次試行（1案 {screening['runs']}戦{_battles(result)}）", show_footer=True
+    )
     for header, footer in (
         ("案", f"合計 {screening['candidateCount']:,}案"),
         ("登録", ""),
@@ -38,18 +58,23 @@ def print_search_plan(result: Mapping[str, Any], console: Console | None = None)
             f"{row['plannedRuns']:,}",
         )
     if count := screening["unspecifiedCandidates"]:
-        table.add_row(f"まだ無い案 ×{count:,}", "-", "0", f"{count * screening['runs']:,}")
+        table.add_row(
+            f"まだ無い案 ×{count:,}",
+            "-",
+            "0",
+            f"{count * screening['runs'] * result.get('matchups', 1):,}",
+        )
     print_unclipped(console, table)
-    for line in _lines(result):
+    for line in _lines(result, difference):
         console.print(Text(line), soft_wrap=True)
 
 
-def _lines(result: Mapping[str, Any]) -> Iterator[str]:
+def _lines(result: Mapping[str, Any], difference: DifferenceFormat) -> Iterator[str]:
     confirmation, budget = result["confirmation"], result["budget"]
     reused = confirmation["reusedRuns"]
     yield (
         f"確認試行: 送る {confirmation['plannedRuns']:,}（残りの候補{confirmation['finalists']}案と"
-        f"起点{len(confirmation['starts'])}案 × {confirmation['runs']}戦"
+        f"起点{len(confirmation['starts'])}案 × {confirmation['runs']}戦{_battles(result)}"
         + (f"、評価済み {reused:,} を除く" if reused else "")
         + "）"
     )
@@ -64,7 +89,7 @@ def _lines(result: Mapping[str, Any]) -> Iterator[str]:
     )
     if not result["fits"]:
         yield from _shortage_lines(result)
-    yield from _difference_lines(result["detectableDifference"])
+    yield from _difference_lines(result["detectableDifference"], difference)
     yield f"所要時間の目安: {_duration(result['duration'])}"
     for row in result["rejected"]:
         yield f"数えていない案（{row['name']}）: {'; '.join(row['problems'])}"
@@ -94,31 +119,35 @@ def _shortage_lines(result: Mapping[str, Any]) -> Iterator[str]:
     )
 
 
-def _difference_lines(estimate: Mapping[str, Any] | None) -> Iterator[str]:
+def _difference_lines(
+    estimate: Mapping[str, Any] | None, difference: DifferenceFormat
+) -> Iterator[str]:
     title = "見分けられる差の目安"
     unknown = f"{_UNKNOWN}（起点と16戦以上そろった候補が無い）"
     if estimate is None:
         yield f"{title}: {unknown}"
         return
-    metric = (
-        "1戦平均" if estimate["metric"] == "MEAN_SCORE" else f"{estimate['bestOf']}戦ベスト期待値"
-    )
+    metric = difference.name(estimate)
     if "formations" not in estimate:
         yield (
-            f"{title}: {_widths(estimate)}（{metric}の差の95%区間の半幅。{estimate['baseline']} と"
-            f"比べた{estimate['candidates']:,}案の中央値）"
+            f"{title}: {_widths(estimate, difference)}（{metric}の差の95%区間の半幅。"
+            f"{estimate['baseline']} と比べた{estimate['candidates']:,}案の中央値）"
         )
         return
     yield f"{title}（{metric}の差の95%区間の半幅。最も近い起点と比べた案の中央値）:"
     for row in estimate["formations"]:
-        value = f"{_widths(row)}（{row['candidates']:,}案）" if row["candidates"] else unknown
+        value = (
+            f"{_widths(row, difference)}（{row['candidates']:,}案）"
+            if row["candidates"]
+            else unknown
+        )
         yield f"  編成{row['formationNumber']}から変えた案: {value}"
 
 
-def _widths(estimate: Mapping[str, Any]) -> str:
+def _widths(estimate: Mapping[str, Any], difference: DifferenceFormat) -> str:
     return "、".join(
         f"{label} {phase['runs']:,}戦で "
-        + (_UNKNOWN if phase["halfWidth"] is None else f"±{phase['halfWidth'] / 10_000:,.0f}万")
+        + (_UNKNOWN if phase["halfWidth"] is None else f"±{difference.width(phase['halfWidth'])}")
         for label, phase in (
             ("一次", estimate["screening"]),
             ("確認", estimate["confirmation"]),

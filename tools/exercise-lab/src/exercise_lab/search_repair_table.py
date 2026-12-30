@@ -9,8 +9,9 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from mlgg_lab_common.cli.table_output import print_unclipped
+
 from .search_stat_plans_table import changes_cell, constraints_cell, order_cell, targets_cell
-from .table_output import print_unclipped
 
 STATUS_LABELS = {"OK": "直す必要なし", "REPAIRED": "直した", "UNREPAIRABLE": "直せない"}
 

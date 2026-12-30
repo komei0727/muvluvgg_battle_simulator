@@ -13,7 +13,7 @@ from typing import Any
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.interactive.changes import changes_from
 from mlgg_lab_common.interactive.formation_diff import difference_lines, formation_changes
-from mlgg_lab_common.interactive.labels import labels_by_candidate
+from mlgg_lab_common.interactive.labels import candidate_name, labels_by_candidate
 from mlgg_lab_common.interactive.profile import Phase
 from mlgg_lab_common.interactive.rounds import phase_seed, saved_candidates
 from mlgg_lab_common.interactive.trials import trial_results
@@ -29,7 +29,6 @@ from mlgg_lab_common.search.constraints import composition_results
 from mlgg_lab_common.search.problem import SearchProblem
 
 from .compare_table import (
-    candidate_name,
     compare_rows,
     empty_candidate_count,
     format_man,

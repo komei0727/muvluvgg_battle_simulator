@@ -2,17 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 from rich.console import Console
 from rich.text import Text
 
-from mlgg_lab_common.interactive.try_candidates import TryOutcome
-
-from .compare_table import candidate_name
-from .search_comparison import print_comparison
-from .search_plan_table import print_search_plan
+from ..interactive.labels import candidate_name
+from ..interactive.try_candidates import TryOutcome
+from .search_plan_table import DifferenceFormat, print_search_plan
 
 _NOT_SENT = {
     "REJECTED": "使えない案があるため、1件も登録・送信していない"
@@ -22,11 +20,17 @@ _NOT_SENT = {
 }
 
 
-def print_try(outcome: TryOutcome, console: Console | None = None) -> None:
+def print_try(
+    outcome: TryOutcome,
+    difference: DifferenceFormat,
+    print_comparison: Callable[[Any], None],
+    console: Console | None = None,
+) -> None:
+    """`print_comparison` は、形式ごとの比較の結果（`SearchProfile.compare`）を表にする。"""
     console = console or Console()
     payload = outcome.payload
     if payload["status"] in _NOT_SENT:
-        print_search_plan(payload["plan"], console)
+        print_search_plan(payload["plan"], difference, console)
         console.print(Text(_NOT_SENT[payload["status"]]), soft_wrap=True)
         return
     if outcome.comparison is not None:
