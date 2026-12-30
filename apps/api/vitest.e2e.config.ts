@@ -7,5 +7,7 @@ export default defineConfig({
     passWithNoTests: false,
     globals: false,
     environment: "node",
+    // These tests load the compiled dist/.
+    globalSetup: ["src/testing/build/compile-dist.ts"],
   },
 });

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 const readWorkflow = (file) =>
   readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), "utf8")
@@ -173,4 +174,40 @@ test("the merged coverage report is kept on main", () => {
     job(quality, "coverage"),
     /if: inputs\.extended\n.*\n {8}with:\n {10}name: coverage-report\n {10}path: apps\/api\/coverage\/\n/,
   );
+});
+
+// TEST_SKIP_BUILD declares that dist/ was just built from this checkout, which
+// is only true after the build step of the same job.
+test("the integration and end-to-end tests reuse the build of their own job", () => {
+  const steps = job(quality, "quality").split(/^ {6}- /m);
+  const position = (command) => {
+    const found = steps.findIndex((step) => step.includes(`run: mise run ${command}\n`));
+    assert.notEqual(found, -1, command);
+    return found;
+  };
+  const build = position("build");
+  for (const command of ["test:integration", "test:e2e"]) {
+    assert.ok(position(command) > build, command);
+    assert.match(steps[position(command)], /env:\n {10}TEST_SKIP_BUILD: "true"\n/, command);
+  }
+  assert.equal(quality.match(/TEST_SKIP_BUILD/g).length, 2);
+  assert.doesNotMatch(pr + release, /TEST_SKIP_BUILD/);
+});
+
+// A test file that compiles by itself rewrites the dist/ that the others are
+// loading at that moment.
+test("only the global setup compiles dist/ for the integration and end-to-end tests", () => {
+  const api = fileURLToPath(new URL("../../apps/api/", import.meta.url));
+  for (const kind of ["integration", "e2e"]) {
+    assert.match(
+      readFileSync(`${api}vitest.${kind}.config.ts`, "utf8"),
+      /globalSetup: \["src\/testing\/build\/compile-dist\.ts"\]/,
+      kind,
+    );
+    const files = globSync(`src/**/*.${kind}.test.ts`, { cwd: api });
+    assert.notEqual(files.length, 0, kind);
+    for (const file of files) {
+      assert.doesNotMatch(readFileSync(`${api}${file}`, "utf8"), /\btsc\b.*tsconfig|tscBin/, file);
+    }
+  }
 });

@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -23,8 +22,6 @@ import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/c
  * 実Worker越しに同じ結果と詳細ログが返ることを3形式で確かめる。再生指定は単発タスクの
  * 本文に載ってWorkerへ構造化クローンされるため、この経路は実スレッド境界でしか壊れない。
  */
-const apiPackageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const tscBin = fileURLToPath(new URL("../../../node_modules/.bin/tsc", import.meta.url));
 const distPoolUrl = new URL(
   "../../../dist/infrastructure/worker/simulation-worker-pool.js",
   import.meta.url,
@@ -58,7 +55,6 @@ describe("HTTP -> Worker -> UseCase -> Response for single-run replays", () => {
   let buildServer: typeof buildServerFn;
 
   beforeAll(async () => {
-    execFileSync(tscBin, ["-p", "tsconfig.json"], { cwd: apiPackageRoot, stdio: "inherit" });
     expect(existsSync(fileURLToPath(distPoolUrl))).toBe(true);
     expect(existsSync(fileURLToPath(distBuildServerUrl))).toBe(true);
     SimulationWorkerPool = (

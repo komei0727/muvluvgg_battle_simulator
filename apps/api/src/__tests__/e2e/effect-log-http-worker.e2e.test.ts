@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Ajv } from "ajv";
 import type { FastifyInstance } from "fastify";
@@ -19,8 +18,6 @@ import { totalWarResponseDocSchema } from "../../presentation/http/schemas/simul
  * 解除（未所持）を1回の使用で行う。`buildServer`とWorker Poolをコンパイル済み`dist/`から
  * 揃えてimportする理由は`battle-simulation-http-worker.e2e.test.ts`と同じ。
  */
-const apiPackageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const tscBin = fileURLToPath(new URL("../../../node_modules/.bin/tsc", import.meta.url));
 const distPoolUrl = new URL(
   "../../../dist/infrastructure/worker/simulation-worker-pool.js",
   import.meta.url,
@@ -47,7 +44,6 @@ describe("HTTP -> Worker -> Battle -> Response for grants, rejections, marker re
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    execFileSync(tscBin, ["-p", "tsconfig.json"], { cwd: apiPackageRoot, stdio: "inherit" });
     const { SimulationWorkerPool } = (await import(distPoolUrl.href)) as {
       SimulationWorkerPool: typeof SimulationWorkerPoolClass;
     };

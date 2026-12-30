@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -22,8 +21,6 @@ import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/c
  * モード判別は実スレッド境界でしか壊れないため、この層で確かめる。演習の大量試行と同じく
  * `buildServer`・`SimulationWorkerPool`をコンパイル済み`dist/`から揃えてimportする。
  */
-const apiPackageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const tscBin = fileURLToPath(new URL("../../../node_modules/.bin/tsc", import.meta.url));
 const distPoolUrl = new URL(
   "../../../dist/infrastructure/worker/simulation-worker-pool.js",
   import.meta.url,
@@ -56,7 +53,6 @@ describe("HTTP -> Worker -> UseCase -> Response for seeded evaluations", () => {
   let buildServer: typeof buildServerFn;
 
   beforeAll(async () => {
-    execFileSync(tscBin, ["-p", "tsconfig.json"], { cwd: apiPackageRoot, stdio: "inherit" });
     expect(existsSync(fileURLToPath(distPoolUrl))).toBe(true);
     expect(existsSync(fileURLToPath(distBuildServerUrl))).toBe(true);
     SimulationWorkerPool = (

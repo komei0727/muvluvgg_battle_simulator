@@ -43,13 +43,19 @@ jobs:
         if: inputs.extended
         run: mise run build
 
+      # TEST_SKIP_BUILD: these tests load dist/, which the step above has just
+      # built from this checkout. Without it, each command builds dist/ first.
       - name: Worker integration tests
         if: inputs.extended
         run: mise run test:integration
+        env:
+          TEST_SKIP_BUILD: "true"
 
       - name: HTTP + Worker end-to-end tests
         if: inputs.extended
         run: mise run test:e2e
+        env:
+          TEST_SKIP_BUILD: "true"
 
       - name: Circular dependency check
         run: mise run check:circular
