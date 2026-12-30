@@ -10,13 +10,12 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import permutations
 
-from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.candidate import Candidate, CombinedCandidate
-from mlgg_lab_common.search.problem import SearchProblem
-
-from .search_combine_changes import Changes, Combiner, Conflict, changes_from, operations_to
-from .search_formation_diff import Order, formation_orders, formation_size, unchanged_order
-from .search_round import Operation, ReorderFormations
+from ..models import ConfigError
+from ..search.candidate import Candidate, CombinedCandidate
+from ..search.problem import SearchProblem
+from .changes import Changes, Combiner, Conflict, changes_from, operations_to
+from .formation_diff import Order, formation_orders, formation_size, unchanged_order
+from .rounds import Operation, ReorderFormations
 
 
 @dataclass(frozen=True)

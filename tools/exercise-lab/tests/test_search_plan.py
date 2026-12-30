@@ -9,7 +9,7 @@ import httpx
 import pytest
 
 from exercise_lab.search_cli import open_exercise_search
-from exercise_lab.search_plan import CandidateLoad, TrialBudget
+from mlgg_lab_common.interactive.plan import CandidateLoad, TrialBudget
 from mlgg_lab_common.testing import FakeEvaluationServer
 from stat_search_engine import URL, init, invoke, order
 

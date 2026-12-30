@@ -10,13 +10,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from mlgg_lab_common.models import ConfigError, Gear, Position
-from mlgg_lab_common.search.candidate import Candidate, CandidateUnit, effective_gears
-from mlgg_lab_common.search.gears import GearKey, gear_key
-from mlgg_lab_common.search.problem import SearchProblem
-
-from .search_config import saved_moves
-from .search_round import (
+from ..models import ConfigError, Gear, Position
+from ..search.candidate import Candidate, CandidateUnit, effective_gears
+from ..search.gears import GearKey, gear_key
+from ..search.problem import SearchProblem
+from .rounds import (
     Operation,
     ReplaceMemory,
     ReplaceUnit,
@@ -24,6 +22,7 @@ from .search_round import (
     SetPositions,
     SwapMemories,
 )
+from .settings import saved_moves
 
 Gears = tuple[Gear, ...] | None
 

@@ -11,21 +11,20 @@ from typing import Annotated
 
 from pydantic import Field, StrictInt
 
-from mlgg_lab_common.models import ConfigError, Spec
-from mlgg_lab_common.models.formation import MAX_FORMATION_UNITS, MAX_MEMORIES
-from mlgg_lab_common.search.candidate import (
+from ..models import ConfigError, Spec
+from ..models.formation import MAX_FORMATION_UNITS, MAX_MEMORIES
+from ..search.candidate import (
     Candidate,
     CandidateUnit,
     CombinedCandidate,
     SearchCandidate,
 )
-from mlgg_lab_common.search.operations import OperationError
-from mlgg_lab_common.search.problem import SearchProblem
-
-from .search_combine_changes import match_members, operations_to
-from .search_combine_formations import combined_operations_to
-from .search_formation_diff import formation_size
-from .search_round import Operation, apply_operations
+from ..search.operations import OperationError
+from ..search.problem import SearchProblem
+from .changes import match_members, operations_to
+from .formation_changes import combined_operations_to
+from .formation_diff import formation_size
+from .rounds import Operation, apply_operations
 
 
 class WrittenFormation(Spec):

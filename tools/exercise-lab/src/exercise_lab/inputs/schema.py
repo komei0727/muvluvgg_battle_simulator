@@ -25,10 +25,10 @@ from mlgg_lab_common.inputs.schema import (
     restrict_academy_level_keys,
     unit_enum,
 )
+from mlgg_lab_common.interactive.propose import PROPOSE_REQUESTS
 
 from ..combined_search_config import CombinedSearchConfig
 from ..search_config import ExerciseSearchConfig
-from ..search_propose import PROPOSE_REQUESTS
 from .combined import CombinedExerciseMatch
 from .exercise import FormationConfig
 

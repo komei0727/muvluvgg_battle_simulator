@@ -15,6 +15,15 @@ from typing import Any, Literal
 from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.interactive.formation_diff import gear_changes_view, gears_from_record_view
+from mlgg_lab_common.interactive.judging import describe_problem
+from mlgg_lab_common.interactive.propose import ProposeRequest, label_problems, requested_candidate
+from mlgg_lab_common.interactive.rounds import (
+    ReplaceGear,
+    SetGears,
+    apply_operations,
+    saved_candidates,
+)
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
 from mlgg_lab_common.search.constraints import ConstraintResult, check_candidate
@@ -23,10 +32,6 @@ from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
 from .search_constraint_models import saved_stat_constraints
-from .search_constraints import describe_problem
-from .search_propose import ProposeRequest, label_problems, requested_candidate
-from .search_reports import gear_changes_view, gears_from_record_view
-from .search_round import ReplaceGear, SetGears, apply_operations, saved_candidates
 from .search_space import EXERCISE_SEARCH
 from .search_stat_model import Readings, read_preview
 from .search_stat_plans import (

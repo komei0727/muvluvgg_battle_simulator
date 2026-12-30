@@ -18,14 +18,14 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from mlgg_lab_common.evaluation.identity import canonical_json
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore
-from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.runner import SearchReport, SearchStopReason
-
-from .search_labels import labels_by_candidate, resolve_candidates
-from .search_reports import checkpoint_report
-from .search_round import RoundInput, round_proposals, search_trials
+from ..evaluation.identity import canonical_json
+from ..experiments.search_store import SqliteSearchStore
+from ..models import ConfigError
+from ..search.runner import SearchReport, SearchStopReason
+from .labels import labels_by_candidate, resolve_candidates
+from .profile import SearchProfile
+from .rounds import RoundInput, round_proposals, search_trials
+from .trials import checkpoint_report
 
 CHECKPOINTS = (8, 16)
 
@@ -46,7 +46,13 @@ class _Decision:
 class UntilSeparated:
     """1つの指示の進み具合。`command` の候補は候補IDへ解決済みであること。"""
 
-    def __init__(self, store: SqliteSearchStore, command: RoundInput, baseline: str) -> None:
+    def __init__(
+        self,
+        store: SqliteSearchStore,
+        profile: SearchProfile,
+        command: RoundInput,
+        baseline: str,
+    ) -> None:
         if command.phase != "screening":
             raise ConfigError(
                 "--until-separated は一次試行だけで使える（確認試行は決めた試行数で行う）"
@@ -55,6 +61,7 @@ class UntilSeparated:
             raise ConfigError("--until-separated では runIndices ではなく runs（上限）を指定する")
         [self.baseline] = resolve_candidates(store, [baseline])
         self.store = store
+        self.profile = profile
         self.limit = command.runs or search_trials(store.load_problem()).screening_runs
         self.command = command.model_copy(update={"runs": self.limit})
         self.candidate_ids = tuple(
@@ -151,7 +158,8 @@ class UntilSeparated:
     def decide(self, runs: int) -> None:
         """時点の試行で、起点を下回ると分かった案を決めて保存する。"""
         others = [cid for cid in self.survivors if cid != self.baseline]
-        report = checkpoint_report(self.store, self.baseline, others, runs)
+        objective = self.profile.objective(self.store.load_problem())
+        report = checkpoint_report(self.store, objective, self.baseline, others, runs)
         remaining = {
             cid: self.limit - len(done.intersection(range(self.limit)))
             for cid, done in report.completed.items()

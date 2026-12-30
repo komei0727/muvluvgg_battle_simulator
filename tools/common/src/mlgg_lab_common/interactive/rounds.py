@@ -10,12 +10,13 @@ from typing import Annotated, Any, Literal, get_args
 
 from pydantic import Field, StrictInt, model_serializer, model_validator
 
-from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore, StoredRound
-from mlgg_lab_common.models import ConfigError, Gear, Position, Spec
-from mlgg_lab_common.models.formation import GearGrade, GearStat, GearTier
-from mlgg_lab_common.search import operations as ops
-from mlgg_lab_common.search.candidate import (
+from ..api.contracts import MAX_RUN_INDEX
+from ..experiments.search_store import SqliteSearchStore, StoredRound
+from ..models import ConfigError, Gear, Position, Spec
+from ..models.formation import GearGrade, GearStat, GearTier
+from ..search import operations as ops
+from ..search.adapter import FormatSearchAdapter
+from ..search.candidate import (
     Candidate,
     CombinedCandidate,
     Origin,
@@ -23,16 +24,13 @@ from mlgg_lab_common.search.candidate import (
     dump_candidate,
     effective_gears,
 )
-from mlgg_lab_common.search.constraints import check_candidate
-from mlgg_lab_common.search.method import Allocation, Proposal, SearchMethod, TrialRequest
-from mlgg_lab_common.search.problem import ComponentDescriptor, SearchProblem
-from mlgg_lab_common.search.view import CandidateEntry, RoundSummary, SearchView
+from ..search.constraints import check_candidate
+from ..search.method import Allocation, Proposal, SearchMethod, TrialRequest
+from ..search.problem import SearchProblem
+from ..search.view import CandidateEntry, RoundSummary, SearchView
+from .profile import Objective, Phase, SearchProfile
+from .settings import CombinedMoves, SearchTrials, saved_moves
 
-from .search_config import CombinedMoves, SearchObjective, SearchTrials, saved_moves
-from .search_space import adapter_for
-from .statistics.daily_best import expected_best
-
-Phase = Literal["screening", "confirmation"]
 CandidateKind = Literal["memory", "placement", "gear", "unit"]
 ROUND_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
 Index = Annotated[StrictInt, Field(ge=0)]
@@ -436,6 +434,7 @@ class RejectionSummary:
 
 def enumerate_candidates(
     problem: SearchProblem,
+    adapter: FormatSearchAdapter,
     parent: Candidate,
     kind: CandidateKind,
     rejected: RejectionSummary | None = None,
@@ -449,7 +448,7 @@ def enumerate_candidates(
             continue
         seen.add(cid)
         proposal = ProposedChange(parentId=parent.candidate_id, operations=[change])
-        problems = check_candidate(problem, adapter_for(problem), candidate)
+        problems = check_candidate(problem, adapter, candidate)
         if problems:
             if rejected is not None:
                 rejected.add(problems, proposal)
@@ -485,15 +484,16 @@ def confirmation_reserve(problem: SearchProblem, start_count: int, used: int) ->
 
 
 class _Interactive:
-    descriptor = ComponentDescriptor(componentId="exercise-lab.interactive", version="1")
     state_version = 1
 
     def __init__(
         self,
+        profile: SearchProfile,
         command: RoundInput | None = None,
         proposals: tuple[Proposal, ...] = (),
-        objective: SearchObjective | None = None,
+        objective: Objective | None = None,
     ) -> None:
+        self.descriptor = profile.component
         self.command = command
         self.proposals = proposals
         self.objective = objective
@@ -543,20 +543,10 @@ class _Interactive:
 
     def estimate(self, entry: CandidateEntry) -> dict:
         assert self.objective is not None
-        objective = self.objective
-        by_seed: dict[str | None, list[int]] = {}
+        by_seed: dict[str | None, list[dict[str, Any]]] = {}
         for observation in entry.observations:
-            by_seed.setdefault(observation.seed, []).append(observation.observation["totalScore"])
-        return {
-            seed: {
-                "sampleCount": len(scores),
-                "meanScore": sum(scores) / len(scores),
-                "expectedBest": expected_best(scores, best_of=objective.best_of)
-                if len(scores) >= objective.best_of
-                else None,
-            }
-            for seed, scores in by_seed.items()
-        }
+            by_seed.setdefault(observation.seed, []).append(observation.observation)
+        return {seed: self.objective.estimate(found) for seed, found in by_seed.items()}
 
 
 def round_proposals(store: SqliteSearchStore, command: RoundInput) -> tuple[Proposal, ...]:
@@ -586,14 +576,14 @@ def round_proposals(store: SqliteSearchStore, command: RoundInput) -> tuple[Prop
 
 
 def interactive_method(
-    store: SqliteSearchStore | None = None, command: RoundInput | None = None
+    profile: SearchProfile,
+    store: SqliteSearchStore | None = None,
+    command: RoundInput | None = None,
 ) -> SearchMethod:
-    component = _Interactive()
+    component = _Interactive(profile)
     if store is not None:
-        problem = store.load_problem()
         proposals = () if command is None else round_proposals(store, command)
-        objective = problem.method.settings.get("objective")
-        if objective is None:
-            raise ConfigError("search init で作成した対話型探索が必要")
-        component = _Interactive(command, proposals, SearchObjective.model_validate(objective))
+        component = _Interactive(
+            profile, command, proposals, profile.objective(store.load_problem())
+        )
     return SearchMethod(component, component, component)

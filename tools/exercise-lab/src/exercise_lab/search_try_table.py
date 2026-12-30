@@ -8,10 +8,11 @@ from typing import Any
 from rich.console import Console
 from rich.text import Text
 
+from mlgg_lab_common.interactive.try_candidates import TryOutcome
+
 from .compare_table import candidate_name
 from .search_comparison import print_comparison
 from .search_plan_table import print_search_plan
-from .search_try import TryOutcome
 
 _NOT_SENT = {
     "REJECTED": "使えない案があるため、1件も登録・送信していない"

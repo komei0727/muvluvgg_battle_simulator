@@ -9,9 +9,9 @@ from pydantic import TypeAdapter
 
 import stat_search_engine as engine
 from exercise_lab.search_cli import open_exercise_search
-from exercise_lab.search_combine_changes import Combiner, changes_from, operations_to
-from exercise_lab.search_round import Operation, apply_operations
 from exercise_lab.search_space import EXERCISE_SEARCH
+from mlgg_lab_common.interactive.changes import Combiner, changes_from, operations_to
+from mlgg_lab_common.interactive.rounds import Operation, apply_operations
 from mlgg_lab_common.search.candidate import Candidate
 from mlgg_lab_common.search.constraints import check_candidate
 from stat_search_engine import AFFINITY, CRIT, CRIT_DAMAGE, SPEED_A, init, invoke, order

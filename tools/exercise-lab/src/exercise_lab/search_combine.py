@@ -24,26 +24,31 @@ from mlgg_lab_common.experiments.search_store import (
     check_label,
 )
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.interactive.changes import Changes, Combiner, changes_from, operations_to
+from mlgg_lab_common.interactive.formation_changes import (
+    CombinedChanges,
+    CombinedCombiner,
+    combined_changes_from,
+    combined_operations_to,
+)
+from mlgg_lab_common.interactive.formation_diff import (
+    Order,
+    difference_lines,
+    formation_changes,
+    formation_size,
+)
+from mlgg_lab_common.interactive.labels import labels_by_candidate, resolve_candidates
+from mlgg_lab_common.interactive.propose import ProposeRequest, requested_candidate
+from mlgg_lab_common.interactive.rounds import Operation, apply_operations, saved_candidates
+from mlgg_lab_common.interactive.trials import trial_results
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, CombinedCandidate, SearchCandidate
 from mlgg_lab_common.search.constraints import check_candidate
 from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblem
 
-from .search_combine_changes import Changes, Combiner, changes_from, operations_to
-from .search_combine_formations import (
-    CombinedChanges,
-    CombinedCombiner,
-    combined_changes_from,
-    combined_operations_to,
-)
 from .search_constraint_judge import ConstraintJudge
-from .search_formation_diff import Order, difference_lines, formation_size
-from .search_labels import labels_by_candidate, resolve_candidates
-from .search_propose import ProposeRequest, requested_candidate
 from .search_repair import as_request, blank_row, judge_and_repair
-from .search_reports import formation_changes, trial_results
-from .search_round import Operation, apply_operations, saved_candidates
 from .search_space import adapter_for
 from .search_stat_plans import StatPlanSettings, require_adjustable
 

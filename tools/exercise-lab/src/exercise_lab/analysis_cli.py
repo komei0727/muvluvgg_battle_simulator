@@ -9,6 +9,7 @@ import typer
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.cli.commands import TargetOpt
+from mlgg_lab_common.interactive.labels import resolve_candidates
 from mlgg_lab_common.models import ConfigError
 
 from .compare_table import compare_rows, empty_candidate_count, render_markdown
@@ -27,7 +28,6 @@ from .search_cli import (
 from .search_comparison import compare_phase, print_comparison
 from .search_formation_table import render_formation_markdown
 from .search_inspect import inspect_trials
-from .search_labels import resolve_candidates
 
 
 class CompareFormat(StrEnum):
