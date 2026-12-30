@@ -13,11 +13,18 @@ from mlgg_lab_common.inputs.resolution import load_player_data_input, raise_if_i
 from mlgg_lab_common.inputs.sources import load_formation_entry
 from mlgg_lab_common.interactive.settings import config_path
 from mlgg_lab_common.models import ConfigError, FormationSpec
+from mlgg_lab_common.search.problem import UnitTraining
 from mlgg_lab_common.search.training import training_from_player_data
 
 from .inputs import TOTAL_WAR_POOL_RULE
 from .opponent_training import Assumptions, TrainingEstimate, UnitEstimate, estimate_training
-from .opponents_file import OpponentsFile, PredictionBasis, ScenarioBasis, UnitBasis
+from .opponents_file import (
+    OpponentsFile,
+    PredictionBasis,
+    ReproducedStats,
+    ScenarioBasis,
+    UnitBasis,
+)
 from .prediction_config import (
     CounterSearch,
     FormationsScenario,
@@ -94,16 +101,25 @@ def predict(path: Path, catalog: Catalog, transport: EvaluationTransport) -> Pre
         warnings.append(
             f"{config.player} の対戦記録が無いので、書いた編成と仮定の育成だけで予測する"
         )
-    warnings.extend(warning for uid in used for warning in training.warnings.get(uid, ()))
+    opponents = [
+        FixedOpponent(
+            id=line.opponent_id,
+            weight=line.weight,
+            formations=[trained(formation, training) for formation in line.formations],
+        )
+        for line in lineups
+    ]
+    in_use = _trainings_in_use(opponents, training)
+    for uid in used:
+        warnings.extend(training.warnings.get(uid, ()))
+        for found in in_use[uid]:
+            written = None
+            if found.training != training.units[uid].training:
+                written = f"{'・'.join(found.opponent_ids)} の編成に書いたギア"
+                warnings.append(f"{uid}: {written}を、推定より優先して使う")
+            warnings.extend(training.mismatches(uid, found.reproduced, written))
     document = OpponentsFile(
-        opponents=[
-            FixedOpponent(
-                id=line.opponent_id,
-                weight=line.weight,
-                formations=[trained(formation, training) for formation in line.formations],
-            )
-            for line in lineups
-        ],
+        opponents=opponents,
         warnings=warnings,
         prediction=PredictionBasis(
             player=config.player,
@@ -118,7 +134,7 @@ def predict(path: Path, catalog: Catalog, transport: EvaluationTransport) -> Pre
                 )
                 for scenario, found in by_scenario
             ],
-            units={uid: _basis(training.units[uid]) for uid in used},
+            units={uid: _basis(training.units[uid], in_use[uid]) for uid in used},
         ),
     )
     return Prediction(
@@ -151,11 +167,51 @@ def trained(formation: FormationSpec, training: TrainingEstimate) -> FormationSp
     return formation.model_copy(update={"units": units, "academy_levels": training.academy_levels})
 
 
-def _basis(estimate: UnitEstimate) -> UnitBasis:
+@dataclass
+class _TrainingInUse:
+    """相手の一覧に入った育成1つ。"""
+
+    training: UnitTraining
+    opponent_ids: list[str]
+    reproduced: dict[str, float]
+
+
+def _trainings_in_use(
+    opponents: Sequence[FixedOpponent], training: TrainingEstimate
+) -> dict[str, list[_TrainingInUse]]:
+    """ユニットごとの、実際に書き出す育成と、その育成での能力値。"""
+    found: dict[str, list[_TrainingInUse]] = {}
+    for opponent in opponents:
+        for unit in (unit for formation in opponent.formations for unit in formation.units):
+            uid = unit.unit_definition_id
+            used = UnitTraining(**{name: getattr(unit, name) for name in UnitTraining.model_fields})
+            known = found.setdefault(uid, [])
+            same = next((one for one in known if one.training == used), None)
+            if same is None:
+                estimate = training.units[uid]
+                stats = (
+                    estimate.reproduced
+                    if used == estimate.training
+                    else training.reproduce({uid: used}).get(uid, {})
+                )
+                known.append(_TrainingInUse(used, [opponent.id], stats))
+            elif opponent.id not in same.opponent_ids:
+                same.opponent_ids.append(opponent.id)
+    return found
+
+
+def _basis(estimate: UnitEstimate, in_use: Sequence[_TrainingInUse]) -> UnitBasis:
     return UnitBasis(
         source=estimate.source,
         observed=estimate.observed,
-        reproduced={stat: round(value, 3) for stat, value in estimate.reproduced.items()},
+        reproduced=[
+            ReproducedStats(
+                opponentIds=found.opponent_ids,
+                stats={stat: round(value, 3) for stat, value in found.reproduced.items()},
+            )
+            for found in in_use
+            if found.reproduced
+        ],
         assumed=list(estimate.assumed),
     )
 

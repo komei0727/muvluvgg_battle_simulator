@@ -65,6 +65,7 @@ def stats_of(unit, *, memories=(), academy=1):
     for value, name, stat in zip(body, MODULE, STATS, strict=False):
         module = training.get("module", {}).get(name, {})
         added = value + levels * GROWTH[name] + (academy - 1) * 40
+        added -= (5 - training.get("rank", 5)) * 500
         added += module.get("fixed", MODULE[name])
         found[name] = added * (1 + module.get("ratio", 0.1) + total(gears, stat) / 100) * bonus
     return {

@@ -69,6 +69,10 @@ def test_what_was_seen_and_what_was_filled_are_kept_apart(tmp_path, api):
     assert units["UNIT_E"]["source"] == "r1 の編成1"
     assert units["UNIT_E"]["observed"] == FIRST["units"][0]["stats"]
     assert units["UNIT_E"]["assumed"] == []
+    [reproduced] = units["UNIT_E"]["reproduced"]
+    assert reproduced["opponentIds"] == [opponent["id"] for opponent in document["opponents"]]
+    assert reproduced["stats"] == pytest.approx(units["UNIT_E"]["observed"], abs=1)
+    assert units["UNIT_F"]["reproduced"] == []
     assert "source" not in units["UNIT_F"]
     assert "actionSpeed" in units["UNIT_F"]["assumed"]
     assert any("UNIT_F" in warning for warning in document["warnings"])
@@ -289,3 +293,54 @@ def test_a_written_module_reaches_the_other_side_in_the_same_unit(tmp_path, api)
 
     trained = saved_problem(directory).training.units["UNIT_B"]
     assert trained.module.model_dump(exclude_none=True) == module
+
+
+def test_a_written_gear_is_checked_with_the_stats_that_were_seen(tmp_path, api):
+    """探索が使う育成での能力値と、見えた値との差を、相手ごとに残す。"""
+    write_prediction(tmp_path)
+    place = FIRST["units"][0]["position"]
+    for name, stat in (("slow", "DEFENSE"), ("slower", "MAXIMUM_HP")):
+        body = {"units": [{"unitDefinitionId": "UNIT_E", "position": place,
+                           "gears": [gear(stat)]}]}  # fmt: skip
+        (tmp_path / f"formations/{name}.yaml").write_text(yaml.safe_dump(body), encoding="utf-8")
+
+    def scenario(name):
+        return {"id": name, "kind": "formations", "formations": [{"library": name}]}
+
+    predict(
+        tmp_path,
+        scenarios=[
+            {"id": "same", "kind": "previous"},
+            scenario("slow"),
+            scenario("slow") | {"id": "again"},
+            scenario("slower"),
+        ],
+    )
+
+    document = written(tmp_path)
+    basis = document["prediction"]["units"]["UNIT_E"]
+    by_opponent = {tuple(r["opponentIds"]): r["stats"] for r in basis["reproduced"]}
+    assert list(by_opponent) == [("same",), ("slow", "again"), ("slower",)]
+    seen_speed = basis["observed"]["actionSpeed"]
+    assert by_opponent["same",]["actionSpeed"] == pytest.approx(seen_speed, abs=1)
+    # 書いたギアに速度は無いので、7%遅い。
+    assert by_opponent["slow", "again"]["actionSpeed"] == pytest.approx(seen_speed / 1.07, abs=1)
+    assert by_opponent["slower",]["maximumHp"] > basis["observed"]["maximumHp"] + 1000
+    speed = [w for w in document["warnings"] if "UNIT_E" in w and "行動速度" in w]
+    assert [("slow・again" in w, "slower" in w) for w in speed] == [(True, False), (False, True)]
+
+
+def test_a_unit_used_only_with_written_gears_shows_only_those(tmp_path, api):
+    write_prediction(tmp_path)
+    body = {"units": [{k: v for k, v in FIRST["units"][0].items() if k != "stats"}
+                      | {"gears": [gear("ACTION_SPEED")]}]}  # fmt: skip
+    (tmp_path / "formations/exact.yaml").write_text(yaml.safe_dump(body), encoding="utf-8")
+    predict(
+        tmp_path,
+        scenarios=[{"id": "exact", "kind": "formations", "formations": [{"library": "exact"}]}],
+    )
+    document = written(tmp_path)
+    [only] = document["prediction"]["units"]["UNIT_E"]["reproduced"]
+    assert only["opponentIds"] == ["exact"]
+    assert only["stats"] == pytest.approx(FIRST["units"][0]["stats"], abs=1)
+    assert not [w for w in document["warnings"] if "になる" in w]

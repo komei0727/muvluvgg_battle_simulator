@@ -20,14 +20,22 @@ from .search_space import FixedOpponent
 SCHEMA_VERSION = 1
 
 
+class ReproducedStats(Spec):
+    """書き出した育成1つでの、見えたときと同じ編成・同じレベルでの能力値。"""
+
+    # この育成で戦う相手。編成ライブラリにギアを書くと、相手ごとに育成が変わる。
+    opponent_ids: list[str] = Field(alias="opponentIds")
+    stats: dict[str, float]
+
+
 class UnitBasis(Spec):
     """1体の育成の根拠。"""
 
     # 能力値を読んだ試合と編成。記録に能力値が無ければ None。
     source: str | None = None
     observed: dict[str, float] = Field(default_factory=dict)
-    # 推定した育成で、同じ試合の同じ編成に置いたときの能力値。
-    reproduced: dict[str, float] = Field(default_factory=dict)
+    # 記録に能力値が無ければ空。
+    reproduced: list[ReproducedStats] = Field(default_factory=list)
     # 見えた値が無く、ほかのユニットや仮定で補った能力。
     assumed: list[str] = Field(default_factory=list)
 

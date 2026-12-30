@@ -228,3 +228,71 @@ def test_a_written_training_wins_over_the_estimate(tmp_path):
     training = found.units["UNIT_E"].training
     assert ([g.stat for g in training.gears], training.level) == (["DEFENSE"], 260)
     assert any("UNIT_E" in w and "training" in w for w in found.all_warnings())
+
+
+def without_levels(*formations):
+    body = match_with(*formations)
+    del body["sides"][1]["level"]
+    return body
+
+
+def test_the_written_level_of_a_unit_is_enough_to_read_its_stats(tmp_path):
+    level = {"UNIT_E": TrainingOverride.model_validate({"level": 260})}
+    body = without_levels(lineup(with_stats(UNIT_E, E), UNIT_F, memories=["MEM_Y"]))
+
+    found = estimate(tmp_path, ["UNIT_E"], r1=body, overrides=level)
+
+    assert found.units["UNIT_E"].training.level == 260
+    for name, value in replayed(found, UNIT_E).items():
+        assert value == pytest.approx(shown(UNIT_E, E, **LOOKS)[name], abs=1), name
+
+
+def test_the_level_of_the_match_wins_over_the_level_written_for_the_next_one(tmp_path):
+    level = {"UNIT_E": TrainingOverride.model_validate({"level": 300})}
+    found = estimate(tmp_path, ["UNIT_E"], overrides=level)
+    then = found.units["UNIT_E"].training.model_copy(update={"level": 260})
+    request = then.model_dump(mode="json", by_alias=True, exclude_none=True)
+    again = stats_of(UNIT_E | {"enhancement": request}, memories=["MEM_Y"])
+    assert found.units["UNIT_E"].training.level == 300
+    assert again["attack"] == pytest.approx(shown(UNIT_E, E, **LOOKS)["attack"], abs=1)
+    assert not [w for w in found.all_warnings() if "になる" in w]
+
+
+def test_the_level_of_a_unit_wins_over_the_level_of_the_next_match(tmp_path):
+    level = {"UNIT_E": TrainingOverride.model_validate({"level": 260})}
+    body = without_levels(lineup(with_stats(UNIT_E, E), memories=["MEM_Y"]))
+    found = estimate(tmp_path, ["UNIT_E"], r1=body, overrides=level, level=300)
+    assert replayed(found, UNIT_E)["attack"] == pytest.approx(
+        shown(UNIT_E, E, **LOOKS)["attack"], abs=1
+    )
+
+
+def test_the_written_rank_is_used_to_read_the_stats(tmp_path):
+    rank = {"UNIT_E": TrainingOverride.model_validate({"rank": 2})}
+    found = estimate(tmp_path, ["UNIT_E"], overrides=rank)
+    assert replayed(found, UNIT_E)["attack"] == pytest.approx(
+        shown(UNIT_E, E, **LOOKS)["attack"], abs=1
+    )
+
+
+def test_a_written_level_does_not_hide_that_no_training_explains_the_stats(tmp_path):
+    odd = with_stats(UNIT_E, E)
+    odd["stats"]["actionSpeed"] = 900
+    level = {"UNIT_E": TrainingOverride.model_validate({"level": 300})}
+    found = estimate(
+        tmp_path, ["UNIT_E"], r1=match_with(lineup(odd, memories=["MEM_Y"])), overrides=level
+    )
+    [warning] = [w for w in found.all_warnings() if "行動速度" in w]
+    assert "記録の値とレベルを確かめる" in warning
+
+
+def test_a_written_training_is_checked_as_it_is_used(tmp_path):
+    override = {"UNIT_E": TrainingOverride.model_validate({"gears": [gear("ATTACK")]})}
+    found = estimate(tmp_path, overrides=override)
+
+    unit = found.units["UNIT_E"]
+    replay = replayed(found, UNIT_E)
+    assert unit.reproduced == pytest.approx(replay)
+    assert unit.reproduced["actionSpeed"] < unit.observed["actionSpeed"] - 10
+    [warning] = [w for w in found.all_warnings() if "UNIT_E" in w and "行動速度" in w]
+    assert "training" in warning and "最も近い" not in warning
