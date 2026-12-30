@@ -42,6 +42,8 @@ import { SequenceRandomSource } from "../../../testing/random/sequence-random-so
  * EXは陣営を重みで選ぶ抽選（R-TGT-12）を5回分並べ、当たった相手の陣営で効果を分ける。敵へのヒットを
  * 抽選の回ごとに別の定義にするのは、同じ敵が2回選ばれて片方だけ回避したときに、命中した回の分だけ
  * 「サゲぽよ」を付けるためである（命中履歴はDAMAGE定義ごとに積み上がる、R-SKL-06 #4a）。
+ * AS1のEXゲージは、味方前列への攻撃の後に「生存している味方＋その攻撃のダメージで倒れた味方」を数えて
+ * 加算する。攻撃の前に数えると、順番が来る前に倒れた味方や、中断で攻撃しなかった味方まで含むためである。
  * PS1とPS2は別々のイベントで候補になるため、互いの発動を数えるカウンターで排他にする（Q-CAT-EFF-22）。
  */
 
@@ -334,9 +336,9 @@ const BEHAVIOURS: readonly (SkillBehaviourCase & { readonly draws?: readonly Dra
     expected: {
       actions: [
         ...AS1_ENEMY_ROW,
-        ...on(SUBJECT_ID, "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP", "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP"),
         ...on("ally:front", "ACT_FLUTE_SANTA_AS1_ALLY_DAMAGE", "ACT_FLUTE_SANTA_AS1_ALLY_REGEN"),
         ...on("ally:left", "ACT_FLUTE_SANTA_AS1_ALLY_DAMAGE", "ACT_FLUTE_SANTA_AS1_ALLY_REGEN"),
+        ...on(SUBJECT_ID, "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP", "ACT_FLUTE_SANTA_AS1_EX_GAUGE_UP"),
       ],
       // 味方への150×2は回復量に含めない（800×2の40% = 640）。
       hpDeltas: {
@@ -903,6 +905,70 @@ describe("production Catalog UNIT_FLUTE_SANTA (【＃聖夜のアゲぽよサン
     ).toEqual([2, 0, 1]);
     expect(unitIn(units, "enemy:left").currentHp).toBe(5000);
     expect(unitIn(units, "ally:front").currentHp).toBe(4750);
+  });
+
+  describe("AS1のEXゲージは、攻撃した味方1体につき1加算する", () => {
+    const FRONT_ROW = ["ally:front", "ally:left", "ally:right"] as const;
+    type FrontRowStates = Partial<Record<(typeof FRONT_ROW)[number], Partial<BattleUnit>>>;
+    /** 味方前列3体を攻撃した後の、味方の分のEXゲージ（AP2の獲得分を除く）と各ユニットのHP。 */
+    const castOnFrontRow = (battleId: string, states: FrontRowStates) => {
+      const columns = ["CENTER", "LEFT", "RIGHT"] as const;
+      const board = productionBoard(snapshot, UNIT_DEFINITION_ID, {
+        subject: { position: { column: "CENTER", row: "BACK" }, state: { currentPp: 0 } },
+        allies: FRONT_ROW.map((id, index) => ({
+          id,
+          position: { column: columns[index]!, row: "FRONT" as const },
+          ...(states[id] === undefined ? {} : { state: states[id] }),
+        })),
+      });
+      const { units } = castSkill(board, board.units, SUBJECT_ID, AS1, battleId);
+      return {
+        gained: unitIn(units, SUBJECT_ID).currentExtraGauge - 2,
+        subjectHp: unitIn(units, SUBJECT_ID).currentHp,
+        frontRowHp: FRONT_ROW.map((id) => unitIn(units, id).currentHp),
+      };
+    };
+    const holding = (id: string, state: Pick<AppliedEffect, "reflect" | "damageLink">) => {
+      const { statusKind: _kind, statusDetails: _details, ...effect } = evasionOf(id);
+      return { appliedEffects: [{ ...effect, ...state }] };
+    };
+
+    it("IT-UNIT-FLUTE-SANTA-015 [R-SKL-08]: 攻撃で倒れた味方も、攻撃を回避した味方も数える", () => {
+      expect(
+        castOnFrontRow("B_FLUTE_ALL_KILLED", {
+          "ally:front": { currentHp: 10 },
+          "ally:left": { currentHp: 10 },
+          "ally:right": { currentHp: 10 },
+        }),
+      ).toEqual({ gained: 3, subjectHp: 5640, frontRowHp: [0, 0, 0] });
+      expect(
+        castOnFrontRow("B_FLUTE_MIXED", {
+          "ally:front": { appliedEffects: [evasionOf("ally:front")] },
+          "ally:left": { currentHp: 10 },
+        }),
+      ).toEqual({ gained: 3, subjectHp: 5640, frontRowHp: [5000, 0, 4850] });
+    });
+
+    it("IT-UNIT-FLUTE-SANTA-016 [R-LNK-01, R-SKL-08]: 攻撃の順番が来る前に、他の味方からのダメージリンクで倒れた味方は数えない", () => {
+      const { gained, frontRowHp } = castOnFrontRow("B_FLUTE_LINKED", {
+        "ally:front": holding("ally:front", {
+          damageLink: { linkToUnitId: createBattleUnitId("ally:left"), linkRate: 0.35 },
+        }),
+        "ally:left": { currentHp: 10 },
+      });
+      expect(frontRowHp).toEqual([4902, 0, 4850]);
+      expect(gained).toBe(2);
+    });
+
+    it("IT-UNIT-FLUTE-SANTA-017 [R-INT-03, R-SKL-01]: 味方の反射でフルートが倒れて攻撃が中断したら、攻撃していない味方の分を加算しない", () => {
+      expect(
+        castOnFrontRow("B_FLUTE_REFLECTED", {
+          "ally:front": holding("ally:front", {
+            reflect: { formula: { kind: "CONSTANT", value: 9000 }, allowRecursiveReflect: false },
+          }),
+        }),
+      ).toEqual({ gained: 0, subjectHp: 0, frontRowHp: [4850, 5000, 5000] });
+    });
   });
 
   describe("PS1とPS2の優先関係（敵全体攻撃で味方が1体318ダメージを受ける）", () => {
