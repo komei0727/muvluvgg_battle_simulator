@@ -40,6 +40,7 @@ import type { ConditionDefinition } from "../../catalog/definitions/condition-de
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
+import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 
 const LIMITS: BattleUnitResourceLimits = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
 
@@ -1235,6 +1236,91 @@ describe("resolveSkillOrder: R-TGT-08 条件だけが参照する束縛はステ
       },
     ]);
   });
+
+  it.each([
+    {
+      drawn: "後列中央",
+      random: [0.99, 0.99],
+      attacked: "BACK_CENTER",
+      consumedBy: [],
+    },
+    {
+      drawn: "ステルスを持つ前列中央",
+      random: [0, 0],
+      attacked: "FRONT_LEFT",
+      consumedBy: ["FRONT_CENTER"],
+    },
+  ])(
+    "UT-SKILL-RESOLUTION-SERVICE-020 [R-TGT-08, R-TGT-11]: 発動条件が間接参照する基準の束縛はステルスを消費せず、抽選が$drawn を引いた攻撃の対象を変えない",
+    ({ random, attacked, consumedBy }) => {
+      const actor = unit("ACTOR", "ALLY", { column: "CENTER", row: "FRONT" });
+      const units = [
+        actor,
+        unit(
+          "FRONT_CENTER",
+          "ENEMY",
+          { column: "CENTER", row: "FRONT" },
+          { appliedEffects: [stealthEffect("FRONT_CENTER")] },
+        ),
+        unit("FRONT_LEFT", "ENEMY", { column: "LEFT", row: "FRONT" }),
+        unit("BACK_CENTER", "ENEMY", { column: "CENTER", row: "BACK" }),
+      ];
+      const hit = damageAction("ACT_HIT");
+      const attackBindingId = createTargetBindingId("TGT_ATTACK");
+      const baseBindingId = createTargetBindingId("TGT_BASE");
+      const skill: SkillDefinition = {
+        ...skillOf({
+          kind: "IMMEDIATE",
+          targetBindings: [
+            { targetBindingId: baseBindingId, selector: { ...ENEMY_ALL_SELECTOR, count: 1 } },
+            {
+              targetBindingId: createTargetBindingId("TGT_COUNT"),
+              selector: {
+                kind: "BINDING_DERIVED",
+                side: "ENEMY",
+                base: { kind: "BINDING", targetBindingId: baseBindingId },
+                area: { kind: "SAME_ROW_AS_BASE", includeBase: true },
+                filters: [],
+                order: ["DEFAULT"],
+                includeDefeated: false,
+              },
+            },
+            {
+              targetBindingId: attackBindingId,
+              selector: { ...ENEMY_ALL_SELECTOR, count: 1, order: ["RANDOM"] },
+            },
+          ],
+          steps: [
+            {
+              kind: "ACTION",
+              stepCondition: { kind: "TRUE" },
+              targetCondition: { kind: "TRUE" },
+              target: { kind: "BINDING", targetBindingId: attackBindingId },
+              actions: [{ effectActionDefinitionId: hit.effectActionDefinitionId }],
+            },
+          ],
+        }),
+        activationCondition: countCondition,
+      };
+
+      const plan = resolveSkillOrder(
+        skill,
+        actor,
+        units,
+        new Map([[hit.effectActionDefinitionId, hit]]),
+        undefined,
+        undefined,
+        new SequenceRandomSource(random),
+      );
+
+      expect(
+        plan.resolvedBindings.get(attackBindingId)!.units.map((target) => target.battleUnitId),
+      ).toEqual([createBattleUnitId(attacked)]);
+      expect(plan.stealthConsumptions.map(({ battleUnitId }) => battleUnitId)).toEqual(
+        consumedBy.map((id) => createBattleUnitId(id)),
+      );
+    },
+  );
 });
 
 describe("resolveSkillOrder: R-CFS-01 混乱の対象振り替え (DMG-009, Issue #193)", () => {
