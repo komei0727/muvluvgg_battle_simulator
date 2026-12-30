@@ -4,39 +4,35 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Literal
 
-from pydantic import (
-    Field,
-    PositiveInt,
-    StrictBool,
-    ValidationError,
-    field_validator,
-    model_validator,
-)
+from pydantic import Field, PositiveInt, field_validator, model_validator
 
-from mlgg_lab_common.experiments.search_store import SearchStorageError, check_label
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.inputs.resolution import load_player_data_input
 from mlgg_lab_common.inputs.sources import load_formation_entry
 from mlgg_lab_common.inputs.yaml_io import load_yaml_mapping
-from mlgg_lab_common.models import ConfigError, FormationSpec, InputSource, Spec
+from mlgg_lab_common.interactive.settings import (
+    ConfiguredSpace,
+    FormationId,
+    SearchSettings,
+    check_start_label,
+    config_path,
+    overrides_setting,
+    validate_config,
+)
+from mlgg_lab_common.models import FormationSpec, InputSource, Spec
 from mlgg_lab_common.search.candidate import candidate_from_formation
 from mlgg_lab_common.search.constraints import problem_problems
 from mlgg_lab_common.search.problem import (
     AllyTraining,
     GearPolicy,
     MethodBinding,
-    SearchExecution,
     SearchProblem,
     SearchProblemError,
     SearchSpace,
 )
-from mlgg_lab_common.search.training import (
-    TrainingOverride,
-    training_from_overrides,
-    training_from_player_data,
-)
+from mlgg_lab_common.search.training import training_from_overrides, training_from_player_data
 
 from .inputs.exercise import EnemySpec, FormationConfig, resolve_exercise_config
 from .search_constraint_judge import (
@@ -48,83 +44,10 @@ from .search_constraint_models import SearchConstraints
 from .search_space import EXERCISE_SEARCH, exercise_search_problem
 from .statistics.daily_best import DEFAULT_BEST_OF
 
-FormationId = Annotated[str, Field(min_length=1, pattern=r"^[^/\\]+$")]
-
-
-class SearchInputs(Spec):
-    formations_dir: str = Field(
-        default="../../data/inputs/formations", alias="formationsDir", min_length=1
-    )
-    player_data: str | None = Field(default=None, alias="playerData", min_length=1)
-
-
-class SearchMoves(Spec):
-    replace_units: StrictBool = Field(default=False, alias="replaceUnits")
-    move_units: StrictBool = Field(default=False, alias="moveUnits")
-    replace_memories: StrictBool = Field(default=False, alias="replaceMemories")
-    reorder_memories: StrictBool = Field(default=False, alias="reorderMemories")
-
-
-class CombinedMoves(SearchMoves):
-    """複合戦術演習で許す変更。編成間の交換と再登場は `replace_units` に含める。"""
-
-    reorder_formations: StrictBool = Field(default=False, alias="reorderFormations")
-
-
-def saved_moves(problem: SearchProblem) -> SearchMoves:
-    """探索の作成時に決めた、許す変更。"""
-    model = CombinedMoves if problem.is_combined else SearchMoves
-    return model.model_validate(problem.method.settings["moves"])
-
-
-class ConfiguredSpace(SearchSpace):
-    # 入れ替えない場合は、省略したプールに起点の ID を使う。
-    unit_pool: list[str] = Field(default_factory=list, alias="unitPool", min_length=1)
-
 
 class SearchObjective(Spec):
     metric: Literal["MEAN_SCORE", "EXPECTED_DAILY_BEST"]
     best_of: PositiveInt = Field(default=DEFAULT_BEST_OF, alias="bestOf")
-
-
-class SearchTrials(Spec):
-    screening_runs: PositiveInt = Field(alias="screeningRuns")
-    finalists: PositiveInt
-    confirmation_runs: PositiveInt = Field(alias="confirmationRuns")
-    confirmation_seed: str = Field(alias="confirmationSeed", min_length=1)
-
-
-class SearchOutput(Spec):
-    searches_dir: str = Field(alias="searchesDir", min_length=1)
-
-
-def check_start_label(name: str, what: str) -> str:
-    """起点の候補には名前をラベルとして付けるので、ラベルにできない名前は受け付けない。"""
-    try:
-        check_label(name)
-    except SearchStorageError as error:
-        raise ValueError(f"starts: {what} {name} はラベルにできない: {error}") from error
-    return name
-
-
-class SearchSettings(Spec):
-    """戦術演習と複合戦術演習の探索設定に共通の項目。"""
-
-    inputs: SearchInputs = Field(default_factory=SearchInputs)
-    moves: SearchMoves = Field(default_factory=SearchMoves)
-    # ユニット定義IDごとの育成の上書き。手持ちデータを写した後に重ね、書いた項目だけが効く。
-    training_overrides: dict[str, TrainingOverride] = Field(
-        default_factory=dict, alias="trainingOverrides"
-    )
-    execution: SearchExecution
-    trials: SearchTrials
-    output: SearchOutput
-
-    @model_validator(mode="after")
-    def check_confirmation_seed(self) -> SearchSettings:
-        if self.trials.confirmation_seed == self.execution.battle_seed:
-            raise ValueError("trials.confirmationSeed は execution.battleSeed と別の seed にする")
-        return self
 
 
 class ExerciseSearchConfig(SearchSettings):
@@ -170,15 +93,6 @@ class ExerciseSearchPlan:
 
 def load_exercise_search_config(path: Path) -> ExerciseSearchConfig:
     return validate_config(ExerciseSearchConfig, load_yaml_mapping(path), path)
-
-
-def validate_config[Config: SearchSettings](
-    model: type[Config], raw: dict[str, Any], path: Path
-) -> Config:
-    try:
-        return model.model_validate(raw)
-    except ValidationError as error:
-        raise ConfigError(f"{path}: {error}") from error
 
 
 def load_exercise_starts(
@@ -270,20 +184,3 @@ def plan_exercise_search(
         raise SearchProblemError(problems)
     problem.provenance.warnings.extend(composition_start_warnings(problem))
     return ExerciseSearchPlan(problem, config_path(base, config.output.searches_dir))
-
-
-def overrides_setting(config: SearchSettings) -> dict[str, Any]:
-    """育成のどの項目が設定の上書きかの記録（`search show` のギアの出どころに使う）。"""
-    if not config.training_overrides:
-        return {}
-    return {
-        "trainingOverrides": {
-            uid: override.model_dump(mode="json", by_alias=True, exclude_none=True)
-            for uid, override in config.training_overrides.items()
-        }
-    }
-
-
-def config_path(base: Path, value: str) -> Path:
-    """設定に書いたパスを、設定ファイルのあるディレクトリ基準で解決する。"""
-    return (base / Path(value).expanduser()).resolve()

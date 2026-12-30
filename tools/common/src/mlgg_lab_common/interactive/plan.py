@@ -16,32 +16,30 @@ from math import sqrt
 from statistics import median
 from typing import Any
 
-from mlgg_lab_common.api.client import EvaluationTransport, HttpExchange
-from mlgg_lab_common.evaluation.runner import StopReason
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore
-from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.candidate import CombinedCandidate
-from mlgg_lab_common.search.runner import RunAssignment, SearchStopReason, run_search
-
-from .search_config import SearchObjective
-from .search_constraint_models import saved_stat_constraints
-from .search_formation_results import first_changed_formation
-from .search_labels import labels_by_candidate, resolve_candidates
-from .search_propose import ProposeRequest, propose
-from .search_reports import compare_candidates
-from .search_round import (
-    Phase,
+from ..api.client import EvaluationTransport, HttpExchange
+from ..evaluation.runner import StopReason
+from ..experiments.search_store import SqliteSearchStore
+from ..models import ConfigError
+from ..search.candidate import CombinedCandidate
+from ..search.runner import RunAssignment, SearchStopReason, run_search
+from .formation_diff import first_changed_formation
+from .labels import labels_by_candidate, resolve_candidates
+from .profile import Objective, Phase, SearchProfile
+from .propose import ProposeRequest, propose
+from .rounds import (
     RoundInput,
     confirmation_reserve,
     confirmation_submitted,
     interactive_method,
+    phase_seed,
     saved_candidates,
     search_trials,
 )
-from .search_space import adapter_for
+from .trials import INTERVAL_95, trials_by_index
 
 # 差の区間を見積もりの元にする、起点との対応のある試行数の下限。
 MIN_PAIRED_RUNS = 16
+PHASES: tuple[Phase, ...] = ("screening", "confirmation")
 
 
 @dataclass(frozen=True)
@@ -139,6 +137,7 @@ class TrialBudget:
 
 def plan_search(
     store: SqliteSearchStore,
+    profile: SearchProfile,
     references: Sequence[str],
     requests: Sequence[ProposeRequest],
     settings: PlanSettings,
@@ -146,7 +145,7 @@ def plan_search(
 ) -> dict[str, Any]:
     """候補を `references`・`requests`・`settings.count` の順に並べて見積もる。
 
-    `judged` は、行動順・付与先の制約まで判定し終えた `requests` の結果。渡すと判定し直さない。
+    `judged` は、APIに聞く制約まで判定し終えた `requests` の結果。渡すと判定し直さない。
     """
     problem = store.load_problem()
     trials = search_trials(problem)
@@ -159,7 +158,7 @@ def plan_search(
     chosen: dict[str, None] = dict.fromkeys(resolve_candidates(store, references))
     proposed = judged
     if proposed is None:
-        proposed = propose(store, requests, None, dry_run=True) if requests else []
+        proposed = propose(store, profile, requests, None, dry_run=True) if requests else []
     rejected = []
     for number, row in enumerate(proposed, start=1):
         cid = row["candidateId"]
@@ -182,9 +181,9 @@ def plan_search(
     known = [cid for cid in chosen if cid in registered]
     # 確認試行は起点も数えるので、起点を候補に書いていなくても割り当てを求める。
     confirming = _assignments(
-        store, "confirmation", list(dict.fromkeys([*starts, *known])), confirmation_runs
+        store, profile, "confirmation", list(dict.fromkeys([*starts, *known])), confirmation_runs
     )
-    screening = _assignments(store, "screening", known, runs)
+    screening = _assignments(store, profile, "screening", known, runs)
 
     def reused(assignments: Mapping[str, RunAssignment], cid: str) -> tuple[int, ...]:
         return assignments[cid].reused if cid in assignments else ()
@@ -237,12 +236,9 @@ def plan_search(
     if (
         judged is None
         and any(row["status"] != "REJECTED" for row in proposed)
-        and saved_stat_constraints(problem)
+        and profile.unjudged(problem, "")
     ):
-        notes.append(
-            "行動順・付与先の制約は判定していない（search propose が違反とした案は登録されず、"
-            "送る数が減る）"
-        )
+        notes.append(profile.unjudged_note)
     return {
         "screening": {
             "runs": runs,
@@ -280,7 +276,7 @@ def plan_search(
         "fits": not shortage,
         "reduceTo": budget.reduce(loads, runs) if shortage else None,
         "detectableDifference": _detectable_difference(
-            store, starts, names, runs, confirmation_runs
+            store, profile, starts, names, runs, confirmation_runs
         ),
         "duration": _duration(store, totals.screening, confirmation),
         "rejected": rejected,
@@ -296,7 +292,11 @@ class _Offline(EvaluationTransport):
 
 
 def _assignments(
-    store: SqliteSearchStore, phase: Phase, candidate_ids: list[str], runs: int
+    store: SqliteSearchStore,
+    profile: SearchProfile,
+    phase: Phase,
+    candidate_ids: list[str],
+    runs: int,
 ) -> dict[str, RunAssignment]:
     """`search round --dry-run` が求める、登録済みの候補ごとの再利用と送る番号。"""
     if not candidate_ids:
@@ -304,8 +304,8 @@ def _assignments(
     command = RoundInput(id="plan", phase=phase, candidateIds=candidate_ids, runs=runs)
     report = run_search(
         store,
-        interactive_method(store, command),
-        adapter_for(store.load_problem()),
+        interactive_method(profile, store, command),
+        profile.adapter(store.load_problem()),
         _Offline(),
         max_steps=1,
         dry_run=True,
@@ -321,26 +321,25 @@ def _assignments(
 
 def _detectable_difference(
     store: SqliteSearchStore,
+    profile: SearchProfile,
     starts: Sequence[str],
     names: Mapping[str, str],
     screening_runs: int,
     confirmation_runs: int,
 ) -> dict[str, Any] | None:
     """起点との差の95%区間の半幅を、目的の試行数へ換算した中央値。元が無ければ `None`。"""
-    objective = SearchObjective.model_validate(
-        store.load_problem().method.settings.get("objective")
-    )
-    if store.load_problem().is_combined:
+    problem = store.load_problem()
+    objective = profile.objective(problem)
+    if problem.is_combined:
         return _combined_difference(store, objective, starts, screening_runs, confirmation_runs)
     # 起点が複数あるときは、比べられる候補の最も多い起点を使う。
-    measured = [(start, _scaled_widths(store, start)) for start in starts]
+    measured = [(start, _scaled_widths(store, objective, start)) for start in starts]
     start, widths = max(measured, key=lambda item: len(item[1]))
     if not widths:
         return None
     width = median(widths.values())
     return {
-        "metric": objective.metric,
-        "bestOf": objective.best_of,
+        **objective.describe(),
         "baseline": names.get(start, start),
         "candidates": len(widths),
         "screening": _half_width(objective, width, screening_runs),
@@ -350,7 +349,7 @@ def _detectable_difference(
 
 def _combined_difference(
     store: SqliteSearchStore,
-    objective: SearchObjective,
+    objective: Objective,
     starts: Sequence[str],
     screening_runs: int,
     confirmation_runs: int,
@@ -369,7 +368,7 @@ def _combined_difference(
     widths: dict[int, list[float]] = defaultdict(list)
     closest: dict[str, tuple[int, float]] = {}
     for index, start in enumerate(starts):
-        for cid, width in _scaled_widths(store, start).items():
+        for cid, width in _scaled_widths(store, objective, start).items():
             if cid in starts[:index]:
                 continue
             number = first_changed_formation(registered[start], registered[cid])
@@ -381,8 +380,7 @@ def _combined_difference(
         return None
     count = max(len(candidate.formations) for candidate in registered.values())
     return {
-        "metric": objective.metric,
-        "bestOf": objective.best_of,
+        **objective.describe(),
         "formations": [
             {"formationNumber": number, "candidates": len(widths[number])}
             | {
@@ -399,24 +397,31 @@ def _combined_difference(
     }
 
 
-def _half_width(objective: SearchObjective, width: float, runs: int) -> dict[str, Any]:
-    # best-of の期待値は、その戦数に満たない試行からは求められない。
-    short = objective.metric == "EXPECTED_DAILY_BEST" and runs < objective.best_of
+def _half_width(objective: Objective, width: float, runs: int) -> dict[str, Any]:
+    short = runs < objective.minimum_runs
     return {"runs": runs, "halfWidth": None if short else width / sqrt(runs)}
 
 
-def _scaled_widths(store: SqliteSearchStore, start: str) -> dict[str, float]:
+def _scaled_widths(store: SqliteSearchStore, objective: Objective, start: str) -> dict[str, float]:
     """候補ごとの、区間の半幅×√試行数。両方のフェーズにあれば試行の多い方を使う。"""
+    problem = store.load_problem()
+    registered = set(saved_candidates(store))
     found: dict[str, tuple[int, float]] = {}
-    for phase in ("screening", "confirmation"):
-        report = compare_candidates(store, start, (), phase)
-        for row in report["comparisons"]:
-            pairs, interval = row["pairedRuns"], row[report["rankedBy"]]["confidenceInterval95"]
-            if pairs < MIN_PAIRED_RUNS or interval is None:
+    for phase in PHASES:
+        trials = trials_by_index(store, phase_seed(problem, phase), registered)
+        reference = trials[start]
+        for cid in registered - {start}:
+            shared = sorted(reference.keys() & trials[cid].keys())
+            pairs = len(shared)
+            if pairs < MIN_PAIRED_RUNS or pairs <= found.get(cid, (0, 0.0))[0]:
                 continue
-            if pairs > found.get(row["candidateId"], (0, 0.0))[0]:
-                half = (interval[1] - interval[0]) / 2
-                found[row["candidateId"]] = (pairs, half * sqrt(pairs))
+            interval = objective.difference(
+                [reference[i].result.observation for i in shared],
+                [trials[cid][i].result.observation for i in shared],
+                INTERVAL_95,
+            ).interval
+            if interval is not None:
+                found[cid] = (pairs, (interval[1] - interval[0]) / 2 * sqrt(pairs))
     return {cid: width for cid, (_, width) in found.items()}
 
 

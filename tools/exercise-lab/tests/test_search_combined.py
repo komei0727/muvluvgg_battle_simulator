@@ -25,8 +25,8 @@ from combined_search import (
     write_config,
     write_formation,
 )
-from exercise_lab.search_round import ReplaceMemory, RoundInput
 from mlgg_lab_common.experiments.layout import open_search
+from mlgg_lab_common.interactive.rounds import ReplaceMemory, RoundInput
 
 SECOND_MEMORY = {"kind": "replaceMemory", "formationNumber": 2, "index": 0, "memoryId": "MEM_Z"}
 SWAP_SECOND = {"kind": "swapMemories", "formationNumber": 2, "first": 0, "second": 1}

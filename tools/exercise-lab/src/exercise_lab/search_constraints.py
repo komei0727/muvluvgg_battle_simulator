@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from mlgg_lab_common.models import ConfigError
@@ -403,13 +403,3 @@ def unjudged_results(constraints: StatConstraints, reason: str) -> list[Constrai
             for item in constraints.targeting
         ),
     ]
-
-
-def describe_problem(result: ConstraintResult) -> str:
-    """満たさない理由の1文。能力値の順は、実際の並びが無いと直し方が分からないので添える。"""
-    order = f"（実際: {result.actual}）" if result.kind == "STAT_ORDER" and result.actual else ""
-    return result.problem() + order
-
-
-def blocking_problems(results: Iterable[ConstraintResult]) -> list[str]:
-    return [describe_problem(result) for result in results if result.blocks]

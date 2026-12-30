@@ -110,6 +110,9 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 
 ## 構成
 
+案の登録・ラウンドの実行・見積もりなど、形式に依らない探索の処理は共通パッケージにある
+（[`../README.md`](../README.md)「対話型の探索」）。ここには演習に固有のものだけを置く。
+
 | モジュール                                       | 役割                                                                      |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
 | `inputs/exercise.py`                             | 演習の編成YAML・演習ドラフトの読み書き、演習固有の検証、解決済み入力      |
@@ -120,23 +123,18 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_space.py`                                | 固定相手の探索のアダプター（戦術演習・複合戦術演習）                      |
 | `search_config.py`                               | 戦術演習の探索設定の読み込みと、探索問題の作成                            |
 | `combined_search_config.py`                      | 複合戦術演習の探索設定の読み込みと、探索問題の作成                        |
+| `search_profile.py`                              | 対話型探索の共通部へ差し込む、演習の部分をまとめる                        |
+| `search_objective.py`                            | 探索の目的（合計スコアの1戦平均・ベストの期待値）と、差の区間             |
 | `search_constraint_models.py`                    | 探索設定の `constraints` の形                                             |
 | `search_constraints.py`                          | 行動順・付与先の制約を、プレビューの応答から判定する                      |
 | `search_constraint_judge.py`                     | 制約の確認（作成時）と、候補ごとのプレビュー・判定                        |
 | `search_stat_plans.py`                           | 制約を満たすギア案を集め、プレビューで確かめて並べる                      |
 | `search_repair.py`                               | 制約の崩れた変更案を、ギアの最少の変更で直す                              |
 | `search_combine.py`                              | 軸ごとの候補を組み合わせ、判定と修復へ渡して結果をまとめる                |
-| `search_combine_changes.py`                      | 候補どうしの編成の差を取り出し、衝突を調べて1つの編成に合わせる           |
-| `search_combine_formations.py`                   | 複合戦術演習で、編成ごとの差と出撃順を1つの候補に合わせる                 |
-| `search_formation_diff.py`                       | 複合戦術演習の候補どうしの、出撃順の違いと編成間のユニットの移動          |
 | `search_formation_results.py`                    | 複合戦術演習の候補の、編成ごとの成績の比較と、食い違いの検出              |
 | `search_formation_table.py`                      | 編成ごとの成績の表（端末・markdown）                                      |
 | `inspect_roster.py`                              | 詳細再生に出るユニットの呼び名（複合戦術演習の編成と登場回数）            |
 | `inspect_count_views.py`                         | 詳細再生の効果の付与・会心・スキルの使用回数の表                          |
-| `search_written_formation.py`                    | 編成全体で書いた変更案を、親からの操作に直す                              |
-| `search_execute.py`                              | ラウンドを予算と制約を確かめてから送る（`search round`・`search try`）    |
-| `search_try.py`                                  | 案の検証・見積もり・登録・一次試行・比較を続けて行う                      |
-| `search_plan.py`                                 | 一次試行と確認試行で送る数・予算の残り・減らす数を見積もる                |
 | `search_stat_model.py`                           | ギアの効きと開始時の効果の乗り方を、APIの答えから測る                     |
 | `search_stat_rows.py`                            | 制約を、2体の値の差の条件へ書き換える                                     |
 | `search_stat_program.py`                         | 条件を満たす最も少ないギアの変更を整数計画（scipy の HiGHS）で求める      |

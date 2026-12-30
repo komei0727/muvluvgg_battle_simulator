@@ -72,17 +72,6 @@ def formation_comparison(
     return rows
 
 
-def first_changed_formation(baseline: CombinedCandidate, candidate: CombinedCandidate) -> int:
-    """違う編成のうち、最も前の番号。候補は違う内容であること。"""
-    return next(
-        number
-        for number, (before, after) in enumerate(
-            zip_longest(baseline.formations, candidate.formations), start=1
-        )
-        if before != after
-    )
-
-
 def formation_mismatches(
     candidates: Mapping[str, CombinedCandidate],
     observations: Mapping[str, Mapping[int, Observation]],

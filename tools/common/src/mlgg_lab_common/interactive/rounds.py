@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from itertools import combinations, permutations, product
 from typing import Annotated, Any, Literal, get_args
 
-from pydantic import Field, StrictInt, model_serializer, model_validator
+from pydantic import Field, StrictInt, create_model, model_serializer, model_validator
 
-from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore, StoredRound
-from mlgg_lab_common.models import ConfigError, Gear, Position, Spec
-from mlgg_lab_common.models.formation import GearGrade, GearStat, GearTier
-from mlgg_lab_common.search import operations as ops
-from mlgg_lab_common.search.candidate import (
+from ..api.contracts import MAX_RUN_INDEX
+from ..experiments.search_store import SqliteSearchStore, StoredRound
+from ..models import ConfigError, Gear, Position, Spec
+from ..models.formation import GearGrade, GearStat, GearTier
+from ..search import operations as ops
+from ..search.adapter import FormatSearchAdapter
+from ..search.candidate import (
     Candidate,
     CombinedCandidate,
     Origin,
@@ -23,17 +24,13 @@ from mlgg_lab_common.search.candidate import (
     dump_candidate,
     effective_gears,
 )
-from mlgg_lab_common.search.constraints import check_candidate
-from mlgg_lab_common.search.method import Allocation, Proposal, SearchMethod, TrialRequest
-from mlgg_lab_common.search.problem import ComponentDescriptor, SearchProblem
-from mlgg_lab_common.search.view import CandidateEntry, RoundSummary, SearchView
+from ..search.constraints import check_candidate
+from ..search.method import Allocation, Proposal, SearchMethod, TrialRequest
+from ..search.problem import SearchProblem
+from ..search.view import CandidateEntry, RoundSummary, SearchView
+from .profile import ChangeRules, Objective, Phase, SearchProfile
+from .settings import CombinedMoves, SearchMoves, SearchTrials
 
-from .search_config import CombinedMoves, SearchObjective, SearchTrials, saved_moves
-from .search_space import adapter_for
-from .statistics.daily_best import expected_best
-
-Phase = Literal["screening", "confirmation"]
-CandidateKind = Literal["memory", "placement", "gear", "unit"]
 ROUND_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$"
 Index = Annotated[StrictInt, Field(ge=0)]
 
@@ -198,6 +195,19 @@ class RoundInput(Spec):
         return self
 
 
+def _proposed_change(changes: ChangeRules) -> type[ProposedChange]:
+    """形式が受け付ける操作を書ける `ProposedChange`。"""
+    operations = (list[changes.operation], Field(min_length=1))
+    return create_model("ProposedChange", __base__=ProposedChange, operations=operations)
+
+
+def parse_round(changes: ChangeRules, raw: str) -> RoundInput:
+    """JSONで書いたラウンド指示。形式が受け付けない種類の操作は弾く。"""
+    proposals = (list[_proposed_change(changes)], Field(default_factory=list))
+    model = create_model("RoundInput", __base__=RoundInput, proposals=proposals)
+    return model.model_validate_json(raw)
+
+
 def phase_seed(problem: SearchProblem, phase: Phase) -> str:
     if phase == "screening":
         return problem.execution.battle_seed
@@ -208,57 +218,94 @@ def saved_candidates(store: SqliteSearchStore) -> dict[str, SearchCandidate]:
     return {p.candidate_id: p.candidate for p in store.proposals() if p.accepted}
 
 
-def apply_operations(
-    problem: SearchProblem, parent: SearchCandidate, operations: list[Operation]
-) -> SearchCandidate:
-    """操作を順に当てる。
+class FormationChanges:
+    """編成への共通の操作の規則（`ChangeRules`）。
 
-    複合戦術演習では、操作ごとに番号で指した編成だけを変える。番号は、その操作の時点の出撃順。
+    固有の操作がある形式は継承して、`operation` に型を、`apply_one` と `choices` に扱いを足す。
+    `moves_model` は、探索に保存した `moves` を読む型を返す。
     """
-    if not isinstance(parent, CombinedCandidate):
-        across = [change.kind for change in operations if isinstance(change, AcrossFormations)]
-        if across:
-            raise ConfigError(f"{'・'.join(across)}: 複合戦術演習の探索でだけ使える操作")
-        numbered = [change.kind for change in operations if change.formation_number is not None]
-        if numbered:
-            raise ConfigError(
-                f"{'・'.join(numbered)}: formationNumber は複合戦術演習の探索でだけ指定する"
-            )
-        return _apply_to_formation(problem, parent, operations)
-    candidate = parent
-    for change in operations:
+
+    operation: Any = Operation
+
+    def __init__(self, moves_model: Callable[[SearchProblem], type[SearchMoves]]) -> None:
+        self._moves_model = moves_model
+
+    def moves(self, problem: SearchProblem) -> SearchMoves:
+        return self._moves_model(problem).model_validate(problem.method.settings["moves"])
+
+    def apply(
+        self, problem: SearchProblem, parent: SearchCandidate, operations: Sequence[Any]
+    ) -> SearchCandidate:
+        """操作を順に当てる。
+
+        複合戦術演習では、操作ごとに番号で指した編成だけを変える。番号は、その操作の時点の出撃順。
+        """
+        if not isinstance(parent, CombinedCandidate):
+            _check_single_formation(operations)
+        moves = self.moves(problem)
+        candidate = parent
+        for change in operations:
+            candidate = self.apply_one(problem, moves, candidate, change)
+        return candidate
+
+    def apply_one(
+        self, problem: SearchProblem, moves: SearchMoves, candidate: SearchCandidate, change: Any
+    ) -> SearchCandidate:
+        if not isinstance(candidate, CombinedCandidate):
+            return _apply_to_formation(problem, moves, candidate, change)
         if isinstance(change, AcrossFormations):
-            candidate = _apply_across(problem, candidate, change)
-            continue
-        formations = list(candidate.formations)
-        if isinstance(change, SetGears | ReplaceGear):
-            raise ConfigError(
-                f"{change.kind}: 複合戦術演習の探索はギアを変える操作に対応していない"
-            )
-        number = change.formation_number
-        if number is None:
-            raise ConfigError(
-                f"{change.kind}: どの編成を変えるかを formationNumber（1〜{len(formations)}）で"
-                "指定する"
-            )
-        if number > len(formations):
-            raise ConfigError(f"編成{number}: 元の候補の編成は {len(formations)} つ")
-        try:
-            formations[number - 1] = _apply_to_formation(problem, formations[number - 1], [change])
-        except (ConfigError, ops.OperationError) as error:
-            raise ConfigError(f"編成{number}: {error}") from error
-        candidate = CombinedCandidate(formations=tuple(formations))
-    return candidate
+            return _apply_across(moves, candidate, change)
+        return _apply_to_numbered(problem, moves, candidate, change)
+
+    def choices(self, problem: SearchProblem, parent: Candidate, kind: str) -> Iterator[Any]:
+        return _operations(problem, self.moves(problem), parent, kind)
+
+
+def _check_single_formation(operations: Sequence[Any]) -> None:
+    across = [change.kind for change in operations if isinstance(change, AcrossFormations)]
+    if across:
+        raise ConfigError(f"{'・'.join(across)}: 複合戦術演習の探索でだけ使える操作")
+    numbered = [
+        change.kind
+        for change in operations
+        if isinstance(change, FormationOperation) and change.formation_number is not None
+    ]
+    if numbered:
+        raise ConfigError(
+            f"{'・'.join(numbered)}: formationNumber は複合戦術演習の探索でだけ指定する"
+        )
+
+
+def _apply_to_numbered(
+    problem: SearchProblem,
+    moves: SearchMoves,
+    candidate: CombinedCandidate,
+    change: FormationOperation,
+) -> CombinedCandidate:
+    formations = list(candidate.formations)
+    if isinstance(change, SetGears | ReplaceGear):
+        raise ConfigError(f"{change.kind}: 複合戦術演習の探索はギアを変える操作に対応していない")
+    number = change.formation_number
+    if number is None:
+        raise ConfigError(
+            f"{change.kind}: どの編成を変えるかを formationNumber（1〜{len(formations)}）で指定する"
+        )
+    if number > len(formations):
+        raise ConfigError(f"編成{number}: 元の候補の編成は {len(formations)} つ")
+    try:
+        formations[number - 1] = _apply_to_formation(problem, moves, formations[number - 1], change)
+    except (ConfigError, ops.OperationError) as error:
+        raise ConfigError(f"編成{number}: {error}") from error
+    return CombinedCandidate(formations=tuple(formations))
 
 
 def _apply_across(
-    problem: SearchProblem, candidate: CombinedCandidate, change: AcrossFormations
+    moves: SearchMoves, candidate: CombinedCandidate, change: AcrossFormations
 ) -> CombinedCandidate:
-    moves = saved_moves(problem)
-    assert isinstance(moves, CombinedMoves)
+    reorder = isinstance(moves, CombinedMoves) and moves.reorder_formations
     match change:
         case SwapFormations(formation_numbers=(first, second)):
-            _allow(moves.reorder_formations, change.kind)
+            check_allowed(reorder, change.kind)
             order = list(range(1, len(candidate.formations) + 1))
             for number in (first, second):
                 if number not in order:
@@ -268,12 +315,12 @@ def _apply_across(
             order[first - 1], order[second - 1] = second, first
             return ops.reorder_formations(candidate, order)
         case ReorderFormations(order=order):
-            _allow(moves.reorder_formations, change.kind)
+            check_allowed(reorder, change.kind)
             return ops.reorder_formations(candidate, order)
         case SwapUnits(first=first, second=second):
-            _allow(moves.replace_units, change.kind)
+            check_allowed(moves.replace_units, change.kind)
             if first.position is not None or second.position is not None:
-                _allow(moves.move_units, f"{change.kind} の position")
+                check_allowed(moves.move_units, f"{change.kind} の position")
             return ops.swap_units_between(
                 candidate,
                 first.slot(),
@@ -282,71 +329,68 @@ def _apply_across(
                 second_position=second.position,
             )
         case CopyUnit(source=source, destination=destination, position=position):
-            _allow(moves.replace_units, change.kind)
+            check_allowed(moves.replace_units, change.kind)
             if position is not None:
-                _allow(moves.move_units, f"{change.kind} の position")
+                check_allowed(moves.move_units, f"{change.kind} の position")
             return ops.copy_unit(candidate, source.slot(), destination.slot(), position)
     raise AssertionError(change)
 
 
 def _apply_to_formation(
-    problem: SearchProblem, parent: Candidate, operations: list[Operation]
+    problem: SearchProblem, moves: SearchMoves, candidate: Candidate, change: FormationOperation
 ) -> Candidate:
-    moves = saved_moves(problem)
-    candidate = parent
-    for change in operations:
-        match change:
-            case ReplaceMemory(index=index, memory_id=memory):
-                _allow(moves.replace_memories, change.kind)
-                candidate = ops.replace_memory(candidate, index, memory)
-            case SwapMemories(first=first, second=second):
-                _allow(moves.reorder_memories, change.kind)
-                candidate = ops.swap_memories(candidate, first, second)
-            case MoveMemory(index=index, destination=destination):
-                _allow(moves.reorder_memories, change.kind)
-                candidate = ops.move_memory(candidate, index, destination)
-            case ReplaceUnit(index=index, unit_id=unit):
-                _allow(moves.replace_units, change.kind)
-                candidate = ops.replace_unit(candidate, index, unit)
-            case MoveUnit(index=index, position=position):
-                _allow(moves.move_units, change.kind)
-                candidate = ops.move_unit(candidate, index, position)
-            case SwapPositions(first=first, second=second):
-                _allow(moves.move_units, change.kind)
-                candidate = ops.swap_positions(candidate, first, second)
-            case SetPositions(positions=positions):
-                _allow(moves.move_units, change.kind)
-                if len(positions) != len(candidate.units):
-                    raise ConfigError("positions は候補のユニット数と同数で指定する")
-                units = tuple(
-                    unit.model_copy(update={"position": position})
-                    for unit, position in zip(candidate.units, positions, strict=True)
-                )
-                candidate = candidate.model_copy(update={"units": units})
-            case SetGears(index=index, gears=gears):
-                _allow(problem.gear.mode == "ADJUSTABLE", change.kind)
-                candidate = ops.set_gears(candidate, index, gears)
-            case ReplaceGear(index=index, gear_index=slot, gear=gear):
-                _allow(problem.gear.mode == "ADJUSTABLE", change.kind)
-                if index >= len(candidate.units):
-                    raise ConfigError(f"ユニット枠 {index} が範囲外")
-                items = effective_gears(problem, candidate.units[index])
-                if slot > len(items) or (slot == len(items) and gear is None):
-                    raise ConfigError(f"ギア枠 {slot} が範囲外")
-                items[slot : slot + 1] = [] if gear is None else [gear]
-                candidate = ops.set_gears(candidate, index, items)
-    return candidate
+    match change:
+        case ReplaceMemory(index=index, memory_id=memory):
+            check_allowed(moves.replace_memories, change.kind)
+            return ops.replace_memory(candidate, index, memory)
+        case SwapMemories(first=first, second=second):
+            check_allowed(moves.reorder_memories, change.kind)
+            return ops.swap_memories(candidate, first, second)
+        case MoveMemory(index=index, destination=destination):
+            check_allowed(moves.reorder_memories, change.kind)
+            return ops.move_memory(candidate, index, destination)
+        case ReplaceUnit(index=index, unit_id=unit):
+            check_allowed(moves.replace_units, change.kind)
+            return ops.replace_unit(candidate, index, unit)
+        case MoveUnit(index=index, position=position):
+            check_allowed(moves.move_units, change.kind)
+            return ops.move_unit(candidate, index, position)
+        case SwapPositions(first=first, second=second):
+            check_allowed(moves.move_units, change.kind)
+            return ops.swap_positions(candidate, first, second)
+        case SetPositions(positions=positions):
+            check_allowed(moves.move_units, change.kind)
+            if len(positions) != len(candidate.units):
+                raise ConfigError("positions は候補のユニット数と同数で指定する")
+            units = tuple(
+                unit.model_copy(update={"position": position})
+                for unit, position in zip(candidate.units, positions, strict=True)
+            )
+            return candidate.model_copy(update={"units": units})
+        case SetGears(index=index, gears=gears):
+            check_allowed(problem.gear.mode == "ADJUSTABLE", change.kind)
+            return ops.set_gears(candidate, index, gears)
+        case ReplaceGear(index=index, gear_index=slot, gear=gear):
+            check_allowed(problem.gear.mode == "ADJUSTABLE", change.kind)
+            if index >= len(candidate.units):
+                raise ConfigError(f"ユニット枠 {index} が範囲外")
+            items = effective_gears(problem, candidate.units[index])
+            if slot > len(items) or (slot == len(items) and gear is None):
+                raise ConfigError(f"ギア枠 {slot} が範囲外")
+            items[slot : slot + 1] = [] if gear is None else [gear]
+            return ops.set_gears(candidate, index, items)
+    raise AssertionError(change)
 
 
-def _allow(enabled: bool, kind: str) -> None:
+def check_allowed(enabled: bool, kind: str) -> None:
+    """探索の設定で許していない変更を弾く。"""
     if not enabled:
         raise ConfigError(f"{kind} は初期設定で無効")
 
 
 def _operations(
-    problem: SearchProblem, parent: Candidate, kind: CandidateKind
+    problem: SearchProblem, moves: SearchMoves, parent: Candidate, kind: str
 ) -> Iterator[Operation]:
-    moves = saved_moves(problem)
     memory_ids = parent.memory_definition_ids
     unit_ids = parent.unit_ids()
     if kind == "memory":
@@ -436,20 +480,23 @@ class RejectionSummary:
 
 def enumerate_candidates(
     problem: SearchProblem,
+    adapter: FormatSearchAdapter,
+    changes: ChangeRules,
     parent: Candidate,
-    kind: CandidateKind,
+    kind: str,
     rejected: RejectionSummary | None = None,
 ) -> Iterator[dict]:
     """親から1操作で作れる有効な候補。`rejected` を渡すと、弾いた案をそこへ数える。"""
     seen = {parent.candidate_id}
-    for change in _operations(problem, parent, kind):
-        candidate = apply_operations(problem, parent, [change])
+    proposed = _proposed_change(changes)
+    for change in changes.choices(problem, parent, kind):
+        candidate = changes.apply(problem, parent, [change])
         cid = candidate.candidate_id
         if cid in seen:
             continue
         seen.add(cid)
-        proposal = ProposedChange(parentId=parent.candidate_id, operations=[change])
-        problems = check_candidate(problem, adapter_for(problem), candidate)
+        proposal = proposed(parentId=parent.candidate_id, operations=[change])
+        problems = check_candidate(problem, adapter, candidate)
         if problems:
             if rejected is not None:
                 rejected.add(problems, proposal)
@@ -485,15 +532,16 @@ def confirmation_reserve(problem: SearchProblem, start_count: int, used: int) ->
 
 
 class _Interactive:
-    descriptor = ComponentDescriptor(componentId="exercise-lab.interactive", version="1")
     state_version = 1
 
     def __init__(
         self,
+        profile: SearchProfile,
         command: RoundInput | None = None,
         proposals: tuple[Proposal, ...] = (),
-        objective: SearchObjective | None = None,
+        objective: Objective | None = None,
     ) -> None:
+        self.descriptor = profile.component
         self.command = command
         self.proposals = proposals
         self.objective = objective
@@ -543,23 +591,15 @@ class _Interactive:
 
     def estimate(self, entry: CandidateEntry) -> dict:
         assert self.objective is not None
-        objective = self.objective
-        by_seed: dict[str | None, list[int]] = {}
+        by_seed: dict[str | None, list[dict[str, Any]]] = {}
         for observation in entry.observations:
-            by_seed.setdefault(observation.seed, []).append(observation.observation["totalScore"])
-        return {
-            seed: {
-                "sampleCount": len(scores),
-                "meanScore": sum(scores) / len(scores),
-                "expectedBest": expected_best(scores, best_of=objective.best_of)
-                if len(scores) >= objective.best_of
-                else None,
-            }
-            for seed, scores in by_seed.items()
-        }
+            by_seed.setdefault(observation.seed, []).append(observation.observation)
+        return {seed: self.objective.estimate(found) for seed, found in by_seed.items()}
 
 
-def round_proposals(store: SqliteSearchStore, command: RoundInput) -> tuple[Proposal, ...]:
+def round_proposals(
+    store: SqliteSearchStore, profile: SearchProfile, command: RoundInput
+) -> tuple[Proposal, ...]:
     """ラウンド指示の `proposals` を、登録済みの起点へ操作を当てた候補にする。"""
     problem = store.load_problem()
     parents = saved_candidates(store)
@@ -568,7 +608,7 @@ def round_proposals(store: SqliteSearchStore, command: RoundInput) -> tuple[Prop
         if change.parent_id not in parents:
             raise ConfigError(f"起点候補 {change.parent_id} が見つからない")
         try:
-            candidate = apply_operations(problem, parents[change.parent_id], change.operations)
+            candidate = profile.changes.apply(problem, parents[change.parent_id], change.operations)
         except IndexError as error:
             raise ConfigError(f"{change.parent_id}: 変更する枠が範囲外") from error
         proposals.append(
@@ -586,14 +626,14 @@ def round_proposals(store: SqliteSearchStore, command: RoundInput) -> tuple[Prop
 
 
 def interactive_method(
-    store: SqliteSearchStore | None = None, command: RoundInput | None = None
+    profile: SearchProfile,
+    store: SqliteSearchStore | None = None,
+    command: RoundInput | None = None,
 ) -> SearchMethod:
-    component = _Interactive()
+    component = _Interactive(profile)
     if store is not None:
-        problem = store.load_problem()
-        proposals = () if command is None else round_proposals(store, command)
-        objective = problem.method.settings.get("objective")
-        if objective is None:
-            raise ConfigError("search init で作成した対話型探索が必要")
-        component = _Interactive(command, proposals, SearchObjective.model_validate(objective))
+        proposals = () if command is None else round_proposals(store, profile, command)
+        component = _Interactive(
+            profile, command, proposals, profile.objective(store.load_problem())
+        )
     return SearchMethod(component, component, component)

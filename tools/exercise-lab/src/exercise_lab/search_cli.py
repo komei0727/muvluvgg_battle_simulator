@@ -28,6 +28,29 @@ from mlgg_lab_common.experiments.search_store import (
 )
 from mlgg_lab_common.inputs.catalog import LabApiError
 from mlgg_lab_common.inputs.library import formation_path
+from mlgg_lab_common.interactive.execute import (
+    RoundOptions,
+    execute_round,
+    resolve_round,
+    status_payload,
+)
+from mlgg_lab_common.interactive.labels import (
+    ensure_start_labels,
+    labels_by_candidate,
+    resolve_candidates,
+)
+from mlgg_lab_common.interactive.plan import PlanSettings, plan_search
+from mlgg_lab_common.interactive.propose import ProposeRequest, parse_propose_requests, propose
+from mlgg_lab_common.interactive.rounds import (
+    ROUND_ID_PATTERN,
+    RejectionSummary,
+    RoundInput,
+    enumerate_candidates,
+    interactive_method,
+    parse_round,
+    saved_candidates,
+)
+from mlgg_lab_common.interactive.try_candidates import TrySettings, try_candidates
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import GearStat
 from mlgg_lab_common.search.candidate import (
@@ -50,35 +73,19 @@ from .search_constraint_judge import (
 )
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import unjudged_results
-from .search_execute import RoundOptions, execute_round, resolve_round, status_payload
 from .search_export import (
     check_formation_id,
     compare_with_existing,
     export_candidate,
     write_formations,
 )
-from .search_labels import (
-    ensure_start_labels,
-    labels_by_candidate,
-    resolve_candidates,
-)
-from .search_plan import PlanSettings, plan_search
 from .search_plan_table import print_search_plan
-from .search_propose import ProposeRequest, parse_propose_requests, propose
-from .search_round import (
-    ROUND_ID_PATTERN,
-    RejectionSummary,
-    RoundInput,
-    enumerate_candidates,
-    interactive_method,
-    saved_candidates,
-)
+from .search_profile import EXERCISE_PROFILE
 from .search_show import show_candidates
 from .search_show_table import print_show_tables
-from .search_space import adapter_for
+from .search_space import EXERCISE_CHANGES, adapter_for
 from .search_target_rate import target_rates
 from .search_target_rate_table import print_target_rates
-from .search_try import TrySettings, try_candidates
 from .search_try_table import print_try
 
 app = typer.Typer(help="対話型の戦術演習探索を作成・実行・再開する")
@@ -174,7 +181,9 @@ def init(
             raise ConfigError("--id は英数字で始まり、英数字・ピリオド・_・- で指定する")
         settings = load_search_config(config).execution.api
         catalog = settings.fetch_catalog(access_key=access_key, target=target)
-        plan = plan_search_config(config, method=interactive_method().binding(), catalog=catalog)
+        plan = plan_search_config(
+            config, method=interactive_method(EXERCISE_PROFILE).binding(), catalog=catalog
+        )
         with settings.reading_transport(access_key=access_key, target=target) as transport:
             plan.problem.provenance.warnings.extend(check_stat_constraints(plan.problem, transport))
         _, store = create_search(
@@ -230,7 +239,16 @@ def candidates(
             [parent_id] = resolve_candidates(store, [parent])
             rejected = RejectionSummary()
             # 弾いた理由の内訳は全件を見ないと決まらないので、最後まで列挙する。
-            valid = list(enumerate_candidates(problem, registered[parent_id], kind, rejected))
+            valid = list(
+                enumerate_candidates(
+                    problem,
+                    adapter_for(problem),
+                    EXERCISE_CHANGES,
+                    registered[parent_id],
+                    kind,
+                    rejected,
+                )
+            )
             emit(
                 {
                     "candidates": valid[offset : offset + limit],
@@ -321,7 +339,7 @@ def round_command(
         if baseline is not None and not until_separated:
             raise ConfigError("--baseline は --until-separated と一緒に指定する")
         raw = sys.stdin.read() if request == "-" else Path(request).read_text(encoding="utf-8")
-        command = RoundInput.model_validate_json(raw)
+        command = parse_round(EXERCISE_CHANGES, raw)
         _execute(
             directory,
             access_key,
@@ -372,6 +390,7 @@ def plan_command(
         with open_exercise_search(directory, combined=True) as store:
             result = plan_search(
                 store,
+                EXERCISE_PROFILE,
                 candidate or [],
                 requests,
                 PlanSettings(count, runs, finalists, confirmation_runs),
@@ -442,6 +461,7 @@ def try_command(
         with open_exercise_search(directory, combined=True) as store:
             outcome = try_candidates(
                 store,
+                EXERCISE_PROFILE,
                 requests,
                 TrySettings(
                     baseline=baseline,
@@ -466,7 +486,7 @@ def try_command(
 
 def _read_proposals(path: str) -> list[ProposeRequest]:
     raw = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
-    return parse_propose_requests(raw)
+    return parse_propose_requests(EXERCISE_CHANGES, raw)
 
 
 @app.command()
@@ -585,7 +605,7 @@ def propose_command(
             settings = problem.execution.api
             with settings.reading_transport(access_key=access_key, target=target) as transport:
                 judge = ConstraintJudge(problem, store, transport)
-                results = propose(store, requests, judge, dry_run=dry_run)
+                results = propose(store, EXERCISE_PROFILE, requests, judge, dry_run=dry_run)
         emit({"dryRun": dry_run, "proposals": results})
         if any(entry["status"] == "REJECTED" for entry in results):
             raise typer.Exit(1)
@@ -960,6 +980,7 @@ def _execute(
     with open_exercise_search(directory, combined=True) as store:
         outcome = execute_round(
             store,
+            EXERCISE_PROFILE,
             None if command is None else resolve_round(store, command),
             RoundOptions(access_key, target, max_runs_per_request, max_requests),
             close_partial=close_partial,

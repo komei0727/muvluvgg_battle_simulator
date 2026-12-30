@@ -657,6 +657,7 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 | `search.view`               | 手法へ見せる状況・ラウンドの結果                                                                               |
 | `search.runner`             | 実行制御（`run_search`）・停止理由                                                                             |
 | `experiments.search_store`  | 探索の履歴・チェックポイントのSQLite                                                                           |
+| `interactive.*`             | 対話型の探索（下の「対話型の探索」）                                                                           |
 | `experiments.layout`        | 探索ディレクトリの作成（探索問題の検証つき）・オープン                                                         |
 | `battle_lab.search_space`   | 通常戦闘のアダプター（固定条件 = 相手編成・規定ターン数）                                                      |
 | `exercise_lab.search_space` | 戦術演習（固定条件 = 演習対象の敵1体と配置）と複合戦術演習（固定編成のIDと中身）のアダプター                   |
@@ -836,6 +837,41 @@ with open_search(directory) as store, problem.execution.api.http_client() as cli
 
 戦術演習は `exercise_lab.search_space` の `EXERCISE_SEARCH` / `exercise_search_problem`（固定条件は演習対象の敵）で
 同じ手順になる。各ラウンドの評価実行は段階2の `status` / `summarize` / `export`（`<探索>/evaluations/round-NNNNN`）でも読める。
+
+## 対話型の探索
+
+人やAIが書いた案と試行の指示を `run_search` で実行する部分は、`mlgg_lab_common.interactive` にある。
+案の登録・ラウンドの実行と再開・途中で落とす試行・予算の見積もり・`search try` の流れを、どの形式でも同じ
+規則で行う。形式ごとに違う部分は、ラボが `SearchProfile` を渡して決める。
+
+| 差し込むもの（`interactive.profile.SearchProfile`） | 決めること                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------- |
+| `component`                                         | 探索に記録する部品の識別子と版。変えると、作成済みの探索を開けなくなる |
+| `adapter`                                           | 候補と固定条件から対戦入力を作る、形式別アダプター                     |
+| `objective`                                         | 目的の値・要る試行数・対応のある差と区間                               |
+| `changes`                                           | 案に書ける操作の種類と、許すかどうかの検証・適用・列挙                 |
+| `judge`・`unjudged`・`unjudged_note`                | APIに聞かないと分からない制約の判定と、判定していないときの扱い        |
+| `compare`                                           | 基準との比較の内容                                                     |
+
+| モジュール（`interactive`）                      | 役割                                                                   |
+| ------------------------------------------------ | ---------------------------------------------------------------------- |
+| `settings`                                       | 形式に依らない探索設定の項目（許す変更・試行数・育成の上書き・出力先） |
+| `rounds`                                         | 編成への操作・ラウンド指示・変更案の列挙・確認試行の確保               |
+| `execute`                                        | ラウンドを、制約と予算を確かめてから送る。再開と状況の表示用データ     |
+| `until_separated`                                | 基準を下回ると分かった案を、一次試行の途中で落とす                     |
+| `propose`・`written_formation`                   | 変更案の検証と登録。編成全体で書いた案は親からの共通の操作に直す       |
+| `plan`                                           | 一次試行と確認試行で送る数・予算の残り・減らす数の見積もり             |
+| `try_candidates`                                 | 案の検証・見積もり・登録・一次試行・比較を続けて行う                   |
+| `trials`                                         | 保存した試行の読み出しと、対応のある試行の復元抽出による区間           |
+| `changes`・`formation_changes`・`formation_diff` | 候補どうしの違いの読み取りと、1つの候補への組み合わせ                  |
+| `labels`・`starts`・`judging`                    | 候補のラベル・起点の名前・満たさない制約の説明                         |
+
+`changes` には、共通の操作だけを使う形式なら `rounds.FormationChanges` を、探索に保存した `moves` を読む型を
+渡して使う。固有の操作がある形式は `FormationChanges` を継承し、`operation` に `kind` で見分ける型を、
+`apply_one` に許可の検証と適用を、`choices` に列挙を足す（見本は `common/tests/test_interactive_search.py` の
+`SampleChanges`）。
+
+`exercise-lab` の差し込みは `exercise_lab.search_profile`（目的の値は `search_objective`）にある。
 
 ## 開発
 

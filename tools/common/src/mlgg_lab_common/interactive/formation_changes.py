@@ -10,13 +10,13 @@ from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
 from itertools import permutations
 
-from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.candidate import Candidate, CombinedCandidate
-from mlgg_lab_common.search.problem import SearchProblem
-
-from .search_combine_changes import Changes, Combiner, Conflict, changes_from, operations_to
-from .search_formation_diff import Order, formation_orders, formation_size, unchanged_order
-from .search_round import Operation, ReorderFormations
+from ..models import ConfigError
+from ..search.candidate import Candidate, CombinedCandidate
+from ..search.problem import SearchProblem
+from .changes import Changes, Combiner, Conflict, changes_from, operations_to
+from .formation_diff import Order, formation_orders, formation_size, unchanged_order
+from .rounds import Operation, ReorderFormations
+from .settings import SearchMoves
 
 
 @dataclass(frozen=True)
@@ -108,7 +108,7 @@ class CombinedCombiner:
 
 
 def combined_operations_to(
-    problem: SearchProblem, base: CombinedCandidate, target: CombinedCandidate
+    moves: SearchMoves, base: CombinedCandidate, target: CombinedCandidate
 ) -> Iterator[list[Operation]]:
     """`base` を `target` にする操作の書き方。変更の少ない並びから順に返す。
 
@@ -128,7 +128,7 @@ def combined_operations_to(
         operations: list[Operation] = [
             operation.model_copy(update={"formation_number": number})
             for number, before, after in sorted(pairs, key=lambda pair: pair[0])
-            for operation in operations_to(problem, before, after)
+            for operation in operations_to(moves, before, after)
         ]
         if order != unchanged_order(base):
             operations.append(ReorderFormations(order=order))

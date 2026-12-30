@@ -25,10 +25,11 @@ from mlgg_lab_common.inputs.schema import (
     restrict_academy_level_keys,
     unit_enum,
 )
+from mlgg_lab_common.interactive.propose import propose_requests
 
 from ..combined_search_config import CombinedSearchConfig
 from ..search_config import ExerciseSearchConfig
-from ..search_propose import PROPOSE_REQUESTS
+from ..search_space import EXERCISE_CHANGES
 from .combined import CombinedExerciseMatch
 from .exercise import FormationConfig
 
@@ -144,7 +145,7 @@ def _proposals_schema(catalog: Catalog, written: str, *, title: str) -> dict[str
     `written` は、その形式で変更後の編成を書く項目。使える操作とプールは探索ごとに違うため、
     Schemaでは絞らず、コマンドが判定する。
     """
-    schema = PROPOSE_REQUESTS.json_schema(by_alias=True)
+    schema = propose_requests(EXERCISE_CHANGES).json_schema(by_alias=True)
     definitions = schema["$defs"]
     units, memories = unit_enum(catalog, PLAYABLE), memory_enum(catalog)
     definitions["CandidateUnit"]["properties"]["unitDefinitionId"] = units

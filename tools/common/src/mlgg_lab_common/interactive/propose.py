@@ -2,7 +2,7 @@
 
 `round` の `proposals` と同じ操作か、変更後の編成で候補を作り、制約の違反・親との差分・
 評価済みかを返す。登録は受理済みの提案として探索DBへ残すだけで、試行は送らない。違反のある案は登録しない。
-行動順・付与先の制約がある探索では、開始時点プレビューを呼んで判定する。
+APIに聞かないと分からない制約がある探索では、差し込まれた判定（`CandidateJudge`）を使う。
 """
 
 from __future__ import annotations
@@ -11,31 +11,29 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, Self
 
-from pydantic import Field, TypeAdapter, model_validator
+from pydantic import Field, TypeAdapter, create_model, model_validator
 
-from mlgg_lab_common.experiments.search_store import (
+from ..experiments.search_store import (
     SearchStorageError,
     SqliteSearchStore,
     check_label,
 )
-from mlgg_lab_common.models import ConfigError, Spec
-from mlgg_lab_common.search.candidate import CombinedCandidate, Origin, SearchCandidate
-from mlgg_lab_common.search.constraints import (
+from ..models import ConfigError, Spec
+from ..search.candidate import CombinedCandidate, Origin, SearchCandidate
+from ..search.constraints import (
     ConstraintResult,
     check_candidate,
     composition_results,
 )
-from mlgg_lab_common.search.operations import OperationError
-from mlgg_lab_common.search.problem import SearchProblem
-
-from .search_constraint_judge import ConstraintJudge
-from .search_constraint_models import saved_stat_constraints
-from .search_constraints import blocking_problems, unjudged_results
-from .search_labels import resolve_candidate
-from .search_reports import formation_changes, gears_from_record_view, trial_results
-from .search_round import Operation, apply_operations, saved_candidates
-from .search_space import adapter_for
-from .search_written_formation import NumberedFormation, WrittenFormation, operations_for
+from ..search.operations import OperationError
+from ..search.problem import SearchProblem
+from .formation_diff import formation_changes, gears_from_record_view
+from .judging import blocking_problems
+from .labels import resolve_candidate
+from .profile import CandidateJudge, ChangeRules, SearchProfile
+from .rounds import Operation, saved_candidates
+from .trials import trial_results
+from .written_formation import NumberedFormation, WrittenFormation, operations_for
 
 ProposalStatus = Literal["DRY_RUN", "REGISTERED", "ALREADY_REGISTERED", "REJECTED"]
 
@@ -60,11 +58,15 @@ class ProposeRequest(Spec):
         return self
 
 
-PROPOSE_REQUESTS = TypeAdapter(ProposeRequest | list[ProposeRequest])
+def propose_requests(changes: ChangeRules) -> TypeAdapter:
+    """変更案の入力（1件か配列）。形式が受け付ける操作だけを書ける。"""
+    operations = (list[changes.operation] | None, Field(default=None, min_length=1))
+    request = create_model("ProposeRequest", __base__=ProposeRequest, operations=operations)
+    return TypeAdapter(request | list[request])
 
 
-def parse_propose_requests(raw: str) -> list[ProposeRequest]:
-    parsed = PROPOSE_REQUESTS.validate_json(raw)
+def parse_propose_requests(changes: ChangeRules, raw: str) -> list[ProposeRequest]:
+    parsed = propose_requests(changes).validate_json(raw)
     return parsed if isinstance(parsed, list) else [parsed]
 
 
@@ -99,8 +101,9 @@ class JudgedProposals:
 
 def propose(
     store: SqliteSearchStore,
+    profile: SearchProfile,
     requests: Sequence[ProposeRequest],
-    judge: ConstraintJudge | None,
+    judge: CandidateJudge | None,
     *,
     dry_run: bool,
 ) -> list[dict[str, Any]]:
@@ -110,7 +113,7 @@ def propose(
     """
     if judge is None and not dry_run:
         raise ValueError("制約を判定しない案は登録できない")
-    judged = judge_proposals(store, requests, judge)
+    judged = judge_proposals(store, profile, requests, judge)
     if dry_run:
         return judged.dry_run_results()
     judged.register(store)
@@ -118,39 +121,39 @@ def propose(
 
 
 def judge_proposals(
-    store: SqliteSearchStore, requests: Sequence[ProposeRequest], judge: ConstraintJudge | None
+    store: SqliteSearchStore,
+    profile: SearchProfile,
+    requests: Sequence[ProposeRequest],
+    judge: CandidateJudge | None,
 ) -> JudgedProposals:
     """案ごとに候補を作って検証する。登録はしない。
 
-    `judge` が `None` なら API を呼ばず、行動順・付与先の制約は判定しない。
+    `judge` が `None` なら、API に聞く制約は判定しない。
     同じ入力の前の案で付けたラベル・作った候補は、後の案の親として使える。
     """
     problem = store.load_problem()
-    stat_constraints = saved_stat_constraints(problem)
     known: dict[str, SearchCandidate] = dict(saved_candidates(store))
     labels = store.labels()
     results = []
     accepted: list[tuple[SearchCandidate, Origin, list[str]]] = []
     for written in requests:
         request, parent_id, candidate, problems = requested_candidate(
-            problem, written, known, labels
+            problem, profile.changes, written, known, labels
         )
         constraints: list[ConstraintResult] = []
         cid = None if candidate is None else candidate.candidate_id
         if candidate is not None:
-            problems.extend(check_candidate(problem, adapter_for(problem), candidate))
+            problems.extend(check_candidate(problem, profile.adapter(problem), candidate))
             if problems:
-                stat_results = unjudged_results(
-                    stat_constraints, "ほかの違反があるため判定していない"
-                )
+                judged = profile.unjudged(problem, "ほかの違反があるため判定していない")
             elif judge is None:
-                stat_results = unjudged_results(stat_constraints, "開始時点のプレビューが要る")
+                judged = profile.unjudged(problem, "開始時点のプレビューが要る")
             else:
-                stat_results = judge.results(candidate)
+                judged = judge.results(candidate)
                 # 起点は制約を満たさなくても基準として使える。
                 if candidate not in problem.starts:
-                    problems.extend(blocking_problems(stat_results))
-            constraints = [*stat_results, *composition_results(problem, candidate)]
+                    problems.extend(blocking_problems(judged))
+            constraints = [*judged, *composition_results(problem, candidate)]
         if request.label is not None:
             problems.extend(label_problems(request.label, cid, labels))
 
@@ -202,6 +205,7 @@ def _diff(
 
 def requested_candidate(
     problem: SearchProblem,
+    changes: ChangeRules,
     request: ProposeRequest,
     known: Mapping[str, SearchCandidate],
     labels: Mapping[str, str],
@@ -212,12 +216,14 @@ def requested_candidate(
     parent = known[parent_id]
     try:
         if request.operations is None:
-            operations = operations_for(problem, parent, request.formation, request.formations)
+            operations = operations_for(
+                problem, changes, parent, request.formation, request.formations
+            )
             request = request.model_copy(
                 update={"operations": operations, "formation": None, "formations": None}
             )
         return Requested(
-            request, parent_id, apply_operations(problem, parent, request.operations or []), []
+            request, parent_id, changes.apply(problem, parent, request.operations or []), []
         )
     except (ConfigError, OperationError) as error:
         return Requested(request, parent_id, None, [str(error)])

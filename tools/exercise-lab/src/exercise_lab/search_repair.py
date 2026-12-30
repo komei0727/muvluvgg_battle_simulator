@@ -15,6 +15,14 @@ from typing import Any, Literal
 from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.interactive.formation_diff import gear_changes_view, gears_from_record_view
+from mlgg_lab_common.interactive.judging import describe_problem
+from mlgg_lab_common.interactive.propose import ProposeRequest, label_problems, requested_candidate
+from mlgg_lab_common.interactive.rounds import (
+    ReplaceGear,
+    SetGears,
+    saved_candidates,
+)
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
 from mlgg_lab_common.search.constraints import ConstraintResult, check_candidate
@@ -23,11 +31,7 @@ from mlgg_lab_common.search.problem import SearchProblem
 
 from .search_constraint_judge import ConstraintJudge
 from .search_constraint_models import saved_stat_constraints
-from .search_constraints import describe_problem
-from .search_propose import ProposeRequest, label_problems, requested_candidate
-from .search_reports import gear_changes_view, gears_from_record_view
-from .search_round import ReplaceGear, SetGears, apply_operations, saved_candidates
-from .search_space import EXERCISE_SEARCH
+from .search_space import EXERCISE_CHANGES, EXERCISE_SEARCH
 from .search_stat_model import Readings, read_preview
 from .search_stat_plans import (
     AcceptedPlan,
@@ -174,7 +178,7 @@ class _Repairer:
         rows, unworn = [], list(self._removable)
         for number, written in enumerate(requests):
             request, parent_id, requested, problems = requested_candidate(
-                self._problem, written, known, labels
+                self._problem, EXERCISE_CHANGES, written, known, labels
             )
             if parent_id is None or requested is None:
                 rows.append(self._unusable(request, parent_id, None, problems))
@@ -285,7 +289,7 @@ class _Repairer:
         others = [
             op for op in request.operations or [] if not isinstance(op, SetGears | ReplaceGear)
         ]
-        return apply_operations(self._problem, parent, others)
+        return EXERCISE_CHANGES.apply(self._problem, parent, others)
 
     def _kinds(self, candidate: Candidate, slot: int) -> Counter[GearKey]:
         return Counter(map(gear_key, effective_gears(self._problem, candidate.units[slot])))
