@@ -106,9 +106,14 @@ def test_split_order_and_rerun_do_not_change_semantic_results(tmp_path, fmt, lab
     first, environment, report = observe(wide, out)
     again, _, _ = observe(planner(write_config(configs, fmt, lab, cases=forward)), out)
     split, _, split_report = observe(narrow, out)
+    overlapping = write_config(
+        configs, fmt, lab, cases=forward, maxRunsPerRequest=1, maxConcurrentRequests=3
+    )
+    overlapped, _, overlapped_report = observe(planner(overlapping), out)
 
     assert len(first) == 7 - 1  # a と b は同じ対戦条件なので runIndex 0 が重なる
-    assert first == again == split
+    assert first == again == split == overlapped
+    assert overlapped_report.requests == 7
     assert report.counters.completed_trials == 7
     assert split_report.requests > report.requests
     assert environment is not None and environment.engine_revision

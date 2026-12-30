@@ -30,6 +30,10 @@ PLAN_FORMAT_VERSION = 1
 DEFAULT_BASE_URL = "http://localhost:3000"
 # `targets` を書いて `defaultTarget` を省いたときに使う接続先の名前。
 DEFAULT_TARGET = "local"
+# HTTPクライアントが同時に開く接続の上限（httpx の既定値）。超えた要求は接続の空きを待つだけで、
+# そのまま時間切れになり得る。
+MAX_CONCURRENT_REQUESTS = 100
+ConcurrentRequests = Annotated[int, Field(ge=1, le=MAX_CONCURRENT_REQUESTS)]
 TargetName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")]
 
 
@@ -56,6 +60,7 @@ class ApiTarget(_Settings):
     base_url: str = Field(alias="baseUrl")
     max_cases_per_request: PositiveInt | None = Field(default=None, alias="maxCasesPerRequest")
     max_runs_per_request: PositiveInt | None = Field(default=None, alias="maxRunsPerRequest")
+    max_concurrent_requests: ConcurrentRequests = Field(default=1, alias="maxConcurrentRequests")
     timeout_seconds: PositiveFloat = Field(default=DEFAULT_TIMEOUT_SECONDS, alias="timeoutSeconds")
     # キーを要らない接続先へ渡さないよう、書いた接続先にだけ送る。
     send_access_key: bool = Field(default=False, alias="sendAccessKey")
@@ -75,6 +80,8 @@ class ApiConnection:
     base_url: str
     max_cases_per_request: int | None
     max_runs_per_request: int | None
+    # 応答を待たずに重ねて送ってよい要求の数。1なら1件ずつ送る。
+    max_concurrent_requests: int
     timeout_seconds: float
     send_access_key: bool
     retry_policy: RetryPolicy
@@ -120,6 +127,9 @@ class ExecutionSettings(_Settings):
     )
     max_cases_per_request: PositiveInt | None = Field(default=None, alias="maxCasesPerRequest")
     max_runs_per_request: PositiveInt | None = Field(default=None, alias="maxRunsPerRequest")
+    max_concurrent_requests: ConcurrentRequests | None = Field(
+        default=None, alias="maxConcurrentRequests", description="省略時は1（1件ずつ送る）"
+    )
     timeout_seconds: PositiveFloat | None = Field(
         default=None, alias="timeoutSeconds", description=f"省略時は {DEFAULT_TIMEOUT_SECONDS:g}秒"
     )
@@ -153,6 +163,7 @@ class ExecutionSettings(_Settings):
                 ("baseUrl", self.base_url),
                 ("maxCasesPerRequest", self.max_cases_per_request),
                 ("maxRunsPerRequest", self.max_runs_per_request),
+                ("maxConcurrentRequests", self.max_concurrent_requests),
                 ("timeoutSeconds", self.timeout_seconds),
             )
             if value is not None
@@ -193,6 +204,7 @@ class ExecutionSettings(_Settings):
                 base_url=self.base_url or DEFAULT_BASE_URL,
                 max_cases_per_request=self.max_cases_per_request,
                 max_runs_per_request=self.max_runs_per_request,
+                max_concurrent_requests=self.max_concurrent_requests or 1,
                 timeout_seconds=self.timeout_seconds or DEFAULT_TIMEOUT_SECONDS,
                 send_access_key=True,
             )
@@ -209,6 +221,7 @@ class ExecutionSettings(_Settings):
             base_url=chosen.base_url,
             max_cases_per_request=chosen.max_cases_per_request,
             max_runs_per_request=chosen.max_runs_per_request,
+            max_concurrent_requests=chosen.max_concurrent_requests,
             timeout_seconds=chosen.timeout_seconds,
             send_access_key=chosen.send_access_key,
             retry_policy=self.retry_policy,
@@ -267,6 +280,7 @@ class ExecutionSettings(_Settings):
             update={
                 "base_url": self.base_url or DEFAULT_BASE_URL,
                 "timeout_seconds": self.timeout_seconds or DEFAULT_TIMEOUT_SECONDS,
+                "max_concurrent_requests": self.max_concurrent_requests or 1,
                 **limits(self),
             }
         )

@@ -15,6 +15,7 @@ api:                            # 省略時はローカルのdevサーバー・�
   baseUrl: http://localhost:3000
   maxCasesPerRequest: 64
   maxRunsPerRequest: 300
+  maxConcurrentRequests: 1      # 応答を待たずに重ねて送る要求の数。省略時は1（1件ずつ）
 # 接続先を実行ごとに選ぶなら、名前を付けて並べる（`--target <名前>`）。上の書き方とは混ぜない。
 #   api:
 #     defaultTarget: local      # `--target` を省いたときの接続先（既定は local）

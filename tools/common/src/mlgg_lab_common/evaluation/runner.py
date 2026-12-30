@@ -18,18 +18,38 @@
   では、結果を保存せずに止まる。
 - 送信予算が尽きたら止まる。どの経路も有限回で終わる。
 
+接続先の `max_concurrent_requests` が2以上なら、応答を待たずに次の要求も送る。結果は変わらない。
+
+- 実行環境が確定するまでと、再送できる失敗の後は、1件だけ送って通ることを確かめる。
+- 再送できる失敗は、送信中の応答がそろうのを待ってから送り直す。同時に送った分の失敗はまとめて
+  1回と数える（サーバーが止まると送信中の全件が失敗し、数えるとすぐ上限になるため）。1件も完了
+  しない応答も同じ。
+- 止まるときは新しい要求を出さず、送信中の応答を保存してから止まる。Ctrl-C と予期しない例外も
+  同じで、その間に（もう一度）Ctrl-C を押すと待たずに止まる。
+
+Ctrl-C は、応答か再送を待っている間と、次の要求を送る前にだけ受け取る（`InterruptGate`）。応答を
+検証・保存している間に押されたら、その応答を保存してから止まる。
+
 通信失敗・未完了・実行エラーは結果として保存しない（敗北・引き分け・スコア0へ変換しない）。
 """
 
 from __future__ import annotations
 
 import json
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import partial
 
-from ..api.client import EvaluationTransport, FailureKind, classify_exchange
+from ..api.client import (
+    EvaluationTransport,
+    Failure,
+    FailureKind,
+    HttpExchange,
+    classify_exchange,
+)
 from ..api.contracts import (
     EvaluationRequest,
     ExecutionEnvironment,
@@ -46,6 +66,8 @@ from ..storage.repository import (
 )
 from .batching import split_pending
 from .budget import BudgetExhaustedError, Counters, remaining_runs
+from .dispatch import RequestDispatcher, SentRequest
+from .interrupts import InterruptGate
 from .models import ApiConnection, EvaluationPlan
 
 
@@ -77,7 +99,7 @@ _STOP_ON_FAILURE = {
 class RequestProgress:
     """要求1回を終えた時点の状況。実行中の表示に使う（保存はしない）。"""
 
-    # この実行で送った要求の数。
+    # この実行で、応答（失敗を含む）まで終えた要求の数。
     requests: int
     counters: Counters
     # この要求で新たに保存した結果の数。失敗した要求では0。
@@ -118,18 +140,20 @@ def run_evaluation(
     `target` は計画の設定にある接続先の名前で、要求の上限と履歴に使う。`transport` は同じ名前で
     作ったもの（`plan.settings.http_client(target=…)`）を渡す。
 
-    `expected_environment` は、この評価実行の外で確定済みの実行環境。乱数導出の版は要求で
-    指定できず応答で初めて分かるので、設定の期待revisionとは別に、保存の前に照合する。
+    `expected_environment` は、この評価実行の外で確定済みの実行環境。Catalog・エンジンの版は要求に
+    付け、違う接続先では1試行も実行させない。乱数導出の版は要求で指定できず応答で初めて分かる
+    ので、保存の前にも照合する。
 
     排他は送信中の要求を放棄扱いにする前に取る。後から来た実行が、動いている実行の
     要求を放棄にして同じ試行を二重に送らないようにするため。
     """
     if max_runs_per_request is not None and max_runs_per_request < 1:
         raise ValueError("要求あたりの試行数は1以上")
-    with repository.exclusive_run():
-        return _run(
+    with InterruptGate() as gate, repository.exclusive_run():
+        return _EvaluationRun(
             repository,
             transport,
+            gate,
             sleep,
             max_requests,
             on_progress,
@@ -137,126 +161,250 @@ def run_evaluation(
             shrink_on_partial,
             target,
             expected_environment,
+        ).run()
+
+
+@dataclass(frozen=True)
+class _Stop:
+    reason: StopReason
+    detail: str | None = None
+
+
+class _EvaluationRun:
+    def __init__(
+        self,
+        repository: EvaluationRepository,
+        transport: EvaluationTransport,
+        gate: InterruptGate,
+        sleep: Callable[[float], None],
+        max_requests: int | None,
+        on_progress: ProgressCallback | None,
+        max_runs_per_request: int | None,
+        shrink_on_partial: bool,
+        target: str | None,
+        expected_environment: ExecutionEnvironment | None,
+    ) -> None:
+        self.repository = repository
+        self.gate = gate
+        self.sleep = sleep
+        self.max_requests = max_requests
+        self.on_progress = on_progress
+        self.shrink_on_partial = shrink_on_partial
+        self.expected_environment = expected_environment
+        self.plan = repository.load_plan()
+        self.settings = self.plan.settings
+        self.connection = self.settings.connection(target)
+        self.max_runs_per_request = (
+            self._shrunk_before(max_runs_per_request) if shrink_on_partial else max_runs_per_request
         )
+        self.dispatcher = RequestDispatcher(
+            transport,
+            self.plan.contract.path,
+            gate,
+            concurrent=self.connection.max_concurrent_requests > 1,
+        )
+        repository.abandon_in_flight()
+        self.session = repository.start_session()
+        self.requests = 0
+        self.answered = 0
+        self.retries = 0
+        self.no_progress = 0
+        self.no_progress_counted = 0
+        # 送り直す前に待つ秒数と、その理由。送信中の応答がそろってから待つ。
+        self.pause: tuple[float, Failure] | None = None
 
-
-def _run(
-    repository: EvaluationRepository,
-    transport: EvaluationTransport,
-    sleep: Callable[[float], None],
-    max_requests: int | None,
-    on_progress: ProgressCallback | None,
-    max_runs_per_request: int | None,
-    shrink_on_partial: bool,
-    target: str | None,
-    expected_environment: ExecutionEnvironment | None,
-) -> RunReport:
-    plan = repository.load_plan()
-    settings = plan.settings
-    connection = settings.connection(target)
-    if shrink_on_partial:
+    def _shrunk_before(self, max_runs_per_request: int | None) -> int:
         partial_sizes = (
             _next_partial_cap(attempt.completed_runs, attempt.run_count)
-            for attempt in repository.attempts()
+            for attempt in self.repository.attempts()
             if attempt.completed_runs is not None
             and attempt.completed_runs < attempt.run_count
             # 遅い接続先に合わせて縮めた数を、別の接続先へ持ち越さない。
-            and attempt.base_url in (None, connection.base_url)
+            and attempt.base_url in (None, self.connection.base_url)
         )
-        initial_cap = max_runs_per_request or plan.contract.default_max_runs_per_request
-        max_runs_per_request = min(initial_cap, min(partial_sizes, default=initial_cap))
-    repository.abandon_in_flight()
-    session = repository.start_session()
-    requests = 0
-    retries = 0
-    no_progress = 0
+        initial_cap = max_runs_per_request or self.plan.contract.default_max_runs_per_request
+        return min(initial_cap, min(partial_sizes, default=initial_cap))
 
-    def stop(reason: StopReason, detail: str | None = None) -> RunReport:
-        repository.finish_session(session, reason.value, detail)
-        return RunReport(reason, detail, repository.counters(), requests)
-
-    def notify(new_results: int, failure: str | None = None) -> None:
-        if on_progress is not None:
-            on_progress(RequestProgress(requests, repository.counters(), new_results, failure))
-
-    while True:
-        pending = repository.pending_trials()
-        if not pending:
-            return stop(StopReason.COMPLETED)
-        if max_requests is not None and requests >= max_requests:
-            return stop(StopReason.REQUEST_LIMIT_REACHED, f"この実行の要求数上限 {max_requests}")
-        remaining = remaining_runs(plan.budget.max_submitted_runs, repository.counters())
-        if remaining == 0:
-            return stop(
-                StopReason.BUDGET_EXHAUSTED,
-                f"送信予算 {plan.budget.max_submitted_runs} 試行を使い切った"
-                f"（未完了 {len(pending)} 試行）",
-            )
-        cap = remaining if max_runs_per_request is None else min(remaining, max_runs_per_request)
-        request = _next_request(plan, repository, connection, pending, cap)
+    def run(self) -> RunReport:
         try:
-            attempt = repository.reserve_attempt(
-                session, request, target_name=connection.name, base_url=connection.base_url
+            stop = self._run()
+        except BaseException as error:
+            self._save_in_flight(error)
+            raise
+        self.repository.finish_session(self.session, stop.reason.value, stop.detail)
+        return RunReport(stop.reason, stop.detail, self.repository.counters(), self.requests)
+
+    def _run(self) -> _Stop:
+        stopped: _Stop | None = None
+        while True:
+            blocked: _Stop | None = None
+            while (
+                stopped is None
+                and blocked is None
+                and self.pause is None
+                and len(self.dispatcher) < self._concurrency()
+            ):
+                blocked = self._send_next()
+            if len(self.dispatcher):
+                settled = self._settle(*self.dispatcher.receive())
+                stopped = stopped or settled
+                continue
+            # 送信中が無いので、送れない理由は応答を待っても変わらない。
+            stop = stopped or blocked
+            if stop is not None:
+                return stop
+            if self.pause is not None:
+                seconds, failure = self.pause
+                report_wait(failure, seconds, self.retries, self.settings.max_retries)
+                self.gate.allow(partial(self.sleep, seconds))
+                self.pause = None
+
+    def _save_in_flight(self, cause: BaseException) -> None:
+        """`cause` で止まる前に、送信中の応答を保存する。
+
+        残して抜けると、次の実行が放棄扱いにして、サーバーで動いている試行を重ねて送る。
+        """
+        waiting = len(self.dispatcher)
+        if waiting:
+            again = "もう一度 " if isinstance(cause, KeyboardInterrupt) else ""
+            print(
+                f"送信中の {waiting} 要求の応答を待ってから止める"
+                f"（{again}Ctrl-C を押すと待たずに止める）",
+                file=sys.stderr,
+                flush=True,
+            )
+        while len(self.dispatcher):
+            try:
+                self._settle(*self.dispatcher.receive())
+            except Exception as error:
+                # 止まる原因は `cause` なので、残りの受信を続け、ほかの例外は添えるだけにする。
+                cause.add_note(f"送信中だったほかの要求の処理でも例外が起きた: {error!r}")
+
+    def _environment(self) -> ExecutionEnvironment | None:
+        """確定済みの実行環境。"""
+        return self.repository.environment() or self.expected_environment
+
+    def _concurrency(self) -> int:
+        known = self._environment() is not None
+        return self.connection.max_concurrent_requests if known and self.retries == 0 else 1
+
+    def _send_next(self) -> _Stop | None:
+        """次の要求を送る。送れないなら、その理由（送信中が無ければ停止理由）を返す。"""
+        in_flight = self.dispatcher.trials()
+        pending = [trial for trial in self.repository.pending_trials() if trial not in in_flight]
+        if not pending:
+            return _Stop(StopReason.COMPLETED)
+        if self.max_requests is not None and self.requests >= self.max_requests:
+            return _Stop(
+                StopReason.REQUEST_LIMIT_REACHED, f"この実行の要求数上限 {self.max_requests}"
+            )
+        budget = self.plan.budget.max_submitted_runs
+        remaining = remaining_runs(budget, self.repository.counters())
+        if remaining == 0:
+            return _Stop(
+                StopReason.BUDGET_EXHAUSTED,
+                f"送信予算 {budget} 試行を使い切った（未完了 {len(pending)} 試行）",
+            )
+        cap = min(remaining, self.max_runs_per_request or remaining)
+        request = _next_request(self.plan, self._environment(), self.connection, pending, cap)
+        self.gate.check()
+        try:
+            attempt = self.repository.reserve_attempt(
+                self.session,
+                request,
+                target_name=self.connection.name,
+                base_url=self.connection.base_url,
             )
         except BudgetExhaustedError as error:  # pragma: no cover - 直前に残りを見ている
-            return stop(StopReason.BUDGET_EXHAUSTED, str(error))
-        requests += 1
-        exchange = transport.post_json(plan.contract.path, request.body())
+            return _Stop(StopReason.BUDGET_EXHAUSTED, str(error))
+        self.requests += 1
+        self.dispatcher.send(SentRequest(attempt, request, self.no_progress_counted))
+        return None
 
+    # -- 応答の処理 --------------------------------------------------------------
+
+    def _settle(self, sent: SentRequest, exchange: HttpExchange) -> _Stop | None:
+        """応答1件を検証して保存する。実行を止める内容なら停止理由を返す。"""
+        self.answered += 1
         failure = classify_exchange(exchange)
         if failure is not None:
-            repository.record_failure(
-                attempt, exchange, failure.kind.value, failure.code, failure.message
-            )
-            notify(0, f"{failure.kind.value}: {failure.message}")
-            if not failure.retryable:
-                message = failure.message
-                if failure.kind is FailureKind.ENVIRONMENT_MISMATCH:
-                    message = _mismatch_detail(connection, message)
-                return stop(_STOP_ON_FAILURE[failure.kind], message)
-            retries += 1
-            if retries > settings.max_retries:
-                return stop(
-                    StopReason.RETRY_LIMIT_REACHED,
-                    f"再送できる失敗が {retries} 回続いた: {failure.message}",
-                )
-            seconds = max(settings.retry_policy.backoff(retries), exchange.retry_after or 0)
-            report_wait(failure, seconds, retries, settings.max_retries)
-            sleep(seconds)
-            continue
-        retries = 0
+            return self._settle_failure(sent, exchange, failure)
+        if self.pause is None:
+            self.retries = 0
 
         try:
-            validated = validate_response(request, json.loads(exchange.body or ""))
+            validated = validate_response(sent.request, json.loads(exchange.body or ""))
         except (ValueError, ResponseContractError) as error:
-            repository.record_failure(attempt, exchange, "RESPONSE_INVALID", None, str(error))
-            notify(0, f"RESPONSE_INVALID: {error}")
-            return stop(StopReason.RESPONSE_INVALID, str(error))
+            self.repository.record_failure(
+                sent.attempt_id, exchange, "RESPONSE_INVALID", None, str(error)
+            )
+            self._notify(0, f"RESPONSE_INVALID: {error}")
+            return _Stop(StopReason.RESPONSE_INVALID, str(error))
         try:
-            outcome = repository.record_success(
-                attempt, exchange, validated, expected_environment=expected_environment
+            outcome = self.repository.record_success(
+                sent.attempt_id,
+                exchange,
+                validated,
+                expected_environment=self.expected_environment,
             )
         except EnvironmentMismatchError as error:
-            notify(0, f"ENVIRONMENT_MISMATCH: {error}")
-            return stop(StopReason.ENVIRONMENT_MISMATCH, _mismatch_detail(connection, str(error)))
+            self._notify(0, f"ENVIRONMENT_MISMATCH: {error}")
+            return _Stop(
+                StopReason.ENVIRONMENT_MISMATCH, _mismatch_detail(self.connection, str(error))
+            )
         except ResultConflictError as error:
-            notify(0, f"RESULT_CONFLICT: {error}")
-            return stop(StopReason.RESULT_CONFLICT, str(error))
-        notify(outcome.new_results)
-        if shrink_on_partial and validated.incomplete:
-            previous = len(validated.completed) + len(validated.incomplete)
-            max_runs_per_request = _next_partial_cap(len(validated.completed), previous)
+            self._notify(0, f"RESULT_CONFLICT: {error}")
+            return _Stop(StopReason.RESULT_CONFLICT, str(error))
+        self._notify(outcome.new_results)
+        if self.shrink_on_partial and validated.incomplete:
+            cap = _next_partial_cap(len(validated.completed), sent.request.run_count)
+            # 縮める前に送った要求の応答で、上限を戻さない。
+            self.max_runs_per_request = min(cap, self.max_runs_per_request or cap)
 
-        if outcome.new_results == 0:
-            no_progress += 1
-            if no_progress >= settings.max_consecutive_no_progress:
-                return stop(
+        if outcome.new_results > 0:
+            self.no_progress = 0
+        elif self.no_progress == 0 or sent.no_progress_counted == self.no_progress_counted:
+            # 続いている間は、最後に数えた後に送った要求だけを数える。連続回数で見分けると、成功で
+            # 0へ戻った前後の要求を取り違えるので、通算で比べる。
+            self.no_progress += 1
+            self.no_progress_counted += 1
+            if self.no_progress >= self.settings.max_consecutive_no_progress:
+                return _Stop(
                     StopReason.NO_PROGRESS_LIMIT_REACHED,
-                    f"1件も完了しない応答が {no_progress} 回続いた"
+                    f"1件も完了しない応答が {self.no_progress} 回続いた"
                     "（要求あたりの試行数を減らすか、サーバーの期限を延ばす）",
                 )
-        else:
-            no_progress = 0
+        return None
+
+    def _settle_failure(
+        self, sent: SentRequest, exchange: HttpExchange, failure: Failure
+    ) -> _Stop | None:
+        self.repository.record_failure(
+            sent.attempt_id, exchange, failure.kind.value, failure.code, failure.message
+        )
+        self._notify(0, f"{failure.kind.value}: {failure.message}")
+        if not failure.retryable:
+            message = failure.message
+            if failure.kind is FailureKind.ENVIRONMENT_MISMATCH:
+                message = _mismatch_detail(self.connection, message)
+            return _Stop(_STOP_ON_FAILURE[failure.kind], message)
+        if self.pause is None:
+            self.retries += 1
+            if self.retries > self.settings.max_retries:
+                return _Stop(
+                    StopReason.RETRY_LIMIT_REACHED,
+                    f"再送できる失敗が {self.retries} 回続いた: {failure.message}",
+                )
+        seconds = max(self.settings.retry_policy.backoff(self.retries), exchange.retry_after or 0)
+        if self.pause is None or seconds > self.pause[0]:
+            self.pause = (seconds, failure)
+        return None
+
+    def _notify(self, new_results: int, failure: str | None = None) -> None:
+        if self.on_progress is not None:
+            self.on_progress(
+                RequestProgress(self.answered, self.repository.counters(), new_results, failure)
+            )
 
 
 def _mismatch_detail(connection: ApiConnection, message: str) -> str:
@@ -269,7 +417,7 @@ def _next_partial_cap(completed: int, submitted: int) -> int:
 
 def _next_request(
     plan: EvaluationPlan,
-    repository: EvaluationRepository,
+    environment: ExecutionEnvironment | None,
     connection: ApiConnection,
     pending: list[tuple[str, int]],
     remaining: int,
@@ -279,7 +427,6 @@ def _next_request(
     max_runs = connection.max_runs_per_request or plan.contract.default_max_runs_per_request
     batch = split_pending(pending, max_cases=max_cases, max_runs=min(max_runs, remaining))[0]
     cases = {case.case_id: case for case in plan.cases}
-    environment = repository.environment()
     return EvaluationRequest(
         contract=plan.contract,
         seed=plan.seed,
