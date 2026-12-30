@@ -117,8 +117,11 @@ describe("Rule coverage ledger", () => {
     // 実装はRoadmap #1069の後続Issueが行うため、空カバレッジで登録する。
     // 追加ダメージの共通式（R-DMG-10）を新設し166→167 — サブユニット・追撃・攻撃時追加攻撃の
     // 計算が発生元ごとの規則に分かれており、共通の倍率・会心・減衰を1か所で表せなかった。
+    // 陣営を重みで選ぶ抽選（R-TGT-12）と契機の対象を先頭にする並び順（R-TGT-13）を新設し
+    // 167→169 — R-TGT-11は候補を一様に引くだけで陣営ごとの確率を持てず、`order`には契機を
+    // 読むキーが無かった。
     // 新しいRuleを設計・発見した場合は本カウントを同じPRで更新する。
-    expect(RULE_COVERAGE).toHaveLength(167);
+    expect(RULE_COVERAGE).toHaveLength(169);
   });
 
   it("UT-TRACEABILITY-002: ledger rule IDs match spec exactly", () => {

@@ -164,6 +164,16 @@ describe("PreviewTacticalExerciseUseCase", () => {
     expect(resolution).not.toHaveProperty("selectedUnitIds");
   });
 
+  it("UT-TEXPREVIEW-016 [R-TGT-13]: treats an order that starts with the target of the trigger as contextDependent", () => {
+    const resolution = preview(
+      previewCatalog({ triggerTargetFirst: true }),
+      previewCommand(),
+    ).targetResolutions.find((entry) => entry.skillDefinitionId === TRIGGER_PS_ID)!;
+
+    expect(resolution).toMatchObject({ contextDependent: true });
+    expect(resolution).not.toHaveProperty("selectedUnitIds");
+  });
+
   it("UT-TEXPREVIEW-006 [R-MEM-03, R-TGT-09]: lists a memory's stat-ordered binding with its owner side and slot", () => {
     const resolution = preview(
       previewCatalog(),

@@ -341,6 +341,7 @@ export function conditionReferencesLastResult(condition: ConditionDefinition): b
  * - `POSITION_RELATION`: 所有者の座標を基準にする。
  * - `RUNTIME_COUNTER`: `SkillRuntime`/`AppliedEffect`スコープのcounter保持者を要求する
  *   （Memoryはどちらも持たない）。
+ * - `TARGET_STATE`の`SIDE`: 使用者から見た相対陣営を比べる。
  * - `ALIVE_UNIT_COUNT`の`excludeSelf`: 除外すべき「自身」が存在しない。
  * - 対象参照`SELF`・`TRIGGER_PRIMARY_TARGET`（`TARGET_STATE`/`TARGET_HAS_MARKER`/`TARGET_SET_COUNT`等）。
  */
@@ -358,6 +359,9 @@ export function conditionRequiresSourceUnit(condition: ConditionDefinition): boo
       return true;
     case "ALIVE_UNIT_COUNT":
       return condition.excludeSelf === true;
+    // `SIDE`は使用者から見た相対陣営なので、対象の参照先によらず使用者が要る。
+    case "TARGET_STATE":
+      return condition.field === "SIDE" || referencesSourceUnit(condition);
     // 本人を特定できるユニットがいなければ、本人・本人以外の味方は判定できない。
     case "EVENT_UNIT":
       return condition.relation === "SELF" || condition.relation === "OTHER_ALLY";
@@ -367,11 +371,15 @@ export function conditionRequiresSourceUnit(condition: ConditionDefinition): boo
     case "NOT":
       return conditionRequiresSourceUnit(condition.condition);
     default:
-      // `TRIGGER_PRIMARY_TARGET`は所有者から見た敵の先頭なので、所有者が要る。
-      return collectConditionTargetReferences(condition).some(
-        (reference) => reference.kind === "SELF" || reference.kind === "TRIGGER_PRIMARY_TARGET",
-      );
+      return referencesSourceUnit(condition);
   }
+}
+
+/** `TRIGGER_PRIMARY_TARGET`は所有者から見た敵の先頭なので、`SELF`と同じく所有者が要る。 */
+function referencesSourceUnit(condition: ConditionDefinition): boolean {
+  return collectConditionTargetReferences(condition).some(
+    (reference) => reference.kind === "SELF" || reference.kind === "TRIGGER_PRIMARY_TARGET",
+  );
 }
 
 /**

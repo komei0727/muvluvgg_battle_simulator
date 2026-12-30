@@ -2,6 +2,7 @@ import type { EffectActionDefinition } from "./effect-action-definition.js";
 import type { EffectSequence } from "./effect-sequence.js";
 import { collectEffectActionReferences } from "./effect-step-walk.js";
 import { walkDefinition, type DefinitionNode } from "./definition-walk.js";
+import type { TargetOrderKey } from "./target-selector-definition.js";
 import { EVENT_UNIT_ROLES, type EventUnitRole } from "./event-unit-role.js";
 
 /** 契機から得られる情報のうち、定義が参照しているもの。 */
@@ -36,6 +37,9 @@ const NEED_BY_KIND: Readonly<Record<string, TriggerContextNeed>> = {
   TRIGGER_SKILL_USE_DAMAGE: "SETTLED_SKILL_USE",
 };
 
+/** `kind`を持つ参照ではなく、対象選択の並び順として契機の対象を読む。 */
+export const TRIGGER_TARGET_ORDER: TargetOrderKey = "TRIGGER_TARGET_FIRST";
+
 export interface TriggerContextReference {
   readonly need: TriggerContextNeed;
   readonly kind: string;
@@ -58,6 +62,9 @@ export function collectTriggerContextReferences(
     const { kind, sourceResult } = node;
     if (typeof kind === "string" && Object.hasOwn(NEED_BY_KIND, kind)) {
       found.push({ need: NEED_BY_KIND[kind]!, kind, path: nodePath });
+    }
+    if (Array.isArray(node["order"]) && node["order"].includes(TRIGGER_TARGET_ORDER)) {
+      found.push({ need: "TARGETS", kind: TRIGGER_TARGET_ORDER, path: `${nodePath}.order` });
     }
     const role = eventUnitRoleOf(node);
     if (role !== undefined) {

@@ -1157,6 +1157,36 @@ describe("EffectSequence", () => {
       ).toThrow(DomainValidationError);
     });
 
+    it("UT-CAT-SEQ-053 [R-TGT-12]: rejects an ON_FIRST_REFERENCE binding that draws by side weights, because every draw comes before the first attack", () => {
+      expect(() =>
+        createEffectSequence(
+          {
+            targetBindings: [
+              {
+                targetBindingId: "TGT_DRAW",
+                selector: {
+                  kind: "SELECT",
+                  side: "ALL",
+                  count: 1,
+                  order: ["RANDOM"],
+                  sideWeights: { ally: 1, enemy: 1 },
+                },
+                evaluation: "ON_FIRST_REFERENCE",
+              },
+            ],
+            steps: [
+              {
+                kind: "ACTION",
+                target: { kind: "BINDING", targetBindingId: "TGT_DRAW" },
+                actions: [{ effectActionDefinitionId: "ACT_TEST" }],
+              },
+            ],
+          },
+          "sequence",
+        ),
+      ).toThrow(/sideWeights/);
+    });
+
     it("UT-CAT-SEQ-052 [R-SKL-01]: rejects an ON_FIRST_REFERENCE binding referenced from a condition, a nested step or another binding's base", () => {
       const referencedFromCondition = {
         targetBindings: bindings("ON_FIRST_REFERENCE"),

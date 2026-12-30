@@ -17,7 +17,7 @@ import type {
 import type { TargetReference } from "../../catalog/definitions/references.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import type { BattleUnitId } from "../../shared/ids.js";
-import type { Side } from "../../shared/side.js";
+import { relativeSideOf, type Side } from "../../shared/side.js";
 import {
   heldAttributes,
   hitPointRatio,
@@ -300,6 +300,11 @@ function resolveTargetStateField(
       }
       return field === "UNIT_TYPE" ? unitDefinition.unitType : unitDefinition.role;
     }
+    case "SIDE":
+      throw new DomainValidationError(
+        "condition.field",
+        'TARGET_STATE field "SIDE" is relative to the owner and must be evaluated by matchesTargetState',
+      );
     case "ATTRIBUTE":
     case "HAS_STATUS":
       throw new DomainValidationError(
@@ -315,12 +320,27 @@ function resolveTargetStateField(
  * 一致するか」の存在量化として扱う。`ATTRIBUTE`（R-ATR-04、Issue #687）も同じ形で
  * 「対象のメイン属性・サブ属性のいずれかが`op`/`value`へ一致するか」を判定する
  * （`skill/effect-step-condition-evaluator.ts`の`matchesTargetState`と同じ契約）。
+ * `SIDE`は所有者から見た相対陣営であり、所有者のいない評価（Memory）では使えない。
  */
 function matchesTargetState(
   target: BattleUnit,
   condition: Pick<Extract<ConditionDefinition, { kind: "TARGET_STATE" }>, "field" | "op" | "value">,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> | undefined,
+  owner: BattleUnit | undefined,
 ): boolean {
+  if (condition.field === "SIDE") {
+    if (owner === undefined) {
+      throw new DomainValidationError(
+        "condition.field",
+        'TARGET_STATE field "SIDE" requires an owner BattleUnit (Memory triggeredEffects have no owner unit, R-MEM-04)',
+      );
+    }
+    return compareWithOperator(
+      relativeSideOf(target.side, owner.side),
+      condition.op,
+      condition.value,
+    );
+  }
   if (condition.field === "HAS_STATUS") {
     return heldStatusKinds(target).some((statusKind) =>
       compareWithOperator(statusKind, condition.op, condition.value),
@@ -478,7 +498,7 @@ function evaluateTriggerLeafCondition(
         if (target === undefined) {
           return false;
         }
-        return matchesTargetState(target, condition, context.unitDefinitions);
+        return matchesTargetState(target, condition, context.unitDefinitions, owner);
       });
     }
     case "TARGET_HAS_EFFECT": {
@@ -579,7 +599,9 @@ function evaluateTriggerLeafCondition(
         undefined,
         undefined,
         context.unitDefinitions,
-      ).some((target) => matchesTargetState(target, condition, context.unitDefinitions));
+      ).some((target) =>
+        matchesTargetState(target, condition, context.unitDefinitions, context.owner),
+      );
     }
     case "EVENT_UNIT": {
       const side = context?.owner?.side ?? context?.ownerSide;

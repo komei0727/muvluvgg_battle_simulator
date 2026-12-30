@@ -1427,6 +1427,44 @@ describe("evaluateEffectStepCondition", () => {
     });
   });
 
+  describe("evaluateEffectStepCondition: TARGET_STATE field SIDE", () => {
+    const user = unit("self", "UNIT_A", { side: "ENEMY" });
+    const mate = unit("mate", "UNIT_A", { side: "ENEMY" });
+    const opponent = unit("opponent", "UNIT_A", { side: "ALLY" });
+    const isAlly: ConditionDefinition = {
+      kind: "TARGET_STATE",
+      target: STEP_TARGET,
+      field: "SIDE",
+      op: "EQ",
+      value: "ALLY",
+    };
+
+    it("UT-R-SKL-06-096: a targetCondition reads the side relative to the user, also for a user of the enemy side", () => {
+      const perTarget = (current: BattleUnit) =>
+        evaluateEffectStepCondition(isAlly, undefined, {
+          stepTarget: STEP_TARGET,
+          current,
+          resolveOtherReference: (reference) => (reference.kind === "SELF" ? [user] : []),
+          unitDefinitions: new Map(),
+        });
+
+      expect(perTarget(mate)).toBe(true);
+      expect(perTarget(opponent)).toBe(false);
+    });
+
+    it("UT-R-SKL-06-097: a BRANCH condition reads the side of its single target, and no target is on neither side", () => {
+      const stepWide = (targets: readonly BattleUnit[], value: string) =>
+        evaluateEffectStepCondition({ ...isAlly, value }, undefined, undefined, (reference) =>
+          reference.kind === "SELF" ? [user] : targets,
+        );
+
+      expect(stepWide([mate], "ALLY")).toBe(true);
+      expect(stepWide([opponent], "ENEMY")).toBe(true);
+      expect(stepWide([], "ALLY")).toBe(false);
+      expect(stepWide([], "ENEMY")).toBe(false);
+    });
+  });
+
   describe("evaluateEffectStepCondition: ATTRIBUTE_ADVANTAGE (R-ATR-05)", () => {
     const SELF: TargetReference = { kind: "SELF" };
     const user = unit("self", "UNIT_A", { attribute: "SHY", subAttribute: "SMART" });

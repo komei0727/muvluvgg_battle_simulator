@@ -71,6 +71,7 @@ const TARGET_STATE_FIELDS = [
   "ATTRIBUTE",
   "UNIT_TYPE",
   "ROLE",
+  "SIDE",
   "POSITION_ROW",
   "POSITION_COLUMN",
   "HAS_STATUS",
@@ -78,6 +79,8 @@ const TARGET_STATE_FIELDS = [
   "RESOURCE_PP",
   "RESOURCE_EX_GAUGE",
 ] as const;
+/** `field: SIDE`の値。条件を評価するユニット（使用者・PS所有者）から見た相対陣営。 */
+const TARGET_STATE_SIDES = ["ALLY", "ENEMY"] as const;
 export type TargetStateField = (typeof TARGET_STATE_FIELDS)[number];
 
 /**
@@ -91,6 +94,7 @@ export const TARGET_STATE_FIELD_TYPES: Record<TargetStateField, "boolean" | "num
   ATTRIBUTE: "string",
   UNIT_TYPE: "string",
   ROLE: "string",
+  SIDE: "string",
   POSITION_ROW: "string",
   POSITION_COLUMN: "string",
   HAS_STATUS: "string",
@@ -749,6 +753,10 @@ function createTargetStateComparison(
       `must be of type ${expectedType} for field "${field}", got ${typeof value}`,
     );
   }
+  // 盤面のユニットは必ずどちらかの陣営に属するため、`ALL`を許すと常に不成立の条件になる。
+  if (field === "SIDE") {
+    assertEnumValue(value as string, TARGET_STATE_SIDES, `${path}.value`);
+  }
   return { field, value };
 }
 
@@ -939,6 +947,13 @@ export function createConditionDefinition(
           throw new DomainValidationError(
             `${path}.selector.order`,
             'order key "RANDOM" cannot be used by SELECTED_TARGET_STATE — the PS activation check resolves without drawing (R-TGT-11)',
+          );
+        }
+        // R-PS-09: 発動判定の選択は、契機の対象を渡さずに評価する。
+        if (current.order.includes("TRIGGER_TARGET_FIRST")) {
+          throw new DomainValidationError(
+            `${path}.selector.order`,
+            'order key "TRIGGER_TARGET_FIRST" cannot be used by SELECTED_TARGET_STATE — its selection has no trigger context (R-TGT-13)',
           );
         }
       }

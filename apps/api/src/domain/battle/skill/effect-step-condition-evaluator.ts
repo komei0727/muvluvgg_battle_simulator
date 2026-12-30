@@ -16,6 +16,7 @@ import {
   type TargetReference,
 } from "../../catalog/definitions/references.js";
 import { DomainValidationError } from "../../shared/errors.js";
+import { relativeSideOf } from "../../shared/side.js";
 import { compareWithOperator } from "./comparison-operator.js";
 import {
   evaluateConditionLogic,
@@ -146,6 +147,11 @@ function resolveTargetStateField(
       }
       return unitDefinition.role;
     }
+    case "SIDE":
+      throw new DomainValidationError(
+        "condition.field",
+        'TARGET_STATE field "SIDE" is relative to the user and must be evaluated by matchesTargetState',
+      );
     case "ATTRIBUTE":
     case "HAS_STATUS":
       throw new DomainValidationError(
@@ -163,13 +169,22 @@ function resolveTargetStateField(
  * （`UNIT_MERU_FLATSPIN`/`UNIT_NANAE_COMMANDER`）はこれを`op: EQ`のORで使う。
  * `ATTRIBUTE`（R-ATR-04、Issue #687）も同じ形で「対象のメイン属性・サブ属性の
  * いずれかが`op`/`value`に一致するか」を判定する（`UNIT_OLGA_NADYA_BOND`のPS1/PS2が
- * `TRIGGER_SOURCE`の属性判定にこの経路を使う）。
+ * `TRIGGER_SOURCE`の属性判定にこの経路を使う）。`SIDE`は使用者（`SELF`）から見た相対陣営で、
+ * 使用者を引くために対象と同じ解決経路（`resolve`）を使う。
  */
 function matchesTargetState(
   unit: BattleUnit,
   condition: Extract<ConditionDefinition, { kind: "TARGET_STATE" }>,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  resolve: TargetSetResolver,
 ): boolean {
+  if (condition.field === "SIDE") {
+    const user = resolve(SELF_REFERENCE)[0];
+    return (
+      user !== undefined &&
+      compareWithOperator(relativeSideOf(unit.side, user.side), condition.op, condition.value)
+    );
+  }
   if (condition.field === "HAS_STATUS") {
     return heldStatusKinds(unit).some((statusKind) =>
       compareWithOperator(statusKind, condition.op, condition.value),
@@ -334,7 +349,9 @@ function evaluateEffectStepLeafCondition(
       if (targetContext !== undefined) {
         const candidates = resolveConditionTargets(condition.target, targetContext);
         return candidates.some((unit) =>
-          matchesTargetState(unit, condition, targetContext.unitDefinitions),
+          matchesTargetState(unit, condition, targetContext.unitDefinitions, (reference) =>
+            resolveConditionTargets(reference, targetContext),
+          ),
         );
       }
       // BRANCH（Issue #230）: BRANCHの`condition`は対象ごとの
@@ -356,7 +373,12 @@ function evaluateEffectStepLeafCondition(
         if (unit === undefined) {
           return false;
         }
-        return matchesTargetState(unit, condition, unitDefinitions ?? EMPTY_UNIT_DEFINITIONS);
+        return matchesTargetState(
+          unit,
+          condition,
+          unitDefinitions ?? EMPTY_UNIT_DEFINITIONS,
+          resolveTargetSet,
+        );
       }
       throw new DomainValidationError(
         "step.condition",

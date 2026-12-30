@@ -2250,7 +2250,15 @@ export const conditionDefinitionDetailsSchema = {
         target: targetReferenceDetailsSchema,
         field: {
           type: "string",
-          enum: ["ATTRIBUTE", "UNIT_TYPE", "ROLE", "POSITION_ROW", "POSITION_COLUMN", "HAS_STATUS"],
+          enum: [
+            "ATTRIBUTE",
+            "UNIT_TYPE",
+            "ROLE",
+            "SIDE",
+            "POSITION_ROW",
+            "POSITION_COLUMN",
+            "HAS_STATUS",
+          ],
         },
         op: { type: "string", enum: COMPARISON_OPERATOR_ENUM },
         value: { type: "string" },
