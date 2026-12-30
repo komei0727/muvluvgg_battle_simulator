@@ -117,6 +117,7 @@
     "cost": { "resource": "AP", "amount": 1 },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_ALL_ALLIES",
@@ -153,6 +154,7 @@
     "cost": { "resource": "PP", "amount": 2 },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_ADJ_ALLY",

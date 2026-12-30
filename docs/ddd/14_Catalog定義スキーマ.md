@@ -491,6 +491,15 @@ resolution:
 
 ---
 
+### ignoresAttraction（誘引に引き付けられない宣言）
+
+`resolution.ignoresAttraction: true` は、そのスキルの対象を誘引（`R-TGT-14`）が変えられないことを表す。省略時は引き付けられる。`false` は書けない。次のスキルに宣言する。
+
+- 主な対象が使用者の味方で、相手への効果が付随するスキル（例: 味方を回復し、さらに敵全体へデバフ）
+- 味方をかばう・引き寄せるスキル
+
+自陣営を先に対象にして相手陣営にも効果が及ぶスキルを追加するときは、主な対象がどちらかを原文で判断する。敵が主な対象なら、`production-catalog/attraction.test.ts` の例外の一覧へ理由とともに加える（IT-CAT-ATTRACT-012が、どちらの指定も無いスキルを検出する）。
+
 ### EffectSequenceの攻撃定義
 
 - 単体・複数体指定・範囲の種別と起点を定義し、スキル定義内で一意の `attackKey` で各DAMAGE参照と結ぶ。実人数から推定しない。通常は1参照1攻撃。同じ攻撃にまとめた参照は種別・起点を共有する。
@@ -1600,6 +1609,7 @@ payload:
 - `HIT_EVASION`
 - `CONFUSION`
 - `DAMAGE_TO_HEAL`
+- `ATTRACTION`
 
 凍結のダメージ解除倍率は status payload に保持する。スキルに具体の倍率が記載されていない場合は `damageAmplificationOnBreak: 0.5` を既定値として生成する。
 
@@ -1618,6 +1628,24 @@ payload:
 回避は `APPLY_STATUS` の `EVASION` / `HIT_EVASION` として表す。両者は同じ「特別な回避効果」であり、判定（R-HIT-02）もヒット数の消費（R-HIT-04）も同一に扱う。確率と対象攻撃種別は status payload に、ヒット数制限は `duration.consumption`（`kind: INCOMING_HIT`、`maxCount` がヒット数）に保持する。
 
 必中は `APPLY_STATUS` の `GUARANTEED_HIT` として表す（R-HIT-05）。保持者の攻撃を、攻撃側定義の `accuracy.mode` に関わらず必中として扱う。被効果側の絞り込み（`appliesTo`）やダメージ側のfield（`damageThreshold`/`damageAmplificationOnBreak`）は解釈しない — 指定された定義はCatalogロードではなくresolverが明示的に拒否する。
+
+誘引（`R-TGT-14`）は `APPLY_STATUS` の `ATTRACTION` として表す。引き付けるスキルの数を `duration.consumption`（`kind: ATTRACTED_SKILL`）に書く。
+
+```yaml
+kind: APPLY_STATUS
+payload:
+  status: ATTRACTION
+  duration:
+    consumption:
+      kind: ATTRACTED_SKILL
+      maxCount: 2
+    dispellable: true
+    linkedEffectGroupId: LINK_ATTRACTION
+    linkedEffectGroupRole: PARENT
+    linkedEffectGroupScope: HOLDER
+```
+
+`ATTRACTION` は `ATTRACTED_SKILL` の消費だけで終わる。`timeLimit`・`expiration`・`probability` の併記、`SKILL_USE` 系の連動範囲（付け直しでインスタンスを作り直さないため）、`ATTRACTION` 以外での `ATTRACTED_SKILL` の使用は、Catalogロード時に拒否する。
 
 混乱・幻惑は `APPLY_STATUS` の `CONFUSION` / `DAMAGE_TO_HEAL` として表す（R-CFS-01／R-CFS-02／R-DTH-01、`DMG-009`／Issue #193）。どちらも**保持者の攻撃**に働き、数値は専用の宣言に保持する。`CONFUSION` は `confusion` を、`DAMAGE_TO_HEAL` は `damageToHeal` を必須とし、対応しない `status` へ宣言するとCatalogロード時点で拒否する（既定値でfallbackすると「混乱しているのにダメージが変わらない」近似へ黙って退行するため）。被効果側の絞り込み（`appliesTo`）・ダメージ側のfield（`damageThreshold`/`damageAmplificationOnBreak`）・1未満の `probability` はいずれも解釈しないため、指定された定義はresolverが明示的に拒否する。解除カテゴリはどちらも `DEBUFF` だけで `STATUS` は付かない — `戦闘システム.md`「3. 状態異常について」が列挙する定義済み状態異常に混乱・幻惑は含まれないためである（`CRITICAL_PREVENTION` と同じ扱い）。
 
@@ -2964,6 +2992,7 @@ duration:
 | `INCOMING_HIT`         | 被ヒットごと                                                                                                    |
 | `OUTGOING_HIT`         | 与ヒットごと                                                                                                    |
 | `STATUS_BLOCKED`       | 免疫で状態異常（気絶・凍結・暗闇・炎上・毒）を防いだとき。免疫自身は、実際に防いだ1件だけが消費する（R-EFF-07） |
+| `ATTRACTED_SKILL`      | 誘引（`ATTRACTION`）が敵のスキルを引き付けたとき（`R-TGT-14`）                                                  |
 | `LETHAL_DAMAGE`        | 致死ダメージを受けた攻撃                                                                                        |
 
 `consumption.maxCount` は消費条件の成立回数上限を表す。上限に到達した効果は、該当する EffectAction の解決後に失効する。`NEXT_OUTGOING_ATTACK`／`NEXT_INCOMING_ATTACK` は1 DAMAGE EffectAction（全対象・全ヒット）を1回と数え、使い切った効果はスキル使用の最後のDAMAGE（保留した追加ヒットを含む）の解決後に失効する。それまでは同じスキル使用の後続のDAMAGEにも効く（R-EFF-07）。「Nヒットの間」ではなく「N回攻撃を受けるまで」「N攻撃の間」と書かれた効果・シールドはこの2つで表し、`INCOMING_HIT`／`OUTGOING_HIT` は明示的にヒット数で数える効果（1ヒット盾・Nヒット回避・2ヒットの被ダメージ増加等）に限る。`LETHAL_DAMAGE` も1 DAMAGE EffectActionを1回と数え、致死に達した攻撃の終了時に1回分だけ消費する（R-INT-01 #5）。

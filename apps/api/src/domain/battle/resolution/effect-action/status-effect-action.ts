@@ -1,4 +1,5 @@
 import { grantEffect } from "../../effects/effect-grant-service.js";
+import { grantAttractionStatus } from "../../effects/attraction-effect-service.js";
 import { grantStunStatus } from "../../effects/stun-grant-service.js";
 import { grantFreezeStatus } from "../../effects/freeze-grant-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
@@ -36,6 +37,7 @@ const SUPPORTED_APPLY_STATUS_KINDS: Readonly<Record<StatusKind, true>> = {
   CRITICAL_PREVENTION: true,
   CONFUSION: true,
   DAMAGE_TO_HEAL: true,
+  ATTRACTION: true,
 };
 
 /**
@@ -163,7 +165,7 @@ function cancelChargeOnStun(
  * 固定する（Q-EFF-10「重複あり・重複なしのどちらも、効果インスタンスと効果期間を個別に
  * 保持する」）。R-STS-02の再付与規則（残り回数が長い方を一つだけ残す）を持つSTUNだけ
  * `grantStunStatus`（`stun-grant-service.ts`）へ、R-STS-03のFREEZEだけ
- * `grantFreezeStatus`へ分岐する。
+ * `grantFreezeStatus`へ、残り回数だけを戻す誘引（R-TGT-14）だけ`grantAttractionStatus`へ分岐する。
  */
 export const resolveApplyStatus: SteppedEffectActionHandler<"APPLY_STATUS"> = function* (input) {
   const { context, box, application, effectAction, startingEventId, cursor } = input;
@@ -215,6 +217,14 @@ export const resolveApplyStatus: SteppedEffectActionHandler<"APPLY_STATUS"> = fu
       { probabilityMustBeOne: false },
     );
   }
+  if (status === "ATTRACTION") {
+    rejectUnsupportedOutgoingStatusFields(
+      input,
+      status,
+      "R-TGT-14 redirects target selection and has no hit-level behavior",
+      { probabilityMustBeOne: true },
+    );
+  }
   if (status === "STUN") {
     rejectUnsupportedStunFields(input);
   }
@@ -263,7 +273,9 @@ export const resolveApplyStatus: SteppedEffectActionHandler<"APPLY_STATUS"> = fu
       ? grantStunStatus(grantContext, box.units, grantRequest, startingEventId)
       : status === "FREEZE"
         ? grantFreezeStatus(grantContext, box.units, grantRequest, startingEventId)
-        : grantEffect(grantContext, box.units, grantRequest, startingEventId);
+        : status === "ATTRACTION"
+          ? grantAttractionStatus(grantContext, box.units, grantRequest, startingEventId)
+          : grantEffect(grantContext, box.units, grantRequest, startingEventId);
   box.units = grantResult.units;
   cursor.notifyPending();
 

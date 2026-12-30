@@ -29,7 +29,7 @@ import {
 } from "../skill/skill-resolution-service.js";
 import { emitPreAttackObservations } from "./pre-attack-observation-service.js";
 import { confirmTargetSelection } from "./target-selection-recorder.js";
-import { endGrantingSkillUseDurations } from "../effects/duration-expiry-service.js";
+import { endGrantingSkillUseDurations } from "../effects/skill-use-end-service.js";
 import type { ActionId, DomainEventId, ResolutionScopeId } from "../../shared/event-ids.js";
 import type { EventRecorder } from "../events/event-recorder.js";
 import { sequenceContainsAttack } from "../../catalog/definitions/attack-sequence.js";

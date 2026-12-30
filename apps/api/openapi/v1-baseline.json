@@ -1552,7 +1552,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -2048,7 +2049,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -10583,7 +10585,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -10614,7 +10617,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -11810,7 +11814,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -12605,7 +12610,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "before": {
@@ -12994,7 +13000,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -15836,7 +15843,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -16332,7 +16340,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -24871,7 +24880,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -24902,7 +24912,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -26098,7 +26109,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -26903,7 +26915,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "before": {
@@ -27292,7 +27305,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -30774,7 +30788,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -31334,7 +31349,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -40087,7 +40103,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -40118,7 +40135,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -41314,7 +41332,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -42109,7 +42128,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "before": {
@@ -42499,7 +42519,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -43867,7 +43888,8 @@
                                               "GUARANTEED_HIT",
                                               "HIT_EVASION",
                                               "CONFUSION",
-                                              "DAMAGE_TO_HEAL"
+                                              "DAMAGE_TO_HEAL",
+                                              "ATTRACTION"
                                             ]
                                           },
                                           "stackMode": {
@@ -46023,7 +46045,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -46583,7 +46606,8 @@
                                         "GUARANTEED_HIT",
                                         "HIT_EVASION",
                                         "CONFUSION",
-                                        "DAMAGE_TO_HEAL"
+                                        "DAMAGE_TO_HEAL",
+                                        "ATTRACTION"
                                       ]
                                     },
                                     "stackMode": {
@@ -55309,7 +55333,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -55340,7 +55365,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -56536,7 +56562,8 @@
                                       "GUARANTEED_HIT",
                                       "HIT_EVASION",
                                       "CONFUSION",
-                                      "DAMAGE_TO_HEAL"
+                                      "DAMAGE_TO_HEAL",
+                                      "ATTRACTION"
                                     ]
                                   },
                                   "continuousDamageKind": {
@@ -57341,7 +57368,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "before": {
@@ -57731,7 +57759,8 @@
                                       "INCOMING_HIT",
                                       "OUTGOING_HIT",
                                       "STATUS_BLOCKED",
-                                      "LETHAL_DAMAGE"
+                                      "LETHAL_DAMAGE",
+                                      "ATTRACTED_SKILL"
                                     ]
                                   },
                                   "consumptionMaxCount": {
@@ -59816,7 +59845,8 @@
                                               "GUARANTEED_HIT",
                                               "HIT_EVASION",
                                               "CONFUSION",
-                                              "DAMAGE_TO_HEAL"
+                                              "DAMAGE_TO_HEAL",
+                                              "ATTRACTION"
                                             ]
                                           },
                                           "stackMode": {
@@ -63698,7 +63728,8 @@
                                     "GUARANTEED_HIT",
                                     "HIT_EVASION",
                                     "CONFUSION",
-                                    "DAMAGE_TO_HEAL"
+                                    "DAMAGE_TO_HEAL",
+                                    "ATTRACTION"
                                   ]
                                 },
                                 "stackMode": {

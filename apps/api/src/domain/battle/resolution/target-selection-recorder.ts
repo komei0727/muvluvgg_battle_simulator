@@ -1,3 +1,4 @@
+import { consumeAttractionSteps } from "../effects/attraction-effect-service.js";
 import { driveCascadeSteps, expireEffectsSteps } from "../effects/duration-expiry-service.js";
 import type {
   LinkedGroupCascadeContext,
@@ -21,13 +22,13 @@ export interface TargetSelectionSource {
 export interface TargetSelectionRecord {
   readonly units: readonly BattleUnit[];
   readonly targetsSelectedEventId: DomainEventId;
-  /** ステルスの失効まで含めた最後のイベント。 */
+  /** 誘引の消費とステルスの失効まで含めた最後のイベント。 */
   readonly lastEventId: DomainEventId;
 }
 
 /**
  * R-ATM-02 #1: 本確定で新しく決まった対象を`TargetsSelected`へ記録し、続けて選択が消費した
- * ステルス（R-TGT-08）を失効させる。通常・解放・PS・メモリーと、遅れて評価する束縛が共用する。
+ * 誘引（R-TGT-14）を1回分減らし、ステルス（R-TGT-08）を失効させる。通常・解放・PS・メモリーと、遅れて評価する束縛が共用する。
  *
  * 選択を先に記録するのは、失効に反応するPS・メモリーより前に、その原因をログへ残すため。
  * `TargetsSelected`は観測専用なので通知せず、失効だけを1件ずつ呼び出し側へ渡す。反応を解決した
@@ -41,7 +42,8 @@ export function* confirmTargetSelectionSteps(
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   parentEventId: DomainEventId,
 ): Generator<LinkedGroupCascadeStep, TargetSelectionRecord, readonly BattleUnit[] | undefined> {
-  const { bindings, attacks, targetUnitIds, stealthConsumptions } = confirmation;
+  const { bindings, attacks, targetUnitIds, stealthConsumptions, attractionConsumption } =
+    confirmation;
   const targetsSelected = context.recorder.record({
     eventType: "TargetsSelected",
     category: "FACT",
@@ -56,12 +58,18 @@ export function* confirmTargetSelectionSteps(
     targetUnitIds,
     payload: { ...owner, bindings, attacks },
   });
-  const expiry = yield* expireEffectsSteps(
+  const attraction = yield* consumeAttractionSteps(
     context,
     units,
+    attractionConsumption,
+    targetsSelected.eventId,
+  );
+  const expiry = yield* expireEffectsSteps(
+    context,
+    attraction.units,
     stealthConsumptions.map((consumption) => ({ ...consumption, reason: "CONSUMPTION" as const })),
     effectActions,
-    targetsSelected.eventId,
+    attraction.lastEventId,
   );
   return { ...expiry, targetsSelectedEventId: targetsSelected.eventId };
 }

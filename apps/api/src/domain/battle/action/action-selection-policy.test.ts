@@ -22,6 +22,7 @@ import type { Side } from "../../shared/side.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { TargetSelectorDefinition } from "../../catalog/definitions/target-selector-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
+import { attractionEffect } from "../../../testing/fixtures/attraction.js";
 import { UNUSED_ENHANCED_BASE_STATS } from "../../../testing/fixtures/battle-actors.js";
 
 const LIMITS: BattleUnitResourceLimits = { maximumAp: 3, maximumPp: 3, maximumExtraGauge: 100 };
@@ -569,5 +570,42 @@ describe("isExUsable", () => {
     });
 
     expect(() => isExUsable(exSkill, actor, [actor, enemy])).toThrow(DomainValidationError);
+  });
+});
+
+describe("selectAsCandidate: R-TGT-14 誘引", () => {
+  const actor = unit("ACTOR", "ALLY", { column: "LEFT", row: "FRONT" }, { currentAp: 3 });
+  const wounded = unit("FRONT", "ENEMY", { column: "LEFT", row: "FRONT" }, { currentHp: 10 });
+  const holder = unit(
+    "HOLDER",
+    "ENEMY",
+    { column: "LEFT", row: "BACK" },
+    { appliedEffects: [attractionEffect("HOLDER")] },
+  );
+  const onWounded = (ignoresAttraction: boolean) => {
+    const target = { kind: "BINDING" as const, targetBindingId: createTargetBindingId("TGT_1") };
+    const base = asSkill("SKL_FINISH", 1);
+    return asSkill("SKL_FINISH", 1, {
+      activationCondition: {
+        kind: "TARGET_STATE",
+        target,
+        field: "HP_RATIO",
+        op: "LT",
+        value: 0.5,
+      },
+      resolution: { ...base.resolution, ...(ignoresAttraction ? { ignoresAttraction: true } : {}) },
+    });
+  };
+  const select = (skill: SkillDefinition, units: readonly BattleUnit[]) =>
+    selectAsCandidate([skill], actor, units, undefined, evaluateActivationCondition).kind;
+
+  it("UT-R-TGT-14-018 [R-TGT-14, R-ACT-02]: 対象の状態を見る使用条件は、引き付ける所持者で判定し、残り回数を減らさない", () => {
+    expect(select(onWounded(false), [actor, wounded])).toBe("SKILL");
+    expect(select(onWounded(false), [actor, wounded, holder])).toBe("WAIT");
+    expect(holder.appliedEffects).toEqual([attractionEffect("HOLDER")]);
+  });
+
+  it("UT-R-TGT-14-019 [R-TGT-14, R-ACT-02]: 引き付けられないと宣言したスキルの使用条件は、本来の対象で判定する", () => {
+    expect(select(onWounded(true), [actor, wounded, holder])).toBe("SKILL");
   });
 });

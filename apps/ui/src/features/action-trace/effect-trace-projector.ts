@@ -69,6 +69,14 @@ export interface EffectTraceConsumption {
   readonly consumerUnitId?: string;
 }
 
+/** 誘引の付け直し（R-TGT-14）で、同じインスタンスの残り回数が増えたこと。 */
+export interface EffectTraceRefill {
+  readonly sequence: number;
+  readonly turnNumber: number;
+  readonly before: number;
+  readonly after: number;
+}
+
 /**
  * 毒の統合（R-DOT-04、`EFFECT_MERGED`）で新しい付与の効果量が採られ、同じインスタンスの定義・
  * 付与元が入れ替わったこと。採られなかった統合は定義を変えないため持たない。
@@ -111,6 +119,8 @@ export interface EffectTraceInstance {
   /** `DurationDefinition.consumption.maxCount`。消費条件を持つ付与だけが持つ。残量ロスの分母。 */
   readonly consumptionMaxCount?: number;
   readonly consumptions: readonly EffectTraceConsumption[];
+  /** 残り回数が増えた履歴（`sequence`昇順）。無ければ持たない。 */
+  readonly refills?: readonly EffectTraceRefill[];
   /** 統合で定義が入れ替わった履歴（`sequence`昇順）。入れ替わりが無ければ持たない。 */
   readonly adoptions?: readonly EffectTraceAdoption[];
   readonly endedSequence?: number;
@@ -147,6 +157,7 @@ interface MutableInstance {
   readonly hasConsumptionCondition: boolean;
   readonly consumptionMaxCount?: number;
   readonly consumptions: EffectTraceConsumption[];
+  readonly refills: EffectTraceRefill[];
   readonly adoptions: EffectTraceAdoption[];
   endedSequence?: number;
   endedTurnNumber?: number;
@@ -365,6 +376,7 @@ export function projectEffectTrace(events: readonly BattleLogEventResponse[]): E
           ? { consumptionMaxCount: numberOf(details["consumptionMaxCount"])! }
           : {}),
         consumptions: [],
+        refills: [],
         adoptions: [],
       });
       continue;
@@ -401,6 +413,15 @@ export function projectEffectTrace(events: readonly BattleLogEventResponse[]): E
       const before = numberOf(details["before"]);
       const after = numberOf(details["after"]);
       if (kind === undefined || before === undefined || after === undefined) {
+        continue;
+      }
+      if (after > before) {
+        instance.refills.push({
+          sequence: sequenceOf(event),
+          turnNumber: turnNumberOf(event),
+          before,
+          after,
+        });
         continue;
       }
       const consumerUnitId = resolveConsumerUnitId(event, eventBySequence, eventsBySkillUseId);
@@ -450,6 +471,7 @@ export function projectEffectTrace(events: readonly BattleLogEventResponse[]): E
         ? { consumptionMaxCount: instance.consumptionMaxCount }
         : {}),
       consumptions: [...instance.consumptions],
+      ...(instance.refills.length > 0 ? { refills: [...instance.refills] } : {}),
       ...(instance.adoptions.length > 0 ? { adoptions: [...instance.adoptions] } : {}),
       ...(instance.endedSequence !== undefined ? { endedSequence: instance.endedSequence } : {}),
       ...(instance.endedTurnNumber !== undefined

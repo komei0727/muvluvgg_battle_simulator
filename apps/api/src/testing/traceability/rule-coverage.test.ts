@@ -120,8 +120,10 @@ describe("Rule coverage ledger", () => {
     // 陣営を重みで選ぶ抽選（R-TGT-12）と契機の対象を先頭にする並び順（R-TGT-13）を新設し
     // 167→169 — R-TGT-11は候補を一様に引くだけで陣営ごとの確率を持てず、`order`には契機を
     // 読むキーが無かった。
+    // 誘引（R-TGT-14）を新設し169→170 — 対象の選択そのものを敵側の状態で変える規則は、
+    // 優先順を下げるステルス（R-TGT-08）と、対象の確定後に働く肩代わり（R-INT-02）だけだった。
     // 新しいRuleを設計・発見した場合は本カウントを同じPRで更新する。
-    expect(RULE_COVERAGE).toHaveLength(169);
+    expect(RULE_COVERAGE).toHaveLength(170);
   });
 
   it("UT-TRACEABILITY-002: ledger rule IDs match spec exactly", () => {

@@ -187,6 +187,7 @@
     },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [],
       "steps": [
         {

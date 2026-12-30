@@ -1,5 +1,6 @@
 import type { BattleUnit } from "../model/battle-unit.js";
-import { resolveTargets } from "../targeting/target-selection-policy.js";
+import { probeTargets } from "../targeting/target-selection-policy.js";
+import { initialAttraction } from "../targeting/attraction.js";
 import type {
   SkillDefinitionId,
   TargetBindingId,
@@ -71,15 +72,19 @@ function resolveAllTargetBindings(
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
 ): TargetBindingResolution {
   const resolvedBindingUnits = new Map<TargetBindingId, readonly BattleUnit[]>();
+  let attraction = initialAttraction(skill.resolution);
   for (const binding of skill.resolution.targetBindings) {
-    const units = resolveTargets(
+    const probe = probeTargets(
       binding.selector,
       actor,
       allUnits,
       resolvedBindingUnits,
       undefined,
       unitDefinitions,
+      attraction,
     );
+    const { units } = probe;
+    attraction = probe.attraction;
     resolvedBindingUnits.set(binding.targetBindingId, units);
     if (units.length === 0 && binding.optional !== true) {
       return { bindings: resolvedBindingUnits, allResolvable: false };
@@ -90,8 +95,8 @@ function resolveAllTargetBindings(
 
 /**
  * R-ACT-02（選択後の再確認）: 選択済みのAS/EXの`activationCondition`を、渡された盤面で
- * 評価し直す。参照する対象集合は束縛を選択時と同じ方法（{@link resolveTargets}。
- * 乱数・Stealthを消費しない）で全件求め直す — 選択時の束縛結果を流用すると、HP等の
+ * 評価し直す。参照する対象集合は束縛を選択時と同じ方法（{@link probeTargets}。
+ * 乱数・ステルス・誘引を消費しない）で全件求め直す — 選択時の束縛結果を流用すると、HP等の
  * 変化で対象filterから外れたユニットが残る。`evaluation: ON_FIRST_REFERENCE`の束縛も
  * ここでは仮解決する。効果処理での対象確定（初回参照時）とは別の評価である。
  * 必要な対象候補の有無はここでは問わない（発動条件が参照しない束縛が空でも中断しない）。
@@ -107,18 +112,19 @@ export function isActivationConditionMet(
     return true;
   }
   const resolvedBindingUnits = new Map<TargetBindingId, readonly BattleUnit[]>();
+  let attraction = initialAttraction(skill.resolution);
   for (const binding of skill.resolution.targetBindings) {
-    resolvedBindingUnits.set(
-      binding.targetBindingId,
-      resolveTargets(
-        binding.selector,
-        actor,
-        allUnits,
-        resolvedBindingUnits,
-        undefined,
-        unitDefinitions,
-      ),
+    const probe = probeTargets(
+      binding.selector,
+      actor,
+      allUnits,
+      resolvedBindingUnits,
+      undefined,
+      unitDefinitions,
+      attraction,
     );
+    attraction = probe.attraction;
+    resolvedBindingUnits.set(binding.targetBindingId, probe.units);
   }
   return evaluateActivationCondition(
     skill.activationCondition,

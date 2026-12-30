@@ -59,6 +59,7 @@ const CATALOG: EffectLabelCatalog = {
       constantMagnitude: 0.1,
     },
     { effectActionDefinitionId: "ACT_STUN", kind: "APPLY_STATUS", status: "STUN" },
+    { effectActionDefinitionId: "ACT_ATTRACTION", kind: "APPLY_STATUS", status: "ATTRACTION" },
     { effectActionDefinitionId: "ACT_SHIELD", kind: "APPLY_SHIELD" },
     { effectActionDefinitionId: "ACT_REGEN", kind: "APPLY_CONTINUOUS_HEAL" },
     { effectActionDefinitionId: "ACT_FUTURE", kind: "APPLY_SOMETHING_NEW" },
@@ -293,6 +294,7 @@ describe("createEffectLabeler.grantLabel", () => {
 
   it("UI-UT-LBL-011: 付与元が何も分からなければ効果内容だけで表す", () => {
     expect(labeler.grantLabel({ effectActionDefinitionId: "ACT_STUN" })).toBe("気絶");
+    expect(labeler.grantLabel({ effectActionDefinitionId: "ACT_ATTRACTION" })).toBe("誘引");
   });
 });
 

@@ -8,6 +8,7 @@
     },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_FRONT_ALLIES",

@@ -1157,6 +1157,23 @@ describe("EffectSequence", () => {
       ).toThrow(DomainValidationError);
     });
 
+    it("UT-CAT-SEQ-054 [R-TGT-14]: keeps ignoresAttraction only when declared true, and rejects any other value", () => {
+      const steps = [
+        {
+          kind: "ACTION",
+          target: { kind: "SELF" },
+          actions: [{ effectActionDefinitionId: "ACT_TEST" }],
+        },
+      ];
+      expect(
+        createEffectSequence({ steps, ignoresAttraction: true }, "sequence").ignoresAttraction,
+      ).toBe(true);
+      expect(createEffectSequence({ steps }, "sequence")).not.toHaveProperty("ignoresAttraction");
+      expect(() => createEffectSequence({ steps, ignoresAttraction: false }, "sequence")).toThrow(
+        /ignoresAttraction/,
+      );
+    });
+
     it("UT-CAT-SEQ-053 [R-TGT-12]: rejects an ON_FIRST_REFERENCE binding that draws by side weights, because every draw comes before the first attack", () => {
       expect(() =>
         createEffectSequence(

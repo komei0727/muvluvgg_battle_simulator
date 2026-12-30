@@ -25,12 +25,16 @@ describe("effectCategoriesOf", () => {
     );
   }
 
-  function statusDefinition(id: string, status: StatusKind): EffectActionDefinition {
+  function statusDefinition(
+    id: string,
+    status: StatusKind,
+    duration: Readonly<Record<string, unknown>> = { timeLimit: { unit: "ACTION", count: 1 } },
+  ): EffectActionDefinition {
     return createEffectActionDefinition(
       {
         effectActionDefinitionId: id,
         kind: "APPLY_STATUS",
-        payload: { status, duration: { timeLimit: { unit: "ACTION", count: 1 } } },
+        payload: { status, duration },
       },
       "effectAction",
     );
@@ -112,6 +116,16 @@ describe("effectCategoriesOf", () => {
     const categories = effectCategoriesOf(
       effect({ magnitude: 0, statusKind: "STEALTH" }),
       statusDefinition("ACT_STEALTH", "STEALTH"),
+    );
+    expect([...categories]).toEqual(["BUFF"]);
+  });
+
+  it("UT-R-EFF-02-043 [R-EFF-02, R-TGT-14]: 誘引は、有利な状態としてバフに分類する", () => {
+    const categories = effectCategoriesOf(
+      effect({ magnitude: 0, statusKind: "ATTRACTION" }),
+      statusDefinition("ACT_ATTRACTION", "ATTRACTION", {
+        consumption: { kind: "ATTRACTED_SKILL", maxCount: 2 },
+      }),
     );
     expect([...categories]).toEqual(["BUFF"]);
   });

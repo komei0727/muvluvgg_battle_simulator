@@ -1,3 +1,4 @@
+import { endGrantingSkillUseDurations } from "../effects/skill-use-end-service.js";
 import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import {
@@ -33,7 +34,6 @@ import {
 } from "../model/applied-effect-duration.js";
 import {
   emitEffectDurationReducedEvents,
-  endGrantingSkillUseDurations,
   expireEffects,
   type ExpirationSeed,
 } from "../effects/duration-expiry-service.js";

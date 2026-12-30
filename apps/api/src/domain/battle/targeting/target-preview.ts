@@ -7,6 +7,12 @@ import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import {
+  availableAttractionOf,
+  INACTIVE_ATTRACTION,
+  UNDECIDED_ATTRACTION,
+  type AttractionState,
+} from "./attraction.js";
+import {
   matchesRelativeSideOf,
   previewTargetOutcomes,
   targetDependencyKey,
@@ -59,10 +65,15 @@ export function collectBindingReferenceIds(value: unknown, collected: Set<Target
   }
 }
 
-/** 抽選の結果ごとに分かれる、先行する対象指定の選択とステルスの消費予定。 */
-interface PreviewBranch {
-  readonly selections: ReadonlyMap<TargetBindingId, readonly BattleUnit[]>;
+/** 先行する対象指定が消費する予定のステルスと、スキル使用での誘引の成否。 */
+interface PlannedRedirects {
   readonly consumed: ReadonlySet<EffectInstanceId>;
+  readonly attraction: AttractionState;
+}
+
+/** 抽選の結果ごとに分かれる、先行する対象指定の選択と消費の予定。 */
+interface PreviewBranch extends PlannedRedirects {
+  readonly selections: ReadonlyMap<TargetBindingId, readonly BattleUnit[]>;
 }
 
 function sameOrder(a: readonly BattleUnit[], b: readonly BattleUnit[]): boolean {
@@ -167,11 +178,11 @@ interface IndependentState {
   /** 指定ごとのあり得る選択。無い指定は、何が選ばれるか分からない。 */
   readonly variants: ReadonlyMap<TargetBindingId, readonly (readonly BattleUnit[])[]>;
   /**
-   * どの結果でも消費済みのステルスと、どれかの結果で消費済みのステルス。選択が左右されるのは
-   * 先頭の候補に未消費のステルスが残るかどうかだけなので、間のどの消費状態でも、結果は
-   * この2つのどちらかと同じになる。
+   * あり得る誘引の成否ごとの、どの結果でも消費済みのステルスと、どれかの結果で消費済みの
+   * ステルス。ステルスで選択が左右されるのは先頭の候補に未消費のステルスが残るかどうかだけ
+   * なので、間のどの消費状態でも、結果はこの2つのどちらかと同じになる。
    */
-  readonly consumed: readonly ReadonlySet<EffectInstanceId>[];
+  readonly redirects: readonly PlannedRedirects[];
 }
 
 /** 後続の指定が参照するのは選択の先頭（範囲の基準）と集合（除外）だけである。 */
@@ -194,6 +205,15 @@ function consumptionBounds(
   return certain.size === possible.size ? [certain] : [certain, possible];
 }
 
+function redirectBounds(plans: readonly PlannedRedirects[]): readonly PlannedRedirects[] {
+  const attractions = new Map(
+    plans.map(({ attraction }) => [JSON.stringify(attraction), attraction]),
+  );
+  return consumptionBounds(plans.map(({ consumed }) => consumed)).flatMap((consumed) =>
+    [...attractions.values()].map((attraction) => ({ consumed, attraction })),
+  );
+}
+
 function separateBranches(branches: readonly PreviewBranch[]): IndependentState {
   return {
     variants: new Map(
@@ -202,16 +222,16 @@ function separateBranches(branches: readonly PreviewBranch[]): IndependentState 
         distinctSelections(branches.map(({ selections }) => selections.get(id)!)),
       ]),
     ),
-    consumed: consumptionBounds(branches.map(({ consumed }) => consumed)),
+    redirects: redirectBounds(branches),
   };
 }
 
 /**
  * R-ATM-02 #1「予備選出」: `targetBindings`を定義順に、本確定と同じ優先順位で仮に選ぶ。
- * 乱数もステルスも実際には消費しない。
+ * 乱数もステルスも誘引も実際には消費しない。
  *
- * - ステルスの消費予定は後続の指定へ反映する。`stealthExempt`（条件だけが参照する束縛）は
- *   消費しないため予定に加えない。
+ * - ステルスの消費予定と誘引の成否は後続の指定へ反映する。`conditionOnly`（条件だけが参照する
+ *   束縛）は消費しないため予定に加えない。
  * - 抽選は結果を仮定せず、あり得る結果ごとに分けて後続を求める。どの結果でも同じ対象を同じ順で
  *   選ぶ指定だけを`PREVIEW`とする。後続の指定から見て同じになる結果は1つにまとめる。
  * - 結果の数が上限を超えたら、抽選どうしの組み合わせを保たない広めの結果へ置き換える。対象数は
@@ -222,13 +242,17 @@ export function previewTargetBindings(
   source: ResolutionSource,
   allUnits: readonly BattleUnit[],
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> | undefined,
-  stealthExempt: ReadonlySet<TargetBindingId>,
+  conditionOnly: ReadonlySet<TargetBindingId>,
+  attraction: AttractionState = UNDECIDED_ATTRACTION,
 ): ReadonlyMap<TargetBindingId, TargetPreview> {
   const previews = new Map<TargetBindingId, TargetPreview>();
   let joint: readonly PreviewBranch[] | undefined = [
-    { selections: new Map(), consumed: new Set() },
+    { selections: new Map(), consumed: new Set(), attraction },
   ];
-  let independent: IndependentState = { variants: new Map(), consumed: [new Set()] };
+  let independent: IndependentState = {
+    variants: new Map(),
+    redirects: [{ consumed: new Set(), attraction }],
+  };
 
   const dependencyKey = (
     selectors: readonly TargetSelectorDefinition[],
@@ -283,7 +307,7 @@ export function previewTargetBindings(
       .map((binding) => binding.selector)
       .filter((later) => bindingReferencesOf(later).size > 0);
     const referencedLater = bindingReferencesOf(laterSelectors);
-    const plansConsumption = !stealthExempt.has(targetBindingId);
+    const plansConsumption = !conditionOnly.has(targetBindingId);
 
     /** 全分岐での結果を順に渡す。`limit`を超えたら途中で打ち切り、`undefined`を返す。 */
     const examine = (
@@ -301,6 +325,7 @@ export function previewTargetBindings(
           branch.selections,
           unitDefinitions,
           branch.consumed,
+          branch.attraction,
         );
         for (const outcome of outcomes) {
           examined += 1;
@@ -315,6 +340,7 @@ export function previewTargetBindings(
               stealthConsumption === undefined || !plansConsumption
                 ? branch.consumed
                 : new Set([...branch.consumed, stealthConsumption.effectInstanceId]),
+            attraction: plansConsumption ? outcome.attraction : branch.attraction,
           });
         }
       }
@@ -326,15 +352,19 @@ export function previewTargetBindings(
       const preview = examine(
         joint,
         MAX_JOINT_OUTCOMES,
-        ({ selected }, { selections, consumed }) => {
+        ({ selected }, { selections, ...redirects }) => {
           const following = new Map(
             [...selections, [targetBindingId, selected] as const].filter(([id]) =>
               referencedLater.has(id),
             ),
           );
           next.set(
-            JSON.stringify([dependencyKey(laterSelectors, following), [...consumed].sort()]),
-            { selections: following, consumed },
+            JSON.stringify([
+              dependencyKey(laterSelectors, following),
+              [...redirects.consumed].sort(),
+              redirects.attraction,
+            ]),
+            { selections: following, ...redirects },
           );
         },
       );
@@ -349,18 +379,18 @@ export function previewTargetBindings(
 
     const combined = combineVariants(selector);
     const selected: (readonly BattleUnit[])[] = [];
-    const consumed: ReadonlySet<EffectInstanceId>[] = [];
+    const redirects: PlannedRedirects[] = [];
     const preview =
       combined === undefined
         ? undefined
         : examine(
             combined.flatMap((selections) =>
-              independent.consumed.map((set) => ({ selections, consumed: set })),
+              independent.redirects.map((planned) => ({ selections, ...planned })),
             ),
             MAX_INDEPENDENT_OUTCOMES,
             (outcome, branch) => {
               selected.push(outcome.selected);
-              consumed.push(branch.consumed);
+              redirects.push(branch);
             },
           );
     if (preview !== undefined) {
@@ -369,7 +399,7 @@ export function previewTargetBindings(
         variants: referencedLater.has(targetBindingId)
           ? new Map([...independent.variants, [targetBindingId, distinctSelections(selected)]])
           : independent.variants,
-        consumed: consumptionBounds(consumed),
+        redirects: redirectBounds(redirects),
       };
       return;
     }
@@ -381,12 +411,33 @@ export function previewTargetBindings(
         .filter((effect) => effect.statusKind === "STEALTH")
         .map((effect) => effect.effectInstanceId),
     );
+    const possibleAttractions: readonly AttractionState[] = selectable.flatMap((unit) => {
+      const effect = unit.side === source.side ? undefined : availableAttractionOf(unit);
+      return effect === undefined
+        ? []
+        : [
+            INACTIVE_ATTRACTION,
+            {
+              kind: "ATTRACTED" as const,
+              battleUnitId: unit.battleUnitId,
+              effectInstanceId: effect.effectInstanceId,
+            },
+          ];
+    });
     independent = {
       ...independent,
-      consumed: consumptionBounds([
-        ...independent.consumed,
+      redirects: redirectBounds([
+        ...independent.redirects,
         ...(plansConsumption
-          ? independent.consumed.map((set) => new Set([...set, ...stealthIds]))
+          ? independent.redirects.flatMap((planned) =>
+              [
+                planned.attraction,
+                ...(planned.attraction.kind === "UNDECIDED" ? possibleAttractions : []),
+              ].map((next) => ({
+                consumed: new Set([...planned.consumed, ...stealthIds]),
+                attraction: next,
+              })),
+            )
           : []),
       ]),
     };
