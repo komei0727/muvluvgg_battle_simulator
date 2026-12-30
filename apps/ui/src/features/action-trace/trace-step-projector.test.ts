@@ -718,6 +718,35 @@ describe("projectTraceSteps reads hit breakdowns and heal amounts (UI-UT-ATR-013
   });
 });
 
+describe("projectTraceSteps reads the sub attribute of the attacker", () => {
+  it("UI-UT-ATR-082: サブ属性を持つ攻撃側のヒットから、サブ属性と補正値を読み取る（R-ATR-03）", () => {
+    const steps = stepsOf(
+      actionWith([
+        hit(4, ENEMY, 0),
+        event({
+          sequence: 5,
+          type: "DAMAGE_CALCULATED",
+          parentSequence: 4,
+          skillUseId: MAIN,
+          sourceUnitId: ALLY,
+          targetUnitIds: [ENEMY],
+          details: {
+            targetUnitId: ENEMY,
+            hitIndex: 0,
+            attackerSubAttribute: "AGGRESSIVE",
+            attackerSubAffinityBonus: 0.15,
+          },
+        }),
+      ]),
+    );
+
+    expect(steps.find(({ hit: found }) => found !== undefined)?.hit?.calculation).toMatchObject({
+      attackerSubAttribute: "AGGRESSIVE",
+      attackerSubAffinityBonus: 0.15,
+    });
+  });
+});
+
 describe("projectTraceSteps keeps the application of a hit together (UI-UT-ATR-023)", () => {
   it("keeps a shield-exhausting hit in one step with both calculation and HP damage", () => {
     const steps = stepsOf(

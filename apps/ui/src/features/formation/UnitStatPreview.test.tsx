@@ -53,6 +53,22 @@ describe("UnitStatPreview", () => {
     expect(valueFor("会心率")).toBe("10%");
   });
 
+  it("UI-CT-258: サブ属性を持つユニットだけ、補正の前後どちらにもサブ属性の有利属性ボーナスを出す（R-ATR-03）", () => {
+    const withSub: FormationStatPreviewUnit = {
+      ...UNIT,
+      combatStats: { ...UNIT.combatStats, subAffinityBonus: 17.5 },
+      enhancedBaseStats: { ...UNIT.enhancedBaseStats!, subAffinityBonus: 15 },
+    };
+    const { rerender } = render(<UnitStatPreview id="p1" status="ready" unit={withSub} />);
+    expect(valueFor("サブ属性有利属性")).toBe("17.5%");
+
+    rerender(<UnitStatPreview id="p1" status="ready" unit={withSub} showBase />);
+    expect(valueFor("サブ属性有利属性")).toBe("15%");
+
+    rerender(<UnitStatPreview id="p1" status="ready" unit={UNIT} />);
+    expect(screen.queryByText("サブ属性有利属性")).toBeNull();
+  });
+
   it("UI-CT-069: names which of the two the panel is showing, so the numbers are not mistaken for each other", () => {
     const { unmount } = render(<UnitStatPreview id="p1" status="ready" unit={UNIT} />);
     expect(screen.getByText("開始時ステータス")).toBeTruthy();

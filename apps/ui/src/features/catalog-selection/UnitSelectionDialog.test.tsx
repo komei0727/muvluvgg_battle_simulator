@@ -26,6 +26,25 @@ const units: readonly CatalogUnitSummary[] = [
 ];
 
 describe("UnitSelectionDialog — search/filter/select/remove (UI-CT-005)", () => {
+  it("UI-CT-260: 候補の属性にサブ属性を併記し、属性の絞り込みの選択肢はメイン属性のままにする（R-ATR-03）", () => {
+    render(
+      <UnitSelectionDialog
+        units={[{ ...units[0]!, subAttribute: "AGGRESSIVE" }, units[1]!]}
+        atCapacity={false}
+        onSelect={vi.fn()}
+        onRemove={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("CUTE（AGGRESSIVE）")).toBeInTheDocument();
+    expect(
+      Array.from(screen.getByLabelText("属性で絞り込み").querySelectorAll("option")).map(
+        ({ textContent }) => textContent,
+      ),
+    ).toEqual(["すべての属性", "CUTE", "SMART"]);
+  });
+
   it("filters the list as the user types in the search input", async () => {
     const user = userEvent.setup();
     render(

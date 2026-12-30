@@ -37,3 +37,19 @@ export function resolveAttributeMultiplier(
   }
   return 1;
 }
+
+/**
+ * R-ATR-03: `DamageCalculated`へ載せる攻撃側のサブ属性と補正値。サブ属性の無いユニットも
+ * `subAffinityBonus`の既定値を持つが、倍率に使われることが無いため記録しない。
+ */
+export function subAttributePayload(attacker: {
+  readonly subAttribute?: Attribute;
+  readonly combatStats: { readonly subAffinityBonus: number };
+}): { readonly attackerSubAttribute?: Attribute; readonly attackerSubAffinityBonus?: number } {
+  return attacker.subAttribute === undefined
+    ? {}
+    : {
+        attackerSubAttribute: attacker.subAttribute,
+        attackerSubAffinityBonus: attacker.combatStats.subAffinityBonus,
+      };
+}

@@ -547,6 +547,46 @@ describe("damage pipeline events (R-DMG-01〜05, DMG-001〜003)", () => {
     expect(plain).not.toContain("ダメージ上限");
   });
 
+  it("UI-UT-DMG-036: サブ属性が有利なヒットを「有利属性なし」とせず、サブ属性の相性と補正値を出す（R-ATR-03）", () => {
+    const summaryOf = (details: Record<string, unknown>) =>
+      formatEvent(
+        event({
+          type: "DAMAGE_CALCULATED",
+          sourceUnitId: "ally:1",
+          targetUnitIds: ["enemy:1"],
+          details: {
+            targetUnitId: "enemy:1",
+            effectiveDefense: 0,
+            attributeMultiplier: 1.15,
+            attackerAttribute: "CUTE",
+            defenderAttribute: "SHY",
+            isFavorableAttribute: false,
+            isSubAttributeFavorable: true,
+            attackerAffinityBonus: 0.25,
+            finalDamage: 115,
+            damageType: "PHYSICAL",
+            ...details,
+          },
+        }),
+        rosterIndex,
+      ).summary;
+    const sub = { attackerSubAttribute: "AGGRESSIVE", attackerSubAffinityBonus: 0.15 };
+
+    expect(summaryOf(sub)).toContain("サブ属性有利属性ダメージ15% AGGRESSIVE→SHY");
+    expect(summaryOf(sub)).not.toContain("有利属性なし");
+    // 補正値を持たない古いログでは、分からない相性を補わず、有利だったことだけを出す。
+    expect(summaryOf({})).toMatch(/サブ属性有利属性[、）]/);
+    expect(summaryOf({})).not.toContain("CUTE→SHY");
+    // 倍率が乗らない攻撃では、メイン属性と同じく対象外と出す。
+    expect(summaryOf({ ...sub, attributeAffinityExcluded: true })).toContain(
+      "有利属性の倍率は対象外 AGGRESSIVE→SHY",
+    );
+    // どちらも有利でないヒットは、サブ属性の有無によらず変わらない。
+    expect(summaryOf({ ...sub, isSubAttributeFavorable: false })).toContain(
+      "有利属性なし CUTE→SHY",
+    );
+  });
+
   // UI-UT-DMG-007: R-DMG-03の貫通3割合（DamageWillBeApplied）。
   it("shows the three piercing rates of DAMAGE_WILL_BE_APPLIED", () => {
     const presentation = formatEvent(

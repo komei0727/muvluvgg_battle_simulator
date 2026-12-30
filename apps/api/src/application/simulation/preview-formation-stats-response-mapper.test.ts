@@ -85,4 +85,24 @@ describe("toFormationStatPreviewResponseBody", () => {
     expect(unit.enhancedBaseStats).not.toHaveProperty("maximumAp");
     expect(unit.enhancedBaseStats).not.toHaveProperty("maximumPp");
   });
+
+  it("API-STAT-PREVIEW-014 [R-ATR-03]: サブ属性を持つユニットだけ、補正の前後どちらにもsubAffinityBonusをパーセントポイントで公開する", () => {
+    const [unit] = RESULT.units;
+    const body = toFormationStatPreviewResponseBody({
+      ...RESULT,
+      units: [
+        {
+          ...unit!,
+          subAttribute: "AGGRESSIVE",
+          combatStats: { ...unit!.combatStats, subAffinityBonus: 0.175 },
+        },
+        unit!,
+      ],
+    });
+
+    expect(body.units[0]!.combatStats.subAffinityBonus).toBe(17.5);
+    expect(body.units[0]!.enhancedBaseStats.subAffinityBonus).toBe(15);
+    expect(body.units[1]!.combatStats).not.toHaveProperty("subAffinityBonus");
+    expect(body.units[1]!.enhancedBaseStats).not.toHaveProperty("subAffinityBonus");
+  });
 });

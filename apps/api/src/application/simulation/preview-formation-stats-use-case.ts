@@ -10,6 +10,7 @@ import { createBattleParty } from "../../domain/formation/formation-factory.js";
 import type { CombatStats } from "../../domain/battle/model/starting-combat-stats.js";
 import type { FormationPosition } from "../../domain/battle/model/formation-input.js";
 import type { UnitDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
+import type { Attribute } from "../../domain/catalog/definitions/catalog-enums.js";
 import type { BaseStats } from "../../domain/catalog/definitions/unit-definition.js";
 import type { BattleCatalogDirectory } from "../../domain/ports/battle-catalog-directory.js";
 import type { BattleCatalogSnapshot } from "../../domain/ports/battle-catalog.js";
@@ -22,6 +23,8 @@ export interface FormationStatPreviewUnit {
   readonly side: Side;
   readonly unitDefinitionId: UnitDefinitionId;
   readonly position: FormationPosition;
+  /** R-ATR-03: サブ属性を持つユニットにだけ存在する。 */
+  readonly subAttribute?: Attribute;
   /** R-STA-01適用後の開始時ステータス。最大HPを含み、R-NUM-01に従い丸めない。 */
   readonly combatStats: CombatStats;
   /**
@@ -77,6 +80,7 @@ function previewUnits(
     side,
     unitDefinitionId: member.unitDefinitionId,
     position: member.position,
+    ...(member.subAttribute === undefined ? {} : { subAttribute: member.subAttribute }),
     combatStats: member.combatStats,
     enhancedBaseStats: member.enhancedBaseStats,
   }));

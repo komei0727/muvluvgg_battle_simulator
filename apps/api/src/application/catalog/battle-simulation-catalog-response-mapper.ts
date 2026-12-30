@@ -22,6 +22,7 @@ export function toBattleSimulationCatalogResponseBody(
       category: unit.category,
       ...(unit.exerciseActive === undefined ? {} : { exerciseActive: unit.exerciseActive }),
       attribute: unit.attribute,
+      ...(unit.subAttribute === undefined ? {} : { subAttribute: unit.subAttribute }),
       unitType: unit.unitType,
       role: unit.role,
       positionAptitudes: unit.positionAptitudes,

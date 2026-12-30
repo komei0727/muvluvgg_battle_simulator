@@ -58,6 +58,29 @@ describe("toBattleSimulationCatalogResponseBody", () => {
     ]);
   });
 
+  it("APP-CATALOG-MAP-007 [R-ATR-03] (10_API設計.md「CatalogUnitSummaryResponse」): サブ属性を持つユニットだけsubAttributeを公開する", () => {
+    const unit = {
+      unitDefinitionId: "UNIT_OLGA_NADYA_BOND",
+      displayName: "ペア",
+      characterName: "ペア",
+      attribute: "CUTE",
+      unitType: "PHYSICAL",
+      role: "PHYSICAL_ATTACKER",
+      positionAptitudes: ["FRONT"],
+    };
+    const body = toBattleSimulationCatalogResponseBody(
+      result({
+        units: [
+          { ...unit, subAttribute: "AGGRESSIVE" },
+          unit,
+        ] as unknown as BattleSimulationCatalogResult["units"],
+      }),
+    );
+
+    expect(body.units[0]!.subAttribute).toBe("AGGRESSIVE");
+    expect(body.units[1]).not.toHaveProperty("subAttribute");
+  });
+
   it("APP-CATALOG-MAP-004 (10_API設計.md「CatalogGearEffectResponse」, R-ENH-04 #3/R-ENH-06): maps the gear effect table through unchanged, keeping percentage points and the application kind", () => {
     const body = toBattleSimulationCatalogResponseBody(
       result({

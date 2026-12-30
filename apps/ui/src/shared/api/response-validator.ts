@@ -72,6 +72,8 @@ function isValidUnit(value: unknown): value is CatalogUnitSummary {
     isValidOptionalCategory(value["category"]) &&
     isValidOptionalExerciseActive(value["exerciseActive"]) &&
     isNonEmptyString(value["attribute"]) &&
+    // R-ATR-03: サブ属性を持つユニットにだけ届く。
+    (value["subAttribute"] === undefined || isNonEmptyString(value["subAttribute"])) &&
     isNonEmptyString(value["unitType"]) &&
     isNonEmptyString(value["role"]) &&
     isPositionAptitudes(value["positionAptitudes"])
@@ -1217,7 +1219,11 @@ function isValidPreviewCombatStats(value: unknown): boolean {
   if (!isRecord(value)) {
     return false;
   }
-  return PREVIEW_COMBAT_STATS.every((stat) => isFiniteNumber(value[stat]));
+  return (
+    PREVIEW_COMBAT_STATS.every((stat) => isFiniteNumber(value[stat])) &&
+    // R-ATR-03: サブ属性を持つユニットにだけ届く。
+    (value["subAffinityBonus"] === undefined || isFiniteNumber(value["subAffinityBonus"]))
+  );
 }
 
 function isValidPreviewPosition(value: unknown): boolean {

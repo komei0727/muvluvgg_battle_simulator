@@ -1,3 +1,4 @@
+import { subAttributePayload } from "./attribute-affinity-policy.js";
 import { calculateDamage } from "./damage-calculator.js";
 import { guardedDamage } from "./defensive-intervention-policy.js";
 import { resolveDamageImmunity } from "./damage-immunity-policy.js";
@@ -257,6 +258,7 @@ export function* applyOneAdditionalAttackHitSteps(
       isFavorableAttribute: rawDamageResult.isFavorableAttribute,
       isSubAttributeFavorable: rawDamageResult.isSubAttributeFavorable,
       attackerAffinityBonus: attacker.combatStats.affinityBonus,
+      ...subAttributePayload(attacker),
       criticalMultiplier: observation.critical.multiplier,
       outgoingDamageMultiplier: rawDamageResult.outgoingDamageMultiplier,
       incomingDamageMultiplier: rawDamageResult.incomingDamageMultiplier,

@@ -1,5 +1,6 @@
 import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { activeStatusEffect, isDefeated, type BattleUnit } from "../model/battle-unit.js";
+import { subAttributePayload } from "./attribute-affinity-policy.js";
 import { calculateDamage, type ConfusionDamageInput } from "./damage-calculator.js";
 import { composePiercing } from "./piercing-policy.js";
 import {
@@ -608,6 +609,7 @@ export function* applyDamageActionSteps(
         isSubAttributeFavorable: damageResult.isSubAttributeFavorable,
         ...(excludesAttributeAffinity ? { attributeAffinityExcluded: true as const } : {}),
         attackerAffinityBonus: attackerBeforeDamage.combatStats.affinityBonus,
+        ...subAttributePayload(attackerBeforeDamage),
         criticalMultiplier: critical.multiplier,
         outgoingDamageMultiplier: damageResult.outgoingDamageMultiplier,
         incomingDamageMultiplier: damageResult.incomingDamageMultiplier,

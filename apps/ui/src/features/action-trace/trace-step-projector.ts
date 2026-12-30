@@ -50,6 +50,9 @@ export interface HitCalculation {
   /** R-ATR-02: 有利属性の倍率が乗らない攻撃だけが持つ。 */
   readonly attributeAffinityExcluded?: boolean;
   readonly attackerAffinityBonus?: number;
+  /** R-ATR-03: サブ属性を持つ攻撃側だけが、2つとも持つ。 */
+  readonly attackerSubAttribute?: string;
+  readonly attackerSubAffinityBonus?: number;
   readonly criticalMultiplier?: number;
   readonly outgoingDamageMultiplier?: number;
   readonly incomingDamageMultiplier?: number;
@@ -189,6 +192,7 @@ const CALCULATION_STRING_KEYS = [
   "damageType",
   "skillPowerFormulaKind",
   "attackerAttribute",
+  "attackerSubAttribute",
   "defenderAttribute",
 ] as const;
 const CALCULATION_BOOLEAN_KEYS = [
@@ -212,6 +216,7 @@ const CALCULATION_NUMBER_KEYS = [
   "skillPowerMultiplier",
   "attributeMultiplier",
   "attackerAffinityBonus",
+  "attackerSubAffinityBonus",
   "criticalMultiplier",
   "outgoingDamageMultiplier",
   "incomingDamageMultiplier",

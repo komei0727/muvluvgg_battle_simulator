@@ -572,8 +572,14 @@ export interface FormationStatPreviewUnitResponseBody {
   readonly unitDefinitionId: string;
   readonly formationPosition: FormationPositionResponseBody;
   readonly maximumHp: number;
-  readonly combatStats: CombatStatsResponseBody;
+  readonly combatStats: FormationStatPreviewCombatStatsResponseBody;
   readonly enhancedBaseStats: FormationStatPreviewBaseStatsResponseBody;
+}
+
+/** `10_API設計.md`「FormationStatPreviewUnitResponse」の戦闘中ステータス。 */
+export interface FormationStatPreviewCombatStatsResponseBody extends CombatStatsResponseBody {
+  /** R-ATR-03: サブ属性相性ボーナス。サブ属性を持つユニットにだけ存在する。 */
+  readonly subAffinityBonus?: number;
 }
 
 /**
@@ -585,7 +591,7 @@ export interface FormationStatPreviewUnitResponseBody {
  * との公開上の対応）が補正前の値には無く、1オブジェクトで完結させたほうが
  * クライアントの取り違えが起きにくいため。AP/PPはプレビューの表示対象外なので含めない。
  */
-export interface FormationStatPreviewBaseStatsResponseBody extends CombatStatsResponseBody {
+export interface FormationStatPreviewBaseStatsResponseBody extends FormationStatPreviewCombatStatsResponseBody {
   readonly maximumHp: number;
 }
 

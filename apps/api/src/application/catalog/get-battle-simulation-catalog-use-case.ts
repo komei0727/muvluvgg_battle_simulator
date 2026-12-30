@@ -40,6 +40,8 @@ export interface BattleSimulationUnitSummary {
   /** R-TEX-11 #4: 開催中バッジ用の表示情報。EXERCISE_ENEMYのときだけ存在する。 */
   readonly exerciseActive?: boolean;
   readonly attribute: Attribute;
+  /** R-ATR-03: サブ属性を持つユニットにだけ存在する。 */
+  readonly subAttribute?: Attribute;
   readonly unitType: UnitType;
   readonly role: Role;
   readonly positionAptitudes: readonly PositionRow[];
@@ -56,7 +58,7 @@ export interface BattleSimulationMemorySummary {
  * 導出元に含めないと、旧本文を持つクライアントへ304を返し続ける
  * （`10_API設計.md`「ETag」）。
  */
-export const CATALOG_PROJECTION_VERSION = 5;
+export const CATALOG_PROJECTION_VERSION = 6;
 
 export interface BattleSimulationCatalogResult {
   readonly catalogRevision: string;
@@ -90,6 +92,7 @@ function projectUnit(unit: UnitDefinition): BattleSimulationUnitSummary {
     category: unit.category,
     ...(unit.exerciseActive === undefined ? {} : { exerciseActive: unit.exerciseActive }),
     attribute: unit.attribute,
+    ...(unit.subAttribute === undefined ? {} : { subAttribute: unit.subAttribute }),
     unitType: unit.unitType,
     role: unit.role,
     positionAptitudes: unit.positionAptitudes,

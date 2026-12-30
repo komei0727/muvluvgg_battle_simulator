@@ -5796,6 +5796,20 @@
                                   "attackerAffinityBonus": {
                                     "type": "number"
                                   },
+                                  "attackerSubAttribute": {
+                                    "type": "string",
+                                    "enum": [
+                                      "AGGRESSIVE",
+                                      "SHY",
+                                      "CUTE",
+                                      "SMART",
+                                      "COMICAL",
+                                      "CLEVER"
+                                    ]
+                                  },
+                                  "attackerSubAffinityBonus": {
+                                    "type": "number"
+                                  },
                                   "criticalMultiplier": {
                                     "type": "number"
                                   },
@@ -20085,6 +20099,20 @@
                                     "enum": [true]
                                   },
                                   "attackerAffinityBonus": {
+                                    "type": "number"
+                                  },
+                                  "attackerSubAttribute": {
+                                    "type": "string",
+                                    "enum": [
+                                      "AGGRESSIVE",
+                                      "SHY",
+                                      "CUTE",
+                                      "SMART",
+                                      "COMICAL",
+                                      "CLEVER"
+                                    ]
+                                  },
+                                  "attackerSubAffinityBonus": {
                                     "type": "number"
                                   },
                                   "criticalMultiplier": {
@@ -35240,6 +35268,20 @@
                                     "enum": [true]
                                   },
                                   "attackerAffinityBonus": {
+                                    "type": "number"
+                                  },
+                                  "attackerSubAttribute": {
+                                    "type": "string",
+                                    "enum": [
+                                      "AGGRESSIVE",
+                                      "SHY",
+                                      "CUTE",
+                                      "SMART",
+                                      "COMICAL",
+                                      "CLEVER"
+                                    ]
+                                  },
+                                  "attackerSubAffinityBonus": {
                                     "type": "number"
                                   },
                                   "criticalMultiplier": {
@@ -50495,6 +50537,20 @@
                                     "enum": [true]
                                   },
                                   "attackerAffinityBonus": {
+                                    "type": "number"
+                                  },
+                                  "attackerSubAttribute": {
+                                    "type": "string",
+                                    "enum": [
+                                      "AGGRESSIVE",
+                                      "SHY",
+                                      "CUTE",
+                                      "SMART",
+                                      "COMICAL",
+                                      "CLEVER"
+                                    ]
+                                  },
+                                  "attackerSubAffinityBonus": {
                                     "type": "number"
                                   },
                                   "criticalMultiplier": {
@@ -71454,6 +71510,9 @@
                               },
                               "criticalDamageBonus": {
                                 "type": "number"
+                              },
+                              "subAffinityBonus": {
+                                "type": "number"
                               }
                             }
                           },
@@ -71486,6 +71545,9 @@
                                 "type": "number"
                               },
                               "criticalDamageBonus": {
+                                "type": "number"
+                              },
+                              "subAffinityBonus": {
                                 "type": "number"
                               },
                               "maximumHp": {
@@ -72368,6 +72430,9 @@
                             "type": "boolean"
                           },
                           "attribute": {
+                            "type": "string"
+                          },
+                          "subAttribute": {
                             "type": "string"
                           },
                           "unitType": {
