@@ -25,6 +25,8 @@ const THRESHOLD_REDUCTION =
   "閾値付きの軽減は独立倍率で掛かり、最強選択を通らない。自身へ付ける1回分なので2件目が並ばない";
 const SKILL_POWER_BONUS =
   "スキル威力の加算は最強選択を通らない。自身へ付け、付与したターンの終わりに切れるので2件目が並ばない";
+const SKILL_POWER_IN_OWN_SKILL =
+  "スキル威力の倍率は最強選択を通らない。自身のスキルの始めに1回だけ付き、そのスキルの終わりに切れるので2件目が並ばない";
 const DRAWN_PIERCING =
   "貫通は最強選択を通らない。おみくじの抽選で1つだけ付き、その攻撃で消費されるので2件目が並ばない";
 const CAPACITY_ONCE = "上限の加算は最強選択を通らない。戦闘中に1回だけ発動するので2件目が並ばない";
@@ -153,6 +155,10 @@ export const BUFF_STACKING_LEDGER: Readonly<Record<string, BuffStacking>> = {
   },
   UNIT_KARINA_DOWNER: {
     strongestOnly: ["PS2_EX_GAIN_UP"],
+  },
+  UNIT_KARINA_SANTA: {
+    strongestOnly: ["PS2_DMG_DOWN"],
+    neverOverlaps: { EX_POWER_UP: SKILL_POWER_IN_OWN_SKILL },
   },
   UNIT_KATE_PALADIN: {
     strongestOnly: ["AS2_SELF_DMG_DOWN"],

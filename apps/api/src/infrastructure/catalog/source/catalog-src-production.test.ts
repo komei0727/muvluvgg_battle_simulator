@@ -188,6 +188,8 @@ describe("catalog-src/ -> catalog/ (Issue #50 production migration)", () => {
         "UNIT_LILYA_SAINT",
         // Issue #1163: フルート・メルヴィルの新バリアント（#1160〜#1162 エンジン拡張依存）
         "UNIT_FLUTE_SANTA",
+        // カリナ・ジェンティーレの新バリアント（誘引と、自身のマーカーを消費する追加ヒットを使う）
+        "UNIT_KARINA_SANTA",
         // 戦術演習敵ユニット追加: 【＃激カワ吸血鬼配信者♪】フルート・メルヴィル
         "UNIT_FLUTE_VAMPIRE_TEX",
         // 戦術演習敵ユニット追加: 【隣歩む想い】桃園める

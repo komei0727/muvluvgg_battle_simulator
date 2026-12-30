@@ -44,6 +44,8 @@ interface AttackedPassive {
   /** 反撃に使うDAMAGE。攻撃しないPSでは省略する。 */
   readonly counter?: string;
   readonly markers?: readonly string[];
+  /** 回避しても発動するPS。実ダメージに加えて`EvasionActivated`も契機に持つ。 */
+  readonly onEvasion?: true;
 }
 
 /** 原文が「攻撃された後」のPS。 */
@@ -127,6 +129,12 @@ const ATTACKED: readonly AttackedPassive[] = [
 /** 原文が「攻撃を受けた直後」のPS。実際にダメージを受けたユニットで成立させる。 */
 const STRUCK: readonly AttackedPassive[] = [
   { skillDefinitionId: "SKL_FLUTE_INFLUENCER_PS2", attacked: FRONT_ID },
+  {
+    skillDefinitionId: "SKL_KARINA_SANTA_PS1",
+    attacked: SUBJECT_ID,
+    unrelated: FRONT_ID,
+    onEvasion: true,
+  },
   { skillDefinitionId: "SKL_LAYLA_NURSE_PS1", attacked: SUBJECT_ID, unrelated: FRONT_ID },
   { skillDefinitionId: "SKL_LAYLA_NURSE_TEX_PS1", attacked: SUBJECT_ID, unrelated: FRONT_ID },
   { skillDefinitionId: "SKL_NANAE_COMMANDER_PS2", attacked: FRONT_ID },
@@ -350,9 +358,10 @@ function attack(passive: AttackedPassive, options: Attack) {
   return { activations, struck, counterDamages };
 }
 
-const byAttack = (eventType: "UnitAttacked" | "DamageApplied", target: string) => [
-  { eventType, targets: [target], fromAttack: true },
-];
+const byAttack = (
+  eventType: "UnitAttacked" | "DamageApplied" | "EvasionActivated",
+  target: string,
+) => [{ eventType, targets: [target], fromAttack: true }];
 const named = (rows: readonly AttackedPassive[]) =>
   rows.map((row) => [row.skillDefinitionId, row] as const);
 const withUnrelated = (rows: readonly AttackedPassive[]) =>
@@ -491,14 +500,17 @@ describe("攻撃を受けた直後のPS (R-ATM-03)", () => {
   );
 
   it.each(named(STRUCK))(
-    "IT-CAT-ATKED-010 [R-ATM-03]: %s は攻撃を回避すると発動しない",
+    "IT-CAT-ATKED-010 [R-ATM-03]: %s は攻撃を回避すると、回避を契機に持つ場合だけ1回発動する",
     (_, passive) => {
       const result = attack(passive, {
         attackType: "SINGLE",
         origin: passive.attacked,
         effects: { [passive.attacked]: evasionOf },
       });
-      expect(result.activations).toEqual([]);
+      expect(result.struck).toEqual(new Set());
+      expect(result.activations).toEqual(
+        passive.onEvasion === true ? byAttack("EvasionActivated", passive.attacked) : [],
+      );
     },
   );
 
@@ -518,7 +530,7 @@ describe("攻撃を受けた直後のPS (R-ATM-03)", () => {
 });
 
 describe("被攻撃と実ダメージの契機の台帳", () => {
-  it("IT-CAT-ATKED-012: UnitAttackedとDamageAppliedを契機にするPSが、分類した台帳と一致する", () => {
+  it("IT-CAT-ATKED-012: UnitAttacked・DamageApplied・EvasionActivatedを契機にするPSが、分類した台帳と一致する", () => {
     const skills = JSON.parse(
       readFileSync(`${PRODUCTION_CATALOG_DIR}/skills.json`, "utf8"),
     ) as readonly {
@@ -535,6 +547,9 @@ describe("被攻撃と実ダメージの契機の台帳", () => {
     );
     expect(triggeredBy("DamageApplied")).toEqual(
       [...STRUCK.map((row) => row.skillDefinitionId), ...OTHER_DAMAGE_PASSIVES].sort(),
+    );
+    expect(triggeredBy("EvasionActivated")).toEqual(
+      STRUCK.filter((row) => row.onEvasion === true).map((row) => row.skillDefinitionId),
     );
   });
 });

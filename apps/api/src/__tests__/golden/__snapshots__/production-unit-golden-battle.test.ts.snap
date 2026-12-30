@@ -1532,6 +1532,60 @@ exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KARINA_DOWNER complet
 }
 `;
 
+exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KARINA_SANTA completes a deterministic mirror battle and holds battle invariants 1`] = `
+{
+  "completedTurn": 5,
+  "completionReason": "TURN_LIMIT_REACHED",
+  "eventCount": 2923,
+  "eventSequenceHash": "sha256:72db35aa1f9c25a8",
+  "eventTypeCounts": {
+    "ACTION_COMPLETED": 46,
+    "ACTION_COMPLETING": 46,
+    "ACTION_QUEUE_CREATED": 23,
+    "ACTION_QUEUE_REORDERED": 3,
+    "ACTION_STARTED": 46,
+    "BATTLE_COMPLETED": 1,
+    "BATTLE_STARTED": 1,
+    "COMBAT_STAT_CHANGED": 46,
+    "COOLDOWN_COMPLETED": 20,
+    "COOLDOWN_REDUCED": 20,
+    "COOLDOWN_STARTED": 20,
+    "CRITICAL_CHECK_RESOLVED": 147,
+    "DAMAGE_APPLIED": 147,
+    "DAMAGE_CALCULATED": 147,
+    "DAMAGE_WILL_BE_APPLIED": 147,
+    "EFFECTIVE_EFFECT_CHANGED": 4,
+    "EFFECT_ACTION_COMPLETED": 208,
+    "EFFECT_ACTION_STARTING": 208,
+    "EFFECT_APPLIED": 32,
+    "EFFECT_DURATION_REDUCED": 20,
+    "EFFECT_EXPIRED": 20,
+    "EFFECT_STEP_COMPLETED": 230,
+    "EFFECT_STEP_STARTING": 230,
+    "HEAL_APPLIED": 50,
+    "HIT_CONFIRMED": 147,
+    "HIT_POINT_REDUCED": 147,
+    "MARKER_APPLIED": 48,
+    "MARKER_REMOVED": 45,
+    "PASSIVE_ACTIVATED": 56,
+    "PASSIVE_RESOLVED": 56,
+    "RESOURCES_RECOVERED": 5,
+    "RESOURCE_CHANGED": 210,
+    "SKILL_USE_COMPLETED": 46,
+    "SKILL_USE_STARTED": 46,
+    "SKILL_USE_STARTING": 46,
+    "TARGETS_SELECTED": 102,
+    "TURN_COMPLETED": 5,
+    "TURN_COMPLETING": 5,
+    "TURN_STARTED": 5,
+    "UNIT_ATTACKED": 46,
+    "UNIT_BEING_ATTACKED": 46,
+  },
+  "outcome": "ALLY_LOSE",
+  "unitDefinitionId": "UNIT_KARINA_SANTA",
+}
+`;
+
 exports[`production Unit golden battles > E2E-GOLDEN: UNIT_KATE_PALADIN completes a deterministic mirror battle and holds battle invariants 1`] = `
 {
   "completedTurn": 1,

@@ -88,6 +88,7 @@ export const STAT_GROWTH_LEDGER: Readonly<Record<string, StatGrowthEntry>> = {
   UNIT_JULIE_SNOW: { initial: { hp: 1050, attack: 717, defense: 413 } },
   UNIT_JUNKA_CHILDHOOD: { initial: { hp: 1257, attack: 723, defense: 428 } },
   UNIT_KARINA_DOWNER: { initial: { hp: 1204, attack: 728, defense: 500 } },
+  UNIT_KARINA_SANTA: { initial: { hp: 1463, attack: 595, defense: 464 } },
   UNIT_KATE_PALADIN: { initial: { hp: 979, attack: 913, defense: 394 } },
   UNIT_KEI_JACKKNIFE: { initial: { hp: 1270, attack: 638, defense: 478 } },
   UNIT_KOKORO_SPORTSDAY: { initial: { hp: 979, attack: 832, defense: 409 } },
