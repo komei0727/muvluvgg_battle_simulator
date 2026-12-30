@@ -1597,6 +1597,15 @@ export interface paths {
                       /** @enum {boolean} */
                       attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
+                      /** @enum {string} */
+                      attackerSubAttribute?:
+                        | "AGGRESSIVE"
+                        | "SHY"
+                        | "CUTE"
+                        | "SMART"
+                        | "COMICAL"
+                        | "CLEVER";
+                      attackerSubAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
@@ -5951,6 +5960,15 @@ export interface paths {
                       /** @enum {boolean} */
                       attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
+                      /** @enum {string} */
+                      attackerSubAttribute?:
+                        | "AGGRESSIVE"
+                        | "SHY"
+                        | "CUTE"
+                        | "SMART"
+                        | "COMICAL"
+                        | "CLEVER";
+                      attackerSubAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
@@ -10523,6 +10541,15 @@ export interface paths {
                       /** @enum {boolean} */
                       attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
+                      /** @enum {string} */
+                      attackerSubAttribute?:
+                        | "AGGRESSIVE"
+                        | "SHY"
+                        | "CUTE"
+                        | "SMART"
+                        | "COMICAL"
+                        | "CLEVER";
+                      attackerSubAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
@@ -15116,6 +15143,15 @@ export interface paths {
                       /** @enum {boolean} */
                       attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
+                      /** @enum {string} */
+                      attackerSubAttribute?:
+                        | "AGGRESSIVE"
+                        | "SHY"
+                        | "CUTE"
+                        | "SMART"
+                        | "COMICAL"
+                        | "CLEVER";
+                      attackerSubAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
                       incomingDamageMultiplier: number;
@@ -22120,6 +22156,7 @@ export interface paths {
                   actionSpeed: number;
                   affinityBonus: number;
                   criticalDamageBonus: number;
+                  subAffinityBonus?: number;
                 };
                 enhancedBaseStats: {
                   attack: number;
@@ -22128,6 +22165,7 @@ export interface paths {
                   actionSpeed: number;
                   affinityBonus: number;
                   criticalDamageBonus: number;
+                  subAffinityBonus?: number;
                   maximumHp: number;
                 };
               }[];
@@ -22483,6 +22521,7 @@ export interface paths {
                 category: string;
                 exerciseActive?: boolean;
                 attribute: string;
+                subAttribute?: string;
                 unitType: string;
                 role: string;
                 positionAptitudes: ("FRONT" | "BACK")[];

@@ -54,6 +54,25 @@ describe("UnitSlot — empty (UI-CT-001)", () => {
 });
 
 describe("UnitSlot — filled (UI-CT-002)", () => {
+  it("UI-CT-259: サブ属性を持つユニットだけ、属性にサブ属性を併記する（R-ATR-03）", () => {
+    const slotOf = (shown: CatalogUnitSummary) => (
+      <UnitSlot
+        row="FRONT"
+        column={1}
+        unit={shown}
+        aptitudeWarning={false}
+        hasError={false}
+        disabled={false}
+        onOpen={vi.fn()}
+      />
+    );
+    const { rerender } = render(slotOf({ ...unit, subAttribute: "AGGRESSIVE" }));
+    expect(screen.getByText("CUTE（AGGRESSIVE）")).toBeInTheDocument();
+
+    rerender(slotOf(unit));
+    expect(screen.getByText("CUTE")).toBeInTheDocument();
+  });
+
   it("includes the unit's display name in the accessible name", () => {
     render(
       <UnitSlot

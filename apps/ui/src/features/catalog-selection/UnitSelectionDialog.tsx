@@ -1,5 +1,6 @@
 import { useId, useMemo, useState } from "react";
 import { Dialog } from "../../components/Dialog.js";
+import { attributeLabel } from "../../lib/attribute-label.js";
 import type { CatalogUnitSummary } from "../../shared/api/api-contract.js";
 import { filterUnits } from "./catalog-filter.js";
 import type { UnitFilter } from "./catalog-filter.js";
@@ -65,7 +66,7 @@ export function UnitSelectionDialog({
           displayName: unit.displayName,
           disabled: isEmptySlotAtCapacity && !isCurrent,
           tags: [
-            unit.attribute,
+            attributeLabel(unit),
             unit.role,
             unit.positionAptitudes.join("/"),
             ...exerciseBadgeOf(unit),

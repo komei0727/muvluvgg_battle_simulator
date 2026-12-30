@@ -54,15 +54,27 @@ export const formationStatPreviewRequestDocSchema = {
 } as const;
 
 /**
+ * `10_API設計.md`「FormationStatPreviewUnitResponse」: `CombatStatsResponse`へ、サブ属性を
+ * 持つユニットだけのサブ属性相性ボーナス（R-ATR-03）を加えた形。
+ */
+const formationStatPreviewCombatStatsResponseSchema = {
+  ...combatStatsResponseSchema,
+  properties: {
+    ...combatStatsResponseSchema.properties,
+    subAffinityBonus: { type: "number" },
+  },
+} as const;
+
+/**
  * `10_API設計.md`「FormationStatPreviewUnitResponse」: R-ENH-06の強化後基本
  * ステータス（編成補正・適性補正の適用前）。比率3項目の単位は`CombatStatsResponse`と
  * 同じパーセントポイントであり、`maximumHp`だけを補って同形にする。
  */
 const formationStatPreviewBaseStatsResponseSchema = {
-  ...combatStatsResponseSchema,
-  required: [...combatStatsResponseSchema.required, "maximumHp"],
+  ...formationStatPreviewCombatStatsResponseSchema,
+  required: [...formationStatPreviewCombatStatsResponseSchema.required, "maximumHp"],
   properties: {
-    ...combatStatsResponseSchema.properties,
+    ...formationStatPreviewCombatStatsResponseSchema.properties,
     // R-NUM-01: 補正後の`maximumHp`と同じく丸めない全精度値。
     maximumHp: { type: "number", minimum: 0 },
   },
@@ -86,7 +98,7 @@ const formationStatPreviewUnitResponseSchema = {
     formationPosition: formationPositionResponseSchema,
     // R-NUM-01: `BattleUnitStateResponse.hp.maximum`と同じく丸めない全精度値。
     maximumHp: { type: "number", minimum: 0 },
-    combatStats: combatStatsResponseSchema,
+    combatStats: formationStatPreviewCombatStatsResponseSchema,
     enhancedBaseStats: formationStatPreviewBaseStatsResponseSchema,
   },
 } as const;

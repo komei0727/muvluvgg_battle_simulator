@@ -2,6 +2,7 @@ import { MemorySelectionDialog } from "../features/catalog-selection/MemorySelec
 import { UnitSelectionDialog } from "../features/catalog-selection/UnitSelectionDialog.js";
 import { selectUnitPool } from "../features/catalog-selection/unit-pool.js";
 import { MAX_UNITS_PER_SIDE } from "../features/formation/formation-reducer.js";
+import type { FormationStatPreviewView } from "../features/formation/FormationGrid.js";
 import { isSlotLevelLinked } from "../features/formation/level-link.js";
 import { UnitEnhancementDialog } from "../features/formation/UnitEnhancementDialog.js";
 import {
@@ -29,6 +30,8 @@ export interface SelectionDialogsProps {
   readonly unitImageMap: Readonly<Record<string, string>>;
   readonly memoryImageMap: Readonly<Record<string, string>>;
   readonly violations: readonly UiViolation[];
+  /** 表示中のdraftの編成ステータス。強化ダイアログが、強化を反映した値を出すために使う。 */
+  readonly statPreview: FormationStatPreviewView;
   /** 編成枠・実行パラメータなど、モード別draftへ効くaction。 */
   readonly dispatch: (action: FormationAction) => void;
   /**
@@ -50,6 +53,7 @@ export function SelectionDialogs({
   unitImageMap,
   memoryImageMap,
   violations,
+  statPreview,
   dispatch,
   playerEnhancementDispatch,
   onClose,
@@ -125,6 +129,7 @@ export function SelectionDialogs({
       return null;
     }
     const { unitDefinitionId, side } = slot;
+    const subAffinityBonus = statPreview.bySlotKey?.get(slotKey)?.combatStats.subAffinityBonus;
     return (
       <UnitEnhancementDialog
         unitDisplayName={unit.displayName}
@@ -133,6 +138,14 @@ export function SelectionDialogs({
         violations={violations}
         {...(catalog.gearEffects !== undefined ? { gearEffects: catalog.gearEffects } : {})}
         sideEnhancement={enhancementForSide(draft, side)}
+        {...(unit.subAttribute === undefined
+          ? {}
+          : {
+              subAffinityBonus: {
+                status: statPreview.status,
+                ...(subAffinityBonus === undefined ? {} : { value: subAffinityBonus }),
+              },
+            })}
         onLevelChange={(value) => {
           if (side === "ally") {
             playerEnhancementDispatch({

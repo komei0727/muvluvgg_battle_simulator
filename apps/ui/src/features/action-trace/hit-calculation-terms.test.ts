@@ -166,6 +166,36 @@ describe("hitCalculationTerms", () => {
     ).toEqual(["属性倍率1", "属性相性有利（倍率の対象外） CUTE→SMART"]);
   });
 
+  it("UI-UT-ATR-081: サブ属性を持つ攻撃側は、サブ属性の相性と補正値を出し、持たない攻撃側は変わらない（R-ATR-03）", () => {
+    const calculation = {
+      attributeMultiplier: 1.15,
+      attackerAttribute: "CUTE",
+      defenderAttribute: "SHY",
+      isFavorableAttribute: false,
+      isSubAttributeFavorable: true,
+    };
+
+    expect(
+      texts(
+        hitCalculationTerms({
+          ...calculation,
+          attackerSubAttribute: "AGGRESSIVE",
+          attackerSubAffinityBonus: 0.15,
+        }),
+      ),
+    ).toEqual([
+      "属性倍率1.15",
+      "属性相性有利なし CUTE→SHY",
+      "サブ属性有利あり AGGRESSIVE→SHY",
+      "サブ属性有利属性ダメージ15%",
+    ]);
+    expect(texts(hitCalculationTerms({ ...calculation, isSubAttributeFavorable: false }))).toEqual([
+      "属性倍率1.15",
+      "属性相性有利なし CUTE→SHY",
+      "サブ属性有利なし",
+    ]);
+  });
+
   it("UI-UT-ATR-079: 最終ダメージの上限と適用の有無を閾値軽減の隣に出し、上限の無い攻撃では出さない（R-DMG-02）", () => {
     expect(
       texts(

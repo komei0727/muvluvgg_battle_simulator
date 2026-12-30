@@ -1,4 +1,5 @@
 import type { FormationStatPreviewUnit } from "../../shared/api/api-contract.js";
+import { formatStatNumber } from "./stat-number.js";
 import styles from "./UnitStatPreview.module.css";
 
 export interface UnitStatPreviewProps {
@@ -16,7 +17,12 @@ export interface UnitStatPreviewProps {
 
 // docs/ui-design/01_UI要求・画面設計.md §5.8: 表示項目と単位。割合値は
 // パーセントポイントで返るためそのまま`%`を付ける。
-const RATIO_STATS = new Set(["criticalRate", "criticalDamageBonus", "affinityBonus"]);
+const RATIO_STATS = new Set([
+  "criticalRate",
+  "criticalDamageBonus",
+  "affinityBonus",
+  "subAffinityBonus",
+]);
 const STAT_LABELS: readonly (readonly [keyof FormationStatPreviewUnit["combatStats"], string])[] = [
   ["attack", "攻撃力"],
   ["defense", "防御力"],
@@ -24,15 +30,9 @@ const STAT_LABELS: readonly (readonly [keyof FormationStatPreviewUnit["combatSta
   ["criticalRate", "会心率"],
   ["criticalDamageBonus", "会心ダメージ"],
   ["affinityBonus", "有利属性"],
+  // R-ATR-03: サブ属性を持つユニットの応答だけが持つ。
+  ["subAffinityBonus", "サブ属性有利属性"],
 ];
-
-/**
- * 表示だけの整形。サーバーはR-NUM-01に従い丸めない値を返すため、桁あふれを
- * 避けてここで丸める（丸めた値を計算へ戻さない）。
- */
-function formatNumber(value: number): string {
-  return value.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
-}
 
 function statusMessage(status: UnitStatPreviewProps["status"]): string {
   switch (status) {
@@ -75,17 +75,20 @@ export function UnitStatPreview({
         <dl className={styles["list"]}>
           <div className={styles["row"]}>
             <dt className={styles["term"]}>最大HP</dt>
-            <dd className={styles["value"]}>{formatNumber(maximumHp)}</dd>
+            <dd className={styles["value"]}>{formatStatNumber(maximumHp)}</dd>
           </div>
-          {STAT_LABELS.map(([key, label]) => (
-            <div key={key} className={styles["row"]}>
-              <dt className={styles["term"]}>{label}</dt>
-              <dd className={styles["value"]}>
-                {formatNumber(stats[key])}
-                {RATIO_STATS.has(key) ? "%" : ""}
-              </dd>
-            </div>
-          ))}
+          {STAT_LABELS.map(([key, label]) => {
+            const value = stats[key];
+            return value === undefined ? null : (
+              <div key={key} className={styles["row"]}>
+                <dt className={styles["term"]}>{label}</dt>
+                <dd className={styles["value"]}>
+                  {formatStatNumber(value)}
+                  {RATIO_STATS.has(key) ? "%" : ""}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
       ) : (
         <p className={styles["message"]}>

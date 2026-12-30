@@ -79,6 +79,16 @@ describe("EncounterPanel", () => {
     expect(screen.queryAllByRole("spinbutton")).toHaveLength(0);
   });
 
+  it("UI-CT-261: 固定編成のユニットにもサブ属性を併記する（R-ATR-03）", () => {
+    const [boss, escort] = CATALOG.units;
+    renderPanel({
+      catalog: { ...CATALOG, units: [{ ...boss!, subAttribute: "AGGRESSIVE" }, escort!] },
+    });
+
+    expect(within(slot("前衛2")).getByText("SMART（AGGRESSIVE）")).toBeInTheDocument();
+    expect(within(slot("前衛1")).getByText("SMART")).toBeInTheDocument();
+  });
+
   it("falls back to the definition id for a unit missing from the catalog", () => {
     renderPanel();
 

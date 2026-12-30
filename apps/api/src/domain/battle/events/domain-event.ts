@@ -518,6 +518,12 @@ export interface BattleDomainEventPayloadMap {
      */
     readonly attributeAffinityExcluded?: true;
     readonly attackerAffinityBonus?: number;
+    /**
+     * R-ATR-03: 攻撃側のサブ属性と、それが有利なときに使うサブ属性相性ボーナス。サブ属性を
+     * 持つ攻撃側だけが、有利・不利によらず2つとも持つ。
+     */
+    readonly attackerSubAttribute?: Attribute;
+    readonly attackerSubAffinityBonus?: number;
     readonly criticalMultiplier: number;
     /**
      * R-DMG-01の与ダメージ倍率・被ダメージ倍率（R-DMG-04の集計結果、

@@ -803,6 +803,9 @@ const damageCalculatedDetailsSchema = {
     /** R-ATR-02: 有利属性の倍率が乗らない攻撃だけが`true`を持つ任意項目。 */
     attributeAffinityExcluded: { type: "boolean", enum: [true] },
     attackerAffinityBonus: { type: "number" },
+    /** R-ATR-03: サブ属性を持つ攻撃側だけが、2つとも持つ任意項目。 */
+    attackerSubAttribute: { type: "string", enum: ATTRIBUTE_ENUM },
+    attackerSubAffinityBonus: { type: "number" },
     criticalMultiplier: { type: "number" },
     outgoingDamageMultiplier: { type: "number" },
     incomingDamageMultiplier: { type: "number" },

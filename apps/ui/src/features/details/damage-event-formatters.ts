@@ -105,7 +105,7 @@ function auditRateTerm(label: string, value: unknown): string | undefined {
 }
 
 /**
- * R-ATR-01／R-ATR-02（DMG-012）: 属性倍率1が「有利でない」のか「有利だが属性相性
+ * R-ATR-01〜03（DMG-012）: 属性倍率1が「有利でない」のか「有利だが属性相性
  * ボーナスが0」なのかを読み分けられるようにする。この欄を持たない
  * 古いログでは有利・不利を断定せず、この語自体を出さない。
  */
@@ -114,13 +114,19 @@ function attributeTerm(details: Record<string, unknown>): string | undefined {
   if (typeof favorable !== "boolean") {
     return undefined;
   }
-  const attacker = details["attackerAttribute"];
+  const subFavorable = details["isSubAttributeFavorable"] === true;
+  const attacker = details[subFavorable ? "attackerSubAttribute" : "attackerAttribute"];
   const defender = details["defenderAttribute"];
   const matchup =
     typeof attacker === "string" && typeof defender === "string" ? ` ${attacker}→${defender}` : "";
   // R-ATR-02: 「HP×N%分のダメージ」型は有利属性でも倍率が乗らない。
   if (details["attributeAffinityExcluded"] === true) {
     return `有利属性の倍率は対象外${matchup}`;
+  }
+  // R-ATR-03: メイン属性が有利でないときだけ、サブ属性の有利が倍率に乗る。
+  if (subFavorable) {
+    const subBonus = auditRateTerm("サブ属性有利属性ダメージ", details["attackerSubAffinityBonus"]);
+    return subBonus !== undefined ? `${subBonus}${matchup}` : `サブ属性有利属性${matchup}`;
   }
   if (!favorable) {
     return `有利属性なし${matchup}`;

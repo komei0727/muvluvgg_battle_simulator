@@ -182,6 +182,19 @@ describe("validateCatalogResponse", () => {
     }
   });
 
+  it("UI-UT-CAT-014: 一覧応答のsubAttributeは不在を許し、届いた場合は形が壊れていれば契約違反とする（R-ATR-03）", () => {
+    const withSub = validateCatalogResponse(
+      validResponse({ units: [validUnit({ subAttribute: "AGGRESSIVE" })] }),
+    );
+    expect(withSub.ok && withSub.response.units[0]?.subAttribute).toBe("AGGRESSIVE");
+    expect(validateCatalogResponse(validResponse()).ok).toBe(true);
+    for (const subAttribute of ["", 42, null]) {
+      expect(
+        validateCatalogResponse(validResponse({ units: [validUnit({ subAttribute })] })).ok,
+      ).toBe(false);
+    }
+  });
+
   // UI-API-060: 固定編成を公開しない旧APIの応答も受理する。
   it("carries combinedExerciseEncounters through and accepts a response without them", () => {
     const encounter = {
@@ -403,6 +416,24 @@ describe("validateFormationStatPreviewResponse (UI-UT-API-009)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.response.units[0]?.enhancedBaseStats).toBeUndefined();
+  });
+
+  it("UI-UT-API-023: 編成ステータスのsubAffinityBonusは不在を許し、届いた場合は有限の数値でなければ契約違反とする（R-ATR-03）", () => {
+    const resultOf = (subAffinityBonus: unknown) =>
+      validateFormationStatPreviewResponse({
+        ...previewBody,
+        units: [
+          {
+            ...previewUnit,
+            combatStats: { ...previewUnit.combatStats, subAffinityBonus },
+            enhancedBaseStats: { ...enhancedBaseStats, subAffinityBonus: 15 },
+          },
+        ],
+      });
+
+    expect(resultOf(17.5).ok).toBe(true);
+    expect(resultOf("15").ok).toBe(false);
+    expect(resultOf(Number.NaN).ok).toBe(false);
   });
 
   it("UI-CT-066: rejects a present but malformed enhancedBaseStats instead of showing partial values", () => {

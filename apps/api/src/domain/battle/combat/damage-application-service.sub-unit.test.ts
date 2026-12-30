@@ -437,6 +437,9 @@ describe("applyDamageAction sub-units (R-SUB-01/R-SUB-02)", () => {
         isSubAttributeFavorable: subFavorable,
         criticalMultiplier: 1,
         finalDamage,
+        ...("subAttribute" in attributes
+          ? { attackerSubAttribute: attributes.subAttribute, attackerSubAffinityBonus: 0.15 }
+          : {}),
       });
     },
   );

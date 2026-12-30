@@ -57,7 +57,7 @@ const PERCENTAGE_POINT_SCALE = 100;
  * 「CombatStatsResponse」はパーセントポイントで返す契約(`criticalRate: 15`は
  * 15%)のため、公開境界でだけ100倍する。
  */
-function toPercentagePoints(ratio: number): number {
+export function toPercentagePoints(ratio: number): number {
   return ratio * PERCENTAGE_POINT_SCALE;
 }
 

@@ -473,6 +473,68 @@ describe("applyDamageAction", () => {
     expect(details.rawPreTruncationDamage).toBeCloseTo(40.5);
   });
 
+  it.each([
+    { label: "サブ属性が有利", defender: "SHY", subFavorable: true, multiplier: 1.15 },
+    { label: "メイン属性が有利", defender: "SMART", subFavorable: false, multiplier: 1.25 },
+  ] as const)(
+    "UT-R-ATR-03-005 [R-ATR-03]: サブ属性を持つ攻撃側のDamageCalculatedは、サブ属性とその属性相性ボーナスを持つ ($label)",
+    ({ defender, subFavorable, multiplier }) => {
+      const attacker = unit("ATTACKER", "ALLY", {
+        attack: 50,
+        affinityBonus: 0.25,
+        subAffinityBonus: 0.15,
+        attribute: "CUTE",
+        subAttribute: "AGGRESSIVE",
+      });
+      const target = unit("TARGET", "ENEMY", {
+        defense: 20,
+        maximumHp: 1000,
+        attribute: defender,
+      });
+      const context = damageEventContext();
+
+      applyDamageAction(
+        attacker,
+        [hit("TARGET", 1)],
+        damageAction("PREVENTED"),
+        [attacker, target],
+        new SequenceRandomSource([]),
+        context,
+      );
+
+      expect(
+        context.recorder.getEvents().find((e) => e.eventType === "DamageCalculated")!.payload,
+      ).toMatchObject({
+        attackerAttribute: "CUTE",
+        attackerSubAttribute: "AGGRESSIVE",
+        isSubAttributeFavorable: subFavorable,
+        attackerSubAffinityBonus: 0.15,
+        attributeMultiplier: multiplier,
+      });
+    },
+  );
+
+  it("UT-R-ATR-03-006 [R-ATR-03]: サブ属性を持たない攻撃側のDamageCalculatedは、サブ属性の項目を持たない", () => {
+    const attacker = unit("ATTACKER", "ALLY", { attack: 50, subAffinityBonus: 0.15 });
+    const target = unit("TARGET", "ENEMY", { defense: 20, maximumHp: 1000 });
+    const context = damageEventContext();
+
+    applyDamageAction(
+      attacker,
+      [hit("TARGET", 1)],
+      damageAction("PREVENTED"),
+      [attacker, target],
+      new SequenceRandomSource([]),
+      context,
+    );
+
+    const payload = context.recorder
+      .getEvents()
+      .find((e) => e.eventType === "DamageCalculated")!.payload;
+    expect(payload).not.toHaveProperty("attackerSubAttribute");
+    expect(payload).not.toHaveProperty("attackerSubAffinityBonus");
+  });
+
   it("UT-DAMAGE-APPLICATION-020 (DMG-012): the DamageCalculated payload alone reproduces preTruncationDamage and finalDamage across 凍結増幅 (R-STS-03)", () => {
     const attacker = unit("ATTACKER", "ALLY", { attack: 30 });
     const freeze = freezeEffect("eff-freeze", "TARGET", { damageAmplificationOnBreak: 0.5 });

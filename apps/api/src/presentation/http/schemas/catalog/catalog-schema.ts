@@ -21,6 +21,8 @@ const catalogUnitSummaryResponseSchema = {
     // R-TEX-11 #4: EXERCISE_ENEMYのときだけ現れる開催中フラグ。
     exerciseActive: { type: "boolean" },
     attribute: { type: "string" },
+    // R-ATR-03: サブ属性を持つユニットだけが持つ。
+    subAttribute: { type: "string" },
     unitType: { type: "string" },
     role: { type: "string" },
     positionAptitudes: {

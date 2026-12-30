@@ -498,6 +498,7 @@ export function TotalWarMode({
           unitImageMap={unitImageMap}
           memoryImageMap={memoryImageMap}
           violations={dialogViolations}
+          statPreview={statPreview}
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}

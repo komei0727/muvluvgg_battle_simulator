@@ -704,6 +704,7 @@ export function CombinedExerciseMode({
           unitImageMap={unitImageMap}
           memoryImageMap={memoryImageMap}
           violations={allyViolations}
+          statPreview={statPreview}
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}

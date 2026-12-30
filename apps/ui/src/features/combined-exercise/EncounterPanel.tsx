@@ -2,6 +2,7 @@ import { useId } from "react";
 import { ENCOUNTER_VIOLATION_PATH } from "./combined-exercise-draft-validation.js";
 import { findEncounter, selectEncounterOptions } from "./encounter-options.js";
 import { DefinitionImage } from "../../components/DefinitionImage.js";
+import { attributeLabel } from "../../lib/attribute-label.js";
 import type { UiColumn, UiRow } from "../../entities/battle-draft.js";
 import type { UiViolation } from "../../entities/violation.js";
 import type {
@@ -70,7 +71,7 @@ function EncounterSlot({
           ) : null}
           {definition !== undefined ? (
             <>
-              <span className={styles["tag"]}>{definition.attribute}</span>
+              <span className={styles["tag"]}>{attributeLabel(definition)}</span>
               <span className={styles["tag"]}>{definition.role}</span>
             </>
           ) : null}

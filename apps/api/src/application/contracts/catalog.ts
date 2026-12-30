@@ -22,6 +22,8 @@ export interface CatalogUnitSummaryResponseBody {
   /** R-TEX-11 #4: 開催中バッジ用の表示情報。EXERCISE_ENEMYのときだけ存在する。 */
   readonly exerciseActive?: boolean;
   readonly attribute: string;
+  /** R-ATR-03: サブ属性を持つユニットにだけ存在する。 */
+  readonly subAttribute?: string;
   readonly unitType: string;
   readonly role: string;
   readonly positionAptitudes: readonly string[];

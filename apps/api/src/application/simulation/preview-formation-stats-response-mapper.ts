@@ -1,7 +1,11 @@
-import type { FormationStatPreviewResult } from "./preview-formation-stats-use-case.js";
+import type {
+  FormationStatPreviewResult,
+  FormationStatPreviewUnit,
+} from "./preview-formation-stats-use-case.js";
 import {
   toCombatStatsResponseBody,
   toFormationPositionResponseBody,
+  toPercentagePoints,
 } from "./simulate-battle-response-mapper.js";
 import type { BaseStats } from "../../domain/catalog/definitions/unit-definition.js";
 import type {
@@ -29,10 +33,28 @@ export function toFormationStatPreviewResponseBody(
       // `CombatStatsResponse`は`maximumHp`を持たないため、`hp.maximum`と同じ
       // 全精度値をユニット直下で返す（R-NUM-01。表示上の丸めはクライアント側）。
       maximumHp: unit.combatStats.maximumHp,
-      combatStats: toCombatStatsResponseBody(unit.combatStats),
-      enhancedBaseStats: toEnhancedBaseStatsResponseBody(unit.enhancedBaseStats),
+      combatStats: {
+        ...toCombatStatsResponseBody(unit.combatStats),
+        ...subAffinityBonusOf(unit, unit.combatStats),
+      },
+      enhancedBaseStats: {
+        ...toEnhancedBaseStatsResponseBody(unit.enhancedBaseStats),
+        ...subAffinityBonusOf(unit, unit.enhancedBaseStats),
+      },
     })),
   };
+}
+
+/**
+ * R-ATR-03: サブ属性の無いユニットも既定値を内部に持つが、ダメージに影響しないため公開しない。
+ */
+function subAffinityBonusOf(
+  { subAttribute }: FormationStatPreviewUnit,
+  { subAffinityBonus }: Pick<BaseStats, "subAffinityBonus">,
+): { readonly subAffinityBonus?: number } {
+  return subAttribute === undefined
+    ? {}
+    : { subAffinityBonus: toPercentagePoints(subAffinityBonus) };
 }
 
 /**

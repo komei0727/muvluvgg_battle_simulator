@@ -436,6 +436,7 @@ ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfinge
 | `category`          | string   | 必須 | 編成プールの区分（`PLAYABLE`／`EXERCISE_ENEMY`／`COMBINED_EXERCISE_ENEMY`、R-TEX-11 #1・R-CEX-01 #5）。未知の将来値を許容する。 |
 | `exerciseActive`    | boolean  | 任意 | 開催中バッジ用の表示情報（R-TEX-11 #4）。`EXERCISE_ENEMY` のときだけ現れる。                                                    |
 | `attribute`         | string   | 必須 | Unit属性。未知の将来値を許容する。                                                                                              |
+| `subAttribute`      | string   | 任意 | サブ属性（`R-ATR-03`）。サブ属性を持つUnitのときだけ現れる。未知の将来値を許容する。                                            |
 | `unitType`          | string   | 必須 | `PHYSICAL`、`ENERGY`、`AGILE`。未知の将来値を許容する。                                                                         |
 | `role`              | string   | 必須 | Unit Role。将来追加を許容する。                                                                                                 |
 | `positionAptitudes` | string[] | 必須 | `FRONT`、`BACK`の1件以上。API編成入力の後衛 `REAR`とは名称が異なる。                                                            |
@@ -1307,14 +1308,16 @@ DTOの構造検証に成功しても、IDの存在、配置重複、未対応ル
 | `unitDefinitionId`  | string                | 元となるユニット定義ID。                                                                                 |
 | `formationPosition` | object                | `{ column, row }`。リクエストと同じ陣営内表現。                                                          |
 | `maximumHp`         | number                | 開始時の最大HP。`BattleUnitStateResponse.hp.maximum` と同じ値。                                          |
-| `combatStats`       | `CombatStatsResponse` | 開始時の戦闘中ステータス（後述の戦闘状態と同じ形・同じ単位）。                                           |
-| `enhancedBaseStats` | object                | `R-ENH-06` の強化後基本ステータス。`CombatStatsResponse` と同じ形・同じ単位に `maximumHp` を加えたもの。 |
+| `combatStats`       | `CombatStatsResponse` | 開始時の戦闘中ステータス（後述の戦闘状態と同じ形・同じ単位に、任意の `subAffinityBonus` を加えたもの）。 |
+| `enhancedBaseStats` | object                | `R-ENH-06` の強化後基本ステータス。`combatStats` と同じ形・同じ単位に `maximumHp` を加えたもの。         |
 
 同じ編成・強化指定で `POST /api/v1/battle-simulations` を実行したときの `initialState.units[]` の `combatStats` と `hp.maximum` に一致する。プレビューは戦闘開始時の値だけを返し、`BattleStarted` で解決されるMemory由来の `triggeredEffects`（`R-MEM-03`）や戦闘中のバフ・デバフは含まない。
 
 `maximumHp` は `CombatStatsResponse` が `maximumHp` を持たない（公開上の置き場所が `hp.maximum` である）ため、ユニット直下へ置く。`R-NUM-01` に従い丸めない——`BattleUnitStateResponse.hp.maximum` も同じく丸めない全精度値であり、ここで整数へ落とすと両者が一致しなくなる。表示上の丸めはクライアントの責務とする。
 
 `enhancedBaseStats` は `combatStats` の算出元になった `R-STA-01` の基本値であり、編成補正（`R-BON-01`〜`03`）と適性補正を**適用する前**の値である。編成画面が補正込みの値と補正前の値を切り替えて示せるように公開する。強化指定のない陣営ではユニット定義の基本ステータスと一致する。`maximumHp` は `combatStats` 側と違ってこのオブジェクトの内側へ置く——外側へ出す理由（`hp.maximum` との公開上の対応）が補正前の値には無いためである。AP・PPは編成画面の表示対象ではないため含めない。`R-NUM-01` に従い丸めない。
+
+`subAffinityBonus`（`R-ATR-03` のサブ属性相性ボーナス。パーセントポイント）は、サブ属性を持つユニットの `combatStats` と `enhancedBaseStats` にだけ現れる。サブ属性の無いユニットも内部には既定値を持つが、ダメージに影響しないため返さない。戦闘状態の `CombatStatsResponse` はこの項目を持たない。
 
 補正の内訳（編成補正・適性補正それぞれの量）は返さない。`combatStats` との差から逆算できるのは合成後の補正量だけであり、内訳が要るようになった時点で改めて公開項目を決める。
 

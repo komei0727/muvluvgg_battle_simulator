@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { DefinitionImage } from "../../components/DefinitionImage.js";
+import { attributeLabel } from "../../lib/attribute-label.js";
 import type { UiColumn, UiRow } from "../../entities/battle-draft.js";
 import type {
   CatalogUnitSummary,
@@ -181,7 +182,7 @@ export function UnitSlot({
           <span className={styles["body"]}>
             <span className={styles["name"]}>{unit.displayName}</span>
             <span className={styles["tags"]}>
-              <span className={styles["tag"]}>{unit.attribute}</span>
+              <span className={styles["tag"]}>{attributeLabel(unit)}</span>
               <span className={styles["tag"]}>{unit.role}</span>
               {aptitudeWarning ? (
                 <span className={`${styles["tag"] ?? ""} ${styles["warningTag"] ?? ""}`}>

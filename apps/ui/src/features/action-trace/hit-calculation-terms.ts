@@ -88,6 +88,19 @@ function matchupTerm(calculation: HitCalculation): HitCalculationTerm | undefine
   return { label: "属性相性", value: `${favorable ? "有利" : "有利なし"}${excluded}${matchup}` };
 }
 
+/** R-ATR-03: サブ属性の相性。攻撃側がサブ属性を持つときだけ、どの相性かを添える。 */
+function subMatchupTerm(calculation: HitCalculation): HitCalculationTerm | undefined {
+  const { attackerSubAttribute, defenderAttribute } = calculation;
+  const matchup =
+    attackerSubAttribute !== undefined && defenderAttribute !== undefined
+      ? ` ${attackerSubAttribute}→${defenderAttribute}`
+      : "";
+  return flag("サブ属性有利", calculation.isSubAttributeFavorable, [
+    `あり${matchup}`,
+    `なし${matchup}`,
+  ]);
+}
+
 export function hitCalculationTerms(calculation: HitCalculation): readonly HitCalculationTerm[] {
   return [
     text("種別", calculation.damageType),
@@ -106,7 +119,8 @@ export function hitCalculationTerms(calculation: HitCalculation): readonly HitCa
     amount(calculation, "attributeMultiplier", "属性倍率"),
     matchupTerm(calculation),
     rate(calculation, "attackerAffinityBonus", "有利属性ダメージ"),
-    flag("サブ属性有利", calculation.isSubAttributeFavorable, ["あり", "なし"]),
+    subMatchupTerm(calculation),
+    rate(calculation, "attackerSubAffinityBonus", "サブ属性有利属性ダメージ"),
     amount(calculation, "criticalMultiplier", "会心倍率"),
     amount(calculation, "outgoingDamageMultiplier", "与ダメージ倍率"),
     amount(calculation, "incomingDamageMultiplier", "被ダメージ倍率"),
