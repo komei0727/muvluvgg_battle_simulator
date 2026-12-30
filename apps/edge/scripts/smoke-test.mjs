@@ -27,6 +27,7 @@ import {
 } from "node:zlib";
 import { send } from "./send.mjs";
 import { waitForBuild } from "./wait-for-build.mjs";
+import { readyUrl, wranglerDevArgs } from "./wrangler-dev.mjs";
 
 const EDGE_DIR = fileURLToPath(new URL("..", import.meta.url));
 const DIST_DIR = fileURLToPath(new URL("../../ui/dist", import.meta.url));
@@ -269,16 +270,6 @@ async function run(command, args, env) {
   assert.equal(code, 0, `${command} ${args.join(" ")} exited with ${code}`);
 }
 
-async function freePort() {
-  const server = createServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  const { port } = server.address();
-  server.close();
-  await once(server, "close");
-  return port;
-}
-
 async function smokeTestLocally() {
   if (process.env["SMOKE_SKIP_BUILD"] === "true") {
     assert.ok(existsSync(`${DIST_DIR}/index.html`), "apps/ui/dist is missing; build the UI first");
@@ -291,14 +282,10 @@ async function smokeTestLocally() {
   }
 
   const api = await startFakeApi();
-  const port = await freePort();
-  const inspectorPort = await freePort();
   let log = "";
   const wrangler = spawn(
     "pnpm",
-    // prettier-ignore
-    ["exec", "wrangler", "dev", "--ip", "127.0.0.1", "--port", `${port}`,
-      "--inspector-port", `${inspectorPort}`, "--var", `API_ORIGIN:${api.origin}`],
+    ["exec", "wrangler", ...wranglerDevArgs({ apiOrigin: api.origin })],
     {
       cwd: EDGE_DIR,
       // 子のworkerdまでまとめて止められるよう、独立したprocess groupにする。
@@ -310,10 +297,12 @@ async function smokeTestLocally() {
   for (const stream of [wrangler.stdout, wrangler.stderr]) {
     stream.on("data", (chunk) => (log += chunk));
   }
-  const edge = `http://127.0.0.1:${port}`;
+  let edge;
   try {
     await waitUntil("wrangler dev", async () => {
       if (wrangler.exitCode !== null) throw new Error("wrangler dev exited");
+      edge = readyUrl(log);
+      if (edge === undefined) return false;
       return send(`${edge}/`).then(
         (response) => response.status === 200,
         () => false,
