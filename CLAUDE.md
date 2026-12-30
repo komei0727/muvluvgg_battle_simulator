@@ -36,7 +36,7 @@ pnpm install
 | `mise run test:container`       | production containerをbuildし、local Docker smoke testを実行（Docker必須）                                                                 |
 | `mise run build`                | TypeScript ビルド (`tsc -p tsconfig.json`)                                                                                                 |
 | `mise run check:circular`       | 循環依存検査 (`madge --circular ...`)                                                                                                      |
-| `mise run ci:test`              | CI変更判定・デプロイ用スクリプトのテスト (`scripts/ci/*.test.mjs`)                                                                         |
+| `mise run ci:test`              | CI変更判定・workflow構成・デプロイ用スクリプトのテスト (`scripts/ci/*.test.mjs`)                                                           |
 | `mise run validate-catalog`     | Catalog ディレクトリのスキーマ検証（引数: `<catalog-dir>`。パスは `apps/api/` 相対）                                                       |
 | `mise run generate-catalog`     | `catalog-src/` から `catalog/` を決定的に再生成（引数: `<catalog-src-dir> <catalog-dir> <catalogRevision>`。パスは `apps/api/` 相対）      |
 | `mise run check-catalog-src`    | `catalog/` が `catalog-src/` からの再生成結果と drift していないか検査（引数: `<catalog-src-dir> <catalog-dir>`。パスは `apps/api/` 相対） |
@@ -69,7 +69,7 @@ PR 相当のローカル検証の**正本は `scripts/run-quality-gates.sh` の1
 
 ```bash
 bash scripts/run-quality-gates.sh
-# changes:   format:check → ci:test
+# common:    format:check → ci:test
 # quality:   typecheck → lint → test:coverage → check:circular → check-ui-fixtures
 # container: test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
 # ui:        ui:typecheck → ui:lint → ui:test:coverage → ui:build
@@ -164,10 +164,12 @@ apps/ui/src/
 
 ## CI変更判定 (`.github/workflows/`)
 
-`pr.yml`・`release-images.yml` は常時起動する `changes` job で変更pathを判定し (`scripts/ci/classify-changed-paths.mjs`)、API/UI各jobは `needs.changes.outputs.run_api` / `run_ui` を見て job単位で `if:` skipする。workflow-level の `on.*.paths` filterは使わない — workflow自体が起動しないとrequired checkが `Pending` のまま残るため、job-level skip (`Success/Skipped` 扱い) にしている。判定ロジックは `mise run ci:test` でテストできる。
+`pr.yml`・`release-images.yml` は常時起動する `changes` job で変更pathを判定し (`scripts/ci/detect-changed-workspaces.sh` が差分を読み、`scripts/ci/classify-changed-paths.mjs` が分類する)、API/UI各jobは `needs.changes.outputs.run_api` / `run_ui` を見て job単位で `if:` skipする。workflow-level の `on.*.paths` filterは使わない — workflow自体が起動しないとrequired checkが `Pending` のまま残るため、job-level skip (`Success/Skipped` 扱い) にしている。判定ロジックは `mise run ci:test` でテストできる。
 
-`changes`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
+`changes` job は差分の分類だけを行う。API/UI各jobがすべてこの完了を待つため、時間のかかる検査を足さない。変更内容に関わらず必ず走らせる検査（`format:check`・`ci:test`）は、`changes` と同時に始まる `common` job に置く。`common` の成功は `Quality Gate Result` とリリース（`release` job）の両方が要求する。
 
-`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。
+`changes`・`common`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-common-checks.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
 
-**branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されていれば失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。
+`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方と `common` が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。
+
+**branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されているか、`common` が成功していないか、変更分類の出力が無ければ失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。

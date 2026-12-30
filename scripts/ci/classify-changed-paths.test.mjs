@@ -128,7 +128,7 @@ test("docs-only change runs neither gate", () => {
 });
 
 // Intentionally unclassified: these paths cannot change what the API/UI
-// jobs build or test, and the always-on `changes` job already re-checks
+// jobs build or test, and the always-on `common` job already re-checks
 // formatting and this decision logic on every run.
 test("local-gate script, .claude/, and root markdown changes run neither gate", () => {
   const result = classifyChangedPaths([
