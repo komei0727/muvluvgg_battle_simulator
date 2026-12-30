@@ -17454,7 +17454,9 @@
             "kind": "BINDING_DERIVED",
             "side": "ENEMY",
             "base": { "kind": "BINDING", "targetBindingId": "TGT_PRIMARY" },
-            "area": { "kind": "ADJACENT_ORTHOGONAL" }
+            "area": { "kind": "ADJACENT_ORTHOGONAL" },
+            "order": ["ADJACENT_DIRECTION"],
+            "count": 2
           }
         }
       ],
@@ -17466,7 +17468,7 @@
         },
         {
           "attackKey": "ADJACENT",
-          "attackType": "RANGE",
+          "attackType": "MULTIPLE",
           "origin": { "kind": "FIRST_OF_BINDING", "targetBindingId": "TGT_ADJACENT" }
         }
       ],
