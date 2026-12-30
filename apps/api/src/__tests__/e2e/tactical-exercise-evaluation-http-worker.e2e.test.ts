@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -21,8 +20,6 @@ import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/c
  * 観測できない。`tactical-exercise-http-worker.e2e.test.ts`と同じ理由で`buildServer`・
  * `SimulationWorkerPool`をコンパイル済み`dist/`から揃えてimportする。
  */
-const apiPackageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const tscBin = fileURLToPath(new URL("../../../node_modules/.bin/tsc", import.meta.url));
 const distPoolUrl = new URL(
   "../../../dist/infrastructure/worker/simulation-worker-pool.js",
   import.meta.url,
@@ -77,7 +74,6 @@ describe("HTTP -> Worker -> UseCase -> Response for a tactical exercise evaluati
   let buildServer: typeof buildServerFn;
 
   beforeAll(async () => {
-    execFileSync(tscBin, ["-p", "tsconfig.json"], { cwd: apiPackageRoot, stdio: "inherit" });
     expect(existsSync(fileURLToPath(distPoolUrl))).toBe(true);
     expect(existsSync(fileURLToPath(distBuildServerUrl))).toBe(true);
     const compiledPool = (await import(distPoolUrl.href)) as {

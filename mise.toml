@@ -46,11 +46,11 @@ description = "Merge the reports of every shard and check the coverage threshold
 run = "pnpm --filter api run test:coverage:merge"
 
 [tasks."test:integration"]
-description = "Run Worker and HTTP integration tests"
+description = "Run Worker and HTTP integration tests (builds dist/ first; env: TEST_SKIP_BUILD=true uses the dist/ just built by `mise run build`)"
 run = "pnpm --filter api run test:integration"
 
 [tasks."test:e2e"]
-description = "Run end-to-end tests (HTTP to Worker to Battle)"
+description = "Run end-to-end tests (HTTP to Worker to Battle; builds dist/ first, same env as test:integration)"
 run = "pnpm --filter api run test:e2e"
 
 [tasks."test:load"]
