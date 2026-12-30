@@ -172,6 +172,12 @@
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
         "condition": { "kind": "TRUE" }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
       }
     ]
   },

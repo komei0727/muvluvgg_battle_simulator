@@ -755,7 +755,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // `2026-12-30.8` は、味方の累計被ダメージで発動するPS（`SKL_NANAE_SOVEREIGN_PS3`・
     // `SKL_ANIS_SWEETDEVIL_PS2`・`SKL_ANIS_SWEETDEVIL_TEX_PS2`）の累計を味方ごとに分け、
     // その味方の最大HPで測る（Q-CAT-EFF-21）。
-    expect(catalog.catalogRevision).toBe("2026-12-30.8");
+    // `2026-12-31.1` は、原文が「攻撃を受けた直後」のPS9件の契機に `EvasionActivated` を加え、
+    // 攻撃を回避したときにも発動させる（R-ATM-03）。
+    expect(catalog.catalogRevision).toBe("2026-12-31.1");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

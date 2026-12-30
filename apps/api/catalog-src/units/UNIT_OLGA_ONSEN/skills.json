@@ -450,6 +450,17 @@
             }
           ]
         }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TARGET_HAS_MARKER",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "markerId": "MARKER_OLGA_ONSEN_YUZAME"
+        }
       }
     ],
     "resolution": {

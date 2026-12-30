@@ -322,6 +322,12 @@
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY"
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "ALLY"
       }
     ]
   }

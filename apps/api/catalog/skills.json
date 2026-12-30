@@ -8702,6 +8702,12 @@
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY"
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "ALLY"
       }
     ]
   },
@@ -16199,6 +16205,12 @@
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF"
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
       }
     ]
   },
@@ -16443,6 +16455,12 @@
     "triggers": [
       {
         "eventType": "DamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
+      },
+      {
+        "eventType": "EvasionActivated",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF"
@@ -23241,6 +23259,12 @@
         "sourceSelector": "ENEMY",
         "targetSelector": "ALLY",
         "condition": { "kind": "TRUE" }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "ALLY"
       }
     ]
   },
@@ -25844,6 +25868,17 @@
             }
           ]
         }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TARGET_HAS_MARKER",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "markerId": "MARKER_OLGA_ONSEN_YUZAME"
+        }
       }
     ],
     "resolution": {
@@ -26171,6 +26206,17 @@
               "markerId": "MARKER_OLGA_ONSEN_TEX_YUZAME"
             }
           ]
+        }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TARGET_HAS_MARKER",
+          "target": { "kind": "TRIGGER_SOURCE" },
+          "markerId": "MARKER_OLGA_ONSEN_TEX_YUZAME"
         }
       }
     ],
@@ -29899,6 +29945,12 @@
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF",
         "condition": { "kind": "TRUE" }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
       }
     ]
   },
@@ -32206,6 +32258,12 @@
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF"
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
       }
     ]
   },
@@ -32489,6 +32547,12 @@
     "triggers": [
       {
         "eventType": "DamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
+      },
+      {
+        "eventType": "EvasionActivated",
         "category": "FACT",
         "sourceSelector": "ENEMY",
         "targetSelector": "SELF"
