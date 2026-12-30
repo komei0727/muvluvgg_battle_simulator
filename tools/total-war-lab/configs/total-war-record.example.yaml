@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=../../.schema/total-war.record.schema.json
+# 総力戦の対戦記録。1試合を1ファイルにし、tools/data/inputs/total-war-records/ に置く（ファイル名が記録の id）。
+# ほかの参加者の名前と編成が入るので、リポジトリには入れない。下の名前と値は架空のもの。
+#
+# ゲームで見えた値だけを書く。読めなかった項目は省く（推定した値を書かない）。
+date: 2027-01-05
+round: 1
+sides:
+  - player: me
+    formations: # 出撃順
+      - units:
+          - { unitDefinitionId: UNIT_YURIA_WILDCARD, position: { column: 1, row: FRONT } }
+        memoryDefinitionIds: [MEM_BRIEF_RESPITE]
+  - player: rival
+    # 予測したレベル。違うレベルのユニットには、ユニットに level を書く。
+    level: 370
+    formations:
+      - units:
+          - unitDefinitionId: UNIT_KOTOHA_DAILY
+            position: { column: 1, row: FRONT }
+            # 戦闘開始時の能力値（基礎値に編成の補正が掛かった値）。会心率はパーセント。
+            # 2回目以降の登場は基礎値が下がるので、最初の登場の値だけを推定に使う。
+            stats:
+              {
+                maximumHp: 92000,
+                attack: 71000,
+                defense: 38000,
+                actionSpeed: 520,
+                criticalRate: 35.5,
+              }
+          - unitDefinitionId: UNIT_RAMI_SKYWING
+            position: { column: 1, row: REAR }
+            stats: { actionSpeed: 498 }
+        memoryDefinitionIds: [MEM_ABSOLUTE_ORDER, MEM_BRIEF_RESPITE]
+      - units:
+          - { unitDefinitionId: UNIT_OLGA_NADYA_BOND, position: { column: 0, row: FRONT } }
+# 勝った参加者。引き分けは DRAW、分からなければ省く。
+winner: rival

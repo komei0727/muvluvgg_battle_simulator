@@ -15,7 +15,9 @@ from mlgg_lab_common.api.preview import (
     request_current_environment,
     request_exercise_preview,
     request_exercise_start_stats,
+    request_formation_start_stats,
 )
+from mlgg_lab_common.models import FormationSpec
 
 BASE = "http://lab.test"
 MATCH = {"allyFormation": {"units": []}, "enemyFormation": {"units": []}}
@@ -164,6 +166,20 @@ def test_reads_the_start_stats_of_an_exercise_formation():
     assert units == STATS["units"]
     # 演習の敵を含む編成は、演習の編成プールで検証させる。
     assert json.loads(route.calls.last.request.content) == MATCH | {"mode": "TACTICAL_EXERCISE"}
+
+
+@respx.mock
+def test_reads_the_start_stats_of_one_formation_without_an_opponent():
+    route = respx.post(f"{BASE}{FORMATION_STAT_PREVIEW_PATH}").respond(200, json=STATS)
+    unit = {"unitDefinitionId": "UNIT_A", "position": {"column": 0, "row": "FRONT"}}
+    with EvaluationHttpClient(BASE) as client:
+        units = request_formation_start_stats(client, FormationSpec(units=[unit]))
+
+    assert units == STATS["units"]
+    assert json.loads(route.calls.last.request.content) == {
+        "allyFormation": {"units": [unit], "memoryDefinitionIds": []},
+        "enemyFormation": {"units": [], "memoryDefinitionIds": []},
+    }
 
 
 @pytest.mark.parametrize("body", [STATS | {"schemaVersion": 2}, STATS | {"units": None}, []])

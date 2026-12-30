@@ -97,6 +97,7 @@ tools/
       drafts/                            # UIから取り出した編成JSON
       formations/                        # 編成YAML（編成ライブラリ。import-draft か search export-formation で作る）
       player-data/                       # UIから取り出した育成JSON
+    predictions/<id>/                    # 総力戦の相手の予測（`total-war-lab opponent predict`）
     evaluations/
       <evaluation-id>/
         manifest.json                    # 実行概要（確認用の写し）
@@ -141,8 +142,10 @@ uv run total-war-lab schema     # 共通 + 総力戦
 | `combined-exercise.proposals.schema.json` | `exercise-lab`  | 複合戦術演習の探索の変更案（JSON）                                     |
 | `battle.match.schema.json`                | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
 | `total-war.match.schema.json`             | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
-| `total-war.search.schema.json`            | `total-war-lab` | 総力戦の探索設定（`opponents` / `starts`）                             |
+| `total-war.search.schema.json`            | `total-war-lab` | 総力戦の探索設定（`opponents`・`opponentsFile` / `starts`）            |
 | `total-war.proposals.schema.json`         | `total-war-lab` | 総力戦の探索の変更案（JSON）                                           |
+| `total-war.record.schema.json`            | `total-war-lab` | 総力戦の対戦記録（`data/inputs/total-war-records/`）                   |
+| `total-war.prediction.schema.json`        | `total-war-lab` | 相手の次の編成の予測の設定（`total-war-lab opponent predict`）         |
 
 `<形式>` は `exercise` / `combined-exercise` / `battle` / `total-war`。
 

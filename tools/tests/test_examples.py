@@ -24,6 +24,8 @@ from mlgg_lab_common.testing import scripted_method
 from total_war_lab.evaluation import plan_total_war_evaluation
 from total_war_lab.inputs import load_total_war_match_file
 from total_war_lab.inputs import validate_against_catalog as validate_total_war
+from total_war_lab.prediction_config import load_prediction_config
+from total_war_lab.records import catalog_errors, load_record
 from total_war_lab.schema import build_total_war_search_json_schema
 from total_war_lab.search_config import plan_search_config as plan_total_war_search
 
@@ -223,3 +225,18 @@ def test_the_total_war_search_example_plans_two_opponents(catalog, tmp_path, mon
     opponents = [document["opponents"][0] | {"academyLevels": levels}]
     assert not validator.is_valid(document | {"opponents": opponents})
     assert not validator.is_valid(document | {"gear": {"mode": "ADJUSTABLE"}})
+
+
+def test_the_total_war_record_example_is_loadable_and_uses_current_ids(catalog):
+    record = load_record(TOOLS / "total-war-lab/configs/total-war-record.example.yaml")
+
+    assert catalog_errors(record, catalog) == []
+
+
+def test_the_opponent_prediction_example_matches_the_record_example(catalog):
+    configs = TOOLS / "total-war-lab/configs"
+    config = load_prediction_config(configs / "opponent-prediction.example.yaml")
+    record = load_record(configs / "total-war-record.example.yaml")
+
+    assert {config.player, *(s.against for s in config.searches)} == set(record.players())
+    assert all(catalog.unit(unit) is not None for unit in config.pool.units)

@@ -16,6 +16,8 @@ from pathlib import Path
 
 SCHEMA_DIR = Path(".schema")
 FORMATIONS_DIR = Path("data") / "inputs" / "formations"
+TOTAL_WAR_RECORDS_DIR = Path("data") / "inputs" / "total-war-records"
+TOTAL_WAR_PREDICTIONS_DIR = Path("data") / "predictions"
 RAW_DIR = Path("raw")
 
 
@@ -51,6 +53,17 @@ def default_schema_dir(start: Path | None = None) -> Path | None:
 def default_formations_dir(start: Path | None = None) -> Path | None:
     root = find_tools_root(start)
     return None if root is None else root / FORMATIONS_DIR
+
+
+def default_total_war_records_dir(start: Path | None = None) -> Path | None:
+    """総力戦の対戦記録の置き場所。ほかの参加者の記録なので、gitignore 対象の `data/` に置く。"""
+    root = find_tools_root(start)
+    return None if root is None else root / TOTAL_WAR_RECORDS_DIR
+
+
+def default_total_war_predictions_dir(start: Path | None = None) -> Path | None:
+    root = find_tools_root(start)
+    return None if root is None else root / TOTAL_WAR_PREDICTIONS_DIR
 
 
 def default_raw_dir(start: Path | None = None) -> Path | None:

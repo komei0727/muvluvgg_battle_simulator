@@ -1,5 +1,6 @@
 """`total-war-lab` コマンド。総力戦の評価（evaluate / resume / status / summarize / export）、
-編成の探索（search）と比較（compare）、入力YAML用の JSON Schema の生成（schema）。
+編成の探索（search）と比較（compare）、
+対戦記録（record）と相手の予測（opponent）、入力YAML用の JSON Schema の生成（schema）。
 
     uv run total-war-lab evaluate total-war-lab/configs/evaluation.example.yaml
     uv run total-war-lab summarize data/evaluations/<evaluation-id>
@@ -15,12 +16,18 @@ from mlgg_lab_common.inputs.schema import SchemaFile
 
 from .analysis import ANALYZER
 from .evaluation import FORMAT, plan_total_war_evaluation
+from .opponent_cli import app as opponent_app
+from .record_cli import app as record_app
 from .schema import (
     MATCH_SCHEMA,
+    PREDICTION_SCHEMA,
     PROPOSALS_SCHEMA,
+    RECORD_SCHEMA,
     SEARCH_SCHEMA,
     build_total_war_match_json_schema,
+    build_total_war_prediction_json_schema,
     build_total_war_proposals_json_schema,
+    build_total_war_record_json_schema,
     build_total_war_search_json_schema,
 )
 from .search_cli import app as search_app
@@ -45,10 +52,24 @@ LAB = LabCommands(
             label="総力戦の探索の変更案JSON",
             build=build_total_war_proposals_json_schema,
         ),
+        SchemaFile(
+            name=RECORD_SCHEMA,
+            label="総力戦の対戦記録YAML",
+            build=build_total_war_record_json_schema,
+        ),
+        SchemaFile(
+            name=PREDICTION_SCHEMA,
+            label="相手の次の編成の予測の設定YAML",
+            build=build_total_war_prediction_json_schema,
+        ),
     ),
 )
-app = build_lab_app(LAB, help="総力戦の評価（実行・再開・集計・出力）と、編成の探索・比較をする")
+app = build_lab_app(
+    LAB, help="総力戦の評価（実行・再開・集計・出力）、編成の探索・比較、相手の予測をする"
+)
 app.add_typer(search_app, name="search")
+app.add_typer(record_app, name="record")
+app.add_typer(opponent_app, name="opponent")
 app.command()(compare)
 app.command()(inspect)
 

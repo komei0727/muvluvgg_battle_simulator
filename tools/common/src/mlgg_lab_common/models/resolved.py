@@ -21,7 +21,9 @@ from .formation import ConfigError, Spec
 
 RESOLVED_INPUT_SCHEMA_VERSION = 1
 
-InputSourceRole = Literal["MATCH_FILE", "DRAFT", "FORMATION_LIBRARY", "PLAYER_DATA"]
+InputSourceRole = Literal[
+    "MATCH_FILE", "DRAFT", "FORMATION_LIBRARY", "PLAYER_DATA", "OPPONENTS_FILE"
+]
 
 
 class InputSource(Spec):
