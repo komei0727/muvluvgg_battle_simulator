@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mlgg_lab_common.search.problem import SearchProblem
+from ..search.problem import SearchProblem
 
 
 def start_ids(problem: SearchProblem) -> list[str]:

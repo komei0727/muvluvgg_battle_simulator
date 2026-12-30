@@ -40,6 +40,7 @@ import mlgg_lab_common.inputs.catalog, mlgg_lab_common.inputs.resolution, mlgg_l
 import mlgg_lab_common.inputs.sources, mlgg_lab_common.models, mlgg_lab_common.testing
 import mlgg_lab_common.workspace, mlgg_lab_common.evaluation.schema
 import mlgg_lab_common.reporting, mlgg_lab_common.statistics.summary
+import mlgg_lab_common.interactive.try_candidates
 assert importlib.util.find_spec("numpy") is None, "numpy は statistics 追加依存だけが持ち込む"
 for unexpected in ("typer", "rich"):
     assert importlib.util.find_spec(unexpected) is None, f"{unexpected} は cli 追加依存だけが持ち込む"

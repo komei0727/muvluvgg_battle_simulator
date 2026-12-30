@@ -24,6 +24,8 @@ from mlgg_lab_common.inputs.library import (
     formation_path,
     load_formation_library_entry,
 )
+from mlgg_lab_common.interactive.labels import labels_by_candidate, resolve_candidates
+from mlgg_lab_common.interactive.rounds import saved_candidates
 from mlgg_lab_common.models import ConfigError, FormationUnitSpec
 from mlgg_lab_common.search.candidate import (
     Candidate,
@@ -35,8 +37,6 @@ from mlgg_lab_common.search.problem import SearchProblem
 
 from .combined_search_config import WRITTEN_GEARS_SETTING
 from .search_config import FormationId
-from .search_labels import labels_by_candidate, resolve_candidates
-from .search_round import saved_candidates
 
 _HEADER = """\
 # `exercise-lab search export-formation` で書き出した編成ライブラリの1件。

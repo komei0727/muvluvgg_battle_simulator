@@ -20,6 +20,9 @@ from typing import Any
 
 from mlgg_lab_common.api.retry import RetryingTransport
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.interactive.formation_diff import gear_changes_view, gears_from_record_view
+from mlgg_lab_common.interactive.judging import describe_problem
+from mlgg_lab_common.interactive.rounds import SetGears
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import Gear, GearStat
 from mlgg_lab_common.search.candidate import Candidate, effective_gears
@@ -37,10 +40,8 @@ from .search_constraint_models import (
     StatOrderConstraint,
     saved_stat_constraints,
 )
-from .search_constraints import describe_problem, matching_resolutions, owner_is_present
-from .search_reports import gear_changes_view, gears_from_record_view
-from .search_round import SetGears, apply_operations
-from .search_space import EXERCISE_SEARCH
+from .search_constraints import matching_resolutions, owner_is_present
+from .search_space import EXERCISE_CHANGES, EXERCISE_SEARCH
 from .search_stat_model import (
     STEERABLE_KEYS,
     Board,
@@ -483,7 +484,7 @@ class GearPlanSearch:
             SetGears(index=slot, gears=tuple(self._program.apply(slot, final)))
             for slot, final in sorted(solution.counts.items())
         ]
-        return apply_operations(self._problem, self._parent, list(operations)), operations
+        return EXERCISE_CHANGES.apply(self._problem, self._parent, operations), operations
 
     # -- 案 ------------------------------------------------------------------
 

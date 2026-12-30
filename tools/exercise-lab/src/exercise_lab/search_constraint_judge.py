@@ -6,17 +6,18 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from mlgg_lab_common.api.client import EvaluationTransport
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.interactive.judging import describe_problem
+from mlgg_lab_common.interactive.starts import start_ids
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate
 from mlgg_lab_common.search.constraints import (
     ConstraintResult,
-    check_candidate,
     composition_results,
     identity,
 )
@@ -35,15 +36,11 @@ from .search_constraint_models import (
 from .search_constraints import (
     Name,
     Preview,
-    blocking_problems,
-    describe_problem,
     matching_resolutions,
     owner_is_present,
     stat_constraint_results,
 )
 from .search_preview import PreviewReplayer, pinned_environment, preview_request
-from .search_space import adapter_for
-from .search_starts import start_ids
 
 # 戦闘の経過で決まり、ギアで狙って動かしにくい並び順のキー。
 _HARD_TO_STEER = re.compile(r"HP_RATIO|CURRENT_HP|EX_GAUGE|CUMULATIVE_DAMAGE")
@@ -86,23 +83,6 @@ class ConstraintJudge:
         return stat_constraint_results(
             self._constraints, self.preview(candidate), candidate.memory_definition_ids, name
         )
-
-
-def round_constraint_problems(
-    problem: SearchProblem, judge: ConstraintJudge, candidates: Iterable[Candidate]
-) -> dict[str, list[str]]:
-    """ラウンドで送る候補のうち、必須の制約に違反するものと理由。起点は判定しない。"""
-    found = {}
-    for candidate in candidates:
-        if candidate in problem.starts:
-            continue
-        problems = blocking_problems(composition_results(problem, candidate))
-        # ほかの違反がある候補は探索基盤が弾く。成立しない編成のプレビューは求めない。
-        if not problems and not check_candidate(problem, adapter_for(problem), candidate):
-            problems = blocking_problems(judge.results(candidate))
-        if problems:
-            found[candidate.candidate_id] = problems
-    return found
 
 
 # -- 作成時の確認 ---------------------------------------------------------------
@@ -255,12 +235,3 @@ def _start_warnings(
     names = start_ids(problem)
     start = names[index] if index < len(names) else problem.starts[index].candidate_id
     return [f"起点 {start}: {describe_problem(r)}" for r in results if r.status == "VIOLATED"]
-
-
-def round_error(problems: Mapping[str, Sequence[str]], labels: Mapping[str, Sequence[str]]) -> str:
-    lines = [
-        f"  - {'・'.join(labels[cid]) + '（' + cid + '）' if labels.get(cid) else cid}: {reason}"
-        for cid, reasons in problems.items()
-        for reason in reasons
-    ]
-    return "制約に違反する候補があるため、試行を1件も送らない:\n" + "\n".join(lines)

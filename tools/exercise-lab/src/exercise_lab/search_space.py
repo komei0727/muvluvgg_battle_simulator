@@ -32,6 +32,8 @@ from mlgg_lab_common.inputs.catalog import (
     memory_errors,
     unit_errors,
 )
+from mlgg_lab_common.interactive.rounds import FormationChanges
+from mlgg_lab_common.interactive.settings import CombinedMoves, SearchMoves
 from mlgg_lab_common.models import ConfigError, FormationSpec, Spec, revalidated
 from mlgg_lab_common.search.candidate import Candidate, candidate_from_formation
 from mlgg_lab_common.search.problem import (
@@ -182,6 +184,12 @@ COMBINED_SEARCH = CombinedSearchAdapter()
 def adapter_for(problem: SearchProblem) -> ExerciseSearchAdapter | CombinedSearchAdapter:
     """保存済みの探索問題の形式に合うアダプター。"""
     return COMBINED_SEARCH if problem.is_combined else EXERCISE_SEARCH
+
+
+# 戦術演習・複合戦術演習で許す変更の規則。固有の操作は無い。
+EXERCISE_CHANGES = FormationChanges(
+    lambda problem: CombinedMoves if problem.is_combined else SearchMoves
+)
 
 
 def exercise_search_problem(

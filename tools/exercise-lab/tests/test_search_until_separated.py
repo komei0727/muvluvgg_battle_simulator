@@ -6,9 +6,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from exercise_lab import search_until_separated
 from exercise_lab.search_cli import open_exercise_search
-from exercise_lab.search_until_separated import checkpoints
+from mlgg_lab_common.interactive import until_separated
+from mlgg_lab_common.interactive.until_separated import checkpoints
 from scored_server import ScoredServer
 from stat_search_engine import URL, init, invoke
 
@@ -265,14 +265,14 @@ def test_a_break_between_checkpoints_continues_from_the_next_one(
 ):
     """判定の前（保存なし）と、判定を保存した直後で止まったとき。"""
     directory = start(tmp_path / "parts")
-    decide = search_until_separated.UntilSeparated.decide
+    decide = until_separated.UntilSeparated.decide
 
     def broken(self, runs):
         if at:
             decide(self, runs)
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(search_until_separated.UntilSeparated, "decide", broken)
+    monkeypatch.setattr(until_separated.UntilSeparated, "decide", broken)
     assert play(directory, code=130)["execution"]["stopReason"] == "INTERRUPTED"
     monkeypatch.undo()
     play(directory)

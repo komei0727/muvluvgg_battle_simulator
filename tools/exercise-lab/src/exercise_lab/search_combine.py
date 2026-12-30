@@ -24,27 +24,33 @@ from mlgg_lab_common.experiments.search_store import (
     check_label,
 )
 from mlgg_lab_common.inputs.catalog import Catalog
+from mlgg_lab_common.interactive.changes import Changes, Combiner, changes_from, operations_to
+from mlgg_lab_common.interactive.formation_changes import (
+    CombinedChanges,
+    CombinedCombiner,
+    combined_changes_from,
+    combined_operations_to,
+)
+from mlgg_lab_common.interactive.formation_diff import (
+    Order,
+    difference_lines,
+    formation_changes,
+    formation_size,
+)
+from mlgg_lab_common.interactive.labels import labels_by_candidate, resolve_candidates
+from mlgg_lab_common.interactive.propose import ProposeRequest, requested_candidate
+from mlgg_lab_common.interactive.rounds import Operation, saved_candidates
+from mlgg_lab_common.interactive.settings import SearchMoves
+from mlgg_lab_common.interactive.trials import trial_results
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.search.candidate import Candidate, CombinedCandidate, SearchCandidate
 from mlgg_lab_common.search.constraints import check_candidate
 from mlgg_lab_common.search.operations import OperationError
 from mlgg_lab_common.search.problem import SearchProblem
 
-from .search_combine_changes import Changes, Combiner, changes_from, operations_to
-from .search_combine_formations import (
-    CombinedChanges,
-    CombinedCombiner,
-    combined_changes_from,
-    combined_operations_to,
-)
 from .search_constraint_judge import ConstraintJudge
-from .search_formation_diff import Order, difference_lines, formation_size
-from .search_labels import labels_by_candidate, resolve_candidates
-from .search_propose import ProposeRequest, requested_candidate
 from .search_repair import as_request, blank_row, judge_and_repair
-from .search_reports import formation_changes, trial_results
-from .search_round import Operation, apply_operations, saved_candidates
-from .search_space import adapter_for
+from .search_space import EXERCISE_CHANGES, adapter_for
 from .search_stat_plans import StatPlanSettings, require_adjustable
 
 # 使えない組。
@@ -275,7 +281,7 @@ def _judged_as_is(
 ) -> dict[str, Any]:
     """ギアの固定された複合戦術演習の案の判定。`judge_and_repair` の1件と同じ形で返す。"""
     request, parent_id, candidate, problems = requested_candidate(
-        problem, request, registered, labels
+        problem, EXERCISE_CHANGES, request, registered, labels
     )
     if candidate is not None:
         problems = check_candidate(problem, adapter_for(problem), candidate)
@@ -304,30 +310,31 @@ def _reach(
     候補、ほかの登録済みの候補の順に（それぞれ登録した順に）親を探す。軸の順には依らない。
     どこからも作れなければ `--base` からの操作を返し、判定が使えない理由を出す。
     """
+    moves = EXERCISE_CHANGES.moves(problem)
     others = [cid for cid in registered if cid != axes.base_id]
     for cid in (axes.base_id, *sorted(others, key=lambda cid: cid not in used)):
         parent = registered[cid]
-        for operations in _operations_to(problem, parent, target):
+        for operations in _operations_to(moves, parent, target):
             try:
-                if apply_operations(problem, parent, operations) == target:
+                if EXERCISE_CHANGES.apply(problem, parent, operations) == target:
                     return cid, operations
             except (ConfigError, OperationError):
                 continue
-    return axes.base_id, next(_operations_to(problem, axes.base, target))
+    return axes.base_id, next(_operations_to(moves, axes.base, target))
 
 
 def _operations_to(
-    problem: SearchProblem, parent: SearchCandidate, target: SearchCandidate
+    moves: SearchMoves, parent: SearchCandidate, target: SearchCandidate
 ) -> Iterator[list[Operation]]:
     """`parent` を `target` にする操作の書き方。操作だけでは作れない大きさの違いがあれば空。"""
     if isinstance(target, CombinedCandidate):
         assert isinstance(parent, CombinedCandidate)
         if len(parent.formations) == len(target.formations):
-            yield from combined_operations_to(problem, parent, target)
+            yield from combined_operations_to(moves, parent, target)
         return
     assert isinstance(parent, Candidate)
     if formation_size(parent) == formation_size(target):
-        yield operations_to(problem, parent, target)
+        yield operations_to(moves, parent, target)
 
 
 def combined_proposals(result: Mapping[str, Any]) -> list[dict[str, Any]]:

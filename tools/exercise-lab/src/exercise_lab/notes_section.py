@@ -11,6 +11,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
+from mlgg_lab_common.interactive.changes import changes_from
+from mlgg_lab_common.interactive.formation_diff import difference_lines, formation_changes
+from mlgg_lab_common.interactive.labels import labels_by_candidate
+from mlgg_lab_common.interactive.profile import Phase
+from mlgg_lab_common.interactive.rounds import phase_seed, saved_candidates
+from mlgg_lab_common.interactive.trials import trial_results
 from mlgg_lab_common.models import Gear, Position
 from mlgg_lab_common.search.candidate import (
     Candidate,
@@ -30,15 +36,10 @@ from .compare_table import (
     markdown_cell,
     render_markdown,
 )
-from .search_combine_changes import changes_from
 from .search_comparison import Comparison, compare_phase, search_warnings
 from .search_constraint_models import saved_stat_constraints
 from .search_constraints import unjudged_results
-from .search_formation_diff import difference_lines
 from .search_formation_table import render_formation_markdown
-from .search_labels import labels_by_candidate
-from .search_reports import formation_changes, trial_results
-from .search_round import Phase, phase_seed, saved_candidates
 from .search_show_table import ROW_LABELS
 from .search_target_rate_table import rate_text
 

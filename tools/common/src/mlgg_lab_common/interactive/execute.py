@@ -10,31 +10,30 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from mlgg_lab_common.api.client import EvaluationTransport, HttpExchange
-from mlgg_lab_common.api.retry import RetryingTransport
-from mlgg_lab_common.evaluation.identity import canonical_json
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore
-from mlgg_lab_common.models import ConfigError
-from mlgg_lab_common.search.problem import SearchProblem
-from mlgg_lab_common.search.runner import (
+from ..api.client import EvaluationTransport, HttpExchange
+from ..api.retry import RetryingTransport
+from ..evaluation.identity import canonical_json
+from ..experiments.search_store import SqliteSearchStore
+from ..models import ConfigError
+from ..search.problem import SearchProblem
+from ..search.runner import (
     RunAssignment,
     SearchReport,
     SearchStopReason,
     run_search,
 )
-
-from .search_constraint_judge import ConstraintJudge, round_constraint_problems, round_error
-from .search_labels import labels_by_candidate, resolve_candidates, start_label_problems
-from .search_round import (
+from .judging import round_constraint_problems, round_error
+from .labels import labels_by_candidate, resolve_candidates, start_label_problems
+from .profile import SearchProfile
+from .rounds import (
     RoundInput,
     confirmation_reserve,
     interactive_method,
     round_proposals,
     saved_candidates,
 )
-from .search_space import adapter_for
-from .search_starts import start_ids
-from .search_until_separated import (
+from .starts import start_ids
+from .until_separated import (
     UntilSeparated,
     check_id,
     separated_ids,
@@ -80,6 +79,7 @@ def instruction_digest(command: RoundInput) -> str:
 
 def execute_round(
     store: SqliteSearchStore,
+    profile: SearchProfile,
     command: RoundInput | None,
     options: RoundOptions,
     *,
@@ -101,7 +101,7 @@ def execute_round(
             # 時点のラウンドは元の指示 ID を持たないので、探索基盤の照合では見つからない。
             check_id(command.id, digest, separated_ids(store))
         else:
-            separated = UntilSeparated(store, command, until_separated_from)
+            separated = UntilSeparated(store, profile, command, until_separated_from)
     settings = store.load_problem().execution.api
     try:
         with settings.http_client(access_key=options.access_key, target=options.target) as client:
@@ -112,8 +112,8 @@ def execute_round(
             ) -> SearchReport:
                 return run_search(
                     store,
-                    interactive_method(store, round_),
-                    adapter_for(store.load_problem()),
+                    interactive_method(profile, store, round_),
+                    profile.adapter(store.load_problem()),
                     transport,
                     max_steps=0 if round_ is None else 1,
                     submission=None if round_ is None else (round_.id, round_digest),
@@ -132,7 +132,7 @@ def execute_round(
                 and not (separated is not None and separated.started)
             ):
                 _check_round_constraints(
-                    store, command, RetryingTransport(client, settings.retry_policy)
+                    store, profile, command, RetryingTransport(client, settings.retry_policy)
                 )
             report: SearchReport | None
             if separated is None:
@@ -194,7 +194,10 @@ def execute_round(
 
 
 def _check_round_constraints(
-    store: SqliteSearchStore, command: RoundInput, transport: EvaluationTransport
+    store: SqliteSearchStore,
+    profile: SearchProfile,
+    command: RoundInput,
+    transport: EvaluationTransport,
 ) -> None:
     """違反する候補が1つでもあれば、送る前に止める。"""
     if any(r.submission_id == command.id or r.status == "OPEN" for r in store.rounds()):
@@ -203,10 +206,13 @@ def _check_round_constraints(
     problem = store.load_problem()
     registered = saved_candidates(store)
     candidates = {cid: registered[cid] for cid in command.candidate_ids if cid in registered}
-    for proposal in round_proposals(store, command):
+    for proposal in round_proposals(store, profile, command):
         candidates[proposal.candidate.candidate_id] = proposal.candidate
     problems = round_constraint_problems(
-        problem, ConstraintJudge(problem, store, transport), candidates.values()
+        problem,
+        profile.adapter(problem),
+        profile.judge(problem, store, transport),
+        candidates.values(),
     )
     if problems:
         raise ConfigError(round_error(problems, labels_by_candidate(store)))
