@@ -1,7 +1,8 @@
 // Decides which CI quality gates a changed-path list must run.
 //
-// Used by the `changes` job in .github/workflows/reusable-changes.yml
-// (called from pr.yml and release-images.yml). That job always runs
+// Used by scripts/ci/detect-changed-workspaces.sh, in the `changes` job of
+// .github/workflows/reusable-changes.yml (called from pr.yml and
+// release-images.yml). That job always runs
 // (workflow-level `on.*.paths` filters are avoided so required status checks
 // report success/skipped instead of never triggering); its output feeds
 // job-level `if:` guards on the API/UI quality gates, and release-images.yml
@@ -31,9 +32,9 @@ const SHARED_PATH_PREFIXES = [".github/workflows/", "scripts/ci/"];
 // Anything matching none of the lists above (docs/, .claude/, tools/,
 // scripts/run-quality-gates.sh, root markdown, ...) intentionally runs
 // neither gate: those paths cannot change what the API/UI jobs build or
-// test, and the always-on `changes` job already covers repo-wide
-// formatting (format:check) and this decision logic (ci:test) on every
-// run.
+// test, and the always-on `common` job (reusable-common-checks.yml) already
+// covers repo-wide formatting (format:check) and this decision logic
+// (ci:test) on every run.
 
 function startsWithAny(path, prefixes) {
   return prefixes.some((prefix) => path.startsWith(prefix));

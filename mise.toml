@@ -37,12 +37,20 @@ run = "pnpm --filter api run test"
 description = "Run unit/scenario/contract tests with coverage report"
 run = "pnpm --filter api run test:coverage"
 
+[tasks."test:coverage:shard"]
+description = "Run one shard of test:coverage and write its report to apps/api/.vitest-reports/, without checking the coverage thresholds (CI; args: <index>/<count>)"
+run = "pnpm --filter api run test:coverage:shard"
+
+[tasks."test:coverage:merge"]
+description = "Merge the reports of every shard and check the coverage thresholds (CI)"
+run = "pnpm --filter api run test:coverage:merge"
+
 [tasks."test:integration"]
-description = "Run Worker and HTTP integration tests"
+description = "Run Worker and HTTP integration tests (builds dist/ first; env: TEST_SKIP_BUILD=true uses the dist/ just built by `mise run build`)"
 run = "pnpm --filter api run test:integration"
 
 [tasks."test:e2e"]
-description = "Run end-to-end tests (HTTP to Worker to Battle)"
+description = "Run end-to-end tests (HTTP to Worker to Battle; builds dist/ first, same env as test:integration)"
 run = "pnpm --filter api run test:e2e"
 
 [tasks."test:load"]
@@ -85,7 +93,7 @@ description = "Build the production container image and run local Docker smoke t
 run = "bash scripts/container-smoke-test.sh"
 
 [tasks."ci:test"]
-description = "Test the CI changed-path classification logic (scripts/ci/)"
+description = "Test the CI and deploy scripts and the workflow structure (scripts/ci/)"
 run = "node --test scripts/ci/*.test.mjs"
 
 [tasks.check]

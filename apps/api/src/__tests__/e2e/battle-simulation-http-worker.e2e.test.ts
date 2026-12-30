@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -27,8 +26,6 @@ import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/c
  * （src版とdist版で`application-error.ts`が別モジュールとして二重ロード
  * されるため）。二重ロードを避けるため、両方を同じdist配下から揃える。
  */
-const apiPackageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const tscBin = fileURLToPath(new URL("../../../node_modules/.bin/tsc", import.meta.url));
 const distPoolUrl = new URL(
   "../../../dist/infrastructure/worker/simulation-worker-pool.js",
   import.meta.url,
@@ -52,7 +49,6 @@ describe("HTTP -> Worker -> UseCase -> Battle -> Response (real Worker Pool wire
   let buildServer: typeof buildServerFn;
 
   beforeAll(async () => {
-    execFileSync(tscBin, ["-p", "tsconfig.json"], { cwd: apiPackageRoot, stdio: "inherit" });
     expect(existsSync(fileURLToPath(distPoolUrl))).toBe(true);
     expect(existsSync(fileURLToPath(distBuildServerUrl))).toBe(true);
     const compiledPool = (await import(distPoolUrl.href)) as {

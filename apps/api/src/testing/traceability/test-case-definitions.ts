@@ -29,24 +29,36 @@ export interface TestCaseDefinition {
 const TRAILING_TEXT_LENGTH = 200;
 
 /**
- * 文字列リテラル/テンプレートリテラルノード内で見つかったIDマッチから、
- * {@link TestCaseDefinition.idEnd}／{@link TestCaseDefinition.trailingText}を算出する。
- * IDは規約上タイトル・テーブルセルの先頭に置かれるため、マッチ位置より前にエスケープ
- * シーケンスによる生/デコード済みテキストのずれが生じることはない（マッチ位置までは
- * 単純に開き引用符1文字分のオフセットで足りる）。
+ * 実行対象のテストのタイトル、またはそのパラメタライズ用テーブルのセルに書かれた文字列。
+ * どのIDを集めるか（パターン）には依存しない。
  */
-function idOccurrence(
-  node: ts.StringLiteral | ts.NoSubstitutionTemplateLiteral,
-  sourceFile: ts.SourceFile,
-  text: string,
-  match: RegExpMatchArray,
-): { idEnd: number; trailingText: string } {
-  const matchIndex = match.index ?? 0;
-  const matchEnd = matchIndex + match[0].length;
-  return {
-    idEnd: node.getStart(sourceFile) + 1 + matchEnd,
-    trailingText: text.slice(matchEnd, matchEnd + TRAILING_TEXT_LENGTH),
-  };
+interface ExecutableTestText {
+  readonly text: string;
+  readonly position: number;
+}
+
+/**
+ * 文字列内のIDを、その定義位置とともに取り出す。IDは規約上タイトル・テーブルセルの先頭に
+ * 置かれるため、マッチ位置より前にエスケープシーケンスによる生/デコード済みテキストのずれが
+ * 生じることはない（{@link TestCaseDefinition.idEnd}は、開き引用符1文字分のオフセットで足りる）。
+ */
+function definitionsIn(
+  { text, position }: ExecutableTestText,
+  file: string,
+  pattern: RegExp,
+): [string, TestCaseDefinition][] {
+  return [...text.matchAll(pattern)].map((match) => {
+    const matchEnd = match.index + match[0].length;
+    return [
+      match[0],
+      {
+        file,
+        position,
+        idEnd: position + 1 + matchEnd,
+        trailingText: text.slice(matchEnd, matchEnd + TRAILING_TEXT_LENGTH),
+      },
+    ];
+  });
 }
 
 /**
@@ -224,33 +236,23 @@ function parameterizedTable(
 }
 
 /**
- * 実行対象と判定済みの `it.each`/`test.each` について、静的な配列リテラルテーブルの
- * 文字列リテラルに含まれるテストケースIDを、その定義位置とともに収集する。
- * タイトルが `"%s: ..."` のようにテーブル列を参照する場合、IDはタイトル文字列ではなく
- * テーブル行のセルに存在するため、こちらから抽出する必要がある。
+ * 実行対象と判定済みの `it.each`/`test.each` について、静的な配列リテラルテーブルに含まれる
+ * 文字列リテラルを集める。タイトルが `"%s: ..."` のようにテーブル列を参照する場合、IDは
+ * タイトル文字列ではなくテーブル行のセルに存在するため、こちらから抽出する必要がある。
  */
-function parameterizedCaseIdLiterals(
+function parameterizedCaseTexts(
   expression: ts.Expression,
   checker: ts.TypeChecker,
-  pattern: RegExp,
-): [string, number, number, string][] {
+): ExecutableTestText[] {
   const table = parameterizedTable(expression, checker);
   if (table.kind !== "array") {
     return [];
   }
-  const found: [string, number, number, string][] = [];
+  const found: ExecutableTestText[] = [];
   const sourceFile = table.node.getSourceFile();
   function scan(node: ts.Node): void {
     if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      for (const match of node.text.matchAll(pattern)) {
-        const occurrence = idOccurrence(node, sourceFile, node.text, match);
-        found.push([
-          match[0],
-          node.getStart(sourceFile),
-          occurrence.idEnd,
-          occurrence.trailingText,
-        ]);
-      }
+      found.push({ text: node.text, position: node.getStart(sourceFile) });
     }
     ts.forEachChild(node, scan);
   }
@@ -477,11 +479,7 @@ function isConditionallyRegisteredTest(node: ts.Node, checker: ts.TypeChecker): 
   return false;
 }
 
-export function collectTestCaseDefinitionsFromSource(
-  sourceText: string,
-  file: string,
-  pattern: RegExp = TEST_CASE_ID_PATTERN,
-): readonly [string, TestCaseDefinition][] {
+function parseExecutableTestTexts(sourceText: string, file: string): ExecutableTestText[] {
   const sourceFile = ts.createSourceFile(
     file,
     sourceText,
@@ -495,7 +493,7 @@ export function collectTestCaseDefinitionsFromSource(
   compilerHost.fileExists = () => true;
   compilerHost.readFile = () => undefined;
   const checker = ts.createProgram([file], compilerOptions, compilerHost).getTypeChecker();
-  const definitions: [string, TestCaseDefinition][] = [];
+  const texts: ExecutableTestText[] = [];
 
   function visit(node: ts.Node): void {
     if (
@@ -512,29 +510,49 @@ export function collectTestCaseDefinitionsFromSource(
         title !== undefined &&
         (ts.isStringLiteral(title) || ts.isNoSubstitutionTemplateLiteral(title))
       ) {
-        for (const match of title.text.matchAll(pattern)) {
-          const occurrence = idOccurrence(title, sourceFile, title.text, match);
-          definitions.push([
-            match[0],
-            { file, position: title.getStart(sourceFile), ...occurrence },
-          ]);
-        }
+        texts.push({ text: title.text, position: title.getStart(sourceFile) });
       }
       // `it.each([["UT-...", ...]])("%s: ...", ...)` のように、IDがタイトルではなく
       // 静的テーブルのセルに存在するパラメタライズドテストからも収集する。
-      for (const [id, position, idEnd, trailingText] of parameterizedCaseIdLiterals(
-        node.expression,
-        checker,
-        pattern,
-      )) {
-        definitions.push([id, { file, position, idEnd, trailingText }]);
-      }
+      texts.push(...parameterizedCaseTexts(node.expression, checker));
     }
     ts.forEachChild(node, visit);
   }
 
   visit(sourceFile);
-  return definitions;
+  return texts;
+}
+
+export function collectTestCaseDefinitionsFromSource(
+  sourceText: string,
+  file: string,
+  pattern: RegExp = TEST_CASE_ID_PATTERN,
+): readonly [string, TestCaseDefinition][] {
+  return parseExecutableTestTexts(sourceText, file).flatMap((text) =>
+    definitionsIn(text, file, pattern),
+  );
+}
+
+/**
+ * ファイルごとの解析結果。同じディレクトリを1つのテストファイルが何度も走査するため、内容が
+ * 前回と同じファイルは解析し直さない（カバレッジ計測下では、全ファイルの解析に数秒かかる）。
+ * ファイルは走査のたびに読み直して内容を比べる — watchでの再実行は同じプロセスのまま入力だけが
+ * 変わり得るため、更新日時やパスだけでは判断しない。
+ */
+const parsedFiles = new Map<
+  string,
+  { readonly sourceText: string; readonly texts: readonly ExecutableTestText[] }
+>();
+
+function executableTestTextsOf(path: string): readonly ExecutableTestText[] {
+  const sourceText = readFileSync(path, "utf8");
+  const parsed = parsedFiles.get(path);
+  if (parsed?.sourceText === sourceText) {
+    return parsed.texts;
+  }
+  const texts = parseExecutableTestTexts(sourceText, path);
+  parsedFiles.set(path, { sourceText, texts });
+  return texts;
 }
 
 export function collectTestCaseDefinitions(
@@ -551,14 +569,12 @@ export function collectTestCaseDefinitions(
     if (!entry.isFile() || !(entry.name.endsWith(".test.ts") || entry.name.endsWith(".test.tsx"))) {
       continue;
     }
-    for (const [id, definition] of collectTestCaseDefinitionsFromSource(
-      readFileSync(path, "utf8"),
-      path,
-      pattern,
-    )) {
-      const definitions = into.get(id) ?? [];
-      definitions.push(definition);
-      into.set(id, definitions);
+    for (const text of executableTestTextsOf(path)) {
+      for (const [id, definition] of definitionsIn(text, path, pattern)) {
+        const definitions = into.get(id) ?? [];
+        definitions.push(definition);
+        into.set(id, definitions);
+      }
     }
   }
   return into;

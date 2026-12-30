@@ -9,6 +9,7 @@ import {
   createMemoryDefinitionId,
   createUnitDefinitionId,
 } from "../../domain/catalog/definitions/catalog-ids.js";
+import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
 import type { RandomSource } from "../../domain/ports/random-source.js";
 import type { RandomSourceFactory } from "../../domain/ports/random-source-factory.js";
 import {
@@ -86,6 +87,16 @@ export interface ProductionBattleOptions {
   readonly executionLimits?: SimulationExecutionLimits;
 }
 
+/**
+ * 戦闘に使うCatalog。ディレクトリを渡すと1戦ごとに読み込む。多数の戦闘を続けて走らせる
+ * スイートは、読み込み済みのCatalogを渡して全戦闘で共有する（戦闘はCatalogを書き換えない）。
+ */
+export type ProductionCatalogSource = string | BattleCatalog;
+
+function resolveCatalog(source: ProductionCatalogSource): BattleCatalog {
+  return typeof source === "string" ? loadCatalogFromDirectory(source) : source;
+}
+
 /** 明示指定があればそれを、無ければ完走を決定化するconstant sourceを使う。 */
 function resolveRandomSourceFactory(
   options: Pick<ProductionBattleOptions, "randomValue" | "randomSourceFactory">,
@@ -153,7 +164,7 @@ function partySlots(
  * （R-STA-01）なので、任意の組み合わせを任意の位置へ置ける。
  */
 export function runProductionPartyBattle(
-  catalogDir: string,
+  catalogSource: ProductionCatalogSource,
   parties: {
     readonly ally: readonly string[];
     readonly enemy: readonly string[];
@@ -162,7 +173,7 @@ export function runProductionPartyBattle(
   },
   options: ProductionBattleOptions = {},
 ): FullObservationBattleResult {
-  const battleCatalog = loadCatalogFromDirectory(catalogDir);
+  const battleCatalog = resolveCatalog(catalogSource);
   const command: SimulateBattleCommand = {
     allyFormation: partySlots(parties.ally, parties.allyMemories),
     enemyFormation: partySlots(parties.enemy),
@@ -189,7 +200,7 @@ export function runProductionPartyBattle(
  * （R-TEX-01 #3）。演習ユニット追加ごとの golden 回帰層の実行部。
  */
 export function runProductionExerciseBattle(
-  catalogDir: string,
+  catalogSource: ProductionCatalogSource,
   matchup: {
     readonly ally: readonly string[];
     readonly enemyUnitDefinitionId: string;
@@ -201,7 +212,7 @@ export function runProductionExerciseBattle(
     "randomValue" | "randomSourceFactory" | "battleId" | "logLevel"
   > = {},
 ): FullObservationExerciseResult {
-  const battleCatalog = loadCatalogFromDirectory(catalogDir);
+  const battleCatalog = resolveCatalog(catalogSource);
   const command: SimulateTacticalExerciseCommand = {
     allyFormation: partySlots(matchup.ally, matchup.allyMemories),
     enemyFormation: {

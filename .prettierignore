@@ -1,6 +1,7 @@
 node_modules/
 dist/
 coverage/
+.vitest-reports/
 pnpm-lock.yaml
 mise.lock
 apps/ui/playwright-report/

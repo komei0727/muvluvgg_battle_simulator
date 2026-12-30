@@ -30,13 +30,15 @@ pnpm install
 | `mise run format:check`         | Prettier フォーマット確認                                                                                                                  |
 | `mise run test`                 | Unit / Scenario / Contract テスト実行（integration・e2e・load を除く）                                                                     |
 | `mise run test:coverage`        | 同上 + カバレッジ計測・80% 下限検証（PR CI と同等）                                                                                        |
+| `mise run test:coverage:shard`  | APIテストの分割の1つを実行（引数: `<番号>/<分割数>`）。CI専用で、カバレッジ下限は判定しない                                                |
+| `mise run test:coverage:merge`  | 全分割の結果を合算し、カバレッジ下限を判定（CI専用。分割の結果が欠けていれば失敗する）                                                     |
 | `mise run test:integration`     | Worker・HTTP 統合テスト実行（`*.integration.test.ts`）                                                                                     |
 | `mise run test:e2e`             | End-to-End テスト実行（`*.e2e.test.ts`）                                                                                                   |
 | `mise run test:load`            | 負荷・耐久テスト実行（`*.load.test.ts`、タイムアウト 5 分）                                                                                |
 | `mise run test:container`       | production containerをbuildし、local Docker smoke testを実行（Docker必須）                                                                 |
 | `mise run build`                | TypeScript ビルド (`tsc -p tsconfig.json`)                                                                                                 |
 | `mise run check:circular`       | 循環依存検査 (`madge --circular ...`)                                                                                                      |
-| `mise run ci:test`              | CI変更判定・デプロイ用スクリプトのテスト (`scripts/ci/*.test.mjs`)                                                                         |
+| `mise run ci:test`              | CI変更判定・workflow構成・デプロイ用スクリプトのテスト (`scripts/ci/*.test.mjs`)                                                           |
 | `mise run validate-catalog`     | Catalog ディレクトリのスキーマ検証（引数: `<catalog-dir>`。パスは `apps/api/` 相対）                                                       |
 | `mise run generate-catalog`     | `catalog-src/` から `catalog/` を決定的に再生成（引数: `<catalog-src-dir> <catalog-dir> <catalogRevision>`。パスは `apps/api/` 相対）      |
 | `mise run check-catalog-src`    | `catalog/` が `catalog-src/` からの再生成結果と drift していないか検査（引数: `<catalog-src-dir> <catalog-dir>`。パスは `apps/api/` 相対） |
@@ -65,18 +67,26 @@ pnpm install
 ### 品質ゲートの正本: `scripts/run-quality-gates.sh`
 
 PR 相当のローカル検証の**正本は `scripts/run-quality-gates.sh` の1つだけ**。PR CI
-（`.github/workflows/pr.yml`）と同じチェックを同じ job 順で実行する。
+（`.github/workflows/pr.yml`）と同じチェックを、2つの系統に分けて同時に実行する。
 
 ```bash
 bash scripts/run-quality-gates.sh
-# changes:   format:check → ci:test
-# quality:   typecheck → lint → test:coverage → check:circular → check-ui-fixtures
-# container: test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
-# ui:        ui:typecheck → ui:lint → ui:test:coverage → ui:build
-#            → edge:typecheck → edge:lint → edge:test:coverage → edge:smoke
-#            → playwright install chromium → ui:e2e
-#            → ui:e2e:visual（Linux のみ。baseline が Linux 専用のため他OSではskip）
+# 先に:   docker の確認 → playwright install chromium
+# api系統: typecheck → lint → test:coverage → check:circular → check-ui-fixtures
+#          → test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
+# ui系統:  format:check → ci:test
+#          → ui:typecheck → ui:lint → ui:openapi:check → ui:check:circular
+#          → ui:test:coverage → ui:build
+#          → edge:typecheck → edge:lint → edge:test:coverage → edge:smoke → ui:e2e
+#          → ui:e2e:visual（Linux のみ。baseline が Linux 専用のため他OSではskip）
+
+bash scripts/run-quality-gates.sh --serial   # 調査用。1工程ずつ、出力をそのまま表示する
 ```
+
+- 工程ごとの出力はログファイルに分かれ、最後に工程別の時間と置き場所を表示する。失敗した工程はログの末尾も表示する。
+- 片方の系統が失敗しても、もう片方は最後まで実行する。失敗した系統の残りの工程は `not run` と表示する。
+- `test:coverage` と `test:container` は同時に動かさない（API テストが時間切れになるため）。同じ系統に置いて保証しているので、別の系統へ移さない。
+- Vitest の worker 数は、使用可能な CPU を2系統で分けて決める（`VITEST_MAX_WORKERS`）。`--serial` では制限しない。
 
 前提: Docker daemon が起動していること。Playwright Chromium はスクリプトが自動インストールする
 （Linux では PR CI と同じ `--with-deps` で OS 依存ライブラリも導入する。CI 外では sudo を求められることがある）。
@@ -164,10 +174,14 @@ apps/ui/src/
 
 ## CI変更判定 (`.github/workflows/`)
 
-`pr.yml`・`release-images.yml` は常時起動する `changes` job で変更pathを判定し (`scripts/ci/classify-changed-paths.mjs`)、API/UI各jobは `needs.changes.outputs.run_api` / `run_ui` を見て job単位で `if:` skipする。workflow-level の `on.*.paths` filterは使わない — workflow自体が起動しないとrequired checkが `Pending` のまま残るため、job-level skip (`Success/Skipped` 扱い) にしている。判定ロジックは `mise run ci:test` でテストできる。
+`pr.yml`・`release-images.yml` は常時起動する `changes` job で変更pathを判定し (`scripts/ci/detect-changed-workspaces.sh` が差分を読み、`scripts/ci/classify-changed-paths.mjs` が分類する)、API/UI各jobは `needs.changes.outputs.run_api` / `run_ui` を見て job単位で `if:` skipする。workflow-level の `on.*.paths` filterは使わない — workflow自体が起動しないとrequired checkが `Pending` のまま残るため、job-level skip (`Success/Skipped` 扱い) にしている。判定ロジックは `mise run ci:test` でテストできる。
 
-`changes`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
+`changes` job は差分の分類だけを行う。API/UI各jobがすべてこの完了を待つため、時間のかかる検査を足さない。変更内容に関わらず必ず走らせる検査（`format:check`・`ci:test`）は、`changes` と同時に始まる `common` job に置く。`common` の成功は `Quality Gate Result` とリリース（`release` job）の両方が要求する。
 
-`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。
+`changes`・`common`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-common-checks.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
 
-**branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されていれば失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。
+`reusable-quality.yml` はAPIテストを2つに分けて（`test` job）、型検査・lintなど（`quality` job）と並列に動かし、`coverage` job が結果を合算してカバレッジ下限を判定する。分割1つ分のカバレッジは必ず部分的なので、下限と比べない。Vitestは結果が一部欠けていても合算に成功するため、合算の前に `scripts/ci/check-test-shards.mjs` で全分割がそろっていることを確かめる。手元の `mise run test:coverage` は分割せずに同じテストと下限を検査する。
+
+`release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方と `common` が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。
+
+**branch protection の必須checkは `pr.yml` の集約 job `Quality Gate Result` だけにする。** reusable workflow 呼び出し（`quality` / `ui`）は skip されると check-run 名が caller job id だけ（`quality`）になり、実行時の名前（`quality / Quality Gate`）が生成されない — これらを直接必須checkに指定すると、変更分類がその job を skip した PR は必須 check が永久に生成されず `BLOCKED` のまま残る。集約 job は `if: always()` で必ず check-run を作り、変更分類（`run_api` / `run_ui`）に対して各 gate の `result` が期待どおりかを検証する（必須の gate が skip されているか、`common` が成功していないか、変更分類の出力が無ければ失敗させる）。判定ロジックは `scripts/ci/evaluate-quality-gate.mjs` にあり `mise run ci:test` でテストできる。

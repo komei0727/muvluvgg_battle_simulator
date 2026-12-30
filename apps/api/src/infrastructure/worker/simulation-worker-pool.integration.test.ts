@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -12,12 +11,10 @@ import { loadCatalogFromDirectory } from "../catalog/runtime/catalog-file-loader
  * M4完了条件「production build後のworker file解決」: `tsx`/Vitest実行時と
  * `tsc`ビルド後とで、Piscinaが解決するワーカーファイルの拡張子が変わる
  * （`simulation-worker-pool.ts`の`resolveDefaultWorkerFileUrl`参照）。この
- * 結合テストは実際に`tsc`でビルドし、コンパイル済み`dist/`配下の
+ * 結合テストは`tsc`でビルドした（globalSetup）、コンパイル済み`dist/`配下の
  * `SimulationWorkerPool`を（`src/`のTSソースではなく）importして実Worker
  * Threadを起動することで、production相当の解決経路を検証する。
  */
-const apiPackageRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const tscBin = fileURLToPath(new URL("../../../node_modules/.bin/tsc", import.meta.url));
 const distPoolUrl = new URL(
   "../../../dist/infrastructure/worker/simulation-worker-pool.js",
   import.meta.url,
@@ -63,7 +60,6 @@ describe("SimulationWorkerPool (tsc-compiled build, real Worker Thread)", () => 
   let SimulationWorkerPoolStartupError: typeof SimulationWorkerPoolStartupErrorClass;
 
   beforeAll(async () => {
-    execFileSync(tscBin, ["-p", "tsconfig.json"], { cwd: apiPackageRoot, stdio: "inherit" });
     expect(existsSync(fileURLToPath(distPoolUrl))).toBe(true);
     const compiled = (await import(distPoolUrl.href)) as {
       SimulationWorkerPool: typeof SimulationWorkerPoolClass;

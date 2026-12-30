@@ -12,4 +12,4 @@ if [[ "$(mise exec -- node -p "require('./package.json').name")" != "muvluvgg-ba
   exit 2
 fi
 
-bash scripts/run-quality-gates.sh
+exec bash scripts/run-quality-gates.sh "$@"

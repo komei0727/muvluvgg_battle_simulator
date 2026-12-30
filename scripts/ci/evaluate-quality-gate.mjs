@@ -16,6 +16,10 @@
 
 /** @typedef {"success" | "failure" | "cancelled" | "skipped"} JobResult */
 
+// No `if:` guard: anything other than success means that they never reported.
+// `common` is the only place where format:check and ci:test run.
+const ALWAYS_RUN_JOBS = ["changes", "common"];
+
 const GATE_JOBS = [
   { id: "quality", workspace: "api" },
   { id: "container", workspace: "api" },
@@ -24,8 +28,8 @@ const GATE_JOBS = [
 
 /**
  * @param {{
- *   readonly runApi: boolean;
- *   readonly runUi: boolean;
+ *   readonly runApi: boolean | undefined;
+ *   readonly runUi: boolean | undefined;
  *   readonly results: Readonly<Record<string, JobResult | string>>;
  * }} input
  * @returns {{
@@ -38,12 +42,18 @@ export function evaluateQualityGate({ runApi, runUi, results }) {
   const failures = [];
   const rows = [];
 
-  // `changes` has no `if:` guard, and it is where repo-wide format:check and
-  // ci:test run — anything other than success means those never reported.
-  if (results.changes !== "success") {
-    failures.push(`changes: expected success, got ${results.changes}`);
+  for (const id of ALWAYS_RUN_JOBS) {
+    if (results[id] !== "success") {
+      failures.push(`${id}: expected success, got ${results[id]}`);
+    }
+    rows.push(`- ${id}: ${results[id]} (always runs)`);
   }
-  rows.push(`- changes: ${results.changes} (always runs)`);
+
+  // The workspace jobs read the same outputs in their `if:`, so without a
+  // classification they all skip, and each skip alone looks legitimate.
+  if (runApi === undefined || runUi === undefined) {
+    failures.push("changes: no classification (run_api / run_ui) was reported");
+  }
 
   for (const job of GATE_JOBS) {
     const required = job.workspace === "api" ? runApi : runUi;
@@ -72,11 +82,13 @@ export function evaluateQualityGate({ runApi, runUi, results }) {
 // environment, prints a markdown summary, and exits non-zero when an
 // expectation is unmet so the aggregate check-run fails.
 if (import.meta.url === (await import("node:url")).pathToFileURL(process.argv[1] ?? "").href) {
+  const flag = (name) => ({ true: true, false: false })[process.env[name] ?? ""];
   const { ok, summary } = evaluateQualityGate({
-    runApi: process.env["RUN_API"] === "true",
-    runUi: process.env["RUN_UI"] === "true",
+    runApi: flag("RUN_API"),
+    runUi: flag("RUN_UI"),
     results: {
       changes: process.env["CHANGES_RESULT"] ?? "",
+      common: process.env["COMMON_RESULT"] ?? "",
       quality: process.env["QUALITY_RESULT"] ?? "",
       container: process.env["CONTAINER_RESULT"] ?? "",
       ui: process.env["UI_RESULT"] ?? "",
