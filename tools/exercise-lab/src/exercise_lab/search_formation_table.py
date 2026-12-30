@@ -13,12 +13,12 @@ from rich.table import Table
 from rich.text import Text
 
 from mlgg_lab_common.cli.table_output import print_unclipped
+from mlgg_lab_common.interactive.report_parts import markdown_cell
 
 from .compare_table import (
     format_integer,
     format_man,
     format_signed,
-    markdown_cell,
 )
 
 TITLE = "編成ごとの成績"

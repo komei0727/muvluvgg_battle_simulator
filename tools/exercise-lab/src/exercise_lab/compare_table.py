@@ -18,6 +18,7 @@ from rich.text import Text
 
 from mlgg_lab_common.cli.table_output import print_unclipped, verdict
 from mlgg_lab_common.interactive.labels import candidate_name
+from mlgg_lab_common.interactive.report_parts import markdown_cell
 
 from .inputs.combined import MAX_FORMATIONS
 from .search_target_rate_table import constraint_lines
@@ -212,11 +213,6 @@ def format_man(value: float | None) -> str:
 
 def _round(value: float) -> int:
     return int(Decimal(repr(value)).quantize(Decimal(1), rounding=ROUND_HALF_UP))
-
-
-def markdown_cell(value: str) -> str:
-    # GitHub の表では `|` が列の区切りになる。ラベルに含まれても列がずれないようにする。
-    return value.replace("\\", "\\\\").replace("|", "\\|")
 
 
 def render_markdown(

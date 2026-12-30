@@ -15,6 +15,8 @@ import typer
 
 from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
 from mlgg_lab_common.cli.commands import TargetOpt
+from mlgg_lab_common.cli.export_command import register_export_command
+from mlgg_lab_common.cli.report_command import register_report_command
 from mlgg_lab_common.cli.search_commands import (
     SEARCH_ERRORS,
     AccessKey,
@@ -31,10 +33,6 @@ from mlgg_lab_common.experiments.search_store import (
     SqliteSearchStore,
     check_label,
 )
-from mlgg_lab_common.inputs.library import formation_path
-from mlgg_lab_common.interactive.execute import (
-    status_payload,
-)
 from mlgg_lab_common.interactive.labels import (
     ensure_start_labels,
     resolve_candidates,
@@ -46,21 +44,13 @@ from mlgg_lab_common.interactive.rounds import (
 from mlgg_lab_common.models import ConfigError
 from mlgg_lab_common.models.formation import GearStat
 from mlgg_lab_common.search.problem import SearchProblem
-from mlgg_lab_common.workspace import default_formations_dir
 
 from .combined_search_config import load_search_config, plan_search_config
-from .notes_file import NOTES_FILE, write_section
 from .notes_section import render_section
 from .search_comparison import print_comparison
 from .search_constraint_judge import (
     ConstraintJudge,
     check_stat_constraints,
-)
-from .search_export import (
-    check_formation_id,
-    compare_with_existing,
-    export_candidate,
-    write_formations,
 )
 from .search_objective import SCORE_TABLE
 from .search_profile import EXERCISE_PROFILE
@@ -438,109 +428,16 @@ def _write_proposals(path: Path, proposals: list[dict]) -> None:
     path.write_text(json.dumps(proposals, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
-@app.command("export-formation")
-def export_formation_command(
-    directory: Directory,
-    candidate: Annotated[str, typer.Argument(help="書き出す candidateId かラベル")],
-    formation_id: Annotated[
-        str,
-        typer.Option(
-            "--as",
-            help="編成ID（ファイル名。探索の starts に書く名前）。複合戦術演習では出撃順の番号を"
-            "付け、編成ごとに <ID>-1.yaml から書く",
-        ),
-    ],
-    note: Annotated[
-        str | None, typer.Option(help="編成ライブラリの note（この編成を組んだ意図・狙い）")
-    ] = None,
-    formations_dir: Annotated[
-        Path | None,
-        typer.Option(help="編成ライブラリのディレクトリ。既定は tools/data/inputs/formations/"),
-    ] = None,
-    dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="ファイルの中身を標準出力へ出し、書かない")
-    ] = False,
-) -> None:
-    """候補をギアの変更ごと編成ライブラリへ書き、次の探索の起点にできるようにする。APIは呼ばない。"""
-    try:
-        check_formation_id(formation_id)
-        library = formations_dir or default_formations_dir()
-        if library is None:
-            raise ConfigError(
-                "tools/ の uv workspace の外で実行している。--formations-dir で場所を指定する"
-            )
-        with open_exercise_search(directory, combined=True) as store:
-            combined = store.load_problem().is_combined
-            export = export_candidate(store, candidate, formation_id, note)
-        if dry_run:
-            for file in export.files:
-                if combined:
-                    typer.echo(f"---\n# {file.formation_id}.yaml")
-                typer.echo(file.document, nl=False)
-            for message in export.notes:
-                typer.echo(f"注意: {message}", err=True)
-            for file in export.files:
-                if compare_with_existing(library, file):
-                    typer.echo(f"{file.formation_id} は同じ内容で登録済み", err=True)
-            return
-        written = [
-            {
-                "formationId": file.formation_id,
-                "path": str(formation_path(library, file.formation_id).resolve()),
-                "status": status,
-                "gearUnitIds": file.gear_unit_ids(),
-            }
-            for file, status in zip(
-                export.files, write_formations(library, export.files), strict=True
-            )
-        ]
-        source = {"candidateId": export.candidate_id, "labels": export.labels}
-        if combined:
-            references = [{"library": file.formation_id} for file in export.files]
-            emit(
-                source
-                | {
-                    "formations": [
-                        {"formationNumber": number} | item
-                        for number, item in enumerate(written, start=1)
-                    ],
-                    # 次の探索の `starts` へそのまま写せる形。
-                    "start": {"id": formation_id, "formations": references},
-                    "notes": export.notes,
-                }
-            )
-            return
-        [item] = written
-        gear_unit_ids = item.pop("gearUnitIds")
-        emit(item | source | {"gearUnitIds": gear_unit_ids, "notes": export.notes})
-    except SEARCH_ERRORS as error:
-        abort(error)
+register_export_command(
+    app,
+    lambda directory: open_exercise_search(directory, combined=True),
+    command="exercise-lab",
+    contest="複合戦術演習",
+)
 
 
-@app.command("report")
-def report_command(
-    directory: Directory,
-    baseline: Annotated[str, typer.Option(help="比べる基準の candidateId かラベル")],
-    top: Annotated[
-        int,
-        typer.Option(
-            min=1, help="比較の表に出す候補の数（基準と、確認試行をした候補は別に必ず出す）"
-        ),
-    ] = 20,
-    dry_run: Annotated[
-        bool, typer.Option("--dry-run", help="結果の節を標準出力へ出し、notes.md を書かない")
-    ] = False,
-) -> None:
-    """notes.md の結果の節を探索DBから書き直す。探索は変えず、APIも呼ばない。"""
-    try:
-        with open_exercise_search(directory, snapshot=True, combined=True) as store:
-            [baseline_id] = resolve_candidates(store, [baseline])
-            section = render_section(store, status_payload(store), baseline_id, top)
-        if dry_run:
-            typer.echo(section, nl=False)
-            return
-        path = directory / NOTES_FILE
-        status = write_section(path, section, title=f"探索 {directory.resolve().name}")
-        emit({"path": str(path), "status": status})
-    except SEARCH_ERRORS as error:
-        abort(error)
+register_report_command(
+    app,
+    lambda directory: open_exercise_search(directory, snapshot=True, combined=True),
+    render_section,
+)

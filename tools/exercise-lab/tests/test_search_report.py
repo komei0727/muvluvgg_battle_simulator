@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from exercise_lab.notes_file import BEGIN, END
+from mlgg_lab_common.interactive.notes_file import BEGIN, END
 from scored_server import ScoredServer
 from stat_search_engine import ATTACK_S, SPEED_A, SPEED_D, URL, aim, init, invoke, order
 
