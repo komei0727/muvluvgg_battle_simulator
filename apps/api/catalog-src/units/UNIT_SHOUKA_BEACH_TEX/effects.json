@@ -5,16 +5,19 @@
     "payload": {
       "damageType": "EN",
       "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.35 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.75
-          }
-        ]
+        "kind": "CURRENT_HP_RATIO",
+        "source": {
+          "kind": "TARGET"
+        },
+        "ratio": 0.35
+      },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": {
+          "kind": "SKILL_SOURCE"
+        },
+        "stat": "ATTACK",
+        "ratio": 0.75
       },
       "critical": { "mode": "PREVENTED" }
     },

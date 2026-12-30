@@ -152,6 +152,46 @@ describe("hitCalculationTerms", () => {
     ).toEqual(["基礎ダメージ1,000", "適用威力0.923", "スキル威力倍率0.99996", "計算ダメージ922"]);
   });
 
+  it("UI-UT-ATR-078: 有利属性の倍率が乗らない攻撃は、相性が有利でも対象外と出す（R-ATR-02）", () => {
+    expect(
+      texts(
+        hitCalculationTerms({
+          attributeMultiplier: 1,
+          attackerAttribute: "CUTE",
+          defenderAttribute: "SMART",
+          isFavorableAttribute: true,
+          attributeAffinityExcluded: true,
+        }),
+      ),
+    ).toEqual(["属性倍率1", "属性相性有利（倍率の対象外） CUTE→SMART"]);
+  });
+
+  it("UI-UT-ATR-079: 最終ダメージの上限と適用の有無を閾値軽減の隣に出し、上限の無い攻撃では出さない（R-DMG-02）", () => {
+    expect(
+      texts(
+        hitCalculationTerms({
+          preTruncationDamage: 60000,
+          thresholdReductionMultiplier: 1,
+          damageCap: 8000,
+          damageCapApplied: true,
+          damageImmunityNullified: false,
+          finalDamage: 8000,
+        }),
+      ),
+    ).toEqual([
+      "切り捨て前60,000",
+      "閾値軽減倍率1",
+      "ダメージ上限8,000",
+      "上限の適用あり",
+      "ダメージ無効なし",
+      "計算ダメージ8,000",
+    ]);
+    expect(texts(hitCalculationTerms({ damageCap: 8000, damageCapApplied: false }))).toEqual([
+      "ダメージ上限8,000",
+      "上限の適用なし",
+    ]);
+  });
+
   it("omits only the terms the payload does not carry, and words an unfavorable matchup and a nullified hit", () => {
     expect(
       texts(

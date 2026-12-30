@@ -659,17 +659,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "PHYSICAL",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.2 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.5
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.2 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.5
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -2440,17 +2435,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "PHYSICAL",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.125 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.5
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.125 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.5
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -7005,16 +6995,15 @@
     "payload": {
       "damageType": "EN",
       "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "SKILL_SOURCE" }, "ratio": 0.75 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.75
-          }
-        ]
+        "kind": "CURRENT_HP_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "ratio": 0.75
+      },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.75
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -8078,17 +8067,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "PHYSICAL",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.075 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.15
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.075 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.15
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -8211,17 +8195,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "PHYSICAL",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.075 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.15
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.075 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.15
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -9908,17 +9887,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "PHYSICAL",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "LOST_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.5 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.8
-          }
-        ]
+      "formula": { "kind": "LOST_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.5 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.8
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -15011,17 +14985,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "EN",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.35 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.75
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.35 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.75
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -15204,17 +15173,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "EN",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.35 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 0.75
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.35 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 0.75
       },
       "critical": { "mode": "PREVENTED" }
     },
@@ -15806,17 +15770,12 @@
     "kind": "DAMAGE",
     "payload": {
       "damageType": "PHYSICAL",
-      "formula": {
-        "kind": "MIN",
-        "formulas": [
-          { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.9 },
-          {
-            "kind": "STAT_RATIO",
-            "source": { "kind": "SKILL_SOURCE" },
-            "stat": "ATTACK",
-            "ratio": 1.5
-          }
-        ]
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.9 },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": { "kind": "SKILL_SOURCE" },
+        "stat": "ATTACK",
+        "ratio": 1.5
       },
       "critical": { "mode": "PREVENTED" }
     },

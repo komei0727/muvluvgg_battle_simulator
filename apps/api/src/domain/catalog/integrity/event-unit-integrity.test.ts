@@ -211,6 +211,29 @@ describe("契機イベントの役割を参照する定義の読込時検査", (
     }
   });
 
+  it("UT-CAT-EVU-010 [R-HEAL-04, R-DMG-02]: DAMAGEの上限は攻撃の解決中に評価するため、全契機が持つ転送元を参照できる", () => {
+    const capped = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_TESTED",
+        kind: "DAMAGE",
+        payload: {
+          damageType: "PHYSICAL",
+          formula: { kind: "MAX_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.1 },
+          critical: { mode: "PREVENTED" },
+          damageCap: FROM_MAX_HP,
+        },
+      },
+      "effectAction",
+    );
+    const sequence: Sequence = { steps: [act("ACT_TESTED")] };
+    expect(rulesOf({ skills: [ps([transferred()], sequence)], effectActions: [capped] })).toEqual(
+      [],
+    );
+    expect(
+      rulesOf({ skills: [ps([trigger("HealApplied")], sequence)], effectActions: [capped] }),
+    ).toEqual([NOT_GUARANTEED]);
+  });
+
   it("UT-CAT-EVU-004 [R-HEAL-04]: 発動条件は、契機の条件と発動条件のどちらでも転送元の状態・効果・マーカーを参照できる", () => {
     for (const condition of [
       isAlive,

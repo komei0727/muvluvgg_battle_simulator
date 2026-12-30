@@ -800,6 +800,8 @@ const damageCalculatedDetailsSchema = {
     defenderAttribute: { type: "string", enum: ATTRIBUTE_ENUM },
     isFavorableAttribute: { type: "boolean" },
     isSubAttributeFavorable: { type: "boolean" },
+    /** R-ATR-02: 有利属性の倍率が乗らない攻撃だけが`true`を持つ任意項目。 */
+    attributeAffinityExcluded: { type: "boolean", enum: [true] },
     attackerAffinityBonus: { type: "number" },
     criticalMultiplier: { type: "number" },
     outgoingDamageMultiplier: { type: "number" },
@@ -830,6 +832,11 @@ const damageCalculatedDetailsSchema = {
      */
     guardMultiplierDecimal: { type: "string", pattern: "^(0|1|0\\.\\d*[1-9])$" },
     thresholdReductionMultiplier: { type: "number" },
+    /**
+     * R-DMG-02 #5: 最終ダメージの上限と、上限がダメージを下げたか。上限を宣言した攻撃だけが持つ。
+     */
+    damageCap: { type: "integer", minimum: 1 },
+    damageCapApplied: { type: "boolean" },
     damageImmunityNullified: { type: "boolean" },
     finalDamage: { type: "integer", minimum: 0 },
     damageType: { type: "string", enum: DAMAGE_TYPE_ENUM },

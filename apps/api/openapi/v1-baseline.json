@@ -5786,6 +5786,10 @@
                                   "isSubAttributeFavorable": {
                                     "type": "boolean"
                                   },
+                                  "attributeAffinityExcluded": {
+                                    "type": "boolean",
+                                    "enum": [true]
+                                  },
                                   "attackerAffinityBonus": {
                                     "type": "number"
                                   },
@@ -5827,6 +5831,13 @@
                                   },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"
+                                  },
+                                  "damageCap": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "damageCapApplied": {
+                                    "type": "boolean"
                                   },
                                   "damageImmunityNullified": {
                                     "type": "boolean"
@@ -20058,6 +20069,10 @@
                                   "isSubAttributeFavorable": {
                                     "type": "boolean"
                                   },
+                                  "attributeAffinityExcluded": {
+                                    "type": "boolean",
+                                    "enum": [true]
+                                  },
                                   "attackerAffinityBonus": {
                                     "type": "number"
                                   },
@@ -20099,6 +20114,13 @@
                                   },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"
+                                  },
+                                  "damageCap": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "damageCapApplied": {
+                                    "type": "boolean"
                                   },
                                   "damageImmunityNullified": {
                                     "type": "boolean"
@@ -35194,6 +35216,10 @@
                                   "isSubAttributeFavorable": {
                                     "type": "boolean"
                                   },
+                                  "attributeAffinityExcluded": {
+                                    "type": "boolean",
+                                    "enum": [true]
+                                  },
                                   "attackerAffinityBonus": {
                                     "type": "number"
                                   },
@@ -35235,6 +35261,13 @@
                                   },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"
+                                  },
+                                  "damageCap": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "damageCapApplied": {
+                                    "type": "boolean"
                                   },
                                   "damageImmunityNullified": {
                                     "type": "boolean"
@@ -50429,6 +50462,10 @@
                                   "isSubAttributeFavorable": {
                                     "type": "boolean"
                                   },
+                                  "attributeAffinityExcluded": {
+                                    "type": "boolean",
+                                    "enum": [true]
+                                  },
                                   "attackerAffinityBonus": {
                                     "type": "number"
                                   },
@@ -50470,6 +50507,13 @@
                                   },
                                   "thresholdReductionMultiplier": {
                                     "type": "number"
+                                  },
+                                  "damageCap": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  },
+                                  "damageCapApplied": {
+                                    "type": "boolean"
                                   },
                                   "damageImmunityNullified": {
                                     "type": "boolean"

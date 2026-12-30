@@ -405,7 +405,10 @@ describe("M8 damage pipeline audit (DMG-011)", () => {
         const finalExpected =
           d["damageImmunityNullified"] === true
             ? 0
-            : Math.max(1, Math.floor(truncated * thresholdMultiplier));
+            : Math.min(
+                Math.max(1, Math.floor(truncated * thresholdMultiplier)),
+                num("damageCap", Infinity),
+              );
 
         // 浮動小数の積であるため相対誤差で比較する（Q-DMG-01「計算の途中では丸めない」）。
         const close = (a: number, b: number): boolean =>

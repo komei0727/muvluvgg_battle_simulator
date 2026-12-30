@@ -508,6 +508,45 @@ describe("damage pipeline events (R-DMG-01〜05, DMG-001〜003)", () => {
     expect(presentation.summary).toContain("有利属性なし");
   });
 
+  it("UI-UT-DMG-035: shows the damage cap and whether it applied, and marks the affinity as excluded (R-DMG-02, R-ATR-02)", () => {
+    const summaryOf = (details: Record<string, unknown>) =>
+      formatEvent(
+        event({
+          type: "DAMAGE_CALCULATED",
+          sourceUnitId: "ally:1",
+          targetUnitIds: ["enemy:1"],
+          details: {
+            targetUnitId: "enemy:1",
+            effectiveDefense: 0,
+            attributeMultiplier: 1,
+            attackerAttribute: "AGGRESSIVE",
+            defenderAttribute: "SHY",
+            isFavorableAttribute: true,
+            attackerAffinityBonus: 0.25,
+            finalDamage: 8000,
+            damageType: "PHYSICAL",
+            ...details,
+          },
+        }),
+        rosterIndex,
+      ).summary;
+
+    const capped = summaryOf({
+      attributeAffinityExcluded: true,
+      damageCap: 8000,
+      damageCapApplied: true,
+    });
+    expect(capped).toContain("有利属性の倍率は対象外 AGGRESSIVE→SHY");
+    expect(capped).not.toContain("有利属性ダメージ25%");
+    expect(capped).toContain("ダメージ上限8000（適用）");
+    expect(summaryOf({ damageCap: 9000, damageCapApplied: false })).toContain(
+      "ダメージ上限9000（未到達）",
+    );
+    const plain = summaryOf({});
+    expect(plain).toContain("有利属性ダメージ25%");
+    expect(plain).not.toContain("ダメージ上限");
+  });
+
   // UI-UT-DMG-007: R-DMG-03の貫通3割合（DamageWillBeApplied）。
   it("shows the three piercing rates of DAMAGE_WILL_BE_APPLIED", () => {
     const presentation = formatEvent(

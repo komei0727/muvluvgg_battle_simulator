@@ -45,7 +45,7 @@ import { initialSnapshotFor } from "../../../testing/fixtures/battle-state.js";
  *
  * 注目点は3つ。
  *
- * 1. EXのダメージは「対象の現在HP×35%」と「自身の攻撃力×75%」の小さい方（`MIN`）で、
+ * 1. EXのダメージは「対象の現在HP×35%」、上限は「自身の攻撃力×75%」（`damageCap`）で、
  *    さらに残AP有無で腕が変わる（AP消費+対象AP削り／対象の攻撃力低下）。
  * 2. AS1は `activationCondition` が2つの否定条件のANDで、HP50%以上でも「暑気」
  *    所持でも発動しない。解除対象はEX由来のダメージリンク1件で、`SPECIFIC_EFFECT`

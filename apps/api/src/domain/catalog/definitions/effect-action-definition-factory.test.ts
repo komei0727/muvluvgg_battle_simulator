@@ -2031,6 +2031,53 @@ describe("EffectActionDefinition", () => {
     }
   });
 
+  it("UT-CAT-ACT-178 [R-DMG-02]: accepts damageCap on 「HP×N%分のダメージ」 and keeps it out of the payload when omitted", () => {
+    const build = (extra: Record<string, unknown>) =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_CAPPED_DAMAGE",
+          kind: "DAMAGE",
+          payload: {
+            damageType: "PHYSICAL",
+            formula: { kind: "MAX_HP_RATIO", source: { kind: "TARGET" }, ratio: 0.3 },
+            critical: { mode: "PREVENTED" },
+            ...extra,
+          },
+        },
+        "effectAction",
+      );
+    const cap = {
+      kind: "STAT_RATIO",
+      source: { kind: "SKILL_SOURCE" },
+      stat: "ATTACK",
+      ratio: 0.8,
+    };
+    expect(build({ damageCap: cap }).payload).toMatchObject({ damageCap: cap });
+    expect(build({}).payload).not.toHaveProperty("damageCap");
+    expect(() => build({ damageCap: { kind: "UNKNOWN" } })).toThrow(/payload\.damageCap/u);
+  });
+
+  it("UT-CAT-ACT-179 [R-DMG-02]: rejects damageCap outside 「HP×N%分のダメージ」 — 威力攻撃と消費HP型は上限の掛かる順を確かめていない", () => {
+    const damageCap = { kind: "CONSTANT", value: 1000 };
+    const hpRatio = { kind: "MAX_HP_RATIO", source: { kind: "SKILL_SOURCE" }, ratio: 0.3 };
+    for (const payload of [
+      { formula: { kind: "SKILL_POWER", power: 1 }, damageCap },
+      { formula: { kind: "SKILL_POWER", power: 1 }, critical: { mode: "PREVENTED" }, damageCap },
+      { formula: hpRatio, critical: { mode: "NORMAL" }, damageCap },
+    ]) {
+      expect(() =>
+        createEffectActionDefinition(
+          {
+            effectActionDefinitionId: "ACT_CAPPED_DAMAGE",
+            kind: "DAMAGE",
+            payload: { damageType: "PHYSICAL", ...payload },
+          },
+          "effectAction",
+        ),
+      ).toThrow(/payload\.damageCap/u);
+    }
+  });
+
   it("UT-CAT-ACT-126: rejects DAMAGE when link.enabled is not a boolean", () => {
     expect(() =>
       createEffectActionDefinition(

@@ -2,7 +2,12 @@ import type { ChainNotification } from "../events/marker-reduction-notice.js";
 import { activeStatusEffect, isDefeated, type BattleUnit } from "../model/battle-unit.js";
 import { calculateDamage, type ConfusionDamageInput } from "./damage-calculator.js";
 import { composePiercing } from "./piercing-policy.js";
-import { damageResultsFor, recordDamageResult } from "../skill/formula-evaluator.js";
+import {
+  damageResultsFor,
+  evaluateFormula,
+  recordDamageResult,
+  type FormulaEvaluationContext,
+} from "../skill/formula-evaluator.js";
 import { resolveDamageImmunity } from "./damage-immunity-policy.js";
 import { composeDamageModifiers } from "./damage-modifier-policy.js";
 import { composeSkillPowerMultiplier, skillPowerBonusesOf } from "./skill-power-modifier-policy.js";
@@ -47,6 +52,8 @@ import {
 } from "./damage-to-heal-conversion.js";
 import type { ResolvedEffectApplication } from "../skill/skill-resolution-service.js";
 import type { SkillType } from "../../catalog/definitions/catalog-enums.js";
+import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
+import { isHitPointShareDamage } from "../../catalog/definitions/hit-point-share-damage.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { RandomSource } from "../../ports/random-source.js";
 
@@ -59,6 +66,16 @@ export type {
   FollowUpAttackCapture,
 } from "./damage-event-context.js";
 export { emptyFollowUpAttackCapture } from "./damage-event-context.js";
+
+/** R-DMG-02 #5: このヒットの最終ダメージの上限。上限を宣言しない攻撃では`undefined`。 */
+function resolveDamageCap(
+  damageCap: FormulaDefinition | undefined,
+  context: FormulaEvaluationContext,
+): number | undefined {
+  return damageCap === undefined
+    ? undefined
+    : Math.max(1, Math.floor(evaluateFormula(damageCap, context, "damageCap")));
+}
 
 /**
  * R-CFS-02（DMG-009）: このヒットへ適用する混乱の数値。ASでない攻撃、混乱を保持しない
@@ -404,6 +421,7 @@ export function* applyDamageActionSteps(
       attackStartHitPoints: context.attackStartHitPoints,
       skillUseId: context.skillUseId,
     });
+    const excludesAttributeAffinity = isHitPointShareDamage(damageAction.payload);
     const confusionInput = resolveConfusion(attackerBeforeDamage, context.skillType);
     const rawDamageResult = calculateDamage({
       attackerAttack: attackerBeforeDamage.combatStats.attack,
@@ -413,6 +431,7 @@ export function* applyDamageActionSteps(
         ? {}
         : { attackerSubAttribute: attackerBeforeDamage.subAttribute }),
       attackerSubAffinityBonus: attackerBeforeDamage.combatStats.subAffinityBonus,
+      excludesAttributeAffinity,
       defenderDefense: targetBeforeDamage.combatStats.defense,
       defenderAttribute: targetBeforeDamage.attribute,
       defenseIgnoreRate,
@@ -474,22 +493,22 @@ export function* applyDamageActionSteps(
       1,
       Math.floor(combinedFinalDamage * thresholdReduction.multiplier),
     );
+    // R-DMG-02 #5: 上限は、ここまでの増減をすべて掛け終えたダメージへ最後に掛ける。
+    const cap = resolveDamageCap(damageAction.payload.damageCap, formulaContext);
+    const cappedDamage =
+      cap === undefined ? thresholdReducedDamage : Math.min(thresholdReducedDamage, cap);
     // R-DMG-02 #2「ダメージ無効が成立すれば結果を0とする」: `calculateDamage`
     // 自身は`AppliedEffect`を知らない純粋な数値計算のため、ここで対象の
     // 有効なDAMAGE_IMMUNITYを判定し、成立すれば`finalDamage`を0へ上書きする
     // （#3の最低1より優先する。与ダメージ−100%のような倍率だけの0は最低1のまま）。
-    // R-DMG-02の順序どおり（#1切り捨て→#2無効化）、切り捨て・R-DMG-07軽減済みの
-    // `thresholdReducedDamage`を「incoming raw damage」として判定する（無効化は
+    // R-DMG-02の順序どおり（#1切り捨て→#5上限→#2無効化）、R-DMG-07の軽減と上限を
+    // 適用し終えた`cappedDamage`を「incoming raw damage」として判定する（無効化は
     // 常に最後の砦 — 閾値軽減と共存する場合、G-06の判定素材は軽減後の値になる）。
-    const damageImmunity = resolveDamageImmunity(
-      targetBeforeDamage,
-      thresholdReducedDamage,
-      formulaContext,
-    );
+    const damageImmunity = resolveDamageImmunity(targetBeforeDamage, cappedDamage, formulaContext);
     const damageResult = {
       ...rawDamageResult,
       preTruncationDamage: combinedPreTruncationDamage,
-      finalDamage: damageImmunity.nullified ? 0 : thresholdReducedDamage,
+      finalDamage: damageImmunity.nullified ? 0 : cappedDamage,
     };
 
     const damageCalculated = context.recorder.record({
@@ -533,6 +552,7 @@ export function* applyDamageActionSteps(
         defenderAttribute: targetBeforeDamage.attribute,
         isFavorableAttribute: damageResult.isFavorableAttribute,
         isSubAttributeFavorable: damageResult.isSubAttributeFavorable,
+        ...(excludesAttributeAffinity ? { attributeAffinityExcluded: true as const } : {}),
         attackerAffinityBonus: attackerBeforeDamage.combatStats.affinityBonus,
         criticalMultiplier: critical.multiplier,
         outgoingDamageMultiplier: damageResult.outgoingDamageMultiplier,
@@ -550,6 +570,9 @@ export function* applyDamageActionSteps(
         guardMultiplier: damageModifierMultipliers.guardMultiplier,
         guardMultiplierDecimal: damageModifierMultipliers.guardMultiplierDecimal,
         thresholdReductionMultiplier: thresholdReduction.multiplier,
+        ...(cap === undefined
+          ? {}
+          : { damageCap: cap, damageCapApplied: thresholdReducedDamage > cap }),
         damageImmunityNullified: damageImmunity.nullified,
         finalDamage: damageResult.finalDamage,
         damageType: damageAction.payload.damageType,

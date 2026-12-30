@@ -1028,13 +1028,14 @@ payload:
 | `accuracy.mode`                   | enum                             | —    | `NORMAL` / `GUARANTEED`                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `piercing`                        | object                           | —    | 省略時0                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `damageModifiers`                 | FormulaDefinition[]              | —    | このDAMAGEだけへ適用する追加倍率。省略時空配列                                                                                                                                                                                                                                                                                                                                                                                             |
+| `damageCap`                       | FormulaDefinition                | —    | 最終ダメージの上限（R-DMG-02 #5）。省略時は上限なし。すべての増減を掛けた後に適用する。`formula` がHPから導かれる量を含み、かつ `critical.mode: PREVENTED` の定義だけが持てる。原文「自身の攻撃力×M%を上限とする」は `STAT_RATIO`（`source: SKILL_SOURCE`、`stat: ATTACK`）で書き、`formula` の `MIN` では表さない                                                                                                                         |
 | `link.enabled`                    | boolean                          | —    | 即時リンクダメージ                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `hitConfirmedEffects`             | `{ effectActionDefinitionId }[]` | —    | 1件以上、重複不可。対象ごとに最初の命中が確定した時点（`HitConfirmed`の連鎖解決後・会心判定前）で、その対象へ定義順に1回だけ付与する効果（R-DMG-05 #2a）。参照できるkindは`onHitEffects`と同じ`FOLLOW_UP_ON_HIT_EFFECT_KINDS`で、参照先が存在しない／対応外kindならCatalogロード時点で拒否する。全ヒット回避した対象には付与しない。production例: `ACT_YIFEI_STORM_AS1_DAMAGE`の「ご指名」                                                 |
 | `continueHitsAfterTargetDefeated` | boolean                          | —    | 省略時`false`。`true`ならこのDAMAGEで対象を撃破した後も、同じ対象への残りヒットを命中・会心判定とダメージ計算まで処理し、計算ダメージを`SUM_DAMAGE_*`へ記録する（HP・シールドへは適用せず、`DamageApplied`・`UnitDefeated`・防御介入・リンク・反射は発生しない）。開始時点で既に戦闘不能な対象はスキップする。「4ヒットの合計の40%回復」のように撃破後のヒットまで合計へ含める固有例外（`SKL_CLARA_TSUNDERE_AS1`、R-SKL-08）だけが宣言する |
 
 `formula` がHPから導かれる量を含む場合（`MAX_HP_RATIO`／`CURRENT_HP_RATIO`／`MISSING_HP_RATIO`／`LOST_HP_RATIO`。`source` を問わず、`MIN` 等の合成越しも含む）、`critical.mode` の**明示が必須**になる（R-CRT-04）。省略した定義はCatalogロード時点で拒否する。
 
-原文が「HP×N%**分**のダメージを与える」型なら `PREVENTED`、「HPを消費し、**消費分**HP×N%のダメージを与える」型なら `NORMAL` を書く。この区別はFormulaの形からは導けない — Catalogは「消費割合 × 倍率」を1つの比率へ掛け合わせて保持するため、`ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE_MAXHP`（会心なし）と `ACT_LILY_HERO_AS1_DAMAGE_HPCOST`（会心あり）は同じ `MAX_HP_RATIO` / `source: SKILL_SOURCE` / 1未満の比率になる。
+原文が「HP×N%**分**のダメージを与える」型なら `PREVENTED`、「HPを消費し、**消費分**HP×N%のダメージを与える」型なら `NORMAL` を書く。`PREVENTED` の定義には有利属性の倍率も乗らない（R-ATR-02）。この区別はFormulaの形からは導けない — Catalogは「消費割合 × 倍率」を1つの比率へ掛け合わせて保持するため、`ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE_MAXHP`（会心なし）と `ACT_LILY_HERO_AS1_DAMAGE_HPCOST`（会心あり）は同じ `MAX_HP_RATIO` / `source: SKILL_SOURCE` / 1未満の比率になる。
 
 ### HEAL
 
@@ -2308,19 +2309,22 @@ ratio: 1.2
 
 ### 例: 対象の現在HP90%、攻撃力150%上限
 
+上限は増減をすべて掛けた後に掛かるため、`formula` の `MIN` ではなく `DAMAGE` の `damageCap` で表す（R-DMG-02 #5）。
+
 ```yaml
 formula:
-  kind: MIN
-  formulas:
-    - kind: CURRENT_HP_RATIO
-      source:
-        kind: TARGET
-      ratio: 0.9
-    - kind: STAT_RATIO
-      source:
-        kind: SKILL_SOURCE
-      stat: ATTACK
-      ratio: 1.5
+  kind: CURRENT_HP_RATIO
+  source:
+    kind: TARGET
+  ratio: 0.9
+critical:
+  mode: PREVENTED
+damageCap:
+  kind: STAT_RATIO
+  source:
+    kind: SKILL_SOURCE
+  stat: ATTACK
+  ratio: 1.5
 ```
 
 ---

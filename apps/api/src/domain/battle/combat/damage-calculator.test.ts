@@ -94,6 +94,33 @@ describe("calculateDamage", () => {
     expect(result.finalDamage).toBe(30);
   });
 
+  it("UT-R-ATR-02-013: excludesAttributeAffinity fixes the attribute multiplier at 1 for both the main and the sub attribute, while the matchup itself is still reported", () => {
+    const main = calculateDamage(
+      input({
+        attackerAttribute: "AGGRESSIVE",
+        defenderAttribute: "SHY",
+        attackerAffinityBonus: 0.25,
+        excludesAttributeAffinity: true,
+      }),
+    );
+    expect(main.attributeMultiplier).toBe(1);
+    expect(main.isFavorableAttribute).toBe(true);
+    expect(main.finalDamage).toBe(30);
+
+    const sub = calculateDamage(
+      input({
+        attackerAttribute: "SHY",
+        attackerSubAttribute: "AGGRESSIVE",
+        defenderAttribute: "SHY",
+        attackerSubAffinityBonus: 0.5,
+        excludesAttributeAffinity: true,
+      }),
+    );
+    expect(sub.attributeMultiplier).toBe(1);
+    expect(sub.isSubAttributeFavorable).toBe(true);
+    expect(sub.finalDamage).toBe(30);
+  });
+
   it("UT-R-DMG-01-005: defenseIgnoreRate reduces the effective defense before subtraction", () => {
     const result = calculateDamage(
       input({ attackerAttack: 50, defenderDefense: 40, defenseIgnoreRate: 0.5 }),

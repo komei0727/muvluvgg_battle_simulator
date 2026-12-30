@@ -84,6 +84,12 @@ export interface DamagePayload {
     readonly damageReductionIgnoreRate: number;
   };
   readonly damageModifiers: readonly FormulaDefinition[];
+  /**
+   * R-DMG-02: 最終ダメージの上限（「自身の攻撃力×M%を上限とする」）。増減をすべて掛け終えた
+   * ダメージへ最後に掛ける。`formula`の`MIN`で書くと、上限の後に増減が掛かって上限を超える。
+   * 「HP×N%分のダメージ」型（`isHitPointShareDamage`）だけが持てる。
+   */
+  readonly damageCap?: FormulaDefinition;
   readonly link: { readonly enabled: boolean };
   /**
    * R-DMG-05 #2a: 対象ごとに最初の命中が確定した時点（`HitConfirmed`の連鎖解決後・
