@@ -18,6 +18,7 @@ import {
 import type { FormationPosition } from "../model/formation-input.js";
 import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import type { Side } from "../../shared/side.js";
+import { createEffectSequence } from "../../catalog/definitions/effect-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type { EventSelector } from "./trigger-selector-evaluator.js";
@@ -968,5 +969,52 @@ describe("detectPassiveCandidates: 発生元と必須情報 (決定A7)", () => {
         payload: {},
       }),
     ).toEqual([]);
+  });
+
+  it("UT-R-TGT-13-005: a PS that puts the trigger target first does not activate from a trigger without targets, and activates from one with targets", () => {
+    const base = passiveSkillOf("SKL_INCLUDING", {
+      eventType: "TurnStarted",
+      category: "FACT",
+      sourceSelector: "ANY",
+      targetSelector: "ANY",
+    });
+    const resolution = createEffectSequence(
+      {
+        targetBindings: [
+          {
+            targetBindingId: "TGT_INCLUDING",
+            selector: {
+              kind: "SELECT",
+              side: "ENEMY",
+              count: 3,
+              order: ["TRIGGER_TARGET_FIRST", "DEFAULT"],
+            },
+          },
+        ],
+        steps: [
+          {
+            kind: "ACTION",
+            target: { kind: "BINDING", targetBindingId: "TGT_INCLUDING" },
+            actions: [{ effectActionDefinitionId: "ACT_TEST" }],
+          },
+        ],
+      },
+      "resolution",
+    );
+    const skill: SkillDefinition = {
+      ...base,
+      triggers: [...base.triggers, { ...base.triggers[0]!, eventType: "DamageApplied" }],
+      resolution: { kind: "IMMEDIATE", ...resolution },
+    };
+
+    expect(detect(skill, { eventType: "TurnStarted", payload: {} })).toEqual([]);
+    expect(
+      detect(skill, {
+        eventType: "DamageApplied",
+        sourceUnitId: owner.battleUnitId,
+        targetUnitIds: [enemy.battleUnitId],
+        payload: {},
+      }),
+    ).toEqual(["SKL_INCLUDING"]);
   });
 });

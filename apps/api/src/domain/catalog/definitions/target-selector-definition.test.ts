@@ -828,6 +828,24 @@ describe("TargetSelectorDefinition", () => {
         createTargetSelectorDefinition({ ...base, sideWeights }, "selector", undefined),
       ).toThrow(DomainValidationError);
     });
+
+    it.each([
+      ["its own fallback", { ...base, fallback: { kind: "SELF" } }],
+      ["a place inside a fallback", { kind: "SELECT", side: "ENEMY", count: 1, fallback: base }],
+      [
+        "a place inside a nested fallback",
+        {
+          kind: "SELECT",
+          side: "ENEMY",
+          count: 1,
+          fallback: { kind: "SELECT", side: "ALLY", count: 1, fallback: base },
+        },
+      ],
+    ])("UT-CAT-TSEL-057: rejects side weights with %s", (_label, input) => {
+      expect(() => createTargetSelectorDefinition(input, "selector", undefined)).toThrow(
+        /sideWeights.*fallback/,
+      );
+    });
   });
 
   it("UT-CAT-TSEL-056 [R-TGT-13]: accepts TRIGGER_TARGET_FIRST only as the first order key", () => {

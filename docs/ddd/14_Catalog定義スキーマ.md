@@ -662,7 +662,7 @@ targetBindings:
     selector: { kind: SELECT, side: ENEMY, count: 1, order: [RANDOM] }
 ```
 
-`sideWeights`（`R-TGT-12`）は、抽選の前に陣営を重みの比で選ぶ。`ally`・`enemy` は使用者から見た陣営で、両方を正の数で書く。`kind: SELECT`・`side: ALL`・`count: 1`・`order: [RANDOM]` の組み合わせでだけ使え、`evaluation: ON_FIRST_REFERENCE` の binding では使えない（いずれもCatalogロード時点で拒否する）。複数回の抽選は回数ぶんの binding を並べ、攻撃も回ごとに `attacks` へ1件ずつ書く。攻撃の `origin` がこの binding を指すと、敵の引き寄せ・肩代わりの範囲が最初に抽選された敵だけになる（`R-INT-02`）。
+`sideWeights`（`R-TGT-12`）は、抽選の前に陣営を重みの比で選ぶ。`ally`・`enemy` は使用者から見た陣営で、両方を正の数で書く。`kind: SELECT`・`side: ALL`・`count: 1`・`order: [RANDOM]` の組み合わせでだけ使え、`evaluation: ON_FIRST_REFERENCE` の binding と `fallback` の中では使えず、`fallback` も付けられない（いずれもCatalogロード時点で拒否する）。複数回の抽選は回数ぶんの binding を並べ、攻撃も回ごとに `attacks` へ1件ずつ書く。攻撃の `origin` がこの binding を指すと、敵の引き寄せ・肩代わりの範囲が最初に抽選された敵だけになる（`R-INT-02`）。
 
 ```yaml
 targetBindings:

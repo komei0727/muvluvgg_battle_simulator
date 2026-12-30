@@ -737,6 +737,18 @@ export function createTargetSelectorDefinition(
     result.sideWeights = createSideWeights(input.sideWeights, `${path}.sideWeights`);
   }
 
+  // R-TGT-12: 抽選の束縛は、解決の開始時に必ず陣営の抽選で決まる前提で、引き受けの範囲と評価の
+  // 時点を決めている。fallbackと組み合わせると、抽選したかどうかが盤面で変わってしまう。
+  if (
+    input.fallback !== undefined &&
+    (input.sideWeights !== undefined || input.fallback.sideWeights !== undefined)
+  ) {
+    throw new DomainValidationError(
+      input.sideWeights !== undefined ? `${path}.sideWeights` : `${path}.fallback.sideWeights`,
+      "cannot be combined with fallback (R-TGT-12)",
+    );
+  }
+
   if (input.fallback !== undefined) {
     result.fallback = createTargetSelectorDefinition(input.fallback, `${path}.fallback`, scope);
   }
