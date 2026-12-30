@@ -113,6 +113,9 @@ export const BUFF_STACKING_LEDGER: Readonly<Record<string, BuffStacking>> = {
   UNIT_FEE_ORGANIZER_TEX: {
     strongestOnly: ["PS1_ATK_UP", "PS1_DMG_DOWN", "PS2_EX_GAIN_UP"],
   },
+  UNIT_FLUTE_SANTA: {
+    stacks: ["EX_ATK_UP", "EX_ATK_UP_GAINED"],
+  },
   UNIT_FLUTE_VAMPIRE: {
     strongestOnly: ["PS1_DMG_UP"],
     neverOverlaps: { PS1_MAX_AP_UP: CAPACITY_ONCE },

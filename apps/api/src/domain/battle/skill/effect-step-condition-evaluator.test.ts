@@ -146,6 +146,7 @@ describe("evaluateEffectStepCondition", () => {
       effectActionDefinitionId: createEffectActionDefinitionId("ACT_DAMAGE"),
       targetUnitIds: [createBattleUnitId("enemy-1"), createBattleUnitId("enemy-2")],
       criticalHitCount: 0,
+      attackedTargetCount: 2,
     };
 
     it("UT-R-SKL-08-021 (POST_DAMAGE_CRITICAL_BRANCH, DMG-003/Issue #196): compares criticalHitCount, which is 0 when the preceding ACTION step produced no critical hit", () => {

@@ -49,4 +49,13 @@ export interface LastEffectActionResult {
    * ない。DAMAGE以外のEffectActionは常に0。
    */
   readonly criticalHitCount: number;
+  /**
+   * 直前のACTION step全体で攻撃した対象の数（同じ対象は1回だけ数える）。回避・暗闇による
+   * MISSも攻撃に含め、順番が来る前に戦闘不能で攻撃しなかった対象は含めない。
+   * `criticalHitCount`と同じくstep全体のスコープを持つ。
+   *
+   * 対象集合の生存数・戦闘不能数からは求められない。攻撃を回避した後に他の対象からの
+   * ダメージリンクで倒れた対象と、攻撃する前に倒れていた対象を区別できないためである。
+   */
+  readonly attackedTargetCount: number;
 }

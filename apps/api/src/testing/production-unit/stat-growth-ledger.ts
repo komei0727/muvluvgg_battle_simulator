@@ -76,6 +76,7 @@ export const STAT_GROWTH_LEDGER: Readonly<Record<string, StatGrowthEntry>> = {
   UNIT_FEE_BATH: { initial: { hp: 1050, attack: 781, defense: 413 } },
   UNIT_FEE_ORGANIZER: { initial: { hp: 1059, attack: 749, defense: 413 } },
   UNIT_FLUTE_INFLUENCER: { initial: { hp: 1203, attack: 695, defense: 418 } },
+  UNIT_FLUTE_SANTA: { initial: { hp: 1135, attack: 721, defense: 415 } },
   UNIT_FLUTE_VAMPIRE: { initial: { hp: 819, attack: 986, defense: 402 } },
   UNIT_HARRIET_SAGE: { initial: { hp: 1063, attack: 800, defense: 388 } },
   UNIT_HIIRO_FREEWOLF: { initial: { hp: 1198, attack: 806, defense: 489 } },

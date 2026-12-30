@@ -31,6 +31,7 @@ import type { EffectActionDefinition } from "../../catalog/definitions/effect-ac
 import { createEffectActionDefinition } from "../../catalog/definitions/effect-action-definition-factory.js";
 import type { EffectStepDefinition } from "../../catalog/definitions/effect-sequence.js";
 import type { TargetReference } from "../../catalog/definitions/references.js";
+import { evasionOf } from "../../../testing/production-unit/evasion.js";
 import { SequenceRandomSource } from "../../../testing/random/sequence-random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
 import {
@@ -2966,6 +2967,117 @@ describe("applyEffectActionGroups", () => {
       const completed = completedActionIdsOf(recorder);
       expect(completed).toContain(elseAction.effectActionDefinitionId);
       expect(completed).not.toContain(thenAction.effectActionDefinitionId);
+    });
+  });
+
+  describe("LAST_RESULT attackedTargetCount: 直前のACTION step全体で攻撃した対象の数", () => {
+    const enemyBindingId = createTargetBindingId("TGT_ENEMY");
+    const enemyTarget: TargetReference = { kind: "BINDING", targetBindingId: enemyBindingId };
+    const attackedCountIs = (
+      value: number,
+      thenAction: EffectActionDefinition,
+    ): EffectStepDefinition => ({
+      kind: "BRANCH",
+      condition: { kind: "LAST_RESULT", field: "attackedTargetCount", op: "EQ", value },
+      thenSteps: [actionOn({ kind: "SELF" }, thenAction.effectActionDefinitionId)],
+      elseSteps: [],
+    });
+    const resolveAgainstEnemies = (
+      steps: readonly EffectStepDefinition[],
+      actions: readonly EffectActionDefinition[],
+      units: readonly BattleUnit[],
+      random: SequenceRandomSource,
+    ): readonly unknown[] => {
+      const effectActions = new Map(
+        actions.map((action) => [action.effectActionDefinitionId, action]),
+      );
+      const actor = units[0]!;
+      const skill = skillOf({
+        kind: "IMMEDIATE",
+        targetBindings: [
+          {
+            targetBindingId: enemyBindingId,
+            selector: {
+              kind: "SELECT",
+              side: "ENEMY",
+              count: "ALL",
+              filters: [],
+              order: ["DEFAULT"],
+              includeDefeated: false,
+            },
+          },
+        ],
+        steps,
+      });
+      const { recorder, rootEventId } = seedRecorder();
+      applyEffectActionGroups(resolveSkillOrder(skill, actor, units, effectActions), units, {
+        ...contextFor(actor, effectActions, recorder, rootEventId),
+        random,
+      });
+      return recorder
+        .getEvents()
+        .filter(
+          (e) =>
+            e.eventType === "EffectActionCompleted" &&
+            e.payload.effectActionKind === "APPLY_MARKER",
+        )
+        .map((e) =>
+          e.eventType === "EffectActionCompleted" ? e.payload.effectActionDefinitionId : undefined,
+        );
+    };
+
+    it("UT-R-SKL-08-038 [R-SKL-08]: 倒した対象と回避した対象は数え、先に倒れていて攻撃しなかった対象は数えない。攻撃を含まないstepでは0になる", () => {
+      const aoe = damageAction("ACT_AOE");
+      const second = damageAction("ACT_AOE_2");
+      const three = markerAction("ACT_THREE", createMarkerId("MARKER_THREE"));
+      const zero = markerAction("ACT_ZERO", createMarkerId("MARKER_ZERO"));
+      const two = markerAction("ACT_TWO", createMarkerId("MARKER_TWO"));
+      const completed = resolveAgainstEnemies(
+        [
+          actionOn(enemyTarget, aoe.effectActionDefinitionId),
+          attackedCountIs(3, three),
+          attackedCountIs(0, zero),
+          // 同じ対象を2回攻撃しても1体と数える。
+          {
+            ...actionOn(enemyTarget, aoe.effectActionDefinitionId),
+            actions: [aoe, second].map(({ effectActionDefinitionId }) => ({
+              effectActionDefinitionId,
+            })),
+          },
+          attackedCountIs(2, two),
+        ],
+        [aoe, second, three, zero, two],
+        [
+          unit("ACTOR", "ALLY"),
+          unit("ENEMY_A", "ENEMY", { currentHp: 1 }),
+          unit("ENEMY_B", "ENEMY", { appliedEffects: [evasionOf("ENEMY_B")] }),
+          unit("ENEMY_C", "ENEMY"),
+        ],
+        new SequenceRandomSource(new Array<number>(16).fill(0.5)),
+      );
+      expect(completed).toEqual(["ACT_THREE", "ACT_ZERO", "ACT_TWO"]);
+    });
+
+    it("UT-R-SKL-08-039 [R-SKL-08, R-HIT-03]: 使用者の暗闇でMISSした攻撃の対象も数える", () => {
+      const aoe = damageAction("ACT_AOE");
+      const two = markerAction("ACT_TWO", createMarkerId("MARKER_TWO"));
+      const { statusKind: _kind, statusDetails: _details, ...effect } = evasionOf("ACTOR");
+      const completed = resolveAgainstEnemies(
+        [actionOn(enemyTarget, aoe.effectActionDefinitionId), attackedCountIs(2, two)],
+        [aoe, two],
+        [
+          unit("ACTOR", "ALLY", {
+            appliedEffects: [
+              { ...effect, statusKind: "BLIND", statusDetails: { probability: 0.5 } },
+            ],
+          }),
+          unit("ENEMY_A", "ENEMY"),
+          unit("ENEMY_B", "ENEMY"),
+        ],
+        // 攻撃はMISS、続くマーカー付与は暗闇を免れる。
+        new SequenceRandomSource([0.1, 0.9]),
+      );
+      expect(completed).toEqual(["ACT_TWO"]);
     });
   });
 

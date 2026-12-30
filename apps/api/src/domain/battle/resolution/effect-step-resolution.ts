@@ -301,6 +301,9 @@ function walkInterrupted(
 ): StepWalkResult {
   return { resolvedCount, resolvedActionCount, interrupted: true, unresolvedCount };
 }
+/** 適用1件の結果。step全体で決まる項目は、書き戻す側が加える。 */
+type ApplicationResult = Omit<LastEffectActionResult, "attackedTargetCount">;
+
 export interface OneApplicationResult {
   readonly lastEventId: DomainEventId;
   readonly resolvedCount: number;
@@ -315,9 +318,9 @@ export interface OneApplicationResult {
    * `criticalHitCount`はこのapplication単体の件数で、step全体の合計は
    * `resolveActionApplications`が積み上げる（`LastEffectActionResult.
    * criticalHitCount`のスコープはstep全体、`POST_DAMAGE_CRITICAL_BRANCH`、
-   * DMG-003、Issue #196）。
+   * DMG-003、Issue #196）。`attackedTargetCount`はstep全体でしか決まらないため持たない。
    */
-  readonly lastResult?: LastEffectActionResult;
+  readonly lastResult?: ApplicationResult;
   /** このapplicationで実際に適用された会心ヒット数（DAMAGE以外は常に0）。 */
   readonly criticalHitCount: number;
   /** DAMAGEで命中したヒットを実際に受けたユニット（`EffectActionOutcome`と同じ）。 */
@@ -688,6 +691,7 @@ function* resolveActionApplications(
     );
   const stepActionTargetUnitIds: BattleUnitId[] = [];
   const seenActionTargetUnitIds = new Set<BattleUnitId>();
+  const stepAttackedTargetUnitIds = new Set<BattleUnitId>();
   const stepDamagedTargetUnitIds: BattleUnitId[] = [];
   const seenDamagedTargetUnitIds = new Set<BattleUnitId>();
   /**
@@ -912,14 +916,23 @@ function* resolveActionApplications(
     return true;
   };
   /** R-SKL-08: 処理順が来た対象1体の結果を直前結果にし、このstepの対象に加える。 */
-  const recordApplicationResult = (result: LastEffectActionResult): void => {
-    lastResultState.current = { ...result, criticalHitCount: stepCriticalHitCount };
+  const recordApplicationResult = (result: ApplicationResult): void => {
+    // 既に戦闘不能の対象は攻撃を始めないため、SKIPPEDになる。
+    const attacked = result.effectActionKind === "DAMAGE" && result.resultKind !== "SKIPPED";
     for (const targetUnitId of result.targetUnitIds) {
+      if (attacked) {
+        stepAttackedTargetUnitIds.add(targetUnitId);
+      }
       if (!seenActionTargetUnitIds.has(targetUnitId)) {
         seenActionTargetUnitIds.add(targetUnitId);
         stepActionTargetUnitIds.push(targetUnitId);
       }
     }
+    lastResultState.current = {
+      ...result,
+      criticalHitCount: stepCriticalHitCount,
+      attackedTargetCount: stepAttackedTargetUnitIds.size,
+    };
   };
   /** 参照の本体のヒットを閉じる。追加ヒットを待たないなら、致死耐えをここで精算する。 */
   const closeAttackScope = function* (
@@ -1109,6 +1122,7 @@ function recordSkippedStepResult(
       // ヒットを1つも解決していないため会心も0件（`POST_DAMAGE_CRITICAL_BRANCH`、
       // DMG-003、Issue #196）。
       criticalHitCount: 0,
+      attackedTargetCount: 0,
     };
   }
   lastResultState.lastActionTargetUnitIds = [];
