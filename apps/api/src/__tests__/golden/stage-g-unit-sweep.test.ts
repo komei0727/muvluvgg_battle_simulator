@@ -5,6 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { beforeAll, describe, expect, it } from "vitest";
 import { reduceStateDeltas } from "../../domain/battle/events/state-delta-reducer.js";
 import type { BattleUnitId } from "../../domain/shared/ids.js";
+import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
 import { assertBattleInvariants } from "../../testing/scenario/run-scenario.js";
 import { allExerciseEnemyProductionUnitIds } from "../../testing/scenario/run-production-battle.js";
 import {
@@ -29,6 +30,7 @@ import {
  * 要約だけを残す。
  */
 const CATALOG_DIR = fileURLToPath(new URL("../../../catalog", import.meta.url));
+const CATALOG = loadCatalogFromDirectory(CATALOG_DIR);
 const SCENARIOS = stageGScenarios(allExerciseEnemyProductionUnitIds(CATALOG_DIR));
 
 /** 決定性の再実行は1つの並べ方と焦点シナリオに絞る（全件の再実行は時間に見合わない）。 */
@@ -119,7 +121,7 @@ describe("段階G: レビュー対象84ユニットの固定乱数による横�
 
   beforeAll(() => {
     for (const scenario of SCENARIOS) {
-      summaries.set(scenario.scenarioId, summarize(runStageGScenario(CATALOG_DIR, scenario)));
+      summaries.set(scenario.scenarioId, summarize(runStageGScenario(CATALOG, scenario)));
     }
   }, 900_000);
 
@@ -155,7 +157,7 @@ describe("段階G: レビュー対象84ユニットの固定乱数による横�
   it.each(DETERMINISM_SCENARIOS.map((scenario) => [scenario.scenarioId, scenario] as const))(
     "E2E-STAGEG-002: %s reproduces the identical event sequence, StateDeltas and final state for the same (seed, runIndex)",
     (scenarioId, scenario) => {
-      expect(fingerprintOf(runStageGScenario(CATALOG_DIR, scenario))).toBe(
+      expect(fingerprintOf(runStageGScenario(CATALOG, scenario))).toBe(
         summaries.get(scenarioId)!.fingerprint,
       );
     },
@@ -171,7 +173,7 @@ describe("段階G: レビュー対象84ユニットの固定乱数による横�
   )(
     "E2E-STAGEG-003: %s reaches a different battle when only runIndex changes, so the reproduction above is not vacuous",
     (scenarioId, scenario) => {
-      const rerolled = runStageGScenario(CATALOG_DIR, {
+      const rerolled = runStageGScenario(CATALOG, {
         ...scenario,
         runIndex: scenario.runIndex + 1000,
       });

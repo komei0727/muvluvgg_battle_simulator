@@ -1,3 +1,4 @@
+import type { BattleCatalog } from "../../domain/ports/battle-catalog.js";
 import { Mulberry32SeededRandomSourceProvider } from "../../infrastructure/random/seeded-random-source.js";
 import type { FullObservationBattleResult, FullObservationExerciseResult } from "./run-scenario.js";
 import { runProductionExerciseBattle, runProductionPartyBattle } from "./run-production-battle.js";
@@ -256,8 +257,13 @@ export function scenarioUnitIds(scenario: StageGScenario): readonly string[] {
 
 const provider = new Mulberry32SeededRandomSourceProvider();
 
+/**
+ * 段階Gの1戦闘を走らせる。Catalogの読み込み・検証は1戦の計算と同じくらい時間がかかるため、
+ * ディレクトリは受け取らず、呼び出し側が1回だけ読み込んだものを全戦闘で共有する。
+ * 乱数・時計・戦闘ID・編成・戦闘状態は1戦ごとに作る。
+ */
 export function runStageGScenario(
-  catalogDir: string,
+  catalog: BattleCatalog,
   scenario: StageGScenario,
 ): FullObservationBattleResult | FullObservationExerciseResult {
   const randomSourceFactory = provider.forRun(
@@ -267,12 +273,12 @@ export function runStageGScenario(
   const battleId = `B_STAGEG_${scenario.scenarioId}`;
   return scenario.kind === "EXERCISE"
     ? runProductionExerciseBattle(
-        catalogDir,
+        catalog,
         { ally: scenario.ally, enemyUnitDefinitionId: scenario.enemyUnitDefinitionId },
         { randomSourceFactory, battleId },
       )
     : runProductionPartyBattle(
-        catalogDir,
+        catalog,
         { ally: scenario.ally, enemy: scenario.enemy },
         { turnLimit: PARTY_TURN_LIMIT, randomSourceFactory, battleId },
       );
