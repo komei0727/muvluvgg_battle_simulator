@@ -7,7 +7,7 @@ import {
   type PreviewedTargetSelection,
 } from "../targeting/target-preview.js";
 import { triggerPrimaryTargetId } from "../targeting/trigger-primary-target.js";
-import { markerStackTotal, referencedMarkerStacks } from "../model/marker-holdings.js";
+import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import type {
   ConfirmedAttackTargets,
@@ -68,7 +68,7 @@ export interface ResolvedEffectApplication {
   readonly targetUnitId: BattleUnitId;
   readonly effectActionDefinitionId: EffectActionDefinitionId;
   readonly hitIndex: number;
-  /** R-SKL-03: 使用者のマーカーを1つ消費して足したヒット（`DAMAGE.selfMarkerHits`）。 */
+  /** R-SKL-03: 使用者のマーカーを1つ消費して足したヒット（`DAMAGE.selfMarkerHits`）。計画には含まれず、解決の開始時に足す。 */
   readonly selfMarkerHit?: true;
 }
 
@@ -620,23 +620,6 @@ function hitCountOf(
 }
 
 /**
- * R-SKL-03: `DAMAGE.selfMarkerHits`で足すヒット数。`bonusHits`と同じく、ヒット列を組み立てる
- * この時点（攻撃開始時点）の所持数で決め、攻撃の途中で所持数が変わっても変えない。
- */
-function selfMarkerHitCountOf(
-  effectAction: EffectActionDefinition | undefined,
-  source: ResolutionSource,
-  allUnits: readonly BattleUnit[],
-): number {
-  if (effectAction?.kind !== "DAMAGE" || effectAction.payload.selfMarkerHits === undefined) {
-    return 0;
-  }
-  const { markerId, max } = effectAction.payload.selfMarkerHits;
-  const user = refreshUnit(requireSourceUnit(source, "DAMAGE.selfMarkerHits"), allUnits);
-  return Math.min(markerStackTotal(user.markers, markerId) ?? 0, max);
-}
-
-/**
  * R-SKL-06 #3〜#4: 対象集合を取得し、対象順・actions定義順に`EffectActionApplication`を
  * 組み立てる。`lastResultTargets`（R-SKL-08）は`LAST_ACTION_TARGETS`/
  * `LAST_DAMAGED_TARGETS`を対象に持つ`ACTION`をJITで解決する場合にだけ必要。
@@ -700,13 +683,11 @@ export function resolveActionStepApplications(
       const hitCount = hitCountOf(actionRef.effectActionDefinitionId, effectAction, target);
       // R-SKL-03: 各ヒットを独立して定義順に処理する。
       const hits: ResolvedEffectApplication[] = [];
-      const totalHitCount = hitCount + selfMarkerHitCountOf(effectAction, source, allUnits);
-      for (let hitIndex = 1; hitIndex <= totalHitCount; hitIndex++) {
+      for (let hitIndex = 1; hitIndex <= hitCount; hitIndex++) {
         hits.push({
           targetUnitId: target.battleUnitId,
           effectActionDefinitionId: actionRef.effectActionDefinitionId,
           hitIndex,
-          ...(hitIndex > hitCount ? { selfMarkerHit: true as const } : {}),
         });
       }
       applications.push({

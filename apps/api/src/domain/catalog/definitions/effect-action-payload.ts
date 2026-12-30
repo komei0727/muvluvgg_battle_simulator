@@ -78,7 +78,7 @@ export type GrantedEffectReferences = readonly {
 /**
  * R-SKL-03: 使用者が持つマーカーを1つ消費するごとに、本体のヒットの後へ1ヒット足す
  * （原文「「プレゼント」を1つ消費して威力106の追加攻撃を行う（3つまで）」）。足す数は
- * 攻撃開始時点の`min(所持スタック数, max)`。本体と同じDAMAGEのヒットなので、追加ダメージ
+ * このDAMAGEの解決を始める時点の`min(所持スタック数, max)`。本体と同じDAMAGEのヒットなので、追加ダメージ
  * （R-SUB-02・R-DMG-06・R-FUP-01）と攻撃単位の消費（R-EFF-07）は本体と合わせて1回になる。
  */
 export interface DamageSelfMarkerHits {

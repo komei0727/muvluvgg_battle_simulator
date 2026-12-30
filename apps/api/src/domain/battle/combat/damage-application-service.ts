@@ -243,11 +243,14 @@ export function* applyDamageActionSteps(
       damageAction.payload.continueHitsAfterTargetDefeated === true &&
       isDefeated(target) &&
       aliveAtStart.has(hit.targetUnitId);
-    const hitContext: DamageEventContext = calculationOnly
-      ? { ...context, includeDefeated: true }
-      : context;
+    // R-SKL-03: マーカーを消費して足すヒットは、戦闘不能の対象も攻撃する指定
+    // （`includeDefeated`）でも、倒れた対象へは行わず、マーカーも減らさない。
+    const hitContext: DamageEventContext =
+      calculationOnly || hit.selfMarkerHit === true
+        ? { ...context, includeDefeated: calculationOnly }
+        : context;
 
-    if (!calculationOnly && !(context.includeDefeated ?? false) && isDefeated(target)) {
+    if (!(hitContext.includeDefeated ?? false) && isDefeated(target)) {
       outcomes.push(skip(hit));
       // R-SKL-08: 対象不在で適用されなかったこのヒットも「同じ解決スコープ内の直前結果」に
       // なる。以前の成功したDAMAGE結果を透けて見せ続けないよう0として記録する
@@ -360,7 +363,7 @@ export function* applyDamageActionSteps(
           lastEventId,
         }
       : yield* resolveDefensiveInterventionsSteps(
-          context,
+          hitContext,
           working,
           attacker.battleUnitId,
           hit.targetUnitId,
@@ -752,7 +755,7 @@ export function* applyDamageActionSteps(
     // `HitPointReduced`→`DamageApplied`→`UnitDefeated`→連鎖→R-EFF-07のヒット消費）も、
     // サブユニット追加ダメージ（R-SUB-02）と共有する`applyConfirmedDamageSteps`が行う。
     const application = yield* applyConfirmedDamageSteps(
-      context,
+      hitContext,
       working,
       attackerBeforeDamage.battleUnitId,
       targetBeforeDamage.battleUnitId,

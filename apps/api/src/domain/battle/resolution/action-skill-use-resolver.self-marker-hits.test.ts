@@ -42,6 +42,8 @@ describe("DAMAGE selfMarkerHits via resolveSkillUse (R-SKL-03)", () => {
     readonly enemyDefense?: number;
     readonly precedingEffects?: boolean;
     readonly includeDefeated?: boolean;
+    /** 同じACTIONに並べる同じDAMAGEの数。 */
+    readonly damageCount?: number;
     readonly attackerEffects?: readonly AppliedEffect[];
     readonly enemyEffects?: readonly AppliedEffect[];
     readonly rolls?: readonly number[];
@@ -148,7 +150,9 @@ describe("DAMAGE selfMarkerHits via resolveSkillUse (R-SKL-03)", () => {
           {
             kind: "ACTION",
             target: { kind: "BINDING", targetBindingId: "TGT_ENEMY" },
-            actions: [{ effectActionDefinitionId: DAMAGE_ID }],
+            actions: Array.from({ length: options.damageCount ?? 1 }, () => ({
+              effectActionDefinitionId: DAMAGE_ID,
+            })),
           },
         ],
       },
@@ -284,16 +288,32 @@ describe("DAMAGE selfMarkerHits via resolveSkillUse (R-SKL-03)", () => {
   });
 
   it.each([
-    { label: "the main hits", enemyHp: 200, left: 2 },
-    { label: "the first added hit", enemyHp: 250, left: 1 },
+    { label: "the main hits", enemyHp: 200, left: 2, includeDefeated: false },
+    { label: "the first added hit", enemyHp: 250, left: 1, includeDefeated: false },
+    { label: "the main hits", enemyHp: 200, left: 2, includeDefeated: true },
+    { label: "the first added hit", enemyHp: 250, left: 1, includeDefeated: true },
   ])(
-    "UT-R-SKL-03-009 [R-SKL-03]: hits left after $label defeat the target are not performed and spend nothing",
-    ({ enemyHp, left }) => {
-      const { unit, stacksLeft } = run({ stacks: 2, enemyHp });
+    "UT-R-SKL-03-009 [R-SKL-03]: hits left after $label defeat the target are not performed and spend nothing (includeDefeated: $includeDefeated)",
+    ({ enemyHp, left, includeDefeated }) => {
+      const { events, unit, stacksLeft } = run({ stacks: 2, enemyHp, includeDefeated });
 
       expect(unit("enemy:1").currentHp).toBe(0);
       expect(unit("enemy:2").currentHp).toBe(enemyHp);
+      expect(hitsOf(events)).toHaveLength(2 + 2 - left);
       expect(stacksLeft).toBe(left);
+    },
+  );
+
+  it.each([
+    { stacks: 1, powers: [1, 1, 0.5, 1, 1] },
+    { stacks: 3, powers: [1, 1, 0.5, 0.5, 1, 1, 0.5] },
+  ])(
+    "UT-R-SKL-03-017 [R-SKL-03]: of $stacks stacks, a later DAMAGE in the same ACTION counts only what the earlier one left",
+    ({ stacks, powers }) => {
+      const { events, stacksLeft } = run({ stacks, damageCount: 2 });
+
+      expect(hitsOf(events).map((hit) => hit.skillPower)).toEqual(powers);
+      expect(stacksLeft).toBe(0);
     },
   );
 
