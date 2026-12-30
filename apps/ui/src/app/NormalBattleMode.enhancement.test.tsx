@@ -3,8 +3,14 @@ import userEvent from "@testing-library/user-event";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SimulateOptions } from "../shared/api/api-client.js";
-import type { BattleSimulationRequest, SimulationApiResult } from "../shared/api/api-contract.js";
+import type {
+  BattleSimulationRequest,
+  FormationStatPreviewApiResult,
+  FormationStatPreviewRequest,
+  SimulationApiResult,
+} from "../shared/api/api-contract.js";
 import {
+  catalogResponse,
   readyGetCatalogImpl,
   setUpMinimalFormation,
   simulationResponse,
@@ -148,6 +154,72 @@ describe("BattleSimulatorPage — 強化指定 (M11, UI-AC-023〜026)", () => {
       rank: 5,
       gears: [{ stat: "ATTACK", tier: "III", grade: "S" }],
     });
+  });
+
+  it("UI-CT-264: 強化ダイアログで属性ダメージギアを変えると、サブ属性の有利属性ボーナスが取り直した値に変わる（R-ATR-03）", async () => {
+    const user = userEvent.setup();
+    const catalog = catalogResponse();
+    const [unitA, ...others] = catalog.units;
+    // ギア1個につき+2%ptとして、送られたギアの数から応答を作る。
+    const preview = (request: FormationStatPreviewRequest) => {
+      const unitsOf = (side: "ALLY" | "ENEMY", formation: typeof request.allyFormation) =>
+        formation.units.map((unit) => ({
+          side,
+          unitDefinitionId: unit.unitDefinitionId,
+          formationPosition: unit.position,
+          maximumHp: 1000,
+          combatStats: {
+            attack: 100,
+            defense: 100,
+            criticalRate: 10,
+            actionSpeed: 10,
+            affinityBonus: 25,
+            criticalDamageBonus: 50,
+            subAffinityBonus:
+              (side === "ALLY" ? 15 : 90) +
+              2 *
+                (unit.enhancement?.gears ?? []).filter(({ stat }) => stat === "AFFINITY_BONUS")
+                  .length,
+          },
+        }));
+      return Promise.resolve<FormationStatPreviewApiResult>({
+        ok: true,
+        response: {
+          schemaVersion: 1,
+          catalogRevision: "rev-1",
+          units: [
+            ...unitsOf("ALLY", request.allyFormation),
+            ...unitsOf("ENEMY", request.enemyFormation),
+          ],
+        },
+      });
+    };
+    render(
+      <BattleSimulatorPage
+        apiBaseUrl="https://api.example.com"
+        getCatalogImpl={() =>
+          Promise.resolve({
+            ok: true,
+            response: {
+              ...catalog,
+              units: [{ ...unitA!, subAttribute: "AGGRESSIVE" }, ...others],
+            },
+          })
+        }
+        previewFormationStatsImpl={preview}
+      />,
+    );
+    await setUpMinimalFormation(user);
+    await user.click(screen.getAllByRole("checkbox", { name: /強化/ })[0]!);
+    await user.click(screen.getAllByRole("button", { name: /の強化を編集/ })[0]!);
+    const dialog = within(screen.getByRole("dialog"));
+    expect(await dialog.findByText("サブ属性有利属性 15%")).toBeInTheDocument();
+
+    await user.selectOptions(dialog.getByLabelText("ギア1 の対象ステータス"), "AFFINITY_BONUS");
+    await user.selectOptions(dialog.getByLabelText("ギア1 の種別"), "III");
+    await user.selectOptions(dialog.getByLabelText("ギア1 のランク"), "S");
+
+    expect(await dialog.findByText("サブ属性有利属性 17%")).toBeInTheDocument();
   });
 
   it("UI-CT-037: a 422 violation under enhancement is shown on the input it came from", async () => {

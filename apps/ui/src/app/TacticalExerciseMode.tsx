@@ -504,6 +504,7 @@ export function TacticalExerciseMode({
           unitImageMap={unitImageMap}
           memoryImageMap={memoryImageMap}
           violations={displayedViolations}
+          statPreview={statPreview}
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}

@@ -12,6 +12,19 @@
   line-height: 1.5;
 }
 
+/* ギア9枠は縦に長い。下の枠を変えても値の変化が見えるよう、スクロールの上端に残す。 */
+.subAffinityBonus {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  background: var(--color-surface);
+  padding: 8px 0;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .gears {
   display: flex;
   flex-direction: column;

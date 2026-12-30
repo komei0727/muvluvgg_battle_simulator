@@ -373,6 +373,7 @@ export function NormalBattleMode({
           unitImageMap={unitImageMap}
           memoryImageMap={memoryImageMap}
           violations={view.displayedViolations}
+          statPreview={statPreview}
           dispatch={dispatch}
           playerEnhancementDispatch={playerEnhancement.dispatch}
           onClose={onCloseSelectionDialog}

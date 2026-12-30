@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { UnitEnhancementDialog } from "./UnitEnhancementDialog.js";
+import type { SubAffinityBonusView } from "./UnitEnhancementDialog.js";
 import type {
   GearInput,
   LevelLinkInput,
@@ -17,6 +18,7 @@ function renderDialog(
     readonly violations?: readonly UiViolation[];
     readonly gearEffects?: readonly CatalogGearEffect[];
     readonly levelLink?: LevelLinkInput;
+    readonly subAffinityBonus?: SubAffinityBonusView;
     readonly onLevelChange?: (value: number | "") => void;
     readonly onRankChange?: (value: number) => void;
     readonly onGearChange?: (gearIndex: number, gear?: GearInput) => void;
@@ -42,6 +44,9 @@ function renderDialog(
       enhancement={{ ...createInitialUnitEnhancement(), ...overrides.enhancement }}
       violations={overrides.violations ?? []}
       {...(overrides.gearEffects !== undefined ? { gearEffects: overrides.gearEffects } : {})}
+      {...(overrides.subAffinityBonus !== undefined
+        ? { subAffinityBonus: overrides.subAffinityBonus }
+        : {})}
       sideEnhancement={{
         ...createInitialDraft().allyEnhancement,
         enabled: true,
@@ -628,5 +633,29 @@ describe("UnitEnhancementDialog — レベルリンク", () => {
     renderDialog({ levelLink: linked });
 
     expect(screen.queryByText(/レベルを200に戻してください/)).not.toBeInTheDocument();
+  });
+});
+
+describe("UnitEnhancementDialog — サブ属性の有利属性ボーナス (R-ATR-03)", () => {
+  it.each([
+    [{ status: "ready", value: 17.5 }, "サブ属性有利属性 17.5%"],
+    [{ status: "loading" }, "サブ属性有利属性 取得中…"],
+    [{ status: "failed" }, "サブ属性有利属性 取得できませんでした"],
+    [{ status: "unavailable" }, "サブ属性有利属性 未取得"],
+    // この項目より前のAPIは値を返さない。
+    [{ status: "ready" }, "サブ属性有利属性 未取得"],
+  ] as const)(
+    "UI-CT-262: サブ属性を持つユニットの現在の値と、値が無い理由を出す (%o)",
+    (subAffinityBonus, expected) => {
+      renderDialog({ subAffinityBonus });
+
+      expect(screen.getByText(/^サブ属性有利属性/).textContent).toBe(expected);
+    },
+  );
+
+  it("UI-CT-263: サブ属性を持たないユニットには何も出さない", () => {
+    renderDialog();
+
+    expect(screen.queryByText(/サブ属性/)).not.toBeInTheDocument();
   });
 });

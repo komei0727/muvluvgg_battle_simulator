@@ -1,4 +1,5 @@
 import type { FormationStatPreviewUnit } from "../../shared/api/api-contract.js";
+import { formatStatNumber } from "./stat-number.js";
 import styles from "./UnitStatPreview.module.css";
 
 export interface UnitStatPreviewProps {
@@ -32,14 +33,6 @@ const STAT_LABELS: readonly (readonly [keyof FormationStatPreviewUnit["combatSta
   // R-ATR-03: サブ属性を持つユニットの応答だけが持つ。
   ["subAffinityBonus", "サブ属性有利属性"],
 ];
-
-/**
- * 表示だけの整形。サーバーはR-NUM-01に従い丸めない値を返すため、桁あふれを
- * 避けてここで丸める（丸めた値を計算へ戻さない）。
- */
-function formatNumber(value: number): string {
-  return value.toLocaleString("ja-JP", { maximumFractionDigits: 1 });
-}
 
 function statusMessage(status: UnitStatPreviewProps["status"]): string {
   switch (status) {
@@ -82,7 +75,7 @@ export function UnitStatPreview({
         <dl className={styles["list"]}>
           <div className={styles["row"]}>
             <dt className={styles["term"]}>最大HP</dt>
-            <dd className={styles["value"]}>{formatNumber(maximumHp)}</dd>
+            <dd className={styles["value"]}>{formatStatNumber(maximumHp)}</dd>
           </div>
           {STAT_LABELS.map(([key, label]) => {
             const value = stats[key];
@@ -90,7 +83,7 @@ export function UnitStatPreview({
               <div key={key} className={styles["row"]}>
                 <dt className={styles["term"]}>{label}</dt>
                 <dd className={styles["value"]}>
-                  {formatNumber(value)}
+                  {formatStatNumber(value)}
                   {RATIO_STATS.has(key) ? "%" : ""}
                 </dd>
               </div>

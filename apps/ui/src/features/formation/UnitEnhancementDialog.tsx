@@ -24,8 +24,16 @@ import {
   gearStatCounts,
 } from "./types.js";
 import { isLevelLinked } from "./level-link.js";
+import { formatStatNumber } from "./stat-number.js";
 
 import styles from "./UnitEnhancementDialog.module.css";
+
+/** 値を持つのは`ready`のときだけ。項目を持たない旧APIの応答では`ready`でも無い。 */
+export interface SubAffinityBonusView {
+  readonly status: "unavailable" | "loading" | "failed" | "ready";
+  /** パーセントポイント。 */
+  readonly value?: number;
+}
 
 export interface UnitEnhancementDialogProps {
   readonly unitDisplayName: string;
@@ -44,6 +52,11 @@ export interface UnitEnhancementDialogProps {
    * トグルONのときしか開かない」という前提が呼び出し側と離れた場所に埋まる。
    */
   readonly sideEnhancement: SideEnhancementInput;
+  /**
+   * R-ATR-03: サブ属性相性ボーナスの現在の値。属性ダメージギアで変わる。サブ属性を持つ
+   * ユニットのときだけ渡す。値は編成ステータスの応答のもので、UIでは計算しない。
+   */
+  readonly subAffinityBonus?: SubAffinityBonusView;
   readonly onLevelChange: (value: number | "") => void;
   readonly onRankChange: (value: number) => void;
   readonly onGearChange: (gearIndex: number, gear?: GearInput) => void;
@@ -55,6 +68,19 @@ export interface UnitEnhancementDialogProps {
   ) => void;
   readonly onLinkExclusionChange: (excluded: boolean) => void;
   readonly onClose: () => void;
+}
+
+function subAffinityBonusText({ status, value }: SubAffinityBonusView): string {
+  switch (status) {
+    case "loading":
+      return "取得中…";
+    case "failed":
+      return "取得できませんでした";
+    case "ready":
+      return value === undefined ? "未取得" : `${formatStatNumber(value)}%`;
+    default:
+      return "未取得";
+  }
 }
 
 /**
@@ -427,6 +453,7 @@ export function UnitEnhancementDialog({
   violations,
   gearEffects,
   sideEnhancement,
+  subAffinityBonus,
   onLevelChange,
   onRankChange,
   onGearChange,
@@ -605,6 +632,12 @@ export function UnitEnhancementDialog({
         {gearEffects === undefined ? null : (
           <p className={styles["gearNotation"]}>
             %は基本値への割合補正、%ptは値そのものへの加算です。
+          </p>
+        )}
+
+        {subAffinityBonus === undefined ? null : (
+          <p className={styles["subAffinityBonus"]}>
+            {`サブ属性有利属性 ${subAffinityBonusText(subAffinityBonus)}`}
           </p>
         )}
 
