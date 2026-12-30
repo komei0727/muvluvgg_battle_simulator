@@ -22,6 +22,7 @@ import type {
 import type {
   EffectActionDefinitionId,
   SkillDefinitionId,
+  MarkerId,
 } from "../../catalog/definitions/catalog-ids.js";
 import type { FormulaDefinition } from "../../catalog/definitions/formula-definition.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -497,8 +498,23 @@ export interface DamageEventContext {
    * 付与したユニット。Memory由来等で不明なら攻撃者へフォールバックする）。
    */
   /**
-   * R-DMG-05 #2a: DAMAGEの`hitConfirmedEffects`の1件を、最初の命中が確定した対象へ
-   * 付与する。`grantFollowUpOnHitEffect`と同じ理由で呼び出し側が注入し、同じ
+   * R-SKL-03: `DAMAGE.selfMarkerHits`で足すヒット1回分として、攻撃者が持つマーカーを1つ
+   * 減らす。`grantHitConfirmedEffect`と同じ理由で呼び出し側が注入し、同じ「1件ごとに
+   * `yield`する」規約を持つ。未指定なら減らさない。
+   */
+  readonly spendAttackerMarker?: (
+    attackerUnitId: BattleUnitId,
+    markerId: MarkerId,
+    units: readonly BattleUnit[],
+    parentEventId: DomainEventId,
+  ) => Generator<
+    { readonly events: readonly ChainNotification[]; readonly units: readonly BattleUnit[] },
+    { readonly units: readonly BattleUnit[]; readonly lastEventId: DomainEventId },
+    readonly BattleUnit[] | undefined
+  >;
+  /**
+   * DAMAGEが命中した対象へ付与する効果（R-DMG-05 #2aの`hitConfirmedEffects`、R-SKL-03の
+   * `selfMarkerHits.precedingEffects`）の1件を付与する。`grantFollowUpOnHitEffect`と同じ理由で呼び出し側が注入し、同じ
    * 「1件ごとに`yield`する」規約を持つ。未指定なら付与しない。
    */
   readonly grantHitConfirmedEffect?: (

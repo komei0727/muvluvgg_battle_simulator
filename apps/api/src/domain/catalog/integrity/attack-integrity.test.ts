@@ -40,6 +40,35 @@ const heal = createEffectActionDefinition(
   "effectAction",
 );
 
+const giftDamage = createEffectActionDefinition(
+  {
+    effectActionDefinitionId: "ACT_GIFT_HIT",
+    kind: "DAMAGE",
+    payload: {
+      damageType: "PHYSICAL",
+      formula: { kind: "SKILL_POWER", power: 1 },
+      selfMarkerHits: {
+        markerId: "MARKER_GIFT",
+        formula: { kind: "SKILL_POWER", power: 0.5 },
+        max: 2,
+      },
+    },
+  },
+  "effectAction",
+);
+const gift = createEffectActionDefinition(
+  {
+    effectActionDefinitionId: "ACT_GIFT",
+    kind: "APPLY_MARKER",
+    payload: {
+      markerId: "MARKER_GIFT",
+      stack: { policy: "ADD", max: null },
+      duration: { dispellable: true, linkedEffectGroupId: null },
+    },
+  },
+  "effectAction",
+);
+
 const binding = (targetBindingId: string): Target => ({ kind: "BINDING", targetBindingId });
 const BASE = binding("TGT_BASE");
 const FRONT = { kind: "POSITION_ROW", row: "FRONT" };
@@ -226,7 +255,7 @@ function build(
   return buildCatalogIndex({
     units: [],
     skills: [createSkillDefinition(input)],
-    effectActions: [damage, heal],
+    effectActions: [damage, heal, giftDamage, gift],
     memories: [],
   });
 }
@@ -736,6 +765,21 @@ describe("攻撃定義とDAMAGE参照の照合 (B32〜B34, B37, B38)", () => {
     expect(violationsOf(() => charge([hit(BASE, "MAIN")]))).toEqual([]);
     const [violation] = violationsOf(() => charge([hit(binding("TGT_OTHER"), "MAIN")]));
     expect(violation?.message).toContain("resolution.chargeRelease.steps[0].actions[0]");
+  });
+
+  it("UT-CAT-ATK-014 [R-SKL-03]: 使用者のマーカーを消費する追加ヒットは、対象が1体の攻撃でだけ使える", () => {
+    const giftHit = (target: Target, attackKey?: string) => hit(target, attackKey, "ACT_GIFT_HIT");
+    expect(rulesOf([[single()], [giftHit(BASE, "MAIN")]])).toEqual([]);
+    expect(
+      rulesOf([[attack("MULTIPLE", first("TGT_THREE"))], [giftHit(binding("TGT_THREE"), "MAIN")]]),
+    ).toEqual(["SELF_MARKER_HITS_ON_MULTIPLE_TARGETS"]);
+    expect(rulesOf([RANGE_FROM_BASE, [giftHit(binding("TGT_ROW"), "MAIN")]])).toEqual([
+      "SELF_MARKER_HITS_ON_MULTIPLE_TARGETS",
+    ]);
+    // 自身へのDAMAGE（HPコスト）は攻撃ではなく、追加ヒットを足す相手がいない。
+    expect(rulesOf([[], [giftHit({ kind: "SELF" })]])).toEqual([
+      "SELF_MARKER_HITS_ON_MULTIPLE_TARGETS",
+    ]);
   });
 
   it("UT-CAT-ATK-006: 攻撃を持てないメモリーの攻撃定義を拒否する", () => {

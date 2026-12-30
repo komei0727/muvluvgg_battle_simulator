@@ -6278,6 +6278,55 @@ describe("DAMAGE hitConfirmedEffects references (R-DMG-05 #2a)", () => {
   });
 });
 
+describe("DAMAGE selfMarkerHits references (R-SKL-03)", () => {
+  function build(referencedId: string, extra: readonly EffectActionDefinition[] = []) {
+    const defs = baseDefinitions();
+    const damage = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_DMG_GIFT",
+        kind: "DAMAGE",
+        payload: {
+          damageType: "PHYSICAL",
+          formula: { kind: "SKILL_POWER", power: 1 },
+          selfMarkerHits: {
+            markerId: "MARKER_GIFT",
+            formula: { kind: "SKILL_POWER", power: 0.5 },
+            max: 2,
+            precedingEffects: [{ effectActionDefinitionId: referencedId }],
+          },
+        },
+      },
+      "effectAction",
+    );
+    const marker = createEffectActionDefinition(
+      {
+        effectActionDefinitionId: "ACT_GIFT",
+        kind: "APPLY_MARKER",
+        payload: {
+          markerId: "MARKER_GIFT",
+          stack: { policy: "ADD", max: null },
+          duration: { dispellable: true, linkedEffectGroupId: null },
+        },
+      },
+      "effectAction",
+    );
+    return () =>
+      buildCatalogIndex({
+        ...defs,
+        effectActions: [...defs.effectActions, damage, marker, ...extra],
+      });
+  }
+
+  it("UT-CAT-IDX-168 [R-SKL-03]: accepts precedingEffects referencing an APPLY_STAT_MOD", () => {
+    expect(build("ACT_GIFT_MOD", [statModAction("ACT_GIFT_MOD")])).not.toThrow();
+  });
+
+  it("UT-CAT-IDX-169 [R-SKL-03]: rejects precedingEffects referencing a missing or unsupported EffectAction", () => {
+    expect(build("ACT_MISSING")).toThrowError(/DANGLING_REFERENCE/);
+    expect(build("ACT_DAMAGE_1")).toThrowError(/TYPE_MISMATCH/);
+  });
+});
+
 describe("UNSUPPORTED_HIT_CONDITION_SCOPE: hitCondition.scope TRIGGER_SKILL_USE (R-SKL-06 #4a)", () => {
   function triggerScopedSkill(skillType: "AS" | "PS"): SkillDefinition {
     return createSkillDefinition({

@@ -68,6 +68,8 @@ export interface ResolvedEffectApplication {
   readonly targetUnitId: BattleUnitId;
   readonly effectActionDefinitionId: EffectActionDefinitionId;
   readonly hitIndex: number;
+  /** R-SKL-03: 使用者のマーカーを1つ消費して足したヒット（`DAMAGE.selfMarkerHits`）。計画には含まれず、解決の開始時に足す。 */
+  readonly selfMarkerHit?: true;
 }
 
 /** R-SKL-06 #4: 1つの対象へ1つのEffectActionを適用する単位（複数ヒットを含みうる、R-SKL-03）。 */

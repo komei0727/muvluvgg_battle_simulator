@@ -1,3 +1,4 @@
+import { damageGrantedEffects } from "../definitions/damage-granted-effects.js";
 import type { EffectActionDefinitionId } from "../definitions/catalog-ids.js";
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import type { EffectStepDefinition } from "../definitions/effect-sequence.js";
@@ -47,7 +48,7 @@ export function validateTriggerSkillUseBinding(
   });
 }
 
-/** ACTION stepが参照するEffectAction（DAMAGEの`hitConfirmedEffects`を含む）。 */
+/** ACTION stepが参照するEffectAction（DAMAGEが命中した対象へ付与する効果を含む）。 */
 function grantedEffectActions(
   steps: readonly EffectStepDefinition[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
@@ -59,7 +60,7 @@ function grantedEffectActions(
     }
     const confirmed =
       action.kind === "DAMAGE"
-        ? (action.payload.hitConfirmedEffects ?? []).flatMap((effect) => {
+        ? damageGrantedEffects(action.payload).flatMap((effect) => {
             const granted = effectActions.get(effect.effectActionDefinitionId);
             return granted === undefined ? [] : [granted];
           })

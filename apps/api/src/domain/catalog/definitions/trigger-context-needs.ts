@@ -1,3 +1,4 @@
+import { damageGrantedEffects } from "./damage-granted-effects.js";
 import type { EffectActionDefinition } from "./effect-action-definition.js";
 import type { EffectSequence } from "./effect-sequence.js";
 import { collectEffectActionReferences } from "./effect-step-walk.js";
@@ -80,7 +81,7 @@ export function collectTriggerContextReferences(
 
 type EffectActions = ReadonlyMap<string, EffectActionDefinition>;
 
-/** EffectSequenceが参照する効果定義（`hitConfirmedEffects`を含む）。無い定義は`undefined`で残す。 */
+/** EffectSequenceが参照する効果定義（DAMAGEが命中した対象へ付与する効果を含む）。無い定義は`undefined`で残す。 */
 function reachableEffectActions(
   sequence: EffectSequence,
   effectActions: EffectActions,
@@ -93,7 +94,7 @@ function reachableEffectActions(
     const action = effectActions.get(id);
     reached.set(id, action);
     if (action?.kind === "DAMAGE") {
-      action.payload.hitConfirmedEffects?.forEach((effect) =>
+      damageGrantedEffects(action.payload).forEach((effect) =>
         visit(effect.effectActionDefinitionId),
       );
     }

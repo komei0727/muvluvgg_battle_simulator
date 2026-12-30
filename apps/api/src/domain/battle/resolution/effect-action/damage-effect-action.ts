@@ -1,4 +1,5 @@
 import { applyDamageActionSteps } from "../../combat/damage-application-service.js";
+import { withSelfMarkerHits } from "../../combat/self-marker-hits.js";
 import { releaseSubUnitAdditionsSteps } from "../../combat/sub-unit-additional-damage.js";
 import { driveRemovalSteps } from "../../combat/damage-hit-chain.js";
 import type { DamageEventContext } from "../../combat/damage-event-context.js";
@@ -10,6 +11,7 @@ import {
 } from "../../effects/combat-stat-recalculation-service.js";
 import { findBlockingImmunity } from "../../effects/effect-immunity-service.js";
 import { removeFreezeEffectSteps } from "../../effects/freeze-removal-service.js";
+import { reduceMarkerStackSteps } from "../../effects/marker-removal-service.js";
 import { expireEffectsSteps } from "../../effects/duration-expiry-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import { evaluateFormula, damageResultsFor } from "../../skill/formula-evaluator.js";
@@ -240,9 +242,10 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
       : suspendedEffectInstanceIdsFor(input.attack.scope);
   const skillType = skillTypeOf(context);
   const attackScope = input.attack?.scope;
+  const hits = withSelfMarkerHits(application, effectAction.payload, currentActor);
   const damageGen = applyDamageActionSteps(
     currentActor,
-    application.hits,
+    hits,
     effectAction,
     box.units,
     context.random,
@@ -362,7 +365,17 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
           formula,
           parentEventId,
         ),
-      // R-DMG-05 #2a: 命中確定時付与は追撃のonHitEffectsと同じ付与経路を使う。帰属先は攻撃者。
+      spendAttackerMarker: (attackerUnitId, markerId, units, parentEventId) =>
+        reduceMarkerStackSteps(
+          eventContextOf(context),
+          units,
+          attackerUnitId,
+          markerId,
+          1,
+          context.definitions.effectActions,
+          parentEventId,
+        ),
+      // 命中した対象への付与は追撃のonHitEffectsと同じ付与経路を使う。帰属先は攻撃者。
       grantHitConfirmedEffect: (
         targetUnitId,
         effectActionDefinitionId,
@@ -427,7 +440,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
   box.units = damageResult.units;
   return {
     // 中断の判定は`interruptedCount > 0`ではなく`interrupted`を見る。R-SUB-02の
-    // サブユニット追加ヒットは`application.hits`に含まれないため、追加ヒットの解決中に
+    // サブユニット追加ヒットは`hits`に含まれないため、追加ヒットの解決中に
     // 使用者が戦闘不能になっても`interruptedCount`は0のままであり、そのままでは
     // `APPLIED`として後続stepまで進んでしまう（HEALの`healResult.interrupted`と同じ扱い）。
     resultKind: damageResultKind(
@@ -435,7 +448,7 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
       damageResult.interrupted,
       damageResult.hits.some((hit) => hit.applied),
     ),
-    resolvedCount: application.hits.length - damageResult.interruptedCount,
+    resolvedCount: hits.length - damageResult.interruptedCount,
     interruptedCount: damageResult.interruptedCount,
     // MISS・対象戦闘不能でスキップされたヒット（`applied === false`）は会心判定自体を
     // 行っていないため数えない（DMG-003）。
