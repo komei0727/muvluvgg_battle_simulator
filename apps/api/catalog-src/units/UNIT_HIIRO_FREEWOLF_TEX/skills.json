@@ -226,6 +226,7 @@
     },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [],
       "attacks": [
         { "attackKey": "MAIN", "attackType": "SINGLE", "origin": { "kind": "TRIGGER_SOURCE" } }

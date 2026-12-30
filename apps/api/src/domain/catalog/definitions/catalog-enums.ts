@@ -41,7 +41,8 @@ export type ConsumptionKind =
   | "INCOMING_HIT"
   | "OUTGOING_HIT"
   | "STATUS_BLOCKED"
-  | "LETHAL_DAMAGE";
+  | "LETHAL_DAMAGE"
+  | "ATTRACTED_SKILL";
 
 /**
  * R-STA-01の`stat`候補（`14_Catalog定義スキーマ.md`「APPLY_STAT_MOD」）。M7-001E
@@ -139,6 +140,7 @@ export const STATUS_KINDS = [
   "HIT_EVASION",
   "CONFUSION",
   "DAMAGE_TO_HEAL",
+  "ATTRACTION",
 ] as const;
 export type StatusKind = (typeof STATUS_KINDS)[number];
 

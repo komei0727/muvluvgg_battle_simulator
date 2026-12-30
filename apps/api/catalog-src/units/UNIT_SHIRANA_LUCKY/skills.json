@@ -201,6 +201,7 @@
     "cost": { "resource": "PP", "amount": 2 },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_ALLIES",

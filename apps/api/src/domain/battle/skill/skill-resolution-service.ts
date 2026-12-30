@@ -2,13 +2,26 @@ import type { RandomSource } from "../../ports/random-source.js";
 import type { EventUnitRole } from "../../catalog/definitions/event-unit-role.js";
 import { requireEventUnit } from "../targeting/trigger-event-payload.js";
 import {
-  collectBindingReferenceIds,
   previewTargetBindings,
   type PreviewedTargetSelection,
 } from "../targeting/target-preview.js";
 import { triggerPrimaryTargetId } from "../targeting/trigger-primary-target.js";
 import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type { BattleUnit } from "../model/battle-unit.js";
+import { collectStepTargets } from "./step-targets.js";
+import { collectConditionOnlyBindingIds } from "../targeting/condition-only-bindings.js";
+import {
+  alignTriggerContext,
+  attractTriggerTargets,
+  type TriggerBindingOutcome,
+} from "./trigger-target-attraction.js";
+import {
+  initialAttraction,
+  newAttractionConsumption,
+  UNDECIDED_ATTRACTION,
+  type AttractionConsumption,
+  type AttractionState,
+} from "../targeting/attraction.js";
 import type {
   ConfirmedAttackTargets,
   ConfirmedTargetBinding,
@@ -16,8 +29,8 @@ import type {
 import type { Side } from "../../shared/side.js";
 import {
   createMemoryResolutionSource,
+  probeTargets,
   requireSourceUnit,
-  resolveTargets,
   resolveTargetsWithStealthConsumption,
   type ResolutionSource,
   type StealthConsumption,
@@ -207,6 +220,21 @@ export interface EffectSequencePlan {
    */
   readonly stealthConsumptions: readonly StealthConsumption[];
   /**
+   * R-TGT-14: このスキル使用での誘引の成否。消費は1回のスキル使用につき1回までなので、
+   * 遅れて評価する束縛（`resolveDeferredBinding`）も同じ状態を引き継いで進める。
+   * 手組みの計画では省略できる。
+   */
+  readonly attraction?: { state: AttractionState };
+  /** R-TGT-14: 開始時の本確定で消費する誘引の1回分。 */
+  readonly attractionConsumption?: AttractionConsumption;
+  /**
+   * R-TGT-14: 誘引で契機の相手を所持者へ読み替えた後の契機の文脈。以後の解決（条件・計算式・
+   * 攻撃前観測を含む）は、呼び出し側が渡した文脈ではなくこれを使う。
+   */
+  readonly triggerContext?: TriggerContext;
+  /** R-TGT-14: 所持者へ読み替えた、契機の本来の相手。 */
+  readonly attractedTriggerUnitIds?: ReadonlySet<BattleUnitId>;
+  /**
    * R-SKL-01: `evaluation: ON_FIRST_REFERENCE`のbindingのうち、まだ評価していないもの。
    * それを参照する最初のトップレベルstepの直前に`resolveDeferredBinding`が評価して
    * `resolvedBindings`へ加え、ここから外す。手組みの計画（遅延bindingを持たない）では省略できる。
@@ -360,6 +388,7 @@ export interface TargetConfirmation {
   readonly bindings: readonly ConfirmedTargetBinding[];
   readonly attacks: readonly ConfirmedAttackTargets[];
   readonly stealthConsumptions: readonly StealthConsumption[];
+  readonly attractionConsumption?: AttractionConsumption;
 }
 
 function toConfirmedBinding(
@@ -382,13 +411,16 @@ export function initialTargetConfirmation(plan: EffectSequencePlan): TargetConfi
       newlyConfirmedTargets(undefined, attack),
     ),
     stealthConsumptions: plan.stealthConsumptions,
+    ...(plan.attractionConsumption !== undefined
+      ? { attractionConsumption: plan.attractionConsumption }
+      : {}),
   };
 }
 
 /**
  * R-SKL-01: 遅れて評価するbindingをその時点の盤面で評価し、`plan.resolvedBindings`へ
  * 固定して、新しく確定した分を返す。既に評価済み、または遅延bindingでなければ何もしない。
- * 記録と、発生したStealthの消費（R-TGT-08）は呼び出し側が行う。
+ * 記録と、発生したStealth（R-TGT-08）・誘引（R-TGT-14）の消費は呼び出し側が行う。
  */
 export function resolveDeferredBinding(
   plan: EffectSequencePlan,
@@ -410,7 +442,8 @@ export function resolveDeferredBinding(
     );
   }
   const resolvedBindings = plan.resolvedBindings as Map<TargetBindingId, ResolvedBinding>;
-  const { units, stealthConsumption, selection } = resolveTargetsWithStealthConsumption(
+  const attractionBefore = plan.attraction?.state ?? UNDECIDED_ATTRACTION;
+  const { units, stealthConsumption, attraction, selection } = resolveTargetsWithStealthConsumption(
     binding.selector,
     source,
     allUnits,
@@ -419,7 +452,12 @@ export function resolveDeferredBinding(
     unitDefinitions,
     undefined,
     random,
+    attractionBefore,
   );
+  if (plan.attraction !== undefined) {
+    plan.attraction.state = attraction;
+  }
+  const attractionConsumption = newAttractionConsumption(attractionBefore, attraction);
   plan.selectionObserver?.({ targetBindingId, selected: units, detail: selection });
   const resolved = toResolvedBinding(units, binding.selector, selection.fallbackDepth);
   resolvedBindings.set(targetBindingId, resolved);
@@ -437,6 +475,7 @@ export function resolveDeferredBinding(
     bindings: [toConfirmedBinding(targetBindingId, resolved)],
     attacks,
     stealthConsumptions: stealthConsumption === undefined ? [] : [stealthConsumption],
+    ...(attractionConsumption !== undefined ? { attractionConsumption } : {}),
   };
 }
 
@@ -974,7 +1013,7 @@ function resolveEffectSequence(
   source: ResolutionSource,
   allUnits: readonly BattleUnit[],
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  triggerContext?: TriggerContext,
+  originalTriggerContext?: TriggerContext,
   unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   random?: RandomSource,
   activationCondition?: ConditionDefinition,
@@ -986,6 +1025,19 @@ function resolveEffectSequence(
     effectActions,
     activationCondition,
   );
+  // R-TGT-14: 契機の相手を基準にする範囲も所持者へ移るよう、束縛より先に決める。
+  const beforeAttraction = initialAttraction(sequence);
+  const attracted = attractTriggerTargets(
+    sequence,
+    source,
+    allUnits,
+    originalTriggerContext,
+    conditionOnlyBindingIds,
+    beforeAttraction,
+  );
+  const attractedUnitIds = new Set(attracted.replacedUnitIds);
+  const bindingOutcomes = new Map<TargetBindingId, TriggerBindingOutcome>();
+  let attractionState = attracted.attraction;
   // R-SKL-01 #1: targetBindingsを定義順に一度だけ評価する。
   // R-TGT-09/10: `base: BINDING`が同じsequence内の先行bindingを参照できるよう、
   // ここまでに解決済みのbindingを`resolveTargetsWithStealthConsumption`へ渡しながら1件ずつ確定する。
@@ -1003,16 +1055,17 @@ function resolveEffectSequence(
       deferredBindings.set(binding.targetBindingId, binding);
       continue;
     }
-    // 仮解決（`probe`）は乱数（R-TGT-11）もStealth（R-TGT-08）も消費しない。
-    const { units, stealthConsumption, selection } = probe
+    // 仮解決（`probe`）は乱数（R-TGT-11）もStealth（R-TGT-08）も誘引（R-TGT-14）も消費しない。
+    const { units, stealthConsumption, attraction, attractedFrom, selection } = probe
       ? {
-          units: resolveTargets(
+          ...probeTargets(
             binding.selector,
             source,
             allUnits,
             resolvedBindingUnits,
-            triggerContext,
+            attracted.triggerContext,
             unitDefinitions,
+            attractionState,
           ),
           stealthConsumption: undefined,
           selection: undefined,
@@ -1022,10 +1075,11 @@ function resolveEffectSequence(
           source,
           allUnits,
           resolvedBindingUnits,
-          triggerContext,
+          attracted.triggerContext,
           unitDefinitions,
           consumedStealthEffectInstanceIds,
           random,
+          attractionState,
         );
     if (selection !== undefined) {
       selectionObserver?.({
@@ -1035,10 +1089,17 @@ function resolveEffectSequence(
       });
     }
     // R-TGT-08: 条件からしか参照されない束縛（敵数カウント等）は効果の対象を決めないため、
-    // 第一優先対象のステルスを消費しない。行動選択の判定（消費しない解決）とも一致する。
-    if (stealthConsumption !== undefined && !conditionOnlyBindingIds.has(binding.targetBindingId)) {
-      stealthConsumptions.push(stealthConsumption);
-      consumedStealthEffectInstanceIds.add(stealthConsumption.effectInstanceId);
+    // 第一優先対象のステルスも誘引も消費しない。行動選択の判定（消費しない解決）とも一致する。
+    if (!conditionOnlyBindingIds.has(binding.targetBindingId)) {
+      attractionState = attraction;
+      bindingOutcomes.set(binding.targetBindingId, { selected: units, attractedFrom });
+      if (attractedFrom !== undefined) {
+        attractedUnitIds.add(attractedFrom);
+      }
+      if (stealthConsumption !== undefined) {
+        stealthConsumptions.push(stealthConsumption);
+        consumedStealthEffectInstanceIds.add(stealthConsumption.effectInstanceId);
+      }
     }
     resolvedBindingUnits.set(binding.targetBindingId, units);
     resolvedBindings.set(
@@ -1046,6 +1107,16 @@ function resolveEffectSequence(
       toResolvedBinding(units, binding.selector, selection?.fallbackDepth ?? 0),
     );
   }
+
+  const triggerContext = alignTriggerContext(
+    sequence,
+    source,
+    allUnits,
+    attracted.triggerContext,
+    conditionOnlyBindingIds,
+    attractionState,
+    bindingOutcomes,
+  );
 
   const steps: EffectStepPlan[] = [];
   const targetUnitIds: BattleUnitId[] = [];
@@ -1109,6 +1180,9 @@ function resolveEffectSequence(
     });
   });
 
+  const attractionConsumption = probe
+    ? undefined
+    : newAttractionConsumption(beforeAttraction, attractionState);
   const lookup: AttackSelectionLookup = (reference) =>
     isAttackSelectionSettled(reference, resolvedBindings, triggerContext)
       ? resolveReference(reference, resolvedBindings, source, allUnits, undefined, triggerContext)
@@ -1126,6 +1200,10 @@ function resolveEffectSequence(
     attackSteps: sequence.steps,
     resolvedBindings,
     stealthConsumptions,
+    attraction: { state: attractionState },
+    ...(attractionConsumption !== undefined ? { attractionConsumption } : {}),
+    ...(triggerContext !== undefined ? { triggerContext } : {}),
+    ...(attractedUnitIds.size > 0 ? { attractedTriggerUnitIds: attractedUnitIds } : {}),
     deferredBindings,
     attackRedirectSteps: collectAttackRedirectSteps(sequence.steps, effectActions),
     ...(selectionObserver !== undefined && !probe ? { selectionObserver } : {}),
@@ -1293,78 +1371,6 @@ function resolveObservableTargetUnitIds(
     undefined,
     triggerContext,
   ).units.map((unit) => unit.battleUnitId);
-}
-
-/** `ACTION` stepの対象と、そのstepが適用する効果のpayloadが参照する束縛（分岐・反復の内側を含む）。 */
-function collectStepTargetingBindingIds(
-  steps: readonly EffectStepDefinition[],
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  collected: Set<TargetBindingId>,
-): void {
-  for (const step of steps) {
-    switch (step.kind) {
-      case "ACTION":
-        if (step.target.kind === "BINDING") {
-          collected.add(step.target.targetBindingId as TargetBindingId);
-        }
-        for (const action of step.actions) {
-          collectBindingReferenceIds(
-            effectActions.get(action.effectActionDefinitionId)?.payload,
-            collected,
-          );
-        }
-        break;
-      case "BRANCH":
-        collectStepTargetingBindingIds(step.thenSteps, effectActions, collected);
-        collectStepTargetingBindingIds(step.elseSteps, effectActions, collected);
-        break;
-      case "RANDOM_BRANCH":
-        for (const branch of step.branches) {
-          collectStepTargetingBindingIds(branch.steps, effectActions, collected);
-        }
-        break;
-      case "REPEAT":
-        collectStepTargetingBindingIds(step.steps, effectActions, collected);
-        break;
-    }
-  }
-}
-
-/**
- * R-TGT-08: 条件（`activationCondition`・stepの各条件）からだけ参照され、効果の対象を
- * 決めない束縛。対象を決める束縛とは、`ACTION` stepの対象・効果payloadの参照先と、
- * それらのselectorが`base`・`EXCLUDE_RESOLVED_UNIT`・`fallback`で推移的に参照する束縛。
- * どこからも参照されない束縛は従来どおり扱う（ここには含めない）。
- */
-function collectConditionOnlyBindingIds(
-  sequence: EffectSequence,
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  activationCondition: ConditionDefinition | undefined,
-): ReadonlySet<TargetBindingId> {
-  const targeting = new Set<TargetBindingId>();
-  collectStepTargetingBindingIds(sequence.steps, effectActions, targeting);
-  const selectorById = new Map(
-    sequence.targetBindings.map((binding) => [binding.targetBindingId, binding.selector]),
-  );
-  const pending = [...targeting];
-  while (pending.length > 0) {
-    const selector = selectorById.get(pending.pop()!);
-    if (selector === undefined) {
-      continue;
-    }
-    const referenced = new Set<TargetBindingId>();
-    collectBindingReferenceIds(selector, referenced);
-    for (const id of referenced) {
-      if (!targeting.has(id)) {
-        targeting.add(id);
-        pending.push(id);
-      }
-    }
-  }
-  const referenced = new Set<TargetBindingId>();
-  collectBindingReferenceIds(sequence.steps, referenced);
-  collectBindingReferenceIds(activationCondition, referenced);
-  return new Set([...referenced].filter((id) => !targeting.has(id)));
 }
 
 /**
@@ -1576,23 +1582,9 @@ export interface SkillTargetPreview {
   readonly selections: readonly PreviewedTargetSelection[];
 }
 
-/** 効果の適用先になり得る対象参照を、条件評価も乱数消費も行わずに定義順で集める。 */
-function collectStepTargets(step: EffectStepDefinition): readonly TargetReference[] {
-  switch (step.kind) {
-    case "ACTION":
-      return [step.target];
-    case "BRANCH":
-      return [...step.thenSteps, ...step.elseSteps].flatMap(collectStepTargets);
-    case "RANDOM_BRANCH":
-      return step.branches.flatMap((branch) => branch.steps.flatMap(collectStepTargets));
-    case "REPEAT":
-      return step.steps.flatMap(collectStepTargets);
-  }
-}
-
 /**
  * R-ATM-02 #1「予備選出」: `SkillUseStarting`（チャージ解放では`ChargeReleased`も）に載せる対象を、
- * 本確定と同じ規則のまま副作用なしに求める（乱数・Stealthを消費しない）。実際の対象は使用前の
+ * 本確定と同じ規則のまま副作用なしに求める（乱数・ステルス・誘引を消費しない）。実際の対象は使用前の
  * 連鎖を経た盤面で`resolveSkillOrder`／`resolveChargeReleaseOrder`が確定する。
  */
 export function previewSkillTargets(
@@ -1620,6 +1612,7 @@ export function previewSkillTargets(
       effectActions,
       isRelease ? undefined : skill.activationCondition,
     ),
+    initialAttraction(sequence),
   );
   const deferredBindingIds = new Set(
     sequence.targetBindings

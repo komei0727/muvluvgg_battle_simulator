@@ -229,15 +229,16 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
           period.startedByMerge ? "統合で採用" : "付与",
         ),
       ];
-      instance.consumptions.forEach((consumption, position) => {
+      for (const consumption of instance.consumptions) {
         if (consumption.sequence < period.startSequence || consumption.sequence >= endSequence) {
-          return;
+          continue;
         }
-        // 上限が読めない付与は分母を決め打たない（§8.10「注目」の「消費の数」）
+        // 上限が読めない付与は分母を決め打たない（§8.10「注目」の「消費の数」）。付け直しで残りが
+        // 戻ると通算の消費回数は上限を超え得るため、何回目かは残り回数から求める
         const count =
           instance.consumptionMaxCount === undefined
             ? "消費"
-            : `消費 ${(position + 1).toString()}/${instance.consumptionMaxCount.toString()}`;
+            : `消費 ${(instance.consumptionMaxCount - consumption.after).toString()}/${instance.consumptionMaxCount.toString()}`;
         const consumer =
           consumption.consumerUnitId === undefined
             ? "-"
@@ -250,7 +251,20 @@ export function projectEffectFocus(input: EffectFocusInput): EffectFocusView {
             `${count} · 消費者 ${consumer}`,
           ),
         );
-      });
+      }
+      for (const refill of instance.refills ?? []) {
+        if (refill.sequence >= period.startSequence && refill.sequence < endSequence) {
+          rows.push(
+            row(
+              "APPLIED",
+              refill.sequence,
+              refill.turnNumber,
+              `付け直し · 残り ${refill.before.toString()} → ${refill.after.toString()}`,
+            ),
+          );
+        }
+      }
+      rows.sort((a, b) => a.sequence - b.sequence);
       if (replacedAt !== undefined) {
         rows.push(
           row(

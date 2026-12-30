@@ -408,6 +408,11 @@ export interface EffectDurationState {
    */
   readonly triggerSkillUseId?: SkillUseId;
   /**
+   * R-TGT-14: 誘引の最後の1回を消費したスキル使用。そのスキルの解決が終わるまで失効を待つ
+   * あいだだけ持つ（`consumptionRemaining`は0）。
+   */
+  readonly exhaustedBySkillUseId?: SkillUseId;
+  /**
    * R-EFF-09: `definition.linkedEffectGroupScope`が`SKILL_USE`／`SKILL_USE_ANY_HOLDER`の
    * 場合、付与時の`SkillUseId`。同じスキル使用で付与されたメンバーだけを連動させるキーに使う。
    * スキル使用の外の付与では持たず、その場合`SKILL_USE`は保持ユニット単位（`HOLDER`と同じ）、

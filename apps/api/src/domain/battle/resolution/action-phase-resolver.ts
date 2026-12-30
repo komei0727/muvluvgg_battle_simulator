@@ -175,7 +175,7 @@ function resolveOneAction(
     const lostAllActionConditions = actor.currentAp < 1 && !isExtraGaugeFull(actor);
     if (
       lostAllActionConditions ||
-      !isExUsable(exSkill, actor, units, definitions.unitDefinitions, evaluateActivationCondition)
+      !isExUsable(exSkill, actor, units, definitions, evaluateActivationCondition)
     ) {
       return resolveWait(
         actor,
@@ -232,7 +232,7 @@ function resolveOneAction(
     activeSkills,
     actor,
     units,
-    definitions.unitDefinitions,
+    definitions,
     evaluateActivationCondition,
   );
 

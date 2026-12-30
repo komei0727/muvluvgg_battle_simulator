@@ -5,6 +5,7 @@
     "cost": { "resource": "EX_GAUGE", "amount": 8 },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_ALL_ALLIES",

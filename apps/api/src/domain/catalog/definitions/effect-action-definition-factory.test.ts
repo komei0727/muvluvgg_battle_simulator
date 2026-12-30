@@ -2001,6 +2001,54 @@ describe("EffectActionDefinition", () => {
     });
   });
 
+  describe("[R-TGT-14] APPLY_STATUS ATTRACTION", () => {
+    const attraction = (
+      duration: Record<string, unknown> = {},
+      payload: Record<string, unknown> = {},
+    ) =>
+      createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_ATTRACTION",
+          kind: "APPLY_STATUS",
+          payload: {
+            status: "ATTRACTION",
+            duration: {
+              dispellable: true,
+              consumption: { kind: "ATTRACTED_SKILL", maxCount: 2 },
+              ...duration,
+            },
+            ...payload,
+          },
+        },
+        "effectAction",
+      );
+
+    it("UT-CAT-ACT-184 [R-TGT-14]: accepts an attraction that lasts a number of attracted skills", () => {
+      expect(attraction()).toMatchObject({
+        payload: {
+          status: "ATTRACTION",
+          duration: { consumption: { kind: "ATTRACTED_SKILL", maxCount: 2 } },
+        },
+      });
+    });
+
+    it("UT-CAT-ACT-185 [R-TGT-14]: rejects an attraction that could end or be granted in any other way", () => {
+      expect(() => attraction({ consumption: undefined })).toThrow(/ATTRACTED_SKILL/);
+      expect(() => attraction({ consumption: { kind: "INCOMING_HIT", maxCount: 2 } })).toThrow(
+        /ATTRACTED_SKILL/,
+      );
+      expect(() => attraction({ timeLimit: { unit: "TURN", count: 1 } })).toThrow(/timeLimit/);
+      expect(() =>
+        attraction({ linkedEffectGroupId: "GROUP_A", linkedEffectGroupScope: "SKILL_USE" }),
+      ).toThrow(/linkedEffectGroupScope/);
+      expect(() => attraction({}, { probability: 0.5 })).toThrow(/probability/);
+    });
+
+    it("UT-CAT-ACT-186 [R-TGT-14, R-EFF-07]: rejects ATTRACTED_SKILL on any other effect", () => {
+      expect(() => attraction({}, { status: "STEALTH" })).toThrow(/ATTRACTED_SKILL/);
+    });
+  });
+
   it("UT-CAT-ACT-036: maps DAMAGE with critical/accuracy modes and a link", () => {
     const result = createEffectActionDefinition(
       {

@@ -236,6 +236,33 @@ describe("projectEffectFocus", () => {
     expect(missing.marksBySegment.size).toBe(0);
   });
 
+  it("UI-UT-ATR-080: 誘引の付け直し（R-TGT-14）で残り回数が戻ったことは消費に数えず、付け直しの行として時系列に並べる", () => {
+    const attraction = { consumptionKind: "ATTRACTED_SKILL", consumptionMaxCount: 2 };
+    const view = projectEffectFocus({
+      trace: projectEffectTrace([
+        applied(10, 1, "i1", "EFF_ATTRACTION", { sourceUnitId: "enemy:1" }, attraction),
+        consumed(21, "su-2", 2),
+        event(32, "EFFECT_CONSUMPTION_CHANGED", 1, {
+          sourceUnitId: "enemy:1",
+          details: { effectInstanceId: "i1", kind: "ATTRACTED_SKILL", before: 1, after: 2 },
+        }),
+        consumed(40, "su-3", 2),
+      ]),
+      effectActionDefinitionId: "EFF_ATTRACTION",
+      locate: LOCATE,
+      segments: SEGMENTS,
+      roster: ROSTER,
+    });
+    expect(
+      view.instances[0]?.rows.map(({ kind, text }) => [kind, text.split(" · 消費者")[0]]),
+    ).toEqual([
+      ["APPLIED", "付与"],
+      ["CONSUMED", "消費 1/2"],
+      ["APPLIED", "付け直し · 残り 1 → 2"],
+      ["CONSUMED", "消費 1/2"],
+    ]);
+  });
+
   describe("毒の統合（R-DOT-04）", () => {
     // i1 は味方Aの毒Aで付与され、味方Bの毒Bの再付与で毒Bの効果量が採られる（定義・付与元が入れ替わる）。
     // その後の毒Aの再付与は既存側が勝ち、定義は毒Bのまま変わらない。

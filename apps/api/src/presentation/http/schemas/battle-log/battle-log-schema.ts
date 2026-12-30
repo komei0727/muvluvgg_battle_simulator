@@ -2096,6 +2096,7 @@ const CONSUMPTION_KIND_ENUM = [
   "OUTGOING_HIT",
   "STATUS_BLOCKED",
   "LETHAL_DAMAGE",
+  "ATTRACTED_SKILL",
 ] as const;
 
 const COMPARISON_OPERATOR_ENUM = ["GT", "GTE", "LT", "LTE", "EQ", "NEQ", "IN", "CONTAINS"] as const;
@@ -2475,6 +2476,7 @@ export const STATUS_KIND_ENUM = [
   "HIT_EVASION",
   "CONFUSION",
   "DAMAGE_TO_HEAL",
+  "ATTRACTION",
 ] as const;
 
 const effectAppliedDetailsSchema = {

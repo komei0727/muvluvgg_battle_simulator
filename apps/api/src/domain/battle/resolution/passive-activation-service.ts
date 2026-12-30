@@ -1,3 +1,4 @@
+import { endGrantingSkillUseDurationsSteps } from "../effects/skill-use-end-service.js";
 import { lastRecordedEventId, type ChainNotification } from "../events/marker-reduction-notice.js";
 import { withExerciseResolution } from "../effects/break-resolution-service.js";
 import type { LinkedGroupCascadeContext } from "../effects/linked-group-cascade.js";
@@ -18,7 +19,6 @@ import {
   emitEffectDurationReducedEvents,
   expireEffectsSteps,
   settleGrantScopeDecrement,
-  settleGrantScopeDecrementSteps,
   type ExpirationSeed,
 } from "../effects/duration-expiry-service.js";
 import {
@@ -27,7 +27,6 @@ import {
 } from "../effects/break-resolution-service.js";
 import type { BreakDeferral } from "../model/break-deferral.js";
 import {
-  decrementGrantingSkillUseDurations,
   decrementOutOfActionGrantDurations,
   decrementSkillUseEffectDurations,
   reapplySkillUseDurationDecrement,
@@ -1089,7 +1088,7 @@ export class PassiveActivationRuntime {
         ownerAfterChainedActivations,
         this.units,
         this.context.definitions.effectActions,
-        triggerContext,
+        plan.triggerContext,
       )) {
         if (!shouldObserve(this.units, observation.targetUnitId)) {
           continue;
@@ -1153,9 +1152,14 @@ export class PassiveActivationRuntime {
       skillDefinitionId: skill.skillDefinitionId,
       damageResults: this.damageResults,
       ...(this.context.exercise !== undefined ? { exercise: this.context.exercise } : {}),
-      ...triggerContext,
+      ...(plan?.triggerContext ?? triggerContext),
       ...(usesTriggerSkillUseHitCondition(skill)
-        ? { triggerSkillUseHitUnitIds: candidate.triggerSkillUse.hitUnitIds() }
+        ? {
+            triggerSkillUseHitUnitIds: withAttractedHits(
+              candidate.triggerSkillUse.hitUnitIds(),
+              plan,
+            ),
+          }
         : {}),
     };
 
@@ -1219,13 +1223,13 @@ export class PassiveActivationRuntime {
     // そのcounterを破棄する。破棄の記録は観測専用のため、候補の解決には回さない。
     lastEventId = this.discardEffectSequenceCounters(skillUseId, lastEventId);
 
-    // `timeLimit.countGrantSkillUse`: 「このPS中のみ」の補正は完了イベントの前に消す
+    // `timeLimit.countGrantSkillUse`: 「このPS中のみ」の補正と、使い切った誘引は完了イベントの前に消す
     // （AS/EXの`resolveSkillUse`と同じ位置）。候補は検出だけ行い発動は後段フェーズへ回す。
     // 1インスタンスの失効ごとに保留キューへ検出させてから次へ進む（R-ATM-01）。
-    const grantScopeSteps = settleGrantScopeDecrementSteps(
+    const grantScopeSteps = endGrantingSkillUseDurationsSteps(
       this.removalContext(skillUseId),
       this.units,
-      decrementGrantingSkillUseDurations(this.units, skillUseId),
+      skillUseId,
       this.context.definitions.effectActions,
       lastEventId,
     );
@@ -1372,6 +1376,21 @@ export class PassiveActivationRuntime {
 
     return { interrupted: outcome.status === "INTERRUPTED" };
   }
+}
+
+/**
+ * R-TGT-14: 誘引で契機の相手を所持者へ読み替えたPSでは、本来の相手が元攻撃を受けていれば、
+ * 「元攻撃が命中した対象」の条件（R-SKL-06）を所持者が引き継ぐ。
+ */
+function withAttractedHits(
+  hitUnitIds: ReadonlySet<BattleUnitId>,
+  plan: EffectSequencePlan | undefined,
+): ReadonlySet<BattleUnitId> {
+  const attraction = plan?.attraction?.state;
+  const replaced = [...(plan?.attractedTriggerUnitIds ?? [])];
+  return attraction?.kind === "ATTRACTED" && replaced.some((id) => hitUnitIds.has(id))
+    ? new Set([...hitUnitIds, attraction.battleUnitId])
+    : hitUnitIds;
 }
 
 function usesTriggerSkillUseHitCondition(skill: SkillDefinition): boolean {

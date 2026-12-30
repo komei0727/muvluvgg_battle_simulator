@@ -85,6 +85,7 @@ const CONSUMPTION_KINDS = [
   "OUTGOING_HIT",
   "STATUS_BLOCKED",
   "LETHAL_DAMAGE",
+  "ATTRACTED_SKILL",
 ] as const;
 const LINKED_EFFECT_GROUP_ROLES = ["PARENT", "CHILD"] as const;
 const ATTACK_CONSUMPTION_KINDS: readonly ConsumptionKind[] = [

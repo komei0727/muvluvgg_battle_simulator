@@ -20,6 +20,14 @@ import {
   type BattleUnit,
 } from "../model/battle-unit.js";
 import { frontDirectionStep, manhattanDistance } from "./position-policy.js";
+import {
+  availableAttractionOf,
+  decideAttraction,
+  moveAttractorToFront,
+  replaceTriggeredTarget,
+  UNDECIDED_ATTRACTION,
+  type AttractionState,
+} from "./attraction.js";
 import { opponentOf, type Side } from "../../shared/side.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
@@ -82,6 +90,11 @@ export interface TriggerContext {
    * AS/EX使用・Memory由来の解決や、スキル使用に属さない契機では`undefined`。
    */
   readonly triggerSkillUseId?: SkillUseId;
+  /**
+   * R-TGT-14: 誘引で相手を読み替えた文脈が持つ、読み替える前の文脈。契機の相手を候補にする
+   * 指定は、指定ごとの絞り込み条件で誘引を判定するため、こちらから本来の相手を読む。
+   */
+  readonly beforeAttraction?: TriggerContext;
 }
 
 /**
@@ -835,6 +848,10 @@ interface ResolveTargetsCoreResult {
   readonly decidingSelector: TargetSelectorDefinition;
   /** 選択を決めたselectorのfallbackの深さ（元のselectorなら0）。 */
   readonly fallbackDepth: number;
+  /** R-TGT-14: この選択まで終えた時点の、スキル使用での誘引の成否。 */
+  readonly attraction: AttractionState;
+  /** R-TGT-14: 所持者へ置き換えた、契機の本来の相手。 */
+  readonly attractedFrom?: BattleUnitId;
 }
 
 const EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS: ReadonlySet<EffectInstanceId> = new Set();
@@ -970,6 +987,7 @@ function applyStealthRedirect(
 /**
  * R-TGT-09 #1〜#5（と R-TGT-11 の抽選）: kind→戦闘不能除外→filters→area→order の順に
  * 候補を絞り込んで並べる。Stealth（R-TGT-08）・count・fallback は呼び出し側が適用する。
+ * `triggerPool`は、契機の相手の代わりに同じ条件で絞り込む候補（R-TGT-14）。
  */
 function orderCandidates(
   selector: TargetSelectorDefinition,
@@ -979,6 +997,7 @@ function orderCandidates(
   triggerContext: TriggerContext | undefined,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   draw: TargetDraw,
+  triggerPool?: readonly BattleUnit[],
 ): readonly BattleUnit[] {
   if (
     selector.order.includes("ADJACENT_DIRECTION") &&
@@ -1022,7 +1041,15 @@ function orderCandidates(
     case "TRIGGER_SOURCE":
     case "TRIGGER_TARGET":
     case "TRIGGER_UNIT":
-      pool = resolveTriggerPool(selector.kind, source, selector, allUnits, triggerContext);
+      pool =
+        triggerPool ??
+        resolveTriggerPool(
+          selector.kind,
+          source,
+          selector,
+          allUnits,
+          triggerContext?.beforeAttraction ?? triggerContext,
+        );
       break;
   }
 
@@ -1070,6 +1097,109 @@ function isLedByTriggerTarget(
   );
 }
 
+/**
+ * R-TGT-14: 誘引で対象を移せる指定か。ほかの指定・契機の相手を基準にする範囲は、基準が所持者へ
+ * 移ることで範囲ごと移るため、範囲の候補を単独では並べ替えない。メモリーは引き付けられない。
+ */
+function isAttractable(selector: TargetSelectorDefinition, source: ResolutionSource): boolean {
+  return (
+    !isMemoryResolutionSource(source) &&
+    (selector.kind !== "BINDING_DERIVED" || selector.base?.kind === "SELF")
+  );
+}
+
+/**
+ * R-TGT-08のステルスとR-TGT-14の誘引を、`order`適用後・`count`適用前の候補順へ適用する。
+ * `outsiders`は、契機の相手でなくても引き付けられる所持者（{@link attractorsOutsideTrigger}）。
+ */
+function applyPriorityRedirects(
+  ordered: readonly BattleUnit[],
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  triggerContext: TriggerContext | undefined,
+  consumedStealth: ReadonlySet<EffectInstanceId>,
+  attraction: AttractionState,
+  outsiders: readonly BattleUnit[] = [],
+): {
+  readonly ordered: readonly BattleUnit[];
+  readonly consumption?: StealthConsumption;
+  readonly attraction: AttractionState;
+  readonly attractedFrom?: BattleUnitId;
+} {
+  // R-TGT-13: 先頭が契機の対象なら、優先順位ではなく契機が対象を決めているためステルスは働かない。
+  const stealth: ReturnType<typeof applyStealthRedirect> = isLedByTriggerTarget(
+    ordered,
+    selector,
+    triggerContext,
+  )
+    ? { ordered }
+    : applyStealthRedirect(ordered, selector, consumedStealth);
+  if (!isAttractable(selector, source)) {
+    return { ...stealth, attraction };
+  }
+  // 成否はステルスで動かす前の優先順で決める。第一優先がステルス所持者なら両方を消費する。
+  const decided = decideAttraction([...ordered, ...outsiders], source.side, attraction);
+  const replacement = replaceTriggeredTarget(stealth.ordered, ordered, outsiders, decided);
+  if (replacement !== undefined) {
+    return {
+      ...stealth,
+      ordered: replacement.units,
+      attraction: decided,
+      attractedFrom: replacement.replaced,
+    };
+  }
+  return {
+    ...stealth,
+    ordered: moveAttractorToFront(stealth.ordered, ordered, source.side, decided),
+    attraction: decided,
+  };
+}
+
+/**
+ * R-TGT-14: 契機の相手を対象にする指定で、契機の相手でなくても引き付けられる所持者を、指定と
+ * 同じ絞り込み条件・優先順で並べる。契機の相手がいない（条件に合わない）、倒れている、または
+ * 使用者側なら空を返す。
+ */
+function attractorsOutsideTrigger(
+  ordered: readonly BattleUnit[],
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings,
+  triggerContext: TriggerContext | undefined,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  attraction: AttractionState,
+): readonly BattleUnit[] {
+  const [first] = ordered;
+  if (
+    (selector.kind !== "TRIGGER_SOURCE" && selector.kind !== "TRIGGER_TARGET") ||
+    attraction.kind === "INACTIVE" ||
+    first === undefined ||
+    first.side === source.side ||
+    isDefeated(first)
+  ) {
+    return [];
+  }
+  const attractors = allUnits.filter(
+    (unit) =>
+      unit.side !== source.side &&
+      !ordered.includes(unit) &&
+      availableAttractionOf(unit) !== undefined,
+  );
+  return attractors.length === 0
+    ? []
+    : orderCandidates(
+        selector,
+        source,
+        allUnits,
+        resolvedBindings,
+        triggerContext,
+        unitDefinitions,
+        PROBE_DRAW,
+        attractors,
+      );
+}
+
 function resolveTargetsCore(
   selector: TargetSelectorDefinition,
   source: ResolutionSource,
@@ -1079,6 +1209,7 @@ function resolveTargetsCore(
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   alreadyConsumedStealthEffectInstanceIds: ReadonlySet<EffectInstanceId>,
   draw: TargetDraw,
+  attraction: AttractionState,
 ): ResolveTargetsCoreResult {
   const ordered = orderCandidates(
     selector,
@@ -1090,27 +1221,34 @@ function resolveTargetsCore(
     draw,
   );
 
-  // R-TGT-01 #4 / R-TGT-07 / R-TGT-09 #6: countが未指定またはALLなら全件、そうでなければ
-  // 先頭からcount件（不足時はそのまま存在する候補だけになる）。orderはcount適用前後で
-  // 候補数を変えないため、fallback判定（#7）は0/1件の場合と同じ結果になるここで行う。
-  // R-TGT-08: Stealth所持者が第一優先対象の場合、候補順の末尾へ移動する。
-  // 候補の集合・件数は変えないため、直後のcount適用・fallback判定（#6/#7）には影響しない。
-  // R-TGT-13: 先頭が契機の対象なら、優先順位ではなく契機が対象を決めているため適用しない。
-  const stealthResult: ReturnType<typeof applyStealthRedirect> = isLedByTriggerTarget(
+  // R-TGT-08 / R-TGT-14: 並べ替えるだけで候補の集合・件数は変えないため、直後のcount適用・
+  // fallback判定（#6/#7）には影響しない。
+  const redirected = applyPriorityRedirects(
     ordered,
     selector,
+    source,
     triggerContext,
-  )
-    ? { ordered }
-    : applyStealthRedirect(ordered, selector, alreadyConsumedStealthEffectInstanceIds);
+    alreadyConsumedStealthEffectInstanceIds,
+    attraction,
+    attractorsOutsideTrigger(
+      ordered,
+      selector,
+      source,
+      allUnits,
+      resolvedBindings,
+      triggerContext,
+      unitDefinitions,
+      attraction,
+    ),
+  );
 
   // R-TGT-01 #4 / R-TGT-07 / R-TGT-09 #6: countが未指定またはALLなら全件、そうでなければ
   // 先頭からcount件（不足時はそのまま存在する候補だけになる）。orderはcount適用前後で
   // 候補数を変えないため、fallback判定（#7）は0/1件の場合と同じ結果になるここで行う。
   const selected =
     selector.count === undefined || selector.count === "ALL"
-      ? stealthResult.ordered
-      : stealthResult.ordered.slice(0, selector.count);
+      ? redirected.ordered
+      : redirected.ordered.slice(0, selector.count);
 
   // R-TGT-09 #7/R-TGT-10（CAP_TARGET_BINDING_FALLBACK、Issue #168/TGT-003）:
   // 候補が0件かつfallbackがあれば、fallback自身を独立したTargetSelectorDefinition
@@ -1126,6 +1264,7 @@ function resolveTargetsCore(
       unitDefinitions,
       alreadyConsumedStealthEffectInstanceIds,
       draw,
+      attraction,
     );
     return { ...viaFallback, fallbackDepth: viaFallback.fallbackDepth + 1 };
   }
@@ -1134,21 +1273,25 @@ function resolveTargetsCore(
     candidates: ordered,
     decidingSelector: selector,
     fallbackDepth: 0,
-    ...(stealthResult.consumption !== undefined
-      ? { stealthConsumption: stealthResult.consumption }
-      : {}),
+    attraction: redirected.attraction,
+    ...(redirected.attractedFrom !== undefined ? { attractedFrom: redirected.attractedFrom } : {}),
+    ...(redirected.consumption !== undefined ? { stealthConsumption: redirected.consumption } : {}),
   };
 }
 
-export function resolveTargets(
+/** 乱数もステルスも誘引も消費しない仮解決。誘引の成否は、同じスキルの次の指定へ引き継ぐ。 */
+export function probeTargets(
   selector: TargetSelectorDefinition,
   source: ResolutionSource,
   allUnits: readonly BattleUnit[],
   resolvedBindings: ResolvedTargetBindings = EMPTY_RESOLVED_BINDINGS,
   triggerContext?: TriggerContext,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
-): readonly BattleUnit[] {
-  return resolveTargetsCore(
+  attraction: AttractionState = UNDECIDED_ATTRACTION,
+): Pick<ResolveTargetsCoreResult, "attraction" | "attractedFrom"> & {
+  readonly units: readonly BattleUnit[];
+} {
+  const result = resolveTargetsCore(
     selector,
     source,
     allUnits,
@@ -1157,7 +1300,26 @@ export function resolveTargets(
     unitDefinitions,
     EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS,
     PROBE_DRAW,
-  ).selected;
+    attraction,
+  );
+  return {
+    units: result.selected,
+    attraction: result.attraction,
+    ...(result.attractedFrom !== undefined ? { attractedFrom: result.attractedFrom } : {}),
+  };
+}
+
+/** 指定1件だけを独立に仮解決する（{@link probeTargets}）。 */
+export function resolveTargets(
+  selector: TargetSelectorDefinition,
+  source: ResolutionSource,
+  allUnits: readonly BattleUnit[],
+  resolvedBindings: ResolvedTargetBindings = EMPTY_RESOLVED_BINDINGS,
+  triggerContext?: TriggerContext,
+  unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
+): readonly BattleUnit[] {
+  return probeTargets(selector, source, allUnits, resolvedBindings, triggerContext, unitDefinitions)
+    .units;
 }
 
 /**
@@ -1174,6 +1336,7 @@ export function resolveTargets(
  * 同じ`EffectSequence`内で先行する`targetBindings`から検出済みの消費を渡す
  * ことで、複数のbindingが同じStealth所持者を第一優先対象に選ぶ場合でも
  * 移動・消費が1回だけ成立するようにする。
+ * R-TGT-14: `attraction`も同じく先行する指定から引き継ぎ、この選択まで進めた成否を返す。
  */
 export function resolveTargetsWithStealthConsumption(
   selector: TargetSelectorDefinition,
@@ -1184,9 +1347,9 @@ export function resolveTargetsWithStealthConsumption(
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
   alreadyConsumedStealthEffectInstanceIds: ReadonlySet<EffectInstanceId> = EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS,
   random?: RandomSource,
-): {
+  attraction: AttractionState = UNDECIDED_ATTRACTION,
+): Pick<ResolveTargetsCoreResult, "stealthConsumption" | "attraction" | "attractedFrom"> & {
   readonly units: readonly BattleUnit[];
-  readonly stealthConsumption?: StealthConsumption;
   readonly selection: TargetSelectionDetail;
 } {
   const result = resolveTargetsCore(
@@ -1198,9 +1361,12 @@ export function resolveTargetsWithStealthConsumption(
     unitDefinitions,
     alreadyConsumedStealthEffectInstanceIds,
     { mode: "COMMIT", random },
+    attraction,
   );
   return {
     units: result.selected,
+    attraction: result.attraction,
+    ...(result.attractedFrom !== undefined ? { attractedFrom: result.attractedFrom } : {}),
     ...(result.stealthConsumption !== undefined
       ? { stealthConsumption: result.stealthConsumption }
       : {}),
@@ -1218,6 +1384,7 @@ export interface TargetOutcome {
   readonly drawn: boolean;
   readonly selected: readonly BattleUnit[];
   readonly stealthConsumption?: StealthConsumption;
+  readonly attraction: AttractionState;
 }
 
 /** `units`から`size`体を選ぶ組み合わせ。並びは元の順を保つ。 */
@@ -1243,48 +1410,80 @@ function* combinations(
 function* drawnOutcomes(
   ordered: readonly BattleUnit[],
   selector: TargetSelectorDefinition,
+  source: ResolutionSource,
   consumed: ReadonlySet<EffectInstanceId>,
+  attraction: AttractionState,
 ): Generator<TargetOutcome, void> {
   const size =
     selector.count === undefined || selector.count === "ALL"
       ? ordered.length
       : Math.min(selector.count, ordered.length);
-  if (ordered.length === 1) {
-    const { consumption } = applyStealthRedirect(ordered, selector, consumed);
-    yield {
-      drawn: true,
-      selected: ordered,
-      ...(consumption !== undefined ? { stealthConsumption: consumption } : {}),
-    };
-    return;
-  }
   const without = (units: readonly BattleUnit[], unit: BattleUnit) =>
     units.filter((candidate) => candidate !== unit);
+  const holders =
+    attraction.kind === "UNDECIDED"
+      ? ordered.filter((unit) => availableAttractionOf(unit) !== undefined)
+      : [];
   for (const first of ordered) {
-    const rest = without(ordered, first);
-    const { consumption } = applyStealthRedirect([first, ...rest], selector, consumed);
-    if (consumption === undefined) {
-      for (const others of combinations(rest, size - 1)) {
-        yield { drawn: true, selected: [first, ...others] };
+    const others = without(ordered, first);
+    // 引き付ける所持者は抽選順で決まるため、2体以上いれば誰が先に並ぶかも分けて列挙する。
+    const sequences =
+      holders.includes(first) || holders.length < 2
+        ? [[first, ...others]]
+        : holders.map((holder) => [first, holder, ...without(others, holder)]);
+    for (const sequence of sequences) {
+      const redirected = applyPriorityRedirects(
+        sequence,
+        selector,
+        source,
+        undefined,
+        consumed,
+        attraction,
+      );
+      const outcome = {
+        drawn: true,
+        attraction: redirected.attraction,
+        ...(redirected.consumption !== undefined
+          ? { stealthConsumption: redirected.consumption }
+          : {}),
+      };
+      const [head, ...following] = redirected.ordered as [BattleUnit, ...BattleUnit[]];
+      const attractor = moveAttractorToFront(
+        sequence,
+        sequence,
+        source.side,
+        redirected.attraction,
+      )[0]!;
+      const isAttracted = isAttractable(selector, source) && attractor !== first;
+      if (redirected.consumption === undefined || following.length === 0) {
+        // 抽選で先頭だった候補は、所持者に先頭を譲っても2番目に残る。
+        const fixed = isAttracted ? [head, first].slice(0, size) : [head];
+        const pool = following.filter((unit) => !fixed.includes(unit));
+        for (const chosen of combinations(pool, size - fixed.length)) {
+          yield { ...outcome, selected: [...fixed, ...chosen] };
+        }
+        continue;
       }
-      continue;
-    }
-    // 抽選で先頭に来たステルス所持者は末尾へ回り、残りの候補の誰かが先頭になる。
-    const tail = size === ordered.length ? [first] : [];
-    for (const chosen of combinations(rest, size - tail.length)) {
-      for (const head of chosen) {
-        yield {
-          drawn: true,
-          selected: [head, ...without(chosen, head), ...tail],
-          stealthConsumption: consumption,
-        };
+      // 抽選で先頭に来たステルス所持者は末尾へ回る。
+      const tail = size === ordered.length ? [first] : [];
+      if (isAttracted) {
+        for (const chosen of combinations(without(following, first), size - 1 - tail.length)) {
+          yield { ...outcome, selected: [head, ...chosen, ...tail] };
+        }
+        continue;
+      }
+      // 残りの候補の誰かが先頭になる。
+      for (const chosen of combinations(others, size - tail.length)) {
+        for (const next of chosen) {
+          yield { ...outcome, selected: [next, ...without(chosen, next), ...tail] };
+        }
       }
     }
   }
 }
 
 /**
- * 乱数もステルスも消費せずに、`resolveTargetsWithStealthConsumption`が選び得る結果を列挙する。
+ * 乱数もステルスも誘引も消費せずに、`resolveTargetsWithStealthConsumption`が選び得る結果を列挙する。
  * 抽選が無い、または候補が1体以下なら結果は1通りに定まる。
  */
 export function previewTargetOutcomes(
@@ -1294,8 +1493,9 @@ export function previewTargetOutcomes(
   resolvedBindings: ResolvedTargetBindings,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition> = EMPTY_UNIT_DEFINITIONS,
   consumed: ReadonlySet<EffectInstanceId> = EMPTY_CONSUMED_STEALTH_EFFECT_INSTANCE_IDS,
+  attraction: AttractionState = UNDECIDED_ATTRACTION,
 ): readonly TargetOutcome[] {
-  const { selected, stealthConsumption, candidates, decidingSelector } = resolveTargetsCore(
+  const result = resolveTargetsCore(
     selector,
     source,
     allUnits,
@@ -1304,7 +1504,9 @@ export function previewTargetOutcomes(
     unitDefinitions,
     consumed,
     PROBE_DRAW,
+    attraction,
   );
+  const { selected, stealthConsumption, candidates, decidingSelector } = result;
   if (decidingSelector.order.includes("RANDOM") && candidates.length > 1) {
     // R-TGT-12: 選ばれた陣営の中だけで抽選するため、陣営ごとに分けて列挙する。
     const pools =
@@ -1315,12 +1517,13 @@ export function previewTargetOutcomes(
           );
     return pools
       .filter((pool) => pool.length > 0)
-      .flatMap((pool) => [...drawnOutcomes(pool, decidingSelector, consumed)]);
+      .flatMap((pool) => [...drawnOutcomes(pool, decidingSelector, source, consumed, attraction)]);
   }
   return [
     {
       drawn: false,
       selected,
+      attraction: result.attraction,
       ...(stealthConsumption !== undefined ? { stealthConsumption } : {}),
     },
   ];

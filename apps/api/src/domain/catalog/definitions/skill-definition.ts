@@ -139,6 +139,7 @@ export interface SkillResolutionDefinitionInput {
    * そのまま渡すため、既に`counterUpdates`を宣言できる。
    */
   readonly counterUpdates?: EffectSequenceInput["counterUpdates"];
+  readonly ignoresAttraction?: EffectSequenceInput["ignoresAttraction"];
   readonly chargeRelease?: EffectSequenceInput;
 }
 
@@ -248,6 +249,9 @@ function createSequenceInput(input: SkillResolutionDefinitionInput): EffectSeque
     ...(input.attacks === undefined ? {} : { attacks: input.attacks }),
     steps: input.steps,
     ...(input.counterUpdates === undefined ? {} : { counterUpdates: input.counterUpdates }),
+    ...(input.ignoresAttraction === undefined
+      ? {}
+      : { ignoresAttraction: input.ignoresAttraction }),
   };
 }
 

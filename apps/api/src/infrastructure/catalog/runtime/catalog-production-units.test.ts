@@ -746,7 +746,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // 新規投入。既存の定義は変更していない。
     // `2026-12-30.4` は新ユニット `UNIT_FLUTE_SANTA`（【＃聖夜のアゲぽよサンタギャル】
     // フルート・メルヴィル）の新規投入。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-30.4");
+    // `2026-12-30.5` は、誘引（R-TGT-14）に引き付けられないスキルへの `ignoresAttraction` の
+    // 宣言（25件）。誘引を付与する定義はまだ無く、戦闘の結果は変わらない。
+    expect(catalog.catalogRevision).toBe("2026-12-30.5");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

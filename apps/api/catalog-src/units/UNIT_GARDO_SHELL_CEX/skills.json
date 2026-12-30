@@ -163,6 +163,7 @@
     ],
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_BACK_ROW",

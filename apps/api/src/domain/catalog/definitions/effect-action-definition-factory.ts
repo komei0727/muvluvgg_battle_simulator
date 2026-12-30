@@ -677,6 +677,7 @@ export function createEffectActionDefinition(
   const shape = createPayload(input.kind, payload, payloadPath);
   assertConditionalConsumption(shape, payloadPath);
   assertTriggerSkillUseBinding(shape, payloadPath);
+  assertAttractionDuration(shape, payloadPath);
 
   const tags = input.metadata?.tags ?? [];
 
@@ -780,6 +781,60 @@ function assertTriggerSkillUseBinding(
   // （R-EFF-07）にも効いてしまい、契機の攻撃だけに効かせる約束を破る。
   if (payload.duration.consumption?.scope === "ACTION") {
     throw new DomainValidationError(fieldPath, "cannot be combined with consumption.scope ACTION");
+  }
+}
+
+/**
+ * R-TGT-14: 誘引は引き付けたスキルの数だけで消えるため、`ATTRACTED_SKILL`の消費だけを持つ。
+ * ほかの期間を併記すると、使い切ったスキルの解決中に連動効果を残す規則（R-EFF-07）より先に
+ * 失効し得る。逆に`ATTRACTED_SKILL`はほかの効果では決して減らない。付け直しは残り回数だけを
+ * 戻して新しいインスタンスを作らないため、付与したスキル使用に結びつく連動範囲も持てない。
+ */
+function assertAttractionDuration(
+  shape: { readonly kind: string; readonly payload: unknown },
+  path: string,
+): void {
+  const { status, duration, probability } = shape.payload as {
+    readonly status?: string;
+    readonly duration?: DurationDefinition;
+    readonly probability?: number;
+  };
+  const isAttraction = shape.kind === "APPLY_STATUS" && status === "ATTRACTION";
+  if (!isAttraction) {
+    if (duration?.consumption?.kind === "ATTRACTED_SKILL") {
+      throw new DomainValidationError(
+        `${path}.duration.consumption.kind`,
+        'ATTRACTED_SKILL is only supported by APPLY_STATUS status "ATTRACTION"',
+      );
+    }
+    return;
+  }
+  if (duration?.consumption?.kind !== "ATTRACTED_SKILL") {
+    throw new DomainValidationError(
+      `${path}.duration.consumption`,
+      'status "ATTRACTION" requires consumption kind "ATTRACTED_SKILL"',
+    );
+  }
+  if (duration.timeLimit !== undefined || duration.expiration !== undefined) {
+    throw new DomainValidationError(
+      `${path}.duration`,
+      'status "ATTRACTION" ends only by consumption, so timeLimit and expiration are not supported',
+    );
+  }
+  if (
+    duration.linkedEffectGroupScope === "SKILL_USE" ||
+    duration.linkedEffectGroupScope === "SKILL_USE_ANY_HOLDER"
+  ) {
+    throw new DomainValidationError(
+      `${path}.duration.linkedEffectGroupScope`,
+      'status "ATTRACTION" is refreshed in place on reapply, so it cannot be linked per skill use',
+    );
+  }
+  if (probability !== undefined) {
+    throw new DomainValidationError(
+      `${path}.probability`,
+      'is not supported when status is "ATTRACTION"',
+    );
   }
 }
 

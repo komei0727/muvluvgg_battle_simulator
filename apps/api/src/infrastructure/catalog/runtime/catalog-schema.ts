@@ -168,6 +168,8 @@ export const skillDefinitionSchema = {
         attacks: looseObjectArray,
         steps: { type: "array", items: looseObject },
         chargeRelease: looseObject,
+        /** R-TGT-14: 誘引で対象を移せないスキル。 */
+        ignoresAttraction: { const: true },
       },
       // M7-016（Issue #270）: `steps`の要件はkindごとに逆になる。
       // IMMEDIATEは1件以上を要求し、CHARGEは開始側を必ず空にする —

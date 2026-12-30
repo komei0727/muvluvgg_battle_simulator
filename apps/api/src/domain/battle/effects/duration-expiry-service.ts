@@ -10,15 +10,14 @@ import { selectEffectiveInstances } from "../model/effective-effect-selector.js"
 import { requireUnit, type BattleUnit } from "../model/battle-unit.js";
 import { toEffectSnapshot } from "../events/state-delta.js";
 import type { EffectExpirationReason } from "../events/domain-event.js";
-import {
-  decrementGrantingSkillUseDurations,
-  type ConsumptionChange,
-  type DecrementEffectDurationsResult,
-  type EffectDurationChange,
+import type {
+  ConsumptionChange,
+  DecrementEffectDurationsResult,
+  EffectDurationChange,
 } from "../model/applied-effect-duration.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { EffectActionDefinitionId } from "../../catalog/definitions/catalog-ids.js";
-import type { DomainEventId, EffectInstanceId, SkillUseId } from "../../shared/event-ids.js";
+import type { DomainEventId, EffectInstanceId } from "../../shared/event-ids.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 
 export type ExpireEffectsContext = LinkedGroupCascadeContext;
@@ -317,27 +316,5 @@ export function settleGrantScopeDecrement(
   return driveCascadeSteps(
     context,
     settleGrantScopeDecrementSteps(context, units, decrement, effectActions, parentEventId),
-  );
-}
-
-/**
- * `timeLimit.countGrantSkillUse`: スキル使用`endingSkillUseId`の効果処理の末尾、完了イベントの
- * 発行前に、その使用で付与した「このスキル中のみ」の効果を減算し、0になったものを失効させる。
- * ステップごとの通知を呼び出し側のdriverへ委ねる経路（PS連鎖の内部）は
- * `settleGrantScopeDecrementSteps`と`decrementGrantingSkillUseDurations`を直接使う。
- */
-export function endGrantingSkillUseDurations(
-  context: ExpireEffectsContext,
-  units: readonly BattleUnit[],
-  endingSkillUseId: SkillUseId,
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  parentEventId: DomainEventId,
-): ExpireEffectsResult {
-  return settleGrantScopeDecrement(
-    context,
-    units,
-    decrementGrantingSkillUseDurations(units, endingSkillUseId),
-    effectActions,
-    parentEventId,
   );
 }

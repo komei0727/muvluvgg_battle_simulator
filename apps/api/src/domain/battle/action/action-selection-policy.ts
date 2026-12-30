@@ -1,14 +1,21 @@
 import type { BattleUnit } from "../model/battle-unit.js";
-import { resolveTargets } from "../targeting/target-selection-policy.js";
+import { probeTargets } from "../targeting/target-selection-policy.js";
+import { initialAttraction } from "../targeting/attraction.js";
+import { collectConditionOnlyBindingIds } from "../targeting/condition-only-bindings.js";
+import type { BattleDefinitions } from "../model/battle-definitions.js";
 import type {
   SkillDefinitionId,
   TargetBindingId,
   UnitDefinitionId,
 } from "../../catalog/definitions/catalog-ids.js";
+import type { TargetBindingDefinition } from "../../catalog/definitions/effect-sequence.js";
 import type { SkillDefinition } from "../../catalog/definitions/skill-definition.js";
 import type { UnitDefinition } from "../../catalog/definitions/unit-definition.js";
 import type { ConditionDefinition } from "../../catalog/definitions/condition-definition.js";
 import { DomainValidationError } from "../../shared/errors.js";
+
+/** 行動選択が使う定義。省略した呼び出しでは、効果の定義を参照しないスキルだけを正しく扱える。 */
+type SelectionDefinitions = Pick<BattleDefinitions, "unitDefinitions" | "effectActions">;
 
 export type ActionSelectionResult =
   | { readonly kind: "SKILL"; readonly skill: SkillDefinition }
@@ -51,15 +58,56 @@ const defaultActivationConditionEvaluator: ActivationConditionEvaluator = (condi
 };
 
 /**
+ * スキルのbindingを、乱数・ステルス・誘引を消費せずにすべて求める。
+ * R-TGT-14: 誘引の成否は本確定（`resolveEffectSequence`）と同じ順で引き継ぐ。条件だけが参照する
+ * bindingの成否は後続へ渡さず、`ON_FIRST_REFERENCE`のbindingは残りをすべて決めた後に評価する。
+ * 遅れて評価するbindingはほかのbindingから参照できないため、後に回しても結果に影響しない。
+ */
+function probeBindings(
+  skill: SkillDefinition,
+  actor: BattleUnit,
+  allUnits: readonly BattleUnit[],
+  definitions: SelectionDefinitions | undefined,
+): ReadonlyMap<TargetBindingId, readonly BattleUnit[]> {
+  const { resolution, activationCondition } = skill;
+  const conditionOnlyIds = collectConditionOnlyBindingIds(
+    resolution,
+    definitions?.effectActions ?? new Map(),
+    activationCondition,
+  );
+  const isDeferred = ({ evaluation }: TargetBindingDefinition) =>
+    evaluation === "ON_FIRST_REFERENCE";
+  const resolved = new Map<TargetBindingId, readonly BattleUnit[]>();
+  let attraction = initialAttraction(resolution);
+  for (const { targetBindingId, selector } of [
+    ...resolution.targetBindings.filter((binding) => !isDeferred(binding)),
+    ...resolution.targetBindings.filter(isDeferred),
+  ]) {
+    const probe = probeTargets(
+      selector,
+      actor,
+      allUnits,
+      resolved,
+      undefined,
+      definitions?.unitDefinitions,
+      attraction,
+    );
+    if (!conditionOnlyIds.has(targetBindingId)) {
+      attraction = probe.attraction;
+    }
+    resolved.set(targetBindingId, probe.units);
+  }
+  return resolved;
+}
+
+/**
  * R-ACT-02「必要な対象候補が1体以上存在する」/ R-TGT-01 #4: `optional: true`を持たない
  * targetBindingが1体以上の候補を持つかどうかで判定する。`optional`な binding（隣接
  * splashのような補助対象）は0件でも失格理由にしない — 効果解決層は対象0件のstepを
  * 元から素通りするため、ここで失格させるとスキルごと発動しなくなる。
- * R-TGT-09/10: `base: BINDING`が先行bindingを参照できるよう、定義順に解決した
- * bindingを積み上げながら判定する（後続bindingが不成立でも先行分は評価済み）。
- * 空の binding も`resolvedBindingUnits`へ登録するため、`activationCondition`の
+ * 空の binding も結果に含めるため、`activationCondition`の
  * `TARGET_SET_COUNT`は0件として評価できる。
- * `unitDefinitions`はTGT-002（CAP_TARGET_FILTER_ORDER）のUNIT_TYPE系filter/order
+ * `definitions.unitDefinitions`はTGT-002（CAP_TARGET_FILTER_ORDER）のUNIT_TYPE系filter/order
  * （UNIT_TYPE_PRIORITYなど）を含むselectorにだけ要る。CAP_ACTION_ACTIVATION_CONDITION
  * （Issue #180）: `activationCondition`のTARGET_SET_COUNT/TARGET_STATE/TARGET_HAS_MARKER
  * がBINDING参照を評価できるよう、解決済みbindingを呼び出し側へ返す。
@@ -68,30 +116,22 @@ function resolveAllTargetBindings(
   skill: SkillDefinition,
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
-  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  definitions?: SelectionDefinitions,
 ): TargetBindingResolution {
-  const resolvedBindingUnits = new Map<TargetBindingId, readonly BattleUnit[]>();
-  for (const binding of skill.resolution.targetBindings) {
-    const units = resolveTargets(
-      binding.selector,
-      actor,
-      allUnits,
-      resolvedBindingUnits,
-      undefined,
-      unitDefinitions,
-    );
-    resolvedBindingUnits.set(binding.targetBindingId, units);
-    if (units.length === 0 && binding.optional !== true) {
-      return { bindings: resolvedBindingUnits, allResolvable: false };
-    }
-  }
-  return { bindings: resolvedBindingUnits, allResolvable: true };
+  const resolvedBindingUnits = probeBindings(skill, actor, allUnits, definitions);
+  return {
+    bindings: resolvedBindingUnits,
+    allResolvable: skill.resolution.targetBindings.every(
+      ({ targetBindingId, optional }) =>
+        optional === true || resolvedBindingUnits.get(targetBindingId)!.length > 0,
+    ),
+  };
 }
 
 /**
  * R-ACT-02（選択後の再確認）: 選択済みのAS/EXの`activationCondition`を、渡された盤面で
- * 評価し直す。参照する対象集合は束縛を選択時と同じ方法（{@link resolveTargets}。
- * 乱数・Stealthを消費しない）で全件求め直す — 選択時の束縛結果を流用すると、HP等の
+ * 評価し直す。参照する対象集合は束縛を選択時と同じ方法（{@link probeTargets}。
+ * 乱数・ステルス・誘引を消費しない）で全件求め直す — 選択時の束縛結果を流用すると、HP等の
  * 変化で対象filterから外れたユニットが残る。`evaluation: ON_FIRST_REFERENCE`の束縛も
  * ここでは仮解決する。効果処理での対象確定（初回参照時）とは別の評価である。
  * 必要な対象候補の有無はここでは問わない（発動条件が参照しない束縛が空でも中断しない）。
@@ -100,31 +140,18 @@ export function isActivationConditionMet(
   skill: SkillDefinition,
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
-  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  definitions?: SelectionDefinitions,
   evaluateActivationCondition: ActivationConditionEvaluator = defaultActivationConditionEvaluator,
 ): boolean {
   if (skill.activationCondition.kind === "TRUE") {
     return true;
   }
-  const resolvedBindingUnits = new Map<TargetBindingId, readonly BattleUnit[]>();
-  for (const binding of skill.resolution.targetBindings) {
-    resolvedBindingUnits.set(
-      binding.targetBindingId,
-      resolveTargets(
-        binding.selector,
-        actor,
-        allUnits,
-        resolvedBindingUnits,
-        undefined,
-        unitDefinitions,
-      ),
-    );
-  }
+  const resolvedBindingUnits = probeBindings(skill, actor, allUnits, definitions);
   return evaluateActivationCondition(
     skill.activationCondition,
     actor,
     resolvedBindingUnits,
-    unitDefinitions,
+    definitions?.unitDefinitions,
   );
 }
 
@@ -132,9 +159,9 @@ export function hasResolvableTargets(
   skill: SkillDefinition,
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
-  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  definitions?: SelectionDefinitions,
 ): boolean {
-  return resolveAllTargetBindings(skill, actor, allUnits, unitDefinitions).allResolvable;
+  return resolveAllTargetBindings(skill, actor, allUnits, definitions).allResolvable;
 }
 
 /**
@@ -158,7 +185,7 @@ function isUsable(
   skill: SkillDefinition,
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
-  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  definitions?: SelectionDefinitions,
   evaluateActivationCondition: ActivationConditionEvaluator = defaultActivationConditionEvaluator,
 ): boolean {
   if (isCoolingDown(actor, skill.skillDefinitionId)) {
@@ -167,7 +194,7 @@ function isUsable(
   if (skill.cost.amount > actor.currentAp) {
     return false;
   }
-  const resolution = resolveAllTargetBindings(skill, actor, allUnits, unitDefinitions);
+  const resolution = resolveAllTargetBindings(skill, actor, allUnits, definitions);
   if (!resolution.allResolvable) {
     return false;
   }
@@ -175,7 +202,7 @@ function isUsable(
     skill.activationCondition,
     actor,
     resolution.bindings,
-    unitDefinitions,
+    definitions?.unitDefinitions,
   );
 }
 
@@ -187,11 +214,11 @@ export function selectAsCandidate(
   activeSkills: readonly SkillDefinition[],
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
-  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  definitions?: SelectionDefinitions,
   evaluateActivationCondition?: ActivationConditionEvaluator,
 ): ActionSelectionResult {
   for (const skill of activeSkills) {
-    if (isUsable(skill, actor, allUnits, unitDefinitions, evaluateActivationCondition)) {
+    if (isUsable(skill, actor, allUnits, definitions, evaluateActivationCondition)) {
       return { kind: "SKILL", skill };
     }
   }
@@ -208,10 +235,10 @@ export function isExUsable(
   exSkill: SkillDefinition,
   actor: BattleUnit,
   allUnits: readonly BattleUnit[],
-  unitDefinitions?: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
+  definitions?: SelectionDefinitions,
   evaluateActivationCondition: ActivationConditionEvaluator = defaultActivationConditionEvaluator,
 ): boolean {
-  const resolution = resolveAllTargetBindings(exSkill, actor, allUnits, unitDefinitions);
+  const resolution = resolveAllTargetBindings(exSkill, actor, allUnits, definitions);
   if (!resolution.allResolvable) {
     return false;
   }
@@ -219,6 +246,6 @@ export function isExUsable(
     exSkill.activationCondition,
     actor,
     resolution.bindings,
-    unitDefinitions,
+    definitions?.unitDefinitions,
   );
 }

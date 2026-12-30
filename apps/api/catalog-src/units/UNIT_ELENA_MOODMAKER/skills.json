@@ -148,6 +148,7 @@
     },
     "resolution": {
       "kind": "IMMEDIATE",
+      "ignoresAttraction": true,
       "targetBindings": [
         {
           "targetBindingId": "TGT_LOWEST_ALLY",

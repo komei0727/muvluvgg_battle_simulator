@@ -141,6 +141,7 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
   GUARANTEED_HIT: "必中",
   CONFUSION: "混乱",
   DAMAGE_TO_HEAL: "幻惑",
+  ATTRACTION: "誘引",
 };
 
 /** 量の文言を持たないkindの種別名。ここに無いkind（将来の追加）は効果内容を解決できない扱いにする。 */

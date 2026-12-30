@@ -612,6 +612,12 @@ export interface EffectSequence {
    * の`APPLIED_EFFECT`強制と同じ方針）。
    */
   readonly counterUpdates?: readonly RuntimeCounterUpdateDefinition[];
+  /**
+   * R-TGT-14: `true`なら、敵側ユニットの誘引に対象を引き付けられない。主な対象が使用者の味方で、
+   * 相手への効果が付随するだけのスキルに宣言する（「味方を回復し、さらに敵全体へデバフ」）。
+   * 主な対象がどちら側かは対象指定の並びから決められないため、定義ごとに明示する。
+   */
+  readonly ignoresAttraction?: true;
 }
 
 export interface EffectSequenceInput {
@@ -619,6 +625,7 @@ export interface EffectSequenceInput {
   readonly attacks?: readonly AttackDefinitionInput[];
   readonly steps: readonly EffectStepDefinitionInput[];
   readonly counterUpdates?: readonly RuntimeCounterUpdateDefinitionInput[];
+  readonly ignoresAttraction?: boolean;
 }
 
 const EFFECT_SEQUENCE_ALLOWED_KEYS = [
@@ -626,6 +633,7 @@ const EFFECT_SEQUENCE_ALLOWED_KEYS = [
   "attacks",
   "steps",
   "counterUpdates",
+  "ignoresAttraction",
 ] as const;
 
 export interface CreateEffectSequenceOptions {
@@ -706,6 +714,13 @@ export function createEffectSequence(
   );
   assertDeferredBindingsReferencedAsTopLevelTargets(targetBindings, steps, path);
 
+  if (input.ignoresAttraction !== undefined && input.ignoresAttraction !== true) {
+    throw new DomainValidationError(
+      `${path}.ignoresAttraction`,
+      "must be true when present (omit it for skills that attraction can redirect)",
+    );
+  }
+
   if (input.counterUpdates !== undefined) {
     assertArray(input.counterUpdates, `${path}.counterUpdates`);
   }
@@ -738,5 +753,6 @@ export function createEffectSequence(
     ...(attacks.length > 0 ? { attacks } : {}),
     steps,
     ...(counterUpdates.length > 0 ? { counterUpdates } : {}),
+    ...(input.ignoresAttraction === true ? { ignoresAttraction: true } : {}),
   };
 }

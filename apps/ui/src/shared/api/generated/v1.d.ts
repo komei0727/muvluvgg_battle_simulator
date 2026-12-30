@@ -351,7 +351,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -496,7 +497,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -2893,7 +2895,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                       /** @enum {string} */
@@ -2909,7 +2912,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: (
@@ -3371,7 +3375,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     } & (
@@ -3615,7 +3620,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       before: number;
                       after: number;
                     };
@@ -3728,7 +3734,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
@@ -4698,7 +4705,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -4843,7 +4851,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -7236,7 +7245,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                       /** @enum {string} */
@@ -7252,7 +7262,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: (
@@ -7714,7 +7725,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     } & (
@@ -7966,7 +7978,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       before: number;
                       after: number;
                     };
@@ -8079,7 +8092,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
@@ -9216,7 +9230,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -9374,7 +9389,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -11817,7 +11833,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                       /** @enum {string} */
@@ -11833,7 +11850,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: (
@@ -12295,7 +12313,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     } & (
@@ -12539,7 +12558,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       before: number;
                       after: number;
                     };
@@ -12653,7 +12673,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
@@ -13047,7 +13068,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       stackMode: "STACKABLE" | "NON_STACKING";
                       isEffective: boolean;
@@ -13802,7 +13824,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -13960,7 +13983,8 @@ export interface paths {
                       | "GUARANTEED_HIT"
                       | "HIT_EVASION"
                       | "CONFUSION"
-                      | "DAMAGE_TO_HEAL";
+                      | "DAMAGE_TO_HEAL"
+                      | "ATTRACTION";
                     /** @enum {string} */
                     stackMode: "STACKABLE" | "NON_STACKING";
                     isEffective: boolean;
@@ -16395,7 +16419,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                       /** @enum {string} */
@@ -16411,7 +16436,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: (
@@ -16873,7 +16899,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       continuousDamageKind?: "FIXED" | "BURN" | "POISON";
                     } & (
@@ -17125,7 +17152,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       before: number;
                       after: number;
                     };
@@ -17239,7 +17267,8 @@ export interface paths {
                         | "INCOMING_HIT"
                         | "OUTGOING_HIT"
                         | "STATUS_BLOCKED"
-                        | "LETHAL_DAMAGE";
+                        | "LETHAL_DAMAGE"
+                        | "ATTRACTED_SKILL";
                       consumptionMaxCount?: number;
                       consumptionRemaining?: number;
                       expirationConditions?: components["schemas"]["def-0"][];
@@ -17821,7 +17850,8 @@ export interface paths {
                         | "GUARANTEED_HIT"
                         | "HIT_EVASION"
                         | "CONFUSION"
-                        | "DAMAGE_TO_HEAL";
+                        | "DAMAGE_TO_HEAL"
+                        | "ATTRACTION";
                       /** @enum {string} */
                       stackMode: "STACKABLE" | "NON_STACKING";
                       isEffective: boolean;
@@ -19234,7 +19264,8 @@ export interface paths {
                     | "GUARANTEED_HIT"
                     | "HIT_EVASION"
                     | "CONFUSION"
-                    | "DAMAGE_TO_HEAL";
+                    | "DAMAGE_TO_HEAL"
+                    | "ATTRACTION";
                   /** @enum {string} */
                   stackMode: "STACKABLE" | "NON_STACKING";
                   isEffective: boolean;
