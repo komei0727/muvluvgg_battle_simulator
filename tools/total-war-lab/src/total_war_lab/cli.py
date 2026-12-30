@@ -24,7 +24,7 @@ from .schema import (
     build_total_war_search_json_schema,
 )
 from .search_cli import app as search_app
-from .search_cli import compare
+from .search_cli import compare, inspect
 
 LAB = LabCommands(
     name="total-war-lab",
@@ -50,6 +50,7 @@ LAB = LabCommands(
 app = build_lab_app(LAB, help="総力戦の評価（実行・再開・集計・出力）と、編成の探索・比較をする")
 app.add_typer(search_app, name="search")
 app.command()(compare)
+app.command()(inspect)
 
 if __name__ == "__main__":
     app()

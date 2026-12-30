@@ -209,3 +209,98 @@ def serve(server) -> FakeEvaluationServer:
 
     respx.post(URL + EVALUATION_PATH).mock(side_effect=evaluate)
     return server
+
+
+SIMULATION_PATH = "/api/v1/total-war-simulations"
+
+
+def hit_points(powers, uid):
+    return 100 * powers[uid] + 100
+
+
+def replay_response(server, payload, **changes):
+    """`fight` と同じ流れの詳細ログ。残った編成のHPは、残りの強さに比例して減る。
+
+    敵味方のどちらも、編成が倒れてから次の編成が出るまでの間に HP が5だけ回復する。
+    """
+    powers = server.powers_at(payload["replay"]["runIndex"])
+    outcome, stages, remaining = fight(payload, powers)
+    keys = {"ALLY": "allyFormations", "ENEMY": "enemyFormations"}
+    roster, ids = [], {}
+    for side, key in keys.items():
+        serial = 0
+        for number, formation in enumerate(payload[key], start=1):
+            for placed in formation["units"]:
+                serial += 1
+                uid = placed["unitDefinitionId"]
+                name = f"{side.lower()}:{serial}"
+                ids.setdefault((side, number), []).append(name)
+                roster.append(
+                    {
+                        "battleUnitId": name,
+                        "unitDefinitionId": uid,
+                        "side": side,
+                        "formationNumber": number,
+                    }
+                )
+    full = {u["battleUnitId"]: hit_points(powers, u["unitDefinitionId"]) for u in roster}
+    now = dict(full)
+    line = {k: sum(powers[u["unitDefinitionId"]] for u in roster if u["battleUnitId"] in v)
+            for k, v in ids.items()}  # fmt: skip
+    events, transitions = [], []
+
+    def record(kind, details, delta=None):
+        event = {"sequence": len(events) + 1, "type": kind, "turnNumber": 1, "details": details}
+        if delta is not None:
+            event["stateTransitionIndex"] = len(transitions)
+            transitions.append({"causedBySequence": event["sequence"], "delta": delta})
+        events.append(event)
+
+    def set_hp(side, number, value_of):
+        units = {}
+        for name in ids[side, number]:
+            before, now[name] = now[name], value_of(name)
+            units[name] = {"hp": {"before": before, "after": now[name]}}
+        return {"units": units}
+
+    def state(name):
+        found = next(u for u in roster if u["battleUnitId"] == name)
+        return found | {"hp": {"current": now[name], "maximum": full[name]}}
+
+    initial = [state(name) for side in keys for name in ids[side, 1]]
+    record("BATTLE_STARTED", {})
+    for stage, left in zip(stages, remaining, strict=True):
+        numbers = {"ALLY": stage["allyFormationNumber"], "ENEMY": stage["enemyFormationNumber"]}
+        for side, number in numbers.items():
+            share = left[side] / line[side, number] if line[side, number] else 0
+            record("DAMAGE_APPLIED", {}, set_hp(side, number, lambda n, s=share: full[n] * s))
+        for side in stage["defeatedSides"]:
+            record("FORMATION_DEFEATED", {"side": side, "formationNumber": numbers[side]})
+        for side, number in numbers.items():
+            if side not in stage["defeatedSides"]:
+                record("HEAL_APPLIED", {}, set_hp(side, number, lambda n: now[n] + 5))
+        for side in stage["defeatedSides"]:
+            if (side, numbers[side] + 1) in ids:
+                added = [state(name) for name in ids[side, numbers[side] + 1]]
+                record("FORMATION_DEPLOYED", {"side": side}, {"addedUnits": added})
+    return {
+        "catalogRevision": payload["replay"]["expectedCatalogRevision"],
+        "result": result_of(outcome, stages) | changes,
+        "unitRoster": roster,
+        "initialState": {"units": initial},
+        "events": events,
+        "stateTransitions": transitions,
+    }
+
+
+def serve_replays(server, **changes):
+    """再生APIを立て、受け取った要求の一覧を返す。`changes` は `result` の上書き。"""
+    sent = []
+
+    def replay(request):
+        payload = json.loads(request.content)
+        sent.append(payload)
+        return httpx.Response(200, json=replay_response(server, payload, **changes))
+
+    respx.post(URL + SIMULATION_PATH).mock(side_effect=replay)
+    return sent

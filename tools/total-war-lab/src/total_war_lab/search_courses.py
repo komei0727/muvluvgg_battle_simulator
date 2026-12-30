@@ -16,7 +16,7 @@ Winner = Literal["OWN", "OPPONENT", "BOTH_DEFEATED", "UNDECIDED"]
 Result = Literal["WIN", "LOSE", "DRAW"]
 
 RESULT_TEXT: Mapping[Result, str] = {"WIN": "勝ち", "LOSE": "負け", "DRAW": "引き分け"}
-_WINNER_TEXT: Mapping[Winner, str] = {
+WINNER_TEXT: Mapping[Winner, str] = {
     "OWN": "勝ち",
     "OPPONENT": "負け",
     "BOTH_DEFEATED": "相打ち",
@@ -37,7 +37,7 @@ class Bout:
     end_turn: int = field(compare=False)
 
     def text(self) -> str:
-        return f"自{self.own}-相{self.opponent} {_WINNER_TEXT[self.winner]}"
+        return f"自{self.own}-相{self.opponent} {WINNER_TEXT[self.winner]}"
 
 
 @dataclass(frozen=True)

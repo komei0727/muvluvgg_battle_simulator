@@ -10,8 +10,11 @@ from typing import Annotated
 
 import typer
 
+from mlgg_lab_common.api.contracts import MAX_RUN_INDEX
+from mlgg_lab_common.cli.commands import TargetOpt
 from mlgg_lab_common.cli.search_commands import (
     SEARCH_ERRORS,
+    AccessKey,
     Directory,
     PhaseOption,
     SearchLab,
@@ -22,11 +25,18 @@ from mlgg_lab_common.cli.search_commands import (
 )
 from mlgg_lab_common.experiments.layout import open_search
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
-from mlgg_lab_common.interactive.labels import ensure_start_labels, resolve_candidates
+from mlgg_lab_common.interactive.labels import (
+    candidate_name,
+    ensure_start_labels,
+    labels_by_candidate,
+    resolve_candidates,
+)
 from mlgg_lab_common.models import ConfigError
 
 from .search_comparison import compare_phase, print_comparison
 from .search_config import load_search_config, plan_search_config
+from .search_inspect import inspect_battle
+from .search_inspect_table import print_battle
 from .search_objective import WIN_RATE_TABLE
 from .search_profile import TOTAL_WAR_PROFILE
 from .search_space import FORMAT
@@ -37,6 +47,17 @@ class KindOption(StrEnum):
     PLACEMENT = "placement"
     UNIT = "unit"
     MEMORY = "memory"
+
+
+class SideOption(StrEnum):
+    ALLY = "ally"
+    ENEMY = "enemy"
+
+
+class ResultOption(StrEnum):
+    WIN = "win"
+    LOSE = "lose"
+    DRAW = "draw"
 
 
 @contextmanager
@@ -83,5 +104,52 @@ def compare(
             emit(comparison.result)
         else:
             print_comparison(comparison)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+def inspect(
+    directory: Directory,
+    candidate: Annotated[str, typer.Option(help="詳しく見る candidateId かラベル")],
+    opponent: Annotated[
+        str | None, typer.Option(help="相手の id。省くと、この案が最も苦手な相手")
+    ] = None,
+    side: Annotated[
+        SideOption | None, typer.Option(help="自分がついた陣営。省くと両方から選ぶ")
+    ] = None,
+    result: Annotated[ResultOption | None, typer.Option(help="この結果の試合だけから選ぶ")] = None,
+    run_index: Annotated[
+        int | None,
+        typer.Option(
+            min=0,
+            max=MAX_RUN_INDEX,
+            help="この試行番号の試合を再生する。省くと、いちばん多い流れの試合を選ぶ",
+        ),
+    ] = None,
+    phase: Annotated[PhaseOption, typer.Option()] = PhaseOption.SCREENING,
+    output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
+    access_key: AccessKey = None,
+    target: TargetOpt = None,
+) -> None:
+    """代表的な試合を再生し、どの編成がどこで倒れ、何が残ったかを出す。"""
+    try:
+        with open_total_war_search(directory) as store:
+            [candidate_id] = resolve_candidates(store, [candidate])
+            found = inspect_battle(
+                store,
+                candidate_id,
+                phase=phase.value,
+                opponent=opponent,
+                side=None if side is None else side.name,
+                result=None if result is None else result.name,
+                run_index=run_index,
+                access_key=access_key,
+                target=target,
+            )
+            name = candidate_name(candidate_id, labels_by_candidate(store))
+        if output_format is ShowFormat.JSON:
+            emit(found)
+        else:
+            print_battle(found, name)
     except SEARCH_ERRORS as error:
         abort(error)
