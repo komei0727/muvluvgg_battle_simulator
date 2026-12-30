@@ -154,7 +154,7 @@ function formulaPathsEvaluatedOnResolution(
 ): RegExp | undefined {
   switch (effectAction.kind) {
     case "DAMAGE":
-      return /^payload\.(formula|damageModifiers|damageCap)\b/u;
+      return /^payload\.(formula|damageModifiers|damageCap|selfMarkerHits\.formula)\b/u;
     case "HEAL":
     case "MODIFY_RESOURCE":
     case "MODIFY_RESOURCE_CAPACITY":

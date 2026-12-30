@@ -2,6 +2,10 @@ import {
   FOLLOW_UP_ON_HIT_EFFECT_KINDS,
   STATUS_AILMENT_KINDS,
 } from "../definitions/effect-action-payload.js";
+import {
+  DAMAGE_GRANTED_EFFECT_FIELDS,
+  damageGrantedEffects,
+} from "../definitions/damage-granted-effects.js";
 import type { EffectActionDefinitionId, SkillDefinitionId } from "../definitions/catalog-ids.js";
 import {
   isPointAdditiveStat,
@@ -188,27 +192,31 @@ export function validateEffectAction(
       }
     }
   }
-  // R-DMG-05 #2a: DAMAGEの命中確定時付与は追撃のonHitEffectsと付与経路を共有するため、
+  // DAMAGEが命中した対象へ付与する効果は、追撃のonHitEffectsと付与経路を共有するため、
   // 参照できるkindも同じ集合に限る。
   if (effectAction.kind === "DAMAGE") {
-    for (const hitConfirmedEffect of effectAction.payload.hitConfirmedEffects ?? []) {
-      const referenced = effectActions.get(hitConfirmedEffect.effectActionDefinitionId);
-      if (referenced === undefined) {
-        violations.push({
-          targetId: effectAction.effectActionDefinitionId,
-          rule: "DANGLING_REFERENCE",
-          message: `DAMAGE payload.hitConfirmedEffects references undefined EffectActionDefinition "${hitConfirmedEffect.effectActionDefinitionId}"`,
-        });
-      } else if (!(FOLLOW_UP_ON_HIT_EFFECT_KINDS as readonly string[]).includes(referenced.kind)) {
-        violations.push({
-          targetId: effectAction.effectActionDefinitionId,
-          rule: "TYPE_MISMATCH",
-          message: `DAMAGE payload.hitConfirmedEffects must reference one of ${FOLLOW_UP_ON_HIT_EFFECT_KINDS.join("/")}, but "${hitConfirmedEffect.effectActionDefinitionId}" is a ${referenced.kind}`,
-        });
+    for (const [field, read] of Object.entries(DAMAGE_GRANTED_EFFECT_FIELDS)) {
+      for (const { effectActionDefinitionId } of read(effectAction.payload)) {
+        const referenced = effectActions.get(effectActionDefinitionId);
+        if (referenced === undefined) {
+          violations.push({
+            targetId: effectAction.effectActionDefinitionId,
+            rule: "DANGLING_REFERENCE",
+            message: `DAMAGE payload.${field} references undefined EffectActionDefinition "${effectActionDefinitionId}"`,
+          });
+        } else if (
+          !(FOLLOW_UP_ON_HIT_EFFECT_KINDS as readonly string[]).includes(referenced.kind)
+        ) {
+          violations.push({
+            targetId: effectAction.effectActionDefinitionId,
+            rule: "TYPE_MISMATCH",
+            message: `DAMAGE payload.${field} must reference one of ${FOLLOW_UP_ON_HIT_EFFECT_KINDS.join("/")}, but "${effectActionDefinitionId}" is a ${referenced.kind}`,
+          });
+        }
       }
     }
   }
-  // R-EFF-09: 命中時付与（DAMAGEの`hitConfirmedEffects`・追撃の`onHitEffects`・
+  // R-EFF-09: 命中時付与（DAMAGEの`hitConfirmedEffects`と`selfMarkerHits.precedingEffects`・追撃の`onHitEffects`・
   // サブユニット追加ダメージのdebuff）はヒット・対象ごとに付与されるため、1回の
   // スキル使用で何体へ何回付与されるかを定義から限定できない。`SKILL_USE_ANY_HOLDER`の
   // `PARENT`は1スキル使用につき1体・1回でなければならず、同じ`SkillUseId`の親が2つ
@@ -909,7 +917,8 @@ function collectDefensiveInterventionViolations(
 }
 
 /**
- * 命中時付与として参照する`EffectActionDefinitionId`（DAMAGEの`hitConfirmedEffects`、
+ * 命中時付与として参照する`EffectActionDefinitionId`（DAMAGEの`hitConfirmedEffects`と
+ * `selfMarkerHits.precedingEffects`、
  * 追撃の`onHitEffects`、サブユニット追加ダメージのdebuff）。いずれもヒット・対象ごとに
  * 付与されるため、1回のスキル使用での付与先・回数を定義から限定できない。
  */
@@ -918,7 +927,7 @@ function perHitGrantedEffectActionIds(
 ): readonly EffectActionDefinitionId[] {
   switch (effectAction.kind) {
     case "DAMAGE":
-      return (effectAction.payload.hitConfirmedEffects ?? []).map(
+      return damageGrantedEffects(effectAction.payload).map(
         (effect) => effect.effectActionDefinitionId,
       );
     case "APPLY_FOLLOW_UP_ATTACK":

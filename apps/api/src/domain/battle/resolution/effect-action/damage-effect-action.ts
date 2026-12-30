@@ -10,6 +10,7 @@ import {
 } from "../../effects/combat-stat-recalculation-service.js";
 import { findBlockingImmunity } from "../../effects/effect-immunity-service.js";
 import { removeFreezeEffectSteps } from "../../effects/freeze-removal-service.js";
+import { reduceMarkerStackSteps } from "../../effects/marker-removal-service.js";
 import { expireEffectsSteps } from "../../effects/duration-expiry-service.js";
 import { requireUnit } from "../action-resolution-shared.js";
 import { evaluateFormula, damageResultsFor } from "../../skill/formula-evaluator.js";
@@ -362,7 +363,17 @@ export const resolveDamage: SteppedEffectActionHandler<"DAMAGE"> = function* (in
           formula,
           parentEventId,
         ),
-      // R-DMG-05 #2a: 命中確定時付与は追撃のonHitEffectsと同じ付与経路を使う。帰属先は攻撃者。
+      spendAttackerMarker: (attackerUnitId, markerId, units, parentEventId) =>
+        reduceMarkerStackSteps(
+          eventContextOf(context),
+          units,
+          attackerUnitId,
+          markerId,
+          1,
+          context.definitions.effectActions,
+          parentEventId,
+        ),
+      // 命中した対象への付与は追撃のonHitEffectsと同じ付与経路を使う。帰属先は攻撃者。
       grantHitConfirmedEffect: (
         targetUnitId,
         effectActionDefinitionId,

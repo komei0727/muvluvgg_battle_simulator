@@ -70,12 +70,37 @@ export type DamageBonusHits = {
   readonly max: number;
 } & MarkerReference;
 
+/** 命中した対象へ付与する効果の参照。定義順に付与する。 */
+export type GrantedEffectReferences = readonly {
+  readonly effectActionDefinitionId: EffectActionDefinitionId;
+}[];
+
+/**
+ * R-SKL-03: 使用者が持つマーカーを1つ消費するごとに、本体のヒットの後へ1ヒット足す
+ * （原文「「プレゼント」を1つ消費して威力106の追加攻撃を行う（3つまで）」）。足す数は
+ * 攻撃開始時点の`min(所持スタック数, max)`。本体と同じDAMAGEのヒットなので、追加ダメージ
+ * （R-SUB-02・R-DMG-06・R-FUP-01）と攻撃単位の消費（R-EFF-07）は本体と合わせて1回になる。
+ */
+export interface DamageSelfMarkerHits {
+  readonly markerId: MarkerId;
+  /** 足すヒットの計算式。本体の`formula`の代わりに使う。 */
+  readonly formula: FormulaDefinition;
+  readonly max: number;
+  /**
+   * 本体のヒットの後・足すヒットの前に、本体のヒットを実際に受けたユニットへ1回ずつ付与する
+   * 効果。マーカーを持たず足すヒットが無い場合も付与する。
+   */
+  readonly precedingEffects?: GrantedEffectReferences;
+}
+
 export interface DamagePayload {
   readonly damageType: DamageType;
   readonly formula: FormulaDefinition;
   readonly hitCount: number;
   /** 省略時はヒット数を加算しない。 */
   readonly bonusHits?: DamageBonusHits;
+  /** 省略時は使用者のマーカーによるヒットを足さない。 */
+  readonly selfMarkerHits?: DamageSelfMarkerHits;
   readonly critical: { readonly mode: CriticalMode };
   readonly accuracy: { readonly mode: AccuracyMode };
   readonly piercing: {
@@ -98,9 +123,7 @@ export interface DamagePayload {
    * （production例: `ACT_YIFEI_STORM_AS1_DAMAGE`の「ご指名」→同じASの会心でPS1）。
    * 参照できるkindは`FOLLOW_UP_ON_HIT_EFFECT_KINDS`と同じで、付与経路も共有する。
    */
-  readonly hitConfirmedEffects?: readonly {
-    readonly effectActionDefinitionId: EffectActionDefinitionId;
-  }[];
+  readonly hitConfirmedEffects?: GrantedEffectReferences;
   /**
    * R-SKL-08: このDAMAGEで対象を撃破した後も、同じ対象への残りヒットを命中・会心判定と
    * ダメージ計算まで処理し、計算ダメージを`SUM_DAMAGE_*`へ記録する（HP・シールドへは
