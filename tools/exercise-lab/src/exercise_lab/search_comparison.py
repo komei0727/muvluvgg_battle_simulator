@@ -10,11 +10,15 @@ from dataclasses import dataclass
 from typing import Any
 
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
-from mlgg_lab_common.interactive.labels import labels_by_candidate, start_label_problems
+from mlgg_lab_common.interactive.labels import (
+    candidate_name,
+    labels_by_candidate,
+    start_label_problems,
+)
 from mlgg_lab_common.interactive.profile import Phase
 from mlgg_lab_common.interactive.until_separated import stopped_early
 
-from .compare_table import candidate_name, compare_rows, empty_candidate_count, print_table
+from .compare_table import compare_rows, empty_candidate_count, print_table
 from .search_formation_results import mismatch_warning
 from .search_formation_table import print_formation_table
 from .search_reports import compare_report

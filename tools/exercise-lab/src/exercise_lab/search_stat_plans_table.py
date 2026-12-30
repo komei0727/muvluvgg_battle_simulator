@@ -12,8 +12,9 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from mlgg_lab_common.cli.table_output import print_unclipped
+
 from .search_show_table import CONSTRAINT_STATUS_LABELS
-from .table_output import print_unclipped
 
 
 def order_cell(rows: Sequence[Mapping[str, Any]]) -> str:

@@ -14,6 +14,9 @@ from ..models import ConfigError
 from .rounds import saved_candidates
 from .starts import start_ids
 
+# ラベルの無い候補を表に出すときの、候補IDの長さ。
+NAME_PREFIX_LENGTH = 12
+
 
 def resolve_candidate(
     reference: str, registered: Mapping[str, object], labels: Mapping[str, str]
@@ -108,3 +111,9 @@ def _start_label_problems(
             )
         )
     return problems
+
+
+def candidate_name(cid: str, labels: Mapping[str, Sequence[str]]) -> str:
+    """表での候補の名前。ラベルが無ければ候補IDの先頭。"""
+    names = labels.get(cid)
+    return ", ".join(names) if names else cid[:NAME_PREFIX_LENGTH]

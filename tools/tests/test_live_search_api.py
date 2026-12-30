@@ -5,13 +5,17 @@
       uv run pytest tests/test_live_search_api.py
 
 通常戦闘・戦術演習の形式別アダプターと共通の実行制御を、テスト用の接続実装（台本どおりの
-提案・要求）で小さく通す。乱数・DB等の内部機構は段階2のテストが確かめる。
+提案・要求）で小さく通す。乱数・DB等の内部機構は段階2のテストが確かめる。総力戦は、起点の評価から
+案の比較までを `total-war-lab` のコマンドで進める。
 """
 
+import json
 import os
 from pathlib import Path
 
 import pytest
+import yaml
+from typer.testing import CliRunner
 
 from battle_lab.inputs import load_battle_match_file, resolve_battle_input
 from battle_lab.search_space import BATTLE_SEARCH, battle_search_problem
@@ -25,6 +29,7 @@ from mlgg_lab_common.search.method import Allocation, Proposal, TrialRequest
 from mlgg_lab_common.search.problem import AllyTraining, SearchExecution, SearchSpace
 from mlgg_lab_common.search.runner import SearchStopReason, run_search
 from mlgg_lab_common.testing import scripted_method
+from total_war_lab.cli import app as total_war_app
 
 LIVE_URL = os.environ.get("MLGG_LAB_LIVE_API_URL")
 pytestmark = pytest.mark.skipif(LIVE_URL is None, reason="MLGG_LAB_LIVE_API_URL が無い")
@@ -123,3 +128,90 @@ def test_a_scripted_search_runs_end_to_end_against_the_api(tmp_path, build, adap
         for o in entry.observations
     }
     assert all(o["runIndex"] == index for (_, index), o in observations.items())
+
+
+def total_war_config(directory: Path) -> Path:
+    # 手持ちデータを渡さないので、ギアの強化計算に要る学園レベルは探索が補う。
+    def formation(*placed, memories=(), **trained):
+        return {
+            "units": [
+                {"unitDefinitionId": unit_id, "position": {"column": column, "row": row}} | trained
+                for unit_id, column, row in placed
+            ],
+            "memoryDefinitionIds": list(memories),
+        }
+
+    gear = {"stat": "ACTION_SPEED", "tier": "III", "grade": "A"}
+    library = {
+        "own-1": formation(
+            ("UNIT_YURIA_WILDCARD", 0, "FRONT"), memories=["MEM_ABSOLUTE_ORDER"], gears=[gear]
+        ),
+        "own-2": formation(("UNIT_RAMI_SKYWING", 1, "REAR")),
+        "fast": formation(("UNIT_LYDIA_SUMMER", 0, "FRONT"), ("UNIT_ROSIE_CAMPAIGN", 1, "REAR")),
+        "lone": formation(("UNIT_KOTOHA_DAILY", 2, "FRONT"), gears=[gear]),
+    }
+    (directory / "formations").mkdir()
+    for name, body in library.items():
+        path = directory / "formations" / f"{name}.yaml"
+        path.write_text(yaml.safe_dump(body), encoding="utf-8")
+    config = {
+        "opponents": [
+            {
+                "id": "fast",
+                "weight": 2,
+                "formations": [{"library": "fast"}, {"library": "lone"}],
+                "academyLevels": {"unitTypes": {}, "attributes": {"SMART": 30}},
+            },
+            {"id": "lone", "formations": [{"library": "lone"}]},
+        ],
+        "starts": [{"id": "own", "formations": [{"library": "own-1"}, {"library": "own-2"}]}],
+        "inputs": {"formationsDir": "formations"},
+        "moves": {"reorderFormations": True},
+        "trials": {
+            "screeningRuns": 4,
+            "finalists": 1,
+            "confirmationRuns": 2,
+            "confirmationSeed": "live-confirm",
+        },
+        "execution": {
+            "candidateSeed": "live",
+            "battleSeed": "live-search-1",
+            "budget": {"maxSubmittedRuns": 100},
+            "api": {"baseUrl": LIVE_URL, "maxRunsPerRequest": 5, "maxConcurrentRequests": 2},
+        },
+        "output": {"searchesDir": "searches"},
+    }
+    path = directory / "evaluation.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    return path
+
+
+def test_a_total_war_search_goes_from_the_start_to_the_comparison(tmp_path):
+    def invoke(*args, payload=None):
+        result = CliRunner().invoke(
+            total_war_app,
+            [str(arg) for arg in args],
+            input=None if payload is None else json.dumps(payload),
+        )
+        assert result.exit_code == 0, (result.output, result.exception)
+        return json.loads(result.stdout)
+
+    created = invoke("search", "init", total_war_config(tmp_path), "--id", "live")
+    directory = created["searchDir"]
+    swap = {
+        "parent": "own",
+        "label": "swapped",
+        "operations": [{"kind": "reorderFormations", "order": [2, 1]}],
+    }
+    invoke(
+        "search", "try", directory, "-", "--baseline", "own", "--round-id", "t1",
+        "--format", "json", payload=swap,
+    )  # fmt: skip
+
+    result = invoke("compare", directory, "--baseline", "own", "--format", "json")
+    [row] = result["comparisons"]
+    assert (result["baselineRuns"], row["pairedRuns"]) == (4, 4)
+    assert 0 <= row["winRate"]["candidate"] <= 1
+    budget = invoke("search", "status", directory)["budget"]
+    # 2候補 × 4試行 × 相手2組 × 両陣営。
+    assert budget["submitted"] == 32

@@ -1,0 +1,80 @@
+# yaml-language-server: $schema=../../.schema/total-war.search.schema.json
+# 総力戦の探索の初期設定。`total-war-lab search init <このファイル>` で探索を作る。
+# opponents と starts を自分の編成IDに変えて使う。編成IDは inputs.formationsDir に置いたYAMLの
+# ファイル名から拡張子を除いたもの。パスはこのYAMLの位置を基準に解決する。
+#
+# 1〜3編成の並びを1つの候補として扱い、全部の相手と両方の陣営で戦わせた勝率で比べる。
+# 試行1つにつき「相手の数 × 2」戦する。ギアは固定で、gear と constraints は書けない。
+opponents:
+  # weight は当たりやすさ（省くと1）。成績はこの重みで平均する。formations は出撃順。
+  - id: fast
+    weight: 2
+    formations:
+      - { library: rival-fast-1 }
+      - { library: rival-fast-2 }
+      - { library: rival-fast-3 }
+    # 相手の育成。どちらも省くとレベル200・ギアなしで評価し、注意を出す。
+    # playerData: ../../data/inputs/player-data/rival-fast.json
+    # academyLevels:
+    #   unitTypes: { PHYSICAL: 100 }
+    #   attributes: { SMART: 100 }
+  - id: durable
+    formations:
+      - { library: rival-durable-1 }
+      - { library: rival-durable-2 }
+starts:
+  # id は起点の候補のラベルになる。formations は出撃順。
+  - id: baseline
+    formations:
+      - { library: my-first-team }
+      - { library: my-second-team }
+      - { library: my-third-team }
+inputs:
+  formationsDir: ../../data/inputs/formations
+  # 自分の育成。academyLevels を書くと、手持ちデータの学園レベルより優先する。
+  # playerData: ../../data/inputs/player-data/player-data.json
+
+moves:
+  replaceUnits: true
+  moveUnits: true
+  replaceMemories: true
+  reorderMemories: true
+  # 出撃順の入れ替え。編成間のユニットの交換と再登場は replaceUnits に含まれる。
+  reorderFormations: true
+# 全編成に共通の範囲。自分の編成に合わせ、差し替え候補と全起点ですでに使うIDを含める。
+space:
+  unitPool:
+    - UNIT_YURIA_WILDCARD
+    - UNIT_OLGA_NADYA_BOND
+    - UNIT_RAMI_SKYWING
+    - UNIT_KOTOHA_DAILY
+  memoryPool:
+    - MEM_ABSOLUTE_ORDER
+    - MEM_BRIEF_RESPITE
+# 同じユニットを入れてよい編成の数の上限（任意）。省くと再登場を制限しない。
+# 再登場したユニットは基礎値が99%下がる（R-TWR-02）。
+appearances:
+  default: 1
+objective:
+  metric: WIN_RATE
+  # 引き分け1戦を何勝と数えるか。
+  drawValue: 0.5
+trials:
+  screeningRuns: 32
+  finalists: 3
+  confirmationRuns: 96
+  confirmationSeed: example-confirmation-1
+execution:
+  candidateSeed: example-candidates-1
+  battleSeed: example-screening-1
+  # 送る戦闘の数の上限（候補 × 試行 × 相手 × 両陣営）。
+  budget: { maxSubmittedRuns: 10000 }
+  api:
+    # 応答を待たずに重ねて送る要求の数。省略時は1。目安はサーバーの worker 数（../../README.md）。
+    # maxConcurrentRequests: 4
+    defaultTarget: local
+    targets:
+      # 要求あたりのケース数・試行数の上限は、省略するとAPIの既定値（32 / 120）を使う。
+      local: { baseUrl: "http://localhost:3000" }
+output:
+  searchesDir: ../../data/searches

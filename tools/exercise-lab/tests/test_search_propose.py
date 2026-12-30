@@ -256,6 +256,8 @@ def test_existing_searches_get_the_label_table_and_start_labels_on_open(tmp_path
         db.execute("DROP TABLE round_decisions")
         db.execute("DROP TABLE instructions")
         db.execute("DROP TABLE labels")
+        db.execute("ALTER TABLE round_requests DROP COLUMN opponent_id")
+        db.execute("ALTER TABLE round_requests DROP COLUMN side")
         db.execute("PRAGMA user_version = 2")
 
     assert registered(directory) == {starts["team"]: ["team"], starts["rear-team"]: ["rear-team"]}

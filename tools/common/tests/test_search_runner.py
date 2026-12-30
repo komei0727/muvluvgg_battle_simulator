@@ -110,6 +110,12 @@ def run(store, method, server, **options):
     return run_search(store, method, ADAPTER, server, sleep=lambda _: None, **options)
 
 
+def drop_matchups(db):
+    """相手と陣営の列が無かった頃（保存形式4以前）の表に戻す。"""
+    db.execute("ALTER TABLE round_requests DROP COLUMN opponent_id")
+    db.execute("ALTER TABLE round_requests DROP COLUMN side")
+
+
 def sent_runs(server):
     return [
         (case["caseId"], index)
@@ -742,6 +748,7 @@ def test_v1_search_with_closed_round_can_be_migrated_and_continued(tmp_path):
         db.execute("DROP INDEX rounds_submission_id")
         for column in ("seed", "submission_id", "submission_digest"):
             db.execute(f"ALTER TABLE rounds DROP COLUMN {column}")
+        drop_matchups(db)
         db.execute("PRAGMA user_version = 1")
 
     with open_search(directory) as migrated:

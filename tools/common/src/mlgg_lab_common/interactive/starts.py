@@ -8,7 +8,7 @@ from ..search.problem import SearchProblem
 def start_ids(problem: SearchProblem) -> list[str]:
     """起点の名前（`problem.starts` の順）。候補のラベルになる。記録が無ければ空。
 
-    戦術演習では編成ID、複合戦術演習では設定に書いた起点の id。
+    戦術演習では編成ID、編成を並べる形式では設定に書いた起点の id。
     """
     saved = problem.method.settings.get("starts")
     if not isinstance(saved, list):

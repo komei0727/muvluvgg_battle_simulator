@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from statistics import mean
 from typing import Any
 
+from mlgg_lab_common.cli.search_plan_table import SearchTableFormat
 from mlgg_lab_common.interactive.profile import Bounds, Difference, Observation
 from mlgg_lab_common.interactive.trials import INTERVAL_95, SavedTrial, paired_bootstrap
 
@@ -89,3 +90,13 @@ def score_intervals(
 
     mean_interval, best_interval = paired_bootstrap(count, [mean_delta, best_delta], bounds)
     return mean_interval, best_interval
+
+
+def _difference_name(estimate: Mapping[str, Any]) -> str:
+    if estimate["metric"] == "MEAN_SCORE":
+        return "1戦平均"
+    return f"{estimate['bestOf']}戦ベスト期待値"
+
+
+# スコアは大きいので、万の単位で書く。
+SCORE_TABLE = SearchTableFormat(_difference_name, lambda width: f"{width / 10_000:,.0f}万")

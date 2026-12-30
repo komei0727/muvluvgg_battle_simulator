@@ -158,11 +158,13 @@ class UntilSeparated:
     def decide(self, runs: int) -> None:
         """時点の試行で、起点を下回ると分かった案を決めて保存する。"""
         others = [cid for cid in self.survivors if cid != self.baseline]
-        objective = self.profile.objective(self.store.load_problem())
+        problem = self.store.load_problem()
+        objective = self.profile.objective(problem)
+        matchups = len(problem.trial_matchups)
         report = checkpoint_report(self.store, objective, self.baseline, others, runs)
         remaining = {
-            cid: self.limit - len(done.intersection(range(self.limit)))
-            for cid, done in report.completed.items()
+            cid: self.limit * matchups - sum(played[i] for i in range(self.limit))
+            for cid, played in report.played.items()
         }
         stopped = [
             {

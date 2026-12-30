@@ -8,7 +8,7 @@
 | [`common/`](common/)               | `mlgg_lab_common` | 陣営に依らない編成・育成モデル、手持ちデータ・ドラフト・編成ライブラリ・Catalog、記述統計、評価APIの実行・保存・再開、固定相手の探索の共通基盤 |
 | [`exercise-lab/`](exercise-lab/)   | `exercise_lab`    | 戦術演習・複合戦術演習の入力・演習固有統計・入力補助と評価のCLI（`exercise-lab`）                                                              |
 | [`battle-lab/`](battle-lab/)       | `battle_lab`      | 通常戦闘の対戦入力（両陣営の編成・規定ターン数）・形式固有の検証・集計と評価のCLI（`battle-lab`）                                              |
-| [`total-war-lab/`](total-war-lab/) | `total_war_lab`   | 総力戦の対戦入力（両陣営の編成列・出撃順）・形式固有の検証・集計と評価のCLI（`total-war-lab`）                                                 |
+| [`total-war-lab/`](total-war-lab/) | `total_war_lab`   | 総力戦の対戦入力（両陣営の編成列・出撃順）・形式固有の検証・集計と、評価・編成の探索のCLI（`total-war-lab`）                                   |
 
 戦闘処理・ステータス計算・育成計算・最終的な編成合法性の判定はAPI（`apps/api/`）の責務であり、
 ここでは再実装しない。ラボが持つのは入力の読み込み・育成情報の適用・事前検証と、APIの
@@ -141,6 +141,8 @@ uv run total-war-lab schema     # 共通 + 総力戦
 | `combined-exercise.proposals.schema.json` | `exercise-lab`  | 複合戦術演習の探索の変更案（JSON）                                     |
 | `battle.match.schema.json`                | `battle-lab`    | 通常戦闘の対戦入力（`allyFormation` / `enemyFormation` / `turnLimit`） |
 | `total-war.match.schema.json`             | `total-war-lab` | 総力戦の対戦入力（`allyFormations` / `enemyFormations`）               |
+| `total-war.search.schema.json`            | `total-war-lab` | 総力戦の探索設定（`opponents` / `starts`）                             |
+| `total-war.proposals.schema.json`         | `total-war-lab` | 総力戦の探索の変更案（JSON）                                           |
 
 `<形式>` は `exercise` / `combined-exercise` / `battle` / `total-war`。
 
@@ -389,7 +391,7 @@ uv run battle-lab export data/evaluations/my-study       # → data/evaluations/
 `summary.json` の `definitions` にも載る。集計の定義を変えたら `FormatAnalyzer.statistics_version` を上げる。
 
 勝率・平均スコアは観測結果の要約であり、ここから順位づけ・候補の採否・追加試行は導かない（目的関数・
-探索は後続の段階で設計する）。
+探索は「対話型の探索」が持つ）。
 
 ### エクスポート（`export`）
 
@@ -632,9 +634,9 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 
 ## 探索の共通基盤（固定相手）
 
-通常戦闘・戦術演習・複合戦術演習で、相手側の編成・条件を固定したまま味方編成を探索するための共通部品。
+通常戦闘・戦術演習・複合戦術演習・総力戦で、相手側の編成・条件を固定したまま自分の編成を探索するための共通部品。
 具体的な探索手法・目的関数・試行配分の方針は持たず、それらを後から接続する契約・実行制御・
-保存・再開だけを持つ（総力戦・PvP環境の探索は対象外）。CLIは持たず、Pythonから使う。
+保存・再開だけを持つ。相手の編成も動かす探索は対象外。CLIは持たず、Pythonから使う。
 
 ```text
 探索問題（固定条件・育成条件・探索範囲・ギア条件・起点・実行条件・接続情報）
@@ -645,23 +647,24 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   → 手法の状態を保存して次のステップへ
 ```
 
-| モジュール                  | 役割                                                                                                           |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `search.problem`            | 探索問題・育成条件・探索範囲・ギア条件・実行条件・接続情報（JSON往復）                                         |
-| `search.candidate`          | 候補（味方のユニット・配置・メモリー順・ギア）・候補ID・由来・編成への展開                                     |
-| `search.gears`              | ギアの種類（能力・段階・等級）の数え方と、外したギア・足したギアの差                                           |
-| `search.operations`         | 候補操作（ユニットの追加・除外・入れ替え・移動・配置交換、メモリーの追加・除外・入れ替え・並べ替え、ギア変更） |
-| `search.constraints`        | 共通の制約検証・形式別アダプターを通した検証・探索問題の検証                                                   |
-| `search.adapter`            | 形式別アダプターの契約                                                                                         |
-| `search.training`           | 手持ちデータから育成条件を作る（評価入力と同じ解決規則）                                                       |
-| `search.method`             | 手法の接続契約（候補提案・試行配分・評価情報の推定・状態管理）                                                 |
-| `search.view`               | 手法へ見せる状況・ラウンドの結果                                                                               |
-| `search.runner`             | 実行制御（`run_search`）・停止理由                                                                             |
-| `experiments.search_store`  | 探索の履歴・チェックポイントのSQLite                                                                           |
-| `interactive.*`             | 対話型の探索（下の「対話型の探索」）                                                                           |
-| `experiments.layout`        | 探索ディレクトリの作成（探索問題の検証つき）・オープン                                                         |
-| `battle_lab.search_space`   | 通常戦闘のアダプター（固定条件 = 相手編成・規定ターン数）                                                      |
-| `exercise_lab.search_space` | 戦術演習（固定条件 = 演習対象の敵1体と配置）と複合戦術演習（固定編成のIDと中身）のアダプター                   |
+| モジュール                   | 役割                                                                                                           |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `search.problem`             | 探索問題・育成条件・探索範囲・ギア条件・実行条件・接続情報（JSON往復）                                         |
+| `search.candidate`           | 候補（味方のユニット・配置・メモリー順・ギア）・候補ID・由来・編成への展開                                     |
+| `search.gears`               | ギアの種類（能力・段階・等級）の数え方と、外したギア・足したギアの差                                           |
+| `search.operations`          | 候補操作（ユニットの追加・除外・入れ替え・移動・配置交換、メモリーの追加・除外・入れ替え・並べ替え、ギア変更） |
+| `search.constraints`         | 共通の制約検証・形式別アダプターを通した検証・探索問題の検証                                                   |
+| `search.adapter`             | 形式別アダプターの契約                                                                                         |
+| `search.training`            | 手持ちデータから育成条件を作る（評価入力と同じ解決規則）                                                       |
+| `search.method`              | 手法の接続契約（候補提案・試行配分・評価情報の推定・状態管理）                                                 |
+| `search.view`                | 手法へ見せる状況・ラウンドの結果                                                                               |
+| `search.runner`              | 実行制御（`run_search`）・停止理由                                                                             |
+| `experiments.search_store`   | 探索の履歴・チェックポイントのSQLite                                                                           |
+| `interactive.*`              | 対話型の探索（下の「対話型の探索」）                                                                           |
+| `experiments.layout`         | 探索ディレクトリの作成（探索問題の検証つき）・オープン                                                         |
+| `battle_lab.search_space`    | 通常戦闘のアダプター（固定条件 = 相手編成・規定ターン数）                                                      |
+| `exercise_lab.search_space`  | 戦術演習（固定条件 = 演習対象の敵1体と配置）と複合戦術演習（固定編成のIDと中身）のアダプター                   |
+| `total_war_lab.search_space` | 総力戦のアダプター（固定条件 = 複数の相手の編成列と重み）                                                      |
 
 ### 探索問題
 
@@ -672,10 +675,11 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 | `fixed`           | 形式別の固定条件（JSON。解釈はアダプター）。候補は味方側だけを持つので、候補操作で相手を変える経路は無い                                                 |
 | `training`        | 味方の育成条件。学園レベルと、ユニットIDごとのレベル・ランク・ギア・モジュール                                                                           |
 | `space`           | 使用可能ユニット・メモリー、置いてよい配置、人数・メモリー数の範囲、重複の可否、固定ユニット（配置）・固定メモリー（位置）                               |
-| `formationSpaces` | 複合戦術演習だけ。編成番号順の範囲（`space` と同じ形）。長さが候補に許す編成数の上限                                                                     |
-| `appearances`     | 複合戦術演習だけ。ユニットを入れてよい編成の数の上限（`default` と、優先する `units`）。無ければ制限しない                                               |
+| `formationSpaces` | 複合戦術演習・総力戦だけ。編成番号順の範囲（`space` と同じ形）。長さが候補に許す編成数の上限                                                             |
+| `appearances`     | 複合戦術演習・総力戦だけ。ユニットを入れてよい編成の数の上限（`default` と、優先する `units`）。無ければ制限しない                                       |
 | `gear`            | `FIXED`（起点か育成条件のギアを使い、候補のギア変更を拒否）／`ADJUSTABLE`（調整してよいユニット・能力・段階・等級・1体あたりの個数・編成全体の資源上限） |
 | `constraints`     | 宣言した編成の制約（ユニット・メモリーの数、配置）。無い探索では持たない                                                                                 |
+| `matchups`        | 総力戦だけ。1試行で戦う「相手 × 陣営」の一覧。候補は1つの試行番号で、この全部と1戦ずつ戦う                                                               |
 | `starts`          | 起点の候補（複数可）。作成時に合法性を検証する                                                                                                           |
 | `execution`       | `candidateSeed`（候補生成・配分の乱数）・`battleSeed`（評価APIのseed）・探索全体の送信予算・接続先                                                       |
 | `method`          | 接続した部品の識別子・版と、手法の設定（共通基盤は解釈しない）                                                                                           |
@@ -701,9 +705,9 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   そのものは違反にしない）。育成条件のギアへ戻すことも変更に数える。同じユニットのギアが起点ごとに違えば、どれか1つと
   比べて満たせばよい。資源上限・同じ能力の上限は、これまでどおり送るギア全体で数え、起点にも掛ける。
 
-#### 複合戦術演習の候補
+#### 編成を並べる形式の候補（複合戦術演習・総力戦）
 
-`format: COMBINED_EXERCISE` では、候補と起点が `CombinedCandidate`（`Candidate` を出撃順に1〜3個並べたもの）になる。
+`format: COMBINED_EXERCISE`・`TOTAL_WAR` では、候補と起点が `CombinedCandidate`（`Candidate` を出撃順に1〜3個並べたもの）になる。
 候補の形は `format` で決まり、1編成の形式の候補ID・保存内容は変わらない。
 
 - 候補の判定には、`space` ではなく編成番号ごとの `formationSpaces` を使う。`space` は全編成のプールの和で、育成条件の写し取りと
@@ -712,6 +716,8 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
 - 育成条件はユニットIDごとに1つなので、同じユニットはどの編成でも同じ育成・ギアで戦う。`gear` は `FIXED` だけを受け付ける。
 - `constraints` は、どの編成に当てるかを書けないため受け付けない。
 - `materialize` は編成列を返し、アダプターの `build_input` もそのまま受け取る。観測は1試行ごとに全編成の合計を持つ。
+- 総力戦のアダプターは `build_input` の代わりに `build_matchup_input` で、相手と陣営ごとの対戦入力を作る。試行の要求・再利用・
+  再開・予算は1戦ごとに数え、対話型の探索の比較と区間は、全部の対戦がそろった試行番号だけを使う。
 
 ### 候補の識別と由来
 
@@ -781,18 +787,18 @@ with open_evaluation(directory) as repo, repo.load_plan().settings.http_client()
   evaluations/round-00001/    # ラウンドごとの評価実行（段階2の保存形式。生の対戦結果の正本）
 ```
 
-| テーブル          | 内容                                                                      |
-| ----------------- | ------------------------------------------------------------------------- |
-| `search`          | 探索ID・形式・探索問題（`problemFormatVersion` 付きJSON）                 |
-| `candidates`      | 受け入れた候補（候補ID → 内容・初出ステップ）                             |
-| `proposals`       | 提案ごとの候補・由来・受理/却下と却下理由（起点はステップ0）              |
-| `rounds`          | ラウンド → 評価実行ID・開/閉・段階2の停止理由・送信試行数（閉じた時点）   |
-| `round_requests`  | 要求 → 候補・ケースID・試行番号・タグ・完了/未完了の番号（閉じた時点）    |
-| `estimates`       | ラウンド×候補の評価情報                                                   |
-| `checkpoints`     | 区切りごとの手法の状態（部品の識別子・版・状態の版・状態・乱数）          |
-| `sessions`        | 実行1回ごとの開始・終了・停止理由                                         |
-| `instructions`    | 複数のラウンドに分けて送る指示の ID と内容のハッシュ                      |
-| `round_decisions` | 指示ID → ラウンドの結果から手法が下した判断（共通基盤は中身を解釈しない） |
+| テーブル          | 内容                                                                                             |
+| ----------------- | ------------------------------------------------------------------------------------------------ |
+| `search`          | 探索ID・形式・探索問題（`problemFormatVersion` 付きJSON）                                        |
+| `candidates`      | 受け入れた候補（候補ID → 内容・初出ステップ）                                                    |
+| `proposals`       | 提案ごとの候補・由来・受理/却下と却下理由（起点はステップ0）                                     |
+| `rounds`          | ラウンド → 評価実行ID・開/閉・段階2の停止理由・送信試行数（閉じた時点）                          |
+| `round_requests`  | 要求 → 候補・相手と陣営（総力戦だけ）・ケースID・試行番号・タグ・完了/未完了の番号（閉じた時点） |
+| `estimates`       | ラウンド×候補の評価情報                                                                          |
+| `checkpoints`     | 区切りごとの手法の状態（部品の識別子・版・状態の版・状態・乱数）                                 |
+| `sessions`        | 実行1回ごとの開始・終了・停止理由                                                                |
+| `instructions`    | 複数のラウンドに分けて送る指示の ID と内容のハッシュ                                             |
+| `round_decisions` | 指示ID → ラウンドの結果から手法が下した判断（共通基盤は中身を解釈しない）                        |
 
 生の対戦結果は段階2の評価実行DBにだけあり、探索DBへは複製しない（観測は再開時に評価実行DBから読み直す）。
 探索DBの保存形式は `PRAGMA user_version`（`SEARCH_STORAGE_VERSION`）と `application_id`（評価実行DBと別）で見分ける。
@@ -857,6 +863,9 @@ with open_search(directory) as store, problem.execution.api.http_client() as cli
 | モジュール（`interactive`）                      | 役割                                                                   |
 | ------------------------------------------------ | ---------------------------------------------------------------------- |
 | `settings`                                       | 形式に依らない探索設定の項目（許す変更・試行数・育成の上書き・出力先） |
+| `combined_settings`                              | 編成を並べる形式の起点・範囲の設定                                     |
+| `matchup_trials`                                 | 相手 × 陣営がそろった試行番号の選び出し                                |
+| `schema`                                         | 探索設定と変更案の JSON Schema のうち、形式に依らない部分              |
 | `rounds`                                         | 編成への操作・ラウンド指示・変更案の列挙・確認試行の確保               |
 | `execute`                                        | ラウンドを、制約と予算を確かめてから送る。再開と状況の表示用データ     |
 | `until_separated`                                | 基準を下回ると分かった案を、一次試行の途中で落とす                     |
@@ -872,7 +881,9 @@ with open_search(directory) as store, problem.execution.api.http_client() as cli
 `apply_one` に許可の検証と適用を、`choices` に列挙を足す（見本は `common/tests/test_interactive_search.py` の
 `SampleChanges`）。
 
-`exercise-lab` の差し込みは `exercise_lab.search_profile`（目的の値は `search_objective`）にある。
+差し込みは、`exercise-lab` が `exercise_lab.search_profile`、`total-war-lab` が `total_war_lab.search_profile` にある
+（目的の値はそれぞれの `search_objective`）。`search` のコマンドは `mlgg_lab_common.cli.search_commands` が共通に持ち、ラボは
+`SearchLab` で差し込みと表示の違いだけを渡す。編成を並べる形式の起点・範囲の設定は `interactive.combined_settings` にある。
 
 ## 開発
 

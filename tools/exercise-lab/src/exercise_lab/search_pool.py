@@ -10,9 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from mlgg_lab_common.interactive.combined_settings import load_combined_starts
 from mlgg_lab_common.models import FormationSpec
 
-from .combined_search_config import CombinedSearchConfig, load_combined_starts, load_search_config
+from .combined_search_config import CombinedSearchConfig, load_search_config
 from .search_config import ConfiguredSpace, ExerciseSearchConfig, load_exercise_starts
 
 PoolKind = Literal["unitPool", "memoryPool"]

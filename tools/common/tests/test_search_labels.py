@@ -10,7 +10,7 @@ from mlgg_lab_common.search import operations as ops
 from mlgg_lab_common.search.candidate import Origin
 from mlgg_lab_common.testing import FakeEvaluationServer
 
-from .test_search_runner import START, S, make_search, run
+from .test_search_runner import START, S, drop_matchups, make_search, run
 
 NEXT = ops.replace_unit(START, 1, "UNIT_C")
 ORIGIN = Origin(kind="PROPOSED", parents=(S,), operations=("replaceUnit",))
@@ -78,6 +78,7 @@ def test_a_search_saved_before_labels_existed_opens_and_gets_the_table(tmp_path)
         db.execute("DROP TABLE round_decisions")
         db.execute("DROP TABLE instructions")
         db.execute("DROP TABLE labels")
+        drop_matchups(db)
         db.execute("PRAGMA user_version = 2")
 
     with open_search(directory) as migrated:

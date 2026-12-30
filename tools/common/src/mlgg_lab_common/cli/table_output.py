@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from rich.console import Console, RenderableType
 from rich.measure import Measurement
 
@@ -28,3 +30,15 @@ def print_unclipped(console: Console, renderable: RenderableType) -> None:
         console.print(renderable)
     finally:
         console.width = original
+
+
+def verdict(interval: Sequence[float] | None) -> str:
+    """差の95%区間が0より上なら「上」、下なら「下」、0にかかれば「判別不能」。"""
+    if interval is None:
+        return "—"
+    low, high = interval
+    if low > 0:
+        return "上"
+    if high < 0:
+        return "下"
+    return "判別不能"

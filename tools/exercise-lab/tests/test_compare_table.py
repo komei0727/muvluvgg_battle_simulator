@@ -14,8 +14,8 @@ from exercise_lab.compare_table import (
     format_man,
     format_signed,
     render_markdown,
-    verdict,
 )
+from mlgg_lab_common.cli.table_output import verdict
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
 from mlgg_lab_common.testing import FakeEvaluationServer
 

@@ -26,8 +26,9 @@ from ..search.candidate import (
 )
 from ..search.constraints import check_candidate
 from ..search.method import Allocation, Proposal, SearchMethod, TrialRequest
-from ..search.problem import SearchProblem
+from ..search.problem import Matchup, SearchProblem
 from ..search.view import CandidateEntry, RoundSummary, SearchView
+from .matchup_trials import complete_trials
 from .profile import ChangeRules, Objective, Phase, SearchProfile
 from .settings import CombinedMoves, SearchMoves, SearchTrials
 
@@ -36,7 +37,7 @@ Index = Annotated[StrictInt, Field(ge=0)]
 
 
 class FormationOperation(Spec):
-    """1つの編成への操作。`formationNumber`（1始まり）は、編成を並べる複合戦術演習でだけ書く。"""
+    """1つの編成への操作。`formationNumber`（1始まり）は、編成を並べる形式でだけ書く。"""
 
     formation_number: Annotated[StrictInt, Field(ge=1)] | None = Field(
         default=None, alias="formationNumber"
@@ -122,7 +123,7 @@ class MovedUnitSlot(UnitSlot):
 
 
 class AcrossFormations(Spec):
-    """編成をまたぐ操作。複合戦術演習でだけ書ける。"""
+    """編成をまたぐ操作。編成を並べる形式でだけ書ける。"""
 
 
 class SwapFormations(AcrossFormations):
@@ -238,7 +239,7 @@ class FormationChanges:
     ) -> SearchCandidate:
         """操作を順に当てる。
 
-        複合戦術演習では、操作ごとに番号で指した編成だけを変える。番号は、その操作の時点の出撃順。
+        編成を並べる形式では、操作ごとに番号で指した編成だけを変える。番号は、その操作の時点の出撃順。
         """
         if not isinstance(parent, CombinedCandidate):
             _check_single_formation(operations)
@@ -257,14 +258,30 @@ class FormationChanges:
             return _apply_across(moves, candidate, change)
         return _apply_to_numbered(problem, moves, candidate, change)
 
-    def choices(self, problem: SearchProblem, parent: Candidate, kind: str) -> Iterator[Any]:
-        return _operations(problem, self.moves(problem), parent, kind)
+    def choices(self, problem: SearchProblem, parent: SearchCandidate, kind: str) -> Iterator[Any]:
+        moves = self.moves(problem)
+        if not isinstance(parent, CombinedCandidate):
+            yield from _operations(problem, moves, parent, kind)
+        elif kind == "order":
+            if isinstance(moves, CombinedMoves) and moves.reorder_formations:
+                for order in permutations(range(1, len(parent.formations) + 1)):
+                    yield ReorderFormations(order=order)
+        else:
+            spaces = problem.formation_spaces or []
+            for number, (space, formation) in enumerate(
+                zip(spaces, parent.formations, strict=False), start=1
+            ):
+                view = problem.model_copy(update={"space": space})
+                for change in _operations(view, moves, formation, kind):
+                    yield change.model_copy(update={"formation_number": number})
 
 
 def _check_single_formation(operations: Sequence[Any]) -> None:
     across = [change.kind for change in operations if isinstance(change, AcrossFormations)]
     if across:
-        raise ConfigError(f"{'・'.join(across)}: 複合戦術演習の探索でだけ使える操作")
+        raise ConfigError(
+            f"{'・'.join(across)}: 編成を並べる探索（複合戦術演習・総力戦）でだけ使える操作"
+        )
     numbered = [
         change.kind
         for change in operations
@@ -272,7 +289,8 @@ def _check_single_formation(operations: Sequence[Any]) -> None:
     ]
     if numbered:
         raise ConfigError(
-            f"{'・'.join(numbered)}: formationNumber は複合戦術演習の探索でだけ指定する"
+            f"{'・'.join(numbered)}: formationNumber は編成を並べる探索"
+            "（複合戦術演習・総力戦）でだけ指定する"
         )
 
 
@@ -284,7 +302,7 @@ def _apply_to_numbered(
 ) -> CombinedCandidate:
     formations = list(candidate.formations)
     if isinstance(change, SetGears | ReplaceGear):
-        raise ConfigError(f"{change.kind}: 複合戦術演習の探索はギアを変える操作に対応していない")
+        raise ConfigError(f"{change.kind}: 編成を並べる探索はギアを変える操作に対応していない")
     number = change.formation_number
     if number is None:
         raise ConfigError(
@@ -482,7 +500,7 @@ def enumerate_candidates(
     problem: SearchProblem,
     adapter: FormatSearchAdapter,
     changes: ChangeRules,
-    parent: Candidate,
+    parent: SearchCandidate,
     kind: str,
     rejected: RejectionSummary | None = None,
 ) -> Iterator[dict]:
@@ -528,7 +546,8 @@ def confirmation_reserve(problem: SearchProblem, start_count: int, used: int) ->
     if settings is None:
         return 0
     trials = SearchTrials.model_validate(settings)
-    return max(0, trials.confirmation_runs * (trials.finalists + start_count) - used)
+    runs = trials.confirmation_runs * len(problem.trial_matchups)
+    return max(0, runs * (trials.finalists + start_count) - used)
 
 
 class _Interactive:
@@ -540,11 +559,13 @@ class _Interactive:
         command: RoundInput | None = None,
         proposals: tuple[Proposal, ...] = (),
         objective: Objective | None = None,
+        matchups: Sequence[Matchup | None] = (None,),
     ) -> None:
         self.descriptor = profile.component
         self.command = command
         self.proposals = proposals
         self.objective = objective
+        self.matchups = matchups
 
     def dump_state(self) -> None:
         return None
@@ -591,10 +612,19 @@ class _Interactive:
 
     def estimate(self, entry: CandidateEntry) -> dict:
         assert self.objective is not None
-        by_seed: dict[str | None, list[dict[str, Any]]] = {}
-        for observation in entry.observations:
-            by_seed.setdefault(observation.seed, []).append(observation.observation)
-        return {seed: self.objective.estimate(found) for seed, found in by_seed.items()}
+        estimates = {}
+        for seed in dict.fromkeys(observation.seed for observation in entry.observations):
+            trials = complete_trials(
+                self.matchups,
+                (
+                    (o.matchup, o.run_index, o.observation)
+                    for o in entry.observations
+                    if o.seed == seed
+                ),
+            )
+            if trials:
+                estimates[seed] = self.objective.estimate(list(trials.values()))
+        return estimates
 
 
 def round_proposals(
@@ -633,7 +663,8 @@ def interactive_method(
     component = _Interactive(profile)
     if store is not None:
         proposals = () if command is None else round_proposals(store, profile, command)
+        problem = store.load_problem()
         component = _Interactive(
-            profile, command, proposals, profile.objective(store.load_problem())
+            profile, command, proposals, profile.objective(problem), problem.trial_matchups
         )
     return SearchMethod(component, component, component)

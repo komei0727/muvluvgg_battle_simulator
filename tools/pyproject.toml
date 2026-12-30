@@ -31,7 +31,7 @@ testpaths = ["tests", "common/tests", "exercise-lab/tests", "battle-lab/tests", 
 # パッケージをまたいで同名のテストファイル（test_inputs.py 等）を置けるようにする。
 addopts = ["--import-mode=importlib"]
 # importlib モードではテストの隣のモジュールを読めないので、共有する部品の場所を足す。
-pythonpath = ["exercise-lab/tests/support"]
+pythonpath = ["exercise-lab/tests/support", "total-war-lab/tests/support"]
 
 [tool.ruff]
 line-length = 100

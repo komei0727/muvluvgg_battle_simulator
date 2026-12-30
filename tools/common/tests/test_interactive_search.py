@@ -436,7 +436,7 @@ def test_a_change_across_formations_is_refused_for_a_single_formation(store):
 
     assert (refused["status"], refused["problems"]) == (
         "REJECTED",
-        ["swapFormations: 複合戦術演習の探索でだけ使える操作"],
+        ["swapFormations: 編成を並べる探索（複合戦術演習・総力戦）でだけ使える操作"],
     )
 
 

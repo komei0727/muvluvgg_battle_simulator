@@ -72,7 +72,10 @@ def _target(
 ) -> SearchCandidate:
     if not isinstance(parent, CombinedCandidate):
         if formation is None:
-            raise ConfigError("formations は複合戦術演習の探索でだけ書ける（formation に書く）")
+            raise ConfigError(
+                "formations は編成を並べる探索（複合戦術演習・総力戦）でだけ書ける"
+                "（formation に書く）"
+            )
         return _filled(parent, formation)
     if formations is None:
         raise ConfigError(
@@ -83,7 +86,7 @@ def _target(
     for item in formations:
         if item.formation_number > len(written):
             raise ConfigError(f"編成{item.formation_number}: 元の候補の編成は {len(written)} つ")
-        # 複合戦術演習の候補の枠はギアを持たないので、別の編成から来たユニットも区別しなくてよい。
+        # 編成を並べる形式の候補の枠はギアを持たない。別の編成から来たユニットも区別しなくてよい。
         written[item.formation_number - 1] = _candidate(item)
     return CombinedCandidate(formations=tuple(written))
 

@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import random
-from collections import defaultdict
-from collections.abc import Callable, Iterator, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from ..api.contracts import ExecutionEnvironment
 from ..evaluation.models import ExecutionSettings
 from ..experiments.search_store import SqliteSearchStore
+from ..search.problem import Matchup
 from ..storage.repository import StoredResult
-from .profile import Bounds, Objective
+from .matchup_trials import complete_trials
+from .profile import Bounds, Objective, Trial
 from .rounds import phase_seed
 
 BOOTSTRAP_SAMPLES = 1_000
@@ -29,6 +31,8 @@ class SavedTrial:
     environment: ExecutionEnvironment
     match_request: dict[str, Any]
     settings: ExecutionSettings
+    # 相手が複数ある形式での、相手と自分の陣営。
+    matchup: Matchup | None = None
 
     def reference(self) -> dict:
         return {
@@ -85,6 +89,7 @@ def trial_results(
                     environment,
                     cases[result.case_id].match_request,
                     plan.settings,
+                    request.matchup,
                 )
 
 
@@ -118,10 +123,39 @@ def paired_bootstrap(
 def trials_by_index(
     store: SqliteSearchStore, seed: str, candidate_ids: set[str]
 ) -> dict[str, dict[int, SavedTrial]]:
+    """1戦ごとに相手が1つに決まる形式での、候補ごと・番号ごとの保存した試行。"""
     observations: dict[str, dict[int, SavedTrial]] = defaultdict(dict)
     for trial in trial_results(store, seed=seed, candidate_ids=candidate_ids):
         observations[trial.candidate_id][trial.result.run_index] = trial
     return observations
+
+
+@dataclass(frozen=True)
+class CandidateTrials:
+    # 番号ごとの、目的の値を求める試行。
+    complete: dict[int, Trial]
+    # 番号ごとの、完了した対戦の数。
+    played: Counter[int]
+
+
+def candidate_trials(
+    store: SqliteSearchStore, seed: str, candidate_ids: set[str]
+) -> dict[str, CandidateTrials]:
+    """候補ごとの試行。試行の無い候補も含む。"""
+    matchups = store.load_problem().trial_matchups
+    played: dict[str, list[tuple[Matchup | None, int, Mapping[str, Any]]]] = {
+        cid: [] for cid in candidate_ids
+    }
+    for trial in trial_results(store, seed=seed, candidate_ids=candidate_ids):
+        played[trial.candidate_id].append(
+            (trial.matchup, trial.result.run_index, trial.result.observation)
+        )
+    return {
+        cid: CandidateTrials(
+            complete_trials(matchups, rows), Counter(index for _, index, _ in rows)
+        )
+        for cid, rows in played.items()
+    }
 
 
 @dataclass(frozen=True)
@@ -139,6 +173,8 @@ class CheckpointReport:
     differences: dict[str, CheckpointDifference]
     # 一次試行で完了している番号（起点を含む）。
     completed: dict[str, frozenset[int]]
+    # 一次試行の番号ごとの、完了した対戦の数（起点を含む）。
+    played: dict[str, Counter[int]]
 
 
 def checkpoint_report(
@@ -153,18 +189,23 @@ def checkpoint_report(
     候補によって評価済みの試行数が違っても、同じ試行数・同じ番号で比べるため。
     """
     problem = store.load_problem()
-    observations = trials_by_index(store, phase_seed(problem, "screening"), {baseline, *candidates})
-    completed = {cid: frozenset(observations[cid]) for cid in (baseline, *candidates)}
+    trials = candidate_trials(store, phase_seed(problem, "screening"), {baseline, *candidates})
+    completed = {cid: frozenset(trials[cid].complete) for cid in (baseline, *candidates)}
     needed = range(runs)
     differences = {}
     for cid in candidates:
         if not completed[baseline].intersection(completed[cid]).issuperset(needed):
             continue
         found = objective.difference(
-            [observations[baseline][i].result.observation for i in needed],
-            [observations[cid][i].result.observation for i in needed],
+            [trials[baseline].complete[i] for i in needed],
+            [trials[cid].complete[i] for i in needed],
             INTERVAL_99,
         )
         if found.interval is not None:
             differences[cid] = CheckpointDifference(found.delta, found.interval)
-    return CheckpointReport(objective.ranked_by, differences, completed)
+    return CheckpointReport(
+        objective.ranked_by,
+        differences,
+        completed,
+        {cid: trials[cid].played for cid in completed},
+    )

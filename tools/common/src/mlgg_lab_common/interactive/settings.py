@@ -30,7 +30,7 @@ class SearchMoves(Spec):
 
 
 class CombinedMoves(SearchMoves):
-    """複合戦術演習で許す変更。編成間の交換と再登場は `replace_units` に含める。"""
+    """編成を並べる形式で許す変更。編成間の交換と再登場は `replace_units` に含める。"""
 
     reorder_formations: StrictBool = Field(default=False, alias="reorderFormations")
 

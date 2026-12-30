@@ -29,13 +29,13 @@ from types import TracebackType
 from typing import Any, Self
 
 from ..search.candidate import Origin, SearchCandidate, dump_candidate, load_candidate
-from ..search.problem import SearchProblem, dump_problem, load_problem
+from ..search.problem import Matchup, SearchProblem, dump_problem, load_problem
 from ..storage.layout import open_evaluation
 from ..storage.sqlite import SqliteEvaluationRepository
 
 # "MLGS"（MuvLuv GG Search）。評価実行DB（"MLGE"）と取り違えない。
 APPLICATION_ID = 0x4D4C4753
-SEARCH_STORAGE_VERSION = 4
+SEARCH_STORAGE_VERSION = 5
 DB_FILE = "search.sqlite3"
 EVALUATIONS_DIR = "evaluations"
 
@@ -83,6 +83,8 @@ CREATE TABLE round_requests (
   run_indices_json TEXT NOT NULL,
   completed_json TEXT,
   incomplete_json TEXT,
+  opponent_id TEXT,
+  side TEXT,
   PRIMARY KEY (round_number, request_number),
   UNIQUE (round_number, case_id)
 );
@@ -190,6 +192,8 @@ class StoredRequest:
     # ラウンドを閉じるまで `None`。
     completed: tuple[int, ...] | None
     incomplete: tuple[int, ...] | None
+    # 相手が複数ある形式での、相手と自分の陣営。
+    matchup: Matchup | None = None
 
 
 @dataclass(frozen=True)
@@ -236,6 +240,7 @@ class NewRequest:
     case_id: str
     tag: str | None
     run_indices: tuple[int, ...]
+    matchup: Matchup | None = None
 
 
 @dataclass(frozen=True)
@@ -358,6 +363,15 @@ class SqliteSearchStore:
                     if version == 3:
                         db.execute(_DECISIONS_TABLE)
                         db.execute(_INSTRUCTIONS_TABLE)
+                        db.execute("PRAGMA user_version = 4")
+                        version = 4
+            if version == 4:
+                # 相手と陣営は後から足した。既存の探索は相手が1つに決まる形式なので空のまま。
+                with store._transaction() as db:
+                    version = db.execute("PRAGMA user_version").fetchone()[0]
+                    if version == 4:
+                        db.execute("ALTER TABLE round_requests ADD COLUMN opponent_id TEXT")
+                        db.execute("ALTER TABLE round_requests ADD COLUMN side TEXT")
                         db.execute(f"PRAGMA user_version = {SEARCH_STORAGE_VERSION}")
                         version = SEARCH_STORAGE_VERSION
             if version != SEARCH_STORAGE_VERSION:
@@ -444,7 +458,7 @@ class SqliteSearchStore:
     def requests(self) -> list[StoredRequest]:
         rows = self._db.execute(
             "SELECT round_number, request_number, candidate_id, case_id, tag, run_indices_json,"
-            " completed_json, incomplete_json FROM round_requests"
+            " completed_json, incomplete_json, opponent_id, side FROM round_requests"
             " ORDER BY round_number, request_number"
         ).fetchall()
         return [
@@ -457,6 +471,7 @@ class SqliteSearchStore:
                 run_indices=tuple(json.loads(row[5])),
                 completed=None if row[6] is None else tuple(json.loads(row[6])),
                 incomplete=None if row[7] is None else tuple(json.loads(row[7])),
+                matchup=None if row[8] is None else Matchup(opponentId=row[8], side=row[9]),
             )
             for row in rows
         ]
@@ -541,7 +556,8 @@ class SqliteSearchStore:
                 for request in requests:
                     db.execute(
                         "INSERT INTO round_requests (round_number, request_number, candidate_id,"
-                        " case_id, tag, run_indices_json) VALUES (?, ?, ?, ?, ?, ?)",
+                        " case_id, tag, run_indices_json, opponent_id, side)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                         (
                             round_number,
                             request.request_number,
@@ -549,6 +565,8 @@ class SqliteSearchStore:
                             request.case_id,
                             request.tag,
                             _json(list(request.run_indices)),
+                            None if request.matchup is None else request.matchup.opponent_id,
+                            None if request.matchup is None else request.matchup.side,
                         ),
                     )
             self._insert_checkpoint(db, step, states)

@@ -25,7 +25,10 @@ from mlgg_lab_common.inputs.schema import (
     restrict_academy_level_keys,
     unit_enum,
 )
-from mlgg_lab_common.interactive.propose import propose_requests
+from mlgg_lab_common.interactive.schema import (
+    apply_combined_settings_catalog,
+    proposals_json_schema,
+)
 
 from ..combined_search_config import CombinedSearchConfig
 from ..search_config import ExerciseSearchConfig
@@ -84,16 +87,7 @@ def build_combined_search_json_schema(catalog: Catalog) -> dict[str, Any]:
     書いてもよいため、ローダーだけが落とす。
     """
     schema = CombinedSearchConfig.model_json_schema(by_alias=True)
-    definitions = schema["$defs"]
-    units, memories = unit_enum(catalog, PLAYABLE), memory_enum(catalog)
-    for name in ("CombinedSpace", "FormationSpace"):
-        space = definitions[name]["properties"]
-        space["unitPool"]["items"] = units
-        space["memoryPool"]["items"] = memories
-    definitions["FixedUnit"]["properties"]["unitDefinitionId"] = units
-    definitions["FixedMemory"]["properties"]["memoryDefinitionId"] = memories
-    definitions["AppearanceLimits"]["properties"]["units"]["propertyNames"] = units
-    schema["properties"]["trainingOverrides"]["propertyNames"] = units
+    apply_combined_settings_catalog(schema, catalog)
     schema["properties"]["encounter"] = _encounter_enum(catalog)
     return finish_schema(schema, catalog, title="exercise-lab combined exercise search")
 
@@ -132,38 +126,12 @@ def build_search_json_schema(catalog: Catalog) -> dict[str, Any]:
 
 
 def build_proposals_json_schema(catalog: Catalog) -> dict[str, Any]:
-    return _proposals_schema(catalog, "formation", title="exercise-lab exercise proposals")
+    return proposals_json_schema(
+        catalog, EXERCISE_CHANGES, "formation", title="exercise-lab exercise proposals"
+    )
 
 
 def build_combined_proposals_json_schema(catalog: Catalog) -> dict[str, Any]:
-    return _proposals_schema(catalog, "formations", title="exercise-lab combined proposals")
-
-
-def _proposals_schema(catalog: Catalog, written: str, *, title: str) -> dict[str, Any]:
-    """`search propose`・`search try` などへ渡す変更案（1件か配列）。
-
-    `written` は、その形式で変更後の編成を書く項目。使える操作とプールは探索ごとに違うため、
-    Schemaでは絞らず、コマンドが判定する。
-    """
-    schema = propose_requests(EXERCISE_CHANGES).json_schema(by_alias=True)
-    definitions = schema["$defs"]
-    units, memories = unit_enum(catalog, PLAYABLE), memory_enum(catalog)
-    definitions["CandidateUnit"]["properties"]["unitDefinitionId"] = units
-    definitions["ReplaceUnit"]["properties"]["unitId"] = units
-    definitions["ReplaceMemory"]["properties"]["memoryId"] = memories
-    for definition in definitions.values():
-        properties = definition.get("properties", {})
-        if "memoryDefinitionIds" in properties:
-            properties["memoryDefinitionIds"]["items"] = memories
-        if "kind" in properties:
-            # 操作の種類は `kind` で選ぶので、既定値があっても省けない。
-            definition["required"] = ["kind", *definition.get("required", [])]
-    request = definitions["ProposeRequest"]
-    properties = request["properties"]
-    # `null` は書けなくし、書いた項目の有無だけで、どちらで書いたかが決まるようにする。
-    shapes = {way: properties[way]["anyOf"][0] for way in ("operations", written)}
-    for way in ("operations", "formation", "formations"):
-        del properties[way]
-    properties |= shapes
-    request["oneOf"] = [{"required": ["operations"]}, {"required": [written]}]
-    return finish_schema(schema, catalog, title=title)
+    return proposals_json_schema(
+        catalog, EXERCISE_CHANGES, "formations", title="exercise-lab combined proposals"
+    )
