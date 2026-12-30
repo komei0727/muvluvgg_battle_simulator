@@ -131,20 +131,24 @@ def test_a_scripted_search_runs_end_to_end_against_the_api(tmp_path, build, adap
 
 
 def total_war_config(directory: Path) -> Path:
-    def formation(*placed, memories=()):
+    # 手持ちデータを渡さないので、ギアの強化計算に要る学園レベルは探索が補う。
+    def formation(*placed, memories=(), **trained):
         return {
             "units": [
-                {"unitDefinitionId": unit_id, "position": {"column": column, "row": row}}
+                {"unitDefinitionId": unit_id, "position": {"column": column, "row": row}} | trained
                 for unit_id, column, row in placed
             ],
             "memoryDefinitionIds": list(memories),
         }
 
+    gear = {"stat": "ACTION_SPEED", "tier": "III", "grade": "A"}
     library = {
-        "own-1": formation(("UNIT_YURIA_WILDCARD", 0, "FRONT"), memories=["MEM_ABSOLUTE_ORDER"]),
+        "own-1": formation(
+            ("UNIT_YURIA_WILDCARD", 0, "FRONT"), memories=["MEM_ABSOLUTE_ORDER"], gears=[gear]
+        ),
         "own-2": formation(("UNIT_RAMI_SKYWING", 1, "REAR")),
         "fast": formation(("UNIT_LYDIA_SUMMER", 0, "FRONT"), ("UNIT_ROSIE_CAMPAIGN", 1, "REAR")),
-        "lone": formation(("UNIT_KOTOHA_DAILY", 2, "FRONT")),
+        "lone": formation(("UNIT_KOTOHA_DAILY", 2, "FRONT"), gears=[gear]),
     }
     (directory / "formations").mkdir()
     for name, body in library.items():

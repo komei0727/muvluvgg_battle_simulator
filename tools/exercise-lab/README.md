@@ -495,6 +495,8 @@ JSON
   （`trainingOverrides` があればその値）のギアを使う。起点の編成に `gears` を書いてあるユニットは、手持ちデータよりそのギアを優先し、
   どの編成に入れても同じギアで戦う（`gears` を書いていない編成のそのユニットにも当てる）。同じユニットに、起点・編成ごとに違う
   `gears` を書くと `search init` が入力エラーにする。
+  手持ちデータも `trainingOverrides` も無い探索で `gears` を書くと、学園レベルを全系統1として全ユニットに強化計算を掛け、
+  `warnings` に出す。
 - **目的**: `objective` を省くと `EXPECTED_DAILY_BEST`・`bestOf: 5`（合計スコアの「5回のうちのベスト」の期待値）。
 - **使えるコマンド**: `search init`・`candidates`（登録済みの一覧だけ）・`propose`・`plan`・`try`・`combine`・`round`・`resume`・`status`・`label`・
   `report`・`export-formation` と `compare`・`inspect`。ほかのコマンドと、`constraints`（`statOrder`・`targeting` など）は未対応のエラーにする。

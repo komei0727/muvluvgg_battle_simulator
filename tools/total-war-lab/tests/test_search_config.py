@@ -4,7 +4,7 @@ import copy
 
 import pytest
 import yaml
-from total_war_search import CATALOG, CONFIG, REAR, unit, write_config
+from total_war_search import CATALOG, CONFIG, REAR, SPEED, unit, write_config
 
 from mlgg_lab_common.interactive.rounds import interactive_method
 from mlgg_lab_common.models import ConfigError
@@ -128,3 +128,99 @@ def test_an_opponent_formation_cannot_repeat_a_unit(tmp_path):
         plan_search_config(
             path, method=interactive_method(TOTAL_WAR_PROFILE).binding(), catalog=CATALOG
         )
+
+
+def rewrite(tmp_path, **formations):
+    """`write_config` の後に、編成ライブラリの1ユニット編成をギア付きで書き直す。"""
+    for name, (uid, gears) in formations.items():
+        body = {"units": [unit(uid, gears=gears)], "memoryDefinitionIds": []}
+        path = tmp_path / f"formations/{name}.yaml"
+        path.write_text(yaml.safe_dump(body), encoding="utf-8")
+
+
+def plan_without_training(tmp_path, **formations):
+    """手持ちデータも学園レベルも書かない設定で、ギアだけを編成に書く。"""
+    path = write_config(
+        tmp_path,
+        inputs={"formationsDir": "formations"},
+        opponents=[
+            {"id": "rival", "formations": [{"library": "rival"}, {"library": "weak"}]},
+            {"id": "weak", "formations": [{"library": "weak"}]},
+        ],
+    )
+    rewrite(tmp_path, **formations)
+    return plan_search_config(
+        path, method=interactive_method(TOTAL_WAR_PROFILE).binding(), catalog=CATALOG
+    ).problem
+
+
+def requests_of(problem):
+    own = materialize(problem, problem.starts[0])
+    return {
+        m.opponent_id: build_trial_input(TOTAL_WAR_SEARCH, problem, own, m).to_request()
+        for m in problem.trial_matchups
+        if m.side == "ALLY"
+    }
+
+
+def test_gears_written_for_an_opponent_work_without_player_data(tmp_path):
+    problem = plan_without_training(tmp_path, rival=("UNIT_E", [SPEED]))
+    requests = requests_of(problem)
+
+    geared, other = requests["rival"]["enemyFormations"]
+    assert geared["units"][0]["enhancement"]["gears"] == [SPEED]
+    # 強化計算はギアの無いユニットの能力も変えるので、同じ相手の全編成でそろえる。
+    assert set(geared["enhancement"]["academyLevels"]["attributes"].values()) == {1}
+    assert other["enhancement"] == geared["enhancement"]
+    # ギアを書いていない相手と自分には、強化計算を掛けない。
+    assert "enhancement" not in requests["weak"]["enemyFormations"][0]
+    assert "enhancement" not in requests["rival"]["allyFormations"][0]
+    [rival] = [w for w in problem.provenance.warnings if w.startswith("相手 rival")]
+    [weak] = [w for w in problem.provenance.warnings if w.startswith("相手 weak")]
+    assert "学園レベルは全系統1" in rival
+    assert "強化計算をせずに" in weak
+
+
+def test_an_empty_gear_list_is_the_same_as_writing_none(tmp_path):
+    plain = tmp_path / "plain"
+    empty = tmp_path / "empty"
+    for directory in (plain, empty):
+        directory.mkdir()
+
+    problem = plan_without_training(
+        empty, rival=("UNIT_E", []), weak=("UNIT_F", []), first=("UNIT_A", [])
+    )
+
+    written = plan_without_training(
+        plain, rival=("UNIT_E", None), weak=("UNIT_F", None), first=("UNIT_A", None)
+    )
+    assert requests_of(problem) == requests_of(written)
+    assert "enhancement" not in requests_of(problem)["rival"]["enemyFormations"][0]
+
+
+def test_own_written_gears_work_without_player_data(tmp_path):
+    problem = plan_without_training(tmp_path, first=("UNIT_A", [SPEED]))
+
+    ally = requests_of(problem)["rival"]["allyFormations"]
+    assert ally[0]["units"][0]["enhancement"]["gears"] == [SPEED]
+    assert all("academyLevels" in formation["enhancement"] for formation in ally)
+    assert any("学園レベルを全系統1" in w for w in problem.provenance.warnings)
+
+
+def test_written_academy_levels_are_kept_for_written_gears(tmp_path):
+    levels = {"unitTypes": {}, "attributes": {"SHY": 20}}
+    path = write_config(
+        tmp_path,
+        inputs={"formationsDir": "formations", "academyLevels": levels},
+        opponents=[{"id": "rival", "formations": [{"library": "rival"}], "academyLevels": levels}],
+    )
+    rewrite(tmp_path, rival=("UNIT_E", [SPEED]), first=("UNIT_A", [SPEED]))
+    problem = plan_search_config(
+        path, method=interactive_method(TOTAL_WAR_PROFILE).binding(), catalog=CATALOG
+    ).problem
+
+    assert problem.training.academy_levels.attributes == {"SHY": 20}
+    assert problem.fixed["opponents"][0]["formations"][0]["academyLevels"]["attributes"] == {
+        "SHY": 20
+    }
+    assert not any("全系統1" in warning for warning in problem.provenance.warnings)

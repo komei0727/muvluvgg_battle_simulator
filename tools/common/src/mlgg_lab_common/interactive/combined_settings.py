@@ -259,7 +259,8 @@ def with_written_gears(
 
     候補がユニットを別の編成へ移しても同じギアで戦わせるため、枠ではなくユニットに付ける。
     ギアを書いていない編成のそのユニットも、書いてあるギアを使う。書いたギアどうしが違うときは、
-    どちらを使うか決められないので受け付けない。戻り値は、育成条件・ギアを書いたユニット・注意。
+    どちらを使うか決められないので受け付けない。学園レベルがどこにも無ければ、ギアの強化計算に要る
+    ので全系統1を補う。戻り値は、育成条件・ギアを書いたユニット・注意。
     """
     written: dict[str, tuple[str, list[Gear]]] = {}
     problems = []
@@ -288,7 +289,18 @@ def with_written_gears(
                 f"{uid} は手持ちデータではなく起点の編成に書いたギアで評価する"
                 "（ギアを書いていない編成や、ほかの編成へ入れたときも同じ）"
             )
-    return training.model_copy(update={"units": units}), list(written), warnings
+    levels = training.academy_levels
+    if levels is None and any(unit.is_specified for unit in units.values()):
+        levels = AcademyLevels()
+        warnings.append(
+            "手持ちデータが無いため、起点の編成に書いたギアの強化計算は学園レベルを全系統1として行う"
+            "（ギアの無いユニットにも強化計算が掛かる）"
+        )
+    return (
+        training.model_copy(update={"units": units, "academy_levels": levels}),
+        list(written),
+        warnings,
+    )
 
 
 def _gear_counts(gears: Sequence[Gear] | None) -> Counter:

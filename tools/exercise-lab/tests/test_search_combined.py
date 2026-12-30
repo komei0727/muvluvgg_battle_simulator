@@ -155,6 +155,20 @@ def test_a_reappearance_without_gears_wears_the_gears_written_elsewhere(workspac
     assert other["effectiveGears"] == [[[], gears]]
 
 
+def test_written_gears_work_without_player_data(workspace):
+    write_formation(workspace, "second", formation_of("UNIT_B", gears=[ATTACK]))
+    directory, created = init(workspace, inputs={"formationsDir": "formations"})
+    [warning] = [w for w in created["warnings"] if "学園レベルを全系統1" in w]
+    assert "起点の編成に書いたギア" in warning
+
+    server = serve()
+    invoke("search", "round", directory, "-", payload={
+        "id": "r", "candidateIds": ["baseline"], "runs": 1,
+    })  # fmt: skip
+    [case] = server.requests[0]["cases"]
+    assert case["allyFormations"][1]["units"][0]["enhancement"]["gears"] == [ATTACK]
+
+
 def test_units_recorded_with_few_gears_are_named_in_one_warning(workspace):
     # ギアは固定なので、記録の少ないユニットを候補に入れると、その状態のまま低く評価される。
     _, created = init(workspace)

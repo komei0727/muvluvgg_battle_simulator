@@ -3,8 +3,8 @@
 起点・範囲・育成条件の設定は、編成を並べる形式に共通
 （`mlgg_lab_common.interactive.combined_settings`）。ここは相手と勝率の目的だけを持つ。
 
-相手の育成は相手ごとに決める。手持ちデータか学園レベルを書かなければ、APIの既定の育成
-（レベル200・ギアなし）で評価することになるので、注意を残す。
+相手の育成は相手ごとに決める。手持ちデータを書かなければ、レベル200と編成に書いたギアだけで評価
+することになるので、注意を残す。
 """
 
 from __future__ import annotations
@@ -28,7 +28,13 @@ from mlgg_lab_common.interactive.combined_settings import (
     saved_starts,
 )
 from mlgg_lab_common.interactive.settings import SearchInputs, config_path, validate_config
-from mlgg_lab_common.models import AcademyLevels, InputProvenance, InputSource, Spec
+from mlgg_lab_common.models import (
+    AcademyLevels,
+    FormationSpec,
+    InputProvenance,
+    InputSource,
+    Spec,
+)
 from mlgg_lab_common.search.constraints import problem_problems
 from mlgg_lab_common.search.problem import MethodBinding, SearchProblem, SearchProblemError
 
@@ -154,10 +160,6 @@ def _load_opponents(
         if opponent.player_data is not None:
             stored = load_player_data_input(config_path(path.parent, opponent.player_data))
             sources.append(stored.source.model_copy(update={"applies_to": name}))
-        else:
-            warnings.append(
-                f"{name}: 手持ちデータの指定が無いので、レベル200・編成に書いたギアだけで評価する"
-            )
         formations = []
         for number, reference in enumerate(opponent.formations, start=1):
             where = f"{name} の編成{number}"
@@ -173,7 +175,34 @@ def _load_opponents(
                 formation, found = apply_player_data_at(formation, stored.data, where)
                 warnings.extend(found)
             formations.append(formation)
+        if stored is None:
+            formations, trained_as = _train_without_player_data(formations)
+            warnings.append(f"{name}: 手持ちデータの指定が無いので、{trained_as}評価する")
         opponents.append(
             FixedOpponent(id=opponent.id, weight=opponent.weight, formations=formations)
         )
     return opponents, sources, warnings
+
+
+def _train_without_player_data(
+    formations: list[FormationSpec],
+) -> tuple[list[FormationSpec], str]:
+    """手持ちデータの無い相手の編成と、何で評価するかの説明。
+
+    ギアの強化計算には学園レベルが要るので、書いていなければ全系統1を補う。強化計算はギアの無い
+    ユニットの能力も変えるため、1つの編成にでもギアがあれば、その相手の全編成に掛ける。
+    """
+    if any(formation.academy_levels is not None for formation in formations):
+        return formations, "レベル200・編成に書いたギアだけで"
+    if any(unit.gears for formation in formations for unit in formation.units):
+        levels = AcademyLevels()
+        return (
+            [f.model_copy(update={"academy_levels": levels}) for f in formations],
+            "レベル200・編成に書いたギアだけで（学園レベルは全系統1）",
+        )
+    # 空のギアは「ギアなし」で、書かないのと同じ。強化計算なしの編成には指定そのものを書けない。
+    bare = [
+        f.model_copy(update={"units": [u.model_copy(update={"gears": None}) for u in f.units]})
+        for f in formations
+    ]
+    return bare, "レベル200・ギアなしで、強化計算をせずに"
