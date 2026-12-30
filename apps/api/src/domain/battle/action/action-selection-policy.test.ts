@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isCoolingDown, isExUsable, selectAsCandidate } from "./action-selection-policy.js";
+import {
+  isActivationConditionMet,
+  isCoolingDown,
+  isExUsable,
+  selectAsCandidate,
+} from "./action-selection-policy.js";
 // Test-only: exercises the real ActivationConditionEvaluator (domain/battle/resolution) the same
 // way action-phase-resolver.ts injects it in production. domain/battle/action itself must not
 // depend on domain/battle/resolution (module boundary, eslint.config.mjs); test files are exempt.
@@ -608,4 +613,73 @@ describe("selectAsCandidate: R-TGT-14 誘引", () => {
   it("UT-R-TGT-14-019 [R-TGT-14, R-ACT-02]: 引き付けられないと宣言したスキルの使用条件は、本来の対象で判定する", () => {
     expect(select(onWounded(true), [actor, wounded, holder])).toBe("SKILL");
   });
+
+  const PRIMARY = createTargetBindingId("TGT_1");
+  const EARLIER = createTargetBindingId("TGT_EARLIER");
+  /** 先行する指定（所持者が第一優先）に続けて、負傷した相手だけを狙う攻撃を持つスキル。 */
+  const afterEarlier = (evaluation?: "ON_FIRST_REFERENCE") => {
+    const step = (targetBindingId: typeof PRIMARY) => ({
+      kind: "ACTION" as const,
+      stepCondition: { kind: "TRUE" as const },
+      targetCondition: { kind: "TRUE" as const },
+      target: { kind: "BINDING" as const, targetBindingId },
+      actions: [],
+    });
+    return asSkill("SKL_FINISH", 1, {
+      activationCondition: {
+        kind: "AND",
+        conditions: [
+          {
+            kind: "TARGET_STATE",
+            target: { kind: "BINDING", targetBindingId: PRIMARY },
+            field: "HP_RATIO",
+            op: "LT",
+            value: 0.5,
+          },
+          ...(evaluation === undefined
+            ? [
+                {
+                  kind: "TARGET_SET_COUNT" as const,
+                  target: { kind: "BINDING" as const, targetBindingId: EARLIER },
+                  countOf: "ALIVE" as const,
+                  op: "GTE" as const,
+                  value: 1,
+                },
+              ]
+            : []),
+        ],
+      },
+      resolution: {
+        kind: "IMMEDIATE",
+        targetBindings: [
+          {
+            targetBindingId: EARLIER,
+            selector: { ...ENEMY_SELECTOR, order: ["FARTHEST"] },
+            ...(evaluation === undefined ? {} : { evaluation }),
+          },
+          { targetBindingId: PRIMARY, selector: ENEMY_SELECTOR },
+        ],
+        steps: [step(PRIMARY), ...(evaluation === undefined ? [] : [step(EARLIER)])],
+      },
+    });
+  };
+
+  it.each([
+    { id: "UT-R-TGT-14-020", name: "条件だけが参照する指定", evaluation: undefined },
+    {
+      id: "UT-R-TGT-14-021",
+      name: "遅れて評価する指定",
+      evaluation: "ON_FIRST_REFERENCE" as const,
+    },
+  ])(
+    "$id [R-TGT-14, R-ACT-02]: 先行する$nameで所持者が第一優先でも、後続の指定は所持者で判定する",
+    ({ evaluation }) => {
+      const skill = afterEarlier(evaluation);
+      const met = (units: readonly BattleUnit[]) =>
+        isActivationConditionMet(skill, actor, units, undefined, evaluateActivationCondition);
+      expect([select(skill, [actor, wounded]), met([actor, wounded])]).toEqual(["SKILL", true]);
+      const attracted = [actor, wounded, holder];
+      expect([select(skill, attracted), met(attracted)]).toEqual(["WAIT", false]);
+    },
+  );
 });

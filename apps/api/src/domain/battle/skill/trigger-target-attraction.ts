@@ -93,8 +93,8 @@ export interface AttractedTriggerTargets {
  * そのものを所持者へ読み替える。これにより攻撃の起点・範囲の基準・対象の状態を見る条件も、
  * 同じ所持者を指す。
  *
- * 絞り込み条件に所持者が合わない指定が1つでもあれば読み替えない。倒れている相手を狙う指定は
- * 対象不在であり、所持者へは移さない。
+ * 所持者は、すべての指定の絞り込み条件に合う相手から選ぶ。契機の相手が倒れている、または
+ * 条件に合わない指定は対象不在であり、所持者へは移さない。
  */
 export function attractTriggerTargets(
   sequence: EffectSequence,
@@ -120,53 +120,56 @@ export function attractTriggerTargets(
     const targets = ids
       .map(findUnit)
       .filter((unit): unit is BattleUnit => unit !== undefined && !isDefeated(unit));
-    const [first] = targets;
+    const filtered = sequence.targetBindings
+      .map(({ selector }) => selector)
+      .filter(
+        ({ kind, filters, side }) =>
+          ROLE_BY_KIND[kind as TargetReference["kind"]] === role &&
+          (filters.length > 0 || side !== undefined),
+      );
+    const isEligible = ({ battleUnitId }: BattleUnit) =>
+      filtered.every((selector) =>
+        probeTargetSelection(
+          selector,
+          source,
+          allUnits,
+          undefined,
+          withIds(role, context, [battleUnitId]),
+          unitDefinitions,
+        ).candidates.some((unit) => unit.battleUnitId === battleUnitId),
+      );
+    const eligibleTargets = targets.filter(isEligible);
+    const [first] = eligibleTargets;
     if (first === undefined || first.side === source.side) {
       continue;
     }
     // 契機の相手の後に相手陣営の全員を既定順（R-TGT-02）で続け、優先順で最初の所持者を選ぶ。
     const opponents = probeTargetSelection(ALL_OPPONENTS, source, allUnits).candidates;
-    const decided = decideAttraction(
-      [...targets, ...opponents.filter((unit) => !targets.includes(unit))],
-      source.side,
-      attraction,
-    );
+    const candidates = [
+      ...eligibleTargets,
+      ...opponents.filter((unit) => !targets.includes(unit) && isEligible(unit)),
+    ];
+    const decided = decideAttraction(candidates, source.side, attraction);
     if (decided.kind !== "ATTRACTED") {
       attraction = decided;
       continue;
     }
     const holderId = decided.battleUnitId;
-    if (first.battleUnitId === holderId) {
+    // 先の指定で引き付けた所持者が、この指定の条件に合うとは限らない。
+    if (
+      first.battleUnitId === holderId ||
+      !candidates.some((unit) => unit.battleUnitId === holderId)
+    ) {
       continue;
     }
     const isAlreadyTarget = targets.some((unit) => unit.battleUnitId === holderId);
-    const next = withIds(
+    context = withIds(
       role,
       context,
       isAlreadyTarget
         ? [holderId, ...ids.filter((id) => id !== holderId)]
         : ids.map((id) => (id === first.battleUnitId ? holderId : id)),
     );
-    const matchesFilters = sequence.targetBindings
-      .filter(
-        ({ selector }) =>
-          ROLE_BY_KIND[selector.kind as TargetReference["kind"]] === role &&
-          (selector.filters.length > 0 || selector.side !== undefined),
-      )
-      .every(({ selector }) =>
-        probeTargetSelection(
-          selector,
-          source,
-          allUnits,
-          undefined,
-          next,
-          unitDefinitions,
-        ).candidates.some((unit) => unit.battleUnitId === holderId),
-      );
-    if (!matchesFilters) {
-      continue;
-    }
-    context = next;
     attraction = decided;
     if (!isAlreadyTarget) {
       replacedUnitIds.add(first.battleUnitId);

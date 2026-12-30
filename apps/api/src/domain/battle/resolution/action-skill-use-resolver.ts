@@ -202,7 +202,7 @@ export function resolveSkillUse(
           skill,
           actorAfterPreSkillChain,
           working,
-          definitions.unitDefinitions,
+          definitions,
           evaluateActivationCondition,
         )
       ? "ACTIVATION_CONDITION_UNMET"

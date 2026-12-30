@@ -2,7 +2,6 @@ import type { RandomSource } from "../../ports/random-source.js";
 import type { EventUnitRole } from "../../catalog/definitions/event-unit-role.js";
 import { requireEventUnit } from "../targeting/trigger-event-payload.js";
 import {
-  collectBindingReferenceIds,
   previewTargetBindings,
   type PreviewedTargetSelection,
 } from "../targeting/target-preview.js";
@@ -10,6 +9,7 @@ import { triggerPrimaryTargetId } from "../targeting/trigger-primary-target.js";
 import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { collectStepTargets } from "./step-targets.js";
+import { collectConditionOnlyBindingIds } from "../targeting/condition-only-bindings.js";
 import { attractTriggerTargets } from "./trigger-target-attraction.js";
 import {
   initialAttraction,
@@ -1354,78 +1354,6 @@ function resolveObservableTargetUnitIds(
     undefined,
     triggerContext,
   ).units.map((unit) => unit.battleUnitId);
-}
-
-/** `ACTION` stepの対象と、そのstepが適用する効果のpayloadが参照する束縛（分岐・反復の内側を含む）。 */
-function collectStepTargetingBindingIds(
-  steps: readonly EffectStepDefinition[],
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  collected: Set<TargetBindingId>,
-): void {
-  for (const step of steps) {
-    switch (step.kind) {
-      case "ACTION":
-        if (step.target.kind === "BINDING") {
-          collected.add(step.target.targetBindingId as TargetBindingId);
-        }
-        for (const action of step.actions) {
-          collectBindingReferenceIds(
-            effectActions.get(action.effectActionDefinitionId)?.payload,
-            collected,
-          );
-        }
-        break;
-      case "BRANCH":
-        collectStepTargetingBindingIds(step.thenSteps, effectActions, collected);
-        collectStepTargetingBindingIds(step.elseSteps, effectActions, collected);
-        break;
-      case "RANDOM_BRANCH":
-        for (const branch of step.branches) {
-          collectStepTargetingBindingIds(branch.steps, effectActions, collected);
-        }
-        break;
-      case "REPEAT":
-        collectStepTargetingBindingIds(step.steps, effectActions, collected);
-        break;
-    }
-  }
-}
-
-/**
- * R-TGT-08: 条件（`activationCondition`・stepの各条件）からだけ参照され、効果の対象を
- * 決めない束縛。対象を決める束縛とは、`ACTION` stepの対象・効果payloadの参照先と、
- * それらのselectorが`base`・`EXCLUDE_RESOLVED_UNIT`・`fallback`で推移的に参照する束縛。
- * どこからも参照されない束縛は従来どおり扱う（ここには含めない）。
- */
-function collectConditionOnlyBindingIds(
-  sequence: EffectSequence,
-  effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
-  activationCondition: ConditionDefinition | undefined,
-): ReadonlySet<TargetBindingId> {
-  const targeting = new Set<TargetBindingId>();
-  collectStepTargetingBindingIds(sequence.steps, effectActions, targeting);
-  const selectorById = new Map(
-    sequence.targetBindings.map((binding) => [binding.targetBindingId, binding.selector]),
-  );
-  const pending = [...targeting];
-  while (pending.length > 0) {
-    const selector = selectorById.get(pending.pop()!);
-    if (selector === undefined) {
-      continue;
-    }
-    const referenced = new Set<TargetBindingId>();
-    collectBindingReferenceIds(selector, referenced);
-    for (const id of referenced) {
-      if (!targeting.has(id)) {
-        targeting.add(id);
-        pending.push(id);
-      }
-    }
-  }
-  const referenced = new Set<TargetBindingId>();
-  collectBindingReferenceIds(sequence.steps, referenced);
-  collectBindingReferenceIds(activationCondition, referenced);
-  return new Set([...referenced].filter((id) => !targeting.has(id)));
 }
 
 /**

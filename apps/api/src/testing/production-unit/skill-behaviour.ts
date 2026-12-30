@@ -920,14 +920,14 @@ export function observeSkillUse(options: ObserveSkillUseOptions): SkillUseObserv
             skill,
             subjectOf(baseline, board.subject.battleUnitId),
             baseline,
-            board.definitions.unitDefinitions,
+            board.definitions,
             evaluateActivationCondition,
           )
         : selectAsCandidate(
             [skill],
             subjectOf(baseline, board.subject.battleUnitId),
             baseline,
-            board.definitions.unitDefinitions,
+            board.definitions,
             evaluateActivationCondition,
           ).kind === "SKILL";
     if (!usable) {
@@ -957,7 +957,7 @@ export function observeSkillUse(options: ObserveSkillUseOptions): SkillUseObserv
         [skill],
         subjectOf(baseline, board.subject.battleUnitId),
         baseline,
-        board.definitions.unitDefinitions,
+        board.definitions,
         evaluateActivationCondition,
       ).kind === "SKILL";
     if (!usable) {
@@ -1150,7 +1150,7 @@ export function selectedActiveSkill(options: SelectActiveSkillOptions): string {
     declared,
     board.subject,
     board.units,
-    board.definitions.unitDefinitions,
+    board.definitions,
     evaluateActivationCondition,
   );
   return selected.kind === "SKILL" ? selected.skill.skillDefinitionId : "WAIT";

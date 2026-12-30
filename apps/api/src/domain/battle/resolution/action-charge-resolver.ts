@@ -103,7 +103,7 @@ export function resolveChargeStart(
       skill,
       requireUnit(working, actorUnitId),
       working,
-      definitions.unitDefinitions,
+      definitions,
       evaluateActivationCondition,
     )
       ? undefined
