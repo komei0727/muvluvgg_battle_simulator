@@ -225,23 +225,11 @@
     "skillType": "PS",
     "cost": { "resource": "PP", "amount": 1 },
     "activationCondition": {
-      "kind": "AND",
-      "conditions": [
-        {
-          "kind": "TARGET_STATE",
-          "target": { "kind": "SELF" },
-          "field": "HP_RATIO",
-          "op": "LT",
-          "value": 0.5
-        },
-        {
-          "kind": "TARGET_STATE",
-          "target": { "kind": "TRIGGER_TARGET" },
-          "field": "IS_ALIVE",
-          "op": "EQ",
-          "value": true
-        }
-      ]
+      "kind": "TARGET_STATE",
+      "target": { "kind": "SELF" },
+      "field": "HP_RATIO",
+      "op": "LT",
+      "value": 0.5
     },
     "resolution": {
       "kind": "IMMEDIATE",

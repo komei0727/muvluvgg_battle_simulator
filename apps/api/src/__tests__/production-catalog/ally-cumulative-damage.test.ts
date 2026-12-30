@@ -73,7 +73,7 @@ const POSITIONS = {
   [B]: { column: "CENTER", row: "BACK" },
 } as const;
 
-type AllyState = Pick<BoardUnitSpec, "state" | "combatStats">;
+type AllyState = Pick<BoardUnitSpec, "state" | "combatStats" | "unitType">;
 
 function boardOf(
   passive: AllyCumulativePassive,
@@ -178,13 +178,31 @@ describe("味方の累計被ダメージで発動するPS（Q-CAT-EFF-21）", ()
     },
   );
 
-  it.each(ALL)(
-    "IT-CAT-ALLYCUM-003 [R-PS-04] %s: 閾値に届いた一撃で味方が倒れたら発動しない",
+  it.each(WITH_MARKER)(
+    "IT-CAT-ALLYCUM-003 [R-PS-04] %s: 閾値に届いた一撃で味方が倒れたら、回復する相手がいないため発動しない",
     (_, passive) => {
       const board = boardOf(passive, { [A]: { state: { currentHp: passive.threshold } } });
       const { units, activations } = strikeInTurn(passive, board, [[A, passive.threshold]]);
       expect(unitIn(units, A).currentHp).toBe(0);
       expect(activations).toEqual([0]);
+    },
+  );
+
+  it.each([
+    ["PHYSICAL", "ACT_NANAE_SOVEREIGN_PS3_PHYSICAL_DMG_DOWN"],
+    ["AGILE", "ACT_NANAE_SOVEREIGN_PS3_AGILE_CRIT_UP"],
+  ] as const)(
+    "IT-CAT-ALLYCUM-007 [R-PS-04] SKL_NANAE_SOVEREIGN_PS3: 閾値に届いた一撃で%sの味方が倒れても、そのタイプの効果を自身へ付与する",
+    (unitType, effectActionDefinitionId) => {
+      const board = boardOf(NANAE, {
+        [A]: { state: { currentHp: NANAE.threshold }, unitType },
+      });
+      const { units, activations } = strikeInTurn(NANAE, board, [[A, NANAE.threshold]]);
+      expect(unitIn(units, A).currentHp).toBe(0);
+      expect(activations).toEqual([1]);
+      expect(
+        unitIn(units, SUBJECT_ID).appliedEffects.map((effect) => effect.effectActionDefinitionId),
+      ).toContain(effectActionDefinitionId);
     },
   );
 
