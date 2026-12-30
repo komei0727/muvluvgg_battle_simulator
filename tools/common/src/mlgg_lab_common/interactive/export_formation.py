@@ -1,10 +1,10 @@
 """候補をギアの変更ごと編成ライブラリの1件にする（`search export-formation`）。
 
-複合戦術演習の候補は編成ごとに1件ずつにし、note に出撃順と組のIDを残す。
+出撃順に並べた編成の候補は編成ごとに1件ずつにし、note に出撃順と組のIDを残す。
 
 育成状態の正本は手持ちデータなので、書くギアは手持ちデータから再現できないものだけにする:
 候補で変えたユニットと、探索の設定（`trainingOverrides`）でギアを補ったユニット、
-複合戦術演習で起点の編成にギアを書いたユニット（登場するすべての編成に書く）。レベル・
+出撃順に並べる形式で起点の編成にギアを書いたユニット（登場するすべての編成に書く）。レベル・
 ランク・モジュール・学園レベルは書かない。
 """
 
@@ -17,29 +17,28 @@ from typing import Any, Literal
 
 from pydantic import TypeAdapter, ValidationError
 
-from mlgg_lab_common.experiments.search_store import SqliteSearchStore, check_label
-from mlgg_lab_common.inputs.library import (
+from ..experiments.search_store import SqliteSearchStore, check_label
+from ..inputs.library import (
     FormationLibraryEntry,
     dump_formation_library_entry,
     formation_path,
     load_formation_library_entry,
 )
-from mlgg_lab_common.interactive.labels import labels_by_candidate, resolve_candidates
-from mlgg_lab_common.interactive.rounds import saved_candidates
-from mlgg_lab_common.models import ConfigError, FormationUnitSpec
-from mlgg_lab_common.search.candidate import (
+from ..models import ConfigError, FormationUnitSpec
+from ..search.candidate import (
     Candidate,
     CandidateUnit,
     CombinedCandidate,
     effective_gears,
 )
-from mlgg_lab_common.search.problem import SearchProblem
-
-from .combined_search_config import WRITTEN_GEARS_SETTING
-from .search_config import FormationId
+from ..search.problem import SearchProblem
+from .combined_settings import WRITTEN_GEARS_SETTING
+from .labels import labels_by_candidate, resolve_candidates
+from .rounds import saved_candidates
+from .settings import FormationId
 
 _HEADER = """\
-# `exercise-lab search export-formation` で書き出した編成ライブラリの1件。
+# `{command} search export-formation` で書き出した編成ライブラリの1件。
 # 出どころ: {source}
 #
 # gears を書いたユニットは、手持ちデータのギアの代わりにこのギアを使う。書いていない
@@ -65,7 +64,7 @@ class FormationFile:
 class CandidateExport:
     candidate_id: str
     labels: list[str]
-    # 複合戦術演習では出撃順。
+    # 編成が複数なら出撃順。
     files: list[FormationFile]
     notes: list[str]
 
@@ -82,11 +81,18 @@ def check_formation_id(formation_id: str) -> None:
 
 
 def export_candidate(
-    store: SqliteSearchStore, reference: str, formation_id: str, note: str | None
+    store: SqliteSearchStore,
+    reference: str,
+    formation_id: str,
+    note: str | None,
+    *,
+    command: str,
+    contest: str,
 ) -> CandidateExport:
     """登録済みの候補から編成ライブラリの中身を作る。ファイルは書かない。
 
-    複合戦術演習の候補は編成ごとに分け、`formation_id` に出撃順の番号を付けたIDにする。
+    出撃順に並べた編成の候補は編成ごとに分け、`formation_id` に出撃順の番号を付けたIDにする。
+    `command` は書き出したラボのコマンド、`contest` は出撃順の付いた形式の呼び名（note に書く）。
     """
     problem = store.load_problem()
     [cid] = resolve_candidates(store, [reference])
@@ -101,7 +107,7 @@ def export_candidate(
         formations = candidate.formations
         ids = [f"{formation_id}-{number}" for number in range(1, len(formations) + 1)]
         placed = [
-            f"複合戦術演習の出撃順 {number}/{len(ids)}: {' → '.join(ids)}"
+            f"{contest}の出撃順 {number}/{len(ids)}: {' → '.join(ids)}"
             for number in range(1, len(ids) + 1)
         ]
         notes = placed if note is None else [f"{note}（{place}）" for place in placed]
@@ -112,7 +118,7 @@ def export_candidate(
         candidate_id=cid,
         labels=labels,
         files=[
-            _formation_file(problem, formation, *names)
+            _formation_file(problem, formation, command, *names)
             for formation, *names in zip(formations, ids, notes, sources, strict=True)
         ],
         notes=_notes(formations, _overrides(problem)),
@@ -120,7 +126,12 @@ def export_candidate(
 
 
 def _formation_file(
-    problem: SearchProblem, formation: Candidate, formation_id: str, note: str | None, source: str
+    problem: SearchProblem,
+    formation: Candidate,
+    command: str,
+    formation_id: str,
+    note: str | None,
+    source: str,
 ) -> FormationFile:
     entry = FormationLibraryEntry(
         note=note,
@@ -134,7 +145,9 @@ def _formation_file(
         ],
         memoryDefinitionIds=list(formation.memory_definition_ids),
     )
-    document = f"{_HEADER.format(source=source)}\n{dump_formation_library_entry(entry)}"
+    document = (
+        f"{_HEADER.format(command=command, source=source)}\n{dump_formation_library_entry(entry)}"
+    )
     return FormationFile(formation_id, entry, document)
 
 

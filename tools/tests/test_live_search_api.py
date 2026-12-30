@@ -215,3 +215,25 @@ def test_a_total_war_search_goes_from_the_start_to_the_comparison(tmp_path):
     budget = invoke("search", "status", directory)["budget"]
     # 2候補 × 4試行 × 相手2組 × 両陣営。
     assert budget["submitted"] == 32
+
+    # 再生した結果が、保存した結果と一致する。最後の戦の残りは、保存した最終HPと合う。
+    for side in ("ally", "enemy"):
+        battle = invoke(
+            "inspect", directory, "--candidate", "own", "--opponent", "fast", "--side", side,
+            "--format", "json",
+        )  # fmt: skip
+        last = battle["bouts"][-1]
+        for whose, name in (("OWN", "own"), ("OPPONENT", "opponent")):
+            left = sum(
+                unit["finalHp"]
+                for unit in battle["units"]
+                if (unit["side"], unit["formationNumber"]) == (whose, last[name])
+            )
+            assert last["remaining"][name]["hp"] == pytest.approx(left)
+
+    assert invoke("search", "report", directory, "--baseline", "own")["status"] == "CREATED"
+    exported = invoke(
+        "search", "export-formation", directory, "swapped", "--as", "adopted",
+        "--formations-dir", tmp_path / "formations",
+    )  # fmt: skip
+    assert [f["formationId"] for f in exported["formations"]] == ["adopted-1", "adopted-2"]

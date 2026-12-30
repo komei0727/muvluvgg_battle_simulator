@@ -18,6 +18,7 @@ from mlgg_lab_common.api.preview import (
     request_exercise_preview,
 )
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
+from mlgg_lab_common.interactive.replay import environment_changed_note
 from mlgg_lab_common.search.candidate import Candidate, materialize
 from mlgg_lab_common.search.problem import SearchProblem
 
@@ -40,24 +41,6 @@ def format_speed(speed: float) -> str:
 def preview_request(problem: SearchProblem, candidate: Candidate) -> dict[str, Any]:
     """候補の評価入力（`round` が送るものと同じ）。"""
     return EXERCISE_SEARCH.build_input(problem, materialize(problem, candidate)).to_request()
-
-
-def environment_changed_note(
-    recorded: ExecutionEnvironment, current: ExecutionEnvironment, outcome: str
-) -> dict[str, Any]:
-    """記録した実行環境の代わりに今のサーバーの環境を使ったことの注意。
-
-    `search show` と `inspect` が共有する。
-    """
-    differences = recorded.differences(current)
-    return {
-        "kind": "ENVIRONMENT_CHANGED",
-        "differences": differences,
-        "message": (
-            "探索が記録した実行環境が今のサーバーと違うため、今のサーバーの環境で"
-            f"{outcome}（{'; '.join(differences)}）"
-        ),
-    }
 
 
 def pinned_environment(store: SqliteSearchStore) -> ExecutionEnvironment | None:

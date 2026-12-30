@@ -132,6 +132,74 @@ class WinServer(FakeEvaluationServer):
         return super()._observe(path, seed, case, match, run_index) | {"outcome": outcome}
 
 
+def fight(match, powers):
+    """勝ち抜き戦を、編成の強さの引き算で進める。
+
+    強さはユニットの `powers` の合計。大きい方が残り、相手の強さぶんだけ弱って次の編成と戦う。
+    同じなら相打ち。戻り値は（勝敗, 戦闘履歴, 戦ごとの終わりの残りの強さ）。
+    """
+    sides = {"ALLY": "allyFormations", "ENEMY": "enemyFormations"}
+    lines = {
+        side: [sum(powers[u["unitDefinitionId"]] for u in f["units"]) for f in match[key]]
+        for side, key in sides.items()
+    }
+    number = {side: 1 for side in sides}
+    left = {side: line[0] for side, line in lines.items()}
+    stages, remaining = [], []
+    while all(number[side] <= len(lines[side]) for side in sides):
+        low = min(left.values())
+        beaten = [side for side in sides if left[side] == low]
+        left = {side: value - low for side, value in left.items()}
+        turn = len(stages) + 1
+        stages.append(
+            {
+                "stageNumber": turn,
+                "allyFormationNumber": number["ALLY"],
+                "enemyFormationNumber": number["ENEMY"],
+                "startTurn": turn,
+                "endTurn": turn,
+                "defeatedSides": beaten,
+            }
+        )
+        remaining.append(dict(left))
+        for side in beaten:
+            number[side] += 1
+            if number[side] <= len(lines[side]):
+                left[side] = lines[side][number[side] - 1]
+    alive = [side for side in sides if number[side] <= len(lines[side])]
+    outcome = "DRAW" if not alive else "ALLY_WIN" if alive == ["ALLY"] else "ALLY_LOSE"
+    return outcome, stages, remaining
+
+
+class FightServer(FakeEvaluationServer):
+    """勝ち抜き戦の流れまで決まる評価API。`powers` の値は、試行番号を受け取る関数でもよい。"""
+
+    def __init__(self, powers, **options):
+        super().__init__(catalog_revision=CATALOG.catalog_revision, **options)
+        self.powers = powers
+
+    def powers_at(self, run_index):
+        return {u: p(run_index) if callable(p) else p for u, p in self.powers.items()}
+
+    def _observe(self, path, seed, case, match, run_index):
+        outcome, stages, _ = fight(match, self.powers_at(run_index))
+        return super()._observe(path, seed, case, match, run_index) | result_of(outcome, stages)
+
+
+def result_of(outcome, stages):
+    reason = {"ALLY_WIN": "ENEMY_DEFEATED", "ALLY_LOSE": "ALLY_DEFEATED"}
+    return {
+        "outcome": outcome,
+        "completionReason": reason.get(outcome, "SIMULTANEOUS_DEFEAT"),
+        "completedTurn": len(stages),
+        "stages": stages,
+        "defeatedFormationCounts": {
+            "ally": sum("ALLY" in stage["defeatedSides"] for stage in stages),
+            "enemy": sum("ENEMY" in stage["defeatedSides"] for stage in stages),
+        },
+    }
+
+
 def serve(server) -> FakeEvaluationServer:
     respx.get(URL + CATALOG_PATH).respond(200, json=CATALOG.model_dump(mode="json", by_alias=True))
 
@@ -141,3 +209,120 @@ def serve(server) -> FakeEvaluationServer:
 
     respx.post(URL + EVALUATION_PATH).mock(side_effect=evaluate)
     return server
+
+
+SIMULATION_PATH = "/api/v1/total-war-simulations"
+
+
+def hit_points(powers, uid):
+    return 100 * powers[uid] + 100
+
+
+def unit_summaries(server, payload, roster):
+    """同じ試行を評価APIで実行したときと同じ、ユニットごとの結果。`roster` にも出撃の有無を写す。"""
+    match = {key: payload[key] for key in ("allyFormations", "enemyFormations")}
+    replay = payload["replay"]
+    observed = server._observe(
+        EVALUATION_PATH, replay["seed"], {"caseId": "replay"}, match, replay["runIndex"]
+    )
+    summaries = []
+    for entry, found in zip(roster, observed["units"], strict=True):
+        assert entry["unitDefinitionId"] == found["unitDefinitionId"]
+        entry |= {key: found[key] for key in ("deployed", "reappearance")}
+        summaries.append(
+            {"battleUnitId": entry["battleUnitId"]}
+            | {k: v for k, v in found.items() if k not in ("unitIndex", "unitDefinitionId")}
+        )
+    return summaries
+
+
+def replay_response(server, payload, *, unit_changes=None, **changes):
+    """`fight` と同じ流れの詳細ログ。残った編成のHPは、残りの強さに比例して減る。
+
+    敵味方のどちらも、編成が倒れてから次の編成が出るまでの間に HP が5だけ回復する。
+    """
+    powers = server.powers_at(payload["replay"]["runIndex"])
+    outcome, stages, remaining = fight(payload, powers)
+    keys = {"ALLY": "allyFormations", "ENEMY": "enemyFormations"}
+    roster, ids = [], {}
+    for side, key in keys.items():
+        serial = 0
+        for number, formation in enumerate(payload[key], start=1):
+            for placed in formation["units"]:
+                serial += 1
+                uid = placed["unitDefinitionId"]
+                name = f"{side.lower()}:{serial}"
+                ids.setdefault((side, number), []).append(name)
+                roster.append(
+                    {
+                        "battleUnitId": name,
+                        "unitDefinitionId": uid,
+                        "side": side,
+                        "formationNumber": number,
+                    }
+                )
+    full = {u["battleUnitId"]: hit_points(powers, u["unitDefinitionId"]) for u in roster}
+    now = dict(full)
+    line = {k: sum(powers[u["unitDefinitionId"]] for u in roster if u["battleUnitId"] in v)
+            for k, v in ids.items()}  # fmt: skip
+    summaries = unit_summaries(server, payload, roster)
+    summaries[0] |= unit_changes or {}
+    events, transitions = [], []
+
+    def record(kind, details, delta=None):
+        event = {"sequence": len(events) + 1, "type": kind, "turnNumber": 1, "details": details}
+        if delta is not None:
+            event["stateTransitionIndex"] = len(transitions)
+            transitions.append({"causedBySequence": event["sequence"], "delta": delta})
+        events.append(event)
+
+    def set_hp(side, number, value_of):
+        units = {}
+        for name in ids[side, number]:
+            before, now[name] = now[name], value_of(name)
+            units[name] = {"hp": {"before": before, "after": now[name]}}
+        return {"units": units}
+
+    def state(name):
+        found = next(u for u in roster if u["battleUnitId"] == name)
+        return found | {"hp": {"current": now[name], "maximum": full[name]}}
+
+    initial = [state(name) for side in keys for name in ids[side, 1]]
+    record("BATTLE_STARTED", {})
+    for stage, left in zip(stages, remaining, strict=True):
+        numbers = {"ALLY": stage["allyFormationNumber"], "ENEMY": stage["enemyFormationNumber"]}
+        for side, number in numbers.items():
+            share = left[side] / line[side, number] if line[side, number] else 0
+            record("DAMAGE_APPLIED", {}, set_hp(side, number, lambda n, s=share: full[n] * s))
+        for side in stage["defeatedSides"]:
+            record("FORMATION_DEFEATED", {"side": side, "formationNumber": numbers[side]})
+        for side, number in numbers.items():
+            if side not in stage["defeatedSides"]:
+                record("HEAL_APPLIED", {}, set_hp(side, number, lambda n: now[n] + 5))
+        for side in stage["defeatedSides"]:
+            if (side, numbers[side] + 1) in ids:
+                added = [state(name) for name in ids[side, numbers[side] + 1]]
+                record("FORMATION_DEPLOYED", {"side": side}, {"addedUnits": added})
+    return {
+        "catalogRevision": payload["replay"]["expectedCatalogRevision"],
+        "result": result_of(outcome, stages) | changes,
+        "unitRoster": roster,
+        "unitSummaries": summaries,
+        "initialState": {"units": initial},
+        "events": events,
+        "stateTransitions": transitions,
+    }
+
+
+def serve_replays(server, **changes):
+    """再生APIを立て、受け取った要求の一覧を返す。`changes` は `result` の、
+    `unit_changes` は味方の先頭のユニットの結果の上書き。"""
+    sent = []
+
+    def replay(request):
+        payload = json.loads(request.content)
+        sent.append(payload)
+        return httpx.Response(200, json=replay_response(server, payload, **changes))
+
+    respx.post(URL + SIMULATION_PATH).mock(side_effect=replay)
+    return sent

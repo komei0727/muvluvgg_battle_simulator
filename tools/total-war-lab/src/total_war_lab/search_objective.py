@@ -46,13 +46,14 @@ class WinRateObjective:
         points: dict[str, list[float]] = {}
         for matchup, observation in trial.items():
             points.setdefault(matchup.opponent_id, []).append(
-                self._points(matchup.side, observation["outcome"])
+                self.points(matchup.side, observation["outcome"])
             )
         return sum(self.weights[found] * mean(values) for found, values in points.items()) / sum(
             self.weights[found] for found in points
         )
 
-    def _points(self, side: Side, outcome: str) -> float:
+    def points(self, side: Side, outcome: str) -> float:
+        """`side` についた候補の勝ち点。"""
         # 結果は味方の側から書いてあるので、敵の側についた候補は `ALLY_LOSE` が勝ちになる。
         ally = {"ALLY_WIN": 1.0, "ALLY_LOSE": 0.0}
         if outcome == "DRAW":

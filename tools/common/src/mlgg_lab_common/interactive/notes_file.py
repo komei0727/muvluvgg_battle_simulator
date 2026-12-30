@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Literal
 
-from mlgg_lab_common.models import ConfigError
+from ..models import ConfigError
 
 NOTES_FILE = "notes.md"
 BEGIN = "<!-- report:begin -->"

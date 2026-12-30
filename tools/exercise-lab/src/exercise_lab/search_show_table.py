@@ -9,6 +9,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from mlgg_lab_common.cli.table_output import print_unclipped
+from mlgg_lab_common.interactive.report_parts import ROW_LABELS
 
 from .search_preview import format_speed
 
@@ -25,7 +26,6 @@ CONSTRAINT_STATUS_LABELS = {
     "NOT_JUDGED": "判定なし",
 }
 SIDE_LABELS = {"ALLY": "味方", "ENEMY": "敵"}
-ROW_LABELS = {"FRONT": "前", "REAR": "後"}
 
 
 def _position(position: dict[str, Any]) -> str:
