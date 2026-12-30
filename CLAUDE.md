@@ -30,6 +30,8 @@ pnpm install
 | `mise run format:check`         | Prettier フォーマット確認                                                                                                                  |
 | `mise run test`                 | Unit / Scenario / Contract テスト実行（integration・e2e・load を除く）                                                                     |
 | `mise run test:coverage`        | 同上 + カバレッジ計測・80% 下限検証（PR CI と同等）                                                                                        |
+| `mise run test:coverage:shard`  | APIテストの分割の1つを実行（引数: `<番号>/<分割数>`）。CI専用で、カバレッジ下限は判定しない                                                |
+| `mise run test:coverage:merge`  | 全分割の結果を合算し、カバレッジ下限を判定（CI専用。分割の結果が欠けていれば失敗する）                                                     |
 | `mise run test:integration`     | Worker・HTTP 統合テスト実行（`*.integration.test.ts`）                                                                                     |
 | `mise run test:e2e`             | End-to-End テスト実行（`*.e2e.test.ts`）                                                                                                   |
 | `mise run test:load`            | 負荷・耐久テスト実行（`*.load.test.ts`、タイムアウト 5 分）                                                                                |
@@ -169,6 +171,8 @@ apps/ui/src/
 `changes` job は差分の分類だけを行う。API/UI各jobがすべてこの完了を待つため、時間のかかる検査を足さない。変更内容に関わらず必ず走らせる検査（`format:check`・`ci:test`）は、`changes` と同時に始まる `common` job に置く。`common` の成功は `Quality Gate Result` とリリース（`release` job）の両方が要求する。
 
 `changes`・`common`・`quality`（API）・`ui` の各jobは reusable workflow（`reusable-changes.yml` / `reusable-common-checks.yml` / `reusable-quality.yml` / `reusable-ui.yml`、`workflow_call`）に定義され、`pr.yml`・`release-images.yml` から呼び出される — CI step の追加は reusable 側の1箇所で済む。
+
+`reusable-quality.yml` はAPIテストを2つに分けて（`test` job）、型検査・lintなど（`quality` job）と並列に動かし、`coverage` job が結果を合算してカバレッジ下限を判定する。分割1つ分のカバレッジは必ず部分的なので、下限と比べない。Vitestは結果が一部欠けていても合算に成功するため、合算の前に `scripts/ci/check-test-shards.mjs` で全分割がそろっていることを確かめる。手元の `mise run test:coverage` は分割せずに同じテストと下限を検査する。
 
 `release-images.yml`（main への push）は API・UI のどちらかが変更対象なら両方の品質ゲートを走らせ、両方と `common` が成功したときだけ `release` job が API の image を build → smoke test（`SMOKE_IMAGE`）→ 再buildせず Artifact Registry へ push する。続けて `deploy-api` job（`reusable-deploy-api.yml`）が digest で Cloud Run へ配備し（traffic 0% → smoke test → 100%）、その成功後に `deploy-ui` job が UI と Worker（`apps/edge`）を Cloudflare Workers へ配備する。この2つは `reusable-deploy-release.yml` にまとめてあり、手動の再デプロイ・rollback と同じ待ち行列（concurrency group `production-deploy`）で1つずつ動く。より新しいリリースが本番を変えた後は、古いリリースを配備しない（`scripts/ci/check-newer-release.sh`）。公開URLは `https://muvluvgg.yamamotech.com`（Worker の Custom Domain）。
 

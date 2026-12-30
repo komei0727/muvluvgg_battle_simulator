@@ -10,6 +10,11 @@ const pr = readWorkflow("pr.yml");
 const release = readWorkflow("release-images.yml");
 const changes = readWorkflow("reusable-changes.yml");
 const common = readWorkflow("reusable-common-checks.yml");
+const quality = readWorkflow("reusable-quality.yml");
+const mise = readFileSync(new URL("../../mise.toml", import.meta.url), "utf8");
+const apiScripts = JSON.parse(
+  readFileSync(new URL("../../apps/api/package.json", import.meta.url), "utf8"),
+).scripts;
 
 function job(source, name) {
   const start = source.search(new RegExp(`^  ${name}:$`, "m"));
@@ -99,4 +104,73 @@ test("a releasable change to either workspace runs both gates on main", () => {
       "needs.changes.outputs.run_api == 'true' || needs.changes.outputs.run_ui == 'true'",
     );
   }
+});
+
+const miseTask = (name) =>
+  new RegExp(`^\\[tasks\\."${name}"\\]\\n(?:.+\\n)*?run = "(.+)"$`, "m").exec(mise)?.[1];
+
+// Vitest splits the files by index/count, so a matrix that does not list every
+// index of the count it passes leaves tests out without failing.
+test("the API test shards cover the whole suite", () => {
+  const shards = job(quality, "test");
+  const indexes = /^ {8}shard: \[(.+)\]$/m.exec(shards)?.[1].split(",").map(Number);
+  assert.deepEqual(
+    indexes,
+    indexes.map((_, position) => position + 1),
+  );
+  assert.ok(
+    shards.includes(
+      "run: mise run test:coverage:shard ${{ matrix.shard }}/${{ strategy.job-total }}\n",
+    ),
+  );
+});
+
+// The coverage of one shard is always partial: only the merged value may be
+// compared with the thresholds.
+test("only the merged coverage is compared with the thresholds", () => {
+  const shard = apiScripts["test:coverage:shard"];
+  for (const metric of ["lines", "functions", "branches", "statements"]) {
+    assert.ok(shard.includes(`--coverage.thresholds.${metric}=0`), metric);
+  }
+  const merge = apiScripts["test:coverage:merge"];
+  assert.match(merge, /--merge-reports\b/);
+  assert.match(merge, /--coverage\b/);
+  assert.doesNotMatch(merge, /thresholds|passWithNoTests/);
+});
+
+// Vitest merges whatever reports it finds, so a lost one would only show up as
+// a lower coverage value.
+test("the shard reports are checked for completeness before they are merged", () => {
+  assert.match(
+    apiScripts["test:coverage:merge"],
+    /^node \.\.\/\.\.\/scripts\/ci\/check-test-shards\.mjs \.vitest-reports && vitest run /,
+  );
+  for (const task of ["test:coverage:shard", "test:coverage:merge"]) {
+    assert.equal(miseTask(task), `pnpm --filter api run ${task}`);
+  }
+});
+
+// A job of the called workflow that fails or is cancelled gives the call that
+// result. A skipped one does not, so no job may be skipped by its own condition.
+test("no job of the API gate can be skipped while the gate succeeds", () => {
+  for (const name of ["quality", "test", "coverage"]) {
+    assert.equal(condition(quality, name), undefined, name);
+    assert.doesNotMatch(job(quality, name), /continue-on-error/, name);
+  }
+  assert.deepEqual(needs(quality, "coverage"), ["test"]);
+  assert.match(job(quality, "coverage"), /run: mise run test:coverage:merge\n/);
+});
+
+// "Re-run failed jobs" does not run a shard that succeeded, so its report has to
+// last as long as GitHub allows re-runs: 30 days after the first run.
+test("a shard report outlives the re-run window", () => {
+  const days = /^ {10}retention-days: (\d+)$/m.exec(job(quality, "test"))?.[1];
+  assert.ok(Number(days) > 30, `retention-days: ${days}`);
+});
+
+test("the merged coverage report is kept on main", () => {
+  assert.match(
+    job(quality, "coverage"),
+    /if: inputs\.extended\n.*\n {8}with:\n {10}name: coverage-report\n {10}path: apps\/api\/coverage\/\n/,
+  );
 });

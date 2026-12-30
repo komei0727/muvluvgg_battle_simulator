@@ -1,6 +1,11 @@
 # Shared API quality gate called by pr.yml (extended: false) and
 # release-images.yml (extended: true). A CI step added here reaches both workflows without
 # double editing.
+#
+# The tests take most of the time, so they run in shards next to the other
+# checks. A job of this workflow that fails or is cancelled gives the caller's
+# `quality` job that result, which is what the required check and the release
+# look at.
 name: Quality Gate (reusable)
 
 on:
@@ -9,7 +14,7 @@ on:
       extended:
         description: >
           Also run build, worker integration tests, HTTP + worker
-          end-to-end tests, and upload the coverage artifact — the
+          end-to-end tests, and upload the merged coverage artifact — the
           main-branch gate. PR gates keep this false so PR feedback stays
           fast.
         required: false
@@ -34,9 +39,6 @@ jobs:
       - name: Lint
         run: mise run lint
 
-      - name: Unit / Scenario / Contract tests with coverage
-        run: mise run test:coverage
-
       - name: Build
         if: inputs.extended
         run: mise run build
@@ -54,6 +56,60 @@ jobs:
 
       - name: UI contract fixture drift check
         run: mise run check-ui-fixtures
+
+  test:
+    name: API Tests
+    runs-on: ubuntu-latest
+    strategy:
+      # One run reports the failures of every shard.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Unit / Scenario / Contract tests with coverage
+        run: mise run test:coverage:shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+      - name: Upload shard report
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-test-shard-${{ matrix.shard }}
+          path: apps/api/.vitest-reports/
+          include-hidden-files: true
+          if-no-files-found: error
+          # Re-running the failed jobs replaces the report of this shard only.
+          overwrite: true
+          # "Re-run failed jobs" merges the reports of the shards that succeeded
+          # before, and GitHub allows it for 30 days.
+          retention-days: 31
+
+  coverage:
+    name: API Coverage
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Download shard reports
+        uses: actions/download-artifact@v4
+        with:
+          pattern: api-test-shard-*
+          path: apps/api/.vitest-reports/
+          merge-multiple: true
+
+      - name: Merge shard reports and check the coverage thresholds
+        run: mise run test:coverage:merge
 
       - name: Upload coverage report
         if: inputs.extended
