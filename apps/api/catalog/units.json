@@ -1298,6 +1298,35 @@
     }
   },
   {
+    "unitDefinitionId": "UNIT_KARINA_SANTA",
+    "attribute": "CUTE",
+    "unitType": "PHYSICAL",
+    "role": "TANK",
+    "positionAptitudes": ["FRONT", "BACK"],
+    "baseStats": {
+      "maximumHp": 38253,
+      "attack": 16655,
+      "defense": 12434,
+      "criticalRate": 0.2,
+      "actionSpeed": 649,
+      "maximumAp": 4,
+      "maximumPp": 4
+    },
+    "levelGrowth": { "hp": 365, "attack": 147, "defense": 112, "actionSpeed": 2 },
+    "rankGrowth": { "hp": 585, "attack": 238, "defense": 186, "criticalRate": 0.01 },
+    "extraGaugeMaximum": 6,
+    "activeSkillDefinitionIds": ["SKL_KARINA_SANTA_AS1", "SKL_KARINA_SANTA_AS2"],
+    "passiveSkillDefinitionIds": ["SKL_KARINA_SANTA_PS1", "SKL_KARINA_SANTA_PS2"],
+    "extraSkillDefinitionId": "SKL_KARINA_SANTA_EX",
+    "metadata": {
+      "affiliations": ["AFF_FUUKI_IINKAI"],
+      "tags": [],
+      "displayName": "【ダウナー系サンタギャル】カリナ・ジェンティーレ",
+      "characterName": "カリナ・ジェンティーレ",
+      "characterId": "CHAR_KARINA_GENTILE"
+    }
+  },
+  {
     "unitDefinitionId": "UNIT_KATE_PALADIN",
     "attribute": "CUTE",
     "unitType": "ENERGY",

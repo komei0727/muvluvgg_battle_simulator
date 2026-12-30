@@ -1,0 +1,417 @@
+[
+  {
+    "skillDefinitionId": "SKL_KARINA_SANTA_EX",
+    "skillType": "EX",
+    "cost": {
+      "resource": "EX_GAUGE",
+      "amount": 6
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ENEMY",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMY"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_HAS_EFFECT",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_ENEMY"
+            },
+            "categories": ["SHIELD"]
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_EX_POWER_UP"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        },
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_EX_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "ちゅー、なんてね♡",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_KARINA_SANTA_AS1",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ENEMY",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMY"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_AS1_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 1
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "聖夜の取り締まりだよ〜",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_KARINA_SANTA_AS2",
+    "skillType": "AS",
+    "cost": {
+      "resource": "AP",
+      "amount": 1
+    },
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "targetBindings": [
+        {
+          "targetBindingId": "TGT_ENEMY",
+          "selector": {
+            "kind": "SELECT",
+            "side": "ENEMY",
+            "count": 1,
+            "order": ["DEFAULT"]
+          }
+        }
+      ],
+      "attacks": [
+        {
+          "attackKey": "MAIN",
+          "attackType": "SINGLE",
+          "origin": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMY"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "BINDING",
+            "targetBindingId": "TGT_ENEMY"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_AS2_DAMAGE",
+              "attackKey": "MAIN"
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "プレゼント・ストライク",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_KARINA_SANTA_PS1",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 1
+    },
+    "triggers": [
+      {
+        "eventType": "DamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "AND",
+          "conditions": [
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isReflectedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            },
+            {
+              "kind": "NOT",
+              "condition": {
+                "kind": "EVENT_PAYLOAD",
+                "field": "isLinkedDamage",
+                "op": "EQ",
+                "value": true
+              }
+            }
+          ]
+        }
+      },
+      {
+        "eventType": "EvasionActivated",
+        "category": "FACT",
+        "sourceSelector": "ENEMY",
+        "targetSelector": "SELF"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_PS1_HEAL"
+            },
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_PRESENT_MARKER"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": {
+              "kind": "SELF"
+            },
+            "markerId": "MARKER_KARINA_SANTA_SANTACOS"
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PS1_PP_GAIN"
+                }
+              ]
+            }
+          ],
+          "elseSteps": []
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "悪い子はプレゼント没収〜",
+      "tags": []
+    }
+  },
+  {
+    "skillDefinitionId": "SKL_KARINA_SANTA_PS2",
+    "skillType": "PS",
+    "cost": {
+      "resource": "PP",
+      "amount": 2
+    },
+    "triggers": [
+      {
+        "eventType": "TurnStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF"
+      }
+    ],
+    "resolution": {
+      "kind": "IMMEDIATE",
+      "steps": [
+        {
+          "kind": "ACTION",
+          "target": {
+            "kind": "SELF"
+          },
+          "targetCondition": {
+            "kind": "TARGET_HAS_MARKER",
+            "target": {
+              "kind": "SELF"
+            },
+            "markerId": "MARKER_KARINA_SANTA_PRESENT"
+          },
+          "actions": [
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_PS2_HEAL"
+            },
+            {
+              "effectActionDefinitionId": "ACT_KARINA_SANTA_PS2_REMOVE_PRESENTS"
+            }
+          ]
+        },
+        {
+          "kind": "BRANCH",
+          "condition": {
+            "kind": "TARGET_STATE",
+            "target": {
+              "kind": "SELF"
+            },
+            "field": "POSITION_ROW",
+            "op": "EQ",
+            "value": "FRONT"
+          },
+          "thenSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PS2_ATTRACTION"
+                }
+              ]
+            },
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "targetCondition": {
+                "kind": "NOT",
+                "condition": {
+                  "kind": "TARGET_HAS_MARKER",
+                  "target": {
+                    "kind": "SELF"
+                  },
+                  "markerId": "MARKER_KARINA_SANTA_SANTACOS"
+                }
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PS2_DMG_DOWN"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PS2_EX_GAIN_DOWN"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PS2_SANTACOS_MARKER"
+                }
+              ]
+            }
+          ],
+          "elseSteps": [
+            {
+              "kind": "ACTION",
+              "target": {
+                "kind": "SELF"
+              },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PRESENT_MARKER"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PRESENT_MARKER"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PRESENT_MARKER"
+                },
+                {
+                  "effectActionDefinitionId": "ACT_KARINA_SANTA_PRESENT_MARKER"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "cooldown": {
+      "unit": "ACTION",
+      "count": 0
+    },
+    "traits": {},
+    "metadata": {
+      "displayName": "ここでサンタが登場〜♪",
+      "tags": []
+    }
+  }
+]

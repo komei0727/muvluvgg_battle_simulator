@@ -29,7 +29,9 @@ import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-TGT-14（誘引）を、実 `catalog/` の未改変のスキルと実`resolveSkillUse`経路で確かめる。
- * 誘引と連動効果の付与だけは、Catalogにまだ所持者がいないためテスト用の定義を使う。
+ * 誘引と連動効果の付与だけは、所持者の
+ * スキルの他の効果（回復・前後列の分岐）を混ぜないためテスト用の定義を使う。実際の所持者の
+ * 振る舞いは `UNIT_KARINA_SANTA.test.ts` で確かめる。
  */
 
 const ATTACKERS = {

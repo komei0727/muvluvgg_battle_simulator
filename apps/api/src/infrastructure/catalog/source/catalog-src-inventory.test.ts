@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { readCatalogSource } from "./catalog-src-aggregator.js";
 
 /**
- * `catalog-src/` の変換済み件数の正本。ここで固定する期待件数（変換済み Unit 95 /
+ * `catalog-src/` の変換済み件数の正本。ここで固定する期待件数（変換済み Unit 96 /
  * Memory 49 / EXERCISE_ENEMY 19 / COMBINED_EXERCISE_ENEMY 5）が唯一の台帳であり、
  * Unit・Memory を追加・削除する PR は同じ PR でこの期待値を更新する。黙った増減
  * （変換したのに数え漏れる、消したのに気づかれない）をここで検出する。
@@ -27,7 +27,7 @@ function apiPackageRootPath(...segments: string[]): string {
 }
 
 describe("catalog-src/ inventory", () => {
-  it("IT-CAT-INV-001: catalog-src/ has exactly 95 converted units, excluding synthetic INTERNAL fixtures and the enemies of the two exercise modes", () => {
+  it("IT-CAT-INV-001: catalog-src/ has exactly 96 converted units, excluding synthetic INTERNAL fixtures and the enemies of the two exercise modes", () => {
     const source = readCatalogSource(apiPackageRootPath("catalog-src"));
     const converted = source.units.filter(
       (unit) =>
@@ -38,7 +38,7 @@ describe("catalog-src/ inventory", () => {
           (unit as { category?: string }).category ?? "PLAYABLE",
         ),
     );
-    expect(converted).toHaveLength(95);
+    expect(converted).toHaveLength(96);
   });
 
   it("IT-CAT-INV-002: catalog-src/ has exactly 49 converted memories", () => {

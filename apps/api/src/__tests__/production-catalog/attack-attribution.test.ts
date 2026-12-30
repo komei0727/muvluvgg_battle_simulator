@@ -151,11 +151,15 @@ describe("本番カタログのDAMAGE参照と攻撃定義 (B33, B34)", () => {
       expect(error).toBeInstanceOf(CatalogIntegrityError);
       violations = (error as CatalogIntegrityError).violations;
     }
-    expect(new Set(violations.map(({ rule }) => rule))).toEqual(
-      new Set(["DAMAGE_WITHOUT_ATTACK_KEY"]),
+    // 自身のマーカーを消費する追加ヒットは単体攻撃だけが宣言できるため、攻撃定義が無いと別の違反も重なる。
+    const missingKeys = violations.filter(({ rule }) => rule === "DAMAGE_WITHOUT_ATTACK_KEY");
+    expect(
+      new Set(violations.filter((entry) => !missingKeys.includes(entry)).map(({ rule }) => rule)),
+    ).toEqual(new Set(["SELF_MARKER_HITS_ON_MULTIPLE_TARGETS"]));
+    expect(missingKeys).toHaveLength(
+      attributed.reduce((total, { keys }) => total + keys.length, 0),
     );
-    expect(violations).toHaveLength(attributed.reduce((total, { keys }) => total + keys.length, 0));
-    expect(new Set(violations.map(({ targetId }) => targetId))).toEqual(
+    expect(new Set(missingKeys.map(({ targetId }) => targetId))).toEqual(
       new Set(attributed.map(({ skill }) => skill.skillDefinitionId)),
     );
   });
