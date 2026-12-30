@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Canonical PR-level quality gate. Runs every check the PR CI
 # (.github/workflows/pr.yml) runs, in the same job order:
-#   changes -> quality -> container -> ui.
+#   common -> quality -> container -> ui.
+# (The CI's changes job only decides which of them run; here all of them do.)
 # Must be executed from the repository root.
 #
 # Prerequisites:
@@ -21,7 +22,7 @@ if ! docker info >/dev/null 2>&1; then
   exit 2
 fi
 
-# changes job
+# common job
 mise run format:check
 mise run ci:test
 

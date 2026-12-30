@@ -15,6 +15,10 @@ jobs:
       head-sha: ${{ github.event.pull_request.head.sha }}
       merge-base-diff: true
 
+  # Always runs, in parallel with the classification.
+  common:
+    uses: ./.github/workflows/reusable-common-checks.yml
+
   quality:
     needs: changes
     if: needs.changes.outputs.run_api == 'true'
@@ -57,7 +61,7 @@ jobs:
   # green just because nothing failed.
   gate:
     name: Quality Gate Result
-    needs: [changes, quality, container, ui]
+    needs: [changes, common, quality, container, ui]
     # always(): a skipped or failed upstream gate must still be evaluated
     # here, not cascade-skip this job — a skipped aggregate would leave the
     # required context unresolved, which is the failure this job prevents.
@@ -74,6 +78,7 @@ jobs:
           RUN_API: ${{ needs.changes.outputs.run_api }}
           RUN_UI: ${{ needs.changes.outputs.run_ui }}
           CHANGES_RESULT: ${{ needs.changes.result }}
+          COMMON_RESULT: ${{ needs.common.result }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           CONTAINER_RESULT: ${{ needs.container.result }}
           UI_RESULT: ${{ needs.ui.result }}

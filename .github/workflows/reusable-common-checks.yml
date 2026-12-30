@@ -1,0 +1,30 @@
+# Checks that no other job covers, called by pr.yml / release-images.yml. The
+# caller must let it run on every trigger, without `needs:` or `if:`: the
+# workspace gates skip on a change that does not concern them, while
+# format:check covers the whole repo tree (a UI-only Prettier violation must not
+# pass CI).
+#
+# Separate from the classification (reusable-changes.yml), which every
+# workspace gate waits for: these checks take over a minute.
+name: Common checks (reusable)
+
+on:
+  workflow_call:
+
+jobs:
+  common:
+    name: Common checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: jdx/mise-action@v2
+
+      - name: Install dependencies
+        run: mise run install
+
+      - name: Format check
+        run: mise run format:check
+
+      - name: Test the CI scripts
+        run: mise run ci:test

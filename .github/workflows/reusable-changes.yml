@@ -3,7 +3,8 @@
 # status checks then report success/skipped instead of staying Pending when
 # a change only touches one workspace. Downstream jobs read run_api /
 # run_ui and skip themselves at the job level.
-# Decision logic: scripts/ci/classify-changed-paths.mjs.
+# Decision logic: scripts/ci/detect-changed-workspaces.sh (which paths changed)
+# and scripts/ci/classify-changed-paths.mjs (which gates they need).
 name: Detect changed workspaces (reusable)
 
 on:
@@ -49,38 +50,12 @@ jobs:
 
       - uses: jdx/mise-action@v2
 
-      - name: Install dependencies
-        run: mise run install
-
-      # Runs here, not in the quality gates, because those skip on a
-      # single-workspace change — this job is the only one guaranteed to
-      # always run, and format:check covers the whole repo tree regardless
-      # of workspace (a UI-only Prettier violation must not pass CI).
-      - name: Format check
-        run: mise run format:check
-
-      - name: Test the change-classification logic
-        run: mise run ci:test
-
+      # Nothing else belongs in this job: every workspace gate waits for it.
+      # Checks that must always run go to reusable-common-checks.yml.
       - name: Classify changed paths
         id: classify
         env:
           BASE_SHA: ${{ inputs.base-sha }}
           HEAD_SHA: ${{ inputs.head-sha }}
           MERGE_BASE_DIFF: ${{ inputs.merge-base-diff }}
-        run: |
-          ZERO_SHA="0000000000000000000000000000000000000000"
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "$ZERO_SHA" ] || ! git cat-file -e "$BASE_SHA" 2>/dev/null; then
-            # New branch or an unresolvable base (force-push, history
-            # rewrite): fail safe and run both gates rather than guess.
-            echo "run_api=true" >> "$GITHUB_OUTPUT"
-            echo "run_ui=true" >> "$GITHUB_OUTPUT"
-          elif [ "$MERGE_BASE_DIFF" = "true" ]; then
-            git diff --name-only "$BASE_SHA...$HEAD_SHA" \
-              | mise exec -- node scripts/ci/classify-changed-paths.mjs \
-              >> "$GITHUB_OUTPUT"
-          else
-            git diff --name-only "$BASE_SHA" "$HEAD_SHA" \
-              | mise exec -- node scripts/ci/classify-changed-paths.mjs \
-              >> "$GITHUB_OUTPUT"
-          fi
+        run: mise exec -- bash scripts/ci/detect-changed-workspaces.sh >> "$GITHUB_OUTPUT"

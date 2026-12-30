@@ -27,6 +27,10 @@ jobs:
       head-sha: ${{ github.sha }}
       merge-base-diff: false
 
+  # Always runs, in parallel with the classification.
+  common:
+    uses: ./.github/workflows/reusable-common-checks.yml
+
   # Both gates run whenever anything releasable changed, even for a UI-only
   # change: the release deploys both, so both must be verified.
   quality:
@@ -43,9 +47,9 @@ jobs:
 
   release:
     name: Build, smoke-test and push the API image
-    # No always(): a failed or skipped gate skips the release, so a commit
-    # that did not pass both gates never gets an image.
-    needs: [quality, ui]
+    # No always(): a failed or skipped job skips the release, so a commit
+    # that did not pass the common checks and both gates never gets an image.
+    needs: [common, quality, ui]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Workload Identity Federation only accepts jobs of this environment.

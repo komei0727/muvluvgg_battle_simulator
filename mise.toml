@@ -85,7 +85,7 @@ description = "Build the production container image and run local Docker smoke t
 run = "bash scripts/container-smoke-test.sh"
 
 [tasks."ci:test"]
-description = "Test the CI changed-path classification logic (scripts/ci/)"
+description = "Test the CI and deploy scripts and the workflow structure (scripts/ci/)"
 run = "node --test scripts/ci/*.test.mjs"
 
 [tasks.check]
