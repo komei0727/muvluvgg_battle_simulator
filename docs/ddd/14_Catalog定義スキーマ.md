@@ -2646,7 +2646,7 @@ counterUpdates:
 - `OWNER`（省略時）: カウンターを持つスキルの所有者。「自身が累計で最大HP×X%のダメージを受けた際」に使う。
 - `TRIGGER_TARGET`: 契機のダメージを受けたユニット。最大HPは、そのダメージのイベントが記録した時点の値を使う。「味方が累計で最大HP×X%のダメージを受けた際」に使う。
 
-`SKILL_RUNTIME`のカウンターは所有者ごとに1つで、ダメージを受けたユニットごとには分かれない。味方ごとに累計する場合は、配置（`POSITION_SLOT`）で契機を絞ったカウンターを配置の数だけ宣言する（例: `SKL_PLANENO_CEX_PS2`）。1つのカウンターへ複数の味方のダメージを足すと、閾値に届いていない味方が契機の対象になる。
+`SKILL_RUNTIME`のカウンターは所有者ごとに1つで、ダメージを受けたユニットごとには分かれない。味方ごとに累計する場合は、配置（`POSITION_ROW`・`POSITION_COLUMN`）で契機を絞ったカウンターを配置の数だけ宣言する（例: `SKL_PLANENO_CEX_PS2`、Q-CAT-EFF-21）。1つのカウンターへ複数の味方のダメージを足すと、閾値に届いていない味方が契機の対象になる。
 
 `INCREMENT`によるカウントは、`RUNTIME_COUNTER` Conditionを対象イベント自身（`counterUpdates[].trigger`と同じ`eventType`）へ直接付与し、`modulo`で周期を絞り込む。一方`CUMULATIVE_DAMAGE_THRESHOLD`は、`counterUpdates[].trigger`（`DamageApplied`など）ごとに閾値を超えたとは限らないため、`RUNTIME_COUNTER`をそのまま使うと閾値を超えていない被ダメージでも「前回超えた時のvalueがまだ条件を満たす」まま誤って再発火しうる。そのため`CUMULATIVE_DAMAGE_THRESHOLD`を消費するPSは、`counterUpdates[].trigger`ではなく`RuntimeCounterChanged`をtriggerのeventTypeとする。
 
