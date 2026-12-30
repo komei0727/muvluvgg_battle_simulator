@@ -67,18 +67,26 @@ pnpm install
 ### 品質ゲートの正本: `scripts/run-quality-gates.sh`
 
 PR 相当のローカル検証の**正本は `scripts/run-quality-gates.sh` の1つだけ**。PR CI
-（`.github/workflows/pr.yml`）と同じチェックを同じ job 順で実行する。
+（`.github/workflows/pr.yml`）と同じチェックを、2つの系統に分けて同時に実行する。
 
 ```bash
 bash scripts/run-quality-gates.sh
-# common:    format:check → ci:test
-# quality:   typecheck → lint → test:coverage → check:circular → check-ui-fixtures
-# container: test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
-# ui:        ui:typecheck → ui:lint → ui:test:coverage → ui:build
-#            → edge:typecheck → edge:lint → edge:test:coverage → edge:smoke
-#            → playwright install chromium → ui:e2e
-#            → ui:e2e:visual（Linux のみ。baseline が Linux 専用のため他OSではskip）
+# 先に:   docker の確認 → playwright install chromium
+# api系統: typecheck → lint → test:coverage → check:circular → check-ui-fixtures
+#          → test:container（Docker 必須 — daemon 未起動なら冒頭で fail する）
+# ui系統:  format:check → ci:test
+#          → ui:typecheck → ui:lint → ui:openapi:check → ui:check:circular
+#          → ui:test:coverage → ui:build
+#          → edge:typecheck → edge:lint → edge:test:coverage → edge:smoke → ui:e2e
+#          → ui:e2e:visual（Linux のみ。baseline が Linux 専用のため他OSではskip）
+
+bash scripts/run-quality-gates.sh --serial   # 調査用。1工程ずつ、出力をそのまま表示する
 ```
+
+- 工程ごとの出力はログファイルに分かれ、最後に工程別の時間と置き場所を表示する。失敗した工程はログの末尾も表示する。
+- 片方の系統が失敗しても、もう片方は最後まで実行する。失敗した系統の残りの工程は `not run` と表示する。
+- `test:coverage` と `test:container` は同時に動かさない（API テストが時間切れになるため）。同じ系統に置いて保証しているので、別の系統へ移さない。
+- Vitest の worker 数は、使用可能な CPU を2系統で分けて決める（`VITEST_MAX_WORKERS`）。`--serial` では制限しない。
 
 前提: Docker daemon が起動していること。Playwright Chromium はスクリプトが自動インストールする
 （Linux では PR CI と同じ `--with-deps` で OS 依存ライブラリも導入する。CI 外では sudo を求められることがある）。
