@@ -89,6 +89,30 @@ export function moveAttractorToFront(
     : [holder, ...units.filter((unit) => unit !== holder)];
 }
 
+/**
+ * 契機の相手を対象にする指定で、契機の相手`ordered[0]`を、契機の相手でない所持者へ置き換える。
+ * `outsiders`は、同じ絞り込み条件に合う相手陣営のほかのユニット。引き付けた所持者がその中に
+ * いなければ`undefined`を返す。
+ */
+export function replaceTriggeredTarget(
+  units: readonly BattleUnit[],
+  ordered: readonly BattleUnit[],
+  outsiders: readonly BattleUnit[],
+  state: AttractionState,
+): { readonly units: readonly BattleUnit[]; readonly replaced: BattleUnitId } | undefined {
+  const holder =
+    state.kind === "ATTRACTED"
+      ? outsiders.find((unit) => unit.battleUnitId === state.battleUnitId)
+      : undefined;
+  const [first] = ordered;
+  return holder === undefined || first === undefined
+    ? undefined
+    : {
+        units: [holder, ...units.filter((unit) => unit !== first)],
+        replaced: first.battleUnitId,
+      };
+}
+
 /** `before`から`after`へ進む間に新しく消費した1回分。 */
 export function newAttractionConsumption(
   before: AttractionState,

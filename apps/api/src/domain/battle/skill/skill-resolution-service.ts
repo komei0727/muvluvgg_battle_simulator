@@ -10,7 +10,11 @@ import { referencedMarkerStacks } from "../model/marker-holdings.js";
 import type { BattleUnit } from "../model/battle-unit.js";
 import { collectStepTargets } from "./step-targets.js";
 import { collectConditionOnlyBindingIds } from "../targeting/condition-only-bindings.js";
-import { attractTriggerTargets } from "./trigger-target-attraction.js";
+import {
+  alignTriggerContext,
+  attractTriggerTargets,
+  type TriggerBindingOutcome,
+} from "./trigger-target-attraction.js";
 import {
   initialAttraction,
   newAttractionConsumption,
@@ -1028,10 +1032,11 @@ function resolveEffectSequence(
     source,
     allUnits,
     originalTriggerContext,
-    unitDefinitions,
+    conditionOnlyBindingIds,
     beforeAttraction,
   );
-  const { triggerContext } = attracted;
+  const attractedUnitIds = new Set(attracted.replacedUnitIds);
+  const bindingOutcomes = new Map<TargetBindingId, TriggerBindingOutcome>();
   let attractionState = attracted.attraction;
   // R-SKL-01 #1: targetBindingsを定義順に一度だけ評価する。
   // R-TGT-09/10: `base: BINDING`が同じsequence内の先行bindingを参照できるよう、
@@ -1051,14 +1056,14 @@ function resolveEffectSequence(
       continue;
     }
     // 仮解決（`probe`）は乱数（R-TGT-11）もStealth（R-TGT-08）も誘引（R-TGT-14）も消費しない。
-    const { units, stealthConsumption, attraction, selection } = probe
+    const { units, stealthConsumption, attraction, attractedFrom, selection } = probe
       ? {
           ...probeTargets(
             binding.selector,
             source,
             allUnits,
             resolvedBindingUnits,
-            triggerContext,
+            attracted.triggerContext,
             unitDefinitions,
             attractionState,
           ),
@@ -1070,7 +1075,7 @@ function resolveEffectSequence(
           source,
           allUnits,
           resolvedBindingUnits,
-          triggerContext,
+          attracted.triggerContext,
           unitDefinitions,
           consumedStealthEffectInstanceIds,
           random,
@@ -1087,6 +1092,10 @@ function resolveEffectSequence(
     // 第一優先対象のステルスも誘引も消費しない。行動選択の判定（消費しない解決）とも一致する。
     if (!conditionOnlyBindingIds.has(binding.targetBindingId)) {
       attractionState = attraction;
+      bindingOutcomes.set(binding.targetBindingId, { selected: units, attractedFrom });
+      if (attractedFrom !== undefined) {
+        attractedUnitIds.add(attractedFrom);
+      }
       if (stealthConsumption !== undefined) {
         stealthConsumptions.push(stealthConsumption);
         consumedStealthEffectInstanceIds.add(stealthConsumption.effectInstanceId);
@@ -1098,6 +1107,16 @@ function resolveEffectSequence(
       toResolvedBinding(units, binding.selector, selection?.fallbackDepth ?? 0),
     );
   }
+
+  const triggerContext = alignTriggerContext(
+    sequence,
+    source,
+    allUnits,
+    attracted.triggerContext,
+    conditionOnlyBindingIds,
+    attractionState,
+    bindingOutcomes,
+  );
 
   const steps: EffectStepPlan[] = [];
   const targetUnitIds: BattleUnitId[] = [];
@@ -1184,9 +1203,7 @@ function resolveEffectSequence(
     attraction: { state: attractionState },
     ...(attractionConsumption !== undefined ? { attractionConsumption } : {}),
     ...(triggerContext !== undefined ? { triggerContext } : {}),
-    ...(attracted.replacedUnitIds.size > 0
-      ? { attractedTriggerUnitIds: attracted.replacedUnitIds }
-      : {}),
+    ...(attractedUnitIds.size > 0 ? { attractedTriggerUnitIds: attractedUnitIds } : {}),
     deferredBindings,
     attackRedirectSteps: collectAttackRedirectSteps(sequence.steps, effectActions),
     ...(selectionObserver !== undefined && !probe ? { selectionObserver } : {}),
