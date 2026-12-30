@@ -83,7 +83,7 @@ def test_try_registers_and_compares_and_drops_the_worse_one(tmp_path, api):
     assert stopped["skippedRuns"] == (32 - 8) * 4
     assert server.executed_runs == 2 * 8 * 4
     text = run("compare", directory, "--baseline", "team").stdout
-    assert "swapped" in text and "下（8戦で打ち切り）" in text
+    assert "swapped" in text and "下（8試行で打ち切り）" in text
     assert "相手の重み: rival 75%・weak 25%" in text
 
 
@@ -140,13 +140,13 @@ def test_the_plan_table_counts_the_battles(tmp_path, api):
 
     text = run("search", "plan", directory, "--candidate", "swapped").stdout
 
-    assert "一次試行（1案 32戦 × 4対戦）" in text
+    assert "一次試行（1案 32試行 × 4対戦）" in text
     assert "勝率の差の95%区間の半幅" in text and "ポイント" in text
 
 
 @pytest.mark.parametrize(
     ("first", "second", "verdict"),
-    [(0, 9, "上"), (9, 0, "下"), (9, 9, "区別できない")],
+    [(0, 9, "上"), (9, 0, "下"), (9, 9, "判別不能")],
 )
 def test_the_table_says_which_side_the_difference_falls(tmp_path, api, first, second, verdict):
     serve(WinServer(STRONG | {"UNIT_A": first, "UNIT_B": second}))
@@ -159,6 +159,28 @@ def test_the_table_says_which_side_the_difference_falls(tmp_path, api, first, se
 
     [row] = [line for line in lines if "swapped" in line]
     assert row.split("│")[-2].strip() == verdict
+
+
+def test_a_drop_against_another_baseline_is_named_as_such(tmp_path, api):
+    # 1番手の強さは swapped < team < strong。strong との比較で swapped を落とす。
+    serve(WinServer(STRONG | {"UNIT_A": 5, "UNIT_B": 0, "UNIT_D": 9}))
+    directory = init(tmp_path)
+    strong = change(
+        {"kind": "replaceUnit", "formationNumber": 1, "index": 0, "unitId": "UNIT_D"},
+        label="strong",
+    )
+    invoke("search", "propose", directory, "-", payload=[SWAP, strong])
+    command = {"id": "r1", "candidateIds": ["team", "swapped", "strong"], "runs": 16}
+    options = ("--until-separated", "--baseline", "strong")
+    invoke("search", "round", directory, "-", *options, payload=command)
+
+    def verdict(baseline):
+        lines = run("compare", directory, "--baseline", baseline).stdout.splitlines()
+        [row] = [line for line in lines if "swapped" in line]
+        return row.split("│")[-2].strip()
+
+    assert verdict("strong") == "下（8試行で打ち切り）"
+    assert verdict("team") == "下（strong との比較で打ち切り: 8試行の勝率が下）"
 
 
 def test_a_search_of_another_format_is_not_opened(tmp_path, api):

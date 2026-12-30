@@ -27,7 +27,7 @@ from mlgg_lab_common.models import ConfigError
 
 from .search_comparison import compare_phase, print_comparison
 from .search_config import load_search_config, plan_search_config
-from .search_objective import WIN_RATE_DIFFERENCE
+from .search_objective import WIN_RATE_TABLE
 from .search_profile import TOTAL_WAR_PROFILE
 from .search_space import FORMAT
 
@@ -58,7 +58,7 @@ register_search_commands(
         connection=lambda path: load_search_config(path).execution.api,
         kinds=KindOption,
         change_settings="moves",
-        difference=WIN_RATE_DIFFERENCE,
+        table=WIN_RATE_TABLE,
         print_comparison=print_comparison,
     ),
 )

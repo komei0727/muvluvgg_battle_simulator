@@ -14,7 +14,7 @@ from typing import Any, Literal
 
 from pydantic import Field
 
-from mlgg_lab_common.cli.search_plan_table import DifferenceFormat
+from mlgg_lab_common.cli.search_plan_table import SearchTableFormat
 from mlgg_lab_common.interactive.profile import Bounds, Difference, Observation
 from mlgg_lab_common.models import Side, Spec
 from mlgg_lab_common.search.problem import Matchup
@@ -88,6 +88,6 @@ def paired_interval(deltas: Sequence[float], bounds: Bounds) -> list[float] | No
     return [max(-1.0, min(1.0, center + NormalDist().inv_cdf(bound) * error)) for bound in bounds]
 
 
-WIN_RATE_DIFFERENCE = DifferenceFormat(
-    lambda estimate: "勝率", lambda width: f"{width * 100:.1f}ポイント"
+WIN_RATE_TABLE = SearchTableFormat(
+    lambda estimate: "勝率", lambda width: f"{width * 100:.1f}ポイント", trial="試行", sent="戦"
 )

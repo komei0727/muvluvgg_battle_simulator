@@ -53,7 +53,7 @@ from ..search.method import IncompatibleMethodError
 from ..search.operations import OperationError
 from ..search.problem import MethodBinding, SearchProblem, SearchProblemError
 from .commands import ACCESS_KEY_ENV, TargetOpt
-from .search_plan_table import DifferenceFormat, print_search_plan
+from .search_plan_table import SearchTableFormat, print_search_plan
 from .search_try_table import print_try
 
 AccessKey = Annotated[str | None, typer.Option("--access-key", envvar=ACCESS_KEY_ENV)]
@@ -119,7 +119,7 @@ class SearchLab:
     kinds: type[StrEnum]
     # 変更を有効にする設定の項目。案を1つも作れなかった理由に書く。
     change_settings: str
-    difference: DifferenceFormat
+    table: SearchTableFormat
     # `SearchProfile.compare` の結果を表にする。
     print_comparison: Callable[[Any], None]
     # 作る前に API へ聞いて確かめること。戻り値は探索に残す注意。
@@ -278,8 +278,8 @@ def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
             bool,
             typer.Option(
                 "--until-separated",
-                help="一次試行を8戦・16戦・runs戦に分けて送り、--baseline を下回ると分かった案"
-                "（差の99%区間が0より下）を途中で落とす",
+                help="一次試行を8試行・16試行・runs試行に分けて送り、--baseline を下回ると"
+                "分かった案（差の99%区間が0より下）を途中で落とす",
             ),
         ] = False,
         baseline: Annotated[
@@ -357,7 +357,7 @@ def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
             if output_format is ShowFormat.JSON:
                 emit(result)
             else:
-                print_search_plan(result, lab.difference)
+                print_search_plan(result, lab.table)
             if not result["fits"]:
                 raise typer.Exit(1)
         except SEARCH_ERRORS as error:
@@ -439,7 +439,7 @@ def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
             if output_format is ShowFormat.JSON:
                 emit(outcome.payload)
             else:
-                print_try(outcome, lab.difference, lab.print_comparison)
+                print_try(outcome, lab.table, lab.print_comparison)
             if outcome.exit_code:
                 raise typer.Exit(outcome.exit_code)
         except SEARCH_ERRORS as error:
@@ -518,7 +518,7 @@ def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
 
 
 def _effective_gears(problem: SearchProblem, candidate: SearchCandidate) -> list:
-    """枠ごとの実際に送るギア。複合戦術演習では、それを編成ごとに並べる。"""
+    """枠ごとの実際に送るギア。編成を並べる形式では、それを編成ごとに並べる。"""
     if isinstance(candidate, CombinedCandidate):
         return [_effective_gears(problem, formation) for formation in candidate.formations]
     return [

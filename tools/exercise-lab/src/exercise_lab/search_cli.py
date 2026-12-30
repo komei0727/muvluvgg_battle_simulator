@@ -62,7 +62,7 @@ from .search_export import (
     export_candidate,
     write_formations,
 )
-from .search_objective import SCORE_DIFFERENCE
+from .search_objective import SCORE_TABLE
 from .search_profile import EXERCISE_PROFILE
 from .search_show import show_candidates
 from .search_show_table import print_show_tables
@@ -124,7 +124,7 @@ register_search_commands(
         connection=lambda path: load_search_config(path).execution.api,
         kinds=KindOption,
         change_settings="moves・gear",
-        difference=SCORE_DIFFERENCE,
+        table=SCORE_TABLE,
         print_comparison=print_comparison,
         check_new=check_stat_constraints,
         check_listing=_check_listing,

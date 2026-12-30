@@ -10,7 +10,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from mlgg_lab_common.cli.table_output import print_unclipped
+from mlgg_lab_common.cli.table_output import print_unclipped, verdict
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
 from mlgg_lab_common.interactive.formation_diff import formation_changes
 from mlgg_lab_common.interactive.labels import (
@@ -131,9 +131,9 @@ def print_comparison(comparison: Comparison, console: Console | None = None) -> 
         Text(f"{candidate_name(result['baselineId'], labels)}（基準）"),
         str(result["baselineRuns"]),
         _percent(result["baselineWinRate"]),
-        "-",
-        "-",
-        "-",
+        "—",
+        "—",
+        "—",
     )
     for row in result["comparisons"]:
         rate = row["winRate"]
@@ -143,19 +143,27 @@ def print_comparison(comparison: Comparison, console: Console | None = None) -> 
             str(row["pairedRuns"]),
             _percent(rate["candidate"]),
             _points(rate["delta"]),
-            "-" if interval is None else Text(f"[{_points(interval[0])}, {_points(interval[1])}]"),
-            Text(_verdict(row, result.get("stoppedEarly", {}).get(row["candidateId"]))),
+            "—" if interval is None else Text(f"[{_points(interval[0])}, {_points(interval[1])}]"),
+            Text(_verdict(comparison, row)),
         )
     print_unclipped(console or Console(), table)
 
 
-def _verdict(row: Mapping[str, Any], stopped: Mapping[str, Any] | None) -> str:
-    interval = row["winRate"]["confidenceInterval95"]
-    if interval is None:
-        verdict = "-"
-    else:
-        verdict = "上" if interval[0] > 0 else "下" if interval[1] < 0 else "区別できない"
-    return verdict if stopped is None else f"{verdict}（{stopped['runs']}戦で打ち切り）"
+def _verdict(comparison: Comparison, row: Mapping[str, Any]) -> str:
+    """差の区間による判定。途中で落とした案には、落とした根拠を添える。
+
+    落としたときの基準がこの比較の基準と違えば、根拠はこの表の差ではないので、その基準を書く。
+    """
+    result = comparison.result
+    current = verdict(row["winRate"]["confidenceInterval95"])
+    stopped = result.get("stoppedEarly", {}).get(row["candidateId"])
+    if stopped is None:
+        return current
+    reason = f"{stopped['runs']}試行の勝率が下"
+    if stopped["baselineId"] != result["baselineId"]:
+        other = candidate_name(stopped["baselineId"], comparison.labels)
+        return f"{current}（{other} との比較で打ち切り: {reason}）"
+    return f"下（{stopped['runs']}試行で打ち切り）" if current == "下" else f"打ち切り（{reason}）"
 
 
 def _notes(comparison: Comparison) -> list[str]:
@@ -177,8 +185,8 @@ def _notes(comparison: Comparison) -> list[str]:
 
 
 def _percent(value: float | None) -> str:
-    return "-" if value is None else f"{value * 100:.1f}%"
+    return "—" if value is None else f"{value * 100:.1f}%"
 
 
 def _points(value: float | None) -> str:
-    return "-" if value is None else f"{value * 100:+.1f}"
+    return "—" if value is None else f"{value * 100:+.1f}"

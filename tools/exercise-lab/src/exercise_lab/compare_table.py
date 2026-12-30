@@ -16,25 +16,13 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
-from mlgg_lab_common.cli.table_output import print_unclipped
+from mlgg_lab_common.cli.table_output import print_unclipped, verdict
 from mlgg_lab_common.interactive.labels import candidate_name
 
 from .inputs.combined import MAX_FORMATIONS
 from .search_target_rate_table import constraint_lines
 
 _MINUS = "−"
-
-
-def verdict(interval: Sequence[float] | None) -> str:
-    """差の95%区間が0より上なら「上」、下なら「下」、0にかかれば「判別不能」。"""
-    if interval is None:
-        return "—"
-    low, high = interval
-    if low > 0:
-        return "上"
-    if high < 0:
-        return "下"
-    return "判別不能"
 
 
 def _stopped_verdict(

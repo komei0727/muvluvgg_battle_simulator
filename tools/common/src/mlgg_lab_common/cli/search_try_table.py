@@ -10,7 +10,7 @@ from rich.text import Text
 
 from ..interactive.labels import candidate_name
 from ..interactive.try_candidates import TryOutcome
-from .search_plan_table import DifferenceFormat, print_search_plan
+from .search_plan_table import SearchTableFormat, print_search_plan
 
 _NOT_SENT = {
     "REJECTED": "使えない案があるため、1件も登録・送信していない"
@@ -22,7 +22,7 @@ _NOT_SENT = {
 
 def print_try(
     outcome: TryOutcome,
-    difference: DifferenceFormat,
+    form: SearchTableFormat,
     print_comparison: Callable[[Any], None],
     console: Console | None = None,
 ) -> None:
@@ -30,16 +30,16 @@ def print_try(
     console = console or Console()
     payload = outcome.payload
     if payload["status"] in _NOT_SENT:
-        print_search_plan(payload["plan"], difference, console)
+        print_search_plan(payload["plan"], form, console)
         console.print(Text(_NOT_SENT[payload["status"]]), soft_wrap=True)
         return
     if outcome.comparison is not None:
         print_comparison(outcome.comparison)
-    for line in _lines(payload, outcome.exit_code):
+    for line in _lines(payload, outcome.exit_code, form):
         console.print(Text(line), soft_wrap=True)
 
 
-def _lines(payload: Mapping[str, Any], exit_code: int) -> Iterator[str]:
+def _lines(payload: Mapping[str, Any], exit_code: int, form: SearchTableFormat) -> Iterator[str]:
     execution, budget = payload["execution"], payload["budget"]
     if payload["status"] == "STOPPED":
         yield f"途中で止まった（{execution['stopReason']}）: {execution.get('detail') or '中断'}"
@@ -50,10 +50,13 @@ def _lines(payload: Mapping[str, Any], exit_code: int) -> Iterator[str]:
     for row in execution.get("untilSeparated", {}).get("stopped", []):
         name = candidate_name(row["candidateId"], {row["candidateId"]: row["labels"]})
         yield (
-            f"途中で落とした案（{name}）: {row['runs']}戦で起点を下回った"
-            f"（{row['skippedRuns']:,}試行を省いた）"
+            f"途中で落とした案（{name}）: {row['runs']}{form.trial}で起点を下回った"
+            f"（{row['skippedRuns']:,}{form.sent}を省いた）"
         )
-    yield f"送った試行: {payload['sentRuns']:,}（ラウンド {payload['roundId']} の合計。再送を含む）"
+    yield (
+        f"送った{form.sent}: {payload['sentRuns']:,}"
+        f"（ラウンド {payload['roundId']} の合計。再送を含む）"
+    )
     yield (
         f"残りの予算: {budget['remaining']:,}"
         f"（うち確認試行の確保 {budget['reservedForConfirmation']:,}）"

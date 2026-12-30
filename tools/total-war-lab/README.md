@@ -111,6 +111,8 @@ uv run total-war-lab compare "$search_dir" --baseline baseline --phase confirmat
   `partialRuns` に出す。
 - 95%区間は、対応のある差に「差が +1・−1 の試行を半分ずつ、0 の試行を1つ」足してから正規近似で求める。勝率が 0% や 100% に
   寄ると全試行で差が同じになり、復元抽出の区間は幅が0になって、数戦で断定してしまうため。
+- 判定は、差の区間が0より上なら「上」、下なら「下」、0にかかれば「判別不能」。`--until-separated` が途中で落とした案には
+  「下（8試行で打ち切り）」のように添える。別の基準との比較で落とした案には、その基準の名前を書く。
 - **育成は、自分と相手ごとに別々に当てる。** 自分は `inputs.playerData`・`inputs.academyLevels`・`trainingOverrides`、相手は
   `opponents[].playerData`・`academyLevels`。相手の手持ちデータを書かないと、レベル200・ギアなし（編成に書いたギアは使う）で
   評価し、`warnings` と比較の表に注意を出す。学園レベルも書かなければ、相手には強化計算が掛からない。

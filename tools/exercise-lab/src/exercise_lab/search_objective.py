@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from statistics import mean
 from typing import Any
 
-from mlgg_lab_common.cli.search_plan_table import DifferenceFormat
+from mlgg_lab_common.cli.search_plan_table import SearchTableFormat
 from mlgg_lab_common.interactive.profile import Bounds, Difference, Observation
 from mlgg_lab_common.interactive.trials import INTERVAL_95, SavedTrial, paired_bootstrap
 
@@ -99,4 +99,4 @@ def _difference_name(estimate: Mapping[str, Any]) -> str:
 
 
 # スコアは大きいので、万の単位で書く。
-SCORE_DIFFERENCE = DifferenceFormat(_difference_name, lambda width: f"{width / 10_000:,.0f}万")
+SCORE_TABLE = SearchTableFormat(_difference_name, lambda width: f"{width / 10_000:,.0f}万")
