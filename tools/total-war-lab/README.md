@@ -121,8 +121,8 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
 - 判定は、差の区間が0より上なら「上」、下なら「下」、0にかかれば「判別不能」。`--until-separated` が途中で落とした案には
   「下（8試行で打ち切り）」のように添える。別の基準との比較で落とした案には、その基準の名前を書く。
 - **育成は、自分と相手ごとに別々に当てる。** 自分は `inputs.playerData`・`inputs.academyLevels`・`trainingOverrides`、相手は
-  `opponents[].playerData`・`academyLevels`。`opponentsFile` の相手は、育成までファイルに入っている（下の「相手の予測」）。相手の手持ちデータを書かないと、レベル200・編成に書いたギアだけで
-  評価し、`warnings` と比較の表に注意を出す。
+  `opponents[].playerData`・`academyLevels`。相手の手持ちデータを書かないと、レベル200・編成に書いたギアだけで
+  評価し、`warnings` と比較の表に注意を出す。`opponentsFile` の相手は、育成までファイルに入っている（下の「相手の予測」）。
 - **強化計算（学園レベル・モジュール・ギア）は、手持ちデータか学園レベルを書いたときに掛かる。** どちらも書かずに編成にギアだけを書くと、
   学園レベルを全系統1として掛け、その旨を注意に出す。自分も同じ規則。ギアの無いユニットにもモジュールの補正が付くので、
   片方だけに掛かっていると不公平な比較になる。条件をそろえるには、両方に `academyLevels` を書く。
