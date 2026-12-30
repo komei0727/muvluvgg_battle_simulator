@@ -161,6 +161,13 @@ test("no job of the API gate can be skipped while the gate succeeds", () => {
   assert.match(job(quality, "coverage"), /run: mise run test:coverage:merge\n/);
 });
 
+// "Re-run failed jobs" does not run a shard that succeeded, so its report has to
+// last as long as GitHub allows re-runs: 30 days after the first run.
+test("a shard report outlives the re-run window", () => {
+  const days = /^ {10}retention-days: (\d+)$/m.exec(job(quality, "test"))?.[1];
+  assert.ok(Number(days) > 30, `retention-days: ${days}`);
+});
+
 test("the merged coverage report is kept on main", () => {
   assert.match(
     job(quality, "coverage"),

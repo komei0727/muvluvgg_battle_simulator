@@ -85,7 +85,9 @@ jobs:
           if-no-files-found: error
           # Re-running the failed jobs replaces the report of this shard only.
           overwrite: true
-          retention-days: 1
+          # "Re-run failed jobs" merges the reports of the shards that succeeded
+          # before, and GitHub allows it for 30 days.
+          retention-days: 31
 
   coverage:
     name: API Coverage
