@@ -882,6 +882,32 @@ describe("発動契機から得られない情報の参照", () => {
     ).toEqual(["TRIGGER_CONTEXT_UNAVAILABLE"]);
   });
 
+  it("UT-CAT-TRGC-055 [R-TGT-13]: 契機の対象を先頭にする並び順は、対象を持つ契機のPSだけが使える", () => {
+    const targetBindings: EffectSequenceInput["targetBindings"] = [
+      {
+        targetBindingId: "TGT_INCLUDING",
+        selector: {
+          kind: "SELECT",
+          side: "ENEMY",
+          count: 3,
+          order: ["TRIGGER_TARGET_FIRST", "DEFAULT"],
+        },
+      },
+    ];
+    const steps = [action("ACT_MARKER", { kind: "BINDING", targetBindingId: "TGT_INCLUDING" })];
+    const resolution = { kind: "IMMEDIATE", targetBindings, steps } as const;
+
+    expect(rulesOf({ skills: [ps([trigger("DamageApplied")], { resolution })] })).toEqual([]);
+    expect(rulesOf({ skills: [ps([trigger("TurnStarted")], { resolution })] })).toEqual([
+      "TRIGGER_CONTEXT_UNAVAILABLE",
+    ]);
+    for (const skillType of ["AS", "EX"] as const) {
+      expect(rulesOf({ skills: [skill("SKL_ACTION", skillType, { resolution })] })).toEqual([
+        "TRIGGER_CONTEXT_UNAVAILABLE",
+      ]);
+    }
+  });
+
   it("UT-CAT-TRGC-041: 契機自身の条件が、その契機に無い発生元・対象を参照する定義を拒否する", () => {
     const targetAlive: ConditionDefinitionInput = {
       kind: "TARGET_STATE",

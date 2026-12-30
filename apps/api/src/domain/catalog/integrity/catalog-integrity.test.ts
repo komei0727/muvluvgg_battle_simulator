@@ -5958,6 +5958,25 @@ describe("buildCatalogIndex — kindKey group consistency (R-STA-03, Issue #519)
       }
     });
 
+    it("UT-R-MEM-04-006: rejects TARGET_STATE field SIDE in a Memory trigger condition (the side is relative to an owner unit)", () => {
+      const defs = baseDefinitions();
+      expect(
+        rulesOf({
+          ...defs,
+          effectActions: [...defs.effectActions, memoryModifierAction("ACT_MEMORY_STAT_MOD")],
+          memories: [
+            memoryWithTrigger("MEM_SIDE", {
+              kind: "TARGET_STATE",
+              target: { kind: "TRIGGER_SOURCE" },
+              field: "SIDE",
+              op: "EQ",
+              value: "ALLY",
+            }),
+          ],
+        }),
+      ).toContain("MEMORY_REQUIRES_SOURCE_UNIT");
+    });
+
     it("UT-R-FUP-01-020 [R-FUP-01, R-MEM-04]: rejects a Memory granting APPLY_FOLLOW_UP_ATTACK (its base damage is the granting unit's attack)", () => {
       const defs = baseDefinitions();
       expect(

@@ -102,16 +102,19 @@ export class AttackExecutionTracker {
     }
     const originUnitId =
       planned.origin.status === "RESOLVED" ? planned.origin.battleUnitId : undefined;
-    const intercepted = selectInterceptedTarget(
-      start.attacker,
-      planned.definition.attackType === "RANGE"
-        ? {
-            kind: "RANGE",
-            targetUnitIds: this.remainingTargets(attackKey, planned, reference, start),
-          }
-        : { kind: "ORIGIN", targetUnitId: originUnitId },
-      start.units,
-    );
+    const intercepted =
+      planned.passesInterception === true
+        ? undefined
+        : selectInterceptedTarget(
+            start.attacker,
+            planned.definition.attackType === "RANGE"
+              ? {
+                  kind: "RANGE",
+                  targetUnitIds: this.remainingTargets(attackKey, planned, reference, start),
+                }
+              : { kind: "ORIGIN", targetUnitId: originUnitId },
+            start.units,
+          );
     const execution: AttackExecution = {
       attackId: start.attackId(),
       definition: planned.definition,

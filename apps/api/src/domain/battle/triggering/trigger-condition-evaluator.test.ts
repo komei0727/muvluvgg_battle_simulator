@@ -2076,3 +2076,29 @@ describe("evaluateTriggerCondition: 予備選出で未確定の対象 (決定B59
     expect(evaluate({ kind: "NOT", condition: ownerDefeated }, 1)).toBe(true);
   });
 });
+
+describe("evaluateTriggerCondition: TARGET_STATE field SIDE", () => {
+  const owner = unitAt("OWNER", "ENEMY", "FRONT", "LEFT");
+  const mate = unitAt("MATE", "ENEMY", "FRONT", "CENTER");
+  const opponent = unitAt("OPPONENT", "ALLY", "FRONT", "LEFT");
+  const units = [owner, mate, opponent];
+  const sourceIsAlly: ConditionDefinition = {
+    kind: "TARGET_STATE",
+    target: { kind: "TRIGGER_SOURCE" },
+    field: "SIDE",
+    op: "EQ",
+    value: "ALLY",
+  };
+
+  it("UT-R-PS-01-199: the side is relative to the PS owner", () => {
+    const evaluate = (source: BattleUnit) =>
+      evaluateTriggerCondition(
+        sourceIsAlly,
+        { eventType: "TurnStarted", payload: {}, sourceUnitId: source.battleUnitId },
+        { owner, getUnit: (id) => units.find((unit) => unit.battleUnitId === id) },
+      );
+
+    expect(evaluate(mate)).toBe(true);
+    expect(evaluate(opponent)).toBe(false);
+  });
+});

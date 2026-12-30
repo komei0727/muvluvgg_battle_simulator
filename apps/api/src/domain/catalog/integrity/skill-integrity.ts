@@ -8,6 +8,10 @@ import type {
 } from "../definitions/target-selector-definition.js";
 import type { EffectStepDefinition } from "../definitions/effect-sequence.js";
 import { collectEffectActionReferences } from "../definitions/effect-step-walk.js";
+import {
+  collectTriggerContextReferences,
+  TRIGGER_TARGET_ORDER,
+} from "../definitions/trigger-context-needs.js";
 import type { CatalogIntegrityViolation } from "./catalog-integrity-violation.js";
 import {
   actionSelectionUnevaluableKindsIn,
@@ -253,6 +257,26 @@ function validateRandomDependentRequiredBindings(
   }
 }
 
+/** R-TGT-13: AS/EXは契機を持たず、契機の対象を先頭にする並び順を解決できない。 */
+function validateTriggerTargetOrder(
+  skill: SkillDefinition,
+  violations: CatalogIntegrityViolation[],
+): void {
+  if (skill.skillType === "PS") {
+    return;
+  }
+  const reference = collectTriggerContextReferences(skill.resolution, "resolution").find(
+    ({ kind }) => kind === TRIGGER_TARGET_ORDER,
+  );
+  if (reference !== undefined) {
+    violations.push({
+      targetId: skill.skillDefinitionId,
+      rule: "TRIGGER_CONTEXT_UNAVAILABLE",
+      message: `${reference.path}: order key "${TRIGGER_TARGET_ORDER}" needs the target of a trigger, which ${skill.skillType} does not have (R-TGT-13)`,
+    });
+  }
+}
+
 export function validateSkill(
   skill: SkillDefinition,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
@@ -326,6 +350,7 @@ export function validateSkill(
   }
   validateActivationConditionReferences(skill, violations);
   validateRandomDependentRequiredBindings(skill, violations);
+  validateTriggerTargetOrder(skill, violations);
   const runtimeTriggers = [
     ...skill.triggers,
     ...skill.counterUpdates.map((counterUpdate) => counterUpdate.trigger),

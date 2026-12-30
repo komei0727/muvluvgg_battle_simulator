@@ -2812,3 +2812,141 @@ describe("R-TGT-11: RANDOM order", () => {
     ).toThrow(DomainValidationError);
   });
 });
+
+describe("R-TGT-12: a draw that picks the side by weight first", () => {
+  const actor = unit("ACTOR", "ALLY", { column: "CENTER", row: "FRONT" });
+  const mate = unit("MATE", "ALLY", { column: "LEFT", row: "BACK" });
+  const enemies = [
+    unit("E1", "ENEMY", { column: "CENTER", row: "FRONT" }),
+    unit("E2", "ENEMY", { column: "LEFT", row: "BACK" }),
+    unit("E3", "ENEMY", { column: "RIGHT", row: "BACK" }),
+  ];
+  const weighted = selector({
+    side: "ALL",
+    order: ["RANDOM"],
+    sideWeights: { ally: 20, enemy: 80 },
+  });
+  const drawFrom = (
+    units: readonly BattleUnit[],
+    values: readonly number[],
+    source: BattleUnit = actor,
+  ) => {
+    const random = new SequenceRandomSource([...values]);
+    const result = resolveTargetsWithStealthConsumption(
+      weighted,
+      source,
+      units,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      random,
+    );
+    return {
+      ids: result.units.map((u) => u.battleUnitId as string),
+      stealthConsumption: result.stealthConsumption,
+      consumed: random.consumedValues,
+    };
+  };
+
+  it("UT-R-TGT-12-001: picks the side by weight, however many units each side has", () => {
+    const units = [actor, mate, ...enemies];
+
+    // 20/100 未満が味方。味方は2体なので陣営内の抽選は1回、敵は3体なので2回。
+    expect(drawFrom(units, [0.19, 0]).ids).toEqual(["ACTOR"]);
+    expect(drawFrom(units, [0.2, 0, 0]).ids).toEqual(["E1"]);
+  });
+
+  it("UT-R-TGT-12-002: picks each living unit of the chosen side with the same probability", () => {
+    const units = [actor, mate, ...enemies];
+
+    expect([0, 0.34, 0.67].map((value) => drawFrom(units, [0.5, value, 0]).ids)).toEqual([
+      ["E1"],
+      ["E2"],
+      ["E3"],
+    ]);
+    expect([0, 0.5].map((value) => drawFrom(units, [0, value]).ids)).toEqual([["ACTOR"], ["MATE"]]);
+  });
+
+  it("UT-R-TGT-12-003: draws from the only side with living units without consuming a draw for the side", () => {
+    const defeated = enemies.map((enemy) => ({ ...enemy, currentHp: 0 }));
+
+    expect(drawFrom([actor, mate, ...defeated], [0.99])).toMatchObject({
+      ids: ["MATE"],
+      consumed: [0.99],
+    });
+  });
+
+  it("UT-R-TGT-12-004: reads the sides relative to the user, also for a unit of the enemy side", () => {
+    expect(drawFrom([actor, mate, ...enemies], [0.19, 0, 0], enemies[0]).ids).toEqual(["E1"]);
+  });
+
+  it("UT-R-TGT-12-005: applies Stealth only among the units of the chosen side", () => {
+    const hidden = { ...enemies[1]!, appliedEffects: [stealthEffect("E2")] };
+    const units = [actor, mate, enemies[0]!, hidden];
+
+    const result = drawFrom(units, [0.5, 0.99]);
+
+    expect(result.ids).toEqual(["E1"]);
+    expect(result.stealthConsumption?.battleUnitId).toBe("E2");
+  });
+
+  it("UT-R-TGT-12-006: a probe resolution consumes no draw and finds a target while either side has one", () => {
+    expect(resolveTargets(weighted, actor, [actor, mate, ...enemies])).toHaveLength(1);
+  });
+});
+
+describe("R-TGT-13: TRIGGER_TARGET_FIRST order", () => {
+  const actor = unit("ACTOR", "ALLY", { column: "CENTER", row: "FRONT" });
+  const near = unit("NEAR", "ENEMY", { column: "CENTER", row: "FRONT" });
+  const left = unit("LEFT", "ENEMY", { column: "LEFT", row: "FRONT" });
+  const right = unit("RIGHT", "ENEMY", { column: "RIGHT", row: "FRONT" });
+  const far = unit("FAR", "ENEMY", { column: "RIGHT", row: "BACK" });
+  const including = selector({ count: 3, order: ["TRIGGER_TARGET_FIRST", "DEFAULT"] });
+  const resolve = (units: readonly BattleUnit[], triggerTargets: readonly BattleUnit[]) => {
+    const result = resolveTargetsWithStealthConsumption(including, actor, units, undefined, {
+      triggerTargetUnitIds: triggerTargets.map((target) => target.battleUnitId),
+    });
+    return {
+      ids: result.units.map((u) => u.battleUnitId as string),
+      stealthConsumption: result.stealthConsumption,
+    };
+  };
+
+  it("UT-R-TGT-13-001: puts the target of the trigger first and fills the rest in the following order", () => {
+    expect(resolve([actor, near, left, right, far], [far]).ids).toEqual(["FAR", "NEAR", "LEFT"]);
+  });
+
+  it("UT-R-TGT-13-002: uses only the following order when the target of the trigger is defeated or not a candidate", () => {
+    const defeated = { ...far, currentHp: 0 };
+
+    expect(resolve([actor, near, left, right, defeated], [defeated]).ids).toEqual([
+      "NEAR",
+      "LEFT",
+      "RIGHT",
+    ]);
+    expect(resolve([actor, near, left, right, far], [actor]).ids).toEqual([
+      "NEAR",
+      "LEFT",
+      "RIGHT",
+    ]);
+  });
+
+  it("UT-R-TGT-13-003: keeps a stealthy target of the trigger first without consuming its Stealth, but still applies Stealth to a first unit picked by the following order", () => {
+    const hiddenFar = { ...far, appliedEffects: [stealthEffect("FAR")] };
+    const hiddenNear = { ...near, appliedEffects: [stealthEffect("NEAR")] };
+    const units = [actor, hiddenNear, left, right, hiddenFar];
+
+    const triggered = resolve(units, [hiddenFar]);
+    expect(triggered.ids).toEqual(["FAR", "NEAR", "LEFT"]);
+    expect(triggered.stealthConsumption).toBeUndefined();
+
+    const fallenBack = resolve(units, [actor]);
+    expect(fallenBack.ids).toEqual(["LEFT", "RIGHT", "FAR"]);
+    expect(fallenBack.stealthConsumption?.battleUnitId).toBe("NEAR");
+  });
+
+  it("UT-R-TGT-13-004: rejects the order without a trigger", () => {
+    expect(() => resolveTargets(including, actor, [actor, near])).toThrow(DomainValidationError);
+  });
+});

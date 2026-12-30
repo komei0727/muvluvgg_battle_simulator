@@ -1,6 +1,6 @@
 import type { AttackDefinition } from "../../catalog/definitions/attack-definition.js";
 import { attackReferences } from "../../catalog/definitions/attack-references.js";
-import type { AttackKey } from "../../catalog/definitions/catalog-ids.js";
+import type { AttackKey, TargetBindingId } from "../../catalog/definitions/catalog-ids.js";
 import type { EffectStepDefinition } from "../../catalog/definitions/effect-sequence.js";
 import type { TargetReference } from "../../catalog/definitions/references.js";
 import type { BattleUnitId } from "../../shared/ids.js";
@@ -34,6 +34,18 @@ export interface PlannedAttack {
   readonly definition: AttackDefinition;
   readonly origin: PlannedAttackOrigin;
   readonly references: readonly PlannedAttackReference[];
+  /**
+   * R-TGT-12: 陣営を重みで選ぶ抽選の攻撃のうち、最初に抽選された敵以外へ向かうもの。
+   * 引き寄せ・肩代わりを受けない（R-INT-02）。
+   */
+  readonly passesInterception?: true;
+}
+
+/** R-TGT-12: 陣営を重みで選ぶ抽選の束縛と、その中で最初に選ばれた敵。 */
+export interface SideWeightedDraws {
+  readonly targetBindingIds: ReadonlySet<TargetBindingId>;
+  /** 使用者から見た敵が1体も選ばれなければ`undefined`。 */
+  readonly firstEnemyUnitId: BattleUnitId | undefined;
 }
 
 /** 対象参照の選択結果を返す。未確定なら`undefined`。対象を選び直してはならない。 */
@@ -63,7 +75,7 @@ export function settlePlannedAttack(
   lookup: AttackSelectionLookup,
 ): PlannedAttack {
   return {
-    definition: attack.definition,
+    ...attack,
     origin:
       attack.origin.status === "PENDING" ? originOf(attack.definition, lookup) : attack.origin,
     references: attack.references.map((reference) =>
@@ -102,11 +114,25 @@ export function newlyConfirmedTargets(
   ];
 }
 
+function passesInterception(
+  { definition, origin }: PlannedAttack,
+  draws: SideWeightedDraws | undefined,
+): boolean {
+  return (
+    draws !== undefined &&
+    "targetBindingId" in definition.origin &&
+    draws.targetBindingIds.has(definition.origin.targetBindingId) &&
+    origin.status === "RESOLVED" &&
+    origin.battleUnitId !== draws.firstEnemyUnitId
+  );
+}
+
 /** 攻撃ごとの確定対象を`attackKey`で引けるようにする。 */
 export function planAttacks(
   attacks: readonly AttackDefinition[],
   steps: readonly EffectStepDefinition[],
   lookup: AttackSelectionLookup,
+  draws?: SideWeightedDraws,
 ): Map<AttackKey, PlannedAttack> {
   const locations = attackReferences(steps);
   return new Map(
@@ -117,7 +143,11 @@ export function planAttacks(
         origin: { status: "PENDING" },
         references: references.map(({ path, target }) => ({ path, target, selection: undefined })),
       };
-      return [definition.attackKey, settlePlannedAttack(unsettled, lookup)];
+      const planned = settlePlannedAttack(unsettled, lookup);
+      return [
+        definition.attackKey,
+        passesInterception(planned, draws) ? { ...planned, passesInterception: true } : planned,
+      ];
     }),
   );
 }

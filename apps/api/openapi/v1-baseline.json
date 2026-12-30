@@ -230,6 +230,7 @@
                   "ATTRIBUTE",
                   "UNIT_TYPE",
                   "ROLE",
+                  "SIDE",
                   "POSITION_ROW",
                   "POSITION_COLUMN",
                   "HAS_STATUS"
@@ -10866,6 +10867,7 @@
                                                 "ATTRIBUTE",
                                                 "UNIT_TYPE",
                                                 "ROLE",
+                                                "SIDE",
                                                 "POSITION_ROW",
                                                 "POSITION_COLUMN",
                                                 "HAS_STATUS"
@@ -25153,6 +25155,7 @@
                                                 "ATTRIBUTE",
                                                 "UNIT_TYPE",
                                                 "ROLE",
+                                                "SIDE",
                                                 "POSITION_ROW",
                                                 "POSITION_COLUMN",
                                                 "HAS_STATUS"
@@ -40368,6 +40371,7 @@
                                                 "ATTRIBUTE",
                                                 "UNIT_TYPE",
                                                 "ROLE",
+                                                "SIDE",
                                                 "POSITION_ROW",
                                                 "POSITION_COLUMN",
                                                 "HAS_STATUS"
@@ -55589,6 +55593,7 @@
                                                 "ATTRIBUTE",
                                                 "UNIT_TYPE",
                                                 "ROLE",
+                                                "SIDE",
                                                 "POSITION_ROW",
                                                 "POSITION_COLUMN",
                                                 "HAS_STATUS"

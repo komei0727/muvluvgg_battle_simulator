@@ -42,6 +42,7 @@ import {
   settlePlannedAttack,
   type AttackSelectionLookup,
   type PlannedAttack,
+  type SideWeightedDraws,
 } from "./planned-attack.js";
 import type { EffectActionDefinition } from "../../catalog/definitions/effect-action-definition.js";
 import type { DamageType } from "../../catalog/definitions/catalog-enums.js";
@@ -1114,7 +1115,12 @@ function resolveEffectSequence(
   return {
     steps,
     targetUnitIds,
-    attacks: planAttacks(sequence.attacks ?? [], sequence.steps, lookup),
+    attacks: planAttacks(
+      sequence.attacks ?? [],
+      sequence.steps,
+      lookup,
+      sideWeightedDrawsOf(sequence.targetBindings, resolvedBindingUnits, source),
+    ),
     attackSteps: sequence.steps,
     resolvedBindings,
     stealthConsumptions,
@@ -1122,6 +1128,23 @@ function resolveEffectSequence(
     attackRedirectSteps: collectAttackRedirectSteps(sequence.steps, effectActions),
     ...(selectionObserver !== undefined && !probe ? { selectionObserver } : {}),
   };
+}
+
+/** R-TGT-12: 陣営を重みで選ぶ抽選の束縛。無ければ`undefined`。 */
+function sideWeightedDrawsOf(
+  bindings: readonly TargetBindingDefinition[],
+  resolved: ReadonlyMap<TargetBindingId, readonly BattleUnit[]>,
+  source: ResolutionSource,
+): SideWeightedDraws | undefined {
+  const drawn = bindings.filter(({ selector }) => selector.sideWeights !== undefined);
+  return drawn.length === 0
+    ? undefined
+    : {
+        targetBindingIds: new Set(drawn.map(({ targetBindingId }) => targetBindingId)),
+        firstEnemyUnitId: drawn
+          .flatMap(({ targetBindingId }) => resolved.get(targetBindingId) ?? [])
+          .find((unit) => unit.side !== source.side)?.battleUnitId,
+      };
 }
 
 /** テスト・呼び出し側がstep構造を無視して、旧来のヒット単位の平坦な順序だけを見たい場合に使う。 */

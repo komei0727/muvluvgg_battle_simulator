@@ -30,6 +30,7 @@ import type {
 } from "../../catalog/definitions/catalog-enums.js";
 import type {
   AreaDefinition,
+  SideWeights,
   TargetFilterDefinition,
   TargetOrderEntry,
   TargetOrderKey,
@@ -430,11 +431,26 @@ function compareAdjacentDirection(base: BattleUnit | undefined) {
   return (a: BattleUnit, b: BattleUnit): number => rank(a) - rank(b);
 }
 
+/** R-TGT-13: 契機の対象を先頭に置く。契機の対象どうし・それ以外どうしの順は後続の比較キーへ委ねる。 */
+function compareTriggerTargetFirst(triggerContext: TriggerContext | undefined) {
+  const triggerTargetUnitIds = triggerContext?.triggerTargetUnitIds;
+  if (triggerTargetUnitIds === undefined) {
+    throw new DomainValidationError(
+      "selector.order",
+      'order key "TRIGGER_TARGET_FIRST" requires a triggerContext.triggerTargetUnitIds (R-TGT-13)',
+    );
+  }
+  const rank = (unit: BattleUnit): number =>
+    triggerTargetUnitIds.includes(unit.battleUnitId) ? 0 : 1;
+  return (a: BattleUnit, b: BattleUnit): number => rank(a) - rank(b);
+}
+
 const SINGLE_KEY_ORDER_COMPARATORS: Record<
   TargetOrderKey,
   (
     source: ResolutionSource,
     base: BattleUnit | undefined,
+    triggerContext: TriggerContext | undefined,
   ) => (a: BattleUnit, b: BattleUnit) => number
 > = {
   DEFAULT: compareDefaultOrder,
@@ -460,6 +476,8 @@ const SINGLE_KEY_ORDER_COMPARATORS: Record<
   SLOWEST: () => compareSlowest,
   SELF_LOWEST_PRIORITY: compareSelfLowestPriority,
   ADJACENT_DIRECTION: (_source, base) => compareAdjacentDirection(base),
+  TRIGGER_TARGET_FIRST: (_source, _base, triggerContext) =>
+    compareTriggerTargetFirst(triggerContext),
   // R-TGT-11: 抽選は比較では表せないため、ここでは既定順（fallback）へ委ね、
   // 並べ替えた後の候補を`drawRandomOrder`が並べ直す。
   RANDOM: () => () => 0,
@@ -522,6 +540,7 @@ function compareByOrder(
   source: ResolutionSource,
   unitDefinitions: ReadonlyMap<UnitDefinitionId, UnitDefinition>,
   base: BattleUnit | undefined,
+  triggerContext: TriggerContext | undefined,
 ) {
   const comparators = orderEntries.map((entry) => {
     if (typeof entry !== "string") {
@@ -534,7 +553,7 @@ function compareByOrder(
         `order key "${entry}" is not supported by this TargetSelectionPolicy (TGT-002/CAP_TARGET_FILTER_ORDER scope)`,
       );
     }
-    return factory(source, base);
+    return factory(source, base, triggerContext);
   });
   const fallback = compareDefaultOrder(source);
   return (a: BattleUnit, b: BattleUnit): number => {
@@ -784,6 +803,29 @@ function drawRandomOrder(ordered: readonly BattleUnit[], draw: TargetDraw): read
   return shuffled;
 }
 
+/**
+ * R-TGT-12: 陣営を重みで選び、その陣営の候補だけを残す。候補のいる陣営が1つだけなら選ぶ余地が
+ * ないため、乱数を消費せずその陣営に決める。重みは味方→敵の順の累積で引く。
+ */
+function drawSide(
+  ordered: readonly BattleUnit[],
+  weights: SideWeights,
+  actorSide: Side,
+  draw: TargetDraw,
+): readonly BattleUnit[] {
+  const allies = ordered.filter((unit) => unit.side === actorSide);
+  if (
+    draw.mode === "PROBE" ||
+    draw.random === undefined ||
+    allies.length === 0 ||
+    allies.length === ordered.length
+  ) {
+    return ordered;
+  }
+  const roll = draw.random.next() * (weights.ally + weights.enemy);
+  return roll < weights.ally ? allies : ordered.filter((unit) => unit.side !== actorSide);
+}
+
 interface ResolveTargetsCoreResult {
   readonly selected: readonly BattleUnit[];
   readonly stealthConsumption?: StealthConsumption;
@@ -954,7 +996,7 @@ function orderCandidates(
       ? resolveBase(selector, source, allUnits, resolvedBindings, triggerContext)
       : undefined;
   // R-TGT-09 #5相当の事前検証: orderは並べ替え前に検証する（候補0/1件でも不正なorderは拒否する）。
-  const compare = compareByOrder(selector.order, source, unitDefinitions, base);
+  const compare = compareByOrder(selector.order, source, unitDefinitions, base, triggerContext);
 
   // R-TGT-09 #1: kindに基づき初期候補を作る。
   let pool: readonly BattleUnit[];
@@ -1004,7 +1046,28 @@ function orderCandidates(
   // R-TGT-09 #5: orderを比較キーとして適用し、候補順を一意にする。
   const sorted = [...pool].sort(compare);
   // R-TGT-11: 抽選は既定順を起点にし、ステルス（R-TGT-08）より前に行う。
-  return selector.order.includes("RANDOM") ? drawRandomOrder(sorted, draw) : sorted;
+  if (!selector.order.includes("RANDOM")) {
+    return sorted;
+  }
+  return drawRandomOrder(
+    selector.sideWeights === undefined
+      ? sorted
+      : drawSide(sorted, selector.sideWeights, source.side, draw),
+    draw,
+  );
+}
+
+function isLedByTriggerTarget(
+  ordered: readonly BattleUnit[],
+  selector: TargetSelectorDefinition,
+  triggerContext: TriggerContext | undefined,
+): boolean {
+  const [first] = ordered;
+  return (
+    first !== undefined &&
+    selector.order[0] === "TRIGGER_TARGET_FIRST" &&
+    triggerContext?.triggerTargetUnitIds?.includes(first.battleUnitId) === true
+  );
 }
 
 function resolveTargetsCore(
@@ -1032,11 +1095,14 @@ function resolveTargetsCore(
   // 候補数を変えないため、fallback判定（#7）は0/1件の場合と同じ結果になるここで行う。
   // R-TGT-08: Stealth所持者が第一優先対象の場合、候補順の末尾へ移動する。
   // 候補の集合・件数は変えないため、直後のcount適用・fallback判定（#6/#7）には影響しない。
-  const stealthResult = applyStealthRedirect(
+  // R-TGT-13: 先頭が契機の対象なら、優先順位ではなく契機が対象を決めているため適用しない。
+  const stealthResult: ReturnType<typeof applyStealthRedirect> = isLedByTriggerTarget(
     ordered,
     selector,
-    alreadyConsumedStealthEffectInstanceIds,
-  );
+    triggerContext,
+  )
+    ? { ordered }
+    : applyStealthRedirect(ordered, selector, alreadyConsumedStealthEffectInstanceIds);
 
   // R-TGT-01 #4 / R-TGT-07 / R-TGT-09 #6: countが未指定またはALLなら全件、そうでなければ
   // 先頭からcount件（不足時はそのまま存在する候補だけになる）。orderはcount適用前後で
@@ -1183,6 +1249,15 @@ function* drawnOutcomes(
     selector.count === undefined || selector.count === "ALL"
       ? ordered.length
       : Math.min(selector.count, ordered.length);
+  if (ordered.length === 1) {
+    const { consumption } = applyStealthRedirect(ordered, selector, consumed);
+    yield {
+      drawn: true,
+      selected: ordered,
+      ...(consumption !== undefined ? { stealthConsumption: consumption } : {}),
+    };
+    return;
+  }
   const without = (units: readonly BattleUnit[], unit: BattleUnit) =>
     units.filter((candidate) => candidate !== unit);
   for (const first of ordered) {
@@ -1231,7 +1306,16 @@ export function previewTargetOutcomes(
     PROBE_DRAW,
   );
   if (decidingSelector.order.includes("RANDOM") && candidates.length > 1) {
-    return [...drawnOutcomes(candidates, decidingSelector, consumed)];
+    // R-TGT-12: 選ばれた陣営の中だけで抽選するため、陣営ごとに分けて列挙する。
+    const pools =
+      decidingSelector.sideWeights === undefined
+        ? [candidates]
+        : (["ALLY", "ENEMY"] as const).map((side) =>
+            candidates.filter((unit) => unit.side === side),
+          );
+    return pools
+      .filter((pool) => pool.length > 0)
+      .flatMap((pool) => [...drawnOutcomes(pool, decidingSelector, consumed)]);
   }
   return [
     {

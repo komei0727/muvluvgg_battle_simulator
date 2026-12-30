@@ -60,6 +60,7 @@ const TARGET_ORDER_KEYS = [
   "LEFT_TO_RIGHT",
   "SELF_LOWEST_PRIORITY",
   "ADJACENT_DIRECTION",
+  "TRIGGER_TARGET_FIRST",
   "RANDOM",
 ] as const;
 export type TargetOrderKey = (typeof TARGET_ORDER_KEYS)[number];
@@ -468,6 +469,12 @@ const TARGET_SELECTOR_KINDS = [
   "BINDING_DERIVED",
 ] as const;
 
+/** R-TGT-12: 使用者から見た味方・敵を選ぶ重み。どちらも正の数で、比だけに意味がある。 */
+export interface SideWeights {
+  readonly ally: number;
+  readonly enemy: number;
+}
+
 export interface TargetSelectorDefinition {
   readonly kind: (typeof TARGET_SELECTOR_KINDS)[number];
   /** `kind: TRIGGER_UNIT`だけが、必ず持つ。 */
@@ -476,6 +483,8 @@ export interface TargetSelectorDefinition {
   readonly count?: number | "ALL";
   readonly filters: readonly TargetFilterDefinition[];
   readonly order: readonly TargetOrderEntry[];
+  /** R-TGT-12: 指定すると、陣営を重みで選んでからその陣営の1体を抽選する。 */
+  readonly sideWeights?: SideWeights;
   readonly area?: AreaDefinition;
   readonly base?: TargetReference;
   readonly fallback?: TargetSelectorDefinition;
@@ -489,6 +498,7 @@ export interface TargetSelectorDefinitionInput {
   readonly count?: number | "ALL";
   readonly filters?: readonly TargetFilterDefinitionInput[];
   readonly order?: readonly (string | TargetOrderEntryInput)[];
+  readonly sideWeights?: { readonly ally?: number; readonly enemy?: number };
   readonly area?: AreaDefinitionInput;
   readonly base?: TargetReferenceInput;
   readonly fallback?: TargetSelectorDefinitionInput;
@@ -535,6 +545,7 @@ const TARGET_SELECTOR_ALLOWED_KEYS = [
   "count",
   "filters",
   "order",
+  "sideWeights",
   "area",
   "base",
   "fallback",
@@ -549,6 +560,30 @@ function createSelectorCount(count: number | "ALL", path: string): number | "ALL
     }
   }
   return count;
+}
+
+const SIDE_WEIGHTS_ALLOWED_KEYS = ["ally", "enemy"] as const;
+
+function createSideWeights(
+  input: NonNullable<TargetSelectorDefinitionInput["sideWeights"]>,
+  path: string,
+): SideWeights {
+  assertKnownKeys(input, SIDE_WEIGHTS_ALLOWED_KEYS, path);
+  const weightOf = (key: keyof SideWeights): number => {
+    const weight = input[key];
+    if (weight === undefined) {
+      throw new DomainValidationError(`${path}.${key}`, "is required");
+    }
+    assertFinite(weight, `${path}.${key}`);
+    if (weight <= 0) {
+      throw new DomainValidationError(
+        `${path}.${key}`,
+        `must be positive, got ${weight} (use "side" to draw from one side only)`,
+      );
+    }
+    return weight;
+  };
+  return { ally: weightOf("ally"), enemy: weightOf("enemy") };
 }
 
 export function createTargetSelectorDefinition(
@@ -585,6 +620,7 @@ export function createTargetSelectorDefinition(
     count?: number | "ALL";
     filters: readonly TargetFilterDefinition[];
     order: readonly TargetOrderEntry[];
+    sideWeights?: SideWeights;
     area?: AreaDefinition;
     base?: TargetReference;
     fallback?: TargetSelectorDefinition;
@@ -658,6 +694,14 @@ export function createTargetSelectorDefinition(
     );
   }
 
+  // R-TGT-13: 契機の対象を必ず先頭に置くための並び順なので、他のキーの後ろでは意味が変わる。
+  if (order.indexOf("TRIGGER_TARGET_FIRST") > 0) {
+    throw new DomainValidationError(
+      `${path}.order`,
+      'order key "TRIGGER_TARGET_FIRST" must be the first order key (R-TGT-13)',
+    );
+  }
+
   // R-TGT-11: 抽選は候補順そのものを決めるため、他の比較キーと併用すると
   // どちらが順位を決めるかが定まらない。また選ぶ数が無いと抽選する意味がない
   // （全件選ぶなら順番は効果に影響しない）。
@@ -674,6 +718,35 @@ export function createTargetSelectorDefinition(
         'order key "RANDOM" requires a numeric count (R-TGT-11)',
       );
     }
+  }
+
+  // R-TGT-12: 陣営は1回の抽選で1つに決まるため、複数体を選ぶ指定や、陣営を絞った指定、
+  // 抽選でない並び順とは組み合わせられない。
+  if (input.sideWeights !== undefined) {
+    if (
+      input.kind !== "SELECT" ||
+      result.side !== "ALL" ||
+      result.count !== 1 ||
+      !order.includes("RANDOM")
+    ) {
+      throw new DomainValidationError(
+        `${path}.sideWeights`,
+        'requires kind "SELECT", side "ALL", count 1 and order ["RANDOM"] (R-TGT-12)',
+      );
+    }
+    result.sideWeights = createSideWeights(input.sideWeights, `${path}.sideWeights`);
+  }
+
+  // R-TGT-12: 抽選の束縛は、解決の開始時に必ず陣営の抽選で決まる前提で、引き受けの範囲と評価の
+  // 時点を決めている。fallbackと組み合わせると、抽選したかどうかが盤面で変わってしまう。
+  if (
+    input.fallback !== undefined &&
+    (input.sideWeights !== undefined || input.fallback.sideWeights !== undefined)
+  ) {
+    throw new DomainValidationError(
+      input.sideWeights !== undefined ? `${path}.sideWeights` : `${path}.fallback.sideWeights`,
+      "cannot be combined with fallback (R-TGT-12)",
+    );
   }
 
   if (input.fallback !== undefined) {

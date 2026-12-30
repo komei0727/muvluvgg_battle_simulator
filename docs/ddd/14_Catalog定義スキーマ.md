@@ -598,6 +598,7 @@ selector:
 | `base`            | TargetReference          | 条件付き | `BINDING_DERIVED` の場合必須                                                                 |
 | `fallback`        | TargetSelectorDefinition | —        | 候補0件時に評価                                                                              |
 | `includeDefeated` | boolean                  | —        | 省略時 false                                                                                 |
+| `sideWeights`     | object                   | —        | 陣営を選ぶ重み `{ ally, enemy }`（`R-TGT-12`、後述）                                         |
 
 ### order 候補
 
@@ -629,6 +630,7 @@ selector:
 | `SELF_LOWEST_PRIORITY`            | 自身を末尾へ回す（hard excludeではなく自身以外優先） |
 | `ADJACENT_DIRECTION`              | 基準対象から上→左→右→下の順（Issue #831、後述）      |
 | `RANDOM`                          | 候補から一様に抽選（`R-TGT-11`、Issue #903、後述）   |
+| `TRIGGER_TARGET_FIRST`            | 契機の対象を先頭に置く（`R-TGT-13`、後述）           |
 
 | kind（オブジェクト形式） | 追加フィールド                                           | 意味                                                               |
 | ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -659,6 +661,19 @@ targetBindings:
   - targetBindingId: TGT_RANDOM
     selector: { kind: SELECT, side: ENEMY, count: 1, order: [RANDOM] }
 ```
+
+`sideWeights`（`R-TGT-12`）は、抽選の前に陣営を重みの比で選ぶ。`ally`・`enemy` は使用者から見た陣営で、両方を正の数で書く。`kind: SELECT`・`side: ALL`・`count: 1`・`order: [RANDOM]` の組み合わせでだけ使え、`evaluation: ON_FIRST_REFERENCE` の binding と `fallback` の中では使えず、`fallback` も付けられない（いずれもCatalogロード時点で拒否する）。複数回の抽選は回数ぶんの binding を並べ、攻撃も回ごとに `attacks` へ1件ずつ書く。攻撃の `origin` がこの binding を指すと、敵の引き寄せ・肩代わりの範囲が最初に抽選された敵だけになる（`R-INT-02`）。
+
+```yaml
+targetBindings:
+  - targetBindingId: TGT_DRAW_1
+    selector:
+      { kind: SELECT, side: ALL, count: 1, order: [RANDOM], sideWeights: { ally: 20, enemy: 80 } }
+```
+
+当たった相手の陣営で効果を分けるときは、`TARGET_STATE` の `SIDE` を `BRANCH` の条件に使う。先の回で倒れた相手に当たった回に、自身への付与などの付随する効果も起こさない場合は、`IS_ALIVE EQ true` を同じ条件へ `AND` で加える（倒れた相手への適用は自動でスキップされるが、別の対象への効果は残るため）。
+
+`TRIGGER_TARGET_FIRST`（`R-TGT-13`）は `order` の先頭に書き、残りの並びを続くキーで決める（例: `[TRIGGER_TARGET_FIRST, DEFAULT]`）。契機イベントの対象を読むため、契機を持つPSとメモリーでだけ使える。先頭以外に書いた定義、`SELECTED_TARGET_STATE` のセレクタに書いた定義、AS/EXで使う定義（`TRIGGER_CONTEXT_UNAVAILABLE`）は拒否する。
 
 `HIGHEST_CUMULATIVE_DAMAGE_DEALT`は「最も累計ダメージの多い味方」のように、戦闘開始からそのユニットが与えたダメージの累計（`BattleUnit.cumulativeDamageDealt`）が最大の対象を優先する（Issue #700）。累計は`DamageApplied`／`ContinuousDamageApplied`の`hitPointDamage + discardedDamage`を付与者へ加算した値で、シールド・サブユニットに吸収された分を含まずオーバーキル分を含む。戦闘結果の`unitSummaries[].damageDealt`と同じ定義であり、表示上の与ダメージと選ばれる対象が食い違わないよう両者を揃える（`IT-AUDIT-DMGDEALT-001`が全production戦闘で一致を検証する）。Memory由来の継続ダメージ（付与者ユニットを持たない、R-MEM-04）はどのユニットにも計上しない。一度も与ダメージが無いユニットは0として並ぶ。「自身以外を優先」と併用する場合は`["SELF_LOWEST_PRIORITY", "HIGHEST_CUMULATIVE_DAMAGE_DEALT"]`の順に書く。
 
@@ -2731,6 +2746,9 @@ resolution:
 | `RESOURCE_AP`       | integer |
 | `RESOURCE_PP`       | integer |
 | `RESOURCE_EX_GAUGE` | integer |
+| `SIDE`              | enum    |
+
+`SIDE`は使用者（PSの条件ではPSの所有者）から見た対象の陣営で、値は`ALLY`／`ENEMY`とする。絶対的な陣営ではないため、敵側のユニットが使うスキルでも同じ定義で書ける。使用者自身は`ALLY`になる。基準となるユニットがいないMemoryでは使えない（`MEMORY_REQUIRES_SOURCE_UNIT`）。
 
 `IS_ALIVE`は「戦闘不能でない」、`IS_DEFEATED`は「戦闘不能、または戦術演習でブレイクを保留中」を表す（R-TEX-03 #9、Issue #948）。戦術演習でブレイクを保留中の敵は生存として観測される（R-TEX-06 #4.3）ため、演習では両方が同時に真になり、互いの否定ではない。スキル内の「この攻撃で敵を倒した場合」は`IS_DEFEATED EQ true`で書き、「攻撃後に対象が生存していた場合」は`IS_ALIVE EQ true`で書く。BRANCHの`condition`で`IS_ALIVE`を偽と比べる形（`EQ false`・`NEQ true`・NOTで反転した真判定）は演習で一度も成立しないため、Catalogロード時点で拒否する（`BRANCH_NEGATED_IS_ALIVE`）。効果の失効条件など分岐以外で「保持者が戦闘不能になった」を判定する`IS_ALIVE EQ false`は従来どおり受理する。`UNIT_STATE.field`は`IS_DEFEATED`を受理しない。
 
@@ -3108,7 +3126,7 @@ Memory発動エンジン（`BattleStarted` での `triggeredEffects` 解決、`R
 - `DurationDefinition.timeLimit.owner: EFFECT_SOURCE`（減算契機が付与者の行動・ターン完了になるため）。ただし `DurationDefinition` 配下のそれ以外（`expiration.conditions` や `counterUpdates`）は**効果保持者**のスコープであり、そこに現れる `SELF` は保持者を指す正当な参照として受理する（`effect-expiration-condition-service.ts` は各効果の保持者を `owner` として評価する）。
 - 対象参照 `SELF`（`R-MEM-04` が明示的に禁止）。
 - 使用者を基準にする `TargetSelectorDefinition`（`kind: SELF`、`order` の `NEAREST`/`FARTHEST`/`SELF_LOWEST_PRIORITY`、`BINDING_DERIVED` 以外で `base` が暗黙に使用者になる `area`、`EXCLUDE_RESOLVED_UNIT` の `SELF` 参照）。
-- 所有者を必要とする `ConditionDefinition`（`TriggerDefinition.condition` と EffectStep の各 condition の両方）: `POSITION_RELATION`、`RUNTIME_COUNTER`、`excludeSelf: true` の `ALIVE_UNIT_COUNT`、対象参照 `SELF`。
+- 所有者を必要とする `ConditionDefinition`（`TriggerDefinition.condition` と EffectStep の各 condition の両方）: `POSITION_RELATION`、`RUNTIME_COUNTER`、`excludeSelf: true` の `ALIVE_UNIT_COUNT`、`TARGET_STATE` の `SIDE`、対象参照 `SELF`。
 - `EffectSequence` スコープの `counterUpdates`（保持先が解決ユニットになるため）。
 
 実行時（`FormulaEvaluator`・`TargetSelectionPolicy`・`EffectActionGroupResolver`）も同じ構成を明確なエラーで拒否するが、戦闘開始後に効果解決の途中で失敗させないため、Catalogロード時点で先に検出する。

@@ -117,6 +117,13 @@ function assertDeferredBindingsAreLeaves(
         `must be "SELECT" when evaluation is "ON_FIRST_REFERENCE", got "${binding.selector.kind}"`,
       );
     }
+    // R-TGT-12: 回数ぶんの抽選を攻撃の前にまとめて行い、最初に選ばれた敵を攻撃前に決める。
+    if (binding.evaluation === "ON_FIRST_REFERENCE" && binding.selector.sideWeights !== undefined) {
+      throw new DomainValidationError(
+        `${path}.targetBindings[${i}].selector.sideWeights`,
+        'must not be used when evaluation is "ON_FIRST_REFERENCE" (R-TGT-12)',
+      );
+    }
     const base = binding.selector.base;
     if (base?.kind === "BINDING" && deferred.has(base.targetBindingId as TargetBindingId)) {
       throw new DomainValidationError(

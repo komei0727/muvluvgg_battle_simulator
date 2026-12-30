@@ -409,3 +409,44 @@ describe("previewTargetBindings", () => {
     });
   });
 });
+
+describe("R-TGT-12: preview of a draw that picks the side by weight", () => {
+  const weighted = (id: string) =>
+    binding(id, { side: "ALL", order: ["RANDOM"], sideWeights: { ally: 20, enemy: 80 } });
+
+  it("UT-R-TGT-12-007 [R-ATM-02, R-TGT-12]: neither side is certain to be a target, even when each side has a single unit", () => {
+    const units = [ACTOR, unit("E1", "ENEMY", FRONT_LEFT)];
+
+    expect(preview([weighted("TGT_DRAW")], units)).toEqual([
+      {
+        status: "UNDETERMINED",
+        allyCount: { minimum: 0, maximum: 1 },
+        enemyCount: { minimum: 0, maximum: 1 },
+      },
+    ]);
+  });
+
+  it("UT-R-TGT-12-008 [R-ATM-02, R-TGT-12]: a drawn Stealth holder that is alone on its side stays a possible outcome", () => {
+    const bindings = [weighted("TGT_DRAW"), binding("TGT_NEAREST")];
+    const units = [
+      ACTOR,
+      unit("E1", "ENEMY", FRONT_LEFT, true),
+      unit("MATE", "ALLY", FRONT_CENTER, true),
+    ];
+
+    // 抽選でE1が選ばれてもステルスが消費されるだけで、敵の1体という結果は残る。
+    expect(preview(bindings, units)[0]).toEqual({
+      status: "UNDETERMINED",
+      allyCount: { minimum: 0, maximum: 1 },
+      enemyCount: { minimum: 0, maximum: 1 },
+    });
+    expect(preview(bindings, units)[1]).toEqual({ status: "PREVIEW", targetUnitIds: ["E1"] });
+  });
+
+  it("UT-R-TGT-12-009 [R-ATM-02, R-TGT-12]: five independent draws are examined without multiplying their outcomes", () => {
+    const units = [ACTOR, ...[FRONT_LEFT, FRONT_CENTER].map((p, i) => unit(`E${i}`, "ENEMY", p))];
+    const bindings = Array.from({ length: 5 }, (_, i) => weighted(`TGT_DRAW_${i}`));
+
+    expect(new Set(preview(bindings, units).map((entry) => JSON.stringify(entry))).size).toBe(1);
+  });
+});

@@ -791,4 +791,75 @@ describe("TargetSelectorDefinition", () => {
       ),
     ).toThrow(/RANDOM/);
   });
+
+  describe("sideWeights (R-TGT-12)", () => {
+    const base = {
+      kind: "SELECT",
+      side: "ALL",
+      count: 1,
+      order: ["RANDOM"],
+      sideWeights: { ally: 20, enemy: 80 },
+    } as const;
+
+    it("UT-CAT-TSEL-053: accepts side weights on a draw of one unit from both sides", () => {
+      expect(createTargetSelectorDefinition(base, "selector", undefined).sideWeights).toEqual({
+        ally: 20,
+        enemy: 80,
+      });
+    });
+
+    it.each([
+      ["one side only", { side: "ENEMY" }],
+      ["more than one unit", { count: 2 }],
+      ["an order other than RANDOM", { order: ["DEFAULT"] }],
+    ])("UT-CAT-TSEL-054: rejects side weights with %s", (_label, overrides) => {
+      expect(() =>
+        createTargetSelectorDefinition({ ...base, ...overrides }, "selector", undefined),
+      ).toThrow(/sideWeights/);
+    });
+
+    it.each([
+      ["a zero weight", { ally: 0, enemy: 80 }],
+      ["a negative weight", { ally: 20, enemy: -1 }],
+      ["a missing side", { ally: 20 }],
+      ["an unknown key", { ally: 20, enemy: 80, all: 1 }],
+    ])("UT-CAT-TSEL-055: rejects %s", (_label, sideWeights) => {
+      expect(() =>
+        createTargetSelectorDefinition({ ...base, sideWeights }, "selector", undefined),
+      ).toThrow(DomainValidationError);
+    });
+
+    it.each([
+      ["its own fallback", { ...base, fallback: { kind: "SELF" } }],
+      ["a place inside a fallback", { kind: "SELECT", side: "ENEMY", count: 1, fallback: base }],
+      [
+        "a place inside a nested fallback",
+        {
+          kind: "SELECT",
+          side: "ENEMY",
+          count: 1,
+          fallback: { kind: "SELECT", side: "ALLY", count: 1, fallback: base },
+        },
+      ],
+    ])("UT-CAT-TSEL-057: rejects side weights with %s", (_label, input) => {
+      expect(() => createTargetSelectorDefinition(input, "selector", undefined)).toThrow(
+        /sideWeights.*fallback/,
+      );
+    });
+  });
+
+  it("UT-CAT-TSEL-056 [R-TGT-13]: accepts TRIGGER_TARGET_FIRST only as the first order key", () => {
+    const withOrder = (order: readonly string[]) =>
+      createTargetSelectorDefinition(
+        { kind: "SELECT", side: "ENEMY", count: 3, order },
+        "selector",
+        undefined,
+      );
+
+    expect(withOrder(["TRIGGER_TARGET_FIRST", "DEFAULT"]).order).toEqual([
+      "TRIGGER_TARGET_FIRST",
+      "DEFAULT",
+    ]);
+    expect(() => withOrder(["FRONT_ROW", "TRIGGER_TARGET_FIRST"])).toThrow(/TRIGGER_TARGET_FIRST/);
+  });
 });

@@ -61,8 +61,11 @@ function buffHighestAttackSkill(selfLast: boolean): SkillDefinition {
   };
 }
 
-/** 契機の対象を攻撃力順に並べて選ぶPS。契機の文脈がないと解決できない。 */
-function triggerTargetPassive(): SkillDefinition {
+/**
+ * 契機の対象を攻撃力順に並べて選ぶPS。契機の文脈がないと解決できない。`triggerTargetFirst`なら
+ * 盤面の敵から、契機の対象を先頭にして選ぶ。
+ */
+function triggerTargetPassive(triggerTargetFirst: boolean): SkillDefinition {
   const binding = createTargetBindingId("TGT_TRIGGER_TARGET");
   return {
     ...selfEffectSkill(TRIGGER_PS_ID, []),
@@ -82,13 +85,22 @@ function triggerTargetPassive(): SkillDefinition {
       targetBindings: [
         {
           targetBindingId: binding,
-          selector: {
-            kind: "TRIGGER_TARGET",
-            count: 1,
-            filters: [],
-            order: ["HIGHEST_ATTACK"],
-            includeDefeated: false,
-          },
+          selector: triggerTargetFirst
+            ? {
+                kind: "SELECT",
+                side: "ENEMY",
+                count: 1,
+                filters: [],
+                order: ["TRIGGER_TARGET_FIRST", "HIGHEST_ATTACK"],
+                includeDefeated: false,
+              }
+            : {
+                kind: "TRIGGER_TARGET",
+                count: 1,
+                filters: [],
+                order: ["HIGHEST_ATTACK"],
+                includeDefeated: false,
+              },
         },
       ],
       steps: [
@@ -188,6 +200,7 @@ export function previewCatalog(
     readonly tiedAttack?: boolean;
     readonly turnStartPassive?: boolean;
     readonly selfLastBuff?: boolean;
+    readonly triggerTargetFirst?: boolean;
   } = {},
 ): TestBattleCatalog {
   const idle = [createSkillDefinitionId(IDLE_SKILL_ID)];
@@ -222,7 +235,7 @@ export function previewCatalog(
     )
     .withSkill(
       buffHighestAttackSkill(options.selfLastBuff === true),
-      triggerTargetPassive(),
+      triggerTargetPassive(options.triggerTargetFirst === true),
       turnStartPassive(),
       selfEffectSkill(IDLE_SKILL_ID, [IDLE_ACTION_ID]),
     )

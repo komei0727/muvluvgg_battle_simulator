@@ -3003,6 +3003,7 @@ export interface paths {
                               | "ATTRIBUTE"
                               | "UNIT_TYPE"
                               | "ROLE"
+                              | "SIDE"
                               | "POSITION_ROW"
                               | "POSITION_COLUMN"
                               | "HAS_STATUS";
@@ -7345,6 +7346,7 @@ export interface paths {
                               | "ATTRIBUTE"
                               | "UNIT_TYPE"
                               | "ROLE"
+                              | "SIDE"
                               | "POSITION_ROW"
                               | "POSITION_COLUMN"
                               | "HAS_STATUS";
@@ -11925,6 +11927,7 @@ export interface paths {
                               | "ATTRIBUTE"
                               | "UNIT_TYPE"
                               | "ROLE"
+                              | "SIDE"
                               | "POSITION_ROW"
                               | "POSITION_COLUMN"
                               | "HAS_STATUS";
@@ -16502,6 +16505,7 @@ export interface paths {
                               | "ATTRIBUTE"
                               | "UNIT_TYPE"
                               | "ROLE"
+                              | "SIDE"
                               | "POSITION_ROW"
                               | "POSITION_COLUMN"
                               | "HAS_STATUS";
@@ -22819,6 +22823,7 @@ export interface components {
             | "ATTRIBUTE"
             | "UNIT_TYPE"
             | "ROLE"
+            | "SIDE"
             | "POSITION_ROW"
             | "POSITION_COLUMN"
             | "HAS_STATUS";

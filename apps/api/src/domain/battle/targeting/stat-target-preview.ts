@@ -25,6 +25,7 @@ import type {
   TargetOrderEntry,
   TargetSelectorDefinition,
 } from "../../catalog/definitions/target-selector-definition.js";
+import { TRIGGER_TARGET_ORDER } from "../../catalog/definitions/trigger-context-needs.js";
 import type { BattleUnitId } from "../../shared/ids.js";
 import type { Side } from "../../shared/side.js";
 
@@ -207,13 +208,16 @@ function hasStatOrder(selector: TargetSelectorDefinition): boolean {
   return false;
 }
 
-/** selectorの中（kind・filters・area・fallback）に現れる`TRIGGER_*`参照と束縛参照を集める。 */
+/** selectorの中（kind・filters・order・area・fallback）に現れる`TRIGGER_*`参照と束縛参照を集める。 */
 function collectReferences(value: unknown): { trigger: boolean; bindings: Set<string> } {
   const found = { trigger: false, bindings: new Set<string>() };
   const walk = (node: unknown): void => {
     if (Array.isArray(node)) {
       node.forEach(walk);
       return;
+    }
+    if (node === TRIGGER_TARGET_ORDER) {
+      found.trigger = true;
     }
     if (node === null || typeof node !== "object") {
       return;

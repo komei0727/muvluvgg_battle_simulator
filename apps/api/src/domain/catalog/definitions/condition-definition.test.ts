@@ -1371,3 +1371,45 @@ describe("TRIGGER_SKILL_USE_DAMAGE (R-SKL-08)", () => {
     }
   });
 });
+
+describe("TARGET_STATE field SIDE (R-SKL-06)", () => {
+  const side = (value: unknown) =>
+    createConditionDefinition(
+      { kind: "TARGET_STATE", target: { kind: "SELF" }, field: "SIDE", op: "EQ", value } as never,
+      "condition",
+      undefined,
+    );
+
+  it("UT-CAT-COND-081 [R-SKL-06]: accepts ALLY and ENEMY as the side of the target", () => {
+    expect(side("ALLY")).toMatchObject({ field: "SIDE", value: "ALLY" });
+    expect(side("ENEMY")).toMatchObject({ field: "SIDE", value: "ENEMY" });
+  });
+
+  it("UT-CAT-COND-082 [R-SKL-06]: rejects a value that no unit can have as its side", () => {
+    expect(() => side("ALL")).toThrow(DomainValidationError);
+    expect(() => side(true)).toThrow(DomainValidationError);
+  });
+});
+
+describe("SELECTED_TARGET_STATE without the trigger context (R-PS-09)", () => {
+  it("UT-CAT-COND-083 [R-TGT-13, R-PS-09]: rejects a selector (or its fallback) ordered by the target of the trigger", () => {
+    const ordered = {
+      kind: "SELECT",
+      side: "ENEMY",
+      count: 1,
+      order: ["TRIGGER_TARGET_FIRST"],
+    } as const;
+    for (const selector of [
+      ordered,
+      { kind: "SELECT", side: "ENEMY", count: 1, fallback: ordered },
+    ]) {
+      expect(() =>
+        createConditionDefinition(
+          { kind: "SELECTED_TARGET_STATE", selector, field: "ATTRIBUTE", op: "EQ", value: "CUTE" },
+          "condition",
+          undefined,
+        ),
+      ).toThrow(/TRIGGER_TARGET_FIRST/);
+    }
+  });
+});
