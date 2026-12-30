@@ -83,6 +83,8 @@ def test_the_schema_command_writes_the_common_and_the_total_war_schemas(tmp_path
             "total-war.evaluation.schema.json",
             FORMATION_LIBRARY_SCHEMA,
             "total-war.match.schema.json",
+            "total-war.search.schema.json",
+            "total-war.proposals.schema.json",
         ]
     )
     evaluation = json.loads(

@@ -1,4 +1,4 @@
-"""総力戦の対戦入力YAML（`match.yaml`）用の JSON Schema を Catalog から生成する。
+"""総力戦の対戦入力・探索設定・探索の変更案の JSON Schema を Catalog から生成する。
 
 部品は `mlgg_lab_common.inputs.schema` が持ち、ここは総力戦の形（両陣営1～3編成の
 出撃順の列）へ当てはめる。各編成はインラインか編成ライブラリの参照
@@ -18,13 +18,22 @@ from mlgg_lab_common.inputs.schema import (
     apply_formation_catalog,
     finish_schema,
     formation_entry,
+    restrict_academy_level_keys,
     schema_name,
+)
+from mlgg_lab_common.interactive.schema import (
+    apply_combined_settings_catalog,
+    proposals_json_schema,
 )
 
 from .evaluation import FORMAT
 from .inputs import TotalWarMatch
+from .search_config import TotalWarSearchConfig
+from .search_space import TOTAL_WAR_CHANGES
 
 MATCH_SCHEMA = schema_name(FORMAT, "match")
+SEARCH_SCHEMA = schema_name(FORMAT, "search")
+PROPOSALS_SCHEMA = schema_name(FORMAT, "proposals")
 
 
 def build_total_war_match_json_schema(catalog: Catalog) -> dict[str, Any]:
@@ -37,3 +46,16 @@ def build_total_war_match_json_schema(catalog: Catalog) -> dict[str, Any]:
     for field in ("allyFormations", "enemyFormations"):
         properties[field]["items"] = formation_entry(properties[field]["items"])
     return finish_schema(schema, catalog, title="total-war-lab match")
+
+
+def build_total_war_search_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = TotalWarSearchConfig.model_json_schema(by_alias=True)
+    apply_combined_settings_catalog(schema, catalog)
+    restrict_academy_level_keys(schema["$defs"]["AcademyLevels"])
+    return finish_schema(schema, catalog, title="total-war-lab search")
+
+
+def build_total_war_proposals_json_schema(catalog: Catalog) -> dict[str, Any]:
+    return proposals_json_schema(
+        catalog, TOTAL_WAR_CHANGES, "formations", title="total-war-lab proposals"
+    )
