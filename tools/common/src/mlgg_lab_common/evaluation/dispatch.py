@@ -20,8 +20,8 @@ from .interrupts import InterruptGate
 class SentRequest:
     attempt_id: int
     request: EvaluationRequest
-    # 送った時点での、1件も完了しない応答の連続回数。
-    no_progress: int
+    # 送った時点までに、1件も完了しない応答を数えた回数（成功しても0へ戻さない通算）。
+    no_progress_counted: int
 
 
 class RequestDispatcher:

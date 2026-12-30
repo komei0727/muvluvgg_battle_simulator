@@ -293,6 +293,34 @@ def test_empty_answers_to_requests_sent_together_count_as_one(tmp_path):
     assert {4, 2} <= set(sizes[4:])
 
 
+@pytest.mark.parametrize(
+    ("concurrency", "progress", "requests"),
+    [
+        # 3件目は、1件目が空で返った後、2件目が成功する前に送られる。空なら数え、その後に送った
+        # 5件目も空なので止まる（返事を待っていた6件目まで送信済み）。
+        (2, [0, 2], 7),
+        # 1〜3件目は同時に送られる。3件目は、2件目の成功の後に空で返るので数える。その前に
+        # 送られていた4・5件目は数えず、後に送った6件目で止まる。
+        (3, [0, 2], 9),
+    ],
+)
+def test_empty_answers_after_a_success_count_from_one_again(
+    tmp_path, concurrency, progress, requests
+):
+    class Starving(FakeEvaluationServer):
+        def post_json(self, path, payload):
+            self.complete_limit = None if len(self.requests) in progress else 0
+            return super().post_json(path, payload)
+
+    # 応答は、送った順に1件ずつ処理させる。
+    server = GatheringServer(Starving(), [1, concurrency], after={n: n for n in range(1, 40)})
+    with make_repo(tmp_path, concurrency=concurrency, maxConsecutiveNoProgress=2) as repo:
+        report = run_evaluation(repo, server, sleep=no_sleep, on_progress=server.settled)
+
+    assert report.stop_reason is StopReason.NO_PROGRESS_LIMIT_REACHED
+    assert len(server.inner.requests) == requests
+
+
 def test_a_late_partial_answer_does_not_enlarge_the_requests_again(tmp_path):
     class Partial(FakeEvaluationServer):
         """2件目は1試行、3件目は6試行だけ完了させる。"""

@@ -209,6 +209,7 @@ class _EvaluationRun:
         self.answered = 0
         self.retries = 0
         self.no_progress = 0
+        self.no_progress_counted = 0
         # 送り直す前に待つ秒数と、その理由。送信中の応答がそろってから待つ。
         self.pause: tuple[float, Failure] | None = None
 
@@ -317,7 +318,7 @@ class _EvaluationRun:
         except BudgetExhaustedError as error:  # pragma: no cover - 直前に残りを見ている
             return _Stop(StopReason.BUDGET_EXHAUSTED, str(error))
         self.requests += 1
-        self.dispatcher.send(SentRequest(attempt, request, self.no_progress))
+        self.dispatcher.send(SentRequest(attempt, request, self.no_progress_counted))
         return None
 
     # -- 応答の処理 --------------------------------------------------------------
@@ -362,8 +363,11 @@ class _EvaluationRun:
 
         if outcome.new_results > 0:
             self.no_progress = 0
-        elif sent.no_progress == self.no_progress:
+        elif self.no_progress == 0 or sent.no_progress_counted == self.no_progress_counted:
+            # 続いている間は、最後に数えた後に送った要求だけを数える。連続回数で見分けると、成功で
+            # 0へ戻った前後の要求を取り違えるので、通算で比べる。
             self.no_progress += 1
+            self.no_progress_counted += 1
             if self.no_progress >= self.settings.max_consecutive_no_progress:
                 return _Stop(
                     StopReason.NO_PROGRESS_LIMIT_REACHED,
