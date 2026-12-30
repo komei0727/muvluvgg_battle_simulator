@@ -512,6 +512,11 @@ export interface BattleDomainEventPayloadMap {
      * と同時に`true`にはならない。
      */
     readonly isSubAttributeFavorable?: boolean;
+    /**
+     * R-ATR-02: 有利属性の倍率が乗らない攻撃（R-CRT-04の「HP×N%分のダメージ」型）だけ`true`。
+     * 無いと、有利属性なのに`attributeMultiplier`が1である理由をログから読めない。
+     */
+    readonly attributeAffinityExcluded?: true;
     readonly attackerAffinityBonus?: number;
     readonly criticalMultiplier: number;
     /**
@@ -564,6 +569,13 @@ export interface BattleDomainEventPayloadMap {
     readonly guardMultiplierDecimal: string;
     /** R-DMG-07の閾値付き被ダメージ軽減の独立倍率。成立が0件なら`1`。 */
     readonly thresholdReductionMultiplier: number;
+    /**
+     * R-DMG-02 #5の最終ダメージの上限（切り捨て・最低1を適用した整数）。上限を宣言した
+     * 攻撃だけが持つ。
+     */
+    readonly damageCap?: number;
+    /** 上限がダメージを実際に下げたか。`damageCap`と同時に持つ。 */
+    readonly damageCapApplied?: boolean;
     /**
      * R-DMG-02 #2のダメージ無効が成立したか。成立時は`finalDamage`が1へ上書きされる
      * ため、この欄が無いと最終ダメージが計算過程から導けない。

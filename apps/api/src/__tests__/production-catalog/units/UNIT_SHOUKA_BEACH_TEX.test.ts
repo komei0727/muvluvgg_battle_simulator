@@ -97,7 +97,7 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
     intent: "(上限に掛からない側): 対象の現在HP×35%が攻撃力×75%を下回る場合はHP割合側が効く",
     use: { kind: "ACTIVE", skillDefinitionId: "SKL_SHOUKA_BEACH_TEX_EX" },
     // `HIGHEST_HP_RATIO` が選ぶのは**最もHP割合が高い**敵なので、1体だけ削っても
-    // 満タンの別の敵が選ばれて上限側へ戻ってしまう。MIN式の反対側を通すには
+    // 満タンの別の敵が選ばれて上限側へ戻ってしまう。上限に掛からない側を通すには
     // 全候補を上限（攻撃力×75%＝750）の割り戻し（2143）より下へ置く必要がある。
     board: {
       enemies: [

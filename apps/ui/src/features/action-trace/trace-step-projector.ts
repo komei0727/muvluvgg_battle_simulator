@@ -47,6 +47,8 @@ export interface HitCalculation {
   readonly defenderAttribute?: string;
   readonly isFavorableAttribute?: boolean;
   readonly isSubAttributeFavorable?: boolean;
+  /** R-ATR-02: 有利属性の倍率が乗らない攻撃だけが持つ。 */
+  readonly attributeAffinityExcluded?: boolean;
   readonly attackerAffinityBonus?: number;
   readonly criticalMultiplier?: number;
   readonly outgoingDamageMultiplier?: number;
@@ -60,6 +62,9 @@ export interface HitCalculation {
   readonly guardMultiplier?: number;
   readonly preTruncationDamage?: number;
   readonly thresholdReductionMultiplier?: number;
+  /** R-DMG-02: 最終ダメージの上限。上限のある攻撃だけが持つ。 */
+  readonly damageCap?: number;
+  readonly damageCapApplied?: boolean;
   readonly damageImmunityNullified?: boolean;
   readonly finalDamage?: number;
 }
@@ -189,6 +194,8 @@ const CALCULATION_STRING_KEYS = [
 const CALCULATION_BOOLEAN_KEYS = [
   "isFavorableAttribute",
   "isSubAttributeFavorable",
+  "attributeAffinityExcluded",
+  "damageCapApplied",
   "damageImmunityNullified",
 ] as const;
 const CALCULATION_NUMBER_KEYS = [
@@ -216,6 +223,7 @@ const CALCULATION_NUMBER_KEYS = [
   "guardMultiplier",
   "preTruncationDamage",
   "thresholdReductionMultiplier",
+  "damageCap",
   "finalDamage",
 ] as const;
 const APPLICATION_NUMBER_KEYS = [

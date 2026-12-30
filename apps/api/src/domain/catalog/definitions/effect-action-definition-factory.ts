@@ -65,6 +65,7 @@ import {
   type FormulaDefinition,
   type FormulaDefinitionInput,
 } from "./formula-definition.js";
+import { isHitPointShareDamage } from "./hit-point-share-damage.js";
 import { createTargetReference, type TargetReferenceInput } from "./references.js";
 import { deepFreeze } from "../../shared/deep-freeze.js";
 import { DomainValidationError } from "../../shared/errors.js";
@@ -127,6 +128,7 @@ const PAYLOAD_ALLOWED_KEYS: Record<EffectActionKind, readonly string[]> = {
     "accuracy",
     "piercing",
     "damageModifiers",
+    "damageCap",
     "link",
     "hitConfirmedEffects",
     "continueHitsAfterTargetDefeated",
@@ -930,6 +932,20 @@ function createPayload(
       }
       const damageModifiersInput =
         (damageModifiersRaw as readonly FormulaDefinitionInput[] | undefined) ?? [];
+      const damageCap =
+        payload["damageCap"] === undefined
+          ? undefined
+          : createFormulaField(payload, "damageCap", path);
+      // R-DMG-02: 上限が増減の後に掛かることを確かめたのは「HP×N%分のダメージ」型だけである。
+      if (
+        damageCap !== undefined &&
+        !isHitPointShareDamage({ formula, critical: { mode: criticalMode } })
+      ) {
+        throw new DomainValidationError(
+          `${path}.damageCap`,
+          "is only supported when the damage formula derives from a hit point ratio and critical.mode is PREVENTED (R-DMG-02)",
+        );
+      }
       const linkRaw = payload["link"] as { enabled?: unknown } | undefined;
       if (linkRaw !== undefined) {
         assertKnownKeys(linkRaw, LINK_ALLOWED_KEYS, `${path}.link`);
@@ -960,6 +976,7 @@ function createPayload(
           damageModifiers: damageModifiersInput.map((f, i) =>
             createFormulaDefinition(f, `${path}.damageModifiers[${i}]`, undefined),
           ),
+          ...(damageCap !== undefined ? { damageCap } : {}),
           link: { enabled: linkEnabled },
           ...(hitConfirmedEffects !== undefined ? { hitConfirmedEffects } : {}),
           ...(continueRaw === true ? { continueHitsAfterTargetDefeated: true as const } : {}),

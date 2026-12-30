@@ -67,6 +67,13 @@ describe("exactProductOfOnePlus / timesRatioExactly (R-DMG-09)", () => {
     });
   });
 
+  it("UT-R-DMG-09-020 (boundary): multiplies a negative value too and floors it downwards, like Math.floor", () => {
+    const half = exactProductOfOnePlus([-0.5]);
+    expect(timesRatioExactly(-1001, half)).toEqual({ value: -500.5, floored: -501 });
+    expect(timesRatioExactly(-1000, half)).toEqual({ value: -500, floored: -500 });
+    expect(timesRatioExactly(-0.3, half).floored).toBe(-1);
+  });
+
   it("UT-R-DMG-09-018: writes the exact ratio as a decimal text without losing digits, and reads it back to the same ratio", () => {
     const ratio = exactProductOfOnePlus([-0.2, -1e-17]);
     // `number`では0.8に丸められる。

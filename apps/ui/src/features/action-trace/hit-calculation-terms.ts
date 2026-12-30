@@ -71,7 +71,8 @@ function flag(
 
 /**
  * 属性倍率1が「有利でない」のか「有利だが有利属性ダメージ0%」なのかを`isFavorableAttribute`
- * で語に分ける。この欄を持たない古いログでは断定せず、出さない。
+ * で語に分ける。この欄を持たない古いログでは断定せず、出さない。有利属性の倍率が乗らない攻撃
+ * （R-ATR-02）では、有利なのに倍率1である理由も添える。
  */
 function matchupTerm(calculation: HitCalculation): HitCalculationTerm | undefined {
   const favorable = calculation.isFavorableAttribute;
@@ -83,7 +84,8 @@ function matchupTerm(calculation: HitCalculation): HitCalculationTerm | undefine
     attackerAttribute !== undefined && defenderAttribute !== undefined
       ? ` ${attackerAttribute}→${defenderAttribute}`
       : "";
-  return { label: "属性相性", value: `${favorable ? "有利" : "有利なし"}${matchup}` };
+  const excluded = calculation.attributeAffinityExcluded === true ? "（倍率の対象外）" : "";
+  return { label: "属性相性", value: `${favorable ? "有利" : "有利なし"}${excluded}${matchup}` };
 }
 
 export function hitCalculationTerms(calculation: HitCalculation): readonly HitCalculationTerm[] {
@@ -116,6 +118,8 @@ export function hitCalculationTerms(calculation: HitCalculation): readonly HitCa
     amount(calculation, "guardMultiplier", "ガード倍率"),
     amount(calculation, "preTruncationDamage", "切り捨て前"),
     amount(calculation, "thresholdReductionMultiplier", "閾値軽減倍率"),
+    amount(calculation, "damageCap", "ダメージ上限"),
+    flag("上限の適用", calculation.damageCapApplied, ["あり", "なし"]),
     flag("ダメージ無効", calculation.damageImmunityNullified, ["あり", "なし"]),
     amount(calculation, "finalDamage", "計算ダメージ"),
   ].filter((term): term is HitCalculationTerm => term !== undefined);

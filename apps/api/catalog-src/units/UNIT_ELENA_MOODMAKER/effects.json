@@ -186,24 +186,19 @@
     "payload": {
       "damageType": "PHYSICAL",
       "formula": {
-        "kind": "MIN",
-        "formulas": [
-          {
-            "kind": "CURRENT_HP_RATIO",
-            "source": {
-              "kind": "TARGET"
-            },
-            "ratio": 0.125
-          },
-          {
-            "kind": "STAT_RATIO",
-            "source": {
-              "kind": "SKILL_SOURCE"
-            },
-            "stat": "ATTACK",
-            "ratio": 0.5
-          }
-        ]
+        "kind": "CURRENT_HP_RATIO",
+        "source": {
+          "kind": "TARGET"
+        },
+        "ratio": 0.125
+      },
+      "damageCap": {
+        "kind": "STAT_RATIO",
+        "source": {
+          "kind": "SKILL_SOURCE"
+        },
+        "stat": "ATTACK",
+        "ratio": 0.5
       },
       "critical": { "mode": "PREVENTED" }
     },

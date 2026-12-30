@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createEffectActionDefinition } from "../../domain/catalog/definitions/effect-action-definition-factory.js";
 import type { EffectActionDefinitionInput } from "../../domain/catalog/definitions/effect-action-definition.js";
 import { referencesHitPointRatio } from "../../domain/catalog/definitions/formula-definition.js";
+import { isHitPointShareDamage } from "../../domain/catalog/definitions/hit-point-share-damage.js";
 
 /**
  * R-CRT-04（HP割合ダメージの会心宣言）の分類を、実 Catalog の定義名で固定する。
@@ -97,6 +98,25 @@ describe("R-CRT-04 production catalog audit", () => {
       if (definition.kind === "DAMAGE") {
         expect(definition.payload.critical.mode).toBe("NORMAL");
       }
+    }
+  });
+
+  it("IT-AUDIT-CRT-003 [R-CRT-04, R-DMG-02]: every PREVENTED definition except the uncapped one declares its cap as damageCap, and none hides a cap inside the formula", () => {
+    // 上限を`formula`の`MIN`で書くと、増減が上限の後に掛かって上限を超える。
+    const share = DEFINITIONS.flatMap((definition) =>
+      definition.kind === "DAMAGE" && isHitPointShareDamage(definition.payload) ? [definition] : [],
+    );
+    const idsOf = (definitions: typeof share) =>
+      definitions.map((definition) => String(definition.effectActionDefinitionId)).sort();
+
+    expect(idsOf(share)).toEqual([...PREVENTED].sort());
+    expect(idsOf(share.filter(({ payload }) => payload.damageCap === undefined))).toEqual([
+      "ACT_LAYLA_ENTREPRENEUR_PS2_DAMAGE_MAXHP",
+    ]);
+    for (const { payload, effectActionDefinitionId } of share) {
+      expect(payload.formula.kind, effectActionDefinitionId).toMatch(
+        /^(MAX|CURRENT|LOST)_HP_RATIO$/u,
+      );
     }
   });
 });

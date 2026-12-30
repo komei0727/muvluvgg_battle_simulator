@@ -1592,6 +1592,8 @@ export interface paths {
                         | "CLEVER";
                       isFavorableAttribute?: boolean;
                       isSubAttributeFavorable?: boolean;
+                      /** @enum {boolean} */
+                      attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
@@ -1605,6 +1607,8 @@ export interface paths {
                       guardMultiplier?: number;
                       guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
+                      damageCap?: number;
+                      damageCapApplied?: boolean;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
                       /** @enum {string} */
@@ -5934,6 +5938,8 @@ export interface paths {
                         | "CLEVER";
                       isFavorableAttribute?: boolean;
                       isSubAttributeFavorable?: boolean;
+                      /** @enum {boolean} */
+                      attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
@@ -5947,6 +5953,8 @@ export interface paths {
                       guardMultiplier?: number;
                       guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
+                      damageCap?: number;
+                      damageCapApplied?: boolean;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
                       /** @enum {string} */
@@ -10494,6 +10502,8 @@ export interface paths {
                         | "CLEVER";
                       isFavorableAttribute?: boolean;
                       isSubAttributeFavorable?: boolean;
+                      /** @enum {boolean} */
+                      attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
@@ -10507,6 +10517,8 @@ export interface paths {
                       guardMultiplier?: number;
                       guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
+                      damageCap?: number;
+                      damageCapApplied?: boolean;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
                       /** @enum {string} */
@@ -15074,6 +15086,8 @@ export interface paths {
                         | "CLEVER";
                       isFavorableAttribute?: boolean;
                       isSubAttributeFavorable?: boolean;
+                      /** @enum {boolean} */
+                      attributeAffinityExcluded?: true;
                       attackerAffinityBonus?: number;
                       criticalMultiplier: number;
                       outgoingDamageMultiplier: number;
@@ -15087,6 +15101,8 @@ export interface paths {
                       guardMultiplier?: number;
                       guardMultiplierDecimal?: string;
                       thresholdReductionMultiplier?: number;
+                      damageCap?: number;
+                      damageCapApplied?: boolean;
                       damageImmunityNullified?: boolean;
                       finalDamage: number;
                       /** @enum {string} */

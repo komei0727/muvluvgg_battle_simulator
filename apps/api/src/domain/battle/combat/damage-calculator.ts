@@ -16,6 +16,11 @@ export interface DamageCalculationInput {
   readonly attackerSubAttribute?: Attribute;
   /** R-ATR-03: `attackerSubAttribute`が有利判定になった場合に使う属性ダメージボーナス。 */
   readonly attackerSubAffinityBonus: number;
+  /**
+   * R-ATR-02: `true`なら、有利属性でも属性倍率を1に固定する（R-CRT-04の「HP×N%分のダメージ」型）。
+   * Formulaの形からは導けないため、Catalogの宣言を読む呼び出し側が渡す。
+   */
+  readonly excludesAttributeAffinity?: boolean;
   readonly defenderDefense: number;
   readonly defenderAttribute: Attribute;
   /** R-DMG-01の実効防御力に使う。0なら通常処理、1なら防御力を全量無視する。 */
@@ -102,6 +107,7 @@ export interface DamageCalculationResult {
   /**
    * R-ATR-01の有利属性判定（DMG-012）。`attributeMultiplier === 1`は「有利でない」と
    * 「有利だが属性相性ボーナスが0」の2通りあり、この欄だけが両者を分ける。
+   * `excludesAttributeAffinity`で倍率を外した場合も、相性の判定結果はそのまま返す。
    */
   readonly isFavorableAttribute: boolean;
   /**
@@ -128,14 +134,14 @@ export interface DamageCalculationResult {
  * 等）はスキル威力の倍率ではなく、評価結果そのものが基礎ダメージとなる —
  * 攻撃力・防御力を経由しない。実Catalogの`ACT_ELENA_MOODMAKER_AS2_DAMAGE`
  * （対象の現在HP×12.5%を基礎とする定義）を攻撃側の攻撃力でさらに
- * 乗算してしまうと、意図した量から桁違いに拡大される。属性倍率・Action内追加
- * ダメージ倍率はFormula種別によらず通常どおり適用する（`ACT_AOI_GUARDIAN_PS2_COUNTER`
+ * 乗算してしまうと、意図した量から桁違いに拡大される。Action内追加ダメージ倍率は
+ * Formula種別によらず通常どおり適用する（`ACT_AOI_GUARDIAN_PS2_COUNTER`
  * 等はaccuracy/piercingを上書きせず、通常の命中判定を経る前提であるため）。
  *
- * 会心倍率もこの関数にとっては入力（`criticalMultiplier`）であり、Formula種別で
- * 分岐しない。HP割合を基礎とする攻撃が会心するかはR-CRT-04のとおりCatalogの
- * `critical.mode`宣言で決まり、Formulaの形からは導けない — この関数は
- * `AppliedEffect`も会心率も知らない純粋な数値計算に保つ。
+ * 会心倍率（`criticalMultiplier`）と、属性倍率を外すか（`excludesAttributeAffinity`）は
+ * この関数にとって入力であり、Formula種別で分岐しない。HP割合を基礎とする攻撃に両者が
+ * 乗るかはR-CRT-04のとおりCatalogの`critical.mode`宣言で決まり、Formulaの形からは
+ * 導けない — この関数は`AppliedEffect`も会心率も知らない純粋な数値計算に保つ。
  */
 function resolveBaseDamageAndSkillPower(
   formula: FormulaDefinition,
@@ -186,8 +192,8 @@ function resolveActionDamageMultiplier(
  *
  * 与/被ダメージ倍率（R-DMG-04）自体の集計は`damage-modifier-policy.ts`が担い、
  * この関数は解決済みの倍率だけを受け取る — `AppliedEffect`を知らない純粋な
- * 数値計算に保つため（`resolveDamageImmunity`と同じ責務分割）。ダメージ無効効果
- * （R-DMG-02の残り）も同じ理由でこの関数の対象外。
+ * 数値計算に保つため（`resolveDamageImmunity`と同じ責務分割）。R-DMG-02の残り（最終ダメージの
+ * 上限・ダメージ無効効果）は、この関数の後に掛かる軽減まで終えてから適用するため対象外。
  */
 export function calculateDamage(input: DamageCalculationInput): DamageCalculationResult {
   const effectiveDefense = input.defenderDefense * (1 - input.defenseIgnoreRate);
@@ -203,13 +209,16 @@ export function calculateDamage(input: DamageCalculationInput): DamageCalculatio
     !favorable &&
     input.attackerSubAttribute !== undefined &&
     isFavorableAttribute(input.attackerSubAttribute, input.defenderAttribute);
-  const attributeMultiplier = resolveAttributeMultiplier(
-    input.attackerAttribute,
-    input.defenderAttribute,
-    createPercentage(input.attackerAffinityBonus),
-    input.attackerSubAttribute,
-    createPercentage(input.attackerSubAffinityBonus),
-  );
+  const attributeMultiplier =
+    input.excludesAttributeAffinity === true
+      ? 1
+      : resolveAttributeMultiplier(
+          input.attackerAttribute,
+          input.defenderAttribute,
+          createPercentage(input.attackerAffinityBonus),
+          input.attackerSubAttribute,
+          createPercentage(input.attackerSubAffinityBonus),
+        );
   const actionDamageMultiplier = resolveActionDamageMultiplier(
     input.damageModifiers,
     input.formulaContext,

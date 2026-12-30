@@ -84,7 +84,7 @@ const EX_DMGUP_LOW_ID = "ACT_ELENA_MOODMAKER_EX_DMGUP_LOW";
 const PS2_ATK_UP_ID = "ACT_ELENA_MOODMAKER_PS2_ATK_UP";
 /**
  * 追加ダメージの加算を測る担ぎ手のヒット。エレーナ自身のDAMAGEは
- * `MIN(対象の現在HP12.5%, 攻撃力50%)` で上限に張り付き、加算が差分に出ないため、
+ * 対象の現在HP12.5%が上限（攻撃力50%）に張り付き、加算が差分に出ないため、
  * 検証対象（追加ダメージ）ではない担ぎ手側は最小の合成DAMAGEにする。
  */
 const BONUS_VEHICLE_DAMAGE_ID = "ACT_TEST_ELENA_BONUS_VEHICLE";

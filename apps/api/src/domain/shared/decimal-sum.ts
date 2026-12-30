@@ -148,8 +148,9 @@ export function exactRatioToDecimalText(ratio: ExactRatio): string {
 }
 
 /**
- * 0以上の`value`（最短10進表記のまま読む）と`ratio`の積を10進で求め、表示用の`number`と
- * 切り捨てた整数を返す。`ratio`の分母は10の冪であること（`exactProductOfOnePlus`・
+ * `value`（最短10進表記のまま読む）と`ratio`の積を10進で求め、表示用の`number`と、
+ * `Math.floor`と同じ向きに切り捨てた整数を返す。`value`は負にもなる（特殊減衰した追加ダメージ、
+ * R-DMG-10）。`ratio`の分母は10の冪であること（`exactProductOfOnePlus`・
  * `exactOnePlusSumAtLeastZero`の結果）。
  */
 export function timesRatioExactly(
@@ -157,16 +158,17 @@ export function timesRatioExactly(
   ratio: ExactRatio,
 ): { readonly value: number; readonly floored: number } {
   const decimal = parseShortestDecimal(value);
-  if (decimal.coefficient < 0n) {
-    throw new RangeError(`value must not be negative: ${String(value)}`);
-  }
   const product: ExactDecimal = {
     coefficient: decimal.coefficient * ratio.numerator,
     scale: decimal.scale + (ratio.denominator.toString().length - 1),
   };
+  const unit = 10n ** BigInt(product.scale);
+  // `BigInt`の除算は0の方向へ丸めるため、負の端数は1つ下げる。
+  const towardZero = product.coefficient / unit;
+  const hasNegativeFraction = product.coefficient < 0n && product.coefficient % unit !== 0n;
   return {
     value: Number(decimalText(product)),
-    floored: Number(product.coefficient / 10n ** BigInt(product.scale)),
+    floored: Number(hasNegativeFraction ? towardZero - 1n : towardZero),
   };
 }
 

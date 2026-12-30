@@ -118,6 +118,10 @@ function attributeTerm(details: Record<string, unknown>): string | undefined {
   const defender = details["defenderAttribute"];
   const matchup =
     typeof attacker === "string" && typeof defender === "string" ? ` ${attacker}→${defender}` : "";
+  // R-ATR-02: 「HP×N%分のダメージ」型は有利属性でも倍率が乗らない。
+  if (details["attributeAffinityExcluded"] === true) {
+    return `有利属性の倍率は対象外${matchup}`;
+  }
   if (!favorable) {
     return `有利属性なし${matchup}`;
   }
@@ -129,6 +133,15 @@ function attributeTerm(details: Record<string, unknown>): string | undefined {
 function formulaKindTerm(details: Record<string, unknown>): string | undefined {
   const kind = details["skillPowerFormulaKind"];
   return typeof kind === "string" ? `Formula ${kind}` : undefined;
+}
+
+/** R-DMG-02 #5の最終ダメージの上限。上限を宣言した攻撃だけが項目を持つ。 */
+function damageCapTerm(details: Record<string, unknown>): string | undefined {
+  const cap = auditTerm("ダメージ上限", details["damageCap"]);
+  if (cap === undefined) {
+    return undefined;
+  }
+  return `${cap}（${details["damageCapApplied"] === true ? "適用" : "未到達"}）`;
 }
 
 /**
@@ -245,6 +258,7 @@ function formatDamageCalculated(
     auditTerm("ガード倍率", details["guardMultiplier"]),
     auditTerm("切り捨て前", details["preTruncationDamage"]),
     auditTerm("閾値軽減倍率", details["thresholdReductionMultiplier"]),
+    damageCapTerm(details),
     immunityTerm(details),
   ]);
   const hit = hitLabel(details);

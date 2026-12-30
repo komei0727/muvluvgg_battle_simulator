@@ -51,9 +51,13 @@ export function reproduceDamageCalculated(
     : timesRatioExactly(covered, guardRatio);
   const preTruncationDamage = guarded.value;
   const truncated = Math.max(1, guarded.floored);
+  // R-DMG-02 #5: 上限を宣言した攻撃だけが`damageCap`を持つ。
   const finalDamage =
     details["damageImmunityNullified"] === true
       ? 0
-      : Math.max(1, Math.floor(truncated * num("thresholdReductionMultiplier", 1)));
+      : Math.min(
+          Math.max(1, Math.floor(truncated * num("thresholdReductionMultiplier", 1))),
+          num("damageCap", Infinity),
+        );
   return { rawPreTruncationDamage, preTruncationDamage, finalDamage };
 }
