@@ -27,7 +27,8 @@ import { resolveSkillUse } from "../../testing/fixtures/indexed-resolution.js";
 
 /**
  * R-ATM-03: 本番PSの「攻撃された後」は、実際の被弾ではなく元の攻撃ターゲット1体への
- * `UnitAttacked`で成立する。「攻撃を受けた直後」は実際にダメージを受けたユニットで成立する。
+ * `UnitAttacked`で成立する。「攻撃を受けた直後」は、ヒットがそのユニットへ届けば成立し、
+ * 回避してもよい。肩代わりされてヒットが届かなければ成立しない。
  * 両者を、範囲の巻き込み・複数体の2体目・回避・肩代わり・ダメージ無効で対照する。
  */
 const ATTACKER_ID = "enemy:attacker";
@@ -44,8 +45,6 @@ interface AttackedPassive {
   /** 反撃に使うDAMAGE。攻撃しないPSでは省略する。 */
   readonly counter?: string;
   readonly markers?: readonly string[];
-  /** 回避しても発動するPS。実ダメージに加えて`EvasionActivated`も契機に持つ。 */
-  readonly onEvasion?: true;
 }
 
 /** 原文が「攻撃された後」のPS。 */
@@ -126,15 +125,10 @@ const ATTACKED: readonly AttackedPassive[] = [
   },
 ];
 
-/** 原文が「攻撃を受けた直後」のPS。実際にダメージを受けたユニットで成立させる。 */
+/** 原文が「攻撃を受けた直後」のPS。ダメージを受けるか、回避したユニットで成立させる。 */
 const STRUCK: readonly AttackedPassive[] = [
   { skillDefinitionId: "SKL_FLUTE_INFLUENCER_PS2", attacked: FRONT_ID },
-  {
-    skillDefinitionId: "SKL_KARINA_SANTA_PS1",
-    attacked: SUBJECT_ID,
-    unrelated: FRONT_ID,
-    onEvasion: true,
-  },
+  { skillDefinitionId: "SKL_KARINA_SANTA_PS1", attacked: SUBJECT_ID, unrelated: FRONT_ID },
   { skillDefinitionId: "SKL_LAYLA_NURSE_PS1", attacked: SUBJECT_ID, unrelated: FRONT_ID },
   { skillDefinitionId: "SKL_LAYLA_NURSE_TEX_PS1", attacked: SUBJECT_ID, unrelated: FRONT_ID },
   { skillDefinitionId: "SKL_NANAE_COMMANDER_PS2", attacked: FRONT_ID },
@@ -167,18 +161,20 @@ const snapshot = loadProductionSnapshot(PRODUCTION_CATALOG_DIR, [
 ]);
 
 const HIT = "ACT_TEST_ATTACK";
-const damage = createEffectActionDefinition(
-  {
-    effectActionDefinitionId: HIT,
-    kind: "DAMAGE",
-    payload: {
-      damageType: "PHYSICAL",
-      formula: { kind: "SKILL_POWER", power: 1 },
-      critical: { mode: "PREVENTED" },
+const damageOf = (hitCount: number) =>
+  createEffectActionDefinition(
+    {
+      effectActionDefinitionId: HIT,
+      kind: "DAMAGE",
+      payload: {
+        damageType: "PHYSICAL",
+        formula: { kind: "SKILL_POWER", power: 1 },
+        hitCount,
+        critical: { mode: "PREVENTED" },
+      },
     },
-  },
-  "effectAction",
-);
+    "effectAction",
+  );
 
 function immunityOf(holderId: string): AppliedEffect {
   const definitionId = createEffectActionDefinitionId("ACT_TEST_DAMAGE_IMMUNITY");
@@ -242,6 +238,7 @@ interface Attack {
   readonly second?: string;
   readonly skillType?: Extract<SkillType, "AS" | "EX">;
   readonly effects?: Readonly<Record<string, (holderId: string) => AppliedEffect>>;
+  readonly hitCount?: number;
   /** 味方への攻撃を引き受けるエヴィを加える。 */
   readonly covered?: true;
 }
@@ -299,6 +296,7 @@ function attack(passive: AttackedPassive, options: Attack) {
   const units = board.units.map((unit) =>
     unit.battleUnitId === ATTACKER_ID ? { ...unit, currentExtraGauge: 1 } : unit,
   );
+  const damage = damageOf(options.hitCount ?? 1);
   const recorder = new EventRecorder(createBattleId("B_ATTACKED"));
   resolveSkillUse(
     units.find((unit) => unit.battleUnitId === ATTACKER_ID)!,
@@ -500,7 +498,7 @@ describe("攻撃を受けた直後のPS (R-ATM-03)", () => {
   );
 
   it.each(named(STRUCK))(
-    "IT-CAT-ATKED-010 [R-ATM-03]: %s は攻撃を回避すると、回避を契機に持つ場合だけ1回発動する",
+    "IT-CAT-ATKED-010 [R-ATM-03]: %s は攻撃をすべて回避しても、回避から1回だけ発動する",
     (_, passive) => {
       const result = attack(passive, {
         attackType: "SINGLE",
@@ -508,9 +506,7 @@ describe("攻撃を受けた直後のPS (R-ATM-03)", () => {
         effects: { [passive.attacked]: evasionOf },
       });
       expect(result.struck).toEqual(new Set());
-      expect(result.activations).toEqual(
-        passive.onEvasion === true ? byAttack("EvasionActivated", passive.attacked) : [],
-      );
+      expect(result.activations).toEqual(byAttack("EvasionActivated", passive.attacked));
     },
   );
 
@@ -525,6 +521,44 @@ describe("攻撃を受けた直後のPS (R-ATM-03)", () => {
       expect(result.activations).toEqual(
         passive.unrelated === undefined ? byAttack("DamageApplied", EVIE_ID) : [],
       );
+    },
+  );
+});
+
+describe("攻撃を受けた直後のPSと、一部だけの回避 (R-ATM-03)", () => {
+  const evadeFirst = (holderId: string) => evasionOf(holderId, 1);
+
+  it.each(named(STRUCK))(
+    "IT-CAT-ATKED-013 [R-ATM-03, R-PS-07]: %s は複数ヒットの一部だけを回避しても、1回だけ発動する",
+    (_, passive) => {
+      const result = attack(passive, {
+        attackType: "SINGLE",
+        origin: passive.attacked,
+        hitCount: 3,
+        effects: { [passive.attacked]: evadeFirst },
+      });
+      expect(result.struck).toEqual(new Set([passive.attacked]));
+      expect(result.activations).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    { name: "すべて受けた", hitCount: 1, effects: {}, received: 500 },
+    { name: "すべて回避した", hitCount: 1, effects: { [SUBJECT_ID]: evasionOf }, received: 0 },
+    {
+      name: "3ヒットの1ヒット目だけ回避した",
+      hitCount: 3,
+      effects: { [SUBJECT_ID]: evadeFirst },
+      received: 1000,
+    },
+  ])(
+    "IT-CAT-ATKED-014 [R-SKL-08, R-DMG-01]: ステラPS2の反撃は、$name攻撃で受けた$receivedの50%になり、0でも最低1になる",
+    ({ hitCount, effects, received }) => {
+      const result = attack(
+        STRUCK.find((row) => row.skillDefinitionId === "SKL_STELLA_STATUE_PS2")!,
+        { attackType: "SINGLE", origin: SUBJECT_ID, hitCount, effects },
+      );
+      expect(result.counterDamages).toEqual([Math.max(1, received * 0.5)]);
     },
   );
 });
@@ -549,7 +583,7 @@ describe("被攻撃と実ダメージの契機の台帳", () => {
       [...STRUCK.map((row) => row.skillDefinitionId), ...OTHER_DAMAGE_PASSIVES].sort(),
     );
     expect(triggeredBy("EvasionActivated")).toEqual(
-      STRUCK.filter((row) => row.onEvasion === true).map((row) => row.skillDefinitionId),
+      STRUCK.map((row) => row.skillDefinitionId).sort(),
     );
   });
 });
