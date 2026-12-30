@@ -750,7 +750,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // 宣言（25件）。誘引を付与する定義はまだ無く、戦闘の結果は変わらない。
     // `2026-12-30.6` は新ユニット `UNIT_KARINA_SANTA`（【ダウナー系サンタギャル】
     // カリナ・ジェンティーレ）の新規投入。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-30.6");
+    // `2026-12-30.7` は `SKL_LUNA_HUNGRY_AS1` の隣接攻撃を、原文どおり2体まで
+    // （R-TGT-04 の順）に制限する。
+    expect(catalog.catalogRevision).toBe("2026-12-30.7");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

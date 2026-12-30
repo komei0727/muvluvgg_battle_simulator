@@ -104,9 +104,9 @@ describe("FIX-07 隣接2体（R-TGT-04）", () => {
     "SKL_AOI_ELEGANT_AS2",
     "SKL_HARRIET_SAGE_AS1",
     "SKL_KOKORO_SPORTSDAY_PS2",
+    "SKL_LUNA_HUNGRY_AS1",
   ];
   const ADJACENT_ALL = [
-    "SKL_LUNA_HUNGRY_AS1",
     "SKL_KATE_PALADIN_AS3",
     "SKL_LUCIE_MAID_AS2",
     "SKL_URUU_SUMMER_EX",
@@ -151,6 +151,27 @@ describe("FIX-07 隣接2体（R-TGT-04）", () => {
       resource: "AP",
       delta: -1,
     });
+  });
+
+  it("IT-CAT-TGTPRI-019 [R-TGT-04]: ルナAS1は「パワフル」状態のときだけ、隣接3候補から上（後列）と左を攻撃し、右・斜めへは攻撃しない", () => {
+    const observe = (subject: BoardOverrides["subject"]) =>
+      observeSkillUse({
+        snapshot,
+        unitDefinitionId: "UNIT_LUNA_HUNGRY",
+        use: { kind: "ACTIVE", skillDefinitionId: "SKL_LUNA_HUNGRY_AS1" },
+        board: { ...crossBoard(), ...(subject === undefined ? {} : { subject }) },
+      });
+
+    const powerful = observe({ markers: [{ markerId: "MARKER_LUNA_HUNGRY_POWERFUL" }] });
+    expect(targetsOf(powerful, "ACT_LUNA_HUNGRY_AS1_DAMAGE_CRIT")).toEqual(["enemy:front"]);
+    expect(targetsOf(powerful, "ACT_LUNA_HUNGRY_AS1_DAMAGE")).toEqual(["enemy:back", "enemy:left"]);
+    expect(Object.keys(powerful.hpDeltas ?? {}).sort()).toEqual([
+      "enemy:back",
+      "enemy:front",
+      "enemy:left",
+    ]);
+
+    expect(Object.keys(observe(undefined).hpDeltas ?? {})).toEqual(["enemy:front"]);
   });
 
   it("IT-CAT-TGTPRI-004 [R-TGT-04] (SR-053): 美琴AS1の防御低下は選んだ2体と基準だけに付き、未選択の右には攻撃も低下も無い", () => {

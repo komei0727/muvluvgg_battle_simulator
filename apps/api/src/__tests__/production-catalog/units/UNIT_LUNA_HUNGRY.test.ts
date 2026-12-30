@@ -109,8 +109,8 @@ const BEHAVIOURS: readonly SkillBehaviourCase[] = [
       actions: [
         { effectActionDefinitionId: "ACT_LUNA_HUNGRY_AS1_DAMAGE_CRIT", targets: ["enemy:front"] },
         { effectActionDefinitionId: "ACT_LUNA_HUNGRY_AS1_DMG_DOWN", targets: ["enemy:front"] },
-        { effectActionDefinitionId: "ACT_LUNA_HUNGRY_AS1_DAMAGE", targets: ["enemy:left"] },
         { effectActionDefinitionId: "ACT_LUNA_HUNGRY_AS1_DAMAGE", targets: ["enemy:back"] },
+        { effectActionDefinitionId: "ACT_LUNA_HUNGRY_AS1_DAMAGE", targets: ["enemy:left"] },
       ],
       // 会心確定の一撃は会心倍率（1 + 会心ダメージ補正0.5）で585 × 1.5 = 877.5 → 877、
       // 隣接2体は会心指定のない585。
