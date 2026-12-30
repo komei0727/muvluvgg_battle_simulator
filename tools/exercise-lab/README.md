@@ -145,7 +145,6 @@ mise exec -- uv run exercise-lab search resume "$search_dir" --target local   # 
 | `search_pool.py`                                 | 探索の設定ファイルから、使ってよいユニット・メモリーだけを読む            |
 | `search_comparison.py`                           | 1つの段階の比較に要る値を集める（`compare` と `search report` が共有）    |
 | `notes_section.py`                               | 探索DBから `notes.md` の結果の節を作る                                    |
-| `notes_file.py`                                  | `notes.md` の目印の間だけを書き換える                                     |
 | `scripts/export_ui_parity_fixture.py`            | UI統計の fixture を書き出す                                               |
 
 演習固有の受理条件は `inputs/exercise.py`、複合戦術演習固有の受理条件は `inputs/combined.py` の中だけにある。

@@ -124,6 +124,20 @@ def test_a_given_run_is_replayed_as_it_is(tmp_path, api):
     assert sent[0]["replay"]["runIndex"] == 4
 
 
+def test_a_run_with_missing_battles_is_replayed_only_when_named(tmp_path, api):
+    # 16戦のうち14戦で止まる。4つの対戦がそろうのは試行番号0と1だけ。
+    server = serve(FightServer(POWERS, complete_limit=14))
+    directory = invoke("search", "init", write_config(tmp_path), "--id", "s")["searchDir"]
+    command = {"id": "r1", "candidateIds": ["team"], "runs": 4}
+    invoke("search", "round", directory, "-", "--max-requests", 1, payload=command, code=2)
+    server.complete_limit = None
+    serve_replays(server)
+
+    assert inspected(directory)["battles"] == 4
+    named = inspected(directory, "--opponent", "rival", "--run-index", 3)
+    assert (named["trial"]["runIndex"], named["battles"]) == (3, 4)
+
+
 def test_the_usual_length_is_preferred_among_the_same_course(tmp_path, api):
     class Uneven(FightServer):
         """流れはどの試行も同じで、決着までのターンだけが違う。"""
