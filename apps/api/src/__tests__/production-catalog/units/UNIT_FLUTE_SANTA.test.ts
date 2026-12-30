@@ -42,8 +42,8 @@ import { SequenceRandomSource } from "../../../testing/random/sequence-random-so
  * EXは陣営を重みで選ぶ抽選（R-TGT-12）を5回分並べ、当たった相手の陣営で効果を分ける。敵へのヒットを
  * 抽選の回ごとに別の定義にするのは、同じ敵が2回選ばれて片方だけ回避したときに、命中した回の分だけ
  * 「サゲぽよ」を付けるためである（命中履歴はDAMAGE定義ごとに積み上がる、R-SKL-06 #4a）。
- * AS1のEXゲージは、味方前列への攻撃の後に「生存している味方＋その攻撃のダメージで倒れた味方」を数えて
- * 加算する。攻撃の前に数えると、順番が来る前に倒れた味方や、中断で攻撃しなかった味方まで含むためである。
+ * AS1のEXゲージは、味方前列への攻撃の後に、攻撃した対象の数（R-SKL-08）で加算する。攻撃の前に数えると、
+ * 順番が来る前に倒れた味方や、中断で攻撃しなかった味方まで含むためである。
  * PS1とPS2は別々のイベントで候補になるため、互いの発動を数えるカウンターで排他にする（Q-CAT-EFF-22）。
  */
 
@@ -958,6 +958,17 @@ describe("production Catalog UNIT_FLUTE_SANTA (【＃聖夜のアゲぽよサン
       });
       expect(frontRowHp).toEqual([4902, 0, 4850]);
       expect(gained).toBe(2);
+    });
+
+    it("IT-UNIT-FLUTE-SANTA-018 [R-LNK-01, R-SKL-08]: 攻撃を回避した味方は、その後に他の味方からのダメージリンクで倒れても数える", () => {
+      const { gained, frontRowHp } = castOnFrontRow("B_FLUTE_EVADED_THEN_LINKED", {
+        "ally:front": { currentHp: 10, appliedEffects: [evasionOf("ally:front")] },
+        "ally:left": holding("ally:left", {
+          damageLink: { linkToUnitId: createBattleUnitId("ally:front"), linkRate: 0.35 },
+        }),
+      });
+      expect(frontRowHp).toEqual([0, 4902, 4850]);
+      expect(gained).toBe(3);
     });
 
     it("IT-UNIT-FLUTE-SANTA-017 [R-INT-03, R-SKL-01]: 味方の反射でフルートが倒れて攻撃が中断したら、攻撃していない味方の分を加算しない", () => {

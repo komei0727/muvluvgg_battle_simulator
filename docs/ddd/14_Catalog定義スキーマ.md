@@ -2513,11 +2513,13 @@ triggers:
 
 `TARGET_SET_COUNT`の`countOf`は集合の生存側・戦闘不能側のどちらを数えるかを選ぶ（`ALIVE`／`DEFEATED`、省略時`ALIVE` = Issue #227時点の既定の意味）。`DEFEATED`は`POST_DAMAGE_SURVIVAL_BRANCH`（`DMG-003`／Issue #196）が追加した——対象集合の大きさは実行時にしか分からないため、「この攻撃で敵を倒した場合」を`ALIVE`側のしきい値（`生存数 < 集合の大きさ`）では表せないためである。`DEFEATED`は戦術演習でブレイクを保留中の敵も数える（R-TEX-03 #9、Issue #948）。保留中の敵は`ALIVE`にも数えるため、演習では両者を足しても集合の大きさにならない。判定対象はスキル自身の対象binding（production例: `SKL_HIIRO_LONEWOLF_AS2`の`TGT_COLUMN`）とする — bindingはR-SKL-01により再評価されず同じunit集合を指し続け、状態だけが最新化されるため、DAMAGE後に撃破された構成員も数え漏らさない。
 
-`LAST_RESULT`の`field`は`resultKind`／`effectActionKind`／`effectActionDefinitionId`／`targetUnitIds`に加えて`criticalHitCount`（直前ACTION step全体で実際に適用された会心ヒット数、`POST_DAMAGE_CRITICAL_BRANCH`／`DMG-003`／Issue #196）と、`resultKind: MISSED`の原因を表す`missReason`（暗闇なら`BLINDNESS`、全ヒット回避なら`EVASION`）を取れる。R-SKL-08を正本とする。
+`LAST_RESULT`の`field`は`resultKind`／`effectActionKind`／`effectActionDefinitionId`／`targetUnitIds`に加えて`criticalHitCount`（直前ACTION step全体で実際に適用された会心ヒット数、`POST_DAMAGE_CRITICAL_BRANCH`／`DMG-003`／Issue #196）、`attackedTargetCount`（直前ACTION step全体で攻撃した対象の数。回避・暗闇のMISSを含み、先に戦闘不能だった対象は含まない）と、`resultKind: MISSED`の原因を表す`missReason`（暗闇なら`BLINDNESS`、全ヒット回避なら`EVASION`）を取れる。R-SKL-08を正本とする。
 
 ```yaml
 # 例: 「この攻撃で会心攻撃が発生した場合」（SKL_FEE_BATH_AS2 ほか計6定義）
 - { kind: LAST_RESULT, field: criticalHitCount, op: GTE, value: 1 }
+# 例: 「攻撃した味方1体につき」の3体分（SKL_FLUTE_SANTA_AS1。多い方から順にBRANCHで分ける）
+- { kind: LAST_RESULT, field: attackedTargetCount, op: GTE, value: 3 }
 # 例: 「この攻撃で敵を倒した場合」（SKL_HIIRO_LONEWOLF_AS2）
 - {
     kind: TARGET_SET_COUNT,

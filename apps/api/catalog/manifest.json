@@ -3,7 +3,7 @@
   "catalogRevision": "2026-12-30.4",
   "files": {
     "units.json": "sha256:f334858e513b5ecf6e5ac91555f0966585a154f68ab5824ee3887fe16701dbdf",
-    "skills.json": "sha256:386ebd640e2ecf398eb56702fbd864b2a47d22b8044cf56e89e7349edf2f7a4f",
+    "skills.json": "sha256:f9ddad998b384257b590462fc1ecc1a7a7e571c755084306175dc72c1fb237c4",
     "effects.json": "sha256:04ca59bcdfafdf4006258be74fb7acf84539012397bdb3612ae6da015d73fb62",
     "memories.json": "sha256:2a5be3c8d6619cbc27c49bc3fc06707565d5c40d51e270cd4a3a76dad2c7628c",
     "encounters.json": "sha256:9b6dd720908387aca7cc20b8a6f997fbe03a9b5883e958351dbcaf72ec542024"

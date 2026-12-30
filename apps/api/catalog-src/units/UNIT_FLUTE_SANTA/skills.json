@@ -1133,73 +1133,10 @@
             {
               "kind": "BRANCH",
               "condition": {
-                "kind": "OR",
-                "conditions": [
-                  {
-                    "kind": "TARGET_SET_COUNT",
-                    "target": {
-                      "kind": "LAST_ACTION_TARGETS"
-                    },
-                    "countOf": "ALIVE",
-                    "op": "GTE",
-                    "value": 3
-                  },
-                  {
-                    "kind": "AND",
-                    "conditions": [
-                      {
-                        "kind": "TARGET_SET_COUNT",
-                        "target": {
-                          "kind": "LAST_ACTION_TARGETS"
-                        },
-                        "countOf": "ALIVE",
-                        "op": "GTE",
-                        "value": 2
-                      },
-                      {
-                        "kind": "TARGET_SET_COUNT",
-                        "target": {
-                          "kind": "LAST_DAMAGED_TARGETS"
-                        },
-                        "countOf": "DEFEATED",
-                        "op": "GTE",
-                        "value": 1
-                      }
-                    ]
-                  },
-                  {
-                    "kind": "AND",
-                    "conditions": [
-                      {
-                        "kind": "TARGET_SET_COUNT",
-                        "target": {
-                          "kind": "LAST_ACTION_TARGETS"
-                        },
-                        "countOf": "ALIVE",
-                        "op": "GTE",
-                        "value": 1
-                      },
-                      {
-                        "kind": "TARGET_SET_COUNT",
-                        "target": {
-                          "kind": "LAST_DAMAGED_TARGETS"
-                        },
-                        "countOf": "DEFEATED",
-                        "op": "GTE",
-                        "value": 2
-                      }
-                    ]
-                  },
-                  {
-                    "kind": "TARGET_SET_COUNT",
-                    "target": {
-                      "kind": "LAST_DAMAGED_TARGETS"
-                    },
-                    "countOf": "DEFEATED",
-                    "op": "GTE",
-                    "value": 3
-                  }
-                ]
+                "kind": "LAST_RESULT",
+                "field": "attackedTargetCount",
+                "op": "GTE",
+                "value": 3
               },
               "thenSteps": [
                 {
@@ -1224,50 +1161,10 @@
                 {
                   "kind": "BRANCH",
                   "condition": {
-                    "kind": "OR",
-                    "conditions": [
-                      {
-                        "kind": "TARGET_SET_COUNT",
-                        "target": {
-                          "kind": "LAST_ACTION_TARGETS"
-                        },
-                        "countOf": "ALIVE",
-                        "op": "GTE",
-                        "value": 2
-                      },
-                      {
-                        "kind": "AND",
-                        "conditions": [
-                          {
-                            "kind": "TARGET_SET_COUNT",
-                            "target": {
-                              "kind": "LAST_ACTION_TARGETS"
-                            },
-                            "countOf": "ALIVE",
-                            "op": "GTE",
-                            "value": 1
-                          },
-                          {
-                            "kind": "TARGET_SET_COUNT",
-                            "target": {
-                              "kind": "LAST_DAMAGED_TARGETS"
-                            },
-                            "countOf": "DEFEATED",
-                            "op": "GTE",
-                            "value": 1
-                          }
-                        ]
-                      },
-                      {
-                        "kind": "TARGET_SET_COUNT",
-                        "target": {
-                          "kind": "LAST_DAMAGED_TARGETS"
-                        },
-                        "countOf": "DEFEATED",
-                        "op": "GTE",
-                        "value": 2
-                      }
-                    ]
+                    "kind": "LAST_RESULT",
+                    "field": "attackedTargetCount",
+                    "op": "GTE",
+                    "value": 2
                   },
                   "thenSteps": [
                     {
@@ -1289,27 +1186,10 @@
                     {
                       "kind": "BRANCH",
                       "condition": {
-                        "kind": "OR",
-                        "conditions": [
-                          {
-                            "kind": "TARGET_SET_COUNT",
-                            "target": {
-                              "kind": "LAST_ACTION_TARGETS"
-                            },
-                            "countOf": "ALIVE",
-                            "op": "GTE",
-                            "value": 1
-                          },
-                          {
-                            "kind": "TARGET_SET_COUNT",
-                            "target": {
-                              "kind": "LAST_DAMAGED_TARGETS"
-                            },
-                            "countOf": "DEFEATED",
-                            "op": "GTE",
-                            "value": 1
-                          }
-                        ]
+                        "kind": "LAST_RESULT",
+                        "field": "attackedTargetCount",
+                        "op": "GTE",
+                        "value": 1
                       },
                       "thenSteps": [
                         {
