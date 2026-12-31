@@ -142,6 +142,79 @@
     }
   },
   {
+    "memoryDefinitionId": "MEM_BLESSING_ON_JOURNEY",
+    "triggeredEffects": [
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_ATTACKER_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [
+                  {
+                    "kind": "OR",
+                    "conditions": [
+                      { "kind": "ROLE", "role": "PHYSICAL_ATTACKER" },
+                      { "kind": "ROLE", "role": "EN_ATTACKER" }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_ATTACKER_ALLIES" },
+              "actions": [
+                { "effectActionDefinitionId": "ACT_MEM_BLESSING_ON_JOURNEY_ATTACKER_DMG_UP" }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_ALL_ALLIES",
+              "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_BLESSING_ON_JOURNEY_ALL_CRIT_UP" }]
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "displayName": "足跡に感謝を、旅路に祝福を",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-10-07", "kind": "LIMITED", "paid": false }
+    }
+  },
+  {
     "memoryDefinitionId": "MEM_BRIEF_RESPITE",
     "triggeredEffects": [
       {
@@ -1732,6 +1805,74 @@
     }
   },
   {
+    "memoryDefinitionId": "MEM_KRASNA",
+    "triggeredEffects": [
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_AFF_KURASUNA_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [{ "kind": "AFFILIATION", "affiliationId": "AFF_KURASUNA" }]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_AFF_KURASUNA_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_KRASNA_AFFILIATION_ATK_UP" }]
+            }
+          ]
+        }
+      },
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_ALL_ALLIES",
+              "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_KRASNA_ALL_DEF_UP" }]
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "displayName": "Красна",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-09-15",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_KURASUNA", "level": 45 }
+      }
+    }
+  },
+  {
     "memoryDefinitionId": "MEM_LIKE_FRIENDS",
     "triggeredEffects": [
       {
@@ -2511,6 +2652,74 @@
     }
   },
   {
+    "memoryDefinitionId": "MEM_PRECIOUS_PROMISE",
+    "triggeredEffects": [
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_FRONT_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [{ "kind": "POSITION_ROW", "row": "FRONT" }]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_FRONT_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_PRECIOUS_PROMISE_FRONT_ATK_UP" }]
+            }
+          ]
+        }
+      },
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_BACK_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [{ "kind": "POSITION_ROW", "row": "BACK" }]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BACK_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_PRECIOUS_PROMISE_BACK_CRIT_UP" }]
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "displayName": "小さくて、大きくて、大切な約束",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-09-29", "kind": "LIMITED", "paid": false }
+    }
+  },
+  {
     "memoryDefinitionId": "MEM_PYXIS_MA_SOEUR",
     "triggeredEffects": [
       {
@@ -2665,6 +2874,66 @@
       "displayName": "取り返した学園生活",
       "tags": [],
       "acquisition": { "releasedOn": "2026-10-15", "kind": "LIMITED", "paid": true }
+    }
+  },
+  {
+    "memoryDefinitionId": "MEM_SEIZE_THE_FUTURE",
+    "triggeredEffects": [
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_ALL_ALLIES",
+              "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ALLIES" },
+              "actions": [
+                { "effectActionDefinitionId": "ACT_MEM_SEIZE_THE_FUTURE_ALL_PHYS_DMG_UP" }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_ALL_ALLIES",
+              "selector": { "kind": "SELECT", "side": "ALLY", "count": "ALL" }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_ALL_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_SEIZE_THE_FUTURE_ALL_EN_DMG_UP" }]
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "displayName": "未来を勝ち取るために",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-09-01", "kind": "LIMITED", "paid": false }
     }
   },
   {
@@ -3161,6 +3430,81 @@
     }
   },
   {
+    "memoryDefinitionId": "MEM_SWEAT_ON_HOLY_NIGHT",
+    "triggeredEffects": [
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_FRONT_TANK_FIRST_ALLY",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": 1,
+                "filters": [{ "kind": "POSITION_ROW", "row": "FRONT" }],
+                "order": [{ "kind": "ROLE_PRIORITY", "role": "TANK" }, "DEFAULT"]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_FRONT_TANK_FIRST_ALLY" },
+              "actions": [
+                {
+                  "effectActionDefinitionId": "ACT_MEM_SWEAT_ON_HOLY_NIGHT_FRONT_TANK_DEATH_SURVIVAL"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_PHYSICAL_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [{ "kind": "UNIT_TYPE", "unitType": "PHYSICAL" }]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_PHYSICAL_ALLIES" },
+              "actions": [
+                { "effectActionDefinitionId": "ACT_MEM_SWEAT_ON_HOLY_NIGHT_PHYSICAL_DEF_UP" }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "displayName": "聖夜にきらめく汗粒",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-12-24", "kind": "LIMITED", "paid": true }
+    }
+  },
+  {
     "memoryDefinitionId": "MEM_TENT_COMMOTION",
     "triggeredEffects": [
       {
@@ -3505,6 +3849,79 @@
         "paid": false,
         "requiredAffection": { "affiliationId": "AFF_TRINITY_JEWEL", "level": 27 }
       }
+    }
+  },
+  {
+    "memoryDefinitionId": "MEM_TRUE_TO_MYSELF",
+    "triggeredEffects": [
+      {
+        "trigger": {
+          "eventType": "TurnStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_FRONT_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [{ "kind": "POSITION_ROW", "row": "FRONT" }]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_FRONT_ALLIES" },
+              "actions": [{ "effectActionDefinitionId": "ACT_MEM_TRUE_TO_MYSELF_FRONT_DMG_DOWN" }]
+            }
+          ]
+        }
+      },
+      {
+        "trigger": {
+          "eventType": "BattleStarted",
+          "category": "FACT",
+          "sourceSelector": "SELF",
+          "targetSelector": "SELF",
+          "condition": { "kind": "TRUE" }
+        },
+        "effectSequence": {
+          "targetBindings": [
+            {
+              "targetBindingId": "TGT_BACK_RIGHT_ALLIES",
+              "selector": {
+                "kind": "SELECT",
+                "side": "ALLY",
+                "count": "ALL",
+                "filters": [
+                  { "kind": "POSITION_ROW", "row": "BACK" },
+                  { "kind": "POSITION_COLUMN", "column": "RIGHT" }
+                ]
+              }
+            }
+          ],
+          "steps": [
+            {
+              "kind": "ACTION",
+              "target": { "kind": "BINDING", "targetBindingId": "TGT_BACK_RIGHT_ALLIES" },
+              "actions": [
+                { "effectActionDefinitionId": "ACT_MEM_TRUE_TO_MYSELF_BACK_RIGHT_STATUS_IMMUNITY" }
+              ]
+            }
+          ]
+        }
+      }
+    ],
+    "metadata": {
+      "displayName": "私らしく",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-10-29", "kind": "LIMITED", "paid": true }
     }
   },
   {

@@ -27,13 +27,16 @@ import { eventContextOf, grantSourceOf, requireActorUnit } from "./effect-action
  * 入れ（`APPLY_HEALING_LINK`が`transferRate`を入れるのと同じ規約）、残りは0にする。
  * バフ／デバフの分類は`magnitude`の符号ではなくkindから決まる
  * （`effect-category-classifier.ts`）ため、この0が分類へ影響することはない。
+ *
+ * `requireActorUnitId`は付与者を焼き込む2kindだけが呼ぶ。反射と致死耐えは付与者を
+ * 参照しないため、使用者ユニットを持たないMemory（R-MEM-04）からも付与できる。
  */
 function buildDefensiveInterventionGrant(
   effectAction: Extract<
     EffectActionDefinition,
     { kind: "APPLY_TARGET_REDIRECT" | "APPLY_COVER" | "APPLY_REFLECT" | "APPLY_DEATH_SURVIVAL" }
   >,
-  actorUnitId: BattleUnitId,
+  requireActorUnitId: () => BattleUnitId,
 ): {
   readonly magnitude: number;
   readonly state: Partial<
@@ -52,7 +55,7 @@ function buildDefensiveInterventionGrant(
         magnitude: 0,
         state: {
           targetRedirect: {
-            redirectToUnitId: actorUnitId,
+            redirectToUnitId: requireActorUnitId(),
             actionKinds: effectAction.payload.appliesTo.actionKinds,
           },
         },
@@ -75,7 +78,7 @@ function buildDefensiveInterventionGrant(
         magnitude: effectAction.payload.damageShareRate,
         state: {
           cover: {
-            covererUnitId: actorUnitId,
+            covererUnitId: requireActorUnitId(),
             damageShareRate: effectAction.payload.damageShareRate,
             guardRate: effectAction.payload.guardRate,
             actionKinds: effectAction.payload.appliesTo.actionKinds,
@@ -136,7 +139,7 @@ export const resolveDefensiveIntervention: EffectActionHandler<
   const { context, box, application, effectAction, startingEventId } = input;
   const grant = buildDefensiveInterventionGrant(
     effectAction,
-    requireActorUnit(context, box).battleUnitId,
+    () => requireActorUnit(context, box).battleUnitId,
   );
   const rejected = rejectIfImmune(input, grant.magnitude);
   if (rejected !== undefined) {
