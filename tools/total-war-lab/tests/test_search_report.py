@@ -92,6 +92,8 @@ def test_the_report_says_which_opponent_is_lost_and_how(tmp_path, api):
     assert [row[:4] for row in wins[:2]] == [
         ["team（基準）", "rival", "8", "75.0%"], ["team（基準）", "weak", "8", "100.0%"],
     ]  # fmt: skip
+    bouts = rows(screening, "編成どうしの勝敗")
+    assert bouts[1] == ["team（基準）", "rival", "編成2", "75.0%（12/16）", "100.0%（12/12）"]
     losses = rows(screening, "最も多い負け方")
     assert losses[0] == ["team", "rival", "4/16", "自1-相1 負け → 自2-相1 負け", "4", "0（味方側）"]
     # 負けていない相手と、負けの無い案は出さない。

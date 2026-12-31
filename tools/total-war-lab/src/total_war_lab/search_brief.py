@@ -2,7 +2,8 @@
 
 渡した先で探索DBもコマンドも使えないので、ルール・使ってよいユニットとメモリー・返答の形まで、
 この1枚に入れる。相手と起点の編成は、頼まれたときだけ入れる。相手はほかの参加者の情報で外へ出すには
-利用者の判断が要り、起点は、知られた編成に頼らない案を立てさせるときには見せないためである。
+利用者の判断が要り、起点は、知られた編成に頼らない案を立てさせるときには見せないためである。相手を入れたときは、相手だけが
+使うユニットとメモリーの効果も入れる。
 """
 
 from __future__ import annotations
@@ -124,6 +125,13 @@ def write_brief(
             if entries:
                 parts.append(_effects(title, entries, texts[kind]))
                 brief.warnings.extend(texts[kind].missing_note(entries))
+        if request.include_opponents:
+            theirs = writer.opponent_only_entries()
+            if any(theirs.values()):
+                parts.append(_OPPONENT_ONLY)
+            for kind, entries in theirs.items():
+                parts.extend(_effect_parts(entries, texts[kind]))
+                brief.warnings.extend(texts[kind].missing_note(entries))
     parts.append(_fixed_text("answer.md") + "\n" + writer.answer_rules())
     brief.text = "\n\n".join(part.strip() for part in parts) + "\n"
     return brief
@@ -152,11 +160,13 @@ def _document(path: Path) -> tuple[str, str]:
 
 
 def _effects(title: str, entries: Iterable[Entry], texts: EffectTexts) -> str:
-    parts = [f"## {title}"]
+    return "\n\n".join([f"## {title}", *_effect_parts(entries, texts)])
+
+
+def _effect_parts(entries: Iterable[Entry], texts: EffectTexts) -> Iterable[str]:
     for entry in entries:
         text = texts.of(entry)
-        parts.append(f"### {named(entry)}\n\n{'（説明なし）' if text is None else text.skills}")
-    return "\n\n".join(parts)
+        yield f"### {named(entry)}\n\n{'（説明なし）' if text is None else text.skills}"
 
 
 def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
@@ -164,6 +174,12 @@ def _table(header: Sequence[str], rows: Iterable[Sequence[object]]) -> str:
     return "\n".join("| " + " | ".join(map(str, line)) + " |" for line in lines)
 
 
+_OPPONENT_ONLY = (
+    "## 相手だけが使うユニットとメモリー\n\n"
+    "相手の動きを読むための説明。自分の編成には入れられない。"
+)
+# 自分と相手の表で、値の基準をそろえる。片方だけに補正が入ると、強さを読み違える。
+_STAT_NOTE = "編成・メモリー・スキルの補正が掛かる前の値。"
 _STAT_HEADER = ("Lv", "HP", "攻撃力", "防御力", "行動速度", "会心率")
 
 
@@ -235,11 +251,28 @@ class _Writer:
         total = sum(opponent.weight for opponent in found)
         parts = [
             "## 予想される相手\n\nどれか1つと当たる。当たりやすさで重み付けした勝率を上げたい。"
+            f"能力値は相手の育成での、{_STAT_NOTE}"
         ]
         for number, opponent in enumerate(found, start=1):
             parts.append(f"### 相手{number}（当たりやすさ {opponent.weight / total:.0%}）")
             parts.extend(self._opponent_formations(opponent))
         return "\n\n".join(parts)
+
+    def opponent_only_entries(self) -> dict[str, list[Entry]]:
+        """相手の編成にあり、自分は使えないユニットとメモリー。"""
+        formations = [
+            formation
+            for opponent in read_fixed(self._problem.fixed).opponents
+            for formation in opponent.formations
+        ]
+        units = dict.fromkeys(u.unit_definition_id for f in formations for u in f.units)
+        memories = dict.fromkeys(mid for f in formations for mid in f.memory_definition_ids)
+        return {
+            "units": [e for uid in units if (e := self._units[uid]) not in self.unit_entries],
+            "memories": [
+                e for mid in memories if (e := self._memories[mid]) not in self.memory_entries
+            ],
+        }
 
     def _opponent_formations(self, opponent: FixedOpponent) -> Iterable[str]:
         for number, formation in enumerate(opponent.formations, start=1):
@@ -250,7 +283,7 @@ class _Writer:
         formations = materialize(self._problem, self._parent)
         return "\n\n".join(
             [
-                "## いまの編成",
+                f"## いまの編成\n\n能力値は自分の育成での、{_STAT_NOTE}",
                 *(self._formation(f"編成{n}", f) for n, f in enumerate(formations, start=1)),
             ]
         )
@@ -261,7 +294,7 @@ class _Writer:
             [
                 position_name(unit.position),
                 self._unit_name(unit.unit_definition_id),
-                *_stat_cells(unit.level, found["maximumHp"], found["combatStats"]),
+                *_base_cells(unit.level, found),
             ]
             for unit, found in zip(formation.units, stats, strict=True)
         ]
@@ -286,10 +319,8 @@ class _Writer:
             if differs:
                 row.append(self._formations_with("unit_pool", unit.unit_definition_id))
             rows.append(row)
-        return (
-            "## 使ってよいユニット\n\n"
-            "能力値は自分の育成での値。編成・メモリー・スキルの補正が掛かる前。\n\n"
-            + _table((*header, "使える編成") if differs else header, rows)
+        return f"## 使ってよいユニット\n\n能力値は自分の育成での、{_STAT_NOTE}\n\n" + _table(
+            (*header, "使える編成") if differs else header, rows
         )
 
     def memories(self) -> str:
@@ -319,18 +350,13 @@ class _Writer:
         )
 
     def _alone(self, unit: CatalogUnit) -> list[str]:
-        """育成だけを当てた能力値。
-
-        編成ボーナスの前の値を読む。クレバーのように1体だけの編成にも付くボーナスがあるので、
-        1体で測っても、戦闘開始時の値には補正が混ざる。
-        """
+        """育成だけを当てた能力値。"""
         member = CandidateUnit(
             unitDefinitionId=unit.unit_definition_id, position=Position(column=0, row="FRONT")
         )
         formation = materialize(self._problem, Candidate(units=(member,)))
         [found] = request_formation_start_stats(self._transport, formation)
-        before = found["enhancedBaseStats"]
-        return _stat_cells(formation.units[0].level, before["maximumHp"], before)
+        return _base_cells(formation.units[0].level, found)
 
     def _pool(self, kind: str) -> list[str]:
         return list(dict.fromkeys(e for space in self._spaces for e in getattr(space, kind)))
@@ -357,12 +383,17 @@ def _attribute(unit: CatalogUnit) -> str:
     return f"{main}（{_ATTRIBUTES.get(unit.sub_attribute, unit.sub_attribute)}）"
 
 
-def _stat_cells(level: int | None, maximum_hp: float, stats: Mapping) -> list[str]:
+def _base_cells(level: int | None, found: Mapping) -> list[str]:
+    """編成ボーナスの前の値。
+
+    クレバーのように1体だけの編成にも付くボーナスがあるので、1体で測っても、戦闘開始時の値には
+    補正が混ざる。
+    """
+    stats = found["enhancedBaseStats"]
     # レベルを書かない育成は、APIの既定値の200になる。
     return [
         str(200 if level is None else level),
         # ゲームの画面と同じく、端数は切り捨てる。
-        str(math.floor(maximum_hp)),
-        *(str(math.floor(stats[key])) for key in ("attack", "defense", "actionSpeed")),
+        *(str(math.floor(stats[key])) for key in ("maximumHp", "attack", "defense", "actionSpeed")),
         f"{stats['criticalRate']:.1f}%",
     ]

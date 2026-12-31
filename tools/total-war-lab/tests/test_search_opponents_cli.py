@@ -115,6 +115,32 @@ def test_the_tables_show_every_opponent_of_the_named_candidates(tmp_path, api):
     assert "swapped" not in text
 
 
+def test_the_tables_show_which_formation_beats_which(tmp_path, api):
+    directory = played(tmp_path, ACE, SWAP)
+
+    text = run("compare", directory, "--baseline", "team", "--candidate", "ace").stdout
+
+    header = next(line for line in text.splitlines() if "自分の編成" in line)
+    assert [c.strip() for c in header.split("┃")[1:-1]] == [
+        "案", "相手", "自分の編成", "相手の編成1", "相手の編成2",
+    ]  # fmt: skip
+    rows = table(text, "編成どうしの勝敗")
+    # rival の1番手には、起点の1番手は必ず負け、2番手は4回に3回勝つ。
+    assert rows[0] == ["team（基準）", "rival", "編成1", "0.0%（0/16）", "—"]
+    assert rows[1] == ["team（基準）", "rival", "編成2", "75.0%（12/16）", "100.0%（12/12）"]
+    # weak は1編成だけで、起点の1番手に必ず負ける。戦わなかった2番手は出さない。
+    assert rows[2] == ["team（基準）", "weak", "編成1", "100.0%（16/16）", "—"]
+    assert rows[3][0] == "ace"
+    assert {row[0] for row in rows} == {"team（基準）", "ace"}
+
+
+def test_the_json_names_the_candidates(tmp_path, api):
+    result = compared(played(tmp_path, ACE, SWAP))
+
+    assert result["baselineLabels"] == ["team"]
+    assert sorted(row["labels"][0] for row in result["comparisons"]) == ["ace", "swapped"]
+
+
 def test_without_named_candidates_only_the_baseline_is_broken_down(tmp_path, api):
     text = run("compare", played(tmp_path, ACE), "--baseline", "team").stdout
 

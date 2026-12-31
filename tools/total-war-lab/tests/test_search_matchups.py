@@ -133,6 +133,19 @@ def test_a_streak_is_the_next_bout_of_the_formation_that_stayed():
     assert counted(found["opponentStreakRate"]) == (1, 2)
 
 
+def test_every_pair_of_formations_is_counted_from_the_own_side():
+    found = report(trial(SWEEP, COLLAPSE), trial(COLLAPSE, STALEMATE))["bouts"]
+
+    # 味方側 SWEEP・COLLAPSE、敵側 COLLAPSE・STALEMATE。相打ちと決着の無い戦は、勝ちに数えない。
+    assert {(b["own"], b["opponent"]): counted(b["winRate"]) for b in found} == {
+        (1, 1): (2, 4),
+        (1, 2): (1, 2),
+        (2, 1): (1, 1),
+        (2, 2): (1, 3),
+    }
+    assert [(b["own"], b["opponent"]) for b in found] == [(1, 1), (1, 2), (2, 1), (2, 2)]
+
+
 def test_a_rate_without_a_chance_has_no_value():
     found = report(trial(STALEMATE, STALEMATE))
 
