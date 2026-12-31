@@ -266,6 +266,10 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
         notes.append("作戦か立案するAIも違うので、手引きの違いだけの差ではない")
     elif old.guide_digest == new.guide_digest:
         notes.append("手引きの中身が同じなので、差は立案のばらつきを表す")
+    if judged["verdict"] != "UNDECIDED":
+        rows = pairs["headToHead" if common is None else "versusOthers"]
+        assert rows is not None
+        notes.append(_limit_of_verdict([new - old for old, new in rows]))
     count = len(results.rounds)
     if count < MINIMUM_ROUNDS:
         notes.append(f"{count}回では差を断定できない。少なくとも{MINIMUM_ROUNDS}回は要る")
@@ -287,6 +291,15 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
     }
 
 
+def _limit_of_verdict(deltas: Sequence[float]) -> str:
+    low, high = min(deltas) * 100, max(deltas) * 100
+    return (
+        "判定が確かめたのは、2人の手順に差が無いとは考えにくいことまで。勝率の平均に差があると"
+        "言えるのは、差の出方が左右対称なときだけで、まれに大きく負ける手順は、少ない回では"
+        f"見分けられない（回ごとの差は{low:+.1f}〜{high:+.1f}ポイント）"
+    )
+
+
 def _change(before: float, after: float) -> dict[str, Any]:
     return {"before": before, "after": after, "delta": after - before}
 
@@ -304,9 +317,13 @@ def _difference(rounds: Sequence[tuple[float, float]]) -> dict[str, Any]:
 def chance_without_difference(deltas: Sequence[float]) -> float:
     """2人の手順に差が無いときに、合計の大きさが `deltas` 以上になる確率。
 
-    差が無ければ、どの回の差も、同じ大きさの + と - が同じ確率で出る。その全部の組を数える
-    （符号反転検定）。回の数が少なくても、差が無いのに差があると判定する割合が、決めた割合を
-    超えない。正規近似の区間は、数回では超える。
+    手順に差が無ければ、2人を入れ替えても同じなので、どの回の差も、同じ大きさの + と - が同じ
+    確率で出る。その全部の組を数える（符号反転検定）。手順に差が無いのに差があると判定する割合は、
+    回の数が少なくても決めた割合を超えない。正規近似の区間は、数回では超える。
+
+    手順に差があり、平均だけが同じ場合は対象にしない。例えば、たいてい少し勝ち、まれに大きく負ける
+    手順は、平均の差が0でも小さい値になる。この場合まで抑えるには、毎回20ポイントの差でも21回以上が
+    要り、立案の手間に見合わない。代わりに、判定に前提を添える。
     """
     steps = [round(delta * _STEPS) for delta in deltas]
     # 合計 → 符号の組の数。

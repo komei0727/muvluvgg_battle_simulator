@@ -4,6 +4,7 @@ import copy
 import json
 import shutil
 from itertools import product
+from math import prod
 
 import pytest
 import respx
@@ -501,10 +502,14 @@ def test_a_changed_procedure_is_compared_with_the_one_before(tmp_path, api):
         assert [r[name]["delta"] for r in found["rounds"]] == [1.0] * 6
     assert (found["verdict"], found["judgedBy"]) == ("BETTER", "versusOthers")
     # 作戦も違うので、手引きの差とは言い切れない。
-    assert "作戦" in found["notes"][0]
+    assert any("作戦" in note for note in found["notes"])
     assert compared(league, "fast", "wall")["verdict"] == "WORSE"
     text = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
     assert "上" in text and "+100.0" in text and "3.1%" in text
+    # 判定だけを読んで採用しないように、確かめていないことを結果に添える。
+    [limit] = [note for note in found["notes"] if "左右対称" in note]
+    assert "平均" in limit and "+100.0〜+100.0ポイント" in limit
+    assert "左右対称" in text
 
 
 class CycleServer(WinServer):
@@ -549,6 +554,9 @@ def test_a_change_is_judged_against_the_same_opponents(tmp_path, api, beats, ver
 
     assert found["verdict"] == found["versusOthers"]["verdict"] == verdict
     assert found["headToHead"]["verdict"] == "BETTER"
+    # 添える差の範囲は、判定に使った相手のもの。
+    shown = any("-100.0〜-100.0ポイント" in note for note in found["notes"])
+    assert shown is (verdict == "WORSE")
     assert any("直接対決では逆" in note for note in found["notes"]) is opposite
     table = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
     assert "ほかの参加者" in table and "直接対決" in table
@@ -556,8 +564,8 @@ def test_a_change_is_judged_against_the_same_opponents(tmp_path, api, beats, ver
 
 @pytest.mark.parametrize("count", range(1, 11))
 @pytest.mark.parametrize("sizes", [(1.0,), (1.0, 0.0), (0.9, 0.2, 0.05), (1 / 3, 2 / 3)])
-def test_no_difference_is_rarely_called_one(count, sizes):
-    """差の向きが同じ確率で＋と−になるとき、どの大きさの並びでも、断定するのは5%以下。"""
+def test_the_same_procedure_is_rarely_called_different(count, sizes):
+    """手順が同じで、差の向きが同じ確率で＋と−になるとき、どの大きさの並びでも、断定するのは5%以下。"""
     found = [sizes[n % len(sizes)] for n in range(count)]
 
     decided = [
@@ -567,6 +575,23 @@ def test_no_difference_is_rarely_called_one(count, sizes):
     ]
 
     assert sum(decided) / len(decided) <= 0.05
+
+
+def test_a_lopsided_difference_is_not_covered():
+    """9割の回で +0.1、1割の回で -0.9 なら、平均の差は0でも「差がある」と判定しやすい。
+
+    検定が確かめるのは手順に差が無いことで、平均の差が0であることではない。だから、判定には
+    この前提を必ず添える。
+    """
+    chances = {0.1: 0.9, -0.9: 0.1}
+
+    decided = sum(
+        prod(chances[delta] for delta in deltas)
+        for deltas in product(chances, repeat=6)
+        if chance_without_difference(deltas) <= SIGNIFICANCE
+    )
+
+    assert decided > 0.5
 
 
 def test_the_chance_is_counted_over_all_signs():
@@ -605,6 +630,21 @@ def test_a_few_rounds_cannot_decide(tmp_path, api, count, chance):
     assert (found["versusOthers"]["delta"], found["versusOthers"]["pValue"]) == (1.0, chance)
     assert found["verdict"] == "UNDECIDED"
     assert any("6回" in note for note in found["notes"])
+    assert not any("左右対称" in note for note in found["notes"])
+
+
+def test_the_limit_shows_the_range_of_the_judged_rounds(tmp_path, api):
+    serve(WinServer(STRONG))
+    league = open_league(tmp_path, rounds=rounds_of(7), participants=CONFIG["participants"][:2])
+    submit_all(league, {"fast": "swapped", "wall": "team"}, rounds=[f"r{n}" for n in range(1, 7)])
+    # 最後の回だけ同じ案なので、差が無い。
+    submit_all(league, {"fast": "team", "wall": "team"}, rounds=["r7"])
+    score(league)
+
+    found = compared(league, "wall", "fast")
+
+    assert (found["verdict"], found["judgedBy"]) == ("BETTER", "headToHead")
+    assert any("+0.0〜+100.0ポイント" in note for note in found["notes"])
 
 
 def test_two_participants_have_no_others(tmp_path, api):

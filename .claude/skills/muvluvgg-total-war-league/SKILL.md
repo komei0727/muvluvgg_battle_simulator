@@ -21,11 +21,12 @@ The command reference is the section 「立案AI同士の対戦」 of `tools/tot
 - **Nobody sees another plan before the scoring.** One session plans for one participant. Never open `submissions/`, the search of another
   participant, or the output of another session. Start other sessions or subagents only when the user asks for them.
 - **The commands judge.** Every number comes from `league show`, `league compare`, `league inspect`, or `league review`. Never
-  estimate a win rate, and never call a strategy or a procedure better unless `league compare` says 上. The intervals of `league show` are a
+  estimate a win rate, and never call a strategy or a procedure better unless `league compare` says 上, and
+  then with the limits in chapter 6. The intervals of `league show` are a
   rough guide with a few rounds.
-- **Fix the number of rounds before the start, and keep every result.** Never repeat a comparison or a scoring until it says 上: one in twenty
-  comparisons without any difference does. Report the ones that decided nothing too.
-- **Equal conditions decide a change.** A changed guide is better only when `league compare` says so: in the same league, against the same
+- **Fix the number of rounds before the start, and keep every result.** Never repeat a comparison or a scoring until it says 上: up to one in twenty
+  comparisons of equal procedures does. Report the ones that decided nothing too.
+- **Equal conditions decide a change.** Judge a changed guide only by `league compare`: in the same league, against the same
   opponents as the old guide.
 - **Keep other people out of it.** The knowledge is public. Never write the name, a record, or a formation of a tournament participant into a
   config id, a review, or a proposal. When the conditions use a predicted opponent, the league stays in `tools/data/`.
@@ -180,13 +181,16 @@ participants:
 mise exec -- uv run total-war-lab league compare ../data/leagues/<league> --before before --after after
 ```
 
-Read the line 「ほかの参加者・全部の回」: `上` means the change helped, `下` that it hurt. `判別不能` is no reason to change anything: drop the
+Read the line 「ほかの参加者・全部の回」: `上` means that the two procedures hardly are the same and the changed one did better in these rounds, `下` the
+opposite. It does not prove a higher average: a change that usually wins a little and rarely loses badly gets `上` too. So before you recommend
+a change with `上`, look at the round-by-round differences, ask whether the change makes the plans more of a gamble (everything on the first bout,
+one unit, one memory), and tell the user the answer together with the note that `league compare` prints. `判別不能` is no reason to change anything: drop the
 change, or plan one new league with more rounds and judge by that league alone. 「互い（直接対決）」 only shows how the two plans match up with each other; tell the user when it says the opposite, and never
 use it in place of the first line.
 
 ## 7. 反映する
 
-Ask the user for each change, with the result of the comparison. After a yes, edit the file in the planning skill, with the conditions and the
+Ask the user for each change, with the result of the comparison and what it does not show; `上` alone is no reason to adopt. After a yes, edit the file in the planning skill, with the conditions and the
 date, and check that no participant's name or formation is in it. A change that the user refused, or that did not help, stays out.
 
 ## 8. 報告

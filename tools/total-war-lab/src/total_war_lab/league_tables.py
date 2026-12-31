@@ -131,7 +131,7 @@ def comparison_grid(found: Mapping[str, Any]) -> Grid:
         (
             f"変更の良し悪しは「{_COMPARED[found['judgedBy']]}」の全部の回で判定する",
             "偶然の割合: 2人の手順に差が無くても、これ以上の差が出る割合。"
-            "5%以下のときだけ「上」か「下」にする",
+            "5%以下のときだけ「上」か「下」にする。平均の差が0である確率ではない",
             *found["notes"],
         ),
     )
