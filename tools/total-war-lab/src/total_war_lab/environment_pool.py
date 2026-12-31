@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -34,6 +35,9 @@ from .inputs import (
     validate_total_war_match,
 )
 from .search_space import FORMAT
+
+# 作戦の名前で、出撃順に並べた編成の間に置く。
+_NEXT = " > "
 
 
 @dataclass(frozen=True)
@@ -151,10 +155,15 @@ class Pool:
     @cached_property
     def written_teams(self) -> list[Entry]:
         teams = self.config.teams
-        return [
+        if teams is None:
+            return []
+        entries = [
             self._entry(team.id, [reference.library for reference in team.formations])
-            for team in ([] if teams is None else teams.entries)
+            for team in teams.entries
         ]
+        if teams.combine is not None:
+            self._check_names(entries)
+        return entries
 
     def teams(self, ranked: Sequence[Entry]) -> Section | None:
         """`ranked` は1編成の順位の高い順。`combine` を書いていなければ使わない。"""
@@ -224,6 +233,24 @@ class Pool:
             sources.append(loaded.source.model_copy(update={"applies_to": where}))
         return Entry(entry_id, tuple(formations), tuple(sources))
 
+    def _check_names(self, written: Sequence[Entry]) -> None:
+        """`combine` の作戦と同じ形の名前を、中身の違う作戦が使っていないか。
+
+        実際に作られるかは1編成の結果で決まる。評価を終えてから止まらないように、先に断る。
+        """
+        assert self.solo is not None
+        solo = {entry.id: entry for entry in self.solo.entries}
+        for entry in written:
+            names = entry.id.split(_NEXT)
+            if len(names) != MAX_FORMATIONS or not solo.keys() >= set(names):
+                continue
+            built = _joined([solo[name] for name in names])
+            if self._contents(entry) != self._contents(built):
+                raise ConfigError(
+                    f"{self._path}: teams.entries の {entry.id} は、combine が作る作戦の名前と"
+                    "同じ形で、中身が違う。別の id にする"
+                )
+
     def _contents(self, entry: Entry) -> str:
         return canonical_json(sent_formations(entry, self.config.conditions))
 
@@ -231,6 +258,12 @@ class Pool:
         self, name: str, entries: Sequence[Entry], runs: int, gaps: Sequence[int]
     ) -> Section:
         section = Section(name, tuple(entries), self.config.conditions, runs, (0, *gaps))
+        # 表は id で行を見分ける。
+        for entry_id, count in Counter(entry.id for entry in entries).items():
+            if count > 1:
+                raise ConfigError(
+                    f"{self._path}: {entry_id} という ID の作戦が{count}つある。編成の名前を変える"
+                )
         seen: dict[str, str] = {}
         for index, entry in enumerate(entries):
             own = section.trained(index, 0)
@@ -247,6 +280,15 @@ class Pool:
 
 def _units(entry: Entry) -> list[Any]:
     return [unit for formation in entry.formations for unit in formation.units]
+
+
+def _joined(order: Sequence[Entry]) -> Entry:
+    """1編成ずつの編成を、出撃順につないだ作戦。"""
+    return Entry(
+        _NEXT.join(entry.id for entry in order),
+        tuple(f for entry in order for f in entry.formations),
+        tuple(s for entry in order for s in entry.sources),
+    )
 
 
 class NoTeamsError(ConfigError):
@@ -268,11 +310,7 @@ def combine(ranked: Sequence[Entry], settings: Combine) -> list[Entry]:
         )
     sets.sort(key=lambda chosen: sum(rank for rank, _ in chosen))
     return [
-        Entry(
-            " > ".join(entry.id for _, entry in order),
-            tuple(f for _, entry in order for f in entry.formations),
-            tuple(s for _, entry in order for s in entry.sources),
-        )
+        _joined([entry for _, entry in order])
         for chosen in sets[: settings.max_teams // ORDERS_OF_A_TEAM]
         for order in permutations(chosen)
     ]

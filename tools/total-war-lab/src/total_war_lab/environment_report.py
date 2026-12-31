@@ -9,7 +9,7 @@ import numpy as np
 
 from .environment_pool import Entry, Section
 from .environment_store import Outcomes, needed
-from .equilibrium import highest_row_shares, solve
+from .equilibrium import Side, highest_row_shares, solve
 from .search_matchups import rate
 
 # 引き分けは0.5勝。ほかの値にすると両者の勝率の合計が1にならず、均衡を求められない。
@@ -125,8 +125,9 @@ def _gap_report(
         "opponentLevel": section.conditions.level + gap,
         # 両者が均衡のとおりに選んだときの、自分の勝率。
         "value": found.value,
-        "uniqueEquilibrium": found.row.unique,
-        "opponentShares": _shares(ids, found.column.mix),
+        # 両者の混ぜ方がどちらも1通りに決まるか。
+        "uniqueEquilibrium": found.unique,
+        "opponentShares": _shares(ids, found.column),
         "ranking": ranking,
         "winRates": rates.tolist(),
     }
@@ -151,10 +152,11 @@ def support_rate(points: np.ndarray) -> np.ndarray:
     return hits / _RESAMPLES
 
 
-def _shares(ids: Sequence[str], mix: np.ndarray) -> list[dict[str, Any]]:
-    chosen = [(name, float(share)) for name, share in zip(ids, mix, strict=True)]
+def _shares(ids: Sequence[str], side: Side) -> list[dict[str, Any]]:
+    """どれかの均衡に入りうる編成。"""
+    chosen = zip(ids, side.mix.tolist(), side.highest.tolist(), strict=True)
     return [
-        {"id": name, "share": share}
-        for name, share in sorted(chosen, key=lambda found: (-round(found[1], 6), found[0]))
-        if share >= _IN_EQUILIBRIUM
+        {"id": name, "share": share, "maxShare": highest}
+        for name, share, highest in sorted(chosen, key=lambda c: (-round(c[1], 6), c[0]))
+        if highest >= _IN_EQUILIBRIUM
     ]

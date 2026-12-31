@@ -281,6 +281,25 @@ def test_level_gaps_fight_the_same_formation_too(pool):
 
 
 @respx.mock
+def test_an_equilibrium_is_unique_only_if_both_sides_are(pool):
+    # 自分は first だけが勝つので1通り。相手はどれを選んでも負けるので、どう混ぜてもよい。
+    beaten = {("UNIT_A", other) for other in ("UNIT_A", "UNIT_B", "UNIT_E")}
+    serve(RelationServer(upsets=beaten))
+    path = config(pool, solo=CONFIG["solo"] | {"levelGaps": [50]})
+    evaluate(path)
+
+    gap = shown(path)["sections"]["solo"]["levelGaps"][1]
+
+    first = next(row for row in gap["ranking"] if row["id"] == "first")
+    assert (first["share"], first["maxShare"]) == (1, 1)
+    assert not gap["uniqueEquilibrium"]
+    assert gap["opponentShares"] == [
+        {"id": name, "share": pytest.approx(1 / 3), "maxShare": pytest.approx(1)}
+        for name in ("first", "rival", "second")
+    ]
+
+
+@respx.mock
 def test_the_usual_opponent_does_not_react_to_the_level_gap(pool):
     # 格下の first は second にだけ勝つ。相手がレベル差をふまえるなら、second は選ばない。
     serve(RelationServer(upsets={("UNIT_A", "UNIT_B")}))
@@ -361,9 +380,13 @@ def test_a_formation_of_another_equilibrium_is_strong_too(pool):
     path = config(pool, solo=solo(FOUR, runs=8))
     evaluate(path)
 
-    first = ranking(shown(path))["first"]
+    document = shown(path)
+    first = ranking(document)["first"]
 
     assert (first["share"], first["maxShare"]) == pytest.approx((0, 0.25))
+    # 同格の相手も同じ立場なので、相手が選びうる編成にも数える。
+    opponents = document["sections"]["solo"]["levelGaps"][0]["opponentShares"]
+    assert {found["id"] for found in opponents} == {"first", "second", "rival", "weak"}
     assert first["supportRate"] < 0.5
     assert first["kind"] == "STRONG"
 
@@ -473,6 +496,43 @@ def test_a_written_team_is_not_added_twice(pool):
     teams = shown(path)["sections"]["teams"]["entries"]
     assert teams[0] == "mine" and len(teams) == 6
     assert "second > first > rival" not in teams
+
+
+@respx.mock
+def test_a_written_team_cannot_take_the_name_of_a_different_built_team(pool):
+    server = serve(RelationServer())
+    name = "first > second > rival"
+
+    def named(*order):
+        mine = {"id": name, "formations": [{"library": n} for n in order]}
+        return config(pool, teams=THREE_TEAMS | {"entries": [mine]})
+
+    # 1編成の評価を終えてから止まると、直すまで結果も見られない。
+    output = evaluate(named("rival", "second", "first"), code=1)
+    assert f"teams.entries の {name} は" in output
+    assert server.executed_runs == 0
+
+    # 中身も同じなら、同じ作戦を先に書いただけ。
+    path = named("first", "second", "rival")
+    evaluate(path)
+    teams = shown(path)["sections"]["teams"]["entries"]
+    assert teams.count(name) == 1 and len(teams) == 6
+
+
+@respx.mock
+def test_built_teams_never_share_a_name(pool):
+    # 名前に区切りと同じ文字があると、違う組でも、つなげた名前が同じになる。
+    names = ("p", "q > r", "s", "p > q", "r")
+    for name, unit_id in zip(names, "ABEFC", strict=True):
+        write_formation(pool, name, {"units": [unit(f"UNIT_{unit_id}", gears=[])]})
+    serve(RelationServer())
+    path = config(
+        pool,
+        solo=solo([{"library": n} for n in names]),
+        teams={"runs": 2, "combine": {"top": 5, "maxTeams": 60}},
+    )
+
+    assert "p > q > r > s という ID の作戦が2つある" in evaluate(path, code=1)
 
 
 @respx.mock

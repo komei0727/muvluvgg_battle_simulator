@@ -81,3 +81,10 @@ def test_the_order_of_the_formations_does_not_matter(levels):
         assert (found.row.highest >= found.row.mix - 1e-6).all()
         several += not found.row.unique
     assert several
+
+
+def test_an_equilibrium_is_unique_only_if_both_sides_are():
+    one_sided = np.array([[0.5, 0.5], [0.4, 0.4]])
+    for payoff in (one_sided, 1 - one_sided.T):
+        assert not solve(payoff).unique
+    assert solve(np.array([[0.5, 0.6], [0.4, 0.5]])).unique

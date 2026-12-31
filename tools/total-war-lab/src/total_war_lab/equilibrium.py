@@ -42,6 +42,11 @@ class Equilibrium:
     # 両者が均衡のとおりに選んだときの、行の側の勝率。どの均衡でも同じ。
     value: float
 
+    @property
+    def unique(self) -> bool:
+        """片方の混ぜ方が1通りでも、もう片方はそうとは限らない。"""
+        return self.row.unique and self.column.unique
+
 
 def solve(payoff: np.ndarray) -> Equilibrium:
     """`payoff` は行の側の勝率（0〜1）。"""
