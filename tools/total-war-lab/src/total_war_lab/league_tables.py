@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 from rich.console import Console
 from rich.text import Text
-
-from mlgg_lab_common.cli.table_output import verdict
 
 from .grids import Grid, markdown_grid, print_grid
 from .search_opponent_tables import percent, points
@@ -17,7 +15,7 @@ _NO_STRATEGY = "（決めない）"
 _NO_GUIDE = "なし"
 _INTERVAL_NOTE = (
     "95%区間: 回を1件と数えて求める。立案の出来は回ごとに変わるので、"
-    "戦闘の数を増やしても狭くならない"
+    "戦闘の数を増やしても狭くならない。回が少ないうちは目安で、優劣は league compare で判定する"
 )
 
 
@@ -112,6 +110,7 @@ def report_grids(document: Mapping[str, Any]) -> list[Grid]:
     return [standings, strategies, matrix, losses, plans]
 
 
+_VERDICTS = {"BETTER": "上", "WORSE": "下", "UNDECIDED": "判別不能"}
 _COMPARED = {"versusOthers": "ほかの参加者", "headToHead": "互い（直接対決）"}
 
 
@@ -122,17 +121,17 @@ def comparison_grid(found: Mapping[str, Any]) -> Grid:
         if (total := found[name]) is None:
             continue
         rows.extend([opponents, row["id"], *_changed(row[name]), "", ""] for row in found["rounds"])
-        interval = total["confidenceInterval95"]
-        rows.append(
-            [opponents, "全部の回", *_changed(total), _points_interval(interval), verdict(interval)]
-        )
+        judged = [percent(total["pValue"]), _VERDICTS[total["verdict"]]]
+        rows.append([opponents, "全部の回", *_changed(total), *judged])
     return Grid(
         f"{before}（変更前）と {after}（変更後）の勝率",
-        ("相手", "回", before, after, "差", "95%区間", "判定"),
+        ("相手", "回", before, after, "差", "偶然の割合", "判定"),
         rows,
         frozenset({0, 1, 6}),
         (
             f"変更の良し悪しは「{_COMPARED[found['judgedBy']]}」の全部の回で判定する",
+            "偶然の割合: 2人の手順に差が無くても、これ以上の差が出る割合。"
+            "5%以下のときだけ「上」か「下」にする",
             *found["notes"],
         ),
     )
@@ -140,10 +139,6 @@ def comparison_grid(found: Mapping[str, Any]) -> Grid:
 
 def _changed(found: Mapping[str, Any]) -> list[str]:
     return [percent(found["before"]), percent(found["after"]), points(found["delta"])]
-
-
-def _points_interval(interval: Sequence[float] | None) -> str:
-    return "—" if interval is None else f"{points(interval[0])}〜{points(interval[1])}"
 
 
 def _title_lines(document: Mapping[str, Any]) -> list[str]:

@@ -3,6 +3,7 @@
 import copy
 import json
 import shutil
+from itertools import product
 
 import pytest
 import respx
@@ -22,6 +23,7 @@ from total_war_search import CONFIG as SEARCH
 from mlgg_lab_common.experiments.layout import open_search
 from mlgg_lab_common.inputs.catalog import CATALOG_PATH
 from mlgg_lab_common.models import ConfigError
+from total_war_lab.league_report import SIGNIFICANCE, chance_without_difference
 
 # 1番手: UNIT_B（swapped）> UNIT_D（other）> UNIT_A（team）。
 STRONG = {"UNIT_A": 1, "UNIT_B": 9, "UNIT_D": 5, "UNIT_E": 4, "UNIT_F": 0}
@@ -483,9 +485,9 @@ def rounds_of(count):
 
 def test_a_changed_procedure_is_compared_with_the_one_before(tmp_path, api):
     serve(WinServer(STRONG))
-    league = open_league(tmp_path, rounds=rounds_of(4))
+    league = open_league(tmp_path, rounds=rounds_of(6))
     choices = {"fast": "swapped", "wall": "team", "blind": "other"}
-    submit_all(league, choices, rounds=("r1", "r2", "r3", "r4"))
+    submit_all(league, choices, rounds=[f"r{n}" for n in range(1, 7)])
     score(league)
 
     found = compared(league, "wall", "fast")
@@ -493,15 +495,16 @@ def test_a_changed_procedure_is_compared_with_the_one_before(tmp_path, api):
     # blind には fast が全勝、wall が全敗。直接対決も fast が全勝。
     for name in ("versusOthers", "headToHead"):
         assert (found[name]["before"], found[name]["after"], found[name]["delta"]) == (0, 1, 1)
-        assert found[name]["confidenceInterval95"][0] > 0
+        # 6回とも同じ向きになるのは、差が無ければ 2/64。
+        assert found[name]["pValue"] == 0.03125
         assert found[name]["verdict"] == "BETTER"
-        assert [r[name]["delta"] for r in found["rounds"]] == [1.0] * 4
+        assert [r[name]["delta"] for r in found["rounds"]] == [1.0] * 6
     assert (found["verdict"], found["judgedBy"]) == ("BETTER", "versusOthers")
     # 作戦も違うので、手引きの差とは言い切れない。
     assert "作戦" in found["notes"][0]
     assert compared(league, "fast", "wall")["verdict"] == "WORSE"
     text = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
-    assert "上" in text and "+100.0" in text
+    assert "上" in text and "+100.0" in text and "3.1%" in text
 
 
 class CycleServer(WinServer):
@@ -537,9 +540,9 @@ class CycleServer(WinServer):
 )
 def test_a_change_is_judged_against_the_same_opponents(tmp_path, api, beats, verdict, opposite):
     serve(CycleServer(beats))
-    league = open_league(tmp_path, rounds=rounds_of(4))
+    league = open_league(tmp_path, rounds=rounds_of(6))
     choices = {"fast": "swapped", "wall": "team", "blind": "other"}
-    submit_all(league, choices, rounds=("r1", "r2", "r3", "r4"))
+    submit_all(league, choices, rounds=[f"r{n}" for n in range(1, 7)])
     score(league)
 
     found = compared(league, "wall", "fast")
@@ -549,6 +552,32 @@ def test_a_change_is_judged_against_the_same_opponents(tmp_path, api, beats, ver
     assert any("直接対決では逆" in note for note in found["notes"]) is opposite
     table = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
     assert "ほかの参加者" in table and "直接対決" in table
+
+
+@pytest.mark.parametrize("count", range(1, 11))
+@pytest.mark.parametrize("sizes", [(1.0,), (1.0, 0.0), (0.9, 0.2, 0.05), (1 / 3, 2 / 3)])
+def test_no_difference_is_rarely_called_one(count, sizes):
+    """差の向きが同じ確率で＋と−になるとき、どの大きさの並びでも、断定するのは5%以下。"""
+    found = [sizes[n % len(sizes)] for n in range(count)]
+
+    decided = [
+        chance_without_difference([sign * size for sign, size in zip(signs, found, strict=True)])
+        <= SIGNIFICANCE
+        for signs in product((1, -1), repeat=count)
+    ]
+
+    assert sum(decided) / len(decided) <= 0.05
+
+
+def test_the_chance_is_counted_over_all_signs():
+    assert chance_without_difference([0.0, 0.0]) == 1.0
+    # ±0.3 ±0.2 ±0.1 の8通りのうち、合計の大きさが0.4以上なのは4通り。
+    assert chance_without_difference([0.3, 0.2, -0.1]) == 0.5
+    assert chance_without_difference([-0.3, -0.2, 0.1]) == 0.5
+    # 数ポイントの小さい差も、つぶさずに数える。
+    assert chance_without_difference([0.04, 0.03, -0.01]) == 0.5
+    # 回が多くても、数え上げが終わる。
+    assert chance_without_difference([0.01 * n for n in range(1, 61)]) < 1e-12
 
 
 def test_a_difference_without_a_changed_guide_is_only_noise(tmp_path, api):
@@ -562,8 +591,8 @@ def test_a_difference_without_a_changed_guide_is_only_noise(tmp_path, api):
     assert any("手引きの中身が同じ" in note for note in notes)
 
 
-@pytest.mark.parametrize("count", [1, 2])
-def test_a_few_rounds_cannot_decide(tmp_path, api, count):
+@pytest.mark.parametrize(("count", "chance"), [(1, 1.0), (3, 0.25), (5, 0.0625)])
+def test_a_few_rounds_cannot_decide(tmp_path, api, count, chance):
     serve(WinServer(STRONG))
     league = open_league(tmp_path, rounds=rounds_of(count))
     choices = {"fast": "swapped", "wall": "team", "blind": "other"}
@@ -572,8 +601,10 @@ def test_a_few_rounds_cannot_decide(tmp_path, api, count):
 
     found = compared(league, "wall", "fast")
 
+    # 全部の回で差が最大でも、断定しない。
+    assert (found["versusOthers"]["delta"], found["versusOthers"]["pValue"]) == (1.0, chance)
     assert found["verdict"] == "UNDECIDED"
-    assert any("3回" in note for note in found["notes"])
+    assert any("6回" in note for note in found["notes"])
 
 
 def test_two_participants_have_no_others(tmp_path, api):

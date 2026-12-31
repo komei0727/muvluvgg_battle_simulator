@@ -5,21 +5,24 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from statistics import mean
 from typing import Any
 
 from mlgg_lab_common.interactive.matchup_trials import complete_trials
-from mlgg_lab_common.interactive.trials import INTERVAL_95
 from mlgg_lab_common.models import ConfigError
 
 from .league_scoring import RoundScores, Scores
 from .league_store import Submission
 from .search_matchups import opponent_report, rate
-from .search_objective import paired_interval
 
-# 差を断定できる、いちばん少ない回の数。全部の回で全勝しても、2回では区間が0にかかる。
-MINIMUM_ROUNDS = 3
+# 差が無いのに「差がある」と判定してよい割合。
+SIGNIFICANCE = 0.05
+# 差を断定できる、いちばん少ない回の数。5回では、全部の回で同じ向きになる確率が 2/32 ある。
+MINIMUM_ROUNDS = 6
+# 差を整数で数えるときの1の大きさ（0.01ポイント）。
+_STEPS = 10_000
 
 
 class Results:
@@ -290,14 +293,29 @@ def _change(before: float, after: float) -> dict[str, Any]:
 
 def _difference(rounds: Sequence[tuple[float, float]]) -> dict[str, Any]:
     """回ごとの（変更前, 変更後）の勝率の差。"""
-    interval = paired_interval([after - before for before, after in rounds], INTERVAL_95)
-    return _change(mean(old for old, _ in rounds), mean(new for _, new in rounds)) | {
-        "confidenceInterval95": interval,
-        "verdict": _verdict(interval),
-    }
+    found = _change(mean(old for old, _ in rounds), mean(new for _, new in rounds))
+    chance = chance_without_difference([after - before for before, after in rounds])
+    verdict = "UNDECIDED"
+    if chance <= SIGNIFICANCE:
+        verdict = "BETTER" if found["delta"] > 0 else "WORSE"
+    return found | {"pValue": chance, "verdict": verdict}
 
 
-def _verdict(interval: Sequence[float] | None) -> str:
-    if interval is None or interval[0] <= 0 <= interval[1]:
-        return "UNDECIDED"
-    return "BETTER" if interval[0] > 0 else "WORSE"
+def chance_without_difference(deltas: Sequence[float]) -> float:
+    """2人の手順に差が無いときに、合計の大きさが `deltas` 以上になる確率。
+
+    差が無ければ、どの回の差も、同じ大きさの + と - が同じ確率で出る。その全部の組を数える
+    （符号反転検定）。回の数が少なくても、差が無いのに差があると判定する割合が、決めた割合を
+    超えない。正規近似の区間は、数回では超える。
+    """
+    steps = [round(delta * _STEPS) for delta in deltas]
+    # 合計 → 符号の組の数。
+    totals = Counter({0: 1})
+    for step in steps:
+        flipped: Counter[int] = Counter()
+        for total, count in totals.items():
+            flipped[total + step] += count
+            flipped[total - step] += count
+        totals = flipped
+    observed = abs(sum(steps))
+    return sum(n for total, n in totals.items() if abs(total) >= observed) / 2 ** len(steps)

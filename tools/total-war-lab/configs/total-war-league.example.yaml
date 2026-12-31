@@ -15,7 +15,7 @@ participants:
   # guide を省くと、知識も作戦も使わずに立案する。知識が効いているかを測る基準になる。
   - id: blind
 # 変える前と後の手順を比べるときは、guide だけが違う2人と、共通の相手になる別の作戦の参加者を並べる。
-# 差を断定するには3回以上が要る。
+# 差を断定するには6回以上が要る（5回では、全部の回で同じ向きでも偶然と区別できない）。
 rounds:
   # search は、その回の条件にする総力戦の探索の設定（`search init` に渡すものと同じ）。
   # 所持・育成（space・inputs）、見せる相手と起点（opponents・starts）、使ってよい戦闘の数
@@ -23,6 +23,9 @@ rounds:
   - { id: r1, search: total-war-search.example.yaml }
   - { id: r2, search: total-war-search.example.yaml }
   - { id: r3, search: total-war-search.example.yaml }
+  - { id: r4, search: total-war-search.example.yaml }
+  - { id: r5, search: total-war-search.example.yaml }
+  - { id: r6, search: total-war-search.example.yaml }
 scoring:
   runs: 48 # 対戦1組・陣営1つあたりの試行。seed は全員の提出がそろってから決まる
 output:

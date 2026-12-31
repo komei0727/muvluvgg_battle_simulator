@@ -21,7 +21,10 @@ The command reference is the section 「立案AI同士の対戦」 of `tools/tot
 - **Nobody sees another plan before the scoring.** One session plans for one participant. Never open `submissions/`, the search of another
   participant, or the output of another session. Start other sessions or subagents only when the user asks for them.
 - **The commands judge.** Every number comes from `league show`, `league compare`, `league inspect`, or `league review`. Never
-  estimate a win rate, and never call a strategy or a procedure better when the interval covers 50% or the verdict is 判別不能.
+  estimate a win rate, and never call a strategy or a procedure better unless `league compare` says 上. The intervals of `league show` are a
+  rough guide with a few rounds.
+- **Fix the number of rounds before the start, and keep every result.** Never repeat a comparison or a scoring until it says 上: one in twenty
+  comparisons without any difference does. Report the ones that decided nothing too.
 - **Equal conditions decide a change.** A changed guide is better only when `league compare` says so: in the same league, against the same
   opponents as the old guide.
 - **Keep other people out of it.** The knowledge is public. Never write the name, a record, or a formation of a tournament participant into a
@@ -51,10 +54,11 @@ league measures luck. Take strong formations from `environment show`, or several
 Then write `configs/<league>.yaml` after `configs/total-war-league.example.yaml`:
 
 - One participant per strategy to compare, with the same `guide`, and one without `guide`. The last one shows what the knowledge is worth.
-- At least 3 `rounds`; two rounds can never decide a difference, whatever the result. Rounds may use different search configs.
+- At least 6 `rounds` when the result has to decide something: with 5 or fewer, `league compare` always says 判別不能. Fewer rounds are fine for
+  finding ideas, and every round costs one planning session per participant, so agree on the number with the user. Rounds may use different search configs.
 - `planner` names the AI. Compare strategies with the same planner.
 
-Show the user the participants, the conditions, and the number of rounds and battles before the start; the conditions cannot be changed
+Show the user the participants, the pairs to compare, the conditions, and the number of rounds and battles before the start; the conditions cannot be changed
 afterwards.
 
 ```bash
@@ -95,6 +99,15 @@ mise exec -- uv run total-war-lab league show ../data/leagues/<league>
 ```
 
 The seed is made when the scoring starts, after the last submission. When it stops in the middle, run the same command again.
+
+`league show` ranks everybody, but does not decide who is better. For that, compare the pairs that you named before the start, for example a
+strategy with the participant without a guide:
+
+```bash
+mise exec -- uv run total-war-lab league compare ../data/leagues/<league> --before blind --after fast
+```
+
+Comparing every pair and reporting only the ones with 上 finds differences that do not exist.
 
 ## 4. 負けた試合を読む
 
@@ -145,7 +158,7 @@ cp -R ../../.claude/skills/muvluvgg-total-war-planning/references ../data/guides
 # edit knowledge.md or strategies/ in the copy
 ```
 
-Run a new league from stage 1 with at least 3 rounds, two participants that differ only in the guide, and at least one common opponent with
+Run a new league from stage 1 with at least 6 rounds, two participants that differ only in the guide, and at least one common opponent with
 another strategy. The change is judged by how both do against the common opponents:
 
 ```yaml
@@ -167,8 +180,8 @@ participants:
 mise exec -- uv run total-war-lab league compare ../data/leagues/<league> --before before --after after
 ```
 
-Read the line 「ほかの参加者・全部の回」: `上` means the change helped, `下` that it hurt. `判別不能` is no reason to change anything: run more
-rounds, or drop it. 「互い（直接対決）」 only shows how the two plans match up with each other; tell the user when it says the opposite, and never
+Read the line 「ほかの参加者・全部の回」: `上` means the change helped, `下` that it hurt. `判別不能` is no reason to change anything: drop the
+change, or plan one new league with more rounds and judge by that league alone. 「互い（直接対決）」 only shows how the two plans match up with each other; tell the user when it says the opposite, and never
 use it in place of the first line.
 
 ## 7. 反映する
