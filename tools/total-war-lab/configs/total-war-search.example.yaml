@@ -22,6 +22,8 @@ opponents:
     formations:
       - { library: rival-durable-1 }
       - { library: rival-durable-2 }
+# `total-war-lab opponent predict` が作った相手の一覧。opponents と一緒に書いても、これだけを書いてもよい。
+# opponentsFile: ../../data/predictions/<id>/opponents.json
 starts:
   # id は起点の候補のラベルになる。formations は出撃順。
   - id: baseline

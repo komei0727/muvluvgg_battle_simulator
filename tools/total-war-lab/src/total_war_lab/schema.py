@@ -1,4 +1,4 @@
-"""総力戦の対戦入力・探索設定・探索の変更案の JSON Schema を Catalog から生成する。
+"""総力戦の対戦入力・探索設定・変更案・対戦記録・予測の設定の JSON Schema を Catalog から生成する。
 
 部品は `mlgg_lab_common.inputs.schema` が持ち、ここは総力戦の形（両陣営1～3編成の
 出撃順の列）へ当てはめる。各編成はインラインか編成ライブラリの参照
@@ -18,8 +18,10 @@ from mlgg_lab_common.inputs.schema import (
     apply_formation_catalog,
     finish_schema,
     formation_entry,
+    memory_enum,
     restrict_academy_level_keys,
     schema_name,
+    unit_enum,
 )
 from mlgg_lab_common.interactive.schema import (
     apply_combined_settings_catalog,
@@ -28,12 +30,16 @@ from mlgg_lab_common.interactive.schema import (
 
 from .evaluation import FORMAT
 from .inputs import TotalWarMatch
+from .prediction_config import PredictionConfig
+from .records import MatchFile
 from .search_config import TotalWarSearchConfig
 from .search_space import TOTAL_WAR_CHANGES
 
 MATCH_SCHEMA = schema_name(FORMAT, "match")
 SEARCH_SCHEMA = schema_name(FORMAT, "search")
 PROPOSALS_SCHEMA = schema_name(FORMAT, "proposals")
+RECORD_SCHEMA = schema_name(FORMAT, "record")
+PREDICTION_SCHEMA = schema_name(FORMAT, "prediction")
 
 
 def build_total_war_match_json_schema(catalog: Catalog) -> dict[str, Any]:
@@ -59,3 +65,24 @@ def build_total_war_proposals_json_schema(catalog: Catalog) -> dict[str, Any]:
     return proposals_json_schema(
         catalog, TOTAL_WAR_CHANGES, "formations", title="total-war-lab proposals"
     )
+
+
+def build_total_war_record_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = MatchFile.model_json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    unit = definitions["RecordedUnit"]["properties"]
+    unit["unitDefinitionId"] = unit_enum(catalog, PLAYABLE)
+    memories = definitions["RecordedFormation"]["properties"]["memoryDefinitionIds"]
+    memories |= {"items": memory_enum(catalog), "uniqueItems": True}
+    return finish_schema(schema, catalog, title="total-war-lab record")
+
+
+def build_total_war_prediction_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = PredictionConfig.model_json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    units, memories = unit_enum(catalog, PLAYABLE), memory_enum(catalog)
+    pool = definitions["ExtraPool"]["properties"]
+    pool["units"]["items"], pool["memories"]["items"] = units, memories
+    schema["properties"]["training"]["propertyNames"] = units
+    restrict_academy_level_keys(definitions["AcademyLevels"])
+    return finish_schema(schema, catalog, title="total-war-lab prediction")

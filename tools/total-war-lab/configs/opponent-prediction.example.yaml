@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../.schema/total-war.prediction.schema.json
+# 相手の次の編成の予測。`total-war-lab opponent predict <このファイル> --id <名前>` で相手の一覧を作り、
+# 探索の設定の opponentsFile に書く。パスはこのYAMLの位置を基準に解決する。
+player: rival # 対戦記録に書いた名前
+# 次の対戦で予測するレベル。省くと、最後の記録のレベル。
+level: 372
+scenarios:
+  # weight は当たりやすさ（省くと1）。複数の並びになる項目は、並びの数で等分する。
+  # 前に見た編成と同じ。record を書くと、最後の記録の代わりにその記録を使う。
+  - { id: same, kind: previous, weight: 3 }
+  # 出撃順だけを変えたもの。orders を省くと、前と違うすべての並び。
+  - { id: reordered, kind: reordered, weight: 2, orders: [[2, 1]] }
+  # 編成ライブラリに書いた編成。こちらへの対策・所持の範囲での最善・代表的な編成に使う。
+  # 1回戦の前は記録が無いので、これだけを書く。
+  # - { id: counter, kind: formations, weight: 1, formations: [{ library: counter-1 }] }
+# 能力値が見えていないユニットの育成には、見えたユニットの中央値を使う。書いた項目だけがそれより優先する。
+# training:
+#   UNIT_RATOROWA_ICEWITCH: { gears: [{ stat: ACTION_SPEED, tier: III, grade: S }] }
+assumptions:
+  # 能力値に表れない会心ダメージ・属性ダメージのギア。空いた枠に、全員へ付ける。省くと付けない。
+  hiddenGears: []
+  # どのユニットの能力値も見えていないとき（1回戦の前）に使う、ギアと学園レベル。
+  # gears: [{ stat: ACTION_SPEED, tier: III, grade: A }]
+  # academyLevels: { unitTypes: { PHYSICAL: 100 }, attributes: { SMART: 100 } }
+# 相手の側に立った探索の設定も書き出す。選んだ案は scenarios の formations に足す。
+searches:
+  # こちらの前回の編成への対策。playerData を省くと、こちらの育成も対戦記録から推定する。
+  - { id: counter, against: me, playerData: ../../data/inputs/player-data/player-data.json }
+  # 所持の範囲での最善。代表的な編成と戦わせる。
+  # - { id: best, opponents: [{ id: typical, formations: [{ library: rival-fast-1 }] }] }
+# 記録には無いが、持っていそうなユニットとメモリー。相手の側の探索で使ってよいものに足す。
+pool:
+  units: [UNIT_RATOROWA_ICEWITCH]
+  memories: []
+api: { baseUrl: "http://localhost:3000" }

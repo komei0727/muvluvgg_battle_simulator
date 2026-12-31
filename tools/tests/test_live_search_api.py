@@ -21,8 +21,11 @@ from battle_lab.inputs import load_battle_match_file, resolve_battle_input
 from battle_lab.search_space import BATTLE_SEARCH, battle_search_problem
 from exercise_lab.inputs.exercise import resolve_exercise_input
 from exercise_lab.search_space import EXERCISE_SEARCH, exercise_search_problem
+from mlgg_lab_common.api.client import EvaluationHttpClient
+from mlgg_lab_common.api.preview import request_formation_start_stats
 from mlgg_lab_common.experiments.layout import create_search, open_search
 from mlgg_lab_common.inputs.catalog import CatalogClient
+from mlgg_lab_common.models import FormationSpec
 from mlgg_lab_common.search import operations as ops
 from mlgg_lab_common.search.candidate import Origin
 from mlgg_lab_common.search.method import Allocation, Proposal, TrialRequest
@@ -30,6 +33,7 @@ from mlgg_lab_common.search.problem import AllyTraining, SearchExecution, Search
 from mlgg_lab_common.search.runner import SearchStopReason, run_search
 from mlgg_lab_common.testing import scripted_method
 from total_war_lab.cli import app as total_war_app
+from total_war_lab.opponents_file import load_opponents_file
 
 LIVE_URL = os.environ.get("MLGG_LAB_LIVE_API_URL")
 pytestmark = pytest.mark.skipif(LIVE_URL is None, reason="MLGG_LAB_LIVE_API_URL が無い")
@@ -237,3 +241,133 @@ def test_a_total_war_search_goes_from_the_start_to_the_comparison(tmp_path):
         "--formations-dir", tmp_path / "formations",
     )  # fmt: skip
     assert [f["formationId"] for f in exported["formations"]] == ["adopted-1", "adopted-2"]
+
+
+def test_an_opponent_seen_only_by_its_stats_fights_with_the_same_stats(tmp_path):
+    """隠した育成を、画面に出る能力値だけから再現し、そのまま探索の相手にする。"""
+
+    def gears(**counts):
+        return [
+            {"stat": stat, "tier": "III", "grade": grade}
+            for stat, (grade, count) in counts.items()
+            for _ in range(count)
+        ]
+
+    hidden = FormationSpec.model_validate(
+        {
+            "units": [
+                {
+                    "unitDefinitionId": "UNIT_KOTOHA_DAILY",
+                    "position": {"column": 1, "row": "FRONT"},
+                    "level": 370,
+                    "gears": gears(ATTACK=("S", 3), ACTION_SPEED=("A", 3), CRITICAL_RATE=("B", 2)),
+                },
+                {
+                    "unitDefinitionId": "UNIT_RAMI_SKYWING",
+                    "position": {"column": 0, "row": "FRONT"},
+                    "level": 370,
+                    "gears": gears(MAXIMUM_HP=("A", 3), DEFENSE=("S", 2), ACTION_SPEED=("D", 1)),
+                },
+            ],
+            "memoryDefinitionIds": ["MEM_ABSOLUTE_ORDER", "MEM_BRIEF_RESPITE"],
+            "academyLevels": {
+                "unitTypes": {"PHYSICAL": 120, "ENERGY": 113, "AGILE": 95},
+                "attributes": {"SMART": 118, "SHY": 104, "CUTE": 99, "COMICAL": 87},
+            },
+        }
+    )
+    names = ("attack", "defense", "actionSpeed", "criticalRate")
+
+    def shown(formation):
+        with EvaluationHttpClient(LIVE_URL) as client:
+            return [
+                {"maximumHp": unit["maximumHp"]} | {n: unit["combatStats"][n] for n in names}
+                for unit in request_formation_start_stats(client, formation)
+            ]
+
+    truth = shown(hidden)
+    records, library = tmp_path / "records", tmp_path / "formations"
+    records.mkdir()
+    library.mkdir()
+    placed = {"unitDefinitionId": "UNIT_YURIA_WILDCARD", "position": {"column": 1, "row": "FRONT"}}
+    other = {"unitDefinitionId": "UNIT_OLGA_NADYA_BOND", "position": {"column": 1, "row": "FRONT"}}
+    seen = [
+        {
+            "unitDefinitionId": unit.unit_definition_id,
+            "position": unit.position.model_dump(),
+            "stats": {
+                name: round(value, 1) if name == "criticalRate" else int(value)
+                for name, value in stats.items()
+            },
+        }
+        for unit, stats in zip(hidden.units, truth, strict=True)
+    ]
+    match = {
+        "date": "2027-01-05",
+        "round": 1,
+        "sides": [
+            {"player": "me", "level": 370, "formations": [{"units": [placed]}]},
+            {
+                "player": "rival",
+                "level": 370,
+                "formations": [
+                    {"units": seen, "memoryDefinitionIds": hidden.memory_definition_ids},
+                    {"units": [other]},
+                ],
+            },
+        ],
+    }
+    (records / "r1.yaml").write_text(yaml.safe_dump(match), encoding="utf-8")
+    (library / "mine.yaml").write_text(yaml.safe_dump({"units": [placed]}), encoding="utf-8")
+    config = tmp_path / "prediction.yaml"
+    prediction = {
+        "player": "rival",
+        "recordsDir": "records",
+        "formationsDir": "formations",
+        "scenarios": [
+            {"id": "same", "kind": "previous", "weight": 3},
+            {"id": "moved", "kind": "reordered"},
+        ],
+        "searches": [{"id": "counter", "against": "me"}],
+        "api": {"baseUrl": LIVE_URL},
+        "output": {"predictionsDir": "predictions", "searchesDir": "searches"},
+    }
+    config.write_text(yaml.safe_dump(prediction), encoding="utf-8")
+
+    def invoke(*args, payload=None):
+        text = None if payload is None else json.dumps(payload)
+        result = CliRunner().invoke(total_war_app, list(map(str, args)), input=text)
+        assert result.exit_code == 0, (result.output, result.exception)
+        return json.loads(result.stdout)
+
+    made = invoke("opponent", "predict", config, "--id", "p")
+
+    file = Path(made["opponentsFile"])
+    [same, moved] = load_opponents_file(file).opponents
+    for expected, found in zip(truth, shown(same.formations[0]), strict=True):
+        for name in ("maximumHp", *names):
+            assert found[name] == pytest.approx(expected[name], abs=1), name
+        # 会心率と行動速度は、同じ合計のギアになる。
+        assert found["criticalRate"] == pytest.approx(expected["criticalRate"], abs=0.1)
+    assert not [w for w in made["warnings"] if "UNIT_KOTOHA_DAILY" in w or "UNIT_RAMI" in w]
+
+    # 出撃順を変えた相手とも、そのまま戦わせられる。
+    own = tmp_path / "own"
+    own.mkdir()
+    search = yaml.safe_load(total_war_config(own).read_text(encoding="utf-8"))
+    search |= {"opponentsFile": str(file)}
+    del search["opponents"]
+    path = own / "against.yaml"
+    path.write_text(yaml.safe_dump(search), encoding="utf-8")
+    start = search["starts"][0]["id"]
+    for setup, baseline, opponents in (
+        (path, start, ["same", "moved-21"]),
+        (made["searchConfigs"][0], "previous", ["me"]),
+    ):
+        directory = invoke("search", "init", setup)["searchDir"]
+        invoke("search", "round", directory, "-", payload={
+            "id": "r1", "candidateIds": [baseline], "runs": 2,
+        })  # fmt: skip
+        result = invoke("compare", directory, "--baseline", baseline, "--format", "json")
+        assert [o["id"] for o in result["opponents"]] == opponents
+    assert moved.id == "moved-21"

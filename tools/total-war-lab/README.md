@@ -4,7 +4,8 @@
 開発コマンドは [`../README.md`](../README.md) にある。
 
 対戦入力の基盤と、評価設定から試行計画を作る口（`evaluation`）を持つ。評価APIの分割実行・保存・再開は
-共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）・評価コマンド・編成の探索（`search`・`compare`・`inspect`）を持つ。
+共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）・評価コマンド・編成の探索（`search`・`compare`・`inspect`）・対戦記録と相手の予測
+（`record`・`opponent`）を持つ。
 
 ## 対戦入力
 
@@ -121,7 +122,7 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
   「下（8試行で打ち切り）」のように添える。別の基準との比較で落とした案には、その基準の名前を書く。
 - **育成は、自分と相手ごとに別々に当てる。** 自分は `inputs.playerData`・`inputs.academyLevels`・`trainingOverrides`、相手は
   `opponents[].playerData`・`academyLevels`。相手の手持ちデータを書かないと、レベル200・編成に書いたギアだけで
-  評価し、`warnings` と比較の表に注意を出す。
+  評価し、`warnings` と比較の表に注意を出す。`opponentsFile` の相手は、育成までファイルに入っている（下の「相手の予測」）。
 - **強化計算（学園レベル・モジュール・ギア）は、手持ちデータか学園レベルを書いたときに掛かる。** どちらも書かずに編成にギアだけを書くと、
   学園レベルを全系統1として掛け、その旨を注意に出す。自分も同じ規則。ギアの無いユニットにもモジュールの補正が付くので、
   片方だけに掛かっていると不公平な比較になる。条件をそろえるには、両方に `academyLevels` を書く。
@@ -163,6 +164,72 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
 | `search_profile.py`         | 対話型探索の共通部へ差し込む部分をまとめる               |
 | `search_cli.py`             | `search`・`compare`・`inspect` の入口                    |
 
+## 対戦記録と相手の予測（`total-war-lab record`・`opponent`）
+
+```bash
+cd tools
+# 1試合を1ファイルにして data/inputs/total-war-records/ に置く。書き方は configs/total-war-record.example.yaml
+uv run total-war-lab record check                 # 形とIDの誤りをすべて出す
+uv run total-war-lab record list --player rival
+uv run total-war-lab record player rival          # 使ったことのあるユニット・メモリーと、最後に見た能力値
+# configs/opponent-prediction.example.yaml を写して書く
+uv run total-war-lab opponent predict total-war-lab/configs/rival.yaml --id r2-rival
+# 返った opponentsFile を探索の設定に書き、いつもどおり search init から始める
+# 実際の編成が分かったら記録し、当たった割合を残す
+uv run total-war-lab opponent check data/predictions/r2-rival --record <対戦記録の id>
+uv run total-war-lab opponent history             # 予測の一覧と、種類ごとの平均
+```
+
+**対戦記録と予測は `tools/data/`（gitignore 対象）に置く。** ほかの参加者の名前と編成が入るので、リポジトリには入れない。
+
+- **記録には、ゲームで見えた値だけを書く。** 編成・配置・メモリー、予測したレベル、戦闘開始時の能力値（HP・攻撃力・防御力・行動速度・
+  会心率）を書ける。モジュール・ギアは見えないので、書く項目が無い。
+- **使ったユニットは所持している。使っていないユニットは「不明」**で、所持していないとはみなさない。
+- **予測は1つに決めず、重み付きの複数の編成で出す。** `scenarios` の種類は次の3つ。
+  - `previous`: 前に見た編成と同じ。
+  - `reordered`: 前に見た編成の出撃順だけを変えたもの。
+  - `formations`: 編成ライブラリに書いた編成。こちらの前回への対策、所持の範囲での最善、代表的な編成に使う。1回戦の前は対戦記録が
+    無いので、代表的な編成と予測したレベルだけで作る。
+- **相手の側に立った探索の設定も書き出せる（`searches`）。** 前に見た編成を起点に、こちらの前回の編成（`against`）か、代表的な編成
+  （`opponents`）への勝率を上げる。使えるのは、相手が使ったことのあるユニット・メモリーと `pool` に書いたもの。選んだ案は
+  `search export-formation` で編成ライブラリへ書き、`scenarios` に `formations` として足す。
+
+### 相手の育成の決め方
+
+対戦に要るのは能力値なので、見えない内訳（学園レベル・モジュール・ギア）は当てにいかず、**同じ能力値になる育成**を作る。
+
+- HP・攻撃力・防御力は、モジュールの固定値だけで合わせる。学園レベルとギアの分もここへ入るので、値そのものに意味は無い。
+- 行動速度・会心率は、見えた値に最も近くなるギアの組を選ぶ。行動速度は、画面の値の端数の分だけ（1前後）ずれることがある。
+- 能力値の式はラボに持たず、開始時ステータスのプレビューAPIで測る。できた育成をもう一度プレビューに通し、見えた値と1を超えて違えば
+  注意を出す。注意が続くときは、レベルの見込みか記録の値が違うことが多い。
+- 同じ試合の2回目以降の登場は基礎値が下がる（R-TWR-02）ので、最初の登場の値だけを使う。
+- 能力値の記録が無いユニットと読めなかった項目は、同じ参加者の見えたユニットの中央値で補い、注意に名前を出す。違う値にしたいときは
+  `training` に書く。
+- レベルは記録の値で測る。記録に無ければ、`training` のそのユニットの `level`、設定の `level` の順に使う。`training` の `rank` も測るときに使う。
+- `training` のギア・モジュールと、編成ライブラリに書いたギアは、推定より優先する。実際に使う育成で測り直し、見えた値と違えば注意に出す。
+- 会心ダメージ・属性ダメージのギアは能力値に表れないので、書かなければ付けない。付いていると仮定するなら `assumptions.hiddenGears` に
+  書く。
+
+`opponents.json` には、ユニットごとに見えた値（`observed`）・書き出した育成で測った値（`reproduced`）・補った項目（`assumed`）を分けて残す。
+相手によってギアが違うユニットは、`reproduced` が育成ごとに分かれ、どの相手の値かを `opponentIds` で示す。
+
+### 答え合わせ
+
+`opponent check` は、予測した相手ごとの当たり具合を重みで平均する。編成の組・出撃順・配置とメモリーまでの一致と、実際に使われた
+ユニット・メモリーが予測に入っていた割合を出す。予測に使った記録では比べられない。`opponent history` の種類ごとの平均を見て、
+次の予測の `weight` を決め直す。
+
+| モジュール                         | 役割                                                      |
+| ---------------------------------- | --------------------------------------------------------- |
+| `records.py`                       | 対戦記録の形・検証と、ユニットごとの登場                  |
+| `opponent_training.py`             | 見えた能力値から、同じ能力値になる育成を作る              |
+| `prediction_config.py`             | 予測の設定                                                |
+| `prediction.py`                    | 予測した編成に育成を当て、重み付きの相手の一覧にする      |
+| `opponents_file.py`                | 相手の一覧のファイルの形（探索の `opponentsFile` も読む） |
+| `prediction_files.py`              | 予測と、相手の側の探索の設定を書き出す                    |
+| `prediction_check.py`              | 予測と実際の編成を比べる                                  |
+| `record_cli.py`・`opponent_cli.py` | `record`・`opponent` の入口                               |
+
 ## エディタ補完（`total-war-lab schema`）
 
 ```bash
@@ -171,5 +238,6 @@ uv run total-war-lab schema   # tools/.schema/ へ出す（どこから実行し
 
 共通の `formation-library.schema.json` に加えて、`total-war.match.schema.json`（総力戦の対戦入力）・
 `total-war.evaluation.schema.json`（`format` を固定した評価設定）・`total-war.search.schema.json`（探索設定）・
-`total-war.proposals.schema.json`（探索の変更案）を出す。`configs/*.example.yaml` の先頭行が
+`total-war.proposals.schema.json`（探索の変更案）・`total-war.record.schema.json`（対戦記録）・
+`total-war.prediction.schema.json`（予測の設定）を出す。`configs/*.example.yaml` の先頭行が
 参照の例になっている。生成物の一覧と参照の書き方は [`../README.md`](../README.md)「エディタ補完」にある。

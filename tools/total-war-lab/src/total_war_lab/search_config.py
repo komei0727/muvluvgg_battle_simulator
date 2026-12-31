@@ -3,13 +3,17 @@
 起点・範囲・育成条件の設定は、編成を並べる形式に共通
 （`mlgg_lab_common.interactive.combined_settings`）。ここは相手と勝率の目的だけを持つ。
 
-相手の育成は相手ごとに決める。手持ちデータを書かなければ、レベル200と編成に書いたギアだけで評価
-することになるので、注意を残す。
+相手は `opponents` に編成ライブラリの参照で書くか、`opponentsFile` で予測の結果を読む。
+両方を書いてもよい。
+
+`opponents` の相手の育成は、相手ごとに決める。手持ちデータを書かなければ、レベル200と編成に
+書いたギアだけで評価することになるので、注意を残す。
 """
 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -30,6 +34,7 @@ from mlgg_lab_common.interactive.combined_settings import (
 from mlgg_lab_common.interactive.settings import SearchInputs, config_path, validate_config
 from mlgg_lab_common.models import (
     AcademyLevels,
+    ConfigError,
     FormationSpec,
     InputProvenance,
     InputSource,
@@ -39,6 +44,7 @@ from mlgg_lab_common.search.constraints import problem_problems
 from mlgg_lab_common.search.problem import MethodBinding, SearchProblem, SearchProblemError
 
 from .inputs import MAX_FORMATIONS
+from .opponents_file import load_opponents_file
 from .search_objective import WinRateSettings
 from .search_space import FORMAT, TOTAL_WAR_SEARCH, FixedOpponent, fixed_conditions, matchups_of
 
@@ -68,7 +74,9 @@ class Opponent(Spec):
 
 
 class TotalWarSearchConfig(CombinedSettings):
-    opponents: list[Opponent] = Field(min_length=1)
+    opponents: list[Opponent] = Field(default_factory=list)
+    # `opponent predict` が書いた、育成まで入った相手の一覧。
+    opponents_file: str | None = Field(default=None, alias="opponentsFile", min_length=1)
     inputs: TotalWarInputs = Field(default_factory=TotalWarInputs)
     objective: WinRateSettings = Field(default_factory=WinRateSettings)
 
@@ -85,11 +93,17 @@ class TotalWarSearchConfig(CombinedSettings):
 
     @model_validator(mode="after")
     def check_opponents(self) -> TotalWarSearchConfig:
-        counts = Counter(opponent.id for opponent in self.opponents)
-        repeated = [found for found, count in counts.items() if count > 1]
+        if not self.opponents and self.opponents_file is None:
+            raise ValueError("相手が無い。opponents か opponentsFile のどちらかは書く")
+        repeated = _repeated_ids(self.opponents)
         if repeated:
-            raise ValueError(f"opponents: 相手の id が重複している: {', '.join(repeated)}")
+            raise ValueError(f"opponents: 相手の id が重複している: {repeated}")
         return self
+
+
+def _repeated_ids(opponents: Sequence[Opponent | FixedOpponent]) -> str:
+    counts = Counter(opponent.id for opponent in opponents)
+    return ", ".join(found for found, count in counts.items() if count > 1)
 
 
 @dataclass(frozen=True)
@@ -111,7 +125,16 @@ def plan_search_config(
     own = plan_combined_settings(
         path, config, applies_to="自分の編成", academy_levels=config.inputs.academy_levels
     )
-    opponents, sources, warnings = _load_opponents(path, config)
+    library = config_path(path.parent, config.inputs.formations_dir)
+    opponents, sources, warnings = load_opponents(path, config.opponents, library)
+    if config.opponents_file is not None:
+        file = config_path(path.parent, config.opponents_file)
+        document = load_opponents_file(file)
+        opponents.extend(document.opponents)
+        warnings.extend(document.warnings)
+        sources.append(InputSource(role="OPPONENTS_FILE", path=str(file)))
+        if repeated := _repeated_ids(opponents):
+            raise ConfigError(f"{file}: 相手の id が opponents と重複している: {repeated}")
     settings = config.model_dump(
         mode="json", by_alias=True, include={"moves", "objective", "trials"}
     )
@@ -149,12 +172,12 @@ def plan_search_config(
     return TotalWarSearchPlan(problem, config_path(path.parent, config.output.searches_dir))
 
 
-def _load_opponents(
-    path: Path, config: TotalWarSearchConfig
+def load_opponents(
+    path: Path, written: Sequence[Opponent], library: Path
 ) -> tuple[list[FixedOpponent], list[InputSource], list[str]]:
-    library = config_path(path.parent, config.inputs.formations_dir)
+    """設定 `path` に書いた相手の編成へ育成を当てる。`library` は編成ライブラリの場所。"""
     opponents, sources, warnings = [], [], []
-    for opponent in config.opponents:
+    for opponent in written:
         name = f"相手 {opponent.id}"
         stored = None
         if opponent.player_data is not None:

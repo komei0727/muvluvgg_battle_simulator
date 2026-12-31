@@ -18,7 +18,11 @@ from mlgg_lab_common.inputs.catalog import CATALOG_PATH, DEFAULT_BASE_URL
 from mlgg_lab_common.inputs.schema import FORMATION_LIBRARY_SCHEMA
 from mlgg_lab_common.testing import catalog_of_references
 from total_war_lab.cli import app
-from total_war_lab.schema import build_total_war_match_json_schema
+from total_war_lab.schema import (
+    build_total_war_match_json_schema,
+    build_total_war_prediction_json_schema,
+    build_total_war_record_json_schema,
+)
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 EXAMPLE = yaml.safe_load((CONFIGS / "match.example.yaml").read_text(encoding="utf-8"))
@@ -85,9 +89,41 @@ def test_the_schema_command_writes_the_common_and_the_total_war_schemas(tmp_path
             "total-war.match.schema.json",
             "total-war.search.schema.json",
             "total-war.proposals.schema.json",
+            "total-war.record.schema.json",
+            "total-war.prediction.schema.json",
         ]
     )
     evaluation = json.loads(
         (tmp_path / "total-war.evaluation.schema.json").read_text(encoding="utf-8")
     )
     assert evaluation["properties"]["format"]["const"] == "TOTAL_WAR"
+
+
+def test_a_record_cannot_hold_what_the_game_does_not_show():
+    path = CONFIGS / "total-war-record.example.yaml"
+    record = yaml.safe_load(path.read_text(encoding="utf-8"))
+    record["date"] = record["date"].isoformat()
+    catalog = catalog_of_references(record)
+    schema = Draft202012Validator(build_total_war_record_json_schema(catalog))
+    assert schema.is_valid(record), list(schema.iter_errors(record))
+
+    unit = record["sides"][1]["formations"][0]["units"][0]
+    unit["gears"] = []
+    assert not schema.is_valid(record)
+    del unit["gears"]
+    unit["unitDefinitionId"] = "UNIT_NOPE"
+    assert not schema.is_valid(record)
+
+
+def test_the_prediction_example_passes_and_unknown_units_do_not():
+    path = CONFIGS / "opponent-prediction.example.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    catalog = catalog_of_references([{"unitDefinitionId": u} for u in config["pool"]["units"]])
+    schema = Draft202012Validator(build_total_war_prediction_json_schema(catalog))
+    assert schema.is_valid(config), list(schema.iter_errors(config))
+    for broken in (
+        {"pool": {"units": ["UNIT_NOPE"]}},
+        {"training": {"UNIT_NOPE": {"level": 300}}},
+        {"scenarios": [{"id": "a", "kind": "guess"}]},
+    ):
+        assert not schema.is_valid(config | broken), broken

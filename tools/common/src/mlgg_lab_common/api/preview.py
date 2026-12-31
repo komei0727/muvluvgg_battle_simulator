@@ -14,6 +14,7 @@
 
 `request_exercise_start_stats` は、開始時の効果が乗る前の能力値（編成の開始時ステータスの
 プレビュー `POST /api/v1/formation-stat-previews`）を読む。ギア1個ごとの増え方を測るために使う。
+`request_formation_start_stats` は同じ値を、演習でない1編成について読む。
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from ..models.formation import FormationSpec, build_formation_request
 from .client import EvaluationTransport, Failure, HttpExchange, classify_exchange
 from .contracts import TACTICAL_EXERCISE_CONTRACT, ExecutionEnvironment
 
@@ -62,7 +64,23 @@ def request_exercise_start_stats(
     transport: EvaluationTransport, match_request: Mapping[str, Any]
 ) -> list[dict[str, Any]]:
     """演習の対戦入力の、開始時の効果が乗る前の能力値。味方、敵の順で入力の `units` と同じ並び。"""
-    body = dict(match_request) | {"mode": "TACTICAL_EXERCISE"}
+    return _start_stats(transport, dict(match_request) | {"mode": "TACTICAL_EXERCISE"})
+
+
+def request_formation_start_stats(
+    transport: EvaluationTransport, formation: FormationSpec
+) -> list[dict[str, Any]]:
+    """`PLAYABLE` の1編成の、開始時の効果が乗る前の能力値。`units` と同じ並び。"""
+    return _start_stats(
+        transport,
+        {
+            "allyFormation": build_formation_request(formation),
+            "enemyFormation": {"units": [], "memoryDefinitionIds": []},
+        },
+    )
+
+
+def _start_stats(transport: EvaluationTransport, body: dict[str, Any]) -> list[dict[str, Any]]:
     label = "開始時ステータスのプレビュー"
     preview = _post(transport, FORMATION_STAT_PREVIEW_PATH, body, label)
     problems = _shape_problems(preview, ("units",))
