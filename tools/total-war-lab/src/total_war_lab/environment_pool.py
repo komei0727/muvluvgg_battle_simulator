@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import cached_property
@@ -25,7 +24,13 @@ from mlgg_lab_common.models import (
     revalidated,
 )
 
-from .environment_config import ORDERS_OF_A_TEAM, Combine, Conditions, EnvironmentConfig
+from .environment_config import (
+    NEXT_FORMATION,
+    ORDERS_OF_A_TEAM,
+    Combine,
+    Conditions,
+    EnvironmentConfig,
+)
 from .inputs import (
     MAX_FORMATIONS,
     TOTAL_WAR_POOL_RULE,
@@ -35,9 +40,6 @@ from .inputs import (
     validate_total_war_match,
 )
 from .search_space import FORMAT
-
-# 作戦の名前で、出撃順に並べた編成の間に置く。
-_NEXT = " > "
 
 
 @dataclass(frozen=True)
@@ -161,6 +163,8 @@ class Pool:
             self._entry(team.id, [reference.library for reference in team.formations])
             for team in teams.entries
         ]
+        # 作戦の表は1編成の評価の後に作る。書き方の誤りで評価の後に止まらないように、先に確かめる。
+        self._section("teams", entries, teams.runs, teams.level_gaps)
         if teams.combine is not None:
             self._check_names(entries)
         return entries
@@ -236,12 +240,12 @@ class Pool:
     def _check_names(self, written: Sequence[Entry]) -> None:
         """`combine` の作戦と同じ形の名前を、中身の違う作戦が使っていないか。
 
-        実際に作られるかは1編成の結果で決まる。評価を終えてから止まらないように、先に断る。
+        表は id で行を見分ける。実際に作られるかは1編成の結果で決まるので、作られうる名前を断る。
         """
         assert self.solo is not None
         solo = {entry.id: entry for entry in self.solo.entries}
         for entry in written:
-            names = entry.id.split(_NEXT)
+            names = entry.id.split(NEXT_FORMATION)
             if len(names) != MAX_FORMATIONS or not solo.keys() >= set(names):
                 continue
             built = _joined([solo[name] for name in names])
@@ -258,12 +262,6 @@ class Pool:
         self, name: str, entries: Sequence[Entry], runs: int, gaps: Sequence[int]
     ) -> Section:
         section = Section(name, tuple(entries), self.config.conditions, runs, (0, *gaps))
-        # 表は id で行を見分ける。
-        for entry_id, count in Counter(entry.id for entry in entries).items():
-            if count > 1:
-                raise ConfigError(
-                    f"{self._path}: {entry_id} という ID の作戦が{count}つある。編成の名前を変える"
-                )
         seen: dict[str, str] = {}
         for index, entry in enumerate(entries):
             own = section.trained(index, 0)
@@ -285,7 +283,7 @@ def _units(entry: Entry) -> list[Any]:
 def _joined(order: Sequence[Entry]) -> Entry:
     """1編成ずつの編成を、出撃順につないだ作戦。"""
     return Entry(
-        _NEXT.join(entry.id for entry in order),
+        NEXT_FORMATION.join(entry.id for entry in order),
         tuple(f for entry in order for f in entry.formations),
         tuple(s for entry in order for s in entry.sources),
     )

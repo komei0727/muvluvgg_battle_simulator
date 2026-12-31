@@ -520,19 +520,32 @@ def test_a_written_team_cannot_take_the_name_of_a_different_built_team(pool):
 
 
 @respx.mock
-def test_built_teams_never_share_a_name(pool):
-    # 名前に区切りと同じ文字があると、違う組でも、つなげた名前が同じになる。
-    names = ("p", "q > r", "s", "p > q", "r")
-    for name, unit_id in zip(names, "ABEFC", strict=True):
-        write_formation(pool, name, {"units": [unit(f"UNIT_{unit_id}", gears=[])]})
-    serve(RelationServer())
-    path = config(
-        pool,
-        solo=solo([{"library": n} for n in names]),
-        teams={"runs": 2, "combine": {"top": 5, "maxTeams": 60}},
-    )
+@pytest.mark.parametrize("name", ["b > c", "b >", "> b"])
+def test_names_that_hide_the_order_cannot_be_combined(pool, name):
+    # つなげた名前からは、どこまでが1つの編成か分からず、違う作戦と同じ名前にもなる。
+    write_formation(pool, name, {"units": [unit("UNIT_D", gears=[])]})
+    server = serve(RelationServer())
+    entries = solo([{"library": n} for n in ("first", "second", name)])
 
-    assert "p > q > r > s という ID の作戦が2つある" in evaluate(path, code=1)
+    output = evaluate(config(pool, solo=entries, teams=THREE_TEAMS), code=1)
+
+    assert f"combine に使う編成の名前に「 > 」は使えない: {name}" in output
+    assert server.executed_runs == 0
+    # 作戦を作らないなら、名前をつなげない。
+    evaluate(config(pool, solo=entries))
+
+
+@respx.mock
+@pytest.mark.parametrize("combined", [True, False])
+def test_written_teams_are_checked_before_any_battle(pool, combined):
+    server = serve(RelationServer())
+    same = [{"id": n, "formations": [{"library": "first"}]} for n in ("one", "two")]
+    teams = {"runs": 2, "entries": same} | ({"combine": THREE_TEAMS["combine"]} if combined else {})
+
+    output = evaluate(config(pool, teams=teams), code=1)
+
+    assert "one と two は、この条件では同じ編成になる" in output
+    assert server.executed_runs == 0
 
 
 @respx.mock

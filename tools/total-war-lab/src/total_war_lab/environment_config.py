@@ -20,6 +20,8 @@ from .inputs import MAX_FORMATIONS
 EnvironmentId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")]
 # 3編成の並びは、同じ組み合わせにつき6通り。
 ORDERS_OF_A_TEAM = 6
+# 自動で作る作戦の名前で、出撃順に並べた編成の間に置く。
+NEXT_FORMATION = " > "
 
 
 class Conditions(Spec):
@@ -117,6 +119,8 @@ class EnvironmentConfig(Spec):
             raise ValueError("solo か teams のどちらかは書く")
         if self.solo is None and self.teams is not None and self.teams.combine is not None:
             raise ValueError("teams.combine は1編成の結果から選ぶので、solo も書く")
+        if self.solo is not None and self.teams is not None and self.teams.combine is not None:
+            _reject_unclear_names([entry.library for entry in self.solo.entries])
         for name, section in (("solo", self.solo), ("teams", self.teams)):
             for gap in [] if section is None else section.level_gaps:
                 if self.conditions.level + gap < 1:
@@ -127,6 +131,15 @@ class EnvironmentConfig(Spec):
 def _reject_repeated(where: str, ids: Sequence[str]) -> None:
     if repeated := [found for found, count in Counter(ids).items() if count > 1]:
         raise ValueError(f"{where}: 同じものがある: {', '.join(repeated)}")
+
+
+def _reject_unclear_names(names: Sequence[str]) -> None:
+    """つなげた名前から元の編成が1通りに決まるようにする。決まらないと、違う作戦が同じ名前になる。"""
+    # 端が「 >」や「> 」の名前も、つなげると区切りの位置がずれて読める。
+    if unclear := [name for name in names if NEXT_FORMATION in f" {name} "]:
+        raise ValueError(
+            f"combine に使う編成の名前に「{NEXT_FORMATION}」は使えない: {', '.join(unclear)}"
+        )
 
 
 def load_environment_config(path: Path) -> EnvironmentConfig:
