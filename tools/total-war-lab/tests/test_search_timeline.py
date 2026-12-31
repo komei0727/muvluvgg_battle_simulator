@@ -97,7 +97,7 @@ def test_evasions_misses_survivals_heals_and_stuns_are_told():
     assert (entry["missed"], entry["interrupted"]) == (1, "ACTOR_DEFEATED")
     [_, line] = [li for li in text_of([turn]) if li][-2:]
     assert line == (
-        "自HERO EX → 相BOSS 回避、相WALL 99 残り1 致死耐え 気絶、暗闇で不発、自の回復 20（1体）"
+        "自HERO EX → 相BOSS 回避、相WALL 99 残り1 致死耐え 気絶、自AIDE 回復20 残り80、暗闇で不発"
         "【途中で戦闘不能】"
     )
 
@@ -129,6 +129,7 @@ def test_a_unit_that_falls_without_damage_is_told_once():
 
     cost, burn = turn["entries"]
     assert (cost["results"][0]["defeated"], cost["results"][0]["hits"]) == (True, 0)
+    assert cost["results"][0]["hpAfter"] == 0
     assert burn["results"][0]["defeated"]
     assert "自HERO PS2 → 自HERO 撃破" in text_of([turn])
 
@@ -172,22 +173,41 @@ def test_formations_and_damage_outside_a_skill_are_told():
     text = text_of(timeline)
     assert "相の編成1が全滅" in text and "相の編成2が出撃" in text
     assert "継続ダメージ（炎上） → 自HERO 1.2万 残り3.5万" in text
-    assert "継続回復 → 自の回復 5（1体）" in text
+    assert "継続回復 → 自HERO 回復5 残り3.5万" in text
 
 
-def test_heals_are_told_for_each_side():
-    # 致死耐えに付いた回復のように、攻撃した側のスキルで相手が回復することもある。
-    def heal(unit, amount):
+def test_every_healed_unit_is_told_with_what_is_left():
+    def heal(unit, amount, left):
         return event("HEAL_APPLIED", 1, "ally:1", "u1", [unit], targetUnitId=unit,
-                     appliedAmount=amount, hpAfter=100)  # fmt: skip
+                     appliedAmount=amount, hpAfter=left)  # fmt: skip
 
     [turn] = read(
         skill("ally:1", "SKL_HERO_AS1", "u1"),
-        heal("enemy:1", 7),
-        *(heal(unit, 10) for unit in ("ally:1", "ally:2")),
+        # 致死耐えに付いた回復のように、攻撃を受けた相手が同じスキルの中で回復することもある。
+        hit("enemy:1", 50, 1, "u1"),
+        heal("enemy:1", 7, 8),
+        heal("ally:1", 10, 60),
+        heal("ally:2", 12000, 34000),
+        heal("ally:2", 1000, 35000),
     )
 
-    assert "自HERO AS1 → 自の回復 20（2体）、相の回復 7（1体）" in text_of([turn])
+    assert (
+        "自HERO AS1 → 相BOSS 50 回復7 残り8、自HERO 回復10 残り60、自AIDE 回復1.3万 残り3.5万"
+        in text_of([turn])
+    )
+
+
+def test_a_longer_stun_on_a_stunned_unit_is_told():
+    def longer(before, after):
+        return event("STUN_DURATION_CHANGED", 1, "ally:1", "u1", ["enemy:1"],
+                     battleUnitId="enemy:1", remainingBefore=before, remainingAfter=after,
+                     reason="REGRANT_EXTENDED")  # fmt: skip
+
+    [turn] = read(skill("ally:1", "SKL_HERO_AS1", "u1"), longer(1, 2), longer(2, 3))
+
+    [found] = turn["entries"][0]["results"]
+    assert found["stunExtended"] == {"before": 1, "after": 3}
+    assert "自HERO AS1 → 相BOSS 気絶を延長（残り1→3回）" in text_of([turn])
 
 
 def test_a_heal_of_a_full_unit_is_left_out():

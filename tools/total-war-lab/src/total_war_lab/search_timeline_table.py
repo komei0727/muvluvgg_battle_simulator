@@ -25,7 +25,8 @@ _STOPPED = {
 }
 _LEGEND = (
     "自 = 自分、相 = 相手。盾 = シールドとサブユニットが受けた分。"
-    "PSの割り込みは次の行に出し、スキルの行には割り込みの後の分も合わせる"
+    "PSの割り込みは次の行に出し、スキルの行には割り込みの後の分も合わせる。"
+    "残りは、そのスキルで最後に当たったか回復した後のHP"
 )
 
 
@@ -99,24 +100,22 @@ def _parts(entry: Mapping[str, Any]) -> Iterator[str]:
     for found in entry["results"]:
         told = []
         if found["hits"]:
-            told += [_damage(found), f"残り{_amount(found['hpAfter'])}"]
+            told.append(_damage(found))
         elif found["evaded"]:
             told.append("回避")
+        if found["healed"]:
+            told.append(f"回復{_amount(found['healed'])}")
+        if found["hits"] or found["healed"]:
+            told.append(f"残り{_amount(found['hpAfter'])}")
         told += ["致死耐え"] if found["survived"] else []
         told += ["撃破"] if found["defeated"] else []
         told += [_STATUS[status] for status in found["statuses"]]
+        if found["stunExtended"]:
+            told.append("気絶を延長（残り{before}→{after}回）".format(**found["stunExtended"]))
         if told:
             yield " ".join([_name(found["unit"]), *told])
     if entry["missed"]:
         yield "暗闇で不発"
-    for side, name in _SIDE.items():
-        healed = [
-            found["healed"]
-            for found in entry["results"]
-            if found["healed"] and found["unit"]["side"] == side
-        ]
-        if healed:
-            yield f"{name}の回復 {_amount(sum(healed))}（{len(healed)}体）"
 
 
 def _damage(found: Mapping[str, Any]) -> str:

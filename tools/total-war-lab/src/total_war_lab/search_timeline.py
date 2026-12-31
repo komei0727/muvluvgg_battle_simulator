@@ -77,6 +77,7 @@ class _Reader:
             "UNIT_DEFEATED": self._defeated,
             "HEAL_APPLIED": self._healed,
             "EFFECT_APPLIED": self._applied,
+            "STUN_DURATION_CHANGED": self._stun_extended,
         }
 
     def read(self, turns: Turns) -> list[dict[str, Any]]:
@@ -173,6 +174,7 @@ class _Reader:
             "defeated": False,
             "survived": False,
             "statuses": [],
+            "stunExtended": None,
         }
         results.append(found)
         return found
@@ -191,7 +193,7 @@ class _Reader:
         # HPを払う効果などは、ダメージのイベント無しで倒れる。
         if details["unitId"] not in self._fallen:
             self._fallen.add(details["unitId"])
-            self._result(event, details["unitId"])["defeated"] = True
+            self._result(event, details["unitId"]).update(defeated=True, hpAfter=0)
 
     def _evaded(self, event: Mapping[str, Any], details: Mapping[str, Any]) -> None:
         self._result(event, details["targetUnitId"])["evaded"] += 1
@@ -213,6 +215,12 @@ class _Reader:
             statuses = self._result(event, details["targetUnitId"])["statuses"]
             if status not in statuses:
                 statuses.append(status)
+
+    def _stun_extended(self, event: Mapping[str, Any], details: Mapping[str, Any]) -> None:
+        # 気絶中の相手への付け直しは、長くなるときだけ、付与とは別のイベントになる。
+        found = self._result(event, details["battleUnitId"])
+        before = found["stunExtended"] or {"before": details["remainingBefore"]}
+        found["stunExtended"] = before | {"after": details["remainingAfter"]}
 
     def _missed(self, event: Mapping[str, Any], details: Mapping[str, Any]) -> None:
         self._entry(event)["missed"] += 1
