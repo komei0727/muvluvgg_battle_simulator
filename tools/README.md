@@ -41,7 +41,8 @@ total-war-lab ─┘
 - 各パッケージは自分がimportするライブラリをすべて実行時依存に書く。workspace の venv には
   全パッケージの依存が入っているので、宣言漏れはテストが通っても気づけない。
 - 統計用の `numpy` は common の追加依存 `statistics`（`mlgg-lab-common[statistics]`）に分けてある。
-  UI統計の参照実装を使わないラボ（通常戦闘・総力戦）へは持ち込まない。学習・探索の重いライブラリは置かない。
+  UI統計の参照実装を使わないラボ（通常戦闘）へは持ち込まない。学習・探索の重いライブラリは置かない。
+- total-war-lab は、総当たりの均衡の計算に使う `numpy` を自分の依存として宣言する（`statistics` は使わない）。
 - 整数計画に使う `scipy` は exercise-lab だけの依存で、`search stat-plans`・`search repair`・`search combine` を実行したときにだけ読み込む。
 - コマンド用の `typer` / `rich` は common の追加依存 `cli`（`mlgg-lab-common[cli]`）に分けてある。
   `mlgg_lab_common.cli` だけが使い、集計・出力（`reporting`）はこれらに依存しない。
@@ -98,6 +99,7 @@ tools/
       formations/                        # 編成YAML（編成ライブラリ。import-draft か search export-formation で作る）
       player-data/                       # UIから取り出した育成JSON
     predictions/<id>/                    # 総力戦の相手の予測（`total-war-lab opponent predict`）
+    environments/<id>/evaluations/       # 総力戦の編成プールの総当たり（`total-war-lab environment run`）
     evaluations/
       <evaluation-id>/
         manifest.json                    # 実行概要（確認用の写し）
@@ -146,6 +148,7 @@ uv run total-war-lab schema     # 共通 + 総力戦
 | `total-war.proposals.schema.json`         | `total-war-lab` | 総力戦の探索の変更案（JSON）                                           |
 | `total-war.record.schema.json`            | `total-war-lab` | 総力戦の対戦記録（`data/inputs/total-war-records/`）                   |
 | `total-war.prediction.schema.json`        | `total-war-lab` | 相手の次の編成の予測の設定（`total-war-lab opponent predict`）         |
+| `total-war.environment.schema.json`       | `total-war-lab` | 編成プールの総当たりの設定（`total-war-lab environment run`）          |
 
 `<形式>` は `exercise` / `combined-exercise` / `battle` / `total-war`。
 

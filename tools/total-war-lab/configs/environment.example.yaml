@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=../../.schema/total-war.environment.schema.json
+# 編成プールの総当たり。`total-war-lab environment run <このファイル>` で評価し、`environment show` で表を出す。
+# パスはこのYAMLの位置を基準に解決する。
+id: typical # 結果の置き場所の名前。同じ名前なら、前に評価した組を使い回す
+# 全編成にそろえて当てる条件。ギアは編成ライブラリに書いたものを使う。
+conditions:
+  level: 400 # 自分（表の行）のレベル
+  academyLevels: { unitTypes: {}, attributes: {} } # 書かない系統は1
+  # 全編成のメモリーを置き換える。省くと編成に書いたまま、[] ならメモリーなし。
+  # memoryDefinitionIds: []
+# 1編成どうし。
+solo:
+  runs: 16 # 対戦1組・陣営1つあたりの試行。表の1マスは、この2倍の戦闘から求める
+  levelGaps: [50, -50] # 相手のレベル − 自分のレベル。同格（0）は必ず評価する
+  entries:
+    - library: fast-1
+    - library: durable-1
+    - library: counter-1
+    - library: balanced-1
+# 編成を並べた作戦どうし。いらなければ書かない。
+teams:
+  runs: 16
+  # 自分で並べた作戦（出撃順）。
+  entries:
+    - { id: fast-first, formations: [{ library: fast-1 }, { library: durable-1 }] }
+  # 1編成の上位 top 本から、同じユニットを使わない3編成の組を作り、6通りの出撃順をすべて足す。
+  combine: { top: 4, maxTeams: 12 }
+seed: environment-1 # 変えると、すべての組を評価し直す
+budget: { maxSubmittedRuns: 200000 } # environment run 1回で送ってよい戦闘の数
+api: { baseUrl: "http://localhost:3000" }

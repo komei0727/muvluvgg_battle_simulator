@@ -270,7 +270,7 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
                 transport,
                 sleep=lab.sleep,
                 max_requests=max_requests,
-                on_progress=lambda progress: console.print(_progress_line(progress)),
+                on_progress=lambda progress: console.print(progress_line(progress)),
                 target=target,
             )
         except EvaluationBusyError as error:
@@ -445,7 +445,7 @@ def register_evaluation_commands(app: typer.Typer, lab: LabCommands) -> None:
             console.print(f"  {path.name}")
 
 
-def _progress_line(progress: RequestProgress) -> str:
+def progress_line(progress: RequestProgress) -> str:
     counters = progress.counters
     head = f"要求 #{progress.requests}: "
     if progress.failure is not None:

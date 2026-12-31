@@ -371,3 +371,53 @@ def test_an_opponent_seen_only_by_its_stats_fights_with_the_same_stats(tmp_path)
         result = invoke("compare", directory, "--baseline", baseline, "--format", "json")
         assert [o["id"] for o in result["opponents"]] == opponents
     assert moved.id == "moved-21"
+
+
+def test_a_pool_is_fought_and_a_new_formation_adds_only_its_own_battles(tmp_path):
+    """総当たりの結果が、行の編成から見た勝率になっている。足した編成の分だけを評価する。"""
+    library = tmp_path / "formations"
+    library.mkdir()
+    gear = {"stat": "ATTACK", "tier": "III", "grade": "S"}
+    front = {"unitDefinitionId": "UNIT_YURIA_WILDCARD", "position": {"column": 0, "row": "FRONT"}}
+    second = {"unitDefinitionId": "UNIT_OLGA_NADYA_BOND", "position": {"column": 1, "row": "FRONT"}}
+    third = {"unitDefinitionId": "UNIT_KOTOHA_DAILY", "position": {"column": 2, "row": "FRONT"}}
+    formations = {
+        "one": [front],
+        "two": [front, second],
+        "three": [{**u, "gears": [gear] * 3} for u in (front, second, third)],
+    }
+    for name, units in formations.items():
+        (library / f"{name}.yaml").write_text(yaml.safe_dump({"units": units}), encoding="utf-8")
+
+    def setup(*names):
+        path = tmp_path / "environment.yaml"
+        document = {
+            "id": "live",
+            "formationsDir": "formations",
+            "conditions": {"level": 400},
+            "solo": {"runs": 2, "levelGaps": [100], "entries": [{"library": n} for n in names]},
+            "seed": "live",
+            "budget": {"maxSubmittedRuns": 200},
+            "api": {"baseUrl": LIVE_URL},
+            "output": {"environmentsDir": "environments"},
+        }
+        path.write_text(yaml.safe_dump(document), encoding="utf-8")
+        return path
+
+    def invoke(*args):
+        result = CliRunner().invoke(total_war_app, ["environment", *map(str, args)])
+        assert result.exit_code == 0, (result.output, result.exception)
+        return result
+
+    assert "全 20 戦" in invoke("run", setup("one", "three")).output
+    path = setup("one", "two", "three")
+    assert "評価済み 20 戦・残り 28 戦" in invoke("run", path).output
+    document = json.loads(invoke("show", path, "--format", "json").stdout)
+
+    even, higher = document["sections"]["solo"]["levelGaps"]
+    # 1体は、ギアを付けた3体に勝てない。
+    assert even["winRates"][0][2] == 0
+    assert even["winRates"][2][0] == 1
+    assert even["ranking"][0]["id"] == "three"
+    # 格上の3体に、格下の1体は勝てない。
+    assert higher["winRates"][0][2] == 0

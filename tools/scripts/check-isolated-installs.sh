@@ -67,7 +67,6 @@ for unexpected in ("numpy", "exercise_lab", "total_war_lab"):
 check total-war-lab "$TOOLS/common" "$TOOLS/total-war-lab" -- '
 import importlib.util
 import total_war_lab.inputs, total_war_lab.analysis, total_war_lab.cli, total_war_lab.schema
-# 評価コマンドで typer / rich（cli 追加依存）は入るが、numpy（statistics）は持ち込まない。
-for unexpected in ("numpy", "exercise_lab", "battle_lab"):
+for unexpected in ("exercise_lab", "battle_lab"):
     assert importlib.util.find_spec(unexpected) is None, unexpected
 '

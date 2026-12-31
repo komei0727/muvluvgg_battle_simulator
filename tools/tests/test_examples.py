@@ -21,6 +21,7 @@ from exercise_lab.search_config import plan_exercise_search
 from mlgg_lab_common.inputs.catalog import Catalog
 from mlgg_lab_common.inputs.library import FormationLibraryEntry, dump_formation_library_entry
 from mlgg_lab_common.testing import scripted_method
+from total_war_lab.environment_config import load_environment_config
 from total_war_lab.evaluation import plan_total_war_evaluation
 from total_war_lab.inputs import load_total_war_match_file
 from total_war_lab.inputs import validate_against_catalog as validate_total_war
@@ -240,3 +241,11 @@ def test_the_opponent_prediction_example_matches_the_record_example(catalog):
 
     assert {config.player, *(s.against for s in config.searches)} == set(record.players())
     assert all(catalog.unit(unit) is not None for unit in config.pool.units)
+
+
+def test_the_environment_example_is_loadable():
+    config = load_environment_config(TOOLS / "total-war-lab/configs/environment.example.yaml")
+
+    assert config.solo is not None and config.teams is not None
+    assert config.teams.combine is not None
+    assert len(config.solo.entries) >= config.teams.combine.top

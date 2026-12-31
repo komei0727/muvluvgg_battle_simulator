@@ -19,6 +19,7 @@ from mlgg_lab_common.inputs.schema import FORMATION_LIBRARY_SCHEMA
 from mlgg_lab_common.testing import catalog_of_references
 from total_war_lab.cli import app
 from total_war_lab.schema import (
+    build_total_war_environment_json_schema,
     build_total_war_match_json_schema,
     build_total_war_prediction_json_schema,
     build_total_war_record_json_schema,
@@ -91,6 +92,7 @@ def test_the_schema_command_writes_the_common_and_the_total_war_schemas(tmp_path
             "total-war.proposals.schema.json",
             "total-war.record.schema.json",
             "total-war.prediction.schema.json",
+            "total-war.environment.schema.json",
         ]
     )
     evaluation = json.loads(
@@ -127,3 +129,19 @@ def test_the_prediction_example_passes_and_unknown_units_do_not():
         {"scenarios": [{"id": "a", "kind": "guess"}]},
     ):
         assert not schema.is_valid(config | broken), broken
+
+
+def test_the_environment_example_passes_and_unknown_memories_do_not():
+    path = CONFIGS / "environment.example.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    schema = Draft202012Validator(build_total_war_environment_json_schema(CATALOG))
+    assert schema.is_valid(config), list(schema.iter_errors(config))
+    known = INLINE["memoryDefinitionIds"][0]
+    conditions = config["conditions"]
+    assert schema.is_valid(config | {"conditions": conditions | {"memoryDefinitionIds": [known]}})
+    for broken in (
+        {"memoryDefinitionIds": ["MEM_NOPE"]},
+        {"memoryDefinitionIds": [known, known]},
+        {"academyLevels": {"unitTypes": {}, "attributes": {"NOPE": 1}}},
+    ):
+        assert not schema.is_valid(config | {"conditions": conditions | broken}), broken
