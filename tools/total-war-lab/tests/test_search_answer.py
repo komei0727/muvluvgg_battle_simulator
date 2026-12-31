@@ -206,6 +206,27 @@ def test_a_name_that_fits_several_entries_has_to_be_an_id(directory, tmp_path):
     ]
 
 
+@pytest.mark.parametrize("blank", ["", " ", "\u3000"])
+def test_a_blank_name_is_a_problem_of_its_own_plan(directory, tmp_path, blank):
+    broken = plan("空", first=[(blank, "前衛左")], memories=[blank])
+    result, proposals = import_(directory, tmp_path, answer(broken, plan()), code=1)
+
+    assert result["plans"][0]["problems"] == [
+        "編成1: ユニットの名前が空",
+        "編成1: メモリーの名前が空",
+    ]
+    # ほかの案は取り込める。
+    assert [p["label"] for p in proposals] == ["速攻"]
+
+
+@pytest.mark.parametrize("blank", ["", " ", "\u3000"])
+def test_a_plan_without_a_name_is_refused_alone(directory, tmp_path, blank):
+    result, proposals = import_(directory, tmp_path, answer(plan(blank), plan()), code=1)
+
+    assert [p["status"] for p in result["plans"]] == ["REJECTED", "OK"]
+    assert [p["label"] for p in proposals] == ["速攻"]
+
+
 def test_only_the_nearest_names_are_suggested(directory, tmp_path):
     result, _ = import_(directory, tmp_path, answer(plan(first=[("UNIT_X", "前衛左")])), code=1)
     [problem] = result["plans"][0]["problems"]

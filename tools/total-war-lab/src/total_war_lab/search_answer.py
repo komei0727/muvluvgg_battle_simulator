@@ -48,7 +48,7 @@ def position_name(position: Position) -> str:
 
 
 class AnsweredUnit(Spec):
-    unit: str = Field(min_length=1)
+    unit: str
     position: str
 
 
@@ -226,6 +226,9 @@ class _Names:
     def find(self, written: str, problems: list[str]) -> str | None:
         """見つからなければ `problems` に理由を足す。"""
         whole = _normalized(written)
+        if not whole:
+            problems.append(f"{self._kind}の名前が空")
+            return None
         found = self._ids.get(whole)
         parts = _WITH_PARENTHESES.match(whole)
         if found is None and parts is not None:
