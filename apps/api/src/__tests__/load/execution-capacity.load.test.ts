@@ -11,6 +11,12 @@ import {
   DEFAULT_SIMULATION_EXECUTION_LIMITS,
   type SimulationExecutionLimits,
 } from "../../application/simulation/battle-execution.js";
+import { SimulateBattleUseCase } from "../../application/simulation/simulate-battle-use-case.js";
+import { loadCatalogFromDirectory } from "../../infrastructure/catalog/runtime/catalog-file-loader.js";
+import { Mulberry32SeededRandomSourceProvider } from "../../infrastructure/random/seeded-random-source.js";
+import { ManualClock } from "../../testing/clock/manual-clock.js";
+import { FixedBattleIdGenerator } from "../../testing/id/fixed-battle-id-generator.js";
+import { DEEP_PASSIVE_CHAIN_MATCHUP } from "../../testing/scenario/deep-passive-chain-matchup.js";
 import { MEMORY_HEAVY_FORMATION } from "../../testing/scenario/memory-heavy-formation.js";
 import { ExecutionGuardExceededError } from "../../domain/shared/errors.js";
 import { ApplicationError } from "../../application/contracts/application-error.js";
@@ -135,6 +141,35 @@ function smallestPassingLimit(
     }
   }
   return low;
+}
+
+/**
+ * PS連鎖が最も深くなる既知の対戦を通常戦闘として1回実行する。深い連鎖は強化値・ギア・乱数の
+ * 組み合わせに依存するため、他の編成の走査（強化なし・乱数固定）には含めず別に測る。
+ */
+function deepPassiveChainRunner(): (
+  runIndex: number,
+  executionLimits: SimulationExecutionLimits,
+) => () => unknown {
+  const { ally, enemy, seed } = DEEP_PASSIVE_CHAIN_MATCHUP;
+  const battleCatalog = loadCatalogFromDirectory(CATALOG_DIR);
+  const randomSources = new Mulberry32SeededRandomSourceProvider();
+  return (runIndex, executionLimits) => () =>
+    new SimulateBattleUseCase({
+      battleCatalog,
+      battleIdGenerator: new FixedBattleIdGenerator([`B_GUARD_DEEP_CHAIN_${runIndex}`]),
+      randomSourceFactory: randomSources.forRun(seed, runIndex),
+      clock: new ManualClock(0),
+      executionLimits,
+    }).execute(
+      {
+        allyFormation: ally,
+        enemyFormation: enemy,
+        turnLimit: TURN_LIMIT,
+        logLevel: "DETAILED",
+      },
+      { requestId: "deep-chain", deadlineEpochMs: Number.MAX_SAFE_INTEGER },
+    );
 }
 
 describe("battle execution capacity baseline", () => {
@@ -278,12 +313,29 @@ describe("battle execution capacity baseline", () => {
       requiredEffectsPerScope = Math.max(requiredEffectsPerScope, effects);
     }
 
+    const runDeepChain = deepPassiveChainRunner();
+    let deepChainPassiveDepth = 0;
+    for (const runIndex of DEEP_PASSIVE_CHAIN_MATCHUP.runIndices) {
+      const depth = smallestPassingLimit(
+        DEFAULT_SIMULATION_EXECUTION_LIMITS.maxPassiveDepth,
+        (maxPassiveDepth) =>
+          completesWithin(runDeepChain(runIndex, limitsWith({ maxPassiveDepth }))),
+      );
+      if (depth === undefined) {
+        insufficientFor.push(`deep passive chain matchup, run ${runIndex}`);
+        continue;
+      }
+      deepChainPassiveDepth = Math.max(deepChainPassiveDepth, depth);
+    }
+    requiredPassiveDepth = Math.max(requiredPassiveDepth, deepChainPassiveDepth);
+
     const baseline = {
       testId: "LOAD-CAPACITY-002",
       turnLimit: TURN_LIMIT,
       logLevel: "DETAILED",
       formationCount: formations.length,
       requiredPassiveDepth,
+      deepChainPassiveDepth,
       configuredPassiveDepth: DEFAULT_SIMULATION_EXECUTION_LIMITS.maxPassiveDepth,
       requiredEffectsPerScope,
       configuredEffectsPerScope: DEFAULT_SIMULATION_EXECUTION_LIMITS.maxEffectsPerScope,
