@@ -1,0 +1,55 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_MEM_SWEAT_ON_HOLY_NIGHT_FRONT_TANK_DEATH_SURVIVAL",
+    "kind": "APPLY_DEATH_SURVIVAL",
+    "payload": {
+      "trigger": {
+        "lethalDamageOnly": true
+      },
+      "survivalHp": {
+        "kind": "CONSTANT",
+        "value": 1
+      },
+      "healAfterSurvival": null,
+      "duration": {
+        "dispellable": false,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        },
+        "consumption": {
+          "kind": "LETHAL_DAMAGE",
+          "maxCount": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MEM_SWEAT_ON_HOLY_NIGHT_PHYSICAL_DEF_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "DEFENSE",
+      "valueType": "FIXED",
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 600
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": false,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

@@ -1,0 +1,102 @@
+{
+  "memoryDefinitionId": "MEM_SWEAT_ON_HOLY_NIGHT",
+  "triggeredEffects": [
+    {
+      "trigger": {
+        "eventType": "BattleStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TRUE"
+        }
+      },
+      "effectSequence": {
+        "targetBindings": [
+          {
+            "targetBindingId": "TGT_FRONT_TANK_FIRST_ALLY",
+            "selector": {
+              "kind": "SELECT",
+              "side": "ALLY",
+              "count": 1,
+              "filters": [
+                {
+                  "kind": "POSITION_ROW",
+                  "row": "FRONT"
+                }
+              ],
+              "order": [
+                {
+                  "kind": "ROLE_PRIORITY",
+                  "role": "TANK"
+                },
+                "DEFAULT"
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "ACTION",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_FRONT_TANK_FIRST_ALLY"
+            },
+            "actions": [
+              {
+                "effectActionDefinitionId": "ACT_MEM_SWEAT_ON_HOLY_NIGHT_FRONT_TANK_DEATH_SURVIVAL"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "trigger": {
+        "eventType": "BattleStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TRUE"
+        }
+      },
+      "effectSequence": {
+        "targetBindings": [
+          {
+            "targetBindingId": "TGT_PHYSICAL_ALLIES",
+            "selector": {
+              "kind": "SELECT",
+              "side": "ALLY",
+              "count": "ALL",
+              "filters": [
+                {
+                  "kind": "UNIT_TYPE",
+                  "unitType": "PHYSICAL"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "ACTION",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_PHYSICAL_ALLIES"
+            },
+            "actions": [
+              {
+                "effectActionDefinitionId": "ACT_MEM_SWEAT_ON_HOLY_NIGHT_PHYSICAL_DEF_UP"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "displayName": "聖夜にきらめく汗粒",
+    "tags": []
+  }
+}

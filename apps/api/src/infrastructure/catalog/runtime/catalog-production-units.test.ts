@@ -757,7 +757,10 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // その味方の最大HPで測る（Q-CAT-EFF-21）。
     // `2026-12-31.1` は、原文が「攻撃を受けた直後」のPS9件の契機に `EvasionActivated` を加え、
     // 攻撃を回避したときにも発動させる（R-ATM-03）。
-    expect(catalog.catalogRevision).toBe("2026-12-31.1");
+    // `2026-12-31.2` は新Memory 6件（`MEM_SEIZE_THE_FUTURE`・`MEM_KRASNA`・`MEM_PRECIOUS_PROMISE`・
+    // `MEM_BLESSING_ON_JOURNEY`・`MEM_TRUE_TO_MYSELF`・`MEM_SWEAT_ON_HOLY_NIGHT`）の新規投入。
+    // 既存の定義は変更していない。
+    expect(catalog.catalogRevision).toBe("2026-12-31.2");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {
