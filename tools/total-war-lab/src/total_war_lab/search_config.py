@@ -42,7 +42,12 @@ from mlgg_lab_common.models import (
     Spec,
 )
 from mlgg_lab_common.search.constraints import problem_problems
-from mlgg_lab_common.search.problem import MethodBinding, SearchProblem, SearchProblemError
+from mlgg_lab_common.search.problem import (
+    AppearanceLimits,
+    MethodBinding,
+    SearchProblem,
+    SearchProblemError,
+)
 
 from .inputs import MAX_FORMATIONS
 from .opponents_file import load_opponents_file
@@ -198,6 +203,16 @@ def plan_search_config(
     return TotalWarSearchPlan(problem, config_path(path.parent, config.output.searches_dir))
 
 
+def _owned_limits(limits: AppearanceLimits | None, own: OwnSide) -> AppearanceLimits | None:
+    """持っているユニットの上限だけ。持っていないユニットは、そもそも候補に入らない。"""
+    if limits is None:
+        return None
+    units = {uid: limit for uid, limit in limits.units.items() if uid in own.unit_pool}
+    if not units and limits.default is None:
+        return None
+    return limits.model_copy(update={"units": units})
+
+
 def _replace_own_side(
     path: Path, config: TotalWarSearchConfig, own: OwnSide
 ) -> TotalWarSearchConfig:
@@ -220,6 +235,7 @@ def _replace_own_side(
                 update={"player_data": str(own.player_data), "academy_levels": None}
             ),
             "training_overrides": {},
+            "appearances": _owned_limits(config.appearances, own),
             # 1つも持っていなければ、入れ替えようがない。
             "moves": config.moves.model_copy(
                 update={"replace_memories": config.moves.replace_memories and bool(own.memory_pool)}

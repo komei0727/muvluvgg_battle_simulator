@@ -110,6 +110,26 @@ def test_the_training_written_in_the_search_config_does_not_reach_an_account(
     assert problem.training.academy_levels.attributes == {"SHY": 77}
 
 
+@pytest.mark.parametrize(
+    ("written", "rich", "poor"),
+    [
+        ({"units": {"UNIT_A": 1, "UNIT_B": 2}}, {"UNIT_B": 2}, {"UNIT_A": 1}),
+        ({"units": {"UNIT_A": 1}}, None, {"UNIT_A": 1}),
+        ({"default": 1, "units": {"UNIT_A": 2}}, {}, {"UNIT_A": 2}),
+    ],
+)
+def test_only_the_limits_of_owned_units_are_kept(tmp_path, api, accounts, written, rich, poor):
+    assigned = {"account": "rich", "accounts": {"blind": "poor"}}
+    league = league_of(tmp_path, assigned, search={"appearances": written})
+
+    for name, expected in (("fast", rich), ("blind", poor)):
+        limits = problem_of(search_dir(league, "r1", name)).appearances
+        if expected is None:
+            assert limits is None
+        else:
+            assert (limits.units, limits.default) == (expected, written.get("default"))
+
+
 def test_an_account_without_memories_cannot_replace_them(tmp_path, api):
     write_account(tmp_path, "bare", ["UNIT_A"], [])
     league = league_of(tmp_path, {"account": "bare"})
@@ -185,6 +205,29 @@ def test_comparing_different_accounts_is_noted(tmp_path, api, accounts):
     shown = invoke("league", "show", league, "--format", "json")["notes"]
     [note] = [note for note in shown if "アカウント" in note]
     assert "r1・r3" in note
+
+
+def test_a_verdict_between_different_accounts_is_not_about_the_procedure(tmp_path, api, accounts):
+    # 6回とも、UNIT_B を持つ rich が勝つ。
+    assigned = {"account": "rich", "accounts": {"wall": "poor", "blind": "poor"}}
+    league = finished(league_of(tmp_path, *[assigned] * 6))
+
+    def compared(after):
+        flags = ("league", "compare", league, "--before", "wall", "--after", after)
+        return invoke(*flags, "--format", "json"), "".join(run(*flags).stdout.split())
+
+    # 手順の差を確かめたように読める説明は、同じアカウントのときだけ出す。
+    about_procedure = ("変更の良し悪しは", "2人の手順に差が")
+    found, text = compared("fast")
+    assert found["verdict"] == "BETTER"
+    assert found["differentAccounts"] == [f"r{n}" for n in range(1, 7)]
+    [limit] = [note for note in found["notes"] if "左右対称" in note]
+    assert "所持・育成と手順を合わせた成績" in limit
+    assert not any(part in text for part in about_procedure)
+
+    found, text = compared("blind")
+    assert found["differentAccounts"] == []
+    assert all(part in text for part in about_procedure)
 
 
 def test_the_accounts_are_in_the_tables(tmp_path, api, accounts):

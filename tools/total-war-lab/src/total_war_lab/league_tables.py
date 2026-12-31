@@ -142,14 +142,20 @@ def comparison_grid(found: Mapping[str, Any]) -> Grid:
         rows.extend([opponents, row["id"], *_changed(row[name]), "", ""] for row in found["rounds"])
         judged = [percent(total["pValue"]), _VERDICTS[total["verdict"]]]
         rows.append([opponents, "全部の回", *_changed(total), *judged])
+    judged_by = f"「{_COMPARED[found['judgedBy']]}」の全部の回で判定する"
+    if found["differentAccounts"]:
+        # アカウントが違えば、手順が同じでも差が出る。
+        judged_by, compared = f"成績の差は{judged_by}", "成績"
+    else:
+        judged_by, compared = f"変更の良し悪しは{judged_by}", "手順"
     return Grid(
         f"{before}（変更前）と {after}（変更後）の勝率",
         ("相手", "回", before, after, "差", "偶然の割合", "判定"),
         rows,
         frozenset({0, 1, 6}),
         (
-            f"変更の良し悪しは「{_COMPARED[found['judgedBy']]}」の全部の回で判定する",
-            "偶然の割合: 2人の手順に差が無くても、これ以上の差が出る割合。"
+            judged_by,
+            f"偶然の割合: 2人の{compared}に差が無くても、これ以上の差が出る割合。"
             "5%以下のときだけ「上」か「下」にする。平均の差が0である確率ではない",
             *found["notes"],
         ),

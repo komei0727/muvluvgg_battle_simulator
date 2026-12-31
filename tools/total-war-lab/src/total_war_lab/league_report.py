@@ -234,18 +234,18 @@ def _account_notes(scores: Scores) -> list[str]:
     ]
 
 
-def _different_accounts(scores: Scores, before: str, after: str) -> list[str]:
-    """2人のアカウントの中身が違う回と、その名前。"""
+def _different_accounts(scores: Scores, before: str, after: str) -> dict[str, str]:
+    """2人のアカウントの中身が違う回 → 2人のアカウントの名前。"""
 
     def name(round_id: str, participant: str) -> str:
         account = scores.league.account(round_id, participant)
         return "なし" if account is None else account.id
 
-    return [
-        f"{round_id}（{name(round_id, before)} と {name(round_id, after)}）"
+    return {
+        round_id: f"{name(round_id, before)} と {name(round_id, after)}"
         for round_id in scores.rounds
         if _account_digest(scores, round_id, before) != _account_digest(scores, round_id, after)
-    ]
+    }
 
 
 def _version_notes(scores: Scores) -> list[str]:
@@ -299,8 +299,9 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
         notes.append("直接対決では逆の判定になる。互いの相性なので、手順の良し悪しには使わない")
     different = _different_accounts(scores, before, after)
     if different:
+        names = "・".join(f"{round_id}（{pair}）" for round_id, pair in different.items())
         notes.append(
-            f"2人のアカウントが違う回がある: {'・'.join(different)}。"
+            f"2人のアカウントが違う回がある: {names}。"
             "差には所持・育成の差も入るので、手順の良し悪しは判断できない"
         )
     if old.strategy != new.strategy or old.planner != new.planner:
@@ -310,7 +311,7 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
     if judged["verdict"] != "UNDECIDED":
         rows = pairs["headToHead" if common is None else "versusOthers"]
         assert rows is not None
-        notes.append(_limit_of_verdict([new - old for old, new in rows]))
+        notes.append(_limit_of_verdict([new - old for old, new in rows], bool(different)))
     count = len(results.rounds)
     if count < MINIMUM_ROUNDS:
         notes.append(f"{count}回では差を断定できない。少なくとも{MINIMUM_ROUNDS}回は要る")
@@ -327,16 +328,20 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
         ],
         **found,
         "verdict": judged["verdict"],
+        # 2人のアカウントの中身が違う回。あれば、判定は手順の良し悪しを表さない。
+        "differentAccounts": list(different),
         "judgedBy": "headToHead" if common is None else "versusOthers",
         "notes": notes,
     }
 
 
-def _limit_of_verdict(deltas: Sequence[float]) -> str:
+def _limit_of_verdict(deltas: Sequence[float], different_accounts: bool) -> str:
     low, high = min(deltas) * 100, max(deltas) * 100
+    # アカウントが違えば、手順が同じでも差が出る。
+    subject = "所持・育成と手順を合わせた成績" if different_accounts else "手順"
     return (
-        "判定が確かめたのは、2人の手順に差が無いとは考えにくいことまで。勝率の平均に差があると"
-        "言えるのは、差の出方が左右対称なときだけで、まれに大きく負ける手順は、少ない回では"
+        f"判定が確かめたのは、2人の{subject}に差が無いとは考えにくいことまで。勝率の平均に差があると"
+        "言えるのは、差の出方が左右対称なときだけで、まれに大きく負ける場合は、少ない回では"
         f"見分けられない（回ごとの差は{low:+.1f}〜{high:+.1f}ポイント）"
     )
 
