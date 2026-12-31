@@ -28,6 +28,7 @@ from mlgg_lab_common.interactive.schema import (
     proposals_json_schema,
 )
 
+from .account_config import AccountsConfig
 from .environment_config import EnvironmentConfig
 from .evaluation import FORMAT
 from .inputs import TotalWarMatch
@@ -44,6 +45,7 @@ PROPOSALS_SCHEMA = schema_name(FORMAT, "proposals")
 RECORD_SCHEMA = schema_name(FORMAT, "record")
 PREDICTION_SCHEMA = schema_name(FORMAT, "prediction")
 ENVIRONMENT_SCHEMA = schema_name(FORMAT, "environment")
+ACCOUNTS_SCHEMA = schema_name(FORMAT, "accounts")
 LEAGUE_SCHEMA = schema_name(FORMAT, "league")
 LEAGUE_REVIEW_SCHEMA = schema_name(FORMAT, "league-review")
 
@@ -102,6 +104,16 @@ def build_total_war_environment_json_schema(catalog: Catalog) -> dict[str, Any]:
     written |= {"items": memory_enum(catalog), "uniqueItems": True}
     restrict_academy_level_keys(definitions["AcademyLevels"])
     return finish_schema(schema, catalog, title="total-war-lab environment")
+
+
+def build_total_war_accounts_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = AccountsConfig.model_json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    favorites = definitions["Favorites"]["properties"]
+    favorites["units"]["items"] = unit_enum(catalog, PLAYABLE)
+    favorites["memories"]["items"] = memory_enum(catalog)
+    restrict_academy_level_keys(definitions["AcademyLevels"])
+    return finish_schema(schema, catalog, title="total-war-lab accounts")
 
 
 def build_total_war_league_json_schema(catalog: Catalog) -> dict[str, Any]:

@@ -5,7 +5,7 @@
 
 対戦入力の基盤と、評価設定から試行計画を作る口（`evaluation`）を持つ。評価APIの分割実行・保存・再開は
 共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）・評価コマンド・編成の探索（`search`・`compare`・`inspect`）・対戦記録と相手の予測
-（`record`・`opponent`）・編成プールの総当たり（`environment`）・立案AI同士の対戦（`league`）を持つ。
+（`record`・`opponent`）・編成プールの総当たり（`environment`）・仮想アカウントの作成（`account`）・立案AI同士の対戦（`league`）を持つ。
 
 ## 対戦入力
 
@@ -318,6 +318,44 @@ uv run total-war-lab environment show total-war-lab/configs/environment.yaml    
 | `grids.py`              | 表を端末と markdown に出す（`league` と共通）              |
 | `environment_cli.py`    | `environment` の入口                                       |
 
+## 仮想アカウント（`total-war-lab account`）
+
+立案AI同士の対戦などに使う、仮想の所持と育成を作る。実際の参加者の記録は使わない。
+
+```bash
+cd tools
+# configs/total-war-accounts.example.yaml を写して書く
+uv run total-war-lab account generate total-war-lab/configs/accounts.yaml --dry-run      # 所持数・ランクなどの概要だけを出す
+uv run total-war-lab account generate total-war-lab/configs/accounts.yaml                # --only <id> で一部だけ
+```
+
+`tools/data/accounts/<id>/` に2つのファイルを書く。どちらも、探索の設定（`search init` に渡す YAML）にそのまま使える。
+
+- `player-data.json`: 育成。手持ちデータと同じ形式なので、`inputs.playerData` にパスを書く。
+- `account.json`: `space` の `unitPool`・`memoryPool` が所持の一覧で、探索の設定の `space` へ写す。ほかに、作ったときの条件（種・
+  Catalogの版・基準日・使った割合と方針）を残す。
+
+作り方:
+
+- **所持は、入手区分と実装日で決まる割合で引く。** 割合（`profiles`）は、最も早く実装されたもの（`early`）と基準日のもの（`late`）を書き、
+  間は均等に変わる。`favorites` に挙げた効果の高いものには、別の割合（`favorite`）を書ける。
+- **恒常のコミカル・クレバーは、限定と同じ割合を使う。** 出現率がとても低いため。
+- **親愛度が条件のメモリーは、条件を満たせるときだけ持つ。** ユニットが条件ならそのユニットを、所属チームの合計が条件なら、1キャラクター
+  の上限を10として足りる人数を持っていること。同じキャラクターの別の姿は1人と数える。
+- **ギアは方針（`gearPolicies`）で振り分ける。** 優先して育てる体数を `share` の比で役割へ分け、役割の中では、`favorites` にあるもの、ランクの
+  高いものの順に選ぶ。どれだけ育てているか（体数・個数・等級）は `profiles` が決める。モジュールは既定（最大）のままにする。
+- **レベルリンクと学園レベルは、課金の度合いとは別に書く。** アカウントごとに変えられる。
+- **同じ設定・同じ種・同じCatalogなら、同じ結果になる。** 作った後は変えないので、同じ `id` で中身が違えば止まる。種が同じなら、所持はギアの方針
+  によらず同じで、割合を上げたアカウントは元のアカウントが持つものを全部持つ。
+- **割合は目安で、実際の参加者を調べた値ではない。** 大会の記録が集まったら、設定の数値を直す。
+
+| モジュール          | 役割                       |
+| ------------------- | -------------------------- |
+| `account_config.py` | 設定                       |
+| `accounts.py`       | 所持・ランク・ギアを決める |
+| `account_files.py`  | 結果のファイルと概要       |
+| `account_cli.py`    | `account` の入口           |
+
 ## 立案AI同士の対戦（`total-war-lab league`）
 
 立案の作戦・手順・知識が本当に効いているかを、同じ条件で立案させた案どうしを戦わせて測る。進め方は Skill
@@ -407,5 +445,5 @@ uv run total-war-lab schema   # tools/.schema/ へ出す（どこから実行し
 `total-war.evaluation.schema.json`（`format` を固定した評価設定）・`total-war.search.schema.json`（探索設定）・
 `total-war.proposals.schema.json`（探索の変更案）・`total-war.record.schema.json`（対戦記録）・
 `total-war.prediction.schema.json`（予測の設定）・`total-war.environment.schema.json`（総当たりの設定）・
-`total-war.league.schema.json`（立案AI同士の対戦の設定）・`total-war.league-review.schema.json`（対戦から分かったこと）を出す。`configs/*.example.yaml` の先頭行が
+`total-war.accounts.schema.json`（仮想アカウントの設定）・`total-war.league.schema.json`（立案AI同士の対戦の設定）・`total-war.league-review.schema.json`（対戦から分かったこと）を出す。`configs/*.example.yaml` の先頭行が
 参照の例になっている。生成物の一覧と参照の書き方は [`../README.md`](../README.md)「エディタ補完」にある。
