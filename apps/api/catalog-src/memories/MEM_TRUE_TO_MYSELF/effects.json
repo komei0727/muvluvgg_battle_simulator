@@ -1,0 +1,45 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_MEM_TRUE_TO_MYSELF_FRONT_DMG_DOWN",
+    "kind": "APPLY_DAMAGE_MOD",
+    "payload": {
+      "direction": "INCOMING",
+      "damageType": null,
+      "formula": {
+        "kind": "CONSTANT",
+        "value": -0.05
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": false,
+        "consumption": {
+          "kind": "NEXT_INCOMING_ATTACK",
+          "maxCount": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MEM_TRUE_TO_MYSELF_BACK_RIGHT_STATUS_IMMUNITY",
+    "kind": "EFFECT_IMMUNITY",
+    "payload": {
+      "categories": ["STATUS"],
+      "duration": {
+        "dispellable": false,
+        "consumption": {
+          "kind": "STATUS_BLOCKED",
+          "maxCount": 1
+        }
+      },
+      "maxBlocks": 1
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]

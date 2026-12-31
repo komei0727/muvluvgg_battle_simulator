@@ -139,16 +139,19 @@ export function runProductionUnitBattle(
   );
 }
 
-/** 6スロット（前列3・後列3）を左から詰めて割り当てる。 */
+type PartyPosition = SimulateBattleCommand["allyFormation"]["slots"][number]["position"];
+
+/** 6スロット（前列3・後列3）を左から詰めて割り当てる。`positions`があればその配置に従う。 */
 function partySlots(
   unitDefinitionIds: readonly string[],
   memoryDefinitionIds: readonly string[] = [],
+  positions: readonly PartyPosition[] = [],
 ): SimulateBattleCommand["allyFormation"] {
   const columns = [0, 1, 2] as const;
   return {
     slots: unitDefinitionIds.map((id, index) => ({
       unitDefinitionId: createUnitDefinitionId(id),
-      position: {
+      position: positions[index] ?? {
         column: columns[index % 3]!,
         row: index < 3 ? ("FRONT" as const) : ("REAR" as const),
       },
@@ -170,12 +173,14 @@ export function runProductionPartyBattle(
     readonly enemy: readonly string[];
     /** 味方編成に指定するMemory（API指定順）。省略時はなし。 */
     readonly allyMemories?: readonly string[];
+    /** 味方の配置（`ally`と同じ順）。編成は5体までなので、詰め方だけでは後列右を使えない。 */
+    readonly allyPositions?: readonly PartyPosition[];
   },
   options: ProductionBattleOptions = {},
 ): FullObservationBattleResult {
   const battleCatalog = resolveCatalog(catalogSource);
   const command: SimulateBattleCommand = {
-    allyFormation: partySlots(parties.ally, parties.allyMemories),
+    allyFormation: partySlots(parties.ally, parties.allyMemories, parties.allyPositions),
     enemyFormation: partySlots(parties.enemy),
     turnLimit: options.turnLimit ?? 5,
     logLevel: options.logLevel ?? "DETAILED",
