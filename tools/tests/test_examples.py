@@ -25,6 +25,8 @@ from total_war_lab.environment_config import load_environment_config
 from total_war_lab.evaluation import plan_total_war_evaluation
 from total_war_lab.inputs import load_total_war_match_file
 from total_war_lab.inputs import validate_against_catalog as validate_total_war
+from total_war_lab.league_config import load_league_config
+from total_war_lab.league_review import GuideFiles, load_review
 from total_war_lab.prediction_config import load_prediction_config
 from total_war_lab.records import catalog_errors, load_record
 from total_war_lab.schema import build_total_war_search_json_schema
@@ -249,3 +251,23 @@ def test_the_environment_example_is_loadable():
     assert config.solo is not None and config.teams is not None
     assert config.teams.combine is not None
     assert len(config.solo.entries) >= config.teams.combine.top
+
+
+def test_the_league_examples_point_at_the_planning_guide():
+    """サンプルの作戦と引用が、Skill の手引きに今もあること。"""
+    configs = TOOLS / "total-war-lab/configs"
+    config = load_league_config(configs / "total-war-league.example.yaml")
+    guides = {
+        seat.id: configs / seat.guide for seat in config.participants if seat.guide is not None
+    }
+    if not guides["fast"].exists():
+        pytest.skip("手引きはリポジトリ全体のcheckoutにだけある")
+    for seat in config.participants:
+        if seat.strategy is not None:
+            assert (guides[seat.id] / "strategies" / f"{seat.strategy}.md").is_file()
+    assert all((configs / found.search).is_file() for found in config.rounds)
+    review = load_review(configs / "total-war-league-review.example.yaml")
+    guide = GuideFiles(guides[review.guide])
+    for found in (*review.checks, *review.proposals):
+        assert found.quote is not None
+        assert guide.find(found.source, found.quote)

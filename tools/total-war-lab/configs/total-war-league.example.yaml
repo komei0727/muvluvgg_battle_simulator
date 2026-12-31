@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=../../.schema/total-war.league.schema.json
+# 立案AI同士の対戦。`total-war-lab league init <このファイル>` で、回と参加者ごとに同じ条件の探索を作る。
+# パスはこのYAMLの位置を基準に解決する。
+id: strategies-1 # 結果の置き場所の名前。結果の表と公開してよい記録に残るので、人の名前を書かない
+participants:
+  # guide は、知識（knowledge.md）と作戦（strategies/<名前>.md）のディレクトリ。対戦を始めるときに写しを取る。
+  # strategy は、guide の中の作戦の名前。planner は、立案するAIの呼び名（表に写すだけ）。
+  - id: fast
+    guide: ../../../.claude/skills/muvluvgg-total-war-planning/references
+    strategy: speed-first
+    # planner: claude
+  - id: absorb
+    guide: ../../../.claude/skills/muvluvgg-total-war-planning/references
+    strategy: absorb-and-sweep
+  # guide を省くと、知識も作戦も使わずに立案する。知識が効いているかを測る基準になる。
+  - id: blind
+# 変える前と後の手順を比べるときは、guide だけが違う2人を並べる。差を断定するには3回以上が要る。
+rounds:
+  # search は、その回の条件にする総力戦の探索の設定（`search init` に渡すものと同じ）。
+  # 所持・育成（space・inputs）、見せる相手と起点（opponents・starts）、使ってよい戦闘の数
+  # （execution.budget）が、全員に同じように効く。同じ設定を何回使っても、立案の seed は回ごとに変わる。
+  - { id: r1, search: total-war-search.example.yaml }
+  - { id: r2, search: total-war-search.example.yaml }
+  - { id: r3, search: total-war-search.example.yaml }
+scoring:
+  runs: 48 # 対戦1組・陣営1つあたりの試行。seed は全員の提出がそろってから決まる
+output:
+  leaguesDir: ../../data/leagues

@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../.schema/total-war.league-review.schema.json
+# 対戦の結果から分かったこと。`total-war-lab league review <leagueDir> <このファイル>` で記録する。
+# 勝率は書かない。evidence に書いた対戦の勝率を、コマンドが採点の結果から写す。
+guide: fast # どの参加者の手引きについて書くか
+# 手引きの項目が、この対戦で当たっていたか。
+checks:
+  - source: knowledge.md # 手引きの中のファイル
+    quote: 初戦に勝った側が、総力戦全体でも勝つ割合 # 項目の文の一部。1つに決まる長さで書く
+    verdict: SUPPORTED # 当たった SUPPORTED / 外れた CONTRADICTED / 分からない UNCLEAR
+    reason: 初戦に勝った率の高い側が、どの対戦でも勝ち越した
+    evidence:
+      - { round: r1, participant: fast, opponent: blind } # 勝率は participant から見たもの
+# 知識や作戦をどう変えるか。利用者が承認するまで反映しない。
+proposals:
+  - kind: REVISE # 足す ADD（section と text）/ 直す REVISE（quote と text）/ 消す REMOVE（quote）
+    source: strategies/speed-first.md
+    quote: 編成1に、速い主力と
+    text: "- 編成1に、速い主力と、行動速度を上げるユニット・メモリーを集める。前衛には受け役を1体残す。"
+    reason: 前衛が先に倒れると、後ろの主力が働く前に初戦を落とした
+    evidence:
+      - { round: r2, participant: fast, opponent: absorb }

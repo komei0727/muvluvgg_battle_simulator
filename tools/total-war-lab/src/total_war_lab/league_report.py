@@ -1,0 +1,287 @@
+"""採点の結果から、順位・作戦ごとの成績・対戦表と、変更前後の手順の比較をまとめる。
+
+立案の良し悪しは回ごとに変わるので、参加者の成績の区間は、戦闘の数ではなく回を1件と数えて求める。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from statistics import mean
+from typing import Any
+
+from mlgg_lab_common.interactive.matchup_trials import complete_trials
+from mlgg_lab_common.interactive.trials import INTERVAL_95
+from mlgg_lab_common.models import ConfigError
+
+from .league_scoring import RoundScores, Scores
+from .league_store import Submission
+from .search_matchups import opponent_report, rate
+from .search_objective import paired_interval
+
+# 差を断定できる、いちばん少ない回の数。全部の回で全勝しても、2回では区間が0にかかる。
+MINIMUM_ROUNDS = 3
+
+
+class Results:
+    """参加者どうしの、回ごとの成績。"""
+
+    def __init__(self, scores: Scores) -> None:
+        self._scores = scores
+        self.participants = [seat.id for seat in scores.league.record.participants]
+        self.rounds = list(scores.rounds)
+        # （回, 参加者, 相手）→ 成績。
+        self._pairs: dict[tuple[str, str, str], dict[str, Any]] = {}
+        for round_id, found in scores.rounds.items():
+            for name in self.participants:
+                for opponent, report in _reports(found, name).items():
+                    self._pairs[round_id, name, opponent] = report
+
+    def pair(self, round_id: str, participant: str, opponent: str) -> dict[str, Any]:
+        """`participant` から見た対戦1組。"""
+        found = self._pairs[round_id, participant, opponent]
+        return found | {"result": _result(found["winRate"])}
+
+    def win_rate(self, round_id: str, participant: str, opponents: Iterable[str]) -> float:
+        return mean(
+            self._pairs[round_id, participant, other]["winRate"]["value"] for other in opponents
+        )
+
+    def others(self, *names: str) -> list[str]:
+        return [found for found in self.participants if found not in names]
+
+    def score(self, round_id: str, participant: str) -> float:
+        """1回の成績。ほかの参加者への勝率の平均。"""
+        return self.win_rate(round_id, participant, self.others(participant))
+
+
+def _reports(found: RoundScores, participant: str) -> dict[str, dict[str, Any]]:
+    objective = found.objective(participant)
+    trials = list(
+        complete_trials(
+            found.matchups(participant),
+            [
+                (t.matchup, t.result.run_index, t.result.observation)
+                for t in found.trials[participant]
+            ],
+        ).values()
+    )
+    return {other: opponent_report(objective, trials, other) for other in objective.weights}
+
+
+def _result(win_rate: dict[str, Any]) -> str:
+    low, high = win_rate["confidenceInterval95"]
+    return "WIN" if low > 0.5 else "LOSE" if high < 0.5 else "EVEN"
+
+
+def _over_rounds(values: Sequence[float]) -> dict[str, Any]:
+    return rate((value, 1) for value in values)
+
+
+def league_report(scores: Scores) -> dict[str, Any]:
+    results, record = Results(scores), scores.league.record
+    standings = [_standing(scores, results, seat.id) for seat in record.participants]
+    standings.sort(key=lambda row: (-round(row["score"]["value"], 9), row["id"]))
+    losses = [
+        {"round": round_id, "participant": name, "opponent": other} | found
+        for round_id in results.rounds
+        for name in results.participants
+        for other in results.others(name)
+        if (found := results.pair(round_id, name, other))["result"] == "LOSE"
+    ]
+    losses.sort(
+        key=lambda m: (
+            results.rounds.index(m["round"]),
+            m["winRate"]["value"],
+            m["participant"],
+            m["opponent"],
+        )
+    )
+    return {
+        "id": record.id,
+        "leagueDir": str(scores.league.directory),
+        "conditions": {
+            "runs": record.runs,
+            "rounds": [
+                found.model_dump(by_alias=True, include={"id", "search", "budget", "opponents"})
+                for found in record.rounds
+            ],
+        },
+        "seeds": {round_id: found.seed for round_id, found in scores.rounds.items()},
+        "version": {
+            "catalogRevision": scores.version.catalog_revision,
+            "engineRevision": scores.version.engine_revision,
+        },
+        "standings": standings,
+        "strategies": _strategies(scores, results),
+        "matchups": [
+            {
+                "participant": name,
+                "opponent": other,
+                "winRate": mean(
+                    results.win_rate(round_id, name, [other]) for round_id in results.rounds
+                ),
+                "rounds": [
+                    {"id": round_id} | results.pair(round_id, name, other)
+                    for round_id in results.rounds
+                ],
+            }
+            for name in results.participants
+            for other in results.others(name)
+        ],
+        "losses": losses,
+        "plans": [_plan(found) for found in scores.submissions.values()],
+        "notes": _version_notes(scores),
+    }
+
+
+def _plan(found: Submission) -> dict[str, Any]:
+    return {
+        "round": found.round,
+        "participant": found.participant,
+        "candidateId": found.candidate_id,
+        "reason": found.reason,
+        "formations": [
+            {
+                "units": [
+                    unit.model_dump(
+                        mode="json", by_alias=True, include={"unit_definition_id", "position"}
+                    )
+                    for unit in formation.units
+                ],
+                "memoryDefinitionIds": formation.memory_definition_ids,
+            }
+            for formation in found.formations
+        ],
+    }
+
+
+def _standing(scores: Scores, results: Results, name: str) -> dict[str, Any]:
+    seat = scores.league.seat(name)
+    rounds = [
+        {
+            "id": round_id,
+            "score": results.score(round_id, name),
+            "submittedBattles": scores.submissions[round_id, name].submitted_battles,
+        }
+        for round_id in results.rounds
+    ]
+    pairs = [
+        results.pair(round_id, name, other)["result"]
+        for round_id in results.rounds
+        for other in results.others(name)
+    ]
+    return {
+        "id": name,
+        "strategy": seat.strategy,
+        "planner": seat.planner,
+        "guideDigest": seat.guide_digest,
+        "score": _over_rounds([found["score"] for found in rounds]),
+        "wins": pairs.count("WIN"),
+        "losses": pairs.count("LOSE"),
+        "even": pairs.count("EVEN"),
+        "rounds": rounds,
+    }
+
+
+def _strategies(scores: Scores, results: Results) -> list[dict[str, Any]]:
+    """作戦ごとの、ほかの作戦への勝率。同じ作戦どうしの対戦は、作戦の強さを表さない。"""
+    members: dict[str | None, list[str]] = {}
+    for seat in scores.league.record.participants:
+        members.setdefault(seat.strategy, []).append(seat.id)
+    rows = []
+    for strategy, names in members.items():
+        others = results.others(*names)
+        found = None
+        if others:
+            found = _over_rounds(
+                [
+                    mean(results.win_rate(round_id, name, others) for name in names)
+                    for round_id in results.rounds
+                ]
+            )
+        rows.append({"strategy": strategy, "participants": names, "score": found})
+    return sorted(
+        rows,
+        key=lambda row: (
+            row["score"] is None,
+            -(row["score"] or {"value": 0})["value"],
+            row["strategy"] or "",
+        ),
+    )
+
+
+def _version_notes(scores: Scores) -> list[str]:
+    now = scores.version.catalog_revision, scores.version.engine_revision
+    planned: dict[tuple[str, str], list[str]] = {}
+    for key, submission in scores.submissions.items():
+        for version in submission.versions:
+            found = version.catalog_revision, version.engine_revision
+            if found != now:
+                planned.setdefault(found, []).append("/".join(key))
+    return [
+        f"採点と違う版（Catalog {catalog}・エンジン {engine}）で立案した案がある: "
+        f"{'・'.join(names)}"
+        for (catalog, engine), names in planned.items()
+    ]
+
+
+def compare_participants(scores: Scores, before: str, after: str) -> dict[str, Any]:
+    """変更前と変更後の手順の、同じ対戦での成績の差。"""
+    old, new = scores.league.seat(before), scores.league.seat(after)
+    if old.id == new.id:
+        raise ConfigError("--before と --after に同じ参加者は書けない")
+    results = Results(scores)
+    others = results.others(before, after)
+    rounds = [
+        {
+            "id": round_id,
+            "before": results.score(round_id, before),
+            "after": results.score(round_id, after),
+            "delta": results.score(round_id, after) - results.score(round_id, before),
+            "headToHead": results.win_rate(round_id, after, [before]),
+        }
+        for round_id in results.rounds
+    ]
+    deltas = [found["delta"] for found in rounds]
+    interval = paired_interval(deltas, INTERVAL_95)
+    notes = []
+    if old.strategy != new.strategy or old.planner != new.planner:
+        notes.append("作戦か立案するAIも違うので、手引きの違いだけの差ではない")
+    elif old.guide_digest == new.guide_digest:
+        notes.append("手引きの中身が同じなので、差は立案のばらつきを表す")
+    if len(rounds) < MINIMUM_ROUNDS:
+        notes.append(f"{len(rounds)}回では差を断定できない。少なくとも{MINIMUM_ROUNDS}回は要る")
+    return {
+        "before": before,
+        "after": after,
+        "rounds": rounds,
+        "delta": mean(deltas),
+        "confidenceInterval95": interval,
+        "verdict": _verdict(interval),
+        # 直接対決での、変更後の勝率。
+        "headToHead": _over_rounds([found["headToHead"] for found in rounds]),
+        "versusOthers": _versus_others(results, before, after, others) if others else None,
+        "notes": notes,
+    }
+
+
+def _versus_others(
+    results: Results, before: str, after: str, others: Sequence[str]
+) -> dict[str, Any]:
+    pairs = [
+        (results.win_rate(r, before, others), results.win_rate(r, after, others))
+        for r in results.rounds
+    ]
+    deltas = [new - old for old, new in pairs]
+    return {
+        "before": mean(old for old, _ in pairs),
+        "after": mean(new for _, new in pairs),
+        "delta": mean(deltas),
+        "confidenceInterval95": paired_interval(deltas, INTERVAL_95),
+    }
+
+
+def _verdict(interval: Sequence[float] | None) -> str:
+    if interval is None or interval[0] <= 0 <= interval[1]:
+        return "UNDECIDED"
+    return "BETTER" if interval[0] > 0 else "WORSE"

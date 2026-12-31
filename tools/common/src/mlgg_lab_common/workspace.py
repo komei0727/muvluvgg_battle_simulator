@@ -18,6 +18,7 @@ SCHEMA_DIR = Path(".schema")
 FORMATIONS_DIR = Path("data") / "inputs" / "formations"
 TOTAL_WAR_RECORDS_DIR = Path("data") / "inputs" / "total-war-records"
 TOTAL_WAR_PREDICTIONS_DIR = Path("data") / "predictions"
+TOTAL_WAR_LEAGUES_DIR = Path("data") / "leagues"
 RAW_DIR = Path("raw")
 
 
@@ -64,6 +65,11 @@ def default_total_war_records_dir(start: Path | None = None) -> Path | None:
 def default_total_war_predictions_dir(start: Path | None = None) -> Path | None:
     root = find_tools_root(start)
     return None if root is None else root / TOTAL_WAR_PREDICTIONS_DIR
+
+
+def default_total_war_leagues_dir(start: Path | None = None) -> Path | None:
+    root = find_tools_root(start)
+    return None if root is None else root / TOTAL_WAR_LEAGUES_DIR
 
 
 def default_raw_dir(start: Path | None = None) -> Path | None:

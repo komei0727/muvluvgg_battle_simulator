@@ -1,4 +1,4 @@
-"""総力戦の入力と設定（対戦入力・探索・変更案・対戦記録・予測・総当たり）の JSON Schema を作る。
+"""総力戦の入力と設定の JSON Schema を作る。
 
 部品は `mlgg_lab_common.inputs.schema` が持ち、ここは総力戦の形（両陣営1～3編成の
 出撃順の列）へ当てはめる。各編成はインラインか編成ライブラリの参照
@@ -31,6 +31,8 @@ from mlgg_lab_common.interactive.schema import (
 from .environment_config import EnvironmentConfig
 from .evaluation import FORMAT
 from .inputs import TotalWarMatch
+from .league_config import LeagueConfig
+from .league_review import LeagueReview
 from .prediction_config import PredictionConfig
 from .records import MatchFile
 from .search_config import TotalWarSearchConfig
@@ -42,6 +44,8 @@ PROPOSALS_SCHEMA = schema_name(FORMAT, "proposals")
 RECORD_SCHEMA = schema_name(FORMAT, "record")
 PREDICTION_SCHEMA = schema_name(FORMAT, "prediction")
 ENVIRONMENT_SCHEMA = schema_name(FORMAT, "environment")
+LEAGUE_SCHEMA = schema_name(FORMAT, "league")
+LEAGUE_REVIEW_SCHEMA = schema_name(FORMAT, "league-review")
 
 
 def build_total_war_match_json_schema(catalog: Catalog) -> dict[str, Any]:
@@ -98,3 +102,13 @@ def build_total_war_environment_json_schema(catalog: Catalog) -> dict[str, Any]:
     written |= {"items": memory_enum(catalog), "uniqueItems": True}
     restrict_academy_level_keys(definitions["AcademyLevels"])
     return finish_schema(schema, catalog, title="total-war-lab environment")
+
+
+def build_total_war_league_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = LeagueConfig.model_json_schema(by_alias=True)
+    return finish_schema(schema, catalog, title="total-war-lab league")
+
+
+def build_total_war_league_review_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = LeagueReview.model_json_schema(by_alias=True)
+    return finish_schema(schema, catalog, title="total-war-lab league review")
