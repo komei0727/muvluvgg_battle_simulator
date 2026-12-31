@@ -96,3 +96,27 @@ def submit_all(league, choices=CHOICES, rounds=("r1", "r2")):
             label = choice if isinstance(choice, str) else choice[number]
             submit(league, round_id, participant, label)
     return league
+
+
+GEARS = [{"stat": "ATTACK", "tier": "III", "grade": "S"}, *[None] * 8]
+
+
+def write_account(tmp_path, name, units, memories=("MEM_X",), level=350, trained=None) -> Path:
+    """`total-war-lab account generate` が書くものと同じ形の、小さいアカウント。"""
+    directory = tmp_path / "accounts" / name
+    directory.mkdir(parents=True, exist_ok=True)
+    account = {
+        "schemaVersion": 1,
+        "account": {"id": name, "profile": "light", "gearPolicy": "fire", "seed": "s"},
+        "space": {"unitPool": list(units), "memoryPool": list(memories)},
+        "trained": list(units if trained is None else trained),
+    }
+    data = {
+        "schemaVersion": 1,
+        "academyLevels": {"unitTypes": {}, "attributes": {"SHY": 77}},
+        "levelLink": {"enabled": True, "level": level},
+        "units": {uid: {"level": level, "rank": 4, "gears": GEARS} for uid in units},
+    }
+    for file, body in (("account.json", account), ("player-data.json", data)):
+        (directory / file).write_text(json.dumps(body), encoding="utf-8")
+    return directory

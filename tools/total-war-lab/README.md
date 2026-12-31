@@ -330,6 +330,7 @@ uv run total-war-lab account generate total-war-lab/configs/accounts.yaml       
 ```
 
 `tools/data/accounts/<id>/` に2つのファイルを書く。どちらも、探索の設定（`search init` に渡す YAML）にそのまま使える。
+立案AI同士の対戦では、写さずに、回ごとの `account`・`accounts` に名前を書く（[立案AI同士の対戦](#立案ai同士の対戦total-war-lab-league)）。
 
 - `player-data.json`: 育成。手持ちデータと同じ形式なので、`inputs.playerData` にパスを書く。
 - `account.json`: `space` の `unitPool`・`memoryPool` が所持の一覧で、探索の設定の `space` へ写す。ほかに、作ったときの条件（種・
@@ -378,8 +379,16 @@ uv run total-war-lab league history                                         # �
 ```
 
 - **条件は、探索の設定（`search init` に渡すものと同じ YAML）が決める。** 所持・育成は `space`・`inputs`・`trainingOverrides`、立案に見せる
-  情報は `opponents`・`opponentsFile`・`starts`、立案に使ってよい戦闘の数は `execution.budget`。`league init` が、回と参加者ごとに同じ条件の
+  情報は `opponents`・`opponentsFile`・`starts`、立案に使ってよい戦闘の数は `execution.budget`。`league init` が、回と参加者ごとに
   探索を1つずつ作る。同じ設定を何回使っても、立案に使う seed は回ごとに変わる。`execution.api` は全部の回でそろえる。
+- **所持・育成は、参加者ごとに変えられる。** 回に `account` を書くと全員が、`accounts` を書くとその参加者だけが、
+  [仮想アカウント](#仮想アカウントtotal-war-lab-account)の所持・育成で立案する。相手・試行の数・予算は全員で同じまま。
+  - 探索の設定に書いた所持（`space` の `unitPool`・`memoryPool`）・育成（`playerData`・`academyLevels`・`trainingOverrides`）・起点は使わない。
+    `formationSpaces` は書けない。
+  - 起点（ラベルは `account`）は、育てたユニットから機械的に作る。案の形の手本で、強さは考えない。
+  - **手順や作戦を比べる2人には、同じ回で同じアカウントを使わせる。** 違うと、`compare` が注意を出す。共通の相手は別のアカウントでよい。
+    アカウントが参加者によって違う回があるときは、`show` も注意を出す（順位に所持・育成の差が入る）。
+  - 書かなければ、今までどおり探索の設定の所持・育成を全員が使う。
 - **手引き（`guide`）は、始めるときに写しを取る。** `knowledge.md` と `strategies/*.md` だけを写す。後で元を直しても、進んでいる対戦は変わらない。
   `guide` を省いた参加者は、知識も作戦も使わない。
 - **全員が提出するまで、案の中身を出さない。** `submit` と `status` が出すのは、提出の有無と使った戦闘の数だけ。提出した案は `submissions/` に
@@ -427,7 +436,8 @@ uv run total-war-lab league history                                         # �
 | モジュール           | 役割                                                      |
 | -------------------- | --------------------------------------------------------- |
 | `league_config.py`   | 対戦の設定                                                |
-| `league_store.py`    | 置き場所。探索を同じ条件で作り、提出を受け付ける          |
+| `league_accounts.py` | 仮想アカウントの割り当てと、そこから作る起点              |
+| `league_store.py`    | 置き場所。参加者ごとの探索を作り、提出を受け付ける        |
 | `league_scoring.py`  | 提出された案どうしの総当たり                              |
 | `league_report.py`   | 順位・作戦ごとの成績・対戦表と、変更前後の比較            |
 | `knowledge_items.py` | 知識・作戦の Markdown を、1つずつ確かめられる項目に分ける |

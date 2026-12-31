@@ -13,6 +13,7 @@ from .search_opponent_tables import percent, points
 
 _NO_STRATEGY = "（決めない）"
 _NO_GUIDE = "なし"
+_NO_ACCOUNT = "なし"
 _INTERVAL_NOTE = (
     "95%区間: 回を1件と数えて求める。立案の出来は回ごとに変わるので、"
     "戦闘の数を増やしても狭くならない。回が少ないうちは目安で、優劣は league compare で判定する"
@@ -55,6 +56,24 @@ def report_grids(document: Mapping[str, Any]) -> list[Grid]:
             "勝ち越し・負け越し: その回のその相手への勝率の95%区間が、50%より上・下",
         ),
     )  # fmt: skip
+    accounts = Grid(
+        "回ごとのアカウント",
+        ("参加者", *rounds),
+        [
+            [
+                row["id"],
+                *(
+                    found["accounts"].get(row["id"], _NO_ACCOUNT)
+                    for found in document["conditions"]["rounds"]
+                ),
+            ]
+            for row in document["standings"]
+        ]
+        if any(found["accounts"] for found in document["conditions"]["rounds"])
+        else [],
+        frozenset(range(len(rounds) + 1)),
+        (f"{_NO_ACCOUNT}: 探索の設定の所持・育成を使う",),
+    )
     strategies = Grid(
         "作戦ごとの成績",
         ("作戦", "参加者", "ほかの作戦への勝率", "95%区間"),
@@ -107,7 +126,7 @@ def report_grids(document: Mapping[str, Any]) -> list[Grid]:
         frozenset({0, 1, 2}),
         ("編成は --format json の plans にある",),
     )
-    return [standings, strategies, matrix, losses, plans]
+    return [standings, accounts, strategies, matrix, losses, plans]
 
 
 _VERDICTS = {"BETTER": "上", "WORSE": "下", "UNDECIDED": "判別不能"}

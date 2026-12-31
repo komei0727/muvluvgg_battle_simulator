@@ -27,6 +27,7 @@ from mlgg_lab_common.inputs.yaml_io import load_yaml_mapping
 from mlgg_lab_common.interactive.combined_settings import (
     WRITTEN_GEARS_SETTING,
     CombinedSettings,
+    CombinedStart,
     LibraryReference,
     plan_combined_settings,
     saved_starts,
@@ -107,6 +108,22 @@ def _repeated_ids(opponents: Sequence[Opponent | FixedOpponent]) -> str:
 
 
 @dataclass(frozen=True)
+class OwnSide:
+    """設定に書いた自分の所持・育成・起点の代わりに使うもの。"""
+
+    name: str
+    unit_pool: list[str]
+    memory_pool: list[str]
+    player_data: Path
+    # 出撃順。ギアなどの育成は書かない（`player_data` が決める）。
+    start: list[FormationSpec]
+
+
+# `OwnSide` から作った起点の名前（起点の候補のラベルになる）。
+OWN_START = "account"
+
+
+@dataclass(frozen=True)
 class TotalWarSearchPlan:
     problem: SearchProblem
     searches_dir: Path
@@ -117,13 +134,22 @@ def load_search_config(path: Path) -> TotalWarSearchConfig:
 
 
 def plan_search_config(
-    path: Path, *, method: MethodBinding, catalog: Catalog
+    path: Path, *, method: MethodBinding, catalog: Catalog, own_side: OwnSide | None = None
 ) -> TotalWarSearchPlan:
-    """設定から探索問題を確定する。探索DBの作成や試行の送信は行わない。"""
+    """設定から探索問題を確定する。探索DBの作成や試行の送信は行わない。
+
+    `own_side` を渡すと、設定に書いた自分の所持・育成・起点を使わない。
+    """
     path = path.resolve()
     config = load_search_config(path)
+    if own_side is not None:
+        config = _replace_own_side(path, config, own_side)
     own = plan_combined_settings(
-        path, config, applies_to="自分の編成", academy_levels=config.inputs.academy_levels
+        path,
+        config,
+        applies_to="自分の編成",
+        academy_levels=config.inputs.academy_levels,
+        starts=None if own_side is None else [own_side.start],
     )
     library = config_path(path.parent, config.inputs.formations_dir)
     opponents, sources, warnings = load_opponents(path, config.opponents, library)
@@ -170,6 +196,36 @@ def plan_search_config(
     if problems:
         raise SearchProblemError(problems)
     return TotalWarSearchPlan(problem, config_path(path.parent, config.output.searches_dir))
+
+
+def _replace_own_side(
+    path: Path, config: TotalWarSearchConfig, own: OwnSide
+) -> TotalWarSearchConfig:
+    if config.formation_spaces:
+        raise ConfigError(
+            f"{path}: {own.name} を使う探索には formationSpaces を書けない。"
+            "所持に無いユニットを使えたり、起点に無いものを固定したりするため"
+        )
+    names = [
+        LibraryReference(library=f"{OWN_START}-{number}")
+        for number, _ in enumerate(own.start, start=1)
+    ]
+    return config.model_copy(
+        update={
+            "starts": [CombinedStart(id=OWN_START, formations=names)],
+            "space": config.space.model_copy(
+                update={"unit_pool": own.unit_pool, "memory_pool": own.memory_pool}
+            ),
+            "inputs": config.inputs.model_copy(
+                update={"player_data": str(own.player_data), "academy_levels": None}
+            ),
+            "training_overrides": {},
+            # 1つも持っていなければ、入れ替えようがない。
+            "moves": config.moves.model_copy(
+                update={"replace_memories": config.moves.replace_memories and bool(own.memory_pool)}
+            ),
+        }
+    )
 
 
 def load_opponents(
