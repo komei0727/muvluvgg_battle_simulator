@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from enum import StrEnum
@@ -27,14 +29,20 @@ from mlgg_lab_common.cli.search_commands import (
 )
 from mlgg_lab_common.experiments.layout import open_search
 from mlgg_lab_common.experiments.search_store import SqliteSearchStore
+from mlgg_lab_common.inputs.effect_texts import EffectTexts
+from mlgg_lab_common.inputs.source_texts import SourceTextError
 from mlgg_lab_common.interactive.labels import (
     candidate_name,
     ensure_start_labels,
     labels_by_candidate,
     resolve_candidates,
 )
+from mlgg_lab_common.interactive.rounds import saved_candidates
 from mlgg_lab_common.models import ConfigError
+from mlgg_lab_common.search.candidate import CombinedCandidate
 
+from .search_answer import import_answer
+from .search_brief import BriefRequest, write_brief
 from .search_comparison import compare_phase, print_comparison
 from .search_config import load_search_config, plan_search_config
 from .search_inspect import inspect_battle
@@ -88,6 +96,120 @@ register_search_commands(
         print_comparison=print_comparison,
     ),
 )
+
+
+@app.command("brief")
+def brief_command(
+    directory: Directory,
+    parent: Annotated[
+        str, typer.Option(help="案の親にする candidateId かラベル。編成の数と体数・件数を合わせる")
+    ],
+    output: Annotated[Path, typer.Option(help="依頼文を書き出す Markdown のファイル")],
+    count: Annotated[int, typer.Option(min=1, help="頼む案の数")] = 3,
+    strategy: Annotated[
+        list[Path] | None, typer.Option(help="入れる作戦の Markdown。繰り返し指定可")
+    ] = None,
+    knowledge: Annotated[Path | None, typer.Option(help="入れる知識の Markdown")] = None,
+    include_start: Annotated[
+        bool, typer.Option("--include-start", help="親の編成を見せる")
+    ] = False,
+    include_opponents: Annotated[
+        bool,
+        typer.Option(
+            "--include-opponents",
+            help="予想した相手の編成を見せる。ほかの参加者の情報なので、渡してよい相手にだけ使う",
+        ),
+    ] = False,
+    effects: Annotated[
+        bool, typer.Option("--effects/--no-effects", help="スキルとメモリーの説明を載せる")
+    ] = True,
+    raw_dir: Annotated[
+        Path | None, typer.Option(help="説明の原文（raw/）の場所。省くとリポジトリ直下")
+    ] = None,
+    access_key: AccessKey = None,
+    target: TargetOpt = None,
+) -> None:
+    """コマンドを動かせないAIへ渡す、立案の依頼文を書き出す。相手の id は書かない。"""
+    try:
+        texts = _effect_texts(raw_dir) if effects else None
+        with open_total_war_search(directory) as store:
+            [parent_id] = resolve_candidates(store, [parent])
+            problem = store.load_problem()
+            candidate = saved_candidates(store)[parent_id]
+        assert isinstance(candidate, CombinedCandidate)
+        settings = problem.execution.api
+        catalog = settings.fetch_catalog(access_key=access_key, target=target)
+        # 違う版の効果や能力値で案を作らせると、評価と食い違う。
+        settings.pinned_to(catalog)
+        with settings.reading_transport(access_key=access_key, target=target) as transport:
+            brief = write_brief(
+                problem,
+                candidate,
+                BriefRequest(
+                    count=count,
+                    include_start=include_start,
+                    include_opponents=include_opponents,
+                    strategies=strategy or (),
+                    knowledge=knowledge,
+                ),
+                catalog,
+                texts,
+                transport,
+            )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(brief.text, encoding="utf-8")
+        emit(
+            {
+                "brief": str(output),
+                "characters": len(brief.text),
+                "includes": brief.includes,
+                "warnings": brief.warnings,
+            }
+        )
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+@app.command("import")
+def import_command(
+    directory: Directory,
+    answer: Annotated[
+        str, typer.Argument(help="AIの返答を貼り付けたテキストファイル。- は標準入力")
+    ],
+    parent: Annotated[str, typer.Option(help="search brief に渡したのと同じ candidateId かラベル")],
+    proposals_out: Annotated[
+        Path, typer.Option(help="誤りの無い案を書き出す JSON。search try に渡せる")
+    ],
+    label_prefix: Annotated[
+        str, typer.Option(help="案のラベルの頭に付ける文字。複数のAIの案を見分けるときに使う")
+    ] = "",
+    access_key: AccessKey = None,
+    target: TargetOpt = None,
+) -> None:
+    """AIの返答にある案を調べ、変更案のファイルにする。登録も試行の送信もしない。"""
+    try:
+        text = sys.stdin.read() if answer == "-" else Path(answer).read_text(encoding="utf-8")
+        with open_total_war_search(directory) as store:
+            settings = store.load_problem().execution.api
+            catalog = settings.fetch_catalog(access_key=access_key, target=target)
+            found = import_answer(store, catalog, text, parent, label_prefix=label_prefix)
+        proposals_out.parent.mkdir(parents=True, exist_ok=True)
+        document = json.dumps(found.proposals, ensure_ascii=False, indent=2)
+        proposals_out.write_text(document + "\n", encoding="utf-8")
+        emit({"plans": found.plans, "proposals": str(proposals_out)})
+        if any(plan["status"] == "REJECTED" for plan in found.plans):
+            raise typer.Exit(1)
+    except SEARCH_ERRORS as error:
+        abort(error)
+
+
+def _effect_texts(raw_dir: Path | None) -> dict[str, EffectTexts]:
+    try:
+        return {kind: EffectTexts.load(raw_dir, kind) for kind in ("units", "memories")}
+    except SourceTextError as error:
+        raise ConfigError(f"{error}。説明を載せないなら --no-effects を付ける") from error
+
+
 register_report_command(
     app, lambda directory: open_total_war_search(directory, snapshot=True), render_section
 )
