@@ -2408,7 +2408,7 @@ condition:
 | `TARGET_HAS_MARKER`        | `target`, `markerId`または`markerIds`, `countCondition` | Marker所持（`markerIds`はいずれかの所持と合計）                                                                                                            |
 | `EVENT_PAYLOAD`            | `field`, `op`, `value`                                  | trigger payload比較                                                                                                                                        |
 | `DAMAGE_MAX_HP_RATIO`      | `field`, `op`, `value`                                  | trigger payloadの被弾量を被弾ユニットの最大HP比で比較（`R-PS-01`）                                                                                         |
-| `HP_RATIO_CROSSED`         | `threshold`, `direction`                                | trigger payloadの`hpBefore`/`hpAfter`の最大HP比が閾値を上から下へ跨いだか（`R-PS-01`）                                                                     |
+| `HP_RATIO_CROSSED`         | `threshold`, `direction`                                | trigger payloadの変化前後のHPの最大HP比が閾値を上から下へ跨いだか（`R-PS-01`）                                                                             |
 | `LAST_RESULT`              | `field`, `op`, `value`                                  | 直前結果比較                                                                                                                                               |
 | `RUNTIME_COUNTER`          | `counter`, `op`, `value`, `modulo`                      | SkillRuntime等のcounter比較                                                                                                                                |
 | `TURN_NUMBER`              | `op`, `value`, `modulo`                                 | ターン番号条件。複合戦術演習では編成内ターン数で評価する（R-CEX-03 #3）                                                                                    |
@@ -2527,7 +2527,7 @@ triggers:
     condition: { kind: DAMAGE_MAX_HP_RATIO, field: hitPointDamage, op: GTE, value: 0.15 }
 ```
 
-`HP_RATIO_CROSSED`は「HPが50%以下になった際」を表す（`R-PS-01`）。発火イベントpayloadの`hpBefore`/`hpAfter`をそれぞれ`TRIGGER_TARGET`（HPが減ったユニット）の切り捨て後の最大HPで割り、`hpBefore`側が`threshold`を超え、かつ`hpAfter`側が`threshold`以下のときだけ成立する（ちょうど閾値は「以下」に含める）。現在HP比を見る`TARGET_STATE`の`HP_RATIO`は閾値以下にいる間の被弾すべてで成立するのに対し、こちらは跨いだ1回だけで成立する。前回の発動状態は持たないため、回復で閾値の上へ戻ってから再び跨げば再び成立する。`threshold`は0〜1、`direction`は`DOWN`だけを実装する。`DAMAGE_MAX_HP_RATIO`と同じくtrigger条件専用で、それ以外の配置はCatalogロード時に拒否する（`HP_RATIO_CROSSED_REQUIRES_TRIGGER`）。さらに、payloadに`hpBefore`/`hpAfter`を持つ`HitPointReduced`・`ContinuousDamageApplied`以外の`eventType`で使うと決して成立しないため、これもロード時に拒否する（`HP_RATIO_CROSSED_UNSUPPORTED_EVENT`）。HP直接消費（`MODIFY_RESOURCE`の`resource: HP`）は`ResourceChanged`を発行し`hpBefore`/`hpAfter`を持たないため、現状この条件の対象外である。
+`HP_RATIO_CROSSED`は「HPが50%以下になった際」を表す（`R-PS-01`）。発火イベントpayloadの`hpBefore`/`hpAfter`をそれぞれ`TRIGGER_TARGET`（HPが減ったユニット）の切り捨て後の最大HPで割り、`hpBefore`側が`threshold`を超え、かつ`hpAfter`側が`threshold`以下のときだけ成立する（ちょうど閾値は「以下」に含める）。現在HP比を見る`TARGET_STATE`の`HP_RATIO`は閾値以下にいる間の被弾すべてで成立するのに対し、こちらは跨いだ1回だけで成立する。前回の発動状態は持たないため、回復で閾値の上へ戻ってから再び跨げば再び成立する。`threshold`は0〜1、`direction`は`DOWN`だけを実装する。`DAMAGE_MAX_HP_RATIO`と同じくtrigger条件専用で、それ以外の配置はCatalogロード時に拒否する（`HP_RATIO_CROSSED_REQUIRES_TRIGGER`）。HP直接消費（`MODIFY_RESOURCE`の`resource: HP`）は`ResourceChanged`を発行するため、これを契機にしたときは`before`/`after`と、`battleUnitId`のユニットの最大HPを読む（`resource`が`HP`以外なら成立しない）。`ResourceChanged`は対象を持たないので、陣営は`sourceSelector`で絞り、`targetSelector`は`ANY`にする。`HitPointReduced`・`ContinuousDamageApplied`・`ResourceChanged`以外の`eventType`で使うと決して成立しないため、ロード時に拒否する（`HP_RATIO_CROSSED_UNSUPPORTED_EVENT`）。3種は別々の契機なので、「HPが50%以下になった際」のすべてを対象にする定義は、契機を3つ宣言する。
 
 ```yaml
 # 例: 「自身のHPが50%以下になった際に発動」
@@ -3149,6 +3149,38 @@ metadata:
 | `metadata`           | object   | ✓    | displayName / tags    |
 
 単純な「戦闘開始時に味方へ stat 補正」も、`APPLY_STAT_MOD` を持つ `triggeredEffects` として表現する（`eventType: BattleStarted`、`side: ALLY` の `selector`、`duration.timeLimit: { unit: BATTLE, count: 1 }`）。`modifiers` 省略記法は廃止した。
+
+`triggeredEffects` の各要素は次を持つ。
+
+| フィールド        | 型     | 必須 | 制約                                                                 |
+| ----------------- | ------ | ---- | -------------------------------------------------------------------- |
+| `trigger`         | object | ✓    | `TriggerDefinition`                                                  |
+| `activationLimit` | object | -    | 発動回数の制限（`R-MEM-06`）。省略すると契機が成立するたびに発動する |
+| `effectSequence`  | object | ✓    | `EffectSequence`                                                     |
+
+`activationLimit` は `maxPerBattle`（1以上の整数）と `oncePerTriggerSkillUse`（既定値 `false`）の少なくとも一方を宣言する。`oncePerTriggerSkillUse` は、スキル使用に属することのない `eventType`（`TurnStarted` など）では働かないため、ロード時に拒否する（`MEMORY_ACTIVATION_LIMIT_WITHOUT_SKILL_USE`）。
+
+`trigger` は1要素に1つなので、1つの効果に契機が複数あるとき（HPの割合が閾値を跨いだ被弾・継続ダメージ・HP消費など）は要素を分け、`sharedGroupId` に同じ値を書いて発動の実績を共有させる。同じ `sharedGroupId` の要素は2つ以上あり、同じ制限を宣言していなければならない。共有する範囲は1つのMemoryの中だけである。
+
+```yaml
+triggeredEffects:
+  - trigger:
+      eventType: HitPointReduced
+      category: FACT
+      sourceSelector: ANY
+      targetSelector: ALLY
+      condition: { kind: HP_RATIO_CROSSED, threshold: 0.5, direction: DOWN }
+    activationLimit: { maxPerBattle: 1, sharedGroupId: ALLY_HALF_HP }
+    effectSequence: # 省略
+  - trigger:
+      eventType: ResourceChanged
+      category: FACT
+      sourceSelector: ALLY
+      targetSelector: ANY
+      condition: { kind: HP_RATIO_CROSSED, threshold: 0.5, direction: DOWN }
+    activationLimit: { maxPerBattle: 1, sharedGroupId: ALLY_HALF_HP }
+    effectSequence: # 省略
+```
 
 Memory発動エンジン（`BattleStarted` での `triggeredEffects` 解決、`R-MEM-01`〜`04`）は M7-006（Issue #179）で実装した。
 

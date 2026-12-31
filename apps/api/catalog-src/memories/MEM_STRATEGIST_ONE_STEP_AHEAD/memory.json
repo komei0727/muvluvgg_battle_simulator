@@ -1,0 +1,184 @@
+{
+  "memoryDefinitionId": "MEM_STRATEGIST_ONE_STEP_AHEAD",
+  "triggeredEffects": [
+    {
+      "trigger": {
+        "eventType": "HitPointReduced",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ALLY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.5,
+          "direction": "DOWN"
+        }
+      },
+      "activationLimit": {
+        "maxPerBattle": 1,
+        "sharedGroupId": "ALLY_HALF_HP"
+      },
+      "effectSequence": {
+        "targetBindings": [
+          {
+            "targetBindingId": "TGT_TOP_DAMAGE_ENEMY",
+            "selector": {
+              "kind": "SELECT",
+              "side": "ENEMY",
+              "count": 1,
+              "order": ["HIGHEST_CUMULATIVE_DAMAGE_DEALT", "DEFAULT"]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "ACTION",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_TOP_DAMAGE_ENEMY"
+            },
+            "actions": [
+              {
+                "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TOP_DAMAGE_ENEMY_DAMAGE_TO_HEAL"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "trigger": {
+        "eventType": "ContinuousDamageApplied",
+        "category": "FACT",
+        "sourceSelector": "ANY",
+        "targetSelector": "ALLY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.5,
+          "direction": "DOWN"
+        }
+      },
+      "activationLimit": {
+        "maxPerBattle": 1,
+        "sharedGroupId": "ALLY_HALF_HP"
+      },
+      "effectSequence": {
+        "targetBindings": [
+          {
+            "targetBindingId": "TGT_TOP_DAMAGE_ENEMY",
+            "selector": {
+              "kind": "SELECT",
+              "side": "ENEMY",
+              "count": 1,
+              "order": ["HIGHEST_CUMULATIVE_DAMAGE_DEALT", "DEFAULT"]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "ACTION",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_TOP_DAMAGE_ENEMY"
+            },
+            "actions": [
+              {
+                "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TOP_DAMAGE_ENEMY_DAMAGE_TO_HEAL"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "trigger": {
+        "eventType": "ResourceChanged",
+        "category": "FACT",
+        "sourceSelector": "ALLY",
+        "targetSelector": "ANY",
+        "condition": {
+          "kind": "HP_RATIO_CROSSED",
+          "threshold": 0.5,
+          "direction": "DOWN"
+        }
+      },
+      "activationLimit": {
+        "maxPerBattle": 1,
+        "sharedGroupId": "ALLY_HALF_HP"
+      },
+      "effectSequence": {
+        "targetBindings": [
+          {
+            "targetBindingId": "TGT_TOP_DAMAGE_ENEMY",
+            "selector": {
+              "kind": "SELECT",
+              "side": "ENEMY",
+              "count": 1,
+              "order": ["HIGHEST_CUMULATIVE_DAMAGE_DEALT", "DEFAULT"]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "ACTION",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_TOP_DAMAGE_ENEMY"
+            },
+            "actions": [
+              {
+                "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TOP_DAMAGE_ENEMY_DAMAGE_TO_HEAL"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "trigger": {
+        "eventType": "BattleStarted",
+        "category": "FACT",
+        "sourceSelector": "SELF",
+        "targetSelector": "SELF",
+        "condition": {
+          "kind": "TRUE"
+        }
+      },
+      "effectSequence": {
+        "targetBindings": [
+          {
+            "targetBindingId": "TGT_TANK_ALLIES",
+            "selector": {
+              "kind": "SELECT",
+              "side": "ALLY",
+              "count": "ALL",
+              "filters": [
+                {
+                  "kind": "ROLE",
+                  "role": "TANK"
+                }
+              ]
+            }
+          }
+        ],
+        "steps": [
+          {
+            "kind": "ACTION",
+            "target": {
+              "kind": "BINDING",
+              "targetBindingId": "TGT_TANK_ALLIES"
+            },
+            "actions": [
+              {
+                "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TANK_HP_UP"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "displayName": "参謀はいつも一枚上手",
+    "tags": []
+  }
+}

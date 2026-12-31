@@ -55,10 +55,7 @@ import type {
 } from "../../shared/event-ids.js";
 import type { RandomSource } from "../../ports/random-source.js";
 import { DomainValidationError } from "../../shared/errors.js";
-import {
-  findMemoryTriggerMismatch,
-  type MemoryTriggerMismatch,
-} from "../triggering/memory-trigger-matcher.js";
+import { findMemoryTriggerMismatch } from "../triggering/memory-trigger-matcher.js";
 import type { MemoryCandidate } from "../triggering/memory-candidate.js";
 import type { ActiveEffectSequenceResolution } from "../triggering/effect-sequence-runtime-counter-matcher.js";
 import {
@@ -78,6 +75,7 @@ import { CandidateDiagnosticScope } from "../triggering/candidate-diagnostic-sco
 import type { PassiveCandidate } from "../triggering/passive-candidate.js";
 import {
   PassiveChainResolver,
+  type MemoryReconfirmationFailure,
   type OpportunityRoute,
   type PassiveActivationCompletion,
   type PassiveActivationStep,
@@ -692,14 +690,18 @@ export class PassiveActivationRuntime {
    * `08_ドメインイベント.md`「発動直前の再確認」Memory候補「trigger conditionが
    * 現在も成立」: 候補検出（R-MEM-01）と同じ照合を、発動直前の最新`this.units`で
    * もう一度行う。PS側の`reconfirmPassiveCandidate`（PP・クールタイム・発動済み
-   * 集合も見る）と異なり、Memoryはtrigger自身の成立だけを見る（R-MEM-01「Memory
-   * triggeredEffects はPP、クールタイム、先制攻撃、1解決スコープ1回制限を
-   * 持たない」）。
+   * 集合も見る）と異なり、Memoryはtrigger自身の成立（R-MEM-01）と、定義が発動回数の
+   * 制限を持つ場合の発動実績（R-MEM-06）だけを見る。
    */
   private reconfirmMemoryCandidate(
     candidate: MemoryCandidate,
     event: RecordedTriggerEvent,
-  ): MemoryTriggerMismatch | undefined {
+  ): MemoryReconfirmationFailure | undefined {
+    // R-MEM-06: 保留中に同じ効果が発動し得るため、検出時ではなく発動直前の実績で判定する。
+    const refusal = this.context.recorder.memoryActivations.refusalOf(candidate, event.skillUseId);
+    if (refusal !== undefined) {
+      return { reason: refusal };
+    }
     return findMemoryTriggerMismatch({
       triggeredEffect: candidate.triggeredEffect,
       effectActions: this.context.definitions.effectActions,
@@ -779,6 +781,8 @@ export class PassiveActivationRuntime {
     // 同じ`effectSequenceId`と`sourceSide`を引き継ぐ」: 1件のMemory解決を識別する
     // 実行時IDとして、PSと同じく`SkillUseId`を採番して全イベントへ伝播させる。
     const skillUseId = this.context.recorder.nextSkillUseId();
+    // 対象の確定とその連鎖の中で同じ効果が再び成立しても制限を超えないよう、先に数える。
+    this.context.recorder.memoryActivations.record(candidate, event.skillUseId);
     const memoryEffect: TargetSelectionOwner = {
       memoryDefinitionId: candidate.memoryDefinitionId,
       triggeredEffectIndex: candidate.triggeredEffectIndex,

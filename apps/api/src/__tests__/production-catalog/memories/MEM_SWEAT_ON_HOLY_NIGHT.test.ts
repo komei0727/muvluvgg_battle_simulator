@@ -19,7 +19,7 @@ import { runProductionPartyBattle } from "../../../testing/scenario/run-producti
  * （`12_テスト戦略.md`「ユニット効果軸」）。
  *
  * タンクを優先した前衛1体へ、致死ダメージを一度だけHP1で耐えるバフ。物理タイプへ防御力+600。
- * 固定盤面のタンクは前衛中央に居て、既定順の先頭（前衛左）と重ならないため、`unitIds`が優先を固定する。
+ * 固定盤面のタンクは既定順の先頭（前衛中央）に居るため、優先は`005`がタンクを前衛左へ置いて固定する。
  *
  * 表は全EffectAction IDを文字列リテラルで持つため、production全ID網羅監査
  * （`UT-AUDIT-UNITCOV-001`）の照合対象になる。
@@ -136,7 +136,15 @@ describe("production Catalog MEM_SWEAT_ON_HOLY_NIGHT (聖夜にきらめく汗�
 
   it("IT-MEM-SWEAT-ON-HOLY-NIGHT-005 (R-TGT-09): prefers a front-row TANK, falls back to another front-row ally without one, and never reaches the back row", () => {
     // UNIT_AOI_GUARDIANはタンク、UNIT_JUNKA_CHILDHOODは物理アタッカー。
-    expect(deathSurvivalHolders(["UNIT_JUNKA_CHILDHOOD", "UNIT_AOI_GUARDIAN"])).toEqual(["ally:2"]);
+    expect(
+      deathSurvivalHolders(
+        ["UNIT_JUNKA_CHILDHOOD", "UNIT_AOI_GUARDIAN"],
+        [
+          { column: 1, row: "FRONT" },
+          { column: 0, row: "FRONT" },
+        ],
+      ),
+    ).toEqual(["ally:2"]);
     expect(
       deathSurvivalHolders(
         ["UNIT_JUNKA_CHILDHOOD", "UNIT_AOI_GUARDIAN"],

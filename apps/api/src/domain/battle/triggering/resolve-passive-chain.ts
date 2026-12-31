@@ -18,6 +18,7 @@ import {
   type CandidateSuppressionDetail,
 } from "./candidate-diagnostic-scope.js";
 import type { MemoryCandidate } from "./memory-candidate.js";
+import type { MemoryActivationRefusal } from "../events/memory-activation-ledger.js";
 import type { MemoryTriggerMismatch } from "./memory-trigger-matcher.js";
 import {
   createEmptyPassiveActivationGuard,
@@ -176,7 +177,12 @@ export type ActivateMemoryCandidate = (
 export type ReconfirmMemoryCandidate = (
   candidate: MemoryCandidate,
   event: RecordedTriggerEvent,
-) => MemoryTriggerMismatch | undefined;
+) => MemoryReconfirmationFailure | undefined;
+
+/** 発動直前確認の不成立。契機が成立しなくなったか、発動回数の制限（R-MEM-06）に達している。 */
+export type MemoryReconfirmationFailure =
+  | MemoryTriggerMismatch
+  | { readonly reason: MemoryActivationRefusal };
 
 export interface PassiveChainDependencies {
   readonly processEvent: ProcessRecordedEvent;
@@ -578,7 +584,7 @@ export class PassiveChainResolver {
 
   /**
    * R-MEM-01/02: Memory候補はPP・クールタイム・発動済み集合・同時発動制限を持たないため、
-   * trigger conditionが現在も成立することだけを発動直前に確認する。
+   * trigger conditionが現在も成立することと、発動回数の制限（R-MEM-06）だけを発動直前に確認する。
    */
   private resolveMemoryCandidates({ event, memoryCandidates }: ActivationOpportunity): void {
     const { deps } = this;
@@ -589,9 +595,9 @@ export class PassiveChainResolver {
         deps.diagnostics?.memorySuppressed(candidate, triggerEvent, {
           stage: "RECONFIRMATION",
           reason:
-            mismatch.reason === "REQUIRED_CONTEXT_UNAVAILABLE"
-              ? mismatch.reason
-              : "CONDITION_NOT_MET",
+            mismatch.reason === "EVENT_MISMATCH" || mismatch.reason === "TRIGGER_NOT_MET"
+              ? "CONDITION_NOT_MET"
+              : mismatch.reason,
           cause: event,
           ...("missingContext" in mismatch ? { missingContext: mismatch.missingContext } : {}),
         });

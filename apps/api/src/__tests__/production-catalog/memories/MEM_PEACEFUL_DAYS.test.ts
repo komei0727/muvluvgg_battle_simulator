@@ -137,12 +137,13 @@ const EXPECTED_GRANTS: readonly MemoryGrant[] = [
 const EXPECTED_FIRST_TURN_GRANTS: readonly MemoryGrant[] = [
   {
     effectActionDefinitionId: "ACT_MEM_PEACEFUL_DAYS_HEALING_UP",
+    // ターン開始時の観測は付与した順に並ぶ。Memoryの既定順は前衛中央から始まる（R-TGT-02）。
     unitIds: [
-      "ally:FRONT_LEFT",
       "ally:FRONT_CENTER",
+      "ally:FRONT_LEFT",
       "ally:FRONT_RIGHT",
-      "ally:BACK_LEFT",
       "ally:BACK_CENTER",
+      "ally:BACK_LEFT",
       "ally:BACK_RIGHT",
     ],
     magnitude: 0.07,

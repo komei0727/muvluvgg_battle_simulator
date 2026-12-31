@@ -300,6 +300,7 @@ export function* applyModifyResourceActionSteps(
       { reason: "EFFECT_ACTION", effectChangeKind: "DIRECT_MODIFICATION" },
       lastEventId,
       lastEventId,
+      resource === "HP" ? updatedTarget.combatStats.maximumHp : undefined,
     );
     lastEventId = recorded.lastEventId;
     if (recorded.event !== undefined) {

@@ -122,8 +122,10 @@ describe("Rule coverage ledger", () => {
     // 読むキーが無かった。
     // 誘引（R-TGT-14）を新設し169→170 — 対象の選択そのものを敵側の状態で変える規則は、
     // 優先順を下げるステルス（R-TGT-08）と、対象の確定後に働く肩代わり（R-INT-02）だけだった。
+    // Memoryの発動回数の制限（R-MEM-06）を新設し170→171 — R-MEM-01は回数の制限を持たないと
+    // だけ定めており、「戦闘中に3回しか発動しない」を表せなかった。
     // 新しいRuleを設計・発見した場合は本カウントを同じPRで更新する。
-    expect(RULE_COVERAGE).toHaveLength(170);
+    expect(RULE_COVERAGE).toHaveLength(171);
   });
 
   it("UT-TRACEABILITY-002: ledger rule IDs match spec exactly", () => {

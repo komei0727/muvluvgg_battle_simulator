@@ -5,6 +5,7 @@ import {
   createEffectActionDefinitionId,
   createMarkerId,
 } from "../../catalog/definitions/catalog-ids.js";
+import type { DomainEventId } from "../../shared/event-ids.js";
 import { DomainValidationError, ExecutionGuardExceededError } from "../../shared/errors.js";
 
 const BATTLE_ID = createBattleId("battle-1");
@@ -250,6 +251,35 @@ describe("EventRecorder", () => {
       expect(r.targetMaximumHpOf(first)).toBeUndefined();
       expect(r.targetMaximumHpOf(second)).toEqual({ [target]: 300 });
       expect(r.getEvents()).toEqual([first, second]);
+    });
+
+    it("UT-EVENT-RECORDER-010: HPの`ResourceChanged`は変化したユニットの最大HPを必須とし、ほかのリソースでは求めない", () => {
+      const r = recorder();
+      const changed = (resource: "HP" | "AP", targetMaximumHp?: Record<string, number>) =>
+        r.record({
+          eventType: "ResourceChanged",
+          category: "FACT",
+          turnNumber: 1,
+          cycleNumber: 0,
+          resolutionScopeId: r.nextResolutionScopeId(),
+          sourceUnitId: target,
+          ...(targetMaximumHp !== undefined ? { targetMaximumHp } : {}),
+          payload: {
+            battleUnitId: target,
+            resource,
+            before: 100,
+            after: 40,
+            delta: -60,
+            baseDelta: -60,
+            reason: "EFFECT_ACTION",
+            effectChangeKind: "DIRECT_MODIFICATION",
+            causeEventId: "battle-1:0" as DomainEventId,
+          },
+        });
+      expect(r.targetMaximumHpOf(changed("HP", { [target]: 100 }))).toEqual({ [target]: 100 });
+      expect(r.targetMaximumHpOf(changed("AP"))).toBeUndefined();
+      expect(() => changed("HP")).toThrow(DomainValidationError);
+      expect(r.getEvents()).toHaveLength(2);
     });
 
     it("UT-EVENT-RECORDER-008: 対象の値が欠けた記録は拒否し、連番も実績も進めない", () => {

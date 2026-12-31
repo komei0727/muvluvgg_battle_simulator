@@ -50,7 +50,8 @@ const EXPECTED_GRANTS: readonly MemoryGrant[] = [
 const EXPECTED_TURN_START_GRANTS: readonly MemoryGrant[] = [
   {
     effectActionDefinitionId: "ACT_MEM_BUSY_DAY_SLUMBER_BACK_DMG_DOWN",
-    unitIds: BACK_ALLY_SLOTS,
+    // ターン開始時の観測は付与した順に並ぶ。Memoryの既定順は前衛中央から始まる（R-TGT-02）。
+    unitIds: ["ally:BACK_CENTER", "ally:BACK_LEFT", "ally:BACK_RIGHT"],
     magnitude: -0.05,
     damageMod: { direction: "INCOMING", damageType: null },
     timeLimit: null,

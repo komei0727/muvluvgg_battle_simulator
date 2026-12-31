@@ -19,6 +19,7 @@ import {
   isWithdrawn,
   type BattleUnit,
 } from "../model/battle-unit.js";
+import { toGlobalCoordinate } from "../model/global-coordinate.js";
 import { frontDirectionStep, manhattanDistance } from "./position-policy.js";
 import {
   availableAttractionOf,
@@ -292,20 +293,19 @@ function matchesFilter(
  * R-TGT-02: 使用者からのマンハッタン距離昇順→対象側の行（前列、後列）→対象の列
  * （絶対左、中央、右）。
  *
- * R-MEM-04（Issue #179）: Memory由来の解決には使用者が存在しないため、距離の項を
- * 持たず行→列だけで並べる（盤面上の位置は陣営内で一意なので、単一陣営を選ぶ
- * production Memoryのbindingでは常に決定的な順序になる）。距離そのものを意味に
- * 持つ`NEAREST`/`FARTHEST`は、代わりに使用者を要求して拒否する。
+ * R-MEM-04: Memory由来の解決には使用者が存在しないため、Memoryを指定した陣営の前衛中央に
+ * 使用者がいるものとして距離を数える。基準はこの順だけに使い、距離そのものを意味に持つ
+ * `NEAREST`/`FARTHEST`は使用者を要求して拒否する。
  */
 function compareDefaultOrder(source: ResolutionSource) {
-  const actor = isMemoryResolutionSource(source) ? undefined : source;
+  const origin = isMemoryResolutionSource(source)
+    ? toGlobalCoordinate(source.side, { column: "CENTER", row: "FRONT" })
+    : source.globalCoordinate;
   return (a: BattleUnit, b: BattleUnit): number => {
-    if (actor !== undefined) {
-      const distanceA = manhattanDistance(actor.globalCoordinate, a.globalCoordinate);
-      const distanceB = manhattanDistance(actor.globalCoordinate, b.globalCoordinate);
-      if (distanceA !== distanceB) {
-        return distanceA - distanceB;
-      }
+    const distanceA = manhattanDistance(origin, a.globalCoordinate);
+    const distanceB = manhattanDistance(origin, b.globalCoordinate);
+    if (distanceA !== distanceB) {
+      return distanceA - distanceB;
     }
     if (ROW_ORDER[a.position.row] !== ROW_ORDER[b.position.row]) {
       return ROW_ORDER[a.position.row] - ROW_ORDER[b.position.row];

@@ -154,6 +154,7 @@ describe("recordResourceChangeIfAny (R-ACT-04, M7-002 Issue #185)", () => {
       { reason: "EFFECT_ACTION", effectChangeKind: "DIRECT_MODIFICATION" },
       context.rootEventId,
       context.rootEventId,
+      100,
     );
 
     const event = recorder

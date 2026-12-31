@@ -19038,6 +19038,30 @@
     "metadata": { "tags": [] }
   },
   {
+    "effectActionDefinitionId": "ACT_MEM_SHAPE_OF_WOVEN_BONDS_PS_ATTACKER_POISON",
+    "kind": "APPLY_CONTINUOUS_DAMAGE",
+    "payload": {
+      "continuousDamageKind": "POISON",
+      "damageType": "PHYSICAL",
+      "formula": { "kind": "CURRENT_HP_RATIO", "source": { "kind": "TARGET" }, "ratio": 0.1 },
+      "timing": { "eventType": "ActionStarted", "targetSelector": "EFFECT_OWNER" },
+      "duration": { "dispellable": false, "timeLimit": { "unit": "ACTION", "count": 2 } }
+    },
+    "metadata": { "tags": [] }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MEM_SHAPE_OF_WOVEN_BONDS_AGILE_DEF_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "DEFENSE",
+      "valueType": "FIXED",
+      "formula": { "kind": "CONSTANT", "value": 600 },
+      "stacking": { "mode": "STACKABLE" },
+      "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
+    },
+    "metadata": { "tags": [] }
+  },
+  {
     "effectActionDefinitionId": "ACT_MEM_SHAPING_FAMILY_AFFILIATION_DMG_UP",
     "kind": "APPLY_DAMAGE_MOD",
     "payload": {
@@ -19131,6 +19155,28 @@
       "stat": "CRITICAL_RATE",
       "valueType": "FIXED",
       "formula": { "kind": "CONSTANT", "value": 0.01 },
+      "stacking": { "mode": "STACKABLE" },
+      "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
+    },
+    "metadata": { "tags": [] }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TOP_DAMAGE_ENEMY_DAMAGE_TO_HEAL",
+    "kind": "APPLY_STATUS",
+    "payload": {
+      "status": "DAMAGE_TO_HEAL",
+      "damageToHeal": { "healRate": 0.5 },
+      "duration": { "dispellable": false, "timeLimit": { "unit": "ACTION", "count": 1 } }
+    },
+    "metadata": { "tags": [] }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TANK_HP_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "MAXIMUM_HP",
+      "valueType": "FIXED",
+      "formula": { "kind": "CONSTANT", "value": 1500 },
       "stacking": { "mode": "STACKABLE" },
       "duration": { "dispellable": false, "timeLimit": { "unit": "BATTLE", "count": 1 } }
     },

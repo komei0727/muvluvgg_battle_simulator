@@ -53,7 +53,8 @@ const EXPECTED_GRANTS: readonly MemoryGrant[] = [
 const EXPECTED_TURN_START_GRANTS: readonly MemoryGrant[] = [
   {
     effectActionDefinitionId: "ACT_MEM_DISCONTENT_AND_ANXIETY_FRONT_ATK_UP",
-    unitIds: FRONT_ALLY_SLOTS,
+    // ターン開始時の観測は付与した順に並ぶ。Memoryの既定順は前衛中央から始まる（R-TGT-02）。
+    unitIds: ["ally:FRONT_CENTER", "ally:FRONT_LEFT", "ally:FRONT_RIGHT"],
     magnitude: 0.01,
     statMod: { stat: "ATTACK", valueType: "RATIO" },
     sourceSide: "ALLY",
