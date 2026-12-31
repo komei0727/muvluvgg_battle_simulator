@@ -5,17 +5,12 @@
 from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
-from dataclasses import dataclass
 from typing import Any
 
-from rich.cells import cell_len
 from rich.console import Console
-from rich.table import Table
 from rich.text import Text
 
-from mlgg_lab_common.cli.table_output import print_unclipped
-from mlgg_lab_common.interactive.report_parts import markdown_table
-
+from .grids import Grid, markdown_grid, print_grid
 from .search_opponent_tables import percent
 
 SECTIONS = {"solo": "1編成どうし", "teams": "作戦どうし"}
@@ -36,20 +31,10 @@ _GAP_NOTES = (
 )
 
 
-@dataclass(frozen=True)
-class _Grid:
-    title: str
-    header: Sequence[str]
-    rows: Sequence[Sequence[str]]
-    # 左寄せの列。
-    text: frozenset[int]
-    notes: Sequence[str] = ()
-
-
-def _grids(name: str, report: Mapping[str, Any]) -> Iterator[_Grid]:
+def _grids(name: str, report: Mapping[str, Any]) -> Iterator[Grid]:
     title = SECTIONS[name]
     even, *others = report["levelGaps"]
-    yield _Grid(
+    yield Grid(
         f"{title}: 順位（同格、レベル{even['ownLevel']}）",
         (
             "編成",
@@ -83,7 +68,7 @@ def _grids(name: str, report: Mapping[str, Any]) -> Iterator[_Grid]:
         yield _matrix(title, report["entries"], found)
 
 
-def _changes(title: str, gaps: Sequence[Mapping[str, Any]]) -> _Grid:
+def _changes(title: str, gaps: Sequence[Mapping[str, Any]]) -> Grid:
     # 格上の相手から順に並べる。
     ordered = sorted(gaps, key=lambda found: -found["levelGap"])
     by_gap = [{row["id"]: row for row in found["ranking"]} for found in ordered]
@@ -99,7 +84,7 @@ def _changes(title: str, gaps: Sequence[Mapping[str, Any]]) -> _Grid:
     rows.append(
         ["両者が均衡で選んだとき", *(percent(f["value"]) for f in ordered), *("—" for _ in names)]
     )
-    return _Grid(
+    return Grid(
         f"{title}: レベル差ごとの変化",
         ("編成", *(f"{n} いつもの相手" for n in names), *(f"{n} 均衡の割合" for n in names)),
         rows,
@@ -108,7 +93,7 @@ def _changes(title: str, gaps: Sequence[Mapping[str, Any]]) -> _Grid:
     )
 
 
-def _matrix(title: str, ids: Sequence[str], found: Mapping[str, Any]) -> _Grid:
+def _matrix(title: str, ids: Sequence[str], found: Mapping[str, Any]) -> Grid:
     gap = found["levelGap"]
     # 順位の順に並べると、強い編成どうしの相性が左上に集まる。
     order = [ids.index(row["id"]) for row in found["ranking"]]
@@ -123,7 +108,7 @@ def _matrix(title: str, ids: Sequence[str], found: Mapping[str, Any]) -> _Grid:
         for number, row in enumerate(order, start=1)
     ]
     versus = "同格" if gap == 0 else f"相手のレベル{found['opponentLevel']}（{gap:+d}）"
-    return _Grid(
+    return Grid(
         f"{title}: 相性表（{versus}、行の編成の勝率%）",
         ("編成", *(str(number) for number in range(1, len(order) + 1))),
         rows,
@@ -163,19 +148,7 @@ def print_environment(document: Mapping[str, Any], console: Console) -> None:
             console.print(Text(_waiting(name, report)))
             continue
         for grid in _grids(name, report):
-            table = Table(
-                title=grid.title,
-                caption=Text("\n".join(grid.notes)) if grid.notes else None,
-                caption_justify="left",
-                # 列の少ない表でも、題名を折り返さない。
-                min_width=cell_len(grid.title),
-            )
-            for index, header in enumerate(grid.header):
-                table.add_column(header, justify="left" if index in grid.text else "right")
-            for row in grid.rows:
-                # 編成の id は利用者の書いた文字列なので、マークアップとして解釈させない。
-                table.add_row(*map(Text, row))
-            print_unclipped(console, table)
+            print_grid(console, grid)
     for line in document["notes"]:
         console.print(Text(line))
 
@@ -187,9 +160,6 @@ def render_markdown(document: Mapping[str, Any]) -> str:
             parts.append(_waiting(name, report))
             continue
         for grid in _grids(name, report):
-            numeric = [i for i in range(len(grid.header)) if i not in grid.text]
-            parts.append(f"### {grid.title}")
-            parts.append(markdown_table(grid.header, grid.rows, numeric=numeric))
-            parts.append("\n".join(f"- {note}" for note in grid.notes))
+            parts.extend(markdown_grid(grid))
     parts.append("\n".join(f"- {line}" for line in document["notes"]))
     return "\n\n".join(part for part in parts if part)
