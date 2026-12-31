@@ -50,8 +50,8 @@ def play(directory, name, *candidates, code=0, flags=(), **command):
     return invoke("search", "round", directory, "-", *flags, payload=payload, code=code)
 
 
-def section(directory, *flags):
-    result = run("search", "report", directory, "--baseline", "team", "--dry-run", *flags)
+def section(directory, *flags, baseline="team"):
+    result = run("search", "report", directory, "--baseline", baseline, "--dry-run", *flags)
     assert result.exit_code == 0, (result.output, result.exception)
     return result.stdout
 
@@ -149,6 +149,19 @@ def test_a_long_comparison_is_cut_but_confirmed_candidates_stay(tmp_path, api):
     play(directory, "r3", "third", runs=8)
     screening = part(section(directory, "--top", "1"), "一次試行")
     assert "差の上位に入らない候補 1件は省いた" in screening
+
+
+def test_a_confirmed_candidate_can_be_the_baseline_when_the_start_was_not_confirmed(tmp_path, api):
+    serve(FightServer(POWERS))
+    directory = init(tmp_path, SWAP, ACE)
+    play(directory, "r1", "team", "swapped", "ace", runs=8)
+    play(directory, "c1", "ace", "swapped", runs=4, phase="confirmation")
+
+    # 確認試行をしていない起点を基準にすると、確認した案の成績も出ない。
+    assert "基準 team の試行が無いので比べられない" in part(section(directory), "確認試行")
+    confirmed = part(section(directory, baseline="ace"), "確認試行")
+    assert [row[0] for row in rows(confirmed)[:2]] == ["ace（基準）", "swapped"]
+    assert rows(confirmed)[0][1:3] == ["4", "100.0%"]
 
 
 def test_a_report_before_the_first_trial_says_so(tmp_path, api):

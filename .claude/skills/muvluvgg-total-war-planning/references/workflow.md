@@ -244,7 +244,14 @@ with `search label`. When a change fixes one opponent and breaks another, look a
 
 ## 7. 確認
 
-Send the finalists, at most as many as `trials.finalists`, and the start on the confirmation seed:
+Send the finalists, at most as many as `trials.finalists`, and the start on the confirmation seed.
+
+**The start may stay out** only when it lost clearly: `compare --baseline <start>` in the screening says `上` for **every** finalist, by a wide
+margin. The verdict is about the candidate, so `上` means that the finalist is better than the start. Then spend its battles on one more
+finalist. Keep the start in every other case, and always when it is the formation the user would otherwise submit.
+
+`<base>` below is the start, or `<best>` when the start stayed out. It must have confirmation trials: without them, `compare` and
+`search report` show no confirmed result of any plan.
 
 ```json
 { "id": "confirm", "phase": "confirmation", "candidateIds": ["<start>", "<best>", "<second>"] }
@@ -252,28 +259,28 @@ Send the finalists, at most as many as `trials.finalists`, and the start on the 
 
 ```bash
 mise exec -- uv run total-war-lab search round "$search_dir" "$search_dir/work/confirm.json"
-mise exec -- uv run total-war-lab compare "$search_dir" --baseline <start> --phase confirmation \
+mise exec -- uv run total-war-lab compare "$search_dir" --baseline <base> --phase confirmation \
   --candidate <best> --candidate <second>
 ```
 
-Leave out a start that already lost clearly in the screening (`下` against it for every finalist, by a wide margin): use `--baseline <best>`
-instead, and spend its battles on one more finalist. Keep it when it is the formation the user would otherwise submit.
-
-Compare the finalists with each other, not only with the start:
+When `<base>` is the start, compare the finalists with each other too:
 
 ```bash
 mise exec -- uv run total-war-lab compare "$search_dir" --baseline <best> --phase confirmation --candidate <second>
 ```
 
-Take the plan with the highest confirmed win rate. When this comparison says `判別不能`, take the one whose worst opponent is less bad, and say so.
+Take the plan with the highest confirmed win rate. When the comparison between finalists says `判別不能`, take the one whose worst opponent is less bad, and say so.
 Only the confirmed numbers go into the conclusion of the report.
 
 ## 8. 報告と記録
 
 ```bash
-mise exec -- uv run total-war-lab search report "$search_dir" --baseline <start>
+mise exec -- uv run total-war-lab search report "$search_dir" --baseline <base>
 mise exec -- uv run total-war-lab search export-formation "$search_dir" <adopted> --as <match>
 ```
+
+`<base>` is the one of stage 7. When the start stayed out, read how far it was behind from the screening and name it as a screening number:
+`compare "$search_dir" --baseline <start> --candidate <adopted>`.
 
 `search report` writes the numbers into `notes.md` between its markers; add the reasons outside them. Then report with
 [report-template.md](report-template.md). The user submits the formations; nothing here does it.
