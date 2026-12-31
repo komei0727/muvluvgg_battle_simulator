@@ -1,0 +1,230 @@
+# yaml-language-server: $schema=../../.schema/total-war.accounts.schema.json
+# 仮想アカウント。`total-war-lab account generate <このファイル>` で、所持の一覧と育成を作る。
+# 同じ設定・同じ種・同じCatalogなら、いつでも同じアカウントになる。パスはこのYAMLの位置を基準に解決する。
+#
+# ここの数値はすべて目安で、実際の参加者を調べた値ではない。大会の記録が集まったら直す。
+
+# この日までに実装されたものだけを持つ。省くと、Catalogで最も新しい実装日。
+# 省いたままだと、新しい実装があるたびに early と late の間の割合が少しずれる。前と同じアカウントを作り直すなら書く。
+# asOf: 2026-12-31
+
+# 効果が高く、狙って手に入れるもの。割合に favorite を書いた区分にだけ効く。
+favorites:
+  units:
+    - UNIT_HIIRO_FREEWOLF
+    - UNIT_HIIRO_LONEWOLF
+    - UNIT_LAYLA_ENTREPRENEUR
+    - UNIT_LILY_SINGER
+    - UNIT_CHIZURU_DOMESTIC
+    - UNIT_ELENA_MOODMAKER
+    - UNIT_OLGA_NADYA_BOND
+    - UNIT_OLGA_VETERAN
+    - UNIT_EVIE_KYONSHI
+    - UNIT_YURIA_YUKATA
+    - UNIT_RATOROWA_ICEWITCH
+    - UNIT_FEE_ACTOR
+    - UNIT_RAMI_SKYWING
+    - UNIT_KEI_JACKKNIFE
+    - UNIT_SAYA_LONGING
+    - UNIT_DOROTHEA_GRACE
+    - UNIT_URUU_SUMMER
+  memories:
+    - MEM_OJOSAMA_MANNERS
+    - MEM_NEW_PATH_FOR_THE_WORLD
+    - MEM_ELOPEMENT_FULL_THROTTLE
+    - MEM_PEACEFUL_DAYS
+    - MEM_TIMID_REINDEER_EVE
+    - MEM_HARD_WARMUP
+    - MEM_DONT_SCORCH_ME
+    - MEM_HEART_COLOR
+    - MEM_RECLAIMED_SCHOOL_LIFE
+    - MEM_GIDDY_CIRCUMSTANCES
+    - MEM_GREATEST_FORTUNE
+    - MEM_ABSOLUTE_ORDER
+
+# 課金の度合いと、始めた時期。名前も数も自由に変えられる。
+#   own  = 持っている割合（0〜1）。rank = ランクの平均（0〜5 = LR〜LR+5）。
+#   early は最も早く実装されたもの、late は基準日に実装されたもの。間は均等に変わる。
+#   favorite は favorites にあるもの。実装日によらない。省くと区別しない。
+#   units.limited には、恒常のコミカル・クレバーも入る（出現率がとても低いため）。
+#   memories.standard と limited は無償のもの。親愛度が条件のものは、条件を満たせるユニットを持つときだけ持つ。
+#   gears.trained は優先して育てた体数で、1体に slots 個。ほかのユニットは otherSlots 個。
+profiles:
+  # 無課金: 有償メモリーは無い。早くに実装された恒常ユニットが中心。
+  free:
+    units:
+      standard:
+        own: { early: 0.75, late: 0.25 }
+        rank: { early: 4, late: 1 }
+      limited:
+        own: { early: 0.05, late: 0.05 }
+        rank: { early: 0, late: 0 }
+      distributed:
+        own: { early: 1, late: 1 }
+        rank: { early: 2, late: 2 }
+    memories:
+      standard: { early: 0.8, late: 0.8 }
+      limited: { early: 0.7, late: 0.95 }
+      paid: { early: 0, late: 0 }
+    gears:
+      trained: 12
+      otherSlots: 2
+      quality:
+        - { tier: III, grade: S, weight: 1 }
+        - { tier: III, grade: A, weight: 4 }
+        - { tier: III, grade: B, weight: 5 }
+        - { tier: II, grade: A, weight: 5 }
+        - { tier: II, grade: B, weight: 5 }
+  # 最近始めた無課金: 前のイベントの報酬が無く、最近のユニットに偏る。
+  free-newcomer:
+    units:
+      standard:
+        own: { early: 0.3, late: 0.5 }
+        rank: { early: 1, late: 1 }
+      limited:
+        own: { early: 0, late: 0.1 }
+        rank: { early: 0, late: 0 }
+      distributed:
+        own: { early: 0, late: 1 }
+        rank: { early: 0, late: 1 }
+    memories:
+      standard: { early: 0.5, late: 0.5 }
+      limited: { early: 0, late: 0.9 }
+      paid: { early: 0, late: 0 }
+    gears:
+      trained: 8
+      otherSlots: 1
+      quality:
+        - { tier: III, grade: A, weight: 1 }
+        - { tier: III, grade: B, weight: 3 }
+        - { tier: II, grade: A, weight: 4 }
+        - { tier: II, grade: B, weight: 6 }
+  # 微課金: 効果の高い有償メモリーと限定ユニットは押さえる。
+  light:
+    units:
+      standard:
+        own: { early: 0.9, late: 0.5, favorite: 0.95 }
+        rank: { early: 5, late: 2, favorite: 4 }
+      limited:
+        own: { early: 0.15, late: 0.15, favorite: 0.7 }
+        rank: { early: 0, late: 0, favorite: 2 }
+      distributed:
+        own: { early: 1, late: 1 }
+        rank: { early: 4, late: 4 }
+    memories:
+      standard: { early: 0.95, late: 0.95 }
+      limited: { early: 0.9, late: 1 }
+      paid: { early: 0.1, late: 0.1, favorite: 0.8 }
+    gears:
+      trained: 20
+      otherSlots: 3
+      quality:
+        - { tier: III, grade: S, weight: 4 }
+        - { tier: III, grade: A, weight: 9 }
+        - { tier: III, grade: B, weight: 4 }
+        - { tier: II, grade: A, weight: 3 }
+  # 微課金と重課金の間。
+  middle:
+    units:
+      standard:
+        own: { early: 1, late: 0.8, favorite: 1 }
+        rank: { early: 5, late: 3.5, favorite: 5 }
+      limited:
+        own: { early: 0.4, late: 0.5, favorite: 0.95 }
+        rank: { early: 1, late: 1, favorite: 3.5 }
+      distributed:
+        own: { early: 1, late: 1 }
+        rank: { early: 5, late: 5 }
+    memories:
+      standard: { early: 1, late: 1 }
+      limited: { early: 1, late: 1 }
+      paid: { early: 0.4, late: 0.6, favorite: 1 }
+    gears:
+      trained: 32
+      otherSlots: 4
+      quality:
+        - { tier: III, grade: S, weight: 5 }
+        - { tier: III, grade: A, weight: 5 }
+        - { tier: III, grade: B, weight: 1 }
+  # 重課金: すべてのユニットと有償メモリーを持つ。
+  heavy:
+    units:
+      standard:
+        own: { early: 1, late: 1 }
+        rank: { early: 5, late: 5 }
+      limited:
+        own: { early: 1, late: 1 }
+        rank: { early: 5, late: 5 }
+      distributed:
+        own: { early: 1, late: 1 }
+        rank: { early: 5, late: 5 }
+    rankSpread: 0
+    memories:
+      standard: { early: 1, late: 1 }
+      limited: { early: 1, late: 1 }
+      paid: { early: 1, late: 1 }
+    gears:
+      trained: 50
+      otherSlots: 6
+      quality:
+        - { tier: III, grade: S, weight: 9 }
+        - { tier: III, grade: A, weight: 1 }
+
+# ギアの方針。share は優先して育てる体数を役割の間で分ける比、gears は能力ごとの個数（書いた順に付ける）。
+# 同じ能力は1体に3個まで、合わせて9個まで。
+gearPolicies:
+  # 火力重視: アタッカーから育て、会心と攻撃力を伸ばす。
+  firepower:
+    PHYSICAL_ATTACKER:
+      { share: 4, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, ATTACK: 3 } }
+    EN_ATTACKER: { share: 4, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, ATTACK: 3 } }
+    CONTROL: { share: 2, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, ATTACK: 3 } }
+    SUPPORT: { share: 1, gears: { ACTION_SPEED: 3, ATTACK: 3, CRITICAL_RATE: 3 } }
+    TANK: { share: 1, gears: { MAXIMUM_HP: 3, DEFENSE: 3, ATTACK: 3 } }
+  # 速度重視: 全員が行動速度を先に付ける。
+  speed:
+    PHYSICAL_ATTACKER:
+      { share: 3, gears: { ACTION_SPEED: 3, CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3 } }
+    EN_ATTACKER:
+      { share: 3, gears: { ACTION_SPEED: 3, CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3 } }
+    CONTROL: { share: 3, gears: { ACTION_SPEED: 3, CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3 } }
+    SUPPORT: { share: 2, gears: { ACTION_SPEED: 3, MAXIMUM_HP: 3, DEFENSE: 3 } }
+    TANK: { share: 1, gears: { ACTION_SPEED: 3, MAXIMUM_HP: 3, DEFENSE: 3 } }
+  # 耐久重視: タンクとサポートも育て、アタッカーにもHPを付ける。
+  durability:
+    PHYSICAL_ATTACKER:
+      { share: 2, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, MAXIMUM_HP: 3 } }
+    EN_ATTACKER: { share: 2, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, MAXIMUM_HP: 3 } }
+    CONTROL: { share: 2, gears: { MAXIMUM_HP: 3, DEFENSE: 3, ACTION_SPEED: 3 } }
+    SUPPORT: { share: 2, gears: { MAXIMUM_HP: 3, DEFENSE: 3, ACTION_SPEED: 3 } }
+    TANK: { share: 3, gears: { MAXIMUM_HP: 3, DEFENSE: 3, ACTION_SPEED: 3 } }
+  # 役割ごとに、よく使う能力を付ける。
+  balanced:
+    PHYSICAL_ATTACKER:
+      { share: 2, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, ATTACK: 3 } }
+    EN_ATTACKER: { share: 2, gears: { CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3, ATTACK: 3 } }
+    CONTROL: { share: 2, gears: { ACTION_SPEED: 3, CRITICAL_RATE: 3, CRITICAL_DAMAGE_BONUS: 3 } }
+    SUPPORT: { share: 1, gears: { ACTION_SPEED: 3, MAXIMUM_HP: 3, DEFENSE: 3 } }
+    TANK: { share: 1, gears: { MAXIMUM_HP: 3, DEFENSE: 3, ACTION_SPEED: 3 } }
+
+# 課金の度合いとは別に決める。アカウントごとに変えるときは、accounts の中に同じ項目を書く。
+levelLink: 350
+academyLevels:
+  unitTypes: { PHYSICAL: 120, ENERGY: 120, AGILE: 120 }
+  attributes: { AGGRESSIVE: 120, SHY: 120, CUTE: 120, SMART: 120, COMICAL: 30, CLEVER: 30 }
+
+accounts:
+  # seed が同じなら、所持はギアの方針によらず同じになる。ギアの方針だけを比べるときに使う。
+  - { id: free-firepower, profile: free, gearPolicy: firepower, seed: free-1 }
+  - { id: free-speed, profile: free, gearPolicy: speed, seed: free-1 }
+  - { id: newcomer-balanced, profile: free-newcomer, gearPolicy: balanced, seed: newcomer-1 }
+  - { id: light-speed, profile: light, gearPolicy: speed, seed: light-1 }
+  - { id: middle-durability, profile: middle, gearPolicy: durability, seed: middle-1 }
+  - { id: heavy-firepower, profile: heavy, gearPolicy: firepower, seed: heavy-1 }
+  # - { id: heavy-low, profile: heavy, gearPolicy: speed, seed: heavy-1, levelLink: 320 }
+api:
+  defaultTarget: local
+  targets:
+    local: { baseUrl: "http://localhost:3000" }
+output:
+  accountsDir: ../../data/accounts

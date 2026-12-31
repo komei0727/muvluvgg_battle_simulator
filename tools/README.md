@@ -100,6 +100,7 @@ tools/
       player-data/                       # UIから取り出した育成JSON
     predictions/<id>/                    # 総力戦の相手の予測（`total-war-lab opponent predict`）
     environments/<id>/evaluations/       # 総力戦の編成プールの総当たり（`total-war-lab environment run`）
+    accounts/<id>/                       # 総力戦の仮想アカウント（`total-war-lab account generate`）
     leagues/<id>/                        # 総力戦の立案AI同士の対戦（`total-war-lab league init`）
     guides/<name>/                       # 試している知識・作戦の写し（承認されるまで Skill へは入れない）
     evaluations/
@@ -151,6 +152,7 @@ uv run total-war-lab schema     # 共通 + 総力戦
 | `total-war.record.schema.json`            | `total-war-lab` | 総力戦の対戦記録（`data/inputs/total-war-records/`）                   |
 | `total-war.prediction.schema.json`        | `total-war-lab` | 相手の次の編成の予測の設定（`total-war-lab opponent predict`）         |
 | `total-war.environment.schema.json`       | `total-war-lab` | 編成プールの総当たりの設定（`total-war-lab environment run`）          |
+| `total-war.accounts.schema.json`          | `total-war-lab` | 仮想アカウントの設定（`total-war-lab account generate`）               |
 | `total-war.league.schema.json`            | `total-war-lab` | 立案AI同士の対戦の設定（`total-war-lab league init`）                  |
 | `total-war.league-review.schema.json`     | `total-war-lab` | 対戦から分かったこと（`total-war-lab league review`）                  |
 

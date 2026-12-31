@@ -20,6 +20,7 @@ from mlgg_lab_common.inputs.schema import FORMATION_LIBRARY_SCHEMA
 from mlgg_lab_common.testing import catalog_of_references
 from total_war_lab.cli import app
 from total_war_lab.schema import (
+    build_total_war_accounts_json_schema,
     build_total_war_environment_json_schema,
     build_total_war_league_json_schema,
     build_total_war_league_review_json_schema,
@@ -96,6 +97,7 @@ def test_the_schema_command_writes_the_common_and_the_total_war_schemas(tmp_path
             "total-war.record.schema.json",
             "total-war.prediction.schema.json",
             "total-war.environment.schema.json",
+            "total-war.accounts.schema.json",
             "total-war.league.schema.json",
             "total-war.league-review.schema.json",
         ]
@@ -172,4 +174,23 @@ def test_the_league_examples_pass_and_incomplete_ones_do_not(name, build, broken
     schema = Draft202012Validator(build(CATALOG))
     assert schema.is_valid(config), list(schema.iter_errors(config))
     for change in broken:
+        assert not schema.is_valid(config | change), change
+
+
+def test_the_accounts_example_passes_and_unknown_ids_do_not():
+    path = CONFIGS / "total-war-accounts.example.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
+    favorites = config["favorites"]
+    named = [{"unitDefinitionId": uid} for uid in favorites["units"]]
+    catalog = catalog_of_references([*named, {"memoryDefinitionIds": favorites["memories"]}])
+    schema = Draft202012Validator(build_total_war_accounts_json_schema(catalog))
+    assert schema.is_valid(config), list(schema.iter_errors(config))
+
+    for change in (
+        {"favorites": {"units": ["UNIT_NOPE"]}},
+        {"favorites": {"memories": ["MEM_NOPE"]}},
+        {"academyLevels": {"attributes": {"NOPE": 1}}},
+        {"gearPolicies": {"fire": {"TANK": {"share": 1, "gears": {"ATTACK": 4}}}}},
+        {"levelLink": None},
+    ):
         assert not schema.is_valid(config | change), change

@@ -49,6 +49,10 @@ participant:
 | 公開する情報             | `opponents` or `opponentsFile` (whom the planners prepare for), `starts` (what they know)    |
 | 立案に使ってよい戦闘の数 | `execution.budget.maxSubmittedRuns`: plans × trials × opponents × 2 sides, and the finalists |
 
+When the user has no 所持・育成 of their own to use, make a virtual account with `total-war-lab account generate` (section 「仮想アカウント」 of the
+README): copy `space` of its `account.json` into the search config, and point `inputs.playerData` at its `player-data.json`. The rates
+in the example are rough guesses, so say so in the report.
+
 The opponents must be hard enough. When the start already wins all or none of its battles, every plan looks the same to the planners, and the
 league measures luck. Take strong formations from `environment show`, or several predicted opponents of different types.
 
