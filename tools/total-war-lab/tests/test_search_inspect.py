@@ -220,3 +220,30 @@ def test_the_text_says_where_the_battle_turned(tmp_path, api):
     assert ["負け", "自1-相1 負け → 自2-相1 負け", "4", "25.0%", "0（味方側）"] in rows
     assert ["1", "編成1", "編成1", "1", "負け", "全滅（0/1体）", "1/1体・HP 67%"] in rows
     assert "traces" in text
+
+
+def test_inspect_adds_the_timeline_only_when_asked(tmp_path, api):
+    directory, server = played(tmp_path)
+    serve_replays(server)
+
+    assert "timeline" not in inspected(directory)
+    [turn] = inspected(directory, "--timeline")["timeline"]
+    assert turn["turn"] == 1
+    assert {"SKILL", "DEPLOYED", "FORMATION_DEFEATED"} <= {e["kind"] for e in turn["entries"]}
+    # ターンを書けば、流れも出す。
+    assert inspected(directory, "--turns", "1")["timeline"] == [turn]
+    text = run("inspect", directory, "--candidate", "team", "--turns", "1").stdout
+    assert "ターン1" in text and "SKL_FAKE_AS1" not in text and "FAKE_AS1" in text
+    nothing = run("inspect", directory, "--candidate", "team", "--turns", "9").stdout
+    assert "指定したターンの行動は無い" in nothing
+
+
+@pytest.mark.parametrize("turns", ["x", "2-1", "-1", "1-", ""])
+def test_a_wrong_turn_is_refused_before_the_replay(tmp_path, api, turns):
+    directory, server = played(tmp_path)
+    sent = serve_replays(server)
+
+    result = run("inspect", directory, "--candidate", "team", f"--turns={turns}")
+
+    assert result.exit_code == 1 and "--turns" in result.output
+    assert not sent

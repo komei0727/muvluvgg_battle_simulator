@@ -199,7 +199,7 @@ def summary_table(
                 percent(rate["candidate"]),
                 points(rate["delta"]),
                 "—" if interval is None else f"[{points(interval[0])}, {points(interval[1])}]",
-                _verdict(comparison, row),
+                verdict_of(comparison, row),
             ]
         )
         records = [{"id": found["id"], **found["candidate"]} for found in row["byOpponent"]]
@@ -216,7 +216,7 @@ def _weakest_text(records: Sequence[Mapping[str, Any]]) -> str:
     return "—" if weakest is None else f"{weakest} {percent(rates[weakest])}"
 
 
-def _verdict(comparison: Comparison, row: Mapping[str, Any]) -> str:
+def verdict_of(comparison: Comparison, row: Mapping[str, Any]) -> str:
     """差の区間による判定。途中で落とした案には、落とした根拠を添える。
 
     落としたときの基準がこの比較の基準と違えば、根拠はこの表の差ではないので、その基準を書く。

@@ -197,18 +197,25 @@ parent for the next step.
 Run the same command without `--dry-run`, in the background, and wait for it to finish. Then:
 
 ```bash
+mise exec -- uv run total-war-lab compare "$search_dir" --baseline <start> --short
 mise exec -- uv run total-war-lab compare "$search_dir" --baseline <start> --candidate <best> --candidate <second>
 mise exec -- uv run total-war-lab inspect "$search_dir" --candidate <best> --result lose
+mise exec -- uv run total-war-lab inspect "$search_dir" --candidate <best> --result lose --turns 1
 ```
+
+- `--short` puts every plan in one row, with the win rate, the first battle, and the wins between the formations for each opponent. Pick the
+  plans to look at from it. `search try` takes `--short` too.
 
 - The weighted win rate decides. `上`, `下`, and `判別不能` in the 判定 column are the verdict on the difference to the baseline.
 - Read 編成どうしの勝敗 to see which own formation beats which formation of the opponent. It shows the formation to replace and the one that
   belongs in front of a certain opponent. A low rate against a formation that is mostly met by a survivor may come from the damage it carries over.
 - Read 相手別の勝率 and 試合の流れ of the best two or three: against whom they lose, whether the first battle is lost, and whether a
   survivor wins again. `inspect` shows in which battle the usual loss happens and what is left. Its replay does not count against the budget.
-- `inspect` does not list the order of actions, evasions, or stuns. They are in the detailed log that it leaves in `$search_dir/traces/`; read there
-  only what a question needs, the files are large.
-- `compare` counts only the trials that both plans have, so the baseline needs as many trials as the others.
+- `--turns 1` or `--turns 2-3` adds what happened in these turns, one line per skill: the order and speed of every unit, damage and HP left,
+  evasions, defeats, stuns. `--timeline` shows the whole battle. Use it to find out **why** a formation fell. Do not write a script
+  for it. Stat changes, shields, and gauges are only in the detailed log in `$search_dir/traces/`; the files are large.
+- `compare` counts only the trials that both plans have, so the baseline needs as many trials as the others. `8（全32）` in the short table
+  means that only 8 of the 32 trials of that plan were used.
 - `--format json` has the same numbers with the `labels` of every plan. The rows are sorted by the difference, not in the order of `--candidate`.
 - Exit code `2` or `130` means it stopped in the middle: `search resume "$search_dir"`, then the same command again.
 

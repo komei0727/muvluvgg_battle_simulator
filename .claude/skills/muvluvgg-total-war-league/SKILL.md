@@ -129,6 +129,8 @@ mise exec -- uv run total-war-lab league inspect ../data/leagues/<league> --roun
   --participant <loser> --opponent <winner> --result lose
 ```
 
+Add `--turns 1` (or `--timeline` for all turns) to read the order of actions, the damage, and the defeats of that battle.
+
 Then ask of every item of the guide that the loser followed: did what it promises happen? What
 the plan was meant to do is in 案のねらい of `league show`, and its formations are in `plans` of `league show --format json`. Separate three cases:
 

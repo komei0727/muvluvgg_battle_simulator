@@ -35,7 +35,7 @@ from .league_review import history, load_review, review_document, write_review
 from .league_scoring import Scoring
 from .league_store import League, create_league
 from .league_tables import comparison_grid, history_grid, print_league, render_league
-from .search_cli import ResultOption, SideOption
+from .search_cli import ResultOption, SideOption, TimelineOption, TurnsOption, asked_turns
 from .search_config import load_search_config
 from .search_inspect import PlayedBattles, inspect_trials
 from .search_inspect_table import print_battle
@@ -225,12 +225,15 @@ def inspect_command(
         int | None,
         typer.Option(min=0, max=MAX_RUN_INDEX, help="この試行番号の試合を再生する"),
     ] = None,
+    timeline: TimelineOption = False,
+    turns: TurnsOption = None,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
     target: TargetOpt = None,
 ) -> None:
     """採点の代表的な試合を再生し、どの編成がどこで倒れ、何が残ったかを出す。"""
     try:
+        shown = asked_turns(timeline, turns)
         league = League(directory)
         league.seat(participant)
         scores = Scoring(league).scores()
@@ -248,6 +251,7 @@ def inspect_command(
             side=None if side is None else side.name,
             result=None if result is None else result.name,
             run_index=run_index,
+            timeline=shown,
             access_key=access_key,
             target=target,
         )

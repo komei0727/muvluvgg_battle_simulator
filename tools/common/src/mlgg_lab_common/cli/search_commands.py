@@ -63,6 +63,9 @@ RequestCap = Annotated[
     typer.Option(min=1, help="HTTPリクエストあたりの試行数上限。保存済みAPI上限も適用"),
 ]
 RequestLimit = Annotated[int | None, typer.Option(min=1, help="この実行で送信するリクエスト数上限")]
+ShortOption = Annotated[
+    bool, typer.Option("--short", help="比較を1案1行の表に縮める（総力戦の探索だけ）")
+]
 SEARCH_ERRORS = (
     OSError,
     ConfigError,
@@ -122,6 +125,8 @@ class SearchLab:
     table: SearchTableFormat
     # `SearchProfile.compare` の結果を表にする。
     print_comparison: Callable[[Any], None]
+    # 同じ結果を1案1行に縮めた表。持たないラボでは `--short` を断る。
+    print_short: Callable[[Any], None] | None = None
     # 作る前に API へ聞いて確かめること。戻り値は探索に残す注意。
     check_new: Callable[[SearchProblem, EvaluationTransport], list[str]] = _nothing_to_check
     # 変更案の列挙に対応しない探索なら `ConfigError`。
@@ -135,6 +140,18 @@ def emit(payload: dict) -> None:
 def abort(error: Exception) -> NoReturn:
     typer.echo(str(error), err=True)
     raise typer.Exit(1)
+
+
+def check_short(
+    short: bool, output_format: ShowFormat, print_short: Callable[[Any], None] | None
+) -> None:
+    """`--short` を使えない組み合わせなら、試行を送る前に断る。"""
+    if not short:
+        return
+    if output_format is ShowFormat.JSON:
+        raise ConfigError("--short は表の縮め方なので、--format json と一緒に使えない")
+    if print_short is None:
+        raise ConfigError("--short は総力戦の探索だけで使える")
 
 
 def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
@@ -411,12 +428,14 @@ def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
         ] = None,
         max_runs_per_request: RequestCap = 80,
         max_requests: RequestLimit = None,
+        short: ShortOption = False,
         output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
         access_key: AccessKey = None,
         target: TargetOpt = None,
     ) -> None:
         """変更案の検証・見積もり・登録・一次試行・基準との比較を続けて行う。"""
         try:
+            check_short(short, output_format, lab.print_short)
             if not re.fullmatch(ROUND_ID_PATTERN, round_id):
                 raise ConfigError("--round-id は英数字で始まり、英数字・ピリオド・_・- で指定する")
             requests = [] if request is None else _read_proposals(lab, request)
@@ -439,7 +458,8 @@ def register_search_commands(app: typer.Typer, lab: SearchLab) -> None:
             if output_format is ShowFormat.JSON:
                 emit(outcome.payload)
             else:
-                print_try(outcome, lab.table, lab.print_comparison)
+                print_comparison = lab.print_short if short else lab.print_comparison
+                print_try(outcome, lab.table, print_comparison)
             if outcome.exit_code:
                 raise typer.Exit(outcome.exit_code)
         except SEARCH_ERRORS as error:

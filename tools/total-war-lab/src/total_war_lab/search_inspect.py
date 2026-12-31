@@ -1,7 +1,7 @@
 """保存した試合から1つを選んで再生し、編成ごとの決着と残りをまとめる（`inspect`）。
 
 選ぶのは、いちばん多い流れの試合。どの流れがどれだけあるかは保存した観測値から、残ったHPは再生した
-詳細ログの状態から読む。行動の中身は読まず、ログのファイルを残す。
+詳細ログの状態から読む。行動の中身は、頼まれたときだけ `search_timeline` で読む。
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from .search_comparison import objective_of, weakest_opponent
 from .search_courses import RESULT_TEXT, Bout, Course, Result, course_of, group_by_course
 from .search_matchups import opponent_report
 from .search_objective import WinRateObjective
+from .search_timeline import Turns, read_timeline
 
 SIMULATION_PATH = "/api/v1/total-war-simulations"
 _COMPARED = ("outcome", "completionReason", "completedTurn", "stages", "defeatedFormationCounts")
@@ -119,10 +120,14 @@ def inspect_trials(
     side: Side | None = None,
     result: Result | None = None,
     run_index: int | None = None,
+    timeline: Turns | None = None,
     access_key: str | None = None,
     target: str | None = None,
 ) -> dict[str, Any]:
-    """`opponent` を省くと最も苦手な相手、`run_index` を省くと最も多い流れの試合を選ぶ。"""
+    """`opponent` を省くと最も苦手な相手、`run_index` を省くと最も多い流れの試合を選ぶ。
+
+    `timeline` を渡すと、そのターンの行動の流れも読む。
+    """
     if run_index is not None and result is not None:
         raise ConfigError("--run-index は試合を1つに決めるので、--result と一緒に使えない")
     objective, saved = battles_played.objective, battles_played.trials
@@ -163,6 +168,9 @@ def inspect_trials(
     path = save_trace(battles_played.directory, trial, replay.body)
     try:
         left = _remaining(replay.response, course.bouts, own_side)
+        flow = {}
+        if timeline is not None:
+            flow = {"timeline": read_timeline(replay.response, own_side, timeline)}
     except (IndexError, KeyError, TypeError) as error:
         raise ConfigError(f"再生APIの詳細ログを読めない: {error}") from error
     observation = trial.result.observation
@@ -208,7 +216,7 @@ def inspect_trials(
         ],
         "tracePath": str(path),
         "notes": replayer.notes,
-    }
+    } | flow
 
 
 def _side(trial: SavedTrial) -> Side:

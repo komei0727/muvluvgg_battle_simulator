@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 import respx
-from total_war_search import SWAP, WinServer, change, invoke, run, serve, write_config
+from total_war_search import SWAP, FightServer, WinServer, change, invoke, run, serve, write_config
 
 STRONG = {"UNIT_A": 0, "UNIT_B": 9, "UNIT_D": 1, "UNIT_E": 5, "UNIT_F": 1}
 
@@ -159,6 +159,85 @@ def test_the_table_says_which_side_the_difference_falls(tmp_path, api, first, se
 
     [row] = [line for line in lines if "swapped" in line]
     assert row.split("│")[6].strip() == verdict
+
+
+def cells(text):
+    """表の行。2行に分けた見出しも1行ずつ入る。"""
+    return [[c.strip() for c in line.split("│")[1:-1]] for line in text.splitlines()
+            if line.startswith("│")]  # fmt: skip
+
+
+def test_the_short_table_puts_every_plan_in_one_row(tmp_path, api):
+    # UNIT_B は rival（5）にも weak（1）にも勝ち、UNIT_A は weak にだけ勝つ。
+    serve(WinServer(STRONG | {"UNIT_A": 3}))
+    directory = init(tmp_path)
+    invoke("search", "propose", directory, "-", payload=SWAP)
+    for name, ids, runs in (("r1", ["team", "swapped"], 8), ("r2", ["swapped"], 16)):
+        command = {"id": name, "candidateIds": ids, "runs": runs}
+        invoke("search", "round", directory, "-", payload=command)
+
+    text = run("compare", directory, "--baseline", "team", "--short").stdout
+
+    result = compare(directory)
+    [row] = result["comparisons"]
+    own, rival = cells(text)
+    assert own[:5] == ["team（基準）", "8", "25.0%", "—", "—"]
+    # 差は、基準と共通の8試行から求める。
+    assert rival[:5] == ["swapped", "8（全16）", "100.0%", "+75.0", "上"]
+    for shown, found in (
+        (own[5:], result["baselineByOpponent"]),
+        (rival[5:], [entry["candidate"] for entry in row["byOpponent"]]),
+    ):
+        assert shown[0::3] == [f"{entry['winRate']['value']:.1%}" for entry in found]
+        assert shown[1::3] == [f"{entry['firstBoutWinRate']['value']:.1%}" for entry in found]
+        for cell, entry in zip(shown[2::3], found, strict=True):
+            rates = {(b["own"], b["opponent"]): b["winRate"] for b in entry["bouts"]}
+            first = rates[1, 1]
+            assert cell.startswith(f"{first['hits']:g}/{first['total']}")
+    assert "rival" in text and "weak" in text and "相手別の勝率" not in text
+    assert "相手の重み: rival 75%・weak 25%" in text
+
+
+def test_the_bouts_of_the_short_table_are_read_by_own_formation(tmp_path, api):
+    # 起点は編成1（3）と編成2（4）。rival の編成1（5）に1番手が負け、2番手が2人抜きする。
+    powers = {"UNIT_A": 3, "UNIT_B": 4, "UNIT_C": 0, "UNIT_E": 5, "UNIT_F": 1}
+    serve(FightServer(powers))
+    directory = init(tmp_path)
+    invoke("search", "round", directory, "-", payload={
+        "id": "r1", "candidateIds": ["team"], "runs": 2,
+    })  # fmt: skip
+
+    [row] = cells(run("compare", directory, "--baseline", "team", "--short").stdout)
+
+    assert row[7] == "0/4 . | 4/4 4/4"
+    both = run("compare", directory, "--baseline", "team", "--short", "--format", "json")
+    assert both.exit_code == 1 and "--short" in both.output
+
+
+def test_try_shows_the_short_table_when_asked(tmp_path, api):
+    serve(WinServer(STRONG))
+    directory = init(tmp_path)
+    options = ("--baseline", "team", "--round-id", "t1", "--runs", 8, "--short")
+
+    wrong = run("search", "try", directory, "-", *options, "--format", "json", payload=SWAP)
+    assert wrong.exit_code == 1 and "--short" in wrong.output
+    assert invoke("search", "status", directory)["budget"]["submitted"] == 0
+    text = run("search", "try", directory, "-", *options, payload=SWAP).stdout
+
+    assert [row[0] for row in cells(text)] == ["team（基準）", "swapped"]
+    assert "相手別の勝率" not in text and "送った戦" in text
+
+
+def test_a_plan_without_common_trials_has_no_rates_in_the_short_table(tmp_path, api):
+    serve(WinServer(STRONG))
+    directory = init(tmp_path)
+    invoke("search", "propose", directory, "-", payload=SWAP)
+    command = {"id": "r1", "candidateIds": ["team"], "runs": 2}
+    invoke("search", "round", directory, "-", payload=command)
+
+    _, row = cells(run("compare", directory, "--baseline", "team", "--short").stdout)
+
+    assert row == ["swapped", "0", *["—"] * 9]
 
 
 def test_a_drop_against_another_baseline_is_named_as_such(tmp_path, api):
