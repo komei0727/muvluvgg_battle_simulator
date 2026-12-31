@@ -106,6 +106,7 @@ def league_report(scores: Scores) -> dict[str, Any]:
             "runs": record.runs,
             "rounds": [
                 found.model_dump(by_alias=True, include={"id", "search", "budget", "opponents"})
+                | {"accounts": {name: account.id for name, account in found.accounts.items()}}
                 for found in record.rounds
             ],
         },
@@ -133,7 +134,7 @@ def league_report(scores: Scores) -> dict[str, Any]:
         ],
         "losses": losses,
         "plans": [_plan(found) for found in scores.submissions.values()],
-        "notes": _version_notes(scores),
+        "notes": [*_account_notes(scores), *_version_notes(scores)],
     }
 
 
@@ -213,6 +214,40 @@ def _strategies(scores: Scores, results: Results) -> list[dict[str, Any]]:
     )
 
 
+def _account_digest(scores: Scores, round_id: str, participant: str) -> str | None:
+    account = scores.league.account(round_id, participant)
+    return None if account is None else account.digest
+
+
+def _account_notes(scores: Scores) -> list[str]:
+    seats = [seat.id for seat in scores.league.record.participants]
+    uneven = [
+        round_id
+        for round_id in scores.rounds
+        if len({_account_digest(scores, round_id, name) for name in seats}) > 1
+    ]
+    if not uneven:
+        return []
+    return [
+        f"参加者によってアカウントが違う回がある（{'・'.join(uneven)}）。順位と作戦ごとの成績には、"
+        "所持・育成の差も入る"
+    ]
+
+
+def _different_accounts(scores: Scores, before: str, after: str) -> dict[str, str]:
+    """2人のアカウントの中身が違う回 → 2人のアカウントの名前。"""
+
+    def name(round_id: str, participant: str) -> str:
+        account = scores.league.account(round_id, participant)
+        return "なし" if account is None else account.id
+
+    return {
+        round_id: f"{name(round_id, before)} と {name(round_id, after)}"
+        for round_id in scores.rounds
+        if _account_digest(scores, round_id, before) != _account_digest(scores, round_id, after)
+    }
+
+
 def _version_notes(scores: Scores) -> list[str]:
     now = scores.version.catalog_revision, scores.version.engine_revision
     planned: dict[tuple[str, str], list[str]] = {}
@@ -262,14 +297,21 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
         )
     elif {common["verdict"], direct["verdict"]} == {"BETTER", "WORSE"}:
         notes.append("直接対決では逆の判定になる。互いの相性なので、手順の良し悪しには使わない")
+    different = _different_accounts(scores, before, after)
+    if different:
+        names = "・".join(f"{round_id}（{pair}）" for round_id, pair in different.items())
+        notes.append(
+            f"2人のアカウントが違う回がある: {names}。"
+            "差には所持・育成の差も入るので、手順の良し悪しは判断できない"
+        )
     if old.strategy != new.strategy or old.planner != new.planner:
         notes.append("作戦か立案するAIも違うので、手引きの違いだけの差ではない")
-    elif old.guide_digest == new.guide_digest:
+    elif old.guide_digest == new.guide_digest and not different:
         notes.append("手引きの中身が同じなので、差は立案のばらつきを表す")
     if judged["verdict"] != "UNDECIDED":
         rows = pairs["headToHead" if common is None else "versusOthers"]
         assert rows is not None
-        notes.append(_limit_of_verdict([new - old for old, new in rows]))
+        notes.append(_limit_of_verdict([new - old for old, new in rows], bool(different)))
     count = len(results.rounds)
     if count < MINIMUM_ROUNDS:
         notes.append(f"{count}回では差を断定できない。少なくとも{MINIMUM_ROUNDS}回は要る")
@@ -286,16 +328,20 @@ def compare_participants(scores: Scores, before: str, after: str) -> dict[str, A
         ],
         **found,
         "verdict": judged["verdict"],
+        # 2人のアカウントの中身が違う回。あれば、判定は手順の良し悪しを表さない。
+        "differentAccounts": list(different),
         "judgedBy": "headToHead" if common is None else "versusOthers",
         "notes": notes,
     }
 
 
-def _limit_of_verdict(deltas: Sequence[float]) -> str:
+def _limit_of_verdict(deltas: Sequence[float], different_accounts: bool) -> str:
     low, high = min(deltas) * 100, max(deltas) * 100
+    # アカウントが違えば、手順が同じでも差が出る。
+    subject = "所持・育成と手順を合わせた成績" if different_accounts else "手順"
     return (
-        "判定が確かめたのは、2人の手順に差が無いとは考えにくいことまで。勝率の平均に差があると"
-        "言えるのは、差の出方が左右対称なときだけで、まれに大きく負ける手順は、少ない回では"
+        f"判定が確かめたのは、2人の{subject}に差が無いとは考えにくいことまで。勝率の平均に差があると"
+        "言えるのは、差の出方が左右対称なときだけで、まれに大きく負ける場合は、少ない回では"
         f"見分けられない（回ごとの差は{low:+.1f}〜{high:+.1f}ポイント）"
     )
 

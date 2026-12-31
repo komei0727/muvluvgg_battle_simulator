@@ -69,6 +69,7 @@ def test_every_participant_gets_the_same_search(tmp_path, api):
     status = invoke("league", "status", league)
     assert status["rounds"][0]["participants"][0] == {
         "id": "fast",
+        "account": None,
         "searchDir": str(search_dir(league, "r1", "fast")),
         "knowledge": str(league / "guides" / "fast" / "knowledge.md"),
         "strategy": str(league / "guides" / "fast" / "strategies" / "speed.md"),

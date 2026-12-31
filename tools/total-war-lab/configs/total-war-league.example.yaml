@@ -20,6 +20,11 @@ rounds:
   # search は、その回の条件にする総力戦の探索の設定（`search init` に渡すものと同じ）。
   # 所持・育成（space・inputs）、見せる相手と起点（opponents・starts）、使ってよい戦闘の数
   # （execution.budget）が、全員に同じように効く。同じ設定を何回使っても、立案の seed は回ごとに変わる。
+  #
+  # account を書くと、所持・育成を仮想アカウント（`total-war-lab account generate`）に替える。設定の space の
+  # unitPool・memoryPool、playerData・academyLevels・trainingOverrides、starts は使わず、起点はアカウントから作る。
+  # accounts は、参加者ごとに替えるときだけ書く。手順を比べる2人には、同じ回で同じアカウントを使わせる。
+  # - { id: r1, search: total-war-search.example.yaml, account: light-speed, accounts: { blind: heavy-firepower } }
   - { id: r1, search: total-war-search.example.yaml }
   - { id: r2, search: total-war-search.example.yaml }
   - { id: r3, search: total-war-search.example.yaml }
@@ -28,5 +33,6 @@ rounds:
   - { id: r6, search: total-war-search.example.yaml }
 scoring:
   runs: 48 # 対戦1組・陣営1つあたりの試行。seed は全員の提出がそろってから決まる
+# accountsDir: ../../data/accounts # アカウントの置き場所
 output:
   leaguesDir: ../../data/leagues

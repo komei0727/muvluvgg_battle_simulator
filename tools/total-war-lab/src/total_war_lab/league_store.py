@@ -1,4 +1,6 @@
-"""対戦の置き場所。参加者ごとの探索を同じ条件で作り、案の提出を受け付ける。
+"""対戦の置き場所。参加者ごとの探索を作り、案の提出を受け付ける。
+
+探索の条件は、割り当てた仮想アカウント（所持・育成と起点）のほかは全員で同じにする。
 
     <leaguesDir>/<id>/
       league.json                       # 確定した条件
@@ -16,7 +18,7 @@ import hashlib
 import json
 import shutil
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -35,8 +37,10 @@ from mlgg_lab_common.models import ConfigError, FormationSpec, Spec
 from mlgg_lab_common.search.candidate import CombinedCandidate, materialize
 from mlgg_lab_common.search.problem import SearchProblem, dump_problem
 
-from .league_config import LeagueConfig, Participant
-from .search_config import plan_search_config
+from .account_files import SavedAccount
+from .league_accounts import assigned_accounts, own_side
+from .league_config import LeagueConfig, LeagueRound, Participant
+from .search_config import load_search_config, plan_search_config
 from .search_profile import TOTAL_WAR_PROFILE
 
 LEAGUE = "league.json"
@@ -49,10 +53,21 @@ class LeagueSeat(Participant):
     guide_digest: str | None = Field(default=None, alias="guideDigest")
 
 
+class LeagueAccount(Spec):
+    """割り当てた仮想アカウント。中身は、作った探索の条件に写してある。"""
+
+    id: str
+    digest: str
+    problem_digest: str = Field(alias="problemDigest")
+
+
 class LeagueRoundRecord(Spec):
     id: str
     search: str
-    problem_digest: str = Field(alias="problemDigest")
+    # アカウントを割り当てていない参加者の探索の条件。全員に割り当てたら None。
+    problem_digest: str | None = Field(default=None, alias="problemDigest")
+    # 参加者ごとのアカウント。割り当てていない参加者は入らない。
+    accounts: dict[str, LeagueAccount] = Field(default_factory=dict)
     # 参加者1人が立案に使ってよい戦闘の数。
     budget: int
     # 立案に見せた、予想する相手。
@@ -97,7 +112,8 @@ def create_league(path: Path, config: LeagueConfig, catalog: Catalog) -> League:
     if directory.exists():
         raise ConfigError(f"{directory}: 同じ id の対戦が既にある")
     guides = {seat.id: _guide_of(base, seat) for seat in config.participants}
-    problems = _problems(base, config, catalog)
+    accounts = assigned_accounts(base, config)
+    problems = _problems(base, config, catalog, accounts)
     directory.parent.mkdir(parents=True, exist_ok=True)
     # 途中で止まっても、作りかけを対戦として開けないようにする。
     building = Path(tempfile.mkdtemp(prefix=f".{config.id}-", dir=directory.parent))
@@ -109,10 +125,11 @@ def create_league(path: Path, config: LeagueConfig, catalog: Catalog) -> League:
             )
             for seat in config.participants
         ]
-        for round_id, problem in problems.items():
+        for found in config.rounds:
             for seat in seats:
+                problem = problems[found.id, seat.id]
                 _, store = create_search(
-                    building / "searches" / round_id,
+                    building / "searches" / found.id,
                     problem,
                     TOTAL_WAR_PROFILE.adapter(problem),
                     search_id=seat.id,
@@ -125,14 +142,10 @@ def create_league(path: Path, config: LeagueConfig, catalog: Catalog) -> League:
             catalogRevision=catalog.catalog_revision,
             participants=seats,
             rounds=[
-                LeagueRoundRecord(
-                    id=found.id,
-                    search=found.search,
-                    problemDigest=_digest(problems[found.id]),
-                    budget=problems[found.id].execution.budget.max_submitted_runs,
-                    opponents=list(
-                        dict.fromkeys(m.opponent_id for m in problems[found.id].matchups or ())
-                    ),
+                _round_record(
+                    found,
+                    {seat.id: problems[found.id, seat.id] for seat in seats},
+                    {s.id: accounts[found.id, s.id] for s in seats if (found.id, s.id) in accounts},
                 )
                 for found in config.rounds
             ],
@@ -144,6 +157,30 @@ def create_league(path: Path, config: LeagueConfig, catalog: Catalog) -> League:
         shutil.rmtree(building, ignore_errors=True)
         raise
     return League(directory)
+
+
+def _round_record(
+    found: LeagueRound,
+    problems: Mapping[str, SearchProblem],
+    accounts: Mapping[str, SavedAccount],
+) -> LeagueRoundRecord:
+    # 予算と相手は、アカウントによらず同じ。
+    shared = next(iter(problems.values()))
+    return LeagueRoundRecord(
+        id=found.id,
+        search=found.search,
+        problemDigest=next(
+            (_digest(problem) for name, problem in problems.items() if name not in accounts), None
+        ),
+        accounts={
+            name: LeagueAccount(
+                id=account.id, digest=account.digest, problemDigest=_digest(problems[name])
+            )
+            for name, account in accounts.items()
+        },
+        budget=shared.execution.budget.max_submitted_runs,
+        opponents=list(dict.fromkeys(m.opponent_id for m in shared.matchups or ())),
+    )
 
 
 def _guide_of(base: Path, seat: Participant) -> Path | None:
@@ -178,12 +215,28 @@ def guide_files(guide: Path) -> list[Path]:
     return [guide / KNOWLEDGE, *sorted((guide / STRATEGIES).glob("*.md"))]
 
 
-def _problems(base: Path, config: LeagueConfig, catalog: Catalog) -> dict[str, SearchProblem]:
+def _problems(
+    base: Path,
+    config: LeagueConfig,
+    catalog: Catalog,
+    accounts: Mapping[tuple[str, str], SavedAccount],
+) -> dict[tuple[str, str], SearchProblem]:
+    """（回, 参加者）ごとの条件。同じ回の同じアカウントは、同じものになる。"""
     method = interactive_method(TOTAL_WAR_PROFILE).binding()
-    found: dict[str, SearchProblem] = {}
+    planned: dict[tuple[str, str | None], SearchProblem] = {}
+    found: dict[tuple[str, str], SearchProblem] = {}
     for item in config.rounds:
-        plan = plan_search_config(config_path(base, item.search), method=method, catalog=catalog)
-        found[item.id] = _with_round_seeds(plan.problem, f"{config.id}/{item.id}")
+        path = config_path(base, item.search)
+        for seat in config.participants:
+            account = accounts.get((item.id, seat.id))
+            key = item.id, None if account is None else account.id
+            if key not in planned:
+                own = None
+                if account is not None:
+                    own = own_side(account, catalog, load_search_config(path).space)
+                plan = plan_search_config(path, method=method, catalog=catalog, own_side=own)
+                planned[key] = _with_round_seeds(plan.problem, f"{config.id}/{item.id}")
+            found[item.id, seat.id] = planned[key]
     apis = {canonical_json(p.execution.api.model_dump(mode="json")) for p in found.values()}
     if len(apis) > 1:
         raise ConfigError("rounds: 探索の設定の execution.api が、回によって違う。採点にも使う")
@@ -244,15 +297,20 @@ class League:
     def search_dir(self, round_id: str, participant: str) -> Path:
         return self.directory / "searches" / round_id / participant
 
-    def problem(self, round_id: str) -> SearchProblem:
-        """その回の条件。参加者によらず同じ。"""
-        directory = self.search_dir(round_id, self.record.participants[0].id)
-        with open_search(directory, snapshot=True) as store:
-            return self._checked(self.round(round_id), store)
+    def account(self, round_id: str, participant: str) -> LeagueAccount | None:
+        return self.round(round_id).accounts.get(self.seat(participant).id)
 
-    def _checked(self, found: LeagueRoundRecord, store: SqliteSearchStore) -> SearchProblem:
+    def problem(self, round_id: str, participant: str | None = None) -> SearchProblem:
+        """その回の、その参加者の条件。所持・育成と起点のほかは、どの参加者でも同じ。"""
+        name = participant or self.record.participants[0].id
+        with open_search(self.search_dir(round_id, name), snapshot=True) as store:
+            return self._checked(round_id, name, store)
+
+    def _checked(self, round_id: str, participant: str, store: SqliteSearchStore) -> SearchProblem:
         problem = store.load_problem()
-        if _digest(problem) != found.problem_digest:
+        account = self.account(round_id, participant)
+        expected = self.round(round_id).problem_digest
+        if _digest(problem) != (expected if account is None else account.problem_digest):
             raise ConfigError(
                 f"{store.directory}: この対戦が作った探索と条件が違う。"
                 "league init が作った探索で立案する"
@@ -275,7 +333,7 @@ class League:
         if path.exists() and not replace:
             raise ConfigError(f"{found.id}/{seat.id} は提出済み。差し替えるなら --replace を付ける")
         with open_search(self.search_dir(found.id, seat.id)) as store:
-            problem = self._checked(found, store)
+            problem = self._checked(found.id, seat.id, store)
             [candidate_id] = resolve_candidates(store, [candidate])
             chosen = saved_candidates(store)[candidate_id]
             assert isinstance(chosen, CombinedCandidate)
@@ -317,6 +375,7 @@ class League:
         rounds = []
         for found in self.record.rounds:
             participants = []
+            accounts = found.accounts
             for seat in self.record.participants:
                 directory = self.search_dir(found.id, seat.id)
                 with open_search(directory, snapshot=True) as store:
@@ -328,6 +387,7 @@ class League:
                 participants.append(
                     {
                         "id": seat.id,
+                        "account": None if seat.id not in accounts else accounts[seat.id].id,
                         "searchDir": str(directory),
                         "knowledge": None if guide is None else str(guide / KNOWLEDGE),
                         "strategy": strategy,
@@ -340,7 +400,7 @@ class League:
                 {
                     "id": found.id,
                     # 育成を仮定した相手など、条件を読むときの注意。
-                    "warnings": self.problem(found.id).provenance.warnings,
+                    "warnings": self._warnings(found.id),
                     "participants": participants,
                 }
             )
@@ -351,6 +411,18 @@ class League:
             "scoringStarted": self.scoring_dir.exists(),
             "rounds": rounds,
         }
+
+    def _warnings(self, round_id: str) -> list[str]:
+        """条件についての注意。全員に当てはまらないものには、当てはまる参加者を添える。"""
+        names = [seat.id for seat in self.record.participants]
+        about: dict[str, list[str]] = {}
+        for name in names:
+            for warning in dict.fromkeys(self.problem(round_id, name).provenance.warnings):
+                about.setdefault(warning, []).append(name)
+        return [
+            warning if found == names else f"{'・'.join(found)}: {warning}"
+            for warning, found in about.items()
+        ]
 
     def _entries(self) -> Iterator[tuple[str, str]]:
         for found in self.record.rounds:

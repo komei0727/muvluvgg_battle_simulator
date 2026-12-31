@@ -2,7 +2,7 @@
 
 所持・育成・公開する情報（予想する相手と起点）・試行数の上限は、回ごとの探索の設定
 （`search init` に渡すものと同じ YAML）が決める。ここには、誰が何を手引きにして立案し、何回戦うかを
-書く。
+書く。所持・育成・起点だけは、仮想アカウントで置き換えられる。
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from mlgg_lab_common.inputs.yaml_io import load_yaml_mapping
 from mlgg_lab_common.models import ConfigError, Spec
 
 from .environment_config import EnvironmentId
+from .prediction_config import Name
 
 
 class Participant(Spec):
@@ -41,6 +42,10 @@ class LeagueRound(Spec):
     id: EnvironmentId
     # この回の条件にする、総力戦の探索の設定。同じものを何回使ってもよい。
     search: str = Field(min_length=1)
+    # この回に全員が使う仮想アカウントの名前。省くと、探索の設定の所持・育成を使う。
+    account: Name | None = None
+    # 参加者ごとに `account` と変えるときだけ書く。手順を比べる2人には、同じものを使わせる。
+    accounts: dict[str, Name] = Field(default_factory=dict)
 
 
 class Scoring(Spec):
@@ -57,12 +62,21 @@ class LeagueConfig(Spec):
     participants: list[Participant] = Field(min_length=2)
     rounds: list[LeagueRound] = Field(min_length=1)
     scoring: Scoring
+    # `total-war-lab account generate` が書いたアカウントの置き場所。
+    accounts_dir: str = Field(default="../../data/accounts", alias="accountsDir", min_length=1)
     output: LeagueOutput = Field(default_factory=LeagueOutput)
 
     @model_validator(mode="after")
     def check_ids(self) -> LeagueConfig:
         _reject_repeated("participants", [found.id for found in self.participants])
         _reject_repeated("rounds", [found.id for found in self.rounds])
+        seats = {found.id for found in self.participants}
+        for found in self.rounds:
+            if unknown := sorted({*found.accounts} - seats):
+                raise ValueError(
+                    f"rounds: {found.id} の accounts に、参加者でない名前がある: "
+                    f"{', '.join(unknown)}"
+                )
         return self
 
 

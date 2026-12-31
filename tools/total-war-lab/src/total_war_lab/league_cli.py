@@ -58,7 +58,7 @@ def init_command(
     access_key: AccessKey = None,
     target: TargetOpt = None,
 ) -> None:
-    """条件を確定し、回と参加者ごとに、同じ条件の探索を1つずつ作る。"""
+    """条件を確定し、回と参加者ごとに探索を1つずつ作る。違ってよいのは所持・育成だけ。"""
     try:
         settings = load_league_config(config)
         # 接続先はどの回も同じでなければならず、違えば作る前に断る。

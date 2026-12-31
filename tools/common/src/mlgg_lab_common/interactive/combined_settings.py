@@ -161,13 +161,17 @@ def plan_combined_settings(
     *,
     applies_to: str,
     academy_levels: AcademyLevels | None = None,
+    starts: list[list[FormationSpec]] | None = None,
 ) -> CombinedPlan:
     """起点・範囲・育成条件を確定する。`applies_to` は、手持ちデータを当てる先の名前。
 
-    `academy_levels` を渡すと、手持ちデータの学園レベルより優先する。
+    `academy_levels` を渡すと、手持ちデータの学園レベルより優先する。`starts` を渡すと、
+    `config.starts` の編成として使い、編成ライブラリは読まない。
     """
     base = path.parent
-    starts, sources = load_combined_starts(path, config)
+    sources: list[InputSource] = []
+    if starts is None:
+        starts, sources = load_combined_starts(path, config)
     spaces = formation_spaces(config, starts)
     space = SearchSpace(
         unitPool=list(dict.fromkeys(uid for s in spaces for uid in s.unit_pool)),
