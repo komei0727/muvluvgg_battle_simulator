@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【聖夜のサンタシンガー】綺羅クララ",
     "characterName": "綺羅クララ",
-    "characterId": "CHAR_CLARA_KIRA"
+    "characterId": "CHAR_CLARA_KIRA",
+    "acquisition": { "releasedOn": "2025-12-16", "kind": "STANDARD" }
   }
 }

@@ -70,5 +70,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "友達みたいなこと", "tags": [] }
+  "metadata": {
+    "displayName": "友達みたいなこと",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-08-06", "kind": "LIMITED", "paid": true }
+  }
 }

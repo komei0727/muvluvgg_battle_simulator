@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【歩む先に新たな日常を】コトハ",
     "characterName": "コトハ",
-    "characterId": "CHAR_KOTOHA"
+    "characterId": "CHAR_KOTOHA",
+    "acquisition": { "releasedOn": "2026-10-13", "kind": "STANDARD" }
   }
 }

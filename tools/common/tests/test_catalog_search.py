@@ -1,5 +1,7 @@
 """Catalogの検索（ID・表示名・キャラクター名の部分一致、カテゴリ・手持ちの絞り込み）。"""
 
+from datetime import date
+
 import pytest
 
 from mlgg_lab_common.inputs.catalog import Catalog, search_memories, search_units
@@ -139,3 +141,46 @@ def test_memories_are_narrowed_to_the_pool():
     found = search_memories(TRAITS, pool_ids={"MEM_B"})
 
     assert [memory.memory_definition_id for memory in found] == ["MEM_B"]
+
+
+def test_acquisition_labels_are_read_and_stay_empty_when_the_api_has_none():
+    body = {
+        **CATALOG_BODY,
+        "units": [
+            {
+                **CATALOG_BODY["units"][0],
+                "affiliations": ["AFF_A"],
+                "acquisition": {"releasedOn": "2026-03-17", "kind": "STANDARD"},
+            },
+            CATALOG_BODY["units"][1],
+        ],
+        "memories": [
+            {
+                **CATALOG_BODY["memories"][0],
+                "acquisition": {
+                    "releasedOn": "2026-06-11",
+                    "kind": "LIMITED",
+                    "paid": True,
+                    "requiredAffection": {"affiliationId": "AFF_A", "level": 45},
+                },
+            },
+            CATALOG_BODY["memories"][1],
+        ],
+    }
+    catalog = Catalog.model_validate(body)
+    unit, unlabelled_unit = catalog.units
+    memory, unlabelled_memory = catalog.memories
+    assert unit.affiliations == ["AFF_A"]
+    assert unit.acquisition is not None
+    assert unit.acquisition.released_on == date(2026, 3, 17)
+    assert unit.acquisition.kind == "STANDARD"
+    assert memory.acquisition is not None
+    assert memory.acquisition.paid is True
+    assert memory.acquisition.required_affection is not None
+    assert memory.acquisition.required_affection.affiliation_id == "AFF_A"
+    assert memory.acquisition.required_affection.unit_definition_id is None
+    assert memory.acquisition.required_affection.level == 45
+    # 古いAPIは返さない。無いことを、恒常や無償と取り違えない。
+    assert unlabelled_unit.acquisition is None
+    assert unlabelled_unit.affiliations == []
+    assert unlabelled_memory.acquisition is None

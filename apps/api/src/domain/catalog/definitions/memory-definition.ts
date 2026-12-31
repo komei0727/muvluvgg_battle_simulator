@@ -1,3 +1,8 @@
+import {
+  createMemoryAcquisition,
+  type MemoryAcquisition,
+  type MemoryAcquisitionInput,
+} from "./acquisition.js";
 import { createMemoryDefinitionId, type MemoryDefinitionId } from "./catalog-ids.js";
 import {
   createEffectSequence,
@@ -57,13 +62,21 @@ export interface TriggeredEffectInput {
 export interface MemoryDefinition {
   readonly memoryDefinitionId: MemoryDefinitionId;
   readonly triggeredEffects: readonly TriggeredEffect[];
-  readonly metadata: { readonly displayName: string; readonly tags: readonly string[] };
+  readonly metadata: {
+    readonly displayName: string;
+    readonly tags: readonly string[];
+    readonly acquisition?: MemoryAcquisition;
+  };
 }
 
 export interface MemoryDefinitionInput {
   readonly memoryDefinitionId: string;
   readonly triggeredEffects?: readonly TriggeredEffectInput[];
-  readonly metadata: { readonly displayName: string; readonly tags?: readonly string[] };
+  readonly metadata: {
+    readonly displayName: string;
+    readonly tags?: readonly string[];
+    readonly acquisition?: MemoryAcquisitionInput;
+  };
 }
 
 function createActivationLimit(
@@ -162,9 +175,16 @@ export function createMemoryDefinition(
   }
   assertConsistentSharedGroups(triggeredEffects, `${path}.triggeredEffects`);
 
+  const { acquisition } = input.metadata;
   return deepFreeze({
     memoryDefinitionId,
     triggeredEffects,
-    metadata: { displayName: input.metadata.displayName, tags: input.metadata.tags ?? [] },
+    metadata: {
+      displayName: input.metadata.displayName,
+      tags: input.metadata.tags ?? [],
+      ...(acquisition === undefined
+        ? {}
+        : { acquisition: createMemoryAcquisition(acquisition, `${path}.metadata.acquisition`) }),
+    },
   });
 }

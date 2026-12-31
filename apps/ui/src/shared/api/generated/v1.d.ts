@@ -22525,10 +22525,25 @@ export interface paths {
                 unitType: string;
                 role: string;
                 positionAptitudes: ("FRONT" | "BACK")[];
+                affiliations?: string[];
+                acquisition?: {
+                  releasedOn: string;
+                  kind: string;
+                };
               }[];
               memories: {
                 memoryDefinitionId: string;
                 displayName: string;
+                acquisition?: {
+                  releasedOn: string;
+                  kind: string;
+                  paid: boolean;
+                  requiredAffection?: {
+                    unitDefinitionId?: string;
+                    affiliationId?: string;
+                    level: number;
+                  };
+                };
               }[];
               gearEffects: {
                 stat: string;

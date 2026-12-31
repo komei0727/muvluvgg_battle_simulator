@@ -84,6 +84,7 @@
   ],
   "metadata": {
     "displayName": "気になる装備",
-    "tags": []
+    "tags": [],
+    "acquisition": { "releasedOn": "2025-10-30", "kind": "LIMITED", "paid": true }
   }
 }

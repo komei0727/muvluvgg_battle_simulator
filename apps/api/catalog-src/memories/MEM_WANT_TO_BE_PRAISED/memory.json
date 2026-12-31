@@ -65,5 +65,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "褒められたい系女子", "tags": [] }
+  "metadata": {
+    "displayName": "褒められたい系女子",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-09-03",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_URUU_TIMID", "level": 10 }
+    }
+  }
 }

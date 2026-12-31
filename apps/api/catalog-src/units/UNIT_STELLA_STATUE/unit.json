@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【スタチュービューティー】ステラ・ブレーメル",
     "characterName": "ステラ・ブレーメル",
-    "characterId": "CHAR_STELLA_BREMER"
+    "characterId": "CHAR_STELLA_BREMER",
+    "acquisition": { "releasedOn": "2026-06-09", "kind": "LIMITED" }
   }
 }

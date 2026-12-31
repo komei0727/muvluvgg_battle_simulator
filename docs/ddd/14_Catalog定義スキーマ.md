@@ -265,15 +265,43 @@ metadata:
 
 ### metadata
 
-| フィールド      | 型       | 必須 | 制約                         |
-| --------------- | -------- | ---- | ---------------------------- |
-| `displayName`   | string   | ✓    | raw の名前                   |
-| `characterName` | string   | ✓    | 衣装名を除いたキャラクター名 |
-| `characterId`   | string   | ✓    | 正規化ID                     |
-| `affiliations`  | string[] | ✓    | 所属ID。空配列可             |
-| `tags`          | string[] | ✓    | 任意タグ。空配列可           |
+| フィールド      | 型       | 必須 | 制約                                                    |
+| --------------- | -------- | ---- | ------------------------------------------------------- |
+| `displayName`   | string   | ✓    | raw の名前                                              |
+| `characterName` | string   | ✓    | 衣装名を除いたキャラクター名                            |
+| `characterId`   | string   | ✓    | 正規化ID                                                |
+| `affiliations`  | string[] | ✓    | 所属ID。空配列可                                        |
+| `tags`          | string[] | ✓    | 任意タグ。空配列可                                      |
+| `acquisition`   | object   | △    | 実装日と入手区分。`PLAYABLE` では付ける。敵では拒否する |
 
 `affiliations` は Memory の所属フィルタで使用する。所属不明の場合は空配列にし、所属フィルタを必要とする Memory の Catalog 化時に補完する。`affiliationId`（`AFF_*`、大文字スネーク）は `catalog-src/units/<id>/unit.json` の `metadata.affiliations` が正本である。新規採番は Memory 原文の所属句を根拠に行い、表示名の字面一致だけでは補完しない。
+
+### acquisition（実装日と入手区分）
+
+ユニットとメモリーが、いつ、どう手に入るようになったかを表す。戦闘の計算には使わない。所持状況を組み立てる側（分析ラボ）が Catalog 一覧API から読む。
+
+| フィールド          | 対象     | 値                                                                         |
+| ------------------- | -------- | -------------------------------------------------------------------------- |
+| `releasedOn`        | 両方     | 実装日（`YYYY-MM-DD`、実在する日付）。復刻があっても最初の日付             |
+| `kind`              | 両方     | `STANDARD`（恒常）・`LIMITED`（限定）・`DISTRIBUTED`（配布。ユニットだけ） |
+| `paid`              | メモリー | お金を払わないと手に入らないなら `true`                                    |
+| `requiredAffection` | メモリー | 任意。手に入れるのに要る親愛度                                             |
+
+`requiredAffection` は `unitDefinitionId` か `affiliationId` のどちらか一方と、`level` を持つ。`affiliationId` のときの `level` はチーム全員の合計とする。相手は `PLAYABLE` のユニットの中に居なければならない（`DANGLING_REFERENCE`）。
+
+情報源は攻略Wikiの「キャラクター一覧」「メモリー一覧」とし、入手手段を次のように読み替える。
+
+| 一覧の入手手段                                   | `kind`        | `paid`  |
+| ------------------------------------------------ | ------------- | ------- |
+| ガチャ、事前登録ガチャ                           | `STANDARD`    | —       |
+| 期間限定ガチャ                                   | `LIMITED`     | —       |
+| 記念ログインボーナスのユニット                   | `DISTRIBUTED` | —       |
+| 期間限定販売（有償ジェム）                       | `LIMITED`     | `true`  |
+| 商品の特典シリアルコード                         | `LIMITED`     | `true`  |
+| ログインボーナス、期間限定のミッションのメモリー | `LIMITED`     | `false` |
+| 親愛度（ユニット、チームの合計）                 | `STANDARD`    | `false` |
+
+定義の必須項目にはしない。テスト用の定義と敵が持たないためで、`catalog-src` の付け忘れは `IT-CAT-INV-006` が検出する。
 
 ### levelGrowthとrankGrowthの求め方
 
@@ -3142,11 +3170,11 @@ metadata:
 
 ### フィールド詳細
 
-| フィールド           | 型       | 必須 | 制約                  |
-| -------------------- | -------- | ---- | --------------------- |
-| `memoryDefinitionId` | string   | ✓    | 一意                  |
-| `triggeredEffects`   | object[] | ✓    | 1件以上。v2唯一の表現 |
-| `metadata`           | object   | ✓    | displayName / tags    |
+| フィールド           | 型       | 必須 | 制約                                                                                 |
+| -------------------- | -------- | ---- | ------------------------------------------------------------------------------------ |
+| `memoryDefinitionId` | string   | ✓    | 一意                                                                                 |
+| `triggeredEffects`   | object[] | ✓    | 1件以上。v2唯一の表現                                                                |
+| `metadata`           | object   | ✓    | displayName / tags / acquisition（[実装日と入手区分](#acquisition実装日と入手区分)） |
 
 単純な「戦闘開始時に味方へ stat 補正」も、`APPLY_STAT_MOD` を持つ `triggeredEffects` として表現する（`eventType: BattleStarted`、`side: ALLY` の `selector`、`duration.timeLimit: { unit: BATTLE, count: 1 }`）。`modifiers` 省略記法は廃止した。
 
@@ -3377,7 +3405,8 @@ Catalog v3 検証器は次を確認する。
 11. `decay.linkedEffects` に同じ種類の効果が重複せず、`decay.linkedEffects`・`REMOVE_EFFECTS` の `SPECIFIC_EFFECT` の各指定に直接解除できる効果が存在し得る（「マーカー・免疫の入力制約」）。
 12. `EFFECT_IMMUNITY` の `SPECIFIC_EFFECT` の各指定が免疫の判定を受ける付与であり、`STATUS_BLOCKED` は状態異常を防げる免疫だけが、`maxBlocks` 以内の回数で宣言する（同上）。
 13. `EncounterDefinition` が参照する Unit が存在し（`DANGLING_REFERENCE`）、`COMBINED_EXERCISE_ENEMY` である（`ENCOUNTER_UNIT_CATEGORY_MISMATCH`）。ボスがちょうど1体で（`ENCOUNTER_BOSS_NOT_SINGLE`）、配置が重複しない（`ENCOUNTER_POSITION_OVERLAP`）。
-14. `extraSkillDefinitionId` と `extraGaugeMaximum` の省略は `COMBINED_EXERCISE_ENEMY` だけに許し、そろって省略されている。
+14. Memory の `metadata.acquisition.requiredAffection` が指すユニットまたは所属が、`PLAYABLE` の Unit の中に存在する（`DANGLING_REFERENCE`）。
+15. `extraSkillDefinitionId` と `extraGaugeMaximum` の省略は `COMBINED_EXERCISE_ENEMY` だけに許し、そろって省略されている。
 
 ---
 
@@ -3385,7 +3414,8 @@ Catalog v3 検証器は次を確認する。
 
 Unit / Memory Markdown から Catalog v3 へ変換する際は、次をテンプレートへ追加する。
 
-- Unit metadata: `characterName`, `characterId`, `affiliations`
+- Unit metadata: `characterName`, `characterId`, `affiliations`, `acquisition`
+- Memory metadata: `acquisition`
 - Unit generated fields: `baseStats.affinityBonus = 0.25`, `baseStats.criticalDamageBonus = 0.5`, `extraGaugeMaximum = EX skill cost.amount`
 - Skill: `targetBindings`, `attacks`, `steps`（各DAMAGE参照の `attackKey`）
 - EffectAction: `formula`, `duration`, `stacking`

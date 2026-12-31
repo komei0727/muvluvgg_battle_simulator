@@ -60,5 +60,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "最大の幸運は", "tags": [] }
+  "metadata": {
+    "displayName": "最大の幸運は",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-09-24", "kind": "LIMITED", "paid": true }
+  }
 }

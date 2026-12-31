@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【双翼のフロントランナー】ニーナ／ジーナ・ミーシナ",
     "characterName": "ニーナ／ジーナ・ミーシナ",
-    "characterId": "CHAR_NINA_ZINA_MISHINA"
+    "characterId": "CHAR_NINA_ZINA_MISHINA",
+    "acquisition": { "releasedOn": "2026-09-15", "kind": "STANDARD" }
   }
 }

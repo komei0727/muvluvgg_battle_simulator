@@ -60,5 +60,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "あたしを焦がさないで", "tags": [] }
+  "metadata": {
+    "displayName": "あたしを焦がさないで",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-12-10", "kind": "LIMITED", "paid": true }
+  }
 }

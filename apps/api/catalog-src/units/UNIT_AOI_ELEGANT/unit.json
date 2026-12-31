@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【優雅なる規律の花】生駒葵",
     "characterName": "生駒葵",
-    "characterId": "CHAR_AOI_IKOMA"
+    "characterId": "CHAR_AOI_IKOMA",
+    "acquisition": { "releasedOn": "2026-06-16", "kind": "STANDARD" }
   }
 }

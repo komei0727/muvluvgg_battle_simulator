@@ -64,5 +64,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "知りたいキミの秘密", "tags": [] }
+  "metadata": {
+    "displayName": "知りたいキミの秘密",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-09-03",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_LAYLA_ENTREPRENEUR", "level": 10 }
+    }
+  }
 }

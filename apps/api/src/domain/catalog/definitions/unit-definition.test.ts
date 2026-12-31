@@ -276,4 +276,33 @@ describe("UnitDefinition", () => {
       }),
     ).toThrow(DomainValidationError);
   });
+
+  const acquisition = { releasedOn: "2025-09-03", kind: "STANDARD" };
+
+  it("UT-CAT-UNIT-031: carries the acquisition label, and omits it when the definition has none", () => {
+    const input = minimalUnitInput();
+    const labelled = createUnitDefinition({
+      ...input,
+      metadata: { ...input.metadata, acquisition },
+    });
+    expect(labelled.metadata.acquisition).toEqual(acquisition);
+    expect(createUnitDefinition(input).metadata).not.toHaveProperty("acquisition");
+  });
+
+  it.each([
+    { category: "EXERCISE_ENEMY", exerciseActive: true },
+    { category: "COMBINED_EXERCISE_ENEMY" },
+  ])(
+    "UT-CAT-UNIT-032: rejects an acquisition label on an enemy, which nobody can own ($category)",
+    (categoryFields) => {
+      const input = minimalUnitInput();
+      expect(() =>
+        createUnitDefinition({
+          ...input,
+          ...categoryFields,
+          metadata: { ...input.metadata, acquisition },
+        }),
+      ).toThrow("unit.metadata.acquisition");
+    },
+  );
 });

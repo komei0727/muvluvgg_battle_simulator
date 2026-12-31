@@ -84,6 +84,12 @@
   ],
   "metadata": {
     "displayName": "Pyxis Ma Soeur",
-    "tags": []
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-09-03",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "affiliationId": "AFF_PYXIS_MA_SOEUR", "level": 45 }
+    }
   }
 }

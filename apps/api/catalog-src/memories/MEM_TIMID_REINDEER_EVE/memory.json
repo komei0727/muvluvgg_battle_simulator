@@ -57,5 +57,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "臆病トナカイの聖夜", "tags": [] }
+  "metadata": {
+    "displayName": "臆病トナカイの聖夜",
+    "tags": [],
+    "acquisition": { "releasedOn": "2025-12-18", "kind": "LIMITED", "paid": true }
+  }
 }

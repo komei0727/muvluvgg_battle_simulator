@@ -71,5 +71,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "１日ユーロ・タワー体験", "tags": [] }
+  "metadata": {
+    "displayName": "１日ユーロ・タワー体験",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-04-16", "kind": "LIMITED", "paid": true }
+  }
 }

@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【純白のラッキーガール】一条白奈",
     "characterName": "一条白奈",
-    "characterId": "CHAR_SHIRANA_ICHIJO"
+    "characterId": "CHAR_SHIRANA_ICHIJO",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

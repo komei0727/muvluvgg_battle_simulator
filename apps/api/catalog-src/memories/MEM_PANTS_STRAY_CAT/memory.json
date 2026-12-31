@@ -62,5 +62,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "おパンツ咥えたドラネコ", "tags": [] }
+  "metadata": {
+    "displayName": "おパンツ咥えたドラネコ",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-05-28", "kind": "LIMITED", "paid": true }
+  }
 }

@@ -762,7 +762,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // 既存の定義は変更していない。
     // `2026-12-31.3` は新Memory 2件（`MEM_SHAPE_OF_WOVEN_BONDS`・`MEM_STRATEGIST_ONE_STEP_AHEAD`）の
     // 新規投入。発動回数の制限（`activationLimit`、R-MEM-06）を初めて使う。既存の定義は変更していない。
-    expect(catalog.catalogRevision).toBe("2026-12-31.3");
+    // `2026-12-31.4` は、プレイアブル全件とメモリー全件へ実装日と入手区分
+    // （`metadata.acquisition`）を付ける。戦闘の結果は変わらない。
+    expect(catalog.catalogRevision).toBe("2026-12-31.4");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

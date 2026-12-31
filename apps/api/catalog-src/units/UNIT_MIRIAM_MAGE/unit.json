@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【元気印の大魔導士】ミリアム・ヘイワード",
     "characterName": "ミリアム・ヘイワード",
-    "characterId": "CHAR_MIRIAM_HEYWARD"
+    "characterId": "CHAR_MIRIAM_HEYWARD",
+    "acquisition": { "releasedOn": "2026-05-26", "kind": "STANDARD" }
   }
 }

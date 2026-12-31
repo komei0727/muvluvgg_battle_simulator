@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【理解深き老成の智者】タチアナ・ドロズドヴァ",
     "characterName": "タチアナ・ドロズドヴァ",
-    "characterId": "CHAR_TATIANA_DROZDOVA"
+    "characterId": "CHAR_TATIANA_DROZDOVA",
+    "acquisition": { "releasedOn": "2026-06-30", "kind": "STANDARD" }
   }
 }

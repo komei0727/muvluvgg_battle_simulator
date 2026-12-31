@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【心色見つめるムードメーカー】エレーナ・パステルコワ",
     "characterName": "エレーナ・パステルコワ",
-    "characterId": "CHAR_ELENA_PASTELKOVA"
+    "characterId": "CHAR_ELENA_PASTELKOVA",
+    "acquisition": { "releasedOn": "2026-07-07", "kind": "STANDARD" }
   }
 }

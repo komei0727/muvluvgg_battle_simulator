@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【大吉ハッピーニューイヤー】朽葉ラミ",
     "characterName": "朽葉ラミ",
-    "characterId": "CHAR_RAMI_KUZUHA"
+    "characterId": "CHAR_RAMI_KUZUHA",
+    "acquisition": { "releasedOn": "2026-01-01", "kind": "STANDARD" }
   }
 }

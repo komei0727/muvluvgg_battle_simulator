@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【湯けむりの慈母】オルガ・ヴォルコワ",
     "characterName": "オルガ・ヴォルコワ",
-    "characterId": "CHAR_OLGA_VOLKOVA"
+    "characterId": "CHAR_OLGA_VOLKOVA",
+    "acquisition": { "releasedOn": "2026-11-17", "kind": "STANDARD" }
   }
 }

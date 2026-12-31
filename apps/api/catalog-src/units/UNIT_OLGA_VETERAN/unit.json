@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【歴戦の鉄母】オルガ・ヴォルコワ",
     "characterName": "オルガ・ヴォルコワ",
-    "characterId": "CHAR_OLGA_VOLKOVA"
+    "characterId": "CHAR_OLGA_VOLKOVA",
+    "acquisition": { "releasedOn": "2026-05-12", "kind": "STANDARD" }
   }
 }

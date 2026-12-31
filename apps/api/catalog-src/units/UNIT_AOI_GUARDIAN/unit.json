@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【厳格な規律の守護者】生駒葵",
     "characterName": "生駒葵",
-    "characterId": "CHAR_AOI_IKOMA"
+    "characterId": "CHAR_AOI_IKOMA",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

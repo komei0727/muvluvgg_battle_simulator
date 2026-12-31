@@ -62,5 +62,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "絶対命令行使権！", "tags": [] }
+  "metadata": {
+    "displayName": "絶対命令行使権！",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-04-30", "kind": "LIMITED", "paid": true }
+  }
 }

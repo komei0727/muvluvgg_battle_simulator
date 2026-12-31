@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【ナチュラルボーンサバイバー】鎧衣美琴",
     "characterName": "鎧衣美琴",
-    "characterId": "CHAR_YOROI_MIKOTO"
+    "characterId": "CHAR_YOROI_MIKOTO",
+    "acquisition": { "releasedOn": "2026-02-17", "kind": "LIMITED" }
   }
 }

@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【キョンシーハッカー】エヴィ・レーナルト",
     "characterName": "エヴィ・レーナルト",
-    "characterId": "CHAR_EVIE_RENALT"
+    "characterId": "CHAR_EVIE_RENALT",
+    "acquisition": { "releasedOn": "2025-10-20", "kind": "STANDARD" }
   }
 }

@@ -12,6 +12,24 @@
  * Catalog応答の外部契約型を持つ。
  */
 
+/** `10_API設計.md`「CatalogAcquisition」。ユニットの実装日と入手区分。 */
+export interface CatalogUnitAcquisitionResponseBody {
+  readonly releasedOn: string;
+  readonly kind: string;
+}
+
+/** `10_API設計.md`「CatalogAcquisition」。メモリーの実装日と入手区分。 */
+export interface CatalogMemoryAcquisitionResponseBody {
+  readonly releasedOn: string;
+  readonly kind: string;
+  readonly paid: boolean;
+  readonly requiredAffection?: {
+    readonly unitDefinitionId?: string;
+    readonly affiliationId?: string;
+    readonly level: number;
+  };
+}
+
 /** `10_API設計.md`「CatalogUnitSummaryResponse」。 */
 export interface CatalogUnitSummaryResponseBody {
   readonly unitDefinitionId: string;
@@ -27,12 +45,17 @@ export interface CatalogUnitSummaryResponseBody {
   readonly unitType: string;
   readonly role: string;
   readonly positionAptitudes: readonly string[];
+  /** 所属を持つユニットにだけ存在する。 */
+  readonly affiliations?: readonly string[];
+  /** 所持できるユニット（`PLAYABLE`）にだけ存在する。 */
+  readonly acquisition?: CatalogUnitAcquisitionResponseBody;
 }
 
 /** `10_API設計.md`「CatalogMemorySummaryResponse」。 */
 export interface CatalogMemorySummaryResponseBody {
   readonly memoryDefinitionId: string;
   readonly displayName: string;
+  readonly acquisition?: CatalogMemoryAcquisitionResponseBody;
 }
 
 /** `10_API設計.md`「CatalogGearEffectValueResponse」。 */

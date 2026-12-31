@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【旋律を紡ぐ静謐のディーヴァ】シエナ・クラーク",
     "characterName": "シエナ・クラーク",
-    "characterId": "CHAR_SIENA_CLARK"
+    "characterId": "CHAR_SIENA_CLARK",
+    "acquisition": { "releasedOn": "2026-03-24", "kind": "STANDARD" }
   }
 }

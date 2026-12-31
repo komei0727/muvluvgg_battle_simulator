@@ -69,5 +69,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "空想造形師ロージー", "tags": [] }
+  "metadata": {
+    "displayName": "空想造形師ロージー",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-09-03",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_ROSIE_ARTIST", "level": 10 }
+    }
+  }
 }

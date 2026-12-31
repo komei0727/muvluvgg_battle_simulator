@@ -55,5 +55,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "お嬢様直伝マナー講座", "tags": [] }
+  "metadata": {
+    "displayName": "お嬢様直伝マナー講座",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-06-25", "kind": "LIMITED", "paid": true }
+  }
 }

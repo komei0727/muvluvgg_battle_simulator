@@ -30,6 +30,18 @@ const catalogUnitSummaryResponseSchema = {
       items: { type: "string", enum: ["FRONT", "BACK"] },
       minItems: 1,
     },
+    // 所属を持つユニットだけが持つ。
+    affiliations: { type: "array", items: { type: "string" }, minItems: 1 },
+    // 所持できるユニットだけが持つ。`kind`は将来値を許容するため`enum`を持たない。
+    acquisition: {
+      type: "object",
+      additionalProperties: false,
+      required: ["releasedOn", "kind"],
+      properties: {
+        releasedOn: { type: "string" },
+        kind: { type: "string" },
+      },
+    },
   },
 } as const;
 
@@ -41,6 +53,26 @@ const catalogMemorySummaryResponseSchema = {
   properties: {
     memoryDefinitionId: { type: "string" },
     displayName: { type: "string" },
+    acquisition: {
+      type: "object",
+      additionalProperties: false,
+      required: ["releasedOn", "kind", "paid"],
+      properties: {
+        releasedOn: { type: "string" },
+        kind: { type: "string" },
+        paid: { type: "boolean" },
+        requiredAffection: {
+          type: "object",
+          additionalProperties: false,
+          required: ["level"],
+          properties: {
+            unitDefinitionId: { type: "string" },
+            affiliationId: { type: "string" },
+            level: { type: "integer", minimum: 1 },
+          },
+        },
+      },
+    },
   },
 } as const;
 

@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【蠱惑のキャンペーンガール】ロージー・ヒューズ",
     "characterName": "ロージー・ヒューズ",
-    "characterId": "CHAR_ROSIE_HUGHES"
+    "characterId": "CHAR_ROSIE_HUGHES",
+    "acquisition": { "releasedOn": "2026-08-18", "kind": "STANDARD" }
   }
 }

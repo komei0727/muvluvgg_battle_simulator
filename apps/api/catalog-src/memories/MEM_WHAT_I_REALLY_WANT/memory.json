@@ -65,5 +65,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "本当にやりたいこと", "tags": [] }
+  "metadata": {
+    "displayName": "本当にやりたいこと",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-09-03",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_SIENA_OFFSTAGE", "level": 10 }
+    }
+  }
 }

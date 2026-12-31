@@ -84,6 +84,12 @@
   ],
   "metadata": {
     "displayName": "Sirius Sugar",
-    "tags": []
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-09-03",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "affiliationId": "AFF_SIRIUS_SUGAR", "level": 45 }
+    }
   }
 }

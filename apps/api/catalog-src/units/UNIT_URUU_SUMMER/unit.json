@@ -40,6 +40,7 @@
     "tags": [],
     "displayName": "【夏色シャイガール】波瀬うるう",
     "characterName": "波瀬うるう",
-    "characterId": "CHAR_URUU_HASE"
+    "characterId": "CHAR_URUU_HASE",
+    "acquisition": { "releasedOn": "2026-08-04", "kind": "STANDARD" }
   }
 }

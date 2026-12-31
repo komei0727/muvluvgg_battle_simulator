@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【天真爛漫トラブルメーカー】タリサ・マナンダル",
     "characterName": "タリサ・マナンダル",
-    "characterId": "CHAR_TARISA_MANANDAL"
+    "characterId": "CHAR_TARISA_MANANDAL",
+    "acquisition": { "releasedOn": "2026-06-09", "kind": "LIMITED" }
   }
 }

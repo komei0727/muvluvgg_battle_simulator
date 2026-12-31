@@ -40,6 +40,7 @@
     "tags": [],
     "displayName": "【渚のスイートデビル】アニス・ベネット",
     "characterName": "アニス・ベネット",
-    "characterId": "CHAR_ANIS_BENNETT"
+    "characterId": "CHAR_ANIS_BENNETT",
+    "acquisition": { "releasedOn": "2026-07-28", "kind": "STANDARD" }
   }
 }

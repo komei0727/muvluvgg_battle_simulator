@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【自由に煌めくジョーカーカード】ユリア・バーンズ",
     "characterName": "ユリア・バーンズ",
-    "characterId": "CHAR_YURIA_BURNES"
+    "characterId": "CHAR_YURIA_BURNES",
+    "acquisition": { "releasedOn": "2026-09-01", "kind": "STANDARD" }
   }
 }

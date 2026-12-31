@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【自己に揺れる白湯気】フィー・ドレーゼ",
     "characterName": "フィー・ドレーゼ",
-    "characterId": "CHAR_FEE_DREZE"
+    "characterId": "CHAR_FEE_DREZE",
+    "acquisition": { "releasedOn": "2025-11-25", "kind": "STANDARD" }
   }
 }

@@ -39,6 +39,7 @@
     "tags": [],
     "displayName": "【スカーレット・ツイン】イーニァ＆クリスカ",
     "characterName": "イーニァ＆クリスカ",
-    "characterId": "CHAR_INIA_CRYSKA"
+    "characterId": "CHAR_INIA_CRYSKA",
+    "acquisition": { "releasedOn": "2026-10-20", "kind": "LIMITED" }
   }
 }

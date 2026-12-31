@@ -440,6 +440,8 @@ ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfinge
 | `unitType`          | string   | 必須 | `PHYSICAL`、`ENERGY`、`AGILE`。未知の将来値を許容する。                                                                         |
 | `role`              | string   | 必須 | Unit Role。将来追加を許容する。                                                                                                 |
 | `positionAptitudes` | string[] | 必須 | `FRONT`、`BACK`の1件以上。API編成入力の後衛 `REAR`とは名称が異なる。                                                            |
+| `affiliations`      | string[] | 任意 | 所属ID（`AFF_*`）。所属を持つUnitのときだけ現れる。                                                                             |
+| `acquisition`       | object   | 任意 | 実装日と入手区分（下の「CatalogAcquisition」）。`PLAYABLE` のUnitのときだけ現れる。                                             |
 
 ### CombinedExerciseEncounterResponse
 
@@ -454,10 +456,22 @@ ETagは `catalogRevision` と `gearEffects`（R-ENH-04 #3の効果表）のfinge
 
 ### CatalogMemorySummaryResponse
 
-| プロパティ           | 型     | 必須 | 説明                       |
-| -------------------- | ------ | ---- | -------------------------- |
-| `memoryDefinitionId` | string | 必須 | 不透明なMemory定義ID。     |
-| `displayName`        | string | 必須 | Catalog metadataの表示名。 |
+| プロパティ           | 型     | 必須 | 説明                                             |
+| -------------------- | ------ | ---- | ------------------------------------------------ |
+| `memoryDefinitionId` | string | 必須 | 不透明なMemory定義ID。                           |
+| `displayName`        | string | 必須 | Catalog metadataの表示名。                       |
+| `acquisition`        | object | 任意 | 実装日と入手区分（下の「CatalogAcquisition」）。 |
+
+### CatalogAcquisition
+
+いつ、どう手に入るようになったかを表す。戦闘の計算には使わない。値の決め方は `14_Catalog定義スキーマ.md`「acquisition（実装日と入手区分）」を正本とする。
+
+| プロパティ          | 型      | 必須 | 説明                                                                                                                                                                |
+| ------------------- | ------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `releasedOn`        | string  | 必須 | 実装日（`YYYY-MM-DD`）。                                                                                                                                            |
+| `kind`              | string  | 必須 | `STANDARD`（恒常）、`LIMITED`（限定）、`DISTRIBUTED`（配布。Unitだけ）。未知の将来値を許容する。                                                                    |
+| `paid`              | boolean | 必須 | Memoryだけ。お金を払わないと手に入らないなら `true`。                                                                                                               |
+| `requiredAffection` | object  | 任意 | Memoryだけ。手に入れるのに要る親愛度。`unitDefinitionId` か `affiliationId` のどちらか一方と、`level` を持つ。`affiliationId` のときの `level` はチーム全員の合計。 |
 
 ### CatalogSkillSummaryResponse
 

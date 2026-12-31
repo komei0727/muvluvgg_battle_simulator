@@ -36,6 +36,7 @@
     "tags": [],
     "displayName": "【砂浜の策謀家】姜小花",
     "characterName": "姜小花",
-    "characterId": "CHAR_SHOUKA_KYOU"
+    "characterId": "CHAR_SHOUKA_KYOU",
+    "acquisition": { "releasedOn": "2026-07-21", "kind": "STANDARD" }
   }
 }

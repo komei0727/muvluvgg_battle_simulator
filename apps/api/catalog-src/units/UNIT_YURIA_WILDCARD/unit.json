@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【享楽のワイルドカード】ユリア・バーンズ",
     "characterName": "ユリア・バーンズ",
-    "characterId": "CHAR_YURIA_BURNES"
+    "characterId": "CHAR_YURIA_BURNES",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

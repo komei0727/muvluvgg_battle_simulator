@@ -63,7 +63,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "絶対命令行使権！", "tags": [] }
+    "metadata": {
+      "displayName": "絶対命令行使権！",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-04-30", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_ALWAYS_PICO_BESIDE_YOU",
@@ -131,7 +135,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "お傍にいるのはいつでもピコですよ♪", "tags": [] }
+    "metadata": {
+      "displayName": "お傍にいるのはいつでもピコですよ♪",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-06-29", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_BLESSING_ON_JOURNEY",
@@ -200,7 +208,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "足跡に感謝を、旅路に祝福を", "tags": [] }
+    "metadata": {
+      "displayName": "足跡に感謝を、旅路に祝福を",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-10-07", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_BRIEF_RESPITE",
@@ -272,7 +284,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "束の間の息抜き", "tags": [] }
+    "metadata": {
+      "displayName": "束の間の息抜き",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-01-27",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_DOROTHEA_PIONEER", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_BUSY_DAY_SLUMBER",
@@ -336,7 +357,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "忙しい時のまどろみ", "tags": [] }
+    "metadata": {
+      "displayName": "忙しい時のまどろみ",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-04-02", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_CATS_AND_DOGS_BOND",
@@ -402,7 +427,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "腐れ縁で犬猿の仲？", "tags": [] }
+    "metadata": {
+      "displayName": "腐れ縁で犬猿の仲？",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-02-19", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_CHAOS_MAIDEN",
@@ -461,7 +490,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Chaos Maiden", "tags": [] }
+    "metadata": {
+      "displayName": "Chaos Maiden",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_CHAOS_MAIDEN", "level": 45 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_CHAOS_MAIDEN_TWINTAIL_FEST",
@@ -524,7 +562,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "カオスメイデンツインテ祭り♡", "tags": [] }
+    "metadata": {
+      "displayName": "カオスメイデンツインテ祭り♡",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-04-21", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_COLORFUL_BOUQUET",
@@ -585,7 +627,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Colorful Bouquet", "tags": [] }
+    "metadata": {
+      "displayName": "Colorful Bouquet",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_COLORFUL_BOUQUET", "level": 45 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_CURIOUS_EQUIPMENT",
@@ -646,7 +697,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "気になる装備", "tags": [] }
+    "metadata": {
+      "displayName": "気になる装備",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-10-30", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_DISCONTENT_AND_ANXIETY",
@@ -714,7 +769,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "不満と不安", "tags": [] }
+    "metadata": {
+      "displayName": "不満と不安",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-03-12", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_DONT_SCORCH_ME",
@@ -778,7 +837,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "あたしを焦がさないで", "tags": [] }
+    "metadata": {
+      "displayName": "あたしを焦がさないで",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-12-10", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_ELOPEMENT_FULL_THROTTLE",
@@ -848,7 +911,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "駆け落ちフルスロットル！", "tags": [] }
+    "metadata": {
+      "displayName": "駆け落ちフルスロットル！",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-12-04", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_ENCOUNTER_WITH_GIRLS",
@@ -904,7 +971,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "少女たちとの邂逅", "tags": [] }
+    "metadata": {
+      "displayName": "少女たちとの邂逅",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_EURO_TOWER_DAY",
@@ -979,7 +1050,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "１日ユーロ・タワー体験", "tags": [] }
+    "metadata": {
+      "displayName": "１日ユーロ・タワー体験",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-04-16", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_FANTASY_SCULPTOR_ROSIE",
@@ -1052,7 +1127,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "空想造形師ロージー", "tags": [] }
+    "metadata": {
+      "displayName": "空想造形師ロージー",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_ROSIE_ARTIST", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_FATHERS_AND_MY_WISH",
@@ -1140,7 +1224,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "父さんの、そして私の願い", "tags": [] }
+    "metadata": {
+      "displayName": "父さんの、そして私の願い",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-09-08",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_HIIRO_FREEWOLF", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_FIRST_FEELINGS",
@@ -1209,7 +1302,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "はじめてのきもち", "tags": [] }
+    "metadata": {
+      "displayName": "はじめてのきもち",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-09-01",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_YURIA_JOKER", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_FUUKI_IINKAI",
@@ -1268,7 +1370,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "風紀委員会", "tags": [] }
+    "metadata": {
+      "displayName": "風紀委員会",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-04-14",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_FUUKI_IINKAI", "level": 36 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_GIDDY_CIRCUMSTANCES",
@@ -1336,7 +1447,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "浮かれた事情", "tags": [] }
+    "metadata": {
+      "displayName": "浮かれた事情",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-07-23", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_GREATEST_FORTUNE",
@@ -1400,7 +1515,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "最大の幸運は", "tags": [] }
+    "metadata": {
+      "displayName": "最大の幸運は",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-09-24", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_HARD_WARMUP",
@@ -1464,7 +1583,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "ハードな準備運動……？", "tags": [] }
+    "metadata": {
+      "displayName": "ハードな準備運動……？",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-10-09", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_HEART_COLOR",
@@ -1523,7 +1646,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "心の色", "tags": [] }
+    "metadata": {
+      "displayName": "心の色",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-06-11", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_INCOGNITO_SISTER_ADVENTURE",
@@ -1595,7 +1722,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "お忍びシスターの冒険", "tags": [] }
+    "metadata": {
+      "displayName": "お忍びシスターの冒険",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-10-23", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_KOI",
@@ -1662,7 +1793,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "『こい』", "tags": [] }
+    "metadata": {
+      "displayName": "『こい』",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-12-23",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_LYDIA_GENIUS", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_KRASNA",
@@ -1721,7 +1861,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Красна", "tags": [] }
+    "metadata": {
+      "displayName": "Красна",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-09-15",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_KURASUNA", "level": 45 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_LIKE_FRIENDS",
@@ -1795,7 +1944,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "友達みたいなこと", "tags": [] }
+    "metadata": {
+      "displayName": "友達みたいなこと",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-08-06", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_MOMOZONO_NEW_YEAR",
@@ -1861,7 +2014,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "桃園家のお正月", "tags": [] }
+    "metadata": {
+      "displayName": "桃園家のお正月",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-01-08", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_NAUGHTY_PENALTY_GAME",
@@ -1931,7 +2088,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "エッ◯な罰ゲームやってみた", "tags": [] }
+    "metadata": {
+      "displayName": "エッ◯な罰ゲームやってみた",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-11-20", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_NEW_PATH_FOR_THE_WORLD",
@@ -1993,7 +2154,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "世界は今、新たな道を描いて", "tags": [] }
+    "metadata": {
+      "displayName": "世界は今、新たな道を描いて",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-08-27", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_NEW_POWER",
@@ -2062,7 +2227,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "新たなる力", "tags": [] }
+    "metadata": {
+      "displayName": "新たなる力",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2026-09-22",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_OLGA_NADYA_BOND", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_NEW_YEAR_GREETING",
@@ -2116,7 +2290,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "新年のご挨拶", "tags": [] }
+    "metadata": {
+      "displayName": "新年のご挨拶",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-01-01", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_OJOSAMA_MANNERS",
@@ -2175,7 +2353,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "お嬢様直伝マナー講座", "tags": [] }
+    "metadata": {
+      "displayName": "お嬢様直伝マナー講座",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-06-25", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_PANTS_STRAY_CAT",
@@ -2241,7 +2423,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "おパンツ咥えたドラネコ", "tags": [] }
+    "metadata": {
+      "displayName": "おパンツ咥えたドラネコ",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-05-28", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_PEACEFUL_DAYS",
@@ -2459,7 +2645,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "穏やかな日々", "tags": [] }
+    "metadata": {
+      "displayName": "穏やかな日々",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-11-19", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_PRECIOUS_PROMISE",
@@ -2523,7 +2713,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "小さくて、大きくて、大切な約束", "tags": [] }
+    "metadata": {
+      "displayName": "小さくて、大きくて、大切な約束",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-09-29", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_PYXIS_MA_SOEUR",
@@ -2584,7 +2778,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Pyxis Ma Soeur", "tags": [] }
+    "metadata": {
+      "displayName": "Pyxis Ma Soeur",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_PYXIS_MA_SOEUR", "level": 45 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_RECLAIMED_SCHOOL_LIFE",
@@ -2667,7 +2870,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "取り返した学園生活", "tags": [] }
+    "metadata": {
+      "displayName": "取り返した学園生活",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-10-15", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SEIZE_THE_FUTURE",
@@ -2723,7 +2930,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "未来を勝ち取るために", "tags": [] }
+    "metadata": {
+      "displayName": "未来を勝ち取るために",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-09-01", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SHAPE_OF_WOVEN_BONDS",
@@ -2782,7 +2993,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "紡いだ絆のカタチ", "tags": [] }
+    "metadata": {
+      "displayName": "紡いだ絆のカタチ",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-11-12", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SHAPING_FAMILY",
@@ -2848,7 +3063,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "家族のかたちを象りながら", "tags": [] }
+    "metadata": {
+      "displayName": "家族のかたちを象りながら",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-05-14", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SIRIUS_SUGAR",
@@ -2907,7 +3126,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Sirius Sugar", "tags": [] }
+    "metadata": {
+      "displayName": "Sirius Sugar",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_SIRIUS_SUGAR", "level": 45 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SOOTHING_SCENT",
@@ -2976,7 +3204,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "安心する香り", "tags": [] }
+    "metadata": {
+      "displayName": "安心する香り",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-07-09", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_STRANGERS",
@@ -3030,7 +3262,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "STRANGERS", "tags": [] }
+    "metadata": {
+      "displayName": "STRANGERS",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-10-28", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_STRATEGIST_ONE_STEP_AHEAD",
@@ -3169,7 +3405,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "参謀はいつも一枚上手", "tags": [] }
+    "metadata": {
+      "displayName": "参謀はいつも一枚上手",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-11-26", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SURPRISE_OPERATION",
@@ -3389,7 +3629,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "サプライズ大作戦！？", "tags": [] }
+    "metadata": {
+      "displayName": "サプライズ大作戦！？",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-10-30", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_SWEAT_ON_HOLY_NIGHT",
@@ -3460,7 +3704,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "聖夜にきらめく汗粒", "tags": [] }
+    "metadata": {
+      "displayName": "聖夜にきらめく汗粒",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-12-24", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_TENT_COMMOTION",
@@ -3526,7 +3774,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "密着！？テントの中の珍騒動", "tags": [] }
+    "metadata": {
+      "displayName": "密着！？テントの中の珍騒動",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-01-22", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_THREE_MAIDS_HOSPITALITY",
@@ -3594,7 +3846,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "メイド３人のおもてなし？", "tags": [] }
+    "metadata": {
+      "displayName": "メイド３人のおもてなし？",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-02-05", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_TIMID_REINDEER_EVE",
@@ -3655,7 +3911,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "臆病トナカイの聖夜", "tags": [] }
+    "metadata": {
+      "displayName": "臆病トナカイの聖夜",
+      "tags": [],
+      "acquisition": { "releasedOn": "2025-12-18", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_TREBLE_QUINTET",
@@ -3716,7 +3976,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Treble Quintet", "tags": [] }
+    "metadata": {
+      "displayName": "Treble Quintet",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_TREBLE_QUINTET", "level": 45 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_TRINITY_JEWEL",
@@ -3777,7 +4046,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "Trinity Jewel", "tags": [] }
+    "metadata": {
+      "displayName": "Trinity Jewel",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-12-23",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "affiliationId": "AFF_TRINITY_JEWEL", "level": 27 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_TRUE_TO_MYSELF",
@@ -3846,7 +4124,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "私らしく", "tags": [] }
+    "metadata": {
+      "displayName": "私らしく",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-10-29", "kind": "LIMITED", "paid": true }
+    }
   },
   {
     "memoryDefinitionId": "MEM_WALK_TOGETHER",
@@ -3914,7 +4196,11 @@
         }
       }
     ],
-    "metadata": { "displayName": "これからも共に歩むあなたへ", "tags": [] }
+    "metadata": {
+      "displayName": "これからも共に歩むあなたへ",
+      "tags": [],
+      "acquisition": { "releasedOn": "2026-03-21", "kind": "LIMITED", "paid": false }
+    }
   },
   {
     "memoryDefinitionId": "MEM_WANT_TO_BE_PRAISED",
@@ -3983,7 +4269,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "褒められたい系女子", "tags": [] }
+    "metadata": {
+      "displayName": "褒められたい系女子",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_URUU_TIMID", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_WHAT_I_REALLY_WANT",
@@ -4052,7 +4347,16 @@
         }
       }
     ],
-    "metadata": { "displayName": "本当にやりたいこと", "tags": [] }
+    "metadata": {
+      "displayName": "本当にやりたいこと",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_SIENA_OFFSTAGE", "level": 10 }
+      }
+    }
   },
   {
     "memoryDefinitionId": "MEM_YOUR_SECRET_I_WANT_TO_KNOW",
@@ -4122,6 +4426,15 @@
         }
       }
     ],
-    "metadata": { "displayName": "知りたいキミの秘密", "tags": [] }
+    "metadata": {
+      "displayName": "知りたいキミの秘密",
+      "tags": [],
+      "acquisition": {
+        "releasedOn": "2025-09-03",
+        "kind": "STANDARD",
+        "paid": false,
+        "requiredAffection": { "unitDefinitionId": "UNIT_LAYLA_ENTREPRENEUR", "level": 10 }
+      }
+    }
   }
 ]

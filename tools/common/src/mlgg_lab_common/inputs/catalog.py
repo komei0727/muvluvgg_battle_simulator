@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Collection
+from datetime import date
 from types import TracebackType
 from typing import Any, Self
 
@@ -39,6 +40,34 @@ class _Response(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
 
+class CatalogUnitAcquisition(_Response):
+    """ユニットの実装日と入手区分（`10_API設計.md`「CatalogAcquisition」）。"""
+
+    released_on: date = Field(alias="releasedOn")
+    # `STANDARD`（恒常）・`LIMITED`（限定）・`DISTRIBUTED`（配布）。
+    kind: str
+
+
+class CatalogRequiredAffection(_Response):
+    """手に入れるのに要る親愛度。相手はユニットか所属チームのどちらか一方。"""
+
+    unit_definition_id: str | None = Field(default=None, alias="unitDefinitionId")
+    affiliation_id: str | None = Field(default=None, alias="affiliationId")
+    # 相手が所属チームのときは、チーム全員の合計。
+    level: int
+
+
+class CatalogMemoryAcquisition(_Response):
+    """メモリーの実装日と入手区分。"""
+
+    released_on: date = Field(alias="releasedOn")
+    kind: str
+    paid: bool
+    required_affection: CatalogRequiredAffection | None = Field(
+        default=None, alias="requiredAffection"
+    )
+
+
 class CatalogUnit(_Response):
     unit_definition_id: str = Field(alias="unitDefinitionId")
     display_name: str = Field(alias="displayName")
@@ -52,11 +81,15 @@ class CatalogUnit(_Response):
     attribute: str = ""
     sub_attribute: str | None = Field(default=None, alias="subAttribute")
     unit_type: str = Field(default="", alias="unitType")
+    affiliations: list[str] = Field(default_factory=list)
+    # 敵には無い。古いAPIも返さないので、無いときに恒常などと決めつけない。
+    acquisition: CatalogUnitAcquisition | None = None
 
 
 class CatalogMemory(_Response):
     memory_definition_id: str = Field(alias="memoryDefinitionId")
     display_name: str = Field(alias="displayName")
+    acquisition: CatalogMemoryAcquisition | None = None
 
 
 class CatalogGearEffectValue(_Response):

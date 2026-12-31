@@ -62,5 +62,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "浮かれた事情", "tags": [] }
+  "metadata": {
+    "displayName": "浮かれた事情",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-07-23", "kind": "LIMITED", "paid": true }
+  }
 }

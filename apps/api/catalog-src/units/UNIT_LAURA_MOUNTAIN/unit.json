@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【みんなを見守る山ガール】黒森ラウラ",
     "characterName": "黒森ラウラ",
-    "characterId": "CHAR_KUROMORI_LAURA"
+    "characterId": "CHAR_KUROMORI_LAURA",
+    "acquisition": { "releasedOn": "2026-01-20", "kind": "STANDARD" }
   }
 }

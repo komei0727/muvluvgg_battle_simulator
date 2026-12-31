@@ -130,4 +130,26 @@ describe("catalog-src/ inventory", () => {
         .sort(),
     ).toEqual(enemies);
   });
+
+  // 入手区分は定義の必須項目にしない（合成フィクスチャと敵は持たない）ため、付け忘れはここで検出する。
+  it("IT-CAT-INV-006: every playable unit and every memory carries its acquisition label", () => {
+    interface Labelled {
+      readonly category?: string;
+      readonly unitDefinitionId?: string;
+      readonly memoryDefinitionId?: string;
+      readonly metadata?: { readonly tags?: readonly string[]; readonly acquisition?: unknown };
+    }
+    const source = readCatalogSource(apiPackageRootPath("catalog-src"));
+    const unlabelled = [
+      ...(source.units as readonly Labelled[]).filter(
+        (unit) =>
+          (unit.category ?? "PLAYABLE") === "PLAYABLE" &&
+          !(unit.metadata?.tags ?? []).includes("INTERNAL"),
+      ),
+      ...(source.memories as readonly Labelled[]),
+    ]
+      .filter((definition) => definition.metadata?.acquisition === undefined)
+      .map((definition) => definition.unitDefinitionId ?? definition.memoryDefinitionId);
+    expect(unlabelled).toEqual([]);
+  });
 });

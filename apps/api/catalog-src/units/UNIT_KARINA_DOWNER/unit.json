@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【ダウナーギャルな副委員長】カリナ・ジェンティーレ",
     "characterName": "カリナ・ジェンティーレ",
-    "characterId": "CHAR_KARINA_GENTILE"
+    "characterId": "CHAR_KARINA_GENTILE",
+    "acquisition": { "releasedOn": "2026-04-07", "kind": "STANDARD" }
   }
 }

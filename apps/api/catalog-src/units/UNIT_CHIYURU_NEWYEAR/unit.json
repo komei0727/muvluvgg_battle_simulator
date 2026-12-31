@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【新春のメイズ研究者】月ヶ瀬ちゆる",
     "characterName": "月ヶ瀬ちゆる",
-    "characterId": "CHAR_CHIYURU_TSUKIGASE"
+    "characterId": "CHAR_CHIYURU_TSUKIGASE",
+    "acquisition": { "releasedOn": "2026-01-06", "kind": "STANDARD" }
   }
 }

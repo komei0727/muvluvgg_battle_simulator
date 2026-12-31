@@ -1,4 +1,8 @@
 import type {
+  MemoryAcquisition,
+  UnitAcquisition,
+} from "../../domain/catalog/definitions/acquisition.js";
+import type {
   Attribute,
   PositionRow,
   Role,
@@ -45,11 +49,16 @@ export interface BattleSimulationUnitSummary {
   readonly unitType: UnitType;
   readonly role: Role;
   readonly positionAptitudes: readonly PositionRow[];
+  /** 所属を持つユニットにだけ存在する。 */
+  readonly affiliations?: readonly string[];
+  /** 所持できるユニット（`PLAYABLE`）にだけ存在する。 */
+  readonly acquisition?: UnitAcquisition;
 }
 
 export interface BattleSimulationMemorySummary {
   readonly memoryDefinitionId: MemoryDefinitionId;
   readonly displayName: string;
+  readonly acquisition?: MemoryAcquisition;
 }
 
 /**
@@ -58,7 +67,7 @@ export interface BattleSimulationMemorySummary {
  * 導出元に含めないと、旧本文を持つクライアントへ304を返し続ける
  * （`10_API設計.md`「ETag」）。
  */
-export const CATALOG_PROJECTION_VERSION = 6;
+export const CATALOG_PROJECTION_VERSION = 7;
 
 export interface BattleSimulationCatalogResult {
   readonly catalogRevision: string;
@@ -96,6 +105,10 @@ function projectUnit(unit: UnitDefinition): BattleSimulationUnitSummary {
     unitType: unit.unitType,
     role: unit.role,
     positionAptitudes: unit.positionAptitudes,
+    ...(unit.metadata.affiliations.length === 0
+      ? {}
+      : { affiliations: unit.metadata.affiliations }),
+    ...(unit.metadata.acquisition === undefined ? {} : { acquisition: unit.metadata.acquisition }),
   };
 }
 
@@ -103,6 +116,9 @@ function projectMemory(memory: MemoryDefinition): BattleSimulationMemorySummary 
   return {
     memoryDefinitionId: memory.memoryDefinitionId,
     displayName: memory.metadata.displayName,
+    ...(memory.metadata.acquisition === undefined
+      ? {}
+      : { acquisition: memory.metadata.acquisition }),
   };
 }
 

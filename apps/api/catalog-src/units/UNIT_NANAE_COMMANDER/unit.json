@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【オールラウンダーな統率者】鳴滝七彩",
     "characterName": "鳴滝七彩",
-    "characterId": "CHAR_NANAE_NARUTAKI"
+    "characterId": "CHAR_NANAE_NARUTAKI",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

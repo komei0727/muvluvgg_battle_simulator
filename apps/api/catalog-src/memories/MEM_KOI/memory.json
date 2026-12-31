@@ -63,5 +63,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "『こい』", "tags": [] }
+  "metadata": {
+    "displayName": "『こい』",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-12-23",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_LYDIA_GENIUS", "level": 10 }
+    }
+  }
 }

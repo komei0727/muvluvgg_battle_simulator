@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【ととのう頑張り屋】エレーナ・パステルコワ",
     "characterName": "エレーナ・パステルコワ",
-    "characterId": "CHAR_ELENA_PASTELKOVA"
+    "characterId": "CHAR_ELENA_PASTELKOVA",
+    "acquisition": { "releasedOn": "2026-11-24", "kind": "STANDARD" }
   }
 }

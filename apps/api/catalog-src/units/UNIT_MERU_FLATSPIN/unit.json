@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【蒼き穹舞うフラットスピン】桃園める",
     "characterName": "桃園める",
-    "characterId": "CHAR_MERU_MOMOZONO"
+    "characterId": "CHAR_MERU_MOMOZONO",
+    "acquisition": { "releasedOn": "2026-03-03", "kind": "STANDARD" }
   }
 }

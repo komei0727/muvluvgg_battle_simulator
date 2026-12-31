@@ -84,6 +84,12 @@
   ],
   "metadata": {
     "displayName": "Trinity Jewel",
-    "tags": []
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2025-12-23",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "affiliationId": "AFF_TRINITY_JEWEL", "level": 27 }
+    }
   }
 }

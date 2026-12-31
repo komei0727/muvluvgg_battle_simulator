@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【ギャルインフルエンサー】フルート・メルヴィル",
     "characterName": "フルート・メルヴィル",
-    "characterId": "CHAR_FLUTE_MELVILLE"
+    "characterId": "CHAR_FLUTE_MELVILLE",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }
