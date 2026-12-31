@@ -691,8 +691,11 @@ def test_a_lost_battle_is_replayed(tmp_path, api):
     )  # fmt: skip
     assert (enemy["side"], enemy["result"]) == ("ENEMY", "LOSE")
     assert sent[-1]["enemyFormations"][0]["units"][0]["unitDefinitionId"] == "UNIT_D"
-    text = run("league", "inspect", league, "--round", "r1", "--participant", "wall").stdout
-    assert "採点" in text and "wall 対" in text
+    where = ("league", "inspect", league, "--round", "r1", "--participant", "wall")
+    text = run(*where).stdout
+    assert "採点" in text and "wall 対" in text and "行動の流れ" not in text
+    assert "ターン1" in run(*where, "--timeline").stdout
+    assert "--turns" in refused(*where, "--turns", "x")
 
 
 def test_an_unknown_opponent_is_not_replayed(tmp_path, api):

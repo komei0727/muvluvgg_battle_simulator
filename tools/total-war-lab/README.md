@@ -95,9 +95,13 @@ uv run total-war-lab search candidates "$search_dir" --parent baseline --kind or
 # 案の検証・見積もり・登録・一次試行・起点との比較を続けて行う
 uv run total-war-lab search try "$search_dir" proposals.json --baseline baseline --round-id r1
 uv run total-war-lab compare "$search_dir" --baseline baseline
+# 1案1行の表で、相手別の成績まで並べて選ぶ
+uv run total-war-lab compare "$search_dir" --baseline baseline --short
 # 相手ごとの成績を出し、負け方の多い試合を再生する
 uv run total-war-lab compare "$search_dir" --baseline baseline --candidate "<ラベル>"
 uv run total-war-lab inspect "$search_dir" --candidate "<ラベル>" --result lose
+# その試合の1ターン目の行動順・スキル・ダメージを読む
+uv run total-war-lab inspect "$search_dir" --candidate "<ラベル>" --result lose --turns 1
 # 残した案を、別の seed で確かめる
 uv run total-war-lab search round "$search_dir" confirmation.json
 uv run total-war-lab compare "$search_dir" --baseline baseline --phase confirmation
@@ -140,6 +144,9 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
   - 編成どうしの勝敗: 自分の編成Xが相手の編成Yだけを倒した率。両陣営の試合を合わせて数える。勝ち残って当たった戦も、新しく
     出て当たった戦も数えるので、消耗の影響を含む。
   - `--format json` では、案に `labels`（基準は `baselineLabels`）、編成どうしの勝敗に相手ごとの `bouts` が付く。
+- **`compare --short`・`search try --short`**: 1案1行の表。相手ごとに、勝率・初戦に勝った率・編成どうしの勝敗（勝った数/戦った数）を
+  横に並べる。`--candidate` を省いても全候補の相手別の値が出るので、多くの案から次に見る案を選ぶときに使う。区間は出ない。
+  値は `--format json` と同じ。試行の「8（全32）」は、案の32試行のうち、基準と共通の8試行で比べたこと。
 - 率には、数えた試合と95%区間を付ける。同じ試行番号の試合は同じ乱数列を使うので独立とみなさず、試行番号ごとのばらつきから
   求める。全試合の結果が同じでも幅が0にならないよう、全部当てはまった試行と1つも当てはまらない試行を2つずつ足す。
 - **`inspect`**: 1つの案と1組の相手との試合をまとめ、代表の1試合を再生する。
@@ -148,6 +155,10 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
     ターン数が中央値に近い試合）。`--result lose`・`--side enemy` で絞れる。
   - 「編成ごとの決着」の残りは、次の編成が出てくる直前の生存数とHP。次の戦へ持ち越す分になる。
   - 再生した結果（勝敗・編成ごとの決着・ユニットごとのダメージや最後のHP）が保存した結果と違えばエラーにする。詳細ログは探索ディレクトリの `traces/` に残す。
+  - `--timeline` で、再生した試合の行動の流れを1スキル1行で足す。周ごとの行動順と行動速度、スキルとPSの対象ごとのダメージ・残りHP・
+    撃破・回避・致死耐え、暗闇による不発、回復、気絶・凍結・暗闇の付与、待機とその理由が出る。`--turns 1` や `--turns 1-3` で
+    ターンを絞る（`--timeline` は要らない。戦闘開始時は0）。`--format json` では `timeline` に入る。`league inspect` も同じ。
+  - 流れに出ないもの（能力値の上げ下げ・シールドの付与・ゲージ・かばった相手など）は、詳細ログで読む。
 - **`search report`**: `notes.md` の目印の間に、相手の編成・比較・相手別の成績・相手ごとの最も多い負け方を書く。相手別の成績と
   負け方は、差の上位5件と確認試行をした案だけに出す。目印の扱いと `--dry-run` は演習の探索と同じ。
 - **`search export-formation`**: 編成ごとに `<ID>-1.yaml` から出撃順の番号を付けて書く。返る `start` は、次の探索の `starts` に写せる。
@@ -195,6 +206,9 @@ uv run total-war-lab search try "$search_dir" plans.json --baseline baseline --r
 | `search_opponent_tables.py` | 相手ごとの成績の表（端末と markdown）                    |
 | `search_inspect.py`         | 代表の試合を選んで再生し、編成ごとの決着と残りをまとめる |
 | `search_inspect_table.py`   | `inspect` の表                                           |
+| `search_timeline.py`        | 詳細ログから行動の流れを読む                             |
+| `search_timeline_table.py`  | 行動の流れを1スキル1行の文にする                         |
+| `search_short_table.py`     | 1案1行の比較の表                                         |
 | `search_report.py`          | 探索DBから `notes.md` の結果の節を作る                   |
 | `search_brief.py`           | AIへ渡す依頼文を書く（固定文は `brief_texts/`）          |
 | `search_answer.py`          | AIの返答から、変更案を作る                               |

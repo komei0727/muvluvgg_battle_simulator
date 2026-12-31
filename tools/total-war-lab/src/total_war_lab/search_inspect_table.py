@@ -13,6 +13,7 @@ from mlgg_lab_common.cli.table_output import print_unclipped
 
 from .search_courses import RESULT_TEXT, SIDE_TEXT, WINNER_TEXT
 from .search_opponent_tables import percent
+from .search_timeline_table import print_timeline
 
 _WON_TEXT = {"WIN": "勝った", "LOSE": "負けた", "DRAW": "引き分けた"}
 _PHASE_TEXT = {"screening": "一次試行", "confirmation": "確認試行", "scoring": "採点"}
@@ -90,6 +91,8 @@ def print_battle(found: Mapping[str, Any], name: str, console: Console | None = 
         ],
         numeric=(3, 4, 5, 6),
     )
+    if "timeline" in found:
+        print_timeline(found["timeline"], found["completedTurn"], console)
     for note in found["notes"]:
         console.print(Text(f"注意: {note['message']}"), soft_wrap=True)
     console.print(Text(f"詳細ログ: {found['tracePath']}"), soft_wrap=True)

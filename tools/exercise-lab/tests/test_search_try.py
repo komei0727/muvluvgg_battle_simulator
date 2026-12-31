@@ -360,3 +360,15 @@ def test_combined_formations_are_tried_as_whole_formations(workspace):
     assert len(result["comparison"]["comparisons"][0]["formations"]) == 3
     assert len(server.requests) == 1
     assert "編成3" in table.stdout
+
+
+def test_the_short_table_is_refused_before_anything_is_sent(tmp_path, server):
+    directory = start(tmp_path)
+
+    refused = invoke(
+        "search", "try", directory, "-", "--baseline", "team", "--round-id", "r", "--short",
+        payload=[GOOD], code=1,
+    )  # fmt: skip
+
+    assert "--short" in refused.output
+    assert not server.requests

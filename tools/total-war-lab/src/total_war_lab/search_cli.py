@@ -22,8 +22,10 @@ from mlgg_lab_common.cli.search_commands import (
     Directory,
     PhaseOption,
     SearchLab,
+    ShortOption,
     ShowFormat,
     abort,
+    check_short,
     emit,
     register_search_commands,
 )
@@ -50,7 +52,9 @@ from .search_inspect_table import print_battle
 from .search_objective import WIN_RATE_TABLE
 from .search_profile import TOTAL_WAR_PROFILE
 from .search_report import render_section
+from .search_short_table import print_short_comparison
 from .search_space import FORMAT
+from .search_timeline import Turns
 
 
 class KindOption(StrEnum):
@@ -69,6 +73,22 @@ class ResultOption(StrEnum):
     WIN = "win"
     LOSE = "lose"
     DRAW = "draw"
+
+
+TimelineOption = Annotated[
+    bool, typer.Option("--timeline", help="行動順・スキル・PS・ダメージの流れも出す")
+]
+TurnsOption = Annotated[
+    str | None,
+    typer.Option(help="流れを出すターン。2 か 1-3 の形で、--timeline も兼ねる。0 は戦闘開始時"),
+]
+
+
+def asked_turns(timeline: bool, turns: str | None) -> Turns | None:
+    """流れを出すターン。頼まれていなければ `None`。"""
+    if turns is not None:
+        return Turns.parse(turns)
+    return Turns() if timeline else None
 
 
 @contextmanager
@@ -94,6 +114,7 @@ register_search_commands(
         change_settings="moves",
         table=WIN_RATE_TABLE,
         print_comparison=print_comparison,
+        print_short=print_short_comparison,
     ),
 )
 
@@ -224,15 +245,19 @@ def compare(
         typer.Option(help="比較先の candidateId かラベル。繰り返し指定可。省くと全候補"),
     ] = None,
     phase: Annotated[PhaseOption, typer.Option()] = PhaseOption.SCREENING,
+    short: ShortOption = False,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
 ) -> None:
     """相手・陣営・試行番号をそろえて、勝率の差を比べる。APIは呼ばない。"""
     try:
+        check_short(short, output_format, print_short_comparison)
         with open_total_war_search(directory) as store:
             baseline_id, *candidate_ids = resolve_candidates(store, [baseline, *(candidate or [])])
             comparison = compare_phase(store, baseline_id, candidate_ids, phase.value)
         if output_format is ShowFormat.JSON:
             emit(comparison.result)
+        elif short:
+            print_short_comparison(comparison)
         else:
             print_comparison(comparison)
     except SEARCH_ERRORS as error:
@@ -257,6 +282,8 @@ def inspect(
             help="この試行番号の試合を再生する。省くと、いちばん多い流れの試合を選ぶ",
         ),
     ] = None,
+    timeline: TimelineOption = False,
+    turns: TurnsOption = None,
     phase: Annotated[PhaseOption, typer.Option()] = PhaseOption.SCREENING,
     output_format: Annotated[ShowFormat, typer.Option("--format")] = ShowFormat.TABLE,
     access_key: AccessKey = None,
@@ -264,6 +291,7 @@ def inspect(
 ) -> None:
     """代表的な試合を再生し、どの編成がどこで倒れ、何が残ったかを出す。"""
     try:
+        shown = asked_turns(timeline, turns)
         with open_total_war_search(directory) as store:
             [candidate_id] = resolve_candidates(store, [candidate])
             found = inspect_battle(
@@ -274,6 +302,7 @@ def inspect(
                 side=None if side is None else side.name,
                 result=None if result is None else result.name,
                 run_index=run_index,
+                timeline=shown,
                 access_key=access_key,
                 target=target,
             )

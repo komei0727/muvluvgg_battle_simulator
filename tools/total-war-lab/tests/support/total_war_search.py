@@ -269,19 +269,35 @@ def replay_response(server, payload, *, unit_changes=None, **changes):
     summaries[0] |= unit_changes or {}
     events, transitions = [], []
 
-    def record(kind, details, delta=None):
+    def record(kind, details, delta=None, **extra):
         event = {"sequence": len(events) + 1, "type": kind, "turnNumber": 1, "details": details}
+        event |= extra
         if delta is not None:
             event["stateTransitionIndex"] = len(transitions)
             transitions.append({"causedBySequence": event["sequence"], "delta": delta})
         events.append(event)
 
-    def set_hp(side, number, value_of):
-        units = {}
+    def set_hp(name, value):
+        before, now[name] = now[name], value
+        return {"units": {name: {"hp": {"before": before, "after": value}}}}
+
+    def strike(side, number, share):
+        """相手の先頭のユニットが、この編成の全員を1回ずつ攻撃する。"""
+        attacker = ids[{"ALLY": "ENEMY", "ENEMY": "ALLY"}[side], 1][0]
+        by = {"sourceUnitId": attacker, "skillUseId": f"use:{len(events)}"}
+        record("SKILL_USE_STARTED", {"skillDefinitionId": "SKL_FAKE_AS1"}, **by)
         for name in ids[side, number]:
-            before, now[name] = now[name], value_of(name)
-            units[name] = {"hp": {"before": before, "after": now[name]}}
-        return {"units": units}
+            before, after = now[name], full[name] * share
+            details = {
+                "targetUnitId": name,
+                "hitPointDamage": before - after,
+                "typedShieldAbsorbed": 0,
+                "untypedShieldAbsorbed": 0,
+                "subUnitAbsorbed": 0,
+                "hpAfter": after,
+                "defeated": after == 0,
+            }
+            record("DAMAGE_APPLIED", details, set_hp(name, after), **by)
 
     def state(name):
         found = next(u for u in roster if u["battleUnitId"] == name)
@@ -293,16 +309,19 @@ def replay_response(server, payload, *, unit_changes=None, **changes):
         numbers = {"ALLY": stage["allyFormationNumber"], "ENEMY": stage["enemyFormationNumber"]}
         for side, number in numbers.items():
             share = left[side] / line[side, number] if line[side, number] else 0
-            record("DAMAGE_APPLIED", {}, set_hp(side, number, lambda n, s=share: full[n] * s))
+            strike(side, number, share)
         for side in stage["defeatedSides"]:
             record("FORMATION_DEFEATED", {"side": side, "formationNumber": numbers[side]})
         for side, number in numbers.items():
             if side not in stage["defeatedSides"]:
-                record("HEAL_APPLIED", {}, set_hp(side, number, lambda n: now[n] + 5))
+                for name in ids[side, number]:
+                    details = {"targetUnitId": name, "appliedAmount": 5, "hpAfter": now[name] + 5}
+                    record("HEAL_APPLIED", details, set_hp(name, now[name] + 5))
         for side in stage["defeatedSides"]:
             if (side, numbers[side] + 1) in ids:
                 added = [state(name) for name in ids[side, numbers[side] + 1]]
-                record("FORMATION_DEPLOYED", {"side": side}, {"addedUnits": added})
+                details = {"side": side, "formationNumber": numbers[side] + 1}
+                record("FORMATION_DEPLOYED", details, {"addedUnits": added})
     return {
         "catalogRevision": payload["replay"]["expectedCatalogRevision"],
         "result": result_of(outcome, stages) | changes,
