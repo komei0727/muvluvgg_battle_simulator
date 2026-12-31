@@ -39,13 +39,6 @@ const MEMORIES_PER_FORMATION = 6;
 /** 解決スコープの起点にしかならないイベント。連鎖の途中では発行されない。 */
 const ROOT_ONLY_EVENT_TYPES: ReadonlySet<string> = new Set(["BattleStarted", "TurnStarted"]);
 
-function sumOfLargest(values: readonly number[], count: number): number {
-  return [...values]
-    .sort((left, right) => right - left)
-    .slice(0, count)
-    .reduce((total, value) => total + value, 0);
-}
-
 /**
  * メモリー1枠が、連鎖の途中で発動できる回数（R-MEM-06）。回数の上限が無い効果は連鎖の深さを
  * 有限に抑えないため、`Infinity`として上限の見直しを促す。
@@ -94,18 +87,22 @@ describe("passive chain depth under the default execution limits", () => {
     AUDIT_TEST_TIMEOUT_MS,
   );
 
-  it("IT-AUDIT-PSDEPTH-002 [R-PS-07, R-MEM-06]: the default limit is above the deepest chain any formation of the production Catalog can form, so a finite chain never reaches it", () => {
+  it("IT-AUDIT-PSDEPTH-002 [R-PS-07, R-MEM-06, R-FRM-03, R-FRM-04]: the default limit is above the deepest chain any formation of the production Catalog can form, even one that repeats a unit or a memory in every slot, so a finite chain never reaches it", () => {
     const { units, memories } = loadBattleCatalogDirectory(CATALOG_DIR).loadSnapshot();
-    // R-PS-07: 1本の連鎖に同じユニットの同じPSは1回しか入らない。
+    // 通常戦闘は、1編成の中で同じユニット（R-FRM-03）と同じメモリー（R-FRM-04）を何枠にも
+    // 置ける。PSの発動済みの記録は参加枠ごと、メモリーの発動実績は装備枠ごとなので、定義ごとに
+    // 1回と数えず、1枠の最大を全枠ぶん数える。固定の敵編成も同じCatalogの5体以下で、
+    // メモリーを持たないため、この上界に収まる。
+    //
+    // R-PS-07: 1本の連鎖に同じ参加枠の同じPSは1回しか入らない。
     const passives =
       SIDES *
-      sumOfLargest(
-        [...units.values()].map((unit) => unit.passiveSkillDefinitionIds.length),
-        UNITS_PER_FORMATION,
-      );
+      UNITS_PER_FORMATION *
+      Math.max(...[...units.values()].map((unit) => unit.passiveSkillDefinitionIds.length));
     const reactiveMemories =
       SIDES *
-      sumOfLargest([...memories.values()].map(reactiveActivationsOf), MEMORIES_PER_FORMATION);
+      MEMORIES_PER_FORMATION *
+      Math.max(...[...memories.values()].map(reactiveActivationsOf));
     // 起点のイベントに反応するメモリーの1段と、最後の発動が発行するイベント自身の発動機会の1段。
     const deepestChain = 1 + passives + reactiveMemories + 1;
 

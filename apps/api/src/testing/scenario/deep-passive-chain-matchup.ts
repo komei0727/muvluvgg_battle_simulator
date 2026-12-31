@@ -56,10 +56,11 @@ const formation = (slots: readonly SlotInput[]): FormationInput => ({
 });
 
 /**
- * PS連鎖の深さが、本番Catalogで知られている限り最も大きくなる対戦。先制攻撃・反撃・
- * かばう・デバフ解除・HP低下への反応が1本につながり、`seed`の`runIndex` 1で、1ターン目の
- * 開始時に8件の別々のPSが入れ子になる（最後の発動イベントの発動機会を含めて深さ9）。
- * `runIndex` 0は深さ7。実行ガード`maxPassiveDepth`の上限を見直す際の基準に使う。
+ * 1編成内にユニット・メモリーの重複が無い対戦のうち、PS連鎖が最も深くなる既知の対戦。
+ * 先制攻撃・反撃・かばう・デバフ解除・HP低下への反応が1本につながり、`seed`の`runIndex` 1で、
+ * 1ターン目の開始時に8件の別々のPSが入れ子になる（最後の発動イベントの発動機会を含めて
+ * 深さ9）。`runIndex` 0は深さ7。重複を許す通常戦闘ではさらに深くなるため、実行ガード
+ * `maxPassiveDepth`の上限はこの値ではなく構造上の最大から決める。
  */
 export const DEEP_PASSIVE_CHAIN_MATCHUP = {
   seed: "env-br2-unit-s",
