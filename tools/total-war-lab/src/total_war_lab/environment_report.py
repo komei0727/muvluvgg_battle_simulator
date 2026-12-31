@@ -9,7 +9,7 @@ import numpy as np
 
 from .environment_pool import Entry, Section
 from .environment_store import Outcomes, needed
-from .equilibrium import solve
+from .equilibrium import highest_row_shares, solve
 from .search_matchups import rate
 
 # 引き分けは0.5勝。ほかの値にすると両者の勝率の合計が1にならず、均衡を求められない。
@@ -34,7 +34,7 @@ def section_report(section: Section, outcomes: Outcomes) -> dict[str, Any]:
     if missing:
         return base | {"complete": False}
     points = {gap: _points(section, gap, outcomes) for gap in section.gaps}
-    peers = solve(points[0].mean(axis=0)).row
+    peers = solve(points[0].mean(axis=0)).row.mix
     return base | {
         "complete": True,
         "levelGaps": [_gap_report(section, gap, points[gap], peers) for gap in section.gaps],
@@ -72,12 +72,13 @@ def _gap_report(
     size = len(ids)
     rates = points.mean(axis=0)
     found = solve(rates)
-    # 同格は両者が同じ立場なので、均衡が1通りに決まらない表でも、両者に同じ混ぜ方を使う。
-    column_mix = found.row if gap == 0 else found.column
-    support = _support_rate(points)
+    support = support_rate(points)
     cells = [[_cell(points, row, column) for column in range(size)] for row in range(size)]
     # 有力な編成。試行の選び直しでも半分以上で残るなら、今回の均衡から外れていても数える。
-    strong = {i for i in range(size) if found.row[i] >= _IN_EQUILIBRIUM or support[i] >= 0.5}
+    # 均衡が1通りでないときは、どれかの均衡に入りうる編成をすべて数える。
+    strong = {
+        i for i in range(size) if found.row.highest[i] >= _IN_EQUILIBRIUM or support[i] >= 0.5
+    }
     # 同じ編成どうしは評価していない（同格のときだけ）。
     others = [[c for c in range(size) if gap or c != row] for row in range(size)]
 
@@ -86,12 +87,16 @@ def _gap_report(
 
     ranking = []
     for row in range(size):
-        weak = sorted((c for c in others[row] if rates[row, c] < 0.5), key=lambda c: rates[row, c])
+        weak = sorted(
+            (c for c in others[row] if rates[row, c] < 0.5), key=lambda c: (rates[row, c], ids[c])
+        )
         entry = {
             "id": ids[row],
-            "share": float(found.row[row]),
+            "share": float(found.row.mix[row]),
+            # 均衡が1通りに決まらないとき、いずれかの均衡で選ばれる割合の最大。
+            "maxShare": float(found.row.highest[row]),
             "supportRate": float(support[row]),
-            "winRateVsEquilibrium": float(rates[row] @ column_mix),
+            "winRateVsEquilibrium": float(rates[row] @ found.column.mix),
             "winRateVsPeers": float(rates[row] @ peers),
             "meanWinRate": float(rates[row, others[row]].mean()),
             "weakAgainst": [against(row, column) for column in weak[:_WEAKNESSES]],
@@ -99,7 +104,7 @@ def _gap_report(
         if gap == 0:
             beaten = [
                 against(row, c)
-                for c in sorted(strong - {row}, key=lambda c: -rates[row, c])
+                for c in sorted(strong - {row}, key=lambda c: (-rates[row, c], ids[c]))
                 if cells[row][c]["confidenceInterval95"][0] > 0.5
             ]
             entry |= {
@@ -109,7 +114,10 @@ def _gap_report(
         ranking.append(entry)
     # 均衡に入る編成は、均衡への勝率がどれも同じになる。
     ranking.sort(
-        key=lambda e: (-round(e["winRateVsEquilibrium"], 6), -e["share"], -e["meanWinRate"])
+        key=lambda e: (
+            *(-round(e[name], 6) for name in ("winRateVsEquilibrium", "share", "meanWinRate")),
+            e["id"],
+        )
     )
     return {
         "levelGap": gap,
@@ -117,7 +125,8 @@ def _gap_report(
         "opponentLevel": section.conditions.level + gap,
         # 両者が均衡のとおりに選んだときの、自分の勝率。
         "value": found.value,
-        "opponentShares": _shares(ids, column_mix),
+        "uniqueEquilibrium": found.row.unique,
+        "opponentShares": _shares(ids, found.column.mix),
         "ranking": ranking,
         "winRates": rates.tolist(),
     }
@@ -128,7 +137,7 @@ def _cell(points: np.ndarray, row: int, column: int) -> dict[str, Any]:
     return rate((2 * float(value), 2) for value in points[:, row, column])
 
 
-def _support_rate(points: np.ndarray) -> np.ndarray:
+def support_rate(points: np.ndarray) -> np.ndarray:
     """試行番号を選び直したとき、行の編成が均衡に入る割合。
 
     同じ試行番号の対戦は同じ乱数列を使うので、対戦ごとではなく試行番号ごとに選び直す。
@@ -138,7 +147,7 @@ def _support_rate(points: np.ndarray) -> np.ndarray:
     hits = np.zeros(points.shape[1])
     for _ in range(_RESAMPLES):
         chosen = random.integers(0, runs, runs)
-        hits += solve(points[chosen].mean(axis=0)).row >= _IN_EQUILIBRIUM
+        hits += highest_row_shares(points[chosen].mean(axis=0)) >= _IN_EQUILIBRIUM
     return hits / _RESAMPLES
 
 
@@ -146,6 +155,6 @@ def _shares(ids: Sequence[str], mix: np.ndarray) -> list[dict[str, Any]]:
     chosen = [(name, float(share)) for name, share in zip(ids, mix, strict=True)]
     return [
         {"id": name, "share": share}
-        for name, share in sorted(chosen, key=lambda found: -found[1])
+        for name, share in sorted(chosen, key=lambda found: (-round(found[1], 6), found[0]))
         if share >= _IN_EQUILIBRIUM
     ]

@@ -2,6 +2,7 @@
 
 import json
 
+import numpy as np
 import pytest
 import respx
 import yaml
@@ -23,8 +24,9 @@ from mlgg_lab_common.models import FormationSpec
 from mlgg_lab_common.storage.layout import open_evaluation
 from mlgg_lab_common.testing import catalog_of_references
 from total_war_lab import environment_store
-from total_war_lab.environment_config import Combine
-from total_war_lab.environment_pool import Entry, combine
+from total_war_lab.environment_config import Combine, Conditions
+from total_war_lab.environment_pool import Entry, combine, sent_formations
+from total_war_lab.environment_report import support_rate
 
 # 第1編成の先頭どうしの、じゃんけん（A→B→E→A）。Fはどれにも負けるが、Eにだけ勝つ。
 BEATS = {
@@ -334,17 +336,42 @@ def test_a_narrow_win_over_a_strong_formation_is_not_a_counter(pool):
 
 @respx.mock
 def test_a_formation_that_usually_remains_is_strong_even_without_a_share(pool):
-    # 差が小さい表。均衡は rival だけになるが、試行を選び直すと first が入ることの方が多い。
-    table = {("UNIT_A", "UNIT_B"): 6, ("UNIT_A", "UNIT_E"): 3, ("UNIT_B", "UNIT_E"): 4}
+    # 均衡は1通りで rival は入らないが、試行を選び直すと入ることの方が多い。
+    table = {("UNIT_A", "UNIT_B"): 1, ("UNIT_A", "UNIT_E"): 6, ("UNIT_A", "UNIT_F"): 5,
+             ("UNIT_B", "UNIT_E"): 5, ("UNIT_B", "UNIT_F"): 1, ("UNIT_E", "UNIT_F"): 6}  # fmt: skip
     serve(RelationServer(wins(table)))
-    path = config(pool, solo=solo(CONFIG["solo"]["entries"], runs=8))
+    path = config(pool, solo=solo(FOUR, runs=8))
     evaluate(path)
 
-    rows = ranking(shown(path))
+    document = shown(path)
+    rival = ranking(document)["rival"]
 
-    assert (rows["rival"]["share"], rows["first"]["share"]) == (1, 0)
-    assert rows["first"]["supportRate"] > 0.5 > rows["second"]["supportRate"]
-    assert [rows[n]["kind"] for n in ("first", "second", "rival")] == ["STRONG", "OTHER", "STRONG"]
+    assert document["sections"]["solo"]["levelGaps"][0]["uniqueEquilibrium"]
+    assert (rival["share"], rival["maxShare"]) == (0, 0)
+    assert 0.5 < rival["supportRate"] < 1
+    assert rival["kind"] == "STRONG"
+
+
+@respx.mock
+def test_a_formation_of_another_equilibrium_is_strong_too(pool):
+    # first は、偏りのいちばん少ない均衡には入らず、残る率も半分に届かないが、別の均衡には入る。
+    table = {("UNIT_A", "UNIT_B"): 4, ("UNIT_A", "UNIT_E"): 1, ("UNIT_A", "UNIT_F"): 7,
+             ("UNIT_B", "UNIT_E"): 5, ("UNIT_B", "UNIT_F"): 3, ("UNIT_E", "UNIT_F"): 8}  # fmt: skip
+    serve(RelationServer(wins(table)))
+    path = config(pool, solo=solo(FOUR, runs=8))
+    evaluate(path)
+
+    first = ranking(shown(path))["first"]
+
+    assert (first["share"], first["maxShare"]) == pytest.approx((0, 0.25))
+    assert first["supportRate"] < 0.5
+    assert first["kind"] == "STRONG"
+
+
+def test_the_support_counts_every_equilibrium():
+    # 1つ目は、偏りのいちばん少ない均衡には入らないが、1割までは混ぜられる。
+    rates = np.array([[0.875, 0.3125], [0.875, 0.9375], [0.875, 0.78125]])
+    assert support_rate(np.stack([rates] * 4)) == pytest.approx([1, 1, 1])
 
 
 @respx.mock
@@ -668,3 +695,33 @@ def test_two_runs_do_not_work_on_the_same_environment(pool):
     assert result.exit_code == 1
     assert "別の environment run が実行している" in result.output
     assert len(server.requests) == sent
+
+
+def test_formations_are_compared_as_they_are_sent():
+    def leveled(level, **extra):
+        formation = FormationSpec(units=[unit("UNIT_A", level=level, **extra)])
+        return Entry(str(level), (formation,), ())
+
+    conditions = Conditions(level=400)
+    assert sent_formations(leveled(10), conditions) == sent_formations(leveled(20), conditions)
+    assert sent_formations(leveled(10), conditions) != sent_formations(
+        leveled(10, gears=[SPEED]), conditions
+    )
+
+
+@respx.mock
+def test_formations_that_are_all_even_are_classified_alike_in_any_order(pool):
+    serve(RelationServer({}))
+    for entries in (FOUR, FOUR[::-1]):
+        path = config(pool, solo=solo(entries))
+        evaluate(path)
+        document = shown(path)
+        rows = ranking(document)
+        assert {row["kind"] for row in rows.values()} == {"STRONG"}
+        assert {row["supportRate"] for row in rows.values()} == {1}
+        assert [row["share"] for row in rows.values()] == pytest.approx([0.25] * 4)
+        assert [row["maxShare"] for row in rows.values()] == pytest.approx([1] * 4)
+        assert not document["sections"]["solo"]["levelGaps"][0]["uniqueEquilibrium"]
+        # 値がすべて同じなら、順位も書いた順に依らない。
+        assert list(rows) == sorted(rows)
+        assert "25.0%（最大100.0%）" in run("environment", "show", path).stdout

@@ -9,7 +9,7 @@ from itertools import combinations, permutations
 from pathlib import Path
 from typing import Any
 
-from mlgg_lab_common.evaluation.identity import match_fingerprint
+from mlgg_lab_common.evaluation.identity import canonical_json, match_fingerprint
 from mlgg_lab_common.inputs.catalog import PLAYABLE, Catalog, formation_reference_errors
 from mlgg_lab_common.inputs.resolution import raise_if_invalid
 from mlgg_lab_common.inputs.sources import load_formation_entry
@@ -59,6 +59,29 @@ class Battle:
     fingerprint: str
 
 
+def trained(entry: Entry, conditions: Conditions, gap: int = 0) -> list[FormationSpec]:
+    """条件を当てた編成。"""
+    return [
+        formation.model_copy(
+            update={
+                "units": [
+                    unit.model_copy(update={"level": conditions.level + gap})
+                    for unit in formation.units
+                ],
+                "academy_levels": conditions.academy_levels,
+            }
+        )
+        for formation in entry.formations
+    ]
+
+
+def sent_formations(entry: Entry, conditions: Conditions, gap: int = 0) -> list[Any]:
+    """条件を当てた編成の、送信内容での形。同じ編成かどうかも、これで比べる。"""
+    own = trained(entry, conditions, gap)
+    match = TotalWarMatch(allyFormations=own, enemyFormations=own)
+    return build_total_war_request(match)["allyFormations"]
+
+
 @dataclass(frozen=True)
 class Section:
     """1つの総当たり（1編成どうし・作戦どうし）。"""
@@ -88,23 +111,12 @@ class Section:
                 yield Battle(row, column, side, match_fingerprint(FORMAT, request))
 
     def trained(self, index: int, gap: int) -> list[FormationSpec]:
-        level = self.conditions.level + gap
-        return [
-            formation.model_copy(
-                update={
-                    "units": [u.model_copy(update={"level": level}) for u in formation.units],
-                    "academy_levels": self.conditions.academy_levels,
-                }
-            )
-            for formation in self.entries[index].formations
-        ]
+        return trained(self.entries[index], self.conditions, gap)
 
     def _request(self, index: int, gap: int) -> list[Any]:
         """この編成の、送信内容での形。組ごとに作り直すと、組の数だけ同じ変換を繰り返す。"""
         if (index, gap) not in self._requests:
-            own = self.trained(index, gap)
-            match = TotalWarMatch(allyFormations=own, enemyFormations=own)
-            self._requests[index, gap] = build_total_war_request(match)["allyFormations"]
+            self._requests[index, gap] = sent_formations(self.entries[index], self.conditions, gap)
         return self._requests[index, gap]
 
     def input_of(self, gap: int, battle: Battle) -> ResolvedTotalWarInput:
@@ -151,9 +163,9 @@ class Pool:
             return None
         entries = list(self.written_teams)
         if section.combine is not None:
-            known = {_contents(entry) for entry in entries}
+            known = {self._contents(entry) for entry in entries}
             made = combine(ranked, section.combine)
-            entries.extend(entry for entry in made if _contents(entry) not in known)
+            entries.extend(entry for entry in made if self._contents(entry) not in known)
         return self._section("teams", entries, section.runs, section.level_gaps)
 
     def warnings(self) -> list[str]:
@@ -212,26 +224,25 @@ class Pool:
             sources.append(loaded.source.model_copy(update={"applies_to": where}))
         return Entry(entry_id, tuple(formations), tuple(sources))
 
+    def _contents(self, entry: Entry) -> str:
+        return canonical_json(sent_formations(entry, self.config.conditions))
+
     def _section(
         self, name: str, entries: Sequence[Entry], runs: int, gaps: Sequence[int]
     ) -> Section:
         section = Section(name, tuple(entries), self.config.conditions, runs, (0, *gaps))
-        seen: dict[tuple[str, ...], str] = {}
+        seen: dict[str, str] = {}
         for index, entry in enumerate(entries):
             own = section.trained(index, 0)
             match = TotalWarMatch(allyFormations=own, enemyFormations=own)
             validate_total_war_match(match, f"{self._path}: {entry.id}")
-            key = _contents(entry)
+            key = self._contents(entry)
             if key in seen:
                 raise ConfigError(
                     f"{self._path}: {seen[key]} と {entry.id} は、この条件では同じ編成になる"
                 )
             seen[key] = entry.id
         return section
-
-
-def _contents(entry: Entry) -> tuple[str, ...]:
-    return tuple(formation.model_dump_json(by_alias=True) for formation in entry.formations)
 
 
 def _units(entry: Entry) -> list[Any]:

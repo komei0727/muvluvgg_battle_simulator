@@ -24,7 +24,9 @@ _RANKING_NOTES = (
     "均衡の割合: 相手に読まれても負けにくい混ぜ方で、その編成を選ぶ割合",
     "残る率: 試行を選び直して均衡を求め直したとき、均衡に入った割合。"
     "低ければ、試行の数で結論が変わる",
-    "有力: 均衡に入る（1%以上）か、残る率が50%以上。"
+    "最大: 均衡が1通りに決まらない表で、どれかの均衡で選ばれる割合の最大。"
+    "その表の均衡の割合は、いちばん偏りの少ない均衡のもの",
+    "有力: 均衡に入りうる（最大が1%以上）か、残る率が50%以上。"
     "特定の相手に強い: 有力ではないが、有力な編成のどれかに勝ち越す（95%区間が50%より上）",
     "苦手な相手: 勝率が50%を下回る相手を、低い順に3つまで",
 )
@@ -63,7 +65,7 @@ def _grids(name: str, report: Mapping[str, Any]) -> Iterator[_Grid]:
             [
                 row["id"],
                 _KINDS[row["kind"]],
-                percent(row["share"]),
+                _share(row),
                 f"{row['supportRate']:.0%}",
                 percent(row["winRateVsEquilibrium"]),
                 percent(row["meanWinRate"]),
@@ -90,7 +92,7 @@ def _changes(title: str, gaps: Sequence[Mapping[str, Any]]) -> _Grid:
         [
             row["id"],
             *(percent(found[row["id"]]["winRateVsPeers"]) for found in by_gap),
-            *(percent(found[row["id"]]["share"]) for found in by_gap),
+            *(_share(found[row["id"]]) for found in by_gap),
         ]
         for row in gaps[0]["ranking"]
     ]
@@ -127,6 +129,11 @@ def _matrix(title: str, ids: Sequence[str], found: Mapping[str, Any]) -> _Grid:
         rows,
         frozenset({0}),
     )
+
+
+def _share(row: Mapping[str, Any]) -> str:
+    share, highest = percent(row["share"]), percent(row["maxShare"])
+    return share if share == highest else f"{share}（最大{highest}）"
 
 
 def _opponents(found: Sequence[Mapping[str, Any]]) -> str:
