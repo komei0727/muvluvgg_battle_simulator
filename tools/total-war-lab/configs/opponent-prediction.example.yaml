@@ -22,7 +22,8 @@ assumptions:
   # どのユニットの能力値も見えていないとき（1回戦の前）に使う、ギアと学園レベル。
   # gears: [{ stat: ACTION_SPEED, tier: III, grade: A }]
   # academyLevels: { unitTypes: { PHYSICAL: 100 }, attributes: { SMART: 100 } }
-# 相手の側に立った探索の設定も書き出す。選んだ案は scenarios の formations に足す。
+# 相手の側に立った探索の設定も書き出す。選んだ案は scenarios の formations に足し、
+# 別の --id で予測を作り直す（作成済みの予測には入らない）。
 searches:
   # こちらの前回の編成への対策。playerData を省くと、こちらの育成も対戦記録から推定する。
   - { id: counter, against: me, playerData: ../../data/inputs/player-data/player-data.json }

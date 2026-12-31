@@ -225,6 +225,8 @@ uv run total-war-lab opponent history             # 予測の一覧と、種類�
 - **相手の側に立った探索の設定も書き出せる（`searches`）。** 前に見た編成を起点に、こちらの前回の編成（`against`）か、代表的な編成
   （`opponents`）への勝率を上げる。使えるのは、相手が使ったことのあるユニット・メモリーと `pool` に書いたもの。選んだ案は
   `search export-formation` で編成ライブラリへ書き、`scenarios` に `formations` として足す。
+- **`scenarios` を変えたら、別の `--id` で `opponent predict` をやり直す。** 作成済みの予測は上書きされず、前の `opponentsFile` には
+  足した編成が入らない。探索の設定には、作り直した方の `opponentsFile` を書く。
 
 ### 相手の育成の決め方
 

@@ -47,17 +47,47 @@ as a background task (`mise run dev`), and stop only that task at the end. `--ta
    mise exec -- uv run total-war-lab record player <opponent>
    ```
 
-2. Write `configs/<match>.prediction.yaml` after `configs/opponent-prediction.example.yaml`, then predict:
+2. Write `configs/<match>.prediction.yaml` after `configs/opponent-prediction.example.yaml`, and predict a first draft:
+
+   ```bash
+   mise exec -- uv run total-war-lab opponent predict configs/<match>.prediction.yaml --id <match>-draft
+   ```
+
+   Never rely on one formation. Give weights to at least: the same formations again (`previous`), the same in another
+   order (`reordered`), and a counter to the user's last formations (`formations`). `opponent history` shows how often each
+   kind was right. The counter does not exist yet: leave it out of `scenarios` for now, and let `searches` write a search from the
+   opponent's side.
+
+3. Find the counter with the file in `searchConfigs`. This is a search like the one in stages 3 to 7, only seen from the opponent:
+
+   ```bash
+   mise exec -- uv run total-war-lab search init ../data/predictions/<match>-draft/searches/counter.yaml --id <match>-counter
+   # search try, compare, and the confirmation round, as in stages 4 to 7
+   mise exec -- uv run total-war-lab search export-formation "$counter_dir" <best> --as <match>-counter
+   ```
+
+4. Add the counter to `scenarios`, remove `searches`, and **predict again under a new id**:
+
+   ```yaml
+   - id: counter
+     kind: formations
+     weight: 1
+     formations:
+       [
+         { library: <match>-counter-1 },
+         { library: <match>-counter-2 },
+         { library: <match>-counter-3 },
+       ]
+   ```
 
    ```bash
    mise exec -- uv run total-war-lab opponent predict configs/<match>.prediction.yaml --id <match>
    ```
 
-   Never rely on one formation. Give weights to at least: the same formations again (`previous`), the same in another
-   order (`reordered`), and a counter to the user's last formations (`formations`). For the counter, run the search that `searches`
-   writes, export its best plan, and add it to `scenarios`. `opponent history` shows how often each kind was right.
+   The files of the draft do not change when the config does, and an id cannot be used twice. Check that `opponents` of the
+   output lists the counter, and use the `opponentsFile` of **this** prediction from here on, never the one of the draft.
 
-3. Tell the user the `warnings`: which stats could not be reproduced and which units have an assumed training.
+5. Tell the user the `warnings`: which stats could not be reproduced and which units have an assumed training.
 
 ### Before the first round
 
@@ -76,7 +106,7 @@ Write `configs/<match>.yaml` after `configs/total-war-search.example.yaml` and c
 mise exec -- uv run total-war-lab search init configs/<match>.yaml --id <match>
 ```
 
-- `opponentsFile` is the file that `opponent predict` returned.
+- `opponentsFile` is the file that the last `opponent predict` returned, the one with every scenario in it.
 - `starts` are formations the user already has: the last submission when there is one. **Every plan has the same number of
   formations, units, and memories as its parent**, so start from three full formations with five units and six memories each.
 - Allow every kind of `moves`. `appearances: { default: 1 }`, because a second appearance has 1% of its stats.

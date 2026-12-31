@@ -92,7 +92,8 @@ def _files(prediction: Prediction, target: Path) -> dict[str, str]:
 _HEADER = """\
 # 相手の側に立った探索。勝率は「相手から見た勝率」になる。
 # 選んだ案は search export-formation で編成ライブラリへ書き、予測の設定の scenarios に
-# kind: formations として足す。範囲と試行数は、始める前にここで調整する。
+# kind: formations として足し、別の --id で予測を作り直す（作成済みの予測には入らない）。
+# 範囲と試行数は、始める前にここで調整する。
 """
 
 
