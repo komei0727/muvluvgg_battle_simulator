@@ -73,7 +73,29 @@ def opponent_report(
         # 勝って残った編成が、次に出てきた編成だけを倒した率。
         "streakRate": share(lambda course: _streaks(course, "OWN")),
         "opponentStreakRate": share(lambda course: _streaks(course, "OPPONENT")),
+        "bouts": _pairs(courses),
     }
+
+
+def _pairs(courses: Sequence[Sequence[Course]]) -> list[dict[str, Any]]:
+    """自分と相手の編成の組ごとの、相手の編成だけを倒した率。戦わなかった組は入らない。"""
+    found = {(bout.own, bout.opponent) for trial in courses for c in trial for bout in c.bouts}
+    return [
+        {
+            "own": own,
+            "opponent": opponent,
+            "winRate": rate(
+                _tally(
+                    bout.winner == "OWN"
+                    for course in trial
+                    for bout in course.bouts
+                    if (bout.own, bout.opponent) == (own, opponent)
+                )
+                for trial in courses
+            ),
+        }
+        for own, opponent in sorted(found)
+    ]
 
 
 def opponent_difference(

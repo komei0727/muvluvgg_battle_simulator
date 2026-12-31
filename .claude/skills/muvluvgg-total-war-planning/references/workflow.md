@@ -162,6 +162,8 @@ reason:
 When the user wants plans from an AI that cannot run commands, follow [outside-ai.md](outside-ai.md) and put its plans in the same
 round.
 
+The answer format at the end of `search brief` is for an AI that cannot run commands (`search import`). `search try` takes only the format above.
+
 ## 4. 事前確認
 
 ```bash
@@ -171,6 +173,24 @@ mise exec -- uv run total-war-lab search try "$search_dir" "$search_dir/work/pla
 
 Exit code `1` names every problem: fix the plan, do not drop it. When the budget is short, cut `--runs` or plans, and tell the user.
 Tell the user `所要時間の目安` before a long round.
+
+### 予算の配り方
+
+`search plan "$search_dir" --count <plans> --runs <trials>` shows what a round of that size needs, the remaining battles and how many of them are set aside for the confirmation (`trials.finalists` plus the
+starts, `trials.confirmationRuns` each). Screening can only use the rest. A trial is one battle per opponent and side, so with two
+opponents it costs 4 battles.
+
+| Step                                 | `--runs`                          | Share of the screening budget |
+| ------------------------------------ | --------------------------------- | ----------------------------- |
+| Many plans or variants, drop the bad | 8, or 32 with `--until-separated` | about half                    |
+| The best three to five of them       | 32                                | about a third                 |
+| One more look at the last candidates | 64                                | the rest                      |
+
+Raising `--runs` for the same plan sends only the missing trials, so starting small wastes nothing.
+
+**Do not rank plans on 4 to 8 trials.** They only show which plans are clearly bad. The best of many plans on few trials is mostly the
+luckiest one: plans that won all of 4 to 8 trials fell to 70–93% on 16 to 32. Raise the leaders to the same 32 trials before you choose a
+parent for the next step.
 
 ## 5. ふるい分け
 
@@ -182,8 +202,14 @@ mise exec -- uv run total-war-lab inspect "$search_dir" --candidate <best> --res
 ```
 
 - The weighted win rate decides. `上`, `下`, and `判別不能` in the 判定 column are the verdict on the difference to the baseline.
+- Read 編成どうしの勝敗 to see which own formation beats which formation of the opponent. It shows the formation to replace and the one that
+  belongs in front of a certain opponent. A low rate against a formation that is mostly met by a survivor may come from the damage it carries over.
 - Read 相手別の勝率 and 試合の流れ of the best two or three: against whom they lose, whether the first battle is lost, and whether a
-  survivor wins again. `inspect` shows in which battle the usual loss happens and what is left.
+  survivor wins again. `inspect` shows in which battle the usual loss happens and what is left. Its replay does not count against the budget.
+- `inspect` does not list the order of actions, evasions, or stuns. They are in the detailed log that it leaves in `$search_dir/traces/`; read there
+  only what a question needs, the files are large.
+- `compare` counts only the trials that both plans have, so the baseline needs as many trials as the others.
+- `--format json` has the same numbers with the `labels` of every plan. The rows are sorted by the difference, not in the order of `--candidate`.
 - Exit code `2` or `130` means it stopped in the middle: `search resume "$search_dir"`, then the same command again.
 
 Keep the best two plans that win in **different** ways as parents of stage 6. A plan whose rate is lower but that wins against the opponent
@@ -191,7 +217,12 @@ the best one loses to is worth keeping.
 
 ## 6. 周辺の探索
 
-Let the command list the variants; do not write them by hand. In this order, each from the best plan so far:
+For a change in **one** place, let the command list the variants; do not write them by hand. For a change in several places at once (another
+unit together with its memories, two units that change formations), write the whole formations as in stage 3, with the best plan
+as `parent`. When the start is far behind, use the best plan as `parent` and as `--baseline` from here on: a comparison with a weak start
+says 上 for everything.
+
+In this order, each from the best plan so far:
 
 | Axis     | `--kind`    | Why                                                                                  |
 | -------- | ----------- | ------------------------------------------------------------------------------------ |
@@ -213,7 +244,14 @@ with `search label`. When a change fixes one opponent and breaks another, look a
 
 ## 7. 確認
 
-Send the finalists, at most as many as `trials.finalists`, and the start on the confirmation seed:
+Send the finalists, at most as many as `trials.finalists`, and the start on the confirmation seed.
+
+**The start may stay out** only when it lost clearly: `compare --baseline <start>` in the screening says `上` for **every** finalist, by a wide
+margin. The verdict is about the candidate, so `上` means that the finalist is better than the start. Then spend its battles on one more
+finalist. Keep the start in every other case, and always when it is the formation the user would otherwise submit.
+
+`<base>` below is the start, or `<best>` when the start stayed out. It must have confirmation trials: without them, `compare` and
+`search report` show no confirmed result of any plan.
 
 ```json
 { "id": "confirm", "phase": "confirmation", "candidateIds": ["<start>", "<best>", "<second>"] }
@@ -221,19 +259,28 @@ Send the finalists, at most as many as `trials.finalists`, and the start on the 
 
 ```bash
 mise exec -- uv run total-war-lab search round "$search_dir" "$search_dir/work/confirm.json"
-mise exec -- uv run total-war-lab compare "$search_dir" --baseline <start> --phase confirmation \
+mise exec -- uv run total-war-lab compare "$search_dir" --baseline <base> --phase confirmation \
   --candidate <best> --candidate <second>
 ```
 
-Take the plan with the highest confirmed win rate. When two cannot be told apart, take the one whose worst opponent is less bad, and say so.
+When `<base>` is the start, compare the finalists with each other too:
+
+```bash
+mise exec -- uv run total-war-lab compare "$search_dir" --baseline <best> --phase confirmation --candidate <second>
+```
+
+Take the plan with the highest confirmed win rate. When the comparison between finalists says `判別不能`, take the one whose worst opponent is less bad, and say so.
 Only the confirmed numbers go into the conclusion of the report.
 
 ## 8. 報告と記録
 
 ```bash
-mise exec -- uv run total-war-lab search report "$search_dir" --baseline <start>
+mise exec -- uv run total-war-lab search report "$search_dir" --baseline <base>
 mise exec -- uv run total-war-lab search export-formation "$search_dir" <adopted> --as <match>
 ```
+
+`<base>` is the one of stage 7. When the start stayed out, read how far it was behind from the screening and name it as a screening number:
+`compare "$search_dir" --baseline <start> --candidate <adopted>`.
 
 `search report` writes the numbers into `notes.md` between its markers; add the reasons outside them. Then report with
 [report-template.md](report-template.md). The user submits the formations; nothing here does it.

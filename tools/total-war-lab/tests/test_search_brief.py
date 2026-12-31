@@ -171,6 +171,67 @@ def test_opponents_are_written_only_when_asked_and_never_by_name(tmp_path, previ
     assert "| 200 |" in next(line for line in weak.splitlines() if "UNIT_F" in line)
 
 
+def section(text, title):
+    return text.split(f"\n## {title}")[1].split("\n## ")[0]
+
+
+def test_the_effects_only_an_opponent_has_are_written_apart(tmp_path, previews, raw):
+    space = CONFIG["space"] | {"memoryPool": ["MEM_X"]}
+    directory = init(tmp_path, space=space)
+
+    _, text = brief(directory, raw)
+    assert "エマの技" not in text and "うたの効果" not in text
+
+    _, text = brief(directory, raw, "--include-opponents")
+    theirs = section(text, "相手だけが使うユニットとメモリー")
+    assert "自分の編成には入れられない" in theirs
+    assert "エマの技" in theirs and "フィオナの技" in theirs and "うたの効果" in theirs
+    # 自分も使えるものは、自分の一覧にだけ載せる。
+    assert "アオイの技" not in theirs and text.count("アオイの技") == 1
+
+    _, text = brief(directory, raw, "--include-opponents", "--no-effects")
+    assert "相手だけが使う" not in text
+
+
+def test_no_section_is_written_when_the_opponents_have_nothing_of_their_own(
+    tmp_path, previews, raw
+):
+    space = CONFIG["space"] | {"unitPool": list(UNITS)}
+
+    _, text = brief(init(tmp_path, space=space), raw, "--include-opponents")
+
+    assert "相手だけが使う" not in text
+
+
+def test_a_missing_text_of_an_opponent_is_named(tmp_path, previews, raw):
+    (raw / "units" / "エマ.md").unlink()
+
+    summary, _ = brief(init(tmp_path), raw, "--include-opponents")
+
+    assert summary["warnings"] == ["原文が無いので効果文を確かめていない: 1件 エマ（UNIT_E）"]
+
+
+def test_the_stats_of_both_sides_are_measured_the_same_way(tmp_path, previews, raw):
+    # 編成とメモリーの補正は、自分の一覧の値に入っていないので、相手の値にも入れない。
+    previews.defense_bonus = 1.3
+    _, text = brief(init(tmp_path), raw, "--include-opponents", "--include-start")
+
+    sent = {"unitDefinitionId": "UNIT_F", "position": FRONT}
+    stats = stats_of(sent)
+    row = next(line for line in section(text, "予想される相手").splitlines() if "UNIT_F" in line)
+    assert (
+        f"| {int(stats['maximumHp'])} | {int(stats['attack'])} | {int(stats['defense'])} |" in row
+    )
+
+    def cells(title):
+        rows = [line for line in section(text, title).splitlines() if "UNIT_A" in line]
+        return [cell.strip() for cell in rows[0].split("|")][-7:]
+
+    assert cells("いまの編成") == cells("使ってよいユニット")
+    for title in ("予想される相手", "いまの編成", "使ってよいユニット"):
+        assert "補正が掛かる前" in section(text, title)
+
+
 def test_the_start_is_written_only_when_asked(tmp_path, previews, raw):
     summary, text = brief(init(tmp_path), raw, "--include-start")
 

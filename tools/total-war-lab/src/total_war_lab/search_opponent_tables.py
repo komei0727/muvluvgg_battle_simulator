@@ -19,6 +19,7 @@ from mlgg_lab_common.interactive.report_parts import markdown_table
 
 WINS_TITLE = "相手別の勝率"
 FLOW_TITLE = "試合の流れ"
+BOUTS_TITLE = "編成どうしの勝敗"
 _WINS_HEADER = (
     "案",
     "相手",
@@ -38,6 +39,13 @@ _FLOW_NOTES = (
     "初戦に勝った率: 1戦目で相手の編成だけを倒した率",
     "勝ち残りの連勝: 勝って残った編成が、次に出てきた編成にも勝った率",
     "相手の連勝: 同じ率を相手の側から見たもの",
+)
+
+
+_BOUTS_NOTES = (
+    "自分の編成が相手の編成だけを倒した率。かっこは数えた戦。—は戦わなかった組",
+    "勝ち残った編成は、減ったHPや溜まったゲージのまま次の編成と戦う。"
+    "勝ち残って当たった戦も、新しく出て当たった戦も数える",
 )
 
 
@@ -86,6 +94,29 @@ def _flow(
     ]
 
 
+def _bouts(
+    result: Mapping[str, Any], labels: Mapping[str, Sequence[str]], candidates: Collection[str]
+) -> tuple[tuple[str, ...], list[list[str]]]:
+    """見出しと、自分の編成1つにつき1行。"""
+    entries = list(_entries(result, labels, candidates))
+    count = max((b["opponent"] for _, found, _ in entries for b in found["bouts"]), default=0)
+    rows = []
+    for name, found, _ in entries:
+        rates = {(b["own"], b["opponent"]): b["winRate"] for b in found["bouts"]}
+        for own in dict.fromkeys(own for own, _ in rates):
+            cells = [rates.get((own, opponent)) for opponent in range(1, count + 1)]
+            rows.append(
+                [
+                    name,
+                    found["id"],
+                    f"編成{own}",
+                    *("—" if cell is None else _share(cell) for cell in cells),
+                ]
+            )
+    opponents = (f"相手の編成{number}" for number in range(1, count + 1))
+    return ("案", "相手", "自分の編成", *opponents), rows
+
+
 def print_opponent_tables(
     result: Mapping[str, Any],
     labels: Mapping[str, Sequence[str]],
@@ -95,6 +126,7 @@ def print_opponent_tables(
     for title, header, rows, notes in (
         (WINS_TITLE, _WINS_HEADER, _wins(result, labels, candidates), ()),
         (FLOW_TITLE, _FLOW_HEADER, _flow(result, labels, candidates), _FLOW_NOTES),
+        (BOUTS_TITLE, *_bouts(result, labels, candidates), _BOUTS_NOTES),
     ):
         if not rows:
             return
@@ -102,7 +134,7 @@ def print_opponent_tables(
             title=title, caption=Text("\n".join(notes)) if notes else None, caption_justify="left"
         )
         for index, name in enumerate(header):
-            left = index < 2 or name == "判定"
+            left = index < 2 or name in ("判定", "自分の編成")
             table.add_column(name, justify="left" if left else "right")
         previous = rows[0][0]
         for row in rows:
@@ -119,10 +151,11 @@ def render_opponent_markdown(
     labels: Mapping[str, Sequence[str]],
     candidates: Collection[str],
 ) -> str:
-    """GitHub 形式の2つの表。出す行が無ければ空。"""
+    """GitHub 形式の3つの表。出す行が無ければ空。"""
     wins = _wins(result, labels, candidates)
     if not wins:
         return ""
+    bouts_header, bouts = _bouts(result, labels, candidates)
     return "\n\n".join(
         [
             f"**{WINS_TITLE}**",
@@ -130,6 +163,9 @@ def render_opponent_markdown(
             f"**{FLOW_TITLE}**",
             markdown_table(_FLOW_HEADER, _flow(result, labels, candidates), numeric=(2, 3, 4, 5)),
             "\n".join(f"- {note}" for note in _FLOW_NOTES),
+            f"**{BOUTS_TITLE}**",
+            markdown_table(bouts_header, bouts, numeric=range(3, len(bouts_header))),
+            "\n".join(f"- {note}" for note in _BOUTS_NOTES),
         ]
     )
 
@@ -145,7 +181,11 @@ def points(value: float | None) -> str:
 def _rate(found: Mapping[str, Any]) -> str:
     if found["value"] is None:
         return "—"
-    return f"{percent(found['value'])}（{found['hits']:g}/{found['total']}）{_rate_interval(found)}"
+    return f"{_share(found)}{_rate_interval(found)}"
+
+
+def _share(found: Mapping[str, Any]) -> str:
+    return f"{percent(found['value'])}（{found['hits']:g}/{found['total']}）"
 
 
 def _rate_interval(found: Mapping[str, Any]) -> str:

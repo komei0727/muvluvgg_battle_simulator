@@ -91,6 +91,10 @@ For every round and participant, hand this to a **separate** session, with the v
 
 - Ask the user how to run them: they open the sessions, or they tell you to start subagents. Without either, plan in this session
   one participant after another, the one without a guide first, and say in the report that the plans were not blind.
+- In Claude Code, auto memory puts the index of the user's memory, with conclusions of former analyses, into every session, and the planners of an earlier
+  league saw it as subagents too. Sessions opened with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 claude` in a terminal start without it. Offer this when the
+  league measures the knowledge. There is no known switch for a single subagent; `participant.md` only forbids using the index. When the planners could see it,
+  name that in the report as something that weakens the result.
 - A new round is a new session too. A planner that remembers its last plan is not a second sample.
 - For an AI that cannot run commands, follow `references/outside-ai.md` of the planning skill on the search of that participant: `search brief`
   with `--knowledge` and `--strategy` from `league status`, then `search import`, `search try`, the confirmation, and `league submit`.

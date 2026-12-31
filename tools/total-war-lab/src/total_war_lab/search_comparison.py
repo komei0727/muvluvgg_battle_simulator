@@ -57,6 +57,7 @@ def compare_phase(
     problem = store.load_problem()
     objective = objective_of(problem)
     registered = saved_candidates(store)
+    labels = labels_by_candidate(store)
     selected = [cid for cid in dict.fromkeys(candidate_ids or registered) if cid != baseline_id]
     seed = phase_seed(problem, phase)
     trials = candidate_trials(store, seed, {baseline_id, *selected})
@@ -72,6 +73,7 @@ def compare_phase(
         rows.append(
             {
                 "candidateId": cid,
+                "labels": list(labels.get(cid, ())),
                 "changes": formation_changes(problem, registered[baseline_id], registered[cid]),
                 "pairedRuns": len(shared),
                 "candidateRuns": len(found.complete),
@@ -99,6 +101,7 @@ def compare_phase(
     ]
     result = {
         "baselineId": baseline_id,
+        "baselineLabels": list(labels.get(baseline_id, ())),
         # 完了した全試行での、基準の成績。差は対応のある試行だけから求める。
         "baselineRuns": len(every),
         "baselineWinRate": objective.estimate(every)["winRate"] if every else None,
@@ -119,7 +122,7 @@ def compare_phase(
     stopped = stopped_early(store, result)
     if stopped:
         result["stoppedEarly"] = stopped
-    return Comparison(result, labels_by_candidate(store), frozenset(candidate_ids))
+    return Comparison(result, labels, frozenset(candidate_ids))
 
 
 def _by_opponent(

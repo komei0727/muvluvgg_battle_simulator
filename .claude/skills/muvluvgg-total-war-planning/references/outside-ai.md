@@ -7,7 +7,7 @@ proposals. This Skill never sends the text itself, and there is no command that 
 
 Ask the user before you use either option, and name what it would reveal:
 
-- `--include-opponents`: the predicted formations, memories, and stats of the opponent. The opponent's id is never written, but
+- `--include-opponents`: the predicted formations, memories, and stats of the opponent, and the effects of what only the opponent has. The opponent's id is never written, but
   the formations are still another participant's information.
 - `--include-start`: the user's own formations.
 
