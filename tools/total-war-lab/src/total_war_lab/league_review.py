@@ -24,8 +24,8 @@ from .league_scoring import Scores
 from .league_store import guide_files
 from .search_opponent_tables import percent
 
-REVIEW = "review.json"
-PROPOSALS = "review.md"
+# 参加者の手引きごとに `<参加者>.json`（記録）と `<参加者>.md`（利用者に見せる更新案）を置く。
+REVIEWS = "reviews"
 # これより短い引用は、別の項目にも偶然当てはまる。
 _SHORTEST_QUOTE = 4
 _VERDICTS = {"SUPPORTED": "当たった", "CONTRADICTED": "外れた", "UNCLEAR": "分からない"}
@@ -218,10 +218,12 @@ def _evidence(
 
 
 def write_review(directory: Path, document: Mapping[str, Any]) -> Path:
-    """書いた更新案の場所。"""
+    """書いた更新案の場所。同じ参加者の前の記録は置き換え、ほかの参加者の記録は残す。"""
+    reviews = directory / REVIEWS
+    reviews.mkdir(exist_ok=True)
     body = json.dumps(document, ensure_ascii=False, indent=2)
-    (directory / REVIEW).write_text(body + "\n", encoding="utf-8")
-    path = directory / PROPOSALS
+    (reviews / f"{document['guide']}.json").write_text(body + "\n", encoding="utf-8")
+    path = reviews / f"{document['guide']}.md"
     path.write_text(_render(document), encoding="utf-8")
     return path
 
@@ -290,11 +292,12 @@ def history(leagues_dir: Path, guide: Path | None) -> dict[str, Any]:
     if not leagues_dir.is_dir():
         raise ConfigError(f"対戦のディレクトリが無い: {leagues_dir}")
     grouped: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    for path in sorted(leagues_dir.glob(f"*/{REVIEW}")):
+    for path in sorted(leagues_dir.glob(f"*/{REVIEWS}/*.json")):
         document = _read_review(path)
         for check in document["checks"]:
             entry = check | {
                 "league": document["league"],
+                "guide": document["guide"],
                 "reviewedAt": document["reviewedAt"],
                 "version": document["version"],
             }

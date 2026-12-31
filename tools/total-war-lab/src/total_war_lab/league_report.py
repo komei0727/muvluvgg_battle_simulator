@@ -226,58 +226,74 @@ def _version_notes(scores: Scores) -> list[str]:
 
 
 def compare_participants(scores: Scores, before: str, after: str) -> dict[str, Any]:
-    """変更前と変更後の手順の、同じ対戦での成績の差。"""
+    """変更前と変更後の手順の、同じ対戦での成績の差。
+
+    2人の成績は、どちらも戦った相手（ほかの参加者）への勝率で比べる。互いとの直接対決を平均に
+    混ぜると、2人が別の相手と戦った成績を比べることになる。
+    """
     old, new = scores.league.seat(before), scores.league.seat(after)
     if old.id == new.id:
         raise ConfigError("--before と --after に同じ参加者は書けない")
     results = Results(scores)
     others = results.others(before, after)
-    rounds = [
-        {
-            "id": round_id,
-            "before": results.score(round_id, before),
-            "after": results.score(round_id, after),
-            "delta": results.score(round_id, after) - results.score(round_id, before),
-            "headToHead": results.win_rate(round_id, after, [before]),
-        }
-        for round_id in results.rounds
-    ]
-    deltas = [found["delta"] for found in rounds]
-    interval = paired_interval(deltas, INTERVAL_95)
+    pairs = {
+        "versusOthers": [
+            (results.win_rate(r, before, others), results.win_rate(r, after, others))
+            for r in results.rounds
+        ]
+        if others
+        else None,
+        "headToHead": [
+            (results.win_rate(r, before, [after]), results.win_rate(r, after, [before]))
+            for r in results.rounds
+        ],
+    }
+    found = {name: None if rows is None else _difference(rows) for name, rows in pairs.items()}
+    common, direct = found["versusOthers"], found["headToHead"]
+    assert direct is not None
+    judged = direct if common is None else common
     notes = []
+    if common is None:
+        notes.append(
+            "ほかの参加者がいないので、直接対決で判定した。ほかの相手にも効くかは分からない"
+        )
+    elif {common["verdict"], direct["verdict"]} == {"BETTER", "WORSE"}:
+        notes.append("直接対決では逆の判定になる。互いの相性なので、手順の良し悪しには使わない")
     if old.strategy != new.strategy or old.planner != new.planner:
         notes.append("作戦か立案するAIも違うので、手引きの違いだけの差ではない")
     elif old.guide_digest == new.guide_digest:
         notes.append("手引きの中身が同じなので、差は立案のばらつきを表す")
-    if len(rounds) < MINIMUM_ROUNDS:
-        notes.append(f"{len(rounds)}回では差を断定できない。少なくとも{MINIMUM_ROUNDS}回は要る")
+    count = len(results.rounds)
+    if count < MINIMUM_ROUNDS:
+        notes.append(f"{count}回では差を断定できない。少なくとも{MINIMUM_ROUNDS}回は要る")
     return {
         "before": before,
         "after": after,
-        "rounds": rounds,
-        "delta": mean(deltas),
-        "confidenceInterval95": interval,
-        "verdict": _verdict(interval),
-        # 直接対決での、変更後の勝率。
-        "headToHead": _over_rounds([found["headToHead"] for found in rounds]),
-        "versusOthers": _versus_others(results, before, after, others) if others else None,
+        "rounds": [
+            {"id": round_id}
+            | {
+                name: None if rows is None else _change(*rows[index])
+                for name, rows in pairs.items()
+            }
+            for index, round_id in enumerate(results.rounds)
+        ],
+        **found,
+        "verdict": judged["verdict"],
+        "judgedBy": "headToHead" if common is None else "versusOthers",
         "notes": notes,
     }
 
 
-def _versus_others(
-    results: Results, before: str, after: str, others: Sequence[str]
-) -> dict[str, Any]:
-    pairs = [
-        (results.win_rate(r, before, others), results.win_rate(r, after, others))
-        for r in results.rounds
-    ]
-    deltas = [new - old for old, new in pairs]
-    return {
-        "before": mean(old for old, _ in pairs),
-        "after": mean(new for _, new in pairs),
-        "delta": mean(deltas),
-        "confidenceInterval95": paired_interval(deltas, INTERVAL_95),
+def _change(before: float, after: float) -> dict[str, Any]:
+    return {"before": before, "after": after, "delta": after - before}
+
+
+def _difference(rounds: Sequence[tuple[float, float]]) -> dict[str, Any]:
+    """回ごとの（変更前, 変更後）の勝率の差。"""
+    interval = paired_interval([after - before for before, after in rounds], INTERVAL_95)
+    return _change(mean(old for old, _ in rounds), mean(new for _, new in rounds)) | {
+        "confidenceInterval95": interval,
+        "verdict": _verdict(interval),
     }
 
 

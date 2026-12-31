@@ -14,7 +14,8 @@ participants:
     strategy: absorb-and-sweep
   # guide を省くと、知識も作戦も使わずに立案する。知識が効いているかを測る基準になる。
   - id: blind
-# 変える前と後の手順を比べるときは、guide だけが違う2人を並べる。差を断定するには3回以上が要る。
+# 変える前と後の手順を比べるときは、guide だけが違う2人と、共通の相手になる別の作戦の参加者を並べる。
+# 差を断定するには3回以上が要る。
 rounds:
   # search は、その回の条件にする総力戦の探索の設定（`search init` に渡すものと同じ）。
   # 所持・育成（space・inputs）、見せる相手と起点（opponents・starts）、使ってよい戦闘の数

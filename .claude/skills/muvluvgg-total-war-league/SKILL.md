@@ -22,7 +22,8 @@ The command reference is the section 「立案AI同士の対戦」 of `tools/tot
   participant, or the output of another session. Start other sessions or subagents only when the user asks for them.
 - **The commands judge.** Every number comes from `league show`, `league compare`, `league inspect`, or `league review`. Never
   estimate a win rate, and never call a strategy or a procedure better when the interval covers 50% or the verdict is 判別不能.
-- **Equal conditions decide a change.** A changed guide is better only when it wins against the old guide in the same league.
+- **Equal conditions decide a change.** A changed guide is better only when `league compare` says so: in the same league, against the same
+  opponents as the old guide.
 - **Keep other people out of it.** The knowledge is public. Never write the name, a record, or a formation of a tournament participant into a
   config id, a review, or a proposal. When the conditions use a predicted opponent, the league stays in `tools/data/`.
 - **Keep the access key private.** It reaches the CLI as `MLGG_LAB_ACCESS_KEY`. Never put it in a command, never pass
@@ -115,7 +116,8 @@ Look at matches that were won too. An item that only looks at losses gets thrown
 
 ## 5. 更新案を書く
 
-Write `../data/leagues/<league>/findings.yaml` after `configs/total-war-league-review.example.yaml`:
+Write `../data/leagues/<league>/findings-<participant>.yaml` after `configs/total-war-league-review.example.yaml`, one file per participant whose
+guide you judge:
 
 - `checks`: every item you could judge, as `SUPPORTED`, `CONTRADICTED`, or `UNCLEAR`. `quote` is a part of its text.
 - `proposals`: `ADD`, `REVISE`, or `REMOVE`. Write the new text as it would stand in the file, with its conditions, and as 仮説 unless
@@ -123,11 +125,11 @@ Write `../data/leagues/<league>/findings.yaml` after `configs/total-war-league-r
 - `evidence`: the matches that show it. The command copies their win rates; do not write numbers yourself.
 
 ```bash
-mise exec -- uv run total-war-lab league review ../data/leagues/<league> ../data/leagues/<league>/findings.yaml
+mise exec -- uv run total-war-lab league review ../data/leagues/<league> ../data/leagues/<league>/findings-<participant>.yaml
 mise exec -- uv run total-war-lab league history --guide ../../.claude/skills/muvluvgg-total-war-planning/references
 ```
 
-`review.md` holds the proposals for the user. `league history` collects the checks of all leagues: an item that was contradicted more often than
+`reviews/<participant>.md` holds the proposals for the user; running the command again for the same participant replaces them. `league history` collects the checks of all leagues: an item that was contradicted more often than
 supported is the first candidate for a change. With `--format json`, `unchecked` lists the items no league has tested yet; choose from them what the
 next league should test.
 
@@ -143,7 +145,8 @@ cp -R ../../.claude/skills/muvluvgg-total-war-planning/references ../data/guides
 # edit knowledge.md or strategies/ in the copy
 ```
 
-Run a new league from stage 1 with at least 3 rounds and these two participants, which differ only in the guide:
+Run a new league from stage 1 with at least 3 rounds, two participants that differ only in the guide, and at least one common opponent with
+another strategy. The change is judged by how both do against the common opponents:
 
 ```yaml
 participants:
@@ -153,13 +156,20 @@ participants:
       strategy: speed-first,
     }
   - { id: after, guide: ../../data/guides/<change>, strategy: speed-first }
+  - {
+      id: rival,
+      guide: ../../../.claude/skills/muvluvgg-total-war-planning/references,
+      strategy: absorb-and-sweep,
+    }
 ```
 
 ```bash
 mise exec -- uv run total-war-lab league compare ../data/leagues/<league> --before before --after after
 ```
 
-`上` means the change helped, `下` that it hurt. `判別不能` is no reason to change anything: run more rounds, or drop it.
+Read the line 「ほかの参加者・全部の回」: `上` means the change helped, `下` that it hurt. `判別不能` is no reason to change anything: run more
+rounds, or drop it. 「互い（直接対決）」 only shows how the two plans match up with each other; tell the user when it says the opposite, and never
+use it in place of the first line.
 
 ## 7. 反映する
 

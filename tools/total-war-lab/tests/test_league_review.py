@@ -84,7 +84,7 @@ def reviewed(league, **changes):
 def refused(league, **changes):
     result = run("league", "review", league, written(league, **changes))
     assert result.exit_code == 1, result.output
-    assert not (league / "review.json").exists()
+    assert not (league / "reviews").exists()
     return result.stderr
 
 
@@ -136,13 +136,13 @@ def test_the_numbers_come_from_the_scoring(league):
     assert (revise["item"], revise["text"]) == (first["item"], "- 速い側が勝つ。")
     assert (add["section"], add["item"]) == ("仮説: 相性", None)
     assert remove["item"] == "4体以下の編成は弱い。"
-    assert json.loads((league / "review.json").read_text()) == found
+    assert json.loads((league / "reviews" / "fast.json").read_text()) == found
 
 
 def test_the_proposals_are_written_for_approval_and_nothing_else_changes(league, tmp_path):
     reviewed(league)
 
-    text = (league / "review.md").read_text()
+    text = (league / "reviews" / "fast.md").read_text()
     assert "承認" in text
     for part in ("速い側が勝つ。", "出撃順を先に決める。", "4体以下の編成は弱い。", "100.0%"):
         assert part in text
@@ -214,9 +214,28 @@ def test_the_history_finds_the_items_that_did_not_hold(league, tmp_path):
     assert "速い側が勝ちやすい" in text and "外れた" in text
 
 
+def test_the_guides_of_one_league_are_reviewed_apart(league):
+    reviewed(league)
+    other = check(verdict="SUPPORTED", reason="こちらでは五分だった")
+    reviewed(league, guide="wall", checks=other, proposals=None)
+
+    assert "出撃順を先に決める。" in (league / "reviews" / "fast.md").read_text()
+    assert "こちらでは五分だった" in (league / "reviews" / "wall.md").read_text()
+    found = invoke("league", "history", "--leagues-dir", league.parent, "--format", "json")
+    [item] = [row for row in found["items"] if row["item"].startswith("速い側")]
+    assert (item["contradicted"], item["supported"]) == (1, 1)
+    assert {found["guide"] for found in item["checks"]} == {"fast", "wall"}
+
+    # 同じ参加者の手引きは、書き直したものに置き換える。
+    reviewed(league, checks=check(verdict="UNCLEAR"), proposals=None)
+    found = invoke("league", "history", "--leagues-dir", league.parent, "--format", "json")
+    [item] = found["items"]
+    assert (item["contradicted"], item["supported"], item["unclear"]) == (0, 1, 1)
+
+
 def test_a_history_of_another_form_is_refused(league):
     reviewed(league)
-    path = league / "review.json"
+    path = league / "reviews" / "fast.json"
     path.write_text(path.read_text().replace('"schemaVersion": 1', '"schemaVersion": 2'))
 
     result = run("league", "history", "--leagues-dir", league.parent)

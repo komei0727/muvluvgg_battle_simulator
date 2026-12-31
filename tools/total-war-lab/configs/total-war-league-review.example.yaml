@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=../../.schema/total-war.league-review.schema.json
 # 対戦の結果から分かったこと。`total-war-lab league review <leagueDir> <このファイル>` で記録する。
 # 勝率は書かない。evidence に書いた対戦の勝率を、コマンドが採点の結果から写す。
-guide: fast # どの参加者の手引きについて書くか
+guide: fast # どの参加者の手引きについて書くか。記録は参加者ごとに分けて残る
 # 手引きの項目が、この対戦で当たっていたか。
 checks:
   - source: knowledge.md # 手引きの中のファイル

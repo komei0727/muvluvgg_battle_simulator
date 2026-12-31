@@ -112,45 +112,34 @@ def report_grids(document: Mapping[str, Any]) -> list[Grid]:
     return [standings, strategies, matrix, losses, plans]
 
 
+_COMPARED = {"versusOthers": "ほかの参加者", "headToHead": "互い（直接対決）"}
+
+
 def comparison_grid(found: Mapping[str, Any]) -> Grid:
     before, after = found["before"], found["after"]
-    others = found["versusOthers"]
-    rows = [
-        [row["id"], percent(row["before"]), percent(row["after"]), points(row["delta"]), "", ""]
-        for row in found["rounds"]
-    ]
-    rows.append(
-        [
-            "全部の回",
-            "",
-            "",
-            points(found["delta"]),
-            _points_interval(found["confidenceInterval95"]),
-            verdict(found["confidenceInterval95"]),
-        ]
-    )
-    if others is not None:
+    rows = []
+    for name, opponents in _COMPARED.items():
+        if (total := found[name]) is None:
+            continue
+        rows.extend([opponents, row["id"], *_changed(row[name]), "", ""] for row in found["rounds"])
+        interval = total["confidenceInterval95"]
         rows.append(
-            [
-                "うち、ほかの参加者へ",
-                percent(others["before"]),
-                percent(others["after"]),
-                points(others["delta"]),
-                _points_interval(others["confidenceInterval95"]),
-                verdict(others["confidenceInterval95"]),
-            ]
+            [opponents, "全部の回", *_changed(total), _points_interval(interval), verdict(interval)]
         )
     return Grid(
-        f"{before}（変更前）と {after}（変更後）の平均勝率",
-        ("回", before, after, "差", "95%区間", "判定"),
+        f"{before}（変更前）と {after}（変更後）の勝率",
+        ("相手", "回", before, after, "差", "95%区間", "判定"),
         rows,
-        frozenset({0, 5}),
+        frozenset({0, 1, 6}),
         (
-            f"直接対決での {after} の勝率: {percent(found['headToHead']['value'])}"
-            f"（95%区間 {_interval(found['headToHead'])}）",
+            f"変更の良し悪しは「{_COMPARED[found['judgedBy']]}」の全部の回で判定する",
             *found["notes"],
         ),
     )
+
+
+def _changed(found: Mapping[str, Any]) -> list[str]:
+    return [percent(found["before"]), percent(found["after"]), points(found["delta"])]
 
 
 def _points_interval(interval: Sequence[float] | None) -> str:
@@ -196,14 +185,14 @@ def history_grid(found: Mapping[str, Any]) -> Grid:
     unchecked = found["unchecked"]
     return Grid(
         "知識の項目ごとの検証（外れた数の多い順）",
-        ("ファイル", "項目", "外れた", "当たった", "分からない", "今の手引き", "対戦"),
+        ("ファイル", "項目", "外れた", "当たった", "分からない", "今の手引き", "対戦/参加者"),
         [
             [
                 row["source"],
                 row["item"],
                 *(str(row[name]) for name in ("contradicted", "supported", "unclear")),
                 current[row["current"]],
-                "・".join(check["league"] for check in row["checks"]),
+                "・".join(f"{found['league']}/{found['guide']}" for found in row["checks"]),
             ]
             for row in found["items"]
         ],

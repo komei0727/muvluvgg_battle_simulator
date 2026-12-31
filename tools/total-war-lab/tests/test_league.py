@@ -490,18 +490,65 @@ def test_a_changed_procedure_is_compared_with_the_one_before(tmp_path, api):
 
     found = compared(league, "wall", "fast")
 
-    # fast は 1.0、wall は 0.0。直接対決も fast が全勝。
-    assert found["delta"] == 1.0
-    assert found["confidenceInterval95"][0] > 0
-    assert found["verdict"] == "BETTER"
-    assert found["headToHead"]["value"] == 1.0
-    assert found["versusOthers"]["delta"] == 1.0
-    assert [r["delta"] for r in found["rounds"]] == [1.0] * 4
+    # blind には fast が全勝、wall が全敗。直接対決も fast が全勝。
+    for name in ("versusOthers", "headToHead"):
+        assert (found[name]["before"], found[name]["after"], found[name]["delta"]) == (0, 1, 1)
+        assert found[name]["confidenceInterval95"][0] > 0
+        assert found[name]["verdict"] == "BETTER"
+        assert [r[name]["delta"] for r in found["rounds"]] == [1.0] * 4
+    assert (found["verdict"], found["judgedBy"]) == ("BETTER", "versusOthers")
     # 作戦も違うので、手引きの差とは言い切れない。
     assert "作戦" in found["notes"][0]
     assert compared(league, "fast", "wall")["verdict"] == "WORSE"
     text = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
     assert "上" in text and "+100.0" in text
+
+
+class CycleServer(WinServer):
+    """1番手の先頭のユニットどうしの相性（`beats` の組）で勝敗が決まる。"""
+
+    def __init__(self, beats):
+        super().__init__(dict.fromkeys(STRONG, 0))
+        self.beats = beats
+
+    def _observe(self, path, seed, case, match, run_index):
+        ally, enemy = (
+            match[side][0]["units"][0]["unitDefinitionId"][-1]
+            for side in ("allyFormations", "enemyFormations")
+        )
+        outcome = (
+            "ALLY_WIN"
+            if (ally, enemy) in self.beats
+            else "ALLY_LOSE"
+            if (enemy, ally) in self.beats
+            else "DRAW"
+        )
+        return super()._observe(path, seed, case, match, run_index) | {"outcome": outcome}
+
+
+@pytest.mark.parametrize(
+    ("beats", "verdict", "opposite"),
+    [
+        # 直接対決では after（B）が勝つが、共通の相手（D）には before（A）だけが勝つ。
+        ({("B", "A"), ("A", "D"), ("D", "B")}, "WORSE", True),
+        # 直接対決では after が勝つが、共通の相手への成績は同じ。
+        ({("B", "A"), ("A", "D"), ("B", "D")}, "UNDECIDED", False),
+    ],
+)
+def test_a_change_is_judged_against_the_same_opponents(tmp_path, api, beats, verdict, opposite):
+    serve(CycleServer(beats))
+    league = open_league(tmp_path, rounds=rounds_of(4))
+    choices = {"fast": "swapped", "wall": "team", "blind": "other"}
+    submit_all(league, choices, rounds=("r1", "r2", "r3", "r4"))
+    score(league)
+
+    found = compared(league, "wall", "fast")
+
+    assert found["verdict"] == found["versusOthers"]["verdict"] == verdict
+    assert found["headToHead"]["verdict"] == "BETTER"
+    assert any("直接対決では逆" in note for note in found["notes"]) is opposite
+    table = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
+    assert "ほかの参加者" in table and "直接対決" in table
 
 
 def test_a_difference_without_a_changed_guide_is_only_noise(tmp_path, api):
@@ -511,7 +558,8 @@ def test_a_difference_without_a_changed_guide_is_only_noise(tmp_path, api):
     submit_all(league, {"old": "team", "new": "swapped"})
     score(league)
 
-    assert "手引きの中身が同じ" in compared(league, "old", "new")["notes"][0]
+    notes = compared(league, "old", "new")["notes"]
+    assert any("手引きの中身が同じ" in note for note in notes)
 
 
 @pytest.mark.parametrize("count", [1, 2])
@@ -534,7 +582,12 @@ def test_two_participants_have_no_others(tmp_path, api):
     submit_all(league, {"fast": "swapped", "wall": "team"})
     score(league)
 
-    assert compared(league, "wall", "fast")["versusOthers"] is None
+    found = compared(league, "wall", "fast")
+    assert found["versusOthers"] is None and found["judgedBy"] == "headToHead"
+    assert found["verdict"] == found["headToHead"]["verdict"]
+    assert any("ほかの参加者がいない" in note for note in found["notes"])
+    text = run("league", "compare", league, "--before", "wall", "--after", "fast").stdout
+    assert "直接対決" in text
     assert "同じ" in refused("league", "compare", league, "--before", "fast", "--after", "fast")
 
 
