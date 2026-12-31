@@ -97,7 +97,7 @@ class GearStock(Spec):
 
 
 class Profile(Spec):
-    """課金の度合いと、始めた時期。"""
+    """課金の度合い。"""
 
     units: UnitKinds
     # ランクは、平均からこの幅まで上下にばらつく。

@@ -42,7 +42,7 @@ favorites:
     - MEM_GREATEST_FORTUNE
     - MEM_ABSOLUTE_ORDER
 
-# 課金の度合いと、始めた時期。名前も数も自由に変えられる。
+# 課金の度合い。名前も数も自由に変えられる。
 #   own  = 持っている割合（0〜1）。rank = ランクの平均（0〜5 = LR〜LR+5）。
 #   early は最も早く実装されたもの、late は基準日に実装されたもの。間は均等に変わる。
 #   favorite は favorites にあるもの。実装日によらない。省くと区別しない。
@@ -75,30 +75,31 @@ profiles:
         - { tier: III, grade: B, weight: 5 }
         - { tier: II, grade: A, weight: 5 }
         - { tier: II, grade: B, weight: 5 }
-  # 最近始めた無課金: 前のイベントの報酬が無く、最近のユニットに偏る。
-  free-newcomer:
+  # 無課金と微課金の間: 有償メモリーは、効果の高いものを数件だけ買う。限定ユニットは狙ったものが少しある。
+  very-light:
     units:
       standard:
-        own: { early: 0.3, late: 0.5 }
-        rank: { early: 1, late: 1 }
+        own: { early: 0.85, late: 0.35, favorite: 0.8 }
+        rank: { early: 4.5, late: 1.5, favorite: 3 }
       limited:
-        own: { early: 0, late: 0.1 }
-        rank: { early: 0, late: 0 }
+        own: { early: 0.1, late: 0.1, favorite: 0.35 }
+        rank: { early: 0, late: 0, favorite: 1 }
       distributed:
-        own: { early: 0, late: 1 }
-        rank: { early: 0, late: 1 }
+        own: { early: 1, late: 1 }
+        rank: { early: 3, late: 3 }
     memories:
-      standard: { early: 0.5, late: 0.5 }
-      limited: { early: 0, late: 0.9 }
-      paid: { early: 0, late: 0 }
+      standard: { early: 0.9, late: 0.9 }
+      limited: { early: 0.8, late: 1 }
+      paid: { early: 0.03, late: 0.03, favorite: 0.4 }
     gears:
-      trained: 8
-      otherSlots: 1
+      trained: 16
+      otherSlots: 2
       quality:
-        - { tier: III, grade: A, weight: 1 }
-        - { tier: III, grade: B, weight: 3 }
+        - { tier: III, grade: S, weight: 2 }
+        - { tier: III, grade: A, weight: 6 }
+        - { tier: III, grade: B, weight: 5 }
         - { tier: II, grade: A, weight: 4 }
-        - { tier: II, grade: B, weight: 6 }
+        - { tier: II, grade: B, weight: 3 }
   # 微課金: 効果の高い有償メモリーと限定ユニットは押さえる。
   light:
     units:
@@ -217,7 +218,7 @@ accounts:
   # seed が同じなら、所持はギアの方針によらず同じになる。ギアの方針だけを比べるときに使う。
   - { id: free-firepower, profile: free, gearPolicy: firepower, seed: free-1 }
   - { id: free-speed, profile: free, gearPolicy: speed, seed: free-1 }
-  - { id: newcomer-balanced, profile: free-newcomer, gearPolicy: balanced, seed: newcomer-1 }
+  - { id: very-light-balanced, profile: very-light, gearPolicy: balanced, seed: very-light-1 }
   - { id: light-speed, profile: light, gearPolicy: speed, seed: light-1 }
   - { id: middle-durability, profile: middle, gearPolicy: durability, seed: middle-1 }
   - { id: heavy-firepower, profile: heavy, gearPolicy: firepower, seed: heavy-1 }
