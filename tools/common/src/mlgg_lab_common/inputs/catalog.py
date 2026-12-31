@@ -50,6 +50,7 @@ class CatalogUnit(_Response):
     role: str = ""
     position_aptitudes: list[str] = Field(default_factory=list, alias="positionAptitudes")
     attribute: str = ""
+    sub_attribute: str | None = Field(default=None, alias="subAttribute")
     unit_type: str = Field(default="", alias="unitType")
 
 

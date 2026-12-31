@@ -57,6 +57,20 @@ def test_memory_effects_are_numbered(tmp_path):
     assert not text.mentions("心の色")
 
 
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (UNIT, UNIT[UNIT.index("スキル1") :].strip()),
+        ("名前：心の色\n\n効果１：会心率を上昇させる\n", "効果１：会心率を上昇させる"),
+        ("名前：まだ書きかけ\nHP：100\n", "名前：まだ書きかけ\nHP：100"),
+    ],
+)
+def test_the_skills_leave_out_the_stats_before_them(tmp_path, body, expected):
+    (text,) = load_source_texts(write(tmp_path, "a.md", body)).values()
+
+    assert text.skills == expected
+
+
 def test_a_missing_directory_says_where_it_looked(tmp_path):
     with pytest.raises(SourceTextError, match="units"):
         load_source_texts(tmp_path / "units")
