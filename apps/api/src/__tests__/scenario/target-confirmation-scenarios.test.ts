@@ -362,11 +362,11 @@ describe("target confirmation order", () => {
     expect(selected.sequence).toBeLessThan(triggered.sequence);
     expect(selected).toMatchObject({
       sourceSide: "ALLY",
-      targetUnitIds: ["enemy:1"],
+      targetUnitIds: ["enemy:2"],
       details: {
         memoryDefinitionId: "MEM_TEST",
         triggeredEffectIndex: 0,
-        bindings: [{ targetBindingId: "TGT_ENEMY", selectedTargetUnitIds: ["enemy:1"] }],
+        bindings: [{ targetBindingId: "TGT_ENEMY", selectedTargetUnitIds: ["enemy:2"] }],
         attacks: [],
       },
     });

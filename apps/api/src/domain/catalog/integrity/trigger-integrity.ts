@@ -23,10 +23,11 @@ import {
 } from "./event-payload-integrity.js";
 import { walkDefinition } from "../definitions/definition-walk.js";
 
-/** R-PS-01: payloadに`hpBefore`/`hpAfter`を持ち、HPが減る向きにだけ発行されるイベント。 */
+/** R-PS-01: payloadから変化前後のHPを読めるイベント（`hitPointChangeOf`が読む種別と揃える）。 */
 const HP_RATIO_CROSSED_EVENT_TYPES: ReadonlySet<string> = new Set([
   "HitPointReduced",
   "ContinuousDamageApplied",
+  "ResourceChanged",
 ]);
 
 const FORBIDDEN_REASONS = {
@@ -83,7 +84,7 @@ export function validateTrigger(
       `${path}: eventType "${trigger.eventType}" is documented as category "${definition.category}", but declares category "${trigger.category}"`,
     );
   }
-  // R-PS-01: `HP_RATIO_CROSSED`は契機イベントpayloadの`hpBefore`/`hpAfter`を読む。
+  // R-PS-01: `HP_RATIO_CROSSED`は契機イベントpayloadから変化前後のHPを読む。
   // それを持たないイベントでは決して成立しないため、黙って発動しないPSを作らせない。
   if (
     conditionContainsKind(trigger.condition, "HP_RATIO_CROSSED") &&
@@ -91,7 +92,7 @@ export function validateTrigger(
   ) {
     report(
       "HP_RATIO_CROSSED_UNSUPPORTED_EVENT",
-      `${path}: an HP_RATIO_CROSSED condition reads hpBefore/hpAfter, which eventType "${trigger.eventType}" does not carry (supported: ${[...HP_RATIO_CROSSED_EVENT_TYPES].join(", ")})`,
+      `${path}: an HP_RATIO_CROSSED condition reads the HP before and after the change, which eventType "${trigger.eventType}" does not carry (supported: ${[...HP_RATIO_CROSSED_EVENT_TYPES].join(", ")})`,
     );
   }
   // 分母の被弾時最大HPは、発生時点の値を保持するイベントにしか無い。

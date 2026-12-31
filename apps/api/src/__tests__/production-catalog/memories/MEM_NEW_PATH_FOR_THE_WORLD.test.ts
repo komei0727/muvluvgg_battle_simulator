@@ -121,11 +121,11 @@ describe("production Catalog MEM_NEW_PATH_FOR_THE_WORLD (世界は今、新た�
     ).toEqual([]);
   });
 
-  it("IT-MEM-NEW-PATH-FOR-THE-WORLD-004 (R-TGT-02): when every unit has the same action speed, the single target falls back to the default order (front row, left first)", () => {
+  it("IT-MEM-NEW-PATH-FOR-THE-WORLD-004 (R-TGT-02): when every unit has the same action speed, the single target falls back to the default order (front center first)", () => {
     const observed = observeMemory(MEMORY_DEFINITION_ID, "ALLY");
     expect(observed.grants.map((grant) => grant.unitIds)).toEqual([
-      ["enemy:FRONT_LEFT"],
-      ["ally:FRONT_LEFT"],
+      ["enemy:FRONT_CENTER"],
+      ["ally:FRONT_CENTER"],
     ]);
   });
 

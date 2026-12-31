@@ -44,7 +44,8 @@ const EXPECTED_GRANTS: readonly MemoryGrant[] = [
 const EXPECTED_TURN_START_GRANTS: readonly MemoryGrant[] = [
   {
     effectActionDefinitionId: "ACT_MEM_TRUE_TO_MYSELF_FRONT_DMG_DOWN",
-    unitIds: ["ally:FRONT_LEFT", "ally:FRONT_CENTER", "ally:FRONT_RIGHT"],
+    // ターン開始時の観測は付与した順に並ぶ。Memoryの既定順は前衛中央から始まる（R-TGT-02）。
+    unitIds: ["ally:FRONT_CENTER", "ally:FRONT_LEFT", "ally:FRONT_RIGHT"],
     magnitude: -0.05,
     damageMod: { direction: "INCOMING", damageType: null },
     timeLimit: null,

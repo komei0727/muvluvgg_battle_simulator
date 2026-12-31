@@ -1749,6 +1749,28 @@ describe("evaluateTriggerCondition", () => {
         ),
       ).toBe(false);
     });
+
+    it("UT-R-PS-01-200: judges the HP a unit spent by itself from the before/after of its ResourceChanged, which names the unit in the payload and has no target", () => {
+      const spent = (payload: Readonly<Record<string, unknown>>, withMaximumHp = true): boolean =>
+        evaluateTriggerCondition(
+          condition,
+          {
+            eventType: "ResourceChanged",
+            payload: { battleUnitId: owner.battleUnitId, resource: "HP", ...payload },
+            sourceUnitId: owner.battleUnitId,
+            ...(withMaximumHp ? { targetMaximumHp: { [owner.battleUnitId]: 100 } } : {}),
+          },
+          context,
+        );
+      expect(spent({ before: 100, after: 40 })).toBe(true);
+      expect(spent({ before: 51, after: 50 })).toBe(true);
+      expect(spent({ before: 50, after: 20 })).toBe(false);
+      expect(spent({ before: 100, after: 60 })).toBe(false);
+      expect(spent({ before: 40, after: 100 })).toBe(false);
+      expect(spent({ before: 100, after: 40 }, false)).toBe(false);
+      // APやEXゲージの増減は、値の上で跨いで見えてもHPではない。
+      expect(spent({ resource: "EX", before: 100, after: 40 })).toBe(false);
+    });
   });
 
   describe("DAMAGE_MAX_HP_RATIO (R-PS-01: 1ヒットの被弾量を最大HP比で照合する)", () => {

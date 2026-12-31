@@ -1,0 +1,47 @@
+[
+  {
+    "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TOP_DAMAGE_ENEMY_DAMAGE_TO_HEAL",
+    "kind": "APPLY_STATUS",
+    "payload": {
+      "status": "DAMAGE_TO_HEAL",
+      "damageToHeal": {
+        "healRate": 0.5
+      },
+      "duration": {
+        "dispellable": false,
+        "timeLimit": {
+          "unit": "ACTION",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  },
+  {
+    "effectActionDefinitionId": "ACT_MEM_STRATEGIST_ONE_STEP_AHEAD_TANK_HP_UP",
+    "kind": "APPLY_STAT_MOD",
+    "payload": {
+      "stat": "MAXIMUM_HP",
+      "valueType": "FIXED",
+      "formula": {
+        "kind": "CONSTANT",
+        "value": 1500
+      },
+      "stacking": {
+        "mode": "STACKABLE"
+      },
+      "duration": {
+        "dispellable": false,
+        "timeLimit": {
+          "unit": "BATTLE",
+          "count": 1
+        }
+      }
+    },
+    "metadata": {
+      "tags": []
+    }
+  }
+]
