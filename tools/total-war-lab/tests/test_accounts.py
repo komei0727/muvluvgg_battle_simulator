@@ -24,6 +24,7 @@ from total_war_accounts import (
 )
 
 from mlgg_lab_common.inputs.player_data import load_player_data, resolved_level
+from mlgg_lab_common.models.formation import ATTRIBUTES, UNIT_TYPES
 
 OLD = {u["unitDefinitionId"] for u in UNITS if u["unitDefinitionId"].startswith("UNIT_OLD")}
 
@@ -119,7 +120,7 @@ def test_the_same_settings_make_the_same_account(tmp_path):
     assert pool(first) != pool(first, "a2")
     units = read(first, "player-data.json")["units"].values()
     assert len({u["rank"] for u in units}) > 1
-    assert len({g["grade"] for u in units for g in u["gears"]}) == 2
+    assert len({g["grade"] for u in units for g in u["gears"] if g}) == 2
 
 
 def test_a_richer_profile_with_the_same_seed_owns_everything_the_poorer_one_does(tmp_path):
@@ -141,13 +142,13 @@ def test_the_gear_policy_does_not_change_what_is_owned(tmp_path):
     assert pool(tmp_path) == pool(tmp_path, "a2")
     one, two = (read(tmp_path, "player-data.json", name)["units"] for name in ("a1", "a2"))
     assert {uid: u["rank"] for uid, u in one.items()} == {uid: u["rank"] for uid, u in two.items()}
-    stats = {g["stat"] for u in two.values() for g in u["gears"]}
+    stats = {g["stat"] for u in two.values() for g in u["gears"] if g}
     assert stats == {"ACTION_SPEED", "MAXIMUM_HP", "DEFENSE"}
 
 
 def gears(tmp_path):
     units = read(tmp_path, "player-data.json")["units"]
-    return {uid: Counter(g["stat"] for g in u["gears"]) for uid, u in units.items()}
+    return {uid: Counter(g["stat"] for g in u["gears"] if g) for uid, u in units.items()}
 
 
 def test_trained_units_get_full_gears_and_the_others_a_few(tmp_path):
@@ -187,10 +188,25 @@ def test_the_training_is_player_data_that_every_lab_can_read(tmp_path):
 
     data = load_player_data(tmp_path / "accounts/a1/player-data.json")
     assert set(data.units) == pool(tmp_path)
-    assert data.academy_levels.unit_types == {"PHYSICAL": 120}
+    assert data.academy_levels.unit_types["PHYSICAL"] == 120
     assert resolved_level(data.units["UNIT_GIFT"], data) == 370
     assert data.units["UNIT_GIFT"].rank == 2
     assert data.units["UNIT_LIMITED_STRONG"].rank == 3
+
+
+def test_the_training_has_every_slot_and_level_that_the_ui_requires(tmp_path):
+    """UI（`persistence.ts` の `parsePlayerData`）は、枠や系統が欠けたデータを丸ごと断る。"""
+    own = account(id="a2", academyLevels={})
+    generate(tmp_path, accounts=[account(), own])
+
+    for account_id in ("a1", "a2"):
+        data = read(tmp_path, "player-data.json", account_id)
+        # 空き枠は、付けたギアの後ろに `null` で並ぶ。
+        filled = {tuple(g is not None for g in u["gears"]) for u in data["units"].values()}
+        assert filled == {(True,) * 9, (True,) * 2 + (False,) * 7}
+        assert set(data["academyLevels"]["unitTypes"]) == set(UNIT_TYPES)
+        assert set(data["academyLevels"]["attributes"]) == set(ATTRIBUTES)
+    assert set(data["academyLevels"]["unitTypes"].values()) == {1}
 
 
 def test_an_account_can_have_its_own_level_and_academy(tmp_path):
@@ -199,7 +215,8 @@ def test_an_account_can_have_its_own_level_and_academy(tmp_path):
 
     data = load_player_data(tmp_path / "accounts/a2/player-data.json")
     assert data.level_link.level == 320
-    assert data.academy_levels.attributes == {"SHY": 90}
+    assert data.academy_levels.attributes["SHY"] == 90
+    assert data.academy_levels.unit_types["PHYSICAL"] == 1
     assert pool(tmp_path) == pool(tmp_path, "a2")
 
 

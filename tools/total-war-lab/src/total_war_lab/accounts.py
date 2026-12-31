@@ -21,8 +21,14 @@ from mlgg_lab_common.inputs.player_data import (
     StoredLevelLink,
     StoredUnitEnhancement,
 )
-from mlgg_lab_common.models import ConfigError, Gear
-from mlgg_lab_common.models.formation import MAX_FORMATION_UNITS
+from mlgg_lab_common.models import AcademyLevels, ConfigError, Gear
+from mlgg_lab_common.models.formation import (
+    ATTRIBUTES,
+    DEFAULT_ACADEMY_LEVEL,
+    MAX_FORMATION_UNITS,
+    MAX_GEARS,
+    UNIT_TYPES,
+)
 
 from .account_config import (
     MAX_RANK,
@@ -195,7 +201,7 @@ def _generate(
     level = account.level_link or config.level_link
     player_data = PlayerData(
         schemaVersion=SUPPORTED_SCHEMA_VERSION,
-        academyLevels=account.academy_levels or config.academy_levels,
+        academyLevels=_every_level(account.academy_levels or config.academy_levels),
         levelLink=StoredLevelLink(enabled=True, level=level),
         units={
             unit.unit_definition_id: StoredUnitEnhancement(
@@ -249,16 +255,25 @@ def _trained(
     return chosen
 
 
+def _every_level(levels: AcademyLevels) -> AcademyLevels:
+    """省いた系統を既定の1で埋める。UIは、系統の欠けた手持ちデータを丸ごと断る。"""
+    return AcademyLevels(
+        unitTypes={key: levels.unit_types.get(key, DEFAULT_ACADEMY_LEVEL) for key in UNIT_TYPES},
+        attributes={key: levels.attributes.get(key, DEFAULT_ACADEMY_LEVEL) for key in ATTRIBUTES},
+    )
+
+
 def _gears(
     unit: CatalogUnit,
     profile: Profile,
     policy: GearPolicy,
     trained: bool,
     draw: Callable[..., float],
-) -> list[Gear]:
+) -> list[Gear | None]:
+    """9枠ぶん。空き枠は `None` にする（UIは、枠の数が違う手持ちデータを丸ごと断る）。"""
     wanted = [stat for stat, count in policy[unit.role].gears.items() for _ in range(count)]
     slots = profile.gears.slots if trained else profile.gears.other_slots
-    found = []
+    found: list[Gear | None] = []
     for number, stat in enumerate(wanted[:slots]):
         # 1.0未満の乱数を重みの合計に掛けるので、必ずどれかに当たる。丸めの分だけ最後が受ける。
         left = draw("gear", unit.unit_definition_id, number) * sum(
@@ -269,4 +284,4 @@ def _gears(
             if left < 0:
                 break
         found.append(Gear(stat=stat, tier=quality.tier, grade=quality.grade))
-    return found
+    return found + [None] * (MAX_GEARS - len(found))
