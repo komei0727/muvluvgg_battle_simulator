@@ -5,7 +5,7 @@
 
 対戦入力の基盤と、評価設定から試行計画を作る口（`evaluation`）を持つ。評価APIの分割実行・保存・再開は
 共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）・評価コマンド・編成の探索（`search`・`compare`・`inspect`）・対戦記録と相手の予測
-（`record`・`opponent`）・編成プールの総当たり（`environment`）を持つ。
+（`record`・`opponent`）・編成プールの総当たり（`environment`）・立案AI同士の対戦（`league`）を持つ。
 
 ## 対戦入力
 
@@ -314,8 +314,75 @@ uv run total-war-lab environment show total-war-lab/configs/environment.yaml    
 | `environment_run.py`    | 1編成どうし → 作戦どうしの順に進める                       |
 | `environment_report.py` | 相性表・分類・苦手な相手・残る率をまとめる                 |
 | `equilibrium.py`        | 行列ゲームの均衡を求める                                   |
-| `environment_tables.py` | 表（端末と markdown）                                      |
+| `environment_tables.py` | 総当たりの表の中身                                         |
+| `grids.py`              | 表を端末と markdown に出す（`league` と共通）              |
 | `environment_cli.py`    | `environment` の入口                                       |
+
+## 立案AI同士の対戦（`total-war-lab league`）
+
+立案の作戦・手順・知識が本当に効いているかを、同じ条件で立案させた案どうしを戦わせて測る。進め方は Skill
+[`muvluvgg-total-war-league`](../../.claude/skills/muvluvgg-total-war-league/SKILL.md) にある。
+
+```bash
+cd tools
+# configs/total-war-league.example.yaml を写して書く
+uv run total-war-lab league init total-war-lab/configs/league.yaml          # 回と参加者ごとに探索を作る
+uv run total-war-lab league status data/leagues/<id>                        # 探索の場所・提出の有無
+# 参加者ごとに、自分の探索で立案する（search try / compare / search round）
+uv run total-war-lab league submit data/leagues/<id> --round r1 --participant fast --candidate <ラベル> --reason <ねらい>
+uv run total-war-lab league score data/leagues/<id> --dry-run               # 要る戦闘の数だけを出す
+uv run total-war-lab league score data/leagues/<id>                         # 全員の提出がそろってから
+uv run total-war-lab league show data/leagues/<id>                          # --format markdown / json
+uv run total-war-lab league inspect data/leagues/<id> --round r1 --participant fast --result lose
+uv run total-war-lab league compare data/leagues/<id> --before old --after new
+uv run total-war-lab league review data/leagues/<id> findings.yaml          # 検証と更新案を記録する
+uv run total-war-lab league history                                         # 全部の対戦の検証を項目ごとに集める
+```
+
+- **条件は、探索の設定（`search init` に渡すものと同じ YAML）が決める。** 所持・育成は `space`・`inputs`・`trainingOverrides`、立案に見せる
+  情報は `opponents`・`opponentsFile`・`starts`、立案に使ってよい戦闘の数は `execution.budget`。`league init` が、回と参加者ごとに同じ条件の
+  探索を1つずつ作る。同じ設定を何回使っても、立案に使う seed は回ごとに変わる。`execution.api` は全部の回でそろえる。
+- **手引き（`guide`）は、始めるときに写しを取る。** `knowledge.md` と `strategies/*.md` だけを写す。後で元を直しても、進んでいる対戦は変わらない。
+  `guide` を省いた参加者は、知識も作戦も使わない。
+- **全員が提出するまで、案の中身を出さない。** `submit` と `status` が出すのは、提出の有無と使った戦闘の数だけ。提出した案は `submissions/` に
+  そのまま入っているので、参加者には自分の探索だけを使わせる。`--reason` に書いた案のねらいは、採点の後に `show` が編成と一緒に出す。採点を始めるまでは `--replace` で差し替えられる。
+- **採点の seed は、全員の提出がそろってから乱数で決める。** 回ごとに別の seed を使い、全部の組を両陣営で `scoring.runs` 試行ずつ戦わせる。
+  途中で止まっても、同じコマンドで続きから進む。
+- **版の違う結果は混ぜない。** 採点の途中でエンジンの版が変わると止まる。`--new-scoring` を付けると、新しい seed で最初から採点し直す。立案と
+  採点の版が違う案があれば、`show` が注意を出す。
+- **知識や作戦のファイルは、どのコマンドも書き換えない。** `review` は更新案を `review.md` に書くだけで、反映は利用者の承認の後に人かAIが行う。
+
+結果は `tools/data/leagues/<id>/` に置く。
+
+### 結果の読み方
+
+- **平均勝率**: その回のほかの参加者全員への勝率の平均を、さらに回で平均したもの。引き分けは、探索の設定の `objective.drawValue` 勝と数える。
+- **平均勝率の95%区間**: 回を1件と数えて求める。立案の出来は回ごとに変わるので、`scoring.runs` を増やしても狭くならない。回を増やす。
+- **勝ち越し・負け越し**: その回のその相手への勝率の95%区間が、50%より上・下にある対戦。どちらでもなければ五分。
+- **作戦ごとの成績**: ほかの作戦を使った参加者への勝率。同じ作戦どうしの対戦は数えない。
+- **`compare` の判定**: 平均勝率の差を回ごとに取り、95%区間が0より上なら「上」。全部の回で全勝しても、2回では「判別不能」になる。手引きだけが
+  違う2人を比べたときに、手引きの良し悪しを表す。
+- **成績は、この参加者どうしの中での強さしか言わない。** 大会の相手に強いかどうかは、`environment` と対戦記録で確かめる。
+
+### 検証と更新案（`review`）
+
+[`configs/total-war-league-review.example.yaml`](configs/total-war-league-review.example.yaml) の形で書く。`quote` は、手引きの箇条書き・
+表の行・段落のうち1つだけに当てはまる文の一部で、記録にはその項目の全体が残る。勝率は書かず、`evidence` に対戦を挙げると、コマンドが採点の
+結果から写す。どの根拠も五分のときは注意を出す。同じ対戦でもう一度実行すると、前の記録を置き換える。
+
+`history` は、項目の文が同じものを1つにまとめる（折り返しと表の桁ぞろえの違いは無視する）。`--guide` に今の手引きを渡すと、今も残っている項目かどうかと、
+まだ確かめていない項目が分かる。
+
+| モジュール           | 役割                                                      |
+| -------------------- | --------------------------------------------------------- |
+| `league_config.py`   | 対戦の設定                                                |
+| `league_store.py`    | 置き場所。探索を同じ条件で作り、提出を受け付ける          |
+| `league_scoring.py`  | 提出された案どうしの総当たり                              |
+| `league_report.py`   | 順位・作戦ごとの成績・対戦表と、変更前後の比較            |
+| `knowledge_items.py` | 知識・作戦の Markdown を、1つずつ確かめられる項目に分ける |
+| `league_review.py`   | 項目ごとの検証と更新案。全部の対戦の検証を集める          |
+| `league_tables.py`   | 表の中身                                                  |
+| `league_cli.py`      | `league` の入口                                           |
 
 ## エディタ補完（`total-war-lab schema`）
 
@@ -326,5 +393,6 @@ uv run total-war-lab schema   # tools/.schema/ へ出す（どこから実行し
 共通の `formation-library.schema.json` に加えて、`total-war.match.schema.json`（総力戦の対戦入力）・
 `total-war.evaluation.schema.json`（`format` を固定した評価設定）・`total-war.search.schema.json`（探索設定）・
 `total-war.proposals.schema.json`（探索の変更案）・`total-war.record.schema.json`（対戦記録）・
-`total-war.prediction.schema.json`（予測の設定）・`total-war.environment.schema.json`（総当たりの設定）を出す。`configs/*.example.yaml` の先頭行が
+`total-war.prediction.schema.json`（予測の設定）・`total-war.environment.schema.json`（総当たりの設定）・
+`total-war.league.schema.json`（立案AI同士の対戦の設定）・`total-war.league-review.schema.json`（対戦から分かったこと）を出す。`configs/*.example.yaml` の先頭行が
 参照の例になっている。生成物の一覧と参照の書き方は [`../README.md`](../README.md)「エディタ補完」にある。

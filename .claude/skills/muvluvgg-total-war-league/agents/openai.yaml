@@ -1,0 +1,4 @@
+interface:
+  display_name: "Muv-Luv GG Total War League"
+  short_description: "立案AI同士を同じ条件で対戦させ、作戦・手順・知識の更新案を作る"
+  default_prompt: "Use $muvluvgg-total-war-league to let total-war strategies play each other and propose changes to the knowledge."
