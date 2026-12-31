@@ -17,6 +17,7 @@ class SourceTextError(Exception):
 
 
 _NAME = re.compile(r"^\s*名前[：:]\s*(.+?)\s*$", re.MULTILINE)
+_FIRST_SKILL = re.compile(r"^\s*(?:スキル\d+\s*$|効果\d*[：:])", re.MULTILINE)
 # 効果文の始まり。ユニットは「- 効果：」、メモリーは「効果１：」。
 _EFFECT = re.compile(r"^\s*(?:-\s*)?効果\d*[：:]\s*(.*)$")
 # 効果文の終わり。効果文は複数行に渡り、途中に「・対象が味方の場合：」のような行や空行もある
@@ -31,6 +32,15 @@ class SourceText:
     name: str
     body: str
     effects: str
+
+    @property
+    def skills(self) -> str:
+        """スキル（メモリーは効果）の説明だけ。ユニットの原文の前半にある能力値を除く。
+
+        原文の能力値は育成前の値なので、育成を当てた値と並べると取り違える。
+        """
+        found = _FIRST_SKILL.search(self.body)
+        return self.body if found is None else self.body[found.start() :].strip()
 
     def mentions(self, query: str) -> bool:
         """効果文に `query` を含むか。

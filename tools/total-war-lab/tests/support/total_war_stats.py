@@ -82,6 +82,8 @@ class PreviewServer:
 
     def __init__(self):
         self.requests = []
+        # 1体でも付く編成ボーナス（クレバーの人数ボーナス）の倍率。
+        self.defense_bonus = 1
 
     def serve(self):
         """`respx` に、このサーバーと Catalog を立てる。"""
@@ -102,16 +104,22 @@ class PreviewServer:
         assert path == "/api/v1/formation-stat-previews"
         assert payload["enemyFormation"] == {"units": [], "memoryDefinitionIds": []}
         formation = payload["allyFormation"]
-        academy = formation["enhancement"]["academyLevels"]["unitTypes"]["PHYSICAL"]
+        # 学園レベルの無い編成は、強化計算をしない。
+        levels = formation.get("enhancement", {}).get("academyLevels", {}).get("unitTypes", {})
+        academy = levels.get("PHYSICAL", 1)
         units = []
         for unit in formation["units"]:
             stats = stats_of(unit, memories=formation["memoryDefinitionIds"], academy=academy)
+            front = unit | {"position": {"column": 0, "row": "FRONT"}}
+            before = stats_of(front, academy=academy)
+            stats["defense"] *= self.defense_bonus
             units.append(
                 {
                     "side": "ALLY",
                     "unitDefinitionId": unit["unitDefinitionId"],
                     "maximumHp": stats.pop("maximumHp"),
                     "combatStats": stats,
+                    "enhancedBaseStats": before,
                 }
             )
         body = {"schemaVersion": 1, "catalogRevision": "test", "units": units}

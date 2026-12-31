@@ -149,6 +149,36 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
   負け方は、差の上位5件と確認試行をした案だけに出す。目印の扱いと `--dry-run` は演習の探索と同じ。
 - **`search export-formation`**: 編成ごとに `<ID>-1.yaml` から出撃順の番号を付けて書く。返る `start` は、次の探索の `starts` に写せる。
 
+### AIに案を立ててもらう（`search brief`・`search import`）
+
+相手の予測から案作り・確認・報告までの手順は、Skill
+[`muvluvgg-total-war-planning`](../../.claude/skills/muvluvgg-total-war-planning/SKILL.md) にある（Claude Code は `.claude/skills/`、Codex は
+`.agents/skills/` のリンクから、同じファイルを読む）。共通の知識と作戦も、その `references/` に置く。
+
+コマンドを動かせないAI（ブラウザ版の ChatGPT など）には、依頼文を書き出して貼り付け、返答を取り込む。どちらのコマンドも
+外部のAIへは何も送らない。
+
+```bash
+skill=../../.claude/skills/muvluvgg-total-war-planning/references
+# 依頼文を書き出す。--parent は編成の数と、編成ごとの体数・メモリー数の手本
+uv run total-war-lab search brief "$search_dir" --parent baseline --count 3 \
+  --strategy "$skill/strategies/speed-first.md" --knowledge "$skill/knowledge.md" --output "$search_dir/work/brief.md"
+# 返答をそのまま保存したファイルから、変更案を作る。登録も評価もしない
+uv run total-war-lab search import "$search_dir" answer.md --parent baseline --proposals-out plans.json
+uv run total-war-lab search try "$search_dir" plans.json --baseline baseline --round-id ai
+```
+
+- **依頼文に必ず入るのは、ルール・守ること・使ってよいユニット（能力値つき）とメモリー・効果の原文・返答の形。**
+  能力値は、開始時ステータスのAPIで測った、育成だけを当てた値（編成ボーナス・メモリーの補正の前）。
+- **相手の編成・いまの編成・作戦・知識は、指定したときだけ入る**（`--include-opponents`・`--include-start`・`--strategy`・
+  `--knowledge`）。何が入ったかは出力の `includes` に出る。相手の編成は他の参加者の情報なので、外部のサービスへ貼ってよいか
+  を決めてから付ける。相手の `id` は、付けても書かない。
+- 何も付けなければ、知られている編成も知識も見せない依頼文になる。思い込みから外れた案を1つ作るのに使う。
+- 効果の原文は `raw/` から読む。別の場所なら `--raw-dir`、省くなら `--no-effects`。
+- `search import` は、返答の文章から `plans` を持つJSONを1つ取り出す。ユニットとメモリーはIDでも名前でもよい。知らない名前・
+  使えない編成は、案ごとに理由を出して除き、正しい案だけを書く（除いた案があれば終了コード1）。
+- 編成の数・体数・メモリー数は `--parent` と同じでなければならない。
+
 | モジュール                  | 役割                                                     |
 | --------------------------- | -------------------------------------------------------- |
 | `search_config.py`          | 探索設定の読み込みと、探索問題の作成                     |
@@ -161,6 +191,8 @@ uv run total-war-lab search export-formation "$search_dir" "<ラベル>" --as ad
 | `search_inspect.py`         | 代表の試合を選んで再生し、編成ごとの決着と残りをまとめる |
 | `search_inspect_table.py`   | `inspect` の表                                           |
 | `search_report.py`          | 探索DBから `notes.md` の結果の節を作る                   |
+| `search_brief.py`           | AIへ渡す依頼文を書く（固定文は `brief_texts/`）          |
+| `search_answer.py`          | AIの返答から、変更案を作る                               |
 | `search_profile.py`         | 対話型探索の共通部へ差し込む部分をまとめる               |
 | `search_cli.py`             | `search`・`compare`・`inspect` の入口                    |
 
@@ -193,6 +225,8 @@ uv run total-war-lab opponent history             # 予測の一覧と、種類�
 - **相手の側に立った探索の設定も書き出せる（`searches`）。** 前に見た編成を起点に、こちらの前回の編成（`against`）か、代表的な編成
   （`opponents`）への勝率を上げる。使えるのは、相手が使ったことのあるユニット・メモリーと `pool` に書いたもの。選んだ案は
   `search export-formation` で編成ライブラリへ書き、`scenarios` に `formations` として足す。
+- **`scenarios` を変えたら、別の `--id` で `opponent predict` をやり直す。** 作成済みの予測は上書きされず、前の `opponentsFile` には
+  足した編成が入らない。探索の設定には、作り直した方の `opponentsFile` を書く。
 
 ### 相手の育成の決め方
 

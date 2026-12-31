@@ -1,0 +1,4 @@
+interface:
+  display_name: "Muv-Luv GG Total War Planner"
+  short_description: "総力戦の相手を予測し、編成案の作成・評価・報告までを実行"
+  default_prompt: "Use $muvluvgg-total-war-planning to plan my formations for the next total-war match from the opponent's record."
