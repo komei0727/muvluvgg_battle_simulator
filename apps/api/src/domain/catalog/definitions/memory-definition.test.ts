@@ -85,4 +85,48 @@ describe("MemoryDefinition", () => {
       }),
     ).toThrow(DomainValidationError);
   });
+
+  it("UT-CAT-MEM-009: carries the acquisition label, and omits it when the definition has none", () => {
+    const acquisition = {
+      releasedOn: "2025-12-23",
+      kind: "STANDARD",
+      paid: false,
+      requiredAffection: { unitDefinitionId: "UNIT_LYDIA_GENIUS", level: 10 },
+    };
+    const input = {
+      memoryDefinitionId: "MEM_009",
+      triggeredEffects: [
+        {
+          trigger: {
+            eventType: "BattleStarted",
+            category: "FACT",
+            sourceSelector: "ANY",
+            targetSelector: "ANY",
+          },
+          effectSequence: {
+            targetBindings: [
+              {
+                targetBindingId: "TGT_ALL_ALLIES",
+                selector: { kind: "SELECT", side: "ALLY", count: "ALL" },
+              },
+            ],
+            steps: [
+              {
+                kind: "ACTION",
+                target: { kind: "BINDING", targetBindingId: "TGT_ALL_ALLIES" },
+                actions: [{ effectActionDefinitionId: "ACT_MEMORY_ATTACK_FIXED_250" }],
+              },
+            ],
+          },
+        },
+      ],
+      metadata: { displayName: "『こい』" },
+    } as const;
+    const labelled = createMemoryDefinition({
+      ...input,
+      metadata: { ...input.metadata, acquisition },
+    });
+    expect(labelled.metadata.acquisition).toEqual(acquisition);
+    expect(createMemoryDefinition(input).metadata).not.toHaveProperty("acquisition");
+  });
 });

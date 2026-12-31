@@ -81,6 +81,39 @@ describe("toBattleSimulationCatalogResponseBody", () => {
     expect(body.units[1]).not.toHaveProperty("subAttribute");
   });
 
+  it("APP-CATALOG-MAP-008 (10_API設計.md「CatalogAcquisition」): 入手区分と所属は、持つものだけが公開する", () => {
+    const unit = { unitDefinitionId: "UNIT_LYDIA_GENIUS", positionAptitudes: ["FRONT"] };
+    const unitAcquisition = { releasedOn: "2025-12-23", kind: "STANDARD" };
+    const memory = { memoryDefinitionId: "MEM_KOI", displayName: "『こい』" };
+    const memoryAcquisition = {
+      releasedOn: "2025-12-23",
+      kind: "STANDARD",
+      paid: false,
+      requiredAffection: { unitDefinitionId: "UNIT_LYDIA_GENIUS", level: 10 },
+    };
+    const body = toBattleSimulationCatalogResponseBody(
+      result({
+        units: [
+          { ...unit, affiliations: ["AFF_TRINITY_JEWEL"], acquisition: unitAcquisition },
+          unit,
+        ] as unknown as BattleSimulationCatalogResult["units"],
+        memories: [
+          { ...memory, acquisition: memoryAcquisition },
+          memory,
+        ] as unknown as BattleSimulationCatalogResult["memories"],
+      }),
+    );
+
+    expect(body.units[0]).toMatchObject({
+      affiliations: ["AFF_TRINITY_JEWEL"],
+      acquisition: unitAcquisition,
+    });
+    expect(body.units[1]).not.toHaveProperty("affiliations");
+    expect(body.units[1]).not.toHaveProperty("acquisition");
+    expect(body.memories[0]!.acquisition).toEqual(memoryAcquisition);
+    expect(body.memories[1]).not.toHaveProperty("acquisition");
+  });
+
   it("APP-CATALOG-MAP-004 (10_API設計.md「CatalogGearEffectResponse」, R-ENH-04 #3/R-ENH-06): maps the gear effect table through unchanged, keeping percentage points and the application kind", () => {
     const body = toBattleSimulationCatalogResponseBody(
       result({

@@ -1,5 +1,10 @@
 import type { Attribute, PositionRow, Role, UnitType } from "./catalog-enums.js";
 import {
+  createUnitAcquisition,
+  type UnitAcquisition,
+  type UnitAcquisitionInput,
+} from "./acquisition.js";
+import {
   createSkillDefinitionId,
   createUnitDefinitionId,
   type SkillDefinitionId,
@@ -76,6 +81,8 @@ export interface UnitMetadata {
   readonly characterId: string;
   readonly affiliations: readonly string[];
   readonly tags: readonly string[];
+  /** 実装日と入手区分。所持できない敵には無い。 */
+  readonly acquisition?: UnitAcquisition;
 }
 
 export interface UnitDefinition {
@@ -142,6 +149,7 @@ export interface UnitMetadataInput {
   readonly characterId: string;
   readonly affiliations?: readonly string[];
   readonly tags?: readonly string[];
+  readonly acquisition?: UnitAcquisitionInput;
 }
 
 export interface UnitDefinitionInput {
@@ -312,6 +320,13 @@ export function createUnitDefinition(input: UnitDefinitionInput, path = "unit"):
   const passiveSkillDefinitionIds = input.passiveSkillDefinitionIds.map((id, i) =>
     createSkillDefinitionId(id, `${path}.passiveSkillDefinitionIds[${i}]`),
   );
+  const { acquisition } = input.metadata;
+  if (acquisition !== undefined && category !== "PLAYABLE") {
+    throw new DomainValidationError(
+      `${path}.metadata.acquisition`,
+      "must be absent unless category is PLAYABLE",
+    );
+  }
   return deepFreeze({
     unitDefinitionId,
     category,
@@ -337,6 +352,9 @@ export function createUnitDefinition(input: UnitDefinitionInput, path = "unit"):
       characterId: input.metadata.characterId,
       affiliations: input.metadata.affiliations ?? [],
       tags: input.metadata.tags ?? [],
+      ...(acquisition === undefined
+        ? {}
+        : { acquisition: createUnitAcquisition(acquisition, `${path}.metadata.acquisition`) }),
     },
   });
 }

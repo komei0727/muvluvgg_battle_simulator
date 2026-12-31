@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【体育祭の暴れん坊】ノエル・アルエ",
     "characterName": "ノエル・アルエ",
-    "characterId": "CHAR_NOEL_ARUE"
+    "characterId": "CHAR_NOEL_ARUE",
+    "acquisition": { "releasedOn": "2025-09-30", "kind": "STANDARD" }
   }
 }

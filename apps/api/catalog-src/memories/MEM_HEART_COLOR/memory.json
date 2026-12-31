@@ -55,5 +55,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "心の色", "tags": [] }
+  "metadata": {
+    "displayName": "心の色",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-06-11", "kind": "LIMITED", "paid": true }
+  }
 }

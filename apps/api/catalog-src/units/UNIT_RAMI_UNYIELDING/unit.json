@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【負けず嫌いな不屈少女】朽葉ラミ",
     "characterName": "朽葉ラミ",
-    "characterId": "CHAR_RAMI_KUZUHA"
+    "characterId": "CHAR_RAMI_KUZUHA",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

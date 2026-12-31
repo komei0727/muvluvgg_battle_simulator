@@ -31,7 +31,8 @@
       "tags": [],
       "displayName": "【渚のスイートデビル】アニス・ベネット",
       "characterName": "アニス・ベネット",
-      "characterId": "CHAR_ANIS_BENNETT"
+      "characterId": "CHAR_ANIS_BENNETT",
+      "acquisition": { "releasedOn": "2026-07-28", "kind": "STANDARD" }
     }
   },
   {
@@ -93,7 +94,8 @@
       "tags": [],
       "displayName": "【愛を求めるトラブルメーカー】アニス・ベネット",
       "characterName": "アニス・ベネット",
-      "characterId": "CHAR_ANIS_BENNETT"
+      "characterId": "CHAR_ANIS_BENNETT",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -122,7 +124,8 @@
       "tags": [],
       "displayName": "【優雅なる規律の花】生駒葵",
       "characterName": "生駒葵",
-      "characterId": "CHAR_AOI_IKOMA"
+      "characterId": "CHAR_AOI_IKOMA",
+      "acquisition": { "releasedOn": "2026-06-16", "kind": "STANDARD" }
     }
   },
   {
@@ -151,7 +154,8 @@
       "tags": [],
       "displayName": "【厳格な規律の守護者】生駒葵",
       "characterName": "生駒葵",
-      "characterId": "CHAR_AOI_IKOMA"
+      "characterId": "CHAR_AOI_IKOMA",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -213,7 +217,8 @@
       "tags": [],
       "displayName": "【辺境軍国の武人】アヤ・モノヴェ",
       "characterName": "アヤ・モノヴェ",
-      "characterId": "CHAR_AYA_MONOVE"
+      "characterId": "CHAR_AYA_MONOVE",
+      "acquisition": { "releasedOn": "2026-12-08", "kind": "STANDARD" }
     }
   },
   {
@@ -242,7 +247,8 @@
       "tags": [],
       "displayName": "【博識なメイズの探求者】月ヶ瀬ちゆる",
       "characterName": "月ヶ瀬ちゆる",
-      "characterId": "CHAR_CHIYURU_TSUKIGASE"
+      "characterId": "CHAR_CHIYURU_TSUKIGASE",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -271,7 +277,8 @@
       "tags": [],
       "displayName": "【新春のメイズ研究者】月ヶ瀬ちゆる",
       "characterName": "月ヶ瀬ちゆる",
-      "characterId": "CHAR_CHIYURU_TSUKIGASE"
+      "characterId": "CHAR_CHIYURU_TSUKIGASE",
+      "acquisition": { "releasedOn": "2026-01-06", "kind": "STANDARD" }
     }
   },
   {
@@ -300,7 +307,8 @@
       "tags": [],
       "displayName": "【穹に閃く探求の学識】月ヶ瀬ちゆる",
       "characterName": "月ヶ瀬ちゆる",
-      "characterId": "CHAR_CHIYURU_TSUKIGASE"
+      "characterId": "CHAR_CHIYURU_TSUKIGASE",
+      "acquisition": { "releasedOn": "2026-09-01", "kind": "DISTRIBUTED" }
     }
   },
   {
@@ -362,7 +370,8 @@
       "tags": [],
       "displayName": "【ドメスティックなリーダー】榊千鶴",
       "characterName": "榊千鶴",
-      "characterId": "CHAR_CHIZURU_SAKAKI"
+      "characterId": "CHAR_CHIZURU_SAKAKI",
+      "acquisition": { "releasedOn": "2026-02-10", "kind": "LIMITED" }
     }
   },
   {
@@ -395,7 +404,8 @@
       "tags": [],
       "displayName": "【聖夜のサンタシンガー】綺羅クララ",
       "characterName": "綺羅クララ",
-      "characterId": "CHAR_CLARA_KIRA"
+      "characterId": "CHAR_CLARA_KIRA",
+      "acquisition": { "releasedOn": "2025-12-16", "kind": "STANDARD" }
     }
   },
   {
@@ -424,7 +434,8 @@
       "tags": [],
       "displayName": "【正々堂々なミス・ツンデレ】綺羅クララ",
       "characterName": "綺羅クララ",
-      "characterId": "CHAR_CLARA_KIRA"
+      "characterId": "CHAR_CLARA_KIRA",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -457,7 +468,8 @@
       "tags": [],
       "displayName": "【ノーブル・グレイス】ドロテア・カークランド",
       "characterName": "ドロテア・カークランド",
-      "characterId": "CHAR_DOROTHEA_KIRKLAND"
+      "characterId": "CHAR_DOROTHEA_KIRKLAND",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -486,7 +498,8 @@
       "tags": [],
       "displayName": "【新たなる時代の導き手】ドロテア・カークランド",
       "characterName": "ドロテア・カークランド",
-      "characterId": "CHAR_DOROTHEA_KIRKLAND"
+      "characterId": "CHAR_DOROTHEA_KIRKLAND",
+      "acquisition": { "releasedOn": "2026-01-27", "kind": "STANDARD" }
     }
   },
   {
@@ -543,7 +556,8 @@
       "tags": [],
       "displayName": "【心色見つめるムードメーカー】エレーナ・パステルコワ",
       "characterName": "エレーナ・パステルコワ",
-      "characterId": "CHAR_ELENA_PASTELKOVA"
+      "characterId": "CHAR_ELENA_PASTELKOVA",
+      "acquisition": { "releasedOn": "2026-07-07", "kind": "STANDARD" }
     }
   },
   {
@@ -576,7 +590,8 @@
       "tags": [],
       "displayName": "【ととのう頑張り屋】エレーナ・パステルコワ",
       "characterName": "エレーナ・パステルコワ",
-      "characterId": "CHAR_ELENA_PASTELKOVA"
+      "characterId": "CHAR_ELENA_PASTELKOVA",
+      "acquisition": { "releasedOn": "2026-11-24", "kind": "STANDARD" }
     }
   },
   {
@@ -638,7 +653,8 @@
       "tags": [],
       "displayName": "【省エネ主義の天才ハッカー】エヴィ・レーナルト",
       "characterName": "エヴィ・レーナルト",
-      "characterId": "CHAR_EVIE_RENALT"
+      "characterId": "CHAR_EVIE_RENALT",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -667,7 +683,8 @@
       "tags": [],
       "displayName": "【キョンシーハッカー】エヴィ・レーナルト",
       "characterName": "エヴィ・レーナルト",
-      "characterId": "CHAR_EVIE_RENALT"
+      "characterId": "CHAR_EVIE_RENALT",
+      "acquisition": { "releasedOn": "2025-10-20", "kind": "STANDARD" }
     }
   },
   {
@@ -700,7 +717,8 @@
       "tags": [],
       "displayName": "【理想求める運営委員】エヴィ・レーナルト",
       "characterName": "エヴィ・レーナルト",
-      "characterId": "CHAR_EVIE_RENALT"
+      "characterId": "CHAR_EVIE_RENALT",
+      "acquisition": { "releasedOn": "2026-11-10", "kind": "STANDARD" }
     }
   },
   {
@@ -762,7 +780,8 @@
       "tags": [],
       "displayName": "【空っぽのアクター】フィー・ドレーゼ",
       "characterName": "フィー・ドレーゼ",
-      "characterId": "CHAR_FEE_DREZE"
+      "characterId": "CHAR_FEE_DREZE",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -791,7 +810,8 @@
       "tags": [],
       "displayName": "【自己に揺れる白湯気】フィー・ドレーゼ",
       "characterName": "フィー・ドレーゼ",
-      "characterId": "CHAR_FEE_DREZE"
+      "characterId": "CHAR_FEE_DREZE",
+      "acquisition": { "releasedOn": "2025-11-25", "kind": "STANDARD" }
     }
   },
   {
@@ -820,7 +840,8 @@
       "tags": [],
       "displayName": "【心弾む運営委員】フィー・ドレーゼ",
       "characterName": "フィー・ドレーゼ",
-      "characterId": "CHAR_FEE_DREZE"
+      "characterId": "CHAR_FEE_DREZE",
+      "acquisition": { "releasedOn": "2026-11-02", "kind": "STANDARD" }
     }
   },
   {
@@ -878,7 +899,8 @@
       "tags": [],
       "displayName": "【ギャルインフルエンサー】フルート・メルヴィル",
       "characterName": "フルート・メルヴィル",
-      "characterId": "CHAR_FLUTE_MELVILLE"
+      "characterId": "CHAR_FLUTE_MELVILLE",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -911,7 +933,8 @@
       "tags": [],
       "displayName": "【＃聖夜のアゲぽよサンタギャル】フルート・メルヴィル",
       "characterName": "フルート・メルヴィル",
-      "characterId": "CHAR_FLUTE_MELVILLE"
+      "characterId": "CHAR_FLUTE_MELVILLE",
+      "acquisition": { "releasedOn": "2026-12-15", "kind": "STANDARD" }
     }
   },
   {
@@ -944,7 +967,8 @@
       "tags": [],
       "displayName": "【＃激カワ吸血鬼配信者♪】フルート・メルヴィル",
       "characterName": "フルート・メルヴィル",
-      "characterId": "CHAR_FLUTE_MELVILLE"
+      "characterId": "CHAR_FLUTE_MELVILLE",
+      "acquisition": { "releasedOn": "2025-10-14", "kind": "STANDARD" }
     }
   },
   {
@@ -1086,7 +1110,8 @@
       "tags": [],
       "displayName": "【憎まれ口の大賢者】ハリエット・ミルズ",
       "characterName": "ハリエット・ミルズ",
-      "characterId": "CHAR_HARRIET_MILLS"
+      "characterId": "CHAR_HARRIET_MILLS",
+      "acquisition": { "releasedOn": "2026-05-19", "kind": "STANDARD" }
     }
   },
   {
@@ -1115,7 +1140,8 @@
       "tags": [],
       "displayName": "【疾走する自由の孤狼】榊野ヒイロ",
       "characterName": "榊野ヒイロ",
-      "characterId": "CHAR_HIIRO_SAKAKINO"
+      "characterId": "CHAR_HIIRO_SAKAKINO",
+      "acquisition": { "releasedOn": "2026-09-08", "kind": "STANDARD" }
     }
   },
   {
@@ -1173,7 +1199,8 @@
       "tags": [],
       "displayName": "【緋色の一匹狼】榊野ヒイロ",
       "characterName": "榊野ヒイロ",
-      "characterId": "CHAR_HIIRO_SAKAKINO"
+      "characterId": "CHAR_HIIRO_SAKAKINO",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -1207,7 +1234,8 @@
       "tags": [],
       "displayName": "【スカーレット・ツイン】イーニァ＆クリスカ",
       "characterName": "イーニァ＆クリスカ",
-      "characterId": "CHAR_INIA_CRYSKA"
+      "characterId": "CHAR_INIA_CRYSKA",
+      "acquisition": { "releasedOn": "2026-10-20", "kind": "LIMITED" }
     }
   },
   {
@@ -1236,7 +1264,8 @@
       "tags": [],
       "displayName": "【雪山もこもこ少女】ジュリー・ステイシー",
       "characterName": "ジュリー・ステイシー",
-      "characterId": "CHAR_JULIE_STACEY"
+      "characterId": "CHAR_JULIE_STACEY",
+      "acquisition": { "releasedOn": "2026-01-13", "kind": "STANDARD" }
     }
   },
   {
@@ -1265,7 +1294,8 @@
       "tags": [],
       "displayName": "【唯一無二の幼なじみ】鑑純夏",
       "characterName": "鑑純夏",
-      "characterId": "CHAR_JUNKA_KAGAMI"
+      "characterId": "CHAR_JUNKA_KAGAMI",
+      "acquisition": { "releasedOn": "2025-10-28", "kind": "LIMITED" }
     }
   },
   {
@@ -1294,7 +1324,8 @@
       "tags": [],
       "displayName": "【ダウナーギャルな副委員長】カリナ・ジェンティーレ",
       "characterName": "カリナ・ジェンティーレ",
-      "characterId": "CHAR_KARINA_GENTILE"
+      "characterId": "CHAR_KARINA_GENTILE",
+      "acquisition": { "releasedOn": "2026-04-07", "kind": "STANDARD" }
     }
   },
   {
@@ -1323,7 +1354,8 @@
       "tags": [],
       "displayName": "【ダウナー系サンタギャル】カリナ・ジェンティーレ",
       "characterName": "カリナ・ジェンティーレ",
-      "characterId": "CHAR_KARINA_GENTILE"
+      "characterId": "CHAR_KARINA_GENTILE",
+      "acquisition": { "releasedOn": "2026-12-22", "kind": "STANDARD" }
     }
   },
   {
@@ -1356,7 +1388,8 @@
       "tags": [],
       "displayName": "【人見知りの聖騎士】ケイト・フルニエ",
       "characterName": "ケイト・フルニエ",
-      "characterId": "CHAR_KATE_FOURNIER"
+      "characterId": "CHAR_KATE_FOURNIER",
+      "acquisition": { "releasedOn": "2026-05-26", "kind": "STANDARD" }
     }
   },
   {
@@ -1385,7 +1418,8 @@
       "tags": [],
       "displayName": "【無邪気なジャックナイフ】彩峰慧",
       "characterName": "彩峰慧",
-      "characterId": "CHAR_KEI_AYAMINE"
+      "characterId": "CHAR_KEI_AYAMINE",
+      "acquisition": { "releasedOn": "2026-02-24", "kind": "LIMITED" }
     }
   },
   {
@@ -1418,7 +1452,8 @@
       "tags": [],
       "displayName": "【体育祭のサポート役】樋向心香",
       "characterName": "樋向心香",
-      "characterId": "CHAR_KOKORO_HIMUKAI"
+      "characterId": "CHAR_KOKORO_HIMUKAI",
+      "acquisition": { "releasedOn": "2025-10-07", "kind": "STANDARD" }
     }
   },
   {
@@ -1451,7 +1486,8 @@
       "tags": [],
       "displayName": "【歩む先に新たな日常を】コトハ",
       "characterName": "コトハ",
-      "characterId": "CHAR_KOTOHA"
+      "characterId": "CHAR_KOTOHA",
+      "acquisition": { "releasedOn": "2026-10-13", "kind": "STANDARD" }
     }
   },
   {
@@ -1480,7 +1516,8 @@
       "tags": [],
       "displayName": "【世界への反逆者】コトハ",
       "characterName": "コトハ",
-      "characterId": "CHAR_KOTOHA"
+      "characterId": "CHAR_KOTOHA",
+      "acquisition": { "releasedOn": "2026-03-17", "kind": "STANDARD" }
     }
   },
   {
@@ -1513,7 +1550,8 @@
       "tags": [],
       "displayName": "【みんなを見守る山ガール】黒森ラウラ",
       "characterName": "黒森ラウラ",
-      "characterId": "CHAR_KUROMORI_LAURA"
+      "characterId": "CHAR_KUROMORI_LAURA",
+      "acquisition": { "releasedOn": "2026-01-20", "kind": "STANDARD" }
     }
   },
   {
@@ -1542,7 +1580,8 @@
       "tags": [],
       "displayName": "【戦うアントレプレナー】レイラ・ジェンキンス",
       "characterName": "レイラ・ジェンキンス",
-      "characterId": "CHAR_LAYLA_JENKINS"
+      "characterId": "CHAR_LAYLA_JENKINS",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -1575,7 +1614,8 @@
       "tags": [],
       "displayName": "【商売上手のエンジェルナース】レイラ・ジェンキンス",
       "characterName": "レイラ・ジェンキンス",
-      "characterId": "CHAR_LAYLA_JENKINS"
+      "characterId": "CHAR_LAYLA_JENKINS",
+      "acquisition": { "releasedOn": "2026-08-25", "kind": "STANDARD" }
     }
   },
   {
@@ -1637,7 +1677,8 @@
       "tags": [],
       "displayName": "【正義のヒーロー】リリー・ラヴォア",
       "characterName": "リリー・ラヴォア",
-      "characterId": "CHAR_LILY_LAVOIE"
+      "characterId": "CHAR_LILY_LAVOIE",
+      "acquisition": { "releasedOn": "2025-09-16", "kind": "STANDARD" }
     }
   },
   {
@@ -1666,7 +1707,8 @@
       "tags": [],
       "displayName": "【想い響かせるヒーローシンガー】リリー・ラヴォア",
       "characterName": "リリー・ラヴォア",
-      "characterId": "CHAR_LILY_LAVOIE"
+      "characterId": "CHAR_LILY_LAVOIE",
+      "acquisition": { "releasedOn": "2026-03-31", "kind": "STANDARD" }
     }
   },
   {
@@ -1695,7 +1737,8 @@
       "tags": [],
       "displayName": "【聖導神国の聖女】リーリヤ・オリエンス",
       "characterName": "リーリヤ・オリエンス",
-      "characterId": "CHAR_LILYA_ORIENS"
+      "characterId": "CHAR_LILYA_ORIENS",
+      "acquisition": { "releasedOn": "2026-12-01", "kind": "STANDARD" }
     }
   },
   {
@@ -1728,7 +1771,8 @@
       "tags": [],
       "displayName": "【連れ添い歩む傍らの友】リュシー・ムーアクロフト",
       "characterName": "リュシー・ムーアクロフト",
-      "characterId": "CHAR_LUCIE_MOORCROFT"
+      "characterId": "CHAR_LUCIE_MOORCROFT",
+      "acquisition": { "releasedOn": "2026-02-03", "kind": "STANDARD" }
     }
   },
   {
@@ -1757,7 +1801,8 @@
       "tags": [],
       "displayName": "【忠義の狂犬メイド】リュシー・ムーアクロフト",
       "characterName": "リュシー・ムーアクロフト",
-      "characterId": "CHAR_LUCIE_MOORCROFT"
+      "characterId": "CHAR_LUCIE_MOORCROFT",
+      "acquisition": { "releasedOn": "2025-09-22", "kind": "STANDARD" }
     }
   },
   {
@@ -1790,7 +1835,8 @@
       "tags": [],
       "displayName": "【博識なハングリーガール】ルナ・メロウ",
       "characterName": "ルナ・メロウ",
-      "characterId": "CHAR_LUNA_MELLOW"
+      "characterId": "CHAR_LUNA_MELLOW",
+      "acquisition": { "releasedOn": "2025-11-18", "kind": "STANDARD" }
     }
   },
   {
@@ -1819,7 +1865,8 @@
       "tags": [],
       "displayName": "【純真無垢なるジーニアス】リディア・エルドリッジ",
       "characterName": "リディア・エルドリッジ",
-      "characterId": "CHAR_LYDIA_ELDRIDGE"
+      "characterId": "CHAR_LYDIA_ELDRIDGE",
+      "acquisition": { "releasedOn": "2025-12-23", "kind": "STANDARD" }
     }
   },
   {
@@ -1848,7 +1895,8 @@
       "tags": [],
       "displayName": "【おたすけさんぽ・イン・サマー】リディア・エルドリッジ",
       "characterName": "リディア・エルドリッジ",
-      "characterId": "CHAR_LYDIA_ELDRIDGE"
+      "characterId": "CHAR_LYDIA_ELDRIDGE",
+      "acquisition": { "releasedOn": "2026-08-10", "kind": "STANDARD" }
     }
   },
   {
@@ -1911,7 +1959,8 @@
       "tags": [],
       "displayName": "【温厚篤実な面倒くさがり】夕凪舞亜",
       "characterName": "夕凪舞亜",
-      "characterId": "CHAR_MAIA_YUNAGI"
+      "characterId": "CHAR_MAIA_YUNAGI",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -1940,7 +1989,8 @@
       "tags": [],
       "displayName": "【眠れる社交界の淑女】夕凪舞亜",
       "characterName": "夕凪舞亜",
-      "characterId": "CHAR_MAIA_YUNAGI"
+      "characterId": "CHAR_MAIA_YUNAGI",
+      "acquisition": { "releasedOn": "2026-06-23", "kind": "STANDARD" }
     }
   },
   {
@@ -1969,7 +2019,8 @@
       "tags": [],
       "displayName": "【ポンコツいいんちょ】大賀真桜",
       "characterName": "大賀真桜",
-      "characterId": "CHAR_MAO_OGA"
+      "characterId": "CHAR_MAO_OGA",
+      "acquisition": { "releasedOn": "2026-04-14", "kind": "STANDARD" }
     }
   },
   {
@@ -2000,7 +2051,8 @@
       "tags": [],
       "displayName": "【真夏の風紀委員長】大賀真桜",
       "characterName": "大賀真桜",
-      "characterId": "CHAR_MAO_OGA"
+      "characterId": "CHAR_MAO_OGA",
+      "acquisition": { "releasedOn": "2026-07-14", "kind": "STANDARD" }
     }
   },
   {
@@ -2058,7 +2110,8 @@
       "tags": [],
       "displayName": "【天命を受けし剣術乙女】御剣冥夜",
       "characterName": "御剣冥夜",
-      "characterId": "CHAR_MEIYA_MITSURUGI"
+      "characterId": "CHAR_MEIYA_MITSURUGI",
+      "acquisition": { "releasedOn": "2025-11-04", "kind": "LIMITED" }
     }
   },
   {
@@ -2087,7 +2140,8 @@
       "tags": [],
       "displayName": "【隣歩む想い】桃園める",
       "characterName": "桃園める",
-      "characterId": "CHAR_MERU_MOMOZONO"
+      "characterId": "CHAR_MERU_MOMOZONO",
+      "acquisition": { "releasedOn": "2026-10-06", "kind": "STANDARD" }
     }
   },
   {
@@ -2149,7 +2203,8 @@
       "tags": [],
       "displayName": "【蒼き穹舞うフラットスピン】桃園める",
       "characterName": "桃園める",
-      "characterId": "CHAR_MERU_MOMOZONO"
+      "characterId": "CHAR_MERU_MOMOZONO",
+      "acquisition": { "releasedOn": "2026-03-03", "kind": "STANDARD" }
     }
   },
   {
@@ -2178,7 +2233,8 @@
       "tags": [],
       "displayName": "【シリウスシュガーのエース】桃園める",
       "characterName": "桃園める",
-      "characterId": "CHAR_MERU_MOMOZONO"
+      "characterId": "CHAR_MERU_MOMOZONO",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -2207,7 +2263,8 @@
       "tags": [],
       "displayName": "【稀代の狙撃手】珠瀬壬姫",
       "characterName": "珠瀬壬姫",
-      "characterId": "CHAR_MIHIME_TAMASE"
+      "characterId": "CHAR_MIHIME_TAMASE",
+      "acquisition": { "releasedOn": "2025-11-04", "kind": "LIMITED" }
     }
   },
   {
@@ -2236,7 +2293,8 @@
       "tags": [],
       "displayName": "【ナチュラルボーンサバイバー】鎧衣美琴",
       "characterName": "鎧衣美琴",
-      "characterId": "CHAR_YOROI_MIKOTO"
+      "characterId": "CHAR_YOROI_MIKOTO",
+      "acquisition": { "releasedOn": "2026-02-17", "kind": "LIMITED" }
     }
   },
   {
@@ -2269,7 +2327,8 @@
       "tags": [],
       "displayName": "【元気印の大魔導士】ミリアム・ヘイワード",
       "characterName": "ミリアム・ヘイワード",
-      "characterId": "CHAR_MIRIAM_HEYWARD"
+      "characterId": "CHAR_MIRIAM_HEYWARD",
+      "acquisition": { "releasedOn": "2026-05-26", "kind": "STANDARD" }
     }
   },
   {
@@ -2302,7 +2361,8 @@
       "tags": [],
       "displayName": "【輝ける次代の娘】ナージャ・ヴォルコワ",
       "characterName": "ナージャ・ヴォルコワ",
-      "characterId": "CHAR_NADYA_VOLKOVA"
+      "characterId": "CHAR_NADYA_VOLKOVA",
+      "acquisition": { "releasedOn": "2026-05-05", "kind": "STANDARD" }
     }
   },
   {
@@ -2331,7 +2391,8 @@
       "tags": [],
       "displayName": "【オールラウンダーな統率者】鳴滝七彩",
       "characterName": "鳴滝七彩",
-      "characterId": "CHAR_NANAE_NARUTAKI"
+      "characterId": "CHAR_NANAE_NARUTAKI",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -2364,7 +2425,8 @@
       "tags": [],
       "displayName": "【穹を統べる虹色の号令】鳴滝七彩",
       "characterName": "鳴滝七彩",
-      "characterId": "CHAR_NANAE_NARUTAKI"
+      "characterId": "CHAR_NANAE_NARUTAKI",
+      "acquisition": { "releasedOn": "2026-09-01", "kind": "STANDARD" }
     }
   },
   {
@@ -2426,7 +2488,8 @@
       "tags": [],
       "displayName": "【双翼のフロントランナー】ニーナ／ジーナ・ミーシナ",
       "characterName": "ニーナ／ジーナ・ミーシナ",
-      "characterId": "CHAR_NINA_ZINA_MISHINA"
+      "characterId": "CHAR_NINA_ZINA_MISHINA",
+      "acquisition": { "releasedOn": "2026-09-15", "kind": "STANDARD" }
     }
   },
   {
@@ -2490,7 +2553,8 @@
       "tags": [],
       "displayName": "【体育祭の暴れん坊】ノエル・アルエ",
       "characterName": "ノエル・アルエ",
-      "characterId": "CHAR_NOEL_ARUE"
+      "characterId": "CHAR_NOEL_ARUE",
+      "acquisition": { "releasedOn": "2025-09-30", "kind": "STANDARD" }
     }
   },
   {
@@ -2520,7 +2584,8 @@
       "tags": [],
       "displayName": "【繋がり合う母娘の絆】オルガ＆ナージャ",
       "characterName": "オルガ＆ナージャ・ヴォルコワ",
-      "characterId": "CHAR_OLGA_NADYA_VOLKOVA"
+      "characterId": "CHAR_OLGA_NADYA_VOLKOVA",
+      "acquisition": { "releasedOn": "2026-09-22", "kind": "STANDARD" }
     }
   },
   {
@@ -2579,7 +2644,8 @@
       "tags": [],
       "displayName": "【湯けむりの慈母】オルガ・ヴォルコワ",
       "characterName": "オルガ・ヴォルコワ",
-      "characterId": "CHAR_OLGA_VOLKOVA"
+      "characterId": "CHAR_OLGA_VOLKOVA",
+      "acquisition": { "releasedOn": "2026-11-17", "kind": "STANDARD" }
     }
   },
   {
@@ -2637,7 +2703,8 @@
       "tags": [],
       "displayName": "【歴戦の鉄母】オルガ・ヴォルコワ",
       "characterName": "オルガ・ヴォルコワ",
-      "characterId": "CHAR_OLGA_VOLKOVA"
+      "characterId": "CHAR_OLGA_VOLKOVA",
+      "acquisition": { "releasedOn": "2026-05-12", "kind": "STANDARD" }
     }
   },
   {
@@ -2696,7 +2763,8 @@
       "tags": [],
       "displayName": "【大吉ハッピーニューイヤー】朽葉ラミ",
       "characterName": "朽葉ラミ",
-      "characterId": "CHAR_RAMI_KUZUHA"
+      "characterId": "CHAR_RAMI_KUZUHA",
+      "acquisition": { "releasedOn": "2026-01-01", "kind": "STANDARD" }
     }
   },
   {
@@ -2729,7 +2797,8 @@
       "tags": [],
       "displayName": "【穹を駆ける不屈の翼】朽葉ラミ",
       "characterName": "朽葉ラミ",
-      "characterId": "CHAR_RAMI_KUZUHA"
+      "characterId": "CHAR_RAMI_KUZUHA",
+      "acquisition": { "releasedOn": "2026-09-08", "kind": "STANDARD" }
     }
   },
   {
@@ -2762,7 +2831,8 @@
       "tags": [],
       "displayName": "【負けず嫌いな不屈少女】朽葉ラミ",
       "characterName": "朽葉ラミ",
-      "characterId": "CHAR_RAMI_KUZUHA"
+      "characterId": "CHAR_RAMI_KUZUHA",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -2791,7 +2861,8 @@
       "tags": [],
       "displayName": "【氷の魔女】フィカーツィア・ラトロワ",
       "characterName": "フィカーツィア・ラトロワ",
-      "characterId": "CHAR_FIKATSIA_LATROVA"
+      "characterId": "CHAR_FIKATSIA_LATROVA",
+      "acquisition": { "releasedOn": "2026-10-27", "kind": "LIMITED" }
     }
   },
   {
@@ -2820,7 +2891,8 @@
       "tags": [],
       "displayName": "【気高きランウェイモデル】レイヴェル・ブライトリーフ",
       "characterName": "レイヴェル・ブライトリーフ",
-      "characterId": "CHAR_RAVEL_BRIGHTLEAF"
+      "characterId": "CHAR_RAVEL_BRIGHTLEAF",
+      "acquisition": { "releasedOn": "2025-11-11", "kind": "STANDARD" }
     }
   },
   {
@@ -2853,7 +2925,8 @@
       "tags": [],
       "displayName": "【空想造形アーティスト】ロージー・ヒューズ",
       "characterName": "ロージー・ヒューズ",
-      "characterId": "CHAR_ROSIE_HUGHES"
+      "characterId": "CHAR_ROSIE_HUGHES",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -2886,7 +2959,8 @@
       "tags": [],
       "displayName": "【蠱惑のキャンペーンガール】ロージー・ヒューズ",
       "characterName": "ロージー・ヒューズ",
-      "characterId": "CHAR_ROSIE_HUGHES"
+      "characterId": "CHAR_ROSIE_HUGHES",
+      "acquisition": { "releasedOn": "2026-08-18", "kind": "STANDARD" }
     }
   },
   {
@@ -2948,7 +3022,8 @@
       "tags": [],
       "displayName": "【発情バニー】紫雲沙耶",
       "characterName": "紫雲沙耶",
-      "characterId": "CHAR_SAYA_SHIUN"
+      "characterId": "CHAR_SAYA_SHIUN",
+      "acquisition": { "releasedOn": "2026-04-28", "kind": "STANDARD" }
     }
   },
   {
@@ -2977,7 +3052,8 @@
       "tags": [],
       "displayName": "【渇望秘めし淑女】紫雲沙耶",
       "characterName": "紫雲沙耶",
-      "characterId": "CHAR_SAYA_SHIUN"
+      "characterId": "CHAR_SAYA_SHIUN",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3006,7 +3082,8 @@
       "tags": [],
       "displayName": "【クリスマスコーデの参謀】姫川泉花",
       "characterName": "姫川泉花",
-      "characterId": "CHAR_SENKA_HIMEKAWA"
+      "characterId": "CHAR_SENKA_HIMEKAWA",
+      "acquisition": { "releasedOn": "2025-12-09", "kind": "STANDARD" }
     }
   },
   {
@@ -3035,7 +3112,8 @@
       "tags": [],
       "displayName": "【自称腹黒の深謀策士】姫川泉花",
       "characterName": "姫川泉花",
-      "characterId": "CHAR_SENKA_HIMEKAWA"
+      "characterId": "CHAR_SENKA_HIMEKAWA",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3064,7 +3142,8 @@
       "tags": [],
       "displayName": "【純白のラッキーガール】一条白奈",
       "characterName": "一条白奈",
-      "characterId": "CHAR_SHIRANA_ICHIJO"
+      "characterId": "CHAR_SHIRANA_ICHIJO",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3122,7 +3201,8 @@
       "tags": [],
       "displayName": "【期待応える輝きの穹】一条白奈",
       "characterName": "一条白奈",
-      "characterId": "CHAR_SHIRANA_ICHIJO"
+      "characterId": "CHAR_SHIRANA_ICHIJO",
+      "acquisition": { "releasedOn": "2026-03-10", "kind": "STANDARD" }
     }
   },
   {
@@ -3153,7 +3233,8 @@
       "tags": [],
       "displayName": "【砂浜の策謀家】姜小花",
       "characterName": "姜小花",
-      "characterId": "CHAR_SHOUKA_KYOU"
+      "characterId": "CHAR_SHOUKA_KYOU",
+      "acquisition": { "releasedOn": "2026-07-21", "kind": "STANDARD" }
     }
   },
   {
@@ -3215,7 +3296,8 @@
       "tags": [],
       "displayName": "【風紀委員会の策謀家】姜小花",
       "characterName": "姜小花",
-      "characterId": "CHAR_SHOUKA_KYOU"
+      "characterId": "CHAR_SHOUKA_KYOU",
+      "acquisition": { "releasedOn": "2025-09-09", "kind": "STANDARD" }
     }
   },
   {
@@ -3244,7 +3326,8 @@
       "tags": [],
       "displayName": "【旋律を紡ぐ静謐のディーヴァ】シエナ・クラーク",
       "characterName": "シエナ・クラーク",
-      "characterId": "CHAR_SIENA_CLARK"
+      "characterId": "CHAR_SIENA_CLARK",
+      "acquisition": { "releasedOn": "2026-03-24", "kind": "STANDARD" }
     }
   },
   {
@@ -3273,7 +3356,8 @@
       "tags": [],
       "displayName": "【舞台を降りた元歌姫】シエナ・クラーク",
       "characterName": "シエナ・クラーク",
-      "characterId": "CHAR_SIENA_CLARK"
+      "characterId": "CHAR_SIENA_CLARK",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3302,7 +3386,8 @@
       "tags": [],
       "displayName": "【スタチュービューティー】ステラ・ブレーメル",
       "characterName": "ステラ・ブレーメル",
-      "characterId": "CHAR_STELLA_BREMER"
+      "characterId": "CHAR_STELLA_BREMER",
+      "acquisition": { "releasedOn": "2026-06-09", "kind": "LIMITED" }
     }
   },
   {
@@ -3335,7 +3420,8 @@
       "tags": [],
       "displayName": "【恥じらうカジノラビット】劉翠蘭",
       "characterName": "劉翠蘭",
-      "characterId": "CHAR_SUIRAN_LIU"
+      "characterId": "CHAR_SUIRAN_LIU",
+      "acquisition": { "releasedOn": "2026-04-21", "kind": "STANDARD" }
     }
   },
   {
@@ -3368,7 +3454,8 @@
       "tags": [],
       "displayName": "【混沌の立役者】劉翠蘭",
       "characterName": "劉翠蘭",
-      "characterId": "CHAR_SUIRAN_LIU"
+      "characterId": "CHAR_SUIRAN_LIU",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3401,7 +3488,8 @@
       "tags": [],
       "displayName": "【天真爛漫トラブルメーカー】タリサ・マナンダル",
       "characterName": "タリサ・マナンダル",
-      "characterId": "CHAR_TARISA_MANANDAL"
+      "characterId": "CHAR_TARISA_MANANDAL",
+      "acquisition": { "releasedOn": "2026-06-09", "kind": "LIMITED" }
     }
   },
   {
@@ -3434,7 +3522,8 @@
       "tags": [],
       "displayName": "【理解深き老成の智者】タチアナ・ドロズドヴァ",
       "characterName": "タチアナ・ドロズドヴァ",
-      "characterId": "CHAR_TATIANA_DROZDOVA"
+      "characterId": "CHAR_TATIANA_DROZDOVA",
+      "acquisition": { "releasedOn": "2026-06-30", "kind": "STANDARD" }
     }
   },
   {
@@ -3469,7 +3558,8 @@
       "tags": [],
       "displayName": "【夏色シャイガール】波瀬うるう",
       "characterName": "波瀬うるう",
-      "characterId": "CHAR_URUU_HASE"
+      "characterId": "CHAR_URUU_HASE",
+      "acquisition": { "releasedOn": "2026-08-04", "kind": "STANDARD" }
     }
   },
   {
@@ -3498,7 +3588,8 @@
       "tags": [],
       "displayName": "【臆病な褒められたがり少女】波瀬うるう",
       "characterName": "波瀬うるう",
-      "characterId": "CHAR_URUU_HASE"
+      "characterId": "CHAR_URUU_HASE",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3527,7 +3618,8 @@
       "tags": [],
       "displayName": "【暴風小隊長】崔亦菲",
       "characterName": "崔亦菲",
-      "characterId": "CHAR_CUI_YIFEI"
+      "characterId": "CHAR_CUI_YIFEI",
+      "acquisition": { "releasedOn": "2026-10-27", "kind": "LIMITED" }
     }
   },
   {
@@ -3556,7 +3648,8 @@
       "tags": [],
       "displayName": "【譜代武家・篁家次期当主】篁唯依",
       "characterName": "篁唯依",
-      "characterId": "CHAR_YUI_TAKAMURA"
+      "characterId": "CHAR_YUI_TAKAMURA",
+      "acquisition": { "releasedOn": "2026-06-02", "kind": "LIMITED" }
     }
   },
   {
@@ -3585,7 +3678,8 @@
       "tags": [],
       "displayName": "【自由に煌めくジョーカーカード】ユリア・バーンズ",
       "characterName": "ユリア・バーンズ",
-      "characterId": "CHAR_YURIA_BURNES"
+      "characterId": "CHAR_YURIA_BURNES",
+      "acquisition": { "releasedOn": "2026-09-01", "kind": "STANDARD" }
     }
   },
   {
@@ -3614,7 +3708,8 @@
       "tags": [],
       "displayName": "【享楽のワイルドカード】ユリア・バーンズ",
       "characterName": "ユリア・バーンズ",
-      "characterId": "CHAR_YURIA_BURNES"
+      "characterId": "CHAR_YURIA_BURNES",
+      "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
     }
   },
   {
@@ -3643,7 +3738,8 @@
       "tags": [],
       "displayName": "【はだけるわんぱく浴衣】ユリア・バーンズ",
       "characterName": "ユリア・バーンズ",
-      "characterId": "CHAR_YURIA_BURNES"
+      "characterId": "CHAR_YURIA_BURNES",
+      "acquisition": { "releasedOn": "2025-12-02", "kind": "STANDARD" }
     }
   }
 ]

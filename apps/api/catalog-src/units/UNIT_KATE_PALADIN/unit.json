@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【人見知りの聖騎士】ケイト・フルニエ",
     "characterName": "ケイト・フルニエ",
-    "characterId": "CHAR_KATE_FOURNIER"
+    "characterId": "CHAR_KATE_FOURNIER",
+    "acquisition": { "releasedOn": "2026-05-26", "kind": "STANDARD" }
   }
 }

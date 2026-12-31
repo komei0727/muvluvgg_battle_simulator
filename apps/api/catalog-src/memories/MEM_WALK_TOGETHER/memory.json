@@ -64,5 +64,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "これからも共に歩むあなたへ", "tags": [] }
+  "metadata": {
+    "displayName": "これからも共に歩むあなたへ",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-03-21", "kind": "LIMITED", "paid": false }
+  }
 }

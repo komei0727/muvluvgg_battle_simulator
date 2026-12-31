@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【おたすけさんぽ・イン・サマー】リディア・エルドリッジ",
     "characterName": "リディア・エルドリッジ",
-    "characterId": "CHAR_LYDIA_ELDRIDGE"
+    "characterId": "CHAR_LYDIA_ELDRIDGE",
+    "acquisition": { "releasedOn": "2026-08-10", "kind": "STANDARD" }
   }
 }

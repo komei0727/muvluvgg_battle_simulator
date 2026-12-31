@@ -60,5 +60,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "ハードな準備運動……？", "tags": [] }
+  "metadata": {
+    "displayName": "ハードな準備運動……？",
+    "tags": [],
+    "acquisition": { "releasedOn": "2025-10-09", "kind": "LIMITED", "paid": true }
+  }
 }

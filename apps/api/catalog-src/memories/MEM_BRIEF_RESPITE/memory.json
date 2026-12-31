@@ -65,5 +65,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "束の間の息抜き", "tags": [] }
+  "metadata": {
+    "displayName": "束の間の息抜き",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2026-01-27",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_DOROTHEA_PIONEER", "level": 10 }
+    }
+  }
 }

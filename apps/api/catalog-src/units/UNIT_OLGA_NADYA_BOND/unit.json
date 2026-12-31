@@ -35,6 +35,7 @@
     "tags": [],
     "displayName": "【繋がり合う母娘の絆】オルガ＆ナージャ",
     "characterName": "オルガ＆ナージャ・ヴォルコワ",
-    "characterId": "CHAR_OLGA_NADYA_VOLKOVA"
+    "characterId": "CHAR_OLGA_NADYA_VOLKOVA",
+    "acquisition": { "releasedOn": "2026-09-22", "kind": "STANDARD" }
   }
 }

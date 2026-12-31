@@ -65,5 +65,14 @@
       }
     }
   ],
-  "metadata": { "displayName": "はじめてのきもち", "tags": [] }
+  "metadata": {
+    "displayName": "はじめてのきもち",
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2026-09-01",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_YURIA_JOKER", "level": 10 }
+    }
+  }
 }

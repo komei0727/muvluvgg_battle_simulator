@@ -37,6 +37,7 @@ import {
   buildCatalogReferenceIndex,
   type CatalogReferenceIndex,
 } from "./catalog-reference-index.js";
+import { validateMemoryAcquisition } from "./acquisition-integrity.js";
 import { validateEncounter } from "./encounter-integrity.js";
 import { validateMemory } from "./memory-integrity.js";
 import { validateIdentifierReferences } from "./identifier-reference-integrity.js";
@@ -161,6 +162,7 @@ export function buildCatalogIndex(definitions: CatalogDefinitions): CatalogIndex
   for (const memory of memories.values()) {
     validateMemory(memory, effectActions, violations);
     validateMemoryEventUnits(memory, violations);
+    validateMemoryAcquisition(memory, units, violations);
   }
   for (const encounter of encounters.values()) {
     validateEncounter(encounter, units, violations);

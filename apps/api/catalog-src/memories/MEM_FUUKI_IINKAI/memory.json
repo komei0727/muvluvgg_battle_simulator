@@ -84,6 +84,12 @@
   ],
   "metadata": {
     "displayName": "風紀委員会",
-    "tags": []
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2026-04-14",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "affiliationId": "AFF_FUUKI_IINKAI", "level": 36 }
+    }
   }
 }

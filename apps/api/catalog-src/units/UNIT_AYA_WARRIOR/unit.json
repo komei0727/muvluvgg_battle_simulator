@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【辺境軍国の武人】アヤ・モノヴェ",
     "characterName": "アヤ・モノヴェ",
-    "characterId": "CHAR_AYA_MONOVE"
+    "characterId": "CHAR_AYA_MONOVE",
+    "acquisition": { "releasedOn": "2026-12-08", "kind": "STANDARD" }
   }
 }

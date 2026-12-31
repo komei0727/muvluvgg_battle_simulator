@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【商売上手のエンジェルナース】レイラ・ジェンキンス",
     "characterName": "レイラ・ジェンキンス",
-    "characterId": "CHAR_LAYLA_JENKINS"
+    "characterId": "CHAR_LAYLA_JENKINS",
+    "acquisition": { "releasedOn": "2026-08-25", "kind": "STANDARD" }
   }
 }

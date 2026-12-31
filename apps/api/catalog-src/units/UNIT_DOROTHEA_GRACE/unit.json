@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【ノーブル・グレイス】ドロテア・カークランド",
     "characterName": "ドロテア・カークランド",
-    "characterId": "CHAR_DOROTHEA_KIRKLAND"
+    "characterId": "CHAR_DOROTHEA_KIRKLAND",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

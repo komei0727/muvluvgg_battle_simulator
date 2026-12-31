@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【譜代武家・篁家次期当主】篁唯依",
     "characterName": "篁唯依",
-    "characterId": "CHAR_YUI_TAKAMURA"
+    "characterId": "CHAR_YUI_TAKAMURA",
+    "acquisition": { "releasedOn": "2026-06-02", "kind": "LIMITED" }
   }
 }

@@ -72448,6 +72448,26 @@
                               "enum": ["FRONT", "BACK"]
                             },
                             "minItems": 1
+                          },
+                          "affiliations": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "minItems": 1
+                          },
+                          "acquisition": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["releasedOn", "kind"],
+                            "properties": {
+                              "releasedOn": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              }
+                            }
                           }
                         }
                       }
@@ -72464,6 +72484,39 @@
                           },
                           "displayName": {
                             "type": "string"
+                          },
+                          "acquisition": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": ["releasedOn", "kind", "paid"],
+                            "properties": {
+                              "releasedOn": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string"
+                              },
+                              "paid": {
+                                "type": "boolean"
+                              },
+                              "requiredAffection": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["level"],
+                                "properties": {
+                                  "unitDefinitionId": {
+                                    "type": "string"
+                                  },
+                                  "affiliationId": {
+                                    "type": "string"
+                                  },
+                                  "level": {
+                                    "type": "integer",
+                                    "minimum": 1
+                                  }
+                                }
+                              }
+                            }
                           }
                         }
                       }

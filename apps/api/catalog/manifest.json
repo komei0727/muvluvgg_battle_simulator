@@ -1,11 +1,11 @@
 {
   "schemaVersion": 3,
-  "catalogRevision": "2026-12-31.1",
+  "catalogRevision": "2026-12-31.3",
   "files": {
-    "units.json": "sha256:4b995c3584c672db5f48b0969607402e07c1063cbca68d182ab1b0e41853815f",
+    "units.json": "sha256:d3f7949f85367e963b75d246cbe6b58a8f3f7f289882d0fa29ebe90ee155574c",
     "skills.json": "sha256:b9030c8f318ba6ec11243b098f17eb98296d01009bf6105bed526ebb01a48b30",
     "effects.json": "sha256:a141c256e93d791f85ceae1ca917418f1e46bfe4b3a2bfe7f829736779cda7a3",
-    "memories.json": "sha256:2a5be3c8d6619cbc27c49bc3fc06707565d5c40d51e270cd4a3a76dad2c7628c",
+    "memories.json": "sha256:edda6ebbe8cc8af5d6b6a3bcc03ad20b13c2ab15c0866fb28007a4aa39d14835",
     "encounters.json": "sha256:9b6dd720908387aca7cc20b8a6f997fbe03a9b5883e958351dbcaf72ec542024"
   }
 }

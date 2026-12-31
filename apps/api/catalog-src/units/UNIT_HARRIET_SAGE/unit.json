@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【憎まれ口の大賢者】ハリエット・ミルズ",
     "characterName": "ハリエット・ミルズ",
-    "characterId": "CHAR_HARRIET_MILLS"
+    "characterId": "CHAR_HARRIET_MILLS",
+    "acquisition": { "releasedOn": "2026-05-19", "kind": "STANDARD" }
   }
 }

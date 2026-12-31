@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【緋色の一匹狼】榊野ヒイロ",
     "characterName": "榊野ヒイロ",
-    "characterId": "CHAR_HIIRO_SAKAKINO"
+    "characterId": "CHAR_HIIRO_SAKAKINO",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

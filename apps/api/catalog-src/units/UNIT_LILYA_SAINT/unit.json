@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【聖導神国の聖女】リーリヤ・オリエンス",
     "characterName": "リーリヤ・オリエンス",
-    "characterId": "CHAR_LILYA_ORIENS"
+    "characterId": "CHAR_LILYA_ORIENS",
+    "acquisition": { "releasedOn": "2026-12-01", "kind": "STANDARD" }
   }
 }

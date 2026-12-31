@@ -64,5 +64,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "メイド３人のおもてなし？", "tags": [] }
+  "metadata": {
+    "displayName": "メイド３人のおもてなし？",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-02-05", "kind": "LIMITED", "paid": true }
+  }
 }

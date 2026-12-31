@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【稀代の狙撃手】珠瀬壬姫",
     "characterName": "珠瀬壬姫",
-    "characterId": "CHAR_MIHIME_TAMASE"
+    "characterId": "CHAR_MIHIME_TAMASE",
+    "acquisition": { "releasedOn": "2025-11-04", "kind": "LIMITED" }
   }
 }

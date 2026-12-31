@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【空想造形アーティスト】ロージー・ヒューズ",
     "characterName": "ロージー・ヒューズ",
-    "characterId": "CHAR_ROSIE_HUGHES"
+    "characterId": "CHAR_ROSIE_HUGHES",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

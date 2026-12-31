@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【体育祭のサポート役】樋向心香",
     "characterName": "樋向心香",
-    "characterId": "CHAR_KOKORO_HIMUKAI"
+    "characterId": "CHAR_KOKORO_HIMUKAI",
+    "acquisition": { "releasedOn": "2025-10-07", "kind": "STANDARD" }
   }
 }

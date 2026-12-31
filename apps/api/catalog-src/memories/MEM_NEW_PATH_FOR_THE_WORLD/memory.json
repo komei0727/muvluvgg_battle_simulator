@@ -56,5 +56,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "世界は今、新たな道を描いて", "tags": [] }
+  "metadata": {
+    "displayName": "世界は今、新たな道を描いて",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-08-27", "kind": "LIMITED", "paid": true }
+  }
 }

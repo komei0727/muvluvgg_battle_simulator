@@ -1,7 +1,37 @@
-import type { BattleSimulationCatalogResponseBody } from "../contracts/catalog.js";
-import type { BattleSimulationCatalogResult } from "./get-battle-simulation-catalog-use-case.js";
+import type {
+  BattleSimulationCatalogResponseBody,
+  CatalogMemoryAcquisitionResponseBody,
+} from "../contracts/catalog.js";
+import type {
+  BattleSimulationCatalogResult,
+  BattleSimulationMemorySummary,
+} from "./get-battle-simulation-catalog-use-case.js";
 
 const SCHEMA_VERSION = 1;
+
+function toMemoryAcquisition(
+  acquisition: NonNullable<BattleSimulationMemorySummary["acquisition"]>,
+): CatalogMemoryAcquisitionResponseBody {
+  const { releasedOn, kind, paid, requiredAffection } = acquisition;
+  return {
+    releasedOn,
+    kind,
+    paid,
+    ...(requiredAffection === undefined
+      ? {}
+      : {
+          requiredAffection: {
+            ...(requiredAffection.unitDefinitionId === undefined
+              ? {}
+              : { unitDefinitionId: requiredAffection.unitDefinitionId }),
+            ...(requiredAffection.affiliationId === undefined
+              ? {}
+              : { affiliationId: requiredAffection.affiliationId }),
+            level: requiredAffection.level,
+          },
+        }),
+  };
+}
 
 /**
  * `10_API設計.md`「戦闘シミュレーション用Catalogレスポンス」: domainの
@@ -26,10 +56,19 @@ export function toBattleSimulationCatalogResponseBody(
       unitType: unit.unitType,
       role: unit.role,
       positionAptitudes: unit.positionAptitudes,
+      ...(unit.affiliations === undefined ? {} : { affiliations: unit.affiliations }),
+      ...(unit.acquisition === undefined
+        ? {}
+        : {
+            acquisition: { releasedOn: unit.acquisition.releasedOn, kind: unit.acquisition.kind },
+          }),
     })),
     memories: result.memories.map((memory) => ({
       memoryDefinitionId: memory.memoryDefinitionId,
       displayName: memory.displayName,
+      ...(memory.acquisition === undefined
+        ? {}
+        : { acquisition: toMemoryAcquisition(memory.acquisition) }),
     })),
     // R-ENH-04 #3の効果表はパーセントポイントのまま公開する（`gear-effect-catalog.ts`）。
     gearEffects: result.gearEffects.map((effect) => ({

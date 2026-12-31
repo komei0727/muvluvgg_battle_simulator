@@ -84,6 +84,12 @@
   ],
   "metadata": {
     "displayName": "父さんの、そして私の願い",
-    "tags": []
+    "tags": [],
+    "acquisition": {
+      "releasedOn": "2026-09-08",
+      "kind": "STANDARD",
+      "paid": false,
+      "requiredAffection": { "unitDefinitionId": "UNIT_HIIRO_FREEWOLF", "level": 10 }
+    }
   }
 }

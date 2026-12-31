@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【省エネ主義の天才ハッカー】エヴィ・レーナルト",
     "characterName": "エヴィ・レーナルト",
-    "characterId": "CHAR_EVIE_RENALT"
+    "characterId": "CHAR_EVIE_RENALT",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

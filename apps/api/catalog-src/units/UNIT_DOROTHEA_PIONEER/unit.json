@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【新たなる時代の導き手】ドロテア・カークランド",
     "characterName": "ドロテア・カークランド",
-    "characterId": "CHAR_DOROTHEA_KIRKLAND"
+    "characterId": "CHAR_DOROTHEA_KIRKLAND",
+    "acquisition": { "releasedOn": "2026-01-27", "kind": "STANDARD" }
   }
 }

@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【純真無垢なるジーニアス】リディア・エルドリッジ",
     "characterName": "リディア・エルドリッジ",
-    "characterId": "CHAR_LYDIA_ELDRIDGE"
+    "characterId": "CHAR_LYDIA_ELDRIDGE",
+    "acquisition": { "releasedOn": "2025-12-23", "kind": "STANDARD" }
   }
 }

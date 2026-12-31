@@ -123,6 +123,16 @@ export const unitDefinitionSchema = {
         characterId: { type: "string" },
         affiliations: { type: "array", items: { type: "string" } },
         tags: { type: "array", items: { type: "string" } },
+        // PLAYABLEだけが持てるという制約と、日付の妥当性はdomain factoryが検証する。
+        acquisition: {
+          type: "object",
+          additionalProperties: false,
+          required: ["releasedOn", "kind"],
+          properties: {
+            releasedOn: { type: "string" },
+            kind: { enum: ["STANDARD", "LIMITED", "DISTRIBUTED"] },
+          },
+        },
       },
     },
   },
@@ -277,6 +287,27 @@ export const memoryDefinitionSchema = {
       properties: {
         displayName: { type: "string" },
         tags: { type: "array", items: { type: "string" } },
+        acquisition: {
+          type: "object",
+          additionalProperties: false,
+          required: ["releasedOn", "kind", "paid"],
+          properties: {
+            releasedOn: { type: "string" },
+            kind: { enum: ["STANDARD", "LIMITED"] },
+            paid: { type: "boolean" },
+            // 相手がユニットか所属のどちらか一方であることはdomain factoryが検証する。
+            requiredAffection: {
+              type: "object",
+              additionalProperties: false,
+              required: ["level"],
+              properties: {
+                unitDefinitionId: idSchema("UNIT_"),
+                affiliationId: idSchema("AFF_"),
+                level: { type: "integer", minimum: 1 },
+              },
+            },
+          },
+        },
       },
     },
   },

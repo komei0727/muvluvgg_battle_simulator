@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【気高きランウェイモデル】レイヴェル・ブライトリーフ",
     "characterName": "レイヴェル・ブライトリーフ",
-    "characterId": "CHAR_RAVEL_BRIGHTLEAF"
+    "characterId": "CHAR_RAVEL_BRIGHTLEAF",
+    "acquisition": { "releasedOn": "2025-11-11", "kind": "STANDARD" }
   }
 }

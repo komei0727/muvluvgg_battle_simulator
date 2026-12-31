@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【ドメスティックなリーダー】榊千鶴",
     "characterName": "榊千鶴",
-    "characterId": "CHAR_CHIZURU_SAKAKI"
+    "characterId": "CHAR_CHIZURU_SAKAKI",
+    "acquisition": { "releasedOn": "2026-02-10", "kind": "LIMITED" }
   }
 }

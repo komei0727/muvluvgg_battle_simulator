@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【ダウナー系サンタギャル】カリナ・ジェンティーレ",
     "characterName": "カリナ・ジェンティーレ",
-    "characterId": "CHAR_KARINA_GENTILE"
+    "characterId": "CHAR_KARINA_GENTILE",
+    "acquisition": { "releasedOn": "2026-12-22", "kind": "STANDARD" }
   }
 }

@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【混沌の立役者】劉翠蘭",
     "characterName": "劉翠蘭",
-    "characterId": "CHAR_SUIRAN_LIU"
+    "characterId": "CHAR_SUIRAN_LIU",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

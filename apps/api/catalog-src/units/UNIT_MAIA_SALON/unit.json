@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【眠れる社交界の淑女】夕凪舞亜",
     "characterName": "夕凪舞亜",
-    "characterId": "CHAR_MAIA_YUNAGI"
+    "characterId": "CHAR_MAIA_YUNAGI",
+    "acquisition": { "releasedOn": "2026-06-23", "kind": "STANDARD" }
   }
 }

@@ -757,7 +757,9 @@ describe("Catalog v2 production candidate: 10-unit promotion (Issue #46)", () =>
     // その味方の最大HPで測る（Q-CAT-EFF-21）。
     // `2026-12-31.1` は、原文が「攻撃を受けた直後」のPS9件の契機に `EvasionActivated` を加え、
     // 攻撃を回避したときにも発動させる（R-ATM-03）。
-    expect(catalog.catalogRevision).toBe("2026-12-31.1");
+    // `2026-12-31.3` は、プレイアブル全件とメモリー全件へ実装日と入手区分
+    // （`metadata.acquisition`）を付ける。戦闘の結果は変わらない。
+    expect(catalog.catalogRevision).toBe("2026-12-31.3");
   });
 
   it("IT-CAT-PROD-002: Evie's デコイプロトコル (PS1) triggers on another ally being attacked by an enemy, not on self being attacked", () => {

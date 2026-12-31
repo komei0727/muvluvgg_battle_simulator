@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【天命を受けし剣術乙女】御剣冥夜",
     "characterName": "御剣冥夜",
-    "characterId": "CHAR_MEIYA_MITSURUGI"
+    "characterId": "CHAR_MEIYA_MITSURUGI",
+    "acquisition": { "releasedOn": "2025-11-04", "kind": "LIMITED" }
   }
 }

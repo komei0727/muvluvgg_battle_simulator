@@ -60,5 +60,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "桃園家のお正月", "tags": [] }
+  "metadata": {
+    "displayName": "桃園家のお正月",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-01-08", "kind": "LIMITED", "paid": true }
+  }
 }

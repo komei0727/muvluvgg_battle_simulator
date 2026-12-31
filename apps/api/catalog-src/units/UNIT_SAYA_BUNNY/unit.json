@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【発情バニー】紫雲沙耶",
     "characterName": "紫雲沙耶",
-    "characterId": "CHAR_SAYA_SHIUN"
+    "characterId": "CHAR_SAYA_SHIUN",
+    "acquisition": { "releasedOn": "2026-04-28", "kind": "STANDARD" }
   }
 }

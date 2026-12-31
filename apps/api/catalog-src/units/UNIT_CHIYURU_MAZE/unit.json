@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【博識なメイズの探求者】月ヶ瀬ちゆる",
     "characterName": "月ヶ瀬ちゆる",
-    "characterId": "CHAR_CHIYURU_TSUKIGASE"
+    "characterId": "CHAR_CHIYURU_TSUKIGASE",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

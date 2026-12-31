@@ -78,6 +78,7 @@
   ],
   "metadata": {
     "displayName": "新年のご挨拶",
-    "tags": []
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-01-01", "kind": "LIMITED", "paid": false }
   }
 }

@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【期待応える輝きの穹】一条白奈",
     "characterName": "一条白奈",
-    "characterId": "CHAR_SHIRANA_ICHIJO"
+    "characterId": "CHAR_SHIRANA_ICHIJO",
+    "acquisition": { "releasedOn": "2026-03-10", "kind": "STANDARD" }
   }
 }

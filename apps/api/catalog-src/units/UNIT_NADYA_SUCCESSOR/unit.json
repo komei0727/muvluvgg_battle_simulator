@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【輝ける次代の娘】ナージャ・ヴォルコワ",
     "characterName": "ナージャ・ヴォルコワ",
-    "characterId": "CHAR_NADYA_VOLKOVA"
+    "characterId": "CHAR_NADYA_VOLKOVA",
+    "acquisition": { "releasedOn": "2026-05-05", "kind": "STANDARD" }
   }
 }

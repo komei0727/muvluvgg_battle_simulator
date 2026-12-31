@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【穹を統べる虹色の号令】鳴滝七彩",
     "characterName": "鳴滝七彩",
-    "characterId": "CHAR_NANAE_NARUTAKI"
+    "characterId": "CHAR_NANAE_NARUTAKI",
+    "acquisition": { "releasedOn": "2026-09-01", "kind": "STANDARD" }
   }
 }

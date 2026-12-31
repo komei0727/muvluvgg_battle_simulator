@@ -50,5 +50,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "STRANGERS", "tags": [] }
+  "metadata": {
+    "displayName": "STRANGERS",
+    "tags": [],
+    "acquisition": { "releasedOn": "2025-10-28", "kind": "LIMITED", "paid": false }
+  }
 }

@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【渇望秘めし淑女】紫雲沙耶",
     "characterName": "紫雲沙耶",
-    "characterId": "CHAR_SAYA_SHIUN"
+    "characterId": "CHAR_SAYA_SHIUN",
+    "acquisition": { "releasedOn": "2025-09-03", "kind": "STANDARD" }
   }
 }

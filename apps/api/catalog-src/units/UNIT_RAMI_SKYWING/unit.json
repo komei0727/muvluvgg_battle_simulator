@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【穹を駆ける不屈の翼】朽葉ラミ",
     "characterName": "朽葉ラミ",
-    "characterId": "CHAR_RAMI_KUZUHA"
+    "characterId": "CHAR_RAMI_KUZUHA",
+    "acquisition": { "releasedOn": "2026-09-08", "kind": "STANDARD" }
   }
 }

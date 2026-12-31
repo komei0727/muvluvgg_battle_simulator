@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【＃聖夜のアゲぽよサンタギャル】フルート・メルヴィル",
     "characterName": "フルート・メルヴィル",
-    "characterId": "CHAR_FLUTE_MELVILLE"
+    "characterId": "CHAR_FLUTE_MELVILLE",
+    "acquisition": { "releasedOn": "2026-12-15", "kind": "STANDARD" }
   }
 }

@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【博識なハングリーガール】ルナ・メロウ",
     "characterName": "ルナ・メロウ",
-    "characterId": "CHAR_LUNA_MELLOW"
+    "characterId": "CHAR_LUNA_MELLOW",
+    "acquisition": { "releasedOn": "2025-11-18", "kind": "STANDARD" }
   }
 }

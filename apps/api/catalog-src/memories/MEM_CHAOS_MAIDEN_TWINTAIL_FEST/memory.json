@@ -59,5 +59,9 @@
       }
     }
   ],
-  "metadata": { "displayName": "カオスメイデンツインテ祭り♡", "tags": [] }
+  "metadata": {
+    "displayName": "カオスメイデンツインテ祭り♡",
+    "tags": [],
+    "acquisition": { "releasedOn": "2026-04-21", "kind": "LIMITED", "paid": false }
+  }
 }

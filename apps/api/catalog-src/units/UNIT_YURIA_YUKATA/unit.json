@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【はだけるわんぱく浴衣】ユリア・バーンズ",
     "characterName": "ユリア・バーンズ",
-    "characterId": "CHAR_YURIA_BURNES"
+    "characterId": "CHAR_YURIA_BURNES",
+    "acquisition": { "releasedOn": "2025-12-02", "kind": "STANDARD" }
   }
 }

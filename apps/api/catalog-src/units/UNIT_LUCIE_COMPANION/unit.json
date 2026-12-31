@@ -38,6 +38,7 @@
     "tags": [],
     "displayName": "【連れ添い歩む傍らの友】リュシー・ムーアクロフト",
     "characterName": "リュシー・ムーアクロフト",
-    "characterId": "CHAR_LUCIE_MOORCROFT"
+    "characterId": "CHAR_LUCIE_MOORCROFT",
+    "acquisition": { "releasedOn": "2026-02-03", "kind": "STANDARD" }
   }
 }

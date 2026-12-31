@@ -34,6 +34,7 @@
     "tags": [],
     "displayName": "【雪山もこもこ少女】ジュリー・ステイシー",
     "characterName": "ジュリー・ステイシー",
-    "characterId": "CHAR_JULIE_STACEY"
+    "characterId": "CHAR_JULIE_STACEY",
+    "acquisition": { "releasedOn": "2026-01-13", "kind": "STANDARD" }
   }
 }
