@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
 from statistics import median
 from typing import Any
 
@@ -18,10 +20,12 @@ from mlgg_lab_common.interactive.replay import ReplayApi, TraceReplayer, save_tr
 from mlgg_lab_common.interactive.rounds import phase_seed
 from mlgg_lab_common.interactive.trials import SavedTrial, trial_results
 from mlgg_lab_common.models import ConfigError, Side
+from mlgg_lab_common.search.problem import Matchup
 
 from .search_comparison import objective_of, weakest_opponent
 from .search_courses import RESULT_TEXT, Bout, Course, Result, course_of, group_by_course
 from .search_matchups import opponent_report
+from .search_objective import WinRateObjective
 
 SIMULATION_PATH = "/api/v1/total-war-simulations"
 _COMPARED = ("outcome", "completionReason", "completedTurn", "stages", "defeatedFormationCounts")
@@ -79,11 +83,38 @@ def _replayed_units(
 TOTAL_WAR_REPLAY = ReplayApi(path=lambda trial: SIMULATION_PATH, mismatches=_mismatches)
 
 
+@dataclass(frozen=True)
+class PlayedBattles:
+    """1つの案が戦った試合と、その読み方。"""
+
+    # エラーの文に書く、どの試合を探したか。
+    name: str
+    objective: WinRateObjective
+    # 試行番号1つにつき行う対戦。
+    matchups: Sequence[Matchup | None]
+    trials: Sequence[SavedTrial]
+    # 再生した詳細ログの `traces/` を置く場所。
+    directory: Path
+
+
 def inspect_battle(
-    store: SqliteSearchStore,
-    candidate: str,
+    store: SqliteSearchStore, candidate: str, *, phase: Phase, **choice: Any
+) -> dict[str, Any]:
+    problem = store.load_problem()
+    seed = phase_seed(problem, phase)
+    played = PlayedBattles(
+        f"{candidate} には、{phase}",
+        objective_of(problem),
+        problem.trial_matchups,
+        list(trial_results(store, seed=seed, candidate_ids={candidate})),
+        store.directory,
+    )
+    return {"candidateId": candidate, "phase": phase} | inspect_trials(played, **choice)
+
+
+def inspect_trials(
+    battles_played: PlayedBattles,
     *,
-    phase: Phase,
     opponent: str | None = None,
     side: Side | None = None,
     result: Result | None = None,
@@ -94,20 +125,17 @@ def inspect_battle(
     """`opponent` を省くと最も苦手な相手、`run_index` を省くと最も多い流れの試合を選ぶ。"""
     if run_index is not None and result is not None:
         raise ConfigError("--run-index は試合を1つに決めるので、--result と一緒に使えない")
-    problem = store.load_problem()
-    objective = objective_of(problem)
+    objective, saved = battles_played.objective, battles_played.trials
     if opponent is not None and opponent not in objective.weights:
-        raise ConfigError(f"相手 {opponent} は探索に無い（{'・'.join(objective.weights)}）")
-    seed = phase_seed(problem, phase)
-    saved = list(trial_results(store, seed=seed, candidate_ids={candidate}))
+        raise ConfigError(f"相手 {opponent} は無い（{'・'.join(objective.weights)}）")
     played = Counter(trial.result.run_index for trial in saved)
     # 比較と同じく、全部の対戦が終わった試行番号だけを数える。
-    whole = [t for t in saved if played[t.result.run_index] == len(problem.trial_matchups)]
+    whole = [t for t in saved if played[t.result.run_index] == len(battles_played.matchups)]
     rates = {}
     if whole:
         complete = list(
             complete_trials(
-                problem.trial_matchups,
+                battles_played.matchups,
                 [(t.matchup, t.result.run_index, t.result.observation) for t in whole],
             ).values()
         )
@@ -120,7 +148,7 @@ def inspect_battle(
         opponent = weakest_opponent({found: rate["value"] for found, rate in rates.items()})
         chosen = "WEAKEST" if len(objective.weights) > 1 else "ONLY"
     if opponent is None:
-        raise ConfigError(f"{candidate} には、{phase} で全部の対戦が終わった試行が無い")
+        raise ConfigError(f"{battles_played.name} で全部の対戦が終わった試行が無い")
     battles = [t for t in whole if _matches(t, opponent, side)]
     groups = group_by_course([(_course(t), t) for t in battles])
     if run_index is None:
@@ -132,15 +160,13 @@ def inspect_battle(
 
     replayer = TraceReplayer(TOTAL_WAR_REPLAY, access_key, target)
     replay = replayer.replay(trial)
-    path = save_trace(store, trial, replay.body)
+    path = save_trace(battles_played.directory, trial, replay.body)
     try:
         left = _remaining(replay.response, course.bouts, own_side)
     except (IndexError, KeyError, TypeError) as error:
         raise ConfigError(f"再生APIの詳細ログを読めない: {error}") from error
     observation = trial.result.observation
     return {
-        "candidateId": candidate,
-        "phase": phase,
         "opponent": {
             "id": opponent,
             "weight": objective.weights[opponent],

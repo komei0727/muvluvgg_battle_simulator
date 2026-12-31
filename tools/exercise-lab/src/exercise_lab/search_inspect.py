@@ -445,7 +445,7 @@ def inspect_trials(
         for cid in dict.fromkeys([candidate, baseline] if baseline is not None else [candidate]):
             trial = found[cid, index]
             replay = replayer.replay(trial)
-            path = save_trace(store, trial, replay.body)
+            path = save_trace(store.directory, trial, replay.body)
             try:
                 trace = _summarize(replay.response, set(units), set(effects), limit, formation)
             except (IndexError, KeyError, TypeError) as error:

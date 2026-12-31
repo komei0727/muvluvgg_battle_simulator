@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 import httpx
+import pytest
 import respx
 import yaml
 from jsonschema import Draft202012Validator
@@ -20,6 +21,8 @@ from mlgg_lab_common.testing import catalog_of_references
 from total_war_lab.cli import app
 from total_war_lab.schema import (
     build_total_war_environment_json_schema,
+    build_total_war_league_json_schema,
+    build_total_war_league_review_json_schema,
     build_total_war_match_json_schema,
     build_total_war_prediction_json_schema,
     build_total_war_record_json_schema,
@@ -93,6 +96,8 @@ def test_the_schema_command_writes_the_common_and_the_total_war_schemas(tmp_path
             "total-war.record.schema.json",
             "total-war.prediction.schema.json",
             "total-war.environment.schema.json",
+            "total-war.league.schema.json",
+            "total-war.league-review.schema.json",
         ]
     )
     evaluation = json.loads(
@@ -145,3 +150,26 @@ def test_the_environment_example_passes_and_unknown_memories_do_not():
         {"academyLevels": {"unitTypes": {}, "attributes": {"NOPE": 1}}},
     ):
         assert not schema.is_valid(config | {"conditions": conditions | broken}), broken
+
+
+@pytest.mark.parametrize(
+    ("name", "build", "broken"),
+    [
+        (
+            "total-war-league",
+            build_total_war_league_json_schema,
+            ({"participants": [{"id": "alone"}]}, {"rounds": []}, {"scoring": {"runs": 1}}),
+        ),
+        (
+            "total-war-league-review",
+            build_total_war_league_review_json_schema,
+            ({"guide": ""}, {"checks": [{"quote": "根拠の無い検証"}]}),
+        ),
+    ],
+)
+def test_the_league_examples_pass_and_incomplete_ones_do_not(name, build, broken):
+    config = yaml.safe_load((CONFIGS / f"{name}.example.yaml").read_text(encoding="utf-8"))
+    schema = Draft202012Validator(build(CATALOG))
+    assert schema.is_valid(config), list(schema.iter_errors(config))
+    for change in broken:
+        assert not schema.is_valid(config | change), change

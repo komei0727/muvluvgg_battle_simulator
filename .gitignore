@@ -26,8 +26,9 @@ raw/
 # The exercise-search skills are the shared procedure for agent-run exercise searches.
 !.claude/skills/muvluvgg-exercise-search/
 !.claude/skills/muvluvgg-combined-exercise-search/
-# The total-war planning skill. Codex reads the same files through the link in .agents/skills/.
+# The total-war skills. Codex reads the same files through the links in .agents/skills/.
 !.claude/skills/muvluvgg-total-war-planning/
+!.claude/skills/muvluvgg-total-war-league/
 
 apps/ui/playwright-report/
 apps/ui/test-results/

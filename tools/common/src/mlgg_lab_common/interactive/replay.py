@@ -12,7 +12,6 @@ from typing import Any
 from ..api.client import EvaluationTransport, FailureKind, HttpExchange, classify_exchange
 from ..api.contracts import ExecutionEnvironment
 from ..api.preview import PreviewApiError, request_current_environment
-from ..experiments.search_store import SqliteSearchStore
 from ..models import ConfigError
 from .trials import SavedTrial
 
@@ -159,8 +158,8 @@ def _verified(
     return Replay(response, exchange.body or "", differences)
 
 
-def save_trace(store: SqliteSearchStore, trial: SavedTrial, body: str) -> Path:
-    directory = store.directory / "traces"
+def save_trace(parent: Path, trial: SavedTrial, body: str) -> Path:
+    directory = parent / "traces"
     directory.mkdir(exist_ok=True)
     case = trial.result.case_id
     path = directory / f"{trial.evaluation_id}-{case}-{trial.result.run_index}.json"

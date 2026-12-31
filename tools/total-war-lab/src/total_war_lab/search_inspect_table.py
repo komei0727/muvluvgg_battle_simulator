@@ -15,7 +15,7 @@ from .search_courses import RESULT_TEXT, SIDE_TEXT, WINNER_TEXT
 from .search_opponent_tables import percent
 
 _WON_TEXT = {"WIN": "勝った", "LOSE": "負けた", "DRAW": "引き分けた"}
-_PHASE_TEXT = {"screening": "一次試行", "confirmation": "確認試行"}
+_PHASE_TEXT = {"screening": "一次試行", "confirmation": "確認試行", "scoring": "採点"}
 _REASON_TEXT = {"SIMULTANEOUS_DEFEAT": "同時に全滅", "TURN_LIMIT_REACHED": "ターン切れ"}
 # 流れの一覧に出す数。残りは数だけ書く（JSONにはすべて載る）。
 _SHOWN_COURSES = 10

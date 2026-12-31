@@ -247,4 +247,6 @@ mise exec -- uv run total-war-lab opponent check ../data/predictions/<match> --r
 ```
 
 Then propose changes to the knowledge file: move a hypothesis to 検証済み, correct it, or drop it, with the date and the conditions.
-Write only what holds without naming a participant or their formations; the file is public.
+Write only what holds without naming a participant or their formations; the file is public. The user approves every change.
+One match says little: to find out whether a change of the knowledge or a strategy really helps, use the skill
+`muvluvgg-total-war-league`.
