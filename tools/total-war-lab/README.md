@@ -5,7 +5,7 @@
 
 対戦入力の基盤と、評価設定から試行計画を作る口（`evaluation`）を持つ。評価APIの分割実行・保存・再開は
 共通基盤（`mlgg_lab_common`）が持つ。総力戦の集計（`analysis`）・評価コマンド・編成の探索（`search`・`compare`・`inspect`）・対戦記録と相手の予測
-（`record`・`opponent`）を持つ。
+（`record`・`opponent`）・編成プールの総当たり（`environment`）を持つ。
 
 ## 対戦入力
 
@@ -230,6 +230,59 @@ uv run total-war-lab opponent history             # 予測の一覧と、種類�
 | `prediction_check.py`              | 予測と実際の編成を比べる                                  |
 | `record_cli.py`・`opponent_cli.py` | `record`・`opponent` の入口                               |
 
+## 編成プールの総当たり（`total-war-lab environment`）
+
+どの編成が強いかは相手の編成の分布で変わる。編成どうしの相性を表にして、有力な編成と、特定の相手にだけ強い編成を分けて見る。
+
+```bash
+cd tools
+# configs/environment.example.yaml を写して書く
+uv run total-war-lab environment run total-war-lab/configs/environment.yaml --dry-run   # 要る戦闘の数だけを出す
+uv run total-war-lab environment run total-war-lab/configs/environment.yaml
+uv run total-war-lab environment show total-war-lab/configs/environment.yaml            # --format markdown / json
+```
+
+- **1編成どうし（`solo`）と、編成を並べた作戦どうし（`teams`）を別の表にする。** どちらかだけでもよい。作戦は自分で並べて書くか
+  （`entries`）、1編成の順位の上位から作る（`combine`）。`combine` は同じユニットを使わない3編成の組を、順位の合計が小さい順に取り、
+  6通りの出撃順をすべて入れる。
+- **条件は全編成でそろえる。** レベル・学園レベルは `conditions` の値、ギアは編成ライブラリに書いたもの、ランクとモジュールは既定
+  （最大）を使う。手持ちデータは当てない。ギアのある編成と無い編成が混ざっていると注意を出す。
+- **対戦は両陣営で同じ数ずつ行い、平均する。** 引き分けは0.5勝。同じ編成どうしは、同格では五分として評価しない。
+- **`levelGaps` は「相手のレベル − 自分のレベル」。** 書いた差ごとに、全編成の組をもう一度評価する。
+- **足りない対戦だけを評価する。** 送る対戦の中身・`seed`・試行番号が同じなら前の結果を使うので、編成を1つ足すとその編成の組だけ、
+  `runs` を増やすと増やした試行だけを送る。途中で止まっても、同じコマンドで続きから進む。`budget` はコマンド1回ごとの上限。
+- **`combine` の作戦の名前は「編成 > 編成 > 編成」になる。** 自分で並べた作戦に同じ形の名前を付けるなら、中身も同じにする。違えば、
+  戦闘を始める前に断る。`combine` に使う編成の名前には「 > 」を入れられない。
+- **`combine` の作戦は、1編成の順位が変わると入れ替わる。** 編成を足して順位が動くと、新しく入った作戦の組も評価する。
+- **版の違う結果は混ぜない。** Catalog かエンジンの版が変わると止まる（エンジンの版は、送る対戦があるときに分かる）。`--new-version` を付けると新しい版で評価し直す（前の版の結果は
+  残り、その版へ戻せばまた使う）。`show` は最後に評価した版の結果を出す。
+
+結果は `tools/data/environments/<id>/` に置く。
+
+### 表の読み方
+
+- **均衡の割合**: 相手に読まれても負けにくい混ぜ方（2人ゼロ和ゲームの均衡）で、その編成を選ぶ割合。互角の編成が並ぶと、均衡は1通りに
+  決まらない。そのときは、いちばん偏りの少ない均衡での割合と、どれかの均衡で選ばれる割合の最大を「25.0%（最大100.0%）」のように出す。
+- **残る率**: 試行番号を選び直して均衡を200回求め直したとき、1%以上で均衡に入った割合。均衡は勝率のわずかな差で入れ替わるので、割合だけで
+  決めない。低いときは `runs` を増やす。
+- **有力**: どれかの均衡に1%以上で入るか、残る率が50%以上。**特定の相手に強い**: 有力ではないが、有力な編成のどれかに勝ち越す（95%区間が50%より上）。
+- **苦手な相手**: 勝率が50%を下回る相手を、低い順に3つまで。残りは相性表で見る。
+- **レベル差ごとの変化**: 「いつもの相手」は、相手が同格の均衡のとおりに選んだときの勝率。「均衡の割合」は、相手もレベル差をふまえて選んだ
+  ときの自分の混ぜ方。
+- **表は、書いた編成の中での強さしか言わない。** 有力な編成に勝つ編成がプールに無ければ、有力に見える。`search` で有力な編成への対策を探し、
+  見つかったら足して評価し直す。
+
+| モジュール              | 役割                                                       |
+| ----------------------- | ---------------------------------------------------------- |
+| `environment_config.py` | 総当たりの設定                                             |
+| `environment_pool.py`   | 編成に条件を当て、要る対戦を並べる。作戦を作る             |
+| `environment_store.py`  | 結果の置き場所。足りない対戦を見つけ、新しい評価として足す |
+| `environment_run.py`    | 1編成どうし → 作戦どうしの順に進める                       |
+| `environment_report.py` | 相性表・分類・苦手な相手・残る率をまとめる                 |
+| `equilibrium.py`        | 行列ゲームの均衡を求める                                   |
+| `environment_tables.py` | 表（端末と markdown）                                      |
+| `environment_cli.py`    | `environment` の入口                                       |
+
 ## エディタ補完（`total-war-lab schema`）
 
 ```bash
@@ -239,5 +292,5 @@ uv run total-war-lab schema   # tools/.schema/ へ出す（どこから実行し
 共通の `formation-library.schema.json` に加えて、`total-war.match.schema.json`（総力戦の対戦入力）・
 `total-war.evaluation.schema.json`（`format` を固定した評価設定）・`total-war.search.schema.json`（探索設定）・
 `total-war.proposals.schema.json`（探索の変更案）・`total-war.record.schema.json`（対戦記録）・
-`total-war.prediction.schema.json`（予測の設定）を出す。`configs/*.example.yaml` の先頭行が
+`total-war.prediction.schema.json`（予測の設定）・`total-war.environment.schema.json`（総当たりの設定）を出す。`configs/*.example.yaml` の先頭行が
 参照の例になっている。生成物の一覧と参照の書き方は [`../README.md`](../README.md)「エディタ補完」にある。

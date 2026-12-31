@@ -1,4 +1,4 @@
-"""総力戦の対戦入力・探索設定・変更案・対戦記録・予測の設定の JSON Schema を Catalog から生成する。
+"""総力戦の入力と設定（対戦入力・探索・変更案・対戦記録・予測・総当たり）の JSON Schema を作る。
 
 部品は `mlgg_lab_common.inputs.schema` が持ち、ここは総力戦の形（両陣営1～3編成の
 出撃順の列）へ当てはめる。各編成はインラインか編成ライブラリの参照
@@ -28,6 +28,7 @@ from mlgg_lab_common.interactive.schema import (
     proposals_json_schema,
 )
 
+from .environment_config import EnvironmentConfig
 from .evaluation import FORMAT
 from .inputs import TotalWarMatch
 from .prediction_config import PredictionConfig
@@ -40,6 +41,7 @@ SEARCH_SCHEMA = schema_name(FORMAT, "search")
 PROPOSALS_SCHEMA = schema_name(FORMAT, "proposals")
 RECORD_SCHEMA = schema_name(FORMAT, "record")
 PREDICTION_SCHEMA = schema_name(FORMAT, "prediction")
+ENVIRONMENT_SCHEMA = schema_name(FORMAT, "environment")
 
 
 def build_total_war_match_json_schema(catalog: Catalog) -> dict[str, Any]:
@@ -86,3 +88,13 @@ def build_total_war_prediction_json_schema(catalog: Catalog) -> dict[str, Any]:
     schema["properties"]["training"]["propertyNames"] = units
     restrict_academy_level_keys(definitions["AcademyLevels"])
     return finish_schema(schema, catalog, title="total-war-lab prediction")
+
+
+def build_total_war_environment_json_schema(catalog: Catalog) -> dict[str, Any]:
+    schema = EnvironmentConfig.model_json_schema(by_alias=True)
+    definitions = schema["$defs"]
+    memories = definitions["Conditions"]["properties"]["memoryDefinitionIds"]
+    written = next(option for option in memories["anyOf"] if option.get("type") == "array")
+    written |= {"items": memory_enum(catalog), "uniqueItems": True}
+    restrict_academy_level_keys(definitions["AcademyLevels"])
+    return finish_schema(schema, catalog, title="total-war-lab environment")

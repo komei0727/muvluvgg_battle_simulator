@@ -1,6 +1,7 @@
 """`total-war-lab` コマンド。総力戦の評価（evaluate / resume / status / summarize / export）、
 編成の探索（search）と比較（compare）、
-対戦記録（record）と相手の予測（opponent）、入力YAML用の JSON Schema の生成（schema）。
+対戦記録（record）と相手の予測（opponent）、編成プールの総当たり（environment）、
+入力YAML用の JSON Schema の生成（schema）。
 
     uv run total-war-lab evaluate total-war-lab/configs/evaluation.example.yaml
     uv run total-war-lab summarize data/evaluations/<evaluation-id>
@@ -15,15 +16,18 @@ from mlgg_lab_common.cli import LabCommands, build_lab_app
 from mlgg_lab_common.inputs.schema import SchemaFile
 
 from .analysis import ANALYZER
+from .environment_cli import app as environment_app
 from .evaluation import FORMAT, plan_total_war_evaluation
 from .opponent_cli import app as opponent_app
 from .record_cli import app as record_app
 from .schema import (
+    ENVIRONMENT_SCHEMA,
     MATCH_SCHEMA,
     PREDICTION_SCHEMA,
     PROPOSALS_SCHEMA,
     RECORD_SCHEMA,
     SEARCH_SCHEMA,
+    build_total_war_environment_json_schema,
     build_total_war_match_json_schema,
     build_total_war_prediction_json_schema,
     build_total_war_proposals_json_schema,
@@ -62,14 +66,21 @@ LAB = LabCommands(
             label="相手の次の編成の予測の設定YAML",
             build=build_total_war_prediction_json_schema,
         ),
+        SchemaFile(
+            name=ENVIRONMENT_SCHEMA,
+            label="編成プールの総当たりの設定YAML",
+            build=build_total_war_environment_json_schema,
+        ),
     ),
 )
 app = build_lab_app(
-    LAB, help="総力戦の評価（実行・再開・集計・出力）、編成の探索・比較、相手の予測をする"
+    LAB,
+    help="総力戦の評価（実行・再開・集計・出力）、編成の探索・比較、相手の予測、環境の分析をする",
 )
 app.add_typer(search_app, name="search")
 app.add_typer(record_app, name="record")
 app.add_typer(opponent_app, name="opponent")
+app.add_typer(environment_app, name="environment")
 app.command()(compare)
 app.command()(inspect)
 
