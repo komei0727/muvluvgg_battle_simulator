@@ -1,6 +1,10 @@
 import { markerHoldingsOf } from "../model/marker-holdings.js";
 import { describe, expect, it } from "vitest";
-import { resolveTargets, resolveTargetsWithStealthConsumption } from "./target-selection-policy.js";
+import {
+  createMemoryResolutionSource,
+  resolveTargets,
+  resolveTargetsWithStealthConsumption,
+} from "./target-selection-policy.js";
 import {
   createBattleUnit,
   type BattleUnit,
@@ -2949,4 +2953,38 @@ describe("R-TGT-13: TRIGGER_TARGET_FIRST order", () => {
   it("UT-R-TGT-13-004: rejects the order without a trigger", () => {
     expect(() => resolveTargets(including, actor, [actor, near])).toThrow(DomainValidationError);
   });
+});
+
+describe("メモリーからの指定のデフォルト順 (R-TGT-02, R-MEM-04)", () => {
+  const board = (side: Side): readonly BattleUnit[] =>
+    (["BACK", "FRONT"] as const).flatMap((row) =>
+      (["RIGHT", "LEFT", "CENTER"] as const).map((column) =>
+        unit(`${row}_${column}`, side, { column, row }),
+      ),
+    );
+  const CENTER_FIRST = [
+    "FRONT_CENTER",
+    "FRONT_LEFT",
+    "FRONT_RIGHT",
+    "BACK_CENTER",
+    "BACK_LEFT",
+    "BACK_RIGHT",
+  ];
+
+  it.each([
+    { memorySide: "ALLY", side: "ENEMY", targetSide: "ENEMY" },
+    { memorySide: "ENEMY", side: "ENEMY", targetSide: "ALLY" },
+    { memorySide: "ALLY", side: "ALLY", targetSide: "ALLY" },
+    { memorySide: "ENEMY", side: "ALLY", targetSide: "ENEMY" },
+  ] as const)(
+    "UT-R-TGT-02-005 [R-TGT-02, R-MEM-04]: メモリー（$memorySide）から$side側への指定は、メモリー側の前衛中央から数えた順になる",
+    ({ memorySide, side, targetSide }) => {
+      const targets = resolveTargets(
+        selector({ side, count: "ALL" }),
+        createMemoryResolutionSource(memorySide),
+        board(targetSide),
+      );
+      expect(targets.map((target) => target.battleUnitId)).toEqual(CENTER_FIRST);
+    },
+  );
 });

@@ -101,6 +101,44 @@ describe("APPLY_CONTINUOUS_DAMAGE (R-DOT-01〜04, DMG-008 Issue #189)", () => {
     );
   });
 
+  it("UT-R-DOT-04-012 [R-DOT-01, R-DOT-04, R-MEM-04]: a poison granted by a Memory snapshots the average attack of the living allies of the Memory's side, since it has no granting unit", () => {
+    const withAttack = (base: BattleUnit, attack: number): BattleUnit => ({
+      ...base,
+      combatStats: { ...base.combatStats, attack },
+    });
+    const target = withAttack(unit("TARGET", "ENEMY"), 9000);
+    const units = [
+      withAttack(unit("ALLY_A", "ALLY"), 1000),
+      withAttack(unit("ALLY_B", "ALLY"), 2500),
+      { ...withAttack(unit("ALLY_DOWN", "ALLY"), 7000), currentHp: 0 },
+      target,
+    ];
+    const poison = continuousDamage("ACT_POISON", "POISON", 0.1);
+    const { recorder, rootEventId } = seedRecorder();
+    const { actorUnitId: _actor, ...unitContext } = contextFor(
+      units[0]!,
+      new Map([[poison.effectActionDefinitionId, poison]]),
+      recorder,
+      rootEventId,
+    );
+
+    const result = applyEffectActionGroups(
+      {
+        stealthConsumptions: [],
+        steps: [singleActionStep(0, true, target.battleUnitId, poison.effectActionDefinitionId)],
+        targetUnitIds: [target.battleUnitId],
+        resolvedBindings: new Map(),
+      },
+      units,
+      { ...unitContext, sourceSide: "ALLY" },
+    );
+
+    const [applied] = result.units.find(
+      (u) => u.battleUnitId === target.battleUnitId,
+    )!.appliedEffects;
+    expect(applied!.snapshot).toEqual({ sourceAttack: 1750 });
+  });
+
   it("UT-R-DOT-03-003 (negative, 重複上限): a fourth burn is not granted and completes as SKIPPED without EffectApplied", () => {
     const actor = unit("ACTOR", "ALLY");
     const target = unit("TARGET", "ENEMY");

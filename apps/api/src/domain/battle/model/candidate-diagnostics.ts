@@ -36,6 +36,7 @@ export type PassiveIneligibilityReason =
 export type CandidateSuppressionReason =
   | PassiveIneligibilityReason
   | "ALREADY_ACTIVATED"
+  | "ACTIVATION_LIMIT_REACHED"
   | "TRIGGER_NOT_MET"
   | "REQUIRED_CONTEXT_UNAVAILABLE"
   | "ACTIVATION_CONDITION_NOT_MET"

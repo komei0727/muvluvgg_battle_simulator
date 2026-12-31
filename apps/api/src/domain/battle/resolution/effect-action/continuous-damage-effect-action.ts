@@ -1,13 +1,20 @@
 import { grantEffect } from "../../effects/effect-grant-service.js";
 import { grantPoisonContinuousDamage } from "../continuous-damage-service.js";
 import { CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY } from "../../model/applied-effect.js";
+import { isDefeated } from "../../model/battle-unit.js";
 import {
   completeGrant,
   evaluateGrantMagnitude,
   rejectIfImmuneSteps,
   type SteppedEffectActionHandler,
 } from "./effect-action-handler.js";
-import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-group-context.js";
+import {
+  eventContextOf,
+  findActorUnit,
+  grantSourceOf,
+  type EffectActionGroupContext,
+  type UnitsBox,
+} from "./effect-action-group-context.js";
 
 /**
  * R-DOT-01〜04（DMG-008）: 付与時点ではダメージを与えず、保持者の`ActionStarted`で
@@ -20,10 +27,26 @@ import { eventContextOf, findActorUnit, grantSourceOf } from "./effect-action-gr
  * 評価して`magnitude`へ置く — `FIXED`/`BURN`はこれがそのまま固定ダメージ量になり、
  * `POISON`は発火時点の現在HPを参照し直す必要があるため監査用の付与時snapshotに留まる。
  */
+/**
+ * R-DOT-01: 付与時の攻撃力。Memoryには付与者のユニットがいないため、Memoryを指定した陣営の
+ * 生存している味方の平均を使う（R-MEM-04）。
+ */
+function sourceAttackOf(context: EffectActionGroupContext, box: UnitsBox): number {
+  const actor = findActorUnit(context, box);
+  if (actor !== undefined) {
+    return actor.combatStats.attack;
+  }
+  const attacks = box.units
+    .filter((unit) => unit.side === context.sourceSide && !isDefeated(unit))
+    .map((unit) => unit.combatStats.attack);
+  return attacks.length === 0
+    ? 0
+    : attacks.reduce((total, attack) => total + attack, 0) / attacks.length;
+}
+
 export const resolveApplyContinuousDamage: SteppedEffectActionHandler<"APPLY_CONTINUOUS_DAMAGE"> =
   function* (input) {
     const { context, box, application, effectAction, startingEventId } = input;
-    const actor = findActorUnit(context, box);
     const magnitude = evaluateGrantMagnitude(input, effectAction.payload.formula);
 
     const rejected = yield* rejectIfImmuneSteps(input, magnitude);
@@ -43,7 +66,7 @@ export const resolveApplyContinuousDamage: SteppedEffectActionHandler<"APPLY_CON
         damageType: effectAction.payload.damageType,
       },
       durationDefinition: effectAction.payload.duration,
-      snapshot: { [CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY]: actor?.combatStats.attack ?? 0 },
+      snapshot: { [CONTINUOUS_DAMAGE_SOURCE_ATTACK_KEY]: sourceAttackOf(context, box) },
     };
     // R-DOT-04「既存の毒へ再付与した場合、…一つの毒を残す」: 毒だけは新規インスタンスを
     // 追加せず既存へ統合する（R-STS-02の気絶と同じ、Q-EFF-10の既定に対する固有規則の上書き）。

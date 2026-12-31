@@ -40,11 +40,12 @@ const BOARD: MemoryBoardOverrides = {
   attributesBySlot: { FRONT_CENTER: "SMART", BACK_RIGHT: "CUTE" },
 };
 
+/** 観測は付与した順に並ぶ。Memoryの既定順は前衛中央から始まる（R-TGT-02）。 */
 const AGGRESSIVE_ALLY_SLOTS = [
   "ally:FRONT_LEFT",
   "ally:FRONT_RIGHT",
-  "ally:BACK_LEFT",
   "ally:BACK_CENTER",
+  "ally:BACK_LEFT",
 ];
 
 /** ターン開始ごとに発現する効果（EffectAction ID順）。 */

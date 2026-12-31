@@ -77,6 +77,33 @@ function eventTimeMaximumHp(
   return maximumHp > 0 ? maximumHp : undefined;
 }
 
+interface HitPointChange {
+  readonly before: number;
+  readonly after: number;
+  readonly unitIds: readonly BattleUnitId[];
+}
+
+/**
+ * R-PS-01: イベントが表すHPの変化。`ResourceChanged`（自分で消費したHPなど）は対象を持たず、
+ * 変化したユニットをpayloadで表す。HPの変化を読めなければ`undefined`を返す。
+ */
+function hitPointChangeOf(event: TriggerConditionPayloadSource): HitPointChange | undefined {
+  const { payload } = event;
+  const isResource = event.eventType === "ResourceChanged";
+  if (isResource && payload["resource"] !== "HP") {
+    return undefined;
+  }
+  const before = payload[isResource ? "before" : "hpBefore"];
+  const after = payload[isResource ? "after" : "hpAfter"];
+  if (typeof before !== "number" || typeof after !== "number") {
+    return undefined;
+  }
+  const unitIds = isResource
+    ? [payload["battleUnitId"] as BattleUnitId]
+    : (event.targetUnitIds ?? []);
+  return { before, after, unitIds };
+}
+
 /**
  * `RUNTIME_COUNTER`／`POSITION_RELATION`／`RESOLUTION_PHASE` Conditionを評価する
  * ために必要な文脈（Issue #143/#144、M6最小実装）。
@@ -426,20 +453,19 @@ function evaluateTriggerLeafCondition(
       });
     }
     case "HP_RATIO_CROSSED": {
-      // R-PS-01: 跨ぎはそのイベント自身の`hpBefore`/`hpAfter`だけで判定する。前回の
+      // R-PS-01: 跨ぎはそのイベント自身の変化前後のHPだけで判定する。前回の
       // 発動状態を持たないため、回復で閾値の上へ戻った後の被弾では再び成立する。
       // 値や最大HPが無い場合は`DAMAGE_MAX_HP_RATIO`と同じく不成立とする。
-      const hpBefore = event.payload["hpBefore"];
-      const hpAfter = event.payload["hpAfter"];
-      if (typeof hpBefore !== "number" || typeof hpAfter !== "number") {
+      const change = hitPointChangeOf(event);
+      if (change === undefined) {
         return false;
       }
-      return (event.targetUnitIds ?? []).some((id) => {
+      return change.unitIds.some((id) => {
         const maximumHp = eventTimeMaximumHp(event, id);
         return (
           maximumHp !== undefined &&
-          hpBefore / maximumHp > condition.threshold &&
-          hpAfter / maximumHp <= condition.threshold
+          change.before / maximumHp > condition.threshold &&
+          change.after / maximumHp <= condition.threshold
         );
       });
     }

@@ -248,6 +248,8 @@ export function recordResourceChangeIfAny(
   cause: ResourceChangeCause,
   parentEventId: DomainEventId,
   causeEventId: DomainEventId,
+  /** HPの変化でだけ必須の、発生時点の最大HP。 */
+  maximumHp?: number,
 ): DomainEventId {
   return recordResourceChange(
     context,
@@ -259,6 +261,7 @@ export function recordResourceChangeIfAny(
     cause,
     parentEventId,
     causeEventId,
+    maximumHp,
   ).lastEventId;
 }
 
@@ -279,6 +282,8 @@ export function recordResourceChange(
   cause: ResourceChangeCause,
   parentEventId: DomainEventId,
   causeEventId: DomainEventId,
+  /** HPの変化でだけ必須の、発生時点の最大HP。 */
+  maximumHp?: number,
 ): RecordedChange<"ResourceChanged"> {
   if (before === after) {
     return { lastEventId: parentEventId };
@@ -296,6 +301,7 @@ export function recordResourceChange(
     parentEventId,
     rootEventId: context.rootEventId,
     sourceUnitId: actorUnitId,
+    ...(maximumHp !== undefined ? { targetMaximumHp: { [actorUnitId]: maximumHp } } : {}),
     payload: {
       battleUnitId: actorUnitId,
       resource,

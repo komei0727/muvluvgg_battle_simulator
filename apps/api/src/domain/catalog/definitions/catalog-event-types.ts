@@ -81,7 +81,7 @@ export type EventTriggerUse =
  * 発生後に変わり得るため、発行側が発生時点の値を渡し、記録側がイベントIDに結び付けて保持する
  * 情報。イベント本体（公開ログ）には含めない。
  */
-export type EventTimeFact = "TARGET_MAXIMUM_HP";
+export type EventTimeFact = "TARGET_MAXIMUM_HP" | "HP_OWNER_MAXIMUM_HP";
 
 export interface EventDefinition {
   readonly category: EventCategory | "DIAGNOSTIC";
@@ -1131,6 +1131,8 @@ export const EVENT_DEFINITIONS = {
     },
     ...FROM_UNIT,
     ...NO_TARGET,
+    // HPの変化だけが要する。対象を持たないため、`battleUnitId`のユニットの値を保持する。
+    eventTimeFacts: ["HP_OWNER_MAXIMUM_HP"],
     skillUse: "SOMETIMES",
     payload: {
       battleUnitId: RUNTIME_ID,
@@ -1331,7 +1333,7 @@ const TRIGGER_SOURCES: Readonly<Record<string, EventDefinition>> = {
 /** 発行時に、対象ごとの最大HPを渡さなければならないイベント。 */
 export type TargetMaximumHpEventType = {
   [T in DefinedEventType]: (typeof EVENT_DEFINITIONS)[T] extends {
-    readonly eventTimeFacts: readonly EventTimeFact[];
+    readonly eventTimeFacts: readonly "TARGET_MAXIMUM_HP"[];
   }
     ? T
     : never;
@@ -1339,6 +1341,11 @@ export type TargetMaximumHpEventType = {
 
 export function capturesTargetMaximumHp(eventType: string): boolean {
   return findEventDefinition(eventType)?.eventTimeFacts?.includes("TARGET_MAXIMUM_HP") === true;
+}
+
+/** HPの変化を記録するときに、変化したユニットの最大HPを渡さなければならないイベントか。 */
+export function capturesHpOwnerMaximumHp(eventType: string): boolean {
+  return findEventDefinition(eventType)?.eventTimeFacts?.includes("HP_OWNER_MAXIMUM_HP") === true;
 }
 
 /**

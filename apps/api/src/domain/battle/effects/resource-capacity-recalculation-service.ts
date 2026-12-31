@@ -260,6 +260,9 @@ function lowerCurrentValueToMaximum(
     parentEventId,
     rootEventId: context.rootEventId,
     sourceUnitId: battleUnitId,
+    ...(resource === "HP"
+      ? { targetMaximumHp: { [battleUnitId]: unit.combatStats.maximumHp } }
+      : {}),
     payload: {
       battleUnitId,
       resource,
@@ -548,6 +551,7 @@ function raiseCurrentHpByMaximumHpIncrease(
     parentEventId,
     rootEventId: context.rootEventId,
     sourceUnitId: targetUnitId,
+    targetMaximumHp: { [targetUnitId]: target.combatStats.maximumHp },
     payload: {
       battleUnitId: targetUnitId,
       resource: "HP",

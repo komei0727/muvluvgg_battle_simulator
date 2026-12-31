@@ -138,12 +138,13 @@ const EXPECTED_GRANTS: readonly MemoryGrant[] = [
 const EXPECTED_FIRST_TURN_GRANTS: readonly MemoryGrant[] = [
   {
     effectActionDefinitionId: "ACT_MEM_SURPRISE_OPERATION_HEALING_DOWN",
+    // ターン開始時の観測は付与した順に並ぶ。Memoryの既定順は前衛中央から始まる（R-TGT-02）。
     unitIds: [
-      "enemy:FRONT_LEFT",
       "enemy:FRONT_CENTER",
+      "enemy:FRONT_LEFT",
       "enemy:FRONT_RIGHT",
-      "enemy:BACK_LEFT",
       "enemy:BACK_CENTER",
+      "enemy:BACK_LEFT",
       "enemy:BACK_RIGHT",
     ],
     magnitude: -0.07,

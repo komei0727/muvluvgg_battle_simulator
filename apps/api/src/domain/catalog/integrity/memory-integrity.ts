@@ -1,4 +1,5 @@
 import type { EffectActionDefinitionId } from "../definitions/catalog-ids.js";
+import { findEventDefinition } from "../definitions/catalog-event-types.js";
 import type { EffectActionDefinition } from "../definitions/effect-action-definition.js";
 import { collectEffectActionReferences } from "../definitions/effect-step-walk.js";
 import type { MemoryDefinition } from "../definitions/memory-definition.js";
@@ -308,11 +309,34 @@ function validateMemoryEffectsUndispellable(
   }
 }
 
+/**
+ * R-MEM-06: 契機のスキル使用ごとの1回制限は、契機のイベントがスキル使用に属することを前提と
+ * する。属することのないイベントでは一度も制限が働かないため、宣言を拒否する。
+ */
+function validateActivationLimits(
+  memory: MemoryDefinition,
+  violations: CatalogIntegrityViolation[],
+): void {
+  for (const { trigger, activationLimit } of memory.triggeredEffects) {
+    if (
+      activationLimit?.oncePerTriggerSkillUse === true &&
+      findEventDefinition(trigger.eventType)?.skillUse === "NONE"
+    ) {
+      violations.push({
+        targetId: memory.memoryDefinitionId,
+        rule: "MEMORY_ACTIVATION_LIMIT_WITHOUT_SKILL_USE",
+        message: `activationLimit.oncePerTriggerSkillUse needs a trigger that can belong to a skill use, but eventType "${trigger.eventType}" never does (R-MEM-06)`,
+      });
+    }
+  }
+}
+
 export function validateMemory(
   memory: MemoryDefinition,
   effectActions: ReadonlyMap<EffectActionDefinitionId, EffectActionDefinition>,
   violations: CatalogIntegrityViolation[],
 ): void {
+  validateActivationLimits(memory, violations);
   for (const triggeredEffect of memory.triggeredEffects) {
     validateLastResultDataFlow(
       triggeredEffect.effectSequence.steps,

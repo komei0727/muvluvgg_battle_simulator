@@ -4622,11 +4622,20 @@ describe("buildCatalogIndex", () => {
     ).toThrowError(/HP_RATIO_CROSSED condition is trigger-scoped/);
   });
 
-  it.each([{ eventType: "HitPointReduced" }, { eventType: "ContinuousDamageApplied" }])(
-    "UT-CAT-IDX-124 [R-PS-01]: accepts an HP_RATIO_CROSSED trigger condition on $eventType, whose payload carries hpBefore/hpAfter",
-    ({ eventType }) => {
+  it.each([
+    { eventType: "HitPointReduced", targetSelector: "SELF" },
+    { eventType: "ContinuousDamageApplied", targetSelector: "SELF" },
+    // 自分で消費したHPの変化は対象を持たず、発生元が消費したユニットを表す。
+    { eventType: "ResourceChanged", targetSelector: "ANY" },
+  ] as const)(
+    "UT-CAT-IDX-124 [R-PS-01]: accepts an HP_RATIO_CROSSED trigger condition on $eventType, whose payload carries the HP before and after",
+    ({ eventType, targetSelector }) => {
+      const skill = hpCrossedPassive({ eventType, inTrigger: true });
       expect(() =>
-        buildWithPassive(hpCrossedPassive({ eventType, inTrigger: true })),
+        buildWithPassive({
+          ...skill,
+          triggers: skill.triggers.map((trigger) => ({ ...trigger, targetSelector })),
+        }),
       ).not.toThrow();
     },
   );
@@ -5086,6 +5095,52 @@ describe("buildCatalogIndex", () => {
       }),
     ).toThrowError(/references the source BattleUnit/);
   });
+
+  it.each([
+    { eventType: "UnitAttacked", supported: true },
+    { eventType: "TurnStarted", supported: false },
+  ])(
+    "UT-R-MEM-06-007: oncePerTriggerSkillUse on $eventType is accepted only when that event can belong to a skill use (supported: $supported)",
+    ({ eventType, supported }) => {
+      const defs = baseDefinitions();
+      const undispellable = createEffectActionDefinition(
+        {
+          effectActionDefinitionId: "ACT_MEMORY_ONCE",
+          kind: "APPLY_STAT_MOD",
+          payload: {
+            stat: "ATTACK",
+            valueType: "RATIO",
+            formula: { kind: "CONSTANT", value: 0.1 },
+            stacking: { mode: "STACKABLE" },
+            duration: { timeLimit: { unit: "BATTLE", count: 1 }, dispellable: false },
+          },
+        },
+        "effectAction",
+      );
+      const base = memoryUsing("MEM_ONCE", "ACT_MEMORY_ONCE");
+      const memory = {
+        ...base,
+        triggeredEffects: base.triggeredEffects.map((effect) => ({
+          ...effect,
+          trigger: { ...effect.trigger, eventType },
+          activationLimit: { oncePerTriggerSkillUse: true },
+        })),
+      };
+      const rules = (() => {
+        try {
+          buildCatalogIndex({
+            ...defs,
+            effectActions: [...defs.effectActions, undispellable],
+            memories: [memory],
+          });
+          return [];
+        } catch (error) {
+          return (error as CatalogIntegrityError).violations.map(({ rule }) => rule);
+        }
+      })();
+      expect(rules).toEqual(supported ? [] : ["MEMORY_ACTIVATION_LIMIT_WITHOUT_SKILL_USE"]);
+    },
+  );
 
   it("UT-R-MEM-05-001: rejects a Memory whose granted effect is dispellable (explicit true or the default)", () => {
     const defs = baseDefinitions();
