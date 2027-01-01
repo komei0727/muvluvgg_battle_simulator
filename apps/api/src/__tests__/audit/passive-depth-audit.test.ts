@@ -6,6 +6,7 @@ import { EvaluateTotalWarsUseCase } from "../../application/simulation/evaluate-
 import { createMemoryDefinitionId } from "../../domain/catalog/definitions/catalog-ids.js";
 import {
   createMemoryDefinition,
+  type MemoryActivationLimit,
   type MemoryDefinition,
 } from "../../domain/catalog/definitions/memory-definition.js";
 import {
@@ -39,6 +40,22 @@ const MEMORIES_PER_FORMATION = 6;
 /** 解決スコープの起点にしかならないイベント。連鎖の途中では発行されない。 */
 const ROOT_ONLY_EVENT_TYPES: ReadonlySet<string> = new Set(["BattleStarted", "TurnStarted"]);
 
+const GRANT_ATTACK_TO_ONE_ALLY = {
+  targetBindings: [
+    {
+      targetBindingId: "TGT_ALLY",
+      selector: { kind: "SELECT", side: "ALLY", count: 1 },
+    },
+  ],
+  steps: [
+    {
+      kind: "ACTION",
+      target: { kind: "BINDING", targetBindingId: "TGT_ALLY" },
+      actions: [{ effectActionDefinitionId: "ACT_ATTACK_UP" }],
+    },
+  ],
+} as const;
+
 /**
  * メモリー1枠が、連鎖の途中で発動できる回数（R-MEM-06）。回数の上限が無い効果は連鎖の深さを
  * 有限に抑えないため、`Infinity`として上限の見直しを促す。
@@ -49,8 +66,10 @@ function reactiveActivationsOf(memory: MemoryDefinition): number {
     if (ROOT_ONLY_EVENT_TYPES.has(trigger.eventType)) {
       return;
     }
+    const sharedGroupId = activationLimit?.sharedGroupId;
     activationsByGroup.set(
-      activationLimit?.sharedGroupId ?? `effect:${index}`,
+      // グループIDは任意の文字列なので、効果番号と同じキーにならないよう名前空間を分ける。
+      sharedGroupId === undefined ? `effect:${index}` : `group:${sharedGroupId}`,
       activationLimit?.maxPerBattle ?? Number.POSITIVE_INFINITY,
     );
   });
@@ -110,21 +129,6 @@ describe("passive chain depth under the default execution limits", () => {
   });
 
   it("IT-AUDIT-PSDEPTH-003 [R-MEM-02]: a memory that keeps re-triggering itself stops with a structured MAX_PASSIVE_DEPTH_EXCEEDED error before the call stack overflows", () => {
-    const grantAttack = {
-      targetBindings: [
-        {
-          targetBindingId: "TGT_ALLY",
-          selector: { kind: "SELECT", side: "ALLY", count: 1 },
-        },
-      ],
-      steps: [
-        {
-          kind: "ACTION",
-          target: { kind: "BINDING", targetBindingId: "TGT_ALLY" },
-          actions: [{ effectActionDefinitionId: "ACT_ATTACK_UP" }],
-        },
-      ],
-    } as const;
     const endless = createMemoryDefinition(
       {
         memoryDefinitionId: "MEM_ENDLESS",
@@ -136,7 +140,7 @@ describe("passive chain depth under the default execution limits", () => {
             targetSelector: "ANY",
             condition: { kind: "TRUE" },
           },
-          effectSequence: grantAttack,
+          effectSequence: GRANT_ATTACK_TO_ONE_ALLY,
         })),
         metadata: { displayName: "終わらない連鎖", tags: [] },
       },
@@ -160,5 +164,34 @@ describe("passive chain depth under the default execution limits", () => {
 
     expect(run).toThrow(ApplicationError);
     expect(run).toThrow(/EXECUTION_LIMIT_EXCEEDED.*MAX_PASSIVE_DEPTH_EXCEEDED/);
+  });
+
+  it("IT-AUDIT-PSDEPTH-004 [R-MEM-06]: an unlimited reactive memory effect stays unbounded in the audit even when another group's sharedGroupId looks like that effect's own key", () => {
+    const reactiveEffect = (activationLimit?: MemoryActivationLimit) => ({
+      trigger: {
+        eventType: "EffectApplied",
+        category: "FACT",
+        sourceSelector: "ANY",
+        targetSelector: "ANY",
+        condition: { kind: "TRUE" },
+      },
+      ...(activationLimit === undefined ? {} : { activationLimit }),
+      effectSequence: GRANT_ATTACK_TO_ONE_ALLY,
+    });
+    const shared = {
+      maxPerBattle: 1,
+      oncePerTriggerSkillUse: false,
+      sharedGroupId: "effect:0",
+    };
+    const memory = createMemoryDefinition(
+      {
+        memoryDefinitionId: "MEM_COLLIDING_GROUP",
+        triggeredEffects: [reactiveEffect(), reactiveEffect(shared), reactiveEffect(shared)],
+        metadata: { displayName: "効果番号に似たグループID", tags: [] },
+      },
+      "memory",
+    );
+
+    expect(reactiveActivationsOf(memory)).toBe(Number.POSITIVE_INFINITY);
   });
 });
