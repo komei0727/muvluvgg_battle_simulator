@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DEFAULT_SIMULATION_EXECUTION_LIMITS } from "../../application/simulation/battle-execution.js";
 
 interface EnvVar {
   readonly name: string;
@@ -198,6 +199,21 @@ describe("Cloud Run service manifest", () => {
       const value = Number(envValue(manifest, name));
       expect(Number.isSafeInteger(value), `${name} must be declared as an integer`).toBe(true);
       expect(value, `${name} must be positive`).toBeGreaterThan(0);
+    }
+  });
+
+  it("IT-INFRA-CLOUDRUN-022: never declares a SimulationExecutionGuard limit below the code default, whose headroom the audits prove", () => {
+    const manifest = loadManifest();
+    for (const [name, defaultValue] of [
+      ["SIMULATION_MAX_EVENTS", DEFAULT_SIMULATION_EXECUTION_LIMITS.maxTotalEvents],
+      ["SIMULATION_MAX_PASSIVE_DEPTH", DEFAULT_SIMULATION_EXECUTION_LIMITS.maxPassiveDepth],
+      ["SIMULATION_MAX_EFFECTS_PER_SCOPE", DEFAULT_SIMULATION_EXECUTION_LIMITS.maxEffectsPerScope],
+      [
+        "SIMULATION_MAX_EFFECT_RUNTIME_COUNTER_DEPTH",
+        DEFAULT_SIMULATION_EXECUTION_LIMITS.maxEffectRuntimeCounterDepth,
+      ],
+    ] as const) {
+      expect(Number(envValue(manifest, name)), name).toBeGreaterThanOrEqual(defaultValue);
     }
   });
 
